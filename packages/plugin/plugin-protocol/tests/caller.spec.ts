@@ -29,15 +29,32 @@ function binder() {
 }
 
 describe('the ports of one call, where the point names its caller', () => {
-  it('opens the ports for the field the point names, on that argument, and closes them when the call settles', async () => {
+  it('opens the ports for the field the point names, strips a non-plain host token while keeping plain data, and closes them when the call settles', async () => {
     const { opened, bind } = binder()
+    const seen: object[] = []
     const item = callerBound(
-      { name: 'tidy', run: async (_input: unknown, at: Who) => asked(at) },
+      {
+        name: 'tidy',
+        run: async (_input: unknown, at: Who) => {
+          seen.push(at)
+          return asked(at)
+        },
+      },
       { argument: 1, field: 'principal' },
       bind,
     ) as { run(input: unknown, at: object): Promise<string> }
     expect(await item.run({}, { jobId: 'j1', principal: 'alice' })).toBe('alice')
-    expect(opened).toEqual([{ principal: 'alice', closed: true }])
+    const uncloneablePrincipal = { kind: 'system', hidden: Symbol('host-principal') }
+    expect(await item.run({}, { jobId: 'j2', principal: uncloneablePrincipal })).toBe(
+      '[object Object]',
+    )
+    expect(opened).toEqual([
+      { principal: 'alice', closed: true },
+      { principal: uncloneablePrincipal, closed: true },
+    ])
+    expect(seen[0]).toHaveProperty('principal', 'alice')
+    expect(seen[1]).not.toHaveProperty('principal')
+    expect(seen[1]).toHaveProperty('jobId', 'j2')
   })
 
   it('closes them also when the call throws, and when it answers at once', async () => {

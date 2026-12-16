@@ -59,6 +59,18 @@ function afterWrite(answer: StoreAnswer<SubscribeResult>): Blocked | { kind: 'un
   return answer.kind === 'rolled-back' || answer.value.kind === 'stale' ? UNAVAILABLE : null
 }
 
+function finishedWrite<T>(
+  deps: SubscriptionsDependencies,
+  tenant: TenantId,
+  answer: StoreAnswer<SubscribeResult>,
+  value: T,
+) {
+  const failed = afterWrite(answer)
+  if (failed !== null) return failed
+  deps.changed?.(tenant)
+  return { kind: 'done' as const, recalled: false, value }
+}
+
 function declaredType(
   sources: NotificationSources,
   key: SubscriptionKey,
@@ -72,17 +84,44 @@ function declaredType(
   }
 }
 
-export function createSubscriptions(deps: SubscriptionsDependencies): NotificationSubscriptions {
-  /** Only the owner sets a beat, and only within the governed range. */
-  function beatRefusal(ctx: CallContext, beat: Beat): BeatRefusal | null {
-    if (!validBeat(beat)) return 'invalid-request'
-    if (ctx.actor.kind !== 'owner') return 'not-permitted'
-    const { min, max } = deps.beatRange
-    return beat.kind === 'every' && (beat.minutes < min || beat.minutes > max)
-      ? 'out-of-range'
-      : null
-  }
+/** Only the owner sets a beat, and only within the governed range. */
+function beatRefusal(
+  deps: SubscriptionsDependencies,
+  ctx: CallContext,
+  beat: Beat,
+): BeatRefusal | null {
+  if (!validBeat(beat)) return 'invalid-request'
+  if (ctx.actor.kind !== 'owner') return 'not-permitted'
+  const { min, max } = deps.beatRange
+  return beat.kind === 'every' && (beat.minutes < min || beat.minutes > max) ? 'out-of-range' : null
+}
 
+/** Null: something the decision needs cannot be read right now. */
+function decide(
+  deps: SubscriptionsDependencies,
+  ctx: CallContext,
+  change: SubscriptionChange,
+  current: Subscription | null,
+  creator: Creator,
+): SubscriptionDecision | null {
+  const declared = declaredType(deps.sources, change, ctx.tenant)
+  const { actor } = ctx
+  if (declared === null || actor.kind === 'system') return null
+  try {
+    return decideSubscription({
+      change,
+      current,
+      actor,
+      creator,
+      declared,
+      now: deps.clock.now(),
+    })
+  } catch {
+    return null
+  }
+}
+
+export function createSubscriptions(deps: SubscriptionsDependencies): NotificationSubscriptions {
   async function gate(
     ctx: CallContext,
     kind: 'subscribe-for' | 'read-inbox' | 'configure-attention',
@@ -93,30 +132,6 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
     return answer === 'unavailable' ? UNAVAILABLE : null
   }
 
-  /** Null: something the decision needs cannot be read right now. */
-  function decide(
-    ctx: CallContext,
-    change: SubscriptionChange,
-    current: Subscription | null,
-    creator: Creator,
-  ): SubscriptionDecision | null {
-    const declared = declaredType(deps.sources, change, ctx.tenant)
-    const { actor } = ctx
-    if (declared === null || actor.kind === 'system') return null
-    try {
-      return decideSubscription({
-        change,
-        current,
-        actor,
-        creator,
-        declared,
-        now: deps.clock.now(),
-      })
-    } catch {
-      return null
-    }
-  }
-
   /** Who acts in the context; one that cannot be named, or a port that throws, is null. */
   async function creatorOf(ctx: CallContext): Promise<Creator | null> {
     try {
@@ -124,16 +139,6 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
     } catch {
       return null
     }
-  }
-
-  async function write(
-    ctx: CallContext,
-    key: SubscriptionKey,
-    expected: Subscription | null,
-    next: Subscription | null,
-  ): Promise<Blocked | { kind: 'unknown' } | null> {
-    const command = { key, expected, next, defaults: deps.defaults }
-    return afterWrite(await deps.store.subscribe(ctx.tenant, command))
   }
 
   return {
@@ -148,7 +153,7 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
       if (current.kind === 'unavailable') return UNAVAILABLE
       const creator = await creatorOf(ctx)
       if (creator === null) return UNAVAILABLE
-      const decided = decide(ctx, change, current.value, creator)
+      const decided = decide(deps, ctx, change, current.value, creator)
       if (decided === null) return UNAVAILABLE
       if (decided.kind === 'recalled')
         return { kind: 'done', recalled: true, value: decided.current }
@@ -163,7 +168,7 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
       const answer = await deps.store.subscribe(ctx.tenant, command)
       if (answer.kind === 'committed' && answer.value.kind === 'scope-closed')
         return refuse('scope-closed')
-      return afterWrite(answer) ?? { kind: 'done', recalled: false, value: next }
+      return finishedWrite(deps, ctx.tenant, answer, next)
     },
 
     async remove(ctx, input) {
@@ -176,8 +181,8 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
       const current = await deps.store.subscription(ctx.tenant, key)
       if (current.kind === 'unavailable') return UNAVAILABLE
       if (current.value === null) return { kind: 'done', recalled: true, value: null }
-      const failed = await write(ctx, key, current.value, null)
-      return failed ?? { kind: 'done', recalled: false, value: null }
+      const command = { key, expected: current.value, next: null, defaults: deps.defaults }
+      return finishedWrite(deps, ctx.tenant, await deps.store.subscribe(ctx.tenant, command), null)
     },
 
     async list(ctx, input) {
@@ -205,7 +210,7 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
     async setBeat(ctx, input, beat) {
       const recipient = parseWith(recipientRefSchema, input)
       if ('refused' in recipient) return refuse('invalid-request')
-      const refusal = beatRefusal(ctx, beat)
+      const refusal = beatRefusal(deps, ctx, beat)
       if (refusal !== null) return refuse(refusal)
       const blocked = await gate(ctx, 'subscribe-for', recipient.ok)
       if (blocked !== null) return blocked

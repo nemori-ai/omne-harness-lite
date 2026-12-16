@@ -194,7 +194,7 @@ export class WebSearchConfigurationsService extends Service implements SearchCon
       if (!engine)
         return { kind: 'unavailable', reason: 'search implementation absent or conflicted' }
       try {
-        if (!engine.codec.acceptsConfiguration(configuration.options))
+        if (!(await Promise.resolve(engine.codec.acceptsConfiguration(configuration.options))))
           return { kind: 'unavailable', reason: 'unsupported search options' }
       } catch {
         return { kind: 'unavailable', reason: 'search implementation could not validate options' }

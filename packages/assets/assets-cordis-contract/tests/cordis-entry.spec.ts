@@ -628,11 +628,38 @@ describe('the categories in the scope of the tenant who asks', () => {
     const { key, export: name } = JSON.parse(line) as { key: string; export: string }
     const url = `data:text/javascript,${encodeURIComponent(code.join('\n'))}`
     const made = ((await import(url)) as Record<string, () => CategoryContribution>)[name]!()
-    await tenantCategory(root, 'plugin note', made, 't1').await()
+    const fiber = tenantCategory(root, 'plugin note', made, 't1')
+    await fiber.await()
     expect(service.view.list('t1').map(each => each.category)).toEqual([key])
     const judged = service.view.lookup(key, 't1')?.judge({ kind: 'string', value: 'milk' })
     expect(judged).toEqual({ ok: true })
     expect(service.view.list('t2')).toEqual([])
+    expect(standingOf(root.dynamis.registry(), made.point, ['tenant', 't2']).kind).toBe(
+      'undeclared',
+    )
+    expect(service.held({ category: key, name: 'first' }, 't1')).toEqual({
+      kind: 'read',
+      entries: [],
+    })
+    const sync = service.holdingsOf('t1', () => {
+      throw new Error('unexpected skip')
+    })
+    const item = {
+      asset: `${key}/first`,
+      version: 'v1',
+      disabled: false,
+      immutable: false,
+      replaceLocked: false,
+    }
+    sync([{ category: key, name: 'first', item }])
+    expect(service.held({ category: key, name: 'first' }, 't1')).toMatchObject({
+      kind: 'read',
+      entries: [{ scope: ['tenant', 't1'], item }],
+    })
+    await fiber.dispose()
+    expect(standingOf(root.dynamis.registry(), made.point, ['tenant', 't1']).kind).toBe(
+      'undeclared',
+    )
   })
 
   it("leaves out a tenant's category that is not one, and one that takes the point or namespace of the deployment's, which stays usable", async () => {

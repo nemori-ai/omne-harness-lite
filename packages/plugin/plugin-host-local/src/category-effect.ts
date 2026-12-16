@@ -10,6 +10,7 @@ import {
   type PointRules,
 } from '@omne-harness/plugin-protocol'
 import { shapeProblem, type Shape } from '@omne-harness/shape'
+import { oauthClientItems } from './category.ts'
 import { pluginImpact, type KnownPoint } from './effect.ts'
 import { pluginPlacement, type ServerTold } from './placement.ts'
 import type { ListedPlugins } from './held.ts'
@@ -81,6 +82,56 @@ const WORN =
   'This is a skin: its members count while it is the skin worn. With one skin enabled the interface wears it; with more, the one a person chose on the assets page.'
 const wornAdvice = (manifest: PluginManifest): string | null =>
   manifest.kind === 'skin' ? WORN : null
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function ownGateId(gate: unknown): readonly string[] {
+  return isRecord(gate) && typeof gate['id'] === 'string' && gate['id'] !== 'invoke'
+    ? [gate['id']]
+    : []
+}
+
+function gateIdsInRecord(pluginName: string, data: unknown): readonly string[] {
+  const asset = isRecord(data) ? data['asset'] : undefined
+  const raw = isRecord(data) ? data['gates'] : undefined
+  const own = isRecord(asset) && asset['category'] === 'plugin' && asset['name'] === pluginName
+  return own && Array.isArray(raw) ? raw.flatMap(ownGateId) : []
+}
+
+function declaredGateIds(manifest: PluginManifest): readonly string[] {
+  return (manifest.server?.members ?? []).flatMap(member =>
+    'data' in member ? gateIdsInRecord(manifest.name, member.data) : [],
+  )
+}
+
+function declaredSecretIds(manifest: PluginManifest): readonly string[] {
+  const credentials = (manifest.server?.outbound?.credentials ?? []).map(each => each.name)
+  const oauth = (manifest.server?.oauth?.clients ?? []).flatMap((_, index) => {
+    const { id, secret } = oauthClientItems(index + 1)
+    return [id, secret]
+  })
+  return [...credentials, ...oauth]
+}
+
+function labeledStep(label: string, items: readonly string[]): string | null {
+  return items.length === 0 ? null : `${label} (${items.join(', ')})`
+}
+
+function personStepsAdvice(manifest: PluginManifest, change: string): string | null {
+  if (change !== 'publish' && change !== 'enable') return null
+  const parts = [
+    labeledStep('secrets to set on the settings page', declaredSecretIds(manifest)),
+    labeledStep('permission gates to allow', declaredGateIds(manifest)),
+    labeledStep(
+      'screen window to pick',
+      (manifest.client?.needs ?? []).filter(need => need === 'observe'),
+    ),
+  ].filter(each => each !== null)
+  return parts.length === 0 ? null : `Steps only a person can do: ${parts.join('; ')}.`
+}
+
 const joined = (advice: readonly (string | null)[]): string | null =>
   advice.filter(each => each !== null).join(' ') || null
 
@@ -261,6 +312,7 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
           told.advice,
           wornAdvice(manifest),
           largeAdvice(large),
+          personStepsAdvice(manifest, change),
         ])
         return { kind: 'changes', ...told, advice }
       },

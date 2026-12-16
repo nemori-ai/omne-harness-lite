@@ -252,6 +252,54 @@ describe('what a change of a plugin would do', () => {
     )
   })
 
+  it('marks secrets, custom permission gates and device ports that only a person can complete', async () => {
+    const told = {
+      client: 'desktop-1',
+      plugins: [],
+      ports: [{ key: 'observe' }],
+      points: [{ name: STYLE.name }],
+    } as const
+    const { effect } = world({
+      clients: () => [told],
+      serverPoints: () => [
+        {
+          name: 'governance.permission-declarations',
+          side: 'server',
+          takes: 'data',
+          when: 'running',
+        },
+      ],
+    })
+    const text = JSON.stringify({
+      schema: 1,
+      name: 'watcher',
+      summary: 's',
+      client: { needs: ['observe'], members: [SEND] },
+      server: {
+        outbound: {
+          hosts: ['api.example.test'],
+          credentials: [
+            { name: 'apiKey', title: 'API key', header: 'Authorization', format: 'Bearer {}' },
+          ],
+        },
+        members: [
+          {
+            point: 'governance.permission-declarations',
+            key: 'plugin/watcher',
+            data: {
+              asset: { category: 'plugin', name: 'watcher' },
+              gates: [{ id: 'pin', title: '贴公告' }],
+            },
+          },
+        ],
+      },
+    })
+    const answer = await effect.impact.of(publish(directory({ 'plugin.json': text })))
+    expect(answer.kind === 'changes' && answer.advice).toContain('apiKey')
+    expect(answer.kind === 'changes' && answer.advice).toContain('pin')
+    expect(answer.kind === 'changes' && answer.advice).toContain('observe')
+  })
+
   it('says a client point is not known while no client is connected', async () => {
     const answer = await world().effect.impact.of(publish(tidy))
     expect(answer.kind === 'changes' && answer.lines[0]?.says).toContain(

@@ -155,6 +155,25 @@ export function genericItem(
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof value === 'object' && value !== null && typeof Reflect.get(value, 'then') === 'function'
 
+const PLAIN_PRIMITIVE = new Set(['boolean', 'string'])
+
+function isPlainObject(value: object): boolean {
+  const proto: unknown = Object.getPrototypeOf(value)
+  return (
+    (proto === Object.prototype || proto === null) &&
+    Object.getOwnPropertySymbols(value).length === 0 &&
+    Object.values(value).every(isPlainValue)
+  )
+}
+
+function isPlainValue(value: unknown): boolean {
+  if (value === null || PLAIN_PRIMITIVE.has(typeof value) || value instanceof Uint8Array)
+    return true
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (Array.isArray(value)) return value.every(isPlainValue)
+  return typeof value === 'object' && isPlainObject(value)
+}
+
 /** The item as the point calls it: each function gets, on the argument the caller names, the ports of that call. */
 export function callerBound(
   item: object,
@@ -169,8 +188,12 @@ export function callerBound(
       if (!isRecord(at)) return run.apply(this, args)
       const opened = bind(at[field])
       if (!(field in at)) opened.close()
+      const keepCaller = field in at && isPlainValue(at[field])
+      const rest = keepCaller
+        ? at
+        : Object.fromEntries(Object.entries(at).filter(([name]) => name !== field))
       const given = args.map((each, index) =>
-        index === argument ? { ...at, ports: opened.ports } : each,
+        index === argument ? { ...rest, ports: opened.ports } : each,
       )
       let result: unknown
       try {

@@ -3,6 +3,7 @@ import {
   admitCategory,
   capabilityId,
   categoryViewOf,
+  heldPoint,
   scopeOfLayer,
   type JsonValue,
   type OfficialAsset,
@@ -235,6 +236,68 @@ function readingOf(registry: Registry, asker: CategoryAsker): CategoryReading {
   return { kind: 'read', contributions: [...official, ...tenants] }
 }
 
+function tenantCategoryNames(registry: Registry): ReadonlySet<string> {
+  return new Set(
+    registry.placed.flatMap(placed =>
+      placed.point === ASSET_CATEGORIES_POINT &&
+      placed.scope[0] === 'tenant' &&
+      typeof placed.scope[1] === 'string'
+        ? [placed.scope[1]]
+        : [],
+    ),
+  )
+}
+
+function tenantPointEntry(
+  listing: ReturnType<CategoryView['list']>[number],
+  scope: Scope,
+): Entry<Contract> {
+  const contract = {
+    ...heldPoint({
+      name: listing.point,
+      key: `the name of a ${listing.category}`,
+      summary: listing.display.summary,
+    }),
+    title: listing.display.title,
+  }
+  return declare(contract, scope)
+}
+
+function wantedTenantPoints(
+  registry: Registry,
+  view: CategoryView,
+  declared: ReadonlyMap<string, unknown>,
+): Map<string, Entry<Contract>> {
+  const officialPoints = new Set(view.list(null).map(each => each.point))
+  const wanted = new Map<string, Entry<Contract>>()
+  for (const tenant of tenantCategoryNames(registry)) {
+    const scope = scopeOfLayer('tenant', tenant)
+    for (const listing of view.list(tenant)) {
+      const spot = JSON.stringify([tenant, listing.point])
+      const owned =
+        !officialPoints.has(listing.point) &&
+        (declared.has(spot) || standingOf(registry, listing.point, scope).kind === 'undeclared')
+      if (owned) wanted.set(spot, tenantPointEntry(listing, scope))
+    }
+  }
+  return wanted
+}
+
+function syncTenantPoints(
+  tree: DynamisService,
+  view: CategoryView,
+  declared: Map<string, Readonly<{ digest: string; take: () => unknown }>>,
+): void {
+  const wanted = wantedTenantPoints(tree.registry(), view, declared)
+  for (const [spot, held] of declared) {
+    if (wanted.get(spot)?.digest === held.digest) continue
+    held.take()
+    declared.delete(spot)
+  }
+  for (const [spot, entry] of wanted)
+    if (!declared.has(spot)) declared.set(spot, { digest: entry.digest, take: tree.put([entry]) })
+}
+
 /** @owner packages/assets/assets-cordis-contract */
 export class AssetCategoriesService extends Service {
   static readonly provide = assetCategoriesKey
@@ -253,6 +316,10 @@ export class AssetCategoriesService extends Service {
     this.tree = tree
     const view = categoryViewOf(asker => readingOf(tree.registry(), asker))
     this.view = view
+    const tenantPoints = new Map<string, Readonly<{ digest: string; take: () => unknown }>>()
+    const sync = () => syncTenantPoints(tree, view, tenantPoints)
+    sync()
+    ctx.on('dynamis-cordis/changed', sync)
     this.held = ({ category, name }, tenant) => {
       const listing = view.describe(category, tenant)
       if (listing === undefined || !('point' in listing)) return UNREAD

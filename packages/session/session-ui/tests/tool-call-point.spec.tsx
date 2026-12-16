@@ -147,3 +147,63 @@ it('这一轮结束了还没有结果的调用，画法收到的状态是没有�
   )
   expect(seen.at(-1)).toEqual(['no-result', null])
 })
+
+it('经 Tools execute 转发的非常驻工具调用，命中目标工具名在 session.tool-call 上的画法并交出解包后的参数', async () => {
+  const seen: unknown[] = []
+  const fake = createFakeClient()
+  const mounted = await mountModule(fake.client, TENANT)
+  ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
+  await settle()
+  sessionToolCall.put(mounted.shell, 'dice__roll', ({ subject }) => {
+    seen.push(subject)
+    return <div data-testid="dice-card">🎲 {String(subject.result)}</div>
+  })
+  fireEvent.click(screen.getByRole('button', { name: '甲' }))
+  await settle()
+  const entries = [
+    messageEntry('1', '1', 'assistant', [
+      toolCallBlock('c_dice', 'Tools', {
+        command: 'execute',
+        params: { name: 'dice__roll', command: null, arguments: { count: 3 } },
+      }),
+      toolCallBlock('c_sub', 'Tools', {
+        command: 'execute',
+        params: { name: 'dice__roll', command: 'roll', arguments: { count: 2 } },
+      }),
+      toolCallBlock('c_search', 'Tools', {
+        command: 'search',
+        params: { query: 'dice' },
+      }),
+      toolCallBlock('c_other', 'OtherTool', {
+        command: 'execute',
+        params: { name: 'dice__roll', command: null, arguments: { count: 9 } },
+      }),
+    ]),
+    messageEntry('2', '2', 'tool', [
+      { kind: 'tool_result', id: 'act_dice/result', visibility, callId: 'c_dice' },
+      { kind: 'text', id: 'rt_dice', visibility, text: '{"faces":[2,5,6]}' },
+    ]),
+  ]
+  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(entries, '2') })
+  await settle()
+  expect(screen.getAllByTestId('dice-card')[0]?.textContent).toBe('🎲 {"faces":[2,5,6]}')
+  expect(lines()).toEqual(['Tools', 'OtherTool'])
+  expect(seen).toEqual([
+    {
+      session: 'ses_a',
+      call: null,
+      name: 'dice__roll',
+      arguments: { count: 3 },
+      state: 'completed',
+      result: '{"faces":[2,5,6]}',
+    },
+    {
+      session: 'ses_a',
+      call: null,
+      name: 'dice__roll',
+      arguments: { command: 'roll', params: { count: 2 } },
+      state: 'no-result',
+      result: null,
+    },
+  ])
+})

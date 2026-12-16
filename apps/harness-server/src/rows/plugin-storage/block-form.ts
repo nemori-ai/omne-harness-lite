@@ -83,7 +83,25 @@ function hostSchema(given: Readonly<Record<string, unknown>>): unknown {
   const block = given['block'] as Readonly<Record<string, unknown>>
   const declaration = block['declaration']
   if (!isRecord(declaration)) return given
-  return { ...given, block: { ...block, declaration: { ...declaration, schema: ANY } } }
+  return {
+    ...given,
+    block: {
+      ...block,
+      declaration: {
+        ...declaration,
+        schema: ANY,
+        ...(declaration['parameterSchema'] === undefined ? {} : { parameterSchema: ANY }),
+      },
+    },
+  }
+}
+
+function hostNeed(given: Readonly<Record<string, unknown>>): unknown {
+  const binding = given['binding']
+  if (!isRecord(binding)) return given
+  const need = binding['need']
+  if (!isRecord(need) || need['shape'] === undefined) return given
+  return { ...given, binding: { ...binding, need: { ...need, shape: ANY } } }
 }
 
 /** A block from data reads the plugin's own storage at each read; what code gives back is held as the generic way holds it. */
@@ -93,6 +111,7 @@ export function tenantBlockForm(read: ValueRead): GuestForm {
       return dataBlock(given, key, plugin, read)
     if (isRecord(given) && given['kind'] === 'block' && isRecord(given['block']))
       return hostSchema(given)
+    if (isRecord(given) && given['kind'] === 'need') return hostNeed(given)
     if (isRecord(given) && typeof given['kind'] === 'string') return given
     throw new TypeError(
       'what was given is neither data { summary, from } nor an item of the point, which asks for kind',

@@ -1,8 +1,6 @@
 import { interfaceProtocol } from '@omne-harness/interface-protocol'
-import { identityProtocol } from '@omne-harness/identity-protocol'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { createClient, createHttpProtocolTransport } from '@omne-harness/sdk/core'
-import { PASSWORD, signUp } from './desk.ts'
+import { signUp } from './desk.ts'
 import { expect, test } from './desktop.ts'
 import { assetsOf, publish } from './tenant-publish.ts'
 
@@ -37,11 +35,6 @@ test('界面试用（C209, IV-8, IV-9, IV-10）：在租户自己的 Plugin 页�
     .poll(async () => JSON.stringify(await seenWindow()), { timeout: 30_000 })
     .toContain('\\"up\\":false')
   const before = await seenWindow()
-
-  // Drive the real server interfaceInspections ledger -> interface/v1 observe-requests -> desktop interface-ui -> /device/view -> offscreen tryout -> interface/v1 deliver
-  const identity = createClient(identityProtocol, createHttpProtocolTransport({ origin: server }))
-  const issued = await identity['issue-login']({ loginIdentifier: name, credential: PASSWORD })
-  if (issued.outcome !== 'succeeded') throw new Error(`issue-login: ${issued.outcome}`)
 
   const actViaClient = (asked: unknown): Promise<Record<string, unknown>> =>
     page.evaluate(`(async () => {

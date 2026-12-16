@@ -83,6 +83,7 @@ function findField(target: Element): HTMLElement | null {
 }
 
 function writeNativeValue(field: HTMLElement, text: string, view: DomGlobals): void {
+  const previous = (field as HTMLInputElement | HTMLTextAreaElement).value
   const proto =
     field.tagName === 'TEXTAREA'
       ? view.HTMLTextAreaElement.prototype
@@ -91,7 +92,7 @@ function writeNativeValue(field: HTMLElement, text: string, view: DomGlobals): v
   desc?.set?.call(field, text)
   const tracker = (field as unknown as { _valueTracker?: { setValue(v: string): void } })
     ._valueTracker
-  if (tracker !== undefined) tracker.setValue(text === '' ? ' ' : '')
+  if (tracker !== undefined) tracker.setValue(previous !== text ? previous : text === '' ? ' ' : '')
 }
 
 function typeInto(target: Element, text: string, view: DomGlobals): void {

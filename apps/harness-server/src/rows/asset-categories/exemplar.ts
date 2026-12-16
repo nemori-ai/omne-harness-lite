@@ -67,34 +67,6 @@ const MANIFEST = JSON.stringify(
     server: {
       members: [
         {
-          point: 'dynamis.points',
-          key: 'asset-studio.glossaries',
-          data: {
-            name: 'asset-studio.glossaries',
-            title: '术语表条目',
-            tree: 'server',
-            arity: 'keyed-one',
-            keyFrom: null,
-            key: 'glossary entry name',
-            gives: 'nothing: an item is data',
-            item: {
-              kind: 'data',
-              fields: { term: 'string' },
-              shape: { kind: 'object', fields: { term: { shape: { kind: 'text' } } } },
-            },
-            trial: 'Create a glossary asset and list it.',
-            example: '{"point":"asset-studio.glossaries","key":"core","data":{"term":"Core"}}',
-            resolve: 'most-specific',
-            binding: 'run',
-            onError: 'an invalid entry does not count',
-            version: 1,
-            revision: 1,
-            keys: 'private',
-            conformance: null,
-            summary: 'Holdings of the glossary category.',
-          },
-        },
-        {
           point: 'assets.categories',
           key: 'glossary',
           module: 'category.js',

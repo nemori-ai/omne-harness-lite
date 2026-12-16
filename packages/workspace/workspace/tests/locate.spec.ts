@@ -49,6 +49,36 @@ describe('an address is found as the instance it is, for those who have a relati
     expect(await w.instances.locate(ALICE, '/b')).toEqual(NONE)
   })
 
+  it('awaits an async admits answer from a guest workspace type during association', async () => {
+    const w = world()
+    const base = w.things.type('plain')
+    w.types.contribute({
+      ...base,
+      name: 'guest-repo' as never,
+      admits: async (_existing, candidate) =>
+        (candidate.material as { address?: string }).address === '/blocked'
+          ? { kind: 'refused', reason: 'not-same-workspace' as never }
+          : { kind: 'admitted' },
+    })
+    w.things.put('/root', { kinds: ['plain', 'guest-repo' as never], resource: 'r' })
+    w.things.put('/blocked', { kinds: ['plain', 'guest-repo' as never], resource: 'r' })
+    w.things.put('/ok', { kinds: ['plain', 'guest-repo' as never], resource: 'r' })
+    const made = await w.governance.register(ALICE, {
+      operation: op('r-guest'),
+      address: '/root',
+      type: 'guest-repo' as never,
+    })
+    if (made.kind !== 'done') throw new Error(JSON.stringify(made))
+    const { workspace } = made.value
+    expect(
+      await w.instances.associate(ALICE, { operation: op('a-no'), workspace, address: '/blocked' }),
+    ).toEqual({ kind: 'not-performed', reason: 'not-same-workspace' })
+    expect(
+      (await w.instances.associate(ALICE, { operation: op('a-yes'), workspace, address: '/ok' }))
+        .kind,
+    ).toBe('done')
+  })
+
   it('says nothing is there to a tenant without a relation, and finds it once the tenant takes part', async () => {
     const w = world()
     const blog = await registered(w, '/blog')

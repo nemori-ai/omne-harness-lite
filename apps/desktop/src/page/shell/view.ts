@@ -73,6 +73,11 @@ const clock = (): number =>
   /* wall-clock: operation-timing -- how long the drawing page has been still or busy; compared only with itself */ performance.now()
 const LOADING = '.omne-loading-state, [aria-busy="true"]'
 
+export function shownPageReady(doc: Document, pageId: string): boolean {
+  const page = doc.querySelector(`section[data-page="${CSS.escape(pageId)}"]:not([hidden])`)
+  return page !== null && page.childElementCount > 0 && page.querySelector(LOADING) === null
+}
+
 export type ViewTryoutOutcome =
   | Readonly<{ kind: 'done'; threw?: string }>
   | Readonly<{ kind: 'refused'; reason: ViewTryoutReason; parts?: readonly string[] }>
@@ -113,9 +118,7 @@ function waitRest(root: HTMLElement, pageId: string, signal: AbortSignal): Promi
     signal.addEventListener('abort', onAbort, { once: true })
     const timer = setInterval(() => {
       const now = clock()
-      const page = root.ownerDocument.querySelector(`[data-page="${CSS.escape(pageId)}"]`)
-      if (page !== null && page.querySelector(LOADING) === null && now - changed >= STEP_REST_MS)
-        finish(true)
+      if (shownPageReady(root.ownerDocument, pageId) && now - changed >= STEP_REST_MS) finish(true)
       else if (now - start >= STEP_SETTLE_MS) finish(false)
     }, POLL_MS)
   })
@@ -176,9 +179,7 @@ export function viewWatch(
     const now = clock()
     if (now - looked > LATE_MS) changed = now
     looked = now
-    const page = root.ownerDocument.querySelector(`[data-page="${CSS.escape(view.page)}"]`)
-    if (page === null || page.childElementCount === 0) return false
-    return page.querySelector(LOADING) === null && now - changed >= REST_MS
+    return shownPageReady(root.ownerDocument, view.page) && now - changed >= REST_MS
   }
   return defineUiModule({
     name: 'page-view',

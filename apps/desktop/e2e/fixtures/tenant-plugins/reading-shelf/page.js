@@ -5,14 +5,16 @@ export function page({ React, ui, ports }) {
     const [books, setBooks] = React.useState(undefined)
     const [draft, setDraft] = React.useState('')
     const [saving, setSaving] = React.useState(false)
+    const epoch = React.useRef(0)
 
     React.useEffect(() => {
       let live = true
       let timer
       const load = async () => {
+        const seen = epoch.current
         const answer = await shelf.list({})
         if (!live) return
-        if (answer.outcome === 'succeeded') setBooks(answer.body.books)
+        if (answer.outcome === 'succeeded' && epoch.current === seen) setBooks(answer.body.books)
         timer = setTimeout(load, 1000)
       }
       void load()
@@ -25,10 +27,12 @@ export function page({ React, ui, ports }) {
     const submit = async () => {
       const title = draft.trim()
       if (title === '' || saving) return
+      epoch.current += 1
       setSaving(true)
       try {
         const answer = await shelf.add({ title })
         if (answer.outcome === 'succeeded') {
+          epoch.current += 1
           setBooks(answer.body.books)
           setDraft('')
         }

@@ -24,7 +24,7 @@ export interface ManagementType {
 
   recognise(address: string): Promise<TypeAnswer<Recognised>>
 
-  admits(existing: readonly Material[], candidate: Recognised): Admission
+  admits(existing: readonly Material[], candidate: Recognised): Admission | Promise<Admission>
 
   /** A look now: still there, still the same one, where its root is, what version it is at. */
   inspect(material: Material): Promise<TypeAnswer<Inspection>>

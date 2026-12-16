@@ -36,8 +36,8 @@ it('scopes implementations to tenants and drains the original generation', async
   const bound = engines.resolve('private', tenant.value)
   expect(bound).toBeDefined()
   if (!bound) throw new Error('not bound')
-  expect(engines.borrow('private', tenant.value, 'not-the-generation')).toBeUndefined()
-  const lease = engines.borrow('private', tenant.value, bound.generation)
+  expect(await engines.borrow('private', tenant.value, 'not-the-generation')).toBeUndefined()
+  const lease = await engines.borrow('private', tenant.value, bound.generation)
   expect(lease).toBeDefined()
   let done = false
   const leaving = plugin.dispose().then(() => {
