@@ -428,8 +428,10 @@ export const actionsContract: Contract = {
   name: POINT.actions,
   arity: 'list',
   revision: 2,
+  trial: 'Publish it, then open the palette or press its keys: your action is there and runs.',
   item: {
     kind: 'pure',
+    shape: PLACE_SHAPES.actions,
     fields: {
       id: 'string',
       title: 'string',

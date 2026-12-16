@@ -155,7 +155,12 @@ const observePortModule = defineUiModule({
   apply(shell) {
     return shell.putItem(
       { point: PORTS_POINT, key: 'observe' },
-      { make: () => observePort(), tells: OBSERVE_TELLS, unmake: endObservePort },
+      {
+        make: () => observePort(),
+        tells: OBSERVE_TELLS,
+        unmake: endObservePort,
+        example: '{"port": "observe", "method": "watch", "input": {"point": "notes.board"}}',
+      },
     ) as () => void
   },
 })

@@ -117,7 +117,11 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
       })
       const dropPort = shell.putItem(
         { point: PORTS_POINT, key: 'call' },
-        { make: lent.hand, tells: CALL_TELLS },
+        {
+          make: lent.hand,
+          tells: CALL_TELLS,
+          example: '{"port": "call", "method": "read", "input": {}}',
+        },
       )
       return () => {
         dropPort()

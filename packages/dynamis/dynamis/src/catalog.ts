@@ -174,7 +174,8 @@ function itemProblem(item: unknown): string | null {
   if (bad !== undefined) return `the kind of field ${bad} is unknown`
   const shape = item['shape']
   if (shape === undefined) return null
-  return isRecord(shape) && shape['kind'] === 'object' ? null : 'the item shape is not an object'
+  if (!isRecord(shape) || typeof shape['kind'] !== 'string') return 'the item shape says no kind'
+  return null
 }
 
 const isText = (value: unknown): boolean => typeof value === 'string'

@@ -89,7 +89,16 @@ export const tokensContract: Contract = {
   keyFrom: PARTS_POINT,
   key: 'the name of a part that opens tokens; shell.app is the whole app',
   gives: 'nothing: the item is data, a record of token names and values',
-  item: { kind: 'data', fields: { tokens: 'object' } },
+  item: {
+    kind: 'data',
+    fields: { tokens: 'object' },
+    shape: {
+      kind: 'record',
+      value: { kind: 'text' },
+      says: 'the tokens of this part by name, each value what it is set to',
+    },
+  },
+  trial: 'Publish it, then open the app: the part it names is drawn with your values.',
   resolve: 'most-specific',
   binding: 'run',
   onError:
@@ -113,7 +122,16 @@ export const styleContract: Contract = {
   key: 'the name of a part that opens style',
   gives:
     'nothing: the item is data, a record of states, each a record of CSS properties and values',
-  item: { kind: 'data', fields: { style: 'object' } },
+  item: {
+    kind: 'data',
+    fields: { style: 'object' },
+    shape: {
+      kind: 'record',
+      value: { kind: 'json' },
+      says: 'the rules of this part: base, and a block for each state it has',
+    },
+  },
+  trial: 'Publish it, then open where the part is drawn: your rules are the ones that apply.',
   resolve: 'most-specific',
   binding: 'run',
   onError:
@@ -144,7 +162,26 @@ export const renderContract: Contract = {
   key: 'the name of a part that opens render',
   gives:
     'the export of the file is called once, with an object that holds React, and gives back the drawing; the drawing is called with props, what the module gives its own drawing; part, the attribute that names the part, to spread on the outermost element, or the part cannot be found; and builtIn, a function that gives the drawing the part shipped with',
-  item: { kind: 'pure', fields: { render: 'function' } },
+  item: {
+    kind: 'pure',
+    fields: { render: 'function' },
+    shape: {
+      kind: 'object',
+      says: 'what is drawn in place of one part',
+      fields: {
+        render: {
+          shape: {
+            kind: 'function',
+            takes: [{ name: 'given', shape: { kind: 'json' } }],
+            gives: { kind: 'opaque', name: 'an element', says: 'what React draws' },
+          },
+          says: 'draws this part; what it throws falls back to the drawing the app shipped with',
+        },
+      },
+    },
+  },
+  trial:
+    'Publish it on a part, then open the page: yours is drawn where the app would draw its own.',
   resolve: 'most-specific',
   binding: 'run',
   onError: 'a drawing that throws falls back to the drawing the part shipped with',
@@ -166,7 +203,27 @@ export const layoutContract: Contract = {
   key: 'what is laid out: shell.pages, the order of the pages in the navigation; shell.sidebar, the edge of the window the sidebar is on',
   gives:
     'nothing: the item is data: under shell.pages a list of page ids, under shell.sidebar {"side":"end"} or {"side":"start"}',
-  item: { kind: 'data', fields: {} },
+  item: {
+    kind: 'data',
+    fields: {},
+    shape: {
+      kind: 'one-of',
+      says: 'how one place is laid out',
+      shapes: [
+        {
+          kind: 'array',
+          item: { kind: 'text' },
+          says: 'under shell.pages: the ids of the pages, first to last; any left out follow them',
+        },
+        {
+          kind: 'object',
+          says: 'under shell.sidebar: which side it takes',
+          fields: { side: { shape: { kind: 'literal', values: ['start', 'end'] } } },
+        },
+      ],
+    },
+  },
+  trial: 'Publish it for a place, then open the app: the items there follow the order you wrote.',
   resolve: 'most-specific',
   binding: 'run',
   onError:
@@ -189,7 +246,19 @@ export const phraseContract: Contract = {
   keyFrom: null,
   key: 'the mark of the phrase; to the shell it is only text',
   gives: 'nothing: the item is data, the label of a button and the words it sends',
-  item: { kind: 'data', fields: { label: 'string', words: 'string' } },
+  item: {
+    kind: 'data',
+    fields: { label: 'string', words: 'string' },
+    shape: {
+      kind: 'object',
+      says: 'one thing a person can say with a press instead of typing it',
+      fields: {
+        label: { shape: { kind: 'text' }, says: 'what the person sees on it' },
+        words: { shape: { kind: 'text' }, says: 'what is said when they press it' },
+      },
+    },
+  },
+  trial: 'Publish it, then open the place where you say things: it is offered there.',
   resolve: 'most-specific',
   binding: 'run',
   onError:
@@ -213,7 +282,21 @@ export const keymapContract: Contract = {
   keyFrom: null,
   key: 'the name of the action whose key the item gives, as on shell.actions',
   gives: 'nothing: the item is data, the keys of that action',
-  item: { kind: 'data', fields: { keys: 'string' } },
+  item: {
+    kind: 'data',
+    fields: { keys: 'string' },
+    shape: {
+      kind: 'object',
+      says: 'which keys run one action',
+      fields: {
+        keys: {
+          shape: { kind: 'text' },
+          says: 'the chord, as a person writes it; empty takes the keys away from it',
+        },
+      },
+    },
+  },
+  trial: 'Publish it, then press those keys: the action it names runs, and the palette shows them.',
   resolve: 'most-specific',
   binding: 'run',
   onError:
@@ -772,6 +855,7 @@ export type ClientGuestForm = Readonly<{
   form: (given: unknown, context: GuestFormContext) => object
   gives: string
   example: string
+  trial: string
 }>
 
 const isEntries = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -789,11 +873,13 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
     form: recordUnder('tokens', 'the data is not a record of names and values'),
     gives: 'data: a record of token names and their values',
     example: tokensContract.example ?? '',
+    trial: 'Publish it, then open the app: the part it names is drawn with your values.',
   },
   [STYLE_POINT]: {
     form: recordUnder('style', 'the data is not a record of states and declarations'),
     gives: 'data: a record of states (base, hover, …) and their declarations',
     example: styleContract.example ?? '',
+    trial: 'Publish it, then open where the part is drawn: your rules are the ones that apply.',
   },
   [LAYOUT_POINT]: {
     form: given => {
@@ -807,6 +893,7 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
     gives:
       'data: under shell.pages the ids of the pages, the first ones first; under shell.sidebar {"side":"end"}',
     example: layoutContract.example ?? '',
+    trial: 'Publish it for a place, then open the app: the items there follow the order you wrote.',
   },
   [KEYMAP_POINT]: {
     form: given => {
@@ -816,6 +903,7 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
     },
     gives: 'data: the keys of the action the key names',
     example: keymapContract.example ?? '',
+    trial: 'Publish it, then press those keys: the action it names runs.',
   },
   [PHRASE_POINT]: {
     form: given => {
@@ -824,6 +912,7 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
     },
     gives: 'data: the label of a button and the words it sends, with an order if you like',
     example: phraseContract.example ?? '',
+    trial: 'Publish it, then open the place where you say things: it is offered there.',
   },
 }
 

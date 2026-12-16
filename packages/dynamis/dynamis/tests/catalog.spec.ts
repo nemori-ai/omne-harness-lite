@@ -799,13 +799,31 @@ describe('一项的形状、键的形状、怎样试一次', () => {
     expect((standing as { contract: Record<string, unknown> }).contract['keyShape']).toBeUndefined()
   })
 
-  it('形状不是对象：出局', () => {
+  it('形状说不出是哪一种：出局', () => {
     const declaration = declare(
-      contract(POINT, { item: { kind: 'data', fields: {}, shape: { kind: 'text' } } }),
+      contract(POINT, { item: { kind: 'data', fields: {}, shape: { says: 'no kind' } as never } }),
     )
     expect(report(registryOf(['host', [declaration]]), inst('host'))[0]).toMatchObject({
       state: 'breach',
-      detail: 'the item shape is not an object',
+      detail: 'the item shape says no kind',
     })
+  })
+
+  it('一项不是对象也成：收一串名字到值的，或者两种写法里的一种', () => {
+    // A tokens point takes a record of names and values; a layout point takes a list or an object.
+    for (const shape of [
+      { kind: 'record', value: { kind: 'text' } },
+      {
+        kind: 'one-of',
+        shapes: [
+          { kind: 'array', item: { kind: 'text' } },
+          { kind: 'object', fields: {} },
+        ],
+      },
+    ]) {
+      const declaration = declare(contract(POINT, { item: { kind: 'data', fields: {}, shape } }))
+      const standing = standingOf(registryOf(['host', [declaration]]), POINT, deployment)
+      expect(standing, JSON.stringify(shape)).toMatchObject({ kind: 'declared' })
+    }
   })
 })

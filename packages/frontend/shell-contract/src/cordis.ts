@@ -122,6 +122,7 @@ const offered = (name: string): Contract => ({
   key: 'none',
   gives: 'what the view module that declares it provides to other view modules',
   item: { kind: 'pure', fields: {} },
+  trial: `A view module of the app offers it; one that needs ${name} is handed it, or is drawn as lacking it.`,
   scopes: GRANTS_ITSELF,
   resolve: 'conflict',
   binding: 'run',
