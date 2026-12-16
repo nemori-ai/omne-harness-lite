@@ -65,6 +65,17 @@ export const canvasKindsContract: Contract = Object.freeze({
           shape: Object.freeze({ kind: 'text' }),
           says: 'how one of this kind is written, with one to copy',
         }),
+        admit: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: Object.freeze([
+              Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) }),
+            ]),
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          optional: true,
+          says: 'asked before a reference of this kind is put on; it answers once the owner holds it',
+        }),
       }),
     } as const),
   }),

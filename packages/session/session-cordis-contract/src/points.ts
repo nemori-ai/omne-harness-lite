@@ -82,7 +82,38 @@ const inputSourcesContract: Contract = Object.freeze({
           says: 'what a person sees it called',
         }),
         accepts: Object.freeze({
-          shape: Object.freeze({ kind: 'json' }),
+          shape: Object.freeze({
+            kind: 'one-of',
+            says: 'who may send as this source',
+            shapes: Object.freeze([
+              Object.freeze({
+                kind: 'object',
+                says: 'a member of the tenant sends it',
+                fields: Object.freeze({
+                  subject: Object.freeze({
+                    shape: Object.freeze({ kind: 'literal', values: Object.freeze(['member']) }),
+                  }),
+                }),
+              }),
+              Object.freeze({
+                kind: 'object',
+                says: 'the system sends it, naming which component does',
+                fields: Object.freeze({
+                  subject: Object.freeze({
+                    shape: Object.freeze({ kind: 'literal', values: Object.freeze(['system']) }),
+                  }),
+                  component: Object.freeze({
+                    shape: Object.freeze({ kind: 'text' }),
+                    says: 'which component of the system sends as this source',
+                  }),
+                  screened: Object.freeze({
+                    shape: Object.freeze({ kind: 'boolean' }),
+                    optional: true,
+                  }),
+                }),
+              }),
+            ]),
+          }),
           says: 'who may send as this source',
         }),
         wake: Object.freeze({
