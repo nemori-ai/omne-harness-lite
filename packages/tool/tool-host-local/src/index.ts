@@ -88,6 +88,7 @@ export {
 export {
   createLocalInvocationSource,
   createLocalOperationIdentities,
+  invocationSourceIdentities,
   type LocalInvocationSource,
   type LocalInvocationSourceInput,
   type PrincipalCodec,

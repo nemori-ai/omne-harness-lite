@@ -134,6 +134,7 @@ describe('the gates of the release tools', () => {
   it('puts every command under exactly one gate, or under each its arguments choose among, or leaves it ungated only where the release names it', async () => {
     expect(RELEASE_UNGATED).toEqual({
       Ask: ['ask', 'form'],
+      Browser: ['handoff'],
       DRB: [
         'show',
         'do',

@@ -67,6 +67,12 @@ export {
 } from './web.ts'
 export { attachWebAccess, webAccessOf } from './web-port.ts'
 export { attachReleaseTarget, releaseTargetOf } from './release-target-port.ts'
+export {
+  attachBrowserHandoff,
+  browserHandoffOf,
+  type BrowserHandoffPort,
+  type CardWaits,
+} from './browser-handoff.ts'
 export type { FetchedPage, SearchHit, WebAccess, WebFailure } from './web-port.ts'
 export type {
   BoundTodoItems,

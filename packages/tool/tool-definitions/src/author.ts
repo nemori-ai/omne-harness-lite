@@ -22,10 +22,12 @@ import {
   commandGuide,
   defineCommandTool,
   defineToolOperation,
+  type CheckpointedToolExecutor,
   type ToolExecutionContext,
   type ToolImplementation,
   type ToolMessageContentBlock,
   type ToolOperation,
+  type ToolWaitContract,
 } from '@omne-harness/tool-contract/provider'
 import {
   adoption,
@@ -35,7 +37,13 @@ import {
   type Arguments,
   type Command,
 } from './protocol.ts'
-import { commandOperation, commandReturns, programAccess, type Answer } from './program-side.ts'
+import {
+  checkpointedCommandOperation,
+  commandOperation,
+  commandReturns,
+  programAccess,
+  type Answer,
+} from './program-side.ts'
 
 export const ENCODING: CommandCallEncoding = 'wrapped'
 
@@ -74,6 +82,14 @@ export type AuthorOptions<E> = Readonly<{
   /** What a person reads before a command runs, by command name. */
   describe?: Readonly<Record<string, ToolReleaseDescriber<Arguments>>>
   target?: Readonly<Record<string, ToolReleaseTargeter<Arguments>>>
+  /** The commands that pause on a person, by name, and what a call of them needs where it is made. */
+  checkpointed?: Readonly<Record<string, CheckpointedCommand<E>>>
+}>
+
+export type CheckpointedCommand<E> = Readonly<{
+  executor: CheckpointedToolExecutor<Arguments, string, E>
+  waits: readonly ToolWaitContract<unknown, 'ask' | 'resource'>[]
+  conditions: readonly string[]
 }>
 
 type ResultCodec = ReturnType<typeof createToolMessageResultCodec>
@@ -116,6 +132,7 @@ type TableEntry<E> = {
   program?: ToolProgramAccess
   modalities?: readonly Modality[]
   readOnly?: boolean
+  conditions?: readonly string[]
 }
 
 const menuEntry = (
@@ -136,6 +153,7 @@ function tableEntry<E>(
   gates: CommandGates | undefined,
   modalities: readonly Modality[] | undefined,
   lands: boolean,
+  conditions: readonly string[] | undefined,
 ): TableEntry<E> {
   return {
     summary: command.summary,
@@ -145,6 +163,7 @@ function tableEntry<E>(
     ...(gates === undefined ? {} : { release: releaseOf(gates, command.name, lands) }),
     ...(modalities === undefined || modalities.length === 0 ? {} : { modalities }),
     ...(command.readOnly === true ? { readOnly: true } : {}),
+    ...(conditions === undefined ? {} : { conditions }),
   }
 }
 
@@ -179,37 +198,58 @@ export function createAuthor<E>(
       ),
     ),
   }
+  const plain = (command: Command) =>
+    commandOperation<Arguments, E>({
+      entry: `${name}.${command.name}`,
+      parameters: contract(command),
+      arguments: parameterCodec(command),
+      text: adoption,
+      side: command.program,
+      maximum,
+      ...(options.describe?.[command.name] === undefined
+        ? {}
+        : { describeRelease: options.describe[command.name] }),
+      ...(options.target?.[command.name] === undefined
+        ? {}
+        : { releaseTarget: options.target[command.name] }),
+      async run(args, environment, execution) {
+        if (command.name === 'help')
+          return {
+            text: (await options.help?.(args, environment, execution)) ?? help(menu, args),
+          }
+        const given = await execute(command.name, args, environment, execution)
+        return typeof given === 'string' ? { text: given } : given
+      },
+    })
+  const paused = (command: Command, pausing: CheckpointedCommand<E>) =>
+    checkpointedCommandOperation<Arguments, E>({
+      parameters: contract(command),
+      arguments: parameterCodec(command),
+      text: adoption,
+      maximum,
+      executor: pausing.executor,
+      waits: pausing.waits,
+    })
   const table: Record<string, TableEntry<E>> = {}
   for (const command of commands) {
     const special = structured[command.name]
+    const pausing = options.checkpointed?.[command.name]
     const operation =
       special !== undefined
         ? structuredOperation(command, special, codec)
-        : commandOperation<Arguments, E>({
-            entry: `${name}.${command.name}`,
-            parameters: contract(command),
-            arguments: parameterCodec(command),
-            text: adoption,
-            side: command.program,
-            maximum,
-            ...(options.describe?.[command.name] === undefined
-              ? {}
-              : { describeRelease: options.describe[command.name] }),
-            ...(options.target?.[command.name] === undefined
-              ? {}
-              : { releaseTarget: options.target[command.name] }),
-            async run(args, environment, execution) {
-              if (command.name === 'help')
-                return {
-                  text: (await options.help?.(args, environment, execution)) ?? help(menu, args),
-                }
-              const given = await execute(command.name, args, environment, execution)
-              return typeof given === 'string' ? { text: given } : given
-            },
-          })
+        : pausing !== undefined
+          ? paused(command, pausing)
+          : plain(command)
     if ('failure' in operation) throw new TypeError(JSON.stringify(operation.failure))
     const lands = options.target?.[command.name] !== undefined
-    table[command.name] = tableEntry(command, operation.ok, gates, special?.modalities, lands)
+    table[command.name] = tableEntry(
+      command,
+      operation.ok,
+      gates,
+      special?.modalities,
+      lands,
+      pausing?.conditions,
+    )
   }
   const result = defineCommandTool({
     implementation: {

@@ -15,12 +15,14 @@ import {
   defineToolOperation,
   describedAdoption,
   isProgramCall,
+  type CheckpointedToolExecutor,
   type ParameterCodec,
   type ToolExecutionContext,
   type ToolMessageContentBlock,
   type ToolOperation,
   type ToolOperationParameters,
   type ToolProgramOutput,
+  type ToolWaitContract,
 } from '@omne-harness/tool-contract/provider'
 import { adoption as vocabulary, tree } from './protocol.ts'
 import { textBody, textReturns } from './returns.ts'
@@ -254,6 +256,26 @@ export function commandOperation<A, E>(
       ...common,
       executor: { execute: async (...call) => (await bound(...call)).text },
       ...textParts(spec.text, maximum),
+    },
+  })
+}
+
+export function checkpointedCommandOperation<A, E>(
+  spec: Pick<CommandOperationSpec<A, E>, 'parameters' | 'arguments' | 'text' | 'maximum'> &
+    Readonly<{
+      executor: CheckpointedToolExecutor<A, string, E>
+      waits: readonly ToolWaitContract<unknown, 'ask' | 'resource'>[]
+    }>,
+): Outcome<ToolOperation<E, ToolMessageContentBlock, Declared>, Rejected> {
+  return defineToolOperation<A, string, E, ToolMessageContentBlock, Declared>({
+    parameters: { kind: 'declared', value: spec.parameters },
+    returns: textReturns(spec.text),
+    author: {
+      kind: 'ordinary',
+      parameters: spec.arguments,
+      waits: spec.waits,
+      executor: spec.executor,
+      ...textParts(spec.text, spec.maximum),
     },
   })
 }

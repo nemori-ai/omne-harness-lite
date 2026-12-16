@@ -1,5 +1,6 @@
 import { request } from 'node:http'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { humanInterventionProtocol } from '@omne-harness/human-intervention-protocol'
 import { describe, expect, it } from 'vitest'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import {
@@ -151,8 +152,8 @@ describe('human-intervention-access row', () => {
           try {
             await until(() => availability.frames.length >= 1, 'the snapshot', 10_000)
             expect(availability.frames[0]?.protocols).toContainEqual({
-              name: 'human-intervention',
-              major: 2,
+              name: humanInterventionProtocol.name,
+              major: humanInterventionProtocol.major,
             })
           } finally {
             availability.close()

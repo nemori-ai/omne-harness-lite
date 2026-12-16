@@ -248,7 +248,7 @@ describe('the commands over a scripted facility', () => {
 })
 
 describe('the declaration', () => {
-  it('the model reads at most 2400 bytes of it in every request', () => {
+  it('the model reads at most 2900 bytes of it in every request', () => {
     const definition = deriveDefinition(
       {
         asset: {
@@ -264,7 +264,7 @@ describe('the declaration', () => {
       bytes(declared.name) +
         bytes(declared.description) +
         bytes(writeJsonText(declared.argumentsSchema)),
-    ).toBeLessThanOrEqual(2400)
+    ).toBeLessThanOrEqual(2900)
   })
 
   it('needs the browser facility and puts its commands behind three gates', () => {
@@ -297,6 +297,7 @@ describe('the declaration', () => {
       shot: { gate: 'view' },
       tabs: { gate: 'view' },
       help: { gate: 'view' },
+      handoff: { gate: null },
     })
     expect(commandAddedModalities(definition, 'shot')).toEqual(['image'])
     expect(value(browserToolModule.createAuthor(construction())).facts).toEqual(author.facts)

@@ -161,8 +161,10 @@ export type {
 } from './checkpointed-author.ts'
 export {
   authorDecision,
+  callContextOf,
   CHECKPOINT_STATE_MAX_BYTES,
   CLOSED_RESULT_MAX_BYTES,
+  segmentContextOf,
 } from './checkpointed-author.ts'
 export type {
   ResultPolicy,

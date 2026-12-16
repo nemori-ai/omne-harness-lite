@@ -464,6 +464,7 @@
 - `attachProgramTools` · `program.d.ts`
 - `attachToolsCapability` · `tools-capability.d.ts`
 - `authorDecision` · `checkpointed-author.d.ts`
+- `callContextOf` · `checkpointed-author.d.ts`
 - `checkScriptArguments` · `script-tool.d.ts`
 - `commandAddedModalities` · `catalog.d.ts`
 - `commandArguments` · `command-call.d.ts`
@@ -548,6 +549,7 @@
 - `scriptToolImpact` · `script-tool-effect.d.ts`
 - `scriptToolLayout` · `script-tool.d.ts`
 - `scriptToolPlace` · `script-tool-effect.d.ts`
+- `segmentContextOf` · `checkpointed-author.d.ts`
 - `sha256Hex` · `body-store.d.ts`
 - `shapeOf` · `dynamics.d.ts`
 - `signBodyPermit` · `body-store.d.ts`
@@ -1582,12 +1584,14 @@ export declare function evaluateToolAvailability(facts: AvailabilityFacts): Tool
 ```ts
 import { type JsonValue } from '@omne-harness/json-text';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { ToolAskRequest, ToolDecision, ToolPrimitiveFailure, ToolProcessEmitter } from './author-context.ts';
+import type { ToolAskRequest, ToolDecision, ToolExecutionContext, ToolPrimitiveFailure, ToolProcessEmitter } from './author-context.ts';
 import type { ToolSchemaIdentity } from './definitions.ts';
 import type { Adoption } from './identity.ts';
 export interface ToolSegmentContext extends ToolProcessEmitter {
     readonly signal: AbortSignal;
 }
+export declare function segmentContextOf(call: ToolExecutionContext): ToolSegmentContext;
+export declare function callContextOf(context: ToolExecutionContext | ToolSegmentContext): ToolExecutionContext | ToolSegmentContext;
 export type AuthorWait = ToolAskRequest<unknown>;
 export declare const CLOSED_RESULT_MAX_BYTES = 1024;
 export type AuthorSegment<S, R> = Readonly<{
@@ -3702,7 +3706,7 @@ export type { ToolMessageContentBlock } from './results.ts';
 export type { ToolDirectory, ToolHandle } from './operations.ts';
 export type { IndependentToolScopeInput, ToolAskRequest, ToolAuthorLimits, ToolEmitReceipt, ToolExecutionContext, ToolExecutionScope, ToolMediaFragment, ToolMediaOriginal, ToolMediaProduct, ToolMediaReader, ToolMediaReadRefusal, ToolMediaSink, ToolPrimitiveFailure, ToolProcessEmitter, ToolProcessReceiver, ToolProcessUpdate, ToolResourceReply, ToolResourceWaitRequest, ToolResponseCandidate, ToolWaitContract, ToolWaitProtocolDefinition, ToolWaitResponseValidator, ToolWaitValidation, ToolWaiter, } from './author-context.ts';
 export type { AuthorSegment, AuthorWait, CheckpointedToolExecutor, ToolCheckpointDeclaration, ToolSegmentContext, } from './checkpointed-author.ts';
-export { authorDecision, CHECKPOINT_STATE_MAX_BYTES, CLOSED_RESULT_MAX_BYTES, } from './checkpointed-author.ts';
+export { authorDecision, callContextOf, CHECKPOINT_STATE_MAX_BYTES, CLOSED_RESULT_MAX_BYTES, segmentContextOf, } from './checkpointed-author.ts';
 export type { ResultPolicy, TextRenderer, ToolCommands, ToolExecutor, ToolRecovery, WriteContext, } from './execution.ts';
 export type { PreparedEnvironment, ToolBindings, ToolClock, ToolDecisionBridge, ToolDriver, ToolEnvironment, ToolExecutionFact, ToolExecutorBinding, ToolInstanceHost, ToolInstanceIdentities, ToolMediaStore, ToolInvocationSourceIssuer, ToolInvocationSourceOutcome, ToolLiveExecution, ToolOperationIdentities, ToolProvider, ToolStartLookup, } from './ports.ts';
 export type { AvailabilityFacts, OutputCodec, ParameterCodec, TextResultFactory, ToolAuthor, ToolAuthorExecutor, ToolAuthority, ToolBindingDrain, ToolBindingEntry, ToolBindingKey, ToolBindingKeyFailure, ToolBindingRegistry, ToolBindingScope, ToolContribution, ToolContributionFailure, ToolImplementation, ToolImplementationDeclaration, ToolImplementationModule, ToolLoadedRegistration, ToolLoader, ToolOperation, ToolOperationParameters, ToolOperationSpec, ToolPresentation, ToolProgramContract, ToolProgramOutput, ToolReturnValidator, ToolShape, ToolShapeParameters, } from './authoring.ts';

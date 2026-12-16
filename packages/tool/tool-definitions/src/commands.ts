@@ -571,4 +571,18 @@ export const browserCommands: readonly Command[] = withHelp([
     summary: 'List the tabs of this session, after closing one when close names it.',
     fields: [{ name: 'close', kind: 'string', description: 'A tab to close first.' }],
   },
+  {
+    name: 'handoff',
+    summary:
+      'Give a tab to the person when you cannot go on, such as at a check for humans, and wait until they answer. Returns their answer and the page as it is then.',
+    fields: [
+      { name: 'tab', kind: 'string', required: true, description: 'The tab to give.' },
+      {
+        name: 'reason',
+        kind: 'string',
+        required: true,
+        description: 'What the person should do on the page, in one sentence.',
+      },
+    ],
+  },
 ])

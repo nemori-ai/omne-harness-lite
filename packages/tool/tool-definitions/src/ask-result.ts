@@ -53,7 +53,10 @@ export const askClosedResult =
 export const formClosedResult =
   'The form was not filled in: it was closed before the person answered.'
 
-function answersOf(decision: ToolDecision<unknown>, count: number): readonly Answer[] | undefined {
+export function answersOf(
+  decision: ToolDecision<unknown>,
+  count: number,
+): readonly Answer[] | undefined {
   const answers =
     decision.kind === 'answer' && isRecord(decision.value) ? decision.value['answers'] : undefined
   return Array.isArray(answers) && answers.length === count && answers.every(isRecord)
