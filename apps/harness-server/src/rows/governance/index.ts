@@ -201,10 +201,11 @@ class GovernanceUnits extends Service {
     this.host = host
   }
 
-  /** Opens the tenant's governance here when it is not open yet; provider only where the tenant unit was claimed. */
-  async provider(tenantRef: string): Promise<boolean> {
+  /** Opens the tenant's governance here when it is not open yet: provider where the tenant unit was claimed, unknown when it cannot be opened now. */
+  async provider(tenantRef: string): Promise<'provider' | 'reader' | 'unknown'> {
     const runtime = await this.host.runtime(tenantRef).catch(() => undefined)
-    return runtime?.mode === 'provider'
+    if (runtime === undefined) return 'unknown'
+    return runtime.mode === 'provider' ? 'provider' : 'reader'
   }
 
   claimed(tenantRef: string): void {

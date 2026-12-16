@@ -6,6 +6,7 @@ import {
   type TenantJob,
   type TenantJobBeat,
   type TenantJobPorts,
+  textOf,
 } from '../../../src/rows/work-unit/tenant-jobs.ts'
 
 const tenantText = (digit: string) =>
@@ -17,6 +18,7 @@ const tenantOf = (value: string): TenantId => {
 }
 const A = tenantOf(tenantText('1'))
 const B = tenantOf(tenantText('2'))
+const C = tenantOf(tenantText('3'))
 
 /** A job that records the tenants it starts for. */
 const recordStart = (starts: TenantId[]) => (tenant: TenantId) => {
@@ -31,13 +33,13 @@ const job = (
 
 function ports(given: {
   jobs?: readonly TenantJob[]
-  tenants?: readonly TenantId[]
+  tenants?: readonly TenantId[] | undefined
   holds?: (tenant: TenantId) => 'held' | 'elsewhere' | 'unavailable'
 }) {
   const running = new Map<string, { tenant: TenantId; stop: () => void | Promise<void> }>()
   const lines: string[] = []
   const warned: string[] = []
-  let current = given.tenants ?? [A, B]
+  let current = 'tenants' in given ? given.tenants : [A, B]
   const beat = (): Promise<TenantJobBeat> => {
     const source: TenantJobPorts = {
       jobs: () => given.jobs ?? [job('media-sweep')],
@@ -54,7 +56,7 @@ function ports(given: {
     running,
     lines,
     warned,
-    tenants(next: readonly TenantId[]) {
+    tenants(next: readonly TenantId[] | undefined) {
       current = next
     },
   }
@@ -177,5 +179,49 @@ describe('the beat of the tenant jobs', () => {
     const written = await held.beat()
     expect(starts).toEqual([])
     expect(written).toMatchObject({ started: 0, held: 0 })
+  })
+
+  it('keeps every job as it is in a beat whose directory cannot be read, and the jobs of a tenant whose hold cannot be told', async () => {
+    const HOLDS = ['held', 'elsewhere', 'unavailable'] as const
+    const TENANTS = [A, B, C]
+    const JOBS = ['media-sweep', 'notification']
+    let seed = 0x2333
+    const next = (n: number): number => {
+      seed = (Math.imul(seed, 1_103_515_245) + 12_345) >>> 0
+      return (seed >>> 16) % n
+    }
+    const seen = new Set<string>()
+    for (let draw = 0; draw < 200; draw += 1) {
+      const beats = Array.from({ length: 6 }, () => ({
+        listed: next(5) === 0 ? undefined : TENANTS.filter(() => next(4) !== 0),
+        holds: TENANTS.map(() => HOLDS[next(3)]!),
+      }))
+      seen.add(JSON.stringify(beats.map(b => [b.listed?.map(textOf), b.holds])))
+      const now = { beat: 0 }
+      const held = ports({
+        jobs: JOBS.map(key => job(key)),
+        tenants: beats[0]!.listed,
+        holds: tenant => beats[now.beat]!.holds[TENANTS.indexOf(tenant)]!,
+      })
+      const expected = new Set<string>()
+      for (const [at, beat] of beats.entries()) {
+        now.beat = at
+        held.tenants(beat.listed)
+        await held.beat()
+        if (beat.listed !== undefined)
+          for (const [index, tenant] of TENANTS.entries())
+            for (const key of JOBS) {
+              const mark = `${key}\u0000${textOf(tenant)}`
+              const hold = beat.holds[index]
+              if (!beat.listed.includes(tenant) || hold === 'elsewhere') expected.delete(mark)
+              else if (hold === 'held') expected.add(mark)
+            }
+        expect([...held.running.keys()].sort(), `draw ${String(draw)} beat ${String(at)}`).toEqual(
+          [...expected].sort(),
+        )
+      }
+    }
+    console.log(`the beat: 200 draws, ${String(seen.size)} distinct`)
+    expect(seen.size).toBeGreaterThan(190)
   })
 })

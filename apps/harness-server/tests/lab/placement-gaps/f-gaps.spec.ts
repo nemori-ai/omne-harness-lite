@@ -660,7 +660,7 @@ describe('group f placement gaps', () => {
     },
   )
 
-  it.fails(
+  it(
     'K7-1 keeps running tenant jobs untouched when the storage directory is momentarily unreachable during a beat',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
