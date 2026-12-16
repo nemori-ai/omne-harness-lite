@@ -19,7 +19,7 @@ const DOCK_ROOM = READING_MIN + SIDE_MIN + 2 * 40 + 32
 
 const dockFits = (width: number, factor: number): boolean => width >= DOCK_ROOM * factor
 
-/** Folded until asked for; docked where the page is wide enough (`DOCK_ROOM`), else the figure's light ink bubble. */
+/** A matching agent tab opens on a wide page until the person chooses; docked where the page is wide enough (`DOCK_ROOM`), else the figure's light ink bubble. */
 export type SideFrame = Readonly<{
   wide: boolean
   shown: boolean
@@ -35,18 +35,34 @@ export type SideFrame = Readonly<{
   reveal: (id: string, keyboard: boolean) => void
   close: (returnFocus: boolean) => void
   restore: (was: Readonly<{ shown: boolean; chosen: string | undefined }>) => void
-  hold: (present: boolean) => void
+  hold: (present: boolean, matched?: boolean) => void
 }>
 
 export const SideFrameContext = createContext<SideFrame | null>(null)
 
-export function useSideFrame(page: HTMLElement | null): SideFrame {
+export function useSideFrame(page: HTMLElement | null, subject: string): SideFrame {
   const [wide, setWide] = useState(false)
-  const [folded, setFolded] = useState(true)
+  const [previous, setPrevious] = useState(subject)
+  const [folded, setFolded] = useState<boolean | undefined>(undefined)
+  const [tabs, setTabs] = useState({ subject, present: false, matched: false })
   const [open, setOpen] = useState(false)
   const [openedByKeyboard, setOpenedByKeyboard] = useState(false)
-  const [present, setPresent] = useState(false)
+  const present = tabs.subject === subject && tabs.present
   const [chosen, setChosen] = useState<string | undefined>(undefined)
+  if (previous !== subject) {
+    setPrevious(subject)
+    setOpenedByKeyboard(false)
+    setChosen(undefined)
+    setFolded(undefined)
+    setOpen(false)
+  }
+  const hold = useCallback(
+    (hasEntries: boolean, matched = false) => {
+      setTabs({ subject, present: hasEntries, matched })
+    },
+    [subject],
+  )
+  const docked = folded === undefined ? present && tabs.matched : !folded
   const factor = useSizeFactor()
   const control = useRef<HTMLButtonElement>(null)
   const header = useRef<HTMLElement>(null)
@@ -65,13 +81,14 @@ export function useSideFrame(page: HTMLElement | null): SideFrame {
   }, [page, factor])
   const toggle = useCallback(
     (fromKeyboard: boolean) => {
-      if (wide) setFolded(was => !was)
+      if (wide) setFolded(docked)
       else {
+        setFolded(true)
         setOpen(was => !was)
         setOpenedByKeyboard(fromKeyboard)
       }
     },
-    [wide],
+    [wide, docked],
   )
   const reveal = useCallback(
     (id: string, fromKeyboard: boolean) => {
@@ -85,6 +102,7 @@ export function useSideFrame(page: HTMLElement | null): SideFrame {
     [wide],
   )
   const close = useCallback((returnFocus: boolean) => {
+    setFolded(true)
     setOpen(false)
     if (returnFocus) control.current?.focus()
   }, [])
@@ -97,7 +115,7 @@ export function useSideFrame(page: HTMLElement | null): SideFrame {
   return useMemo(
     () => ({
       wide,
-      shown: wide ? !folded : open,
+      shown: wide ? docked : open,
       openedByKeyboard,
       present,
       sideId,
@@ -109,9 +127,22 @@ export function useSideFrame(page: HTMLElement | null): SideFrame {
       reveal,
       close,
       restore,
-      hold: setPresent,
+      hold,
     }),
-    [wide, folded, open, openedByKeyboard, present, sideId, chosen, toggle, reveal, close, restore],
+    [
+      wide,
+      docked,
+      open,
+      openedByKeyboard,
+      present,
+      sideId,
+      chosen,
+      toggle,
+      reveal,
+      close,
+      restore,
+      hold,
+    ],
   )
 }
 

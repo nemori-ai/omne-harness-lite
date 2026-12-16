@@ -325,13 +325,18 @@ function stepsOf(
   )
   const files = code?.files?.(name, version)
   const asked: Asked = { shell, points, scope, code, files, ports, skin: kind === 'skin' }
-  const places = members.map(member => `${member.point}\n${member.key}`)
+  const places = new Set<string>()
   const ready: Ready[] = []
   const faults: Labelled[] = []
   for (const [index, member] of members.entries()) {
     if (!carried(shell, member)) continue
     const label = `member ${index + 1} (${member.point} ${member.key})`
-    const twice = places.indexOf(places[index] ?? '') !== index
+    const { point, key, id } = member
+    const arity = points.get(point)?.arity
+    const list = arity === 'keyed-list' || arity === 'list'
+    const place = JSON.stringify(list ? [point, key, id] : [point, key])
+    const twice = places.has(place)
+    places.add(place)
     const step = twice
       ? refused('another member of this plugin is at the same place')
       : stepOf(asked, member)

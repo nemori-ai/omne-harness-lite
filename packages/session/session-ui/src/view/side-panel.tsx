@@ -43,7 +43,22 @@ function Titled({ entry }: { readonly entry: SideEntry }) {
   )
 }
 
-export function SidePanel({ entries }: { readonly entries: readonly SideEntry[] }) {
+function selection(entries: readonly SideEntry[], chosen?: string, preferred?: string) {
+  return (
+    entries.find(entry => entry.id === chosen) ??
+    entries.find(entry => entry.id === preferred) ??
+    entries.find(entry => (entry.count ?? 0) > 0) ??
+    entries[0]
+  )
+}
+
+export function SidePanel({
+  entries,
+  preferred,
+}: {
+  readonly entries: readonly SideEntry[]
+  readonly preferred?: string | undefined
+}) {
   const frame = useContext(SideFrameContext)
   const [own, setOwn] = useState<string | undefined>(undefined)
   const chosen = frame === null ? own : frame.chosen
@@ -52,13 +67,10 @@ export function SidePanel({ entries }: { readonly entries: readonly SideEntry[] 
   const hold = frame?.hold
   useLayoutEffect(() => {
     if (hold === undefined) return undefined
-    hold(present)
+    hold(present, preferred !== undefined)
     return () => hold(false)
-  }, [hold, present])
-  const active =
-    entries.find(entry => entry.id === chosen) ??
-    entries.find(entry => (entry.count ?? 0) > 0) ??
-    entries[0]
+  }, [hold, present, preferred])
+  const active = selection(entries, chosen, preferred)
   const shown = frame === null || frame.shown
   const activeId = active?.id
   useEffect(() => {
@@ -79,7 +91,7 @@ export function SidePanel({ entries }: { readonly entries: readonly SideEntry[] 
           <Segmented
             label="侧边区的页签"
             value={active.id}
-            onValueChange={choose}
+            onValueChange={id => (frame === null ? setOwn(id) : frame.reveal(id, false))}
             options={entries.map(entry => ({ value: entry.id, label: <Titled entry={entry} /> }))}
           />
         ) : (
