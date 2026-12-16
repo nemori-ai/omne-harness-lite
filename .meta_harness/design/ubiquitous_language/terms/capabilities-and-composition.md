@@ -339,7 +339,7 @@
 > selects it, each agent execution that starts afterwards pins the version current at its start.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 11）；负责人 2026-11-26、2026-11-28、2026-12-02
+- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 12）；负责人 2026-11-26、2026-11-28、2026-12-02
 - **⚠️ 别混 ①**：**它不是 [Agent 定义](#ul-agent-definition--agent-定义--agent-definition)**——
   Agent 定义说这个 agent 是谁、能用什么；环定义说一次执行怎样往前推。同一个 Agent 定义可以跑在不同的环上，
   同一个环可以被几份 Agent 定义用；Agent 定义写缺省的环与许用的范围
