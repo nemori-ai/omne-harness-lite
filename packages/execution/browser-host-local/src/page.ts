@@ -41,7 +41,10 @@ const text = (value: AxValue | undefined): string =>
       : String(value.value)
 
 /** The tree of the main frame, one node per element the browser exposes, parents by element. */
-export function treeOf(nodes: readonly AxNode[]): TreeNode[] {
+export function treeOf(
+  nodes: readonly AxNode[],
+  passwords: ReadonlySet<NodeId> = new Set(),
+): TreeNode[] {
   const byId = new Map(nodes.map(node => [node.nodeId, node]))
   const element = (id: string | undefined): NodeId | null => {
     for (
@@ -71,11 +74,36 @@ export function treeOf(nodes: readonly AxNode[]): TreeNode[] {
         name: text(node.name),
         states,
         value,
-        secret: value !== null && MASKED.test(value),
+        secret: passwords.has(node.backendDOMNodeId) || (value !== null && MASKED.test(value)),
         parent: element(node.parentId),
       },
     ]
   })
+}
+
+// An empty password input shows no dots in the tree, so the inputs are found by their type, one call each.
+async function passwordInputs(raw: CDPSession): Promise<ReadonlySet<NodeId>> {
+  try {
+    const { result } = await raw.send('Runtime.evaluate', {
+      expression: "[...document.querySelectorAll('input[type=password]')]",
+    })
+    if (result.objectId === undefined) return new Set()
+    const { result: items } = await raw.send('Runtime.getProperties', {
+      objectId: result.objectId,
+      ownProperties: true,
+    })
+    const ids = await Promise.all(
+      items.flatMap(item =>
+        /^\d+$/u.test(item.name) && item.value?.objectId !== undefined
+          ? [raw.send('DOM.describeNode', { objectId: item.value.objectId })]
+          : [],
+      ),
+    )
+    await raw.send('Runtime.releaseObject', { objectId: result.objectId }).catch(() => undefined)
+    return new Set(ids.map(({ node }) => node.backendNodeId))
+  } catch {
+    return new Set()
+  }
 }
 
 async function onElement<T>(raw: CDPSession, node: NodeId, body: string): Promise<T | undefined> {
@@ -245,8 +273,11 @@ export class PuppeteerPage implements DriverPage {
   }
 
   async tree(): Promise<readonly TreeNode[]> {
-    const { nodes } = await this.#raw.send('Accessibility.getFullAXTree')
-    return treeOf(nodes as unknown as AxNode[])
+    const [{ nodes }, passwords] = await Promise.all([
+      this.#raw.send('Accessibility.getFullAXTree'),
+      passwordInputs(this.#raw),
+    ])
+    return treeOf(nodes as unknown as AxNode[], passwords)
   }
 
   async alive(node: NodeId): Promise<boolean> {
