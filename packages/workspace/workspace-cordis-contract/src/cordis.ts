@@ -118,6 +118,11 @@ const typesContract: Contract = Object.freeze({
       kind: 'object',
       says: 'one kind of workspace a tenant can register',
       fields: Object.freeze({
+        extends: Object.freeze({
+          shape: Object.freeze({ kind: 'one-of', shapes: [{ kind: 'text' }, { kind: 'null' }] }),
+          optional: true,
+          says: 'the type this one builds on, or null when it builds on none',
+        }),
         name: Object.freeze({
           shape: Object.freeze({ kind: 'text' }),
           says: 'the name a registration writes; it is the key too',

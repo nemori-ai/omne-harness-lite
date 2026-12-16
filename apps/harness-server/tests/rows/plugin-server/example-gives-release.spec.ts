@@ -1,7 +1,9 @@
 // @module-tag slow
-// Every point whose example is code: what that code gives must fit that point's shape. A shape that
-// omits a field the example returns refuses a member written exactly as the point says to write it.
+// Every point whose example is code and has no guest form: what that code gives must fit that point's
+// shape. A point with a guest form is left out on purpose: there the example shows what a plugin
+// writes, and the form makes the host's item from it, so the two sides are different by design.
 import { CATALOG, deployment, list, type Contract, type Registry } from '@omne-harness/dynamis'
+import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { misfit, misfitText, type Shape } from '@omne-harness/shape'
 import { expect, it } from 'vitest'
@@ -41,9 +43,16 @@ it(
       const contracts = contractsOf(registry)
       expect(contracts.length, 'the catalog is read').toBeGreaterThan(40)
 
+      const formed = new Set(
+        (list(registry, GUEST_FORMS_POINT, null, deployment).kind === 'read'
+          ? list(registry, GUEST_FORMS_POINT, null, deployment)
+          : { items: [] }
+        ).items?.map(({ entry }) => entry.key) ?? [],
+      )
       const wrong: string[] = []
       let checked = 0
       for (const contract of contracts) {
+        if (formed.has(contract.name)) continue
         const shape = contract.item.shape as Shape | undefined
         const read = contract.example === undefined ? undefined : codeOf(contract.example)
         if (read === undefined || shape === undefined) continue

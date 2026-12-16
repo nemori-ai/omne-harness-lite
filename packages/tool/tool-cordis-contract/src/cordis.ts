@@ -564,7 +564,8 @@ const entrySourcesContract: Contract = Object.freeze({
       fields: Object.freeze({
         prefix: Object.freeze({
           shape: Object.freeze({ kind: 'text' }),
-          says: 'the name prefix this source owns, for example mcp__; it is the key too',
+          optional: true,
+          says: 'the name prefix this source owns, for example mcp__; a member of a plugin writes it as its key, and the host builds this from that key',
         }),
         list: Object.freeze({
           shape: Object.freeze({
