@@ -107,7 +107,12 @@ const kit: BodyContract = { ...note, category: 'kit' }
 
 export const NOTE: CategoryContribution = {
   contract: note,
-  display: { title: '笔记', summary: '一段短文。', creation: 'a body with a text' },
+  display: {
+    title: '笔记',
+    summary: '一段短文。',
+    creation: 'a body with a text',
+    when: '你要记下一段话，过后还要读到它时，做这一类。',
+  },
   point: 'notes.items',
 }
 export const BUNDLE: CategoryContribution = {

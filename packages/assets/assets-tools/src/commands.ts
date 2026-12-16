@@ -100,7 +100,7 @@ const categories: Handler<'categories'> = async ({ source, faces }) => {
   const rows = listed.map(({ category, creation, display }) => [
     category,
     HOW[creation],
-    `${display.title} — ${display.summary}`,
+    display.when ?? `${display.title} — ${display.summary}`,
   ])
   const count = `${listed.length} ${listed.length === 1 ? 'category' : 'categories'} now.`
   return done('categories', [...columns(rows), count], revisionOf(source))

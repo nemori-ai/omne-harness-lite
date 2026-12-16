@@ -24,13 +24,13 @@ async function holding(w: World, ...names: string[]) {
 }
 
 describe('categories', () => {
-  it('lists the categories registered now, each as its owner wrote it, and how one is made', async () => {
+  it('lists the categories registered now, saying when to use each, and how one is made', async () => {
     expect(await bound(world()).text('categories')).toBe(
       lines(
         'done OmneExtensions categories',
         'bundle   from a directory   包 — 一组成员。',
         'kit      not through here   套件 — 随部署安装。',
-        'note     from a body        笔记 — 一段短文。',
+        'note     from a body        你要记下一段话，过后还要读到它时，做这一类。',
         '3 categories now.',
         'tree rev 7c1f.41',
       ),
