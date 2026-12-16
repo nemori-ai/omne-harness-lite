@@ -108,7 +108,8 @@ it('a route names its endpoints by interface, its accounting, auth, product host
             | 'images'
             | 'queue'
             | 'videos'
-            | 'speech',
+            | 'speech'
+            | 'completions-media',
             Readonly<{ url: string; endMarker: string | null }>
           >
         >

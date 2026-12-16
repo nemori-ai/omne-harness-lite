@@ -8384,6 +8384,53 @@
     "suppliers": [
       {
         "adoption": {
+          "owner": "@omne-harness/pi-ai-google-songs",
+          "name": "google/lyria-4",
+          "revision": "1",
+          "digest": "027eda0f38f83a553ece0060f8008fb18eea3ba1d8d108977d129bb0d517bc02"
+        },
+        "provider": "openrouter",
+        "model": "google/lyria-4"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "lyrics",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "4000"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
           "owner": "@omne-harness/pi-ai-bytedance/images",
           "name": "bytedance-seed/seedream-5-5",
           "revision": "2",

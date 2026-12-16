@@ -133,7 +133,11 @@ export type GenerationWireField = Readonly<{
   values?: Readonly<Record<string, string>>
   numeric?: true
   media?: GenerationMediaWire
+  lead?: string
 }>
+export type GenerationFixed = Readonly<
+  Record<string, string | number | boolean | readonly string[]>
+>
 export type GenerationUsage = Readonly<{ header: string; unit: string }>
 export type PiGenerationBinding = Readonly<{
   supplier: Supplier
@@ -142,7 +146,7 @@ export type PiGenerationBinding = Readonly<{
   output: GenerationOutput
   parameters: readonly GenerationParameterDeclaration[]
   wire: Readonly<Partial<Record<GenerationParameterName, GenerationWireField>>>
-  fixed?: Readonly<Record<string, string | number | boolean>>
+  fixed?: GenerationFixed
   usage?: GenerationUsage
   framing?: 'whole'
   release(): Promise<void>

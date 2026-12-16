@@ -58,6 +58,7 @@ const GENERATION_ROUTES = [
   'bytedance/seed-audio-1.5/video-translation',
   'bytedance/seed-audio-1.5/video-dubbing',
   'bytedance/seed-audio-1.5/stem-separation',
+  'google/lyria-4',
 ]
 
 describe('the official send sources', () => {
@@ -109,6 +110,7 @@ describe('the official send sources', () => {
       'google/gemini-4-carbon',
       'google/gemini-4-hydrogen',
       'google/gemini-4-neon',
+      'google/lyria-4',
       'google/veo-3.1-lite',
       'minimax/minimax-m4',
       'moonshotai/kimi-k2.7-code',

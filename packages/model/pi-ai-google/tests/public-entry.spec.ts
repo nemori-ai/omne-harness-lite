@@ -4,12 +4,15 @@ import * as root from '@omne-harness/pi-ai-google'
 it('the root entry exports the family factory, the profiles and the records', () => {
   expect(Object.keys(root).toSorted()).toEqual([
     'GOOGLE_RECORDS',
+    'GOOGLE_SONG_RECORDS',
     'GOOGLE_SPEECH_RECORDS',
     'GOOGLE_VIDEO_RECORDS',
     'createGoogleFamily',
+    'createGoogleSongFamily',
     'createGoogleSpeechFamily',
     'createGoogleVideoFamily',
     'officialGoogleProfiles',
+    'officialGoogleSongProfiles',
     'officialGoogleSpeechProfiles',
     'officialGoogleVideoProfiles',
   ])
@@ -46,4 +49,14 @@ it('offers the Google speech model as a voice profile', () => {
   expect(profile?.kind).toBe('generation')
   expect(profile?.output).toEqual(['voice'])
   expect(profile?.suppliers[0]?.model).toBe('google/gemini-3.8-flash-tts')
+})
+
+it('offers Lyria 4 as a voice profile that takes words', () => {
+  const [profile] = root.officialGoogleSongProfiles({
+    retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: 'f'.repeat(64) },
+  })
+  expect(profile?.kind).toBe('generation')
+  expect(profile?.output).toEqual(['voice'])
+  expect(profile?.input).toEqual(['text'])
+  expect(profile?.suppliers[0]?.model).toBe('google/lyria-4')
 })

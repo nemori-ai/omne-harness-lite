@@ -28,7 +28,6 @@ import type { GenerationRecordData } from './record.ts'
 const ACCOUNT_EVENT = 'usage'
 const COMPLETED = 'image_generation.completed'
 
-/** Binds a generation record to a supplier on the interface its family speaks: the record is data. */
 export function bindGeneration(
   owner: string,
   record: PiModelRecordHead & GenerationRecordData,
@@ -137,10 +136,16 @@ function bodyOf(
     ...binding.fixed,
     ...(binding.endpoint === 'queue' ? {} : { model: binding.supplier.model }),
   }
+  const said = new Map<string, string>()
   for (const { name, value } of parameters) {
     const field = binding.wire[name]
     const declared = binding.parameters.find(each => each.name === name)
     if (field === undefined || declared === undefined) return { failure: NOT_DECLARED }
+    if (binding.endpoint === 'completions-media' && field.field === 'content') {
+      if (typeof value === 'object') return { failure: NOT_DECLARED }
+      said.set(name, field.lead === undefined ? String(value) : `${field.lead}\n${String(value)}`)
+      continue
+    }
     if (typeof value === 'object') {
       if (field.media === undefined) return { failure: NOT_DECLARED }
       const entries = entriesOf(value, field.media, media)
@@ -161,6 +166,11 @@ function bodyOf(
         : written
   }
   if (binding.endpoint === 'images' && !answeredWhole(binding, parameters)) body['stream'] = true
+  if (binding.endpoint === 'completions-media') {
+    const parts = binding.parameters.flatMap(({ name }) => said.get(name) ?? [])
+    body['stream'] = true
+    body['messages'] = [{ role: 'user', content: parts.join('\n\n') }]
+  }
   return { ok: body }
 }
 
@@ -198,6 +208,24 @@ function reportOf(usage: Usage | null, accounting: RouteAccounting): CallAccount
   }
 }
 
+const settled = (usage: Usage | null, accounting: RouteAccounting): readonly SentFact[] => [
+  { kind: 'account', event: ACCOUNT_EVENT, value: reportOf(usage, accounting) },
+  { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
+]
+const upstreamError = (error: Readonly<Record<string, unknown>>): ModelFault => ({
+  cause: 'upstream-unavailable',
+  diagnostic: `generation-error ${String(error['code'] ?? '')}`.trim(),
+  upstreamStatus: null,
+})
+const refusedGeneration: NonNullable<PiResponseDecoder<SentFact>['refused']> = status =>
+  status === 400
+    ? {
+        fault: { cause: 'input-rejected', diagnostic: 'generation-refused', upstreamStatus: '400' },
+        at: null,
+        reason: 'generation_refused',
+      }
+    : null
+
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -223,14 +251,7 @@ function decoderOf(
       if (frame.kind === 'end-marker') return { ok: [] }
       const event: unknown = JSON.parse(writeJsonText(frame.value))
       if (!isRecord(event)) return { failure: protocol('generation-event-not-an-object') }
-      if (isRecord(event['error']))
-        return {
-          failure: {
-            cause: 'upstream-unavailable',
-            diagnostic: `generation-error ${String(event['error']['code'] ?? '')}`.trim(),
-            upstreamStatus: null,
-          },
-        }
+      if (isRecord(event['error'])) return { failure: upstreamError(event['error']) }
       if (!whole && event['type'] !== COMPLETED) return { ok: [] }
       const data = event['data']
       const images: readonly unknown[] = whole ? (Array.isArray(data) ? data : []) : [event]
@@ -246,25 +267,63 @@ function decoderOf(
     end() {
       if (products === 0) return { failure: protocol('generation-no-product') }
       return {
+        ok: [...settled(usage, accounting)],
+      }
+    },
+    refused: refusedGeneration,
+  }
+}
+
+/** Reads a chat stream that answers in sound: the audio of every part, in the order it came, is one product. */
+function soundDecoderOf(
+  binding: PiGenerationBinding,
+  accounting: RouteAccounting,
+  maxProductBytes: number,
+): PiResponseDecoder<SentFact> {
+  const parts: Buffer[] = []
+  let bytes = 0
+  let usage: Usage | null = null
+  return {
+    accept(frame) {
+      if (frame.kind === 'end-marker') return { ok: [] }
+      const event: unknown = JSON.parse(writeJsonText(frame.value))
+      if (!isRecord(event)) return { failure: protocol('generation-event-not-an-object') }
+      if (isRecord(event['error'])) return { failure: upstreamError(event['error']) }
+      if (isRecord(event['usage'])) usage = event['usage'] as Usage
+      const [choice] = Array.isArray(event['choices']) ? event['choices'] : []
+      const delta = isRecord(choice) && isRecord(choice['delta']) ? choice['delta'] : {}
+      const sound = isRecord(delta['audio']) ? delta['audio']['data'] : undefined
+      if (typeof sound !== 'string') return { ok: [] }
+      const part = Buffer.from(sound, 'base64')
+      bytes += part.byteLength
+      if (bytes > maxProductBytes)
+        return {
+          failure: {
+            cause: 'output-unavailable',
+            diagnostic: 'product-too-large',
+            upstreamStatus: null,
+          },
+        }
+      parts.push(part)
+      return { ok: [] }
+    },
+    end() {
+      if (bytes === 0) return { failure: protocol('generation-no-product') }
+      const song = inHand(new Uint8Array(Buffer.concat(parts)))
+      return {
         ok: [
-          { kind: 'account', event: ACCOUNT_EVENT, value: reportOf(usage, accounting) },
-          { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
+          {
+            kind: 'product',
+            index: '0',
+            output: binding.output,
+            mediaType: null,
+            bytes: song,
+          },
+          ...settled(usage, accounting),
         ],
       }
     },
-    refused(status) {
-      return status === 400
-        ? {
-            fault: {
-              cause: 'input-rejected',
-              diagnostic: 'generation-refused',
-              upstreamStatus: '400',
-            },
-            at: null,
-            reason: 'generation_refused',
-          }
-        : null
-    },
+    refused: refusedGeneration,
   }
 }
 
@@ -354,25 +413,10 @@ function mediaDecoderOf(
     end() {
       if (!taken) return { failure: protocol('media-no-product') }
       return {
-        ok: [
-          { kind: 'account', event: ACCOUNT_EVENT, value: reportOf(null, accounting) },
-          { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
-        ],
+        ok: [...settled(null, accounting)],
       }
     },
-    refused(status) {
-      return status === 400
-        ? {
-            fault: {
-              cause: 'input-rejected',
-              diagnostic: 'generation-refused',
-              upstreamStatus: '400',
-            },
-            at: null,
-            reason: 'generation_refused',
-          }
-        : null
-    },
+    refused: refusedGeneration,
   }
 }
 
@@ -386,7 +430,7 @@ export function generationCodec(
   const whole = answeredWhole(binding, parameters)
   const uploads = uploadsOf(binding, parameters)
   // Base64 grows a product by a third; the rest of an event is small beside it.
-  const encoded = Math.ceil((limits.maxProductBytes * 4) / 3)
+  const encoded = 4 * Math.ceil(limits.maxProductBytes / 3)
   return {
     encode(media) {
       const body = bodyOf(
@@ -409,6 +453,8 @@ export function generationCodec(
     ...(uploads === null ? {} : { uploads: { media: uploads, deadline } }),
     createDecoder: accounting => {
       const framing = PROTOCOLS[binding.endpoint].framing
+      if (binding.endpoint === 'completions-media')
+        return soundDecoderOf(binding, accounting, limits.maxProductBytes)
       if (framing === 'media') return mediaDecoderOf(binding, accounting)
       if (framing === 'job')
         return binding.endpoint === 'videos' ? videosDecoderOf() : queueDecoderOf()

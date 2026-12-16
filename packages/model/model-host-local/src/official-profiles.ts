@@ -13,6 +13,7 @@ import { officialDeepSeekProfiles } from '@omne-harness/pi-ai-deepseek'
 import { officialFalProfiles } from '@omne-harness/pi-ai-fal'
 import {
   officialGoogleProfiles,
+  officialGoogleSongProfiles,
   officialGoogleSpeechProfiles,
   officialGoogleVideoProfiles,
 } from '@omne-harness/pi-ai-google'
@@ -44,6 +45,7 @@ export function officialProfiles(input: OfficialProfilesInput): readonly ModelPr
     ...officialFalProfiles(once),
     ...officialGoogleVideoProfiles(once),
     ...officialGoogleSpeechProfiles(once),
+    ...officialGoogleSongProfiles(once),
     ...officialBytedanceProfiles(once),
     ...officialQwenGenerationProfiles(once),
     ...officialStudiosProfiles(once),

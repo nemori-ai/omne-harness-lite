@@ -19,6 +19,11 @@ const OPENROUTER_BODY = {
     { protocol: 'images', url: 'https://openrouter.ai/api/v1/images', endMarker: '[DONE]' },
     { protocol: 'videos', url: 'https://openrouter.ai/api/v1/videos' },
     { protocol: 'speech', url: 'https://openrouter.ai/api/v1/audio/speech' },
+    {
+      protocol: 'completions-media',
+      url: 'https://openrouter.ai/api/v1/chat/completions',
+      endMarker: '[DONE]',
+    },
   ],
   accounting: {
     place: 'openrouter',

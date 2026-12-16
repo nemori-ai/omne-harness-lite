@@ -12,6 +12,7 @@ import { createDeepSeekFamily } from '@omne-harness/pi-ai-deepseek'
 import { createFalFamily } from '@omne-harness/pi-ai-fal'
 import {
   createGoogleFamily,
+  createGoogleSongFamily,
   createGoogleSpeechFamily,
   createGoogleVideoFamily,
 } from '@omne-harness/pi-ai-google'
@@ -93,6 +94,7 @@ export function releaseFamilies(
     createFalFamily(),
     createGoogleVideoFamily(),
     createGoogleSpeechFamily(),
+    createGoogleSongFamily(),
     ...createBytedanceFamilies(),
     ...createQwenGenerationFamilies(),
     ...createStudiosFamilies(),
