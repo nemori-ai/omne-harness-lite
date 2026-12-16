@@ -40,8 +40,10 @@ describe('a pick set on a tenant value, for the whole item or for one target', (
       })),
     }
     expect(withPick(full, 'deny', 'https://new.test')).toBeUndefined()
-    expect(withPick(full, 'deny', 'https://s7.test')?.targets).toHaveLength(
-      PERMISSION_TARGET_LIMITS.perRule,
+    expect(withPick(full, 'deny', 'https://s7.test')?.targets).toEqual(
+      full.targets.map(entry =>
+        entry.target === 'https://s7.test' ? { ...entry, pick: 'deny' } : entry,
+      ),
     )
   })
 })
@@ -57,6 +59,8 @@ describe('a pick cleared from a tenant value, for the whole item or for one targ
   it('clears one target and keeps the rest, and leaves nothing when nothing is left', () => {
     expect(withoutPick(targeted, A)).toEqual(plain)
     expect(withoutPick(targeted, B)).toEqual(targeted)
+    expect(withoutPick(plain, A)).toEqual(plain)
+    expect(withoutPick(locked, A)).toEqual(locked)
     expect(
       withoutPick({ pick: null, allowedSet: null, targets: [{ target: A, pick: 'auto' }] }, A),
     ).toBeNull()
