@@ -12,7 +12,6 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { decodeProviderName } from './provider-name.ts'
 import { MODALITIES, type Modality } from '@omne-harness/modality'
-import type { ModelModality } from './profile.ts'
 import { REASONING_EFFORTS, type ProviderName, type ReasoningEffort } from './root.ts'
 
 export const MODEL_PROVIDER_CATEGORY = 'model-provider'
@@ -37,7 +36,7 @@ export type ModelProviderEndpoint = Readonly<{ protocol: string; url: string; en
 type CatalogCommon = Readonly<{
   model: string
   title: string
-  input: readonly ModelModality[]
+  input: readonly Modality[]
   output: readonly Modality[]
   enabled: boolean
 }>
@@ -398,7 +397,6 @@ function preferencesAndCredentials(provider: ModelProviderBody) {
 }
 
 const WINDOW = /^[1-9][0-9]{0,15}$/u
-const MODEL_MODALITIES: ReadonlySet<string> = new Set(['text', 'image', 'voice'])
 
 function textsOf(value: JsonValue | undefined): string[] | undefined {
   if (value?.kind !== 'array') return undefined
@@ -410,16 +408,9 @@ function textsOf(value: JsonValue | undefined): string[] | undefined {
   return out
 }
 
-const isModelModality = (text: string): text is ModelModality => MODEL_MODALITIES.has(text)
+const takesVideoIn = (kind: CatalogKind): boolean => kind === 'generation'
 
-function modalitiesOf(value: JsonValue | undefined): ModelModality[] | undefined {
-  const texts = textsOf(value)
-  if (texts === undefined || texts.length === 0) return undefined
-  const modalities = texts.filter(isModelModality)
-  return modalities.length === texts.length ? modalities : undefined
-}
-
-function outputsOf(value: JsonValue | undefined): Modality[] | undefined {
+function modalitiesOf(value: JsonValue | undefined): Modality[] | undefined {
   const texts = textsOf(value)
   if (texts === undefined || texts.length === 0) return undefined
   const modalities = texts.filter((text): text is Modality =>
@@ -493,10 +484,11 @@ function catalogModelOf(entry: JsonValue): CatalogModel | undefined {
   const title = stringField(entry, 'title')
   const enabled = field(entry, 'enabled')
   const input = modalitiesOf(field(entry, 'input'))
-  const output = outputsOf(field(entry, 'output'))
+  const output = modalitiesOf(field(entry, 'output'))
   const own = ownCatalogOf(entry)
   if (!model || !title || own === undefined) return undefined
   if (enabled?.kind !== 'boolean' || input === undefined || output === undefined) return undefined
+  if (!takesVideoIn(own.kind) && input.includes('video')) return undefined
   return { model, title, input, output, enabled: enabled.value, ...own }
 }
 

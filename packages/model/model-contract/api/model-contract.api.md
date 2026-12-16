@@ -61,10 +61,12 @@
 - `FixedModelRequest` · `root.d.ts`
 - `FollowUp` · `cache-account.d.ts`
 - `ForeignThinking` · `profile.d.ts`
+- `GENERATION_MEDIA` · `profile.d.ts`
 - `GENERATION_OUTPUTS` · `profile.d.ts`
 - `GENERATION_PARAMETERS` · `profile.d.ts`
 - `GENERATION_REPRESENTATION` · `generation-call.d.ts`
 - `GenerationMedia` · `generation-call.d.ts`
+- `GenerationMediaModality` · `profile.d.ts`
 - `GenerationModelRequest` · `root.d.ts`
 - `GenerationOutput` · `profile.d.ts`
 - `GenerationParameter` · `generation-call.d.ts`
@@ -287,6 +289,7 @@
 - `formNamedDecision` · `named-call.d.ts`
 - `formNamedGeneration` · `named-call.d.ts`
 - `formNamedLive` · `named-call.d.ts`
+- `generationInputOf` · `profile.d.ts`
 - `generationMediaOf` · `generation-call.d.ts`
 - `generationReference` · `generation-call.d.ts`
 - `isModelKind` · `model-kind.d.ts`
@@ -1877,8 +1880,8 @@ export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
-export { assembledContent, GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 export type { ModelPreparationLease, ModelPreparationResources, ContinuedEntryFacts, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
 export type * from './diagnostics.ts';
@@ -2702,9 +2705,13 @@ export declare const GENERATION_PARAMETERS: readonly [
     'seed',
     'images',
     'firstFrame',
-    'lastFrame'
+    'lastFrame',
+    'videos',
+    'audios'
 ];
 export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number];
+export type GenerationMediaModality = Exclude<Modality, 'text'>;
+export declare const GENERATION_MEDIA: Readonly<Partial<Record<GenerationParameterName, GenerationMediaModality>>>;
 export type GenerationValueRule = Readonly<{
     kind: 'text';
     maxLength: string;
@@ -2722,7 +2729,7 @@ export type GenerationValueRule = Readonly<{
     kind: 'switch';
 }> | Readonly<{
     kind: 'media';
-    modality: 'image';
+    modality: GenerationMediaModality;
     max: string;
     maxBytes: string;
 }>;
@@ -2735,6 +2742,10 @@ export type GenerationOutput = 'image' | 'video' | 'voice';
 export declare const GENERATION_OUTPUTS: readonly GenerationOutput[];
 export type GenerationProfile = Readonly<{
     kind: 'generation';
+    input: readonly [
+        Modality,
+        ...Modality[]
+    ];
     output: readonly [
         GenerationOutput
     ];
@@ -2742,12 +2753,16 @@ export type GenerationProfile = Readonly<{
     maxProducts: string;
     usageUnit?: string;
 }>;
+export declare function generationInputOf(parameters: readonly GenerationParameterDeclaration[]): readonly [
+    Modality,
+    ...Modality[]
+];
 export type ProfileKind = ModelKind;
 export type ModelProfileDefinition<K extends ProfileKind = ProfileKind> = Readonly<{
     llm: ProfileCommon & LlmProfile;
     decisions: ProfileCommon & DecisionsProfile;
     live: ProfileCommon & LiveProfile;
-    generation: Omit<ProfileCommon, 'output'> & GenerationProfile;
+    generation: Omit<ProfileCommon, 'output' | 'input'> & GenerationProfile;
 }>[K];
 export type ModelProfile<K extends ProfileKind = ProfileKind> = Readonly<{
     identity: ProfileIdentity;
@@ -3025,7 +3040,6 @@ export type ReplayProjection = Readonly<{
 import { type SyncBodyContract, type CategoryDisplay } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import { type Modality } from '@omne-harness/modality';
-import type { ModelModality } from './profile.ts';
 import { type ProviderName, type ReasoningEffort } from './root.ts';
 export declare const MODEL_PROVIDER_CATEGORY = "model-provider";
 export declare const modelProviderCategoryDisplay: CategoryDisplay;
@@ -3044,7 +3058,7 @@ export type ModelProviderEndpoint = Readonly<{
 type CatalogCommon = Readonly<{
     model: string;
     title: string;
-    input: readonly ModelModality[];
+    input: readonly Modality[];
     output: readonly Modality[];
     enabled: boolean;
 }>;

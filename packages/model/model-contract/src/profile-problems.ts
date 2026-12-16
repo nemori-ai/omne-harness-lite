@@ -1,6 +1,9 @@
 import {
+  GENERATION_MEDIA,
   GENERATION_OUTPUTS,
+  generationInputOf,
   type ContextLimits,
+  type GenerationParameterDeclaration,
   type GenerationValueRule,
   type ModelProfileDefinition,
   type TokenLimit,
@@ -75,18 +78,24 @@ function ruleProblem(rule: GenerationValueRule): boolean {
   }
 }
 
+function declarationProblem({ name, value }: GenerationParameterDeclaration): boolean {
+  const media = GENERATION_MEDIA[name]
+  return value.kind === 'media' ? media !== value.modality : media !== undefined
+}
+
 function generationProblems(definition: ModelProfileDefinition<'generation'>): readonly string[] {
   const problems: string[] = []
+  const expected = generationInputOf(definition.parameters)
   const input: readonly string[] = definition.input
-  const takesImages = definition.parameters.some(each => each.value.kind === 'media')
-  if (!input.includes('text') || input.includes('image') !== takesImages) problems.push('input')
+  if (input.length !== expected.length || expected.some((each, at) => input[at] !== each))
+    problems.push('input')
   const output: readonly string[] = definition.output
   if (output.length !== 1 || !GENERATION_OUTPUTS.some(each => each === output[0]))
     problems.push('output')
   if (!POSITIVE.test(definition.maxProducts)) problems.push('maxProducts')
   const seen = new Set<string>()
   for (const [index, declared] of definition.parameters.entries()) {
-    if (seen.has(declared.name) || ruleProblem(declared.value))
+    if (seen.has(declared.name) || ruleProblem(declared.value) || declarationProblem(declared))
       problems.push(`parameters.${String(index)}`)
     seen.add(declared.name)
   }

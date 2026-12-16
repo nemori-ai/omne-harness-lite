@@ -10,19 +10,19 @@
    Bugs 里的每个名字破坏一条规则，用来证明对应的性质真的会红。 *)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Products, Inputs, Framings, CancelModes, MaxCrashes, Bugs
+CONSTANTS Products, Inputs, Uploads, Framings, CancelModes, MaxCrashes, Bugs
 
 VARIABLES
   send, job, sealed, cancel, outcome, late,                \* Model 的耐久事实；late 是请求里的期限已过
   body, own, collecting, reply,                            \* 活体，会丢；reply 是提交应答在线上
-  framing, cancellable, up, upDone, subs,                  \* 上游
+  framing, cancellable, up, upDone, subs, atUp,            \* 上游；atUp 是已经到了上游存放的媒体
   held, readable,                                          \* 媒体：已存下并被持有的产出；此刻读得到的输入图
   read,                                                    \* 活体，会丢：这次物化读到的输入图
   sentWith, crashes, dropped                               \* 只为检查：提交时请求里的输入图；活体丢过几次；dropped 是期限收场时上游其实已完成
 
 durable == <<send, job, sealed, cancel, outcome, late>>
 volatile == <<body, own, collecting, reply>>
-upstream == <<framing, cancellable, up, upDone, subs>>
+upstream == <<framing, cancellable, up, upDone, subs, atUp>>
 inputs == <<readable, read, sentWith>>
 vars == <<durable, volatile, upstream, held, inputs, crashes, dropped>>
 
@@ -34,6 +34,7 @@ Init ==
   /\ send = "not-sent" /\ job = FALSE /\ sealed = {} /\ cancel = FALSE /\ outcome = "none" /\ late = FALSE
   /\ body = TRUE /\ own = FALSE /\ collecting = FALSE /\ reply = "none"
   /\ framing \in Framings /\ cancellable \in CancelModes /\ up = "none" /\ upDone = FALSE /\ subs = 0
+  /\ atUp = {}
   /\ held = {} /\ readable \in SUBSET Inputs /\ read = {} /\ sentWith = {}
   /\ crashes = 0 /\ dropped = FALSE
 
@@ -73,13 +74,36 @@ CancelBeforeSend ==
   /\ Settle("interrupted")
   /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes, dropped, inputs>>
 
-\* 围栏内同步启动：上游收下一次提交，请求里是这个活体读到的输入图。只有记下发送的那个活体能启动，而且只启动一次。
+\* 要上传的媒体先到上游的存放：一份一份传，可以重传；传不成的照失败收场，不提交。
+Upload(u) ==
+  /\ body /\ own /\ Open /\ send = "maybe-sent" /\ reply = "none" /\ up = "none" /\ ~cancel
+  /\ u \in Uploads \ atUp
+  /\ atUp' = atUp \cup {u}
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, up, upDone, subs, held, inputs, crashes, dropped>>
+
+\* 上传不成：没有提交，以失败收场。
+UploadFail ==
+  /\ body /\ own /\ Open /\ send = "maybe-sent" /\ reply = "none" /\ up = "none" /\ ~cancel
+  /\ Uploads \ atUp # {}
+  /\ Settle("failed:upstream")
+  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes, dropped, inputs>>
+
+\* 传完之后读到期限：请上游取消（尽力），以失败收场，不提交。
+DeadlineDuringUpload ==
+  /\ ~Bug("no-deadline")
+  /\ body /\ own /\ Open /\ send = "maybe-sent" /\ reply = "none" /\ up = "none" /\ late
+  /\ Settle("failed:deadline")
+  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes, dropped, inputs>>
+
+\* 围栏内同步启动：上游收下一次提交，请求里是这个活体读到的输入图。只有记下发送的那个活体能启动，而且只启动一次；
+\* 要上传的都传到了才启动。改坏 submit-before-upload：没传完就启动。
 Start ==
   /\ body /\ own /\ Open /\ send = "maybe-sent" /\ reply = "none" /\ up = "none" /\ ~cancel
+  /\ (atUp = Uploads \/ Bug("submit-before-upload"))
   /\ subs' = subs + 1 /\ up' = "queued" /\ reply' = "inflight" /\ sentWith' = read
-  /\ UNCHANGED <<durable, body, own, collecting, framing, cancellable, upDone, held, readable, read, crashes, dropped>>
+  /\ UNCHANGED <<durable, body, own, collecting, framing, cancellable, atUp, upDone, held, readable, read, crashes, dropped>>
 
-\* 围栏里读到控制：不启动，这次发出确认未发出，以被中断收场。
+\* 围栏里读到控制（上传之前或两次上传之间）：不启动、不再上传，这次发出确认未提交，以被中断收场；已传的不收回。
 CancelAtFence ==
   /\ body /\ own /\ Open /\ send = "maybe-sent" /\ reply = "none" /\ up = "none" /\ cancel
   /\ send' = "not-sent"
@@ -90,16 +114,16 @@ CancelAtFence ==
 \* 上游：排着的作业完成、失败或被取消（取消只在上游能取消、而且请求过时）。产出地址会过期。
 UpDone ==
   /\ up = "queued" /\ up' = "done" /\ upDone' = TRUE
-  /\ UNCHANGED <<durable, volatile, framing, cancellable, subs, held, crashes, dropped, inputs>>
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, atUp, subs, held, crashes, dropped, inputs>>
 UpFail ==
   /\ up = "queued" /\ up' = "failed"
-  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes, dropped, inputs>>
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, atUp, upDone, subs, held, crashes, dropped, inputs>>
 UpCancelled ==
   /\ up = "queued" /\ cancellable /\ cancel /\ framing = "job" /\ job /\ body /\ up' = "cancelled"
-  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes, dropped, inputs>>
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, atUp, upDone, subs, held, crashes, dropped, inputs>>
 UpExpire ==
   /\ up = "done" /\ up' = "expired"
-  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes, dropped, inputs>>
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, atUp, upDone, subs, held, crashes, dropped, inputs>>
 
 \* 作业型接口：提交应答带句柄到达，与这一批的其余事实同一次提交写进发出记录。
 RecvSubmitted ==
@@ -124,7 +148,7 @@ RecvSyncEnd ==
 SyncStop ==
   /\ body /\ own /\ Open /\ framing = "sync" /\ reply = "inflight" /\ cancel /\ up = "queued"
   /\ up' = "cancelled"
-  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes, dropped, inputs>>
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, atUp, upDone, subs, held, crashes, dropped, inputs>>
 
 \* 同步接口的期限：请求还没答完而期限过了，传输停下等待，以失败收场；上游可能照样跑完。
 SyncDeadline ==
@@ -222,17 +246,19 @@ Takeover ==
           THEN own' = TRUE /\ UNCHANGED outcome /\ UNCHANGED up
           ELSE outcome' = "failed:runtime" /\ own' = FALSE /\ UNCHANGED up
      ELSE own' = FALSE /\ UNCHANGED <<outcome, up>>
-  /\ UNCHANGED <<send, job, sealed, cancel, late, framing, cancellable, upDone, subs, held, crashes, dropped, inputs>>
+  /\ UNCHANGED <<send, job, sealed, cancel, late, framing, cancellable, atUp, upDone, subs, held, crashes, dropped, inputs>>
 
 \* 改坏 resubmit-on-takeover 的重交要能走到上游：把上一份作业忘掉，再收一次。
 Resubmit ==
   /\ Bug("resubmit-on-takeover")
   /\ body /\ own /\ Open /\ send = "maybe-sent" /\ ~job /\ reply = "none" /\ up # "none"
   /\ subs' = subs + 1 /\ up' = "queued" /\ reply' = "inflight"
-  /\ UNCHANGED <<durable, body, own, collecting, framing, cancellable, upDone, held, crashes, dropped, inputs>>
+  /\ UNCHANGED <<durable, body, own, collecting, framing, cancellable, atUp, upDone, held, crashes, dropped, inputs>>
 
 Next ==
   \/ \E i \in Inputs : ReadInput(i) \/ Revoke(i)
+  \/ \E u \in Uploads : Upload(u)
+  \/ UploadFail \/ DeadlineDuringUpload
   \/ InputUnavailable \/ InputUnavailableLate
   \/ RecordSend \/ CancelBeforeSend \/ CancelAtFence \/ Start \/ SyncDeadline
   \/ UpDone \/ UpFail \/ UpCancelled \/ UpExpire \/ SyncStop
@@ -247,6 +273,8 @@ Next ==
 Spec ==
   /\ Init /\ [][Next]_vars
   /\ \A i \in Inputs : WF_vars(ReadInput(i))
+  /\ \A u \in Uploads : WF_vars(Upload(u))
+  /\ WF_vars(DeadlineDuringUpload)
   /\ WF_vars(InputUnavailable)
   /\ WF_vars(RecordSend) /\ WF_vars(CancelBeforeSend) /\ WF_vars(CancelAtFence) /\ WF_vars(Start)
   /\ WF_vars(SyncDeadline)
@@ -261,6 +289,7 @@ TypeOK ==
   /\ job \in BOOLEAN /\ cancel \in BOOLEAN /\ late \in BOOLEAN /\ dropped \in BOOLEAN
   /\ sealed \subseteq Products /\ held \subseteq Products
   /\ readable \subseteq Inputs /\ read \subseteq Inputs /\ sentWith \subseteq Inputs
+  /\ atUp \subseteq Uploads /\ Uploads \subseteq Inputs
   /\ outcome \in {"none", "completed", "interrupted", "failed:upstream", "failed:output",
                   "failed:deadline", "failed:runtime", "failed:material"}
   /\ reply \in {"none", "inflight", "lost"}
@@ -286,6 +315,8 @@ JobOnlyForJobs == job => framing = "job"
 MaterialFailedUnsent == outcome = "failed:material" => (send = "not-sent" /\ subs = 0)
 \* 上游收到的提交带着全部输入图。
 SentWithAllInputs == subs > 0 => sentWith = Inputs
+\* 要上传的媒体都在上游存放里之后才提交。
+UploadedBeforeSubmit == subs > 0 => atUp = Uploads
 
 \* 结局定了就不变。
 OutcomeStable == [][outcome # "none" => outcome' = outcome]_vars
@@ -307,4 +338,6 @@ NeverFailedRuntime == outcome # "failed:runtime"
 NeverPartlyHeldOnFailure == ~(outcome = "failed:output" /\ held # {})
 NeverFailedMaterial == outcome # "failed:material"
 NeverCompletedWithInputs == ~(outcome = "completed" /\ sentWith # {} /\ crashes > 0)
+NeverCompletedAfterUploadCrash == ~(outcome = "completed" /\ crashes > 0 /\ Uploads # {})
+NeverSettledUploadedUnsubmitted == ~(outcome # "none" /\ subs = 0 /\ atUp # {})
 ===========================================================================

@@ -15,7 +15,7 @@
 
 上游能不能取消也是初始状态二选一。
 
-请求可以带输入图（常量 `Inputs`）。输入图只以引用记在请求里，物化时才读字节；媒体此刻读不读得到是初始状态的任一子集，之后还可能变得读不到。
+请求可以带输入媒体（常量 `Inputs`）。输入媒体只以引用记在请求里，物化时才读字节；媒体此刻读不读得到是初始状态的任一子集，之后还可能变得读不到。其中要先上传到上游存放的是常量 `Uploads`，其余写进请求。
 
 | 变量 | 归谁 | 含义 |
 | --- | --- | --- |
@@ -27,6 +27,7 @@
 | `late` | Model，耐久 | 请求里的期限已过 |
 | `body`、`own`、`collecting`、`reply` | 活体 | 活体在不在；是不是它记下了发送；是不是正在收产出；提交应答在不在线上 |
 | `framing`、`cancellable`、`up`、`upDone`、`subs` | 上游 | 成帧；能不能取消；作业的状态；有没有完成过；收到过几次提交 |
+| `atUp` | 上游 | 已经到了上游存放的输入媒体；活体丢了它还在 |
 | `held` | 媒体 | 已存下并被持有的产出 |
 | `readable` | 媒体 | 此刻读得到的输入图 |
 | `read` | 活体 | 这次物化读到的输入图；活体丢了就清空 |
@@ -36,7 +37,7 @@
 ## 2. 规则
 
 1. 物化时按引用读每张输入图（`ReadInput`），只在没发出时读。有一张读不到就以 `material` 失败收场，没有发出（`InputUnavailable`）。
-2. 全部输入图读到之后，先耐久地记「可能已发出」（`RecordSend`），再由记下它的这个活体启动一次（`Start`）。围栏里读到控制就不启动，确认未发出，以被中断收场（`CancelAtFence`）。
+2. 全部输入图读到之后，先耐久地记「可能已发出」（`RecordSend`）。要上传的逐份传到上游存放（`Upload`），可以重传；传不成以 `upstream` 失败、不提交（`UploadFail`）；读到期限以 `deadline` 失败、不提交（`DeadlineDuringUpload`）。全部传完，再由记下发送的这个活体启动一次（`Start`）。围栏里（上传之前或两次上传之间）读到控制就不启动、不再上传，确认未提交，以被中断收场；已传的不收回（`CancelAtFence`）。
 3. 作业型接口的提交应答带句柄到达，与这一批的其余事实同一次提交写下（`RecvSubmitted`）。
 4. 续收只读，凭句柄问上游（`Follow`）：
    - 完成了就开始收产出。
@@ -71,6 +72,7 @@
 | `Settles` | 每次调用终究收场；上游永不答复、活体丢有限次时也成立 | MD-66 |
 | `DeadlineKeepsFinished` | 上游已完成的作业不被期限丢掉 | — |
 | `MaterialFailedUnsent`、`SentWithAllInputs` | 输入图读不到的调用没有发出过；上游收到的提交带着全部输入图 | MD-76 |
+| `UploadedBeforeSubmit` | 要上传的媒体都在上游存放里之后才提交 | 规格「生成调用」上传一条 |
 | `TypeOK`、`JobOnlyForJobs`、`OutcomeStable` | 取值合法；句柄只在作业型接口上有；结局成立后不变 | — |
 
 ## 4. 配置
@@ -90,7 +92,10 @@
 | `interrupt-on-request` | 作业已提交，取消一请求就以被中断收场，不等上游 | `InterruptedHonest` 红 |
 | `no-deadline` | 没有期限 | `Settles` 红 |
 | `deadline-discards` | 期限过了不看上游就以失败收场 | `DeadlineKeepsFinished` 红 |
-| 十一份 `*-reachable` | 没有。各带一条「永远不会」 | 那一条红，说明对应的状态到得了 |
+| `positive-uploads` | 没有；两份输入都要上传 | 全过 |
+| `submit-before-upload` | 没传完就提交 | `UploadedBeforeSubmit` 红 |
+| `resubmit-after-upload` | 上传、提交之后丢了活体，接手时没有句柄就重新提交 | `OneSubmission` 红 |
+| 十三份 `*-reachable` | 没有。各带一条「永远不会」 | 那一条红，说明对应的状态到得了 |
 
 `*-reachable` 盖住的状态：
 - 完成：作业型与同步接口各一次；活体丢过之后凭句柄完成；取消了而上游照样完成。
@@ -98,6 +103,7 @@
 - 三种失败：`output`、`deadline`、`runtime`。
 - 部分产出已存下之后失败。
 - 输入图读不到而失败；带输入图、活体丢过之后完成。
+- 上传了而没有提交就收场；带上传、活体丢过之后完成。
 
 不带输入图时，`positive` 的状态与加输入图之前的模型相同。
 
@@ -115,9 +121,10 @@
 | `SettleCompleted`、`OutputLost` | 收场；成因 `output-unavailable` |
 | `Takeover` | 驱动接手的规则 |
 | `UpCancelled`、`SyncStop` | 发送边界的 `cancelJob`；同步接口的停流 |
-| 上游的动作 | 四份生成引擎的事实流与假上游件 |
+| `Upload`、`UploadFail`、`DeadlineDuringUpload` | 发送边界里提交之前的上传：传输的 `upload.ts` 先向供应商正文写的地址要上传地址，核主机，再把字节传过去 |
+| 上游的动作 | 五份生成引擎的事实流与假上游件 |
 
-映射函数：发出记录的 `send ∈ {started, unknown}` 映成 `maybe-sent`，`prepared` 映成 `not-sent`；固定请求里媒体参数的引用集映成 `Inputs`；物化读到的引用映成 `read`；`job ≠ 空` 映成 `TRUE`；结果块的引用集映成 `sealed`；媒体假件里持有方是这次调用的消费者引用的对象映成 `held`。
+映射函数：发出记录的 `send ∈ {started, unknown}` 映成 `maybe-sent`，`prepared` 映成 `not-sent`；固定请求里媒体参数的引用集映成 `Inputs`，其中记录写明上传的映成 `Uploads`；假上游存放里收到的文件映成 `atUp`；物化读到的引用映成 `read`；`job ≠ 空` 映成 `TRUE`；结果块的引用集映成 `sealed`；媒体假件里持有方是这次调用的消费者引用的对象映成 `held`。
 
 ## 6. 模型不覆盖的
 
