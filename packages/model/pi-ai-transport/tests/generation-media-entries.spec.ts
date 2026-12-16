@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import type { PiMediaReader } from '../src/config.ts'
 import { recordAdoption, recordProvider } from '../src/family-table.ts'
 import type { GenerationRecordData } from '../src/images/record.ts'
-import { bindGeneration } from '../src/images/binding.ts'
+import { bindGeneration, uploadToken } from '../src/images/binding.ts'
 import { isLiveSend, sendOf } from '../src/send.ts'
 import type { PiModelRecordHead } from '../src/family-table.ts'
 import { LIMITS, REQUEST } from './support/test-family.ts'
@@ -201,4 +201,67 @@ it('asks media for an image within the image edge, and for a recording or a vide
     { mediaTypes: ['image/png'], maxBytes: 1_048_576, image: { maxWidth: 2000, maxHeight: 2000 } },
     { mediaTypes: ['video/mp4'], maxBytes: 1_048_576, image: null },
   ])
+})
+
+const UPLOADED: PiModelRecordHead & GenerationRecordData = {
+  ...RECORD,
+  name: 'lab/remix-store',
+  route: { provider: 'fal', model: 'lab/remix-store' },
+  generation: {
+    ...RECORD.generation,
+    wire: {
+      ...RECORD.generation.wire,
+      videos: {
+        field: 'video_url',
+        media: { mediaTypes: ['video/mp4'], entry: 'address', single: true, delivery: 'upload' },
+      },
+      audios: {
+        field: 'audio_urls',
+        media: { mediaTypes: ['audio/mpeg'], entry: 'address', delivery: 'upload' },
+      },
+    },
+  },
+}
+
+it('names the media to upload once each, in the order given, with the deadline; a record that uploads none names nothing', async () => {
+  const video = ref('v1', 'video/mp4')
+  const song = ref('a1', 'audio/mpeg')
+  const send = sendFor(UPLOADED, [
+    { name: 'prompt', value: 'remix' },
+    { name: 'videos', value: [video] },
+    { name: 'audios', value: [song, ref('a2', 'audio/mpeg'), song] },
+    { name: 'images', value: [ref('i1', 'image/png')] },
+  ])
+  expect(send.uploads).toEqual({
+    media: [video, song, ref('a2', 'audio/mpeg')],
+    deadline: '2026-12-16T06:00:00.000Z',
+  })
+  expect(sendFor(UPLOADED, [{ name: 'prompt', value: 'remix' }]).uploads).toEqual({
+    media: [],
+    deadline: '2026-12-16T06:00:00.000Z',
+  })
+  expect(
+    sendFor(RECORD, [
+      { name: 'prompt', value: 'remix' },
+      { name: 'videos', value: [video] },
+    ]),
+  ).not.toHaveProperty('uploads')
+})
+
+it('writes the place of each medium to upload where its address will stand, and the bytes of the others', async () => {
+  const body = await bodyOf(UPLOADED, [
+    { name: 'prompt', value: 'remix' },
+    { name: 'videos', value: [ref('v1', 'video/mp4')] },
+    { name: 'audios', value: [ref('a1', 'audio/mpeg'), ref('a2', 'audio/mpeg')] },
+    { name: 'images', value: [ref('i1', 'image/png')] },
+  ])
+  expect(body).toEqual({
+    model: 'lab/remix-store',
+    prompt: 'remix',
+    video_url: uploadToken(ref('v1', 'video/mp4')),
+    audio_urls: [uploadToken(ref('a1', 'audio/mpeg')), uploadToken(ref('a2', 'audio/mpeg'))],
+    input_references: [{ type: 'image_url', image_url: { url: data('i1', 'image/png') } }],
+  })
+  expect(uploadToken(ref('v1', 'video/mp4'))).toMatch(/^omne-upload:[0-9a-f]{64}$/u)
+  expect(uploadToken(ref('v1', 'video/mp4'))).not.toBe(uploadToken(ref('v2', 'video/mp4')))
 })

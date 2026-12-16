@@ -121,6 +121,7 @@ export const GENERATION_PARAMETERS = [
   'quality',
   'audio',
   'voice',
+  'language',
   'lyrics',
   'seed',
   'images',

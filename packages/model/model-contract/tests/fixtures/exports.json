@@ -2848,6 +2848,10 @@
             {
               "name": "ProviderAuth",
               "kind": "type"
+            },
+            {
+              "name": "ProviderUploads",
+              "kind": "type"
             }
           ]
         }

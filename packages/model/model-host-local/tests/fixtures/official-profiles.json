@@ -7288,6 +7288,985 @@
     "suppliers": [
       {
         "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "kling/v4.5-preview/text-to-video",
+          "revision": "1",
+          "digest": "49b267972b583830d0983cf4e8e765b1e92c00b4f570997a4b068926480e4c65"
+        },
+        "provider": "fal",
+        "model": "kling/v4.5-preview/text-to-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "3",
+          "max": "45"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "480p",
+            "1080p"
+          ]
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ]
+        }
+      }
+    ],
+    "usageUnit": "seconds"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "kling/v4.5-preview/image-to-video",
+          "revision": "1",
+          "digest": "a411b81bdb8dc142af4f05c65f9dd0ca3034a3e8734bd2d303764b65ca243549"
+        },
+        "provider": "fal",
+        "model": "kling/v4.5-preview/image-to-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "firstFrame",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "lastFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "3",
+          "max": "45"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "480p",
+            "1080p"
+          ]
+        }
+      }
+    ],
+    "usageUnit": "seconds"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "pixverse/v7/text-to-video",
+          "revision": "1",
+          "digest": "e63651231b115f4f8585713b460c98d05710fe311c1b683d52ad63209011f51f"
+        },
+        "provider": "fal",
+        "model": "pixverse/v7/text-to-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "3",
+          "max": "60"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "480p",
+            "720p",
+            "1080p",
+            "2K"
+          ]
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "16:9",
+            "4:3",
+            "3:2",
+            "21:9",
+            "1:1",
+            "9:16",
+            "3:4",
+            "2:3"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      }
+    ],
+    "usageUnit": "units"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "pixverse/v7/image-to-video",
+          "revision": "1",
+          "digest": "2d293a41d7c286c7ecb41de4d1d2a24ac7ab4d1856d52e55c6c89e84864f5a70"
+        },
+        "provider": "fal",
+        "model": "pixverse/v7/image-to-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "firstFrame",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "3",
+          "max": "60"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "480p",
+            "720p",
+            "1080p",
+            "2K"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      }
+    ],
+    "usageUnit": "units"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "sand-ai/magi-2/text-to-video",
+          "revision": "1",
+          "digest": "8228576908ffa80a1aefbce6c46ffd2fa2b9bcaa3638da8bb4d85a893ea018c5"
+        },
+        "provider": "fal",
+        "model": "sand-ai/magi-2/text-to-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "4",
+          "max": "30"
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      }
+    ],
+    "usageUnit": "seconds"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "sand-ai/magi-2/image-to-video",
+          "revision": "1",
+          "digest": "0ab84c997ad11720259a2112446079f3c25fbd305ff5c3050e5c3346e44e16e1"
+        },
+        "provider": "fal",
+        "model": "sand-ai/magi-2/image-to-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "firstFrame",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "lastFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "4",
+          "max": "30"
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      }
+    ],
+    "usageUnit": "seconds"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "sand-ai/magi-2/reference-to-video",
+          "revision": "1",
+          "digest": "a055eb053ba67f3d8ef9f15801e323e126908ab21abad5f76178e2c0f81cc6fb"
+        },
+        "provider": "fal",
+        "model": "sand-ai/magi-2/reference-to-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image",
+      "voice",
+      "video"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "images",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "10",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "videos",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "video",
+          "max": "5",
+          "maxBytes": "104857600"
+        }
+      },
+      {
+        "name": "audios",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "voice",
+          "max": "5",
+          "maxBytes": "15728640"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "4",
+          "max": "30"
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      }
+    ],
+    "usageUnit": "seconds"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "alibaba/happy-wan/edit-video",
+          "revision": "1",
+          "digest": "87db134b297cba2a6be55c12a10fa41739da173e3a58cc9af05c1f473fd27ddc"
+        },
+        "provider": "fal",
+        "model": "alibaba/happy-wan/edit-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "video"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "videos",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "video",
+          "max": "1",
+          "maxBytes": "104857600"
+        }
+      },
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "480p",
+            "720p",
+            "1080p"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      }
+    ],
+    "usageUnit": "seconds"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "alibaba/happy-wan/extend-video",
+          "revision": "1",
+          "digest": "6be35cc3da82e88f9916c49ef7f0b6e8a0e6d14c141d2fba2e1817e550e22709"
+        },
+        "provider": "fal",
+        "model": "alibaba/happy-wan/extend-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "video"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "videos",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "video",
+          "max": "1",
+          "maxBytes": "104857600"
+        }
+      },
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": false,
+        "value": {
+          "kind": "integer",
+          "min": "2",
+          "max": "15"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "480p",
+            "720p",
+            "1080p"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      }
+    ],
+    "usageUnit": "seconds"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "descript/lipsync/v2.5",
+          "revision": "1",
+          "digest": "5bad9e53db6fb95e436f6d3a9fdf344db557c0b036ef03067e5e1bc53c97e239"
+        },
+        "provider": "fal",
+        "model": "descript/lipsync/v2.5"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "voice",
+      "video"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "videos",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "video",
+          "max": "1",
+          "maxBytes": "209715200"
+        }
+      },
+      {
+        "name": "audios",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "voice",
+          "max": "1",
+          "maxBytes": "104857600"
+        }
+      }
+    ],
+    "usageUnit": "seconds"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "bytedance/seed-audio-1.5/video-translation",
+          "revision": "1",
+          "digest": "a7143e26c46122915bb91627defca61db110dc8b2298c9a62dc7fb264e5ae53a"
+        },
+        "provider": "fal",
+        "model": "bytedance/seed-audio-1.5/video-translation"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "video"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "videos",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "video",
+          "max": "1",
+          "maxBytes": "209715200"
+        }
+      },
+      {
+        "name": "language",
+        "required": true,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "zh",
+            "en",
+            "ja",
+            "ko",
+            "de",
+            "fr",
+            "pt-BR",
+            "th",
+            "id",
+            "vi",
+            "ms",
+            "fil",
+            "it",
+            "ru",
+            "nl",
+            "pl",
+            "tr",
+            "sv",
+            "es-ES",
+            "es-MX",
+            "ar",
+            "pt-PT",
+            "fi",
+            "da",
+            "no",
+            "cs",
+            "hu",
+            "el",
+            "ro",
+            "hi"
+          ]
+        }
+      }
+    ],
+    "usageUnit": "minutes"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "bytedance/seed-audio-1.5/video-dubbing",
+          "revision": "1",
+          "digest": "a0c390da92ffd90255a49054dd6b24a98ccae4b4984baa79ae247e130c8e2462"
+        },
+        "provider": "fal",
+        "model": "bytedance/seed-audio-1.5/video-dubbing"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "voice",
+      "video"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "videos",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "video",
+          "max": "1",
+          "maxBytes": "209715200"
+        }
+      },
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      },
+      {
+        "name": "audios",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "voice",
+          "max": "6",
+          "maxBytes": "15728640"
+        }
+      }
+    ],
+    "usageUnit": "minutes"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "bytedance/seed-audio-1.5/stem-separation",
+          "revision": "1",
+          "digest": "3ef16a415805c91b7533594aefbafc26236ea66d0830d96d81b7928f1078f7f0"
+        },
+        "provider": "fal",
+        "model": "bytedance/seed-audio-1.5/stem-separation"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "voice"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "3",
+    "parameters": [
+      {
+        "name": "audios",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "voice",
+          "max": "1",
+          "maxBytes": "94371840"
+        }
+      }
+    ],
+    "usageUnit": "minutes"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
           "owner": "@omne-harness/pi-ai-google-video",
           "name": "google/veo-3.1-lite",
           "revision": "1",

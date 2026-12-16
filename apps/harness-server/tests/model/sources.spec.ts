@@ -45,6 +45,19 @@ const GENERATION_ROUTES = [
   'stepfun/stepaudio-3-tts',
   'assemblyai/assemblyai-tts-1-1',
   'fish-audio/s3-pro',
+  'kling/v4.5-preview/text-to-video',
+  'kling/v4.5-preview/image-to-video',
+  'pixverse/v7/text-to-video',
+  'pixverse/v7/image-to-video',
+  'sand-ai/magi-2/text-to-video',
+  'sand-ai/magi-2/image-to-video',
+  'sand-ai/magi-2/reference-to-video',
+  'alibaba/happy-wan/edit-video',
+  'alibaba/happy-wan/extend-video',
+  'descript/lipsync/v2.5',
+  'bytedance/seed-audio-1.5/video-translation',
+  'bytedance/seed-audio-1.5/video-dubbing',
+  'bytedance/seed-audio-1.5/stem-separation',
 ]
 
 describe('the official send sources', () => {

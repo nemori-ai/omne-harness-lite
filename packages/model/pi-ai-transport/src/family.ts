@@ -125,6 +125,8 @@ export type GenerationMediaWire = Readonly<{
   entry?: GenerationMediaEntry
   /** The field holds one medium, not a list of them. */
   single?: true
+  /** The bytes go to the provider's own store first; the request names the address it gives. */
+  delivery?: 'upload'
 }>
 export type GenerationWireField = Readonly<{
   field: string

@@ -53,6 +53,7 @@ import {
 import type { ContinuedMarks } from './wire-prefix.ts'
 
 /** A binding paired with the request it sends: where it goes, how it is written, how the answer is read. */
+export type PiUploads = Readonly<{ media: readonly ContentReference[]; deadline: string }>
 export type PiRequestSend = Readonly<{
   adoption: Adoption
   endpoint: ProviderEndpoint
@@ -93,6 +94,7 @@ export type PiRequestSend = Readonly<{
   frameLimits?: Pick<PiTransportLimits, 'maxEventBytes' | 'json'>
   /** How this send's answer is framed when it is not as its interface frames it. */
   framing?: 'whole'
+  uploads?: PiUploads
   release(): Promise<void>
 }>
 /** A live session to open: the message said once its socket is open, or the session a direct one is made with. */
@@ -246,7 +248,7 @@ function generationSend(
       images: [],
       media: (read, signal) => gatherGenerationMedia(inputs, read, signal),
       readImage: async () => ({ failure: NOT_IN_REQUEST }),
-      ...generationCodec(binding, request.parameters, { maxProductBytes, json }),
+      ...generationCodec(binding, request.parameters, { maxProductBytes, json }, request.deadline),
       release: binding.release,
     },
   }

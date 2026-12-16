@@ -497,6 +497,7 @@
 - `ProviderAccounting` · `provider-asset.d.ts`
 - `ProviderAuth` · `provider-asset.d.ts`
 - `ProviderPreferences` · `provider-asset.d.ts`
+- `ProviderUploads` · `provider-asset.d.ts`
 - `modelProviderBodyContract` · `provider-asset.d.ts`
 - `modelProviderCategoryDisplay` · `provider-asset.d.ts`
 - `parseModelProviderBody` · `provider-asset.d.ts`
@@ -2701,6 +2702,7 @@ export declare const GENERATION_PARAMETERS: readonly [
     'quality',
     'audio',
     'voice',
+    'language',
     'lyrics',
     'seed',
     'images',
@@ -3097,6 +3099,14 @@ export type ProviderAccounting = Readonly<{
     }>;
 }>;
 export type ProviderAuth = 'bearer' | 'key';
+export type ProviderUploads = Readonly<{
+    url: string;
+    hosts: readonly string[];
+    lifetime: Readonly<{
+        header: string;
+        field: string;
+    }>;
+}>;
 export type ModelProviderBody = Readonly<{
     name: ProviderName;
     endpoints: readonly ModelProviderEndpoint[];
@@ -3105,6 +3115,7 @@ export type ModelProviderBody = Readonly<{
     models: readonly CatalogModel[];
     auth?: ProviderAuth;
     productHosts?: readonly string[];
+    uploads?: ProviderUploads;
 }>;
 export type ProviderPreferences = Readonly<{
     enabled: Readonly<Record<CatalogKind, ReadonlySet<string>>>;
@@ -3112,7 +3123,7 @@ export type ProviderPreferences = Readonly<{
 }>;
 export declare const MODEL_SWITCHES = "model-switches";
 export declare const MODEL_REASONING_EFFORTS = "model-reasoning-efforts";
-export type ModelProviderBodyRejection = 'not-an-object' | 'invalid-name' | 'name-mismatch' | 'invalid-endpoints' | 'invalid-protocol' | 'duplicate-protocol' | 'invalid-endpoint' | 'invalid-accounting' | 'invalid-credentials' | 'duplicate-credential' | 'invalid-models' | 'invalid-auth' | 'invalid-product-hosts';
+export type ModelProviderBodyRejection = 'not-an-object' | 'invalid-name' | 'name-mismatch' | 'invalid-endpoints' | 'invalid-protocol' | 'duplicate-protocol' | 'invalid-endpoint' | 'invalid-accounting' | 'invalid-credentials' | 'duplicate-credential' | 'invalid-models' | 'invalid-auth' | 'invalid-product-hosts' | 'invalid-uploads';
 export declare function parseModelProviderBody(body: unknown, capabilityName?: string): Outcome<ModelProviderBody, ModelProviderBodyRejection>;
 export declare function readModelProviderBody(body: unknown): ModelProviderBody | undefined;
 export declare function modelProviderBodyContract(): SyncBodyContract;

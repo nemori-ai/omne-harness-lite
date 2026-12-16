@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { ContentReference } from '@omne-harness/content-block'
 import { writeJsonText, readJsonText, type JsonLimits } from '@omne-harness/json-text'
 import type {
@@ -93,6 +94,10 @@ function entryOf(wire: GenerationMediaWire, location: string): WireEntry {
   }
 }
 
+export function uploadToken(reference: ContentReference): string {
+  return `omne-upload:${createHash('sha256').update(referenceKey(reference)).digest('hex')}`
+}
+
 function entriesOf(
   references: readonly ContentReference[],
   wire: GenerationMediaWire,
@@ -102,10 +107,25 @@ function entriesOf(
   for (const reference of references) {
     const read = media.get(referenceKey(reference))
     if (read === undefined) return { failure: MEDIA_NOT_READ }
-    const location = `data:${read.mime};base64,${Buffer.from(read.bytes).toString('base64')}`
+    const location =
+      wire.delivery === 'upload'
+        ? uploadToken(reference)
+        : `data:${read.mime};base64,${Buffer.from(read.bytes).toString('base64')}`
     entries.push(entryOf(wire, location))
   }
   return { ok: entries }
+}
+
+export function uploadsOf(
+  binding: Pick<PiGenerationBinding, 'wire'>,
+  parameters: readonly GenerationParameter[],
+): readonly ContentReference[] | null {
+  if (!Object.values(binding.wire).some(wire => wire?.media?.delivery === 'upload')) return null
+  const uploads = new Map<string, ContentReference>()
+  for (const { name, value } of parameters)
+    if (typeof value === 'object' && binding.wire[name]?.media?.delivery === 'upload')
+      for (const reference of value) uploads.set(referenceKey(reference), reference)
+  return [...uploads.values()]
 }
 
 function bodyOf(
@@ -361,8 +381,10 @@ export function generationCodec(
   binding: PiGenerationBinding,
   parameters: readonly GenerationParameter[],
   limits: Readonly<{ maxProductBytes: number; json: JsonLimits }>,
-): Pick<PiRequestSend, 'encode' | 'createDecoder' | 'frameLimits' | 'framing'> {
+  deadline: string,
+): Pick<PiRequestSend, 'encode' | 'createDecoder' | 'frameLimits' | 'framing' | 'uploads'> {
   const whole = answeredWhole(binding, parameters)
+  const uploads = uploadsOf(binding, parameters)
   // Base64 grows a product by a third; the rest of an event is small beside it.
   const encoded = Math.ceil((limits.maxProductBytes * 4) / 3)
   return {
@@ -384,6 +406,7 @@ export function generationCodec(
       return { ok: { body: read.value, diagnostics: [], replayPrefix: '', carried: [] } }
     },
     ...(whole ? { framing: 'whole' as const } : {}),
+    ...(uploads === null ? {} : { uploads: { media: uploads, deadline } }),
     createDecoder: accounting => {
       const framing = PROTOCOLS[binding.endpoint].framing
       if (framing === 'media') return mediaDecoderOf(binding, accounting)

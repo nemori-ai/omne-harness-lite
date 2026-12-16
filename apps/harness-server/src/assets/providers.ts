@@ -57,13 +57,19 @@ const OPENAI_BODY = {
   ],
 }
 
-// fal.ai reports the units a job billed and no cost: its costs stay unknown. Its products come from its own media hosts.
+// fal.ai reports the units a job billed and no cost: its costs stay unknown. Its products come from its own
+// media hosts, and the media a request writes by address go first to its store, whose addresses are there too.
 const FAL_BODY = {
   name: 'fal',
   endpoints: [{ protocol: 'queue', url: 'https://queue.fal.run' }],
   accounting: { place: 'fal', costUnit: 'usd' },
   auth: 'key',
   productHosts: ['fal.media'],
+  uploads: {
+    url: 'https://rest.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3',
+    hosts: ['fal.media'],
+    lifetime: { header: 'x-fal-object-lifecycle', field: 'expiration_duration_seconds' },
+  },
   credentials: [
     {
       item: 'apiKey',

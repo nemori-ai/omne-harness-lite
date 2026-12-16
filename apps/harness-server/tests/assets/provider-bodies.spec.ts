@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { releaseProvider } from '../../src/assets/model-providers.ts'
+import { providerRoutes, releaseProvider } from '../../src/assets/model-providers.ts'
 
 const bodyOf = (name: string) => {
   const { models: _catalog, ...body } = releaseProvider(name)?.body ?? {}
@@ -64,5 +64,34 @@ describe('the provider bodies of the release', () => {
         },
       ],
     })
+  })
+
+  it('fal.ai: its queue endpoint, the Key header, its media hosts, and the store its media go to first', () => {
+    expect(bodyOf('fal')).toEqual({
+      name: 'fal',
+      endpoints: [{ protocol: 'queue', url: 'https://queue.fal.run' }],
+      accounting: { place: 'fal', costUnit: 'usd' },
+      auth: 'key',
+      productHosts: ['fal.media'],
+      uploads: {
+        url: 'https://rest.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3',
+        hosts: ['fal.media'],
+        lifetime: { header: 'x-fal-object-lifecycle', field: 'expiration_duration_seconds' },
+      },
+      credentials: [expect.objectContaining({ item: 'apiKey' })],
+    })
+    expect(bodyOf('openrouter')).not.toHaveProperty('uploads')
+    expect(bodyOf('openai')).not.toHaveProperty('uploads')
+  })
+
+  it('routes the store as declared, and on the origin of an operator address with its own path', () => {
+    const store = (routes: ReturnType<typeof providerRoutes>) => routes['fal']?.uploads?.url
+    expect(store(providerRoutes({}))).toBe(
+      'https://rest.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3',
+    )
+    expect(store(providerRoutes({ fal: 'https://127.0.0.1:8443/fal/queue' }))).toBe(
+      'https://127.0.0.1:8443/storage/upload/initiate?storage_type=fal-cdn-v3',
+    )
+    expect(providerRoutes({})['openrouter']).not.toHaveProperty('uploads')
   })
 })

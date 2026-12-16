@@ -67,6 +67,12 @@ export type ProviderAccounting = Readonly<{
 
 export type ProviderAuth = 'bearer' | 'key'
 
+export type ProviderUploads = Readonly<{
+  url: string
+  hosts: readonly string[]
+  lifetime: Readonly<{ header: string; field: string }>
+}>
+
 export type ModelProviderBody = Readonly<{
   name: ProviderName
   endpoints: readonly ModelProviderEndpoint[]
@@ -75,6 +81,7 @@ export type ModelProviderBody = Readonly<{
   models: readonly CatalogModel[]
   auth?: ProviderAuth
   productHosts?: readonly string[]
+  uploads?: ProviderUploads
 }>
 
 /** What a tenant chose over a catalog: the models of each kind that are on, and the default effort of some chat models. */
@@ -101,6 +108,7 @@ export type ModelProviderBodyRejection =
   | 'invalid-models'
   | 'invalid-auth'
   | 'invalid-product-hosts'
+  | 'invalid-uploads'
 
 const CREDENTIAL_ITEM = /^[a-zA-Z][a-zA-Z0-9]{0,63}$/u
 const HEADER_NAME = /^[a-z][a-z0-9-]{0,63}$/u
@@ -109,7 +117,7 @@ const CREDENTIALS_GROUP = 'credentials'
 const SETTINGS_PROVIDER_ID = MODEL_PROVIDER_CATEGORY
 
 const schemaRead = readBodyText(
-  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
+  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"uploads":{"url":"string","hosts":["string"],"lifetime":{"header":"string","field":"string"}},"endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
   {
     maxBytes: 2000,
     maxDepth: 8,
@@ -145,6 +153,8 @@ export function parseModelProviderBody(
   if (auth === 'invalid') return fail('invalid-auth')
   const productHosts = productHostsOf(field(body, 'productHosts'))
   if (productHosts === 'invalid') return fail('invalid-product-hosts')
+  const uploads = uploadsOf(field(body, 'uploads'))
+  if (uploads === 'invalid') return fail('invalid-uploads')
   return succeed({
     name,
     endpoints,
@@ -153,6 +163,7 @@ export function parseModelProviderBody(
     models,
     ...(auth === undefined ? {} : { auth }),
     ...(productHosts === undefined ? {} : { productHosts }),
+    ...(uploads === undefined ? {} : { uploads }),
   })
 }
 
@@ -233,6 +244,31 @@ function productHostsOf(value: JsonValue | undefined): readonly string[] | undef
   if (value === undefined) return undefined
   const hosts = textsOf(value)
   return hosts !== undefined && hosts.every(host => PRODUCT_HOST.test(host)) ? hosts : 'invalid'
+}
+
+function uploadsOf(value: JsonValue | undefined): ProviderUploads | undefined | 'invalid' {
+  if (value === undefined) return undefined
+  if (!isObject(value)) return 'invalid'
+  const url = stringField(value, 'url')
+  const address = url !== undefined && URL.canParse(url) ? new URL(url) : null
+  const hosts = productHostsOf(field(value, 'hosts'))
+  const lifetime = field(value, 'lifetime')
+  const header = isObject(lifetime) ? stringField(lifetime, 'header') : undefined
+  const name = isObject(lifetime) ? stringField(lifetime, 'field') : undefined
+  if (
+    address?.protocol !== 'https:' ||
+    address.username !== '' ||
+    address.password !== '' ||
+    address.hash !== '' ||
+    hosts === undefined ||
+    hosts === 'invalid' ||
+    header === undefined ||
+    !HEADER_NAME.test(header) ||
+    name === undefined ||
+    name === ''
+  )
+    return 'invalid'
+  return { url: address.href, hosts, lifetime: { header, field: name } }
 }
 
 function accountingOf(value: JsonValue | undefined): ModelProviderBody['accounting'] | undefined {

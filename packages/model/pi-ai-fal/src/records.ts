@@ -1,4 +1,5 @@
 import type { GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
+import { FAL_MEDIA_RECORDS } from './media-records.ts'
 
 export const FAL_OWNER = '@omne-harness/pi-ai-fal'
 
@@ -90,4 +91,5 @@ export const FAL_RECORDS: readonly GenerationRecord[] = [
         'fal.ai queue interface, measured 2026-12-02 (probe G-music): a submission with prompt and is_instrumental took 184 seconds; the result names its music as { url, content_type: audio/mpeg, file_name: output.mp3, file_size: 5367735 } and the response header x-fal-billable-units reads 1. The catalog prices it by the track; the response header names no unit string, so the record labels the unit tracks.',
     },
   },
+  ...FAL_MEDIA_RECORDS,
 ]
