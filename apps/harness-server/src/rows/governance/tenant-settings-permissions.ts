@@ -4,7 +4,10 @@ import { organizationCodec, tenantCodec, type TenantId } from '@omne-harness/leg
 import {
   evaluatePermission,
   judgePermissionAssignment,
+  PermissionRuleSchema,
   readPermissionSettingsSource,
+  withoutPick,
+  withPick,
   type PermissionDefinition,
   type PermissionEvaluation,
   type PermissionRule,
@@ -55,17 +58,8 @@ function ownRule(view: SettingsTargetView, itemId: string): PermissionRule | nul
     .find(source => source.id === sources[0]!.sourceId)
     ?.values.find(value => value.itemId === itemId)
   if (assignment?.value.kind !== 'value') return null
-  const value = assignment.value.value
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
-  const pick = Reflect.get(value, 'pick')
-  const allowedSet = Reflect.get(value, 'allowedSet')
-  return {
-    pick: typeof pick === 'string' ? pick : null,
-    allowedSet:
-      Array.isArray(allowedSet) && allowedSet.every(item => typeof item === 'string')
-        ? allowedSet
-        : null,
-  }
+  const rule = PermissionRuleSchema.safeParse(assignment.value.value)
+  return rule.success ? rule.data : null
 }
 
 /** How a permission row is worded: a gated capability's by its category's template and the gate values, read now; any
@@ -269,27 +263,27 @@ export function createTenantSettingsPermissions(
         appliesAt: TOOL_PERMISSION_APPLIES_AT,
         default: definition.defaultRule.pick ?? definition.values[0]!.id,
         own: ownRule(view, itemId)?.pick ?? null,
+        targets: ownRule(view, itemId)?.targets ?? [],
         effective,
         bound: bound === null || bound === undefined ? null : [...bound],
         editable: prohibitedAbove ? { kind: 'no', reason: 'prohibited-above' } : { kind: 'yes' },
       }
     },
 
-    compose({ view, itemId, pick }) {
+    compose({ view, itemId, pick, target }) {
       const found = mapped(view, itemId)
       if (found === undefined || !found.permission.values.some(value => value.id === pick))
         return { kind: 'invalid' }
-      return {
-        kind: 'value',
-        value: { pick, allowedSet: ownRule(view, itemId)?.allowedSet ?? null },
-      }
+      if (target !== undefined && found.permission.targeted !== true) return { kind: 'invalid' }
+      const value = withPick(ownRule(view, itemId), pick, target)
+      return value === undefined ? { kind: 'invalid' } : { kind: 'value', value }
     },
 
-    cleared({ view, itemId }) {
-      const allowedSet = ownRule(view, itemId)?.allowedSet ?? null
-      return allowedSet === null
-        ? { kind: 'clear' }
-        : { kind: 'value', value: { pick: null, allowedSet } }
+    cleared({ view, itemId, target }) {
+      if (target !== undefined && mapped(view, itemId)?.permission.targeted !== true)
+        return { kind: 'invalid' }
+      const left = withoutPick(ownRule(view, itemId), target)
+      return left === null ? { kind: 'clear' } : { kind: 'value', value: left }
     },
 
     async judge({ tenant, view, itemId, pick }) {

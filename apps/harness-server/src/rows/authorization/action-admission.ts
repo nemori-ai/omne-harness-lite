@@ -218,6 +218,7 @@ async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecis
       effectiveArguments: gate.effectiveArguments,
       gateTitle: of.title,
       ...(judging.releaseTarget === undefined ? {} : { target: judging.releaseTarget }),
+      targeted: of.targeted === true,
       evidence: current.evidence,
       gate: current.gate,
       lasting,
@@ -364,6 +365,9 @@ function answered(
       effectiveArguments: last.effectiveArguments,
       gate: last.gate.gate,
     },
+    ...(last.gate.gate.targeted === true && judging.releaseTarget !== undefined
+      ? { target: judging.releaseTarget.key }
+      : {}),
   }
   return applyAnswer(action, effect, {
     authorizations: readers.readAuthorizations?.(),

@@ -15,7 +15,7 @@ export type WriteRequest =
   | Readonly<{ kind: 'set'; pick: string }>
   | Readonly<{ kind: 'set-value'; value: JsonValue }>
   | Readonly<{ kind: 'set-secret' }>
-  | Readonly<{ kind: 'clear' }>
+  | Readonly<{ kind: 'clear'; target?: string }>
 
 export type Sent = Readonly<{ operation: string; expectedRevision: string; request: WriteRequest }>
 
@@ -69,7 +69,7 @@ export type Event =
   | Readonly<{ kind: 'set'; key: string; pick: string; operation: string }>
   | Readonly<{ kind: 'set-value'; key: string; value: JsonValue; operation: string }>
   | Readonly<{ kind: 'set-secret'; key: string; secret: string; operation: string }>
-  | Readonly<{ kind: 'clear'; key: string; operation: string }>
+  | Readonly<{ kind: 'clear'; key: string; operation: string; target?: string }>
   | Readonly<{ kind: 'write-answered'; key: string; operation: string; answer: WriteAnswer }>
   | Readonly<{ kind: 'confirm'; key: string }>
   | Readonly<{ kind: 'describe-answered'; key: string; token: number; answer: DescribeAnswer }>
@@ -403,7 +403,10 @@ export function step(state: State, event: Event): Step {
     case 'set-secret':
       return startWrite(state, event.key, event.operation, { kind: 'set-secret' }, event.secret)
     case 'clear':
-      return startWrite(state, event.key, event.operation, { kind: 'clear' })
+      return startWrite(state, event.key, event.operation, {
+        kind: 'clear',
+        ...(event.target === undefined ? {} : { target: event.target }),
+      })
     case 'write-answered':
       return writeAnswered(state, event.key, event.operation, event.answer)
     case 'confirm':

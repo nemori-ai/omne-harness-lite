@@ -149,6 +149,7 @@ export const VIEWS = {
     ],
     default: 'ask',
     own: 'auto',
+    targets: [{ target: 'https://example.com', pick: 'auto' }],
     effective: { kind: 'value', value: 'ask', source: 'organization' },
     bound: ['deny', 'ask'],
     editable: { kind: 'yes' },

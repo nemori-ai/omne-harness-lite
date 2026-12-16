@@ -11,6 +11,7 @@ import {
   type DecisionEvidence,
   type ReleaseCard,
   type ReleaseCardDetail,
+  type ReleaseCardLanding,
   type ReleaseOffer,
 } from '@omne-harness/authorization'
 import { ReleaseDetailSchema } from '@omne-harness/human-intervention'
@@ -117,6 +118,9 @@ function draftOf(
   }
 }
 
+const landingOf = (target: ReleaseTarget | undefined): ReleaseCardLanding =>
+  target === undefined ? { kind: 'unread' } : { kind: 'target', key: target.key }
+
 /** The card for an action a person must release; its words come from the action, not the model. */
 export async function askedDecision(
   labeling: ToolCallLabeling | undefined,
@@ -127,6 +131,7 @@ export async function askedDecision(
     definition: ToolPermissionAction['definition']
     effectiveArguments: string
     target?: ReleaseTarget
+    targeted?: boolean
     gateTitle: string
     evidence: DecisionEvidence
     gate?: AskedGate | undefined
@@ -158,6 +163,7 @@ export async function askedDecision(
       session: asking.session,
       agent: input.execution,
       ...(input.nested === undefined ? {} : { program: true as const }),
+      ...(asking.targeted === true ? { landing: landingOf(asking.target) } : {}),
     },
     offerOf(asking.lasting, asking.alwaysAsks),
   )

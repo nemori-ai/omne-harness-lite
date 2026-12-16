@@ -11,11 +11,12 @@
     "9": "sha256:114b6d63354b2d07630f86489d15a7b0f4e1a4ceb778e5aa71f0794a43303244",
     "10": "sha256:8d32a439ebef10e2da82ad57b94fcbb0bcc37008a4522e238bbdc2ebc6960ab8",
     "11": "sha256:b43d8af0e77a9dbe4db11f4d296ad20c3597931b6a5279eceb653c761e780460",
-    "12": "sha256:73fe4dd60a2770b6b38bc993b94a2f619fa53c2de8fa48423ab4b262e902169a"
+    "12": "sha256:73fe4dd60a2770b6b38bc993b94a2f619fa53c2de8fa48423ab4b262e902169a",
+    "13": "sha256:899c28738e65b15ae3d6d58aac24e32db2be8066c25f10fe49b02e9bb1e393b3"
   },
   "major": 1,
   "name": "assets",
-  "revision": 12,
+  "revision": 13,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -460,6 +461,13 @@
                   }
                 ]
               }
+            },
+            "target": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              },
+              "since": 13
             },
             "tenant": {
               "rule": {
@@ -4332,6 +4340,28 @@
                           "rule": {
                             "kind": "revision"
                           }
+                        },
+                        "targets": {
+                          "optional": true,
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "pick": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "target": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          },
+                          "since": 13
                         }
                       },
                       "kind": "object"
@@ -5655,6 +5685,28 @@
                             "rule": {
                               "kind": "revision"
                             }
+                          },
+                          "targets": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "pick": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "target": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array"
+                            },
+                            "since": 13
                           }
                         },
                         "kind": "object"
@@ -6572,6 +6624,13 @@
                         "rule": {
                           "kind": "text"
                         }
+                      },
+                      "target": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        },
+                        "since": 13
                       }
                     },
                     "kind": "object"

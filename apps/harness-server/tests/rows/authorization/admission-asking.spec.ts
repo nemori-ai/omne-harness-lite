@@ -745,3 +745,132 @@ describe('where a call lands, read through the one opening every command has', (
     }
   })
 })
+
+describe('the lasting answers at a gate declared targeted land on the target the card names', () => {
+  const search = JSON.stringify({ command: 'search', params: { query: 'omne' } })
+  const asked = { ...gate, capabilityId: 'tool.Web', enforcementKey: 'tool.fetch' }
+  const gateValue = {
+    kind: 'object',
+    entries: Object.entries(asked).map(([key, value]) => ({
+      key,
+      value: { kind: 'string', value },
+    })),
+  }
+  type Said = Readonly<{ direction: string; scope: Readonly<Record<string, unknown>> }>
+
+  async function scene(more: Readonly<{ targeted?: true; read?: 'none' }> = { targeted: true }) {
+    const expressed: Said[] = []
+    const written: Readonly<Record<string, unknown>>[] = []
+    let answered = false
+    const w = await world({
+      rules: rules('Web'),
+      ...(more.targeted === undefined ? {} : { targeted: more.targeted }),
+      writer: true,
+      express: async input => {
+        expressed.push((input as { expression: Said }).expression)
+        answered = true
+        return 'written'
+      },
+      picks: {
+        writable: async () => ({ allow: true, deny: true }),
+        write: async input => {
+          written.push(input as never)
+          answered = true
+          return 'written'
+        },
+      },
+      target: async () =>
+        more.read === 'none'
+          ? { kind: 'none' }
+          : { kind: 'target', key: 'A', rows: [{ label: '网站', value: 'A' }] },
+      decide: () =>
+        answered
+          ? { kind: 'allow', evidence, release: VERDICT_RELEASE }
+          : { kind: 'ask', evidence, gate: asked },
+    })
+    const first = await w.admit('Web', search)
+    if (first.kind !== 'need-decision') throw new Error(JSON.stringify(first))
+    const answer = (option: string) =>
+      w.admit('Web', search, {
+        decision: {
+          card,
+          answer: { kind: 'chosen', option, value: gateValue, evidence: said },
+          questionDetail: first.card.detail,
+        },
+      })
+    return { w, first, answer, expressed, written }
+  }
+
+  it('names the target in the scope of every lasting option, and offers none when it lands nowhere', async () => {
+    const s = await scene()
+    try {
+      const options = (
+        JSON.parse(writeJsonText(s.first.card.detail!)) as {
+          options: { id: string; description: string; offered: boolean }[]
+        }
+      ).options.filter(option => option.id !== 'deny-once' && option.id !== 'allow-once')
+      expect(options.every(option => option.offered && option.description.includes(' A 上'))).toBe(
+        true,
+      )
+    } finally {
+      await s.w.forward.close()
+    }
+    const nowhere = await scene({ targeted: true, read: 'none' })
+    try {
+      expect(offeredOf(nowhere.first).offered).toMatchObject({
+        'allow-session': false,
+        'allow-always': false,
+        'deny-always': false,
+      })
+    } finally {
+      await nowhere.w.forward.close()
+    }
+  })
+
+  it('grants the session for this target only', async () => {
+    const s = await scene()
+    try {
+      expect(await s.answer('allow-session')).toMatchObject({ kind: 'allow', releaseTarget: 'A' })
+      expect(s.expressed).toEqual([
+        { direction: 'grant', scope: { kind: 'session', ...asked, target: 'A' }, source: said },
+      ])
+    } finally {
+      await s.w.forward.close()
+    }
+  })
+
+  it('writes the tenant pick of this target when the person always allows it', async () => {
+    const s = await scene()
+    try {
+      expect(await s.answer('allow-always')).toMatchObject({ kind: 'allow' })
+      expect(s.written).toMatchObject([{ effect: 'allow', target: 'A' }])
+    } finally {
+      await s.w.forward.close()
+    }
+  })
+
+  it('writes the prohibition of this target and takes back the session grant of this target', async () => {
+    const s = await scene()
+    try {
+      expect(await s.answer('deny-always')).toMatchObject({ kind: 'deny', reason: 'deny-always' })
+      expect(s.written).toMatchObject([{ effect: 'deny', target: 'A' }])
+      expect(s.expressed).toEqual([
+        { direction: 'revoke', scope: { kind: 'session', ...asked, target: 'A' }, source: said },
+      ])
+    } finally {
+      await s.w.forward.close()
+    }
+  })
+
+  it('keeps the whole gate when the gate is not targeted, though the call lands on a target', async () => {
+    const s = await scene({})
+    try {
+      await s.answer('allow-session')
+      expect(s.expressed).toEqual([
+        { direction: 'grant', scope: { kind: 'session', ...asked }, source: said },
+      ])
+    } finally {
+      await s.w.forward.close()
+    }
+  })
+})

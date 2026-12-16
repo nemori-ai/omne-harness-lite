@@ -23,6 +23,7 @@ export type TenantPicks = Readonly<{
         option: string
         card: DurableEvidence
         source: DurableEvidence
+        target?: string
       }>,
   ): Promise<'written' | 'not-writable' | 'unavailable'>
 }>
@@ -90,7 +91,12 @@ export function createTenantPicks(ports: TenantPickPorts): TenantPicks {
       if (found === 'unavailable') return found
       const pick = found?.located.picks[input.effect]
       if (found === undefined || pick === undefined) return 'not-writable'
-      if (found.view.own === pick) return 'written'
+      const { target } = input
+      const held =
+        target === undefined
+          ? found.view.own
+          : found.view.targets.find(entry => entry.target === target)?.pick
+      if (held === pick) return 'written'
       const { card, source, option } = input
       const standing: CardStanding = {
         kind: 'card-answer',
@@ -107,7 +113,7 @@ export function createTenantPicks(ports: TenantPickPorts): TenantPicks {
         // One answer at one revision is one operation: coming again with the answer writes nothing twice.
         operation: `card-answer/${digestOf([card, source, found.view.revision])}`,
         expectedRevision: found.view.revision,
-        value: { kind: 'permission', pick },
+        value: { kind: 'permission', pick, ...(target === undefined ? {} : { target }) },
       })
       return SET_ANSWER[written.kind] ?? 'not-writable'
     },

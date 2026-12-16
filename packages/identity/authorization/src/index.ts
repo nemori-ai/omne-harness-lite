@@ -7,6 +7,7 @@ export type {
   ReleaseCard,
   ReleaseCardAction,
   ReleaseCardDetail,
+  ReleaseCardLanding,
   ReleaseCardOption,
   ReleaseCardRow,
   ReleaseOffer,
