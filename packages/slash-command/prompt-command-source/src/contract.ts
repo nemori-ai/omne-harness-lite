@@ -33,6 +33,8 @@ export type PromptBody = Readonly<{
 export const promptCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '提示词命令',
   summary: '一段常用的提示词，起个名字，在输入框开头写 /名字 加参数来用。',
+  when: '同一段话你要反复说，只是每次换几个词时，做这一类。',
+  trial: '发布之后在输入框开头敲 /它的名字：补上参数发出去，就是那段话。',
   creation: `一个目录，根下只有一个 ${PROMPT_FILE}：头部写名字、说明与参数提示，正文是提示词。`,
   authoring: [
     `A prompt command is a directory with one file, ${PROMPT_FILE}: a frontmatter, then the prompt. Whole and minimal:`,

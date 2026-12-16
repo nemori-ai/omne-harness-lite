@@ -127,6 +127,8 @@ export function workflowDefinitionCategoryDisplay(rules: WorkflowRules): Categor
   return Object.freeze({
     title: '工作流定义',
     summary: '一张编排好的图：按名字发起一次，或在别的图里当一步用。',
+    when: '几步活的次序是定死的、不需要 agent 每次自己决定时，做这一类。',
+    trial: '发布之后按它的名字发起一次，Dispatch 里看得到它走到了哪一步。',
     creation: `一个目录，根下 ${WORKFLOW_FILE} 与 ${WORKFLOW_GRAPH_FILE}：${WORKFLOW_FILE} 的头部写名字、说明与可缺的输入形状、结局形状，${WORKFLOW_GRAPH_FILE} 是环图。`,
     authoring: [
       `A workflow definition is a directory with ${WORKFLOW_FILE} and ${WORKFLOW_GRAPH_FILE}. ${WORKFLOW_FILE}, whole and minimal:`,

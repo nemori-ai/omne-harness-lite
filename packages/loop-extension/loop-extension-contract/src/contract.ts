@@ -27,6 +27,8 @@ export const RUN_SETTING = 'run'
 export const loopExtensionCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '拓展件',
   summary: '挂在 agent 循环某一处位置上的一段判断：观察、改写或否决这一步。',
+  when: '你只想在推进的某一处插一手——看一眼、改一改或者拦下来——而不是另写一整条推进方式时，做这一类。',
+  trial: '发布之后起一轮会话：走到你挂的那个位置时它被调到，运行记录里写着它答了什么。',
   creation:
     '一个目录，根下有 extension.json；命令型另带它运行的脚本。发布之后要打开「运行」才生效。',
   authoring: [

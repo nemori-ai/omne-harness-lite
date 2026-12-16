@@ -40,6 +40,8 @@ type Fault = (manifest: PluginManifest) => string | null
 export const pluginCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '插件',
   summary: '一份清单列出若干成员，每个成员是某个拓展点上的一项；装上就一起生效，卸下就一起回来。',
+  when: '你要一次带来好几样东西，而且它们要一起生效、一起撤走时，做这一类。',
+  trial: '发布之后 OmneExtensions show 这一份：每个成员放在哪、生没生效、出过什么事都写着。',
   creation: '一个目录，根下有 plugin.json；清单里写到的文件与目录放在它旁边。',
   authoring: [
     'plugin.json, whole and minimal:',

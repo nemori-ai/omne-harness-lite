@@ -21,6 +21,8 @@ export const CONVERTER_CATEGORY = 'converter'
 export const converterCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '转换件',
   summary: '一种媒体交给哪个转换引擎、带什么参数、内容送到哪里。',
+  when: '某一种文件要先换成另一种，agent 才读得了的时候，做这一类。',
+  trial: '发布之后把一个这种文件交给 Files：它按你写的引擎与参数转过之后再给 agent。',
 })
 
 export type ConverterBody = Readonly<{

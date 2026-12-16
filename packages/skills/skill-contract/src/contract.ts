@@ -13,6 +13,8 @@ import {
 export const skillCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '技能',
   summary: '一份说明加配套文件，代理需要时读取。',
+  when: '你要让 agent 在用得上的时候读到一份做法，而不是每次自己写进话里时，做这一类。',
+  trial: '发布之后 Skills list 列得到它，read 读得到正文。',
   creation: '一个目录，根下有 SKILL.md，配套文件放在它旁边。',
   authoring: [
     'A Skill is a folder: SKILL.md at its root, a frontmatter of name and description, then the body; references/ and scripts/ sit beside it.',

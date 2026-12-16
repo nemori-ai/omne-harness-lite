@@ -319,6 +319,8 @@ export function decodeLoopDefinition(
 export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '环定义',
   summary: '一种推进方式：一张图决定一轮里先做什么、后做什么，可以声明别人能挂拓展件的点。',
+  when: '官方那条推进方式的次序不合你要的活时，做这一类；只想在某一处插一手，做 loop-extension。',
+  trial: '发布之后让一个会话选它来跑一轮，运行记录里按名字写着每一步走到了哪。',
   creation: `一个目录，根下 ${LOOP_FILE} 与 ${LOOP_GRAPH_FILE}：${LOOP_FILE} 的头部写名字、说明与点，${LOOP_GRAPH_FILE} 是环图。`,
   authoring: [
     `A loop definition is a directory with ${LOOP_FILE} and ${LOOP_GRAPH_FILE}. ${LOOP_FILE}, whole and minimal:`,

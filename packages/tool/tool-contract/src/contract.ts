@@ -16,6 +16,8 @@ import { bodySettings, toolSettingDefinitions } from './settings.ts'
 export const toolCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '工具',
   summary: '代理可以调用的函数，带它的设置项与调用权限。',
+  when: '你要让 agent 能做一件它现在做不了的事，而且这件事能写成一个函数时，做这一类。',
+  trial: '发布之后 Tools search 找得到它，execute 调得动，答复就是你交回的东西。',
   creation: `一个目录，根下有 ${SCRIPT_TOOL_FILE}：名字、说明、参数、怎样运行、是读还是写；它运行的脚本放在旁边。`,
   authoring: scriptToolAuthoring,
 })

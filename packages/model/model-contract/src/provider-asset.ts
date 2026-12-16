@@ -20,6 +20,8 @@ export const MODEL_PROVIDER_CATEGORY = 'model-provider'
 export const modelProviderCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '模型供应商',
   summary: '一个模型服务的接入方式与它要的凭据。',
+  when: '你要接一个发行里还没有的模型服务时，做这一类。',
+  trial: '发布并配上凭据之后，用它的型号起一轮：请求记录里写着发给了谁。',
 })
 
 export type CredentialItemDeclaration = Readonly<{

@@ -14,6 +14,8 @@ import {
 export const mcpCategoryDisplay: CategoryDisplay = Object.freeze({
   title: 'MCP',
   summary: '按地址接入的 MCP 服务端，它的动作作为工具交给代理。',
+  when: '你要用的能力已经有一个 MCP 服务端提供了，不必自己写代码时，做这一类。',
+  trial: '发布之后用 Tools search 找它的前缀：它的动作就在那里，execute 调得动。',
   creation:
     '一份数据：名字、传输（streamable-http）与认证（none、static、oauth）；地址与密钥是建好之后这一份的设置。',
   authoring: [

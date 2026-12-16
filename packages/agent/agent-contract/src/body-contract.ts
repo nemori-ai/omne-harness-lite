@@ -22,6 +22,9 @@ const CATEGORY = 'AgentDefinition'
 export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '智能体',
   summary: '一个智能体的定义：它的说明、能用的能力与权限上界。',
+  when: '你要把一类活整个交给另一个 agent 去做，而不是自己多调几个工具时，做这一类。',
+  trial:
+    '发布之后用 Agents 把一件活交给它，或者按它的名字开一个会话：它最后那句回话就是交回给你的东西。',
   creation: `一个目录，根下只有一个 ${AGENT_FILE}：头部写名字、说明与引用的能力，正文是它的提示词。`,
   authoring: [
     `A definition is a directory with one file, ${AGENT_FILE}: a frontmatter, then the instructions the agent works by. Whole and minimal:`,
