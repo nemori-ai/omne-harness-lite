@@ -491,7 +491,11 @@ def plan_density_aware_retention(
                 kept_units.discard(drop_cand)
                 break
 
-    chosen = [p for idx, u in enumerate(ordered_units) if idx in kept_units for p in u]
+    pos_rank = {p: i for i, p in enumerate(active_pos)}
+    chosen = sorted(
+        [p for idx, u in enumerate(ordered_units) if idx in kept_units for p in u],
+        key=lambda p: pos_rank[p],
+    )
     return _to_validated(
         ctx.bridge.plan_epoch(
             ctx.sandbox_id,
