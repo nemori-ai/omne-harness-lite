@@ -203,10 +203,46 @@ const sourcesContract: Contract = Object.freeze({
               fields: Object.freeze({
                 name: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
                 label: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                description: Object.freeze({
+                  shape: Object.freeze({ kind: 'text' }),
+                  optional: true,
+                  says: 'one line a person reads about this kind',
+                }),
+                kind: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+                subject: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+                subscribable: Object.freeze({
+                  shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'text' }) }),
+                  optional: true,
+                }),
+                nameable: Object.freeze({
+                  shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'text' }) }),
+                  optional: true,
+                }),
+                defaults: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+                external: Object.freeze({
+                  shape: Object.freeze({ kind: 'boolean' }),
+                  optional: true,
+                }),
               }),
             }),
           }),
           says: 'the kinds of event it tells, each one a person can subscribe to on its own',
+        }),
+        pullEveryMs: Object.freeze({
+          shape: Object.freeze({ kind: 'integer' }),
+          optional: true,
+          says: 'how often it is pulled, in milliseconds',
+        }),
+        pull: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: Object.freeze([
+              Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) }),
+            ]),
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          optional: true,
+          says: 'asked for what is new since a cursor; it answers events and the next cursor',
         }),
       }),
     } as const),
