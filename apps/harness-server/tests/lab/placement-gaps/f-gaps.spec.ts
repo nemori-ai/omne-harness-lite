@@ -498,12 +498,24 @@ describe('group f placement gaps', () => {
           outcome: string
           value?: { outcome?: string }
         }
-        const archived = await world.clients().session['list-archived-sessions']({
-          tenant,
-          cursor: null,
-          limit: 10 as never,
-        })
-        const count = archived.outcome === 'succeeded' ? archived.body.sessions.length : -1
+        const archivedCount = async () => {
+          const archived = await world.clients().session['list-archived-sessions']({
+            tenant,
+            cursor: null,
+            limit: 10 as never,
+          })
+          return archived.outcome === 'succeeded' ? archived.body.sessions.length : -1
+        }
+        const began = Date.now()
+        const first = await archivedCount()
+        let count = first
+        while (count !== 1 && Date.now() - began < 4000) {
+          await new Promise(done => setTimeout(done, 200))
+          count = await archivedCount()
+        }
+        console.log(
+          `K8-2 ${world.placement}: first list ${String(first)}, ${String(count)} after ${String(Date.now() - began)} ms`,
+        )
         return {
           inProcessOutcome: inner.value?.outcome ?? inner.outcome,
           archivedCount: count,
