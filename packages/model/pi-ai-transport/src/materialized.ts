@@ -21,7 +21,8 @@ import { startExchange, type ExchangeRefusal, type HttpExchange } from './http.t
 import { endedBeforeSend, factsOfSend, noFacts } from './fact-stream.ts'
 import { retryBeforeRequestSent } from './retry.ts'
 import { bodyDigest, serializeBody } from './payload.ts'
-import type { PiRequestSend } from './send.ts'
+import type { PiRequestSend, PiUploads } from './send.ts'
+import { uploadAll } from './upload.ts'
 import type { CarriedState, PiMaterializedMedia } from './family.ts'
 import type { ImagePlace } from './media.ts'
 import {
@@ -89,6 +90,12 @@ function wireOf(
 
 type MaterializedPhase =
   | Readonly<{ kind: 'held'; reservation: ConnectionReservation; body: Uint8Array }>
+  | Readonly<{
+      kind: 'uploading'
+      reservation: ConnectionReservation
+      stop: AbortController
+      done: Promise<void>
+    }>
   | Readonly<{ kind: 'started'; exchange: HttpExchange | null }>
   | Readonly<{ kind: 'closed'; done: Promise<void> }>
 
@@ -161,6 +168,7 @@ export async function materialize(
       receipt,
       diagnostics,
       carried: encoded.carried,
+      media: sentMedia,
     })
     handedOver = true
     return { ok: materialized }
@@ -301,6 +309,17 @@ async function fitImages(
 }
 
 /** The queue names the model in the path of its address; every other interface is addressed as routed. */
+function headerOf(input: MaterializeInput): Outcome<string | null, SendEnd> {
+  const { config, route } = input
+  const secrets = config.credential.read()
+  const secret = route.auth === null ? null : secrets?.get(route.auth.item)
+  if (secrets === undefined || secret === undefined)
+    return { failure: { kind: 'credential-missing' } }
+  return {
+    ok: secret === null ? null : `${route.auth?.kind === 'key' ? 'Key' : 'Bearer'} ${secret}`,
+  }
+}
+
 function addressOf(route: MaterializeInput['route'], send: PiRequestSend, supplier: Supplier): URL {
   if (send.endpoint !== 'queue') return route.url
   const url = new URL(route.url)
@@ -322,6 +341,112 @@ function capacityUnavailable(diagnostic: 'cancelled' | 'network-closed'): Transp
   return { kind: 'unavailable', dependency: 'connection-capacity', diagnostic }
 }
 
+type Held = Extract<MaterializedPhase, Readonly<{ kind: 'held' }>>
+type Sending = MaterializeInput &
+  Readonly<{ diagnostics: readonly ProviderDiagnostic[]; carried: readonly CarriedState[] }>
+
+function exchangeOf(
+  input: Sending,
+  held: Held,
+  header: string | null,
+  signal: AbortSignal,
+):
+  | Readonly<{ exchange: HttpExchange; facts: AsyncIterable<SentFact> }>
+  | Readonly<{ refused: SendEnd }> {
+  const { config, route } = input
+  const decoder = input.send.createDecoder(route.accounting)
+  const exchangeInput = {
+    url: addressOf(route, input.send, input.supplier),
+    headers: {
+      ...(header !== null && { authorization: header }),
+      'content-type': 'application/json',
+      accept:
+        route.framing === 'whole' || route.framing === 'job'
+          ? 'application/json'
+          : route.framing === 'media'
+            ? '*/*'
+            : 'text/event-stream',
+    },
+    body: held.body,
+    connectTimeoutMs: config.limits.connectTimeoutMs,
+    streamStallTimeoutMs: config.limits.streamStallTimeoutMs,
+    maxErrorBodyBytes: config.limits.maxErrorBodyBytes,
+  }
+  const started = startExchange(
+    config.network,
+    { ...exchangeInput, reservation: held.reservation },
+    signal,
+  )
+  if (started.kind === 'refused') return { refused: endOfRefusal(started.reason) }
+  const connectRetries: ConnectRetryReason[] = []
+  const exchange =
+    config.limits.connectRetry === undefined || config.limits.connectRetry.backoffMs.length === 0
+      ? started.exchange
+      : retryBeforeRequestSent({
+          capacity: config.network.capacity,
+          diagnostics: {
+            emit: event => {
+              config.network.diagnostics.emit(event)
+              if (event.kind !== 'connect-retry') return
+              connectRetries.push(event.reason)
+              tell(config.onConnectRetry, event)
+            },
+          },
+          closed: () => config.network.closed,
+          first: started.exchange,
+          startAgain: (reservation, again) =>
+            startExchange(config.network, { ...exchangeInput, reservation }, again),
+          backoffMs: config.limits.connectRetry.backoffMs,
+          signal,
+        })
+  const facts = factsOfSend({
+    exchange,
+    decoder,
+    route,
+    limits:
+      input.send.frameLimits === undefined
+        ? config.limits
+        : { ...config.limits, ...input.send.frameLimits },
+    diagnostics: input.diagnostics,
+    carried: input.carried,
+    onResponseBody: config.onResponseBody,
+    connectRetries: () => connectRetries,
+    resources: config.network,
+  })
+  return { exchange, facts }
+}
+
+function uploadedBody(
+  input: MaterializeInput & Readonly<{ media: readonly PiMaterializedMedia[] }>,
+  held: Held,
+  header: string | null,
+  uploads: PiUploads,
+  signal: AbortSignal,
+): Promise<Outcome<Uint8Array, SendEnd>> {
+  const { config, route } = input
+  if (route.uploads === undefined)
+    throw new Error('a send that uploads has a route without a store')
+  return uploadAll(
+    config.network,
+    {
+      store: route.uploads,
+      header,
+      uploads,
+      media: input.media,
+      body: held.body,
+      now: config.now,
+      timeoutMs: config.limits.connectTimeoutMs,
+    },
+    signal,
+  )
+}
+
+async function stopExchange(exchange: HttpExchange | null): Promise<void> {
+  if (exchange === null) return
+  exchange.stop()
+  await exchange.stopped
+}
+
 function createMaterialized(
   input: MaterializeInput &
     Readonly<{
@@ -330,6 +455,7 @@ function createMaterialized(
       receipt: MaterializationReceipt
       diagnostics: readonly ProviderDiagnostic[]
       carried: readonly CarriedState[]
+      media: readonly PiMaterializedMedia[]
     }>,
 ): MaterializedHandle {
   let phase: MaterializedPhase = {
@@ -338,92 +464,51 @@ function createMaterialized(
     body: input.body,
   }
 
-  function send(
-    held: Extract<MaterializedPhase, Readonly<{ kind: 'held' }>>,
-    signal: AbortSignal,
-  ): AsyncIterable<SentFact> {
-    const { config, route } = input
-    if (signal.aborted || config.network.closed) return refusedBeforeSend(held, { kind: 'stopped' })
-    const secrets = config.credential.read()
-    const secret = route.auth === null ? null : secrets?.get(route.auth.item)
-    if (secrets === undefined || secret === undefined)
-      return refusedBeforeSend(held, { kind: 'credential-missing' })
-    const decoder = input.send.createDecoder(route.accounting)
-    const exchangeInput = {
-      url: addressOf(route, input.send, input.supplier),
-      headers: {
-        ...(secret !== null && {
-          authorization: `${route.auth?.kind === 'key' ? 'Key' : 'Bearer'} ${secret}`,
-        }),
-        'content-type': 'application/json',
-        accept:
-          route.framing === 'whole' || route.framing === 'job'
-            ? 'application/json'
-            : route.framing === 'media'
-              ? '*/*'
-              : 'text/event-stream',
-      },
-      body: held.body,
-      connectTimeoutMs: config.limits.connectTimeoutMs,
-      streamStallTimeoutMs: config.limits.streamStallTimeoutMs,
-      maxErrorBodyBytes: config.limits.maxErrorBodyBytes,
-    }
-    const started = startExchange(
-      config.network,
-      { ...exchangeInput, reservation: held.reservation },
-      signal,
-    )
-    if (started.kind === 'refused') return endedBeforeSend(endOfRefusal(started.reason))
-    const connectRetries: ConnectRetryReason[] = []
-    const exchange =
-      config.limits.connectRetry === undefined || config.limits.connectRetry.backoffMs.length === 0
-        ? started.exchange
-        : retryBeforeRequestSent({
-            capacity: config.network.capacity,
-            diagnostics: {
-              emit: event => {
-                config.network.diagnostics.emit(event)
-                if (event.kind !== 'connect-retry') return
-                connectRetries.push(event.reason)
-                tell(config.onConnectRetry, event)
-              },
-            },
-            closed: () => config.network.closed,
-            first: started.exchange,
-            startAgain: (reservation, again) =>
-              startExchange(config.network, { ...exchangeInput, reservation }, again),
-            backoffMs: config.limits.connectRetry.backoffMs,
-            signal,
-          })
-    phase = { kind: 'started', exchange }
-    return factsOfSend({
-      exchange,
-      decoder,
-      route,
-      limits:
-        input.send.frameLimits === undefined
-          ? config.limits
-          : { ...config.limits, ...input.send.frameLimits },
-      diagnostics: input.diagnostics,
-      carried: input.carried,
-      onResponseBody: config.onResponseBody,
-      connectRetries: () => connectRetries,
-      resources: config.network,
-    })
+  function send(held: Held, header: string | null, signal: AbortSignal): AsyncIterable<SentFact> {
+    if (signal.aborted || input.config.network.closed)
+      return refusedBeforeSend(held, { kind: 'stopped' })
+    const sent = exchangeOf(input, held, header, signal)
+    if ('refused' in sent) return endedBeforeSend(sent.refused)
+    phase = { kind: 'started', exchange: sent.exchange }
+    return sent.facts
   }
 
-  function refusedBeforeSend(
-    held: Extract<MaterializedPhase, Readonly<{ kind: 'held' }>>,
-    end: SendEnd,
-  ): AsyncIterable<SentFact> {
+  function refusedBeforeSend(held: Held, end: SendEnd): AsyncIterable<SentFact> {
     held.reservation.release()
     return endedBeforeSend(end)
   }
 
-  async function stopExchange(exchange: HttpExchange | null): Promise<void> {
-    if (exchange === null) return
-    exchange.stop()
-    await exchange.stopped
+  function uploadThenSend(
+    held: Held,
+    header: string | null,
+    uploads: PiUploads,
+    signal: AbortSignal,
+  ): AsyncIterable<SentFact> {
+    const stop = new AbortController()
+    const both = AbortSignal.any([signal, stop.signal])
+    const body = uploadedBody(input, held, header, uploads, both)
+    const done = body.then(
+      () => undefined,
+      () => undefined,
+    )
+    phase = { kind: 'uploading', reservation: held.reservation, stop, done }
+    return afterUploads(held, header, body, both)
+  }
+
+  async function* afterUploads(
+    held: Held,
+    header: string | null,
+    body: Promise<Outcome<Uint8Array, SendEnd>>,
+    signal: AbortSignal,
+  ): AsyncGenerator<SentFact, void, undefined> {
+    const got = await body.catch((error: unknown) => {
+      held.reservation.release()
+      throw error
+    })
+    if (phase.kind !== 'uploading') return yield* refusedBeforeSend(held, { kind: 'stopped' })
+    phase = { kind: 'started', exchange: null }
+    if (!('ok' in got)) return yield* refusedBeforeSend(held, got.failure)
+    yield* send({ ...held, body: got.ok }, header, signal)
   }
 
   return {
@@ -433,6 +518,7 @@ function createMaterialized(
       switch (current.kind) {
         case 'held':
           break
+        case 'uploading':
         case 'started':
           return noFacts()
         case 'closed':
@@ -443,8 +529,15 @@ function createMaterialized(
         }
       }
       phase = { kind: 'started', exchange: null }
+      if (signal.aborted || input.config.network.closed)
+        return refusedBeforeSend(current, { kind: 'stopped' })
+      const authorized = headerOf(input)
+      if (!('ok' in authorized)) return refusedBeforeSend(current, authorized.failure)
+      const uploads = input.send.uploads
+      if (uploads !== undefined && uploads.media.length > 0)
+        return uploadThenSend(current, authorized.ok, uploads, signal)
       try {
-        return send(current, signal)
+        return send(current, authorized.ok, signal)
       } catch (error) {
         current.reservation.release()
         throw error
@@ -459,6 +552,12 @@ function createMaterialized(
           current.reservation.release()
           phase = { kind: 'closed', done: Promise.resolve() }
           return phase.done
+        case 'uploading': {
+          current.stop.abort()
+          const done = current.done.then(() => current.reservation.release())
+          phase = { kind: 'closed', done }
+          return done
+        }
         case 'started': {
           const done = stopExchange(current.exchange)
           phase = { kind: 'closed', done }

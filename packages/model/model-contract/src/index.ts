@@ -154,6 +154,7 @@ export type {
   LiveLimits,
   LiveMediaVia,
   LiveProfile,
+  GenerationMediaModality,
   GenerationOutput,
   GenerationParameterDeclaration,
   GenerationParameterName,
@@ -175,8 +176,10 @@ export type {
 } from './profile.ts'
 export {
   assembledContent,
+  GENERATION_MEDIA,
   GENERATION_OUTPUTS,
   GENERATION_PARAMETERS,
+  generationInputOf,
   isNativeFileType,
   LIMIT_METRICS,
   mediaLimitMetric,

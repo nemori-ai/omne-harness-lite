@@ -13,6 +13,7 @@ import { officialDeepSeekProfiles } from '@omne-harness/pi-ai-deepseek'
 import { officialFalProfiles } from '@omne-harness/pi-ai-fal'
 import {
   officialGoogleProfiles,
+  officialGoogleSongProfiles,
   officialGoogleSpeechProfiles,
   officialGoogleVideoProfiles,
 } from '@omne-harness/pi-ai-google'
@@ -20,7 +21,8 @@ import { officialGlmProfiles } from '@omne-harness/pi-ai-glm'
 import { officialJevProfiles } from '@omne-harness/pi-ai-jev'
 import { officialKimiProfiles } from '@omne-harness/pi-ai-kimi'
 import { officialMiniMaxProfiles } from '@omne-harness/pi-ai-minimax'
-import { officialQwenProfiles } from '@omne-harness/pi-ai-qwen'
+import { officialQwenGenerationProfiles, officialQwenProfiles } from '@omne-harness/pi-ai-qwen'
+import { officialStudiosProfiles } from '@omne-harness/pi-ai-studios'
 import { officialXaiProfiles } from '@omne-harness/pi-ai-xai'
 
 /** The profiles of every family this host installs: in release order; a decision, a live session or a generation asked once. */
@@ -43,6 +45,9 @@ export function officialProfiles(input: OfficialProfilesInput): readonly ModelPr
     ...officialFalProfiles(once),
     ...officialGoogleVideoProfiles(once),
     ...officialGoogleSpeechProfiles(once),
+    ...officialGoogleSongProfiles(once),
     ...officialBytedanceProfiles(once),
+    ...officialQwenGenerationProfiles(once),
+    ...officialStudiosProfiles(once),
   ]
 }

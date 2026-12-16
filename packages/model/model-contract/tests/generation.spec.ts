@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  GENERATION_MEDIA,
+  GENERATION_PARAMETERS,
   GENERATION_REPRESENTATION,
+  generationInputOf,
   judgeGenerationMedia,
   profileProblems,
   type GenerationModelRequest,
+  type GenerationMediaModality,
   type ModelProfileDefinition,
 } from '../src/index.ts'
 import {
@@ -204,6 +208,98 @@ describe('a generation request', () => {
   })
 })
 
+const media = (name: 'images' | 'videos' | 'audios', modality: GenerationMediaModality) =>
+  ({
+    name,
+    required: false,
+    value: { kind: 'media', modality, max: '2', maxBytes: '10485760' },
+  }) as const
+
+describe('what a generation model takes in', () => {
+  it('starts with text, then each modality a media parameter declares, once, in the order image, voice, video', () => {
+    expect(generationInputOf(IMAGE.parameters)).toEqual(['text'])
+    expect(
+      generationInputOf([
+        { name: 'prompt', required: true, value: { kind: 'text', maxLength: '32000' } },
+        media('videos', 'video'),
+        media('audios', 'voice'),
+        IMAGES,
+      ]),
+    ).toEqual(['text', 'image', 'voice', 'video'])
+  })
+
+  it('names one modality for each media parameter of the vocabulary, and none for the others', () => {
+    expect(GENERATION_MEDIA).toEqual({
+      images: 'image',
+      firstFrame: 'image',
+      lastFrame: 'image',
+      videos: 'video',
+      audios: 'voice',
+    })
+    expect(
+      Object.keys(GENERATION_MEDIA).every(name =>
+        GENERATION_PARAMETERS.some(each => each === name),
+      ),
+    ).toBe(true)
+  })
+
+  it.each([
+    ['a video parameter while the input says image', { input: ['text', 'image'] }, ['input']],
+    [
+      'a video in the input without a parameter that takes one',
+      { input: ['text', 'video'] },
+      ['input'],
+    ],
+    [
+      'a video parameter declared as taking images',
+      {
+        input: ['text', 'image'],
+        parameters: [...IMAGE.parameters, media('videos', 'image')],
+      },
+      ['parameters.3'],
+    ],
+    [
+      'a voice parameter declared as taking videos',
+      {
+        input: ['text', 'video'],
+        parameters: [...IMAGE.parameters, media('audios', 'video')],
+      },
+      ['parameters.3'],
+    ],
+    [
+      'a video parameter of the right modality while the input names an image in its place',
+      { input: ['text', 'image'], parameters: [...IMAGE.parameters, media('videos', 'video')] },
+      ['input'],
+    ],
+    [
+      'a media parameter declared with a rule that takes no media',
+      {
+        parameters: [
+          ...IMAGE.parameters,
+          { name: 'videos', required: false, value: { kind: 'text', maxLength: '10' } },
+        ],
+      },
+      ['parameters.3'],
+    ],
+    [
+      'a prompt declared as taking media',
+      {
+        parameters: [
+          {
+            name: 'prompt',
+            required: true,
+            value: { kind: 'media', modality: 'video', max: '1', maxBytes: '1' },
+          },
+        ],
+        input: ['text', 'video'],
+      },
+      ['parameters.0'],
+    ],
+  ])('answers %s', (_case, change, fields) => {
+    expect(profileProblems({ ...IMAGE, ...change } as never)).toEqual(fields)
+  })
+})
+
 describe('the media a parameter gives, held to its rule', () => {
   const RULE = { kind: 'media', modality: 'image', max: '2', maxBytes: '10485760' } as const
   const ref = (key: string, mediaType = 'image/png') => ({
@@ -227,5 +323,17 @@ describe('the media a parameter gives, held to its rule', () => {
     ['a medium of another modality', 'modality', [ref('a'), ref('v', 'video/mp4')]],
   ])('answers %s with %s', (_, failure, given) => {
     expect(judgeGenerationMedia(RULE, given)).toEqual({ failure })
+  })
+
+  it.each([
+    ['a video for a video rule', { ...RULE, modality: 'video' as const }, 'video/mp4'],
+    ['a recording for a voice rule', { ...RULE, modality: 'voice' as const }, 'audio/mpeg'],
+    ['a picture for an image rule', RULE, 'image/png'],
+  ])('takes %s, and refuses the other two modalities', (_, rule, mediaType) => {
+    const own = ref('own', mediaType)
+    expect(judgeGenerationMedia(rule, own)).toEqual({ ok: [own] })
+    for (const other of ['image/png', 'audio/mpeg', 'video/mp4'])
+      if (other !== mediaType)
+        expect(judgeGenerationMedia(rule, ref('x', other))).toEqual({ failure: 'modality' })
   })
 })

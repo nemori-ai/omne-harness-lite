@@ -21,6 +21,7 @@ import {
   type GenerationRequest,
   type GenerationOutput,
   type GenerationMedia,
+  type GenerationMediaModality,
   type GenerationParameter,
   type GenerationParameterDeclaration,
   type GenerationParameterName,
@@ -41,6 +42,13 @@ describe('a generation call', () => {
     expectTypeOf<GenerationParameterDeclaration['value']>().toEqualTypeOf<GenerationValueRule>()
     expectTypeOf<GenerationProfile['output']>().toEqualTypeOf<readonly [GenerationOutput]>()
     expectTypeOf<GenerationOutput>().toEqualTypeOf<'image' | 'video' | 'voice'>()
+    expectTypeOf<GenerationMediaModality>().toEqualTypeOf<'image' | 'voice' | 'video'>()
+    expectTypeOf<
+      Extract<GenerationValueRule, { kind: 'media' }>['modality']
+    >().toEqualTypeOf<GenerationMediaModality>()
+    expectTypeOf<GenerationProfile['input'][number]>().toEqualTypeOf<
+      'text' | 'image' | 'voice' | 'video'
+    >()
     expectTypeOf<GenerationRequestHead>().not.toHaveProperty('parameters')
   })
 
@@ -71,7 +79,10 @@ describe('the kinds of model', () => {
       'instructionsTokens' | 'historyMessages' | 'historyTokens' | 'commandTokens'
     >()
     expectTypeOf<ModelProfileDefinition<'generation'>>().toEqualTypeOf<
-      Omit<ProfileCommon, 'output'> & GenerationProfile
+      Omit<ProfileCommon, 'output' | 'input'> & GenerationProfile
+    >()
+    expectTypeOf<ModelProfileDefinition<'llm'>['input'][number]>().toEqualTypeOf<
+      'text' | 'image' | 'voice'
     >()
     expectTypeOf<FixedModelRequest>().toEqualTypeOf<
       LlmModelRequest | DecisionsModelRequest | LiveModelRequest | GenerationModelRequest
