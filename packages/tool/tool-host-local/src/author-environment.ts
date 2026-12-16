@@ -221,6 +221,8 @@ function boundBrowser<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue
     tabs: request => over((facility, common) => facility.tabs({ ...common, ...request })),
     give: request => over((facility, common) => facility.give({ ...common, ...request })),
     takeBack: request => over((facility, common) => facility.takeBack({ ...common, ...request })),
+    signInFacts: request =>
+      over((facility, common) => facility.signInFacts({ ...common, ...request })),
   } satisfies ToolEnvironmentValue['browser'])
 }
 

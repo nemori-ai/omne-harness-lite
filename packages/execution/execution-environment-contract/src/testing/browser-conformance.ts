@@ -18,6 +18,8 @@ export type BrowserConformanceSubject = Readonly<{
   site(path: string): string
   /** A reference the subject types as this text into the test site's own origin, and into no other. */
   secret: Readonly<{ reference: string; text: string }>
+  /** As `secret`, but a value the tenant had remembered for the test site. */
+  remembered: Readonly<{ reference: string; text: string }>
   /** Absent where a test cannot end the browser process. */
   control?: { crash(): void | Promise<void> }
   dispose?(): Promise<void>
@@ -274,6 +276,45 @@ async function checkSecretFill(s: S): Promise<void> {
   })
 }
 
+async function checkSignInFacts(s: S): Promise<void> {
+  const facts = async (tab: BrowserTabId) =>
+    done(await s.facility.signInFacts({ ...s.request(), tab }))
+  const none = await opened(s, '/saved')
+  assert.equal((await facts(none.tab)).kind, 'none')
+  const joining = await facts((await opened(s, '/register')).tab)
+  assert.deepEqual(
+    joining.kind === 'form' ? [joining.fields.map(field => field.name), joining.submit] : joining,
+    [['username', 'password'], null],
+  )
+  const paged = await facts((await opened(s, '/login-email')).tab)
+  assert.deepEqual(paged.kind === 'form' ? paged.fields.map(field => field.name) : paged, [
+    'username',
+  ])
+  const { tab } = await opened(s, '/login')
+  const first = await facts(tab)
+  if (first.kind !== 'form') assert.fail('a sign-in form of two fields was not found')
+  assert.deepEqual(
+    [first.origin, first.fields.map(field => field.name), first.rememberedFailed],
+    [new URL(s.site('/login')).origin, ['username', 'password'], false],
+  )
+  const password = first.fields.find(field => field.name === 'password')?.ref ?? ''
+  const typed = await act(s, tab, [
+    {
+      do: 'fill',
+      on: { by: 'ref', ref: password },
+      value: { kind: 'secret', reference: s.remembered.reference },
+    },
+  ])
+  assert.equal(typed.outcomes[0]?.kind, 'done')
+  const after = await facts(tab)
+  assert.equal(after.kind === 'form' ? after.rememberedFailed : after.kind, true)
+  assert.notEqual(first.submit, null)
+  await act(s, tab, [{ do: 'click', on: { by: 'ref', ref: first.submit ?? '' } }])
+  done(await s.facility.open({ ...s.request(), tab, destination: { url: s.site('/login') } }))
+  const again = await facts(tab)
+  assert.equal(again.kind === 'form' ? again.rememberedFailed : again.kind, false)
+}
+
 async function checkEvents(s: S): Promise<void> {
   const { tab } = await opened(s, '/popup')
   const report = await act(s, tab, [{ do: 'click', on: named('button', 'Open help') }])
@@ -431,6 +472,7 @@ export function browserFacilityConformance(
     ['browser.stale-ref', checkStale],
     ['browser.password-masked', checkPassword],
     ['browser.secret-typed-only-into-its-site', checkSecretFill],
+    ['browser.sign-in-facts', checkSignInFacts],
     ['browser.page-events', checkEvents],
     ['browser.shot', checkShot],
     ['browser.tabs', checkTabs],

@@ -78,6 +78,7 @@ it('guards every operation of the three core facilities', () => {
     'open',
     'read',
     'shot',
+    'signInFacts',
     'tabs',
     'takeBack',
   ])

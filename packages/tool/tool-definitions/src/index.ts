@@ -73,6 +73,12 @@ export {
   type BrowserHandoffPort,
   type CardWaits,
 } from './browser-handoff.ts'
+export {
+  attachBrowserKeeping,
+  browserKeepingOf,
+  type BrowserKeepingPort,
+  type RememberedField,
+} from './browser-keeping.ts'
 export type { FetchedPage, SearchHit, WebAccess, WebFailure } from './web-port.ts'
 export type {
   BoundTodoItems,

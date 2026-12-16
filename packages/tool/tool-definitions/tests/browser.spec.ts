@@ -67,6 +67,7 @@ function bound(facility: BrowserFacility<unknown>): BrowserAuthorEnvironment['br
     tabs: input => facility.tabs({ ...with_(), ...input }),
     give: input => facility.give({ ...with_(), ...input }),
     takeBack: input => facility.takeBack({ ...with_(), ...input }),
+    signInFacts: input => facility.signInFacts({ ...with_(), ...input }),
   }
 }
 function world(
@@ -298,6 +299,7 @@ describe('the declaration', () => {
       tabs: { gate: 'view' },
       help: { gate: 'view' },
       handoff: { gate: null },
+      signin: { gate: 'act', target: true },
     })
     expect(commandAddedModalities(definition, 'shot')).toEqual(['image'])
     expect(value(browserToolModule.createAuthor(construction())).facts).toEqual(author.facts)
@@ -439,12 +441,13 @@ describe('the release detail', () => {
 })
 
 describe('the release target of an action on a page', () => {
-  const targetOf = async (args: object, signal: AbortSignal) => {
+  const targetOf = async (args: object, signal: AbortSignal, command = 'act') => {
     const registration = readToolRegistration(world().author)
     if (registration?.kind !== 'commands') throw new Error('commands')
-    const operation = registration.operations.find(([name]) => name === 'act')?.[1]
+    const operation = registration.operations.find(([name]) => name === command)?.[1]
     const target = operation?.releaseTarget
-    if (operation === undefined || target === undefined) throw new Error('act reads no target')
+    if (operation === undefined || target === undefined)
+      throw new Error(`${command} reads no target`)
     const text = JSON.stringify(args)
     const parsed = operation.author.parameters.parse({
       original: text,
@@ -455,6 +458,42 @@ describe('the release target of an action on a page', () => {
     return target({ principal: 'p', tenant: 't' as never, arguments: parsed.ok, signal })
   }
   const steps = [{ do: 'press', key: 'Enter' }]
+
+  it('of signin is the site of its tab too, read the same way', async () => {
+    const signal = new AbortController().signal
+    expect(await targetOf({ tab: '1.1' }, signal, 'signin')).toEqual({
+      kind: 'unavailable',
+      reason: 'No browser holder answers here.',
+    })
+    attachBrowserReleaseSource(signal, async () => ({ site: 'https://shop.test', elements: [] }))
+    expect(await targetOf({ tab: '1.1' }, signal, 'signin')).toMatchObject({
+      kind: 'target',
+      key: 'https://shop.test',
+    })
+    const registration = readToolRegistration(world().author)
+    if (registration?.kind !== 'commands') throw new Error('commands')
+    const operation = registration.operations.find(([name]) => name === 'signin')?.[1]
+    const parsed = operation?.author.parameters.parse({
+      original: '{"tab":"1.1"}',
+      effective: '{"tab":"1.1"}',
+      complete: true,
+    })
+    if (parsed === undefined || 'failure' in parsed || operation?.describeRelease == null)
+      throw new Error('signin describes no release')
+    expect(
+      await operation.describeRelease({
+        principal: 'p',
+        tenant: 't' as never,
+        arguments: parsed.ok,
+        signal,
+      }),
+    ).toEqual({
+      rows: [
+        { label: '网站', value: 'https://shop.test' },
+        { label: '步骤', value: '用记住的账号登录；没有记住的就出一张表单卡问你' },
+      ],
+    })
+  })
 
   it('is the site of the tab, cannot be read where no holder answers, and is none for a tab that is not there', async () => {
     const signal = new AbortController().signal
@@ -794,6 +833,7 @@ describe('the arguments a command hands the facility', () => {
       tabs: request => (keep('tabs', request), base.tabs(request)),
       give: request => (keep('give', request), base.give(request)),
       takeBack: request => (keep('takeBack', request), base.takeBack(request)),
+      signInFacts: request => (keep('signInFacts', request), base.signInFacts(request)),
     }
     return { facility, asked }
   }

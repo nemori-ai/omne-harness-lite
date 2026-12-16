@@ -21,6 +21,6 @@ it('the testing entry exports a fake backend over a site of its own', async () =
     'FAKE_SITE_ORIGIN',
     'NO_SECRETS',
     'createFakeBrowserBackend',
-    'oneSecret',
+    'secretsFrom',
   ])
 })

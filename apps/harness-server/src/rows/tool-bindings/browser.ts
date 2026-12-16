@@ -1,8 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { browserTabWhere } from '@omne-harness/execution-environment-host-local'
-import type { TenantId } from '@omne-harness/legal-identity'
+import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
+import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import {
   encodeToolInvocationRef,
+  readSecretReference,
   type FixedToolRequest,
   type ToolCallId,
 } from '@omne-harness/tool-contract'
@@ -11,9 +13,22 @@ import {
   type ToolExecutionScope,
 } from '@omne-harness/tool-contract/provider'
 import { toolRuntimeKey } from '@omne-harness/tool-cordis-contract/cordis'
-import { attachBrowserHandoff, attachBrowserReleaseSource } from '@omne-harness/tool-definitions'
+import {
+  attachBrowserHandoff,
+  attachBrowserKeeping,
+  attachBrowserReleaseSource,
+  type BrowserKeepingPort,
+} from '@omne-harness/tool-definitions'
 import { invocationSourceIdentities } from '@omne-harness/tool-host-local'
+import { heldConditions, type SessionInteractionRead } from '../../entry/meta-capabilities.ts'
+import { sessionInteractionOf } from '../../entry/session-interaction.ts'
+import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
 import { hostBrowserSeat } from '../execution-host/browser.ts'
+import { rememberedSecrets, type RememberedSecrets } from '../execution-host/remembered-secrets.ts'
+import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
+import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
+import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
+import { toolHitlHolder } from '../tool-hitl/holder.ts'
 
 /** The release of an action on a page reads the site of its tab and its elements at the holder of the tenant. */
 export function attachReleaseBrowser(
@@ -27,21 +42,96 @@ export function attachReleaseBrowser(
   })
 }
 
+type BrowserCall = Readonly<{
+  principal: unknown
+  tenant: TenantId
+  call: ToolCallId
+  request: FixedToolRequest
+}>
+
+export type BrowserKeepingInput = Readonly<{
+  tenant: TenantId
+  principal: unknown
+  scope: ScopeRef
+  remembered: RememberedSecrets
+  forms: ReturnType<typeof formSecretOf>
+  owners: SessionScopeOwnershipSource | undefined
+  interaction: SessionInteractionRead
+}>
+
+/** What a Browser call keeps for sign-ins: remembered for the tenant, taken for the session its scope belongs to. */
+export function browserKeeping(input: BrowserKeepingInput): BrowserKeepingPort {
+  const oneTime = async (reference: string, origin: string) => {
+    const parts = readSecretReference(reference)
+    if (parts?.keeper !== FORM_SECRET_KEEPER) return undefined
+    const taken = await input.forms({
+      scope: input.scope.ref,
+      body: parts.body,
+      destination: origin,
+    })
+    return taken.kind === 'secret' ? taken.text : undefined
+  }
+  return {
+    remembered: origin => input.remembered.names(origin),
+    async remember(origin, values) {
+      for (const { name, value } of values) {
+        const text = value.kind === 'text' ? value.text : await oneTime(value.reference, origin)
+        if (text === undefined || (await input.remembered.put(origin, name, text)) !== 'written')
+          return 'not-remembered'
+      }
+      return 'remembered'
+    },
+    async personAnswers() {
+      const owner = await input.owners?.lookup(input.scope)
+      if (owner?.kind !== 'bound' || !tenantEquals(owner.tenant, input.tenant)) return false
+      const facts = await input.interaction({
+        principal: input.principal,
+        tenant: input.tenant,
+        session: owner.session,
+      })
+      return !('failure' in facts) && heldConditions(facts.ok).has('person-answers')
+    },
+  }
+}
+
+// The services of the tree are taken at each call, and what they throw is answered here: the tool sees only answers.
+function keepingOf(ctx: Context, call: BrowserCall): BrowserKeepingPort {
+  const now = () =>
+    browserKeeping({
+      tenant: call.tenant,
+      principal: call.principal,
+      scope: call.request.requesterScope,
+      remembered: rememberedSecrets(
+        () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
+        call.tenant,
+      ),
+      forms: formSecretOf(toolHitlHolder(ctx), call.tenant),
+      owners: toolHitlHolder(ctx).scopeOwners(),
+      interaction: sessionInteractionOf(ctx),
+    })
+  const answered = <T>(work: () => Promise<T>, otherwise: T): Promise<T> =>
+    Promise.resolve()
+      .then(work)
+      .catch(() => otherwise)
+  return {
+    remembered: origin => answered(() => now().remembered(origin), 'unavailable' as const),
+    remember: (origin, values) =>
+      answered(() => now().remember(origin, values), 'not-remembered' as const),
+    personAnswers: () => answered(() => now().personAnswers(), false),
+  }
+}
+
 /** A Browser call's token is its own reference; the card of a hand-off waits while that call still holds. */
 export function attachReleaseBrowserHandoff(
   ctx: Context,
-  input: Readonly<{
-    principal: unknown
-    tenant: TenantId
-    call: ToolCallId
-    request: FixedToolRequest
-  }>,
+  input: BrowserCall,
   scope: ToolExecutionScope,
 ): ToolExecutionScope {
+  const kept = attachBrowserKeeping(scope, keepingOf(ctx, input))
   const { admission } = invocationSourceIdentities(input.tenant, input.request.consumer)
   const token = encodeToolInvocationRef({ tenant: input.tenant, call: input.call, admission })
-  if ('failure' in token) return scope
-  return attachBrowserHandoff(scope, {
+  if ('failure' in token) return kept
+  return attachBrowserHandoff(kept, {
     token: token.ok,
     async cardWaits(text) {
       const reference = decodeToolInvocationRef(text)

@@ -261,7 +261,10 @@ export function commandOperation<A, E>(
 }
 
 export function checkpointedCommandOperation<A, E>(
-  spec: Pick<CommandOperationSpec<A, E>, 'parameters' | 'arguments' | 'text' | 'maximum'> &
+  spec: Pick<
+    CommandOperationSpec<A, E>,
+    'parameters' | 'arguments' | 'text' | 'maximum' | 'describeRelease' | 'releaseTarget'
+  > &
     Readonly<{
       executor: CheckpointedToolExecutor<A, string, E>
       waits: readonly ToolWaitContract<unknown, 'ask' | 'resource'>[]
@@ -269,6 +272,8 @@ export function checkpointedCommandOperation<A, E>(
 ): Outcome<ToolOperation<E, ToolMessageContentBlock, Declared>, Rejected> {
   return defineToolOperation<A, string, E, ToolMessageContentBlock, Declared>({
     parameters: { kind: 'declared', value: spec.parameters },
+    ...(spec.describeRelease === undefined ? {} : { describeRelease: spec.describeRelease }),
+    ...(spec.releaseTarget === undefined ? {} : { releaseTarget: spec.releaseTarget }),
     returns: textReturns(spec.text),
     author: {
       kind: 'ordinary',

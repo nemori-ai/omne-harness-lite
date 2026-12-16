@@ -17,6 +17,7 @@ export type BrowserOperation =
   | 'tabs'
   | 'give'
   | 'takeBack'
+  | 'signInFacts'
 
 export type SeatCall =
   | {
@@ -74,6 +75,7 @@ export function createBrowserFacility(
     tabs: over('tabs'),
     give: over('give'),
     takeBack: over('takeBack'),
+    signInFacts: over('signInFacts'),
   }
 }
 

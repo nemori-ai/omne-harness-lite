@@ -18,6 +18,29 @@ export type FillValue =
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'secret'; readonly reference: string }
 
+export type SignInFieldName = 'username' | 'password'
+export type SignInFacts =
+  | { readonly kind: 'none'; readonly tab: BrowserTabId; readonly url: string }
+  | {
+      readonly kind: 'form'
+      readonly tab: BrowserTabId
+      readonly origin: string
+      readonly fields: readonly { readonly name: SignInFieldName; readonly ref: ElementRef }[]
+      readonly submit: ElementRef | null
+      readonly rememberedFailed: boolean
+    }
+
+const ACCOUNT_NAME = /user|e-?mail|login|account|phone|用户|账号|帳號|邮箱|郵箱|手机|手機/iu
+export function signInFieldOf(input: {
+  readonly password: boolean
+  readonly name: string
+}): SignInFieldName | undefined {
+  if (input.password) return 'password'
+  return ACCOUNT_NAME.test(input.name) ? 'username' : undefined
+}
+const SUBMIT_NAME = /sign ?in|log ?in|continue|next|submit|登录|登入|下一步|继续|提交/iu
+export const isSignInSubmit = (name: string): boolean => SUBMIT_NAME.test(name)
+
 export type BrowserStep =
   | { readonly do: 'click'; readonly on: BrowserTarget }
   | { readonly do: 'fill'; readonly on: BrowserTarget; readonly value: FillValue }
@@ -171,6 +194,9 @@ export interface BrowserFacility<P> {
   takeBack(
     request: FacilityRequest<P> & { readonly tab: BrowserTabId; readonly token: string },
   ): Promise<FacilityResult<PageBrief>>
+  signInFacts(
+    request: FacilityRequest<P> & { readonly tab: BrowserTabId },
+  ): Promise<FacilityResult<SignInFacts>>
 }
 
 declare module '../facility.ts' {
@@ -188,4 +214,5 @@ export const browserFacility: FacilityDescriptor<'browser'> = describeFacility('
   tabs: 'guarded',
   give: 'guarded',
   takeBack: 'guarded',
+  signInFacts: 'guarded',
 })

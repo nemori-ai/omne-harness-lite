@@ -2,6 +2,7 @@ import type { PageEvent } from '@omne-harness/execution-environment-contract'
 import {
   BROWSER_TEST_SITE,
   scriptedScreenPng,
+  type ScriptedSecrets,
   type SiteElement,
   type SitePage,
 } from '@omne-harness/execution-environment-contract/testing'
@@ -23,13 +24,14 @@ export const FAKE_SITE_ORIGIN = 'http://fake.test'
 
 export const NO_SECRETS: SecretResolver = async () => ({ kind: 'refused', reason: 'no-secret' })
 
-export function oneSecret(reference: string, text: string, origin: string): SecretResolver {
-  return async input =>
-    input.reference !== reference
-      ? { kind: 'refused', reason: 'no-secret' }
-      : input.destination === origin
-        ? { kind: 'secret', text }
-        : { kind: 'refused', reason: 'wrong-destination' }
+export function secretsFrom(table: ScriptedSecrets): SecretResolver {
+  return async ({ reference, destination }) => {
+    const secret = table[reference]
+    if (secret === undefined) return { kind: 'refused', reason: 'no-secret' }
+    return secret.destination === destination
+      ? { kind: 'secret', text: secret.text, remembered: secret.remembered === true }
+      : { kind: 'refused', reason: 'wrong-destination' }
+  }
 }
 const NOT_FOUND: SitePage = {
   title: 'Not found',

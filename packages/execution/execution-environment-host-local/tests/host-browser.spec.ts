@@ -64,6 +64,7 @@ const everyOperation = (facility: BrowserFacility<unknown>) =>
     ['tabs', () => facility.tabs({ ...request(), close: null })],
     ['give', () => facility.give({ ...request(), tab: 't1', token: 'k1' })],
     ['takeBack', () => facility.takeBack({ ...request(), tab: 't1', token: 'k1' })],
+    ['signInFacts', () => facility.signInFacts({ ...request(), tab: 't1' })],
   ] as const
 
 describe('the browser facility of one acquisition reaches the browser only through the seat', () => {
@@ -114,6 +115,7 @@ describe('the browser facility of one acquisition reaches the browser only throu
         tenant,
         call: { op: 'takeBack', scope: 'scope-browser', input: { tab: 't1', token: 'k1' } },
       },
+      { tenant, call: { op: 'signInFacts', scope: 'scope-browser', input: { tab: 't1' } } },
     ])
   })
 

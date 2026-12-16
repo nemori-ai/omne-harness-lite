@@ -11,7 +11,7 @@ import {
 import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
-  oneSecret,
+  secretsFrom,
 } from '@omne-harness/browser/testing'
 
 const REF = 'secret-ref:human-intervention:Zm9ybQ'
@@ -47,7 +47,7 @@ function framesReadAs(
 }
 
 function world(
-  secrets: SecretResolver = oneSecret(REF, VALUE, FAKE_SITE_ORIGIN),
+  secrets: SecretResolver = secretsFrom({ [REF]: { text: VALUE, destination: FAKE_SITE_ORIGIN } }),
   wrap: (backend: BrowserBackend) => BrowserBackend = backend => backend,
 ) {
   const fake = createFakeBrowserBackend()
@@ -100,7 +100,7 @@ describe('a secret in a fill', () => {
   })
 
   it('types nothing where the card names another site', async () => {
-    const w = world(oneSecret(REF, VALUE, 'http://elsewhere.test'))
+    const w = world(secretsFrom({ [REF]: { text: VALUE, destination: 'http://elsewhere.test' } }))
     const page = await w.open('/form')
     expect(outcomeOf(await w.fill(page.tab, 'Name', secret()))).toEqual(
       refusal('wrong-destination'),
@@ -120,7 +120,9 @@ describe('a secret in a fill', () => {
 
   it('types nothing when the reference gives no value now, or its keeper cannot be asked', async () => {
     for (const secrets of [
-      oneSecret('secret-ref:human-intervention:b3RoZXI', VALUE, FAKE_SITE_ORIGIN),
+      secretsFrom({
+        ['secret-ref:human-intervention:b3RoZXI']: { text: VALUE, destination: FAKE_SITE_ORIGIN },
+      }),
       async () => {
         throw new Error('the keeper is gone')
       },
@@ -136,7 +138,7 @@ describe('a secret in a fill', () => {
     const holder: { fake?: ReturnType<typeof createFakeBrowserBackend> } = {}
     const w = world(async input => {
       holder.fake?.reframe('Name', 'http://swapped.test')
-      return oneSecret(REF, VALUE, FAKE_SITE_ORIGIN)(input)
+      return secretsFrom({ [REF]: { text: VALUE, destination: FAKE_SITE_ORIGIN } })(input)
     })
     holder.fake = w.fake
     const page = await w.open('/form')

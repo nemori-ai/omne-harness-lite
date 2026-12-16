@@ -36,5 +36,7 @@ export function instanceFacility(
       facilityResultOf(requestId, await instance.give(scope, { tab, token })),
     takeBack: async ({ requestId, tab, token }) =>
       facilityResultOf(requestId, await instance.takeBack(scope, { tab, token })),
+    signInFacts: async ({ requestId, tab }) =>
+      facilityResultOf(requestId, await instance.signInFacts(scope, { tab })),
   }
 }

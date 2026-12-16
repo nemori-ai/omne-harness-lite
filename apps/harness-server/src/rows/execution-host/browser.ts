@@ -44,6 +44,8 @@ import {
 import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
 import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
+import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
+import { REMEMBERED_KEEPER, rememberedSecrets } from './remembered-secrets.ts'
 
 export const BROWSER_TOPIC = 'execution.browser'
 
@@ -97,6 +99,7 @@ const OPERATIONS: Readonly<
   tabs: (instance, scope, input) => instance.tabs(scope, input),
   give: (instance, scope, input) => instance.give(scope, input),
   takeBack: (instance, scope, input) => instance.takeBack(scope, input),
+  signInFacts: (instance, scope, input) => instance.signInFacts(scope, input),
 }
 
 async function perform(instance: BrowserInstance, call: SeatCall): Promise<unknown> {
@@ -186,16 +189,34 @@ export const hostBrowserSeat = (ctx: Context): BrowserSeat | undefined => seats.
 
 const NO_SECRET: SecretAnswer = { kind: 'refused', reason: 'no-secret' }
 
-/** A secret reference goes to the keeper it names; a form's one-time secret is human intervention's. */
-function secretsOf(ctx: Context, tenant: string): SecretResolver {
-  const decoded = tenantCodec.parse(tenant)
-  const forms = decoded.ok ? formSecretOf(toolHitlHolder(ctx), decoded.value) : undefined
+export type SecretKeeper = (
+  input: Readonly<{ scope: string; body: string; destination: string }>,
+) => Promise<SecretAnswer>
+
+/** A secret reference goes to the keeper it names; a name no keeper answers to has no value. */
+export function resolverOf(keepers: ReadonlyMap<string, SecretKeeper>): SecretResolver {
   return async ({ scope, reference, destination }) => {
     const parts = readSecretReference(reference)
-    return parts?.keeper === FORM_SECRET_KEEPER && forms !== undefined
-      ? forms({ scope, body: parts.body, destination })
-      : NO_SECRET
+    const keeper = parts === undefined ? undefined : keepers.get(parts.keeper)
+    return parts === undefined || keeper === undefined
+      ? NO_SECRET
+      : keeper({ scope, body: parts.body, destination })
   }
+}
+
+function secretsOf(ctx: Context, tenant: string): SecretResolver {
+  const decoded = tenantCodec.parse(tenant)
+  if (!decoded.ok) return async () => NO_SECRET
+  const remembered = rememberedSecrets(
+    () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
+    decoded.value,
+  )
+  return resolverOf(
+    new Map<string, SecretKeeper>([
+      [FORM_SECRET_KEEPER, formSecretOf(toolHitlHolder(ctx), decoded.value)],
+      [REMEMBERED_KEEPER, ({ body, destination }) => remembered.take(body, destination)],
+    ]),
+  )
 }
 
 export type OfferedBrowser = Readonly<{

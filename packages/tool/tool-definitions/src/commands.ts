@@ -585,4 +585,12 @@ export const browserCommands: readonly Command[] = withHelp([
       },
     ],
   },
+  {
+    name: 'signin',
+    summary:
+      'Sign in on the page of a tab: with the account remembered for its site, or else by asking the person on a form card.',
+    fields: [
+      { name: 'tab', kind: 'string', required: true, description: 'The tab to sign in on.' },
+    ],
+  },
 ])

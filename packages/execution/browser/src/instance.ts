@@ -10,6 +10,7 @@ import type {
   PageEvent,
   PageFrame,
   ReadPage,
+  SignInFacts,
   StepOutcome,
   TabHold,
   TabInfo,
@@ -32,6 +33,8 @@ import {
   itemOf,
   matchesFor,
   outlineOf,
+  signInFieldsOf,
+  signInSubmitOf,
   structureOf,
   type RefFor,
 } from './outline.ts'
@@ -93,6 +96,7 @@ export interface BrowserInstance {
     scope: ScopeKey,
     input: TabInput & { readonly token: string },
   ): Promise<InstanceAnswer<PageBrief>>
+  signInFacts(scope: ScopeKey, input: TabInput): Promise<InstanceAnswer<SignInFacts>>
   show(scope: ScopeKey, tab: BrowserTabId, present: Knowing): Promise<Shown>
   hide(scope: ScopeKey, tab: BrowserTabId): Promise<'hidden' | 'not-found'>
   giveBack(
@@ -111,6 +115,8 @@ type Tab = {
   readonly id: BrowserTabId
   hold: TabHold
   readonly secretly: Set<NodeId>
+  /** The origin remembered values were typed into, while every page read since has had a sign-in form. */
+  autofilled: string | undefined
   notes: PageEvent[]
   readonly scope: ScopeKey
   readonly page: DriverPage
@@ -136,7 +142,7 @@ const refused = (reason: SecretRefusal): StepOutcome => ({
 
 type SecretRefusal = 'wrong-destination' | 'no-secret'
 export type SecretAnswer =
-  | { readonly kind: 'secret'; readonly text: string }
+  | { readonly kind: 'secret'; readonly text: string; readonly remembered: boolean }
   | { readonly kind: 'refused'; readonly reason: SecretRefusal }
 export type SecretResolver = (input: {
   readonly scope: ScopeKey
@@ -302,8 +308,14 @@ class TabbedInstance implements BrowserInstance {
     }
   }
 
+  private async seen(tab: Tab): Promise<readonly TreeNode[]> {
+    const nodes = await tab.page.tree()
+    if (signInFieldsOf(nodes).length === 0) tab.autofilled = undefined
+    return nodes
+  }
+
   private async treeOf(tab: Tab): Promise<readonly TreeNode[]> {
-    return (await tab.page.tree()).map(node =>
+    return (await this.seen(tab)).map(node =>
       tab.secretly.has(node.node) ? { ...node, secret: true } : node,
     )
   }
@@ -392,7 +404,9 @@ class TabbedInstance implements BrowserInstance {
     if (answer.kind === 'refused') return refused(answer.reason)
     if ((await tab.page.frameOriginOf(node)) !== destination) return refused('wrong-destination')
     const outcome = await perform(answer.text, true)
-    if (outcome.kind !== 'refused') tab.secretly.add(node)
+    if (outcome.kind === 'refused') return outcome
+    tab.secretly.add(node)
+    if (answer.remembered) tab.autofilled = originOf((await tab.page.facts()).url)
     return outcome
   }
 
@@ -424,6 +438,7 @@ class TabbedInstance implements BrowserInstance {
       id,
       hold: AGENT,
       secretly: new Set(),
+      autofilled: undefined,
       notes: [],
       scope,
       page,
@@ -580,6 +595,27 @@ class TabbedInstance implements BrowserInstance {
         await this.returned(each)
       }
       return done(await this.brief(each))
+    })
+  }
+
+  async signInFacts(scope: ScopeKey, { tab }: TabInput) {
+    return this.onTab(scope, tab, 'closed', async each => {
+      await this.refresh(each)
+      const nodes = await this.seen(each)
+      const fields = signInFieldsOf(nodes)
+      const { url } = await each.page.facts()
+      if (fields.length === 0) return done<SignInFacts>({ kind: 'none', tab: each.id, url })
+      const origin = originOf(url) ?? url
+      const ref = this.refFor(each)
+      const submitOf = signInSubmitOf(nodes)
+      return done<SignInFacts>({
+        kind: 'form',
+        tab: each.id,
+        origin,
+        fields: fields.map(field => ({ name: field.name, ref: ref(field.node) })),
+        submit: submitOf === undefined ? null : ref(submitOf),
+        rememberedFailed: each.autofilled === origin,
+      })
     })
   }
 

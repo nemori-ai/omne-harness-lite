@@ -1,5 +1,7 @@
 import {
+  isSignInSubmit,
   PASSWORD_MASK,
+  signInFieldOf,
   type ActReport,
   type BrowserFacility,
   type BrowserStep,
@@ -9,6 +11,7 @@ import {
   type FacilityResult,
   type OutlineItem,
   type PageEvent,
+  type SignInFacts,
   type StepOutcome,
   type TabHold,
 } from '../index.ts'
@@ -30,6 +33,7 @@ type Tab = {
   doc: number
   values: Map<number, string>
   secrets: Set<number>
+  autofilled: string | undefined
   revealed: boolean
   covered: boolean
 }
@@ -37,7 +41,7 @@ type Located = Readonly<{ index: number; element: SiteElement | 'accept' }>
 
 /** The secrets the scripted facility can type: a reference, its value, and the one origin it may be typed into. */
 export type ScriptedSecrets = Readonly<
-  Record<string, Readonly<{ text: string; destination: string }>>
+  Record<string, Readonly<{ text: string; destination: string; remembered?: true }>>
 >
 
 export type ScriptedBrowserFacility = Readonly<{
@@ -144,6 +148,23 @@ function fresh(tab: Tab): void {
   tab.covered = pageOf(tab).cover !== undefined
 }
 
+function newTab(id: string, path: string): Tab {
+  const tab: Tab = {
+    id,
+    hold: { holder: 'agent' },
+    history: [path],
+    at: 0,
+    doc: 0,
+    values: new Map(),
+    secrets: new Set(),
+    autofilled: undefined,
+    revealed: false,
+    covered: false,
+  }
+  fresh(tab)
+  return tab
+}
+
 function go(tab: Tab, path: string): void {
   tab.history = [...tab.history.slice(0, tab.at + 1), path]
   tab.at = tab.history.length - 1
@@ -242,6 +263,8 @@ function step(
     if (text === 'wrong-destination' || text === 'no-secret') return refusal(text)
     tab.values.set(index, text)
     if (each.value.kind === 'secret') tab.secrets.add(index)
+    if (each.value.kind === 'secret' && secrets[each.value.reference]?.remembered)
+      tab.autofilled = siteOf(tab)
     return { kind: 'done' }
   }
   if (each.do === 'select') {
@@ -277,6 +300,7 @@ function actOn(
     outcomes.push(outcome)
     if (outcome.kind !== 'done') break
   }
+  if (signInFieldsOf(tab).length === 0) tab.autofilled = undefined
   const after = outlineOf(tab)
   const had = new Set(before.map(keyOf))
   const has = new Set(after.map(keyOf))
@@ -288,6 +312,34 @@ function actOn(
     appeared: after.filter(item => !had.has(keyOf(item))),
     gone: before.filter(item => !has.has(keyOf(item))).length,
     events,
+  }
+}
+
+function signInFieldsOf(tab: Tab): Extract<SignInFacts, { kind: 'form' }>['fields'] {
+  const fields: { name: 'username' | 'password'; ref: string }[] = []
+  pageOf(tab).elements.forEach((element, index) => {
+    if (element.kind !== 'textbox' && element.kind !== 'password') return
+    const name = signInFieldOf({ password: element.kind === 'password', name: element.name })
+    if (name !== undefined && !fields.some(field => field.name === name))
+      fields.push({ name, ref: `${tab.id}|${String(tab.doc)}|${String(index)}` })
+  })
+  return fields
+}
+
+function signInOf(tab: Tab): SignInFacts {
+  const fields = signInFieldsOf(tab)
+  if (fields.length === 0) return { kind: 'none', tab: tab.id, url: urlOf(tab) }
+  const origin = siteOf(tab)
+  const submit = pageOf(tab).elements.findIndex(
+    element => element.kind === 'button' && isSignInSubmit(element.name),
+  )
+  return {
+    kind: 'form',
+    tab: tab.id,
+    origin,
+    fields,
+    submit: submit < 0 ? null : `${tab.id}|${String(tab.doc)}|${String(submit)}`,
+    rememberedFailed: tab.autofilled === origin,
   }
 }
 
@@ -328,18 +380,7 @@ export function createScriptedBrowserFacility(
       if (id === null) {
         if (path === undefined) return rejected(requestId, 'invalidInput')
         opened += 1
-        const tab: Tab = {
-          id: `${String(generation)}.${String(opened)}`,
-          hold: { holder: 'agent' },
-          history: [path],
-          at: 0,
-          doc: 0,
-          values: new Map(),
-          secrets: new Set(),
-          revealed: false,
-          covered: false,
-        }
-        fresh(tab)
+        const tab = newTab(`${String(generation)}.${String(opened)}`, path)
         tabs.set(tab.id, tab)
         return done(requestId, brief(tab))
       }
@@ -438,6 +479,10 @@ export function createScriptedBrowserFacility(
       if (tab.hold.token !== token) return rejected(requestId, 'conflict')
       tab.hold = { holder: 'agent' }
       return done(requestId, brief(tab, [{ kind: 'person-used' }]))
+    },
+    async signInFacts({ requestId, tab: id }) {
+      const tab = agentTab(id)
+      return typeof tab === 'string' ? rejected(requestId, tab) : done(requestId, signInOf(tab))
     },
   }
   return {

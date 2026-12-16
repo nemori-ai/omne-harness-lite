@@ -375,7 +375,17 @@
               "pending": false
             },
             {
+              "name": "isSignInSubmit",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "PASSWORD_MASK",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "signInFieldOf",
               "kind": "value",
               "pending": false
             },
@@ -446,6 +456,16 @@
             },
             {
               "name": "ReadPage",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "SignInFacts",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "SignInFieldName",
               "kind": "type",
               "pending": false
             },

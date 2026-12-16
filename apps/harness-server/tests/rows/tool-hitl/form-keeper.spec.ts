@@ -14,8 +14,8 @@ import {
   FORM_SECRET_OWNER,
   FORM_SECRET_PURPOSE,
   formSecretKeeper,
-  type FormCustody,
 } from '../../../src/rows/tool-hitl/form-keeper.ts'
+import type { TrustedCustody } from '../../../src/rows/secret-custody/trusted.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const textOf = (tenant: TenantId) => {
@@ -131,8 +131,8 @@ it('says so when the custody is away, did not write, or threw', async () => {
   expect(await away.remove(KEY)).toBe('unconfirmed')
   expect(await away.held()).toBe('unavailable')
 
-  const answering = (custody: Partial<FormCustody>) =>
-    formSecretKeeper(() => custody as FormCustody, alice)
+  const answering = (custody: Partial<TrustedCustody>) =>
+    formSecretKeeper(() => custody as TrustedCustody, alice)
   for (const [answer, said] of [
     ['not-written', 'not-written'],
     ['unconfirmed', 'unconfirmed'],

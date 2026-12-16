@@ -100,7 +100,7 @@ const EXPECTED: Readonly<
   Browser: [
     ['view', 'auto', ['find', 'read', 'shot', 'tabs', 'help']],
     ['network', 'ask', ['open']],
-    ['act', 'ask', ['act']],
+    ['act', 'ask', ['act', 'signin']],
   ],
   Screen: [
     ['read', 'auto', ['help']],

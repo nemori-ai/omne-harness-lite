@@ -34,6 +34,7 @@ function bound(facility: BrowserFacility<unknown>): BrowserAuthorEnvironment['br
     tabs: input => facility.tabs({ ...common(), ...input }),
     give: input => facility.give({ ...common(), ...input }),
     takeBack: input => facility.takeBack({ ...common(), ...input }),
+    signInFacts: input => facility.signInFacts({ ...common(), ...input }),
   }
 }
 

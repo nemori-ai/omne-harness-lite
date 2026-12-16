@@ -80,6 +80,48 @@ export const BROWSER_TEST_SITE: Readonly<Record<string, SitePage>> = {
       { kind: 'button', name: 'Continue' },
     ],
   },
+  '/login': {
+    title: 'Sign in',
+    elements: [
+      { kind: 'heading', text: 'Sign in' },
+      { kind: 'text', text: 'Use your account.' },
+      { kind: 'textbox', name: 'Username' },
+      { kind: 'password', name: 'Password' },
+      { kind: 'button', name: 'Sign in', action: { go: '/home' } },
+    ],
+  },
+  '/login-email': {
+    title: 'Sign in',
+    elements: [
+      { kind: 'heading', text: 'Sign in' },
+      { kind: 'textbox', name: 'Email' },
+      { kind: 'button', name: 'Next', action: { go: '/login-password' } },
+    ],
+  },
+  '/login-password': {
+    title: 'Sign in',
+    elements: [
+      { kind: 'heading', text: 'Sign in' },
+      { kind: 'password', name: 'Password' },
+      { kind: 'button', name: 'Sign in', action: { go: '/home' } },
+    ],
+  },
+  '/register': {
+    title: 'Join',
+    elements: [
+      { kind: 'textbox', name: 'Email' },
+      { kind: 'password', name: 'Password' },
+      { kind: 'password', name: 'Repeat password' },
+      { kind: 'button', name: 'Join' },
+    ],
+  },
+  '/home': {
+    title: 'Home',
+    elements: [
+      { kind: 'heading', text: 'Home' },
+      { kind: 'text', text: 'You are signed in.' },
+    ],
+  },
 }
 
 const escaped = (text: string) =>

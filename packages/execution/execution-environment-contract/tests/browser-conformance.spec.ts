@@ -29,6 +29,7 @@ const NAMES = [
   'browser.stale-ref',
   'browser.password-masked',
   'browser.secret-typed-only-into-its-site',
+  'browser.sign-in-facts',
   'browser.page-events',
   'browser.shot',
   'browser.tabs',
@@ -39,6 +40,7 @@ const NAMES = [
 ] as const
 type Name = (typeof NAMES)[number]
 const SECRET = { reference: 'secret-ref:test:c2NyaXB0ZWQ', text: 'hunter2-scripted' }
+const REMEMBERED = { reference: 'secret-ref:test:a2VwdA', text: 'kept-scripted' }
 
 let request = 0
 function subject(
@@ -46,6 +48,11 @@ function subject(
 ): BrowserConformanceSubject {
   const scripted = createScriptedBrowserFacility({
     [SECRET.reference]: { text: SECRET.text, destination: SCRIPTED_SITE_ORIGIN },
+    [REMEMBERED.reference]: {
+      text: REMEMBERED.text,
+      destination: SCRIPTED_SITE_ORIGIN,
+      remembered: true,
+    },
   })
   return {
     facility: change(scripted.facility),
@@ -57,6 +64,7 @@ function subject(
     }),
     site: path => `${SCRIPTED_SITE_ORIGIN}${path}`,
     secret: SECRET,
+    remembered: REMEMBERED,
     control: { crash: scripted.crash },
   }
 }
@@ -92,6 +100,7 @@ it('rejects a facility that answers unsupported to everything', async () => {
     tabs: unsupported,
     give: unsupported,
     takeBack: unsupported,
+    signInFacts: unsupported,
   })
   for (const name of NAMES) await expect(one(name, () => subject(empty))).rejects.toThrow()
 })

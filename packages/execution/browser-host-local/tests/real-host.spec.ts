@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { instanceFacility } from '@omne-harness/browser'
-import { oneSecret } from '@omne-harness/browser/testing'
+import { secretsFrom } from '@omne-harness/browser/testing'
 import {
   originRef,
   type BrowserTarget,
@@ -59,17 +59,26 @@ describe('the facility contract over the real backend', () => {
   const cases = browserFacilityConformance({
     async subject() {
       const secret = { reference: 'secret-ref:test:cmVhbA', text: 'hunter2-real' }
+      const remembered = { reference: 'secret-ref:test:a2VwdA', text: 'kept-real' }
       const world = await realWorld(
         undefined,
         undefined,
         undefined,
-        oneSecret(secret.reference, secret.text, site.origin),
+        secretsFrom({
+          [secret.reference]: { text: secret.text, destination: site.origin },
+          [remembered.reference]: {
+            text: remembered.text,
+            destination: site.origin,
+            remembered: true,
+          },
+        }),
       )
       return {
         facility: instanceFacility(world.instance, 'scope'),
         request: facilityRequest,
         site: path => `${site.origin}${path}`,
         secret,
+        remembered,
         control: {
           crash() {
             for (const pid of hostProcesses()) if (alive(pid)) process.kill(pid, 'SIGKILL')

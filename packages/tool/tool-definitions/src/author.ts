@@ -89,7 +89,7 @@ export type AuthorOptions<E> = Readonly<{
 export type CheckpointedCommand<E> = Readonly<{
   executor: CheckpointedToolExecutor<Arguments, string, E>
   waits: readonly ToolWaitContract<unknown, 'ask' | 'resource'>[]
-  conditions: readonly string[]
+  conditions?: readonly string[]
 }>
 
 type ResultCodec = ReturnType<typeof createToolMessageResultCodec>
@@ -198,6 +198,10 @@ export function createAuthor<E>(
       ),
     ),
   }
+  const releaseReaders = (name: string) => ({
+    ...(options.describe?.[name] === undefined ? {} : { describeRelease: options.describe[name] }),
+    ...(options.target?.[name] === undefined ? {} : { releaseTarget: options.target[name] }),
+  })
   const plain = (command: Command) =>
     commandOperation<Arguments, E>({
       entry: `${name}.${command.name}`,
@@ -206,12 +210,7 @@ export function createAuthor<E>(
       text: adoption,
       side: command.program,
       maximum,
-      ...(options.describe?.[command.name] === undefined
-        ? {}
-        : { describeRelease: options.describe[command.name] }),
-      ...(options.target?.[command.name] === undefined
-        ? {}
-        : { releaseTarget: options.target[command.name] }),
+      ...releaseReaders(command.name),
       async run(args, environment, execution) {
         if (command.name === 'help')
           return {
@@ -227,6 +226,7 @@ export function createAuthor<E>(
       arguments: parameterCodec(command),
       text: adoption,
       maximum,
+      ...releaseReaders(command.name),
       executor: pausing.executor,
       waits: pausing.waits,
     })

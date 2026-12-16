@@ -27,7 +27,7 @@ export function formSecretOf(
       sessionRef: owner.session,
       destination: { kind: 'browser-origin', origin: destination },
     })
-    if (taken.kind === 'secret') return { kind: 'secret', text: taken.text }
+    if (taken.kind === 'secret') return { kind: 'secret', text: taken.text, remembered: false }
     return taken.kind === 'refused' && taken.reason === 'other-destination'
       ? { kind: 'refused', reason: 'wrong-destination' }
       : NO_SECRET
