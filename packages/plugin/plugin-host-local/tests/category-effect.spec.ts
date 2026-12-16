@@ -197,6 +197,47 @@ describe('what a change of a plugin would do', () => {
     ).toContain('late: this point is fixed when the app is built')
   })
 
+  it('checks a client data member against the shape reported by the client, and checks client lent ports', async () => {
+    const shape = JSON.stringify({
+      kind: 'object',
+      fields: { label: { shape: { kind: 'text' } } },
+    })
+    const told = {
+      client: 'desktop-1',
+      plugins: [],
+      ports: [{ key: 'observe' }],
+      points: [
+        {
+          name: 'shell.say-phrase',
+          contract: { item: { kind: 'data', shape }, binding: 'run' },
+        },
+      ],
+    } as const
+    const { effect } = world({ clients: () => [told] })
+    const bad = directory({
+      'plugin.json': manifestText('tidy', [{ point: 'shell.say-phrase', key: 'hi', data: {} }]),
+    })
+    const res = await effect.impact.of(publish(bad))
+    expect(res.kind === 'changes' && res.lines[0]?.says).toContain(
+      'label: nothing; this place takes text',
+    )
+    const missingPort = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        client: {
+          needs: ['no-port'],
+          members: [{ point: 'shell.say-phrase', key: 'hi', data: { label: 'Hi' } }],
+        },
+      }),
+    })
+    const portRes = await effect.impact.of(publish(missingPort))
+    expect(portRes.kind === 'changes' && portRes.lines[0]?.says).toContain(
+      'port "no-port" is not lent on client',
+    )
+  })
+
   it('says which fields of the manifest are not read, and where members go', async () => {
     const text = JSON.stringify({
       schema: 1,

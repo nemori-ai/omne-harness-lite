@@ -2,14 +2,12 @@ import {
   candidates,
   mostSpecific,
   type Contract,
-  type DeclaredShape,
   type Entry,
   type Placed,
   type Registry,
   type Scope,
 } from '@omne-harness/dynamis'
 import { PART_ATTRIBUTE, PARTS_POINT, partsOn, type DeclaredPart, type PartRender } from './part.ts'
-import { GRANTS_ITSELF } from './closed.ts'
 import type { DrawingSource } from './point.ts'
 import { normalChord, RESERVED_CHORDS } from './keys.ts'
 
@@ -128,8 +126,17 @@ export const styleContract: Contract = {
     fields: { style: 'object' },
     shape: {
       kind: 'record',
-      value: { kind: 'json' },
-      says: 'the rules of this part: base, and a block for each state it has',
+      key: {
+        kind: 'literal',
+        values: ['base', ...STATES],
+        says: 'state: base or hover, focus-visible, active, selected, open, disabled (no pseudo-elements)',
+      },
+      value: {
+        kind: 'record',
+        value: { kind: 'text' },
+        says: 'CSS property names and plain values',
+      },
+      says: `states (base, ${STATES.join(', ')}) and their CSS declarations`,
     },
   },
   trial: 'Publish it, then open where the part is drawn: your rules are the ones that apply.',

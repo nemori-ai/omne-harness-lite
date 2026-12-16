@@ -175,8 +175,13 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
     form: recordUnder('style', 'the data is not a record of states and declarations'),
     takes: {
       kind: 'record',
+      key: {
+        kind: 'literal',
+        values: ['base', 'hover', 'focus-visible', 'active', 'selected', 'open', 'disabled'],
+        says: 'state: base or hover, focus-visible, active, selected, open, disabled (no pseudo-elements)',
+      },
       value: { kind: 'record', value: { kind: 'text' } },
-      says: 'states (base, hover, …) and their declarations',
+      says: 'states (base, hover, focus-visible, active, selected, open, disabled) and their CSS declarations',
     },
     example: styleContract.example ?? '',
     trial: 'Publish it, then open where the part is drawn: your rules are the ones that apply.',

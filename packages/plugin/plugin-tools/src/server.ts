@@ -16,6 +16,7 @@ import {
 } from '@omne-harness/dynamis'
 import { memberName } from '@omne-harness/plugin-protocol'
 import type { Admission } from './port.ts'
+import { lentPortLines, type ShownPort } from './ports-shown.ts'
 import { pointLines, rulesOf, type Form } from './rules.ts'
 import { columns, cut, insideText, moreLine, scopeText, stateText } from './text.ts'
 
@@ -159,23 +160,32 @@ function formOf(registry: Registry, name: string): Form | undefined {
   return typeof gives === 'string' && typeof example === 'string' ? { gives, example } : undefined
 }
 
-type Method = Readonly<{ takes: string; answers: string }>
+type RawMethod = Readonly<{ takes: unknown; answers: string; says?: string }>
+
+export function serverLentPorts(registry: Registry, scope: Scope): readonly ShownPort[] | string {
+  const read = list<{ methods?: Readonly<Record<string, RawMethod>>; example?: string }>(
+    registry,
+    PORTS,
+    null,
+    scope,
+  )
+  if (read.kind !== 'read') return `ports: cannot be read now: ${read.reason} ${read.detail}`
+  return read.items.map(({ entry }) => ({
+    side: 'server' as const,
+    key: entry.key,
+    ...(typeof entry.item.example === 'string' && { example: entry.item.example }),
+    methods: Object.entries(entry.item.methods ?? {}).map(([name, told]) => ({
+      name,
+      takes: told.takes,
+      answers: told.answers,
+      ...(told.says !== undefined && { says: told.says }),
+    })),
+  }))
+}
 
 function portLines(registry: Registry, scope: Scope): string[] {
-  const read = list<{ methods?: Readonly<Record<string, Method>> }>(registry, PORTS, null, scope)
-  if (read.kind !== 'read') return [`ports: cannot be read now: ${read.reason} ${read.detail}`]
-  return [
-    'a plugin asks for a port by its key, under needs on its server side: "server": { "needs": ["<key>"], "members": [...] }',
-    'its code then calls await ports["<key>"].<method>(input); a port it did not ask for is not there',
-    'ports lent now, with what each method takes and answers:',
-    ...read.items.flatMap(({ entry }) => [
-      `  ${entry.key}`,
-      ...Object.entries(entry.item.methods ?? {}).flatMap(([method, told]) => [
-        `    ${method}   takes: ${told.takes}`,
-        `    ${' '.repeat(method.length)}   answers: ${told.answers}`,
-      ]),
-    ]),
-  ]
+  const ports = serverLentPorts(registry, scope)
+  return typeof ports === 'string' ? [ports] : lentPortLines('server', ports)
 }
 
 /** One server point in full, read from its contract and from what the asker sees placed on it. */

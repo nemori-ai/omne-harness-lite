@@ -91,8 +91,11 @@ const contract = object({
           }),
         ),
       },
+      shape: { rule: anyText, optional: true, since: 11 },
     }),
   },
+  keyShape: { rule: anyText, optional: true, since: 11 },
+  trial: { rule: anyText, optional: true, since: 11 },
   resolve: { rule: literal('conflict', 'most-specific') },
   binding: { rule: literal('build', 'run') },
   onError: { rule: text },
@@ -123,12 +126,28 @@ const point = object({
   },
 })
 
+const reportedPort = object({
+  key: { rule: text },
+  methods: {
+    rule: array(
+      object({
+        name: { rule: text },
+        takes: { rule: anyText },
+        answers: { rule: anyText },
+        says: { rule: anyText, optional: true },
+      }),
+    ),
+  },
+  example: { rule: anyText, optional: true },
+})
+
 /** What a client says of itself: how each plugin stands, and the points and the parts its tree has now. */
 const reported = {
   plugins: { rule: array(report) },
   handed: { rule: array(text), optional: true, since: 3 },
   entries: { rule: array(handedEntry), optional: true, since: 10 },
   runtime: { rule: anyText, optional: true, since: 10 },
+  ports: { rule: array(reportedPort), optional: true, since: 11 },
   form: { rule: text, optional: true, since: 7 },
   points: { rule: array(point) },
   parts: {
@@ -242,6 +261,7 @@ export type PluginProtocol = typeof pluginProtocol
 
 export type ReportedPoint = RuleValue<typeof point>
 export type ReportedPointContract = NonNullable<ReportedPoint['contract']>
+export type ReportedPort = RuleValue<typeof reportedPort>
 export type PluginRefusal = RuleValue<typeof refusal>
 export type PluginFailureLine = RuleValue<typeof failure>
 export type HandedEntry = RuleValue<typeof handedEntry>

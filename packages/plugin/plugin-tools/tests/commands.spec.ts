@@ -230,6 +230,7 @@ describe('show', () => {
         'a member gives: data. fields: label (string)',
         'the host gives it: the directory of the skill',
         'when it throws: the skill is not offered',
+        'how to try one: Put one, then read the point: it is there.',
         'a member, to copy:',
         '  {"point":"skill.skills","key":"<key>","data":{"label":"one"}}',
         'now:',
@@ -306,7 +307,7 @@ describe('a point declared while the system runs', () => {
       '  reports.sections   point   The sections of a weekly report.   [keyed-list, build]',
     )
     const shown = await s.text('show', { name: 'reports.sections' })
-    expect(shown.split('\n').slice(1, 14)).toEqual([
+    expect(shown.split('\n').slice(1, 15)).toEqual([
       'reports.sections   point, server   v1.1',
       'The sections of a weekly report.',
       'key: the name of an implementation',
@@ -315,6 +316,7 @@ describe('a point declared while the system runs', () => {
       'a member gives: a pure function. fields: render (function)',
       'the host gives it: nothing',
       'when it throws: the section is left out',
+      'how to try one: Put one, then read the point: it is there.',
       'a member, to copy:',
       '  {"point":"reports.sections","key":"<key>","data":{"label":"one"}}',
       'now:',

@@ -144,7 +144,112 @@ describe('show a point: both trees in one form', () => {
     ])
     const text = await sighted(world({ server })).text('show', { name: 'reports.sections' })
     expect(text).toContain(
-      'when it throws: the answer is unavailable\na member, to copy:\n  {"key":"sales"}\n  second line\nnow:\n',
+      'when it throws: the answer is unavailable\nhow to try one: Put one, then read the point: it is there.\na member, to copy:\n  {"key":"sales"}\n  second line\nnow:\n',
+    )
+  })
+
+  it('shows the declared shape of a point, drills into a field by path, and drills into lent ports on both trees', async () => {
+    const rich = contract('notes.source', {
+      item: {
+        kind: 'data',
+        fields: { accept: 'object' },
+        shape: {
+          kind: 'object',
+          fields: {
+            accept: {
+              shape: {
+                kind: 'object',
+                fields: {
+                  nested: {
+                    shape: { kind: 'object', fields: { mode: { shape: { kind: 'text' } } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      keyShape: { kind: 'pattern', pattern: '^[a-z]+\\.[a-z]+$', says: '<plugin>.<name>' },
+    })
+    const portsPoint = contract('plugin.ports', {
+      item: { kind: 'pure', fields: { make: 'function' }, shape: { kind: 'json' } },
+    })
+    const storagePort = entry('plugin.ports', 'storage', {
+      item: {
+        make: () => ({}),
+        example: 'await ports.storage.get({ key: "k" })',
+        methods: {
+          get: {
+            takes: { kind: 'object', fields: { key: { shape: { kind: 'text' } } } },
+            answers: '{ found: boolean }',
+            says: 'read one key',
+          },
+        },
+      },
+    })
+    const server = registryOf(
+      ...serverParts(),
+      ['notes', [declare(rich), declare(portsPoint)]],
+      ['host', [storagePort]],
+    )
+    const clientWithPorts = shell({
+      ports: [
+        {
+          key: 'observe',
+          example: 'await ports.observe.watch({ why: "demo" })',
+          methods: [
+            {
+              name: 'watch',
+              takes: JSON.stringify({
+                kind: 'object',
+                fields: { why: { shape: { kind: 'text' } } },
+              }),
+              answers: '{ kind: "lent" }',
+            },
+          ],
+        },
+      ],
+      points: [
+        ...shell().points,
+        {
+          name: 'plugin.ports',
+          summary: 'Client lent ports.',
+          contract: {
+            arity: 'keyed-one',
+            keyFrom: null,
+            key: 'port name',
+            gives: 'nothing',
+            item: { kind: 'pure', fields: [] },
+            resolve: 'conflict',
+            binding: 'build',
+            onError: 'not lent',
+            version: 1,
+            revision: 1,
+            example: null,
+          },
+        },
+      ],
+    })
+    const s = sighted(world({ server, clients: [clientWithPorts] }))
+    const top = await s.text('show', { name: 'notes.source' })
+    expect(top).toContain('what a member is, to every field:')
+    expect(top).toContain('what a key is:')
+    expect(top).toContain('more inside: show notes.source/accept')
+    expect(await s.text('show', { name: 'notes.source/accept' })).toContain('mode: text')
+    expect(await s.text('show', { name: 'notes.source/missing' })).toContain(
+      'the places of a member: accept',
+    )
+    const portsShown = await s.text('show', { name: 'plugin.ports' })
+    expect(portsShown).toContain('storage')
+    expect(portsShown).toContain('observe')
+    expect(portsShown).not.toContain('[object Object]')
+    expect(await s.text('show', { name: 'plugin.ports/storage' })).toContain(
+      'storage.get — read one key',
+    )
+    expect(await s.text('show', { name: 'plugin.ports/storage/get' })).toContain('key: text')
+    expect(await s.text('show', { name: 'plugin.ports/observe/watch' })).toContain('why: text')
+    expect(await s.text('show', { name: 'plugin.ports/storage/unknown' })).toContain(
+      'port storage has no method "unknown"',
     )
   })
 })

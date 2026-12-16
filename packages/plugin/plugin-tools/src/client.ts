@@ -1,4 +1,5 @@
 import type { Admission, ClientPoint, ClientTree, Depth } from './port.ts'
+import { lentPortLines, type ShownPort } from './ports-shown.ts'
 import { dataKeyLines, pointLines, pointText } from './rules.ts'
 import { columns, cut, insideText, moreLine } from './text.ts'
 
@@ -215,16 +216,37 @@ export function partLines(client: ClientTree, part: Part): string[] {
   ]
 }
 
+export const clientLentPorts = (clients: readonly ClientTree[]): readonly ShownPort[] => {
+  const seen = new Set<string>()
+  const out: ShownPort[] = []
+  for (const client of clients)
+    for (const port of client.ports ?? []) {
+      if (seen.has(port.key)) continue
+      seen.add(port.key)
+      out.push({ side: 'client', ...port })
+    }
+  return out
+}
+
 /** A client point: its rules in the form a server point has when it reports them; a client does not report what it holds. */
 export function clientPointLines(
   point: ClientPoint,
   handed?: readonly string[],
   admission?: Admission,
+  ports?: ClientTree['ports'],
 ): string[] {
   if (point.contract === undefined) return [`${point.name}   point, client`, point.summary]
   const head = { name: point.name, side: 'client', summary: point.summary }
+  const lent =
+    point.name === 'plugin.ports' && ports !== undefined && ports.length > 0
+      ? lentPortLines(
+          'client',
+          ports.map(port => ({ side: 'client' as const, ...port })),
+        )
+      : []
   return [
     ...pointLines(head, point.contract, admission, point.form, handed),
+    ...lent,
     ...(point.dataKeys === undefined ? [] : dataKeyLines(point.dataKeys)),
   ]
 }

@@ -58,7 +58,9 @@ describe('the points of the server tree, as a plugin member is checked against t
   }
 
   it('the point of a category takes what the category is made from; another takes data or code as declared', () => {
-    expect(serverPointsOf(registry, categories, 'tenant-1')).toEqual([
+    expect(
+      serverPointsOf(registry, categories, 'tenant-1').map(({ rules: _rules, ...rest }) => rest),
+    ).toEqual([
       {
         name: 'dynamis.points',
         side: 'server',

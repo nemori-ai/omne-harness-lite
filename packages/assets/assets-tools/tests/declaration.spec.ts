@@ -166,7 +166,10 @@ describe('the OmneExtensions declaration', () => {
         'bundle.json, whole:',
         '{"members":[]}',
         'takes:',
-        '{ members: …[], title?: text }',
+        '{',
+        '  members: …[]  // what this bundle puts, each on one point',
+        '  title?: text',
+        '}',
         '  ask for members to see inside',
         'tree rev 7c1f.41',
       ].join('\n'),
@@ -249,8 +252,11 @@ describe('help 带类别时印出这一类正文的形状，第一层', () => {
     const s = bound(world())
     const said = await s.text('help', { name: 'publish', category: 'bundle' })
     expect(said).toContain('takes:')
-    expect(said).toContain('{ members: …[], title?: text }')
+    expect(said).toContain('members: …[]')
+    expect(said).toContain('title?: text')
     expect(said, '更深的一层不在这一答里，按路径再问').toContain('ask for members to see inside')
+    const deeper = await s.text('help', { name: 'publish', category: 'bundle/members' })
+    expect(deeper).toContain('point: text')
   })
 
   it('没有声明形状的类别不印这一段，也不编一段', async () => {

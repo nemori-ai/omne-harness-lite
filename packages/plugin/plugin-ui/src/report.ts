@@ -7,6 +7,7 @@ import {
   type PluginRefusal,
   type PluginSpot,
   type ReportedPoint,
+  type ReportedPort,
 } from '@omne-harness/plugin-protocol'
 import type { Changes, Described } from '@omne-harness/shell-contract'
 import { describe, type Shape } from '@omne-harness/shape'
@@ -27,6 +28,7 @@ export type PluginReport = Readonly<{
 type Tree = Readonly<{
   points: readonly ReportedPoint[]
   parts: Described['parts']
+  ports?: readonly ReportedPort[]
   handed?: readonly string[]
   entries?: readonly HandedEntry[]
   runtime?: string
@@ -38,10 +40,25 @@ const saidForm = (form: Readonly<{ takes: unknown; example: string }>) => ({
   example: form.example,
 })
 
+const saidPorts = (ports: NonNullable<Described['ports']>): readonly ReportedPort[] =>
+  ports.map(port => ({
+    key: port.key,
+    ...(port.example !== undefined && { example: port.example }),
+    methods: Object.entries(port.methods)
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([name, method]) => ({
+        name,
+        takes: JSON.stringify(method.takes),
+        answers: method.answers,
+        ...(method.says !== undefined && { says: method.says }),
+      })),
+  }))
+
 /** The tree as the protocol tells it: the rules of each point as plain data, its fields as a list in the order of their names. */
-export function describedOf({ points, parts }: Described): Tree {
+export function describedOf({ points, parts, ports }: Described): Tree {
   return {
     parts,
+    ...(ports !== undefined && ports.length > 0 && { ports: saidPorts(ports) }),
     points: points.map(({ name, summary, contract, dataKeys, form }): ReportedPoint => {
       const { arity, keyFrom, key, gives, item, resolve, binding, onError, version, revision } =
         contract
@@ -52,7 +69,9 @@ export function describedOf({ points, parts }: Described): Tree {
       const { scopes } = contract
       const told = {
         ...rules,
-        item: { kind: item.kind, fields },
+        item: { kind: item.kind, fields, shape: JSON.stringify(item.shape) },
+        ...(contract.keyShape !== undefined && { keyShape: JSON.stringify(contract.keyShape) }),
+        trial: contract.trial,
         example: contract.example ?? null,
         ...(scopes !== undefined && scopes !== 'all' && { scopes }),
         title: contract.title,
@@ -127,8 +146,21 @@ const waitsFor = (report: PluginReport, spots: readonly PluginSpot[]): PluginRep
   }
 }
 
+export function beforeRevisionEleven(told: Reported): Reported {
+  const { ports: _ports, ...reported } = told
+  return {
+    ...reported,
+    points: reported.points.map(({ contract, ...point }) => {
+      if (contract === undefined) return point
+      const { trial: _trial, keyShape: _keyShape, item, ...rules } = contract
+      const { shape: _shape, ...plainItem } = item
+      return { ...point, contract: { ...rules, item: plainItem } }
+    }),
+  }
+}
+
 export function beforeRevisionTen(told: Reported): Reported {
-  const { entries: _entries, runtime: _runtime, ...reported } = told
+  const { entries: _entries, runtime: _runtime, ...reported } = beforeRevisionEleven(told)
   return reported
 }
 
@@ -168,6 +200,7 @@ export function beforeRevisionSix(told: Reported): Reported {
 
 export const ladderOf = (reported: Reported): readonly Reported[] => [
   reported,
+  beforeRevisionEleven(reported),
   beforeRevisionTen(reported),
   beforeRevisionNine(reported),
   beforeRevisionEight(reported),

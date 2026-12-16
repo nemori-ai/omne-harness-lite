@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   beforeRevisionEight,
+  beforeRevisionEleven,
   beforeRevisionFour,
   beforeRevisionSeven,
   beforeRevisionSix,
@@ -63,7 +64,9 @@ describe('the tree, as the protocol tells it', () => {
                 { name: 'about', kind: 'string' },
                 { name: 'tokens', kind: 'object' },
               ],
+              shape: '{"kind":"json"}',
             },
+            trial: 'Put one, then look at the part: it is drawn with them.',
             resolve: 'most-specific',
             binding: 'run',
             onError: 'the item is refused',
@@ -110,6 +113,20 @@ describe('the tree, as the protocol tells it', () => {
     expect(beforeRevisionFour(told).points[0]?.contract).toEqual(
       expect.objectContaining({ revision: 3, key: 'a part' }),
     )
+    const olderEleven = beforeRevisionEleven({
+      ...describedOf({
+        parts: [],
+        points: [{ name: 'shell.tokens', summary: 'Tokens.', contract }],
+        ports: [
+          { key: 'observe', methods: { watch: { takes: { kind: 'json' }, answers: 'void' } } },
+        ],
+        troubles: [],
+      }),
+      plugins: [],
+    })
+    expect(olderEleven).not.toHaveProperty('ports')
+    expect(olderEleven.points[0]?.contract).not.toHaveProperty('trial')
+    expect(olderEleven.points[0]?.contract?.item).not.toHaveProperty('shape')
   })
 })
 

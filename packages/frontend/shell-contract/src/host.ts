@@ -1,5 +1,6 @@
 import type { Contract, DeclaredShape, Effect } from '@omne-harness/dynamis'
 import type { PartClosed } from './part.ts'
+import type { ClientPortMethod } from './plugin-points.ts'
 export type LoginCredentials = Readonly<{ loginIdentifier: string; credential: string }>
 
 export type LoginResult = 'signed-in' | 'auth-failed' | 'rejected' | 'unknown' | 'unavailable'
@@ -66,6 +67,11 @@ export type Described = Readonly<{
     depths: readonly ('tokens' | 'style' | 'render')[]
     within: string | null
     closed?: PartClosed
+  }>[]
+  ports?: readonly Readonly<{
+    key: string
+    methods: Readonly<Record<string, ClientPortMethod>>
+    example?: string
   }>[]
   troubles: readonly Trouble[]
 }>

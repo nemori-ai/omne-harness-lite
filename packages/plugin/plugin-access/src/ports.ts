@@ -5,6 +5,7 @@ import type {
   PackageFile,
   PluginRefusal,
   ReportedPoint,
+  ReportedPort,
 } from '@omne-harness/plugin-protocol'
 
 export interface TargetTenantPrincipals {
@@ -80,6 +81,7 @@ export type ClientReport = Readonly<{
   handed?: readonly string[]
   entries?: readonly Readonly<{ name: string; kind: HandedEntry['kind']; says: string }>[]
   runtime?: string
+  ports?: readonly ReportedPort[]
 }>
 
 export type ReportedClient = ClientReport & Readonly<{ client: string }>

@@ -1,13 +1,16 @@
 import type { CodeMember, ImpactLine } from '@omne-harness/assets'
 import {
   BACK_IN_EFFECT,
+  judgeMember,
   membersOf,
   reasonText,
   type Member,
   type PluginManifest,
+  type PointRules,
   type SideName,
 } from '@omne-harness/plugin-protocol'
 import { CATALOG } from '@omne-harness/dynamis'
+import { describe } from '@omne-harness/shape'
 
 export type PluginHeld = Readonly<{ name: string; manifest: PluginManifest; enabled: boolean }>
 
@@ -16,9 +19,10 @@ export type KnownPoint = Readonly<{
   side: SideName
   takes: 'data' | 'directory' | 'code' | null
   form?: true
+  codeGives?: string
   when: 'running' | 'build' | null
-  /** The names the data of a member may use, where the point lists them; absent when any name may be used. */
   dataKeys?: readonly string[]
+  rules?: PointRules
   closed?: Readonly<{ why: string; note: string }>
   title?: string
   keyTitles?: Readonly<Record<string, string>>
@@ -30,10 +34,11 @@ export type PluginImpactInput = Readonly<{
   manifest: PluginManifest
   held: readonly PluginHeld[]
   points: readonly KnownPoint[]
-  /** The sides whose points cannot be told now: a client tree is known only while a client is connected. */
   unknownSides?: readonly SideName[]
   serverLoads?: boolean
   lockedBy?: (point: string, key: string, id: string) => string | undefined
+  files?: readonly string[]
+  knownPorts?: Partial<Readonly<Record<SideName, readonly string[]>>>
 }>
 
 export type PluginImpact = Readonly<{
@@ -95,10 +100,8 @@ function distance(left: string, right: string): number {
   return row[right.length]!
 }
 
-/** The names that are there and near enough to be what was meant: a slip of a letter or two, three at the most. */
 function nearest(name: string, known: readonly string[]): readonly string[] {
   const near = Math.max(2, Math.floor(name.length / 4))
-  // A name written without the beginning the listed ones share is the listed one that ends with it.
   const tail = `-${name.replace(/^[^a-z0-9]+/iu, '')}`
   return known
     .map(each => ({ each, away: each.endsWith(tail) ? 0 : distance(name, each) }))
@@ -108,7 +111,6 @@ function nearest(name: string, known: readonly string[]): readonly string[] {
     .map(({ each }) => each)
 }
 
-/** The first name the data of a member uses that its point does not list, said with the nearest it does list. */
 function strayName(member: Member, point: KnownPoint): string | null {
   const data: unknown = 'data' in member ? member.data : undefined
   if (point.dataKeys === undefined || typeof data !== 'object' || data === null) return null
@@ -120,6 +122,48 @@ function strayName(member: Member, point: KnownPoint): string | null {
   const near = nearest(stray, listed)
   const hint = near.length === 0 ? '' : ` Nearest: ${near.join(', ')}.`
   return `→ ${stray} is not a name this point takes.${hint} OmneExtensionPoints show ${point.name} lists them. It would not be in effect.`
+}
+
+function memberMisfit(member: Member, point: KnownPoint): string | null {
+  if (point.rules === undefined) return null
+  const judged = judgeMember(
+    { kind: 'point', rules: point.rules, form: point.form === true },
+    member,
+  )
+  if (judged.kind !== 'not' || judged.reason.kind !== 'misfit') return null
+  return `→ ${reasonText(judged.reason)}. OmneExtensionPoints show ${point.name} says what a member of it is. It would not be in effect.`
+}
+
+function missingPath(member: Member, files: readonly string[] | undefined): string | null {
+  if (files === undefined) return null
+  if ('module' in member && !files.includes(member.module))
+    return `→ module: the package has no file "${member.module}"; write that file in the directory or fix module. It would not load.`
+  if (
+    'directory' in member &&
+    !files.some(path => path === member.directory || path.startsWith(`${member.directory}/`))
+  )
+    return `→ directory: the package has no directory "${member.directory}"; write it in the package or fix directory. It would not load.`
+  return null
+}
+
+function missingPort(input: PluginImpactInput, side: SideName): string | null {
+  const lent = input.knownPorts?.[side]
+  if (lent === undefined || input.unknownSides?.includes(side) === true) return null
+  const absent = (input.manifest[side]?.needs ?? []).find(needed => !lent.includes(needed))
+  if (absent === undefined) return null
+  const listed = lent.length === 0 ? 'none' : lent.join(', ')
+  return `→ needs: port "${absent}" is not lent on ${side} (lent: ${listed}). OmneExtensionPoints show plugin.ports lists them. It would wait and not be in effect.`
+}
+
+function codeEffectText(member: Member, point: KnownPoint): string {
+  if (!('module' in member)) return '→ in effect'
+  const shape = point.rules?.item.shape
+  const gives =
+    point.codeGives ??
+    (shape !== undefined && shape.kind !== 'json' ? describe(shape, { depth: 1 })[0] : undefined)
+  return gives === undefined
+    ? '→ in effect'
+    : `→ in effect if what ${member.export} gives back fits (checked when loaded, not run here): ${gives}`
 }
 
 const line = (mark: ImpactLine['mark'], placed: Placed, says: string, of: string | null = null) => {
@@ -183,6 +227,12 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
   if (wrong !== undefined) return one('!', wrong)
   if (point.when === 'build')
     return one('!', '→ late: this point is fixed when the app is built. It would not show.')
+  const portFault = missingPort(input, side)
+  if (portFault !== null) return one('!', portFault)
+  const fileFault = missingPath(member, input.files)
+  if (fileFault !== null) return one('!', fileFault)
+  const unfit = memberMisfit(member, point)
+  if (unfit !== null) return one('!', unfit)
   const stray = strayName(member, point)
   if (stray !== null) return one('!', stray)
   const lock =
@@ -194,7 +244,7 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
       'Leave this member out, or give it another key.',
     )
   const [rival] = rivals(input.name, placed, input.held)
-  if (rival === undefined) return one('+', '→ in effect')
+  if (rival === undefined) return one('+', codeEffectText(member, point))
   return {
     lines: [
       line(

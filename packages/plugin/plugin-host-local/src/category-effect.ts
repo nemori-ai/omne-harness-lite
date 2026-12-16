@@ -7,7 +7,9 @@ import {
   type Failure,
   type Kept,
   type PluginManifest,
+  type PointRules,
 } from '@omne-harness/plugin-protocol'
+import { shapeProblem, type Shape } from '@omne-harness/shape'
 import { pluginImpact, type KnownPoint } from './effect.ts'
 import { pluginPlacement, type ServerTold } from './placement.ts'
 import type { ListedPlugins } from './held.ts'
@@ -18,15 +20,18 @@ export type ToldByClient = Readonly<{
   points: readonly Readonly<{
     name: string
     contract?: Readonly<{
-      item: Readonly<{ kind: string }>
+      item: Readonly<{ kind: string; shape?: string }>
+      keyShape?: string
       binding: string
       scopes?: Readonly<{ why: string; note: string }>
       title?: string
       keyFrom?: string | null
     }>
+    form?: Readonly<{ gives: string; example: string }>
     dataKeys?: readonly Readonly<{ name: string }>[]
   }>[]
   parts?: readonly Readonly<{ name: string; label: string }>[]
+  ports?: readonly Readonly<{ key: string }>[]
   plugins: readonly Readonly<{
     name: string
     version: string
@@ -44,6 +49,7 @@ type Spot = Readonly<{ point: string; key: string; id?: string }>
 export type PluginEffectPorts = Readonly<{
   listed(tenant: string): Promise<ListedPlugins>
   serverPoints(tenant: string): readonly KnownPoint[]
+  serverPorts?(tenant: string): readonly string[]
   /** The connected clients of one tenant; undefined when they cannot be read now. */
   clients(tenant: string): readonly ToldByClient[] | undefined
   /** How the server stands with each plugin of one tenant, by name; null when this tree loads no plugin on the server. */
@@ -97,6 +103,7 @@ type Written = Readonly<{
   manifest: PluginManifest
   unread: readonly string[]
   large: readonly Sized[]
+  files?: readonly string[]
 }>
 type Listed = Extract<ListedPlugins, { kind: 'read' }>['plugins']
 
@@ -116,7 +123,42 @@ async function manifestIn(content: PublishContent): Promise<Written | string> {
   if (!('ok' in opened)) return `${MANIFEST_FILE} cannot be read: ${opened.failure}`
   const read = readManifest(new TextDecoder().decode(opened.ok))
   if (read.kind !== 'read') return `${MANIFEST_FILE}: ${read.reason}`
-  return { manifest: read.manifest, unread: read.unread, large: largeImages(files.ok.entries) }
+  return {
+    manifest: read.manifest,
+    unread: read.unread,
+    large: largeImages(files.ok.entries),
+    files: files.ok.entries.map(each => each.path),
+  }
+}
+
+function parsedShape(raw: string | undefined): Shape | undefined {
+  if (raw === undefined) return undefined
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return shapeProblem(parsed) === null ? (parsed as Shape) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function clientRulesOf(
+  contract: NonNullable<ToldByClient['points'][number]['contract']>,
+): PointRules | undefined {
+  const shape = parsedShape(contract.item.shape)
+  const keyShape = parsedShape(contract.keyShape)
+  if (shape === undefined && keyShape === undefined) return undefined
+  return {
+    binding: contract.binding === 'build' ? 'build' : 'run',
+    item: {
+      kind: contract.item.kind as PointRules['item']['kind'],
+      fields: {},
+      ...(shape !== undefined && { shape }),
+    },
+    ...(keyShape !== undefined && { keyShape }),
+    ...(contract.scopes !== undefined && {
+      scopes: { only: 'deployment', ...contract.scopes },
+    }),
+  }
 }
 
 /** The points of the clients, each as the first client that tells of it tells it; one told by name alone takes anything. */
@@ -125,7 +167,7 @@ function clientPoints(clients: readonly ToldByClient[]): readonly KnownPoint[] {
   const labels: Record<string, string> = {}
   for (const { parts = [] } of clients) for (const { name, label } of parts) labels[name] ??= label
   for (const { points } of clients)
-    for (const { name, contract, dataKeys } of points) {
+    for (const { name, contract, dataKeys, form } of points) {
       if (known.has(name)) continue
       const takes = contract === undefined ? null : contract.item.kind === 'data' ? 'data' : 'code'
       const when = contract === undefined ? null : contract.binding === 'run' ? 'running' : 'build'
@@ -134,11 +176,14 @@ function clientPoints(clients: readonly ToldByClient[]): readonly KnownPoint[] {
       const closed = scopes === undefined ? {} : { closed: { why: scopes.why, note: scopes.note } }
       const title = contract?.title === undefined ? {} : { title: contract.title }
       const keyed = typeof contract?.keyFrom === 'string' ? { keyTitles: labels } : {}
+      const rules = contract === undefined ? undefined : clientRulesOf(contract)
       known.set(name, {
         name,
         side: 'client',
         takes,
         when,
+        ...(form !== undefined && { form: true as const, codeGives: form.gives }),
+        ...(rules !== undefined && { rules }),
         ...names,
         ...closed,
         ...title,
@@ -182,8 +227,21 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
             : await manifestIn(content)
         if (written === undefined) return notHeld(capability.name)
         if (typeof written === 'string') return { kind: 'unavailable', reason: written }
-        const { manifest, unread, large } = written
+        const { manifest, unread, large, files } = written
         const clients = ports.clients(tenant) ?? []
+        const serverLent = ports.serverPorts?.(tenant)
+        const clientWithPorts = clients.filter(each => each.ports !== undefined)
+        const clientLent =
+          clientWithPorts.length === 0
+            ? undefined
+            : [...new Set(clientWithPorts.flatMap(each => each.ports!.map(port => port.key)))]
+        const knownPorts =
+          serverLent !== undefined || clientLent !== undefined
+            ? {
+                ...(serverLent !== undefined && { server: serverLent }),
+                ...(clientLent !== undefined && { client: clientLent }),
+              }
+            : undefined
         const told = pluginImpact({
           name: capability.name,
           change,
@@ -192,6 +250,8 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
           points: [...ports.serverPoints(tenant), ...clientPoints(clients)],
           unknownSides: clients.length === 0 ? ['client'] : [],
           serverLoads: ports.server(tenant) !== null,
+          ...(files !== undefined && { files }),
+          ...(knownPorts !== undefined && { knownPorts }),
           ...(ports.lockedBy === undefined
             ? {}
             : { lockedBy: (point, key, id) => ports.lockedBy?.(tenant, point, key, id) }),

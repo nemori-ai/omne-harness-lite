@@ -142,6 +142,73 @@ const menu: CommandTable = {
 }
 
 const UNATTACHED = 'the asset services are not attached to this call'
+const FIRST_HELP_BYTES = 4096
+
+function capHelp(lines: readonly string[], category: string): readonly string[] {
+  const room = FIRST_HELP_BYTES - 160
+  const kept: string[] = []
+  let size = 0
+  for (const [index, line] of lines.entries()) {
+    const next = size + utf8(line).byteLength + 1
+    if (next > room) {
+      kept.push(
+        `… ${String(lines.length - index)} more lines. Ask for one place on its own: help with category ${category}/<field>.`,
+      )
+      return kept
+    }
+    kept.push(line)
+    size = next
+  }
+  return kept
+}
+
+function categoryPlace(
+  faces: NonNullable<ReturnType<typeof facesOf>>,
+  asked: string,
+): string[] | undefined {
+  const slash = asked.search(/[/.]/u)
+  if (slash <= 0) return undefined
+  const base = asked.slice(0, slash)
+  const listing = faces.categories.describe(base)
+  if (listing === undefined || 'unusable' in listing) return undefined
+  const shape = faces.categories.lookup(base)?.shape
+  if (shape === undefined)
+    return [
+      `category ${base} declares no shape to look inside: help with category ${base} says all there is.`,
+    ]
+  const rest = asked.slice(slash + 1)
+  const at = rest.split(rest.includes('/') ? '/' : '.').filter(step => step !== '')
+  return [
+    `category ${base}   one place inside`,
+    ...describeShape(shape, { depth: 4, at }),
+    `the whole category: help with category ${base}`,
+  ]
+}
+
+function categoryOverview(
+  faces: NonNullable<ReturnType<typeof facesOf>>,
+  category: string,
+  listing: Extract<
+    ReturnType<NonNullable<ReturnType<typeof facesOf>>['categories']['describe']>,
+    { creation: unknown }
+  >,
+  name: ArgumentsOf<'help'>['params']['name'],
+): readonly string[] {
+  const { creation: how, authoring, when, trial } = listing.display
+  const line = `category ${category}: ${HOW[listing.creation]}.${how === undefined ? '' : ` ${how}`}`
+  const shape = faces.categories.lookup(category)?.shape
+  return capHelp(
+    [
+      commandGuide(menu, name),
+      line,
+      ...(when === undefined ? [] : [`when to use: ${when}`]),
+      ...(authoring === undefined ? [] : authoring.split('\n')),
+      ...(shape === undefined ? [] : ['takes:', ...describeShape(shape, { depth: 1 })]),
+      ...(trial === undefined ? [] : [`how to try one: ${trial}`]),
+    ],
+    category,
+  )
+}
 
 /** Help reads no asset; with a category it reads how that category is made, as its owner registered it. */
 function help(
@@ -155,14 +222,14 @@ function help(
   const faces = source === undefined ? undefined : facesOf(source)
   if (faces === undefined) return unavailable('help', source === undefined ? UNATTACHED : undefined)
   const listing = faces.categories.describe(category)
-  if (listing === undefined) return invalid(noCategory(faces.categories, category))
+  if (listing === undefined) {
+    const place = categoryPlace(faces, category)
+    return place === undefined
+      ? invalid(noCategory(faces.categories, category))
+      : done(head, capHelp(place, category), revision)
+  }
   if ('unusable' in listing) return unavailable('help', `category ${category} cannot be used now`)
-  const { creation: how, authoring } = listing.display
-  const line = `category ${category}: ${HOW[listing.creation]}.${how === undefined ? '' : ` ${how}`}`
-  const written = authoring === undefined ? [] : authoring.split('\n')
-  const shape = faces.categories.lookup(category)?.shape
-  const takes = shape === undefined ? [] : ['takes:', ...describeShape(shape, { depth: 1 })]
-  return done(head, [commandGuide(menu, name), line, ...written, ...takes], revision)
+  return done(head, categoryOverview(faces, category, listing, name), revision)
 }
 
 /** One call is one read or one write of the assets as they are now. */

@@ -55,8 +55,13 @@ export function allowsOf(shape: Shape): string {
       return 'an object of any names'
     case 'array':
       return shape.nonempty === true ? 'a list with something in it' : 'a list'
-    case 'one-of':
-      return shape.shapes.map(each => allowsOf(each)).join(' or ')
+    case 'one-of': {
+      // A choice of objects is written out as an author would: "an object or an object" teaches nothing.
+      const ways = shape.shapes.map(each =>
+        each.kind === 'object' || each.kind === 'record' ? written(each, 2) : allowsOf(each),
+      )
+      return ways.join(' or ')
+    }
     case 'function':
       return 'a function'
     case 'opaque':
@@ -244,8 +249,6 @@ function cut(line: string): string {
   return line.length <= LINE ? line : `${line.slice(0, LINE - 1)}…`
 }
 
-const says = (shape: Shape): string => (shape.says === undefined ? '' : `  // ${shape.says}`)
-
 function written(shape: Shape, depth: number): string {
   switch (shape.kind) {
     case 'object': {
@@ -286,39 +289,127 @@ function written(shape: Shape, depth: number): string {
   }
 }
 
+const isIndex = (step: string | number): boolean => typeof step === 'number' || /^\d+$/u.test(step)
+
+function stepAt(here: Shape, step: string | number): Shape | null {
+  const unwrapped = here.kind === 'array' && !isIndex(step) ? stepAt(here.item, step) : undefined
+  if (unwrapped !== undefined) return unwrapped
+  if (here.kind === 'object' && typeof step === 'string') return here.fields[step]?.shape ?? null
+  if (here.kind === 'array' || here.kind === 'record')
+    return here.kind === 'array' ? here.item : here.value
+  if (here.kind === 'function')
+    return step === 'gives'
+      ? here.gives
+      : (here.takes.find(param => param.name === step)?.shape ?? null)
+  if (here.kind === 'one-of')
+    return here.shapes.map(each => stepAt(each, step)).find(each => each !== null) ?? null
+  return null
+}
+
 function placeAt(shape: Shape, at: Path): Shape | null {
   let here: Shape | null = shape
   for (const step of at) {
     if (here === null) return null
-    if (here.kind === 'object' && typeof step === 'string') here = here.fields[step]?.shape ?? null
-    else if (here.kind === 'array') here = here.item
-    else if (here.kind === 'record') here = here.value
-    else if (here.kind === 'function' && step === 'gives') here = here.gives
-    else if (here.kind === 'one-of')
-      here = here.shapes.map(each => placeAt(each, [step])).find(each => each !== null) ?? null
-    else return null
+    here = stepAt(here, step)
   }
   return here
 }
 
-/** The places an author can ask for on their own: the fields of this level. */
+const NESTED = ['object', 'record', 'array', 'one-of', 'function']
+
+/** The places an author can ask for on their own: the fields of this level that hold more. */
 function deeper(shape: Shape, at: Path): readonly string[] {
   if (shape.kind === 'object')
     return Object.entries(shape.fields)
-      .filter(([, field]) => ['object', 'record', 'array', 'one-of'].includes(field.shape.kind))
+      .filter(([, field]) => NESTED.includes(field.shape.kind))
       .map(([name]) => [...at, name].join('/'))
-  if (shape.kind === 'one-of') return shape.shapes.flatMap(each => deeper(each, at))
+  if (shape.kind === 'array') return deeper(shape.item, at)
+  if (shape.kind === 'function')
+    return [
+      ...shape.takes
+        .filter(param => NESTED.includes(param.shape.kind))
+        .map(param => [...at, param.name].join('/')),
+      ...(NESTED.includes(shape.gives.kind) ? [[...at, 'gives'].join('/')] : []),
+    ]
+  if (shape.kind === 'one-of') return [...new Set(shape.shapes.flatMap(each => deeper(each, at)))]
   return []
 }
 
+const comment = (said: string | undefined): string => (said === undefined ? '' : `  // ${said}`)
+
+function hasTellingField(shape: Shape, depth: number): boolean {
+  if (depth <= 0) return false
+  if (shape.kind === 'array' && shape.item.kind === 'object')
+    return hasTellingField(shape.item, depth)
+  return (
+    shape.kind === 'object' &&
+    Object.values(shape.fields).some(field => (field.says ?? field.shape.says) !== undefined)
+  )
+}
+
+function expandedLines(
+  shape: Shape,
+  depth: number,
+  pad: string,
+  before: string,
+  after: string,
+): string[] | null {
+  if (depth <= 0) return null
+  const inner = `${pad}  `
+  if (shape.kind === 'object') {
+    const fields = Object.entries(shape.fields).flatMap(([name, field]) =>
+      block(
+        field.shape,
+        depth - 1,
+        inner,
+        `${name}${field.optional === true ? '?' : ''}: `,
+        '',
+        field.says ?? field.shape.says,
+      ),
+    )
+    return [`${pad}${before}{`, ...fields, `${pad}}${after}`]
+  }
+  if (shape.kind === 'array' && shape.item.kind === 'object') {
+    const many = shape.nonempty === true ? ', at least one' : ''
+    const most = shape.max === undefined ? '' : `, at most ${String(shape.max)}`
+    return block(shape.item, depth, pad, before, `[]${many}${most}${after}`, undefined)
+  }
+  if (shape.kind === 'one-of') {
+    const ways = shape.shapes.flatMap(each => block(each, depth - 1, inner, '| ', '', each.says))
+    return [`${pad}${before}one of:`, ...ways, ...(after === '' ? [] : [`${pad}${after}`])]
+  }
+  if (shape.kind === 'function') {
+    const takes = shape.takes.flatMap(param =>
+      block(param.shape, depth - 1, inner, `${param.name}: `, '', param.shape.says),
+    )
+    const gives = block(shape.gives, depth - 1, pad, ') => ', after, shape.gives.says)
+    return [`${pad}${before}(`, ...takes, ...gives]
+  }
+  return null
+}
+
+/** One place as an author writes it: on one line while it fits, a field to a line when it does not. */
+function block(
+  shape: Shape,
+  depth: number,
+  pad: string,
+  before: string,
+  after: string,
+  said: string | undefined,
+): string[] {
+  const one = `${pad}${before}${written(shape, depth)}${after}`
+  const telling = hasTellingField(shape, depth)
+  if (!telling && `${one}${comment(said)}`.length <= LINE) return [`${one}${comment(said)}`]
+  const note = said === undefined ? [] : [cut(`${pad}// ${said}`)]
+  if (!telling && one.length <= LINE) return [...note, one]
+  const opened = expandedLines(shape, depth, pad, before, after)
+  return opened === null ? [...note, cut(one)] : [...note, ...opened]
+}
+
 function lines(shape: Shape, depth: number, at: Path): string[] {
-  const head = written(shape, depth)
-  const out = at.length === 0 ? [head] : [`${at.join('/')}: ${head}`]
-  if (shape.kind === 'object')
-    for (const [name, field] of Object.entries(shape.fields))
-      if (field.shape.says !== undefined) out.push(`  ${name}${says(field.shape)}`)
+  const out = block(shape, depth, '', at.length === 0 ? '' : `${at.join('/')}: `, '', shape.says)
   const places = deeper(shape, at)
-  if (head.includes('…') && places.length > 0)
+  if (out.some(line => line.includes('…')) && places.length > 0)
     out.push(`  ask for ${places.slice(0, 8).join(', ')} to see inside`)
   return out.map(line => cut(line))
 }

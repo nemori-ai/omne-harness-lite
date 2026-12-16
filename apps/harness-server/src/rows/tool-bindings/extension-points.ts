@@ -113,7 +113,8 @@ function admissionOf(ctx: Context): NonNullable<ExtensionSightPorts['admission']
             ? 'data'
             : 'code'
       const judged = judgeMember(target, { point: name, ...PROBES[way] } as Member)
-      if (judged.kind === 'not') return { open: false, reason: reasonText(judged.reason) }
+      if (judged.kind === 'not' && judged.reason.kind !== 'misfit')
+        return { open: false, reason: reasonText(judged.reason) }
       return point?.kind === 'category'
         ? { open: true, way, category: point.category }
         : { open: true, way }

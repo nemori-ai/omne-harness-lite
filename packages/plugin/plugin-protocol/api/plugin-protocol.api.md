@@ -62,6 +62,7 @@
 - `Reason` · `judge-member.d.ts`
 - `ReportedPoint` · `plugin-protocol.d.ts`
 - `ReportedPointContract` · `plugin-protocol.d.ts`
+- `ReportedPort` · `plugin-protocol.d.ts`
 - `Reporting` · `failure.d.ts`
 - `STRIKES_START` · `strikes.d.ts`
 - `Side` · `manifest.d.ts`
@@ -189,7 +190,7 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 ```ts
 export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type OutboundCredential, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, MODULE_HEAD_BYTES, MODULE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, moduleFault, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
-export { pluginProtocol, type PluginProtocol, type ReportedPoint, type HandedEntry, type PluginFailureLine, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
+export { pluginProtocol, type PluginProtocol, type ReportedPoint, type ReportedPort, type HandedEntry, type PluginFailureLine, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
@@ -215,9 +216,7 @@ export type PointRules = Readonly<{
     item: Readonly<{
         kind: 'data' | 'pure' | 'effect';
         fields: Readonly<Record<string, FieldKind>>;
-        shape?: Shape & {
-            kind: 'object';
-        };
+        shape?: Shape;
     }>;
     keyShape?: Shape;
     scopes?: 'all' | Readonly<{
@@ -719,8 +718,29 @@ declare const point: {
                                         };
                                     };
                                 };
+                                readonly shape: {
+                                    readonly rule: {
+                                        readonly kind: 'string';
+                                    };
+                                    readonly optional: true;
+                                    readonly since: 11;
+                                };
                             };
                         };
+                    };
+                    readonly keyShape: {
+                        readonly rule: {
+                            readonly kind: 'string';
+                        };
+                        readonly optional: true;
+                        readonly since: 11;
+                    };
+                    readonly trial: {
+                        readonly rule: {
+                            readonly kind: 'string';
+                        };
+                        readonly optional: true;
+                        readonly since: 11;
                     };
                     readonly resolve: {
                         rule: {
@@ -855,6 +875,53 @@ declare const point: {
             };
             readonly optional: true;
             readonly since: 3;
+        };
+    };
+};
+declare const reportedPort: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly key: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly methods: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly name: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly takes: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly answers: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly says: {
+                            readonly rule: {
+                                readonly kind: 'string';
+                            };
+                            readonly optional: true;
+                        };
+                    };
+                };
+            };
+        };
+        readonly example: {
+            readonly rule: {
+                readonly kind: 'string';
+            };
+            readonly optional: true;
         };
     };
 };
@@ -993,9 +1060,11 @@ export declare const pluginProtocol: {
                                 readonly name: string;
                             }[];
                             readonly kind: "data" | "effect" | "pure";
+                            readonly shape?: string;
                         };
                         readonly key: string;
                         readonly keyFrom: string | null;
+                        readonly keyShape?: string;
                         readonly onError: string;
                         readonly resolve: "conflict" | "most-specific";
                         readonly revision: number;
@@ -1005,6 +1074,7 @@ export declare const pluginProtocol: {
                             readonly why: string;
                         };
                         readonly title?: string;
+                        readonly trial?: string;
                         readonly version: number;
                     };
                     readonly dataKeys?: readonly {
@@ -1017,6 +1087,16 @@ export declare const pluginProtocol: {
                     };
                     readonly name: string;
                     readonly summary: string;
+                }[];
+                readonly ports?: readonly {
+                    readonly example?: string;
+                    readonly key: string;
+                    readonly methods: readonly {
+                        readonly answers: string;
+                        readonly name: string;
+                        readonly says?: string;
+                        readonly takes: string;
+                    }[];
                 }[];
                 readonly runtime?: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
@@ -1091,9 +1171,11 @@ export declare const pluginProtocol: {
                                         readonly name: string;
                                     }[];
                                     readonly kind: "data" | "effect" | "pure";
+                                    readonly shape?: string;
                                 };
                                 readonly key: string;
                                 readonly keyFrom: string | null;
+                                readonly keyShape?: string;
                                 readonly onError: string;
                                 readonly resolve: "conflict" | "most-specific";
                                 readonly revision: number;
@@ -1103,6 +1185,7 @@ export declare const pluginProtocol: {
                                     readonly why: string;
                                 };
                                 readonly title?: string;
+                                readonly trial?: string;
                                 readonly version: number;
                             };
                             readonly dataKeys?: readonly {
@@ -1115,6 +1198,16 @@ export declare const pluginProtocol: {
                             };
                             readonly name: string;
                             readonly summary: string;
+                        }[];
+                        readonly ports?: readonly {
+                            readonly example?: string;
+                            readonly key: string;
+                            readonly methods: readonly {
+                                readonly answers: string;
+                                readonly name: string;
+                                readonly says?: string;
+                                readonly takes: string;
+                            }[];
                         }[];
                         readonly runtime?: string;
                     }[];
@@ -1194,6 +1287,7 @@ export declare const pluginProtocol: {
 export type PluginProtocol = typeof pluginProtocol;
 export type ReportedPoint = RuleValue<typeof point>;
 export type ReportedPointContract = NonNullable<ReportedPoint['contract']>;
+export type ReportedPort = RuleValue<typeof reportedPort>;
 export type PluginRefusal = RuleValue<typeof refusal>;
 export type PluginFailureLine = RuleValue<typeof failure>;
 export type HandedEntry = RuleValue<typeof handedEntry>;

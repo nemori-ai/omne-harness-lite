@@ -323,8 +323,17 @@ export abstract class ShellService extends Service implements ShellSlots {
     const registry = this.registry()
     const catalog = list<Contract>(registry, CATALOG, null, [])
     const declared = catalog.kind === 'read' ? catalog.items : []
+    const lent = list<ClientPort & { example?: string }>(registry, PORTS_POINT, null, [])
+    const ports = (lent.kind === 'read' ? lent.items : [])
+      .map(({ entry }) => ({
+        key: entry.key,
+        methods: entry.item.methods,
+        ...(typeof entry.item.example === 'string' && { example: entry.item.example }),
+      }))
+      .sort((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0))
     const parts = partsOn(registry, lookScope(this.scope.get(), this.worn))
     return {
+      ...(ports.length > 0 && { ports }),
       points: declared
         .map(({ entry }) => {
           const dataKeys = this.dataKeysOf(entry.key)

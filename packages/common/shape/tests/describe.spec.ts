@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { describe as of, describedPaths } from '../src/check.ts'
+import { allowsOf, describe as of, describedPaths } from '../src/check.ts'
 import type { Shape } from '../src/shape.ts'
 import { shapesFrom } from './shapes.ts'
 
@@ -68,6 +68,110 @@ it('below the depth it prints a stub and says how to ask for that place', () => 
 it('asking for a place that is not there says so rather than printing nothing', () => {
   expect(of(answer, { depth: 2, at: ['nowhere'] }).join('\n')).toContain('nowhere')
   expect(of(answer, { depth: 2, at: ['nowhere'] }).join('\n')).toContain('no place')
+  const listed: Shape = {
+    kind: 'object',
+    fields: {
+      items: {
+        shape: {
+          kind: 'array',
+          item: { kind: 'object', fields: { id: { shape: { kind: 'text' } } } },
+        },
+      },
+      fn: {
+        shape: {
+          kind: 'function',
+          takes: [
+            {
+              name: 'req',
+              shape: { kind: 'object', fields: { url: { shape: { kind: 'text' } } } },
+            },
+          ],
+          gives: { kind: 'object', fields: { ok: { shape: { kind: 'boolean' } } } },
+        },
+      },
+      map: { shape: { kind: 'record', value: { kind: 'integer' } } },
+    },
+  }
+  expect(of(listed, { depth: 2, at: ['items', 'id'] }).join('\n')).toContain('text')
+  expect(of(listed, { depth: 2, at: ['items', 0, 'id'] }).join('\n')).toContain('text')
+  expect(of(listed, { depth: 2, at: ['fn', 'req', 'url'] }).join('\n')).toContain('text')
+  expect(of(listed, { depth: 2, at: ['fn', 'gives', 'ok'] }).join('\n')).toContain('boolean')
+  expect(of(listed, { depth: 2, at: ['map', 'any'] }).join('\n')).toContain('whole number')
+})
+
+it('writes out object and record branches in allowsOf for one-of, and unfolds wide array/one-of/function blocks', () => {
+  expect(allowsOf(answer)).toBe('{ found: false } or { found: true, value: any JSON }')
+  expect(
+    allowsOf({
+      kind: 'one-of',
+      shapes: [{ kind: 'record', value: { kind: 'text' } }, { kind: 'text' }],
+    }),
+  ).toBe('{ [name]: text } or text')
+  const wideArray: Shape = {
+    kind: 'array',
+    nonempty: true,
+    max: 5,
+    item: {
+      kind: 'object',
+      fields: {
+        firstLongFieldName: { shape: { kind: 'text', says: 'first description' } },
+        secondLongFieldName: { shape: { kind: 'integer', says: 'second description' } },
+        thirdLongFieldName: { shape: { kind: 'boolean', says: 'third description' } },
+      },
+    },
+  }
+  const printedArray = of(wideArray, { depth: 3 }).join('\n')
+  expect(printedArray).toContain('firstLongFieldName: text  // first description')
+  expect(printedArray).toContain('[], at least one, at most 5')
+  const wideChoice: Shape = {
+    kind: 'one-of',
+    shapes: [
+      {
+        kind: 'object',
+        says: 'branch A',
+        fields: {
+          alphaFieldWithLongName: { shape: { kind: 'text' } },
+          betaFieldWithLongName: { shape: { kind: 'text' } },
+        },
+      },
+      {
+        kind: 'object',
+        says: 'branch B',
+        fields: {
+          gammaFieldWithLongName: { shape: { kind: 'integer' } },
+          deltaFieldWithLongName: { shape: { kind: 'boolean' } },
+        },
+      },
+    ],
+  }
+  const printedChoice = of(wideChoice, { depth: 3 }).join('\n')
+  expect(printedChoice).toContain('one of:')
+  expect(printedChoice).toContain('// branch A')
+  const wideFn: Shape = {
+    kind: 'function',
+    takes: [
+      {
+        name: 'firstLongParameter',
+        shape: {
+          kind: 'object',
+          says: 'param note',
+          fields: { innerKeyName: { shape: { kind: 'text' } } },
+        },
+      },
+      {
+        name: 'secondLongParameter',
+        shape: { kind: 'object', fields: { anotherInnerKeyName: { shape: { kind: 'integer' } } } },
+      },
+    ],
+    gives: {
+      kind: 'object',
+      says: 'return note',
+      fields: { returnedKeyName: { shape: { kind: 'boolean' } } },
+    },
+  }
+  const printedFn = of(wideFn, { depth: 3 }).join('\n')
+  expect(printedFn).toContain(') =>')
+  expect(printedFn).toContain('// return note')
 })
 
 it('the first answer keeps under its cap, however wide the shape is', () => {

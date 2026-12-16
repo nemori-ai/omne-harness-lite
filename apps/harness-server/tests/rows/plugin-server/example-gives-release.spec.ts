@@ -43,11 +43,11 @@ it(
       const contracts = contractsOf(registry)
       expect(contracts.length, 'the catalog is read').toBeGreaterThan(40)
 
+      const guestFormsListing = list(registry, GUEST_FORMS_POINT, null, deployment)
       const formed = new Set(
-        (list(registry, GUEST_FORMS_POINT, null, deployment).kind === 'read'
-          ? list(registry, GUEST_FORMS_POINT, null, deployment)
-          : { items: [] }
-        ).items?.map(({ entry }) => entry.key) ?? [],
+        guestFormsListing.kind === 'read'
+          ? guestFormsListing.items.map(({ entry }) => entry.key)
+          : [],
       )
       const wrong: string[] = []
       let checked = 0

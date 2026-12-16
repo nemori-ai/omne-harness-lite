@@ -39,6 +39,7 @@ export {
   pluginProtocol,
   type PluginProtocol,
   type ReportedPoint,
+  type ReportedPort,
   type HandedEntry,
   type PluginFailureLine,
   type PluginRefusal,

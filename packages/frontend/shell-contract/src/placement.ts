@@ -50,9 +50,15 @@ const ATTACHED_SHAPE = {
   kind: 'object',
   says: 'one item attached to a place a view module shows',
   fields: {
-    id: { shape: text, says: 'this item among the others here; it is yours to choose' },
+    id: {
+      shape: text,
+      says: 'this item among the others here (also write id and rank on the member in plugin.json)',
+    },
     order: { shape: whole, says: 'where it sits among them, smaller first' },
-    anchor: { shape: text, says: 'the place it attaches to: the point, or point:key' },
+    anchor: {
+      shape: text,
+      says: 'the place it attaches to: "<point>" when unkeyed, or "<point>:<key>" when keyed',
+    },
     render: {
       shape: {
         kind: 'function',
@@ -460,6 +466,7 @@ function attachedExample(name: string, keyed: boolean): string {
     `{"point":"${name}","key":"${keyed ? '<key>' : ''}","id":"mine","rank":50,"module":"item.js","export":"item"}`,
     'item.js',
     [
+      `// id and rank go on the member in plugin.json; anchor is "${anchor}", inside the item your code returns:`,
       `export const item = ({ React }) => ({ id: 'mine', order: 50, anchor: '${anchor}',`,
       "  render: ({ subject }) => React.createElement('div', null, subject) })",
     ],

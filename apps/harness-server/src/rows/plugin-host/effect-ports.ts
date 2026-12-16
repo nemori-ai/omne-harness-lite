@@ -14,22 +14,29 @@ import {
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   GUEST_FORMS_POINT,
+  PORTS_POINT,
   listedPlugins,
+  type GuestFormItem,
   type KnownPoint,
   type PluginEffectPorts,
 } from '@omne-harness/plugin-host-local'
+import type { PointRules } from '@omne-harness/plugin-protocol'
 import { pluginReportsKey, type PluginReportsService } from '../plugin-access/reports-service.ts'
 import { pluginServerKey, type PluginServerService } from '../plugin-server/service.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
 import { heldPluginPorts } from './held-ports.ts'
 
 // A point of no category whose host gave a guest form takes the data of a member too.
-const formOf = (registry: Registry | undefined, name: string, made: string, asker: Scope) =>
-  made === 'none' &&
-  registry !== undefined &&
-  ask(registry, GUEST_FORMS_POINT, name, asker).kind === 'one'
-    ? { form: true as const }
-    : {}
+function formOf(registry: Registry | undefined, name: string, made: string, asker: Scope) {
+  if (made !== 'none' || registry === undefined) return {}
+  const answer = ask<Partial<GuestFormItem>>(registry, GUEST_FORMS_POINT, name, asker)
+  if (answer.kind !== 'one') return {}
+  const gives = answer.entry.item.gives
+  return {
+    form: true as const,
+    ...(typeof gives === 'string' && { codeGives: gives }),
+  }
+}
 
 /** The points of the server tree, the catalog first: a category's point takes what the category is made from, another what it declared. */
 export function serverPointsOf(
@@ -51,7 +58,8 @@ export function serverPointsOf(
     const closed = shut ? { closed: { why: scopes.why, note: scopes.note } } : {}
     const when = binding === 'run' ? 'running' : 'build'
     const form = formOf(registry, name, made, asker)
-    return { name, side: 'server', takes, when, title, ...closed, ...form }
+    const rules = made === 'none' ? { rules: contract as unknown as PointRules } : {}
+    return { name, side: 'server', takes, when, title, ...closed, ...form, ...rules }
   })
 }
 
@@ -71,6 +79,12 @@ export function pluginEffectPorts(ctx: Context): PluginEffectPorts {
         ctx.get(assetCategoriesKey)?.view,
         tenant,
       ),
+    serverPorts: tenant => {
+      const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
+      if (registry === undefined) return []
+      const read = list(registry, PORTS_POINT, null, scopeOfLayer('tenant', tenant))
+      return read.kind === 'read' ? read.items.map(({ entry }) => entry.key) : []
+    },
     clients: tenant =>
       (ctx.get(pluginReportsKey) as PluginReportsService | undefined)?.reportsOf(tenant),
     server: tenant => {

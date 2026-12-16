@@ -1,5 +1,3 @@
-import type { ClientPortMethod } from '@omne-harness/shell-contract'
-
 /** The observation port this application lends to the code of plugins: it names no target and reads no window. */
 export type ObserveFrame = Readonly<{
   kind: 'frame'
@@ -40,7 +38,12 @@ const text = { kind: 'text' } as const
 const NOTHING = { kind: 'object', fields: {} } as const
 const LEND = { kind: 'object', fields: { lend: { shape: text } } } as const
 
-export const OBSERVE_METHODS: Readonly<Record<string, ClientPortMethod>> = {
+export const OBSERVE_METHODS: Readonly<
+  Record<
+    string,
+    Readonly<{ takes: Readonly<Record<string, unknown>>; answers: string; says?: string }>
+  >
+> = {
   watch: {
     takes: { kind: 'object', fields: { why: { shape: text } } },
     answers: '{ kind: "lent", lend } at once, before they pick, or why there is no lend at all',

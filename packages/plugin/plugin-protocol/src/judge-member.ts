@@ -17,7 +17,7 @@ export type PointRules = Readonly<{
   item: Readonly<{
     kind: 'data' | 'pure' | 'effect'
     fields: Readonly<Record<string, FieldKind>>
-    shape?: Shape & { kind: 'object' }
+    shape?: Shape
   }>
   keyShape?: Shape
   scopes?: 'all' | Readonly<{ only: 'deployment'; why: string; note: string }>
@@ -58,8 +58,6 @@ const wrong = (takes: Way, member: Member): Judgment =>
   not({ kind: 'wrong-way', takes, gives: wayOf(member) })
 
 function dataJudgment(rules: PointRules, member: Member): Judgment {
-  const key = keyJudgment(rules, member)
-  if (key !== null) return key
   const shape = rules.item.shape
   if (shape === undefined) return { kind: 'data' }
   const found = misfit(shape, (member as { data?: unknown }).data)
@@ -87,11 +85,13 @@ export function judgeMember(target: Target, member: Member): Judgment {
   if (rules.binding === 'build') return not({ kind: 'fixed' })
   if (rules.item.kind === 'data') {
     if (wayOf(member) !== 'data') return wrong('data', member)
-    return dataJudgment(rules, member)
+    const key = keyJudgment(rules, member)
+    return key ?? dataJudgment(rules, member)
   }
-  if (form && wayOf(member) === 'data') return dataJudgment(rules, member)
+  if (form && wayOf(member) === 'data')
+    return keyJudgment(rules, member) ?? dataJudgment(rules, member)
   if (!('module' in member)) return wrong('code', member)
-  return { kind: 'code', form: form ? 'special' : 'generic' }
+  return keyJudgment(rules, member) ?? { kind: 'code', form: form ? 'special' : 'generic' }
 }
 
 const SAID: Readonly<Record<Way, string>> = { data: 'data', directory: 'a directory', code: 'code' }
@@ -210,6 +210,7 @@ export function guestItem(
   if (shape === undefined) return { ok: returned }
   const found = misfit(shape, returned)
   if (found !== null) return { failure: found }
+  if (shape.kind !== 'object') return { ok: returned }
   const made: Record<string, unknown> = { ...returned }
   for (const [name, field] of Object.entries(shape.fields)) {
     const here = made[name]

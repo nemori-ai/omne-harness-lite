@@ -2,6 +2,7 @@ import { visible, type Registry, type Scope } from '@omne-harness/dynamis'
 import {
   NONE_CONNECTED,
   clientCandidates,
+  clientLentPorts,
   clientNames,
   clientPointLines,
   clientTreeLines,
@@ -9,13 +10,20 @@ import {
   partLines,
   uncarriedLines,
 } from './client.ts'
-import type { ClientTree, ExtensionSight } from './port.ts'
+import type { ClientTree, ExtensionSight, PointRules } from './port.ts'
+import { lentPortPlace, type ShownPort } from './ports-shown.ts'
 import type { ArgumentsOf, ExtensionPointsCommandName } from './protocol.ts'
 import { PROTOCOL_KEY, protocolLines } from './protocol-shape.ts'
 import { CANNOT_READ, done, invalid, unavailable, type Answer } from './results.ts'
 import type { TreeChange } from './revisions.ts'
-import { pointText, rulesOf } from './rules.ts'
-import { serverForm, serverPointLines, serverPoints, serverTreeLines } from './server.ts'
+import { placeLines, pointText, rulesOf } from './rules.ts'
+import {
+  serverForm,
+  serverLentPorts,
+  serverPointLines,
+  serverPoints,
+  serverTreeLines,
+} from './server.ts'
 import { columns, nearest, placeOf, scopeText, score, stateText } from './text.ts'
 
 type Side = 'server' | 'client'
@@ -206,14 +214,53 @@ const show: Handler<'show'> = (sight, { name }) => {
         point.contract === undefined
           ? undefined
           : sight.admission?.('client', name, point.contract, point.form !== undefined)
-      blocks.push(clientPointLines(point, owner?.handed, admission))
+      blocks.push(clientPointLines(point, owner?.handed, admission, owner?.ports))
     }
     const handed = handedLines(read.clients, name)
     if (handed !== undefined) blocks.push(handed)
     names.push(...read.clients.flatMap(clientNames), ...read.clients.flatMap(handedNamesOf))
   }
-  if (blocks.length === 0) return notFound('point, part or handed name', name, names, read)
+  if (blocks.length === 0) {
+    const portShown = lentPortPlace(name, allLentPorts(sight, read))
+    if (portShown !== undefined)
+      return done('show', firstLook(portShown), sight.revisions.current())
+    const place = placeOfPoint(name, pointRules(sight, read))
+    if (place !== undefined) return done('show', firstLook(place), sight.revisions.current())
+    return notFound('point, part or handed name', name, names, read)
+  }
   return done('show', firstLook(blocks.flat()), sight.revisions.current())
+}
+
+function allLentPorts(sight: ExtensionSight, read: Seen): readonly ShownPort[] {
+  const server = read.server === 'unavailable' ? [] : serverLentPorts(read.server, sight.scope)
+  const client = read.clients === 'unavailable' ? [] : clientLentPorts(read.clients)
+  return [...(typeof server === 'string' ? [] : server), ...client]
+}
+
+function pointRules(sight: ExtensionSight, read: Seen): ReadonlyMap<string, PointRules> {
+  const rules = new Map<string, PointRules>()
+  if (read.server !== 'unavailable')
+    for (const [name, contract] of serverPoints(read.server, sight.scope))
+      rules.set(name, rulesOf(contract))
+  if (read.clients !== 'unavailable')
+    for (const client of read.clients)
+      for (const point of client.points)
+        if (point.contract !== undefined && !rules.has(point.name))
+          rules.set(point.name, point.contract)
+  return rules
+}
+
+function placeOfPoint(
+  asked: string,
+  points: ReadonlyMap<string, PointRules>,
+): string[] | undefined {
+  const owner = [...points.keys()]
+    .filter(point => asked.startsWith(`${point}/`) || asked.startsWith(`${point}.`))
+    .sort((left, right) => right.length - left.length)[0]
+  if (owner === undefined) return undefined
+  const rest = asked.slice(owner.length + 1)
+  const at = rest.split(rest.includes('/') ? '/' : '.').filter(step => step !== '')
+  return placeLines(owner, points.get(owner) as PointRules, at)
 }
 
 const FIRST_LOOK_BYTES = 4096

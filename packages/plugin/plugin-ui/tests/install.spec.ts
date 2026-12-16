@@ -194,7 +194,7 @@ describe('putting the members of one plugin on the points', () => {
     [
       'an order that is not a list',
       { point: LAYOUT_POINT, key: 'shell.pages', data: { first: 'a' } },
-      `member 2 (${LAYOUT_POINT} shell.pages): the value: an object; this place takes a list or an object`,
+      `member 2 (${LAYOUT_POINT} shell.pages): the value: an object; this place takes a list or { side: "start" | "end" }`,
     ],
     [
       'phrases that are not a record',

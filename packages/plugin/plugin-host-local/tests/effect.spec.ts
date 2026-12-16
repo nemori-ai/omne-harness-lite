@@ -390,6 +390,98 @@ describe('what is near a name that is not there', () => {
     expect(impactOf('shell.token')).toContain('Nearest: shell.tokens.')
     expect(impactOf('shell.page')).toContain('Nearest: shell.pages.')
   })
+
+  it('catches data misfits, key misfits, missing files and missing ports in preview, and prints what code must give back', () => {
+    const RICH: readonly KnownPoint[] = [
+      {
+        name: 'notes.sources',
+        side: 'server',
+        takes: 'data',
+        when: 'running',
+        rules: {
+          binding: 'run',
+          keyShape: { kind: 'pattern', pattern: '^notes\\.', says: 'notes.<name>' },
+          item: {
+            kind: 'data',
+            fields: {},
+            shape: { kind: 'object', fields: { url: { shape: { kind: 'text' } } } },
+          },
+        },
+      },
+      {
+        name: 'notes.handler',
+        side: 'server',
+        takes: 'code',
+        when: 'running',
+        rules: {
+          binding: 'run',
+          item: {
+            kind: 'effect',
+            fields: {},
+            shape: {
+              kind: 'object',
+              fields: {
+                run: { shape: { kind: 'function', takes: [], gives: { kind: 'boolean' } } },
+              },
+            },
+          },
+        },
+      },
+    ]
+    const misfitAns = pluginImpact({
+      name: 'notes',
+      change: 'publish',
+      manifest: manifest(
+        'notes',
+        [],
+        [
+          { point: 'notes.sources', key: 'notes.a', data: {} },
+          { point: 'notes.sources', key: 'bad', data: { url: 'x' } },
+          { point: 'notes.handler', key: 'h1', module: 'gone.js', export: 'make' },
+          { point: 'notes.handler', key: 'h2', module: 'here.js', export: 'make' },
+          { point: 'skill.skills', key: 's1', directory: 'skills/missing' },
+          { point: 'skill.skills', key: 's2', directory: 'skills/present' },
+        ],
+      ),
+      held: [],
+      points: [
+        ...RICH,
+        { name: 'skill.skills', side: 'server', takes: 'directory', when: 'running' },
+      ],
+      files: ['plugin.json', 'here.js', 'skills/present/SKILL.md'],
+    })
+    expect(lines(misfitAns)).toEqual([
+      '! notes.sources / notes.a   → url: nothing; this place takes text. OmneExtensionPoints show notes.sources says what a member of it is. It would not be in effect.',
+      '! notes.sources / bad   → key: the text "bad"; this place takes text matching ^notes\\.. OmneExtensionPoints show notes.sources says what a member of it is. It would not be in effect.',
+      '! notes.handler / h1   → module: the package has no file "gone.js"; write that file in the directory or fix module. It would not load.',
+      '+ notes.handler / h2   → in effect if what make gives back fits (checked when loaded, not run here): { run: () => boolean }',
+      '! skill.skills / s1   → directory: the package has no directory "skills/missing"; write it in the package or fix directory. It would not load.',
+      '+ skill.skills / s2   → in effect',
+    ])
+    const portManifest = JSON.parse(
+      JSON.stringify({
+        schema: 1,
+        name: 'notes',
+        summary: 's',
+        server: {
+          needs: ['unknown-port'],
+          members: [{ point: 'notes.handler', key: 'h2', module: 'here.js', export: 'make' }],
+        },
+      }),
+    )
+    const parsedPort = readManifest(JSON.stringify(portManifest))
+    if (parsedPort.kind !== 'read') throw new Error(parsedPort.reason)
+    const portAns = pluginImpact({
+      name: 'notes',
+      change: 'publish',
+      manifest: parsedPort.manifest,
+      held: [],
+      points: RICH,
+      files: ['plugin.json', 'here.js'],
+      knownPorts: { server: ['storage'] },
+    })
+    expect(lines(portAns)[0]).toContain('port "unknown-port" is not lent on server (lent: storage)')
+  })
 })
 
 describe('what disabling, removing or enabling a held plugin would change', () => {

@@ -97,7 +97,7 @@ export function createPluginContribution(
         const tenant = tenantText(body.tenant)
         const principal = await actingFor(principals, call.principal, tenant)
         if ('outcome' in principal) return principal
-        const { plugins, points, parts, handed, entries, runtime } = body
+        const { plugins, points, parts, handed, entries, runtime, ports } = body
         try {
           const told = {
             plugins,
@@ -106,6 +106,7 @@ export function createPluginContribution(
             ...(handed !== undefined && { handed }),
             ...(entries !== undefined && { entries }),
             ...(runtime !== undefined && { runtime }),
+            ...(ports !== undefined && { ports }),
           }
           const kept = reports.record(tenant, body.client, told)
           return kept === 'kept' ? { outcome: 'succeeded', body: {} } : UNAVAILABLE

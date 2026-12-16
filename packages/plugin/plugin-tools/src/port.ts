@@ -1,21 +1,24 @@
 import type { Registry, Scope } from '@omne-harness/dynamis'
 import type { HandedEntry } from '@omne-harness/plugin-protocol'
+import type { Shape } from '@omne-harness/shape'
 import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import type { Revisions } from './revisions.ts'
 
 export type Depth = 'tokens' | 'style' | 'render'
 
-/** What one connected client reports. The fields follow the report of plugin/v1; this member does not know that protocol. */
 /** The rules of a point as its owner declared them, in the one shape both trees are shown in. */
 export type PointRules = Readonly<{
   arity: 'one' | 'list' | 'keyed-one' | 'keyed-list'
   keyFrom: string | null
   key: string
   gives: string
+  trial?: string
   item: Readonly<{
     kind: 'data' | 'pure' | 'effect'
     fields: readonly Readonly<{ name: string; kind: string }>[]
+    shape?: Shape | string
   }>
+  keyShape?: Shape | string
   resolve: 'conflict' | 'most-specific'
   binding: 'build' | 'run'
   onError: string
@@ -60,6 +63,11 @@ export type ClientTree = Readonly<{
   handed?: readonly string[]
   entries?: readonly Readonly<{ name: string; kind: HandedEntry['kind']; says: string }>[]
   runtime?: string
+  ports?: readonly Readonly<{
+    key: string
+    example?: string
+    methods: readonly Readonly<{ name: string; takes: string; answers: string; says?: string }>[]
+  }>[]
   form?: string
 }>
 
