@@ -29,7 +29,7 @@ function call(
         host: '127.0.0.1',
         port: tree.port,
         method: 'POST',
-        path: `/api/human-intervention/v2/${operation}`,
+        path: `/api/human-intervention/v3/${operation}`,
         headers: {
           host: `127.0.0.1:${tree.port}`,
           authorization: `Bearer ${proof ?? savedLoginProof(tree.home)}`,
@@ -138,7 +138,7 @@ describe('human-intervention-access row', () => {
   })
 
   it(
-    'loads on the release tree, human-intervention/v2 appears in availability, and a login lists, reads and answers a card, then finds the answer again',
+    'loads on the release tree, human-intervention/v3 appears in availability, and a login lists, reads and answers a card, then finds the answer again',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const exitCode = await onReleaseTree(

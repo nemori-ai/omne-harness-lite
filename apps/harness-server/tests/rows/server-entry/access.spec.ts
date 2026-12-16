@@ -324,7 +324,7 @@ describe('the serve process with the release', () => {
         'canvas/v1',
         'drbs/v2',
         'goal/v1',
-        'human-intervention/v2',
+        'human-intervention/v3',
         'identity/v1',
         'interface/v1',
         'live/v1',

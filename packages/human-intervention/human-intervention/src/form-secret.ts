@@ -7,6 +7,7 @@ import {
   OperationIdSchema,
   type CardRef,
   type OperationRef,
+  type SecretDestination,
 } from './values.ts'
 
 /** One secret field of one submission of one form card: what a secret reference of a form points to. */
@@ -59,6 +60,7 @@ export type FormSecretRefusal =
   | 'undecided'
   | 'other-submission'
   | 'not-secret'
+  | 'other-destination'
   | 'other-session'
   | 'work-ended'
 export type FormSecretTaken =
@@ -75,7 +77,7 @@ export interface FormSecrets<Access> {
   /** For a consumer the assembly trusts: the value the decided card refers to, while the work the card belongs to goes on. */
   takeFormSecret(
     access: Access,
-    request: Readonly<{ ref: FormSecretRef; sessionRef: string }>,
+    request: Readonly<{ ref: FormSecretRef; sessionRef: string; destination: SecretDestination }>,
   ): Promise<FormSecretTaken>
   sweepFormSecrets(access: Access): Promise<FormSecretSweep>
 }

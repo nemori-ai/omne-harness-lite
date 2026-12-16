@@ -114,20 +114,18 @@ const option = {
   description: { rule: text },
   role: { rule: literal('approve', 'reject'), optional: true },
 } as const
-const releaseRow = object({
+const detailRow = object({
   label: { rule: text },
   value: { rule: { kind: 'one-of', rules: [text, { kind: 'array', item: text, nonempty: true }] } },
 })
+const cardDetail = object({
+  state: { rule: literal('given') },
+  rows: { rule: { kind: 'array', item: detailRow, nonempty: true } },
+  typed: { rule: object({ kind: { rule: text }, value: { rule: text } }), optional: true },
+})
 const releaseDetail = {
   kind: 'one-of',
-  rules: [
-    object({
-      state: { rule: literal('given') },
-      rows: { rule: { kind: 'array', item: releaseRow, nonempty: true } },
-      typed: { rule: object({ kind: { rule: text }, value: { rule: text } }), optional: true },
-    }),
-    object({ state: { rule: literal('unavailable') } }),
-  ],
+  rules: [cardDetail, object({ state: { rule: literal('unavailable') } })],
 } as const
 const questionFields = {
   cardId: { rule: text },
@@ -140,7 +138,13 @@ const question = {
   rules: [
     object({
       ...questionFields,
-      kind: { rule: literal('question', 'extension') },
+      kind: { rule: literal('question') },
+      detail: { rule: cardDetail, optional: true },
+      options: { rule: { kind: 'array', item: object(option) } },
+    }),
+    object({
+      ...questionFields,
+      kind: { rule: literal('extension') },
       options: { rule: { kind: 'array', item: object(option) } },
     }),
     object({
@@ -176,6 +180,7 @@ const question = {
         }),
         optional: true,
       },
+      boundTarget: { rule: text, optional: true },
       detail: { rule: releaseDetail, optional: true },
       options: {
         rule: {
@@ -307,7 +312,7 @@ const observeCardsFrame = object({ kind: { rule: literal('changed') } })
 
 export const humanInterventionProtocol = defineProtocol({
   name: 'human-intervention',
-  major: 2,
+  major: 3,
   operations: {
     'list-cards': {
       identity: 'login',

@@ -153,7 +153,7 @@ function decisionOf(batch: readonly Decided[]): Outcome<DecisionValue, ToolFailu
       selection: chosen => ({ cardId, kind: 'selection', optionId: chosen.optionId }),
       text: written => ({ cardId, kind: 'text', text: written.text }),
       decline: () => ({ cardId, kind: 'no-answer' }),
-      form: ({ fields }) => ({
+      form: ({ fields, remember }) => ({
         cardId,
         kind: 'form',
         fields: fields.map(({ name, value }) => ({
@@ -161,6 +161,7 @@ function decisionOf(batch: readonly Decided[]): Outcome<DecisionValue, ToolFailu
           value:
             value.kind === 'secret' ? { kind: 'secret', reference: secretToken(ref, name) } : value,
         })),
+        remember,
       }),
     }),
   )

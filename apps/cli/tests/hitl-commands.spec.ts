@@ -61,7 +61,7 @@ async function loggedIn(answer?: (seen: Seen) => Answer | undefined): Promise<Fa
 }
 
 const hitlSeen = (service: FakeService) =>
-  service.seen.filter(seen => seen.path.startsWith('/api/human-intervention/v2/'))
+  service.seen.filter(seen => seen.path.startsWith('/api/human-intervention/v3/'))
 const card = (tenant: string) => ({
   request: { tenantRef: tenant, requestId: 'r-1' },
   cardId: 'q1',
@@ -85,7 +85,7 @@ describe('list-cards', () => {
     ])
     expect([pool.code, bySession.code]).toEqual([0, 0])
     const [first, second] = hitlSeen(service)
-    expect(first?.path).toBe('/api/human-intervention/v2/list-cards')
+    expect(first?.path).toBe('/api/human-intervention/v3/list-cards')
     expect(first?.headers['authorization']).toBe(`Bearer ${issuedProof}`)
     expect(first?.headers['omne-acting-tenant']).toBeUndefined()
     expect(first?.body).toEqual({
@@ -136,7 +136,7 @@ describe('read-card', () => {
     const service = await loggedIn()
     const result = await cli(['read-card', ...ref, '--tenant', otherTenantText])
     expect(result.code).toBe(3)
-    expect(hitlSeen(service)[0]?.path).toBe('/api/human-intervention/v2/read-card')
+    expect(hitlSeen(service)[0]?.path).toBe('/api/human-intervention/v3/read-card')
     expect(hitlSeen(service)[0]?.body).toEqual({
       tenant: otherTenantText,
       card: card(otherTenantText),
@@ -243,6 +243,24 @@ describe('a release card on the human channel', () => {
     expect(none.stderr).not.toContain('详情')
   })
 
+  it('prints the rows of an inquiry card that carries a detail, and nothing for one without', async () => {
+    const asking = (detail?: object) => ({
+      cardId: 'q1',
+      kind: 'question',
+      title: '这一页要你来操作',
+      description: '登录页要人机校验。',
+      declineConsequence: '这一步不做。',
+      ...(detail === undefined ? {} : { detail }),
+      options: [{ id: 'back', label: '交回', description: '你做完了' }],
+    })
+    const result = await reading(asking(given))()
+    expect(result.code).toBe(0)
+    expect(result.stderr).toBe(
+      ['问询卡：这一页要你来操作', '详情：', '  收件人：你', '  标签：a、b', ''].join('\n'),
+    )
+    expect((await reading(asking())()).stderr).toBe('')
+  })
+
   it('names a call of a function tool by the tool alone', async () => {
     const card = { ...release(), target: { tool: 'read_file', command: null, preview: '' } }
     const result = await reading(card)()
@@ -288,7 +306,7 @@ describe('submit-reply', () => {
     const result = await cli(['submit-reply', ...ref, '--revision', '3', ...given])
     expect(result.code).toBe(0)
     const sent = hitlSeen(service)[0]
-    expect(sent?.path).toBe('/api/human-intervention/v2/submit-reply')
+    expect(sent?.path).toBe('/api/human-intervention/v3/submit-reply')
     expect(sent?.headers['authorization']).toBe(`Bearer ${issuedProof}`)
     const body = sent?.body as Record<string, unknown>
     expect(body).toEqual({

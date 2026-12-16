@@ -127,7 +127,7 @@ it('U4 协议客户端撤了：页面照放，采用转成不可用；回来了�
   expect(pageIds(root)).toEqual(['decisions'])
   expect(shell.adoption('human-intervention-ui')).toMatchObject({
     kind: 'adopted',
-    bindings: { humanIntervention: { key: 'human-intervention/v2' } },
+    bindings: { humanIntervention: { key: 'human-intervention/v3' } },
   })
   await served.dispose()
   await new Promise(resolve => setTimeout(resolve, 0))

@@ -683,6 +683,41 @@ describe('where a call lands, read through the one opening every command has', (
     }
   })
 
+  it('shows the rows of the target after the rows the tool gives, and keeps the key on the card', async () => {
+    const w = await world({
+      rules: rules('Web'),
+      details: {
+        describe: async () => ({ kind: 'detail', rows: [{ label: '查询', value: 'q' }] }),
+      },
+      target: async () => ({
+        kind: 'target',
+        key: 'A',
+        rows: [{ label: '接收地址', value: 'https://A.test/search' }],
+      }),
+      decide: () => ({
+        kind: 'ask',
+        evidence,
+        gate: { ...gate, capabilityId: 'tool.Web', enforcementKey: 'tool.fetch' },
+      }),
+    })
+    try {
+      const asked = await w.admit('Web', search)
+      if (asked.kind !== 'need-decision') throw new Error(JSON.stringify(asked))
+      expect(JSON.parse(writeJsonText(asked.card.detail!))).toMatchObject({
+        boundTarget: 'A',
+        detail: {
+          state: 'given',
+          rows: [
+            { label: '查询', value: 'q' },
+            { label: '接收地址', value: 'https://A.test/search' },
+          ],
+        },
+      })
+    } finally {
+      await w.forward.close()
+    }
+  })
+
   it('keeps the lasting options for the whole gate when the gate is not targeted', async () => {
     const w = await world({
       rules: rules('Web'),

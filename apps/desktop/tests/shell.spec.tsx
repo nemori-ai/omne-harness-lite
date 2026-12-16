@@ -210,10 +210,10 @@ describe('外壳：连接', () => {
   it.each(['signed-out', 'signed-in'] as const)(
     '%s 时转发层少了页面要用的协议：主区上方写应用的版本旧了、需要重启，少的那几样在详情里；不少时不写',
     async login => {
-      await setup({ login, missingAtForwarding: ['human-intervention/v2'] })
+      await setup({ login, missingAtForwarding: ['human-intervention/v3'] })
       const alert = screen.getByRole('alert')
       expect(alert.querySelector('p')?.textContent).toBe('应用的版本旧了，需要重启。')
-      expect(alert.querySelector('code')?.textContent).toBe('human-intervention/v2')
+      expect(alert.querySelector('code')?.textContent).toBe('human-intervention/v3')
       cleanup()
       await setup({ login, missingAtForwarding: [] })
       expect(screen.queryByRole('alert')).toBeNull()

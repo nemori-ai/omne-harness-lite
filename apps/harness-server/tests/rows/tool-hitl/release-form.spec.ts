@@ -14,6 +14,8 @@ import {
 import { storedTexts } from '../../support/stored-texts.ts'
 import { savedTenant, testVaultPath } from '../../r9/support.ts'
 
+const SHOP = { kind: 'browser-origin', origin: 'https://shop.example.com' } as const
+
 const INPUT = 'start: sign in to the shop'
 const SECRET = 'release-form-secret-9c41'
 const FORM = JSON.stringify({
@@ -77,7 +79,7 @@ describe('a form card on the release tree', () => {
               { name: 'account', kind: 'text', required: true, secret: false },
               { name: 'password', kind: 'text', required: false, secret: true },
             ],
-            destination: { kind: 'browser-origin', origin: 'https://shop.example.com' },
+            destination: SHOP,
             remember: false,
           })
           expect(item.origin).toMatchObject({ kind: 'tool', sessionRef: session })
@@ -130,12 +132,18 @@ describe('a form card on the release tree', () => {
           if (at?.kind !== 'ready') throw new Error('no HITL application')
           const { forms } = at.tenant
           const { principal } = world.registrar()
-          expect(await forms.takeFormSecret(principal, { ref, sessionRef: session })).toEqual({
+          expect(
+            await forms.takeFormSecret(principal, { ref, sessionRef: session, destination: SHOP }),
+          ).toEqual({
             kind: 'secret',
             text: SECRET,
           })
           expect(
-            await forms.takeFormSecret(principal, { ref, sessionRef: 'ses_ffffffffffffffff' }),
+            await forms.takeFormSecret(principal, {
+              ref,
+              sessionRef: 'ses_ffffffffffffffff',
+              destination: SHOP,
+            }),
           ).toEqual({ kind: 'refused', reason: 'other-session' })
 
           const entries = await historyOf(world, session)
@@ -160,7 +168,9 @@ describe('a form card on the release tree', () => {
             () => readFileSync(vault, 'utf8'),
             text => !text.includes(SECRET),
           )
-          expect(await forms.takeFormSecret(principal, { ref, sessionRef: session })).toEqual({
+          expect(
+            await forms.takeFormSecret(principal, { ref, sessionRef: session, destination: SHOP }),
+          ).toEqual({
             kind: 'refused',
             reason: 'work-ended',
           })

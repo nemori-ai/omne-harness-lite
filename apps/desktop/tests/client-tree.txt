@@ -179,8 +179,8 @@ system
           served:drbs/v2#1  [effective]
         goal/v1
           served:goal/v1#1  [effective]
-        human-intervention/v2
-          served:human-intervention/v2#1  [effective]
+        human-intervention/v3
+          served:human-intervention/v3#1  [effective]
         identity/v1
           served:identity/v1#1  [effective]
         interface/v1

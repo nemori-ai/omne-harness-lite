@@ -66,32 +66,18 @@ export function cardDetailOf(answer: ReleaseDetailAnswer): ReleaseCardDetail | u
   return ReleaseDetailSchema.safeParse(given).success ? given : UNAVAILABLE
 }
 
-const BOUND_TARGET = 'web-search-target'
-
 function withTarget(answer: ReleaseDetailAnswer, target: ReleaseTarget): ReleaseDetailAnswer {
-  const [first, ...more] = answer.kind === 'detail' ? answer.rows : []
-  return {
-    kind: 'detail',
-    rows: first === undefined ? target.rows : [first, ...more, ...target.rows],
-    typed: { kind: BOUND_TARGET, value: JSON.stringify(target.key) },
-  }
+  if (answer.kind !== 'detail') return { kind: 'detail', rows: target.rows }
+  return { ...answer, rows: [...answer.rows, ...target.rows] }
 }
 
-const boundSchema = z.object({
-  detail: z.object({ typed: z.object({ kind: z.literal(BOUND_TARGET), value: z.string() }) }),
-})
+const boundSchema = z.object({ boundTarget: z.string() })
 
 export function boundTargetOf(input: Request): string | undefined {
   const detail = input.decision?.questionDetail
   if (detail === undefined) return undefined
   const card = boundSchema.safeParse(JSON.parse(writeJsonText(detail)))
-  if (!card.success) return undefined
-  try {
-    const key: unknown = JSON.parse(card.data.detail.typed.value)
-    return typeof key === 'string' ? key : undefined
-  } catch {
-    return undefined
-  }
+  return card.success ? card.data.boundTarget : undefined
 }
 
 // The detail is the body of a human-intervention release question, filled as that card contract reads.
@@ -99,6 +85,7 @@ function draftOf(
   card: ReleaseCard,
   action: Request['action'],
   gate: AskedGate | undefined,
+  boundTarget: string | undefined,
 ): DecisionCardDraft {
   const [first, ...rest] = card.options
   const option = (entry: typeof first) => ({ id: entry.id, label: entry.label })
@@ -116,6 +103,7 @@ function draftOf(
       arguments: card.arguments,
       origin: card.origin,
       ...(gate === undefined ? {} : { gate }),
+      ...(boundTarget === undefined ? {} : { boundTarget }),
       ...(card.detail === undefined ? {} : { detail: card.detail }),
       options: card.options.map(entry => ({
         id: entry.id,
@@ -173,7 +161,7 @@ export async function askedDecision(
     },
     offerOf(asking.lasting, asking.alwaysAsks),
   )
-  const draft = draftOf(card, input.action, asking.gate)
+  const draft = draftOf(card, input.action, asking.gate, asking.target?.key)
   return { kind: 'need-decision', card: draft, evidence: asking.evidence }
 }
 
