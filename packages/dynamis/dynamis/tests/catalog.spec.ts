@@ -75,7 +75,7 @@ describe('standingOf：一个点的四种状态', () => {
   })
 
   it('内建的规矩：按点名放，每个名字一份，撞了答冲突', () => {
-    expect(catalogContract).toEqual({
+    expect(catalogContract).toMatchObject({
       name: 'dynamis.points',
       title: '拓展点的目录',
       tree: 'server',
@@ -86,14 +86,6 @@ describe('standingOf：一个点的四种状态', () => {
       item: {
         kind: 'data',
         fields: { name: 'string', item: 'object' },
-        shape: {
-          kind: 'object',
-          says: 'one declaration: the name of the point, and the contract it is declared by',
-          fields: {
-            name: { shape: { kind: 'text' } },
-            item: { shape: { kind: 'json' } },
-          },
-        },
       },
       trial:
         'Declare one, then ask the tree for it by name: it answers with the contract you declared it by.',

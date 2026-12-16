@@ -106,6 +106,6 @@ export const intakePortEntry = (deps: IntakePortDeps) => ({
       },
     },
     example:
-      '{"port": "live-intake", "method": "give", "input": {"source": "notes.desk", "session": "ses_…", "entry": {"text": "the meeting started"}, "request": "give-1"}}',
+      '{"port": "intake", "method": "give", "input": {"source": "notes.desk", "session": "ses_…", "entry": {"text": "the meeting started"}, "request": "give-1"}}',
   } satisfies PortItem,
 })

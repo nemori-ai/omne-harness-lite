@@ -234,18 +234,22 @@ export function clientPointLines(
   handed?: readonly string[],
   admission?: Admission,
   ports?: ClientTree['ports'],
+  exemplarLines: readonly string[] = [],
 ): string[] {
   if (point.contract === undefined) return [`${point.name}   point, client`, point.summary]
   const head = { name: point.name, side: 'client', summary: point.summary }
   const lent =
     point.name === 'plugin.ports' && ports !== undefined && ports.length > 0
-      ? lentPortLines(
-          'client',
-          ports.map(port => ({ side: 'client' as const, ...port })),
-        )
+      ? [
+          ...lentPortLines(
+            'client',
+            ports.map(port => ({ side: 'client' as const, ...port })),
+          ),
+          ...exemplarLines,
+        ]
       : []
   return [
-    ...pointLines(head, point.contract, admission, point.form, handed),
+    ...pointLines(head, point.contract, admission, point.form, handed, exemplarLines),
     ...lent,
     ...(point.dataKeys === undefined ? [] : dataKeyLines(point.dataKeys)),
   ]

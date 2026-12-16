@@ -898,6 +898,29 @@ describe('export', () => {
     expect((await bound(w).failure('export', EXPORT)).kind).toBe(kind)
     expect(w.placeAsked).toEqual([])
   })
+
+  it('exports a plugin exemplar when the tenant holds no plugin of that name', async () => {
+    const w = world({
+      exemplars: new Map([
+        [
+          'sample-plugin',
+          directoryOf({ 'plugin.json': '{"schema":1,"name":"sample-plugin","summary":"s"}' }),
+        ],
+      ]),
+    })
+    w.categories.contribute({
+      contract: { ...BUNDLE.contract, category: 'plugin' },
+      display: { title: '插件', summary: '插件' },
+      point: 'plugin.plugins',
+    })
+    const out = await bound(w).text('export', {
+      category: 'plugin',
+      name: 'sample-plugin',
+      dir: 'work/sample-plugin',
+    })
+    expect(out).toContain('exemplar   wrote 1 file')
+    expect(w.placeAsked.map(p => p.dir)).toEqual(['work/sample-plugin'])
+  })
 })
 
 const DOCS = { category: 'note', name: 'docs' }

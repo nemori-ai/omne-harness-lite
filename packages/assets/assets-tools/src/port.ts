@@ -99,6 +99,7 @@ export type ExtensionsCallSource = Readonly<{
   placement: Placement
   settings(): HeldSettings | undefined
   pluginData(): KeptData | undefined
+  exemplar?(name: string): PackageReader | undefined
   /** The revision of the extension tree now; null when it cannot be read. */
   revision(): string | null
 }>

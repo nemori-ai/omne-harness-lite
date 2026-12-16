@@ -61,10 +61,13 @@ export { createFailureBook, type FailureBook } from './failure-book.ts'
 export { createServerSide, type ServerSide, type ServerSidePorts } from './server-side.ts'
 export { createStrikes, type StrikesHolder, type StrikesPorts } from './strikes.ts'
 export {
+  EXEMPLARS_POINT,
   GUEST_FORMS_POINT,
   PORTS_POINT,
+  exemplarsContract,
   guestFormsContract,
   portsContract,
+  type ExemplarItem,
   type GuestFormItem,
   type PortCaller,
   type PortItem,

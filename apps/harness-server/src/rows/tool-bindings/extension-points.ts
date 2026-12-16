@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { scopeOfLayer } from '@omne-harness/assets'
+import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import type { Registry } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -33,6 +34,7 @@ export type ExtensionSightPorts = Readonly<{
   process: string
   admission?: (tenant: string) => NonNullable<ExtensionSight['admission']>
   membersOf?: (tenant: string, fiber: string) => readonly Member[] | undefined
+  categoriesOf?: (tenant: string) => ReturnType<NonNullable<ExtensionSight['categories']>>
 }>
 
 const titleFrom =
@@ -71,6 +73,9 @@ export function createExtensionSights(ports: ExtensionSightPorts): ExtensionSigh
         serverRuntime: () => SERVER_RUNTIME,
         ...(ports.membersOf !== undefined && {
           memberTitle: titleFrom(ports.membersOf, tenant),
+        }),
+        ...(ports.categoriesOf !== undefined && {
+          categories: () => ports.categoriesOf!(tenant),
         }),
       }
     },
@@ -137,6 +142,14 @@ function sightsOf(ctx: Context): ExtensionSights {
     admission: admissionOf(ctx),
     membersOf: (tenant, fiber) =>
       (ctx.get(pluginServerKey) as PluginServerService | undefined)?.members(tenant, fiber),
+    categoriesOf: tenant =>
+      (ctx.get(assetCategoriesKey)?.view.list(tenant) ?? []).map(each => ({
+        category: each.category,
+        creation: each.creation,
+        title: each.display.title,
+        summary: each.display.summary,
+        ...(each.display.when !== undefined && { when: each.display.when }),
+      })),
   })
   sights.set(ctx, made)
   ctx.effect(() => () => made.close(), 'tool-bindings.extension-points.close')

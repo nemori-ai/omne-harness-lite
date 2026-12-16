@@ -48,6 +48,7 @@ import {
 import { LIVE_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { INTAKE_GIVES, INTAKE_GUEST_EXAMPLE, intakeGuestForm } from './guest-source.ts'
+import { liveScreenHelperExemplar } from './exemplar.ts'
 import { answerGives, crossingGive } from './intake-crossing.ts'
 import { intakePortEntry } from './intake-port.ts'
 import { accessIdentityOfCall } from '../server-entry/identity.ts'
@@ -149,6 +150,7 @@ export const liveRow = defineRow({
               trial: 'Publish it, start a call, and the intake of the call reads from this source.',
             },
           },
+          liveScreenHelperExemplar,
         ]),
       'live.intake-guest-form',
     )

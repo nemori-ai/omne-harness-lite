@@ -455,6 +455,7 @@ export type World = ReturnType<typeof services> & {
   placeAsked: Readonly<{ dir: string; from: PackageReader }>[]
   settings: SettingsScript
   kept: KeptScript
+  exemplars?: Map<string, PackageReader>
 }
 
 /** The settings of the held assets as the tenant layer answers them; a write changes the item it names. */
@@ -620,6 +621,7 @@ export function bound(w: World) {
     place: (dir, from) => w.place(dir, from),
     settings: () => (w.settings.face === 'absent' ? undefined : settingsFace(w.settings)),
     pluginData: () => (w.kept.face === 'absent' ? undefined : keptFace(w.kept)),
+    exemplar: name => w.exemplars?.get(name),
     revision: () => w.revision,
   }
   const execution = attachExtensionsSource(scope(), source)

@@ -23,6 +23,7 @@ import { notificationPolicySchema } from '@omne-harness/notification-local'
 import { createNotificationLocalPlugin } from '@omne-harness/notification-local/cordis'
 import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
 import { CHANNELS_GIVES, channelGuestForm } from './guest-channel.ts'
+import { outboundNotifierExemplar } from './exemplar.ts'
 import { SOURCES_GIVES, sourceGuestForm } from './guest-source.ts'
 import {
   combinationManifest,
@@ -189,6 +190,7 @@ export const notificationRow = defineRow({
             'Publish it, then what it watches is read and what it tells becomes a notification.',
         },
       },
+      outboundNotifierExemplar,
     ])
     ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {
       const { blocked, pullTroubles } = child[notificationStandingKey]

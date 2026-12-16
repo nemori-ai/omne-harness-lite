@@ -128,6 +128,13 @@ export type ExtensionSight = Readonly<{
   protocols?(): readonly string[] | 'unavailable'
   memberTitle?(fiber: string, point: string, key: string, id: string): string | undefined
   serverRuntime?(): string | undefined
+  categories?(): readonly Readonly<{
+    category: string
+    creation: string
+    title: string
+    summary: string
+    when?: string
+  }>[]
 }>
 
 /** Keyed by the call's abort signal: a checkpoint segment gets a narrowed context that keeps it. */

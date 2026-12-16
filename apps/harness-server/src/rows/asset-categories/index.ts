@@ -1,7 +1,9 @@
+import type { Context } from '@deepseek-ai/cordis'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import { assetCategoriesPlugin } from '@omne-harness/assets-cordis-contract/cordis'
-import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { defineRow } from '../../row.ts'
+import { assetStudioExemplar } from './exemplar.ts'
 
 export const assetCategoriesRow = defineRow({
   row: 'asset-categories',
@@ -13,5 +15,12 @@ export const assetCategoriesRow = defineRow({
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
-  plugin: assetCategoriesPlugin,
+  plugin: {
+    name: 'asset-categories-row',
+    inject: [dynamisKey],
+    apply(ctx: Context) {
+      ctx.plugin(assetCategoriesPlugin)
+      ;(ctx.get(dynamisKey) as DynamisService).put([assetStudioExemplar])
+    },
+  },
 })

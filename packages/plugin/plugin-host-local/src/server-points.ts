@@ -30,6 +30,13 @@ export type GuestFormItem = Readonly<{
 }>
 export const GUEST_FORMS_POINT = 'plugin.guest-forms'
 
+export const EXEMPLARS_POINT = 'plugin.exemplars'
+export type ExemplarItem = Readonly<{
+  title: string
+  summary: string
+  files: Readonly<Record<string, string>>
+}>
+
 const point = (
   over: Pick<
     Contract,
@@ -180,3 +187,68 @@ export const guestFormsContract: Contract = point(
   },
   'form',
 )
+
+const EXEMPLAR_EXAMPLE = JSON.stringify({
+  point: EXEMPLARS_POINT,
+  key: 'notes-sample',
+  data: {
+    title: 'Sample note plugin',
+    summary: 'One minimal plugin an author can export to the workspace and adapt.',
+    files: {
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'notes-sample',
+        summary: 'Sample note plugin.',
+      }),
+    },
+  },
+})
+
+export const exemplarsContract: Contract = Object.freeze({
+  name: EXEMPLARS_POINT,
+  title: 'Plugin 范例',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the name of the exemplar plugin (matches name in its plugin.json)',
+  keyShape: Object.freeze({
+    kind: 'pattern',
+    pattern: '^[a-z][a-z0-9-]{0,63}$',
+    says: 'lower-case letters, digits and hyphens',
+  }),
+  gives: 'nothing: the item is plain text files of a whole plugin, never loaded itself',
+  item: Object.freeze({
+    kind: 'data',
+    fields: Object.freeze({ title: 'string', summary: 'string', files: 'object' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one whole plugin package as text files, for an author to export and adapt',
+      fields: Object.freeze({
+        title: Object.freeze({ shape: Object.freeze({ kind: 'text' }), says: 'short title' }),
+        summary: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'what pieces it combines and when to copy it',
+        }),
+        files: Object.freeze({
+          shape: Object.freeze({
+            kind: 'record',
+            value: Object.freeze({ kind: 'text' }),
+            says: 'package-relative path to UTF-8 text, including plugin.json',
+          }),
+        }),
+      }),
+    }),
+  }),
+  resolve: 'most-specific',
+  binding: 'run',
+  onError: 'an exemplar whose manifest cannot be read is not listed',
+  version: 1,
+  revision: 1,
+  keys: 'public',
+  conformance: null,
+  summary:
+    'Complete working plugin exemplars contributed by each domain, exported to the workspace with OmneExtensions export.',
+  trial:
+    'Export one with OmneExtensions export (category plugin, name <key>, dir <dir>), edit and publish.',
+  example: EXEMPLAR_EXAMPLE,
+})

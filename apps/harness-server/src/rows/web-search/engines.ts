@@ -11,8 +11,20 @@ type HeldSearchEngine = SearchEngineBinding &
   Readonly<{ lend(): SearchEngineLease | undefined; close(): Promise<void> }>
 export const WEB_SEARCH_ENGINES_POINT = 'web.search-engines'
 const WEB_ENGINE_EXAMPLE = [
-  'The deployment puts one, it is not published:',
-  '{ point: "web.search-engines", key: "<engine>", item: { codec, generation } }',
+  '{"point":"web.search-engines","key":"notes-search","module":"engine.js","export":"engine"}',
+  'engine.js:',
+  'export function engine() {',
+  '  return {',
+  '    key: "notes-search",',
+  '    generation: "notes-search/1",',
+  '    codec: {',
+  '      acceptsConfiguration: () => true,',
+  '      encode: input => ({ ok: { method: "GET", headers: {}, query: { q: input.query } } }),',
+  '      decode: () => ({ ok: [] }),',
+  '    },',
+  '    lend() { return { binding: this, release() {} } },',
+  '  }',
+  '}',
 ].join('\n')
 
 const contract: Contract = {
@@ -30,16 +42,22 @@ const contract: Contract = {
       kind: 'object',
       says: 'one engine a web search is sent to',
       fields: {
+        key: { shape: { kind: 'text' }, optional: true, says: 'the implementation key' },
         codec: { shape: { kind: 'json' }, says: 'how a search and its answer are written' },
         generation: {
           shape: { kind: 'text' },
           says: 'which generation of this engine is serving now',
         },
+        lend: {
+          shape: { kind: 'function', takes: [], gives: { kind: 'json' } },
+          optional: true,
+          says: 'lends a lease of this generation for one search',
+        },
       },
     },
   },
   trial:
-    'It is put by the deployment; a web search of this tenant is answered by the engine serving now.',
+    'Publish one, create a web-search configuration naming its key as engine, and run Web search.',
   resolve: 'conflict',
   binding: 'run',
   onError: 'conflict, absent or withdrawing engines reject new searches',

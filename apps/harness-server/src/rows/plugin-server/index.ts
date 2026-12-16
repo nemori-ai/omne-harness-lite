@@ -20,6 +20,7 @@ import {
   type FailureBook,
   createServerSide,
   createStrikes,
+  exemplarsContract,
   guestFormsContract,
   heldPlugins,
   noMemberOf,
@@ -359,6 +360,7 @@ export const pluginServerRow = defineRow({
     ;(ctx.get(dynamisKey) as DynamisService).put([
       declare(portsContract),
       declare(guestFormsContract),
+      declare(exemplarsContract),
     ])
     const guests = await createGuestModules()
     ctx.effect(() => () => void guests.close(), 'plugin-server.guests')

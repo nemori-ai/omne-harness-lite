@@ -154,6 +154,7 @@ function admissionLines(
   rules: PointRules,
   form: Form | undefined,
   handed: readonly string[] | string | undefined,
+  extra: readonly string[] = [],
 ): string[] {
   if (admission?.open === false) return [`plugins: closed. ${admission.reason}`]
   const example =
@@ -172,6 +173,7 @@ function admissionLines(
       : typeof handed === 'string'
         ? [handed]
         : [`your code is called with one object: ${handedText(handed)}`]),
+    ...extra,
     ...(example === null
       ? []
       : ['a member, to copy:', ...example.split('\n').map(line => `  ${line}`)]),
@@ -213,11 +215,12 @@ export function pointLines(
   admission: Admission | undefined,
   form: Form | undefined,
   handed: readonly string[] | string | undefined,
+  extra: readonly string[] = [],
 ): string[] {
   return [
     pointHead(head.name, head.side, rules),
     head.summary,
     ...rulesLines(head.name, rules),
-    ...admissionLines(head.name, admission, rules, form, handed),
+    ...admissionLines(head.name, admission, rules, form, handed, extra),
   ]
 }

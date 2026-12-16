@@ -195,13 +195,14 @@ export function serverPointLines(
   scope: Scope,
   admission?: Admission,
   titleOf: MemberTitle = () => undefined,
+  exemplarLines: readonly string[] = [],
 ): string[] {
   const rules = rulesOf(contract)
   const form = formOf(registry, contract.name)
   const head = { name: contract.name, side: contract.tree, summary: contract.summary }
   return [
-    ...pointLines(head, rules, admission, form, portsText(contract, form)),
-    ...(contract.name === PORTS ? portLines(registry, scope) : []),
+    ...pointLines(head, rules, admission, form, portsText(contract, form), exemplarLines),
+    ...(contract.name === PORTS ? [...portLines(registry, scope), ...exemplarLines] : []),
     'now:',
     ...placedLines(registry, contract, scope, titleOf),
   ]

@@ -10,6 +10,7 @@ import {
   partLines,
   uncarriedLines,
 } from './client.ts'
+import { exemplarShown, exemplarsOn, exemplarsUsingPoint, exemplarsUsingPort } from './exemplars.ts'
 import type { ClientTree, ExtensionSight, PointRules } from './port.ts'
 import { lentPortPlace, type ShownPort } from './ports-shown.ts'
 import type { ArgumentsOf, ExtensionPointsCommandName } from './protocol.ts'
@@ -126,6 +127,21 @@ const find: Handler<'find'> = (sight, { query, side, limit = FIND_LIMIT }) => {
           text: pointText(name, contract.summary, rulesOf(contract)),
           cells: ['point', contract.summary, '', 'server'],
         })
+      for (const ex of exemplarsOn(read.server, sight.scope))
+        rows.set(`exemplar:${ex.name}`, {
+          text: [ex.name, ex.title, ex.summary, ...ex.points, ...ex.ports].join(' '),
+          cells: ['exemplar', `${ex.title} — ${ex.summary}`, 'OmneExtensions export', 'server'],
+        })
+      for (const cat of sight.categories?.() ?? [])
+        rows.set(`category:${cat.category}`, {
+          text: [cat.category, cat.title, cat.summary, cat.when ?? ''].join(' '),
+          cells: [
+            'category',
+            `${cat.title} — ${cat.when ?? cat.summary}`,
+            `OmneExtensions help category=${cat.category}`,
+            'server',
+          ],
+        })
     }
   }
   if (wants(side, 'client')) {
@@ -134,6 +150,13 @@ const find: Handler<'find'> = (sight, { query, side, limit = FIND_LIMIT }) => {
       readable += 1
       for (const [name, row] of clientCandidates(read.clients))
         if (!rows.has(name)) rows.set(name, row)
+      for (const client of read.clients)
+        for (const entry of client.entries ?? [])
+          if (!rows.has(entry.name))
+            rows.set(entry.name, {
+              text: `${entry.name} ${entry.kind} ${entry.says}`,
+              cells: ['handed', `${entry.kind} — ${entry.says.slice(0, 80)}`, '', 'client'],
+            })
     }
   }
   if (readable === 0) return unavailable('find', NEITHER)
@@ -191,6 +214,7 @@ const show: Handler<'show'> = (sight, { name }) => {
   const names: string[] = []
   const running = runtimeLines(sight, read, name)
   if (running !== undefined) return done('show', running, sight.revisions.current())
+  const exemplars = exemplarsOn(read.server, sight.scope)
   if (read.server !== 'unavailable') {
     const points = serverPoints(read.server, sight.scope)
     const contract = points.get(name)
@@ -198,7 +222,16 @@ const show: Handler<'show'> = (sight, { name }) => {
       const form = serverForm(read.server, name)
       const admission = sight.admission?.('server', name, rulesOf(contract), form)
       const titleOf = sight.memberTitle ?? (() => undefined)
-      blocks.push(serverPointLines(read.server, contract, sight.scope, admission, titleOf))
+      blocks.push(
+        serverPointLines(
+          read.server,
+          contract,
+          sight.scope,
+          admission,
+          titleOf,
+          exemplarsUsingPoint(exemplars, name),
+        ),
+      )
     }
     names.push(...points.keys())
   }
@@ -208,25 +241,45 @@ const show: Handler<'show'> = (sight, { name }) => {
     )[0]
     const owner = read.clients.find(client => client.points.some(one => one.name === name))
     const point = owner?.points.find(one => one.name === name)
-    if (part !== undefined) blocks.push(part)
     if (point !== undefined) {
       const admission =
         point.contract === undefined
           ? undefined
           : sight.admission?.('client', name, point.contract, point.form !== undefined)
-      blocks.push(clientPointLines(point, owner?.handed, admission, owner?.ports))
+      blocks.push(
+        clientPointLines(
+          point,
+          owner?.handed,
+          admission,
+          owner?.ports,
+          exemplarsUsingPoint(exemplars, name),
+        ),
+      )
     }
+    if (part !== undefined) blocks.push(part)
     const handed = handedLines(read.clients, name)
     if (handed !== undefined) blocks.push(handed)
     names.push(...read.clients.flatMap(clientNames), ...read.clients.flatMap(handedNamesOf))
   }
   if (blocks.length === 0) {
+    const bare = name.startsWith('exemplar:') ? name.slice('exemplar:'.length) : name
+    const ex = exemplars.find(each => each.name === bare)
+    if (ex !== undefined)
+      return done('show', firstLook(exemplarShown(ex)), sight.revisions.current())
     const portShown = lentPortPlace(name, allLentPorts(sight, read))
-    if (portShown !== undefined)
-      return done('show', firstLook(portShown), sight.revisions.current())
+    if (portShown !== undefined) {
+      const portKey = name.slice('plugin.ports/'.length).split(/[/.]/u)[0] ?? ''
+      const withEx = [...portShown, ...exemplarsUsingPort(exemplars, portKey)]
+      return done('show', firstLook(withEx), sight.revisions.current())
+    }
     const place = placeOfPoint(name, pointRules(sight, read))
     if (place !== undefined) return done('show', firstLook(place), sight.revisions.current())
-    return notFound('point, part or handed name', name, names, read)
+    return notFound(
+      'point, part or handed name',
+      name,
+      [...names, ...exemplars.map(e => e.name)],
+      read,
+    )
   }
   return done('show', firstLook(blocks.flat()), sight.revisions.current())
 }

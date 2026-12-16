@@ -403,6 +403,142 @@ describe('find', () => {
     expect(lines.at(-2)).toMatch(/^\d+ more match\. Narrow the words, or walk the tree under: /u)
     expect(lines.at(-2)).toContain('under: session, shell, skill, tool.')
   })
+
+  it('finds exemplars, asset categories and handed entries, and shows exemplars using a point or port', async () => {
+    const exemplarsPoint = contract('plugin.exemplars', {
+      item: {
+        kind: 'data',
+        fields: { title: 'string', summary: 'string', files: 'object' },
+        shape: { kind: 'json' },
+      },
+    })
+    const portsPoint = contract('plugin.ports', {
+      item: { kind: 'pure', fields: { make: 'function' }, shape: { kind: 'json' } },
+    })
+    const storagePort = entry('plugin.ports', 'storage', {
+      item: {
+        make: () => ({}),
+        methods: {
+          get: {
+            takes: { kind: 'object', fields: { key: { shape: { kind: 'text' } } } },
+            answers: 'done',
+          },
+        },
+      },
+    })
+    const sample = entry('plugin.exemplars', 'notes-demo', {
+      item: {
+        title: 'Notes demo',
+        summary: 'Stores notes and draws a card.',
+        files: {
+          'plugin.json': JSON.stringify({
+            schema: 1,
+            name: 'notes-demo',
+            summary: 'Stores notes.',
+            client: {
+              members: [{ point: 'session.tool-call', key: 'Web', module: 'c.js', export: 'c' }],
+            },
+            server: {
+              needs: ['storage'],
+              members: [{ point: 'skill.skills', key: 'k', directory: 'd' }],
+            },
+          }),
+          'c.js': 'export const c = () => null',
+        },
+      },
+    })
+    const alpha = entry('plugin.exemplars', 'alpha-demo', {
+      item: {
+        title: 'Alpha demo',
+        summary: 'Minimal exemplar with no members.',
+        files: {
+          'plugin.json': JSON.stringify({ schema: 1, name: 'alpha-demo', summary: 'Minimal.' }),
+        },
+      },
+    })
+    const broken = entry('plugin.exemplars', 'broken-demo', {
+      item: { title: 'Broken', summary: 'Bad json', files: { 'plugin.json': '{bad' } },
+    })
+    const nonText = entry('plugin.exemplars', 'nontext-demo', {
+      item: { title: 'Bad', summary: 'Bad', files: { 'plugin.json': 123 } },
+    })
+    const nonRecord = entry('plugin.exemplars', 'arr-demo', {
+      item: { title: 'Bad', summary: 'Bad', files: [] },
+    })
+    const badTitle = entry('plugin.exemplars', 'notitle-demo', {
+      item: { title: 1, summary: 'Bad', files: {} },
+    })
+    const nullRaw = entry('plugin.exemplars', 'null-demo', { item: null as never })
+    const server = registryOf(...serverParts(), [
+      'host',
+      [
+        declare(exemplarsPoint),
+        declare(portsPoint),
+        storagePort,
+        sample,
+        alpha,
+        broken,
+        nonText,
+        nonRecord,
+        badTitle,
+        nullRaw,
+      ],
+    ])
+    const client = shell({
+      entries: [{ name: 'ui.PageHeader', kind: 'part', says: 'Top header of a page.' }],
+    })
+    const s = sighted(world({ server, clients: [client] }), '7c1f', {
+      categories: () => [
+        {
+          category: 'workflow',
+          creation: 'directory',
+          title: '工作流',
+          summary: '多步流程',
+          when: '固定流程用它',
+        },
+      ],
+    })
+    expect(await s.text('find', { query: 'notes-demo' })).toContain('exemplar:notes-demo')
+    expect(await s.text('find', { query: '固定流程' })).toContain('category:workflow')
+    expect(await s.text('find', { query: 'PageHeader' })).toContain('ui.PageHeader')
+    expect(await s.text('show', { name: 'notes-demo' })).toBe(
+      [
+        'done OmneExtensionPoints show',
+        'notes-demo   plugin exemplar   Notes demo',
+        'Stores notes and draws a card.',
+        'files (2): c.js, plugin.json',
+        'points: session.tool-call, skill.skills',
+        'needs: storage',
+        'to copy into your workspace: OmneExtensions export with category "plugin", name "notes-demo", dir "notes-demo"',
+        'tree rev 7c1f.0',
+      ].join('\n'),
+    )
+    expect(await s.text('show', { name: 'alpha-demo' })).toBe(
+      [
+        'done OmneExtensionPoints show',
+        'alpha-demo   plugin exemplar   Alpha demo',
+        'Minimal exemplar with no members.',
+        'files (1): plugin.json',
+        'to copy into your workspace: OmneExtensions export with category "plugin", name "alpha-demo", dir "alpha-demo"',
+        'tree rev 7c1f.0',
+      ].join('\n'),
+    )
+    expect(await s.failure('show', { name: 'broken-demo' })).toMatchObject({ kind: 'invalid' })
+    expect(await s.text('show', { name: 'exemplar:notes-demo' })).toContain('OmneExtensions export')
+    const skillsShown = await s.text('show', { name: 'skill.skills' })
+    expect(skillsShown).toContain('exemplars using this point')
+    expect(skillsShown).toContain('  notes-demo — Stores notes and draws a card.')
+    expect(skillsShown).not.toContain('alpha-demo')
+    const toolsPointShown = await s.text('show', { name: 'tool.tools' })
+    expect(toolsPointShown).not.toContain('exemplars using')
+    const portsShown = await s.text('show', { name: 'plugin.ports' })
+    expect(portsShown).toContain('  notes-demo (storage) — Stores notes and draws a card.')
+    expect(portsShown).not.toContain('alpha-demo')
+    const storagePortShown = await s.text('show', { name: 'plugin.ports/storage' })
+    expect(storagePortShown).toContain('exemplars using port storage')
+    expect(storagePortShown).toContain('  notes-demo — Stores notes and draws a card.')
+    expect(storagePortShown).not.toContain('alpha-demo')
+  })
 })
 
 describe('tree', () => {

@@ -91,10 +91,75 @@ export const catalogContract: Contract = Object.freeze({
     fields: Object.freeze({ name: 'string', item: 'object' }),
     shape: Object.freeze({
       kind: 'object',
-      says: 'one declaration: the name of the point, and the contract it is declared by',
+      says: 'one declaration: the contract of the point',
       fields: Object.freeze({
         name: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
-        item: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+        title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        tree: Object.freeze({
+          shape: Object.freeze({ kind: 'literal', values: Object.freeze(['server', 'client']) }),
+        }),
+        arity: Object.freeze({
+          shape: Object.freeze({
+            kind: 'literal',
+            values: Object.freeze(['one', 'list', 'keyed-one', 'keyed-list']),
+          }),
+        }),
+        keyFrom: Object.freeze({
+          shape: Object.freeze({
+            kind: 'one-of',
+            shapes: Object.freeze([
+              Object.freeze({ kind: 'text' }),
+              Object.freeze({ kind: 'null' }),
+            ]),
+          }),
+        }),
+        key: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        keyShape: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+        gives: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        item: Object.freeze({
+          shape: Object.freeze({
+            kind: 'object',
+            fields: Object.freeze({
+              kind: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'literal',
+                  values: Object.freeze(['data', 'pure', 'effect']),
+                }),
+              }),
+              fields: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+              shape: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+            }),
+          }),
+        }),
+        trial: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        example: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        resolve: Object.freeze({
+          shape: Object.freeze({
+            kind: 'literal',
+            values: Object.freeze(['conflict', 'most-specific']),
+          }),
+        }),
+        binding: Object.freeze({
+          shape: Object.freeze({ kind: 'literal', values: Object.freeze(['build', 'run']) }),
+        }),
+        onError: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        version: Object.freeze({ shape: Object.freeze({ kind: 'integer' }) }),
+        revision: Object.freeze({ shape: Object.freeze({ kind: 'integer' }) }),
+        keys: Object.freeze({
+          shape: Object.freeze({ kind: 'literal', values: Object.freeze(['private', 'public']) }),
+        }),
+        conformance: Object.freeze({
+          shape: Object.freeze({
+            kind: 'one-of',
+            shapes: Object.freeze([
+              Object.freeze({ kind: 'text' }),
+              Object.freeze({ kind: 'null' }),
+            ]),
+          }),
+        }),
+        scopes: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+        caller: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+        summary: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
       }),
     }),
   }),
