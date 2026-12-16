@@ -4757,6 +4757,9 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.0)
+      '@typescript/typescript6':
+        specifier: 'catalog:'
+        version: 6.0.2
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4

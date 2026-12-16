@@ -174,12 +174,12 @@ describe('putting the members of one plugin on the points', () => {
     [
       'tokens that are not a record',
       { point: TOKENS_POINT, key: 'shell.sidebar', data: ['--omne-accent'] },
-      `member 2 (${TOKENS_POINT} shell.sidebar): the data is not a record of names and values`,
+      `member 2 (${TOKENS_POINT} shell.sidebar): the value: a list; this place takes an object of any names`,
     ],
     [
       'tokens that are nothing',
       { point: TOKENS_POINT, key: 'shell.sidebar', data: null },
-      `member 2 (${TOKENS_POINT} shell.sidebar): the data is not a record of names and values`,
+      `member 2 (${TOKENS_POINT} shell.sidebar): the value: null; this place takes an object of any names`,
     ],
     [
       'code',
@@ -189,22 +189,22 @@ describe('putting the members of one plugin on the points', () => {
     [
       'a style that is not a record',
       { point: STYLE_POINT, key: 'notes.send', data: 'red' },
-      `member 2 (${STYLE_POINT} notes.send): the data is not a record of states and declarations`,
+      `member 2 (${STYLE_POINT} notes.send): the value: the text "red"; this place takes an object of any names`,
     ],
     [
       'an order that is not a list',
       { point: LAYOUT_POINT, key: 'shell.pages', data: { first: 'a' } },
-      `member 2 (${LAYOUT_POINT} shell.pages): the data is not a list of page ids (shell.pages) nor {"side":"start"|"end"} (shell.sidebar)`,
+      `member 2 (${LAYOUT_POINT} shell.pages): the value: an object; this place takes a list or an object`,
     ],
     [
       'phrases that are not a record',
       { point: PHRASE_POINT, key: 'notes.translate', data: ['翻成英文'] },
-      `member 2 (${PHRASE_POINT} notes.translate): the data is not a record of a label and words`,
+      `member 2 (${PHRASE_POINT} notes.translate): the value: a list; this place takes an object`,
     ],
     [
       'a phrase that is nothing',
       { point: PHRASE_POINT, key: 'notes.translate', data: null },
-      `member 2 (${PHRASE_POINT} notes.translate): the data is not a record of a label and words`,
+      `member 2 (${PHRASE_POINT} notes.translate): the value: null; this place takes an object`,
     ],
     [
       'an id on a point that holds one item for a key',

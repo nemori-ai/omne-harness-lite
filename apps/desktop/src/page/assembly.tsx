@@ -3,6 +3,7 @@ import { DesktopDocumentRun } from './document-run.tsx'
 import { DesktopWebPreview } from './web-preview.tsx'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
+import { GIVEN_ENTRIES } from './handed.ts'
 import '@omne-harness/agent-ui/agent-ui.css'
 import { createAgentUiModule, sessionLoopViewKey } from '@omne-harness/agent-ui/cordis'
 import '@omne-harness/assets-ui/assets-ui.css'
@@ -227,6 +228,14 @@ function pageDrawn(): boolean {
   return root !== null && root.childElementCount > 0 && root.querySelector('.booting') === null
 }
 
+const guestCode = () => ({
+  given: { React, ui },
+  entries: GIVEN_ENTRIES,
+  load: (name: string, version: string, path: string) =>
+    import(/* @vite-ignore */ pluginFilePath(name, version, path)),
+  files: (name: string, version: string) => pluginFilePath(name, version, ''),
+})
+
 export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
   const floor = storedFloor(store, whenDrawn(pageDrawn))
   const view = hostView()
@@ -341,12 +350,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         floor,
         looks: looks ?? storedTenantTexts(store, LOOK_KEY),
         reports: !viewing,
-        code: {
-          given: { React, ui },
-          load: (name, version, path) =>
-            import(/* @vite-ignore */ pluginFilePath(name, version, path)),
-          files: (name, version) => pluginFilePath(name, version, ''),
-        },
+        code: guestCode(),
       }),
       ...(viewing
         ? []

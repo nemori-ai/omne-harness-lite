@@ -1,6 +1,7 @@
 import {
   pluginOfFiber,
   lacksText,
+  type HandedEntry,
   type Kept,
   type PluginFailureLine,
   type PluginRefusal,
@@ -26,6 +27,8 @@ type Tree = Readonly<{
   points: readonly ReportedPoint[]
   parts: Described['parts']
   handed?: readonly string[]
+  entries?: readonly HandedEntry[]
+  runtime?: string
 }>
 export type Reported = Tree & Readonly<{ plugins: readonly PluginReport[]; form?: string }>
 
@@ -118,10 +121,16 @@ const waitsFor = (report: PluginReport, spots: readonly PluginSpot[]): PluginRep
   }
 }
 
+export function beforeRevisionTen(told: Reported): Reported {
+  const { entries: _entries, runtime: _runtime, ...reported } = told
+  return reported
+}
+
 export function beforeRevisionNine(told: Reported): Reported {
+  const reported = beforeRevisionTen(told)
   return {
-    ...told,
-    plugins: told.plugins.map(({ failures: _failures, ...rest }) => rest),
+    ...reported,
+    plugins: reported.plugins.map(({ failures: _failures, ...rest }) => rest),
   }
 }
 
@@ -153,6 +162,7 @@ export function beforeRevisionSix(told: Reported): Reported {
 
 export const ladderOf = (reported: Reported): readonly Reported[] => [
   reported,
+  beforeRevisionTen(reported),
   beforeRevisionNine(reported),
   beforeRevisionEight(reported),
   beforeRevisionSeven(reported),

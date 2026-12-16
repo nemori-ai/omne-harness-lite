@@ -9,10 +9,12 @@ import {
   type Listed,
   type Member,
   type ModuleMember,
+  type HandedEntry,
   type Outcome,
   type PointRules,
 } from '@omne-harness/plugin-protocol'
 import {
+  LENT_ENTRIES,
   needProtocol,
   protocolClientOf,
   type Changes,
@@ -30,6 +32,7 @@ import { recording } from './refusals.ts'
 export type Code = Readonly<{
   load: (name: string, version: string, path: string) => Promise<unknown>
   given: Readonly<Record<string, unknown>>
+  entries?: readonly HandedEntry[]
   files?: (name: string, version: string) => string
 }>
 
@@ -259,6 +262,29 @@ function portsOf(shell: InstallShell, needs: readonly string[], note: NoteRefuse
     }
   }
   return { ports: Object.freeze(ports), unmake: unmaking(ended) }
+}
+
+export function runtimeText(code: Code | undefined): string {
+  if (code === undefined)
+    return 'this tree runs no code of a plugin: data members alone are put here.'
+  return [
+    'A module member is loaded as an ES module in the page, once, when the plugin it belongs to is loaded,',
+    'and its named export is called once with one object: the names show gives for each of them.',
+    'What it gives back is the item, judged against the rules of the point before it is put.',
+    'It is not isolated from the page: it runs with the same rights as the application, so it may reach only',
+    'what it is handed and what its own files hold. It gets no network of its own; a server side does.',
+    'A package carries .js, .css, .json, .wasm and images (.png, .jpg, .webp, .avif, .svg); no file of',
+    'another kind is carried. It is held to no most: not in the number of its files, nor in the size of one.',
+    'Drawing throws, or an event handler throws: that one place falls back to what was shipped and the',
+    'plugin is told; nothing else of the interface stops.',
+  ].join(' ')
+}
+
+export function handedEntries(code: Code | undefined): readonly HandedEntry[] {
+  if (code === undefined) return []
+  const said = new Set(LENT_ENTRIES.map(entry => entry.name))
+  const given = (code.entries ?? []).filter(entry => !said.has(entry.name))
+  return [...given, ...LENT_ENTRIES].sort((left, right) => (left.name < right.name ? -1 : 1))
 }
 
 export function handedNames(code: Code | undefined, shell: InstallShell): readonly string[] {

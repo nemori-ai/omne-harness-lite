@@ -8,11 +8,12 @@
     "6": "sha256:a9318e093c472db38b6d713d6fb839cad5236f7b30bb9117f222c807a6a2032c",
     "7": "sha256:732b195679f5c0d2d1c8d16fc6b525c5cbbfcbd2e587a922f0f8ad2af1d0b8b0",
     "8": "sha256:51670a1c2e078b920632140da93f53515c2133c3fe71067497306c112d2f818a",
-    "9": "sha256:b6fd3542d82eec685e7d5b7fa7794e329f306537e15d3cfdfd01899eee1b5f49"
+    "9": "sha256:b6fd3542d82eec685e7d5b7fa7794e329f306537e15d3cfdfd01899eee1b5f49",
+    "10": "sha256:ba0b996b0449d396684060033e802c0a5bd6b042c1f148570df7179f0ecd3a99"
   },
   "major": 1,
   "name": "plugin",
-  "revision": 9,
+  "revision": 10,
   "rules": {
     "observations": {
       "observe-wanted": {
@@ -180,6 +181,40 @@
                         "rule": {
                           "kind": "text"
                         }
+                      },
+                      "entries": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "part",
+                                    "function",
+                                    "value",
+                                    "type",
+                                    "object"
+                                  ]
+                                }
+                              },
+                              "name": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "says": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        },
+                        "since": 10
                       },
                       "form": {
                         "optional": true,
@@ -723,6 +758,13 @@
                           },
                           "kind": "array"
                         }
+                      },
+                      "runtime": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        },
+                        "since": 10
                       }
                     },
                     "kind": "object"
@@ -919,6 +961,40 @@
               "rule": {
                 "kind": "text"
               }
+            },
+            "entries": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "fields": {
+                    "kind": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "part",
+                          "function",
+                          "value",
+                          "type",
+                          "object"
+                        ]
+                      }
+                    },
+                    "name": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "says": {
+                      "rule": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "kind": "array"
+              },
+              "since": 10
             },
             "form": {
               "optional": true,
@@ -1462,6 +1538,13 @@
                 },
                 "kind": "array"
               }
+            },
+            "runtime": {
+              "optional": true,
+              "rule": {
+                "kind": "string"
+              },
+              "since": 10
             },
             "tenant": {
               "rule": {

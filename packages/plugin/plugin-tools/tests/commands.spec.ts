@@ -259,7 +259,7 @@ describe('show', () => {
     expect(await sighted(world()).failure('show', { name: 'skill.skill' })).toEqual({
       kind: 'invalid',
       reason:
-        'there is no point or part "skill.skill" now. Nearest: skill.skills, tool.tools, session.area. tree lists every name.',
+        'there is no point, part or handed name "skill.skill" now. Nearest: skill.skills, tool.tools, session.area. tree lists every name.',
     })
     const blind = await sighted(world({ clients: 'unavailable' })).failure('show', {
       name: 'session.x',

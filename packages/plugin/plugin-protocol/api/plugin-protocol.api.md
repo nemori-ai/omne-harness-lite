@@ -20,6 +20,7 @@
 - `FloorPort` · `floor.d.ts`
 - `FloorStanding` · `floor.d.ts`
 - `GuestItem` · `judge-member.d.ts`
+- `HandedEntry` · `plugin-protocol.d.ts`
 - `IMAGE_HEAD_BYTES` · `package.d.ts`
 - `IMAGE_SUFFIXES` · `package.d.ts`
 - `JsonValue` · `manifest.d.ts`
@@ -188,7 +189,7 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 ```ts
 export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type OutboundCredential, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, MODULE_HEAD_BYTES, MODULE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, moduleFault, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
-export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginFailureLine, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
+export { pluginProtocol, type PluginProtocol, type ReportedPoint, type HandedEntry, type PluginFailureLine, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
@@ -598,6 +599,33 @@ declare const failure: {
         };
     };
 };
+declare const handedEntry: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly name: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly kind: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "part",
+                    "function",
+                    "value",
+                    "type",
+                    "object"
+                ];
+            };
+        };
+        readonly says: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+    };
+};
 declare const point: {
     readonly kind: 'object';
     readonly fields: {
@@ -901,6 +929,11 @@ export declare const pluginProtocol: {
             readonly limit: "input";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly client: string;
+                readonly entries?: readonly {
+                    readonly kind: "function" | "object" | "part" | "type" | "value";
+                    readonly name: string;
+                    readonly says: string;
+                }[];
                 readonly form?: string;
                 readonly handed?: readonly string[];
                 readonly parts: readonly {
@@ -985,6 +1018,7 @@ export declare const pluginProtocol: {
                     readonly name: string;
                     readonly summary: string;
                 }[];
+                readonly runtime?: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
@@ -993,6 +1027,11 @@ export declare const pluginProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly clients: readonly {
                         readonly client: string;
+                        readonly entries?: readonly {
+                            readonly kind: "function" | "object" | "part" | "type" | "value";
+                            readonly name: string;
+                            readonly says: string;
+                        }[];
                         readonly form?: string;
                         readonly handed?: readonly string[];
                         readonly parts: readonly {
@@ -1077,6 +1116,7 @@ export declare const pluginProtocol: {
                             readonly name: string;
                             readonly summary: string;
                         }[];
+                        readonly runtime?: string;
                     }[];
                 }>;
                 readonly "basis-unavailable": true;
@@ -1156,6 +1196,7 @@ export type ReportedPoint = RuleValue<typeof point>;
 export type ReportedPointContract = NonNullable<ReportedPoint['contract']>;
 export type PluginRefusal = RuleValue<typeof refusal>;
 export type PluginFailureLine = RuleValue<typeof failure>;
+export type HandedEntry = RuleValue<typeof handedEntry>;
 export type PluginSpot = RuleValue<typeof spot>;
 export {};
 ```

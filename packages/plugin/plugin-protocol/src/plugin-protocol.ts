@@ -57,6 +57,11 @@ const failure = object({
   when: { rule: text },
   says: { rule: text },
 })
+const handedEntry = object({
+  name: { rule: text },
+  kind: { rule: literal('part', 'function', 'value', 'type', 'object') },
+  says: { rule: anyText },
+})
 const report = object({
   name: { rule: text },
   version: { rule: text },
@@ -122,6 +127,8 @@ const point = object({
 const reported = {
   plugins: { rule: array(report) },
   handed: { rule: array(text), optional: true, since: 3 },
+  entries: { rule: array(handedEntry), optional: true, since: 10 },
+  runtime: { rule: anyText, optional: true, since: 10 },
   form: { rule: text, optional: true, since: 7 },
   points: { rule: array(point) },
   parts: {
@@ -237,4 +244,5 @@ export type ReportedPoint = RuleValue<typeof point>
 export type ReportedPointContract = NonNullable<ReportedPoint['contract']>
 export type PluginRefusal = RuleValue<typeof refusal>
 export type PluginFailureLine = RuleValue<typeof failure>
+export type HandedEntry = RuleValue<typeof handedEntry>
 export type PluginSpot = RuleValue<typeof spot>

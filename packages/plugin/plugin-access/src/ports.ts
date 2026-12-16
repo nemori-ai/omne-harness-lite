@@ -1,5 +1,6 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import type {
+  HandedEntry,
   Offered,
   PackageFile,
   PluginRefusal,
@@ -77,6 +78,8 @@ export type ClientReport = Readonly<{
     within: string | null
   }>[]
   handed?: readonly string[]
+  entries?: readonly Readonly<{ name: string; kind: HandedEntry['kind']; says: string }>[]
+  runtime?: string
 }>
 
 export type ReportedClient = ClientReport & Readonly<{ client: string }>

@@ -46,6 +46,7 @@ export {
   type PluginPlacementInput,
 } from './placement.ts'
 export {
+  SERVER_RUNTIME,
   serverInstall,
   type Alongside,
   type GuestContext,

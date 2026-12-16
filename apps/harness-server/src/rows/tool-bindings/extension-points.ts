@@ -4,7 +4,7 @@ import { scopeOfLayer } from '@omne-harness/assets'
 import type { Registry } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { targetOf } from '@omne-harness/plugin-host-local'
+import { SERVER_RUNTIME, targetOf } from '@omne-harness/plugin-host-local'
 import { judgeMember, reasonText, type Member, type Target } from '@omne-harness/plugin-protocol'
 import {
   attachExtensionSight,
@@ -68,6 +68,7 @@ export function createExtensionSights(ports: ExtensionSightPorts): ExtensionSigh
         ...(ports.admission !== undefined && { admission: ports.admission(tenant) }),
         protocol: (name, major) => protocolOf(ports.registry(), name, major, scope),
         protocols: () => protocolKeys(ports.registry(), scope),
+        serverRuntime: () => SERVER_RUNTIME,
         ...(ports.membersOf !== undefined && {
           memberTitle: titleFrom(ports.membersOf, tenant),
         }),

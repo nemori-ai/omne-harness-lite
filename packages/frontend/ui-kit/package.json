@@ -13,6 +13,14 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./entries": {
+      "types": "./dist/entries.d.ts",
+      "import": "./dist/entries.js"
+    },
+    "./entries-kind": {
+      "types": "./dist/entries-kind.d.ts",
+      "import": "./dist/entries-kind.js"
+    },
     "./styles.css": "./src/styles.css",
     "./layers.css": "./src/styles/layers.css",
     "./tokens.css": "./src/styles/tokens.css",
@@ -24,7 +32,7 @@
     "resources/fonts"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/entries.mjs > /dev/null",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:fast": "vitest run --mode fast",
@@ -52,6 +60,7 @@
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
+    "@typescript/typescript6": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "happy-dom": "catalog:",

@@ -34,7 +34,16 @@ import {
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { followWanted, type Sleep } from './follow.ts'
 import { keptDataOf } from './view/kept-data.ts'
-import { elsewhereOf, handedNames, installOn, lostOf, presentIn, type Code } from './install.ts'
+import {
+  elsewhereOf,
+  handedEntries,
+  handedNames,
+  installOn,
+  runtimeText,
+  lostOf,
+  presentIn,
+  type Code,
+} from './install.ts'
 import { createWear, memoryLookStore, type LookStore, type Wear } from './looks.ts'
 import { createRefusals, failuresOf, systemClock, troublesOf, type Clock } from './refusals.ts'
 import { createReporter, describedOf, reportsOf, type Reported, ladderOf } from './report.ts'
@@ -141,6 +150,12 @@ function fellOf(
 }
 
 /** Loads what one tenant is to load for as long as it is the one signed in: a skin in the scope of its own look, the rest in the scope of the tenant. */
+const runningOf = (code: Code | undefined, shell: ShellService) => ({
+  handed: handedNames(code, shell),
+  entries: handedEntries(code),
+  runtime: runtimeText(code),
+})
+
 function loadFor(
   shell: ShellService,
   client: ClientOf<PluginProtocol>,
@@ -233,7 +248,7 @@ function loadFor(
         name => failed.get(name) ?? [],
       ),
       ...describedOf(described),
-      handed: handedNames(code, shell),
+      ...runningOf(code, shell),
       ...formOf(shell.form()),
     }
   }

@@ -151,7 +151,7 @@ export type {
   SlotItems,
   SlotName,
 } from './slots.ts'
-export { FELL_BACK } from './host.ts'
+export { FELL_BACK, LENT_ENTRIES, type LentEntry } from './host.ts'
 export type {
   Described,
   DrawnAt,

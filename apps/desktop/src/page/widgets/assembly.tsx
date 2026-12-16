@@ -6,6 +6,7 @@ import { createPluginUiModule } from '@omne-harness/plugin-ui/cordis'
 import { needProtocol } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import * as ui from '@omne-harness/ui-kit'
+import { GIVEN_ENTRIES } from '../handed.ts'
 import * as React from 'react'
 import { pluginFilePath } from '../../shared/plugin-path.ts'
 import { LOOK_KEY, storedTenantTexts } from '../shell/tenant-text.ts'
@@ -31,6 +32,7 @@ export function widgetModules(store: () => Storage): readonly Plugin.Object[] {
       looks: storedTenantTexts(store, LOOK_KEY),
       code: {
         given: { React, ui },
+        entries: GIVEN_ENTRIES,
         load: (name, version, path) =>
           import(/* @vite-ignore */ pluginFilePath(name, version, path)),
         files: (name, version) => pluginFilePath(name, version, ''),

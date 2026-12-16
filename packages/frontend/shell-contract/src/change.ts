@@ -255,6 +255,11 @@ export const phraseContract: Contract = {
       fields: {
         label: { shape: { kind: 'text' }, says: 'what the person sees on it' },
         words: { shape: { kind: 'text' }, says: 'what is said when they press it' },
+        order: {
+          shape: { kind: 'integer' },
+          optional: true,
+          says: 'where it sits among the others; 100 when left out',
+        },
       },
     },
   },

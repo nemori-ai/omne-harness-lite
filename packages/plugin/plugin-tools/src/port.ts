@@ -1,4 +1,5 @@
 import type { Registry, Scope } from '@omne-harness/dynamis'
+import type { HandedEntry } from '@omne-harness/plugin-protocol'
 import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import type { Revisions } from './revisions.ts'
 
@@ -57,6 +58,8 @@ export type ClientTree = Readonly<{
     notCarried?: readonly Readonly<{ point: string; key: string; id?: string }>[]
   }>[]
   handed?: readonly string[]
+  entries?: readonly Readonly<{ name: string; kind: HandedEntry['kind']; says: string }>[]
+  runtime?: string
   form?: string
 }>
 
@@ -116,6 +119,7 @@ export type ExtensionSight = Readonly<{
   protocol?(name: string, major: number): ProtocolShown | 'not-found' | 'unavailable'
   protocols?(): readonly string[] | 'unavailable'
   memberTitle?(fiber: string, point: string, key: string, id: string): string | undefined
+  serverRuntime?(): string | undefined
 }>
 
 /** Keyed by the call's abort signal: a checkpoint segment gets a narrowed context that keeps it. */

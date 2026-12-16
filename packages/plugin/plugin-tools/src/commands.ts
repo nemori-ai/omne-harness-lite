@@ -181,6 +181,8 @@ const show: Handler<'show'> = (sight, { name }) => {
     return unavailable('show', NEITHER)
   const blocks: string[][] = []
   const names: string[] = []
+  const running = runtimeLines(sight, read, name)
+  if (running !== undefined) return done('show', running, sight.revisions.current())
   if (read.server !== 'unavailable') {
     const points = serverPoints(read.server, sight.scope)
     const contract = points.get(name)
@@ -206,10 +208,35 @@ const show: Handler<'show'> = (sight, { name }) => {
           : sight.admission?.('client', name, point.contract, point.form !== undefined)
       blocks.push(clientPointLines(point, owner?.handed, admission))
     }
-    names.push(...read.clients.flatMap(clientNames))
+    const handed = handedLines(read.clients, name)
+    if (handed !== undefined) blocks.push(handed)
+    names.push(...read.clients.flatMap(clientNames), ...read.clients.flatMap(handedNamesOf))
   }
-  if (blocks.length === 0) return notFound('point or part', name, names, read)
+  if (blocks.length === 0) return notFound('point, part or handed name', name, names, read)
   return done('show', blocks.flat(), sight.revisions.current())
+}
+
+/** The head of a tree answers for the tree itself: how code runs there. `tree` prints these heads. */
+function runtimeLines(sight: ExtensionSight, read: Seen, name: string): string[] | undefined {
+  if (name === 'server') {
+    const says = sight.serverRuntime?.()
+    return says === undefined ? undefined : ['server', 'how code runs here', says]
+  }
+  if (read.clients === 'unavailable') return undefined
+  const client = read.clients.find(one => one.client === name)
+  if (client?.runtime === undefined) return undefined
+  return [`client ${name}`, 'how code runs here', client.runtime]
+}
+
+const handedNamesOf = (client: ClientTree): readonly string[] =>
+  (client.entries ?? []).map(entry => entry.name)
+
+/** What one name handed to the code of a plugin is. A name handed without an entry says so, rather than nothing. */
+function handedLines(clients: readonly ClientTree[], name: string): string[] | undefined {
+  const described = clients.flatMap(client => client.entries ?? []).find(one => one.name === name)
+  if (described !== undefined) return [`handed ${described.name}`, described.kind, described.says]
+  const held = clients.some(client => (client.handed ?? []).includes(name))
+  return held ? [`handed ${name}`, 'undescribed', 'whoever hands it says nothing of it'] : undefined
 }
 
 function changeRow(change: TreeChange, asker: Scope): string[] {

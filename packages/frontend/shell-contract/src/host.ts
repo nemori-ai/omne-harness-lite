@@ -69,3 +69,42 @@ export type Described = Readonly<{
   }>[]
   troubles: readonly Trouble[]
 }>
+
+export type LentEntry = Readonly<{
+  name: string
+  kind: 'part' | 'function' | 'value' | 'type' | 'object'
+  says: string
+}>
+
+export const LENT_ENTRIES: readonly LentEntry[] = Object.freeze([
+  Object.freeze({
+    name: 'shell',
+    kind: 'object' as const,
+    says: 'the shell a guest may use: go to a page, say one line, and read the tenant being shown',
+  }),
+  Object.freeze({
+    name: 'shell.navigate',
+    kind: 'function' as const,
+    says: '(page: string, subject?: string) => void — go to a page of the application',
+  }),
+  Object.freeze({
+    name: 'shell.toast',
+    kind: 'function' as const,
+    says: '(toast: { kind: "said" | "went-wrong"; text: string }) => void — say one line to the person',
+  }),
+  Object.freeze({
+    name: 'shell.scope',
+    kind: 'object' as const,
+    says: 'the tenant this interface is showing: get(), subscribe(listener)',
+  }),
+  Object.freeze({
+    name: 'ports',
+    kind: 'object' as const,
+    says: 'the ports this guest named in needs, each one made for it alone',
+  }),
+  Object.freeze({
+    name: 'files',
+    kind: 'object' as const,
+    says: 'the files it was published with: url(path) gives an address its code may fetch',
+  }),
+])
