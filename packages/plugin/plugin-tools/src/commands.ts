@@ -200,8 +200,9 @@ const show: Handler<'show'> = (sight, { name }) => {
     )[0]
     const owner = read.clients.find(client => client.points.some(one => one.name === name))
     const point = owner?.points.find(one => one.name === name)
+    // A name may be both a part and a point of this tree: answer for each, not for the first found.
     if (part !== undefined) blocks.push(part)
-    else if (point !== undefined) {
+    if (point !== undefined) {
       const admission =
         point.contract === undefined
           ? undefined

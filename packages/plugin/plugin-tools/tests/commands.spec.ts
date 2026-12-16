@@ -206,6 +206,17 @@ describe('show', () => {
     )
   })
 
+  it('a name that is both a part and a point of the client answers as each, not as the first found', async () => {
+    const both = desktop({
+      points: [{ name: 'session.composer.send', summary: 'What a send button may be given.' }],
+    })
+    const text = await sighted(world({ clients: [both] })).text('show', {
+      name: 'session.composer.send',
+    })
+    expect(text, 'the part').toContain('发送按钮')
+    expect(text, 'the point').toContain('What a send button may be given.')
+  })
+
   it('a server point: its rules from its contract, and what the asker sees placed there', async () => {
     const t1 = await sighted(world()).text('show', { name: SKILLS })
     expect(t1).toBe(
