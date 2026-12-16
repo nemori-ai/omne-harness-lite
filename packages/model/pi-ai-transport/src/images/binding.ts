@@ -11,7 +11,12 @@ import { plainDecimal } from '../chat-completions/decimal.ts'
 import type { GenerationEndpoint, RouteAccounting } from '../config.ts'
 import { PROTOCOLS } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
-import type { PiGenerationBinding, PiMaterializedMedia, PiResponseDecoder } from '../family.ts'
+import type {
+  GenerationMediaWire,
+  PiGenerationBinding,
+  PiMaterializedMedia,
+  PiResponseDecoder,
+} from '../family.ts'
 import { referenceKey } from '../media-fit.ts'
 import type { Outcome } from '@omne-harness/operation-result'
 import { recordAdoption, type PiModelRecordHead } from '../family-table.ts'
@@ -55,12 +60,9 @@ const NOT_DECLARED: TransportFailure = Object.freeze({
   reason: 'not-on-the-wire',
 })
 
-type WireEntry = Readonly<{
-  type: 'image_url'
-  image_url: Readonly<{ url: string }>
-  frame_type?: string
-}>
-type Wire = Readonly<Record<string, string | number | boolean | readonly WireEntry[]>>
+type WireEntry = string | Readonly<Record<string, string | Readonly<Record<string, string>>>>
+type WireValue = string | number | boolean | WireEntry | readonly WireEntry[]
+type Wire = Readonly<Record<string, WireValue>>
 const MEDIA_NOT_READ: TransportFailure = Object.freeze({
   kind: 'invalid',
   field: 'request/parameters',
@@ -80,21 +82,28 @@ export function answeredWhole(
   )
 }
 
+function entryOf(wire: GenerationMediaWire, location: string): WireEntry {
+  const kind = wire.entry ?? 'image_url'
+  if (kind === 'address') return location
+  if (kind === 'input_audio') return { type: kind, input_audio: { data: location } }
+  return {
+    type: kind,
+    [kind]: { url: location },
+    ...(wire.frame === undefined ? {} : { frame_type: wire.frame }),
+  }
+}
+
 function entriesOf(
   references: readonly ContentReference[],
-  frame: string | undefined,
+  wire: GenerationMediaWire,
   media: ReadonlyMap<string, PiMaterializedMedia>,
 ): Outcome<readonly WireEntry[], TransportFailure> {
   const entries: WireEntry[] = []
   for (const reference of references) {
     const read = media.get(referenceKey(reference))
     if (read === undefined) return { failure: MEDIA_NOT_READ }
-    const url = `data:${read.mime};base64,${Buffer.from(read.bytes).toString('base64')}`
-    entries.push({
-      type: 'image_url',
-      image_url: { url },
-      ...(frame === undefined ? {} : { frame_type: frame }),
-    })
+    const location = `data:${read.mime};base64,${Buffer.from(read.bytes).toString('base64')}`
+    entries.push(entryOf(wire, location))
   }
   return { ok: entries }
 }
@@ -104,7 +113,7 @@ function bodyOf(
   parameters: readonly GenerationParameter[],
   media: ReadonlyMap<string, PiMaterializedMedia>,
 ): Outcome<Wire, TransportFailure> {
-  const body: Record<string, string | number | boolean | readonly WireEntry[]> = {
+  const body: Record<string, WireValue> = {
     ...binding.fixed,
     ...(binding.endpoint === 'queue' ? {} : { model: binding.supplier.model }),
   }
@@ -114,8 +123,13 @@ function bodyOf(
     if (field === undefined || declared === undefined) return { failure: NOT_DECLARED }
     if (typeof value === 'object') {
       if (field.media === undefined) return { failure: NOT_DECLARED }
-      const entries = entriesOf(value, field.media.frame, media)
+      const entries = entriesOf(value, field.media, media)
       if (!('ok' in entries)) return entries
+      const [first] = entries.ok
+      if (field.media.single === true && entries.ok.length === 1 && first !== undefined) {
+        body[field.field] = first
+        continue
+      }
       const listed = body[field.field]
       body[field.field] = [...(Array.isArray(listed) ? listed : []), ...entries.ok]
       continue

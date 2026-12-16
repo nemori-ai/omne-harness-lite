@@ -7590,6 +7590,108 @@
     "suppliers": [
       {
         "adoption": {
+          "owner": "@omne-harness/pi-ai-bytedance/videos",
+          "name": "bytedance/seedance-2.5-flash",
+          "revision": "1",
+          "digest": "73fa5b8817cd68798b61b8d1ed2abcd46f81a8539824672c4f90a16dcf2c55cd"
+        },
+        "provider": "openrouter",
+        "model": "bytedance/seedance-2.5-flash"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "4",
+          "max": "30"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "480p",
+            "720p"
+          ]
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16",
+            "21:9"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      },
+      {
+        "name": "firstFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "lastFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
           "owner": "@omne-harness/pi-ai-bytedance/speech",
           "name": "bytedance-seed/seed-tts-3-0",
           "revision": "1",
@@ -7643,8 +7745,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-bytedance/speech",
           "name": "bytedance-seed/seed-audio-1-5",
-          "revision": "1",
-          "digest": "d23f4985bd14e76a0e202979843c7b2f74c23a3f8bb3ec3bf2f88fa5e819a92e"
+          "revision": "2",
+          "digest": "05c6a37bf9c8dc8dfb692323f153604f8bfd0abdd469fda34c44803b3cbbc1bb"
         },
         "provider": "openrouter",
         "model": "bytedance-seed/seed-audio-1-5"
@@ -7652,7 +7754,8 @@
     ],
     "fallback": false,
     "input": [
-      "text"
+      "text",
+      "voice"
     ],
     "output": [
       "voice"
@@ -7681,6 +7784,798 @@
           "values": [
             "Skye"
           ]
+        }
+      },
+      {
+        "name": "audios",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "voice",
+          "max": "3",
+          "maxBytes": "15728640"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-qwen/videos",
+          "name": "alibaba/happywan",
+          "revision": "1",
+          "digest": "3fdab35fecfd5a0f3c10236afafe405657b1e7c602b4d195cc5beb92b9ca5c6a"
+        },
+        "provider": "openrouter",
+        "model": "alibaba/happywan"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "2",
+          "max": "45"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "480p",
+            "720p",
+            "1080p"
+          ]
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16",
+            "21:9"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      },
+      {
+        "name": "firstFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "lastFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-qwen/videos",
+          "name": "alibaba/happywan-prime",
+          "revision": "1",
+          "digest": "8ba3f2086bdc0b2df1daf784fac9d88b2528c4a3615d5c474a706de462c76b9f"
+        },
+        "provider": "openrouter",
+        "model": "alibaba/happywan-prime"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "2",
+          "max": "45"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "480p",
+            "720p",
+            "1080p"
+          ]
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16",
+            "21:9"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      },
+      {
+        "name": "firstFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "lastFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-qwen/speech",
+          "name": "qwen/qwen-audio-3.1-tts-flash",
+          "revision": "1",
+          "digest": "67aa09f991815d0ffe0b37e99669b9863877ed26c0c8d9f417947e9fc7551c7c"
+        },
+        "provider": "openrouter",
+        "model": "qwen/qwen-audio-3.1-tts-flash"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "text",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      },
+      {
+        "name": "voice",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "longanhuan_v3.1",
+            "longanlingxin_v3.1",
+            "longanfengyue_v3.1"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-qwen/speech",
+          "name": "qwen/qwen-audio-3.1-tts-plus",
+          "revision": "1",
+          "digest": "a4a1edb6d4814d363537aa138c5a64818a12b4d6389418eeaddc0062ec8a80dd"
+        },
+        "provider": "openrouter",
+        "model": "qwen/qwen-audio-3.1-tts-plus"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "text",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      },
+      {
+        "name": "voice",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "longanlingxin_v3.1",
+            "xunanchuan_v3.1",
+            "longanhuan_v3.1",
+            "longanfengyue_v3.1"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-qwen/speech",
+          "name": "qwen/qwen-audio-3.1-tts-next",
+          "revision": "1",
+          "digest": "c9b34188d1cc07a15a69c80004d0749792d071e7af159d958476728e4c9ec06e"
+        },
+        "provider": "openrouter",
+        "model": "qwen/qwen-audio-3.1-tts-next"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "text",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-qwen/speech",
+          "name": "qwen/qwen3-tts-1.7b",
+          "revision": "1",
+          "digest": "2a0603d07f2f5d2ea097558f99b8e8f505b9f3558f0b3927566e7f3328964d37"
+        },
+        "provider": "openrouter",
+        "model": "qwen/qwen3-tts-1.7b"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "text",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      },
+      {
+        "name": "voice",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "vivian",
+            "serena",
+            "dylan",
+            "ryan"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-studios/videos",
+          "name": "black-forest-labs/flux-3-1-video",
+          "revision": "1",
+          "digest": "43cbe294b2c442b59450eb23646b22bc65586fcfc28a35999a98500b3836d203"
+        },
+        "provider": "openrouter",
+        "model": "black-forest-labs/flux-3-1-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "integer",
+          "min": "5",
+          "max": "20"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "720p",
+            "1080p",
+            "2K",
+            "4K"
+          ]
+        }
+      },
+      {
+        "name": "quality",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "low",
+            "high"
+          ]
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16",
+            "2:1",
+            "9:21"
+          ]
+        }
+      },
+      {
+        "name": "firstFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-studios/videos",
+          "name": "heygen/heygen-avatar-6",
+          "revision": "1",
+          "digest": "1b9be842e75e74fba9951b67cf7eb2421296e65bcfc91f26372bda25875bdc4a"
+        },
+        "provider": "openrouter",
+        "model": "heygen/heygen-avatar-6"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image",
+      "voice"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "images",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "audios",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "voice",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "1080p",
+            "2K"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-studios/videos",
+          "name": "heygen/heygen-avatar-6-turbo",
+          "revision": "1",
+          "digest": "0008fb40a9440b3712ab439528da5c8ca1d8ddd67f5a6e1ff1ddf0f488299bc5"
+        },
+        "provider": "openrouter",
+        "model": "heygen/heygen-avatar-6-turbo"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image",
+      "voice"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "images",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "audios",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "voice",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "1080p",
+            "2K"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-studios/speech",
+          "name": "stepfun/stepaudio-3-tts",
+          "revision": "1",
+          "digest": "0a53cf402170e73d45941c8bc0f0ed01cc6a1ff7aae2acdb1f6000205d1a3176"
+        },
+        "provider": "openrouter",
+        "model": "stepfun/stepaudio-3-tts"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "text",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      },
+      {
+        "name": "voice",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "lively-girl",
+            "elegantgentle-female",
+            "magnetic-voiced-male",
+            "soft-spoken-gentleman"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-studios/speech",
+          "name": "assemblyai/assemblyai-tts-1-1",
+          "revision": "1",
+          "digest": "3f67abda0cfffaf19ea49465567eca8c42ee05221efe3bb9ac3bbf76a508e5a4"
+        },
+        "provider": "openrouter",
+        "model": "assemblyai/assemblyai-tts-1-1"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "text",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      },
+      {
+        "name": "voice",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "aai-audrey",
+            "aai-carrie",
+            "aai-peter",
+            "aai-steven"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-studios/speech",
+          "name": "fish-audio/s3-pro",
+          "revision": "1",
+          "digest": "b3fd8bd167712817e2265493f86ac2d58a1a66f080f5b8d31bf22339f6f76037"
+        },
+        "provider": "openrouter",
+        "model": "fish-audio/s3-pro"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "voice"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "text",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      },
+      {
+        "name": "audios",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "voice",
+          "max": "1",
+          "maxBytes": "15728640"
         }
       }
     ]

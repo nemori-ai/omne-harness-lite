@@ -112,10 +112,19 @@ export type PiLiveBinding = Readonly<{
   endpoint: LiveEndpoint
   release(): Promise<void>
 }>
+export type GenerationMediaEntry =
+  | 'image_url'
+  | 'video_url'
+  | 'audio_url'
+  | 'input_audio'
+  | 'address'
 export type GenerationMediaWire = Readonly<{
   mediaTypes: readonly [string, ...string[]]
   frame?: 'first_frame' | 'last_frame'
   framing?: 'whole'
+  entry?: GenerationMediaEntry
+  /** The field holds one medium, not a list of them. */
+  single?: true
 }>
 export type GenerationWireField = Readonly<{
   field: string

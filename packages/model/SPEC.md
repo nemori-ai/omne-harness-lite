@@ -14,7 +14,7 @@ Model 回答一个问题：一次模型调用怎样被可靠地执行、保管�
 | `pi-ai-transport`       | 一次真实发出怎样到达供应商并解释回来：聊天流经 HTTP 与 SSE，结构化决策经一次整份应答的 HTTP 请求，live 经一条双向连接，生成经事件流、整份产出的应答或提交之后续收的作业；接口表写明每种接口属于哪种模型类型、怎样成帧；家族怎样登记，以及各家族共用的声明骨架、档案投影与计量通用段；各种接口怎样编码与解码                                    |
 | `pi-ai-openai`          | OpenAI 家族的型号记录、规则、计量与官方档案：经 OpenRouter 的与经 OpenAI 官方的各有记录，四种模型类型都有                                                                                |
 | `pi-ai-anthropic`       | Anthropic 家族的型号记录、规则、计量、词表资源与官方档案                                                                   |
-| `pi-ai-qwen`            | Qwen 家族的型号记录、规则、计量与官方档案；估算用 OpenAI 家族的 o200k 代理词表 |
+| `pi-ai-qwen`            | Qwen 家族的型号记录、规则、计量与官方档案；估算用 OpenAI 家族的 o200k 代理词表；另有 Alibaba 的生成型号经 OpenRouter 的记录：HappyWan 视频与 Qwen 朗读，按接口各成一个家族 |
 | `pi-ai-kimi` | Kimi 家族在 OpenRouter Chat Completions 上的精确型号记录、工具选择、推理回放、图文计量与官方档案 |
 | `pi-ai-deepseek` | DeepSeek 家族在 OpenRouter Chat Completions 上的型号记录与官方档案。每个型号固定上游，声明工具选择、推理回放、输入模态与计量规则 |
 | `pi-ai-glm` | GLM 家族在 OpenRouter Chat Completions 上的型号记录与官方档案。每条记录指定上游、输入模态、工具选择、推理回放和计量规则 |
@@ -24,6 +24,7 @@ Model 回答一个问题：一次模型调用怎样被可靠地执行、保管�
 | `pi-ai-xai` | xAI 家族在 OpenRouter Chat Completions 上的 Grok 型号记录、工具选择、带回加密推理、图文计量与官方档案 |
 | `pi-ai-fal` | fal.ai 托管的生成型号的记录与官方档案。fal.ai 的端点号是它自己的部署，参数形状也由它定，所以按它归成一个家族 |
 | `pi-ai-bytedance` | 字节 Seed 生成型号经 OpenRouter 的记录与官方档案：出图、视频、朗读与音频，按接口各成一个家族 |
+| `pi-ai-studios` | 只做生成、在 OpenRouter 上有端点而仓库里原无家族成员的几家的记录与官方档案：Black Forest Labs、HeyGen、StepFun、AssemblyAI、Fish Audio；按接口各成一个家族 |
 | `tokenizer-tiktoken`    | 固定词表上的文本怎样在有界线程池里计数                                                                                     |
 | `model-protocol` | 客户端能向 Model 问什么：协议 `model/v1` 的操作与形状。纯数据 |
 | `model-access` | `model/v1` 的每个操作怎样核对登录、取主体、调档案面并映射结果 |

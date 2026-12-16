@@ -19,7 +19,8 @@ import { createGlmFamily } from '@omne-harness/pi-ai-glm'
 import { createJevFamily } from '@omne-harness/pi-ai-jev'
 import { createKimiFamily } from '@omne-harness/pi-ai-kimi'
 import { createMiniMaxFamily } from '@omne-harness/pi-ai-minimax'
-import { createQwenFamily } from '@omne-harness/pi-ai-qwen'
+import { createQwenFamily, createQwenGenerationFamilies } from '@omne-harness/pi-ai-qwen'
+import { createStudiosFamilies } from '@omne-harness/pi-ai-studios'
 import { createXaiFamily } from '@omne-harness/pi-ai-xai'
 import type { MediaReaderBinding } from '@omne-harness/model-contract'
 import { composeFamilies, type PiFamilyBinding } from '@omne-harness/pi-ai-transport'
@@ -93,5 +94,7 @@ export function releaseFamilies(
     createGoogleVideoFamily(),
     createGoogleSpeechFamily(),
     ...createBytedanceFamilies(),
+    ...createQwenGenerationFamilies(),
+    ...createStudiosFamilies(),
   ])
 }

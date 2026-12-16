@@ -32,6 +32,19 @@ const GENERATION_ROUTES = [
   'bytedance/seedance-2.5',
   'bytedance-seed/seed-tts-3-0',
   'bytedance-seed/seed-audio-1-5',
+  'bytedance/seedance-2.5-flash',
+  'alibaba/happywan',
+  'alibaba/happywan-prime',
+  'qwen/qwen-audio-3.1-tts-flash',
+  'qwen/qwen-audio-3.1-tts-plus',
+  'qwen/qwen-audio-3.1-tts-next',
+  'qwen/qwen3-tts-1.7b',
+  'black-forest-labs/flux-3-1-video',
+  'heygen/heygen-avatar-6',
+  'heygen/heygen-avatar-6-turbo',
+  'stepfun/stepaudio-3-tts',
+  'assemblyai/assemblyai-tts-1-1',
+  'fish-audio/s3-pro',
 ]
 
 describe('the official send sources', () => {
@@ -58,6 +71,12 @@ describe('the official send sources', () => {
         'typesafe',
         'bytedance-seed',
         'bytedance',
+        'alibaba',
+        'black-forest-labs',
+        'heygen',
+        'stepfun',
+        'assemblyai',
+        'fish-audio',
       ]),
     )
     expect(

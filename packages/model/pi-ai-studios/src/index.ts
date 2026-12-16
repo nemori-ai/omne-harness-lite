@@ -1,0 +1,7 @@
+export { createStudiosFamilies, officialStudiosProfiles } from './family.ts'
+export {
+  STUDIOS_SPEECH_OWNER,
+  STUDIOS_SPEECH_RECORDS,
+  STUDIOS_VIDEOS_OWNER,
+  STUDIOS_VIDEOS_RECORDS,
+} from './records.ts'
