@@ -734,6 +734,7 @@ export type AuthorizationScope = Readonly<{
     capabilityId: string;
     enforcementKey: string;
     basis: string;
+    target?: string;
 }>;
 export type AuthorizationExpression = Readonly<{
     scope: AuthorizationScope;
@@ -4752,8 +4753,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:b1689bb91bc97be99652e13fc6177f82e4f26ec05f023cd506f223b908a78fc1";
-export declare const SESSION_RELEASE_DIGEST = "sha256:b1689bb91bc97be99652e13fc6177f82e4f26ec05f023cd506f223b908a78fc1";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:6c89ddd7be706c280a4fdee932d5d0bee352aa3f4d053b608e8f1fcbda5e1495";
+export declare const SESSION_RELEASE_DIGEST = "sha256:6c89ddd7be706c280a4fdee932d5d0bee352aa3f4d053b608e8f1fcbda5e1495";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

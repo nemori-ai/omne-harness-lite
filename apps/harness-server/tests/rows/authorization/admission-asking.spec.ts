@@ -46,6 +46,7 @@ type Setup = Readonly<{
   express?: (input: unknown) => Promise<'written'>
   resolved?: (input: unknown) => void
   ungated?: true
+  targeted?: true
   warn?: (line: string) => void
 }>
 
@@ -104,8 +105,11 @@ async function world(setup: Setup = {}) {
       resolve: async input => {
         setup.resolved?.(input)
         const answer = await resolution.resolve(input)
-        return setup.ungated && 'ok' in answer && answer.ok.kind === 'own'
-          ? { ok: { ...answer.ok, gate: { kind: 'ungated' } } }
+        if (!('ok' in answer) || answer.ok.kind !== 'own') return answer
+        if (setup.ungated) return { ok: { ...answer.ok, gate: { kind: 'ungated' } } }
+        const { gate } = answer.ok
+        return setup.targeted && gate.kind !== 'ungated'
+          ? { ok: { ...answer.ok, gate: { ...gate, gate: { ...gate.gate, targeted: true } } } }
           : answer
       },
     }),
@@ -656,6 +660,24 @@ describe('where a call lands, read through the one opening every command has', (
     const w = await world({ rules: rules('Web') })
     try {
       expect(await w.admit('Web', search)).toMatchObject({ kind: 'undecidable' })
+    } finally {
+      await w.forward.close()
+    }
+  })
+
+  it.each([
+    ['not targeted', {}, undefined],
+    ['declared targeted', { targeted: true }, 'A'],
+  ] as const)('hands the permission the target of a gate %s', async (_, more, handed) => {
+    const w = await world({
+      rules: rules('Web'),
+      target: async () => ({ kind: 'target', key: 'A', rows: [{ label: '接收地址', value: 'A' }] }),
+      decide: () => ({ kind: 'allow', evidence, release: VERDICT_RELEASE }),
+      ...more,
+    })
+    try {
+      await w.admit('Web', search)
+      expect(w.judged.map(action => action.target)).toEqual([handed])
     } finally {
       await w.forward.close()
     }

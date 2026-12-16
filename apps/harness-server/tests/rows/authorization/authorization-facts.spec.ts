@@ -59,7 +59,7 @@ describe('the basis of a release for the session', () => {
     ({
       request: null,
       reading: null,
-      authorizations: { revision: '1', once: null, session },
+      authorizations: { revision: '1', once: null, session: session === null ? [] : [session] },
     }) as never
   const grant = {
     capabilityId: 'tool.Shell',
@@ -69,15 +69,16 @@ describe('the basis of a release for the session', () => {
   }
 
   it('is the basis and the source held for this capability and gate key', () => {
-    expect(sessionGrantFor(request, granted(grant))).toEqual({ basis: 'rev-7', source })
+    expect(sessionGrantFor(request, granted(grant), 'rev-7')).toEqual({ basis: 'rev-7', source })
   })
 
   it.each([
     ['nothing is held', granted(null)],
     ['it is held for another capability', granted({ ...grant, capabilityId: 'tool.Files' })],
     ['it is held for another gate key', granted({ ...grant, enforcementKey: 'tool.other' })],
+    ['it was given under another verdict', granted({ ...grant, basis: 'rev-6' })],
     ['the read carries no authorizations', { request: null, reading: null }],
   ])('is none when %s', (_what, current) => {
-    expect(sessionGrantFor(request, current as never)).toBeNull()
+    expect(sessionGrantFor(request, current as never, 'rev-7')).toBeNull()
   })
 })

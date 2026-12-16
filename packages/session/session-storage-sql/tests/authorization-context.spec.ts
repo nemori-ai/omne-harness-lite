@@ -21,10 +21,17 @@ const forGate = (
   capabilityId: string,
   direction: AuthorizationExpression['direction'] = 'grant',
   basis = 'rev-1',
+  target?: string,
 ): AuthorizationExpression => ({
-  scope: { kind: 'session', capabilityId, enforcementKey: 'tool.invoke', basis },
+  scope: {
+    kind: 'session',
+    capabilityId,
+    enforcementKey: 'tool.invoke',
+    basis,
+    ...(target === undefined ? {} : { target }),
+  },
   direction,
-  source: evidence(`decision/${capabilityId}/${direction}/${basis}`),
+  source: evidence(`decision/${capabilityId}/${direction}/${basis}/${target ?? ''}`),
 })
 
 function expressing(a: App, expression: AuthorizationExpression, name: string): SessionCommand {
@@ -52,7 +59,12 @@ async function express(a: App, expression: AuthorizationExpression, name: string
   expect(committed, JSON.stringify(committed)).toHaveProperty('ok')
 }
 
-type Asked = Readonly<{ capabilityId?: string; position?: string; tenant?: typeof TENANT_A }>
+type Asked = Readonly<{
+  capabilityId?: string
+  position?: string
+  tenant?: typeof TENANT_A
+  target?: string
+}>
 
 async function current(a: App, asked: Asked = {}) {
   const read = await a.provider.storage.read({
@@ -66,6 +78,7 @@ async function current(a: App, asked: Asked = {}) {
       capabilityId: asked.capabilityId ?? 'Shell',
       enforcementKey: 'tool.invoke',
       ...(asked.position === undefined ? {} : { consumer: consumer(asked.position) }),
+      ...(asked.target === undefined ? {} : { target: asked.target }),
     },
   })
   if (read.kind !== 'read') throw new Error(JSON.stringify(read))
@@ -86,7 +99,7 @@ describe('the authorizations the permission read answers with', () => {
     expect(await authorizations(a, { position: 'step-1/tool/0' })).toEqual({
       revision: '0',
       once: null,
-      session: null,
+      session: [],
     })
   })
 
@@ -102,7 +115,7 @@ describe('the authorizations the permission read answers with', () => {
       authorizations: {
         revision: '2',
         once: { consumer: consumer('step-1/tool/0'), target: 'Shell#1', argumentsDigest: 'd' },
-        session: { capabilityId: 'Shell', enforcementKey: 'tool.invoke', basis: 'rev-1' },
+        session: [{ capabilityId: 'Shell', enforcementKey: 'tool.invoke', basis: 'rev-1' }],
       },
     })
     expect(a.provider.readSql).toHaveLength(5)
@@ -125,10 +138,10 @@ describe('the authorizations the permission read answers with', () => {
     await express(a, once('step-1/tool/0'), 'grant-once')
     await express(a, forGate('Shell'), 'grant-session')
     expect(await authorizations(a, { position: 'step-1/tool/1' })).toMatchObject({ once: null })
-    expect(await authorizations(a)).toMatchObject({ once: null, session: { basis: 'rev-1' } })
+    expect(await authorizations(a)).toMatchObject({ once: null, session: [{ basis: 'rev-1' }] })
     expect(
       await authorizations(a, { capabilityId: 'Files', position: 'step-1/tool/0' }),
-    ).toMatchObject({ once: { target: 'Shell#1' }, session: null })
+    ).toMatchObject({ once: { target: 'Shell#1' }, session: [] })
     expect(await current(a, { tenant: TENANT_B })).toEqual({ kind: 'not-ready' })
   })
 
@@ -152,18 +165,39 @@ describe('the authorizations the permission read answers with', () => {
     await express(a, forGate('Shell', 'grant', 'rev-2'), 'grant-shell-again')
     await express(a, forGate('Files'), 'grant-files')
     await express(a, once('step-1/tool/0'), 'grant-once')
-    expect(await authorizations(a)).toMatchObject({ session: { basis: 'rev-2' } })
+    expect(await authorizations(a)).toMatchObject({ session: [{ basis: 'rev-2' }] })
     await express(a, forGate('Shell', 'revoke'), 'revoke-shell')
     await express(a, once('step-1/tool/0', 'revoke'), 'revoke-once')
     expect(await authorizations(a, { position: 'step-1/tool/0' })).toMatchObject({
       revision: '6',
       once: null,
-      session: null,
+      session: [],
     })
     expect(await authorizations(a, { capabilityId: 'Files' })).toMatchObject({
-      session: { basis: 'rev-1' },
+      session: [{ basis: 'rev-1' }],
     })
     const rows = a.provider.select('dom_0', 'SELECT COUNT(*) FROM sl_authorization_session')
     expect(rows.rows).toEqual([[1n]])
+  })
+
+  it('answers the release for the whole gate and the one for the target asked about, not one for another target', async () => {
+    const a = await app()
+    expect(await a.create(TENANT_A)).toHaveProperty('ok')
+    await express(a, forGate('Shell'), 'grant-whole')
+    await express(a, forGate('Shell', 'grant', 'rev-1', 'https://a.test'), 'grant-a')
+    await express(a, forGate('Shell', 'grant', 'rev-1', 'https://b.test'), 'grant-b')
+    a.provider.readSql.length = 0
+    expect((await authorizations(a, { target: 'https://a.test' }))?.session).toEqual([
+      expect.objectContaining({ basis: 'rev-1' }),
+      expect.objectContaining({ target: 'https://a.test' }),
+    ])
+    expect((await authorizations(a))?.session).toEqual([
+      expect.not.objectContaining({ target: expect.anything() }),
+    ])
+    expect((await authorizations(a, { target: 'https://c.test' }))?.session).toHaveLength(1)
+    await express(a, forGate('Shell', 'revoke', 'rev-1', 'https://a.test'), 'revoke-a')
+    expect((await authorizations(a, { target: 'https://a.test' }))?.session).toHaveLength(1)
+    const rows = a.provider.select('dom_0', 'SELECT COUNT(*) FROM sl_authorization_session')
+    expect(rows.rows).toEqual([[2n]])
   })
 })

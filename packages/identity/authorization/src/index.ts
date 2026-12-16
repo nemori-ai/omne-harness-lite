@@ -1,5 +1,5 @@
 export { decideAdmission } from './admission.ts'
-export { decideRelease } from './release.ts'
+export { decideRelease, sessionGrantOf } from './release.ts'
 export { GRANT_REF_TEXT_LIMIT, grantLayerOf, grantRefText, parseGrantRef } from './grant.ts'
 export type { GateRef, GrantLayer, GrantRef } from './grant.ts'
 export { RELEASE_ARGUMENTS_LIMIT, RELEASE_OPTIONS, releaseCard } from './release-card.ts'
@@ -18,6 +18,7 @@ export type {
   ReleaseDecision,
   ReleaseFacts,
   SessionFacts,
+  SessionGrant,
 } from './release.ts'
 export type { InquiryPolicy } from './inquiry.ts'
 export type {

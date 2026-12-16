@@ -9,6 +9,7 @@ export {
 export { projectPermissionSettings, type PermissionSettingsProjection } from './settings.ts'
 export {
   evaluatePermission,
+  permissionLayerRule,
   type PermissionEvaluationResult,
   type PermissionEvidence,
 } from './evaluation.ts'

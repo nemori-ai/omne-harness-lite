@@ -146,6 +146,9 @@ function permissionAction(judging: Judging, gate: Judged, of: ToolGate): ToolPer
     definition: { ...gate.definition },
     effectiveArguments: gate.effectiveArguments,
     gate: { ...of },
+    ...(of.targeted === true && judging.releaseTarget !== undefined
+      ? { target: judging.releaseTarget.key }
+      : {}),
     ...(gate.carrier ? { carrier: true as const } : {}),
     origin: {
       kind: 'agent-action',

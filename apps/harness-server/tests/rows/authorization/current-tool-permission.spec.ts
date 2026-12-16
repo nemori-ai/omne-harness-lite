@@ -54,7 +54,26 @@ const blockIdentity = judgeBlockIdentity({
 if ('rejected' in blockIdentity) throw new Error(blockIdentity.rejected)
 const originalBlock = blockIdentity.ok
 
-function world() {
+// A gate declared targeted carries the mark in its released definition, as the release writes it.
+function releasedEntries(declared: typeof definition) {
+  if (release.kind !== 'trusted') return []
+  return release.manifest.entries.map(item =>
+    item !== entry
+      ? item
+      : {
+          ...item,
+          governance: {
+            ...item.governance,
+            interpretations: item.governance.interpretations.map(value =>
+              value === interpretation ? { ...value, definition: declared } : value,
+            ),
+          },
+        },
+  )
+}
+
+function world(target?: string) {
+  const declared = target === undefined ? definition : { ...definition, targeted: true as const }
   const authority = inProcessPrincipalAuthority()
   const actor = authority.issuer.issueSystem({ component: 'sessionWorkPrincipals' })
   if ('failure' in actor) throw new Error('Actor issue failed')
@@ -75,7 +94,13 @@ function world() {
     definition: entry!.asset.adoption,
     effectiveArguments:
       '{"command":"execute","intent":"test call","params":{"script":"echo hello"}}',
-    gate: { id: 'run', title: '执行', default: 'ask' },
+    gate: {
+      id: 'run',
+      title: '执行',
+      default: 'ask',
+      ...(target === undefined ? {} : { targeted: true }),
+    },
+    ...(target === undefined ? {} : { target }),
     origin: {
       kind: 'agent-action',
       original: {
@@ -112,6 +137,7 @@ function world() {
     implementationRef: binding.implementationRef,
     capabilityId: binding.capabilityId,
     enforcementKey: binding.enforcementKey,
+    ...(target === undefined ? {} : { target }),
   }
   const current = {
     kind: 'current',
@@ -121,7 +147,7 @@ function world() {
       definition: request.definition,
       capabilityId: request.capabilityId,
       enforcementKey: request.enforcementKey,
-      declaration: { kind: 'available', definition },
+      declaration: { kind: 'available', definition: declared },
       sources: {
         organization: { kind: 'absent', revision: '1' },
         session: { kind: 'absent', revision: '1' },
@@ -138,6 +164,7 @@ function world() {
       constraints: [],
       adoptionRevision: '1',
       targetRevision: '1',
+      ...(target === undefined ? {} : { target }),
     },
   } satisfies PermissionBasisReading
   let reading: PermissionBasisReading = current
@@ -163,8 +190,7 @@ function world() {
     },
   }
   const ports: ToolPermissionPorts = {
-    declarations: () =>
-      release.kind === 'trusted' ? release.manifest.entries.map(releasedDeclaration) : [],
+    declarations: () => releasedEntries(declared).map(releasedDeclaration),
     inquiry: async () => inquiry,
     source: () => ({
       readCurrent: async () => {
@@ -202,7 +228,7 @@ function onceFor(w: World, overrides: Partial<NonNullable<SessionAuthorizations[
       source: decisionEvidence('card-answer', '1', {}),
       ...overrides,
     },
-    session: null,
+    session: [],
   } satisfies SessionAuthorizations
 }
 
@@ -243,7 +269,7 @@ it('releases an action of a gate released for the session while the basis of tha
   const forSession = (given: Partial<typeof asked.gate>) => ({
     revision: '1',
     once: null,
-    session: { capabilityId, enforcementKey, basis, source, ...given },
+    session: [{ capabilityId, enforcementKey, basis, source, ...given }],
   })
   w.authorize(forSession({}))
   expect(await check.check(w.input)).toMatchObject({ kind: 'allow', release: { by: 'session' } })
@@ -251,6 +277,75 @@ it('releases an action of a gate released for the session while the basis of tha
   expect(await check.check(w.input)).toMatchObject({ kind: 'ask' })
   w.authorize(forSession({ capabilityId: 'another capability' }))
   expect(await check.check(w.input)).toMatchObject({ kind: 'ask' })
+})
+
+describe('at a gate declared targeted', () => {
+  const A = 'https://a.test'
+  const B = 'https://b.test'
+  const source = decisionEvidence('card-answer', '1', {})
+  const asking = (target: string) => {
+    const w = world(target)
+    w.current.evaluation.sources.tenant.rule.pick = 'ask'
+    return w
+  }
+  const askedGate = async (w: World) => {
+    const asked = await createCurrentToolPermission(w.ports).check(w.input)
+    if (asked.kind !== 'ask' || asked.gate === undefined) throw new Error(JSON.stringify(asked))
+    return asked.gate
+  }
+  const heldFor = (basis: string, target?: string) => ({
+    revision: '1',
+    once: null,
+    session: [
+      {
+        capabilityId: binding.capabilityId,
+        enforcementKey: binding.enforcementKey,
+        basis,
+        source,
+        ...(target === undefined ? {} : { target }),
+      },
+    ],
+  })
+
+  it('rests the verdict on the settings, so it has the same revision at every target', async () => {
+    expect((await askedGate(asking(A))).basis).toBe((await askedGate(asking(B))).basis)
+  })
+
+  it('releases every target on a release for the whole gate, and only its own on one for a target', async () => {
+    const basis = (await askedGate(asking(A))).basis
+    const at = async (target: string, held: SessionAuthorizations) => {
+      const w = asking(target)
+      w.authorize(held)
+      return createCurrentToolPermission(w.ports).check(w.input)
+    }
+    const whole = { capability: binding.capabilityId, key: binding.enforcementKey }
+    for (const target of [A, B])
+      expect(await at(target, heldFor(basis))).toMatchObject({
+        kind: 'allow',
+        release: { by: 'session', grant: { via: 'session-grant', gate: whole } },
+      })
+    expect(await at(A, heldFor(basis, A))).toMatchObject({
+      kind: 'allow',
+      release: { by: 'session', grant: { gate: { ...whole, target: A } } },
+    })
+    expect(await at(B, heldFor(basis, A))).toMatchObject({ kind: 'ask' })
+  })
+
+  it('takes a pick the session layer gives for this target as the session layer releasing it', async () => {
+    const w = asking(A)
+    w.current.evaluation.sources.session = {
+      kind: 'available',
+      sourceRef: 'session',
+      revision: '2',
+      scope: w.request.scope,
+      definition: w.request.definition,
+      rule: { pick: null, allowedSet: null, targets: [{ target: A, pick: 'auto' }] },
+    } as never
+    expect(await createCurrentToolPermission(w.ports).check(w.input)).toMatchObject({
+      kind: 'allow',
+      release: { by: 'verdict', grant: { via: 'verdict', layer: 'session' } },
+    })
+  })
 })
 
 describe('the grant a release names', () => {
@@ -340,7 +435,7 @@ describe('the grant a release names', () => {
     w.authorize({
       revision: '2',
       once: null,
-      session: { capabilityId, enforcementKey, basis, source: given },
+      session: [{ capabilityId, enforcementKey, basis, source: given }],
     })
     expect(await check.check(w.input)).toMatchObject({
       release: {
