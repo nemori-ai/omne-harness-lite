@@ -415,6 +415,11 @@
               "pending": false
             },
             {
+              "name": "FillValue",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "Matches",
               "kind": "type",
               "pending": false
@@ -1455,6 +1460,11 @@
             },
             {
               "name": "ScriptedBrowserFacility",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ScriptedSecrets",
               "kind": "type",
               "pending": false
             },

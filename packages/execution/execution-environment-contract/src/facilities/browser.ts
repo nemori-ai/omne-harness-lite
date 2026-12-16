@@ -14,9 +14,13 @@ export type BrowserTarget =
   | { readonly by: 'ref'; readonly ref: ElementRef }
   | { readonly by: 'name'; readonly role: string; readonly name: string }
 
+export type FillValue =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'secret'; readonly reference: string }
+
 export type BrowserStep =
   | { readonly do: 'click'; readonly on: BrowserTarget }
-  | { readonly do: 'fill'; readonly on: BrowserTarget; readonly text: string }
+  | { readonly do: 'fill'; readonly on: BrowserTarget; readonly value: FillValue }
   | { readonly do: 'select'; readonly on: BrowserTarget; readonly option: string }
   | { readonly do: 'press'; readonly key: string }
   | { readonly do: 'wait'; readonly text: string }
@@ -30,6 +34,8 @@ export type StepRefusal =
   | 'unsuitable'
   | 'not-appeared'
   | 'moved'
+  | 'wrong-destination'
+  | 'no-secret'
 
 export type OutlineItem = {
   readonly ref: ElementRef

@@ -1,8 +1,8 @@
 export type SiteElement =
   | { readonly kind: 'heading'; readonly text: string }
   | { readonly kind: 'text'; readonly text: string; readonly later?: true }
-  | { readonly kind: 'textbox'; readonly name: string }
-  | { readonly kind: 'password'; readonly name: string }
+  | { readonly kind: 'textbox'; readonly name: string; readonly frame?: string }
+  | { readonly kind: 'password'; readonly name: string; readonly frame?: string }
   | { readonly kind: 'select'; readonly name: string; readonly options: readonly string[] }
   | {
       readonly kind: 'button'
@@ -71,6 +71,15 @@ export const BROWSER_TEST_SITE: Readonly<Record<string, SitePage>> = {
     title: 'Popup',
     elements: [{ kind: 'button', name: 'Open help', action: { popup: '/help' } }],
   },
+  '/sso': {
+    title: 'Sign in',
+    elements: [
+      { kind: 'heading', text: 'Sign in' },
+      { kind: 'textbox', name: 'Email' },
+      { kind: 'password', name: 'Password', frame: 'http://login.other.test' },
+      { kind: 'button', name: 'Continue' },
+    ],
+  },
 }
 
 const escaped = (text: string) =>
@@ -85,9 +94,10 @@ function html(element: SiteElement): string {
         ? `<p id="later" hidden>${escaped(element.text)}</p><script>setTimeout(() => { document.getElementById('later').hidden = false }, 300)</script>`
         : `<p>${escaped(element.text)}</p>`
     case 'textbox':
-      return `<label>${escaped(element.name)} <input type="text"></label>`
     case 'password':
-      return `<label>${escaped(element.name)} <input type="password"></label>`
+      return element.frame === undefined
+        ? `<label>${escaped(element.name)} <input type="${element.kind === 'password' ? 'password' : 'text'}"></label>`
+        : `<iframe title="${escaped(element.name)}" src="${escaped(element.frame)}/"></iframe>`
     case 'select':
       return `<label>${escaped(element.name)} <select>${element.options.map(option => `<option>${escaped(option)}</option>`).join('')}</select></label>`
     case 'button': {

@@ -2,7 +2,11 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { TabHold } from '@omne-harness/execution-environment-contract'
 import { createBrowserInstance, DEFAULT_BROWSER_POLICY } from '@omne-harness/browser'
-import { createFakeBrowserBackend, FAKE_SITE_ORIGIN } from '@omne-harness/browser/testing'
+import {
+  createFakeBrowserBackend,
+  FAKE_SITE_ORIGIN,
+  NO_SECRETS,
+} from '@omne-harness/browser/testing'
 
 // The judge is docs/architecture/verification/browser-handoff: the card and the call that waits on it are a
 // double here, as human intervention keeps them; the two rules the Browser tool keeps (take a tab held for a
@@ -63,6 +67,7 @@ async function world(agent: Agent) {
     policy: DEFAULT_BROWSER_POLICY,
     clock: () => '2026-12-16T00:00:00.000Z',
     incarnation: 'handoff',
+    secrets: NO_SECRETS,
   })
   let scopes = 0
   let scope = 'scope-0'
@@ -259,6 +264,7 @@ describe('giving a tab to the person and taking it back', () => {
       policy: DEFAULT_BROWSER_POLICY,
       clock: () => '2026-12-16T00:00:00.000Z',
       incarnation: 'handoff',
+      secrets: NO_SECRETS,
     })
     const page = await instance.open('a', {
       tab: null,

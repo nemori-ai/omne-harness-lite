@@ -245,6 +245,7 @@ export { unmetConditions } from './conditions.ts'
 export {
   readSecretReference,
   secretReference,
+  startsAsSecretReference,
   type SecretReference,
   type SecretReferenceParts,
 } from './secret-reference.ts'

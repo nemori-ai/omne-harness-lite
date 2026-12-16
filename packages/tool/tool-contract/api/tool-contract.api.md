@@ -221,6 +221,7 @@
 - `resolveToolOperationRef` · `reference.d.ts`
 - `secretReference` · `secret-reference.d.ts`
 - `selectCommandText` · `command-call.d.ts`
+- `startsAsSecretReference` · `secret-reference.d.ts`
 - `toolAssetBody` · `asset-body.d.ts`
 - `toolBodyContract` · `contract.d.ts`
 - `toolCategoryDisplay` · `contract.d.ts`
@@ -2809,7 +2810,7 @@ export type { ToolActionResolution, ToolActionTarget, ToolCallAction, ToolForwar
 export type { SearchArguments, SearchPage, InspectArguments, ToolUsageView, ToolFixedReadArguments, ToolsReadArguments, } from './tools-protocol.ts';
 export { declaredReturn } from './return-description.ts';
 export { unmetConditions } from './conditions.ts';
-export { readSecretReference, secretReference, type SecretReference, type SecretReferenceParts, } from './secret-reference.ts';
+export { readSecretReference, secretReference, startsAsSecretReference, type SecretReference, type SecretReferenceParts, } from './secret-reference.ts';
 ```
 
 ## 声明文件 `json-tree.d.ts`
@@ -4983,6 +4984,7 @@ export type SecretReferenceParts = Readonly<{
     body: string;
 }>;
 export declare function secretReference({ keeper, body }: SecretReferenceParts): SecretReference;
+export declare function startsAsSecretReference(text: string): boolean;
 export declare function readSecretReference(text: string): SecretReferenceParts | undefined;
 export {};
 ```

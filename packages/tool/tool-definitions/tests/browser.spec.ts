@@ -324,6 +324,16 @@ describe('the release detail', () => {
     }
   }
 
+  it('writes a secret of a form as such, never its reference', async () => {
+    const reference = 'secret-ref:human-intervention:Zm9ybQ'
+    const detail = await describeOf('act')({
+      tab: '1.1',
+      steps: [{ do: 'fill', on: { role: 'textbox', name: 'Password' }, text: reference }],
+    })
+    expect(JSON.stringify(detail)).not.toContain(reference)
+    expect(JSON.stringify(detail)).toContain('在 textbox \\"Password\\" 里填 表单给的秘密')
+  })
+
   it('writes the site of an address to open', async () => {
     expect(await describeOf('open')({ url: 'https://example.test/a/b?c' })).toEqual({
       rows: [{ label: '网站', value: 'https://example.test' }],
@@ -817,7 +827,7 @@ describe('the arguments a command hands the facility', () => {
           tab: '1.1',
           steps: [
             { do: 'click', on: { by: 'name', role: 'button', name: 'Save' } },
-            { do: 'fill', on: { by: 'ref', ref: '1.1~1~5' }, text: 'Ada' },
+            { do: 'fill', on: { by: 'ref', ref: '1.1~1~5' }, value: { kind: 'text', text: 'Ada' } },
             { do: 'select', on: { by: 'name', role: 'combobox', name: 'Plan' }, option: 'Pro' },
             { do: 'press', key: 'Enter' },
             { do: 'wait', text: 'Saved' },
@@ -825,6 +835,33 @@ describe('the arguments a command hands the facility', () => {
         },
       },
     ])
+  })
+
+  it('hands over a secret reference as a secret, and refuses text that only starts like one', async () => {
+    const reference = 'secret-ref:human-intervention:Zm9ybQ'
+    const { facility, asked } = recording()
+    const { call } = world(facility)
+    await call('act', {
+      tab: '1.1',
+      steps: [{ do: 'fill', on: { ref: '1.1~1~5' }, text: reference }],
+    })
+    expect(asked).toEqual([
+      {
+        act: {
+          tab: '1.1',
+          steps: [
+            { do: 'fill', on: { by: 'ref', ref: '1.1~1~5' }, value: { kind: 'secret', reference } },
+          ],
+        },
+      },
+    ])
+    expect(
+      await call('act', {
+        tab: '1.1',
+        steps: [{ do: 'fill', on: { ref: '1.1~1~5' }, text: 'secret-ref:human-intervention:' }],
+      }),
+    ).toMatch(/^rejected reason=invalidInput step 1: fill text starts like a secret reference/)
+    expect(asked).toHaveLength(1)
   })
 
   it('takes up to twenty steps', async () => {
@@ -859,6 +896,8 @@ describe('the arguments a command hands the facility', () => {
     [[{ do: 'click', on: 'Save' }], 'step 1: click needs on: {ref} or {role,name}'],
     [[{ do: 'click', on: { role: 'button' } }], 'step 1: click needs on: {ref} or {role,name}'],
     [[{ do: 'click', on: { name: 'Save' } }], 'step 1: click needs on: {ref} or {role,name}'],
+    [[{ do: 'fill', text: 'x' }], 'step 1: fill needs on: {ref} or {role,name}'],
+    [[{ do: 'select', option: 'Pro' }], 'step 1: select needs on: {ref} or {role,name}'],
     [[{ do: 'fill', on: { ref: '1.1~1~5' } }], 'step 1: fill needs text'],
     [[{ do: 'fill', on: { ref: '1.1~1~5' }, text: 5 }], 'step 1: fill needs text'],
     [[{ do: 'select', on: { ref: '1.1~1~5' } }], 'step 1: select needs option'],

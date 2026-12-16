@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { instanceFacility } from '@omne-harness/browser'
+import { oneSecret } from '@omne-harness/browser/testing'
 import {
   originRef,
   type BrowserTarget,
@@ -57,11 +58,18 @@ const facilityRequest = () => ({
 describe('the facility contract over the real backend', () => {
   const cases = browserFacilityConformance({
     async subject() {
-      const world = await realWorld()
+      const secret = { reference: 'secret-ref:test:cmVhbA', text: 'hunter2-real' }
+      const world = await realWorld(
+        undefined,
+        undefined,
+        undefined,
+        oneSecret(secret.reference, secret.text, site.origin),
+      )
       return {
         facility: instanceFacility(world.instance, 'scope'),
         request: facilityRequest,
         site: path => `${site.origin}${path}`,
+        secret,
         control: {
           crash() {
             for (const pid of hostProcesses()) if (alive(pid)) process.kill(pid, 'SIGKILL')
@@ -152,7 +160,7 @@ describe('the person keeps their seat while the agent browses', () => {
     const acted = await world.instance.act('a', {
       tab,
       steps: [
-        { do: 'fill', on: byName('textbox', 'Name'), text: 'Ada' },
+        { do: 'fill', on: byName('textbox', 'Name'), value: { kind: 'text', text: 'Ada' } },
         { do: 'click', on: byName('button', 'Go') },
       ],
     })
@@ -228,7 +236,7 @@ describe('a picture of a page', () => {
       const acted = await world.instance.act('a', {
         tab,
         steps: [
-          { do: 'fill', on: byName('textbox', field), text },
+          { do: 'fill', on: byName('textbox', field), value: { kind: 'text', text } },
           { do: 'click', on: byName('heading', 'Profile') },
         ],
       })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readSecretReference, secretReference } from '../src/index.ts'
+import { readSecretReference, secretReference, startsAsSecretReference } from '../src/index.ts'
 
 describe('secret reference', () => {
   it('names the keeper that resolves it and carries the body of that keeper back', () => {
@@ -18,6 +18,12 @@ describe('secret reference', () => {
     ['a body past the bound', `secret-ref:form:${'a'.repeat(16385)}`],
   ])('does not read %s as a secret reference', (_name, text) => {
     expect(readSecretReference(text)).toBeUndefined()
+  })
+  it('tells text begun as a token from text that is not one, whether or not the rest reads', () => {
+    expect(startsAsSecretReference(secretReference({ keeper: 'form', body: 'abc' }))).toBe(true)
+    expect(startsAsSecretReference('secret-ref:form:')).toBe(true)
+    expect(startsAsSecretReference('secret-ref')).toBe(false)
+    expect(startsAsSecretReference('my secret-ref:form:abc')).toBe(false)
   })
   it.each([
     ['an empty body', { keeper: 'form', body: '' }],

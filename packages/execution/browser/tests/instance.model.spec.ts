@@ -4,6 +4,7 @@ import { createBrowserInstance, type BrowserInstance, type Timers } from '@omne-
 import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
+  NO_SECRETS,
   type FakeBrowserBackend,
 } from '@omne-harness/browser/testing'
 
@@ -188,7 +189,13 @@ async function step(world: World, each: Command): Promise<Scope | undefined> {
       if (known === undefined) return undefined
       await instance.act(each.scope, {
         tab: known.tab,
-        steps: [{ do: 'fill', on: { by: 'name', role: 'textbox', name: 'Name' }, text: 'x' }],
+        steps: [
+          {
+            do: 'fill',
+            on: { by: 'name', role: 'textbox', name: 'Name' },
+            value: { kind: 'text', text: 'x' },
+          },
+        ],
       })
       return each.scope
     }
@@ -243,6 +250,7 @@ it('keeps the ten properties of the model on any sequence of operations', async 
             timers,
             clock: () => '2026-12-15T00:00:00.000Z',
             incarnation: 'model',
+            secrets: NO_SECRETS,
             policy: {
               tabsPerTenant: TAB_CAP,
               queuePerTab: 2,

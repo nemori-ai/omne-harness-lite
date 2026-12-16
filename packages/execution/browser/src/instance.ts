@@ -4,6 +4,7 @@ import type {
   BrowserStep,
   BrowserTabId,
   ElementRef,
+  FillValue,
   Matches,
   PageBrief,
   PageEvent,
@@ -24,6 +25,7 @@ import type {
   ProcessLease,
   ScopeKey,
   Timers,
+  TreeNode,
 } from './backend.ts'
 import {
   changesBetween,
@@ -108,6 +110,7 @@ export interface BrowserInstance {
 type Tab = {
   readonly id: BrowserTabId
   hold: TabHold
+  readonly secretly: Set<NodeId>
   notes: PageEvent[]
   readonly scope: ScopeKey
   readonly page: DriverPage
@@ -125,6 +128,22 @@ const AGENT: TabHold = { holder: 'agent' }
 const HELD = rejected('conflict', 'the person has the tab')
 const USED: PageEvent = { kind: 'person-used' }
 const MOVED: StepOutcome = { kind: 'refused', reason: 'moved', candidates: [] }
+const refused = (reason: SecretRefusal): StepOutcome => ({
+  kind: 'refused',
+  reason,
+  candidates: [],
+})
+
+type SecretRefusal = 'wrong-destination' | 'no-secret'
+export type SecretAnswer =
+  | { readonly kind: 'secret'; readonly text: string }
+  | { readonly kind: 'refused'; readonly reason: SecretRefusal }
+export type SecretResolver = (input: {
+  readonly scope: ScopeKey
+  readonly reference: string
+  readonly destination: string
+}) => Promise<SecretAnswer>
+const NO_SECRET: SecretAnswer = { kind: 'refused', reason: 'no-secret' }
 
 function originOf(url: string): string | undefined {
   try {
@@ -171,12 +190,14 @@ class TabbedInstance implements BrowserInstance {
   private readonly clock: () => string
   private readonly process: BrowserProcess
   private readonly incarnation: string
+  private readonly secrets: SecretResolver
   private opened = 0
 
   constructor(options: Parameters<typeof createBrowserInstance>[0]) {
     this.policy = options.policy
     this.clock = options.clock
     this.incarnation = options.incarnation
+    this.secrets = options.secrets
     this.process = new BrowserProcess({
       backend: options.backend,
       lease: options.lease,
@@ -277,7 +298,14 @@ class TabbedInstance implements BrowserInstance {
     if (document !== tab.document) {
       tab.document = document
       tab.serial += 1
+      tab.secretly.clear()
     }
+  }
+
+  private async treeOf(tab: Tab): Promise<readonly TreeNode[]> {
+    return (await tab.page.tree()).map(node =>
+      tab.secretly.has(node.node) ? { ...node, secret: true } : node,
+    )
   }
 
   private refFor(tab: Tab): RefFor {
@@ -295,7 +323,7 @@ class TabbedInstance implements BrowserInstance {
 
   private async brief(tab: Tab): Promise<PageBrief> {
     await this.refresh(tab)
-    const outline = outlineOf(await tab.page.tree(), this.refFor(tab), this.policy.outlineBytes)
+    const outline = outlineOf(await this.treeOf(tab), this.refFor(tab), this.policy.outlineBytes)
     const { url, title } = await tab.page.facts()
     return {
       tab: tab.id,
@@ -324,7 +352,9 @@ class TabbedInstance implements BrowserInstance {
     }
     const { role, name } = step.on
     await this.refresh(tab)
-    const matches = (await tab.page.tree()).filter(each => each.role === role && each.name === name)
+    const matches = (await this.treeOf(tab)).filter(
+      each => each.role === role && each.name === name,
+    )
     const [only] = matches
     if (matches.length === 1 && only !== undefined) return only.node
     const candidates = matches.map(each => itemOf(each, this.refFor(tab)))
@@ -341,14 +371,29 @@ class TabbedInstance implements BrowserInstance {
     else {
       const node = await this.target(tab, step)
       if (typeof node !== 'number') return node
+      if (step.do === 'fill') return this.fill(tab, node, step.value)
       action =
-        step.do === 'click'
-          ? { do: 'click', node }
-          : step.do === 'fill'
-            ? { do: 'fill', node, text: step.text }
-            : { do: 'select', node, option: step.option }
+        step.do === 'click' ? { do: 'click', node } : { do: 'select', node, option: step.option }
     }
     return stepOutcomeOf(await tab.page.perform(action), this.refFor(tab))
+  }
+
+  private async fill(tab: Tab, node: NodeId, value: FillValue): Promise<StepOutcome> {
+    const perform = async (text: string, secret: boolean) =>
+      stepOutcomeOf(await tab.page.perform({ do: 'fill', node, text, secret }), this.refFor(tab))
+    if (value.kind === 'text') return perform(value.text, false)
+    const destination = await tab.page.frameOriginOf(node)
+    if (destination === undefined) return refused('wrong-destination')
+    const answer = await this.secrets({
+      scope: tab.scope,
+      reference: value.reference,
+      destination,
+    }).catch(() => NO_SECRET)
+    if (answer.kind === 'refused') return refused(answer.reason)
+    if ((await tab.page.frameOriginOf(node)) !== destination) return refused('wrong-destination')
+    const outcome = await perform(answer.text, true)
+    if (outcome.kind !== 'refused') tab.secretly.add(node)
+    return outcome
   }
 
   private async openNew(scope: ScopeKey, url: string): Promise<InstanceAnswer<PageBrief>> {
@@ -378,6 +423,7 @@ class TabbedInstance implements BrowserInstance {
     this.open_.set(id, {
       id,
       hold: AGENT,
+      secretly: new Set(),
       notes: [],
       scope,
       page,
@@ -404,7 +450,7 @@ class TabbedInstance implements BrowserInstance {
     return this.onTab(scope, tab, 'closed', async each => {
       await this.refresh(each)
       const found = matchesFor(
-        await each.page.tree(),
+        await this.treeOf(each),
         query,
         role,
         this.refFor(each),
@@ -425,7 +471,7 @@ class TabbedInstance implements BrowserInstance {
       if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
       await this.refresh(each)
       const whole =
-        what === 'text' ? await each.page.text(node) : structureOf(await each.page.tree(), node)
+        what === 'text' ? await each.page.text(node) : structureOf(await this.treeOf(each), node)
       const end = start + this.policy.readChars
       return done({
         tab: each.id,
@@ -440,7 +486,7 @@ class TabbedInstance implements BrowserInstance {
     if (steps.length === 0) return rejected('invalidInput')
     return this.onTab(scope, tab, 'unknown', async each => {
       await this.refresh(each)
-      const before = await each.page.tree()
+      const before = await this.treeOf(each)
       const outcomes: StepOutcome[] = []
       const site = async () => originOf((await each.page.facts()).url)
       const held = expect ?? (await site())
@@ -456,7 +502,7 @@ class TabbedInstance implements BrowserInstance {
       await this.refresh(each)
       const changes = changesBetween(
         before,
-        await each.page.tree(),
+        await this.treeOf(each),
         this.refFor(each),
         this.policy.changeBytes,
       )
@@ -614,7 +660,7 @@ class TabbedInstance implements BrowserInstance {
     refs: readonly ElementRef[],
   ): Promise<readonly (ElementName | null)[]> {
     if (refs.length === 0) return []
-    const tree = (await tab.page.document()) === tab.document ? await tab.page.tree() : []
+    const tree = (await tab.page.document()) === tab.document ? await this.treeOf(tab) : []
     return refs.map(ref => {
       const name = refNameOf(ref)
       const found =
@@ -634,6 +680,7 @@ export function createBrowserInstance(options: {
   /** When a picture was taken, as the deployment's clock reads it. */
   readonly clock: () => string
   readonly incarnation: string
+  readonly secrets: SecretResolver
 }): BrowserInstance {
   return new TabbedInstance(options)
 }

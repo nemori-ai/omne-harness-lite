@@ -102,6 +102,7 @@ export type {
   BrowserTabId,
   BrowserTarget,
   ElementRef,
+  FillValue,
   Matches,
   OutlineItem,
   PageBrief,

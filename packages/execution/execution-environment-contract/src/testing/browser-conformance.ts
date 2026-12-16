@@ -16,6 +16,8 @@ export type BrowserConformanceSubject = Readonly<{
   request(): FacilityRequest<unknown>
   /** The address a backend shows a path of the test site at. */
   site(path: string): string
+  /** A reference the subject types as this text into the test site's own origin, and into no other. */
+  secret: Readonly<{ reference: string; text: string }>
   /** Absent where a test cannot end the browser process. */
   control?: { crash(): void | Promise<void> }
   dispose?(): Promise<void>
@@ -111,7 +113,7 @@ async function checkRead(s: S): Promise<void> {
 async function checkActSteps(s: S): Promise<void> {
   const { tab } = await opened(s, '/form')
   const report = await act(s, tab, [
-    { do: 'fill', on: named('textbox', 'Name'), text: 'Ada' },
+    { do: 'fill', on: named('textbox', 'Name'), value: { kind: 'text', text: 'Ada' } },
     { do: 'select', on: named('combobox', 'Plan'), option: 'Pro' },
     { do: 'click', on: named('button', 'Save') },
   ])
@@ -127,7 +129,7 @@ async function checkActStops(s: S): Promise<void> {
   const { tab } = await opened(s, '/form')
   const report = await act(s, tab, [
     { do: 'click', on: named('button', 'Missing') },
-    { do: 'fill', on: named('textbox', 'Name'), text: 'never-typed' },
+    { do: 'fill', on: named('textbox', 'Name'), value: { kind: 'text', text: 'never-typed' } },
   ])
   assert.equal(report.outcomes.length, 1)
   refused(report.outcomes[0], 'not-found')
@@ -140,7 +142,7 @@ async function checkActLandsOnItsSite(s: S): Promise<void> {
       ...s.request(),
       tab,
       steps: [
-        { do: 'fill', on: named('textbox', 'Name'), text: 'never-typed' },
+        { do: 'fill', on: named('textbox', 'Name'), value: { kind: 'text', text: 'never-typed' } },
         { do: 'click', on: named('button', 'Save') },
       ],
       expect: 'http://elsewhere.invalid',
@@ -190,7 +192,9 @@ async function checkObscured(s: S): Promise<void> {
 }
 async function checkUnsuitable(s: S): Promise<void> {
   const { tab } = await opened(s, '/form')
-  const report = await act(s, tab, [{ do: 'fill', on: named('button', 'Save'), text: 'x' }])
+  const report = await act(s, tab, [
+    { do: 'fill', on: named('button', 'Save'), value: { kind: 'text', text: 'x' } },
+  ])
   refused(report.outcomes[0], 'unsuitable')
 }
 async function checkWait(s: S): Promise<void> {
@@ -203,7 +207,11 @@ async function checkStale(s: S): Promise<void> {
   const name = item(page.outline, 'textbox', 'Name').ref
   done(await s.facility.open({ ...s.request(), tab: page.tab, destination: { go: 'reload' } }))
   refused(
-    (await act(s, page.tab, [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }])).outcomes[0],
+    (
+      await act(s, page.tab, [
+        { do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } },
+      ])
+    ).outcomes[0],
     'stale',
   )
   assert.equal(
@@ -226,7 +234,9 @@ async function checkStale(s: S): Promise<void> {
 async function checkPassword(s: S): Promise<void> {
   const secret = 'hunter2-conformance'
   const { tab } = await opened(s, '/form')
-  const report = await act(s, tab, [{ do: 'fill', on: named('textbox', 'Secret'), text: secret }])
+  const report = await act(s, tab, [
+    { do: 'fill', on: named('textbox', 'Secret'), value: { kind: 'text', text: secret } },
+  ])
   assert.equal(report.outcomes[0]?.kind, 'done')
   const structure = await read(s, tab, 'structure')
   const seen = [
@@ -240,6 +250,30 @@ async function checkPassword(s: S): Promise<void> {
   for (const each of seen) assert.ok(!each.includes(secret))
   assert.ok(structure.includes(PASSWORD_MASK))
 }
+async function checkSecretFill(s: S): Promise<void> {
+  const { tab } = await opened(s, '/form')
+  const fill = (reference: string) =>
+    act(s, tab, [
+      { do: 'fill', on: named('textbox', 'Name'), value: { kind: 'secret', reference } },
+    ])
+  const report = await fill(s.secret.reference)
+  assert.equal(report.outcomes[0]?.kind, 'done')
+  const structure = await read(s, tab, 'structure')
+  const seen = [
+    JSON.stringify(report),
+    await read(s, tab, 'text'),
+    structure,
+    JSON.stringify(done(await s.facility.find({ ...s.request(), tab, query: 'Name', role: null }))),
+  ]
+  for (const each of seen) assert.ok(!each.includes(s.secret.text))
+  assert.ok(structure.includes(PASSWORD_MASK))
+  assert.deepEqual((await fill(`${s.secret.reference}x`)).outcomes[0], {
+    kind: 'refused',
+    reason: 'no-secret',
+    candidates: [],
+  })
+}
+
 async function checkEvents(s: S): Promise<void> {
   const { tab } = await opened(s, '/popup')
   const report = await act(s, tab, [{ do: 'click', on: named('button', 'Open help') }])
@@ -396,6 +430,7 @@ export function browserFacilityConformance(
     ['browser.act-wait', checkWait],
     ['browser.stale-ref', checkStale],
     ['browser.password-masked', checkPassword],
+    ['browser.secret-typed-only-into-its-site', checkSecretFill],
     ['browser.page-events', checkEvents],
     ['browser.shot', checkShot],
     ['browser.tabs', checkTabs],

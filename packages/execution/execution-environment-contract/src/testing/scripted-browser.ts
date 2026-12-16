@@ -5,6 +5,7 @@ import {
   type BrowserStep,
   type BrowserTarget,
   type FacilityReason,
+  type FillValue,
   type FacilityResult,
   type OutlineItem,
   type PageEvent,
@@ -28,10 +29,16 @@ type Tab = {
   at: number
   doc: number
   values: Map<number, string>
+  secrets: Set<number>
   revealed: boolean
   covered: boolean
 }
 type Located = Readonly<{ index: number; element: SiteElement | 'accept' }>
+
+/** The secrets the scripted facility can type: a reference, its value, and the one origin it may be typed into. */
+export type ScriptedSecrets = Readonly<
+  Record<string, Readonly<{ text: string; destination: string }>>
+>
 
 export type ScriptedBrowserFacility = Readonly<{
   facility: BrowserFacility<unknown>
@@ -104,7 +111,7 @@ function structureOf(tab: Tab, only: number | null): string {
     const shown =
       value === undefined || value === ''
         ? ''
-        : ` value="${element.kind === 'password' ? PASSWORD_MASK : value}"`
+        : ` value="${element.kind === 'password' || tab.secrets.has(index) ? PASSWORD_MASK : value}"`
     const disabled = element.kind === 'button' && element.disabled ? ' disabled' : ''
     return `${role} "${nameOf(element)}"${shown}${disabled}`
   }
@@ -132,6 +139,7 @@ const done = <T>(requestId: string, value: T): FacilityResult<T> => ({
 function fresh(tab: Tab): void {
   tab.doc += 1
   tab.values = new Map()
+  tab.secrets = new Set()
   tab.revealed = false
   tab.covered = pageOf(tab).cover !== undefined
 }
@@ -193,7 +201,25 @@ function waitFor(tab: Tab, text: string): StepOutcome {
   return textOf(tab).includes(text) ? { kind: 'done' } : refusal('not-appeared')
 }
 
-function step(tab: Tab, each: BrowserStep, events: PageEvent[]): StepOutcome {
+function typed(
+  tab: Tab,
+  element: SiteElement,
+  value: FillValue,
+  secrets: ScriptedSecrets,
+): string | 'wrong-destination' | 'no-secret' {
+  if (value.kind === 'text') return value.text
+  const secret = secrets[value.reference]
+  if (secret === undefined) return 'no-secret'
+  const frame = 'frame' in element && element.frame !== undefined ? element.frame : siteOf(tab)
+  return secret.destination === frame ? secret.text : 'wrong-destination'
+}
+
+function step(
+  tab: Tab,
+  each: BrowserStep,
+  events: PageEvent[],
+  secrets: ScriptedSecrets,
+): StepOutcome {
   if (each.do === 'press') return { kind: 'done' }
   if (each.do === 'wait') return waitFor(tab, each.text)
   const found = target(tab, each.on)
@@ -212,7 +238,10 @@ function step(tab: Tab, each: BrowserStep, events: PageEvent[]): StepOutcome {
     )
   if (each.do === 'fill') {
     if (element.kind !== 'textbox' && element.kind !== 'password') return refusal('unsuitable')
-    tab.values.set(index, each.text)
+    const text = typed(tab, element, each.value, secrets)
+    if (text === 'wrong-destination' || text === 'no-secret') return refusal(text)
+    tab.values.set(index, text)
+    if (each.value.kind === 'secret') tab.secrets.add(index)
     return { kind: 'done' }
   }
   if (each.do === 'select') {
@@ -233,13 +262,18 @@ function step(tab: Tab, each: BrowserStep, events: PageEvent[]): StepOutcome {
 const MOVED: StepOutcome = { kind: 'refused', reason: 'moved', candidates: [] }
 const siteOf = (tab: Tab) => new URL(urlOf(tab)).origin
 
-function actOn(tab: Tab, steps: readonly BrowserStep[], expect: string | undefined): ActReport {
+function actOn(
+  tab: Tab,
+  steps: readonly BrowserStep[],
+  expect: string | undefined,
+  secrets: ScriptedSecrets,
+): ActReport {
   const before = outlineOf(tab)
   const events: PageEvent[] = []
   const outcomes: StepOutcome[] = []
   const held = expect ?? siteOf(tab)
   for (const each of steps) {
-    const outcome = siteOf(tab) === held ? step(tab, each, events) : MOVED
+    const outcome = siteOf(tab) === held ? step(tab, each, events, secrets) : MOVED
     outcomes.push(outcome)
     if (outcome.kind !== 'done') break
   }
@@ -265,7 +299,9 @@ function contentOf(tab: Tab, what: 'text' | 'structure', scoped: Located | null)
 }
 
 /** A browser facility over the test site; it never starts a browser. */
-export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
+export function createScriptedBrowserFacility(
+  secrets: ScriptedSecrets = {},
+): ScriptedBrowserFacility {
   let generation = 1
   let opened = 0
   const tabs = new Map<string, Tab>()
@@ -299,6 +335,7 @@ export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
           at: 0,
           doc: 0,
           values: new Map(),
+          secrets: new Set(),
           revealed: false,
           covered: false,
         }
@@ -349,7 +386,7 @@ export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
       const tab = agentTab(id)
       return typeof tab === 'string'
         ? rejected(requestId, tab)
-        : done(requestId, actOn(tab, steps, expect))
+        : done(requestId, actOn(tab, steps, expect, secrets))
     },
     async shot({ requestId, tab: id, scope }) {
       const tab = agentTab(id)

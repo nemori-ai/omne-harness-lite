@@ -137,7 +137,7 @@ function batchEvidence(registered: Registered, batch: readonly Decided[]): Durab
 }
 
 /** The name under which a token of a form's secret value says who resolves it. */
-const FORM_SECRET_KEEPER = 'human-intervention'
+export const FORM_SECRET_KEEPER = 'human-intervention'
 
 // The tool gets the token here, where the card and the submission that made the decision are both known.
 function secretToken({ card, submission }: Decision['ref'], field: string) {

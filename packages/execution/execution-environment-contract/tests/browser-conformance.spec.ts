@@ -28,6 +28,7 @@ const NAMES = [
   'browser.act-wait',
   'browser.stale-ref',
   'browser.password-masked',
+  'browser.secret-typed-only-into-its-site',
   'browser.page-events',
   'browser.shot',
   'browser.tabs',
@@ -37,12 +38,15 @@ const NAMES = [
   'browser.closed-after-the-process-ends',
 ] as const
 type Name = (typeof NAMES)[number]
+const SECRET = { reference: 'secret-ref:test:c2NyaXB0ZWQ', text: 'hunter2-scripted' }
 
 let request = 0
 function subject(
   change: (facility: BrowserFacility<unknown>) => BrowserFacility<unknown> = facility => facility,
 ): BrowserConformanceSubject {
-  const scripted = createScriptedBrowserFacility()
+  const scripted = createScriptedBrowserFacility({
+    [SECRET.reference]: { text: SECRET.text, destination: SCRIPTED_SITE_ORIGIN },
+  })
   return {
     facility: change(scripted.facility),
     request: () => ({
@@ -52,6 +56,7 @@ function subject(
       binding: { kind: 'host_machine' },
     }),
     site: path => `${SCRIPTED_SITE_ORIGIN}${path}`,
+    secret: SECRET,
     control: { crash: scripted.crash },
   }
 }

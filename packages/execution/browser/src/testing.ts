@@ -5,6 +5,7 @@ import {
   type SiteElement,
   type SitePage,
 } from '@omne-harness/execution-environment-contract/testing'
+import type { SecretResolver } from './instance.ts'
 import type {
   BrowserBackend,
   BrowserDriver,
@@ -19,6 +20,17 @@ import type {
 } from './backend.ts'
 
 export const FAKE_SITE_ORIGIN = 'http://fake.test'
+
+export const NO_SECRETS: SecretResolver = async () => ({ kind: 'refused', reason: 'no-secret' })
+
+export function oneSecret(reference: string, text: string, origin: string): SecretResolver {
+  return async input =>
+    input.reference !== reference
+      ? { kind: 'refused', reason: 'no-secret' }
+      : input.destination === origin
+        ? { kind: 'secret', text }
+        : { kind: 'refused', reason: 'wrong-destination' }
+}
 const NOT_FOUND: SitePage = {
   title: 'Not found',
   elements: [{ kind: 'heading', text: 'Not found' }],
@@ -55,6 +67,8 @@ export type FakeBrowserBackend = Readonly<{
   failShows(on: boolean): void
   /** Page actions wait until the returned function is called. */
   holdPerforms(): () => void
+  typed(): readonly Readonly<{ scope: ScopeKey; text: string; secret: boolean }>[]
+  reframe(name: string, origin: string): void
 }>
 
 function roleOf(element: SiteElement): string {
@@ -93,6 +107,8 @@ class FakeMachine {
   move: { left: number; origin: string } | undefined
   showFails = false
   performs: Promise<void> | undefined
+  typed: { scope: ScopeKey; text: string; secret: boolean }[] = []
+  readonly frames = new Map<string, string>()
 }
 
 class FakePage implements DriverPage {
@@ -203,6 +219,15 @@ class FakePage implements DriverPage {
     this.check()
     return this.found(node) !== undefined
   }
+  async frameOriginOf(node: NodeId) {
+    this.check()
+    const found = this.found(node)
+    if (found === undefined) return undefined
+    const own = this.away ?? FAKE_SITE_ORIGIN
+    if (found.element === 'accept' || !('name' in found.element)) return own
+    const framed = 'frame' in found.element ? found.element.frame : undefined
+    return this.machine.frames.get(found.element.name) ?? framed ?? own
+  }
   async perform(action: DriverAction): Promise<DriverOutcome> {
     if (this.machine.performs !== undefined) await this.machine.performs
     this.check()
@@ -240,6 +265,7 @@ class FakePage implements DriverPage {
     if (action.do === 'fill') {
       if (element.kind !== 'textbox' && element.kind !== 'password') return { kind: 'unsuitable' }
       this.values.set(index, action.text)
+      this.machine.typed.push({ scope: this.identity, text: action.text, secret: action.secret })
       return { kind: 'done' }
     }
     if (action.do === 'select') {
@@ -442,6 +468,14 @@ export function createFakeBrowserBackend(): FakeBrowserBackend {
       } finally {
         machine.inIdle = false
       }
+    },
+    typed() {
+      const drained = machine.typed
+      machine.typed = []
+      return drained
+    },
+    reframe(name, origin) {
+      machine.frames.set(name, origin)
     },
   }
 }

@@ -182,6 +182,7 @@ const KIND_OF = `function () {
   return 'other'
 }`
 
+const HIDE_TYPED = `function () { this.style.setProperty('-webkit-text-security', 'disc') }`
 const SELECT_ALL = `function () {
   if (typeof this.select === 'function') this.select()
   else { const range = document.createRange(); range.selectNodeContents(this); const chosen = getSelection(); chosen.removeAllRanges(); chosen.addRange(range) }
@@ -255,6 +256,14 @@ export class PuppeteerPage implements DriverPage {
     )
   }
 
+  async frameOriginOf(node: NodeId): Promise<string | undefined> {
+    return onElement<string>(
+      this.#raw,
+      node,
+      'function () { return this.ownerDocument.location.origin }',
+    )
+  }
+
   perform(action: DriverAction): Promise<DriverOutcome> {
     return this.#around(() => this.#perform(action))
   }
@@ -286,6 +295,7 @@ export class PuppeteerPage implements DriverPage {
         await this.#raw.send('DOM.focus', { backendNodeId: action.node })
         await onElement(this.#raw, action.node, SELECT_ALL)
         await this.#raw.send('Input.insertText', { text: action.text })
+        if (action.secret) await onElement(this.#raw, action.node, HIDE_TYPED)
         return { kind: 'done' }
       case 'select': {
         const chosen = await onElement<boolean>(

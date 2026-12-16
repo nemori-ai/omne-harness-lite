@@ -11,7 +11,9 @@ import {
   type BrowserDriver,
   type BrowserInstance,
   type ProcessLease,
+  type SecretResolver,
 } from '@omne-harness/browser'
+import { NO_SECRETS } from '@omne-harness/browser/testing'
 import { browserTestPage } from '@omne-harness/execution-environment-contract/testing'
 import type { SeatProbe } from '../../src/macos-seat.ts'
 import { browserBackendFor } from '../../src/platforms.ts'
@@ -205,6 +207,7 @@ export async function realWorld(
   run = 'run-test',
   stateDirectory?: string,
   probe?: SeatProbe,
+  secrets: SecretResolver = NO_SECRETS,
 ): Promise<RealWorld> {
   const state = stateDirectory ?? realpathSync(mkdtempSync(join(tmpdir(), 'omne-browser-real-')))
   const log: string[] = []
@@ -231,6 +234,7 @@ export async function realWorld(
     policy: { ...DEFAULT_BROWSER_POLICY, waitMs: 3_000 },
     clock: () => new Date(0).toISOString(),
     incarnation: 'real',
+    secrets,
   })
   return {
     backend,

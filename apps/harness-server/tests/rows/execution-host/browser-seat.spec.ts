@@ -9,11 +9,16 @@ import {
   type HostBrowser,
 } from '@omne-harness/execution-environment-host-local'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { encodeFormSecretRef, FormSecretRefSchema } from '@omne-harness/human-intervention'
+import type { SessionId } from '@omne-harness/session-contract'
 import type { AskAnswer } from '@omne-harness/sqlite-provider'
+import { secretReference } from '@omne-harness/tool-contract'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createLocality, LocalityService, type BodyPeers } from '../../../src/locality/index.ts'
 import { PROCESSES_TOPIC } from '../../../src/rows/execution-host/browser-processes.ts'
 import { hostBrowserSeat, offerBrowser } from '../../../src/rows/execution-host/browser.ts'
+import { FORM_SECRET_KEEPER } from '../../../src/rows/tool-hitl/bridge.ts'
+import { toolHitlHolder } from '../../../src/rows/tool-hitl/holder.ts'
 
 function tenantOf(account: string): TenantId {
   const parsed = tenantCodec.parse(
@@ -286,7 +291,7 @@ describe('the four ways an ask of the holder can go', () => {
       await world.facility('worker-2', A, 'scope-1').act({
         ...request(),
         tab: page.tab,
-        steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+        steps: [{ do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } }],
       }),
     ).toMatchObject({ kind: 'unknown' })
     expect(world.at('worker-1').fake.performed()).toEqual([])
@@ -302,7 +307,7 @@ describe('when the holder goes', () => {
     const acting = world.facility('worker-2', A, 'scope-1').act({
       ...request(),
       tab: page.tab,
-      steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+      steps: [{ do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } }],
     })
     await held.reached
     await world.kill('worker-1')
@@ -531,5 +536,74 @@ describe('the seat other rows of the tree read', () => {
     expect(hostBrowserSeat(worker.root)).toBe(worker.host.seat)
     await world.kill('worker-1')
     expect(hostBrowserSeat(worker.root)).toBeUndefined()
+  })
+})
+
+describe('a fill with the secret of a form', () => {
+  it('is resolved at the holder, for the session of its scope and the origin of the input, and only typed', async () => {
+    const world = await cluster()
+    const asked: unknown[] = []
+    const hitl = toolHitlHolder(world.at('worker-1').root)
+    hitl.registrar = () => 'registrar' as never
+    hitl.scopeOwners = () => ({
+      lookup: async () => ({
+        kind: 'bound',
+        tenant: A,
+        session: 'ses_1' as SessionId,
+        generation: 'g',
+      }),
+    })
+    hitl.host = {
+      tenant: async () => ({
+        kind: 'ready',
+        tenant: {
+          forms: {
+            takeFormSecret: async (_principal: unknown, asking: unknown) => {
+              asked.push(asking)
+              return { kind: 'secret', text: 'hunter2' }
+            },
+          },
+        },
+      }),
+    } as never
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    const ref = FormSecretRefSchema.parse({
+      card: { request: { tenantRef: 'tenant-a', requestId: 'request-a' }, cardId: 'card-a' },
+      field: 'password',
+      submission: 'answer-a',
+    })
+    const fill = (reference: string) =>
+      world.facility('worker-2', A, 'scope-1').act({
+        ...request(),
+        tab: page.tab,
+        steps: [
+          {
+            do: 'fill',
+            on: { by: 'name', role: 'textbox', name: 'Secret' },
+            value: { kind: 'secret', reference },
+          },
+        ],
+      })
+    const typed = await fill(
+      secretReference({ keeper: FORM_SECRET_KEEPER, body: encodeFormSecretRef(ref) }),
+    )
+    expect(typed).toMatchObject({ kind: 'done', value: { outcomes: [{ kind: 'done' }] } })
+    expect(JSON.stringify(typed)).not.toContain('hunter2')
+    expect(asked).toEqual([
+      {
+        ref,
+        sessionRef: 'ses_1',
+        destination: { kind: 'browser-origin', origin: FAKE_SITE_ORIGIN },
+      },
+    ])
+    expect(world.at('worker-1').fake.typed()).toEqual([
+      { scope: expect.any(String), text: 'hunter2', secret: true },
+    ])
+    expect(await fill(secretReference({ keeper: 'browser', body: 'abc' }))).toMatchObject({
+      kind: 'done',
+      value: { outcomes: [{ kind: 'refused', reason: 'no-secret' }] },
+    })
+    expect(world.at('worker-1').fake.typed()).toEqual([])
+    expect(world.at('worker-2').fake.typed()).toEqual([])
   })
 })

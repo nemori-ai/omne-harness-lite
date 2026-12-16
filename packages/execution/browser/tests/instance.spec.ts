@@ -7,7 +7,11 @@ import {
   type ProcessLease,
   type Timers,
 } from '@omne-harness/browser'
-import { createFakeBrowserBackend, FAKE_SITE_ORIGIN } from '@omne-harness/browser/testing'
+import {
+  createFakeBrowserBackend,
+  FAKE_SITE_ORIGIN,
+  NO_SECRETS,
+} from '@omne-harness/browser/testing'
 
 type Parts = {
   readonly timers?: Timers
@@ -23,6 +27,7 @@ function world(policy: Partial<BrowserPolicy> = {}, incarnation = 'first', parts
     policy: { ...DEFAULT_BROWSER_POLICY, ...policy },
     clock: () => '2026-12-15T00:00:00.000Z',
     incarnation,
+    secrets: NO_SECRETS,
     ...(parts.timers === undefined ? {} : { timers: parts.timers }),
   })
   const open = async (scope: string, path = '/form') => {
@@ -48,7 +53,7 @@ it('answers notFound for a tab of another scope, and touches nothing on it', asy
   expect(
     await instance.act('b', {
       tab: page.tab,
-      steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+      steps: [{ do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } }],
     }),
   ).toMatchObject({ kind: 'rejected', reason: 'notFound' })
   expect(fake.performed()).toEqual([])
@@ -62,7 +67,7 @@ it('refuses a stale reference and does not find the element again by its name', 
   fake.performed()
   const answer = await instance.act('a', {
     tab: page.tab,
-    steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+    steps: [{ do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } }],
   })
   expect(answer).toMatchObject({
     kind: 'done',
@@ -72,7 +77,7 @@ it('refuses a stale reference and does not find the element again by its name', 
   await instance.open('a', { tab: page.tab, destination: { go: 'reload' } })
   const again = await instance.act('a', {
     tab: page.tab,
-    steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+    steps: [{ do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } }],
   })
   expect(again).toMatchObject({
     kind: 'done',
@@ -87,7 +92,13 @@ it('runs one operation at a time on a tab and answers busy when its queue is ful
   const first = instance
     .act('a', {
       tab: page.tab,
-      steps: [{ do: 'fill', on: { by: 'name', role: 'textbox', name: 'Name' }, text: 'one' }],
+      steps: [
+        {
+          do: 'fill',
+          on: { by: 'name', role: 'textbox', name: 'Name' },
+          value: { kind: 'text', text: 'one' },
+        },
+      ],
     })
     .then(answer => {
       order.push('first')
@@ -146,7 +157,7 @@ it('answers closed for a tab an earlier instance of the tenant opened, and start
   expect(
     await later.instance.act('a', {
       tab: page.tab,
-      steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+      steps: [{ do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } }],
     }),
   ).toMatchObject({ kind: 'rejected', reason: 'closed' })
   expect(later.fake.observe()).toMatchObject({ live: 0, starting: 0, leaseHeld: 0 })
@@ -270,7 +281,9 @@ it('names what each reference is on the page now, and nothing for one the page n
   expect(fake.performed()).toEqual([])
   const again = await instance.act('a', {
     tab: page.tab,
-    steps: [{ do: 'fill', on: { by: 'ref', ref: ref('Name') }, text: 'x' }],
+    steps: [
+      { do: 'fill', on: { by: 'ref', ref: ref('Name') }, value: { kind: 'text', text: 'x' } },
+    ],
   })
   expect(again).toMatchObject({ value: { outcomes: [{ kind: 'refused', reason: 'stale' }] } })
   expect(await instance.where(page.tab, asked)).toEqual({
@@ -289,7 +302,7 @@ it('names nothing by a reference of the document before, when the new one number
   fake.performed()
   const refused = await instance.act('a', {
     tab: page.tab,
-    steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+    steps: [{ do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } }],
   })
   expect(refused).toMatchObject({ value: { outcomes: [{ kind: 'refused', reason: 'stale' }] } })
   expect(fake.performed()).toEqual([])
@@ -377,7 +390,7 @@ it('refuses as stale a reference it did not give out, and touches nothing', asyn
     expect(
       await instance.act('a', {
         tab: page.tab,
-        steps: [{ do: 'fill', on: { by: 'ref', ref: each }, text: 'x' }],
+        steps: [{ do: 'fill', on: { by: 'ref', ref: each }, value: { kind: 'text', text: 'x' } }],
       }),
     ).toMatchObject({ kind: 'done', value: { outcomes: [{ kind: 'refused', reason: 'stale' }] } })
   expect(fake.performed()).toEqual([])

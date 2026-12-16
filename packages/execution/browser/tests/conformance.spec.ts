@@ -9,7 +9,13 @@ import {
   DEFAULT_BROWSER_POLICY,
   instanceFacility,
 } from '@omne-harness/browser'
-import { createFakeBrowserBackend, FAKE_SITE_ORIGIN } from '@omne-harness/browser/testing'
+import {
+  createFakeBrowserBackend,
+  FAKE_SITE_ORIGIN,
+  oneSecret,
+} from '@omne-harness/browser/testing'
+
+const SECRET = { reference: 'secret-ref:test:aW5zdGFuY2U', text: 'hunter2-instance' }
 
 let request = 0
 const cases = browserFacilityConformance({
@@ -21,6 +27,7 @@ const cases = browserFacilityConformance({
       policy: { ...DEFAULT_BROWSER_POLICY, waitMs: 10 },
       clock: () => '2026-12-15T00:00:00.000Z',
       incarnation: 'conformance',
+      secrets: oneSecret(SECRET.reference, SECRET.text, FAKE_SITE_ORIGIN),
     })
     return {
       facility: instanceFacility(instance, 'scope'),
@@ -31,6 +38,7 @@ const cases = browserFacilityConformance({
         binding: { kind: 'host_machine' },
       }),
       site: path => `${FAKE_SITE_ORIGIN}${path}`,
+      secret: SECRET,
       control: {
         async crash() {
           fake.crash()

@@ -5,6 +5,8 @@ import {
   DEFAULT_BROWSER_POLICY,
   type BrowserBackend,
   type BrowserInstance,
+  type SecretAnswer,
+  type SecretResolver,
 } from '@omne-harness/browser'
 import {
   browserBackendFor,
@@ -21,6 +23,7 @@ import type {
   SeatCall,
 } from '@omne-harness/execution-environment-host-local'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { readSecretReference } from '@omne-harness/tool-contract'
 import { packedBytes, unpackedBytes } from '../../bytes-across.ts'
 import {
   ABSENT,
@@ -38,6 +41,9 @@ import {
   type Seated,
   type Seating,
 } from './browser-processes.ts'
+import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
+import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
+import { toolHitlHolder } from '../tool-hitl/holder.ts'
 
 export const BROWSER_TOPIC = 'execution.browser'
 
@@ -178,6 +184,20 @@ const seats = new WeakMap<Context, BrowserSeat>()
 /** The browser seat of the host row of this tree; undefined while the host offers no browser. */
 export const hostBrowserSeat = (ctx: Context): BrowserSeat | undefined => seats.get(ctx.root)
 
+const NO_SECRET: SecretAnswer = { kind: 'refused', reason: 'no-secret' }
+
+/** A secret reference goes to the keeper it names; a form's one-time secret is human intervention's. */
+function secretsOf(ctx: Context, tenant: string): SecretResolver {
+  const decoded = tenantCodec.parse(tenant)
+  const forms = decoded.ok ? formSecretOf(toolHitlHolder(ctx), decoded.value) : undefined
+  return async ({ scope, reference, destination }) => {
+    const parts = readSecretReference(reference)
+    return parts?.keeper === FORM_SECRET_KEEPER && forms !== undefined
+      ? forms({ scope, body: parts.body, destination })
+      : NO_SECRET
+  }
+}
+
 export type OfferedBrowser = Readonly<{
   parts: BrowserParts
   processes: number
@@ -198,6 +218,7 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
       policy: DEFAULT_BROWSER_POLICY,
       clock: offered.clock,
       incarnation,
+      secrets: secretsOf(ctx, tenant),
     })
   }
   ctx.effect(

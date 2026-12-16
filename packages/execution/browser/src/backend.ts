@@ -18,7 +18,7 @@ export type SeatTrip = 'became-active' | 'window-shown' | 'pasteboard-changed' |
 
 export type DriverAction =
   | { readonly do: 'click'; readonly node: NodeId }
-  | { readonly do: 'fill'; readonly node: NodeId; readonly text: string }
+  | { readonly do: 'fill'; readonly node: NodeId; readonly text: string; readonly secret: boolean }
   | { readonly do: 'select'; readonly node: NodeId; readonly option: string }
   | { readonly do: 'press'; readonly key: string }
 
@@ -46,6 +46,7 @@ export interface DriverPage {
   tree(): Promise<readonly TreeNode[]>
   /** The node resolves and is still in the current document. */
   alive(node: NodeId): Promise<boolean>
+  frameOriginOf(node: NodeId): Promise<string | undefined>
   perform(action: DriverAction): Promise<DriverOutcome>
   appears(text: string, withinMs: number): Promise<boolean>
   text(scope: NodeId | null): Promise<string>

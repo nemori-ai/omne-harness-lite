@@ -20,6 +20,8 @@ export {
   type BrowserInstance,
   type ElementName,
   type InstanceAnswer,
+  type SecretAnswer,
+  type SecretResolver,
   type InstanceRefusal,
   type Knowing,
   type Shown,
