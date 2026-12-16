@@ -1,0 +1,46 @@
+{
+  "none_accuracy": 0.0476,
+  "upper_accuracy": null,
+  "arms": {
+    "r7-budgeted-folded-wz-0llm:lookup": {
+      "units": 36,
+      "raw_accuracy": 0.8638,
+      "guarded_accuracy": 0.8638,
+      "under_guard_rate": 1,
+      "fidelity": null,
+      "mean_lookup_calls": 8.5278,
+      "evidence_hit_rate": 0.8156,
+      "continuation_pass_rate": 0.75,
+      "restatement_rate": 0,
+      "compaction_s_p50": 0.0,
+      "compaction_s_p90": 0.0,
+      "total_s_p50": 17.47,
+      "total_s_p90": 42.56,
+      "mean_compaction_usd": 0.0,
+      "mean_answer_and_lookup_usd": 0.029,
+      "mean_total_usd": 0.029,
+      "sum_total_usd": 1.0434,
+      "mean_epochs": 1.4167
+    },
+    "r7-budgeted-folded-wz-0llm:no-lookup": {
+      "units": 36,
+      "raw_accuracy": 0.7186,
+      "guarded_accuracy": 0.7186,
+      "under_guard_rate": 1,
+      "fidelity": null,
+      "mean_lookup_calls": 0,
+      "evidence_hit_rate": 0.0,
+      "continuation_pass_rate": 1,
+      "restatement_rate": 0,
+      "compaction_s_p50": 0.0,
+      "compaction_s_p90": 0.0,
+      "total_s_p50": 10.2,
+      "total_s_p90": 33.44,
+      "mean_compaction_usd": 0.0,
+      "mean_answer_and_lookup_usd": 0.0182,
+      "mean_total_usd": 0.0182,
+      "sum_total_usd": 0.6543,
+      "mean_epochs": 1.4167
+    }
+  }
+}

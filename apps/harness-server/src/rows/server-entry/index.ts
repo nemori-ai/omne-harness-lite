@@ -9,7 +9,7 @@ import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
 import { createCallerTokens } from '@omne-harness/identity-access'
 import { createServerEntry } from '@omne-harness/server-entry'
-import type { RegistryForPipeline } from '@omne-harness/server-entry'
+import type { RegistryForPipeline, ServerEntry } from '@omne-harness/server-entry'
 import { AccessCallsProvider, ProtocolCallsProvider } from '@omne-harness/server-entry/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { OUTBOUND_GATE_KEY, outboundGateOf } from '../../outbound-gate.ts'
@@ -19,6 +19,7 @@ import { serverEntryConfig } from './config.ts'
 import { NOTHING, reportRoutes, type Declarations } from './daemon-routes.ts'
 import { noteCommits } from './unit-notes.ts'
 import { adoptWhenAsked, holdForRequest } from './unit-requests.ts'
+import { forwardedCalls } from './forwarded.ts'
 import { accessIdentityOfCall } from './identity.ts'
 import { entryAccess } from './access.ts'
 import { unitActivity } from '../../unit-activity.ts'
@@ -39,6 +40,8 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
     key: callerTokenKey(callerTokenKeyFile),
     resume: identity.resumeLogin,
   })
+  let made: ServerEntry | undefined
+  const forward = forwardedCalls(ctx, () => made)
   const entry = createServerEntry({
     config: {
       listenAddress: LOOPBACK,
@@ -54,8 +57,10 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
         () => declarations,
         activity,
       ),
+      forward,
     },
   })
+  made = entry
   new AccessCallsProvider(ctx, input => entry.call(input))
   new ProtocolCallsProvider(ctx, entry)
   declarations = tellDaemonRoutes(

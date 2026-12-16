@@ -8,6 +8,7 @@ export { attachExtensionSight, extensionSightOf } from './port.ts'
 export type {
   Admission,
   ClientTree,
+  ClientsNow,
   ExtensionSight,
   FieldData,
   PointRules,

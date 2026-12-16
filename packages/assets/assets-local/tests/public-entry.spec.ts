@@ -12,6 +12,7 @@ it('exports the trusted owner and both public Settings integration commands', ()
     'createAssetsLocal',
     'createTenantLayerStore',
     'createTenantPublisher',
+    'discardStagingAreas',
     'newHoldingRef',
     'originOf',
     'publishedAssetRef',

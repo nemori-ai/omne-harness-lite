@@ -1,4 +1,5 @@
 export type { Current, SessionDependencies } from './dependencies.ts'
+export type { CascadeRelay } from './cascade.ts'
 export {
   defaultSchedulingPolicy,
   type SchedulingPolicy,

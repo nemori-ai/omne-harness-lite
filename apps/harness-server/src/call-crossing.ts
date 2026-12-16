@@ -20,14 +20,31 @@ export const MALFORMED_CROSSING =
 
 type Tools = ToolRuntime<unknown, ToolMessageContentBlock>
 
-/** The operations a session's process sends to the slot of a call; everything else of the runtime stays where it is. */
+/** The operations that find a call by its reference: a session's process sends them to the slot whose records keep the call. */
 export type CrossedTools = Readonly<{
   invoke: Tools['invoke']
-  queries: Pick<Tools['queries'], 'contact' | 'queryOperation'>
-  commands: Pick<Tools['commands'], 'control'>
+  queries: Tools['queries']
+  commands: Tools['commands']
+  content: Tools['content']
 }>
 
-export type CallOp = 'invoke' | 'contact' | 'control' | 'queryOperation'
+type QueryOp = keyof Tools['queries']
+type CommandOp = keyof Tools['commands']
+export type CallOp = 'invoke' | QueryOp | CommandOp | 'readContent'
+
+const QUERY_OPS: readonly QueryOp[] = [
+  'lookup',
+  'contact',
+  'queryOperation',
+  'readProcess',
+  'readWait',
+  'readDiagnostics',
+  'readResult',
+  'account',
+  'readOutput',
+]
+const COMMAND_OPS: readonly CommandOp[] = ['control', 'releaseDelivery']
+const isCommand = (op: CallOp): boolean => (COMMAND_OPS as readonly CallOp[]).includes(op)
 
 const DENIED = { kind: 'denied', action: 'tool-call-crossing' } as const
 const unavailable = (diagnostic: string) =>
@@ -39,18 +56,23 @@ const TOOL: CrossedPort<CallOp> = {
   lost(op, diagnostic) {
     if (op === 'invoke') return { kind: 'association-unknown' }
     const failure = unavailable(diagnostic)
-    return op === 'control' ? { kind: 'rejected', failure } : fail(failure)
+    return isCommand(op) ? { kind: 'rejected', failure } : fail(failure)
   },
   denied: op =>
-    op === 'invoke' || op === 'control' ? { kind: 'rejected', failure: DENIED } : fail(DENIED),
+    op === 'invoke' || isCommand(op) ? { kind: 'rejected', failure: DENIED } : fail(DENIED),
 }
 
-const opsOf = (local: CrossedTools) => ({
-  invoke: (input: never) => local.invoke(input),
-  contact: (input: never) => local.queries.contact(input),
-  queryOperation: (input: never) => local.queries.queryOperation(input),
-  control: (input: never) => local.commands.control(input),
-})
+type Local = (input: never) => Promise<unknown>
+
+function opsOf(local: CrossedTools): Readonly<Record<CallOp, Local>> {
+  const ops: Partial<Record<CallOp, Local>> = {
+    invoke: input => local.invoke(input),
+    readContent: input => local.content.read(input),
+  }
+  for (const op of QUERY_OPS) ops[op] = input => (local.queries[op] as Local)(input)
+  for (const op of COMMAND_OPS) ops[op] = input => (local.commands[op] as Local)(input)
+  return ops as Record<CallOp, Local>
+}
 
 export function answerToolCalls(
   ports: CalleePorts,
@@ -61,13 +83,13 @@ export function answerToolCalls(
 
 export function crossingTools(ports: CallerPorts, local: CrossedTools): CrossedTools {
   const cross = crossingCalls(TOOL, ports, opsOf(local))
+  const sent = <K extends string>(ops: readonly K[]) =>
+    Object.fromEntries(ops.map(op => [op, (input: unknown) => cross(op as CallOp, input)]))
   return {
     invoke: input => cross('invoke', input) as never,
-    queries: {
-      contact: input => cross('contact', input) as never,
-      queryOperation: input => cross('queryOperation', input) as never,
-    },
-    commands: { control: input => cross('control', input) as never },
+    queries: sent(QUERY_OPS) as unknown as Tools['queries'],
+    commands: sent(COMMAND_OPS) as unknown as Tools['commands'],
+    content: { read: input => cross('readContent', input) as never },
   }
 }
 

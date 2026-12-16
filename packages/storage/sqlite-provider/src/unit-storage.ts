@@ -2,6 +2,7 @@ import {
   isOwnerDomain,
   isSessionDomain,
   type CommitOptions,
+  type DomainPresence,
   type DomainRef,
   type HeldFile,
   type HoldAnswer,
@@ -22,6 +23,7 @@ export type LocalUnits = Readonly<{
   open(domain: string): Promise<Readonly<{ kind: string; diagnostic?: string }>>
   release(domain: string): Promise<boolean>
   fileOf(domain: string): LockedFile | undefined
+  presence(domain: string): Promise<'present' | 'missing' | 'unknown'>
 }>
 
 export type UnitStorageInput = Readonly<{
@@ -34,6 +36,7 @@ export type UnitStorage = ServiceStorage &
   Readonly<{
     holdDomain(domain: DomainRef): Promise<HoldAnswer>
     heldDomain(domain: DomainRef): number | undefined
+    present: DomainPresence
     heldFile: HeldFile
   }>
 
@@ -55,9 +58,7 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
 
   const claim = async (domain: DomainRef): Promise<HoldAnswer> => {
     const key = keyOf(domain)
-    const lease = await (isSessionDomain(domain.transactionDomain)
-      ? service.hold(key, true)
-      : service.hold(key))
+    const lease = await service.hold(key, isSessionDomain(domain.transactionDomain))
     if (lease.kind !== 'opened') return lease
     const opened = await local.open(domain.transactionDomain)
     if (opened.kind === 'ready' || opened.kind === 'absent') return lease
@@ -186,6 +187,7 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     release: async (key: string, to?: string) => service.release(key, to),
     hold: service.hold,
     stand: service.stand,
+    position: service.position,
     holding: service.holding,
     ownerOf: service.ownerOf,
     holders: service.holders,
@@ -194,6 +196,7 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     holdDomain,
     heldDomain,
     heldFile,
+    present: (domain: DomainRef) => local.presence(domain.transactionDomain),
   })
   attachNotices(unit, notices)
   return unit

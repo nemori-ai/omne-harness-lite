@@ -36,7 +36,9 @@ import type {
   CommitResultV2,
   DomainRef,
   JsonValue,
+  CommitPosition,
   ReadResult,
+  ScopePosition,
   SqlIdentity,
   SqlStorage,
 } from '@omne-harness/sql-contract'
@@ -100,6 +102,8 @@ export type IdentitySqlInput = Readonly<{
   identifiers?: IdentifierSource
   principalVerifier?: PrincipalVerifier
   destinationResolver?: StandingDestinationResolver
+  /** Where other processes commit to the identity domain too: how far it has committed now. */
+  position?: ScopePosition
 }>
 
 export type IdentitySql = Readonly<{
@@ -304,13 +308,25 @@ function coordinationCommit(storage: SqlStorage, combination: Combination) {
     })
 }
 
+/** Where the view may answer: at the position the identity domain committed to now, with none asked where only this
+ *  process writes it, or not at all when the position cannot be learned. */
+type ViewAt = Readonly<{ at?: CommitPosition }> | undefined
+
+const identityPosition = (position: ScopePosition | undefined) => async (): Promise<ViewAt> => {
+  if (position === undefined) return {}
+  const now = await position(IDENTITY_SCOPE).catch(() => undefined)
+  return now?.kind === 'at' ? { at: now.position } : undefined
+}
+
 function standingReadOf(
   provider: Readonly<{
     read: (handler: string, input: JsonValue, party: string | null) => Promise<ReadResult>
     view: WriterView<TenantStandingReading>
     stopped: () => boolean
+    position: ScopePosition | undefined
   }>,
 ): TenantStandingSource['read'] {
+  const positionNow = identityPosition(provider.position)
   const stored = async (
     tenantText: string,
     record: string,
@@ -347,17 +363,18 @@ function standingReadOf(
       evidence: Object.freeze({ record, revision: '0' }),
     })
     if (!encoded.ok) return notMember
-    const held = provider.view.hit(tenantText)
+    const seen = await positionNow()
+    const held = seen && provider.view.hit(tenantText, seen.at)
     if (held !== undefined) return held
     const begun = provider.view.begin()
     const reading = await stored(tenantText, record, notMember)
-    if (reading.kind !== 'unavailable') provider.view.keep(tenantText, reading, begun)
+    if (reading.kind !== 'unavailable') provider.view.keep(tenantText, reading, begun, seen?.at)
     return reading
   }
 }
 
 export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
-  const { clock, terms, invitationTerms, scrypt, decoyMaterial } = input
+  const { clock, terms, invitationTerms, scrypt, decoyMaterial, position } = input
   const standings = writerViewOf<TenantStandingReading>(input.storage)
   const storage = throughView(input.storage, standings)
   const identifiers = input.identifiers ?? randomIdentifiers()
@@ -565,7 +582,7 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     })
   }
 
-  const readStanding = standingReadOf({ read, view: standings, stopped: () => stopped })
+  const readStanding = standingReadOf({ read, view: standings, stopped: () => stopped, position })
 
   const coordination = coordinationOver({
     stopped: () => stopped,

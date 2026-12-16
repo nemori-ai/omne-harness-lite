@@ -370,7 +370,7 @@ export async function findChildSession(
     limit: 50,
   } as never)
   if (res.outcome !== 'succeeded') return undefined
-  const items = (res.body as { items?: readonly { session?: string }[] }).items ?? []
+  const items = (res.body as { sessions?: readonly { session?: string }[] }).sessions ?? []
   const known = new Set(knownSessions)
   return items
     .map(item => item.session)

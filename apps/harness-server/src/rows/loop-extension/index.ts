@@ -23,6 +23,7 @@ import { currentScope, sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { outboundGateOf } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { settleRetiredLedgers } from './retired.ts'
 
 const absolutePath = z.string().refine(value => isAbsolute(value))
 
@@ -33,6 +34,7 @@ const rowConfig = z.strictObject({
       interpreters: z.record(z.string(), absolutePath),
       env: z.record(z.string(), z.string()),
       stateDirectory: absolutePath,
+      slotBase: absolutePath.optional(),
       workspace: absolutePath,
     })
     .optional(),
@@ -85,7 +87,10 @@ export const loopExtensionRow = defineRow({
         beforeRun: outboundGateOf(ctx),
       })
       if (commands === undefined) return void (await ctx.plugin(loopExtensionPlugin, {}))
-      const { workspace: _workspace, ...host } = commands
+      const { workspace: _workspace, slotBase, ...host } = commands
+      settleRetiredLedgers(ctx, slotBase ?? host.stateDirectory, text =>
+        ctx.logger('loop-extension').warn(text),
+      )
       await ctx.plugin(loopExtensionPlugin, { commands: host })
     },
   },

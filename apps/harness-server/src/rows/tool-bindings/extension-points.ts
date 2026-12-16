@@ -27,7 +27,7 @@ export type ExtensionSightPorts = Readonly<{
   /** The registry of the server tree now, or nothing when the tree is not there. */
   registry(): Registry | undefined
   /** What the connected clients of a tenant told, or nothing when that cannot be read now. */
-  reportsOf(tenant: string): readonly ClientTree[] | undefined
+  reportsOf(tenant: string): Promise<readonly ClientTree[] | undefined>
   onChanged(listener: (registry: Registry) => void): () => void
   /** What names this process in a revision. */
   process: string
@@ -63,7 +63,7 @@ export function createExtensionSights(ports: ExtensionSightPorts): ExtensionSigh
       return {
         scope,
         server: () => ports.registry() ?? 'unavailable',
-        clients: () => ports.reportsOf(tenant) ?? 'unavailable',
+        clients: async () => (await ports.reportsOf(tenant)) ?? 'unavailable',
         revisions,
         ...(ports.admission !== undefined && { admission: ports.admission(tenant) }),
         protocol: (name, major) => protocolOf(ports.registry(), name, major, scope),
@@ -128,8 +128,11 @@ function sightsOf(ctx: Context): ExtensionSights {
   const tree = (): DynamisService | undefined => ctx.get(dynamisKey) as DynamisService | undefined
   const made = createExtensionSights({
     registry: () => tree()?.registry(),
-    reportsOf: tenant =>
-      (ctx.get(pluginReportsKey) as PluginReportsService | undefined)?.reportsOf(tenant),
+    reportsOf: async tenant => {
+      const reports = ctx.get(pluginReportsKey) as PluginReportsService | undefined
+      const held = await reports?.heldReportsOf(tenant)
+      return held === 'unavailable' ? undefined : held
+    },
     onChanged: listener => ctx.on('dynamis-cordis/changed', listener),
     process: randomBytes(2).toString('hex'),
     admission: admissionOf(ctx),

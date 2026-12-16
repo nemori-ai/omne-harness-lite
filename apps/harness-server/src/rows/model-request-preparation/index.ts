@@ -28,7 +28,8 @@ import { modelRequestPreparationConfig, type ModelRequestPreparationConfig } fro
 import { credentialLayerSupplier } from '../../model/credential-layer.ts'
 import { releaseFamilies } from '../../model/families.ts'
 import { qualifyingReads } from '../../model/commands-qualifying.ts'
-import { modelReadersPortOf } from '../../model/ports.ts'
+import { modelReadersPortOf, modelSlotReadsOf } from '../../model/ports.ts'
+import { dispatchesOnSlots } from '../../model/slot-reads.ts'
 
 const PROFILES_AWAY = Object.freeze({
   failure: Object.freeze({
@@ -82,7 +83,13 @@ const plugin: Plugin.Object = {
     const preparation = createModelRequestPreparationPlugin({
       bindings: chatBindingsOf(bindings),
       supplierOf,
-      readFacts: commands => qualifyingReads(commands, access => reader.qualifyRead(access)),
+      // A call this session made on a slot it has since left is read where that slot keeps it.
+      readFacts: commands => {
+        const local = qualifyingReads(commands, access => reader.qualifyRead(access))
+        return {
+          dispatches: input => dispatchesOnSlots(modelSlotReadsOf(ctx), input, local.dispatches),
+        }
+      },
       now: () => millisOf(ctx.get(modelClockKey, false)),
     })
     await ctx.plugin(preparation.plugin, { maxCitedCalls: config.maxCitedCalls })

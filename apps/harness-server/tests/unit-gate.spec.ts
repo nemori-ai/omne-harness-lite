@@ -58,6 +58,33 @@ describe('the gate of a session unit', () => {
     expect(await gateOf(holding(away).storage)?.hold({ tenant: 't', session: 's' })).toEqual(away)
   })
 
+  it('refuses a session that was never written before it holds anything, and cannot hold one it cannot see', async () => {
+    const presence = (seen: 'present' | 'missing' | 'unknown') => {
+      const { storage, asked } = holding({ kind: 'opened', epoch: 1 })
+      const looked: DomainRef[] = []
+      const present = async (domain: DomainRef) => {
+        looked.push(domain)
+        return seen
+      }
+      return { gate: gateOf(Object.assign(storage, { present })), asked, looked }
+    }
+    const missing = presence('missing')
+    expect(await missing.gate?.hold({ tenant: 't', session: 's' })).toEqual({ kind: 'refused' })
+    expect([missing.asked, missing.looked.map(domain => domain.transactionDomain)]).toEqual([
+      [],
+      [sessionDomainOf('t', 's')],
+    ])
+    const unknown = presence('unknown')
+    expect(await unknown.gate?.hold({ tenant: 't', session: 's' })).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'unit_presence_unknown',
+    })
+    expect(unknown.asked).toEqual([])
+    const present = presence('present')
+    expect(await present.gate?.hold({ tenant: 't', session: 's' })).toEqual({ kind: 'held' })
+    expect(present.asked).toHaveLength(1)
+  })
+
   it('is no gate at all for a storage that holds no units', () => {
     expect(gateOf({} as SqlStorage)).toBeUndefined()
     expect(tenantUnitOf({} as SqlStorage)).toBeUndefined()

@@ -38,7 +38,7 @@ import {
 import { modelHostConfigSchema, type ModelHostSettings } from './config.ts'
 import { whenEmpty } from './idle.ts'
 import { createRuntimeStage, reportRuntimeEvent, type ResultPushOptions } from './runtime.ts'
-import { createModelStreamLocalPlugin } from './stream-observation.ts'
+import { createModelStreamLocalPlugin, type ModelStreamsBetween } from './stream-observation.ts'
 
 const DEPENDENCY = 'model-instance-host'
 const GENERATION = /^(0|[1-9][0-9]*)$/u
@@ -356,6 +356,7 @@ export type ModelHostPluginOptions = Readonly<{
   results?: ResultPushOptions
   qualifyObservation(access: CallAccess<unknown>): Reply<void>
   lostContact?(call: string): DurableEvidence | null
+  streams?: ModelStreamsBetween
 }>
 
 export type ModelRuntimeLocalPluginInstance = Readonly<{
@@ -428,10 +429,11 @@ type BoundHostParts = Readonly<{
   binding: ModelDriverBinding
   observation: ModelObservationHost<unknown> | undefined
   releaseExecution: () => Promise<void>
+  streams: ModelStreamsBetween | undefined
 }>
 
 async function publishBoundHost(ctx: Context, parts: BoundHostParts): Promise<void> {
-  const { host, stage, provider, binding, observation, releaseExecution } = parts
+  const { host, stage, provider, binding, observation, releaseExecution, streams } = parts
   try {
     const contribution = ctx.plugin({
       name: 'model-runtime-local-contribution',
@@ -439,7 +441,11 @@ async function publishBoundHost(ctx: Context, parts: BoundHostParts): Promise<vo
         new HostContribution(child, host)
         stage.contribute(child, provider.runtime)
         if (provider.live !== undefined) serveModelLiveCalls(child, provider.live)
-        if (observation !== undefined) createModelStreamLocalPlugin({ source: observation })(child)
+        if (observation !== undefined)
+          createModelStreamLocalPlugin({
+            source: observation,
+            ...(streams === undefined ? {} : { streams }),
+          })(child)
       },
     })
     // The entry owns the send child on another fiber: await its release after drives and push
@@ -533,6 +539,7 @@ export function createModelRuntimeLocalPlugin(
         binding: binding.ok,
         observation,
         releaseExecution,
+        streams: options.streams,
       })
     } catch (error) {
       observation?.close()

@@ -38,6 +38,7 @@ import { createAssetChangeFeed } from './changes.ts'
 import { heldOnRegistry } from './held.ts'
 import { publishStandingOf } from './held-standing.ts'
 import { openTenantAssets, TenantAssetsHost } from './host.ts'
+import { discardRetiredStagings } from './retired.ts'
 import { provideTenantAssets, tenantAssetsKey } from './service.ts'
 import { publisherOf } from './publisher.ts'
 
@@ -126,6 +127,12 @@ export const tenantAssetsRow = defineRow({
       changed: changes.changed,
       heldOf: held.heldOf,
     }
+    ctx.inject([localityKey], function retiredStagings(child) {
+      const workers = (child.get(localityKey) as Locality).slots().length
+      void discardRetiredStagings(config.packageRoot, workers).catch((error: unknown) =>
+        logger.warn(`retired staging areas: ${String(error)}`),
+      )
+    })
     const host = new TenantAssetsHost({
       domains: ctx.tenantDomainLookup,
       open: domain => openTenantAssets(store, domain),

@@ -92,7 +92,11 @@ function outputOf(context: Context, index: number): Outcome<bigint, TransportFai
   const message = input.units?.[index] ?? null
   const entry = message === null ? undefined : context.outputs.get(message)
   if (entry === undefined) return unavailable(input.dependency, input.uncountable)
-  if (entry.kind === 'withheld') return unavailable(input.dependency, entry.reason)
+  // A source call that does not exist will not come to exist: waiting for it never ends.
+  if (entry.kind === 'withheld')
+    return entry.reason === 'source-unreadable'
+      ? invalid('calibration.outputs', entry.reason)
+      : unavailable(input.dependency, entry.reason)
   if (!DECIMAL.test(entry.outputTokens)) return invalid('calibration.outputs', 'output-tokens')
   return { ok: BigInt(entry.outputTokens) }
 }

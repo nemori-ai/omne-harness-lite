@@ -44,12 +44,16 @@ function scripted(answers: Partial<Record<string, unknown>> = {}) {
       recovered: false,
     }),
     queries: {
+      lookup: answer('lookup', succeed({ kind: 'found', state: 's' })),
       contact: answer('contact', succeed({ kind: 'holding' })),
       queryOperation: answer('queryOperation', succeed({ kind: 'not-committed' })),
+      readOutput: answer('readOutput', succeed({ kind: 'text', text: 'line' })),
     },
     commands: {
       control: answer('control', { kind: 'committed', operation: 'op-1', receipt: { at: 1 } }),
+      releaseDelivery: answer('releaseDelivery', { kind: 'released', receipt: { at: 2 } }),
     },
+    content: { read: answer('readContent', succeed({ bytes: 'b' })) },
   } as unknown as CrossedTools
   return { tools, seen }
 }
@@ -174,7 +178,7 @@ describe('a tool call whose slot is in another process', () => {
     )
   })
 
-  it('carries each of the four operations, each with what it names', async () => {
+  it('carries every operation that finds a call by its reference, each with what it names', async () => {
     const slot = scripted()
     const { tools } = crossed(slot)
     expect(await tools.queries.contact({ ...HERE, reference: REFERENCE } as never)).toEqual(
@@ -186,13 +190,31 @@ describe('a tool call whose slot is in another process', () => {
     expect(await tools.queries.queryOperation({ ...HERE, operation: 'op-1' } as never)).toEqual(
       succeed({ kind: 'not-committed' }),
     )
+    expect(await tools.queries.lookup({ ...HERE, reference: REFERENCE } as never)).toEqual(
+      succeed({ kind: 'found', state: 's' }),
+    )
+    expect(
+      await tools.queries.readOutput({ ...HERE, reference: REFERENCE, after: null } as never),
+    ).toEqual(succeed({ kind: 'text', text: 'line' }))
+    expect(
+      await tools.commands.releaseDelivery({
+        ...HERE,
+        reference: REFERENCE,
+        delivery: 'd',
+      } as never),
+    ).toEqual({ kind: 'released', receipt: { at: 2 } })
+    expect(await tools.content.read({ ...HERE, reference: REFERENCE } as never)).toEqual(
+      succeed({ bytes: 'b' }),
+    )
+    const at = { principal: THERE, tenant: TENANT, reference: REFERENCE }
     expect(slot.seen).toEqual([
-      { op: 'contact', input: { principal: THERE, tenant: TENANT, reference: REFERENCE } },
-      {
-        op: 'control',
-        input: { principal: THERE, tenant: TENANT, reference: REFERENCE, intent: 'cancel' },
-      },
+      { op: 'contact', input: at },
+      { op: 'control', input: { ...at, intent: 'cancel' } },
       { op: 'queryOperation', input: { principal: THERE, tenant: TENANT, operation: 'op-1' } },
+      { op: 'lookup', input: at },
+      { op: 'readOutput', input: { ...at, after: null } },
+      { op: 'releaseDelivery', input: { ...at, delivery: 'd' } },
+      { op: 'readContent', input: at },
     ])
   })
 })
@@ -280,7 +302,7 @@ describe('what the slot process checks before it does what it was asked', () => 
     ['a tenant that is no text', asking('invoke', { request: REQUEST }, { tenant: 7 })],
     ['a session that is no text', asking('invoke', { request: REQUEST }, { session: 7 })],
     ['nobody who asks', asking('invoke', { request: REQUEST }, { from: 7 })],
-    ['an operation it does not carry', asking('readResult', { reference: REFERENCE })],
+    ['an operation it does not carry', asking('inspect', { reference: REFERENCE })],
     ['no input', asking('invoke', null)],
     ['an input that is a text', asking('invoke', 'request')],
   ])(
@@ -352,6 +374,15 @@ describe('what the session process makes of an answer it did not get', () => {
       expect(
         await tools.commands.control({ ...HERE, reference: REFERENCE, intent: 'cancel' } as never),
       ).toEqual({ kind: 'rejected', failure: unavailable })
+      expect(await tools.queries.lookup({ ...HERE, reference: REFERENCE } as never)).toEqual(
+        fail(unavailable),
+      )
+      expect(
+        await tools.commands.releaseDelivery({ ...HERE, reference: REFERENCE } as never),
+      ).toEqual({ kind: 'rejected', failure: unavailable })
+      expect(await tools.content.read({ ...HERE, reference: REFERENCE } as never)).toEqual(
+        fail(unavailable),
+      )
     },
   )
 

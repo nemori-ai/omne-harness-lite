@@ -2,6 +2,7 @@ import { Service, type Context } from '@deepseek-ai/cordis'
 import type {
   HeldEpoch,
   HoldDomain,
+  ScopePosition,
   SqlStorage,
   StorageControl,
   StorageHost,
@@ -32,6 +33,8 @@ export abstract class StorageService extends Service implements SqlStorage {
   readonly hold: HoldDomain | undefined = undefined
   /** Beside `hold`: whether this process holds the domain now, read without claiming it. */
   readonly holding: HeldEpoch | undefined = undefined
+  /** How far a scope has committed now, for a reader that keeps a view of another process's commits. */
+  readonly position: ScopePosition | undefined = undefined
 }
 export const storageKey = StorageService.provide
 

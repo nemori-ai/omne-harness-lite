@@ -646,13 +646,6 @@ describe('carried encrypted reasoning as the output count of its source (M5)', (
         }),
     ],
     [
-      'source-unreadable',
-      () =>
-        leaseOf(LAB, new Map([[Y, { failure: { kind: 'denied', action: 'account' } }]]), {
-          sources: sourcesOf(LAB),
-        }),
-    ],
-    [
       'source-unavailable',
       () =>
         leaseOf(
@@ -696,6 +689,18 @@ describe('carried encrypted reasoning as the output count of its source (M5)', (
         dependency: LAB_OWNER,
         diagnostic: reason,
       },
+    })
+    await acquired.release()
+  })
+
+  it('a source call that does not exist is a named invalid input, so the round ends instead of waiting', async () => {
+    const acquired = await leaseOf(
+      LAB,
+      new Map([[Y, { failure: { kind: 'denied', action: 'account' } }]]),
+      { sources: sourcesOf(LAB) },
+    )
+    expect((await measureOn(acquired, LAB, currentWithReasoning)).measured).toEqual({
+      failure: { kind: 'invalid', field: 'calibration.outputs', reason: 'source-unreadable' },
     })
     await acquired.release()
   })

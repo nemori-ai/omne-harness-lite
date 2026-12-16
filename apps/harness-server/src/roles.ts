@@ -37,8 +37,9 @@ function serviceStorage(row: PluginRow, seams: Seams): PluginRow {
 function seamed(row: PluginRow, seams: Seams): PluginRow {
   const { slot } = seams
   const given = row.config as Record<string, unknown> | null
-  if (row.plugin === 'workUnitRow' && workersOf(seams.distribution) > 1)
-    return { ...row, config: { ...given, othersCommit: true } }
+  const workers = workersOf(seams.distribution)
+  if (row.plugin === 'workUnitRow' && workers > 1)
+    return { ...row, config: { ...given, othersCommit: true, workers } }
   if (row.id === 'session-storage' && row.plugin !== 'stubPlugin') {
     const directoryService = { socket: seams.storageSocket }
     return { ...row, config: { ...given, directoryService, ...ownSlot(given, slot) } }
@@ -104,7 +105,11 @@ function withSlotLedgers(config: TreeRow['config'], slot: number): TreeRow['conf
   const commands = given?.['commands'] as Record<string, unknown> | undefined
   const directory = commands?.['stateDirectory']
   if (typeof directory !== 'string') return config
-  const named = { ...commands, stateDirectory: `${directory}-${String(slot + 1)}` }
+  const named = {
+    ...commands,
+    stateDirectory: `${directory}-${String(slot + 1)}`,
+    slotBase: directory,
+  }
   return { ...given, commands: named } as TreeRow['config']
 }
 
