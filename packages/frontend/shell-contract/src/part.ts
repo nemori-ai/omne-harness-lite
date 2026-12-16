@@ -10,8 +10,12 @@ import type { ReactNode } from 'react'
 
 export const PARTS_POINT = 'shell.parts'
 export const PART_ATTRIBUTE = 'data-omne-part'
+export const DRAWN_BY_ATTRIBUTE = 'data-omne-drawn-by'
 
-export type PartProps = Readonly<{ [PART_ATTRIBUTE]: string }>
+export type PartProps = Readonly<{
+  [PART_ATTRIBUTE]: string
+  [DRAWN_BY_ATTRIBUTE]?: string
+}>
 
 const DEPTHS = ['tokens', 'style', 'render'] as const
 

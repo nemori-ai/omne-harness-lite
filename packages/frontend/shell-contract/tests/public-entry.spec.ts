@@ -6,6 +6,7 @@ it('exports the toast store, the figure store, the assembly error, the slot tabl
   expect(Object.keys(root).sort()).toEqual([
     'ACTION_TOKENS',
     'APP_PART',
+    'DRAWN_BY_ATTRIBUTE',
     'FELL_BACK',
     'FLOAT_GRIP_ATTRIBUTE',
     'GRANTS_ITSELF',

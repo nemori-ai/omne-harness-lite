@@ -62,7 +62,7 @@ import {
 } from '@omne-harness/notification-ui/cordis'
 import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
-import { measure, waitFor } from '@omne-harness/interface-ui'
+import { measure, tryout, waitFor } from '@omne-harness/interface-ui'
 import { createInterfaceUiModule } from '@omne-harness/interface-ui/cordis'
 import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { createPluginUiModule, createPluginViewModule } from '@omne-harness/plugin-ui/cordis'
@@ -245,6 +245,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
     reading: {
       waitFor: (until, signal) => waitFor(document, until, signal),
       drawn: (part, page) => measure(document, { ...(part === undefined ? {} : { part }), page }),
+      act: (steps, options) => tryout(document, steps, options),
     },
     modules: [
       identityUiModule,
@@ -356,7 +357,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         ? []
         : [
             createInterfaceUiModule({
-              draw: async ({ page, subject, mode, part, until }, signal, tenant) =>
+              draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
                 (await view(
                   {
                     tenant,
@@ -365,6 +366,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
                     ...mode,
                     ...(part === undefined ? {} : { part }),
                     ...(until === undefined ? {} : { until }),
+                    ...(steps === undefined ? {} : { steps }),
                   },
                   signal,
                 )) as InspectionResult,

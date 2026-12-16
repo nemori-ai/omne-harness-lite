@@ -1,11 +1,14 @@
 import {
   DEVICE_VIEW,
   VIEW_MARK,
+  VIEW_PARTS,
   VIEW_STRUCTURE,
+  VIEW_THREW,
   viewAskedOf,
   viewQuery,
   type ViewAsked,
   type ViewCannot,
+  type ViewTryoutReason,
 } from '../shared/view.ts'
 import type { LocalRoute } from './app-protocol.ts'
 import { watchMount, type WatchedContents } from './page-mount.ts'
@@ -32,15 +35,24 @@ export type DeviceViewDeps = Readonly<{
 }>
 
 export type Looked =
-  | Readonly<{ kind: 'image'; structure?: unknown } & Shot>
-  | Readonly<{ kind: 'cannot'; reason: ViewCannot }>
+  | (Readonly<{ kind: 'image'; structure?: unknown; threw?: string }> & Shot)
+  | Readonly<{
+      kind: 'cannot'
+      reason: ViewCannot
+      tryout?: ViewTryoutReason
+      parts?: readonly string[]
+    }>
 
 const POLL_MS = 100
-const MARKED = `document.documentElement.getAttribute(${JSON.stringify(VIEW_MARK)})`
-const STRUCTURED = `document.documentElement.getAttribute(${JSON.stringify(VIEW_STRUCTURE)})`
+const attrScript = (attr: string) =>
+  `document.documentElement.getAttribute(${JSON.stringify(attr)})`
+const MARKED = attrScript(VIEW_MARK)
+const STRUCTURED = attrScript(VIEW_STRUCTURE)
+const PARTS_ATTR = attrScript(VIEW_PARTS)
+const THREW_ATTR = attrScript(VIEW_THREW)
 
-async function structureOf(contents: WatchedContents): Promise<unknown> {
-  const said: unknown = await contents.executeJavaScript(STRUCTURED)
+async function jsonAttr(contents: WatchedContents, code: string): Promise<unknown> {
+  const said: unknown = await contents.executeJavaScript(code)
   if (typeof said !== 'string') return undefined
   try {
     return JSON.parse(said) as unknown
@@ -48,14 +60,37 @@ async function structureOf(contents: WatchedContents): Promise<unknown> {
     return undefined
   }
 }
-const SAID: ReadonlySet<unknown> = new Set(['no-page', 'no-skin', 'bad-mode'])
 
-const cannot = (reason: ViewCannot): Looked => ({ kind: 'cannot', reason })
+async function stringAttr(contents: WatchedContents, code: string): Promise<string | undefined> {
+  const said: unknown = await contents.executeJavaScript(code)
+  return typeof said === 'string' && said.length > 0 ? said : undefined
+}
+
+const SAID: ReadonlySet<unknown> = new Set([
+  'no-page',
+  'no-skin',
+  'bad-mode',
+  'not-settled',
+  'unsupported',
+])
+const TRYOUT_SAID: ReadonlySet<unknown> = new Set(['not-yours', 'not-drawn'])
+
+const cannot = (
+  reason: ViewCannot,
+  tryout?: ViewTryoutReason,
+  parts?: readonly string[],
+): Extract<Looked, { kind: 'cannot' }> => ({
+  kind: 'cannot',
+  reason,
+  ...(tryout !== undefined ? { tryout } : {}),
+  ...(parts !== undefined ? { parts } : {}),
+})
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 
 /** Opens a window for one request, waits for the page to say it is drawn, takes the picture and closes the window. */
 export async function lookOnce(deps: DeviceViewDeps, asked: ViewAsked): Promise<Looked> {
   const { deadlineMs, pollMs = POLL_MS, now = Date.now, sleep = pause } = deps
+  const limitMs = asked.steps === undefined ? deadlineMs : deadlineMs + asked.steps.length * 1_500
   const window = deps.open(asked.width, asked.height)
   if (window === undefined) return cannot('unsupported')
   try {
@@ -67,11 +102,25 @@ export async function lookOnce(deps: DeviceViewDeps, asked: ViewAsked): Promise<
       const mark = await window.contents.executeJavaScript(MARKED)
       if (mark === 'ready') {
         const shot = await window.capture(asked.width, asked.height)
-        const structure = await structureOf(window.contents)
-        return { kind: 'image', ...shot, ...(structure === undefined ? {} : { structure }) }
+        const structure = await jsonAttr(window.contents, STRUCTURED)
+        const threw =
+          asked.steps === undefined ? undefined : await stringAttr(window.contents, THREW_ATTR)
+        return {
+          kind: 'image',
+          ...shot,
+          ...(structure === undefined ? {} : { structure }),
+          ...(threw === undefined ? {} : { threw }),
+        }
+      }
+      if (TRYOUT_SAID.has(mark)) {
+        const rawParts = await jsonAttr(window.contents, PARTS_ATTR)
+        const parts = Array.isArray(rawParts)
+          ? rawParts.filter((each): each is string => typeof each === 'string')
+          : undefined
+        return cannot('unsupported', mark as ViewTryoutReason, parts)
       }
       if (SAID.has(mark)) return cannot(mark as ViewCannot)
-      if (now() - start >= deadlineMs) return cannot('not-settled')
+      if (now() - start >= limitMs) return cannot('not-settled')
       await sleep(pollMs)
     }
   } finally {
@@ -87,17 +136,36 @@ async function bodyOf(request: Request): Promise<unknown> {
   }
 }
 
-const reasonOf = (reason: ViewCannot): Response =>
-  new Response(JSON.stringify({ reason }), {
-    status: 200,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-  })
+const reasonOf = (looked: Extract<Looked, { kind: 'cannot' }>): Response =>
+  new Response(
+    JSON.stringify({
+      reason: looked.reason,
+      ...(looked.tryout !== undefined ? { tryout: looked.tryout } : {}),
+      ...(looked.parts !== undefined ? { parts: looked.parts } : {}),
+    }),
+    {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+    },
+  )
 
-const pictureOf = ({ png, width, height, structure }: Shot & { structure?: unknown }): Response =>
-  structure === undefined
+const pictureOf = ({
+  png,
+  width,
+  height,
+  structure,
+  threw,
+}: Shot & { structure?: unknown; threw?: string }): Response =>
+  structure === undefined && threw === undefined
     ? pngOf({ png, width, height })
     : new Response(
-        JSON.stringify({ png: Buffer.from(png).toString('base64'), width, height, structure }),
+        JSON.stringify({
+          png: Buffer.from(png).toString('base64'),
+          width,
+          height,
+          ...(structure !== undefined ? { structure } : {}),
+          ...(threw !== undefined ? { threw } : {}),
+        }),
         {
           status: 200,
           headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
@@ -123,11 +191,11 @@ export function deviceViewRoute(deps: DeviceViewDeps): LocalRoute {
     if (request.method !== 'POST') return Promise.resolve(new Response(null, { status: 405 }))
     return (async () => {
       const asked = viewAskedOf(await bodyOf(request))
-      if (asked === undefined) return reasonOf('bad-mode')
+      if (asked === undefined) return reasonOf(cannot('bad-mode'))
       const mine = turn.then(() => lookOnce(deps, asked))
       turn = mine.catch(() => undefined)
       const looked = await mine
-      return looked.kind === 'image' ? pictureOf(looked) : reasonOf(looked.reason)
+      return looked.kind === 'image' ? pictureOf(looked) : reasonOf(looked)
     })()
   }
 }

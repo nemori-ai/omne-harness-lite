@@ -473,7 +473,7 @@ async function installedWith(
   const ready = await loadedOf(listed, steps, scope)
   if (typeof ready === 'string') return failed(ready)
   const hosted = await shell
-    .host(fiberOf(listed.name), inside => putAll(inside, ready), [], serving.now())
+    .host(fiberOf(listed.name), inside => putAll(inside, ready), scope, serving.now())
     .catch((error: unknown) => reasonOf(error))
   if (typeof hosted === 'string') return failed(hosted)
   serving.took(hosted)

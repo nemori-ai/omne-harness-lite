@@ -82,6 +82,7 @@ export {
   type GuestFormContext,
 } from './plugin-points.ts'
 export {
+  DRAWN_BY_ATTRIBUTE,
   PARTS_POINT,
   PART_ATTRIBUTE,
   definePart,

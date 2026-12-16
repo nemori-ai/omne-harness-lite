@@ -3,6 +3,7 @@ import { createElement, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { deployment, tree, type Registry } from '@omne-harness/dynamis'
 import {
+  DRAWN_BY_ATTRIBUTE,
   type AttachedLayout,
   type FigureBoard,
   slots,
@@ -269,6 +270,12 @@ export class DesktopShell extends ShellService {
       anchor,
       subject,
     })
+  }
+
+  protected override wrapTenantDrawing(plugin: string | undefined, drawn: ReactNode): ReactNode {
+    return plugin === undefined
+      ? drawn
+      : createElement('div', { className: 'contents', [DRAWN_BY_ATTRIBUTE]: plugin }, drawn)
   }
 
   protected override fallingBack<D>(

@@ -49,7 +49,7 @@ import { useShellNote, useShutOnTurn } from './say-note-view.tsx'
 import { goHome, homeOf, mergedOf, waitingTitleOf } from './home.ts'
 import type { FloatPlaces } from './float-place.ts'
 import { useConflicts, useSlot, useWatched } from './hooks.ts'
-import { Item, PageFailed, Troubles } from './item.tsx'
+import { DrawnBy, Item, PageFailed, Troubles } from './item.tsx'
 import { runAction } from './dispatch.ts'
 import { bindShellKeys, keyOfAction, shellKeys } from './keys.ts'
 import { ShellPalette } from './palette.tsx'
@@ -583,82 +583,94 @@ function Workspace(
     (point: string, id: string, moment: 'draw' | 'event') => state.slots.told(point, id, moment),
     [state.slots],
   )
+  const drawnBy = useCallback(
+    (point: string, id: string) => {
+      const colon = point.indexOf(':')
+      const [base, key] = colon < 0 ? [point, ''] : [point.slice(0, colon), point.slice(colon + 1)]
+      const spotId =
+        base === 'shell.back' || base === 'shell.gate' || base === 'shell.say' ? '' : id
+      return state.slots.tenantPluginAt(base, key, spotId)
+    },
+    [state.slots],
+  )
   return (
     <Troubles.Provider value={telling}>
-      <div className="app-shell" {...shellApp.props}>
-        <div
-          ref={front}
-          className="shell-face shell-front"
-          data-face="front"
-          data-layout={wide ? 'wide' : 'narrow'}
-          data-side={side}
-          data-flip-leaving={leaving === 'front' ? '' : undefined}
-          inert={onBack}
-        >
-          {wide ? (
-            <Sidebar
-              {...props}
-              side={side}
-              width={width}
-              setWidth={setWidth}
-              sidebar={sidebar}
-              told={<ToldAtHome state={state} sidebar={sidebar} />}
-            />
-          ) : (
-            <NarrowNavigation {...props} covering={setCovered} />
-          )}
-          <main
-            id="shell-content"
-            className="shell-workspace"
-            {...shellWorkspace.props}
-            data-keyboard-region="main"
-            tabIndex={-1}
-            inert={!wide && covered}
+      <DrawnBy.Provider value={drawnBy}>
+        <div className="app-shell" {...shellApp.props}>
+          <div
+            ref={front}
+            className="shell-face shell-front"
+            data-face="front"
+            data-layout={wide ? 'wide' : 'narrow'}
+            data-side={side}
+            data-flip-leaving={leaving === 'front' ? '' : undefined}
+            inert={onBack}
           >
-            <div className="shell-drag-strip" aria-hidden="true" />
-            <StaleApp missing={props.missing} />
-            <Fallen state={state} />
-            {pages.map(page => (
-              <WorkspacePage
-                key={page.id}
-                page={page}
-                shown={shown}
-                scope={scope}
-                focus={focus}
-                lacks={lacksOf('pages', page.id)}
-                home={homeItem}
-                goHome={toHome}
+            {wide ? (
+              <Sidebar
+                {...props}
+                side={side}
+                width={width}
+                setWidth={setWidth}
+                sidebar={sidebar}
+                told={<ToldAtHome state={state} sidebar={sidebar} />}
               />
-            ))}
-            {left !== undefined && shown === undefined ? (
-              <PageGone key={left.id} left={left} />
-            ) : null}
-          </main>
+            ) : (
+              <NarrowNavigation {...props} covering={setCovered} />
+            )}
+            <main
+              id="shell-content"
+              className="shell-workspace"
+              {...shellWorkspace.props}
+              data-keyboard-region="main"
+              tabIndex={-1}
+              inert={!wide && covered}
+            >
+              <div className="shell-drag-strip" aria-hidden="true" />
+              <StaleApp missing={props.missing} />
+              <Fallen state={state} />
+              {pages.map(page => (
+                <WorkspacePage
+                  key={page.id}
+                  page={page}
+                  shown={shown}
+                  scope={scope}
+                  focus={focus}
+                  lacks={lacksOf('pages', page.id)}
+                  home={homeItem}
+                  goHome={toHome}
+                />
+              ))}
+              {left !== undefined && shown === undefined ? (
+                <PageGone key={left.id} left={left} />
+              ) : null}
+            </main>
+          </div>
+          <Back
+            state={state}
+            scope={scope}
+            item={back}
+            conflict={backConflict}
+            waitingTitle={props.waitingTitle}
+            away={!onBack}
+            leaving={leaving === 'back'}
+            element={backFace}
+          />
+          <Float
+            state={state}
+            scope={scope}
+            places={props.floats}
+            inert={!wide && covered}
+            note={note}
+            settings={props.settings}
+          />
+          <FlipLayer
+            flip={flip}
+            leaving={() => (state.face.get() === 'back' ? front.current : backFace.current)}
+          />
+          <FaceSaid face={face} flip={flip} />
         </div>
-        <Back
-          state={state}
-          scope={scope}
-          item={back}
-          conflict={backConflict}
-          waitingTitle={props.waitingTitle}
-          away={!onBack}
-          leaving={leaving === 'back'}
-          element={backFace}
-        />
-        <Float
-          state={state}
-          scope={scope}
-          places={props.floats}
-          inert={!wide && covered}
-          note={note}
-          settings={props.settings}
-        />
-        <FlipLayer
-          flip={flip}
-          leaving={() => (state.face.get() === 'back' ? front.current : backFace.current)}
-        />
-        <FaceSaid face={face} flip={flip} />
-      </div>
+      </DrawnBy.Provider>
     </Troubles.Provider>
   )
 }

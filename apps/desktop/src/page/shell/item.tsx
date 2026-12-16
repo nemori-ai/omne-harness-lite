@@ -1,4 +1,5 @@
 import { Component, createContext, useContext, type ReactNode } from 'react'
+import { DRAWN_BY_ATTRIBUTE } from '@omne-harness/shell-contract'
 import { InlineNotice } from '@omne-harness/ui-kit'
 
 export const ITEM_FAILED_TEXT = '这一块读不出'
@@ -56,11 +57,14 @@ const failedNotice = (
 )
 
 type Telling = (point: string, id: string, moment: 'draw' | 'event') => Told
+type DrawnByLookup = (point: string, id: string) => string | undefined
 
 const NOBODY: Telling = () => () => undefined
+const NO_PLUGIN: DrawnByLookup = () => undefined
 
 /** Where an item that threw goes. The shell puts its own in; without one, a trial draws as it always did. */
 export const Troubles = createContext<Telling>(NOBODY)
+export const DrawnBy = createContext<DrawnByLookup>(NO_PLUGIN)
 
 export type ItemProps = Readonly<{
   /** The place this item sits in. Named, what it throws becomes a trouble of that place. */
@@ -76,9 +80,11 @@ export type ItemProps = Readonly<{
 export function Item(props: ItemProps) {
   const fallback: Failed = props.failed ?? (() => (props.quiet === true ? null : failedNotice))
   const telling = useContext(Troubles)
+  const drawnBy = useContext(DrawnBy)
   const { at } = props
   const told = props.told ?? (at === undefined ? undefined : telling(at.point, at.id, 'draw'))
-  return (
+  const plugin = at === undefined ? undefined : drawnBy(at.point, at.id)
+  const inner = (
     <ItemBoundary
       resetKey={JSON.stringify([props.scope, props.subject])}
       fallback={fallback}
@@ -86,6 +92,13 @@ export function Item(props: ItemProps) {
     >
       <Rendered render={props.render} />
     </ItemBoundary>
+  )
+  return plugin === undefined ? (
+    inner
+  ) : (
+    <div className="contents" {...{ [DRAWN_BY_ATTRIBUTE]: plugin }}>
+      {inner}
+    </div>
   )
 }
 
