@@ -45,7 +45,7 @@ Run 取消不跟随的那些工作有一个例外，由会话创建时固定的�
 
 插队是这一步前台等待的释放：前台模型调用请求中断，前台工具调用请求转后台、转不了就撤回前台。Agent 只等 Tool 交来的占位或前台结果，不等物理停止，然后承接加急输入。
 
-Tool 启动围栏由 [Agent J03](../../../packages/agent/SPEC.md#动作与工具) 保护。Agent 取得 Tool 排序域的失效证据后才写 `start-fence`。Session 提交本域撤销并读取原事实，不拥有 Tool 启动资格版本。不能从取消或换代推导围栏已生效。Session 不参加 Model 的受理点守卫；失效推进者发起的新模型调用由 Agent 的条件提交与动作发出围栏阻止。
+Tool 启动围栏由 [Agent J03](../../../packages/agent/docs/specs/actions.md#动作与工具) 保护。Agent 取得 Tool 排序域的失效证据后才写 `start-fence`。Session 提交本域撤销并读取原事实，不拥有 Tool 启动资格版本。不能从取消或换代推导围栏已生效。Session 不参加 Model 的受理点守卫；失效推进者发起的新模型调用由 Agent 的条件提交与动作发出围栏阻止。
 
 ```mermaid
 sequenceDiagram

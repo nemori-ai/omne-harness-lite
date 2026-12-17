@@ -1,6 +1,6 @@
 # Run 驱动生命周期的有限模型
 
-[RunLifecycle.tla](RunLifecycle.tla) 检查一个 Run 的驱动在一步里怎样发起 Model 调用和 Tool 动作、怎样等待结果、怎样在上限处停下，以及节点提交被确定拒绝时怎样停下。它与崩溃、答复丢失、准入不可用和接收方缺席交错。
+[RunLifecycle.tla](RunLifecycle.tla) 检查一个 Run 的驱动在一步里怎样发起 Model 调用和 Tool 动作、怎样等待结果、怎样在上限处停下，以及节点提交被确定拒绝时怎样停下。它也检查截断的回复怎样往下走。这些都与崩溃、答复丢失、准入不可用和接收方缺席交错。
 
 模型检查只说明有限范围内的设计性质。它不证明产品实现符合模型。无界推广见[手写证明](proofs/run-lifecycle.md)。没有机读守卫，引擎上的契约测试见本页末尾。
 
@@ -13,17 +13,21 @@
 | 编号 | 性质（模型名） | 出处 | 违背后果 |
 | ---- | -------------- | ---- | -------- |
 | P1   | 对外发起至多一次：一步至多一个逻辑主 Model 调用，一个动作至多一次逻辑 Tool 发起；崩溃、答复丢失之后沿已保存身份认回（`P1_AtMostOnce`） | 「可替换的环」的调用与执行记录；「一次调用的一生」；「提交、认回与未知」 | 重复副作用：模型重复计费，工具重复执行 |
-| P2   | 步数上限：步数与逻辑主请求数不超过 `maxRunSteps`；拒收后的重试计入；guard 终结时步数恰为上限；complete 只在无动作且已准入的回复之后（`P2_StepBound`、`P2_GuardAtLimit`、`P2_CompleteIsFinal`） | 「步数与守卫」；「可替换的环」的预算（引擎以调用数为上限，没有步数上限） | 无界循环，费用无界 |
+| P2   | 步数上限：步数与逻辑主请求数不超过 `maxRunSteps`；拒收与截断之后的新一步计入；guard 终结时步数恰为上限；complete 只在无动作且已准入的回复之后（`P2_StepBound`、`P2_GuardAtLimit`、`P2_CompleteIsFinal`）。环境可以每次都给截断的回复，Run 仍在上限处结束（`L1_RunEnds`） | 「预算与守卫」；「可替换的环」的预算（引擎以调用数为上限，没有步数上限） | 无界循环，费用无界 |
 | P3   | 失败不静默、也不占位：驱动停下时恰好报告一次，并让出槽位（`P3_StopVisible`、`P3_ReportedOnce`）。应然（`FailTerminates = TRUE`）：节点失败最终结束 Run（`L3_FailedRunEnds`） | 「终结」；「宿主」的停下计数 | 卡死且无人知道 |
 | P4   | 结果保存后等待中的驱动被唤醒（`P4_WakeOnReceive`）；接收方没有登记时结果不丢（`P4_NoResultLost`） | 「等着的时候」；「结果接收」 | 结果已到却停到检查时刻，或结果丢失 |
 | P5   | 准入暂时不可用时整批等待，不放行任何动作：没有动作保存意图或发起；不可用的次数有界时准入最终离开等待（`P5_UnavailableReleasesNothing`、`L2_AdmissionResolves`） | 「动作与工具」的整批判断屏障与动作准入；「可替换的环」的一批动作 | 不再去问、停死在准入上；或先允许的动作越过屏障 |
 | P6   | 每步提交次数有界：不超过 `CBase + CAct × 动作数 + 崩溃数 + 被拒提交数`，这一步在准入上等过时再加一；等待无进展不提交（`P6_CommitsBounded`） | 「等着的时候」；[证明](proofs/run-lifecycle.md#p6-每步提交次数) | 空转唤醒反复提交，Journal 随等待时长增长 |
+| P7   | 截断的回复不是最终回复：带不带动作，Run 都不在它上面以完成收尾（`P7_TruncatedNeverCompletes`） | 「一次主模型调用怎样收场」；「可替换的环」的官方环 | 输出预算截断的半截工作被记成完成 |
+| P8   | 截断的回复里半截的工具调用不进这一批：不判、不存意图、不发起（`P8_PartialNeverDispatched`）。同一回复里封好的调用照常走 | 「一次主模型调用怎样收场」；「动作与工具」 | 参数不全的调用被执行 |
 
 ## 状态与有限范围
 
-六组记录变量：`d`（驱动位置、checkpoint、步、请求数、回复、动作数、屏障、提交数）、`m`（主 Model 调用）、`acts`（每个动作）、`w`（等待）、`env`（接收方、崩溃、被拒提交、拒收、未知答复）、`run`（运行时槽位与报告）。
+六组记录变量：`d`（驱动位置、checkpoint、步、请求数、回复、动作数、半截的调用、屏障、提交数）、`m`（主 Model 调用）、`acts`（每个动作）、`w`（等待）、`env`（接收方、崩溃、被拒提交、拒收、未知答复）、`run`（运行时槽位与报告）。
 
 正控 `run-is` 与 `run-ought`：MaxSteps 3、MaxRunSteps 2、MaxActions 1、MaxCrashes 1、MaxRefuse 1、MaxRejects 1、MaxTicks 2、MaxUnknown 1、MaxAdmUnavailable 1、CBase 10、CAct 5。前者取 `FailTerminates = FALSE`，后者取应然 TRUE。`run-wide` 放大为 MaxActions 2、MaxRejects 2、MaxUnknown 2、MaxAdmUnavailable 2、MaxTicks 3。`MaxAdmUnavailable` 是准入答不可用的次数上界：环境假定准入在有限次不可用之后给出答复。负控 `bad-commit-on-idle-wake-p6` 取 2，让准入上的空转也能越界。活性正控 `live-ought` 用 `Live`（驱动与环境弱公平），MaxSteps 与 MaxRunSteps 都为 2。
+
+截断的回复没有环境上界：每次模型结果都可以是截断的。所以有限范围来自步数上限，`live-ought` 的 `L1_RunEnds` 检查的就是「每次都截断，Run 也在上限处结束」。
 
 ## 模型与代码的对应
 
@@ -40,6 +44,9 @@
 | `Refuse`、`run.slot`、`run.reported` | 确定拒绝（`invalid`、`conflict`、`unsupported`）：`LoopDrive.unless` → `halt('rejected')`，下一步 `EndSteps.close` 的故障候选写失败收尾。收尾本身也被拒、或答 `denied`、`reclaimed`、时钟失败时答 `lost`，`LoopDrive.run` 结束；`slot.ts` 的 `RuntimeSlot.start` 的出口先空出槽，再报告一次 `LoopRuntimeReports.stopped`；宿主 `loop-routing.ts` 的 `engineReports.stopped` 记一次停下并写警告 |
 | `FailTerminates = TRUE` | 节点故障经 `EndSteps.close` 以失败收尾。只有收尾写入本身被确定拒绝时，驱动停下、记录不收尾；同一步停满 `haltLimit` 次之后，宿主对接续答 `invalid`，Session 以有界收束把 Run 记成失败 |
 | `Crash`、`Recover` | 活体丢掉；`runtime.ts` 的 `takeUp` 先挂接、再读并折叠记录，按记录里的采用解析环，起新的驱动。结果不知道的提交由 `Writes.recognise` 原样再交 |
+| `ReadModel` 的截断一支、`d.reply = "truncated"` | `src/model-result.ts` 的 `consumeModelResult` 把「完成、到上限」的结局收成截断的回复：封好的块进回复，半截的不进。这一步的提交记下被截断的事实与丢掉的半截块 |
+| `Actions` 的 `p`、`d.partial` | 截断的回复里半截的调用。它们不在回复里，所以 `BatchSteps` 定这一批时只看得到封好的调用 |
+| `Decide` 里截断的回复 | 截断的回复不是最终回复，官方环再来一步。新的一步是新的模型调用，计入调用数，到上限时 `LoopDrive.perform` 以 `guard`（`limit: 'calls'`）停下 |
 
 `Readable` 表示驱动不等新事实也能前进。引擎里每次叫醒都重读记录：在等的调用由 `CallLife.stand`、`ModelSteps.stand` 按消费身份读已收到的交付（不读整个日志），有就处理，没有就答 `idle`。引擎不写等待提交，W0 与 `exactCursor` 引擎没有对应：等待的说明随发出或关联的那次提交的 `waiting` 事件写下。每次提交带它读到的修订（`Writes.write`），修订变了写入者 `journal-loop.ts` 的 `standing` 答 `changed`，引擎重读再判，不在新修订上重放。读答不可用时 `LoopDrive.unless` 记依赖等待、不写。
 
@@ -49,27 +56,36 @@
 - 不建模：Journal 提交回执丢失（收尾模型与 Journal 车道覆盖）；等待本身的提交被拒（引擎不写等待提交）；参加者协议；模型受理的确定拒绝；压缩；扩展位置；卡片等待；多个 execution 与租户。
 - 假定 Model 与 Tool 侧按身份认回同一调用。
 - `bad-is-no-terminate-l3` 取 `FailTerminates = FALSE`，演示节点失败不结束 Run 时 `L3_FailedRunEnds` 不成立。
+- 截断的回复的几种部件（全部封好、有半截、什么都没有）由 `Actions` 的 n 与 p 覆盖：n 是封好的调用数，p 是半截的调用数，n = p = 0 是没有调用。推理块不建模。
+- 假定截断的回复同样经回复准入：准入拒收它时走拒收一支。
+- 不建模连续数与累计数。截断与拒收一样记进这两个数，读它们的是循环守卫的阶梯，不在这个模型里。
 
 ## 配置的预期
 
-正控搜索完成且没有反例。安全负控看 `Invariant <名> is violated`；活性负控只声明一条性质，看 `Temporal properties were violated`。
+[run-tlc.sh](run-tlc.sh) 跑全部配置，按名字核退出码：正控 0；安全负控与 `reach-*` 12；活性负控 13。正控搜索完成且没有反例。安全负控看 `Invariant <名> is violated`；活性负控只声明一条性质，看 `Temporal properties were violated`。`reach-*` 声明一条路永远不发生，报出违反就说明这条路走得到，这一组性质不是空真。
 
-| 配置                            | 种类           | 预期                                 |
-| ------------------------------- | -------------- | ------------------------------------ |
-| `run-is`                        | 正控           | 无反例                               |
-| `run-ought`                     | 正控（应然）   | 无反例                               |
-| `run-wide`                      | 正控，放大范围 | 无反例                               |
-| `live-ought`                    | 活性正控       | 无反例：L1、L2、L3                   |
-| `bad-dispatch-before-intent-p1` | 负控           | `P1_AtMostOnce` 违反                 |
-| `bad-retry-redispatch-p1`       | 负控           | `P1_AtMostOnce` 违反                 |
-| `bad-reject-not-counted-p2`     | 负控           | `P2_StepBound` 违反                  |
-| `bad-driver-swallows-p3`        | 负控           | `P3_StopVisible` 违反                |
-| `bad-no-wake-p4`                | 负控           | `P4_WakeOnReceive` 违反              |
-| `bad-drop-on-absent-p4`         | 负控           | `P4_NoResultLost` 违反               |
-| `bad-release-on-unavailable-p5` | 负控           | `P5_UnavailableReleasesNothing` 违反 |
-| `bad-commit-on-idle-wake-p6`    | 负控           | `P6_CommitsBounded` 违反             |
-| `bad-stall-on-unavailable-l2`   | 活性负控       | `L2_AdmissionResolves` 违反          |
-| `bad-is-no-terminate-l3`        | 活性负控       | `L3_FailedRunEnds` 违反              |
+| 配置                            | 种类           | 退出码 | 预期                                 |
+| ------------------------------- | -------------- | ------ | ------------------------------------ |
+| `run-is`                        | 正控           | 0      | 无反例                               |
+| `run-ought`                     | 正控（应然）   | 0      | 无反例                               |
+| `run-wide`                      | 正控，放大范围 | 0      | 无反例                               |
+| `live-ought`                    | 活性正控       | 0      | 无反例：L1、L2、L3                   |
+| `bad-dispatch-before-intent-p1` | 负控           | 12     | `P1_AtMostOnce` 违反                 |
+| `bad-retry-redispatch-p1`       | 负控           | 12     | `P1_AtMostOnce` 违反                 |
+| `bad-reject-not-counted-p2`     | 负控           | 12     | `P2_StepBound` 违反                  |
+| `bad-driver-swallows-p3`        | 负控           | 12     | `P3_StopVisible` 违反                |
+| `bad-no-wake-p4`                | 负控           | 12     | `P4_WakeOnReceive` 违反              |
+| `bad-drop-on-absent-p4`         | 负控           | 12     | `P4_NoResultLost` 违反               |
+| `bad-release-on-unavailable-p5` | 负控           | 12     | `P5_UnavailableReleasesNothing` 违反 |
+| `bad-commit-on-idle-wake-p6`    | 负控           | 12     | `P6_CommitsBounded` 违反             |
+| `bad-truncate-completes-p7`     | 负控：截断走「回复不带动作」的去处 | 12 | `P7_TruncatedNeverCompletes` 违反：截断后以完成收尾 |
+| `bad-dispatch-partial-p8`       | 负控：半截的调用进了这一批 | 12 | `P8_PartialNeverDispatched` 违反 |
+| `bad-truncate-not-counted-p2`   | 负控：截断之后的新调用不计入调用数 | 12 | `P2_StepBound` 违反：同一步里请求数越过上限。环境可以一直截断，所以这就是不终止 |
+| `bad-stall-on-unavailable-l2`   | 活性负控       | 13     | `L2_AdmissionResolves` 违反          |
+| `bad-is-no-terminate-l3`        | 活性负控       | 13     | `L3_FailedRunEnds` 违反              |
+| `reach-step-after-truncation`   | 可达性         | 12     | `W_NoStepAfterTruncation` 违反：截断之后再来一步 |
+| `reach-guard-after-truncation`  | 可达性         | 12     | `W_NoGuardAfterTruncation` 违反：截断之后在调用数上限处以 `guard` 收尾 |
+| `reach-sealed-beside-partial`   | 可达性         | 12     | `W_NoSealedBesidePartial` 违反：同一回复里封好的调用发起了，半截的没有 |
 
 ## 转契约测试的清单
 
