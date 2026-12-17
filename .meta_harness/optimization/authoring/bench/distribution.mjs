@@ -7,12 +7,40 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** `workers` is a number, or undefined to keep what the install says. */
-export function benchDistribution(install, workers) {
+/** `workers` is a number, or undefined to keep what the install says; `model` overrides the foreground agent model selection when given. */
+export function benchDistribution(install, workers, model) {
   const bundled = JSON.parse(
     readFileSync(join(install, 'server/config/serve.distribution.json'), 'utf8'),
   )
-  return { ...bundled, ...(workers === undefined ? {} : { workers }) }
+  const rows =
+    model === undefined
+      ? bundled.rows
+      : bundled.rows.map(row => {
+          if (row.id !== 'agent-adoptions') return row
+          const override = selection =>
+            selection === undefined ? undefined : { ...selection, name: model }
+          const mappings = (row.config.mappings ?? []).map(mapping =>
+            mapping.name === 'coding'
+              ? { ...mapping, initialModelSelection: override(mapping.initialModelSelection) }
+              : mapping,
+          )
+          const custom =
+            row.config.custom === undefined
+              ? undefined
+              : {
+                  ...row.config.custom,
+                  initialModelSelection: override(row.config.custom.initialModelSelection),
+                }
+          return {
+            ...row,
+            config: {
+              ...row.config,
+              mappings,
+              ...(custom === undefined ? {} : { custom }),
+            },
+          }
+        })
+  return { ...bundled, rows, ...(workers === undefined ? {} : { workers }) }
 }
 
 const run = (args, cwd) => {

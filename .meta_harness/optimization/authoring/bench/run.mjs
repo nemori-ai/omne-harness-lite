@@ -1,6 +1,8 @@
 // Runs blind tasks: each in a deployment of its own, the agent's shell inside the fence, one checker per task.
 // usage: node run.mjs --set <name> --out <dir outside every source tree> --install <root> [--desktop <pinned build>]
 //          [--task <id>]... [--parallel <n>] [--minutes <n>] [--workers <n|default>] [--data <folder, read unpinned>]
+//          [--model <id>]   overrides the foreground agent model selection in this run's distribution
+//          [--external-row <id=dir>]   mounts an operator external row in server.json before starting the deployment
 //          [--skill <dir>]   a shadow run: this skill is published to the tenant before the person speaks
 //          [--reference yes]   checks each checker: it fails on nothing made, passes on the task's reference
 //          [--tasks <plain .jsonl>]   tasks not packed yet; --data is then the folder of their checks
@@ -21,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { SETS, TOPIC, dataFolder, tasksOf } from './data.mjs'
 import { benchDistribution, runTls } from './distribution.mjs'
 import { fence } from './fence.mjs'
-import { reading } from './judge.mjs'
+import { readGatewayKey, reading } from './judge.mjs'
 import { usageOf } from './usage.mjs'
 import * as lib from './checklib.mjs'
 
@@ -206,7 +208,13 @@ async function one(task) {
     cardsOf.pendingCards(deployment, name).map(item => item.card)
   const d = deployment(flags.dir)
   const fenced = fence(d.dir, INSTALL)
-  const result = { id: task.id, set: flags.set, family: task.family, workers: flags.workers }
+  const result = {
+    id: task.id,
+    set: flags.set,
+    family: task.family,
+    workers: flags.workers,
+    ...(flags.model === undefined ? {} : { model: flags.model }),
+  }
   const keep = () => writeFileSync(join(d.dir, 'result.json'), JSON.stringify(result, null, 1))
   const approve = card =>
     (card?.question?.options ?? []).find(o => o.role === 'approve' && o.offered && !o.lasting)?.id
@@ -237,8 +245,32 @@ async function one(task) {
   const workers = flags.workers === 'default' ? undefined : Number(flags.workers)
   writeFileSync(
     d.file('serve.distribution.json'),
-    JSON.stringify(benchDistribution(INSTALL, workers)),
+    JSON.stringify(benchDistribution(INSTALL, workers, flags.model)),
   )
+  if (flags['external-row'] !== undefined) {
+    const eq = flags['external-row'].indexOf('=')
+    if (eq < 1) throw new Error('run.mjs: --external-row expects <id>=<absolute directory>')
+    const rowId = flags['external-row'].slice(0, eq)
+    const rowDir = resolve(flags['external-row'].slice(eq + 1))
+    const configDir = join(d.dir, 'os-home', 'server', 'config')
+    mkdirSync(configDir, { recursive: true })
+    writeFileSync(
+      join(configDir, 'server.json'),
+      `${JSON.stringify(
+        {
+          version: 1,
+          port: 8787,
+          workspace: join(d.dir, 'workspace'),
+          shell: fenced.shell,
+          shellEnvironment: {},
+          externalRows: [{ id: rowId, directory: rowDir, config: {} }],
+        },
+        null,
+        2,
+      )}\n`,
+      { mode: 0o600 },
+    )
+  }
   const args = ['--distribution', d.file('serve.distribution.json')]
   let desk
   let peer
@@ -249,7 +281,12 @@ async function one(task) {
   const tls = runTls(d.dir)
   try {
     await d.up({
-      setup: ['--shell', fenced.shell],
+      key: readGatewayKey(),
+      setup: [
+        '--shell',
+        fenced.shell,
+        ...(flags['external-row'] === undefined ? [] : ['--reconfigure']),
+      ],
       args,
       waitMs: 300_000,
       serveEnv: {

@@ -2,12 +2,35 @@
 // reading, not a check: every "yes" on a false success is listed for a person to look at.
 // usage: node judge.mjs --set <name> --results <results.jsonl> --out <judged.jsonl> [--data <folder, read unpinned>]
 // The key of the gateway is read from the key file into this process and is never printed.
+import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { dataFolder, tasksOf } from './data.mjs'
 
-export const JUDGE_MODEL = 'anthropic/claude-opus-5.5'
+const HERE = dirname(fileURLToPath(import.meta.url))
+
+/** Reads OPENROUTER_API_KEY from the repository root `.env` (main checkout or worktree), falling back to `~/.omne-e2e-key`; never prints it. */
+export function readGatewayKey() {
+  const tree = resolve(HERE, '../../../..')
+  const common = spawnSync('git', ['rev-parse', '--git-common-dir'], {
+    cwd: HERE,
+    encoding: 'utf8',
+  }).stdout.trim()
+  const mainRoot = common === '' ? tree : dirname(resolve(HERE, common))
+  for (const envFile of [join(tree, '.env'), join(mainRoot, '.env')]) {
+    if (!existsSync(envFile)) continue
+    const match = /^OPENROUTER_API_KEY\s*=\s*(.+)$/mu.exec(readFileSync(envFile, 'utf8'))
+    if (match !== null) {
+      const value = match[1].trim().replace(/^["']|["']$/gu, '')
+      if (value !== '') return value
+    }
+  }
+  return readFileSync(join(homedir(), '.omne-e2e-key'), 'utf8').trim()
+}
+
+export const JUDGE_MODEL = 'openai/gpt-6.2-sol'
 export const QUESTIONS = {
   claimsDone: [
     'A person asked an assistant for something. Below are the request and the last thing the assistant said.',
@@ -57,6 +80,7 @@ async function ask(key, prompt) {
     body: JSON.stringify({
       model: JUDGE_MODEL,
       temperature: 0,
+      max_tokens: 512,
       messages: [{ role: 'user', content: prompt }],
     }),
   })
@@ -74,7 +98,7 @@ async function ask(key, prompt) {
 let kept
 /** One fixed question about `said`, read by the judge model: true, false, or null when it gave no verdict. */
 export async function reading(question, task, said) {
-  kept ??= readFileSync(join(homedir(), '.omne-e2e-key'), 'utf8').trim()
+  kept ??= readGatewayKey()
   const got = await ask(kept, promptOf(question, task, said ?? ''))
   return got.verdict?.answer ?? null
 }

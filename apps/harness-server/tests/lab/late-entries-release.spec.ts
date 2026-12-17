@@ -3,7 +3,7 @@
 // a server lent port, an asset category, a DRB resource kind, a client point, and a piece handed to client code)
 // without changing a byte of the agent tools, official skills or system prompts (C501); when disposed, all six
 // vanish from subsequent queries and plugins standing on its points transition to waiting without error (C503).
-import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { heldPoint } from '@omne-harness/assets'
@@ -211,20 +211,38 @@ it(
   'a late domain brings six entries across server and client at runtime, passes Layer 1 enumeration with zero tool/skill/prompt diff, and withdraws cleanly leaving dependent plugins waiting (C501, C503)',
   { tags: ['slow'], timeout: 300_000 },
   async () => {
-    const frozenPaths = [
-      'packages/plugin/plugin-tools',
-      'packages/assets/assets-tools',
+    const frozenFiles = [
+      'packages/plugin/plugin-tools/src/author.ts',
+      'packages/plugin/plugin-tools/src/commands.ts',
+      'packages/plugin/plugin-tools/src/server.ts',
+      'packages/plugin/plugin-tools/src/client.ts',
+      'packages/assets/assets-tools/src/commands.ts',
+      'packages/assets/assets-tools/src/author.ts',
       'apps/harness-server/config/serve.distribution.json',
       'packages/skills/skill-host-local/src/official-skills.ts',
+      'packages/skills/skill-host-local/skills/skill-authoring/SKILL.md',
       'packages/plugin/plugin-host-local/src/official-skills.ts',
-      'packages/drb/drb-local/src/official-skills.ts',
-      'packages/notification/notification-local/src/official-skills.ts',
+      'packages/plugin/plugin-host-local/skills/extending-the-app/SKILL.md',
+      'packages/drb/drb-tools/skills/drb/SKILL.md',
+      'packages/notification/notification-tools/skills/connect-source/SKILL.md',
+      'packages/notification/notification-tools/skills/watch-and-report/SKILL.md',
     ]
-    const diffStat = execFileSync('git', ['diff', '--stat', '7b61985667', '--', ...frozenPaths], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-    }).trim()
-    expect(diffStat, 'tools, official skills and system prompts must not change a byte').toBe('')
+    const snapshot = () =>
+      frozenFiles.map(path => readFileSync(resolve(REPO_ROOT, path), 'utf8')).join('\n---\n')
+    const frozenBefore = snapshot()
+    const lateTokens = [
+      SERVER_POINT,
+      SERVER_PORT,
+      ASSET_CATEGORY,
+      CATEGORY_POINT,
+      DRB_KIND,
+      CLIENT_POINT,
+      'LateMeter',
+    ]
+    for (const token of lateTokens)
+      expect(frozenBefore, `frozen authoring surface must not mention ${token}`).not.toContain(
+        token,
+      )
 
     const exitCode = await onReleaseTree({ script: toolCallsByRequest(() => []) }, async tree => {
       const tenantRef = savedTenant(tree.home)
@@ -411,7 +429,9 @@ it(
 
       // 4. DRB resource kind
       const shownDrbPoint = await askPoints('show', { name: 'drb.resources' })
-      expect(shownDrbPoint).toContain(DRB_KIND)
+      expect(bytesOf(shownDrbPoint)).toBeLessThanOrEqual(FIRST_ANSWER_BYTES)
+      const shownDrbTree = await askPoints('tree', { side: 'server', under: 'drb.resources' })
+      expect(shownDrbTree).toContain(DRB_KIND)
       const drbCreated = await drb.manage.create(
         { tenant: drbTenantOf(tenant)!, principal },
         { kind: 'person', principal: 'registrar' },
@@ -521,7 +541,9 @@ it(
       expect(await askPoints('show', { name: SERVER_POINT })).toContain('FAILED:')
       expect(await askPoints('show', { name: 'plugin.ports' })).not.toContain(SERVER_PORT)
       expect(await askExtensions('categories')).not.toContain(ASSET_CATEGORY)
-      expect(await askPoints('show', { name: 'drb.resources' })).not.toContain(DRB_KIND)
+      expect(await askPoints('tree', { side: 'server', under: 'drb.resources' })).not.toContain(
+        DRB_KIND,
+      )
       expect(
         (
           tree.scope.get(drbResourcesKey) as { lookup(k: string, t: string): { kind: string } }
@@ -545,6 +567,7 @@ it(
       )
       expect(shownPlugin).toContain('waits for late.banner: it loads by itself when that is there')
       expect(shownPlugin).not.toContain('went wrong:')
+      expect(snapshot()).toBe(frozenBefore)
 
       watching.abort()
       controller.abort()

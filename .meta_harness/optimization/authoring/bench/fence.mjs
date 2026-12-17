@@ -25,12 +25,14 @@ export function fence(runArg, installArg) {
   // Where the Shell tool keeps its temporary files: TMPDIR of every command.
   const hostFiles = join(run, 'os-home', 'server', 'state', 'host-files')
   const literals = paths => paths.map(path => `(literal ${q(path)})`).join(' ')
-  // The last rule that matches decides.
+  // The last rule that matches decides. Deny `run` as well as `home` and `install` so a run placed outside `$HOME`
+  // (for example on `/data`) still cannot read its own server state, credential or sibling run files.
   const profile = [
     '(version 1)',
     '(allow default)',
     `(deny file-read* file-write* (subpath ${q(home)}))`,
     `(deny file-read* file-write* (subpath ${q(install)}))`,
+    `(deny file-read* file-write* (subpath ${q(run)}))`,
     `(allow file-read-metadata ${literals(ancestors(workspace))})`,
     `(allow file-read* file-write* (subpath ${q(workspace)}))`,
     `(allow file-read* file-write* (subpath ${q(agentHome)}))`,
