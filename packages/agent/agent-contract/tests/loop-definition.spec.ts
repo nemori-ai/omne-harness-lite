@@ -63,6 +63,10 @@ const graphWith = (review: object | null) => ({
           { when: 'size(answer.actions) > 0', set: { draft: 'answer' }, to: 'act' },
           { set: { draft: 'answer' }, to: review === null ? 'end' : 'review' },
         ],
+        truncated: [
+          { when: 'size(answer.actions) > 0', set: { draft: 'answer' }, to: 'act' },
+          again,
+        ],
         interrupted: ended,
         no_reply: ended,
         not_taken: ended,
@@ -159,7 +163,7 @@ describe('a loop definition package', () => {
     const broken = JSON.stringify({ ...GRAPH, nodes })
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': broken })).toBe(
       [
-        'loop.json: model: blocked: there is no exit for "blocked"; model\'s outcomes are reply, interrupted, no_reply, not_taken, rejected, needs_compaction, lost, blocked',
+        'loop.json: model: blocked: there is no exit for "blocked"; model\'s outcomes are reply, truncated, interrupted, no_reply, not_taken, rejected, needs_compaction, lost, blocked',
         'end: vetoed: there is no exit for "vetoed"; end\'s outcomes are vetoed',
       ].join('; '),
     )

@@ -11,6 +11,7 @@ export const partialParts: readonly ResultPart[] = [
   {
     kind: 'partial',
     content: 'tool-arguments',
+    tool: 'lookup',
     value: '{"kept":',
     trims: [{ removed: '1', reason: 'cut' }],
   },

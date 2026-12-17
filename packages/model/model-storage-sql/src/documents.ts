@@ -10,6 +10,8 @@ import {
   type CallState,
   type DispatchRecord,
   type DurableEvidence,
+  growingContentOf,
+  type GrowingContent,
   type GrowingContentKind,
   type ModelBlock,
   type ModelCallId,
@@ -36,12 +38,7 @@ import type { JsonValue } from '@omne-harness/sql-contract'
 import { TABLES, type Table } from './schema.ts'
 
 export type PartBody =
-  | Readonly<{
-      kind: 'open'
-      index: string
-      mode: 'append' | 'replace'
-      content: GrowingContentKind
-    }>
+  | (Readonly<{ kind: 'open'; index: string; mode: 'append' | 'replace' }> & GrowingContent)
   | Readonly<{ kind: 'append'; delta: string }>
   | Readonly<{ kind: 'replace'; value: string }>
   | Readonly<{ kind: 'seal'; index: string; block: ModelBlock }>
@@ -360,11 +357,16 @@ function partBody(kind: string, payload: unknown): PartBody {
   const field = 'md_part.payload'
   switch (kind) {
     case 'open': {
-      const value = exactKeys(payload, ['index', 'mode', 'content'], field)
-      const { mode, content } = value
+      const named = isRecord(payload) && payload['content'] === 'tool-arguments'
+      const keys = named ? ['index', 'mode', 'content', 'tool'] : ['index', 'mode', 'content']
+      const value = exactKeys(payload, keys, field)
+      const { mode, content, tool } = value
       if ((mode !== 'append' && mode !== 'replace') || !isGrowing(content))
         throw new RowError(field, 'open')
-      return { kind, index: indexOf(value['index'], field), mode, content }
+      const index = indexOf(value['index'], field)
+      if (content !== 'tool-arguments') return { kind, index, mode, content }
+      if (typeof tool !== 'string' || tool === '') throw new RowError(field, 'open')
+      return { kind, index, mode, content, tool }
     }
     case 'append': {
       const value = exactKeys(payload, ['delta'], field)
@@ -428,7 +430,13 @@ export const comparePartKeys = (left: PartKey, right: PartKey): number =>
   left.seq - right.seq || left.position - right.position || left.part - right.part
 
 function growing(part: Extract<PartBody, { kind: 'open' }>): VisibleBlock {
-  return { kind: 'growing', index: part.index, mode: part.mode, content: part.content, value: '' }
+  return {
+    kind: 'growing',
+    index: part.index,
+    mode: part.mode,
+    ...growingContentOf(part),
+    value: '',
+  }
 }
 
 type Growing = Extract<VisibleBlock, { kind: 'growing' }>
@@ -687,7 +695,7 @@ export function encodeDispatchRow(
 function partPayload(part: StoredPart): unknown {
   switch (part.kind) {
     case 'open':
-      return { index: part.index, mode: part.mode, content: part.content }
+      return { index: part.index, mode: part.mode, ...growingContentOf(part) }
     case 'append':
       return { delta: part.delta }
     case 'replace':

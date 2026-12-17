@@ -47,6 +47,7 @@ const talker = {
       exits: {
         ...Object.fromEntries(
           [
+            'truncated',
             'interrupted',
             'no_reply',
             'not_taken',

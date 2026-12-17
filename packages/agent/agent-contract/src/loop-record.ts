@@ -727,7 +727,7 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (!batched && answer.kind === 'slots') return 'answer-shape'
     if (batched && answer.kind !== 'slots' && answer.kind !== 'failed') return 'answer-shape'
     const model = found.kind === 'issued' && found.target.kind === 'model'
-    if (answer.kind === 'rejected' && !model) return 'answer-shape'
+    if ((answer.kind === 'rejected' || answer.kind === 'truncated') && !model) return 'answer-shape'
     const outside = found.kind !== 'pass' && found.kind !== 'taken' && found.target.kind !== 'act'
     if (
       answer.kind === 'failed' &&

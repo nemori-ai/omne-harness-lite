@@ -64,6 +64,7 @@ describe('a loop graph read for drawing', () => {
     )!
     expect(back.arrivals).toEqual([
       { node: 'model', exit: 'reply', to: 'take' },
+      { node: 'model', exit: 'truncated', to: 'take' },
       { node: 'model', exit: 'interrupted', to: 'take' },
       { node: 'model', exit: 'no_reply', to: 'take' },
       { node: 'model', exit: 'not_taken', to: 'take' },

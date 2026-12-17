@@ -4,7 +4,12 @@ import {
   type ContentReference,
 } from '@omne-harness/content-block'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { MediaReaderBinding, ModelBlock, ModelFault } from '@omne-harness/model-contract'
+import type {
+  GrowingContent,
+  MediaReaderBinding,
+  ModelBlock,
+  ModelFault,
+} from '@omne-harness/model-contract'
 import type {
   CallAccountReport,
   ProviderDiagnostic,
@@ -200,9 +205,9 @@ function started(phase: Streaming): StepResult {
   return { phase: { ...phase, started: true }, facts: [] }
 }
 
-function openBlock(work: Work, content: 'text' | 'thinking' | 'tool-arguments'): string {
+function openBlock(work: Work, content: GrowingContent): string {
   const index = String(work.phase.next)
-  work.facts.push({ kind: 'block-open', index, mode: 'append', content })
+  work.facts.push({ kind: 'block-open', index, mode: 'append', ...content })
   work.phase = { ...work.phase, next: work.phase.next + 1 }
   return index
 }
@@ -225,7 +230,7 @@ function added(
     work.phase = { ...work.phase, open }
     return work
   }
-  const index = openBlock(work, 'tool-arguments')
+  const index = openBlock(work, { content: 'tool-arguments', tool: item.name })
   const tool: ToolUse = { kind: 'tool', index, id: item.callId, name: item.name, json: '' }
   work.phase = { ...work.phase, open: { kind: 'function_call', at, id: item.id, tool } }
   return argumentsStep(input, work, { at, delta: item.arguments })
@@ -234,7 +239,7 @@ function added(
 type PartOpen = Extract<Open, { kind: 'reasoning' | 'message' }>
 
 function opened(work: Work, open: PartOpen, content: 'text' | 'thinking'): void {
-  const index = openBlock(work, content)
+  const index = openBlock(work, { content })
   const growing = { index, at: open.count, value: '' }
   work.phase = { ...work.phase, open: { ...open, growing } }
 }
@@ -375,7 +380,7 @@ function wholeVideoCall(
   const video = input.video ?? null
   if (video === null) return null
   const json = writeJsonText(callArguments(item.command, item.item, video.table, video.reader))
-  const index = openBlock(work, 'tool-arguments')
+  const index = openBlock(work, { content: 'tool-arguments', tool: video.name })
   work.facts.push({ kind: 'block-delta', index, delta: json })
   return { kind: 'tool', index, id: item.callId, name: video.name, json }
 }

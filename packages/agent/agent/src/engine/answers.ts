@@ -66,6 +66,7 @@ export class Answers<P, B extends ContentBlock> {
       case 'slots':
         return this.once(`${String(call)}\u0000`, () => this.host.batches.answer(view, call))
       case 'received':
+      case 'truncated':
         return this.once(`${String(call)}\u0000${answer.consumption}`, () =>
           this.received(view, call, answer.consumption),
         )

@@ -788,7 +788,7 @@ describe('tool calls', () => {
       chunk({ finish: 'tool_calls' }),
     )
     expect(facts).toEqual([
-      { kind: 'block-open', index: '0', mode: 'append', content: 'tool-arguments' },
+      { kind: 'block-open', index: '0', mode: 'append', content: 'tool-arguments', tool: 'lookup' },
       { kind: 'block-delta', index: '0', delta: '{"q":' },
       { kind: 'block-delta', index: '0', delta: '"x"' },
       { kind: 'block-delta', index: '0', delta: '}' },

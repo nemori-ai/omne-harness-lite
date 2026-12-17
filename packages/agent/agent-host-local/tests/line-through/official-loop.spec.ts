@@ -556,6 +556,85 @@ describe('how the official loop ends', () => {
     expect(model.asked()).toBe(0)
   })
 
+  it('goes on after a reply cut at a limit: keeps what was sealed, records the cut, asks again and finishes', async () => {
+    const model = counted(input =>
+      input.index === 0
+        ? { parts: [replyText('half', 'the first half')], reason: 'limit', cut: 'and then' }
+        : { parts: [replyText('rest', 'the rest')], reason: 'stop' },
+    )
+    const w = await openOfficial({ model, tool: () => ({ content: [] }) })
+    const landed = appendedTo(w)
+    await w.createSession('official-truncated')
+    await w.runRound(1, 'write it all', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(2)
+    expect(await assistantTexts(w)).toEqual(['the first half', 'the rest'])
+    expect(
+      landed.flatMap(entry =>
+        entry.kind === 'fed' && entry.answer.kind === 'truncated' ? [entry.answer] : [],
+      ),
+    ).toEqual([
+      {
+        kind: 'truncated',
+        consumption: expect.any(String),
+        source: 'output-budget',
+        dropped: [{ kind: 'text' }],
+      },
+    ])
+  })
+
+  it('goes on after a reply cut before anything was sealed: nothing enters the history for it', async () => {
+    const model = counted(input =>
+      input.index === 0
+        ? { parts: [], reason: 'limit', cut: 'only half' }
+        : { parts: [replyText('whole', 'a whole reply')], reason: 'stop' },
+    )
+    const w = await openOfficial({ model, tool: () => ({ content: [] }) })
+    await w.createSession('official-truncated-empty')
+    await w.runRound(1, 'say something', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(2)
+    expect(await assistantTexts(w)).toEqual(['a whole reply'])
+  })
+
+  it('acts the calls a truncated reply sealed, never the one cut half-way, then asks again', async () => {
+    const model = counted(input =>
+      input.index === 0
+        ? {
+            parts: [toolCallBlock('call-whole')],
+            reason: 'limit',
+            cutCall: { tool: 'Files', value: '{"path":' },
+          }
+        : { parts: [replyText('done', 'read it')], reason: 'stop' },
+    )
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
+    })
+    const landed = appendedTo(w)
+    await w.createSession('official-truncated-call')
+    await w.runRound(1, 'read and write', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(2)
+    expect(w.tools.invoke.calls).toHaveLength(1)
+    expect(
+      landed.flatMap(entry =>
+        entry.kind === 'fed' && entry.answer.kind === 'truncated' ? [entry.answer.dropped] : [],
+      ),
+    ).toEqual([[{ kind: 'tool-call', name: 'Files' }]])
+  })
+
+  it('ends over its call budget, not as completed, when every reply is cut', async () => {
+    const model = counted(() => ({ parts: [], reason: 'limit', cut: 'half' }))
+    const w = await openOfficial({ model, tool: () => ({ content: [] }), maxLoopCalls: 6 })
+    const landed = appendedTo(w)
+    await w.createSession('official-truncated-always')
+    await w.runRound(1, 'never ends', 30_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    expect(failures(landed)).toMatchObject([{ kind: 'guard', limit: 'calls' }])
+    expect(model.asked()).toBeGreaterThan(1)
+  })
+
   it('fails as over its budget, saying which, when its calls reach the limit', async () => {
     const model = counted(input => ({
       parts: [toolCallBlock(`call-${input.index}`)],

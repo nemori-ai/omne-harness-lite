@@ -50,7 +50,8 @@ const SHOWN = { toHuman: true, toModel: true }
 const HIDDEN = { toHuman: false, toModel: true }
 
 function open(index: number, content: 'text' | 'thinking' | 'tool-arguments'): object {
-  return { kind: 'block-open', index: String(index), mode: 'append', content }
+  const named = content === 'tool-arguments' ? { content, tool: 'lookup' } : { content }
+  return { kind: 'block-open', index: String(index), mode: 'append', ...named }
 }
 
 function delta(index: number, text: string): object {

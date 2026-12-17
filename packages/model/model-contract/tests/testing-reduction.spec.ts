@@ -27,7 +27,10 @@ const open = (
   index: string,
   content: 'text' | 'thinking' | 'tool-arguments' | 'voice',
   mode: 'append' | 'replace' = 'append',
-): TransportFact => ({ kind: 'block-open', index, mode, content })
+): TransportFact =>
+  content === 'tool-arguments'
+    ? { kind: 'block-open', index, mode, content, tool: 'lookup' }
+    : { kind: 'block-open', index, mode, content }
 const delta = (index: string, text: string): TransportFact => ({
   kind: 'block-delta',
   index,
@@ -100,7 +103,10 @@ const growing = (
   content: 'text' | 'thinking' | 'tool-arguments' | 'voice',
   value: string,
   mode: 'append' | 'replace' = 'append',
-): VisibleBlock => ({ kind: 'growing', index, mode, content, value })
+): VisibleBlock =>
+  content === 'tool-arguments'
+    ? { kind: 'growing', index, mode, content, tool: 'lookup', value }
+    : { kind: 'growing', index, mode, content, value }
 
 describe('a scripted call that is fed upstream facts', () => {
   it('appends each delta to an append block and takes the last value of a replace block', async () => {

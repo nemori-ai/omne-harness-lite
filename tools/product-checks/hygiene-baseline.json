@@ -370,7 +370,7 @@
       },
       "packages/model/model-contract/src/conformance/conformance-settlement.ts": {
         "count": 1,
-        "longest": 361
+        "longest": 348
       },
       "packages/model/model-contract/src/conformance/conformance-stream.ts": {
         "count": 2,

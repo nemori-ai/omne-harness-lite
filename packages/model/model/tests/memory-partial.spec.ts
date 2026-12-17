@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
 import {
   decodeDispatchId,
+  growingContentOf,
+  type GrowingContent,
   type GrowingContentKind,
   type ResultPart,
   type Termination,
@@ -11,6 +13,9 @@ import { judgePart } from '@omne-harness/message'
 import type { MemoryModelLimits } from '@omne-harness/model/testing'
 import { digest } from '../src/testing/value.ts'
 import { fixture, instance, op, proof, unbox, owner } from './memory-fixture.ts'
+
+const named = (content: GrowingContentKind): GrowingContent =>
+  content === 'tool-arguments' ? { content, tool: 'lookup' } : { content }
 
 function bytes(value: unknown): number {
   const text = JSON.stringify(value, (_key, entry: unknown) =>
@@ -104,7 +109,7 @@ for (const content of [
         unbox(await f.commands.control({ ...f.admit, operation: control, intent: 'cancel' }))
       const value = content === 'tool-arguments' ? '{"unfinished":' : `${content}原值\ud800`
       const facts: TransportFact[] = [
-        { kind: 'block-open', index: '0', content, mode: 'append' },
+        { kind: 'block-open', index: '0', ...named(content), mode: 'append' },
         { kind: 'block-delta', index: '0', delta: value },
         { kind: 'trim', index: '0', removed: '2', reason: 'actual-first' },
         { kind: 'trim', index: '0', removed: '1.5', reason: 'actual-second' },
@@ -131,7 +136,7 @@ for (const content of [
       expect(read.page.parts).toEqual([
         {
           kind: 'partial',
-          content,
+          ...named(content),
           value,
           trims: [
             { removed: '2', reason: 'actual-first' },
@@ -220,7 +225,7 @@ for (const target of [1, 2, 1024]) {
       unbox(
         (
           await f.preserve([
-            { kind: 'block-open', index: '0', content, mode: 'append' },
+            { kind: 'block-open', index: '0', ...named(content), mode: 'append' },
             { kind: 'block-delta', index: '0', delta: value },
             { kind: 'trim', index: '0', removed: '1', reason: 'r'.repeat(1500) },
             { kind: 'block-open', index: '1', content: 'text', mode: 'append' },
@@ -231,7 +236,12 @@ for (const target of [1, 2, 1024]) {
       )
       const read = await f.read(failure)
       expect(read.page.parts).toEqual([
-        { kind: 'partial', content, value, trims: [{ removed: '1', reason: 'r'.repeat(1500) }] },
+        {
+          kind: 'partial',
+          ...named(content),
+          value,
+          trims: [{ removed: '1', reason: 'r'.repeat(1500) }],
+        },
       ])
       expect(bytes(read.page.parts)).toBeGreaterThan(target)
       const next = unbox(
@@ -263,7 +273,7 @@ it('uses the exact canonical parts-array target and freezes page parameters agai
                     {
                       kind: 'block-open',
                       index: String(index),
-                      content: part.content,
+                      ...growingContentOf(part),
                       mode: 'append',
                     },
                     { kind: 'block-delta', index: String(index), delta: part.value },
@@ -289,7 +299,7 @@ it('rejects a trimmed executable tool seal and a completed terminal atomically, 
   unbox(
     (
       await f.preserve([
-        { kind: 'block-open', index: '0', content: 'tool-arguments', mode: 'append' },
+        { kind: 'block-open', index: '0', content: 'tool-arguments', tool: 'demo', mode: 'append' },
         { kind: 'block-delta', index: '0', delta: '{}' },
         { kind: 'trim', index: '0', removed: '1', reason: 'truncated' },
       ])
@@ -332,6 +342,7 @@ it('rejects a trimmed executable tool seal and a completed terminal atomically, 
     {
       kind: 'partial',
       content: 'tool-arguments',
+      tool: 'demo',
       value: '{}',
       trims: [{ removed: '1', reason: 'truncated' }],
     },
@@ -626,7 +637,13 @@ for (const reason of ['stop', 'tool-suggestions'] as const) {
       unbox(
         (
           await f.preserve([
-            { kind: 'block-open', index: '0', content: 'tool-arguments', mode: 'append' },
+            {
+              kind: 'block-open',
+              index: '0',
+              content: 'tool-arguments',
+              tool: 'demo',
+              mode: 'append',
+            },
             { kind: 'block-delta', index: '0', delta: '{"x":1}' },
             { kind: 'trim', index: '0', removed: '1', reason: 'actual truncation' },
             { kind: 'ended', termination: failure },
@@ -672,6 +689,7 @@ for (const reason of ['stop', 'tool-suggestions'] as const) {
         {
           kind: 'partial',
           content: 'tool-arguments',
+          tool: 'demo',
           value: '{"x":1}',
           trims: [{ removed: '1', reason: 'actual truncation' }],
         },

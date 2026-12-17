@@ -688,6 +688,16 @@
               "pending": false
             },
             {
+              "name": "GrowingContent",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "growingContentOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "VisibleBlock",
               "kind": "type",
               "pending": false

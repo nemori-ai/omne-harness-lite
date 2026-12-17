@@ -12,6 +12,7 @@ import {
   faultProblem,
   type ModelBlock,
   type ModelFault,
+  type GrowingContent,
   type ResultPart,
   type Settlement,
   type Termination,
@@ -186,6 +187,13 @@ function block(value: unknown): ModelBlock | null {
       }
     : null
 }
+function growing(part: Record<string, unknown>): GrowingContent | null {
+  const { content, tool } = part
+  if (content === 'tool-arguments')
+    return typeof tool === 'string' && tool !== '' ? { content, tool } : null
+  if (tool !== undefined) return null
+  return content === 'text' || content === 'thinking' || content === 'voice' ? { content } : null
+}
 export function parts(value: unknown): readonly ResultPart[] | null {
   if (!Array.isArray(value)) return null
   const result: ResultPart[] = []
@@ -201,15 +209,10 @@ export function parts(value: unknown): readonly ResultPart[] | null {
       const b = block(p.block)
       if (!b) return null
       result.push({ kind: 'sealed', block: b, trims })
-    } else if (
-      p.kind === 'partial' &&
-      (p.content === 'text' ||
-        p.content === 'thinking' ||
-        p.content === 'tool-arguments' ||
-        p.content === 'voice') &&
-      typeof p.value === 'string'
-    ) {
-      result.push({ kind: 'partial', content: p.content, value: p.value, trims })
+    } else if (p.kind === 'partial' && typeof p.value === 'string') {
+      const content = growing(p)
+      if (content === null) return null
+      result.push({ kind: 'partial', ...content, value: p.value, trims })
     } else return null
   }
   return result

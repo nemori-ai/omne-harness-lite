@@ -603,23 +603,18 @@ export class ModelSteps<P, B extends ContentBlock> {
         call,
         entry.consumption,
         produced,
-        callFailed
-          ? { kind: 'no-reply', call: producer.call, fault: termination.fault, truncated: false }
-          : {
-              kind: 'no-reply',
-              call: producer.call,
-              fault: null,
-              truncated: reason === 'model-truncated',
-            },
+        { kind: 'no-reply', call: producer.call, fault: callFailed ? termination.fault : null },
         callFailed
           ? `the model call failed (${termination.fault.cause}): ${termination.fault.diagnostic}${unformed}`
           : `the model call gave no usable reply (${reason})`,
       )
     }
+    const said =
+      result.ok.kind === 'reply' || result.ok.kind === 'truncated' ? result.ok.reply : null
     const message =
-      !stopped && result.ok.kind === 'reply' && producer.kind === 'model'
+      !stopped && said !== null && producer.kind === 'model'
         ? {
-            message: result.ok.reply,
+            message: said,
             at: {
               call,
               slot: 'reply',
@@ -633,13 +628,27 @@ export class ModelSteps<P, B extends ContentBlock> {
             },
           }
         : null
-    return this.host.results.present(read, call, entry.consumption, result.ok.produced, message)
+    const { consumption } = entry
+    const { produced } = result.ok
+    return this.host.results.present(
+      read,
+      call,
+      consumption,
+      produced,
+      message,
+      result.ok.kind === 'truncated'
+        ? { cut: { source: result.ok.source, dropped: result.ok.dropped } }
+        : {},
+    )
   }
 }
 
 function rejectedInARow(entries: readonly LoopRecordEntry[]): number {
   const replies = entries.flatMap(entry =>
-    entry.kind === 'fed' && (entry.answer.kind === 'rejected' || entry.answer.kind === 'received')
+    entry.kind === 'fed' &&
+    (entry.answer.kind === 'rejected' ||
+      entry.answer.kind === 'received' ||
+      entry.answer.kind === 'truncated')
       ? [entry.answer.kind]
       : [],
   )

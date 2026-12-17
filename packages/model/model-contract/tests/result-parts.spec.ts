@@ -91,7 +91,7 @@ for (const target of [1, 2, 1024])
       const f = await setup()
       const partial: ResultPart = {
         kind: 'partial',
-        content,
+        ...(content === 'tool-arguments' ? { content, tool: 'demo' } : { content }),
         value: '界'.repeat(1400) + '\ud800',
         trims: [{ removed: '1', reason: 'trim'.repeat(400) }],
       }
@@ -108,7 +108,7 @@ for (const target of [1, 2, 1024])
         { kind: 'sealed', block: tool.ok, trims: [] },
         { kind: 'sealed', block: textBlock('large', 'x'.repeat(4096)), trims: [] },
         partial,
-        { kind: 'partial', content: 'tool-arguments', value: '{}', trims: [] },
+        { kind: 'partial', content: 'tool-arguments', tool: 'demo', value: '{}', trims: [] },
       ]
       f.settle(parts, target)
       const read = await f.read()

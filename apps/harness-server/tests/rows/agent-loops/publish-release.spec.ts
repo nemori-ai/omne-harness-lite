@@ -35,6 +35,10 @@ const CAREFUL_GRAPH = {
           { when: 'size(answer.actions) > 0', set: { reply: 'answer' }, to: 'act' },
           { set: { reply: 'answer' }, to: 'review' },
         ],
+        truncated: [
+          { when: 'size(answer.actions) > 0', set: { reply: 'answer' }, to: 'act' },
+          again,
+        ],
         interrupted: ended,
         no_reply: ended,
         not_taken: ended,

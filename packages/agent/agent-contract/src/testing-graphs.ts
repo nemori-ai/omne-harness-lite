@@ -34,6 +34,7 @@ const ACTED = 'reply.actions.map(action, action.id)'
 const PROPOSED = 'has(reply.actions) && size(reply.actions) > 0'
 const MODEL_OUTCOMES = [
   'reply',
+  'truncated',
   'interrupted',
   'no_reply',
   'not_taken',
@@ -124,6 +125,7 @@ export function reactLoop(options: React = {}): LoopData {
       : {
           ...Object.fromEntries(MODEL_OUTCOMES.map(each => [each, out])),
           reply: acting,
+          truncated: [acting[0], again],
           needs_compaction: compaction ? { to: 'compact' } : out,
         }
   const route = [

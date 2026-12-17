@@ -11,6 +11,7 @@ import {
   costLookupOf,
   decodeRevision,
   faultProblem,
+  growingContentOf,
 } from '@omne-harness/model-contract'
 import type {
   ControlState,
@@ -53,7 +54,7 @@ export function resultParts(call: CallDocument): readonly ResultPart[] {
       const trims = dispatch.trims.get(block.index) ?? []
       if (block.kind === 'sealed') return [{ kind: 'sealed', block: block.block, trims }]
       return dispatch.hadContent.has(block.index) || trims.length > 0
-        ? [{ kind: 'partial', content: block.content, value: block.value, trims }]
+        ? [{ kind: 'partial', ...growingContentOf(block), value: block.value, trims }]
         : []
     }),
   )

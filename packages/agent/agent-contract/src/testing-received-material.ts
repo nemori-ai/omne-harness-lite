@@ -57,11 +57,16 @@ const modelPage = z.object({
       z.object({ trims: z.array(z.object({ removed: text, reason: text })) }),
       z.discriminatedUnion('kind', [
         z.object({ kind: z.literal('sealed'), block: modelBlock }),
-        z.object({
-          kind: z.literal('partial'),
-          content: z.enum(['text', 'thinking', 'tool-arguments', 'voice']),
-          value: text,
-        }),
+        z
+          .object({
+            kind: z.literal('partial'),
+            content: z.enum(['text', 'thinking', 'tool-arguments', 'voice']),
+            tool: text.min(1).optional(),
+            value: text,
+          })
+          .refine(part => (part.content === 'tool-arguments') === (part.tool !== undefined), {
+            path: ['tool'],
+          }),
       ]),
     ),
   ),

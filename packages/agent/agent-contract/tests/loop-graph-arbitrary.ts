@@ -31,6 +31,7 @@ const TOP: readonly Shape[] = [
     fields: { kind: 'model' },
     outcomes: [
       'reply',
+      'truncated',
       'interrupted',
       'no_reply',
       'not_taken',

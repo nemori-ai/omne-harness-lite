@@ -1,6 +1,6 @@
 import { judgeBlockIdentity, type BlockId } from '@omne-harness/content-block'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { ModelBlock, ModelFault } from '@omne-harness/model-contract'
+import type { GrowingContent, ModelBlock, ModelFault } from '@omne-harness/model-contract'
 import type {
   CallAccountReport,
   ProviderDiagnostic,
@@ -263,8 +263,11 @@ function opened(
     return null
   }
   const index = String(phase.next)
-  const content = block.type === 'tool_use' ? 'tool-arguments' : block.type
-  work.facts.push({ kind: 'block-open', index, mode: 'append', content })
+  const content: GrowingContent =
+    block.type === 'tool_use'
+      ? { content: 'tool-arguments', tool: block.name }
+      : { content: block.type }
+  work.facts.push({ kind: 'block-open', index, mode: 'append', ...content })
   const open: Open =
     block.type === 'tool_use'
       ? { kind: 'tool', at, index, id: block.id, name: block.name, json: '' }

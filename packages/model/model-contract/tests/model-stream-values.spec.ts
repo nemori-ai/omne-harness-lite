@@ -114,7 +114,9 @@ function growing(
   mode: 'append' | 'replace' = 'append',
   content: Extract<VisibleBlock, { kind: 'growing' }>['content'] = 'text',
 ): VisibleBlock {
-  return { kind: 'growing', index, mode, content, value }
+  return content === 'tool-arguments'
+    ? { kind: 'growing', index, mode, content, tool: 'lookup', value }
+    : { kind: 'growing', index, mode, content, value }
 }
 function block(value: unknown): ModelBlock {
   const judged = judgeContentBlock(value)

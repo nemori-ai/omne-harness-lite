@@ -35,15 +35,18 @@ import type { MessageId } from '@omne-harness/message'
 import type { CacheAccount, ContinuedCall } from './cache-account.ts'
 
 export type GrowingContentKind = 'text' | 'thinking' | 'tool-arguments' | 'voice'
+export type GrowingContent =
+  | Readonly<{ content: Exclude<GrowingContentKind, 'tool-arguments'> }>
+  | Readonly<{ content: 'tool-arguments'; tool: string }>
+export function growingContentOf(value: GrowingContent): GrowingContent {
+  return value.content === 'tool-arguments'
+    ? { content: value.content, tool: value.tool }
+    : { content: value.content }
+}
 export type VisibleBlock =
   | Readonly<{ kind: 'sealed'; index: string; block: ModelBlock }>
-  | Readonly<{
-      kind: 'growing'
-      index: string
-      mode: 'append' | 'replace'
-      content: GrowingContentKind
-      value: string
-    }>
+  | (Readonly<{ kind: 'growing'; index: string; mode: 'append' | 'replace'; value: string }> &
+      GrowingContent)
 export type Snapshot = Readonly<{
   call: ModelCallId
   cursor: OutputCursor
@@ -68,7 +71,7 @@ export type ResultTrim = Readonly<{ removed: string; reason: string }>
 export type ResultPart = Readonly<{ trims: readonly ResultTrim[] }> &
   (
     | Readonly<{ kind: 'sealed'; block: ModelBlock }>
-    | Readonly<{ kind: 'partial'; content: GrowingContentKind; value: string }>
+    | (Readonly<{ kind: 'partial'; value: string }> & GrowingContent)
   )
 export type ResultPage = Readonly<{
   parts: readonly ResultPart[]

@@ -237,6 +237,7 @@
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
 - `LoopDefinitions` · `loop-ports.d.ts`
 - `LoopDetachedStanding` · `loop-standing.d.ts`
+- `LoopDroppedBlock` · `loop-record-shape.d.ts`
 - `LoopEffectTarget` · `loop-record-shape.d.ts`
 - `LoopExit` · `loop-graph.d.ts`
 - `LoopExitCount` · `loop-record-shape.d.ts`
@@ -2748,6 +2749,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
         ];
         readonly outcomes: readonly [
             "reply",
+            "truncated",
             "interrupted",
             "no_reply",
             "not_taken",
@@ -3505,7 +3507,6 @@ export type LoopFailureCause = Readonly<{
     kind: 'no-reply';
     call: ModelCallId;
     fault: ModelFault | null;
-    truncated: boolean;
 }> | Readonly<{
     kind: 'cannot-fit';
     reason: 'fixed' | 'protected-floor' | 'after-compaction';
@@ -3726,6 +3727,7 @@ export type LoopRecordBreak = Readonly<{
 
 ```ts
 import type { ActionId, AgentOperationId, CardRoundId, ConsumptionId, DurableEvidence, InputBatchId, PassageId } from './identity.ts';
+import type { TruncationSource } from '@omne-harness/model-contract';
 import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts';
 import type { Preparation } from './request.ts';
 import type { CompactionTaskIdentity } from './compaction.ts';
@@ -3786,9 +3788,20 @@ export type LoopFinishTarget = Readonly<{
     }>;
     vetoable?: true;
 }>;
+export type LoopDroppedBlock = Readonly<{
+    kind: 'text' | 'thinking' | 'voice';
+}> | Readonly<{
+    kind: 'tool-call';
+    name: string;
+}>;
 export type LoopAnswer = Readonly<{
     kind: 'received';
     consumption: ConsumptionId;
+}> | Readonly<{
+    kind: 'truncated';
+    consumption: ConsumptionId;
+    source: TruncationSource;
+    dropped: readonly LoopDroppedBlock[];
 }> | Readonly<{
     kind: 'rejected';
     consumption: ConsumptionId;

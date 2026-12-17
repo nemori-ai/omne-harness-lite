@@ -379,6 +379,47 @@ describe('the parse keeps the read consistent', () => {
     })
   })
 
+  it('gives back the tool a growing block of call arguments names', () => {
+    const named = { ...GROWING, content: 'tool-arguments' as const, tool: 'lookup', value: '{"a"' }
+    const document = documentOf()
+    const dispatch = document.dispatches[0]!
+    const stored: readonly StoredPart[] = [
+      PARTS[0]!,
+      {
+        ...PARTS[1]!,
+        kind: 'open',
+        index: '1',
+        mode: 'append',
+        content: 'tool-arguments',
+        tool: 'lookup',
+      },
+      { seq: 0, position: 1, part: 1, kind: 'append', delta: '{"a"' },
+    ]
+    const output = {
+      ...outputOf(),
+      parts: stored.map(item => ok(encodePartRow(TEXT, CALL, item))),
+    }
+    const read = ok(parse(output))
+    expect(read.record?.parts).toEqual(stored)
+    expect(read.record?.document.dispatches[0]?.blocks).toEqual([dispatch.blocks[0], named])
+  })
+
+  it('refuses call arguments opened without the tool they name, and a tool named on another block', () => {
+    const output = outputOf()
+    const parts = rowsOf(output['parts'])
+    const open = parts[1]!
+    const replaced = (row: Row) => ({ ...output, parts: [parts[0]!, row, ...parts.slice(2)] })
+    for (const payload of [
+      '{"index":"1","mode":"append","content":"tool-arguments"}',
+      '{"index":"1","mode":"append","content":"tool-arguments","tool":""}',
+      '{"index":"1","mode":"append","content":"text","tool":"lookup"}',
+    ])
+      expect(parse(replaced({ ...open, payload }))).toHaveProperty(
+        'failure.field',
+        'md_part.payload',
+      )
+  })
+
   it('refuses a part payload that does not match its kind, and an unknown kind', () => {
     const output = outputOf()
     const parts = rowsOf(output['parts'])

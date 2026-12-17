@@ -160,9 +160,14 @@ export function reasoningStateBlock(id: string, payload = 'opaque'): Original {
   return { ...identity.ok, kind: 'reasoning_state', payload, pairs: [] } as unknown as Original
 }
 
+const completedAs = (reason: 'stop' | 'tool-suggestions' | 'limit') =>
+  reason === 'limit'
+    ? ({ kind: 'completed', reason, truncation: 'output-budget' } as const)
+    : ({ kind: 'completed', reason } as const)
+
 export type ModelStep = Readonly<{
   parts: readonly (ContentBlock | Original)[]
-  reason: 'stop' | 'tool-suggestions'
+  reason: 'stop' | 'tool-suggestions' | 'limit'
   /** The replay range the result settles with, as Model writes it for a reply that carries state. */
   replay?: Readonly<{ scope: string; format: string; call?: string }>
   delayMs?: number
@@ -172,6 +177,8 @@ export type ModelStep = Readonly<{
   partial?: readonly ContentBlock[]
   /** The text of a reply cut short: the call settles with it as the part that did not complete. */
   cut?: string
+  /** The call a reply was cut in: the arguments that had come settle as a part that did not complete. */
+  cutCall?: Readonly<{ tool: string; value: string }>
   hold?: Promise<unknown>
   /** The call ends failed with this fault instead of completing. */
   fault?: ModelFault
@@ -578,13 +585,23 @@ export async function openW2World(options: W2Options) {
             step.stoppedBy !== undefined
               ? { kind: 'interrupted', control: step.stoppedBy() }
               : step.fault === undefined
-                ? { kind: 'completed', reason: step.reason }
+                ? completedAs(step.reason)
                 : { kind: 'failed', fault: step.fault },
           parts: [
             ...step.parts.map(block => ({ kind: 'sealed' as const, trims: [], block })),
             ...(step.cut === undefined
               ? []
               : [{ kind: 'partial' as const, content: 'text', value: step.cut, trims: [] }]),
+            ...(step.cutCall === undefined
+              ? []
+              : [
+                  {
+                    kind: 'partial' as const,
+                    content: 'tool-arguments',
+                    ...step.cutCall,
+                    trims: [],
+                  },
+                ]),
           ] as never,
           source: evidenceOf(`w2/model/${call}`),
           pageSize: 10,
@@ -845,7 +862,7 @@ export async function openW2World(options: W2Options) {
         intent: operation,
         send: 'started',
         firstContent: 'observed',
-        terminal: { kind: 'completed', reason: step.reason },
+        terminal: completedAs(step.reason),
         account: {
           subject: { kind: 'model_call', id: call },
           usage: [

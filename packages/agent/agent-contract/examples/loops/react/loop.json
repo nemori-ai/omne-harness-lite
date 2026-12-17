@@ -30,6 +30,19 @@
             "to": "end"
           }
         ],
+        "truncated": [
+          {
+            "when": "size(answer.actions) > 0",
+            "set": {
+              "reply": "answer"
+            },
+            "to": "act"
+          },
+          {
+            "to": "model",
+            "back": "budget"
+          }
+        ],
         "interrupted": {
           "to": "end"
         },

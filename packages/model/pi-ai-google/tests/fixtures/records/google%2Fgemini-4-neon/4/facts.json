@@ -14,7 +14,8 @@
     "kind": "block-open",
     "index": "1",
     "mode": "append",
-    "content": "tool-arguments"
+    "content": "tool-arguments",
+    "tool": "get_weather"
   },
   {
     "kind": "block-delta",

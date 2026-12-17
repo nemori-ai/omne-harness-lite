@@ -499,7 +499,6 @@ describe('a model call that fails', () => {
       {
         kind: 'no-reply',
         call: expect.any(String),
-        truncated: false,
         fault: {
           cause: 'upstream-unavailable',
           diagnostic: 'the upstream is down',
@@ -512,33 +511,6 @@ describe('a model call that fails', () => {
     ])
     expect(await terminalCause(w)).toEqual(endOf(landed).map(end => end.record))
     expect(heardBy(w)).toEqual([])
-  })
-
-  it('fails as cut off, with no fault, when the call completed with only part of a reply', async () => {
-    const model: ModelScript = () => ({
-      parts: [],
-      reason: 'stop',
-      cut: 'half a reply',
-    })
-    const compaction = scriptedCompaction(() => 'summary')
-    const w = await openLoop(worlds, compacting, {
-      model,
-      tool: () => ({ content: [] }),
-      compaction: compaction.service,
-    })
-    const landed = appendedTo(w)
-    await w.createSession('loop-model-cut-off')
-    await w.runRound(1, 'say something', 60_000)
-    expect(await w.lastOutcome()).toBe('failed')
-    expect(endOf(landed)).toEqual([
-      {
-        kind: 'no-reply',
-        call: expect.any(String),
-        truncated: true,
-        fault: null,
-        record: expect.stringMatching(/\/step-\d+\/model-truncated$/u),
-      },
-    ])
   })
 })
 

@@ -34,8 +34,10 @@ import {
   decodeModelCallId,
   decodeModelInstanceId,
   decodeModelOperationId,
+  growingContentOf,
   type Adoption,
   type DurableEvidence,
+  type GrowingContent,
   type LlmModelRequest,
   type ModelCallId,
   type ModelFailure,
@@ -873,21 +875,20 @@ function resultFacts(parts: readonly ResultPart[]): TransportFact[] {
     const index = String(position)
     if (part.kind === 'partial')
       return [
-        { kind: 'block-open', index, mode: 'replace', content: part.content },
+        { kind: 'block-open', index, mode: 'replace', ...growingContentOf(part) },
         { kind: 'block-replace', index, value: part.value },
         ...part.trims.map(trim => ({ kind: 'trim' as const, index, ...trim })),
       ]
     const block = part.block
     if (block.kind === 'image' || block.kind === 'file')
       return [{ kind: 'block-seal', index, block }]
-    const content =
+    const content: GrowingContent =
       block.kind === 'tool_call'
-        ? 'tool-arguments'
-        : block.kind === 'text'
-          ? 'text'
-          : block.kind === 'thinking'
-            ? 'thinking'
-            : 'voice'
+        ? { content: 'tool-arguments', tool: block.name }
+        : {
+            content:
+              block.kind === 'text' ? 'text' : block.kind === 'thinking' ? 'thinking' : 'voice',
+          }
     const value =
       block.kind === 'tool_call'
         ? JSON.stringify(block.arguments)
@@ -897,7 +898,7 @@ function resultFacts(parts: readonly ResultPart[]): TransportFact[] {
             ? block.inline
             : ''
     return [
-      { kind: 'block-open', index, mode: 'replace', content },
+      { kind: 'block-open', index, mode: 'replace', ...content },
       { kind: 'block-replace', index, value },
       ...part.trims.map(trim => ({ kind: 'trim' as const, index, ...trim })),
       { kind: 'block-seal', index, block },

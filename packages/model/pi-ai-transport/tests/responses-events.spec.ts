@@ -108,7 +108,7 @@ describe('the facts of a stream, in order', () => {
       { kind: 'block-delta', index: '1', delta: 'i' },
       { kind: 'block-open', index: '2', mode: 'append', content: 'text' },
       { kind: 'block-delta', index: '2', delta: 'there' },
-      { kind: 'block-open', index: '3', mode: 'append', content: 'tool-arguments' },
+      { kind: 'block-open', index: '3', mode: 'append', content: 'tool-arguments', tool: 'lookup' },
       { kind: 'block-delta', index: '3', delta: '{"q":' },
     ])
     const seals = facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact] : []))

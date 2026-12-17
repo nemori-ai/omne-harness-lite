@@ -34,6 +34,7 @@ import {
   mutationOf,
   observing,
   openFact,
+  openToolFact,
   operationId,
   pageOf,
   placed,
@@ -187,6 +188,13 @@ describe('the identities and blocks that the conformance kit makes', () => {
       index: '1',
       mode: 'replace',
       content: 'thinking',
+    })
+    expect(openToolFact('2', 'lookup')).toEqual({
+      kind: 'block-open',
+      index: '2',
+      mode: 'append',
+      content: 'tool-arguments',
+      tool: 'lookup',
     })
     expect(deltaFact('0', 'x')).toEqual({ kind: 'block-delta', index: '0', delta: 'x' })
     expect(replaceFact('0', 'x')).toEqual({ kind: 'block-replace', index: '0', value: 'x' })
@@ -552,6 +560,7 @@ describe('the observation helpers of the conformance kit', () => {
         index: '0',
         mode: 'append',
         content: 'tool-arguments',
+        tool: 'demo',
         value: '{}',
       }),
     ).toBe(false)

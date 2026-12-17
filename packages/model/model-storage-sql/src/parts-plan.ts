@@ -1,5 +1,5 @@
 import type { DispatchDocument } from '@omne-harness/model/commands'
-import type { VisibleBlock } from '@omne-harness/model-contract'
+import { growingContentOf, type VisibleBlock } from '@omne-harness/model-contract'
 import type { StoredPart } from './documents.ts'
 import { comparePartKeys, sameStored } from './documents.ts'
 
@@ -30,7 +30,7 @@ function fresh(seq: number, position: number, value: VisibleBlock): StoredPart[]
     kind: 'open',
     index: value.index,
     mode: value.mode,
-    content: value.content,
+    ...growingContentOf(value),
   }
   if (value.value === '') return [open]
   return [

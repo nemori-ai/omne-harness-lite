@@ -39,7 +39,8 @@
     "kind": "block-open",
     "index": "1",
     "mode": "append",
-    "content": "tool-arguments"
+    "content": "tool-arguments",
+    "tool": "read_ticket"
   },
   {
     "kind": "block-delta",

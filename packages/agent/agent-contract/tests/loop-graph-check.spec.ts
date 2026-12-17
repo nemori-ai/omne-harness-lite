@@ -65,6 +65,13 @@ describe('what the check refuses in the shape of a graph', () => {
     expect(problemsOf(graph)).toEqual([at('missing-exit', 'model', 'lost')])
   })
 
+  it('asks every graph to say where a truncated reply of its model node goes', () => {
+    const graph = conversing()
+    delete graph['nodes']['model']['exits']['truncated']
+
+    expect(problemsOf(graph)).toEqual([at('missing-exit', 'model', 'truncated')])
+  })
+
   it('refuses an exit for an outcome the node does not have', () => {
     const graph = conversing()
     graph['nodes']['take']['exits']['nobody'] = { to: 'fail' }
@@ -539,7 +546,7 @@ describe('what the check refuses in the shape of a graph', () => {
     const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
 
     expect('failure' in parsed && parsed.failure[0]?.reason).toBe(
-      'there is no exit for "lost"; model\'s outcomes are reply, interrupted, no_reply, not_taken, rejected, needs_compaction, lost, blocked',
+      'there is no exit for "lost"; model\'s outcomes are reply, truncated, interrupted, no_reply, not_taken, rejected, needs_compaction, lost, blocked',
     )
   })
 })

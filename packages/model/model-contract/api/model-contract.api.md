@@ -77,6 +77,7 @@
 - `GenerationRequest` · `root.d.ts`
 - `GenerationRequestHead` · `root.d.ts`
 - `GenerationValueRule` · `profile.d.ts`
+- `GrowingContent` · `call-surface.d.ts`
 - `GrowingContentKind` · `call-surface.d.ts`
 - `Handoff` · `result.d.ts`
 - `Identity` · `root.d.ts`
@@ -294,6 +295,7 @@
 - `generationInputOf` · `profile.d.ts`
 - `generationMediaOf` · `generation-call.d.ts`
 - `generationReference` · `generation-call.d.ts`
+- `growingContentOf` · `call-surface.d.ts`
 - `isModelKind` · `model-kind.d.ts`
 - `isNativeFileType` · `profile.d.ts`
 - `isProfileOf` · `profile.d.ts`
@@ -698,17 +700,23 @@ import type { MessagesWitness } from './messages-witness.ts';
 import type { MessageId } from '@omne-harness/message';
 import type { CacheAccount, ContinuedCall } from './cache-account.ts';
 export type GrowingContentKind = 'text' | 'thinking' | 'tool-arguments' | 'voice';
+export type GrowingContent = Readonly<{
+    content: Exclude<GrowingContentKind, 'tool-arguments'>;
+}> | Readonly<{
+    content: 'tool-arguments';
+    tool: string;
+}>;
+export declare function growingContentOf(value: GrowingContent): GrowingContent;
 export type VisibleBlock = Readonly<{
     kind: 'sealed';
     index: string;
     block: ModelBlock;
-}> | Readonly<{
+}> | (Readonly<{
     kind: 'growing';
     index: string;
     mode: 'append' | 'replace';
-    content: GrowingContentKind;
     value: string;
-}>;
+}> & GrowingContent);
 export type Snapshot = Readonly<{
     call: ModelCallId;
     cursor: OutputCursor;
@@ -746,11 +754,10 @@ export type ResultPart = Readonly<{
 }> & (Readonly<{
     kind: 'sealed';
     block: ModelBlock;
-}> | Readonly<{
+}> | (Readonly<{
     kind: 'partial';
-    content: GrowingContentKind;
     value: string;
-}>);
+}> & GrowingContent));
 export type ResultPage = Readonly<{
     parts: readonly ResultPart[];
     next: string | null;
@@ -1012,7 +1019,8 @@ export declare function isSealedToolCall(block: VisibleBlock | undefined): boole
 export declare function firstSnapshot<P>(scene: Scene<P>, handle: ModelHandle<P>, what: string): Promise<Snapshot>;
 export declare function untilEnd(watch: Watch, what: string): Promise<string>;
 export declare function toolCallBlock(id: string, args: JsonValue): ModelBlock;
-export declare function openFact(index: string, content: GrowingContentKind, mode?: 'append' | 'replace'): TransportFact;
+export declare function openFact(index: string, content: Exclude<GrowingContentKind, 'tool-arguments'>, mode?: 'append' | 'replace'): TransportFact;
+export declare function openToolFact(index: string, tool: string): TransportFact;
 export declare function deltaFact(index: string, delta: string): TransportFact;
 export declare function replaceFact(index: string, value: string): TransportFact;
 export declare function sealFact(index: string, block: ModelBlock): TransportFact;
@@ -1865,6 +1873,7 @@ export { diffModelStream, applyModelStreamDelta } from './model-stream-values.ts
 export { encodeModelOutputV1, decodeModelOutputV1, projectModelOutputV1, } from './model-output-v1.ts';
 export type { ModelOutputV1, ModelOutputV1Snapshot, ModelOutputV1Delta, ModelOutputV1Failure, } from './model-output-v1.ts';
 export type * from './call-surface.ts';
+export { growingContentOf } from './call-surface.ts';
 export type * from './decision-call.ts';
 export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judgeDecisionAsk, } from './decision-call.ts';
 export type * from './named-call.ts';
@@ -3146,7 +3155,7 @@ import type { Access, Adoption, ActorRef, Admit, CallAccess, ConsumerRef, Dispat
 import type { LiveCommand, LiveCommandOutcome, LiveEvent, LiveNotOpened, MediaFrame } from './live-call.ts';
 import type { ContinuedCall, WirePrefix, WireRecord } from './cache-account.ts';
 import type { AbandonInput, AbandonReceipt, AccountClosure, AckInput, AckReceipt, Admission, CallState, ControlState, CustodyState, DurableEvidence, ModelFailure, ModelBlock, ModelFault, Lookup, Reply, Settlement, Termination } from './result.ts';
-import type { ConnectRetryReason, DispatchRecord, GrowingContentKind, LiveRoute, ModelHandle, ModelRuntime, ReadState, ReadStart, Snapshot } from './call-surface.ts';
+import type { ConnectRetryReason, DispatchRecord, GrowingContent, LiveRoute, ModelHandle, ModelRuntime, ReadState, ReadStart, Snapshot } from './call-surface.ts';
 import type { CallAccount } from '@omne-harness/call-account';
 import type { GenerationOutput, MediaMeasurementFact, ReplayOmission } from './profile.ts';
 export type TransportFailure = Extract<ModelFailure, {
@@ -3255,12 +3264,11 @@ export type JobHandle = Readonly<{
     result: string | null;
     cancel: string | null;
 }>;
-export type TransportFact = Readonly<{
+export type TransportFact = (Readonly<{
     kind: 'block-open';
     index: string;
     mode: 'append' | 'replace';
-    content: GrowingContentKind;
-}> | Readonly<{
+}> & GrowingContent) | Readonly<{
     kind: 'block-delta';
     index: string;
     delta: string;
@@ -4938,15 +4946,14 @@ export declare function createScriptedResultPusher<P>(options: ScriptedResultPus
 ## 声明文件 `testing/reduce.d.ts`
 
 ```ts
-import type { GrowingContentKind, ModelBlock, VisibleBlock } from '../index.ts';
+import { type GrowingContent, type ModelBlock, type VisibleBlock } from '../index.ts';
 import type { TransportFact } from '../provider/index.ts';
-export type FillEntry = {
+export type FillEntry = ({
     readonly state: 'open';
     readonly mode: 'append' | 'replace';
-    readonly content: GrowingContentKind;
     value: string;
     truncated: boolean;
-} | {
+} & GrowingContent) | {
     readonly state: 'sealed';
     readonly block: ModelBlock;
 };

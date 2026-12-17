@@ -130,6 +130,7 @@ export const LOOP_DEFINITION_CATALOG = {
     uses: [{ of: 'model', kind: 'llm' }],
     outcomes: [
       'reply',
+      'truncated',
       'interrupted',
       'no_reply',
       'not_taken',

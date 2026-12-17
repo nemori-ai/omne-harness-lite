@@ -10,7 +10,7 @@ import {
   type Termination,
 } from '@omne-harness/model-contract'
 import { consumeModelResult, noReplyReason } from '../src/model-result.ts'
-import { settlement as decodeSettlement } from '../src/receiving-values.ts'
+import { parts as readParts, settlement as decodeSettlement } from '../src/receiving-values.ts'
 import { acceptedInput, evidence, execution, ok, producedResult } from './journal-support.ts'
 
 const step = ok(decodeStepId('step-1'))
@@ -78,16 +78,65 @@ describe('consumeModelResult sorts a settled main call into reply, interrupted o
     expect(Object.hasOwn(result, 'nature')).toBe(false)
   })
 
-  it('a completed call that holds a partial part was cut short: unusable', () => {
-    const result = consumed(completed, [text, half])
-    expect(result).toMatchObject({ kind: 'unusable' })
-    expect(noReplyReason(result)).toBe('model-truncated')
+  it('a completed call that was not cut at a limit and still holds a partial part breaks what Model promises: no result', () => {
+    const broken = consumeModelResult([execution(), step], {
+      produced: producedResult('call-1'),
+      settlement: settlement(completed),
+      parts: [text, half],
+    })
+    expect(broken).toMatchObject({ failure: { kind: 'invalid', field: 'result' } })
   })
 
   it('a completed call without content is unusable', () => {
     const result = consumed(completed, [])
     expect(result).toMatchObject({ kind: 'unusable' })
     expect(noReplyReason(result)).toBe('no-reply')
+  })
+})
+
+describe('consumeModelResult takes a call cut at a limit as a truncated reply, whatever it holds', () => {
+  const cut = (truncation: 'output-budget' | 'buffer-budget'): Termination => ({
+    kind: 'completed',
+    reason: 'limit',
+    truncation,
+  })
+  const halfCall: ResultPart = {
+    kind: 'partial',
+    content: 'tool-arguments',
+    tool: 'Files',
+    value: '{"path":',
+    trims: [],
+  }
+
+  it('every block sealed: all of them are the reply, and nothing was dropped', () => {
+    const result = consumed(cut('output-budget'), [text])
+    expect(result).toMatchObject({ kind: 'truncated', source: 'output-budget', dropped: [] })
+    expect(result.kind === 'truncated' && result.reply?.blocks).toEqual([
+      (text as Extract<ResultPart, { kind: 'sealed' }>).block,
+    ])
+  })
+
+  it('some blocks half-written: the sealed ones are the reply, the others are named as dropped', () => {
+    const result = consumed(cut('buffer-budget'), [text, half, halfCall])
+    expect(result).toMatchObject({
+      kind: 'truncated',
+      source: 'buffer-budget',
+      dropped: [{ kind: 'text' }, { kind: 'tool-call', name: 'Files' }],
+    })
+    expect(result.kind === 'truncated' && result.reply?.blocks).toHaveLength(1)
+  })
+
+  it('nothing sealed: there is no reply to put in the history, and it is still a truncated reply', () => {
+    expect(consumed(cut('output-budget'), [half])).toMatchObject({
+      kind: 'truncated',
+      reply: null,
+      dropped: [{ kind: 'text' }],
+    })
+    expect(consumed(cut('output-budget'), [])).toMatchObject({
+      kind: 'truncated',
+      reply: null,
+      dropped: [],
+    })
   })
 })
 
@@ -207,5 +256,20 @@ describe('the replay range of a settlement as Agent reads it back (C11)', () => 
     ['a call that is not text', { scope: 's', format: 'f', call: false }],
   ])('refuses the whole settlement for %s', (_, replay) => {
     expect(read(replay)).toBeNull()
+  })
+})
+
+describe('the parts of a result read from the material', () => {
+  const cut = { kind: 'partial', content: 'tool-arguments', value: '{"path":', trims: [] }
+
+  it('keeps the tool the half-written arguments of a call name', () => {
+    expect(readParts([{ ...cut, tool: 'Files' }])).toEqual([{ ...cut, tool: 'Files' }])
+    expect(readParts([half])).toEqual([half])
+  })
+
+  it('refuses half-written arguments that name no tool, and a tool named on another kind of block', () => {
+    expect(readParts([cut])).toBeNull()
+    expect(readParts([{ ...cut, tool: '' }])).toBeNull()
+    expect(readParts([{ ...half, tool: 'Files' }])).toBeNull()
   })
 })

@@ -3,7 +3,7 @@
 // (c) 2025 Mario Zechner. MIT: ../../LICENSE.pi. See provenance.json.
 import { judgeBlockIdentity, type BlockId } from '@omne-harness/content-block'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { ModelBlock, ModelFault } from '@omne-harness/model-contract'
+import type { GrowingContent, ModelBlock, ModelFault } from '@omne-harness/model-contract'
 import type {
   CallAccountReport,
   ProviderDiagnostic,
@@ -370,10 +370,10 @@ function truncate(input: DecoderInput, work: Work, cut: Cut): StepResult {
   return { phase: { kind: 'draining', serving, usage }, facts: work.facts }
 }
 
-function open(work: Work, content: 'text' | 'thinking' | 'tool-arguments'): OpenBlock {
+function open(work: Work, content: GrowingContent): OpenBlock {
   const index = String(work.phase.next)
   work.phase = { ...work.phase, next: work.phase.next + 1 }
-  work.facts.push({ kind: 'block-open', index, mode: 'append', content })
+  work.facts.push({ kind: 'block-open', index, mode: 'append', ...content })
   return { index, value: '' }
 }
 
@@ -383,12 +383,12 @@ function filled(work: Work, block: OpenBlock, delta: string): OpenBlock {
 }
 
 function appendText(work: Work, piece: string): void {
-  const block = work.phase.text ?? open(work, 'text')
+  const block = work.phase.text ?? open(work, { content: 'text' })
   work.phase = { ...work.phase, text: filled(work, block, piece) }
 }
 
 function appendThinking(work: Work, piece: string): void {
-  const block = work.phase.thinking ?? open(work, 'thinking')
+  const block = work.phase.thinking ?? open(work, { content: 'thinking' })
   work.phase = { ...work.phase, thinking: filled(work, block, piece) }
 }
 
@@ -468,7 +468,7 @@ function addToolFragment(
 }
 
 function named(work: Work, call: ToolCall, name: string): ToolCall {
-  const block = open(work, 'tool-arguments')
+  const block = open(work, { content: 'tool-arguments', tool: name })
   return {
     ...call,
     name,

@@ -1,4 +1,9 @@
-import { decodeModelCallId, faultProblem, type ModelFault } from '@omne-harness/model-contract'
+import {
+  decodeModelCallId,
+  faultProblem,
+  type ModelFault,
+  type TruncationSource,
+} from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { Failure } from './evaluation.ts'
 import {
@@ -31,6 +36,7 @@ import {
 } from './loop-record.ts'
 import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
 import type {
+  LoopDroppedBlock,
   LoopExitCount,
   LoopFinalStanding,
   LoopShareCount,
@@ -206,15 +212,14 @@ function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {
   const kind = oneOf(value['kind'], CAUSES, 'the cause')
   if (!('ok' in kind)) return kind
   if (kind.ok === 'no-reply') {
-    const read = fields(value, ['kind', 'call', 'fault', 'truncated', ...extra], 'the cause')
+    const read = fields(value, ['kind', 'call', 'fault', ...extra], 'the cause')
     if (!('ok' in read)) return read
     const call = identity(decodeModelCallId, value['call'], 'the model call')
     if (!('ok' in call)) return call
-    const { fault, truncated } = value
+    const { fault } = value
     const problem = fault === null ? null : faultProblem(fault)
     if (problem !== null) return fail(`the fault has no valid ${problem}`)
-    if (typeof truncated !== 'boolean') return fail('the truncation is not a boolean')
-    return succeed({ kind: kind.ok, call: call.ok, fault: fault as ModelFault | null, truncated })
+    return succeed({ kind: kind.ok, call: call.ok, fault: fault as ModelFault | null })
   }
   if (kind.ok === 'cannot-fit') {
     const read = fields(value, ['kind', 'reason', ...extra], 'the cause')
@@ -394,6 +399,28 @@ function target(value: unknown, of: TargetOf): Read<LoopEffectTarget | LoopFinis
     : fail('vetoable is written and is not true')
 }
 
+const TRUNCATIONS = [
+  'output-budget',
+  'buffer-budget',
+] as const satisfies readonly TruncationSource[]
+const DROPPED_CONTENT = ['text', 'thinking', 'voice'] as const
+
+function droppedBlock(value: unknown): Read<LoopDroppedBlock> {
+  if (!isPlain(value)) return fail('a dropped block is not an object')
+  if (value['kind'] === 'tool-call') {
+    const read = fields(value, ['kind', 'name'], 'a dropped block')
+    if (!('ok' in read)) return read
+    const { name } = value
+    return typeof name === 'string' && name !== ''
+      ? succeed({ kind: 'tool-call', name })
+      : fail('a dropped tool call has no name')
+  }
+  const read = fields(value, ['kind'], 'a dropped block')
+  if (!('ok' in read)) return read
+  const kind = oneOf(value['kind'], DROPPED_CONTENT, 'a dropped block')
+  return 'ok' in kind ? succeed({ kind: kind.ok }) : kind
+}
+
 function answer(value: unknown): Read<LoopAnswer> {
   if (!isPlain(value)) return fail('the answer is not an object')
   if (value['kind'] === 'slots') {
@@ -422,6 +449,22 @@ function answer(value: unknown): Read<LoopAnswer> {
       : fail('the cause is not an object')
     if (!('ok' in caused)) return caused
     return succeed({ kind: 'failed', consumption: consumption.ok, cause: caused.ok, diagnostic })
+  }
+  if (value['kind'] === 'truncated') {
+    const read = fields(value, ['kind', 'consumption', 'source', 'dropped'], 'the answer')
+    if (!('ok' in read)) return read
+    const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
+    if (!('ok' in consumption)) return consumption
+    const source = oneOf(value['source'], TRUNCATIONS, 'the truncation')
+    if (!('ok' in source)) return source
+    const dropped = each(value['dropped'], droppedBlock, 'the list of dropped blocks')
+    if (!('ok' in dropped)) return dropped
+    return succeed({
+      kind: 'truncated',
+      consumption: consumption.ok,
+      source: source.ok,
+      dropped: dropped.ok,
+    })
   }
   if (value['kind'] === 'rejected') {
     const read = fields(value, ['kind', 'consumption', 'reason'], 'the answer')

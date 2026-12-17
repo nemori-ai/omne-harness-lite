@@ -763,14 +763,20 @@ it('retains failed partial tool arguments without sealing them into an executabl
   try {
     expect(
       await finish(f, [
-        { kind: 'block-open', index: '0', mode: 'append', content: 'tool-arguments' },
+        {
+          kind: 'block-open',
+          index: '0',
+          mode: 'append',
+          content: 'tool-arguments',
+          tool: 'lookup',
+        },
         { kind: 'block-delta', index: '0', delta: '{"kept":' },
         { kind: 'ended', termination },
       ]),
     ).toEqual({ ok: undefined })
     expect((await settlement(f)).termination).toEqual(termination)
     expect(await savedParts(f)).toEqual([
-      { kind: 'partial', content: 'tool-arguments', value: '{"kept":', trims: [] },
+      { kind: 'partial', content: 'tool-arguments', tool: 'lookup', value: '{"kept":', trims: [] },
     ])
   } finally {
     await f.dispose()
