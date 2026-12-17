@@ -137,9 +137,15 @@ export function receiptOf(value: unknown): CommitReceipt | null {
 // The probe finds what the snapshot alone refuses; the writer reads a withdrawal at the commit.
 const PROBE_READS = { compaction: null, ingress: { withdrawn: false, admitted: null } } as const
 
-// The refusal of a control cites no producer evidence: Session judges it from its own index.
+// Session took these facts itself from the owner's port and judges each against its own tasks: no other source proves them.
+const SESSION_JUDGED: ReadonlySet<string> = new Set([
+  'control-refused',
+  'input-handover',
+  'cascade',
+  'scope-release',
+])
 const judgedBySession = (command: SessionCommand): boolean =>
-  command.kind === 'receive' && command.input.fact.kind === 'control-refused'
+  command.kind === 'receive' && SESSION_JUDGED.has(command.input.fact.kind)
 
 export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandHandler<P> {
   const { dependencies, policy, lifecycle, measurer } = input

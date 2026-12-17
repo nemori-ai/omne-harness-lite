@@ -78,15 +78,15 @@ function stepsFor(
 
 function cardFor(form: Form): Outcome<FormCard, string> {
   const failed = form.rememberedFailed ? '上次用记住的账号没有登进去，请重新填。' : ''
-  const card = formCard({
+  return formCard({
     command: 'form',
     title: `登录 ${new URL(form.origin).host}`,
     description: `agent 要登录 ${form.origin}。${failed}勾上记住，下次这个网站不再问你。`,
     fields: form.fields.map(field => FIELDS[field.name]),
     destination: form.origin,
     options: [],
+    remember: true,
   })
-  return 'failure' in card ? card : succeed({ ...card.ok, remember: true })
 }
 
 // The runtime hands back only the bytes this executor wrote under its schema, so they are read as written.

@@ -28,6 +28,7 @@ import { rememberedSecrets, type RememberedSecrets } from '../execution-host/rem
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
 import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
+import { answered } from './answered.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
 
 /** The release of an action on a page reads the site of its tab and its elements at the holder of the tenant. */
@@ -42,7 +43,8 @@ export function attachReleaseBrowser(
   })
 }
 
-type BrowserCall = Readonly<{
+/** One call of a release tool as its row sees it. */
+export type ReleaseCall = Readonly<{
   principal: unknown
   tenant: TenantId
   call: ToolCallId
@@ -94,8 +96,8 @@ export function browserKeeping(input: BrowserKeepingInput): BrowserKeepingPort {
   }
 }
 
-// The services of the tree are taken at each call, and what they throw is answered here: the tool sees only answers.
-function keepingOf(ctx: Context, call: BrowserCall): BrowserKeepingPort {
+// The services of the tree are taken at each call.
+function keepingOf(ctx: Context, call: ReleaseCall): BrowserKeepingPort {
   const now = () =>
     browserKeeping({
       tenant: call.tenant,
@@ -109,10 +111,6 @@ function keepingOf(ctx: Context, call: BrowserCall): BrowserKeepingPort {
       owners: toolHitlHolder(ctx).scopeOwners(),
       interaction: sessionInteractionOf(ctx),
     })
-  const answered = <T>(work: () => Promise<T>, otherwise: T): Promise<T> =>
-    Promise.resolve()
-      .then(work)
-      .catch(() => otherwise)
   return {
     remembered: origin => answered(() => now().remembered(origin), 'unavailable' as const),
     remember: (origin, values) =>
@@ -121,13 +119,22 @@ function keepingOf(ctx: Context, call: BrowserCall): BrowserKeepingPort {
   }
 }
 
+/** What a call keeps for a site: what the tenant remembered there, and the one-time values of its forms. */
+export function attachReleaseBrowserKeeping(
+  ctx: Context,
+  call: ReleaseCall,
+  scope: ToolExecutionScope,
+): ToolExecutionScope {
+  return attachBrowserKeeping(scope, keepingOf(ctx, call))
+}
+
 /** A Browser call's token is its own reference; the card of a hand-off waits while that call still holds. */
 export function attachReleaseBrowserHandoff(
   ctx: Context,
-  input: BrowserCall,
+  input: ReleaseCall,
   scope: ToolExecutionScope,
 ): ToolExecutionScope {
-  const kept = attachBrowserKeeping(scope, keepingOf(ctx, input))
+  const kept = attachReleaseBrowserKeeping(ctx, input, scope)
   const { admission } = invocationSourceIdentities(input.tenant, input.request.consumer)
   const token = encodeToolInvocationRef({ tenant: input.tenant, call: input.call, admission })
   if ('failure' in token) return kept

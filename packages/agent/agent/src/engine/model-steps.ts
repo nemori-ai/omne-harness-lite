@@ -30,6 +30,7 @@ import {
   modelPending,
   modelReceived,
   modelResultOf,
+  lastModelCall,
   modelSeat,
   type ModelPending,
   type ReadyRequest,
@@ -452,6 +453,10 @@ export class ModelSteps<P, B extends ContentBlock> {
   ): Promise<Step> {
     const { call: model, admission } = invocationParts(pending.reference, this.host.access.tenant)
     this.acceptance.set(pending.action, 'unknown')
+    const { access, execution } = this.host
+    await this.host.warmth.asking(model, () =>
+      lastModelCall(this.host.folded(read), access.tenant, execution, call),
+    )
     const warmth = await this.host.warmth.wished()
     const admitted = await this.host.deps.models.calls
       .admit({
@@ -467,7 +472,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     if ('ok' in admitted) {
       if (admitted.ok.reference === pending.reference) {
         this.acceptance.set(pending.action, 'accepted')
-        await this.host.warmth.admitted(pending.reference, warmth !== undefined)
+        this.host.warmth.admitted(pending.reference, warmth !== undefined)
       }
       return 'progress'
     }

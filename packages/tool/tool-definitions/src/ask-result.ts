@@ -1,7 +1,7 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolDecision } from '@omne-harness/tool-contract'
 import type { DecisionResponse } from '@omne-harness/human-intervention-tool'
-import type { FormState } from './ask-form.ts'
+import type { FormState, RememberedValue } from './ask-form.ts'
 import type { AskState, QuestionsState } from './ask-protocol.ts'
 
 type Answer = DecisionResponse['answers'][number]
@@ -82,8 +82,11 @@ const TOKEN_NOTE =
   'A value that starts with "secret-ref:" is a token. It stands for a value that you cannot read. Give the token to a command that takes a secret reference. The token is valid during this turn only.'
 const NOT_FILLED = 'not filled'
 
+const labelsAt = (field: Field, ids: readonly string[]) =>
+  ids.map(id => field.values.find(value => value.id === id)?.label)
+
 function labelsOf(field: Field, ids: readonly string[]): string | null {
-  const labels = ids.map(id => field.values.find(value => value.id === id)?.label)
+  const labels = labelsAt(field, ids)
   return labels.every(isText) ? labels.map(quoted).join(', ') : null
 }
 
@@ -108,17 +111,37 @@ function valueText(field: Field, value: FieldValue): string | null {
   }
 }
 
-function filled(form: FormState, answer: FormAnswer): Outcome<string, string> {
-  const values = new Map(answer.fields.map(entry => [entry.name, entry.value]))
-  const known = answer.fields.every(entry => form.fields.some(field => field.name === entry.name))
-  if (values.size !== answer.fields.length || !known) return fail(MISMATCH)
-  const lines = form.fields.map(field => {
-    const text = valueText(field, values.get(field.name) ?? { kind: 'empty' })
-    return text === null ? null : `${field.name} (${field.label}): ${text}`
-  })
-  if (lines.includes(null)) return fail(MISMATCH)
-  const secret = answer.fields.some(entry => entry.value.kind === 'secret')
-  return succeed([`Form ${form.title}:`, ...lines, ...(secret ? [TOKEN_NOTE] : [])].join('\n'))
+const line = (field: Field, text: string) => `${field.name} (${field.label}): ${text}`
+const rememberedText = ({ value, secret }: RememberedValue) =>
+  `${secret ? value : quoted(value)} (remembered)`
+const receipt = (form: FormState, lines: readonly string[], secret: boolean) =>
+  [`Form ${form.title}:`, ...lines, ...(secret ? [TOKEN_NOTE] : [])].join('\n')
+const keepsSecret = (form: FormState) => form.fields.some(field => field.remembered?.secret)
+
+function fieldLine(field: Field, value: FieldValue | undefined): string | null {
+  if (field.remembered !== undefined) return line(field, rememberedText(field.remembered))
+  const text = valueText(field, value ?? { kind: 'empty' })
+  return text === null ? null : line(field, text)
+}
+
+/** One line per field in the order of the form, the remembered ones among those the person filled in. */
+function filled(form: FormState, entries: FormAnswer['fields']): Outcome<string, string> {
+  const values = new Map(entries.map(entry => [entry.name, entry.value]))
+  const asked = new Set(form.fields.filter(field => !field.remembered).map(field => field.name))
+  if (values.size !== entries.length || !entries.every(entry => asked.has(entry.name)))
+    return fail(MISMATCH)
+  const lines = form.fields.map(field => fieldLine(field, values.get(field.name)))
+  if (!lines.every(isText)) return fail(MISMATCH)
+  const secret = entries.some(entry => entry.value.kind === 'secret') || keepsSecret(form)
+  return succeed(receipt(form, lines, secret))
+}
+
+/** The receipt of a form whose every field was remembered: no card was shown. */
+export function rememberedResult(form: FormState): string {
+  const lines = form.fields.flatMap(field =>
+    field.remembered === undefined ? [] : [line(field, rememberedText(field.remembered))],
+  )
+  return receipt(form, lines, keepsSecret(form))
 }
 
 function formResult(form: FormState, decision: ToolDecision<unknown>): Outcome<string, string> {
@@ -127,7 +150,7 @@ function formResult(form: FormState, decision: ToolDecision<unknown>): Outcome<s
   if (answer?.cardId !== form.cardId) return fail(MISMATCH)
   const instead = `Form ${form.title}: the person did not fill in the form and`
   if (answer.kind === 'form')
-    return Array.isArray(answer.fields) ? filled(form, answer) : fail(MISMATCH)
+    return Array.isArray(answer.fields) ? filled(form, answer.fields) : fail(MISMATCH)
   if (answer.kind === 'text') return succeed(`${instead} wrote: ${quoted(answer.text)}`)
   const option =
     answer.kind === 'selection' ? form.options.find(item => item.id === answer.optionId) : undefined
@@ -140,4 +163,54 @@ export function askResult(
 ): Outcome<string, string> {
   if (decision.kind === 'declined') return succeed(DECLINED)
   return 'form' in state ? formResult(state.form, decision) : questionsResult(state, decision)
+}
+
+/** What a ticked form keeps, in the order of the form: a plain value as text, a secret one by its reference. */
+export type ToRemember = readonly Readonly<{ name: string; secret: boolean; value: string }>[]
+
+/** A filled-in value as the text a later form gives back; nothing for a value left empty. */
+function plainText(field: Field, value: FieldValue): string | null {
+  switch (value.kind) {
+    case 'text':
+      return value.text
+    case 'number':
+      return value.decimal
+    case 'boolean':
+      return String(value.value)
+    case 'choice':
+      return labelsAt(field, [value.id]).join(', ')
+    case 'choices':
+      return value.ids.length === 0 ? null : labelsAt(field, value.ids).join(', ')
+    default:
+      return null
+  }
+}
+
+/** The values to remember when the person ticked remember on the form: only what they filled in. */
+export function toRemember(
+  form: FormState,
+  decision: ToolDecision<unknown>,
+): ToRemember | undefined {
+  const [answer] = answersOf(decision, 1) ?? []
+  if (answer?.kind !== 'form' || answer.remember !== true) return undefined
+  const values = new Map(answer.fields.map(entry => [entry.name, entry.value]))
+  return form.fields.flatMap((field): ToRemember => {
+    const { name } = field
+    const value = values.get(name)
+    if (value?.kind === 'secret') return [{ name, secret: true, value: value.reference }]
+    const text = value === undefined ? null : plainText(field, value)
+    return text === null ? [] : [{ name, secret: false, value: text }]
+  })
+}
+
+/** What the agent learns of keeping: which names a later form fills, and which it may ask for again. */
+export function keptLines(kept: readonly string[], missed: readonly string[]): readonly string[] {
+  return [
+    ...(kept.length === 0
+      ? []
+      : [`Remembered for later forms that offer to remember: ${kept.join(', ')}.`]),
+    ...(missed.length === 0
+      ? []
+      : [`Not remembered: ${missed.join(', ')}. A later form may ask for them again.`]),
+  ]
 }

@@ -58,6 +58,7 @@ import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
 import { attachReleaseDrb, bindReleaseDrb } from './drb.ts'
 import { attachReleaseBrowser, attachReleaseBrowserHandoff } from './browser.ts'
+import { attachReleaseAsk } from './ask.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
 import { attachReleaseTarget, attachScriptHost } from '@omne-harness/tool-definitions'
@@ -116,9 +117,12 @@ export function releaseCapability(
     const key = input.request.releaseTarget
     const done = bound(input, scope)
     const targeted = key === undefined ? done : attachReleaseTarget(done, key)
-    return isReleaseToolRequest(releaseOf(ctx), input.request, 'Browser')
-      ? attachReleaseBrowserHandoff(ctx, input, targeted)
-      : targeted
+    const release = releaseOf(ctx)
+    if (isReleaseToolRequest(release, input.request, 'Browser'))
+      return attachReleaseBrowserHandoff(ctx, input, targeted)
+    if (isReleaseToolRequest(release, input.request, 'Ask'))
+      return attachReleaseAsk(ctx, input, targeted)
+    return targeted
   }
 }
 

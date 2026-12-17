@@ -207,6 +207,43 @@ describe('step 4: material owners', () => {
     })
     expect(failureOf(answer)).toMatchObject({ kind: 'unavailable', owner: 'evidence' })
   })
+
+  it('a down bridge refuses no receipt of a fact Session took itself from an owner and judges from its own tasks', async () => {
+    const h = await service()
+    await h.create()
+    h.baseEvidence.controls.unavailable(true)
+    const before = h.evidence.calls()
+    const facts = [
+      {
+        kind: 'input-handover',
+        execution: 'execution-1',
+        input: 'input-1',
+        result: { kind: 'accepted', receipt: evidence('agent/accepted') },
+      },
+      {
+        kind: 'cascade',
+        child: 'ses_child',
+        childOperation: operationId('child'),
+        source: evidence('child'),
+      },
+      {
+        kind: 'scope-release',
+        archive: operationId('archive'),
+        scope: 'scope-1',
+        dispositions: [],
+        source: evidence('release'),
+      },
+    ] as const
+    for (const fact of facts) {
+      const answer = await h.faces('coordinator').reconciliation.receive({
+        ...h.access(),
+        operation: operationId(`receive-${fact.kind}`),
+        fact: fact as never,
+      })
+      expect(answer, fact.kind).not.toMatchObject({ failure: { owner: 'evidence' } })
+    }
+    expect(h.evidence.calls()).toBe(before)
+  })
 })
 
 describe('step 5: the commit', () => {

@@ -7,6 +7,7 @@ import { toolPermissionRelease } from '../../src/entry/tool-permission-release.t
 import { loadProductionRelease, productionReleaseInput } from '../../src/entry/tool-release.ts'
 import {
   loadToolRelease,
+  ordinarySettingsOf,
   type ReleaseToolName,
   type ToolReleaseSnapshot,
 } from '../../src/entry/tool-release-manifest.ts'
@@ -29,9 +30,10 @@ it('publishes complete permission and Settings declarations from the actual veri
       assetId: `harness.tool.${entry.asset.name}`,
     })
     expect(declaration.reference.version).toMatch(/^[a-f0-9]{64}$/)
-    // One permission per gate, in the order the tool declares its gates; the gates share one Settings group.
+    // One permission per gate, in the order the tool declares its gates; the gates share one Settings group with the tenant's own settings.
     expect(declaration.permissions).toHaveLength(entry.gates.length)
-    expect(declaration.settings).toHaveLength(entry.gates.length === 0 ? 0 : 1)
+    const ownSettings = ordinarySettingsOf(entry).ordinarySettings !== undefined
+    expect(declaration.settings).toHaveLength(entry.gates.length === 0 && !ownSettings ? 0 : 1)
     const [settings] = declaration.settings
     for (const [index, permission] of declaration.permissions.entries()) {
       const gate = entry.gates[index]!
@@ -120,6 +122,17 @@ it('changes governance and implementation identities when the same named Tool im
   )
 })
 
+it('makes the settings Web and Ask declare the tenant own, and leaves the settings of the other tools to the operator', () => {
+  const ordinary = release.manifest.entries.flatMap(entry => {
+    const items = (ordinarySettingsOf(entry).ordinarySettings?.items ?? []).map(item => item.id)
+    return items.length === 0 ? [] : [[entry.asset.name, items] as const]
+  })
+  expect(Object.fromEntries(ordinary)).toEqual({
+    Ask: ['rememberedAnswers'],
+    Web: ['searchConfiguration'],
+  })
+})
+
 it('gives every tool, gated or not, another version when its asset body changes', () => {
   for (const entry of release.manifest.entries) {
     const input = {
@@ -128,19 +141,7 @@ it('gives every tool, gated or not, another version when its asset body changes'
       module: entry.module,
       definition: entry.definition,
       gates: entry.gates,
-      ...(entry.asset.name === 'Web' && entry.governance.declaration.settings[0] !== undefined
-        ? {
-            ordinarySettings: {
-              ...entry.governance.declaration.settings[0],
-              groups: entry.governance.declaration.settings[0].groups.filter(
-                group => group.id === 'tool',
-              ),
-              items: entry.governance.declaration.settings[0].items.filter(
-                item => item.id === 'searchConfiguration',
-              ),
-            },
-          }
-        : {}),
+      ...ordinarySettingsOf(entry),
     }
     const rebuilt = toolPermissionRelease({
       ...input,

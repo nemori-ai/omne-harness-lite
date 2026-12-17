@@ -98,6 +98,12 @@ export {
   askToolModule,
   createAskAuthor,
 } from './ask.ts'
+export {
+  ASK_REMEMBERED_ANSWERS,
+  askRememberingOf,
+  attachAskRemembering,
+  type AskRememberingPort,
+} from './ask-remembering.ts'
 export type { AskArguments, AskCommand, AskCommandEntry } from './ask-protocol.ts'
 export {
   drawToolPortrait,

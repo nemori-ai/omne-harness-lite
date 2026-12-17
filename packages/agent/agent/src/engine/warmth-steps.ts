@@ -4,11 +4,13 @@ import { invocationParts } from '../identities.ts'
 import type { LoopDrive } from './drive.ts'
 
 type Wish = Readonly<{ runningMs: number; idleMs: number }>
+type Last = () => M.ModelCallId | null
 
 /** The run keeps one call warm: the one it asked last. The end of the run lets it go, or aims it at the idle span. */
 export class WarmthSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
-  private kept: M.ModelCallId | null = null
+  /** Unread until this drive first asks: a drive that starts anew takes the call its run asked last as the one kept. */
+  private kept: M.ModelCallId | null | 'unread' = 'unread'
   private read: Wish | null = null
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -40,14 +42,19 @@ export class WarmthSteps<P, B extends ContentBlock> {
     const until = wish === null ? null : await this.at(wish.runningMs)
     return until === null ? undefined : { until }
   }
-  /** The call was admitted: the one before it is let go, and this one is the one kept where it carried a wish. */
-  async admitted(reference: M.ModelInvocationRef, wished: boolean): Promise<void> {
-    const { call } = invocationParts(reference, this.host.access.tenant)
-    if (this.kept !== null && this.kept !== call) await this.aim(this.kept, null)
-    this.kept = wished ? call : null
+  /** Before a call is asked, the one kept is let go: holding both, the run could wait on its tenant's share for ever. */
+  async asking(call: M.ModelCallId, last: Last): Promise<void> {
+    const kept = this.kept === 'unread' ? last() : this.kept
+    this.kept = kept === call ? call : null
+    if (kept === null || kept === call) return
+    await this.aim(kept, null)
+  }
+  /** The call was admitted: it is the one kept where it carried a wish. */
+  admitted(reference: M.ModelInvocationRef, wished: boolean): void {
+    this.kept = wished ? invocationParts(reference, this.host.access.tenant).call : null
   }
   async cool(): Promise<void> {
-    const call = this.kept
+    const call = this.kept === 'unread' ? null : this.kept
     if (call === null) return
     this.kept = null
     const wish = await this.wish()

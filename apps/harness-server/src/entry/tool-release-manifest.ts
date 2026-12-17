@@ -332,6 +332,8 @@ export const RELEASE_PROGRAMMABLE: readonly string[] = Object.freeze([
 export function namedUngated(tool: string): readonly string[] {
   return RELEASE_UNGATED[tool] ?? []
 }
+/** The release tools whose declared settings are the tenant's; the operator gives the values of the others. */
+const TENANT_SETTINGS: ReadonlySet<string> = new Set(['Web', 'Ask'])
 export type ReleaseModule = ToolImplementationModule<unknown, ToolMessageContentBlock>
 /** The implementation of the tools a tenant or a workspace brings: a module of the release that is no tool by itself. */
 export const SCRIPT_EXECUTOR_EXPORT = 'scriptToolModule'
@@ -553,8 +555,9 @@ export function releasedDefinition(
     throw new Error(
       `tool-release: ${governance.asset.name} definition refused (${definition.failure.field})`,
     )
-  const projected =
-    governance.asset.name === 'Web' ? officialHolding(toolAsset(definition.ok)) : undefined
+  const projected = TENANT_SETTINGS.has(governance.asset.name)
+    ? officialHolding(toolAsset(definition.ok))
+    : undefined
   return {
     digest: canonicalDigest(definition.ok),
     gates: releasedGatesOf(definition.ok, namedUngated(governance.asset.name)),
@@ -753,7 +756,7 @@ export async function loadToolRelease(input: {
   }
 }
 
-function ordinarySettingsOf(
+export function ordinarySettingsOf(
   entry: ToolReleaseEntry,
 ): Readonly<{ ordinarySettings?: Pick<SettingDefinitions, 'groups' | 'items'> }> {
   const definition = entry.governance.declaration.settings[0]
