@@ -688,12 +688,14 @@ const FRAME: FrameHandlers = {
     return behind(next, revision) ? startHistoryRead(next) : same(next)
   },
   snapshot: (live, frame) => {
+    if (!underWay(live.run)) return same(live)
     const applied = applySnapshot(live.content, frame.value, live.revision ?? '0')
     return applied.kind === 'applied'
       ? same({ ...live, content: applied.content })
       : same({ ...live, notice: UNREADABLE })
   },
   delta: (live, frame) => {
+    if (!underWay(live.run)) return same(live)
     const applied = applyDelta(live.content, frame.value)
     if (applied.kind === 'applied') return same({ ...live, content: applied.content })
     if (applied.kind === 'unreadable') return same({ ...live, notice: UNREADABLE })
