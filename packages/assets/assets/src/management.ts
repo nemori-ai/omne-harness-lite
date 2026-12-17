@@ -82,11 +82,9 @@ export type HeldFiles =
   | Readonly<{ kind: 'body'; version: string; body: JsonValue }>
   | Readonly<{ kind: 'absent' | 'unavailable' }>
 
-/** A package reader whose files always stream: `streamOf` stands in where the reader has no stream of its own. */
 export type StreamingPackageReader = PackageReader &
   Readonly<{ stream: NonNullable<PackageReader['stream']> }>
 
-/** One held asset opened for an external row: a directory as its streaming reader, data as its body, each with its version. */
 export type HeldOpen =
   | Readonly<{ kind: 'files'; version: string; from: StreamingPackageReader }>
   | Readonly<{ kind: 'body'; version: string; body: JsonValue }>
@@ -360,10 +358,7 @@ export type TenantManagement<P> = Readonly<{
   recallById(input: Scope<P> & Readonly<{ operationId: string }>): Promise<OperationRecall>
 }>
 
-/**
- * The read-only face of a tenant's held assets an external row is given: `list` is the management list itself, and
- * `open` reads the held version, or one version of its line, behind the same admission. Nothing here writes.
- */
+/** What an external row reads a tenant's held assets with: the management list, and an open; nothing writes. */
 export type HeldAssetReads<P> = Readonly<{
   list: TenantManagement<P>['list']
   open(
@@ -606,7 +601,6 @@ async function files<P>(
   }
 }
 
-/** The held version of one capability in this layer, or the official asset of that name when this layer holds none. */
 async function heldFiles(
   store: TenantLayerStore,
   official: OfficialAssets,
@@ -680,7 +674,6 @@ function sourceRead(failure: PackageSourceFailure): VersionRead {
   return failure === 'package-not-found' || failure === 'entry-not-found' ? ABSENT : UNAVAILABLE
 }
 
-/** One page of a file: only its stretch is read, so a page costs its own bytes whatever the size of the file. */
 async function pageOf(
   from: PackageReader,
   entry: PackageManifestEntry,
@@ -926,7 +919,6 @@ async function recallById<P>(
   }
 }
 
-/** The read port of held assets for external rows, behind the admission and over the reads of the management service. */
 export function createHeldAssetReads<P>(ports: Ports<P>): HeldAssetReads<P> {
   const storeFor = storeForOf(ports)
   return Object.freeze({

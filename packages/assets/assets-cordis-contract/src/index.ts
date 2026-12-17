@@ -6,9 +6,7 @@ export const assetPublishingKey = 'assetPublishing'
 export const assetManagementKey = 'assetManagement'
 export const assetChangesKey = 'assetChanges'
 export const independentSettingsKey = 'independentSettings'
-/** The read port of held assets an external row may require, as `heldAssetReads/1`. */
 export const heldAssetReadsKey = 'heldAssetReads'
-/** The way an external row contributes a locked category, as `assetCategoryContributions/1`. */
 export const assetCategoryContributionsKey = 'assetCategoryContributions'
 
 export {

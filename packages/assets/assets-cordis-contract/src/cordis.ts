@@ -533,7 +533,6 @@ export function independentSettingsPlugin(
   }
 }
 
-/** The category service, and the narrow way external rows contribute through it. */
 export const assetCategoriesPlugin: Plugin.Object = {
   name: 'asset-categories',
   inject: [dynamisKey],

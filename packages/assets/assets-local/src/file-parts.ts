@@ -9,11 +9,7 @@ import {
 
 const unavailable = () => new PackageReadFailure('material-unavailable')
 
-/**
- * The bytes of one file on disk as a package reader streams them: parts of at most `PACKAGE_PART_BYTES`, each made
- * fresh. A file of another size ends at once; without a range the digest of the whole is checked at the end.
- * Whatever ends the stream, the file is closed.
- */
+/** One file as a package reader streams it, each part made fresh; the file is closed however the stream ends. */
 export async function* fileParts(
   file: string,
   listed: Readonly<{ bytes: number; digest: string }>,
@@ -44,7 +40,6 @@ export async function* fileParts(
   }
 }
 
-/** The digest of a whole file, read in parts. */
 export async function fileDigest(file: string): Promise<string> {
   const handle = await open(file, 'r')
   try {
