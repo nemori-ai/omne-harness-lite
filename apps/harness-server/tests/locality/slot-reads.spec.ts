@@ -222,6 +222,8 @@ describe('what crosses to the slot that answers', () => {
     expect(unpack(good)).toEqual(good)
     const session = { ...good, unit: { kind: 'session', tenant: tenantText, session: 's1' } }
     expect(unpack(session)).toEqual(session)
+    const tenant = { ...good, unit: { kind: 'tenant', tenant: tenantText } }
+    expect(unpack(tenant)).toEqual(tenant)
     const broken: unknown[] = [
       null,
       'who',
@@ -230,7 +232,7 @@ describe('what crosses to the slot that answers', () => {
       { ...good, unit: { kind: 'slot' } },
       { ...good, unit: { kind: 'session', tenant: tenantText } },
       { ...good, unit: { kind: 'session', session: 's1' } },
-      { ...good, unit: { kind: 'tenant', tenant: tenantText } },
+      { ...good, unit: { kind: 'tenant' } },
       { ...good, op: 7 },
       { ...good, tenant: null },
       { ...good, principal: { kind: 'system' } },
