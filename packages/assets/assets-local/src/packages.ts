@@ -329,8 +329,7 @@ async function copied(
         digester.update(part)
         await draft.write(part)
       }
-      if (bytes !== entry.bytes || digester.digest() !== entry.digest)
-        throw new PackageReadFailure('material-unavailable')
+      if (digester.digest() !== entry.digest) throw new PackageReadFailure('material-unavailable')
     })
     return undefined
   } catch (error) {

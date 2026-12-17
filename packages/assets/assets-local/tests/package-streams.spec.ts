@@ -1,5 +1,12 @@
 import { localDurableFiles } from '@omne-harness/sqlite-provider'
-import { existsSync, mkdtempSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -212,6 +219,24 @@ describe('a published package streams what was published (I-5)', () => {
     expect(await failureOf(reader.stream!('cut.bin', digestBytes(bytes), range))).toBe(
       'material-unavailable',
     )
+  })
+
+  it('a file cut short while it is read ends with material-unavailable', async () => {
+    const bytes = bytesOf(PACKAGE_PART_BYTES * 2 + 5, seeded(5))
+    const { root, packages } = setup()
+    const published = await publish(packages, streaming({ 'cut.bin': bytes }))
+    if (published.kind !== 'published') throw new Error(published.kind)
+    const file = join(root, 'reels', 'cut', versionDirectoryName(published.version), 'cut.bin')
+    const reader = packages.reader({ assetRef: 'reel/cut', version: published.version })
+    const ending = await failureOf(
+      (async function* () {
+        for await (const part of reader.stream!('cut.bin', digestBytes(bytes))) {
+          truncateSync(file, 1)
+          yield part
+        }
+      })(),
+    )
+    expect(ending).toBe('material-unavailable')
   })
 
   it('a path or digest outside the manifest ends with entry-not-found, a version without a record with package-not-found', async () => {

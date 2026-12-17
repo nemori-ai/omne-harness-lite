@@ -9,6 +9,7 @@ import {
   type AssetRow,
   type BodyContract,
   type CapabilityId,
+  type OfficialAsset,
   type PackageReader,
   type TenantLayerStore,
 } from '@omne-harness/assets'
@@ -60,9 +61,22 @@ const wholeOnly: PackageReader = {
     path === 'cut.bin' && expected === digestBytes(CUT) ? succeed(CUT) : fail('entry-not-found'),
 }
 
-function setup(over: Partial<TenantLayerStore> | 'throws' = {}) {
+function setup(
+  over: Partial<TenantLayerStore> | 'throws' = {},
+  official: () => readonly OfficialAsset[] | 'unavailable' = () => [],
+) {
   const categories = createCategoryPoint()
   categories.contribute({ contract: reel, display: { title: 'Reel', summary: 'R.' }, point: 'r' })
+  categories.contribute({
+    contract: body('rival'),
+    display: { title: 'A', summary: 'A.' },
+    point: 'x',
+  })
+  categories.contribute({
+    contract: body('rival'),
+    display: { title: 'B', summary: 'B.' },
+    point: 'y',
+  })
   categories.contribute({
     contract: body('note'),
     display: { title: 'N', summary: 'N.' },
@@ -112,7 +126,7 @@ function setup(over: Partial<TenantLayerStore> | 'throws' = {}) {
     },
     categories,
     publishing: { publish: write('publish'), check: write('check') },
-    official: () => [],
+    official,
     async storeOf() {
       if (over === 'throws') throw new Error('the tenant set does not open')
       return store
@@ -178,6 +192,7 @@ describe('open reads the held version or one version of its line (I-2, I-3)', ()
     expect(opened.from).not.toBe(wholeOnly)
     expect(Object.isFrozen(opened.from)).toBe(true)
     expect(await opened.from.manifest()).toEqual(succeed({ entries }))
+    expect(await opened.from.open('cut.bin', digestBytes(CUT))).toEqual(succeed(CUT))
     expect(await text(opened.from.stream('cut.bin', digestBytes(CUT)))).toBe('a cut of the reel')
     expect(
       await text(opened.from.stream('cut.bin', digestBytes(CUT), { offset: 2, length: 3 })),
@@ -207,8 +222,37 @@ describe('open reads the held version or one version of its line (I-2, I-3)', ()
     expect(s.touched).toEqual(['version v0', 'version v9'])
   })
 
+  it('the layer answers what it holds before an official asset of the name; only what it does not hold is the official one', async () => {
+    const officialReel: OfficialAsset = {
+      capability: id('reel', 'a'),
+      asset: 'official/reel/a',
+      version: 'official-v',
+      body: { kind: 'null' },
+      files: wholeOnly,
+    }
+    const s = setup(
+      {
+        files: async c =>
+          c.name === 'a' ? { kind: 'files', version: 'v1', from: wholeOnly } : { kind: 'absent' },
+      },
+      () => [officialReel, { ...officialReel, capability: id('reel', 'b') }],
+    )
+    expect(await s.reads.open({ ...alice, capability: id('reel', 'a') })).toMatchObject({
+      version: 'v1',
+    })
+    expect(await s.reads.open({ ...alice, capability: id('reel', 'b') })).toMatchObject({
+      kind: 'files',
+      version: 'official-v',
+    })
+    const unread = setup({ files: async () => ({ kind: 'absent' }) }, () => 'unavailable')
+    expect(await unread.reads.open({ ...alice, capability: id('reel', 'b') })).toEqual({
+      kind: 'unavailable',
+    })
+  })
+
   it.each([
     ['a category that is not there', setup(), id('gone', 'a')],
+    ['a category with two contributions', setup(), id('rival', 'a')],
     ['a store that does not open', setup('throws'), id('reel', 'a')],
     [
       'a store whose read throws',

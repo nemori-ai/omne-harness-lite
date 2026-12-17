@@ -870,6 +870,22 @@ describe('a version read back (AS-39)', () => {
     ])
   })
 
+  it('a stream that gives more than the stretch is cut to the stretch, and the next page starts after it', async () => {
+    const store = directory({
+      async *stream() {
+        yield encoder.encode('y'.repeat(20))
+      },
+    })
+    const page = await setup({ store }).management.readVersion({
+      ...asking,
+      path: 'big.bin',
+      offset: 5,
+      limit: 7,
+    })
+    expect(page).toMatchObject({ kind: 'part', next: 12, bytes: LONG.length })
+    expect(text(page)).toBe('y'.repeat(7))
+  })
+
   it.each([
     ['entry-not-found', 'absent'],
     ['material-unavailable', 'unavailable'],
