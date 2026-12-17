@@ -1,6 +1,6 @@
 [
-  {"name":"xiaomi/mimo-v2.6-flash","revision":"1","digest":"3947994d1738314bc94a287718516704a196bb8080c521f54598d21613d2e85e"},
-  {"name":"xiaomi/mimo-v2.6-pro","revision":"1","digest":"01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"},
-  {"name":"xiaomi/mimo-v2.6-pro-ultraspeed","revision":"1","digest":"3c590a3b0f2b098dfd4efeafda831a7ede8c19150bab328ee26610ca825abb14"},
-  {"name":"xiaomi/mimo-v2.6-flash-mopd","revision":"1","digest":"6e803764509bd0fc33d7afd9e8a20b90829930e7704a9986f218f658824aa9ab"}
+  {"name":"xiaomi/mimo-v2.6-flash","revision":"1","digest":"67fbf8998bc6bd9fb731b15ac5b78b0ef79f5b88bf3bbec88a5c92c2f75ea8f7"},
+  {"name":"xiaomi/mimo-v2.6-pro","revision":"1","digest":"f30884d0f7d3b751f0c12fb8c2c5a71222743efd5094b87b13032051e5a18423"},
+  {"name":"xiaomi/mimo-v2.6-pro-ultraspeed","revision":"1","digest":"fc39419da61d1efec6c74a63dd4830dc96556fd26eb506ee835bb58138683472"},
+  {"name":"xiaomi/mimo-v2.6-flash-mopd","revision":"1","digest":"d6c69e6e086e678b4437abbb4415ba6430bcd7e05d80d760ef0a123ba6fba296"}
 ]

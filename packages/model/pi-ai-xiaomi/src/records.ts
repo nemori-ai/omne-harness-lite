@@ -139,7 +139,7 @@ function record(route: Route): XiaomiRecord {
       reminderTag: 'system-reminder',
       content: 'compact',
       cache: { kind: 'automatic', lifetime: route.lifetime },
-      image: { mediaTypes: ['image/png'], detail: 'auto' },
+      image: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'], detail: 'auto' },
       fixed: [],
       usageTail: { maxFrames: 2 },
       toolNames: { rule: 'underscore/1', maxLength: 64 },
@@ -163,7 +163,7 @@ function record(route: Route): XiaomiRecord {
       evidence:
         'Limits from the fixed endpoint directory observed 2026-12-17: a 1048576-token context and a ' +
         route.maxOutput +
-        '-token max completion, not filled to measure. PNG input was read at 35 sizes from 28×28 to 2048×2048 including thin strips; the charged prompt delta matched exactly one token per 32-pixel tile after scaling the shortest side up to 32 pixels, rounding each side to whole tiles, scaling up to at least 8 tiles, plus 2 framing tokens (image-*). The 4 MiB image limit is imposed by the adapter.',
+        '-token max completion, not filled to measure. PNG input was read at 35 sizes from 28×28 to 2048×2048 including thin strips; the charged prompt delta matched exactly one token per 32-pixel tile after scaling the shortest side up to 32 pixels, rounding each side to whole tiles, scaling up to at least 8 tiles, plus 2 framing tokens (image-*). The 4 MiB image limit is imposed by the adapter. PNG, JPEG and WebP inputs were each read correctly through the pinned upstream (tests/fixtures/observations/image-types.json).',
     },
     rules: {
       reasoning: 'xiaomi-reasoning-text/1',
