@@ -85,6 +85,32 @@ describe('内容的合并', () => {
     expect(mergeHistory(content, [assistantEntry('1', '5', '旧的')]).live).not.toBeNull()
     expect(mergeHistory(content, [assistantEntry('2', '6', '你好')]).live).toBeNull()
   })
+  it('历史里已经有锚点之后的助手消息：迟到的快照不再画成进行中的回复，哪个先到都一样', () => {
+    const read = mergeHistory(EMPTY_CONTENT, [assistantEntry('2', '6', '你好')])
+    const late = applySnapshot(read, snapshotTree('1', '1', [['0', '你好']]), '5')
+    expect(late.kind === 'applied' && late.content.live).toBeNull()
+    const next = applySnapshot(read, snapshotTree('1', '1', [['0', '下一条']]), '6')
+    expect(next.kind === 'applied' && next.content.live).toMatchObject({ anchor: '6' })
+  })
+  it('回复已经落定之后，它那条流迟到的增量照收不画，不算对不上基', () => {
+    const settled = mergeHistory(withLive([['0', '你好']], '5'), [assistantEntry('2', '6', '你好')])
+    const base = { cursor: '1', revision: '1' }
+    expect(applyDelta(settled, deltaTree(base, '2', '2', [['0', '！']]))).toEqual({
+      kind: 'applied',
+      content: settled,
+    })
+    expect(applyDelta(EMPTY_CONTENT, deltaTree(base, '2', '2', [])).kind).toBe('base-mismatch')
+  })
+  it('一轮结束时收起的回复，同一个锚点的快照再到也不再画，留住的那一份只有一份', () => {
+    const stopped = mergeHistory({ ...withLive([['0', '写到一半']], '5'), readThrough: '8' }, [
+      plainEntry('3', '8', 'run.terminal', { terminal: { run: 'run_1', outcome: 'cancelled' } }),
+    ])
+    const kept = settleLive(stopped, '8')
+    expect(kept.kept).toHaveLength(1)
+    const again = applySnapshot(kept, snapshotTree('1', '1', [['0', '写到一半']]), '5')
+    expect(again.kind === 'applied' && again.content.live).toBeNull()
+    expect(again.kind === 'applied' && settleLive(again.content, '8').kept).toHaveLength(1)
+  })
   it('这一轮结束且历史读到了最后的修订：进行中的回复收起', () => {
     const content = { ...withLive([['0', 'x']]), readThrough: '8' }
     expect(settleLive(content, '9').live).not.toBeNull()

@@ -1,10 +1,10 @@
-import type { ModelInvocationRef } from '@omne-harness/model-contract'
+import type { MainCall } from './locate.ts'
 import type { SessionObservationPorts } from './ports.ts'
 
 type Wait = SessionObservationPorts<unknown>['wait']
 
 /** `ask` names the call to ask the Model for when the wait is over; null means the refresh is due. */
-export type DuePlan = Readonly<{ delay: number; ask: ModelInvocationRef | null }>
+export type DuePlan = Readonly<{ delay: number; ask: MainCall | null }>
 export type Due = DuePlan & Readonly<{ elapsed: Promise<'elapsed'> }>
 
 /** The waits of one observation: answers on a time limit, and the one wait for the next look when there is no target. */
