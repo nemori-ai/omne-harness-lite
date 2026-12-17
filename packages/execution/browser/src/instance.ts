@@ -23,6 +23,7 @@ import type {
   DriverOutcome,
   DriverPage,
   NodeId,
+  Point,
   ProcessLease,
   ScopeKey,
   Timers,
@@ -33,6 +34,7 @@ import {
   itemOf,
   matchesFor,
   outlineOf,
+  sameTree,
   signInFieldsOf,
   signInSubmitOf,
   structureOf,
@@ -82,7 +84,7 @@ export interface BrowserInstance {
   ): Promise<InstanceAnswer<ActReport>>
   shot(
     scope: ScopeKey,
-    input: TabInput & { readonly scope: ElementRef | null },
+    input: TabInput & { readonly scope: ElementRef | null; readonly longSide: number },
   ): Promise<InstanceAnswer<PageFrame>>
   tabs(
     scope: ScopeKey,
@@ -122,9 +124,13 @@ type Tab = {
   readonly page: DriverPage
   document: DocumentId | undefined
   serial: number
+  shot: Shot | null
   waiting: number
   chain: Promise<unknown>
 }
+
+type Shot = Readonly<{ width: number; height: number }>
+const CANVAS_SHARE = 0.5
 
 const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
 const rejected = (reason: InstanceRefusal, why?: string): InstanceAnswer<never> =>
@@ -134,7 +140,7 @@ const AGENT: TabHold = { holder: 'agent' }
 const HELD = rejected('conflict', 'the person has the tab')
 const USED: PageEvent = { kind: 'person-used' }
 const MOVED: StepOutcome = { kind: 'refused', reason: 'moved', candidates: [] }
-const refused = (reason: SecretRefusal): StepOutcome => ({
+const refused = (reason: SecretRefusal | 'no-shot' | 'off-shot' | 'unsuitable'): StepOutcome => ({
   kind: 'refused',
   reason,
   candidates: [],
@@ -292,6 +298,7 @@ class TabbedInstance implements BrowserInstance {
     if (tab.hold.holder === 'person' && tab.hold.window === 'shown') await tab.page.hide()
     tab.hold = AGENT
     tab.notes.push(USED)
+    this.spendShot(tab)
   }
 
   private personTab(scope: ScopeKey, id: BrowserTabId): Tab | undefined {
@@ -305,7 +312,14 @@ class TabbedInstance implements BrowserInstance {
       tab.document = document
       tab.serial += 1
       tab.secretly.clear()
+      this.spendShot(tab)
     }
+  }
+
+  private spendShot(tab: Tab): Shot | null {
+    const shot = tab.shot
+    tab.shot = null
+    return shot
   }
 
   private async seen(tab: Tab): Promise<readonly TreeNode[]> {
@@ -344,6 +358,7 @@ class TabbedInstance implements BrowserInstance {
       outline: outline.items,
       more: outline.more,
       events: this.drain(tab),
+      challenge: await tab.page.challenge(),
     }
   }
 
@@ -351,13 +366,27 @@ class TabbedInstance implements BrowserInstance {
     tab: Tab,
     destination: BrowserDestination,
   ): Promise<InstanceAnswer<PageBrief>> {
+    this.spendShot(tab)
     return (await tab.page.go(destination)) === 'unknown' ? UNKNOWN : done(await this.brief(tab))
+  }
+
+  private async placed(
+    tab: Tab,
+    { x, y }: Readonly<{ x: number; y: number }>,
+    shot: Shot | null,
+  ): Promise<NodeId | Point | StepOutcome> {
+    if (shot === null) return refused('no-shot')
+    if (!(x >= 0 && y >= 0 && x < shot.width && y < shot.height)) return refused('off-shot')
+    const point = { fx: x / shot.width, fy: y / shot.height }
+    return (await tab.page.hit(point)) ?? point
   }
 
   private async target(
     tab: Tab,
     step: Extract<BrowserStep, { on: unknown }>,
-  ): Promise<NodeId | StepOutcome> {
+    shot: Shot | null,
+  ): Promise<NodeId | Point | StepOutcome> {
+    if (step.on.by === 'point') return this.placed(tab, step.on, shot)
     if (step.on.by === 'ref') {
       const node = await this.resolve(tab, step.on.ref)
       return node === 'stale' ? { kind: 'refused', reason: 'stale', candidates: [] } : node
@@ -373,7 +402,7 @@ class TabbedInstance implements BrowserInstance {
     return { kind: 'refused', reason: matches.length === 0 ? 'not-found' : 'ambiguous', candidates }
   }
 
-  private async stepOn(tab: Tab, step: BrowserStep): Promise<StepOutcome> {
+  private async stepOn(tab: Tab, step: BrowserStep, shot: Shot | null): Promise<StepOutcome> {
     if (step.do === 'wait')
       return (await tab.page.appears(step.text, this.policy.waitMs))
         ? { kind: 'done' }
@@ -381,8 +410,13 @@ class TabbedInstance implements BrowserInstance {
     let action: DriverAction
     if (step.do === 'press') action = { do: 'press', key: step.key }
     else {
-      const node = await this.target(tab, step)
-      if (typeof node !== 'number') return node
+      const node = await this.target(tab, step, shot)
+      if (typeof node === 'object' && 'kind' in node) return node
+      if (typeof node === 'object') {
+        if (step.do !== 'click') return refused('unsuitable')
+        action = { do: 'point', ...node }
+        return stepOutcomeOf(await tab.page.perform(action), this.refFor(tab))
+      }
       if (step.do === 'fill') return this.fill(tab, node, step.value)
       action =
         step.do === 'click' ? { do: 'click', node } : { do: 'select', node, option: step.option }
@@ -444,6 +478,7 @@ class TabbedInstance implements BrowserInstance {
       page,
       document: undefined,
       serial: 0,
+      shot: null,
       waiting: 0,
       chain: Promise.resolve(),
     })
@@ -501,6 +536,8 @@ class TabbedInstance implements BrowserInstance {
     if (steps.length === 0) return rejected('invalidInput')
     return this.onTab(scope, tab, 'unknown', async each => {
       await this.refresh(each)
+      const serial = each.serial
+      let shot = this.spendShot(each)
       const before = await this.treeOf(each)
       const outcomes: StepOutcome[] = []
       const site = async () => originOf((await each.page.facts()).url)
@@ -510,17 +547,14 @@ class TabbedInstance implements BrowserInstance {
           outcomes.push(MOVED)
           break
         }
-        const outcome = await this.stepOn(each, step)
+        const outcome = await this.stepOn(each, step, shot)
+        shot = null
         outcomes.push(outcome)
         if (outcome.kind !== 'done') break
       }
       await this.refresh(each)
-      const changes = changesBetween(
-        before,
-        await this.treeOf(each),
-        this.refFor(each),
-        this.policy.changeBytes,
-      )
+      const after = await this.treeOf(each)
+      const changes = changesBetween(before, after, this.refFor(each), this.policy.changeBytes)
       const { url, title } = await each.page.facts()
       return done({
         tab: each.id,
@@ -530,15 +564,28 @@ class TabbedInstance implements BrowserInstance {
         appeared: changes.appeared,
         gone: changes.gone,
         events: this.drain(each),
+        challenge: await each.page.challenge(),
+        canvas: (await each.page.canvasShare()) >= CANVAS_SHARE,
+        unchanged:
+          outcomes.every(o => o.kind === 'done') &&
+          each.serial === serial &&
+          sameTree(before, after),
       })
     })
   }
 
-  async shot(scope: ScopeKey, { tab, scope: within }: Parameters<BrowserInstance['shot']>[1]) {
+  async shot(
+    scope: ScopeKey,
+    { tab, scope: within, longSide }: Parameters<BrowserInstance['shot']>[1],
+  ) {
+    if (!Number.isSafeInteger(longSide) || longSide < 1) return rejected('invalidInput')
     return this.onTab(scope, tab, 'closed', async each => {
       const node = within === null ? null : await this.resolve(each, within)
       if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
-      const { width, height, bytes } = await each.page.picture(node)
+      await this.refresh(each)
+      this.spendShot(each)
+      const { width, height, bytes } = await each.page.picture(node, longSide)
+      if (node === null) each.shot = { width, height }
       return done({
         tab: each.id,
         image: { width, height, mediaType: 'image/png' as const, bytes },

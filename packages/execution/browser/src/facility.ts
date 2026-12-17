@@ -28,8 +28,8 @@ export function instanceFacility(
         requestId,
         await instance.act(scope, { tab, steps, ...(expect === undefined ? {} : { expect }) }),
       ),
-    shot: async ({ requestId, tab, scope: within }) =>
-      facilityResultOf(requestId, await instance.shot(scope, { tab, scope: within })),
+    shot: async ({ requestId, tab, scope: within, longSide }) =>
+      facilityResultOf(requestId, await instance.shot(scope, { tab, scope: within, longSide })),
     tabs: async ({ requestId, close }) =>
       facilityResultOf(requestId, await instance.tabs(scope, { close })),
     give: async ({ requestId, tab, token }) =>

@@ -214,7 +214,7 @@ describe('the commands over a scripted facility', () => {
     const { call } = world()
     const tab = tabOf(await call('open', { url: site('/form') }))
     expect(await call('act', { tab, steps: [{ do: 'click' }] })).toBe(
-      'rejected reason=invalidInput step 1: click needs on: {ref} or {role,name}',
+      'rejected reason=invalidInput step 1: click needs on: {ref}, {role,name} or {x,y}',
     )
     expect(await call('act', { tab, steps: [] })).toBe(
       'rejected reason=invalidInput steps is a list of one to twenty steps',
@@ -405,6 +405,7 @@ describe('the release detail', () => {
       { do: 'select', on: { role: 'combobox', name: 'Plan' }, option: 'Pro' },
       { do: 'press', key: 'Enter' },
       { do: 'wait', text: 'Saved' },
+      { do: 'click', on: { x: 12, y: 30 } },
     ]
     expect((await describeOf('act')({ tab: '1.1', steps })).rows[1]).toEqual({
       label: '步骤',
@@ -414,6 +415,7 @@ describe('the release detail', () => {
         '在 combobox "Plan" 里选 "Pro"',
         '按 Enter',
         '等 "Saved" 出现',
+        '点截图上 (12, 30) 的位置',
       ],
     })
     expect((await describeOf('act')({ tab: '1.1', steps: 'x' })).rows[1]).toEqual({
@@ -551,6 +553,7 @@ describe('the size of a result', () => {
     })),
     more: 40,
     events: [],
+    challenge: null,
   })
   const fixed = (page: PageBrief): BrowserFacility<unknown> => ({
     ...createScriptedBrowserFacility().facility,
@@ -609,6 +612,7 @@ const BRIEF: PageBrief = {
     { kind: 'copy-refused' },
     { kind: 'chooser-refused' },
   ],
+  challenge: null,
 }
 const inside = (text: string) => text.split('\n').slice(2, -1)
 function answering(overrides: Partial<BrowserFacility<unknown>>): BrowserFacility<unknown> {
@@ -622,6 +626,9 @@ const reportOf = (outcomes: ActReport['outcomes'], extra: Partial<ActReport> = {
   appeared: [],
   gone: 0,
   events: [],
+  challenge: null,
+  canvas: false,
+  unchanged: false,
   ...extra,
 })
 const press = (n: number) => Array.from({ length: n }, () => ({ do: 'press', key: 'Enter' }))
@@ -933,11 +940,17 @@ describe('the arguments a command hands the facility', () => {
     [[{ do: 'press' }], 'step 1: press needs key'],
     [[{ do: 'press', key: '' }], 'step 1: press needs key'],
     [[{ do: 'wait' }], 'step 1: wait needs text'],
-    [[{ do: 'click', on: 'Save' }], 'step 1: click needs on: {ref} or {role,name}'],
-    [[{ do: 'click', on: { role: 'button' } }], 'step 1: click needs on: {ref} or {role,name}'],
-    [[{ do: 'click', on: { name: 'Save' } }], 'step 1: click needs on: {ref} or {role,name}'],
-    [[{ do: 'fill', text: 'x' }], 'step 1: fill needs on: {ref} or {role,name}'],
-    [[{ do: 'select', option: 'Pro' }], 'step 1: select needs on: {ref} or {role,name}'],
+    [[{ do: 'click', on: 'Save' }], 'step 1: click needs on: {ref}, {role,name} or {x,y}'],
+    [
+      [{ do: 'click', on: { role: 'button' } }],
+      'step 1: click needs on: {ref}, {role,name} or {x,y}',
+    ],
+    [
+      [{ do: 'click', on: { name: 'Save' } }],
+      'step 1: click needs on: {ref}, {role,name} or {x,y}',
+    ],
+    [[{ do: 'fill', text: 'x' }], 'step 1: fill needs on: {ref}, {role,name} or {x,y}'],
+    [[{ do: 'select', option: 'Pro' }], 'step 1: select needs on: {ref}, {role,name} or {x,y}'],
     [[{ do: 'fill', on: { ref: '1.1~1~5' } }], 'step 1: fill needs text'],
     [[{ do: 'fill', on: { ref: '1.1~1~5' }, text: 5 }], 'step 1: fill needs text'],
     [[{ do: 'select', on: { ref: '1.1~1~5' } }], 'step 1: select needs option'],
@@ -959,10 +972,20 @@ describe('a picture', () => {
     return { ...each, tab, text }
   }
 
-  it('is made smaller to the longer side the deployment allows, and stored as a png', async () => {
+  it('is asked for within the longer side the deployment allows, and stored as a png', async () => {
     const { text, mediaTypes } = await shot(createScriptedBrowserFacility().facility, 100)
     expect(text).toMatch(/done Browser shot tab=\S+ image_pixels=100x63 /u)
     expect(mediaTypes).toEqual(['image/png'])
+  })
+
+  it('is refused, not made smaller, when the facility gives one past the longer side asked for', async () => {
+    const scripted = createScriptedBrowserFacility().facility
+    const { text, stored } = await shot(
+      { ...scripted, shot: input => scripted.shot({ ...input, longSide: 4096 }) },
+      250,
+    )
+    expect(text).toMatch(/rejected reason=[a-z-]+ tab=\S+"/u)
+    expect(stored).toEqual([])
   })
 
   it('is refused when the facility refuses it, or when its bytes are not a picture', async () => {

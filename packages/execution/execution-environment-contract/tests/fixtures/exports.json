@@ -445,6 +445,11 @@
               "pending": false
             },
             {
+              "name": "PageChallenge",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "PageEvent",
               "kind": "type",
               "pending": false

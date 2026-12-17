@@ -111,6 +111,7 @@ export type {
   Matches,
   OutlineItem,
   PageBrief,
+  PageChallenge,
   PageEvent,
   PageFrame,
   ReadPage,

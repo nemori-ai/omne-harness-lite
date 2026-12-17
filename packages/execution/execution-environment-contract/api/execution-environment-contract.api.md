@@ -108,6 +108,7 @@
 - `OwnedRecovery` · `environment.d.ts`
 - `PASSWORD_MASK` · `facilities/browser.d.ts`
 - `PageBrief` · `facilities/browser.d.ts`
+- `PageChallenge` · `facilities/browser.d.ts`
 - `PageEvent` · `facilities/browser.d.ts`
 - `PageFrame` · `facilities/browser.d.ts`
 - `Pending` · `lease.d.ts`
@@ -682,6 +683,10 @@ export type BrowserTarget = {
     readonly by: 'name';
     readonly role: string;
     readonly name: string;
+} | {
+    readonly by: 'point';
+    readonly x: number;
+    readonly y: number;
 };
 export type FillValue = {
     readonly kind: 'text';
@@ -729,7 +734,7 @@ export type BrowserStep = {
     readonly do: 'wait';
     readonly text: string;
 };
-export type StepRefusal = 'not-found' | 'ambiguous' | 'stale' | 'obscured' | 'disabled' | 'unsuitable' | 'not-appeared' | 'moved' | 'wrong-destination' | 'no-secret';
+export type StepRefusal = 'not-found' | 'ambiguous' | 'stale' | 'obscured' | 'disabled' | 'unsuitable' | 'not-appeared' | 'moved' | 'wrong-destination' | 'no-secret' | 'no-shot' | 'off-shot';
 export type OutlineItem = {
     readonly ref: ElementRef;
     readonly role: string;
@@ -767,6 +772,7 @@ export type PageEvent = {
 } | {
     readonly kind: 'person-used';
 };
+export type PageChallenge = 'turnstile' | 'recaptcha' | 'hcaptcha';
 export type PageBrief = {
     readonly tab: BrowserTabId;
     readonly url: string;
@@ -774,6 +780,7 @@ export type PageBrief = {
     readonly outline: readonly OutlineItem[];
     readonly more: number;
     readonly events: readonly PageEvent[];
+    readonly challenge: PageChallenge | null;
 };
 export type Matches = {
     readonly tab: BrowserTabId;
@@ -794,6 +801,9 @@ export type ActReport = {
     readonly appeared: readonly OutlineItem[];
     readonly gone: number;
     readonly events: readonly PageEvent[];
+    readonly challenge: PageChallenge | null;
+    readonly canvas: boolean;
+    readonly unchanged: boolean;
 };
 export type PageFrame = {
     readonly tab: BrowserTabId;
@@ -853,6 +863,7 @@ export interface BrowserFacility<P> {
     shot(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;
         readonly scope: ElementRef | null;
+        readonly longSide: number;
     }): Promise<FacilityResult<PageFrame>>;
     tabs(request: FacilityRequest<P> & {
         readonly close: BrowserTabId | null;
@@ -1610,7 +1621,7 @@ export type { TerminalFacility, TerminalInformation, TerminalRef, TerminalRetent
 export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './facilities/screen.ts';
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
 export { browserFacility, isSignInSubmit, PASSWORD_MASK, signInFieldOf, } from './facilities/browser.ts';
-export type { ActReport, BrowserDestination, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadPage, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facilities/browser.ts';
+export type { ActReport, BrowserDestination, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, ReadPage, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facilities/browser.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
 export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
 export { GuestCallEnded, GuestFunction } from './facilities/guest-modules.ts';
@@ -2068,6 +2079,7 @@ export declare function browserFacilityConformance(options: BrowserConformanceOp
 ## 声明文件 `testing/browser-site.d.ts`
 
 ```ts
+import type { PageChallenge } from '../facilities/browser.ts';
 export type SiteElement = {
     readonly kind: 'heading';
     readonly text: string;
@@ -2101,6 +2113,12 @@ export type SiteElement = {
     readonly kind: 'link';
     readonly name: string;
     readonly href: string;
+} | {
+    readonly kind: 'canvas';
+    readonly name: string;
+} | {
+    readonly kind: 'challenge';
+    readonly vendor: PageChallenge;
 };
 export type SitePage = {
     readonly title: string;

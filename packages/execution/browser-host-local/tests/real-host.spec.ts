@@ -180,7 +180,7 @@ describe('the person keeps their seat while the agent browses', () => {
       kind: 'done',
       value: { content: expect.stringContaining('plain page') },
     })
-    const shot = await world.instance.shot('a', { tab, scope: null })
+    const shot = await world.instance.shot('a', { tab, scope: null, longSide: 1568 })
     expect(shot.kind === 'done' && shot.value.image.bytes.length > 1000).toBe(true)
     unchanged()
   })
@@ -250,7 +250,7 @@ describe('a picture of a page', () => {
         ],
       })
       if (acted.kind !== 'done') throw new Error(JSON.stringify(acted))
-      const shot = await world.instance.shot('a', { tab, scope: null })
+      const shot = await world.instance.shot('a', { tab, scope: null, longSide: 1568 })
       await world.instance.tabs('a', { close: tab })
       if (shot.kind !== 'done') throw new Error(JSON.stringify(shot))
       return Buffer.from(shot.value.image.bytes).toString('base64')

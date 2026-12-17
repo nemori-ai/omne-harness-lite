@@ -9,6 +9,7 @@ export {
   type DriverPage,
   type NodeId,
   type Picture,
+  type Point,
   type ProcessLease,
   type ScopeKey,
   type SeatTrip,
@@ -28,4 +29,11 @@ export {
   type TabWhere,
 } from './instance.ts'
 export { facilityResultOf, instanceFacility } from './facility.ts'
-export { changesBetween, matchesFor, OUTLINE_ROLES, outlineOf, structureOf } from './outline.ts'
+export {
+  changesBetween,
+  matchesFor,
+  OUTLINE_ROLES,
+  outlineOf,
+  sameTree,
+  structureOf,
+} from './outline.ts'

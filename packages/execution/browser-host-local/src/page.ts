@@ -5,9 +5,10 @@ import type {
   DriverPage,
   NodeId,
   Picture,
+  Point,
   TreeNode,
 } from '@omne-harness/browser'
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageChallenge, PageEvent } from '@omne-harness/execution-environment-contract'
 import type { CDPSession, KeyInput, Page } from 'puppeteer-core'
 
 export const NAVIGATION_MS = 30_000
@@ -202,6 +203,27 @@ async function obscuredBy(raw: CDPSession, by: NodeId | null): Promise<DriverOut
   }
 }
 
+const ACTIONABLE =
+  'a[href],button,input,select,textarea,[contenteditable],[role=button],[role=link],[role=checkbox],[role=tab],[role=menuitem]'
+const CANVAS_SHARE = `(() => {
+  const view = innerWidth * innerHeight
+  if (view === 0) return 0
+  let covered = 0
+  for (const canvas of document.querySelectorAll('canvas')) {
+    const box = canvas.getBoundingClientRect()
+    const wide = Math.max(0, Math.min(box.right, innerWidth) - Math.max(box.left, 0))
+    const high = Math.max(0, Math.min(box.bottom, innerHeight) - Math.max(box.top, 0))
+    covered += wide * high
+  }
+  return Math.min(1, covered / view)
+})()`
+const CHALLENGE = `(() => {
+  if (document.querySelector('.cf-turnstile,[name="cf-turnstile-response"],script[src*="challenges.cloudflare.com"]')) return 'turnstile'
+  if (document.querySelector('.g-recaptcha,[name="g-recaptcha-response"]')) return 'recaptcha'
+  if (document.querySelector('.h-captcha,[name="h-captcha-response"]')) return 'hcaptcha'
+  return null
+})()`
+
 const KIND_OF = `function () {
   if (this.disabled === true || this.getAttribute('aria-disabled') === 'true') return 'disabled'
   if (this instanceof HTMLSelectElement) return 'select'
@@ -301,6 +323,15 @@ export class PuppeteerPage implements DriverPage {
 
   async #perform(action: DriverAction): Promise<DriverOutcome> {
     if (action.do === 'press') return this.#press(action.key)
+    if (action.do === 'point') {
+      const { clientWidth, clientHeight } = await this.#viewport()
+      try {
+        await this.#page.mouse.click(action.fx * clientWidth, action.fy * clientHeight)
+        return { kind: 'done' }
+      } catch {
+        return { kind: 'unknown' }
+      }
+    }
     const kind = await onElement<string>(this.#raw, action.node, KIND_OF)
     if (kind === undefined) return { kind: 'obscured', by: null }
     if (kind === 'disabled') return { kind: 'disabled' }
@@ -315,7 +346,7 @@ export class PuppeteerPage implements DriverPage {
   }
 
   async #dispatch(
-    action: Exclude<DriverAction, { do: 'press' }>,
+    action: Exclude<DriverAction, { do: 'press' | 'point' }>,
     point: { readonly x: number; readonly y: number },
   ): Promise<DriverOutcome> {
     switch (action.do) {
@@ -385,14 +416,49 @@ export class PuppeteerPage implements DriverPage {
     )
   }
 
-  async picture(scope: NodeId | null): Promise<Picture> {
-    const clip = scope === null ? undefined : await this.#box(scope)
+  async picture(scope: NodeId | null, longSide: number): Promise<Picture> {
+    const clip = scope === null ? await this.#visible() : await this.#box(scope)
+    const ratio = await this.#evaluate<number>('window.devicePixelRatio')
+    const scale = Math.min(1, longSide / (Math.max(clip.width, clip.height) * (ratio ?? 1)))
     const shot = await this.#raw.send('Page.captureScreenshot', {
       format: 'png',
-      ...(clip === undefined ? {} : { clip: { ...clip, scale: 1 } }),
+      clip: { ...clip, scale },
     })
     const bytes = new Uint8Array(Buffer.from(shot.data, 'base64'))
     return { ...pngSize(bytes), bytes }
+  }
+
+  async hit({ fx, fy }: Point): Promise<NodeId | null> {
+    const { clientWidth, clientHeight } = await this.#viewport()
+    const { result } = await this.#raw.send('Runtime.evaluate', {
+      expression: `document.elementFromPoint(${fx * clientWidth}, ${fy * clientHeight})?.closest(${JSON.stringify(ACTIONABLE)}) ?? null`,
+    })
+    if (result.objectId === undefined) return null
+    const { node } = await this.#raw.send('DOM.describeNode', { objectId: result.objectId })
+    return node.backendNodeId
+  }
+
+  async canvasShare(): Promise<number> {
+    return (await this.#evaluate<number>(CANVAS_SHARE)) ?? 0
+  }
+
+  async challenge(): Promise<PageChallenge | null> {
+    return (await this.#evaluate<PageChallenge | null>(CHALLENGE)) ?? null
+  }
+
+  async #evaluate<T>(expression: string): Promise<T | undefined> {
+    const { result } = await this.#raw.send('Runtime.evaluate', { expression, returnByValue: true })
+    return result.value as T | undefined
+  }
+
+  async #viewport() {
+    const { cssLayoutViewport } = await this.#raw.send('Page.getLayoutMetrics')
+    return cssLayoutViewport
+  }
+
+  async #visible() {
+    const { pageX, pageY, clientWidth, clientHeight } = await this.#viewport()
+    return { x: pageX, y: pageY, width: clientWidth, height: clientHeight }
   }
 
   async #box(node: NodeId) {

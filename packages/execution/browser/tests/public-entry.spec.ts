@@ -11,6 +11,7 @@ it('the root entry exports the instance, its policy and the page outline', async
     'instanceFacility',
     'matchesFor',
     'outlineOf',
+    'sameTree',
     'structureOf',
   ])
 })

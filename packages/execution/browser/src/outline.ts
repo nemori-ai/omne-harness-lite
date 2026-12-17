@@ -112,6 +112,23 @@ export function matchesFor(
 
 const keyOf = (item: Pick<OutlineItem, 'role' | 'name'>) => `${item.role}\u0000${item.name}`
 
+/** Focus follows any click, so it says nothing of whether the page answered. */
+const contentOf = (tree: readonly TreeNode[]) =>
+  JSON.stringify(
+    tree.map(({ node, role, name, states, value, secret, parent }) => [
+      node,
+      role,
+      name,
+      states.filter(state => state !== 'focused'),
+      value,
+      secret,
+      parent,
+    ]),
+  )
+
+export const sameTree = (before: readonly TreeNode[], after: readonly TreeNode[]): boolean =>
+  contentOf(before) === contentOf(after)
+
 export function changesBetween(
   before: readonly TreeNode[],
   after: readonly TreeNode[],

@@ -14,6 +14,7 @@ import type {
   DriverOutcome,
   DriverPage,
   NodeId,
+  Point,
   ProcessLease,
   ScopeKey,
   SeatTrip,
@@ -70,10 +71,17 @@ export type FakeBrowserBackend = Readonly<{
   /** Page actions wait until the returned function is called. */
   holdPerforms(): () => void
   typed(): readonly Readonly<{ scope: ScopeKey; text: string; secret: boolean }>[]
+  points(): readonly Readonly<{ scope: ScopeKey } & Point>[]
   reframe(name: string, origin: string): void
 }>
 
-function roleOf(element: SiteElement): string {
+type Listed = Exclude<SiteElement, { kind: 'canvas' | 'challenge' }>
+const listed = (element: SiteElement): element is Listed =>
+  element.kind !== 'canvas' && element.kind !== 'challenge'
+const actionable = (element: Listed) => element.kind !== 'heading' && element.kind !== 'text'
+const CANVAS_SHARE = 0.85
+
+function roleOf(element: Listed): string {
   switch (element.kind) {
     case 'heading':
     case 'button':
@@ -88,7 +96,7 @@ function roleOf(element: SiteElement): string {
       return 'paragraph'
   }
 }
-const nameOf = (element: SiteElement) => ('name' in element ? element.name : element.text)
+const nameOf = (element: Listed) => ('name' in element ? element.name : element.text)
 type Found = { readonly index: number; readonly element: SiteElement | 'accept' }
 
 class FakeMachine {
@@ -110,6 +118,7 @@ class FakeMachine {
   showFails = false
   performs: Promise<void> | undefined
   typed: { scope: ScopeKey; text: string; secret: boolean }[] = []
+  points: ({ scope: ScopeKey } & Point)[] = []
   readonly frames = new Map<string, string>()
 }
 
@@ -191,7 +200,7 @@ class FakePage implements DriverPage {
     const base = this.generation * WIDTH
     const page = this.page()
     const nodes: TreeNode[] = page.elements.flatMap((element, index) =>
-      this.shown(element)
+      listed(element) && this.shown(element)
         ? [
             {
               node: base + index,
@@ -240,6 +249,10 @@ class FakePage implements DriverPage {
       this.machine.move = undefined
     }
     if (action.do === 'press') return { kind: 'done' }
+    if (action.do === 'point') {
+      this.machine.points.push({ scope: this.identity, fx: action.fx, fy: action.fy })
+      return { kind: 'done' }
+    }
     const found = this.found(action.node)
     if (found === undefined) {
       this.machine.bad.add('stale')
@@ -249,7 +262,7 @@ class FakePage implements DriverPage {
   }
   private async performOn(
     { element, index }: Found,
-    action: Exclude<DriverAction, { do: 'press' }>,
+    action: Exclude<DriverAction, { do: 'press' | 'point' }>,
   ): Promise<DriverOutcome> {
     if (element === 'accept') {
       this.covered = false
@@ -303,10 +316,34 @@ class FakePage implements DriverPage {
       .map(node => node.name)
       .join('\n')
   }
-  async picture(scope: NodeId | null) {
+  async picture(scope: NodeId | null, longSide: number) {
     this.check()
-    const [width, height] = scope === null ? [64, 40] : [16, 8]
+    const [wide, high] = scope === null ? [64, 40] : [16, 8]
+    const scale = Math.min(1, longSide / Math.max(wide, high))
+    const width = Math.max(1, Math.round(wide * scale))
+    const height = Math.max(1, Math.round(high * scale))
     return { width, height, bytes: scriptedScreenPng(width, height) }
+  }
+  async hit({ fy }: Point) {
+    this.check()
+    const page = this.page()
+    if (this.covered || page.elements.some(element => element.kind === 'canvas')) return null
+    const rows = page.elements.flatMap((element, index) =>
+      listed(element) && this.shown(element) ? [{ element, index }] : [],
+    )
+    const row = rows[Math.min(rows.length - 1, Math.floor(fy * rows.length))]
+    return row === undefined || !actionable(row.element)
+      ? null
+      : this.generation * WIDTH + row.index
+  }
+  async canvasShare() {
+    this.check()
+    return this.page().elements.some(element => element.kind === 'canvas') ? CANVAS_SHARE : 0
+  }
+  async challenge() {
+    this.check()
+    const mark = this.page().elements.find(element => element.kind === 'challenge')
+    return mark?.kind === 'challenge' ? mark.vendor : null
   }
   drain() {
     const drained = this.events
@@ -470,6 +507,9 @@ export function createFakeBrowserBackend(): FakeBrowserBackend {
       } finally {
         machine.inIdle = false
       }
+    },
+    points() {
+      return [...machine.points]
     },
     typed() {
       const drained = machine.typed

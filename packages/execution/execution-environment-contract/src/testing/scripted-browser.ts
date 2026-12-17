@@ -10,6 +10,7 @@ import {
   type FillValue,
   type FacilityResult,
   type OutlineItem,
+  type PageChallenge,
   type PageEvent,
   type SignInFacts,
   type StepOutcome,
@@ -36,8 +37,12 @@ type Tab = {
   autofilled: string | undefined
   revealed: boolean
   covered: boolean
+  shot: Shot | null
 }
 type Located = Readonly<{ index: number; element: SiteElement | 'accept' }>
+type Shot = Readonly<{ width: number; height: number }>
+/** A place on the page with nothing the outline names. */
+const SPOT = 'spot'
 
 /** The secrets the scripted facility can type: a reference, its value, and the one origin it may be typed into. */
 export type ScriptedSecrets = Readonly<
@@ -68,8 +73,28 @@ function roleOf(element: SiteElement): string | undefined {
     case 'link':
       return 'link'
     case 'text':
+    case 'canvas':
+    case 'challenge':
       return undefined
   }
+}
+const ACTIONABLE = new Set(['textbox', 'combobox', 'button', 'link'])
+const hasCanvas = (tab: Tab) => pageOf(tab).elements.some(element => element.kind === 'canvas')
+function challengeOf(tab: Tab): PageChallenge | null {
+  const mark = pageOf(tab).elements.find(element => element.kind === 'challenge')
+  return mark?.kind === 'challenge' ? mark.vendor : null
+}
+/** The page as the real backends lay it out for a hit: shown elements one under another in equal rows. */
+function hit(tab: Tab, fy: number): Located | typeof SPOT {
+  if (tab.covered || hasCanvas(tab)) return SPOT
+  const rows = pageOf(tab).elements.flatMap((element, index) =>
+    element.kind === 'challenge' || (element.kind === 'text' && element.later && !tab.revealed)
+      ? []
+      : [{ element, index }],
+  )
+  const row = rows[Math.min(rows.length - 1, Math.floor(fy * rows.length))]
+  const role = row === undefined ? undefined : roleOf(row.element)
+  return row === undefined || role === undefined || !ACTIONABLE.has(role) ? SPOT : row
 }
 const nameOf = (element: SiteElement) =>
   'name' in element ? element.name : 'text' in element ? element.text : ''
@@ -101,7 +126,9 @@ function outlineOf(tab: Tab): OutlineItem[] {
 function textOf(tab: Tab): string {
   const page = pageOf(tab)
   const lines = page.elements.flatMap(element =>
-    element.kind === 'text' && element.later && !tab.revealed ? [] : [nameOf(element)],
+    element.kind === 'challenge' || (element.kind === 'text' && element.later && !tab.revealed)
+      ? []
+      : [nameOf(element)],
   )
   if (page.cover !== undefined && tab.covered) lines.push(page.cover.accept)
   return lines.join('\n')
@@ -146,6 +173,7 @@ function fresh(tab: Tab): void {
   tab.secrets = new Set()
   tab.revealed = false
   tab.covered = pageOf(tab).cover !== undefined
+  tab.shot = null
 }
 
 function newTab(id: string, path: string): Tab {
@@ -160,6 +188,7 @@ function newTab(id: string, path: string): Tab {
     autofilled: undefined,
     revealed: false,
     covered: false,
+    shot: null,
   }
   fresh(tab)
   return tab
@@ -189,6 +218,7 @@ const brief = (tab: Tab, events: readonly PageEvent[] = []) => ({
   outline: outlineOf(tab),
   more: 0,
   events,
+  challenge: challengeOf(tab),
 })
 
 function locate(tab: Tab, ref: string): Located | undefined {
@@ -208,7 +238,17 @@ const refusal = (
   candidates: readonly OutlineItem[] = [],
 ): StepOutcome => ({ kind: 'refused', reason, candidates })
 
-function target(tab: Tab, on: BrowserTarget): Located | StepOutcome {
+function target(
+  tab: Tab,
+  on: BrowserTarget,
+  shot: Shot | null,
+): Located | StepOutcome | typeof SPOT {
+  if (on.by === 'point') {
+    if (shot === null) return refusal('no-shot')
+    if (!(on.x >= 0 && on.y >= 0 && on.x < shot.width && on.y < shot.height))
+      return refusal('off-shot')
+    return hit(tab, on.y / shot.height)
+  }
   if (on.by === 'ref') return locate(tab, on.ref) ?? refusal('stale')
   const matches = outlineOf(tab).filter(item => item.role === on.role && item.name === on.name)
   if (matches.length === 0) return refusal('not-found')
@@ -240,10 +280,12 @@ function step(
   each: BrowserStep,
   events: PageEvent[],
   secrets: ScriptedSecrets,
+  shot: Shot | null,
 ): StepOutcome {
   if (each.do === 'press') return { kind: 'done' }
   if (each.do === 'wait') return waitFor(tab, each.text)
-  const found = target(tab, each.on)
+  const found = target(tab, each.on, shot)
+  if (found === SPOT) return each.do === 'click' ? { kind: 'done' } : refusal('unsuitable')
   if ('kind' in found) return found
   const { element, index } = found
   if (element === 'accept') {
@@ -292,11 +334,15 @@ function actOn(
   secrets: ScriptedSecrets,
 ): ActReport {
   const before = outlineOf(tab)
+  const doc = tab.doc
+  let shot = tab.shot
+  tab.shot = null
   const events: PageEvent[] = []
   const outcomes: StepOutcome[] = []
   const held = expect ?? siteOf(tab)
   for (const each of steps) {
-    const outcome = siteOf(tab) === held ? step(tab, each, events, secrets) : MOVED
+    const outcome = siteOf(tab) === held ? step(tab, each, events, secrets, shot) : MOVED
+    shot = null
     outcomes.push(outcome)
     if (outcome.kind !== 'done') break
   }
@@ -304,14 +350,20 @@ function actOn(
   const after = outlineOf(tab)
   const had = new Set(before.map(keyOf))
   const has = new Set(after.map(keyOf))
+  const appeared = after.filter(item => !had.has(keyOf(item)))
+  const gone = before.filter(item => !has.has(keyOf(item))).length
+  const everyDone = outcomes.length === steps.length && outcomes.every(o => o.kind === 'done')
   return {
     tab: tab.id,
     url: urlOf(tab),
     title: pageOf(tab).title,
     outcomes,
-    appeared: after.filter(item => !had.has(keyOf(item))),
-    gone: before.filter(item => !has.has(keyOf(item))).length,
+    appeared,
+    gone,
     events,
+    challenge: challengeOf(tab),
+    canvas: hasCanvas(tab),
+    unchanged: everyDone && tab.doc === doc && appeared.length === 0 && gone === 0,
   }
 }
 
@@ -429,11 +481,17 @@ export function createScriptedBrowserFacility(
         ? rejected(requestId, tab)
         : done(requestId, actOn(tab, steps, expect, secrets))
     },
-    async shot({ requestId, tab: id, scope }) {
+    async shot({ requestId, tab: id, scope, longSide }) {
       const tab = agentTab(id)
       if (typeof tab === 'string') return rejected(requestId, tab)
+      if (!Number.isSafeInteger(longSide) || longSide < 1)
+        return rejected(requestId, 'invalidInput')
       if (scope !== null && locate(tab, scope) === undefined) return rejected(requestId, 'notFound')
-      const [width, height] = scope === null ? [320, 200] : [80, 24]
+      const [wide, high] = scope === null ? [320, 200] : [80, 24]
+      const scale = Math.min(1, longSide / Math.max(wide, high))
+      const width = Math.max(1, Math.round(wide * scale))
+      const height = Math.max(1, Math.round(high * scale))
+      tab.shot = scope === null ? { width, height } : null
       return done(requestId, {
         tab: tab.id,
         image: {
@@ -478,6 +536,7 @@ export function createScriptedBrowserFacility(
       if (tab.hold.holder === 'agent') return done(requestId, brief(tab))
       if (tab.hold.token !== token) return rejected(requestId, 'conflict')
       tab.hold = { holder: 'agent' }
+      tab.shot = null
       return done(requestId, brief(tab, [{ kind: 'person-used' }]))
     },
     async signInFacts({ requestId, tab: id }) {

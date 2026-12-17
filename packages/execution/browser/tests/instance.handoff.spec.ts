@@ -108,7 +108,7 @@ async function world(agent: Agent) {
           ? await instance.read(scope, { tab, what: 'text', scope: null, cursor: null })
           : what === 'find'
             ? await instance.find(scope, { tab, query: 'Save', role: null })
-            : await instance.shot(scope, { tab, scope: null })
+            : await instance.shot(scope, { tab, scope: null, longSide: 800 })
     if (answer.kind === 'done' && before?.holder === 'person') broken.add('NoActWhileHeld')
     if (
       answer.kind === 'rejected' &&

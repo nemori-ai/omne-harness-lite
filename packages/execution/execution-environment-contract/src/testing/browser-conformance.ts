@@ -11,6 +11,9 @@ import {
 } from '../index.ts'
 import { bounded, NotApplicable, type ConformanceCase } from './case.ts'
 
+/** The longer side every shot of the suite asks for. */
+const SIDE = 800
+
 export type BrowserConformanceSubject = Readonly<{
   facility: BrowserFacility<unknown>
   request(): FacilityRequest<unknown>
@@ -229,7 +232,7 @@ async function checkStale(s: S): Promise<void> {
     'notFound',
   )
   assert.equal(
-    refusal(await s.facility.shot({ ...s.request(), tab: page.tab, scope: name })),
+    refusal(await s.facility.shot({ ...s.request(), tab: page.tab, scope: name, longSide: SIDE })),
     'notFound',
   )
 }
@@ -331,11 +334,38 @@ function declared(bytes: Uint8Array): readonly [number, number] {
 async function checkShot(s: S): Promise<void> {
   const page = await opened(s, '/form')
   for (const scope of [null, item(page.outline, 'button', 'Save').ref]) {
-    const frame = done(await s.facility.shot({ ...s.request(), tab: page.tab, scope }))
+    const frame = done(
+      await s.facility.shot({ ...s.request(), tab: page.tab, scope, longSide: SIDE }),
+    )
     assert.equal(frame.image.mediaType, 'image/png')
     assert.deepEqual(declared(frame.image.bytes), [frame.image.width, frame.image.height])
+    assert.ok(Math.max(frame.image.width, frame.image.height) <= SIDE)
     assert.ok(Number.isFinite(Date.parse(frame.takenAt)))
   }
+}
+async function checkActByPosition(s: S): Promise<void> {
+  const { tab, outline } = await opened(s, '/board')
+  const heading = item(outline, 'heading', 'Board').ref
+  const shoot = async (scope: string | null) =>
+    done(await s.facility.shot({ ...s.request(), tab, scope, longSide: SIDE })).image
+  const first = async (x: number, y: number) =>
+    (await act(s, tab, [{ do: 'click', on: { by: 'point', x, y } }])).outcomes[0]
+  const refused = (reason: string) => ({ kind: 'refused', reason, candidates: [] })
+
+  const { width, height } = await shoot(null)
+  const [x, y] = [Math.floor(width / 2), Math.floor((height * 3) / 4)]
+  assert.deepEqual(await first(width, y), refused('off-shot'))
+  assert.deepEqual(await first(x, y), refused('no-shot'))
+  await shoot(null)
+  assert.deepEqual(await first(x, y), { kind: 'done' })
+  assert.deepEqual(await first(x, y), refused('no-shot'))
+  await shoot(null)
+  await shoot(heading)
+  assert.deepEqual(await first(x, y), refused('no-shot'))
+  await shoot(null)
+  done(await s.facility.give({ ...s.request(), tab, token: 'card-1' }))
+  done(await s.facility.takeBack({ ...s.request(), tab, token: 'card-1' }))
+  assert.deepEqual(await first(x, y), refused('no-shot'))
 }
 async function checkTabs(s: S): Promise<void> {
   const first = await opened(s, '/form')
@@ -376,7 +406,7 @@ async function checkGiveAndTakeBack(s: S): Promise<void> {
     await s.facility.read({ ...s.request(), tab, what: 'text', scope: null, cursor: null }),
     await s.facility.find({ ...s.request(), tab, query: 'Save', role: null }),
     await s.facility.act({ ...s.request(), tab, steps: [{ do: 'press', key: 'Tab' }] }),
-    await s.facility.shot({ ...s.request(), tab, scope: null }),
+    await s.facility.shot({ ...s.request(), tab, scope: null, longSide: SIDE }),
     await s.facility.open({ ...s.request(), tab, destination: { go: 'reload' } }),
     await s.facility.tabs({ ...s.request(), close: tab }),
   ]
@@ -411,7 +441,7 @@ async function checkUnknownTab(s: S): Promise<void> {
       cursor: null,
     }),
     await s.facility.act({ ...s.request(), tab: stranger, steps: [{ do: 'press', key: 'Tab' }] }),
-    await s.facility.shot({ ...s.request(), tab: stranger, scope: null }),
+    await s.facility.shot({ ...s.request(), tab: stranger, scope: null, longSide: SIDE }),
     await s.facility.tabs({ ...s.request(), close: stranger }),
   ]
   for (const answer of answers) assert.equal(refusal(answer), 'notFound')
@@ -469,6 +499,7 @@ export function browserFacilityConformance(
     ['browser.act-obscured', checkObscured],
     ['browser.act-unsuitable', checkUnsuitable],
     ['browser.act-wait', checkWait],
+    ['browser.act-by-position', checkActByPosition],
     ['browser.stale-ref', checkStale],
     ['browser.password-masked', checkPassword],
     ['browser.secret-typed-only-into-its-site', checkSecretFill],

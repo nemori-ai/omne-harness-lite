@@ -13,6 +13,7 @@ export type ElementRef = string
 export type BrowserTarget =
   | { readonly by: 'ref'; readonly ref: ElementRef }
   | { readonly by: 'name'; readonly role: string; readonly name: string }
+  | { readonly by: 'point'; readonly x: number; readonly y: number }
 
 export type FillValue =
   | { readonly kind: 'text'; readonly text: string }
@@ -59,6 +60,8 @@ export type StepRefusal =
   | 'moved'
   | 'wrong-destination'
   | 'no-secret'
+  | 'no-shot'
+  | 'off-shot'
 
 export type OutlineItem = {
   readonly ref: ElementRef
@@ -87,6 +90,8 @@ export type PageEvent =
   | { readonly kind: 'chooser-refused' }
   | { readonly kind: 'person-used' }
 
+export type PageChallenge = 'turnstile' | 'recaptcha' | 'hcaptcha'
+
 export type PageBrief = {
   readonly tab: BrowserTabId
   readonly url: string
@@ -94,6 +99,7 @@ export type PageBrief = {
   readonly outline: readonly OutlineItem[]
   readonly more: number
   readonly events: readonly PageEvent[]
+  readonly challenge: PageChallenge | null
 }
 
 export type Matches = {
@@ -119,6 +125,9 @@ export type ActReport = {
   readonly appeared: readonly OutlineItem[]
   readonly gone: number
   readonly events: readonly PageEvent[]
+  readonly challenge: PageChallenge | null
+  readonly canvas: boolean
+  readonly unchanged: boolean
 }
 
 export type PageFrame = {
@@ -183,7 +192,11 @@ export interface BrowserFacility<P> {
     },
   ): Promise<FacilityResult<ActReport>>
   shot(
-    request: FacilityRequest<P> & { readonly tab: BrowserTabId; readonly scope: ElementRef | null },
+    request: FacilityRequest<P> & {
+      readonly tab: BrowserTabId
+      readonly scope: ElementRef | null
+      readonly longSide: number
+    },
   ): Promise<FacilityResult<PageFrame>>
   tabs(
     request: FacilityRequest<P> & { readonly close: BrowserTabId | null },

@@ -26,6 +26,7 @@ const NAMES = [
   'browser.act-obscured',
   'browser.act-unsuitable',
   'browser.act-wait',
+  'browser.act-by-position',
   'browser.stale-ref',
   'browser.password-masked',
   'browser.secret-typed-only-into-its-site',
@@ -182,6 +183,18 @@ it('rejects a facility that does steps on a page of another site than the action
   await expect(one('browser.act-lands-on-its-site', () => subject(careless))).rejects.toThrow()
 })
 
+it('rejects a facility that lets a step by position stand on a shot that is spent', async () => {
+  const shooting = (facility: BrowserFacility<unknown>): BrowserFacility<unknown> => ({
+    ...facility,
+    act: async input => {
+      if (input.steps.some(step => 'on' in step && step.on.by === 'point'))
+        await facility.shot({ ...input, scope: null, longSide: 800 })
+      return facility.act(input)
+    },
+  })
+  await expect(one('browser.act-by-position', () => subject(shooting))).rejects.toThrow()
+})
+
 it('rejects a facility that lets the agent read a tab the person holds', async () => {
   const leaky = (facility: BrowserFacility<unknown>): BrowserFacility<unknown> => ({
     ...facility,
@@ -196,7 +209,17 @@ it('rejects a facility that lets the agent read a tab the person holds', async (
 })
 
 it('renders every page of the test site, and a page that says it is not there', () => {
-  for (const path of ['/form', '/saved', '/help', '/twins', '/covered', '/late', '/popup'])
+  for (const path of [
+    '/form',
+    '/saved',
+    '/help',
+    '/twins',
+    '/covered',
+    '/late',
+    '/popup',
+    '/board',
+    '/check',
+  ])
     expect(browserTestPage(path)).toMatch(/^<!doctype html>.*<title>[^<]+<\/title>/s)
   expect(browserTestPage('/form')).toContain('<input type="password">')
   expect(browserTestPage('/nowhere')).toContain('<title>Not found</title>')

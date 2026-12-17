@@ -60,7 +60,7 @@ const everyOperation = (facility: BrowserFacility<unknown>) =>
       () => facility.read({ ...request(), tab: 't1', what: 'text', scope: null, cursor: null }),
     ],
     ['act', () => facility.act({ ...request(), tab: 't1', steps: [{ do: 'press', key: 'Tab' }] })],
-    ['shot', () => facility.shot({ ...request(), tab: 't1', scope: null })],
+    ['shot', () => facility.shot({ ...request(), tab: 't1', scope: null, longSide: 800 })],
     ['tabs', () => facility.tabs({ ...request(), close: null })],
     ['give', () => facility.give({ ...request(), tab: 't1', token: 'k1' })],
     ['takeBack', () => facility.takeBack({ ...request(), tab: 't1', token: 'k1' })],
@@ -108,7 +108,14 @@ describe('the browser facility of one acquisition reaches the browser only throu
           input: { tab: 't1', steps: [{ do: 'press', key: 'Tab' }] },
         },
       },
-      { tenant, call: { op: 'shot', scope: 'scope-browser', input: { tab: 't1', scope: null } } },
+      {
+        tenant,
+        call: {
+          op: 'shot',
+          scope: 'scope-browser',
+          input: { tab: 't1', scope: null, longSide: 800 },
+        },
+      },
       { tenant, call: { op: 'tabs', scope: 'scope-browser', input: { close: null } } },
       { tenant, call: { op: 'give', scope: 'scope-browser', input: { tab: 't1', token: 'k1' } } },
       {

@@ -7,10 +7,12 @@ import type {
   Matches,
   OutlineItem,
   PageBrief,
+  PageChallenge,
   PageEvent,
   PageFrame,
   ReadPage,
   StepOutcome,
+  StepRefusal,
   TabInfo,
 } from '@omne-harness/execution-environment-contract'
 import { open as openImage, type ImageBudget } from '@omne-harness/image'
@@ -127,18 +129,45 @@ function refused(
 
 export function pageText(page: PageBrief, head: string): string {
   const shown = `outline ${String(page.outline.length)} items${page.more === 0 ? '' : `, ${String(page.more)} more not shown (find or read structure)`}:`
-  return `${head}\n${external([`url=${page.url} title=${quote(page.title)}`, shown, ...page.outline.map(itemLine), ...events(page.events)])}`
+  return `${head}\n${external([`url=${page.url} title=${quote(page.title)}`, shown, ...page.outline.map(itemLine), ...challenged(page.challenge), ...events(page.events)])}`
 }
 
-function outcomeLine(outcome: StepOutcome, index: number): string {
+/** Why a step or an act did not get through, and what to do next: the only grounds for a costlier way. */
+const WHY = {
+  canvas: 'why: not found, the page is mostly canvas; next: shot, then act on a position in it',
+  obscured: 'why: something covers it; next: deal with what covers it first',
+  unchanged:
+    'why: no change; next: locate it another way, or wait for the page to change and look at a shot',
+  person: (check: string) =>
+    `why: needs a person (a ${check} check for humans); next: handoff or signin`,
+  'no-shot':
+    'why: no shot to place it by; next: take a whole-page shot, then act on a position in it',
+  'off-shot': 'why: the position is outside the last shot; next: pick a pixel inside it',
+} as const
+
+function outcomeLine(outcome: StepOutcome, index: number, canvas: boolean): string {
   const n = `step ${String(index + 1)}`
   if (outcome.kind !== 'refused') return `${n} ${outcome.kind}`
   const also =
     outcome.candidates.length === 0
       ? ''
       : `; ${outcome.candidates.map(each => `${each.role} ${quote(each.name)} ref=${each.ref}`).join(', ')}`
-  return `${n} refused reason=${outcome.reason}${also}`
+  const why = whyNot(outcome.reason, canvas)
+  return `${n} refused reason=${outcome.reason}${also}${why === undefined ? '' : `\n${why}`}`
 }
+function whyNot(reason: StepRefusal, canvas: boolean): string | undefined {
+  switch (reason) {
+    case 'not-found':
+      return canvas ? WHY.canvas : undefined
+    case 'obscured':
+    case 'no-shot':
+    case 'off-shot':
+      return WHY[reason]
+    default:
+      return undefined
+  }
+}
+const challenged = (check: PageChallenge | null) => (check === null ? [] : [WHY.person(check)])
 
 export function actText(report: ActReport, steps: number, command = 'act'): string {
   const last = report.outcomes.at(-1)
@@ -151,9 +180,11 @@ export function actText(report: ActReport, steps: number, command = 'act'): stri
     report.appeared.length === 0 ? [] : ['appeared:', ...report.appeared.map(itemLine)]
   return `${status} Browser ${command} tab=${report.tab} ${how}\n${external([
     `url=${report.url} title=${quote(report.title)}`,
-    ...report.outcomes.map(outcomeLine),
+    ...report.outcomes.map((outcome, index) => outcomeLine(outcome, index, report.canvas)),
     ...appeared,
     `gone ${String(report.gone)}`,
+    ...(report.unchanged ? [WHY.unchanged] : []),
+    ...challenged(report.challenge),
     ...events(report.events),
   ])}`
 }
@@ -163,11 +194,17 @@ function stringOf(fields: ReadonlyMap<string, JsonValue>, name: string): string 
   const value = fields.get(name)
   return value?.kind === 'string' && value.value.length > 0 ? value.value : undefined
 }
+const PIXEL = /^(0|[1-9][0-9]{0,5})$/u
+const pixelOf = (value: JsonValue | undefined) =>
+  value?.kind === 'number' && PIXEL.test(value.lexeme) ? Number(value.lexeme) : undefined
 function targetOf(value: JsonValue | undefined): BrowserTarget | undefined {
   if (value?.kind !== 'object') return undefined
   const fields = new Map(value.entries.map(entry => [entry.key, entry.value]))
   const ref = stringOf(fields, 'ref')
   if (ref !== undefined) return { by: 'ref', ref }
+  const x = pixelOf(fields.get('x'))
+  const y = pixelOf(fields.get('y'))
+  if (x !== undefined && y !== undefined) return { by: 'point', x, y }
   const role = stringOf(fields, 'role')
   const name = stringOf(fields, 'name')
   return role === undefined || name === undefined ? undefined : { by: 'name', role, name }
@@ -185,7 +222,7 @@ const onTarget =
   ) =>
   (fields: StepFields): BrowserStep | string => {
     const on = targetOf(fields.get('on'))
-    return on === undefined ? `${does} needs on: {ref} or {role,name}` : then(on, fields)
+    return on === undefined ? `${does} needs on: {ref}, {role,name} or {x,y}` : then(on, fields)
   }
 const STEP_OF: Readonly<Record<StepDo, (fields: StepFields) => BrowserStep | string>> = {
   press: fields => {
@@ -259,6 +296,7 @@ function originOf(url: string): string | undefined {
 type Naming = (ref: string) => Named | null | undefined
 function targetRow(on: BrowserTarget, named: Naming): string {
   if (on.by === 'name') return ` ${on.role} ${quote(on.name)}`
+  if (on.by === 'point') return `截图上 (${String(on.x)}, ${String(on.y)}) 的位置`
   const found = named(on.ref)
   return found === undefined
     ? `元素 ${on.ref}`
@@ -330,14 +368,9 @@ async function framed(frame: PageFrame, limits: Limits) {
   if (picture.kind !== 'opened') return PICTURE_REFUSALS[picture.reason]
   try {
     const { orientedWidth: width, orientedHeight: height } = picture.declaration
-    const scale = Math.min(1, limits.longSide / Math.max(width, height))
-    if (scale === 1) return { bytes: picture.verifiedBytes, width, height }
-    const size = {
-      width: Math.max(1, Math.round(width * scale)),
-      height: Math.max(1, Math.round(height * scale)),
-    }
-    const encoded = await picture.handle.encode({ format: 'png', ...size })
-    return encoded.kind === 'encoded' ? { bytes: encoded.bytes, ...size } : 'damaged'
+    return Math.max(width, height) > limits.longSide
+      ? 'damaged'
+      : { bytes: picture.verifiedBytes, width, height }
   } finally {
     await picture.handle.close()
   }
@@ -351,7 +384,11 @@ async function shoot(
   const tab = args.text('tab')
   const subject = `tab=${tab}`
   const got = await onTab(environment.browser, execution, tab, subject, () =>
-    environment.browser.shot({ tab, scope: args.optionalText('scope') ?? null }),
+    environment.browser.shot({
+      tab,
+      scope: args.optionalText('scope') ?? null,
+      longSide: limits.longSide,
+    }),
   )
   if ('held' in got) return { text: got.held }
   const { answer, note } = got
