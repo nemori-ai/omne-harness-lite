@@ -39,7 +39,6 @@ export type TestModelDependenciesOptions<P> = Omit<MemoryModelCommandsOptions<P>
     sending?: Readonly<{
       credentials: CredentialPort<P>
       sources: readonly MemorySendSource<P>[]
-      maxRetainedAttempts?: number
     }>
   }>
 export function createTestModelDependencies<P>(options: TestModelDependenciesOptions<P>) {
