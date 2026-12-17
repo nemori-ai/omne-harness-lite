@@ -28,13 +28,15 @@
 (*                        unknown                                          *)
 (*   NoGate               the effect may precede its durable marker        *)
 (*   Replace              the daemon reassigns a unit whose worker died    *)
+(*   FairRestart          a dead worker is eventually started again in its *)
+(*                        own slot (the unit waits for its home slot)      *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets, TLC
 
 CONSTANTS Procs, Units, MaxSteps, MaxEpoch,
           MaxCrashes, MaxMoves, MaxMisassign, MaxLosses,
           Exclusive, Fence, LockMayBeLost, EvidenceByAssignment,
-          ReissueUnknown, NoGate, Replace
+          ReissueUnknown, NoGate, Replace, FairRestart
 
 ASSUME MaxCrashes < Cardinality(Procs)
 
@@ -261,9 +263,10 @@ Next ==
   \/ \E p \in Procs : Crash(p) \/ Restart(p)
 
 Fairness ==
-  \A u \in Units :
-    /\ WF_vars(\E p \in Procs : ReplaceOrphan(u, p))
-    /\ WF_vars(\E p \in Procs : Claim(p, u))
+  /\ \A u \in Units :
+       /\ WF_vars(\E p \in Procs : ReplaceOrphan(u, p))
+       /\ WF_vars(\E p \in Procs : Claim(p, u))
+  /\ IF FairRestart THEN \A p \in Procs : WF_vars(Restart(p)) ELSE TRUE
 
 Spec == Init /\ [][Next]_vars
 LiveSpec == Spec /\ Fairness
