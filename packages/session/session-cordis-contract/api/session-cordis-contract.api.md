@@ -68,7 +68,6 @@
 - `ControlRoutes` · 包 `@omne-harness/session-contract`
 - `ControlScope` · 包 `@omne-harness/session-contract`
 - `ControlTarget` · 包 `@omne-harness/session-contract`
-- `CustodyEvidenceCommand` · 包 `@omne-harness/session-contract`
 - `DEFAULT_SESSION_INTAKE_LIMITS` · 包 `@omne-harness/session-contract`
 - `DecideReads` · 包 `@omne-harness/session-contract`
 - `Decision` · 包 `@omne-harness/session-contract`
@@ -178,7 +177,6 @@
 - `ProducedResult` · 包 `@omne-harness/session-contract`
 - `ProducerFact` · 包 `@omne-harness/session-contract`
 - `ProducerRef` · 包 `@omne-harness/session-contract`
-- `ProductionEvidenceCommand` · 包 `@omne-harness/session-contract`
 - `RELATIONS_TO_REFERENCE` · 包 `@omne-harness/session-contract`
 - `RecoveryTask` · 包 `@omne-harness/session-contract`
 - `ReduceResult` · 包 `@omne-harness/session-contract`
@@ -268,7 +266,6 @@
 - `SessionCursorSignature` · `cursor-signing.d.ts`
 - `SessionCursorSigning` · `cursor-signing.d.ts`
 - `SessionCursorVerifyResult` · `cursor-signing.d.ts`
-- `SessionCustodySource` · 包 `@omne-harness/session-contract`
 - `SessionDelegatedTransactions` · 包 `@omne-harness/session-contract`
 - `SessionDerivedInputs` · 包 `@omne-harness/session-contract`
 - `SessionDirectory` · 包 `@omne-harness/session-contract`
@@ -327,7 +324,6 @@
 - `SessionPermissions` · 包 `@omne-harness/session-contract`
 - `SessionPrefixFact` · 包 `@omne-harness/session-contract`
 - `SessionPrincipalBindingSource` · 包 `@omne-harness/session-contract`
-- `SessionProductionSource` · 包 `@omne-harness/session-contract`
 - `SessionReadAccessOperation` · 包 `@omne-harness/session-contract`
 - `SessionReconciliation` · 包 `@omne-harness/session-contract`
 - `SessionReplayFacts` · `context-facts.d.ts`
@@ -551,7 +547,6 @@
 - `SessionClockService` · `cordis.d.ts`
 - `SessionContextInputService` · `cordis.d.ts`
 - `SessionCursorSigningService` · `cordis.d.ts`
-- `SessionCustodySourceService` · `cordis.d.ts`
 - `SessionDelegatedTransactionsService` · `cordis.d.ts`
 - `SessionDerivedInputsService` · `cordis.d.ts`
 - `SessionEvidenceBridgeService` · `cordis.d.ts`
@@ -566,7 +561,6 @@
 - `SessionNotifierService` · `cordis.d.ts`
 - `SessionPointsConfiguration` · `points.d.ts`
 - `SessionPrincipalBindingsService` · `cordis.d.ts`
-- `SessionProductionSourceService` · `cordis.d.ts`
 - `SessionReplayFactsService` · `cordis.d.ts`
 - `SessionRequestContentsService` · `cordis.d.ts`
 - `SessionScopeLookupService` · `cordis.d.ts`
@@ -590,7 +584,6 @@
 - `sessionClockKey` · `cordis.d.ts`
 - `sessionContextInputKey` · `cordis.d.ts`
 - `sessionCursorSigningKey` · `cordis.d.ts`
-- `sessionCustodySourceKey` · `cordis.d.ts`
 - `sessionDelegatedTransactionsKey` · `cordis.d.ts`
 - `sessionDerivedInputsKey` · `cordis.d.ts`
 - `sessionEvidenceKey` · `cordis.d.ts`
@@ -605,7 +598,6 @@
 - `sessionNotifierKey` · `cordis.d.ts`
 - `sessionPrincipalBindingsKey` · `cordis.d.ts`
 - `sessionPrincipalsKey` · `cordis.d.ts`
-- `sessionProductionSourceKey` · `cordis.d.ts`
 - `sessionReplayFactsKey` · `cordis.d.ts`
 - `sessionRequestContentsKey` · `cordis.d.ts`
 - `sessionScopeLookupKey` · `cordis.d.ts`
@@ -747,7 +739,7 @@ export interface SessionScopeLookup {
 import { type Context, Service } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { DerivedAdmission, DerivedInputKind, SessionDerivedInputs } from '@omne-harness/session-contract';
-import type { AgentDrivePort, SessionAdoptionSource, SessionCustodySource, SessionProductionSource, SessionDelegatedTransactions, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionWorkPrincipals, DurableEvidence, ScopeReleasePort, SessionAccessCheck, SessionCallControl, SessionCallStates, SessionCallerClass, SessionClock, SessionContextInput, SessionDirectory, SessionEvidenceBridge, SessionFaces, SessionId, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionRevision, SessionTransactionPort } from '@omne-harness/session-contract';
+import type { AgentDrivePort, SessionAdoptionSource, SessionDelegatedTransactions, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionWorkPrincipals, DurableEvidence, ScopeReleasePort, SessionAccessCheck, SessionCallControl, SessionCallStates, SessionCallerClass, SessionClock, SessionContextInput, SessionDirectory, SessionEvidenceBridge, SessionFaces, SessionId, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionRevision, SessionTransactionPort } from '@omne-harness/session-contract';
 import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-request.ts';
 import type { SessionExecutionLog } from './execution-log.ts';
 import type { SessionCursorSigning } from './cursor-signing.ts';
@@ -919,18 +911,6 @@ export declare abstract class SessionAdoptionSourceService<P = unknown> extends 
     readonly plan?: NonNullable<SessionAdoptionSource<P>['plan']>;
 }
 export declare const sessionAdoptionSourceKey = "sessionAdoptionSource";
-export declare abstract class SessionProductionSourceService extends Service implements SessionProductionSource {
-    static readonly provide = "sessionProductionSource";
-    constructor(ctx: Context);
-    abstract readonly prepare: SessionProductionSource['prepare'];
-}
-export declare const sessionProductionSourceKey = "sessionProductionSource";
-export declare abstract class SessionCustodySourceService extends Service implements SessionCustodySource {
-    static readonly provide = "sessionCustodySource";
-    constructor(ctx: Context);
-    abstract readonly prepare: SessionCustodySource['prepare'];
-}
-export declare const sessionCustodySourceKey = "sessionCustodySource";
 export declare abstract class SessionReplayFactsService extends Service implements SessionReplayFacts {
     static readonly provide = "sessionReplayFacts";
     constructor(ctx: Context);
@@ -1004,8 +984,6 @@ declare module '@deepseek-ai/cordis' {
         sessionCallStates: SessionCallStatesService;
         sessionTenants: SessionTenantSourceService;
         sessionAdoptionSource: SessionAdoptionSourceService<unknown>;
-        sessionProductionSource: SessionProductionSourceService;
-        sessionCustodySource: SessionCustodySourceService;
         sessionCursorSigning: SessionCursorSigningService;
         sessionReplayFacts: SessionReplayFactsService;
         sessionScopeLookup: SessionScopeLookupService;

@@ -68,7 +68,6 @@
 - `ControlRoutes` · `call-control.d.ts`
 - `ControlScope` · `judgments.d.ts`
 - `ControlTarget` · `values.d.ts`
-- `CustodyEvidenceCommand` · `ports.d.ts`
 - `DEFAULT_SESSION_INTAKE_LIMITS` · `intake.d.ts`
 - `DecideReads` · `judgments.d.ts`
 - `Decision` · `judgments.d.ts`
@@ -178,7 +177,6 @@
 - `ProducedResult` · `values.d.ts`
 - `ProducerFact` · `faces.d.ts`
 - `ProducerRef` · `values.d.ts`
-- `ProductionEvidenceCommand` · `ports.d.ts`
 - `RELATIONS_TO_REFERENCE` · `directory-relation.d.ts`
 - `RecoveryTask` · `values.d.ts`
 - `ReduceResult` · `judgments.d.ts`
@@ -260,7 +258,6 @@
 - `SessionControlSettlement` · `control-normalization.d.ts`
 - `SessionControlStage` · `control-normalization.d.ts`
 - `SessionCreation` · `values.d.ts`
-- `SessionCustodySource` · `ports.d.ts`
 - `SessionDelegatedTransactions` · `access.d.ts`
 - `SessionDerivedInputs` · `input-sources.d.ts`
 - `SessionDirectory` · `faces.d.ts`
@@ -316,7 +313,6 @@
 - `SessionPermissions` · `permission-values.d.ts`
 - `SessionPrefixFact` · `history-values.d.ts`
 - `SessionPrincipalBindingSource` · `ports.d.ts`
-- `SessionProductionSource` · `ports.d.ts`
 - `SessionReadAccessOperation` · `access.d.ts`
 - `SessionReconciliation` · `faces.d.ts`
 - `SessionRevision` · `identity.d.ts`
@@ -3007,7 +3003,7 @@ export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequest
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
 export type { ControlOperationResolution, SavedModelSelection, SessionCallLookup, SessionCallTerminal, SessionControlAnswer, SessionControlReceipt, SessionModelSelection, SessionRunLookup, } from './control-values.ts';
 export type { SessionEntriesBoundary, SessionEntriesChannel, SessionEntriesInterpretation, SessionEntriesItem, SessionEntriesObservation, SessionEntriesProgress, SessionEntriesReceipt, SessionEntriesStart, SessionLogCommitObservation, SessionLogReceipt, } from './interpretation-values.ts';
-export type { AdoptionEvidenceCommand, AgentDrivePort, CustodyEvidenceCommand, ProductionEvidenceCommand, RunAdoption, RunAdoptionInput, SessionAdoptionPlanAnswer, SessionAdoptionPlanInput, SessionAdoptionRecorded, SessionAdoptionSource, SessionCustodySource, SessionProductionSource, DriveFailure, DriveReceipt, DriveReply, DriveTarget, ExecutionStatus, GuardCommand, MutationName, ScopeReleasePort, ScopeReleaseReadback, SessionCallControl, SessionCallStates, SessionBlockDeclaration, SessionClock, SessionCommand, SessionContextInput, SessionEvidenceBridge, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionTransactionPort, SessionWorkPrincipals, } from './ports.ts';
+export type { AdoptionEvidenceCommand, AgentDrivePort, RunAdoption, RunAdoptionInput, SessionAdoptionPlanAnswer, SessionAdoptionPlanInput, SessionAdoptionRecorded, SessionAdoptionSource, DriveFailure, DriveReceipt, DriveReply, DriveTarget, ExecutionStatus, GuardCommand, MutationName, ScopeReleasePort, ScopeReleaseReadback, SessionCallControl, SessionCallStates, SessionBlockDeclaration, SessionClock, SessionCommand, SessionContextInput, SessionEvidenceBridge, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionTransactionPort, SessionWorkPrincipals, } from './ports.ts';
 export { sessionModesBlock } from './block.ts';
 export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judgeCompletion, judgeIdle, judgeRunStart, judgeWaiting, openWork, runStartBar, resolveCascade, resolveControlScope, resolveOperation, routeInput, type AdvanceClaim, type AdvanceJudgment, type CommittedBatch, type CompletionJudgment, type ControlScope, type DecideReads, type IngressFacts, type Decision, type EncodedEntry, type IdleJudgment, type OpenWork, type OperationJudgment, type OperationRecord, type ReduceResult, type RouteJudgment, type RunStartJudgment, } from './judgments.ts';
 export { decide, commandDigest, runIdOf } from './decide.ts';
@@ -4453,12 +4449,6 @@ export interface SessionContextInput<P> {
 export type AdoptionEvidenceCommand = Extract<SessionCommand, {
     kind: 'create' | 'startRun' | 'reload' | 'completeInitialization' | 'change' | 'freeze';
 }>;
-export type ProductionEvidenceCommand = Extract<SessionCommand, {
-    kind: 'receive' | 'preserveResult' | 'completeInitialization';
-}>;
-export type CustodyEvidenceCommand = Extract<SessionCommand, {
-    kind: 'preserveResult' | 'completeConsumption' | 'completeExternalConsumption';
-}>;
 export type SessionAdoptionRecorded = Readonly<{
     capability: string;
     key: string;
@@ -4478,12 +4468,6 @@ export interface SessionAdoptionSource<P = unknown> {
         kind: 'unavailable';
     }>>>;
     forRun?(access: SessionAccess<P>, input: RunAdoptionInput): Reply<RunAdoption>;
-}
-export interface SessionProductionSource {
-    prepare(command: ProductionEvidenceCommand): Reply<readonly GuardCommand[]>;
-}
-export interface SessionCustodySource {
-    prepare(command: CustodyEvidenceCommand): Reply<readonly GuardCommand[]>;
 }
 export interface SessionTransactionPort<P> {
     commit<K extends MutationName>(input: Readonly<{
@@ -4753,8 +4737,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:6c89ddd7be706c280a4fdee932d5d0bee352aa3f4d053b608e8f1fcbda5e1495";
-export declare const SESSION_RELEASE_DIGEST = "sha256:6c89ddd7be706c280a4fdee932d5d0bee352aa3f4d053b608e8f1fcbda5e1495";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:ea720a9bb6da323956d03f6d9536ceda97c8b0229717d25538f405199e2ecaf4";
+export declare const SESSION_RELEASE_DIGEST = "sha256:ea720a9bb6da323956d03f6d9536ceda97c8b0229717d25538f405199e2ecaf4";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

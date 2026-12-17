@@ -22,7 +22,6 @@ import { modelClock } from './model-clock.ts'
 import { principalIssuer, principalVerifier, sessionPrincipals } from './principals.ts'
 import { requestContextTrust } from './request-context-trust.ts'
 import { sessionClock } from './session-clock.ts'
-import { sessionCustodySource, sessionProductionSource } from './session-evidence-sources.ts'
 import { sessionModesPrincipals } from './session-modes-principals.ts'
 import { sessionWorkPrincipals } from './session-work-principals.ts'
 import { storageHost, storageSync } from './storage-host.ts'
@@ -60,8 +59,6 @@ export const entryObjects: readonly EntryObjectModule[] = [
   scopedRuntimeContextTrust,
   ...executionAuthorities,
   sessionClock,
-  sessionProductionSource,
-  sessionCustodySource,
   agentClock,
   identityClock,
   modelClock,

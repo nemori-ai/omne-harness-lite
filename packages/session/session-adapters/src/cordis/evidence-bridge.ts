@@ -3,9 +3,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type {
   AdoptionEvidenceCommand,
-  CustodyEvidenceCommand,
   GuardCommand,
-  ProductionEvidenceCommand,
   SessionAccess,
   SessionCommand,
   SessionAdoptionSource,
@@ -14,8 +12,6 @@ import type {
 import {
   SessionEvidenceBridgeService,
   sessionAdoptionSourceKey,
-  sessionCustodySourceKey,
-  sessionProductionSourceKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 
 const BRIDGE_OWNER = 'sessionEvidence'
@@ -28,16 +24,6 @@ const ADOPTION: ReadonlySet<string> = new Set<AdoptionEvidenceCommand['kind']>([
   'completeInitialization',
   'change',
   'freeze',
-])
-const PRODUCTION: ReadonlySet<string> = new Set<ProductionEvidenceCommand['kind']>([
-  'receive',
-  'preserveResult',
-  'completeInitialization',
-])
-const CUSTODY: ReadonlySet<string> = new Set<CustodyEvidenceCommand['kind']>([
-  'preserveResult',
-  'completeConsumption',
-  'completeExternalConsumption',
 ])
 
 type Prepared = ReturnType<SessionEvidenceBridge['prepare']>
@@ -136,14 +122,8 @@ const PERSON_DECLARATIONS: ReadonlySet<string> = new Set([
 ])
 
 export class SessionEvidenceBridgeProvider<P = unknown> extends SessionEvidenceBridgeService<P> {
-  static readonly inject = [
-    sessionAdoptionSourceKey,
-    sessionProductionSourceKey,
-    sessionCustodySourceKey,
-  ]
+  static readonly inject = [sessionAdoptionSourceKey]
   private readonly adoption: Source<P>
-  private readonly production: Source<P>
-  private readonly custody: Source<P>
   private closed = false
 
   constructor(ctx: Context) {
@@ -152,15 +132,6 @@ export class SessionEvidenceBridgeProvider<P = unknown> extends SessionEvidenceB
       key: sessionAdoptionSourceKey,
       prepare: (command, access) =>
         ctx[sessionAdoptionSourceKey].prepare(command as AdoptionEvidenceCommand, access),
-    }
-    this.production = {
-      key: sessionProductionSourceKey,
-      prepare: command =>
-        ctx[sessionProductionSourceKey].prepare(command as ProductionEvidenceCommand),
-    }
-    this.custody = {
-      key: sessionCustodySourceKey,
-      prepare: command => ctx[sessionCustodySourceKey].prepare(command as CustodyEvidenceCommand),
     }
     ctx.effect(() => () => {
       this.closed = true
@@ -215,8 +186,6 @@ export class SessionEvidenceBridgeProvider<P = unknown> extends SessionEvidenceB
       return []
     const sources: Source<P>[] = []
     if (ADOPTION.has(command.kind)) sources.push(this.adoption)
-    if (PRODUCTION.has(command.kind)) sources.push(this.production)
-    if (CUSTODY.has(command.kind)) sources.push(this.custody)
     return sources
   }
 }

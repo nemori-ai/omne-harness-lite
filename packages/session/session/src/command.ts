@@ -54,10 +54,6 @@ const EVIDENCE: ReadonlySet<MutationName> = new Set([
   'reload',
   'claim',
   'freeze',
-  'receive',
-  'preserveResult',
-  'completeConsumption',
-  'completeExternalConsumption',
 ])
 const RECALL_WITH_MATERIAL: ReadonlySet<MutationName> = new Set([
   'create',
@@ -137,16 +133,6 @@ export function receiptOf(value: unknown): CommitReceipt | null {
 // The probe finds what the snapshot alone refuses; the writer reads a withdrawal at the commit.
 const PROBE_READS = { compaction: null, ingress: { withdrawn: false, admitted: null } } as const
 
-// Session took these facts itself from the owner's port and judges each against its own tasks: no other source proves them.
-const SESSION_JUDGED: ReadonlySet<string> = new Set([
-  'control-refused',
-  'input-handover',
-  'cascade',
-  'scope-release',
-])
-const judgedBySession = (command: SessionCommand): boolean =>
-  command.kind === 'receive' && SESSION_JUDGED.has(command.input.fact.kind)
-
 export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandHandler<P> {
   const { dependencies, policy, lifecycle, measurer } = input
 
@@ -182,7 +168,7 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
   ): readonly (() => Promise<Outcome<readonly GuardCommand[], SessionFailure>>)[] => {
     const steps: (() => Promise<Outcome<readonly GuardCommand[], SessionFailure>>)[] = []
     const routedNotOrdinary = command.kind === 'accept' && command.input.value.kind !== 'ordinary'
-    if ((EVIDENCE.has(command.kind) && !judgedBySession(command)) || routedNotOrdinary)
+    if (EVIDENCE.has(command.kind) || routedNotOrdinary)
       steps.push(() =>
         guarded(OWNERS.evidence, 'evidence.prepare', () =>
           dependencies.evidence.prepare(command, access),

@@ -424,7 +424,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'session-ad09': { provides: ['sessionIdentity'], injects: ['principalVerifier'] },
   'session-ad10': {
     provides: ['sessionEvidence'],
-    injects: ['sessionAdoptionSource', 'sessionProductionSource', 'sessionCustodySource'],
+    injects: ['sessionAdoptionSource'],
   },
   'session-ad11': {
     provides: ['sessionIdleInput'],
