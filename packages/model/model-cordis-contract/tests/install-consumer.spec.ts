@@ -32,6 +32,7 @@ const closureMembers = [
   '@omne-harness/exchange-refs',
   '@omne-harness/json-shape',
   '@omne-harness/message',
+  '@omne-harness/runtime-context-contract',
   '@omne-harness/stream-arrival',
   '@omne-harness/utc-instant',
 ]

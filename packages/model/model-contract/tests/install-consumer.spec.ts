@@ -24,6 +24,7 @@ const closureMembers = [
   '@omne-harness/message',
   '@omne-harness/modality',
   '@omne-harness/operation-result',
+  '@omne-harness/runtime-context-contract',
   '@omne-harness/stream-arrival',
   '@omne-harness/settings',
   '@omne-harness/utc-instant',
