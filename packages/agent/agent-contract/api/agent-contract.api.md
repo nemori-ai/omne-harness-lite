@@ -230,6 +230,7 @@
 - `LoopCompactionTask` · `loop-record-shape.d.ts`
 - `LoopContextRead` · `loop-ports.d.ts`
 - `LoopContextReads` · `loop-ports.d.ts`
+- `LoopCut` · `loop-record-shape.d.ts`
 - `LoopData` · `loop-record-shape.d.ts`
 - `LoopDecisionsModel` · `loop-ports.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
@@ -3716,7 +3717,7 @@ export {};
 ## 声明文件 `loop-record-rules.d.ts`
 
 ```ts
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'withdrawn-unwaited' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid' | 'not-voidable' | 'not-live' | 'stopping-before-cancel' | 'stopping-again';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'withdrawn-unwaited' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-truncated' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid' | 'not-voidable' | 'not-live' | 'stopping-before-cancel' | 'stopping-again';
 export type LoopRecordBreak = Readonly<{
     at: number;
     rule: LoopRecordRule;
@@ -3909,6 +3910,9 @@ export type LoopRecordEntry = Readonly<{
     action: ActionId | null;
     index: number;
 }> | Readonly<{
+    kind: 'truncation-reminded';
+    call: CallNo;
+}> | Readonly<{
     kind: 'judged';
     call: CallNo;
     action: ActionId;
@@ -4096,6 +4100,12 @@ export type AgentPass = Readonly<{
     effect: LoopData | null;
     reminded: readonly number[];
 }>;
+export type LoopCut = Readonly<{
+    call: CallNo;
+    source: TruncationSource;
+    dropped: readonly LoopDroppedBlock[];
+    reminded: boolean;
+}>;
 export type LoopCompaction = Readonly<{
     call: CallNo;
     preparation: NeededCompaction;
@@ -4111,6 +4121,7 @@ export type LoopRecordView = Readonly<{
     cards: readonly LoopCard[];
     compactions: readonly LoopCompaction[];
     nested: readonly LoopNested[];
+    cuts: readonly LoopCut[];
     fed: readonly CallNo[];
     openLive: readonly CallNo[];
     voided: readonly Pick<Extract<LoopRecordEntry, {

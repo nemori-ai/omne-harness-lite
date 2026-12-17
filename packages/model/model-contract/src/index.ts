@@ -190,6 +190,19 @@ export {
   meetsNeed,
   supportedReasoningEfforts,
 } from './profile.ts'
+export {
+  OUTPUT_TOKEN_BUDGET_KEY,
+  outputTokenBudgetBindings,
+  outputTokenBudgetDescriptor,
+  outputTokenBudgetOf,
+  outputTokenBudgetSchema,
+  type OutputTokenBudget,
+} from './output-token-budget.ts'
+declare module '@omne-harness/runtime-context-contract' {
+  interface ContextBlocks {
+    'model.output-token-budget': import('./output-token-budget.ts').OutputTokenBudget
+  }
+}
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts'
 export type {
   ModelPreparationLease,

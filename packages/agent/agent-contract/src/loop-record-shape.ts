@@ -165,6 +165,7 @@ export type LoopRecordEntry =
       action: ActionId | null
       index: number
     }>
+  | Readonly<{ kind: 'truncation-reminded'; call: CallNo }>
   | Readonly<{ kind: 'judged'; call: CallNo; action: ActionId; verdict: LoopVerdict }>
   | Readonly<{
       kind: 'nested-asked'
@@ -301,6 +302,13 @@ export type AgentPass = Readonly<{
   reminded: readonly number[]
 }>
 
+export type LoopCut = Readonly<{
+  call: CallNo
+  source: TruncationSource
+  dropped: readonly LoopDroppedBlock[]
+  reminded: boolean
+}>
+
 export type LoopCompaction = Readonly<{
   call: CallNo
   preparation: NeededCompaction
@@ -317,6 +325,7 @@ export type LoopRecordView = Readonly<{
   cards: readonly LoopCard[]
   compactions: readonly LoopCompaction[]
   nested: readonly LoopNested[]
+  cuts: readonly LoopCut[]
   fed: readonly CallNo[]
   openLive: readonly CallNo[]
   voided: readonly Pick<Extract<LoopRecordEntry, { kind: 'voided' }>, 'call' | 'action' | 'cause'>[]

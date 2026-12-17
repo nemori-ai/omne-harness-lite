@@ -1233,6 +1233,38 @@ describe('a batch of actions on a loop execution record', () => {
     expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(none)))).toEqual({ ok: none })
   })
 
+  it('owes a truncation reminder for each truncated answer until the record says it was written, once', () => {
+    const dropped = [{ kind: 'tool-call', name: 'Files' }] as const
+    const fed = (call: number, kind: 'truncated' | 'received'): LoopRecordEntry => ({
+      kind: 'fed',
+      call,
+      answer:
+        kind === 'received'
+          ? { kind, consumption: `c-${call}` as ConsumptionId }
+          : { kind, consumption: `c-${call}` as ConsumptionId, source: 'buffer-budget', dropped },
+    })
+    const written = (call: number): LoopRecordEntry => ({ kind: 'truncation-reminded', call })
+    const cut = [ADOPTED, ...model(1), fed(1, 'truncated')]
+    expect(view(cut).cuts).toEqual([{ call: 1, source: 'buffer-budget', dropped, reminded: false }])
+    expect(view([...cut, written(1)]).cuts).toEqual([
+      { call: 1, source: 'buffer-budget', dropped, reminded: true },
+    ])
+    expect(view([ADOPTED, ...model(1), fed(1, 'received')]).cuts).toEqual([])
+    expect(breaks([...cut, written(1), written(1)])).toEqual({
+      at: cut.length + 1,
+      rule: 'settled',
+    })
+    const whole = [ADOPTED, ...model(1), fed(1, 'received')]
+    expect(breaks([...whole, written(1)])).toEqual({ at: whole.length, rule: 'not-truncated' })
+    const open = [ADOPTED, ...model(1)]
+    expect(breaks([...open, written(1)])).toEqual({ at: open.length, rule: 'not-truncated' })
+    expect(breaks([...cut, written(2)])).toEqual({ at: cut.length, rule: 'not-truncated' })
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(written(1))))).toEqual({
+      ok: written(1),
+    })
+    expect(decodeLoopRecordEntry({ ...written(1), index: 0 })).toHaveProperty('failure')
+  })
+
   it.each([
     ['a source that is no budget', { source: 'length' }],
     ['a dropped block of an unknown kind', { dropped: [{ kind: 'image' }] }],

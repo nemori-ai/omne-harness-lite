@@ -546,7 +546,7 @@ export class ModelSteps<P, B extends ContentBlock> {
   private async backoff(read: LoopRecordRead, call: number): Promise<Failure | null> {
     if (this.backedOff.has(call)) return null
     this.backedOff.add(call)
-    if (rejectedInARow(read.entries) === 0) return null
+    if (!lastReplyRejected(read.entries)) return null
     const waited = await waitOn(this.host.deps.clock, this.host.backoffMs, this.host.signal).catch(
       clockDefect,
     )
@@ -643,17 +643,15 @@ export class ModelSteps<P, B extends ContentBlock> {
   }
 }
 
-function rejectedInARow(entries: readonly LoopRecordEntry[]): number {
-  const replies = entries.flatMap(entry =>
-    entry.kind === 'fed' &&
-    (entry.answer.kind === 'rejected' ||
-      entry.answer.kind === 'received' ||
-      entry.answer.kind === 'truncated')
-      ? [entry.answer.kind]
-      : [],
+function lastReplyRejected(entries: readonly LoopRecordEntry[]): boolean {
+  const last = entries.findLast(
+    entry =>
+      entry.kind === 'fed' &&
+      (entry.answer.kind === 'rejected' ||
+        entry.answer.kind === 'received' ||
+        entry.answer.kind === 'truncated'),
   )
-  const kept = replies.findLastIndex(kind => kind !== 'rejected')
-  return replies.length - 1 - kept
+  return last?.kind === 'fed' && last.answer.kind === 'rejected'
 }
 
 function onlyCompacts(read: LoopRecordRead): boolean {

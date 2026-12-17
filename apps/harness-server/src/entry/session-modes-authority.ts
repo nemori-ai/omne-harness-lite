@@ -8,6 +8,8 @@ import {
   RECENT_TOOL_CALLS_KEY,
   recentToolCallsProducer,
 } from '../rows/session-ad03/recent-tool-calls-producer.ts'
+import { OUTPUT_TOKEN_BUDGET_KEY } from '@omne-harness/model-contract'
+import { outputTokenBudgetProducer } from '../rows/model-profiles/output-token-budget-producer.ts'
 import { ENTRY_COMPONENTS, SESSION_MODES_WORK } from './principals.ts'
 import type { SessionScopeOwnership, SessionScopeOwnershipSource } from './session-scope-source.ts'
 
@@ -22,6 +24,7 @@ const PRODUCED = new Map<string, string>([
   ['session.modes', sessionModesProducer.producer],
   [GOAL_EXAMINING_KEY, goalExaminingProducer.producer],
   [RECENT_TOOL_CALLS_KEY, recentToolCallsProducer.producer],
+  [OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetProducer.producer],
 ])
 
 async function supplyPrincipal(

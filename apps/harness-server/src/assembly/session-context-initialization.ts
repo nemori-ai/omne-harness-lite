@@ -37,6 +37,12 @@ import {
   recentToolCallsDescriptor,
 } from '../rows/session-ad03/recent-tool-calls-block.ts'
 import { recentToolCallsProducer } from '../rows/session-ad03/recent-tool-calls-producer.ts'
+import {
+  outputTokenBudgetBindings,
+  outputTokenBudgetDescriptor,
+} from '@omne-harness/model-contract'
+import { MODEL_OUTPUT_TOKEN_BUDGET_BLOCK } from '../rows/model-profiles/output-token-budget-block.ts'
+import { outputTokenBudgetProducer } from '../rows/model-profiles/output-token-budget-producer.ts'
 
 export type ContextCreation = Parameters<SessionManagement<unknown>['create']>[0]
 const OWNER = '@omne-harness/harness-server'
@@ -70,6 +76,12 @@ const DECLARED = [
     bindings: recentToolCallsBindings,
     descriptor: recentToolCallsDescriptor,
     producer: recentToolCallsProducer,
+  },
+  {
+    definition: MODEL_OUTPUT_TOKEN_BUDGET_BLOCK,
+    bindings: outputTokenBudgetBindings,
+    descriptor: outputTokenBudgetDescriptor,
+    producer: outputTokenBudgetProducer,
   },
 ] as const
 

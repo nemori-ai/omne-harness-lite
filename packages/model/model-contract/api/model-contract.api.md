@@ -193,10 +193,12 @@
 - `NamedDecision` · `named-call.d.ts`
 - `NamedGeneration` · `named-call.d.ts`
 - `NamedLive` · `named-call.d.ts`
+- `OUTPUT_TOKEN_BUDGET_KEY` · `output-token-budget.d.ts`
 - `OVER_LIMIT_METRICS` · `profile.d.ts`
 - `OWN_CHANGES` · `cache-account.d.ts`
 - `Observation` · `call-surface.d.ts`
 - `OutputCursor` · `root.d.ts`
+- `OutputTokenBudget` · `output-token-budget.d.ts`
 - `OverLimitMetric` · `result.d.ts`
 - `OwnChange` · `cache-account.d.ts`
 - `Parameter` · `root.d.ts`
@@ -312,6 +314,10 @@
 - `namedCallReply` · `named-call.d.ts`
 - `outputMisfit` · `output-schema.d.ts`
 - `outputSchemaDefect` · `output-schema.d.ts`
+- `outputTokenBudgetBindings` · `output-token-budget.d.ts`
+- `outputTokenBudgetDescriptor` · `output-token-budget.d.ts`
+- `outputTokenBudgetOf` · `output-token-budget.d.ts`
+- `outputTokenBudgetSchema` · `output-token-budget.d.ts`
 - `outputValueOf` · `output-schema.d.ts`
 - `profileProblems` · `profile-problems.d.ts`
 - `profileResolutionValue` · `profile-codec.d.ts`
@@ -1888,6 +1894,12 @@ export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judg
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
 export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
+export { OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetBindings, outputTokenBudgetDescriptor, outputTokenBudgetOf, outputTokenBudgetSchema, type OutputTokenBudget, } from './output-token-budget.ts';
+declare module '@omne-harness/runtime-context-contract' {
+    interface ContextBlocks {
+        'model.output-token-budget': import('./output-token-budget.ts').OutputTokenBudget;
+    }
+}
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 export type { ModelPreparationLease, ModelPreparationResources, ContinuedEntryFacts, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
 export type * from './diagnostics.ts';
@@ -2437,6 +2449,44 @@ export declare const outputSchemaDefect: (schema: JsonValue) => string | null;
 export declare const outputMisfit: (schema: JsonValue, value: JsonValue) => string | null;
 export declare const readOutputSchema: (value: unknown) => Outcome<JsonValue, string>;
 export declare const outputValueOf: (schema: JsonValue, reply: string) => Outcome<unknown, string>;
+```
+
+## 声明文件 `output-token-budget.d.ts`
+
+```ts
+import { z } from 'zod';
+import type { ContextLimits } from './profile.ts';
+export declare const OUTPUT_TOKEN_BUDGET_KEY = "model.output-token-budget";
+export declare const outputTokenBudgetSchema: z.ZodReadonly<z.ZodObject<{
+    tokens: z.ZodInt;
+}, z.core.$strict>>;
+export type OutputTokenBudget = z.infer<typeof outputTokenBudgetSchema>;
+export declare const outputTokenBudgetDescriptor: Readonly<{
+    key: "model.output-token-budget";
+    kind: "supplied";
+    schema: z.ZodReadonly<z.ZodObject<{
+        tokens: z.ZodInt;
+    }, z.core.$strict>>;
+    consumers: "model"[];
+    required: false;
+    disclosure: "plain";
+    carriesPrevious: false;
+    volatility: "stable";
+    recovery: "persisted";
+}>;
+export declare const outputTokenBudgetBindings: readonly Readonly<{
+    key: "model.output-token-budget";
+    need: Readonly<{
+        name: "model.output-token-budget-for-model";
+        shape: z.ZodReadonly<z.ZodObject<{
+            tokens: z.ZodInt;
+        }, z.core.$strict>>;
+        consumer: "model";
+        purpose: "The model is told how many tokens one reply of the selected model may hold";
+        necessity: "optional";
+    }>;
+}>[];
+export declare function outputTokenBudgetOf(context: Pick<ContextLimits, 'output'>): OutputTokenBudget;
 ```
 
 ## 声明文件 `profile-codec.d.ts`

@@ -118,7 +118,7 @@ Agent 按结局与回复里的部件分类，每一格的答复如下：
 截断的回复是正常结果，不是这一轮的结尾：
 
 - 封好的块经回复准入进历史（见[模型调用](#模型调用)），回复里封好的工具调用照常放行与执行。半截的块不进历史；半截的工具调用不判、不存意图、不发起。
-- Agent 处理这次结果的那次提交在执行记录里写下截断的事实：被截断、截断来源（上游的输出 token 预算，或本地的回复缓冲预算）、丢掉的半截块（每块写种类，工具调用另写名字）。一块都没封好时也写。同一次提交里，消息一步把一条[截断提醒](../../.meta_harness/design/ubiquitous_language/terms/record-and-context.md#ul-truncation-reminder--截断提醒--truncation-reminder)写进历史，位置在这次回复封好的块之后、下一次模型调用之前，与拓展件在点上注入的提醒是同一种消息，经消息准入。它说清上一次回复停在了上限处、哪些工具调用因为只到了半截而没有执行（按调用名列出），并建议把长内容分几次写进文件。所以下一次请求里模型总读得到它，不依赖会话什么时候解释这次结果。一次截断只写一条，重放认回原消息。
+- Agent 处理这次结果的那次提交在执行记录里写下截断的事实：被截断、截断来源（上游的输出 token 预算，或本地的回复缓冲预算）、丢掉的半截块（每块写种类，工具调用另写名字）。一块都没封好时也写。这条事实使一条[截断提醒](../../.meta_harness/design/ubiquitous_language/terms/record-and-context.md#ul-truncation-reminder--截断提醒--truncation-reminder)成为欠着的一步：这一轮在这之后发出下一次主模型调用之前，Agent 先经消息一步把它写进历史，并在执行记录里记下已写。它与拓展件在点上注入的提醒是同一种消息，经消息准入；位置在这次回复封好的块与这一批工具调用的结果之后，不插在工具调用与它的结果中间。它说清上一次回复停在了上限处、哪些工具调用因为只到了半截而没有执行（按调用名列出），并建议把长内容分几次写进文件。所以这一轮里之后的每一次主模型请求都读得到它，不依赖会话什么时候解释这次结果。一次截断只写一条：崩在记下截断与写下提醒之间时，接手的活体从执行记录算出它还欠着，重放认回原消息。这一轮在下一次主模型调用之前就收尾时不写。
 - 它让这一轮再走一步：带封好的工具调用时先执行这一批，再开新的一步；不带时直接开新的一步。它不走「回复不带动作」的去处：那条去处会把这一轮记成完成（见[可替换的环](#可替换的环)的官方环）。Agent 不重发原来的请求：Model 已经在这个调用里收场，新的一步发的是新的调用。
 - 它与回复被拒收一样计进连续数与累计数（见[模型调用](#模型调用)），之后的新一步占一次调用数。连续截断不另设上限，由调用数上限与循环守卫兜住（见[预算与守卫](#预算与守卫)）。
 
@@ -262,7 +262,7 @@ Agent 拥有消费契约，具体服务经 Cordis 装配注入。契约与领域
 - Model 对受理答不可用时按依赖等待，到时以原身份再受理。确定拒绝以模型拒绝失败收尾。
 - Model 的重试由 Model 的重试策略形成唯一的决定；Agent 只把首内容之前的失败交给它，在原位置等同一个调用，不提前消费结果，不替 Model 确认，不自己发第二个调用。
 - 回复先准入后解析。回复准入只接纳完成的调用交来的回复：完整回复整条去准入；截断的回复只拿封好的块去准入，半截的块本来就不在回复里，这不是剔除非法部件；一块都没封好时没有消息要准入。结构非法的回复（任一封好的工具调用部件缺名、名为空或参数不是合法的值树）整条拒收，不剔除非法部件接纳其余，其中合法的工具调用也不成为动作。被拒收的回复，原结果与费用照样保留，退避后以新的一步发新的调用，不冒充内部重试。
-- 一个调用的结果是回复被拒收或截断的回复时，连续数与累计数各加一；接纳一个完整回复，连续数归零、累计数保留。一个调用只按它的结果计一次。同一调用与结果版本的准入重试认回原结论，不增加计数。
+- 连续数与累计数从执行记录里主模型调用的答案数出：答案是回复被拒收或截断的回复时各加一；答案是一个完整回复时，连续数归零、累计数保留。一个调用只按它的答案计一次。回复准入账的投影只数准入的结论（拒收加一，接纳归零）：截断不是准入的结论，不进这本账。同一调用与结果版本的准入重试认回原结论，不增加计数。
 - 结果带回放范围时，回复保留封存的推理部件，并带上这个范围与部件在回复里的位置，下一次请求才带得回去；结果没有回放范围时，封存的推理部件不进回复。接收到的材料都原样保留。
 
 ### 动作与工具
@@ -579,5 +579,5 @@ Agent 拥有消费契约，具体服务经 Cordis 装配注入。契约与领域
 | AG-65 | `live_open` 写了 `conversation` 时，Model 收到的开场历史就是端口答的那一份；端口不可用时不发起 | 通话接不上之前的对话而没有人知道 | `agent` 的用例 |
 | AG-66 | live 环派出去的会话不跑 live 环 | 后台会话自己又开一通通话，一个人面前出现两通 | 模型 live-switch 的 `BackConfig`；`agent` 的采用用例（写死的环名配不上）；`agent-host-local` 取自数据的环名在发出时被拦下的用例 |
 | AG-67 | 官方环 `live`：后台会话收到几条消息只取决于交出（委托、成员本人打的字、写了 `wake` 的条目），不取决于来源交了几条普通条目；一次交出带的原件不超过一条消息带得了的份数；留着的条目至多交一次 | 后台的花费跟着来源的节奏涨；一次交出把上下文撑满；同一份原件到两遍 | 模型 [live-switch](../../docs/architecture/verification/live-switch/formal-mapping.md) 的 `IntakeKeptForBack`、`IntakeOnlyWithHand`、`HeldHandedOnce`、`UrgeAtOnce`、`HeldEndsWithCall` 与负控；`agent` 的环图性质用例（真的图加生成的输入序列） |
-| AG-68 | 截断的回复：封好的块进历史，封好的工具调用照常放行；半截的块不进历史，半截的工具调用不判、不存意图、不发起；官方环不在截断的回复上以完成收尾；截断与拒收一样计进连续数与累计数，不另设次数上限 | 被输出预算截断的半截工作被记成完成；参数不全的调用被执行；或截断让这一轮失败，长任务按长度随机死掉 | `agent/verification/run-lifecycle` 的 `P7_TruncatedNeverCompletes`、`P8_PartialNeverDispatched` 与负控 `bad-truncate-completes-p7`、`bad-dispatch-partial-p8`；`agent/tests/model-result.spec.ts` 的结局 × 部件全化用例（每一格一个）；`agent/tests/official-graph.spec.ts`「acts what a truncated reply sealed, or takes another step, and reaches no end before the model is asked again」；宿主 `official-loop.spec.ts` 的四条：封好的文字进历史并再来一步、什么都没封好时历史不加消息、封好的调用照常执行而半截的不执行、每次都被截断时以调用数上限收尾 |
+| AG-68 | 截断的回复：封好的块进历史，封好的工具调用照常放行；半截的块不进历史，半截的工具调用不判、不存意图、不发起；官方环不在截断的回复上以完成收尾；截断与拒收一样计进连续数与累计数，不另设次数上限；截断之后这一轮的下一次主模型调用之前，历史里有一条截断提醒，排在这一批工具结果之后，一次截断只有一条 | 被输出预算截断的半截工作被记成完成；参数不全的调用被执行；或截断让这一轮失败，长任务按长度随机死掉；或模型不知道上一次被截断，原样再写一遍 | `agent/verification/run-lifecycle` 的 `P7_TruncatedNeverCompletes`、`P8_PartialNeverDispatched` 与负控 `bad-truncate-completes-p7`、`bad-dispatch-partial-p8`；`agent/tests/model-result.spec.ts` 的结局 × 部件全化用例（每一格一个）；`agent/tests/official-graph.spec.ts`「acts what a truncated reply sealed, or takes another step, and reaches no end before the model is asked again」；宿主 `official-loop.spec.ts` 的四条：封好的文字进历史并再来一步、什么都没封好时历史不加消息、封好的调用照常执行而半截的不执行、每次都被截断时以调用数上限收尾；截断提醒：`agent/tests/truncation-reminder.spec.ts`（什么时候欠、说什么、消息的身份）、`agent-contract/tests/loop-record.spec.ts`「owes a truncation reminder for each truncated answer until the record says it was written, once」、宿主 `official-loop.spec.ts` 同四条里对历史次序的断言，与 `loop-crash-matrix.spec.ts`「AG-68」（在每个提交点丢掉活体再接手，提醒只写一条） |
 | AG-69 | 执行记录、Tool 请求的底稿与冻结材料不内嵌参数与内容的正文字节，只按摘要或位置引用；点名的内容在点名它的提交里全部在存储里 | 一份参数在 Agent 的记录里存好几份；回复一大，写执行记录的命令就被存储拒绝 | 条目与材料一起可见：`agent/verification/model-reception` 的 `AtomicVisibility`；点名时分片齐全：`session-storage-sql/verification/models/shared-content` 的 `NamedComplete`；待建：`agent` 的用例：一次大回复走完接收与一批动作，执行记录与底稿每次写进存储的字节与回复大小无关 |

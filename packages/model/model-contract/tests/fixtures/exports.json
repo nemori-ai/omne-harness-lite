@@ -1688,6 +1688,41 @@
               "pending": false
             }
           ]
+        },
+        {
+          "title": "运行数据块：输出 token 预算",
+          "names": [
+            {
+              "name": "OUTPUT_TOKEN_BUDGET_KEY",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputTokenBudgetBindings",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputTokenBudgetDescriptor",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputTokenBudgetOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputTokenBudgetSchema",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "OutputTokenBudget",
+              "kind": "type",
+              "pending": false
+            }
+          ]
         }
       ]
     },
@@ -2878,5 +2913,14 @@
       ]
     }
   },
-  "augmentations": []
+  "augmentations": [
+    {
+      "module": "@omne-harness/runtime-context-contract",
+      "interface": "ContextBlocks",
+      "members": [
+        "model.output-token-budget"
+      ],
+      "pending": false
+    }
+  ]
 }

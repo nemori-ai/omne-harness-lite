@@ -50,6 +50,19 @@ const assistantTexts = async (w: W2World) =>
       message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])),
     )
 
+/** The model view from the first assistant message on: each role, and the text of a truncation reminder. */
+const sinceFirstReply = async (w: W2World) => {
+  const view = await w.modelView()
+  return view
+    .slice(view.findIndex(message => message.role === 'assistant'))
+    .filter(message => message.role !== 'system_reminder' || message.id.endsWith('_truncated'))
+    .map(message =>
+      message.role === 'system_reminder'
+        ? message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('')
+        : message.role,
+    )
+}
+
 describe('take()', () => {
   it('answers the progression read as the step begins, and an empty batch at once', async () => {
     const stepper = straightLoop(['take', 'hear', 'model', 'act', 'take', 'hear'], {
@@ -581,6 +594,14 @@ describe('how the official loop ends', () => {
         dropped: [{ kind: 'text' }],
       },
     ])
+    expect(await sinceFirstReply(w)).toEqual([
+      'assistant',
+      expect.stringMatching(/^Your previous reply stopped at the output limit of the model/),
+      'assistant',
+    ])
+    expect(landed.filter(entry => entry.kind === 'truncation-reminded')).toEqual([
+      { kind: 'truncation-reminded', call: expect.any(Number) },
+    ])
   })
 
   it('goes on after a reply cut before anything was sealed: nothing enters the history for it', async () => {
@@ -595,6 +616,12 @@ describe('how the official loop ends', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(model.asked()).toBe(2)
     expect(await assistantTexts(w)).toEqual(['a whole reply'])
+    const [reminder, reply] = (await w.modelView())
+      .filter(message => message.role !== 'user')
+      .filter(message => message.role !== 'system_reminder' || message.id.endsWith('_truncated'))
+    expect(reminder).toMatchObject({ role: 'system_reminder' })
+    expect(JSON.stringify(reminder)).not.toContain('were not run')
+    expect(reply).toMatchObject({ role: 'assistant' })
   })
 
   it('acts the calls a truncated reply sealed, never the one cut half-way, then asks again', async () => {
@@ -622,6 +649,12 @@ describe('how the official loop ends', () => {
         entry.kind === 'fed' && entry.answer.kind === 'truncated' ? [entry.answer.dropped] : [],
       ),
     ).toEqual([[{ kind: 'tool-call', name: 'Files' }]])
+    expect(await sinceFirstReply(w)).toEqual([
+      'assistant',
+      'tool',
+      expect.stringContaining('These tool calls arrived only in part and were not run: Files.'),
+      'assistant',
+    ])
   })
 
   it('ends over its call budget, not as completed, when every reply is cut', async () => {
@@ -633,6 +666,9 @@ describe('how the official loop ends', () => {
     expect(await w.lastOutcome()).toBe('failed')
     expect(failures(landed)).toMatchObject([{ kind: 'guard', limit: 'calls' }])
     expect(model.asked()).toBeGreaterThan(1)
+    expect(landed.filter(entry => entry.kind === 'truncation-reminded')).toHaveLength(
+      model.asked() - 1,
+    )
   })
 
   it('fails as over its budget, saying which, when its calls reach the limit', async () => {
