@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CALL_HANDLER,
   BINDING_RELEASE_MIGRATION,
+  CALL_KEPT_WARM_MIGRATION,
   CHUNK_MIGRATION,
   DIAGNOSTICS_HANDLER,
   DISPATCH_FACT,
@@ -57,6 +58,11 @@ describe('the materials of the Model records', () => {
       [CHUNK_MIGRATION.owner, CHUNK_MIGRATION.id, [{ ...FACT_EFFORT_MIGRATION }]],
       [QUOTA_MIGRATION.owner, QUOTA_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
       [BINDING_RELEASE_MIGRATION.owner, BINDING_RELEASE_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
+      [
+        CALL_KEPT_WARM_MIGRATION.owner,
+        CALL_KEPT_WARM_MIGRATION.id,
+        [{ ...BINDING_RELEASE_MIGRATION }],
+      ],
     ])
   })
 
@@ -74,6 +80,7 @@ describe('the materials of the Model records', () => {
     const effort = { ...FACT_EFFORT_MIGRATION }
     const chunks = { ...CHUNK_MIGRATION }
     const required: Readonly<Record<string, readonly object[]>> = {
+      [CALL_HANDLER]: [record, { ...CALL_KEPT_WARM_MIGRATION }],
       [DISPATCH_FACTS_HANDLER]: [record, facts, effort],
       'model.request': [record, chunks],
     }
@@ -94,7 +101,7 @@ describe('the materials of the Model records', () => {
       ...materials.migrations.map(item => [item.moduleUrl, item.checksum] as const),
       ...materials.readHandlers.map(item => [item.moduleUrl, item.codeDigest] as const),
     ]
-    expect(new Set(modules.map(([url]) => url)).size).toBe(12)
+    expect(new Set(modules.map(([url]) => url)).size).toBe(13)
     for (const [url, digest] of modules) {
       expect(url.startsWith('file:')).toBe(true)
       expect(sha256(url)).toBe(digest)

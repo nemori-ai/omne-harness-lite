@@ -8,11 +8,13 @@ import {
 } from '@omne-harness/sql-contract/worker'
 import {
   BINDING_RELEASE_MIGRATION,
+  CALL_KEPT_WARM_MIGRATION,
   FACT_EFFORT_MIGRATION,
   FACT_MIGRATION,
   MIGRATION,
   TABLES,
   bindingReleaseMigration,
+  callKeptWarmMigration,
   dispatchFactEffortMigration,
   dispatchFactsMigration,
   modelMigration,
@@ -189,6 +191,28 @@ describe('migration 003-dispatch-fact-effort', () => {
       kind: 'failed',
       diagnostic: 'missing column: md_dispatch_fact.effort',
     })
+  })
+})
+
+describe('migration 006-call-kept-warm', () => {
+  it('is owned by the model participant and adds a flag every call row starts without', () => {
+    expect(CALL_KEPT_WARM_MIGRATION).toEqual({ owner: 'model', id: '006-call-kept-warm' })
+    const db = migrated()
+    const json = packText('{}')
+    db.prepare(
+      `INSERT INTO md_call (tenant, call, row_version, admission, owner, initiator, request_digest, state, cursor, paging, reads, pending)
+       VALUES ('t', 'mcall_old', 1, 'mop_admit', ?, ?, 'd', ?, 'c', ?, ?, 0)`,
+    ).run(json, json, json, json, json)
+    expect(callKeptWarmMigration.verify(portOf(db))).toEqual({
+      kind: 'failed',
+      diagnostic: 'missing column: md_call.kept_warm',
+    })
+    callKeptWarmMigration.up(portOf(db))
+    const info = db.prepare('PRAGMA table_info(md_call)').all() as TableInfo[]
+    const flag = info.find(column => column.name === 'kept_warm')
+    expect(flag === undefined ? null : [flag.type, Number(flag.notnull)]).toEqual(['INTEGER', 1])
+    expect(db.prepare('SELECT kept_warm FROM md_call').all()).toEqual([{ kept_warm: 0 }])
+    expect(callKeptWarmMigration.verify(portOf(db))).toEqual({ kind: 'verified' })
   })
 })
 

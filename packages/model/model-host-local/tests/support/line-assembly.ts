@@ -51,6 +51,7 @@ import {
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
   callHandler,
+  callKeptWarmMigration,
   createSqlModelCommands,
   dispatchFactEffortMigration,
   dispatchFactsMigration,
@@ -233,6 +234,7 @@ function openDatabase(file: string): DatabaseSync {
     dispatchFactEffortMigration.up(port)
   if (requestChunkMigration.verify(port).kind !== 'verified') requestChunkMigration.up(port)
   if (quotaMigration.verify(port).kind !== 'verified') quotaMigration.up(port)
+  if (callKeptWarmMigration.verify(port).kind !== 'verified') callKeptWarmMigration.up(port)
   db.exec('CREATE TABLE IF NOT EXISTS e2e_receipt (key TEXT PRIMARY KEY, receipt TEXT NOT NULL)')
   return db
 }

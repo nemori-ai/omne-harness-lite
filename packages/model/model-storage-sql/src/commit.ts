@@ -60,6 +60,7 @@ import { CALL_VIEW_CALL_BYTES, callViewOf } from './call-view.ts'
 import { chunkDigest, discardBody, putChunk, writeBody } from './body-facts.ts'
 import { RequestBodies, type BodyLimits, type RequestPiece } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
+import { CALL_WRITTEN } from './call-kept-warm-schema.ts'
 import { DISPATCH_FACT_WRITTEN } from './fact-effort-schema.ts'
 import { insert, updateCells, upsertRows } from './rows.ts'
 import { MODEL_PARTICIPANT, PROTOCOL, TABLES } from './schema.ts'
@@ -245,7 +246,7 @@ function callRowOf(
   const stored = read.record?.document
   if (expected === null || stored === undefined) return next
   const prior = encodeCallRow(tenant, expected, stored, hasRecoveryWork(stored))
-  return 'ok' in prior ? changedCells(TABLES.call, prior.ok, next) : next
+  return 'ok' in prior ? changedCells(CALL_WRITTEN, prior.ok, next) : next
 }
 
 function factsOf(
@@ -763,10 +764,10 @@ function writeCall(port: ParticipantPort, facts: WriteFacts): string | null {
   const { expected, row } = facts
   if (row === null) return null
   if (expected === null)
-    return insert(port, TABLES.call, row, 'ON CONFLICT (tenant, call) DO NOTHING') === 1n
+    return insert(port, CALL_WRITTEN, row, 'ON CONFLICT (tenant, call) DO NOTHING') === 1n
       ? null
       : 'call-exists'
-  return updateCells(port, TABLES.call, row, ' AND row_version = ?', [BigInt(expected)]) === 1n
+  return updateCells(port, CALL_WRITTEN, row, ' AND row_version = ?', [BigInt(expected)]) === 1n
     ? null
     : 'version'
 }

@@ -695,6 +695,23 @@ it('gives the share of a call back after the ACK and the cleanup, so the same te
   expect(w.handoffs).toHaveLength(2)
 })
 
+it('lets the tenant admit its next call while an acknowledged call is only kept warm', async () => {
+  const w = world({ share: 1 })
+  await w.services()
+  await w.load()
+  const scripted = scriptedReceiver()
+  await w.register(scripted.receiver)
+  await w.admit('first', { until: '2999-01-01T00:00:00.000Z' })
+
+  await until(
+    async () => (await w.custody('first')).kind === 'acknowledged',
+    'the push and the ACK',
+  )
+  expect(await w.custody('first')).toMatchObject({ cleanup: 'pending' })
+  const second = await w.tryAdmit('second')
+  expect(second).toMatchObject({ ok: { call: callOf('second'), recovered: false } })
+})
+
 it('keeps the custody and the share of a saved call while the consumer evidence is unavailable', async () => {
   const w = world({ share: 1, custodyEvidence: 'unavailable' })
   await w.services()

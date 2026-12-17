@@ -7,6 +7,7 @@ import {
   decodeOutputCursor,
   decodeRevision,
   faultProblem,
+  keptOnlyWarm,
   type CallState,
   type DispatchRecord,
   type DurableEvidence,
@@ -33,6 +34,7 @@ import {
 } from '@omne-harness/model/commands'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/sql-contract'
+import { CALL_WRITTEN } from './call-kept-warm-schema.ts'
 import { TABLES, type Table } from './schema.ts'
 
 export type PartBody =
@@ -249,7 +251,7 @@ type CallHead = Readonly<{
 }>
 
 function parseCallRow(raw: unknown, scope: CallRowScope): CallHead {
-  const row = cellsOf(TABLES.call, raw)
+  const row = cellsOf(CALL_WRITTEN, raw)
   if (str(row, 'tenant') !== scope.tenant) throw new RowError('md_call.tenant', 'scope')
   const call = identity(decodeModelCallId(str(row, 'call')), 'md_call.call')
   if (call !== scope.call) throw new RowError('md_call.call', 'scope')
@@ -656,6 +658,7 @@ export function encodeCallRow(
     reads: jsonText([...call.reads.values()]),
     cleanup_failure: call.cleanupFailure,
     pending: pending ? 1 : 0,
+    kept_warm: keptOnlyWarm(call.state) ? 1 : 0,
   }))
 }
 

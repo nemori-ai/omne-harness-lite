@@ -1,6 +1,10 @@
 // The two ends of producer custody besides acknowledgement: abandoning a settled result that no
 // consumer will save, and cleaning up once custody ended either way (T4).
-import { accountUndelivered, decodeResultVersion } from '@omne-harness/model-contract'
+import {
+  accountUndelivered,
+  decodeResultVersion,
+  WARMTH_WANTED,
+} from '@omne-harness/model-contract'
 import type {
   AbandonBasis,
   AbandonInput,
@@ -91,7 +95,7 @@ function cleanUp<P>(
       : pending
         ? 'unresolved-write-or-receive'
         : wished
-          ? 'warmth-wanted'
+          ? WARMTH_WANTED
           : null)
   const cleanup = diagnostic === null ? 'released' : 'blocked'
   call.state = { ...call.state, custody: { ...call.state.custody, cleanup, diagnostic } }

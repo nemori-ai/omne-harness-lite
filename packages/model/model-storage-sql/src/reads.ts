@@ -20,6 +20,7 @@ import {
   type ReadPort,
   type SqlCell,
 } from '@omne-harness/sql-contract/worker'
+import { CALL_WRITTEN } from './call-kept-warm-schema.ts'
 import { parseCallRead, type CallRead } from './documents.ts'
 import { PROTOCOL, TABLES, type Table } from './schema.ts'
 
@@ -36,7 +37,7 @@ export const PENDING_PAGE_MAX = 1000
 const DEPENDENCY = 'model-records'
 
 export const HELD_CALLS_SQL = `SELECT COUNT(*) AS held
-  FROM md_call WHERE tenant = ? AND request IS NOT NULL`
+  FROM md_call WHERE tenant = ? AND request IS NOT NULL AND kept_warm = 0`
 
 export const unavailable = (diagnostic: string): ModelFailure => ({
   kind: 'unavailable',
@@ -97,7 +98,7 @@ export function callRowsOf(
 ): JsonValue | 'over-bound' {
   const head = rows(
     port,
-    `SELECT ${columnList(TABLES.call)} FROM md_call WHERE tenant = ? AND call = ? LIMIT 1`,
+    `SELECT ${columnList(CALL_WRITTEN)} FROM md_call WHERE tenant = ? AND call = ? LIMIT 1`,
     [tenant, call],
   )[0]
   const bound =

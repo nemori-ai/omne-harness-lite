@@ -14,6 +14,7 @@ import { decodeReadId, messagesWitness } from '@omne-harness/model-contract/prov
 import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import {
+  CALL_WRITTEN,
   TABLES,
   encodeCallRow,
   encodeDispatchRow,
@@ -280,6 +281,32 @@ describe('parse of a call read', () => {
   })
 })
 
+describe('the row of a call', () => {
+  it('says the call is kept only warm while the wish stands and nothing else holds its material', () => {
+    const warm = { until: '2026-10-19T01:00:00.000Z' }
+    const flagOf = (custody: CallDocument['state']['custody'], warmth: typeof warm | undefined) =>
+      ok(
+        encodeCallRow(
+          TEXT,
+          4,
+          { ...documentOf(), state: { ...STATE, custody, ...(warmth && { warmth }) } },
+          false,
+        ),
+      )['kept_warm']
+    const ended = {
+      kind: 'acknowledged',
+      operation: OPERATION,
+      receipt: { owner: 'consumer', record: 'saved', revision: '1', digest: '0'.repeat(64) },
+      diagnostic: null,
+    } as const
+    expect(flagOf({ ...ended, cleanup: 'pending' }, warm)).toBe(1)
+    expect(flagOf({ ...ended, cleanup: 'blocked', diagnostic: 'warmth-wanted' }, warm)).toBe(1)
+    expect(flagOf({ ...ended, cleanup: 'blocked', diagnostic: 'active-read' }, warm)).toBe(0)
+    expect(flagOf({ ...ended, cleanup: 'pending' }, undefined)).toBe(0)
+    expect(flagOf({ kind: 'producer' }, warm)).toBe(0)
+  })
+})
+
 describe('the parse is exhaustive over the columns', () => {
   const cases: readonly Readonly<{
     table: Table
@@ -287,7 +314,7 @@ describe('the parse is exhaustive over the columns', () => {
     row: (output: Output) => Row
   }>[] = [
     {
-      table: TABLES.call,
+      table: CALL_WRITTEN,
       place: (output, row) => ({ ...output, call: row }),
       row: output => output['call'] as Row,
     },

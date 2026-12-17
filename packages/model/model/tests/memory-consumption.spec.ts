@@ -176,6 +176,45 @@ it('keeps the material of a call whose caller wants its cache entry warm, and le
   })
 })
 
+it('holds no place of the share for a call kept only warm once its result is acknowledged', async () => {
+  const f = await completed(undefined, 1)
+  const another = { ...f.admit, call: callId('another'), operation: op('admit-another') }
+  expect(await f.commands.admit(another)).toMatchObject({
+    failure: { kind: 'unavailable', dependency: 'model-capacity' },
+  })
+  unbox(await f.commands.handoff(f.handoff()))
+  unbox(
+    await f.commands.keepWarm({
+      ...f.admit,
+      operation: op('keep'),
+      until: '2026-10-19T01:00:00.000Z',
+    }),
+  )
+  expect(unbox(await f.commands.admit(another))).toMatchObject({ recovered: false })
+})
+
+it('holds a place again once the wish ended and an open read keeps the cleanup back', async () => {
+  const f = await completed(undefined, 1)
+  const another = { ...f.admit, call: callId('another'), operation: op('admit-another') }
+  const started = unbox(await f.commands.acquireRead(f.readInput))
+  unbox(await f.commands.handoff(f.handoff()))
+  unbox(
+    await f.commands.keepWarm({
+      ...f.admit,
+      operation: op('keep'),
+      until: '2026-10-19T00:00:00.100Z',
+    }),
+  )
+  f.advance('2026-10-19T00:00:00.200Z')
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op('cleanup') })),
+  ).toMatchObject({ cleanup: 'blocked', diagnostic: 'active-read' })
+  expect(await f.commands.admit(another)).toMatchObject({
+    failure: { kind: 'unavailable', dependency: 'model-capacity' },
+  })
+  expect(started.kind).toBe('started')
+})
+
 it('lets the material go as soon as the caller takes its wish back', async () => {
   const f = await completed()
   unbox(await f.commands.handoff(f.handoff()))

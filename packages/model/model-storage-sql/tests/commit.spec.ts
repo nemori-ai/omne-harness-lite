@@ -49,6 +49,8 @@ import {
   dispatchFactEffortMigration,
   dispatchFactsMigration,
   modelMigration,
+  CALL_WRITTEN,
+  callKeptWarmMigration,
   quotaMigration,
   requestChunkMigration,
   pendingHandler,
@@ -116,6 +118,7 @@ function sqliteStorage() {
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     quotaMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    callKeptWarmMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, ReceiptV2>() }
     domains.set(name, domain)
     return domain
@@ -1472,7 +1475,7 @@ describe('a write after the admission', () => {
       edit(doc => (doc.cleanupFailure = 'x')),
     )
     const [first, second] = sent
-    expect(Object.keys(first?.row ?? {}).sort()).toEqual([...columnNames(TABLES.call)].sort())
+    expect(Object.keys(first?.row ?? {}).sort()).toEqual([...columnNames(CALL_WRITTEN)].sort())
     expect(Object.keys(second?.row ?? {}).sort()).toEqual([...KEYS, 'cleanup_failure'].sort())
     expect((await stored(store, call)).record?.document).toMatchObject({
       cleanupFailure: 'x',

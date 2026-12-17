@@ -247,6 +247,7 @@
 - `VideoReadResult` · `video-read.d.ts`
 - `VideoReading` · `video-read.d.ts`
 - `VisibleBlock` · `call-surface.d.ts`
+- `WARMTH_WANTED` · `result.d.ts`
 - `WIRE_LAYERS` · `cache-account.d.ts`
 - `WireLayer` · `cache-account.d.ts`
 - `WirePrefix` · `cache-account.d.ts`
@@ -298,6 +299,7 @@
 - `judgeModelDelivery` · `result-delivery-judge.d.ts`
 - `judgeModelParameters` · `profile-codec.d.ts`
 - `judgeToolDeclarations` · `profile-codec.d.ts`
+- `keptOnlyWarm` · `result.d.ts`
 - `mediaLimitMetric` · `profile.d.ts`
 - `meetsNeed` · `profile.d.ts`
 - `namedCallEnd` · `named-call.d.ts`
@@ -1849,7 +1851,7 @@ export { REASONING_EFFORTS, isReasoningEffort } from './root.ts';
 export { KIND_TRAITS, MODEL_KINDS, isModelKind } from './model-kind.ts';
 export type { KindTraits, ModelKind } from './model-kind.ts';
 export type * from './result.ts';
-export { faultIsTransient } from './result.ts';
+export { faultIsTransient, keptOnlyWarm, WARMTH_WANTED } from './result.ts';
 export { faultProblem } from './fault-shape.ts';
 export { profileProblems } from './profile-problems.ts';
 export { defaultFrames, videoFragmentOf, videoReadingArguments, videoReadingOf, type MediaReaderBinding, type VideoFragment, type VideoFragmentRequest, type VideoModality, type VideoReading, readVideoReadBlocks, videoReadHeader, type VideoFrameOptions, type VideoMetadataAnswer, type VideoReadResult, } from './video-read.ts';
@@ -4093,6 +4095,8 @@ export type CallState = Readonly<{
     phase: 'settled';
     settlement: Settlement;
 }>);
+export declare const WARMTH_WANTED = "warmth-wanted";
+export declare function keptOnlyWarm(state: Pick<CallState, 'custody' | 'warmth'>): boolean;
 export type ControlState = Readonly<{
     kind: 'none';
 }> | Readonly<{

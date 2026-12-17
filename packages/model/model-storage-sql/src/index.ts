@@ -102,6 +102,11 @@ export {
 } from './fact-effort-schema.ts'
 export { BINDING_RELEASE_MIGRATION, bindingReleaseMigration } from './binding-release-schema.ts'
 export {
+  CALL_KEPT_WARM_MIGRATION,
+  CALL_WRITTEN,
+  callKeptWarmMigration,
+} from './call-kept-warm-schema.ts'
+export {
   CHUNK_MIGRATION,
   REQUEST_CHUNK,
   REQUEST_MANIFEST,

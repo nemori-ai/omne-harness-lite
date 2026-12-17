@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import {
+  callKeptWarmMigration,
   dispatchFactEffortMigration,
   dispatchFactsMigration,
   modelMigration,
@@ -38,6 +39,7 @@ function database() {
     dispatchFactsMigration,
     dispatchFactEffortMigration,
     requestChunkMigration,
+    callKeptWarmMigration,
   ])
     migration.up(port)
   const count = (table: string) =>

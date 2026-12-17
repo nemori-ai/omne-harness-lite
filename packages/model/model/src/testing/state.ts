@@ -1,7 +1,7 @@
 import type { CredentialSelection, SendCoordinator, SendStart } from '../send.ts'
 import type { MemorySendSource } from './types.ts'
 import type { Outcome } from '@omne-harness/operation-result'
-import { decodeModelOperationId } from '@omne-harness/model-contract'
+import { decodeModelOperationId, keptOnlyWarm } from '@omne-harness/model-contract'
 import type {
   MaterializationReceipt,
   ModelCallId,
@@ -143,7 +143,8 @@ export class MemoryState<P> implements ModelCommandStorage {
   held(): number {
     let held = 0
     for (const state of this.roots.values())
-      for (const call of state.calls.values()) if (call.request !== null) held += 1
+      for (const call of state.calls.values())
+        if (call.request !== null && !keptOnlyWarm(call.state)) held += 1
     return held
   }
   readBody(tenant: string, call: ModelCallId) {

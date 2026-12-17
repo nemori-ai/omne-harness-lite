@@ -72,6 +72,7 @@ import {
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
   callHandler,
+  callKeptWarmMigration,
   createSqlModelCommands,
   dispatchFactEffortMigration,
   dispatchFactsMigration,
@@ -364,6 +365,7 @@ function sqliteStorage(): SqlStorage {
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     quotaMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    callKeptWarmMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, Receipt>() }
     domains.set(name, domain)
     return domain
