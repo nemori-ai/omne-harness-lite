@@ -1,8 +1,20 @@
 import { packText } from '@omne-harness/sql-contract/worker'
 import { blobDigest } from '../codec.ts'
-import type { ContentBlob } from '../shared-content.ts'
-import { readSharedBlob } from './shared-blobs.ts'
+import {
+  childrenOf,
+  expandContent,
+  type ContentBlob,
+  type StoredContent,
+} from '../shared-content.ts'
+import { readSharedBlob, readSharedRow } from './shared-blobs.ts'
 import { oneRow, packed, text, type Executor } from './support.ts'
+
+function storeRow(port: Executor, tenant: string, execution: string, row: StoredContent): void {
+  port.execute(
+    'INSERT OR IGNORE INTO er_block (tenant, execution, digest, media, size, payload) VALUES (?, ?, ?, ?, ?, ?)',
+    [tenant, execution, row.digest, row.media, BigInt(row.size), packText(row.payload)],
+  )
+}
 
 export function storeExecutionBlock(
   port: Executor,
@@ -11,17 +23,55 @@ export function storeExecutionBlock(
   blob: ContentBlob,
 ): void {
   if (blobDigest(blob.payload) !== blob.digest) throw new TypeError('content digest differs')
-  port.execute(
-    'INSERT OR IGNORE INTO er_block (tenant, execution, digest, media, size, payload) VALUES (?, ?, ?, ?, ?, ?)',
-    [
-      tenant,
-      execution,
-      blob.digest,
-      blob.media,
-      BigInt(Buffer.byteLength(blob.payload)),
-      packText(blob.payload),
-    ],
+  storeRow(port, tenant, execution, { ...blob, size: Buffer.byteLength(blob.payload) })
+}
+
+function readRow(
+  port: Executor,
+  tenant: string,
+  execution: string,
+  digest: string,
+): StoredContent | null {
+  const row = oneRow(
+    port,
+    'SELECT media, size, payload FROM er_block WHERE tenant = ? AND execution = ? AND digest = ? LIMIT 1',
+    [tenant, execution, digest],
   )
+  return row === undefined
+    ? null
+    : {
+        digest,
+        media: text(row['media']),
+        size: Number(row['size']),
+        payload: packed(row['payload']),
+      }
+}
+
+const childOf =
+  (port: Executor, tenant: string, execution: string) =>
+  (digest: string): StoredContent => {
+    const found = readRow(port, tenant, execution, digest) ?? readSharedRow(port, tenant, digest)
+    if (found === null) throw new TypeError('the execution block is missing a segment')
+    return found
+  }
+
+export function storeExecutionEnvelope(
+  port: Executor,
+  tenant: string,
+  execution: string,
+  row: StoredContent,
+): readonly string[] {
+  const missing = childrenOf(row)
+    .map(child => child.digest)
+    .filter(
+      digest =>
+        readRow(port, tenant, execution, digest) === null &&
+        readSharedRow(port, tenant, digest) === null,
+    )
+  if (missing.length > 0) return [...new Set(missing)]
+  expandContent(row, childOf(port, tenant, execution))
+  storeRow(port, tenant, execution, row)
+  return []
 }
 
 function readExecutionBlock(
@@ -30,16 +80,8 @@ function readExecutionBlock(
   execution: string,
   digest: string,
 ): ContentBlob | null {
-  const row = oneRow(
-    port,
-    'SELECT media, size, payload FROM er_block WHERE tenant = ? AND execution = ? AND digest = ? LIMIT 1',
-    [tenant, execution, digest],
-  )
-  if (row === undefined) return null
-  const payload = packed(row['payload'])
-  if (blobDigest(payload) !== digest || String(Buffer.byteLength(payload)) !== String(row['size']))
-    throw new TypeError('the execution block differs from its digest or size')
-  return { digest, media: text(row['media']), payload }
+  const row = readRow(port, tenant, execution, digest)
+  return row === null ? null : { digest, ...expandContent(row, childOf(port, tenant, execution)) }
 }
 
 export function readBlock(

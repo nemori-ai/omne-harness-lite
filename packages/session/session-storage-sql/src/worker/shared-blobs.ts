@@ -12,11 +12,6 @@ import { oneRow, packed, text, type Executor } from './support.ts'
 
 const WHOLE = Number.MAX_SAFE_INTEGER
 
-/**
- * Stores one row of shared content; a row that is there stays as it is. A row written ahead of the
- * record that names it carries the writer generation and awaits that record; a row written with
- * its record awaits nothing, and ends the wait of a row that was there.
- */
 export function storeSharedRow(
   port: Executor,
   tenant: string,
@@ -85,10 +80,6 @@ export function readSharedBlob(port: Executor, tenant: string, digest: string): 
   return row === null ? null : { digest, ...expanded(port, tenant, row) }
 }
 
-/**
- * Stores an envelope row once every child it names is there and they join to its digest and size;
- * answers the children that are not there, and stores nothing then.
- */
 export function storeSharedEnvelope(
   port: Executor,
   tenant: string,
@@ -105,10 +96,6 @@ export function storeSharedEnvelope(
   return []
 }
 
-/**
- * A record names these contents: each is there with every content it names, and none of them
- * awaits a record any longer. Answers the digests that are not there.
- */
 export function claimSharedContents(
   port: Executor,
   tenant: string,
@@ -134,7 +121,6 @@ export function claimSharedContents(
   return [...missing]
 }
 
-/** Deletes those of the contents that still await a record. */
 export function discardPendingContents(
   port: Executor,
   tenant: string,
@@ -147,7 +133,6 @@ export function discardPendingContents(
     ])
 }
 
-/** Deletes the contents another writer generation left awaiting a record. */
 export function sweepPendingContents(port: Executor, tenant: string, generation: string): bigint {
   return port.execute('DELETE FROM sl_blob WHERE tenant = ? AND pending = 1 AND generation <> ?', [
     tenant,

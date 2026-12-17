@@ -1,4 +1,3 @@
-import { tenantCodec } from '@omne-harness/legal-identity'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type {
   ParticipantModule,
@@ -6,9 +5,7 @@ import type {
   ParticipantReply,
 } from '@omne-harness/sql-contract/worker'
 import {
-  blobDigest,
   canonicalText,
-  decodeValue,
   EXECUTION_BATCH_MAX_FACTS,
   EXECUTION_FACT_MAX_BYTES,
   sha256,
@@ -471,15 +468,15 @@ function publish(port: ParticipantPort, write: Write): ParticipantReply {
     }
   const refused = itemConflict(port, write)
   if (refused !== null) return refused
+  const next = published + 1n
+  appendBatch(port, write, next)
+  writeItems(port, write, next)
+  writeContents(port, write)
   const missing = [
     ...storeBlobs(port, tenant, execution, write.blobs),
     ...claimSharedContents(port, tenant, write.claims),
   ]
   if (missing.length > 0) return contentMissing(missing)
-  const next = published + 1n
-  appendBatch(port, write, next)
-  writeItems(port, write, next)
-  writeContents(port, write)
   port.execute(
     'INSERT INTO er_operation (tenant, operation, session, execution, digest, published) VALUES (?, ?, ?, ?, ?, ?)',
     [tenant, write.operation, session, execution, write.digest, next],

@@ -1,7 +1,6 @@
 const HIGH_SURROGATE_FIRST = 0xd800
 const HIGH_SURROGATE_LAST = 0xdbff
 
-/** The bytes a text takes inside a command: its JSON string, quotes and escapes with it. */
 export const commandTextBytes = (text: string): number =>
   Buffer.byteLength(JSON.stringify(text), 'utf8')
 
@@ -12,10 +11,6 @@ function sliceEnd(text: string, from: number, size: number): number {
   return splits && end - 1 > from ? end - 1 : end
 }
 
-/**
- * Chunks of at most `bytes` command bytes that join back to the text. A chunk is at least one
- * character and splits no surrogate pair, so `bytes` must hold the largest written character.
- */
 export function textChunks(text: string, bytes: number): readonly string[] {
   const chunks: string[] = []
   for (let from = 0; from < text.length;) {

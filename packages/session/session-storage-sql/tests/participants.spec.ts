@@ -101,6 +101,7 @@ describe('the ./participants entry', () => {
       'SessionCommitBasisSchema',
       'admittedMessageDigest',
       'blobDigest',
+      'blobRows',
       'decodeExecutionBlobsReply',
       'decodeExecutionRecordBlob',
       'decodeExecutionRecordBlobs',
@@ -161,15 +162,17 @@ describe('the ./participants entry', () => {
       ),
     ].map(match => match[1])
 
-  it('imports pure intake rules, the codec, the reply reader and the work cache: no port, context or commit module', () => {
+  it('imports pure intake rules, the codec, the shared content split, the reply reader and the work cache: no port, context or commit module', () => {
     expect(valuesOf('participants.ts')).toEqual([
       './commit-basis.ts',
       '@omne-harness/session-contract',
       './codec.ts',
       './work-cache.ts',
+      './shared-content.ts',
       './session-reply.ts',
       './execution-record-codec.ts',
     ])
+    expect(valuesOf('shared-content.ts')).toEqual(['@omne-harness/sql-contract', './codec.ts'])
     expect(valuesOf('execution-record-codec.ts')).toEqual(['./session-reply.ts'])
   })
 

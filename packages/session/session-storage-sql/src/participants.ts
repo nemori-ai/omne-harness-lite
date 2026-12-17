@@ -37,6 +37,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { decodeValue, encodeValue, itemContent } from './codec.ts'
 import type { ExecutionItemContentRecord, ExecutionItemKeyRecord } from './codec.ts'
 import { readCachedSessionWork } from './work-cache.ts'
+import { SHARED_MEDIA, splitContent } from './shared-content.ts'
 
 import { EXECUTION_RECORD_PARTICIPANT, recordOf, SESSION_PARTICIPANT } from './session-reply.ts'
 
@@ -97,12 +98,21 @@ export function sessionCommandFacts(
   guards: readonly GuardCommand[],
   intakeLimits?: SessionIntakeLimits,
   at: string | null = null,
+  messageBody: string | null = null,
 ): FactCommandV2 {
+  const sent =
+    messageBody !== null && command.kind === 'recordMessage' && 'message' in command.input.value
+      ? {
+          ...command,
+          input: { ...command.input, value: { ...command.input.value, message: null } },
+        }
+      : command
   return {
     participant: SESSION_PARTICIPANT,
     facts: {
       intent: 'command',
-      command: encodeValue(command),
+      command: encodeValue(sent),
+      ...(sent === command ? {} : { messageBody }),
       guards: encodeValue(guards),
       intakeLimits: encodeValue(sessionIntakeLimits(intakeLimits)),
       ...(at === null ? {} : { at }),
@@ -158,9 +168,20 @@ export type ExecutionBlobRecord = Readonly<{
   media: string
   payload: string
   shared?: boolean
-  /** Set on a row of shared content as it is stored: an envelope, whose payload names its children. */
   size?: number
 }>
+
+export function blobRows(
+  blob: ExecutionBlobRecord,
+  budget: number,
+): readonly ExecutionBlobRecord[] {
+  const where = blob.shared === true ? { shared: true } : {}
+  return splitContent(blob.payload, blob.media, budget).map(row =>
+    row.media === SHARED_MEDIA
+      ? { ...row, ...where }
+      : { digest: row.digest, media: row.media, payload: row.payload, ...where },
+  )
+}
 
 const blobFacts = (blobs: readonly ExecutionBlobRecord[]): JsonValue[] =>
   blobs.map(({ digest, media, payload, shared, size }) => ({
@@ -204,7 +225,6 @@ export type ExecutionRecordWrite = Readonly<{
   digest: string
   facts: readonly ExecutionFactRecord[]
   blobs: readonly ExecutionBlobRecord[]
-  /** The shared contents written ahead of this record that it names. */
   claims?: readonly string[]
   items: readonly ExecutionItemRecord[]
   contents?: readonly ExecutionItemContentRecord[]
@@ -264,7 +284,6 @@ export type ExecutionBlobsWrite = Readonly<{
   tenant: TenantId
   execution?: string
   blobs: readonly ExecutionBlobRecord[]
-  /** The writer generation, when the blocks are written ahead of the record that will name them. */
   generation?: string
 }>
 
@@ -283,7 +302,6 @@ export function executionRecordBlobFacts(write: ExecutionBlobsWrite): FactComman
   }
 }
 
-/** The record the contents were written ahead of did not commit: those still awaiting one are deleted. */
 export function executionRecordDiscardFacts(
   tenant: TenantId,
   digests: readonly string[],

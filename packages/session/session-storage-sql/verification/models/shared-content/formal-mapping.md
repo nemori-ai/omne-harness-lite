@@ -63,19 +63,19 @@
 
 ## 5. 模型到代码
 
-「待实现」指这一步的代码还没有，名字取自 Session 规格的「共用内容」一段。
+| 模型 | 代码 |
+| --- | --- |
+| 分片的键（规则 1） | `src/worker/execution-record-schema.ts` 的 `sl_blob`，主键（tenant，digest）。`src/worker/shared-blobs.ts` 的 `storeSharedRow`：已在的行不改 |
+| 待认领标记与写入者代次（规则 2） | `sl_blob` 的 `pending` 与 `generation` 两列，迁移 `012-shared-content-awaiting-a-record` |
+| 存一片（`StoreBlob`） | `src/worker/execution-blobs.ts` 的 `storeBlobsAhead`：`blobs` 提交带写入者代次时，写下的行待认领。适配层是 `session-adapters` 的 `storeBlobsFirst`，每条命令不超过分片预算 |
+| 内容怎样拼成 | `src/shared-content.ts` 的 `splitContent` 与 `expandContent`：一行是整份内容，或一串段，每段是一小段原文或一个子内容的摘要与长度；读回时按序拼接并核摘要与长度 |
+| 记录的提交（`Publish`） | `src/worker/execution-record.ts` 的发布：`claims` 交给 `claimSharedContents`，点名的内容连同它点名的子内容都要在，缺了以 `content-missing` 停下，都在就清掉标记。信封行由 `storeSharedEnvelope` 写，子内容都在、拼起来与摘要相符才写 |
+| 提交被拒绝（`Refused`） | 联合提交的结局 `refused`，模型里是环境 |
+| 丢弃（`Discard`） | `src/worker/execution-blobs.ts` 的 `discardBlobs`：只删仍待认领的行。适配层是 `storeBlobsFirst` 与发布之后的 `discardAhead` |
+| 清扫（`Sweep`） | `src/worker/execution-record.ts` 的 `sweep` 调 `sweepPendingContents`：只删别的代次留下、仍待认领的行 |
+| 换代（`Crash`、`generation`） | 写入者代次。存储拒绝旧代次的提交，所以一个时刻只有一代在写 |
 
-| 模型 | 代码 | 状态 |
-| --- | --- | --- |
-| 分片的键（规则 1） | `src/worker/execution-record-schema.ts` 的 `sl_blob`，主键（tenant，digest） | 已有 |
-| 待认领标记与写入者代次（规则 2） | `sl_blob` 上的两列 | 待实现 |
-| 存一片（`StoreBlob`） | `src/worker/shared-blobs.ts` 的 `storeSharedBlob`：`INSERT OR IGNORE`。适配层的预提交是 `session-adapters` 的 `storeBlobsFirst`，每条命令不超过分片预算 | 写入已有。带标记与按分片预算切分待实现 |
-| 内容怎样拼成 | `src/shared-content.ts` 的信封：一串段，每段是一小段原文或一个子内容的摘要，读回时按序拼接并核摘要与长度 | 今天只有压缩消息的 `shared-json/1`。一般的信封待实现 |
-| 记录的提交（`Publish`） | 写条目（`messageBody` 为摘要）、模型视图与执行记录的那次联合提交。参加者核每个子内容都在，缺了答具名的停，并清掉标记 | 待实现。今天只有压缩消息在 `src/worker/shared-messages.ts` 的 `sharedEntryText` 里读不到正文就抛错 |
-| 提交被拒绝（`Refused`） | 联合提交的结局 `refused` | 已有，模型里是环境 |
-| 丢弃（`Discard`） | 被拒的尝试删掉它的内容里仍待认领的分片 | 待实现 |
-| 清扫（`Sweep`） | `src/worker/execution-record.ts` 的 `sweep`：带当前写入者代次，只删更早代次的 | 删墓碑已有。删更早代次待认领的分片待实现 |
-| 换代（`Crash`、`generation`） | 写入者代次。存储拒绝旧代次的提交，所以一个时刻只有一代在写 | 已有 |
+以模型为判据的用例在 `tests/shared-content-writes.spec.ts`：三个写入者、清扫与倒下任意交错，每一步核点名的内容读得回、静止时没有待认领也没有无人点名的行。
 
 ## 6. 模型不覆盖的
 

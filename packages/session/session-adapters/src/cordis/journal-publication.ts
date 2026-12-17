@@ -98,6 +98,7 @@ export type Prepared = Readonly<{
   derived: readonly DerivedFact[]
   records: readonly ExecutionFactRecord[]
   blobs: readonly ExecutionBlobRecord[]
+  handed: ReadonlySet<string>
   batchBytes: number
   // The published view once this batch lands, and the items the batch opens or changes in it.
   pub: number
@@ -150,7 +151,20 @@ function readMaterials(facts: readonly FactBody[]): ReadonlySet<string> {
       out.add(blobRowDigest(fact.material.digest))
     else if (fact.kind === 'loop.call-recorded')
       for (const kept of [fact.request, fact.answer]) out.add(blobRowDigest(kept.digest))
+    else if (fact.kind === 'message.published') out.add(blobRowDigest(fact.message.digest))
   return out
+}
+
+const publishedMessages = (facts: readonly FactBody[]): ReadonlySet<string> =>
+  new Set(
+    facts.flatMap(fact =>
+      fact.kind === 'message.published' ? [blobRowDigest(fact.message.digest)] : [],
+    ),
+  )
+
+export function handedMessageBody(prepared: Prepared, message: unknown): string | null {
+  const digest = blobRef(canonical(message)).digest
+  return prepared.handed.has(digest) ? digest : null
 }
 
 function ownedContents(
@@ -278,6 +292,7 @@ export function preparePublication(input: PublicationInput): Outcome<Prepared, F
     blobs: [...blobs.values()].map(blob =>
       materials.has(blob.digest) ? { ...blob, shared: true } : blob,
     ),
+    handed: publishedMessages(facts),
     pub,
     view: landed.view,
     itemRows: {

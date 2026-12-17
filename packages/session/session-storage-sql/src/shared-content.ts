@@ -2,7 +2,6 @@ import { commandTextBytes, textChunks } from '@omne-harness/sql-contract'
 import { blobDigest, canonicalText } from './codec.ts'
 
 export type ContentBlob = Readonly<{ digest: string; media: string; payload: string }>
-/** One row of the shared block table: a content as it is stored, whole or as an envelope of segments. */
 export type StoredContent = ContentBlob & Readonly<{ size: number }>
 export const SHARED_MEDIA = 'application/vnd.omne.shared-json'
 export const CHUNK_MEDIA = 'text/plain'
@@ -19,7 +18,6 @@ const record = (value: unknown): value is Record<string, unknown> =>
 const compaction = (value: unknown): boolean =>
   record(value) && value['role'] === 'compaction' && Array.isArray(value['blocks'])
 
-/** The canonical text of a value as pieces: raw text, and the nodes other contents share, each whole. */
 function piecesOf(root: unknown): Piece[] {
   const pieces: Piece[] = []
   const text = (raw: string): void => {
@@ -90,11 +88,6 @@ function put(
   return reference
 }
 
-/**
- * The rows that store one content, its children before it and the content itself last. A content
- * within the budget that holds no shared node is one row; any other is an envelope of segments,
- * each a short text or the digest of a child: a shared node, or a chunk within the budget.
- */
 export function splitContent(
   payload: string,
   media: string,
@@ -129,13 +122,11 @@ function segmentsOf(payload: string): Readonly<{ media: string; segments: readon
   return { media: saved['media'], segments }
 }
 
-/** The digests an envelope row names; none for a row stored whole. */
 export function childrenOf(row: ContentBlob): readonly Reference[] {
   if (row.media !== SHARED_MEDIA) return []
   return segmentsOf(row.payload).segments.filter(segment => 'digest' in segment)
 }
 
-/** The content a row stores, its children read and joined in order; throws when it differs from its digest or size. */
 export function expandContent(
   row: StoredContent,
   read: (digest: string) => ContentBlob,
