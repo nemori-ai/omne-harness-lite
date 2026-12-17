@@ -318,7 +318,6 @@ function world(
       unacknowledgedResults: input.share ?? 10,
     },
     sending: {
-      maxRetainedAttempts: 8,
       credentials: {
         layerOf: () => ({ failure: { kind: 'unavailable' } }),
         resolve: input => {

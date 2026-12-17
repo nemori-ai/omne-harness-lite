@@ -39,7 +39,7 @@ export type TestModelDependenciesOptions<P> = Omit<MemoryModelCommandsOptions<P>
     sending?: Readonly<{
       credentials: CredentialPort<P>
       sources: readonly MemorySendSource<P>[]
-      maxRetainedAttempts: number
+      maxRetainedAttempts?: number
     }>
   }>
 export function createTestModelDependencies<P>(options: TestModelDependenciesOptions<P>) {
@@ -63,7 +63,6 @@ export function createTestModelDependencies<P>(options: TestModelDependenciesOpt
         resolve: () => fail({ kind: 'unavailable' }),
       },
       resources: scripted.resources,
-      maxRetainedAttempts: options.sending?.maxRetainedAttempts ?? 1,
       ...overrides,
     })
   const send = createSender()

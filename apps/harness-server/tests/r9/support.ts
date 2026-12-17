@@ -221,7 +221,6 @@ export function modelRowsOperatorConfig(options: {
     },
     initial: { maxBindings: 4 },
     sendStage: {
-      maxRetainedAttempts: options.materializationRecords ?? 16,
       materialization: { maxRecords: options.materializationRecords ?? 16 },
       profiles: {
         retryPolicy: profiles.retryPolicy,

@@ -227,7 +227,6 @@ function receiverFor<P>(
     refresh,
   })
 }
-/** Closes the stream of a receiver the call is done with; a failure to close is answered when the call finishes. */
 async function retire<P>(active: Activity<P>, receiver: Receiver<P>): Promise<void> {
   active.spent.push(receiver)
   await receiver.release()
@@ -791,7 +790,6 @@ export function createModelDriver<P>(
     const { receiver, live } = entry
     const { termination, failure, job } = received.ok
     if (job !== undefined && termination === null) {
-      // The submission ended with the handle: its send is over, and following needs only the handle.
       await retire(active, receiver)
       active.stage = {
         kind: 'job',

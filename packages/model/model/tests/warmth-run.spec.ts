@@ -412,33 +412,32 @@ it('stops the answer of a keep-alive whose send record went unconfirmed and give
   }
 })
 
-it('gives back the place a keep-alive held once its send record went unconfirmed: the next call still goes out', async () => {
+it('lets a keep-alive go once its send record went unconfirmed, and closes its stream', async () => {
   const kept = new Set<string>()
-  const f = runtimeFixture(
-    { keepAlive: POLICY },
-    commands => ({
-      ...commands,
-      prepareDispatch: async input => {
-        if (input.keepAlive === true) kept.add(input.dispatch)
-        return commands.prepareDispatch(input)
-      },
-      recordSend: async input =>
-        kept.has(input.dispatch)
-          ? { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' } }
-          : commands.recordSend(input),
-    }),
-    undefined,
-    undefined,
-    undefined,
-    [],
-    1,
-  )
+  const f = runtimeFixture({ keepAlive: POLICY }, commands => ({
+    ...commands,
+    prepareDispatch: async input => {
+      if (input.keepAlive === true) kept.add(input.dispatch)
+      return commands.prepareDispatch(input)
+    },
+    recordSend: async input =>
+      kept.has(input.dispatch)
+        ? { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' } }
+        : commands.recordSend(input),
+  }))
   try {
     await settled(f, wireFor('3600'), WISH)
     f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
-    f.channel(f.admit.call).push(answer('kept'))
+    const stream = f.channel(f.admit.call)
+    const before = { starts: stream.starts, returns: stream.returns, closes: stream.closes }
+    stream.push(answer('kept'))
     await f.drive()
     expect(kept.size).toBe(1)
+    expect({
+      starts: stream.starts - before.starts,
+      returns: stream.returns - before.returns,
+      closes: stream.closes - before.closes,
+    }).toEqual({ starts: 1, returns: 1, closes: 1 })
     const two = callId('two')
     unbox(
       await f.provider.runtime.calls.admit({ ...f.admit, call: two, operation: op('admit-two') }),

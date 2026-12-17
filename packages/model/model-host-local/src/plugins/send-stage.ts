@@ -12,43 +12,20 @@ import {
   modelProductStoreKey,
 } from '@omne-harness/model-cordis-contract/cordis'
 import { assembleLocalModel, type LocalModel, type LocalModelConfig } from '../assembly.ts'
-import { fieldOf, isIntegerAtLeast } from '../fields.ts'
 import type { ModelMaterializationEvidenceReader } from '../materialization-proof.ts'
 import type { ModelReceiveEvidenceReader } from '../receive-evidence.ts'
 
 export type ModelSendStagePluginOptions<P = unknown> = Readonly<
-  Omit<
-    LocalModelConfig<P>,
-    'credentials' | 'commands' | 'maxRetainedAttempts' | 'onConnectRetry' | 'media'
-  > & {
+  Omit<LocalModelConfig<P>, 'credentials' | 'commands' | 'onConnectRetry' | 'media'> & {
     executionChannel?(): ReturnType<ModelInitialExecution<P>['openHost']>
     installMaterialization?(reader: ModelMaterializationEvidenceReader): () => void
     installReceive?(reader: ModelReceiveEvidenceReader): () => void
   }
 >
 
-export type ModelSendStageSettings = Readonly<{
-  maxRetainedAttempts: number
-}>
-
-type Issue = { message: string }
-type Parsed<T> = Readonly<{ value: T }> | Readonly<{ issues: Issue[] }>
-
-function parseSettings(value: unknown): Parsed<ModelSendStageSettings> {
-  const maxRetainedAttempts = fieldOf(value, 'maxRetainedAttempts')
-  if (!isIntegerAtLeast(maxRetainedAttempts, 1))
-    return { issues: [{ message: 'maxRetainedAttempts must be a positive safe integer' }] }
-  return { value: { maxRetainedAttempts } }
-}
-
-export const modelSendStageConfigSchema = {
-  '~standard': { version: 1 as const, vendor: 'model-host-local', validate: parseSettings },
-}
-
 export type ModelSendStagePluginClass<P = unknown> = {
-  new (ctx: Context, settings: ModelSendStageSettings): ModelSendBoundaryService<P>
+  new (ctx: Context): ModelSendBoundaryService<P>
   readonly inject: string[]
-  readonly Config: typeof modelSendStageConfigSchema
 }
 
 function withdrawablePort<P>(service: ModelCredentialService<P>): {
@@ -97,14 +74,13 @@ export function sendStagePluginOver<P>(
   const { options, assemble } = input
   return class ModelSendStagePlugin extends ModelSendBoundaryService<P> {
     static readonly inject = [modelCredentialKey, modelCommandsKey]
-    static readonly Config = modelSendStageConfigSchema
 
     readonly send: ModelSendBoundary<P>['send']
     readonly lookupCost: NonNullable<ModelSendBoundary<P>['lookupCost']>
     override readonly follow: NonNullable<ModelSendBoundary<P>['follow']>
     override readonly cancelJob: NonNullable<ModelSendBoundary<P>['cancelJob']>
 
-    constructor(ctx: Context, settings: ModelSendStageSettings) {
+    constructor(ctx: Context) {
       super(ctx)
       const credential = ctx.modelCredential
       if (!(credential instanceof ModelCredentialService))
@@ -127,7 +103,6 @@ export function sendStagePluginOver<P>(
           ...options.materialization,
           execution: channel?.qualifyExecution ?? options.materialization.execution,
         },
-        maxRetainedAttempts: settings.maxRetainedAttempts,
         // Asked at every read: the source may come and go while the send stage lives.
         media: () => ctx.get(modelMediaSourceKey) ?? null,
         products: () => ctx.get(modelProductStoreKey) ?? null,

@@ -192,7 +192,6 @@ const runtimeDependencies = testing.createTestModelDependencies({
   maxQueued: 10,
   sends: [],
   sending: {
-    maxRetainedAttempts: 4,
     credentials: {
       layerOf: () => ({ failure: { kind: 'unavailable' } }),
       resolve: ref => {
@@ -349,7 +348,6 @@ const sender = createModelSendBoundary({
       return { ok: secrets }
     },
   },
-  maxRetainedAttempts: 4,
   resources: {
     async acquire() {
       return {

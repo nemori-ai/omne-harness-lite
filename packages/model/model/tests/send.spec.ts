@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { judgeContentBlock } from '@omne-harness/content-block'
-import { createModelSendBoundary, type SendStart } from '@omne-harness/model'
+import type { SendStart } from '@omne-harness/model'
 import type { ModelFailure } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
@@ -278,7 +278,7 @@ for (const effect of ['applied', 'not-applied'] as const)
   })
 
 it('commits once before sending: the materialization write opens the receive window', async () => {
-  const f = await sendFixture({ max: 1 })
+  const f = await sendFixture()
   const writes: string[] = []
   const base = f.dependencies.commands
   const sender = f.makeSender({
@@ -308,7 +308,7 @@ for (const method of ['recordMaterialization', 'recordSend'] as const)
   for (const effect of ['applied', 'not-applied'] as const)
     for (const queryFailure of ['denied', 'throw', 'unknown'] as const)
       it(`retains ${method} ${effect} through query ${queryFailure} and resumes the original write`, async () => {
-        const f = await sendFixture({ max: 1 })
+        const f = await sendFixture()
         const other = await f.additionalDemand()
         const fault = faultCommands(f, method, effect)
         let querying = false
@@ -335,10 +335,6 @@ for (const method of ['recordMaterialization', 'recordSend'] as const)
           returns: 0,
         })
         expect(f.events).toEqual([])
-        expect(await sender.send(other, signal())).toMatchObject({
-          kind: 'not-started',
-          failure: { diagnostic: 'retained-attempt-capacity' },
-        })
         querying = false
         f.denied.delete('facts')
         fault.reveal()
@@ -357,7 +353,7 @@ for (const method of ['recordMaterialization', 'recordSend'] as const)
 
 for (const method of ['recordMaterialization', 'recordSend'] as const)
   it(`retains committed ${method} when replay cannot yet return its original receipt`, async () => {
-    const f = await sendFixture({ max: 1 })
+    const f = await sendFixture()
     const fault = faultCommands(f, method, 'applied')
     let denyReplay = false
     if (method === 'recordMaterialization') {
@@ -450,7 +446,7 @@ for (const boundary of ['resolve', 'start'] as const)
 
 for (const method of ['recordMaterialization'] as const)
   it(`releases ${method} after authoritative not-committed and a definite write rejection`, async () => {
-    const f = await sendFixture({ max: 1 })
+    const f = await sendFixture()
     const other = await f.additionalDemand()
     const fault = faultCommands(f, method, 'not-applied')
     const sender = f.makeSender({ commands: fault.commands })
@@ -555,7 +551,7 @@ for (const method of ['recordSend', 'preserve'] as const)
       expect(f.counts().starts).toBe(0)
     })
 for (const method of ['recordSend', 'preserve'] as const)
-  it(`keeps a definite ${method} rejection when the release then fails, and holds the attempt`, async () => {
+  it(`keeps a definite ${method} rejection when the release then fails, and answers again from the records`, async () => {
     const f = await sendFixture({
       tenant: true,
       credentials: credentialPort(fail({ kind: 'missing' })),
@@ -572,7 +568,7 @@ for (const method of ['recordSend', 'preserve'] as const)
     })
     expect(await sender.send(f.demand, signal())).toMatchObject({
       kind: 'unknown',
-      diagnostic: 'resource-release-failed',
+      diagnostic: 'original-send-already-attempted',
     })
     expect(f.counts()).toMatchObject({ acquired: 1, starts: 0 })
   })
@@ -1013,21 +1009,6 @@ for (const aftermath of ['throws', 'returns-refusal'] as const)
     expect(f.counts()).toMatchObject({ starts: 1, acquired: 1 })
   })
 
-it('rejects invalid retention bounds before acquiring anything', async () => {
-  const f = await sendFixture()
-  for (const maxRetainedAttempts of [0, -1, 1.5, Infinity])
-    expect(() =>
-      createModelSendBoundary({
-        commands: f.dependencies.commands,
-        coordinator: f.controls.send.coordinator,
-        resources: f.resources,
-        credentials: f.credentials,
-        maxRetainedAttempts,
-      }),
-    ).toThrow(RangeError)
-  expect(f.counts().acquired).toBe(0)
-})
-
 for (const defect of ['official', 'adoption', 'provider'] as const)
   it(`the source ${defect} cannot be guessed from a request tag`, async () => {
     let resolves = 0
@@ -1099,42 +1080,60 @@ it('the synchronous fence rejects reentry without allowing a credential or start
   if (sent.kind !== 'started') throw new Error('send fixture')
   await collect(sent.facts)
 })
-it('an unresolved send retains its capacity slot and blocks new acquisition', async () => {
-  const f = await sendFixture({ max: 1 })
+it('keeps an unresolved send for the send that comes again, and sends other calls meanwhile', async () => {
+  const f = await sendFixture()
   const other = await f.additionalDemand()
   const fault = faultCommands(f, 'recordSend', 'applied')
   const sender = f.makeSender({ commands: fault.commands })
-  await sender.send(f.demand, signal())
-  expect(await sender.send(other, signal())).toMatchObject({
-    kind: 'not-started',
-    failure: { diagnostic: 'retained-attempt-capacity' },
-  })
-  expect(f.counts().acquired).toBe(1)
+  expect((await sender.send(f.demand, signal())).kind).toBe('unknown')
+  const meanwhile = await sender.send(other, signal())
+  if (meanwhile.kind !== 'started') throw new Error(`other ${meanwhile.kind}`)
+  await collect(meanwhile.facts)
   fault.reveal()
   const sent = await sender.send(f.demand, signal())
   if (sent.kind !== 'started') throw new Error('send fixture')
   await collect(sent.facts)
-  const next = await sender.send(other, signal())
-  expect(next.kind).toBe('started')
-  if (next.kind === 'started') await collect(next.facts)
-  expect(f.counts().starts).toBe(2)
+  expect(fault.inputs.at(-1)).toEqual(fault.inputs[0])
+  expect(f.counts()).toMatchObject({ acquired: 2, starts: 2 })
 })
-it('a live stream or failed release also retains capacity until an observable release succeeds', async () => {
-  const f = await sendFixture({ max: 1 })
-  const other = await f.additionalDemand()
+it('lets a send whose start is unknown go, and answers it again from the records (#2398)', async () => {
+  const f = await sendFixture()
+  f.throwStart()
   const sender = f.makeSender()
-  const first = await sender.send(f.demand, signal())
-  if (first.kind !== 'started') throw new Error('send fixture')
-  expect((await sender.send(other, signal())).kind).toBe('not-started')
-  f.releaseFailures.add('resource')
-  await expect(first.facts[Symbol.asyncIterator]().return?.()).rejects.toThrow(
-    'resource-release-failed',
-  )
-  expect(await sender.send(other, signal())).toMatchObject({
-    kind: 'not-started',
-    failure: { diagnostic: 'retained-attempt-capacity' },
+  expect(await sender.send(f.demand, signal())).toMatchObject({
+    kind: 'unknown',
+    diagnostic: 'transport-start-unknown',
   })
-  expect(f.counts().acquired).toBe(1)
+  expect(f.events).toEqual(['materialized', 'prepared', 'resource'])
+  expect(await sender.send(f.demand, signal())).toMatchObject({
+    kind: 'unknown',
+    diagnostic: 'original-send-already-attempted',
+  })
+  expect(f.counts()).toMatchObject({ acquired: 1, starts: 1 })
+})
+it('lets a send whose release failed before the start go, so it is acquired again (#2398)', async () => {
+  const f = await sendFixture()
+  let rejections = 1
+  const sender = f.makeSender({
+    commands: {
+      ...f.dependencies.commands,
+      async recordMaterialization(input) {
+        if (rejections-- > 0)
+          return { failure: { kind: 'invalid', field: 'receipt', reason: 'synthetic' } }
+        return f.dependencies.commands.recordMaterialization(input)
+      },
+    },
+  })
+  f.releaseFailures.add('resource')
+  expect(await sender.send(f.demand, signal())).toMatchObject({
+    kind: 'not-started',
+    failure: { kind: 'unavailable', diagnostic: 'resource-release-failed' },
+  })
+  f.releaseFailures.delete('resource')
+  const again = await sender.send(f.demand, signal())
+  if (again.kind !== 'started') throw new Error(`again ${again.kind}`)
+  await collect(again.facts)
+  expect(f.counts()).toMatchObject({ acquired: 2, starts: 1 })
 })
 /** A sender whose send record is preceded by `before` on its `n`-th write; `answer` stands in for the store. */
 function recordRaced(
@@ -1185,7 +1184,7 @@ it('gives a send record up as unknown when another write outdates it every time,
   expect(seen.writes).toBeLessThanOrEqual(8)
   expect(f.counts()).toMatchObject({ starts: 1, pulls: 0 })
 })
-it('does not write a send record again once another execution took the call it was outdated on', async () => {
+it('does not write a send record again once another execution took the call it was outdated on, and lets the request go', async () => {
   const f = await sendFixture()
   // The successor takes the call while the first record is on its way, and the store answers that record outdated.
   const { sender, seen } = recordRaced(
@@ -1211,6 +1210,8 @@ it('does not write a send record again once another execution took the call it w
     diagnostic: 'send-record-unconfirmed',
   })
   expect(seen.writes).toBe(1)
+  expect(f.counts()).toMatchObject({ starts: 1, returns: 1 })
+  expect(f.events).toEqual(['materialized', 'prepared', 'resource'])
 })
 it('does not write a send record again once the same instance took the call anew', async () => {
   const f = await sendFixture()
@@ -1238,7 +1239,7 @@ it('does not write a send record again once the same instance took the call anew
   })
   expect(seen.writes).toBe(1)
 })
-it('writes a send record a store refused after the start only once', async () => {
+it('writes a send record a store refused after the start only once, and lets the request go (#2398)', async () => {
   const f = await sendFixture()
   const { sender, seen } = recordRaced(
     f,
@@ -1248,6 +1249,12 @@ it('writes a send record a store refused after the start only once', async () =>
   expect(await sender.send(f.demand, signal())).toMatchObject({
     kind: 'unknown',
     diagnostic: 'send-record-unconfirmed',
+  })
+  expect(f.counts()).toMatchObject({ starts: 1, pulls: 0, returns: 1 })
+  expect(f.events).toEqual(['materialized', 'prepared', 'resource'])
+  expect(await sender.send(f.demand, signal())).toMatchObject({
+    kind: 'unknown',
+    diagnostic: 'original-send-already-attempted',
   })
   expect(seen.writes).toBe(1)
 })
@@ -1581,7 +1588,7 @@ it('starts the request only after beforeStart resolves, and hands it the tenant 
 })
 
 it('does not ask beforeStart when the materialization was not written', async () => {
-  const f = await sendFixture({ max: 1 })
+  const f = await sendFixture()
   const fault = faultCommands(f, 'recordMaterialization', 'not-applied')
   let asked = 0
   const sender = f.makeSender({

@@ -141,7 +141,7 @@ it('takes a submitted job over by its handle from a new process', async () => {
 })
 
 it('ends the send of a job once it goes on to be followed, so the next call is sent (#2398)', async () => {
-  const f = runtimeFixture({}, undefined, undefined, undefined, undefined, [], 2)
+  const f = runtimeFixture()
   const jobs = [f.admit, { ...f.admit, call: callId('second'), operation: op('admit-second') }]
   const next = { ...f.admit, call: callId('third'), operation: op('admit-third') }
   try {

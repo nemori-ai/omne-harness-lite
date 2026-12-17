@@ -17,10 +17,7 @@ import {
   modelDispatchFactsKey,
   modelSendBoundaryKey,
 } from '@omne-harness/model-cordis-contract/cordis'
-import {
-  createModelSendStagePlugin,
-  type ModelSendStageSettings,
-} from '@omne-harness/model-host-local/cordis'
+import { createModelSendStagePlugin } from '@omne-harness/model-host-local/cordis'
 import type {
   ModelMaterializationEvidenceReader,
   ModelReceiveEvidenceReader,
@@ -191,7 +188,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
   const { sendStage } = config.app
   const sendCredential: { port: CredentialPort | undefined } = { port: undefined }
   const sendTokenizers: Tokenizers = { port: undefined }
-  const Records = createSqlModelRecordsPlugin<unknown, ModelSendStageSettings>({
+  const Records = createSqlModelRecordsPlugin<unknown, undefined>({
     inject: [...INJECT],
     resolve: () => ({
       storage: given.storage,
@@ -283,8 +280,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
       const plugin: Plugin.Object = {
         name: 'model-send-stage',
         inject: [...Stage.inject, modelTokenizersKey],
-        Config: Stage.Config,
-        apply(child: Context, settings: ModelSendStageSettings) {
+        apply(child: Context) {
           handle.captureSendChild(child.fiber as Fiber)
           const port: CredentialPort | undefined = child.modelCredential
           sendCredential.port = port
@@ -294,10 +290,10 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
             if (sendCredential.port === port) sendCredential.port = undefined
             if (sendTokenizers.port === tokenizers) sendTokenizers.port = undefined
           })
-          new Stage(child, settings)
+          new Stage(child)
         },
       }
-      return { plugin, config: { maxRetainedAttempts: sendStage.maxRetainedAttempts } }
+      return { plugin, config: undefined }
     },
   })
   new Records(ctx, config.member)
