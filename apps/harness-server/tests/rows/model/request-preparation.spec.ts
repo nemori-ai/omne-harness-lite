@@ -59,6 +59,7 @@ const config = {
   deepseek: family,
   glm: family,
   minimax: family,
+  xiaomi: family,
   google: family,
   xai: family,
 }

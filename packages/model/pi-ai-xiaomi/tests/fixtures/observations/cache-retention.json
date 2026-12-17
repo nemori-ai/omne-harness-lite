@@ -1,0 +1,847 @@
+{
+  "measuredAt": "2026-12-17",
+  "what": "How long an upstream that caches by itself keeps a prefix after its last use. Each chain has a prefix of its own: g<minutes>-write sends it, g<minutes>-confirm sends it again 20 seconds later with one more turn (the last use), g<minutes>-read sends it once more that many minutes after the confirmation. read is the cached input the upstream reported.",
+  "request": "POST /api/v1/chat/completions, provider.order pinned to the upstream of the record with allow_fallbacks false, a system prompt of about 400 sentences, max_tokens 16",
+  "rows": [
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g1-write",
+      "at": "2026-12-17T10:05:33.707Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g1-write",
+      "at": "2026-12-17T10:05:34.507Z",
+      "status": 200,
+      "input": 6829,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g3-write",
+      "at": "2026-12-17T10:05:34.540Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g1-write",
+      "at": "2026-12-17T10:05:35.290Z",
+      "status": 200,
+      "input": 6831,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g5-write",
+      "at": "2026-12-17T10:05:35.523Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g1-write",
+      "at": "2026-12-17T10:05:35.874Z",
+      "status": 200,
+      "input": 6829,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g3-write",
+      "at": "2026-12-17T10:05:36.018Z",
+      "status": 200,
+      "input": 6829,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g10-write",
+      "at": "2026-12-17T10:05:36.297Z",
+      "status": 200,
+      "input": 6831,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g3-write",
+      "at": "2026-12-17T10:05:37.044Z",
+      "status": 200,
+      "input": 6831,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g20-write",
+      "at": "2026-12-17T10:05:37.531Z",
+      "status": 200,
+      "input": 6831,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g5-write",
+      "at": "2026-12-17T10:05:37.754Z",
+      "status": 200,
+      "input": 6829,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g5-write",
+      "at": "2026-12-17T10:05:38.819Z",
+      "status": 200,
+      "input": 6831,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g40-write",
+      "at": "2026-12-17T10:05:38.873Z",
+      "status": 200,
+      "input": 6831,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g10-write",
+      "at": "2026-12-17T10:05:39.126Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g75-write",
+      "at": "2026-12-17T10:05:39.561Z",
+      "status": 200,
+      "input": 6831,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g3-write",
+      "at": "2026-12-17T10:05:40.137Z",
+      "status": 200,
+      "input": 6829,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g10-write",
+      "at": "2026-12-17T10:05:40.608Z",
+      "status": 200,
+      "input": 6832,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g20-write",
+      "at": "2026-12-17T10:05:40.891Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g20-write",
+      "at": "2026-12-17T10:05:42.065Z",
+      "status": 200,
+      "input": 6832,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g5-write",
+      "at": "2026-12-17T10:05:42.453Z",
+      "status": 200,
+      "input": 6829,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g40-write",
+      "at": "2026-12-17T10:05:42.503Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g40-write",
+      "at": "2026-12-17T10:05:43.447Z",
+      "status": 200,
+      "input": 6832,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g75-write",
+      "at": "2026-12-17T10:05:44.263Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g10-write",
+      "at": "2026-12-17T10:05:45.327Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g75-write",
+      "at": "2026-12-17T10:05:45.827Z",
+      "status": 200,
+      "input": 6832,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g20-write",
+      "at": "2026-12-17T10:05:46.756Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g40-write",
+      "at": "2026-12-17T10:05:48.880Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g75-write",
+      "at": "2026-12-17T10:05:51.146Z",
+      "status": 200,
+      "input": 6830,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g1-confirm",
+      "at": "2026-12-17T10:05:54.427Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6843,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g3-confirm",
+      "at": "2026-12-17T10:05:55.366Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6843,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g1-confirm",
+      "at": "2026-12-17T10:05:55.593Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g5-confirm",
+      "at": "2026-12-17T10:05:56.140Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6843,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g10-confirm",
+      "at": "2026-12-17T10:05:57.013Z",
+      "status": 200,
+      "input": 6853,
+      "read": 6844,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g1-confirm",
+      "at": "2026-12-17T10:05:57.414Z",
+      "status": 200,
+      "input": 6853,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g3-confirm",
+      "at": "2026-12-17T10:05:57.597Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g20-confirm",
+      "at": "2026-12-17T10:05:58.230Z",
+      "status": 200,
+      "input": 6853,
+      "read": 6844,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g1-confirm",
+      "at": "2026-12-17T10:05:58.620Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g40-confirm",
+      "at": "2026-12-17T10:05:59.568Z",
+      "status": 200,
+      "input": 6853,
+      "read": 6844,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g5-confirm",
+      "at": "2026-12-17T10:06:00.134Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g75-confirm",
+      "at": "2026-12-17T10:06:00.235Z",
+      "status": 200,
+      "input": 6853,
+      "read": 6844,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g5-confirm",
+      "at": "2026-12-17T10:06:00.643Z",
+      "status": 200,
+      "input": 6853,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g10-confirm",
+      "at": "2026-12-17T10:06:01.297Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g3-confirm",
+      "at": "2026-12-17T10:06:01.411Z",
+      "status": 200,
+      "input": 6853,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g3-confirm",
+      "at": "2026-12-17T10:06:02.606Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g20-confirm",
+      "at": "2026-12-17T10:06:02.879Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g20-confirm",
+      "at": "2026-12-17T10:06:04.433Z",
+      "status": 200,
+      "input": 6854,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g40-confirm",
+      "at": "2026-12-17T10:06:04.525Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g40-confirm",
+      "at": "2026-12-17T10:06:05.280Z",
+      "status": 200,
+      "input": 6854,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g5-confirm",
+      "at": "2026-12-17T10:06:05.301Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g10-confirm",
+      "at": "2026-12-17T10:06:05.441Z",
+      "status": 200,
+      "input": 6854,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g75-confirm",
+      "at": "2026-12-17T10:06:06.227Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g75-confirm",
+      "at": "2026-12-17T10:06:08.171Z",
+      "status": 200,
+      "input": 6854,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g20-confirm",
+      "at": "2026-12-17T10:06:09.648Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g10-confirm",
+      "at": "2026-12-17T10:06:10.871Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g40-confirm",
+      "at": "2026-12-17T10:06:11.553Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g75-confirm",
+      "at": "2026-12-17T10:06:13.076Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6784,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g1-read",
+      "at": "2026-12-17T10:06:54.924Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6852,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g1-read",
+      "at": "2026-12-17T10:06:56.668Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g1-read",
+      "at": "2026-12-17T10:07:00.402Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g1-read",
+      "at": "2026-12-17T10:07:00.606Z",
+      "status": 200,
+      "input": 6853,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g3-read",
+      "at": "2026-12-17T10:08:56.643Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6852,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g3-read",
+      "at": "2026-12-17T10:08:59.344Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g3-read",
+      "at": "2026-12-17T10:09:04.341Z",
+      "status": 200,
+      "input": 6853,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g3-read",
+      "at": "2026-12-17T10:09:04.750Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g5-read",
+      "at": "2026-12-17T10:10:57.031Z",
+      "status": 200,
+      "input": 6852,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g5-read",
+      "at": "2026-12-17T10:11:02.366Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g5-read",
+      "at": "2026-12-17T10:11:04.978Z",
+      "status": 200,
+      "input": 6853,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g5-read",
+      "at": "2026-12-17T10:11:07.250Z",
+      "status": 200,
+      "input": 6851,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g10-read",
+      "at": "2026-12-17T10:15:57.737Z",
+      "status": 200,
+      "input": 6853,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g10-read",
+      "at": "2026-12-17T10:16:03.074Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g10-read",
+      "at": "2026-12-17T10:16:08.224Z",
+      "status": 200,
+      "input": 6854,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g10-read",
+      "at": "2026-12-17T10:16:13.228Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g20-read",
+      "at": "2026-12-17T10:25:58.962Z",
+      "status": 200,
+      "input": 6853,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g20-read",
+      "at": "2026-12-17T10:26:05.013Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6656,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g20-read",
+      "at": "2026-12-17T10:26:05.800Z",
+      "status": 200,
+      "input": 6854,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g20-read",
+      "at": "2026-12-17T10:26:12.778Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g40-read",
+      "at": "2026-12-17T10:46:00.684Z",
+      "status": 200,
+      "input": 6853,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g40-read",
+      "at": "2026-12-17T10:46:06.030Z",
+      "status": 200,
+      "input": 6852,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g40-read",
+      "at": "2026-12-17T10:46:07.120Z",
+      "status": 200,
+      "input": 6854,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g40-read",
+      "at": "2026-12-17T10:46:14.055Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash-mopd",
+      "id": "g75-read",
+      "at": "2026-12-17T11:21:02.273Z",
+      "status": 200,
+      "input": 6853,
+      "read": 0,
+      "written": 0,
+      "served": "Featherless"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro",
+      "id": "g75-read",
+      "at": "2026-12-17T11:21:07.992Z",
+      "status": 200,
+      "input": 6852,
+      "read": 0,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "id": "g75-read",
+      "at": "2026-12-17T11:21:10.126Z",
+      "status": 200,
+      "input": 6854,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "id": "g75-read",
+      "at": "2026-12-17T11:21:14.977Z",
+      "status": 200,
+      "input": 6852,
+      "read": 6848,
+      "written": 0,
+      "served": "Xiaomi"
+    }
+  ]
+}

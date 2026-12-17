@@ -5979,6 +5979,478 @@
     "suppliers": [
       {
         "adoption": {
+          "owner": "@omne-harness/pi-ai-xiaomi",
+          "name": "xiaomi/mimo-v2.6-flash",
+          "revision": "1",
+          "digest": "3947994d1738314bc94a287718516704a196bb8080c521f54598d21613d2e85e"
+        },
+        "provider": "openrouter",
+        "model": "xiaomi/mimo-v2.6-flash",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "1048576",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-flash",
+              "revision": "1",
+              "digest": "3947994d1738314bc94a287718516704a196bb8080c521f54598d21613d2e85e"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "1048576",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xiaomi",
+                "name": "xiaomi/mimo-v2.6-flash#evidence",
+                "revision": "1",
+                "digest": "3947994d1738314bc94a287718516704a196bb8080c521f54598d21613d2e85e"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "131072",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-flash",
+              "revision": "1",
+              "digest": "3947994d1738314bc94a287718516704a196bb8080c521f54598d21613d2e85e"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "131072",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xiaomi",
+                "name": "xiaomi/mimo-v2.6-flash#evidence",
+                "revision": "1",
+                "digest": "3947994d1738314bc94a287718516704a196bb8080c521f54598d21613d2e85e"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-flash",
+              "revision": "1",
+              "digest": "3947994d1738314bc94a287718516704a196bb8080c521f54598d21613d2e85e"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-xiaomi",
+      "name": "xiaomi/mimo-v2.6-flash#representation",
+      "revision": "1",
+      "digest": "3947994d1738314bc94a287718516704a196bb8080c521f54598d21613d2e85e"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-xiaomi",
+      "name": "xiaomi/mimo-v2.6-flash#meter",
+      "revision": "1",
+      "digest": "3947994d1738314bc94a287718516704a196bb8080c521f54598d21613d2e85e"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-xiaomi",
+          "name": "xiaomi/mimo-v2.6-pro",
+          "revision": "1",
+          "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+        },
+        "provider": "openrouter",
+        "model": "xiaomi/mimo-v2.6-pro",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "1048576",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-pro",
+              "revision": "1",
+              "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "1048576",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xiaomi",
+                "name": "xiaomi/mimo-v2.6-pro#evidence",
+                "revision": "1",
+                "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "131072",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-pro",
+              "revision": "1",
+              "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "131072",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xiaomi",
+                "name": "xiaomi/mimo-v2.6-pro#evidence",
+                "revision": "1",
+                "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-pro",
+              "revision": "1",
+              "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-xiaomi",
+      "name": "xiaomi/mimo-v2.6-pro#representation",
+      "revision": "1",
+      "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-xiaomi",
+      "name": "xiaomi/mimo-v2.6-pro#meter",
+      "revision": "1",
+      "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-xiaomi",
+          "name": "xiaomi/mimo-v2.6-pro-ultraspeed",
+          "revision": "1",
+          "digest": "3c590a3b0f2b098dfd4efeafda831a7ede8c19150bab328ee26610ca825abb14"
+        },
+        "provider": "openrouter",
+        "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "1048576",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-pro-ultraspeed",
+              "revision": "1",
+              "digest": "3c590a3b0f2b098dfd4efeafda831a7ede8c19150bab328ee26610ca825abb14"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "1048576",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xiaomi",
+                "name": "xiaomi/mimo-v2.6-pro-ultraspeed#evidence",
+                "revision": "1",
+                "digest": "3c590a3b0f2b098dfd4efeafda831a7ede8c19150bab328ee26610ca825abb14"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "131072",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-pro-ultraspeed",
+              "revision": "1",
+              "digest": "3c590a3b0f2b098dfd4efeafda831a7ede8c19150bab328ee26610ca825abb14"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "131072",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xiaomi",
+                "name": "xiaomi/mimo-v2.6-pro-ultraspeed#evidence",
+                "revision": "1",
+                "digest": "3c590a3b0f2b098dfd4efeafda831a7ede8c19150bab328ee26610ca825abb14"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-pro-ultraspeed",
+              "revision": "1",
+              "digest": "3c590a3b0f2b098dfd4efeafda831a7ede8c19150bab328ee26610ca825abb14"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-xiaomi",
+      "name": "xiaomi/mimo-v2.6-pro-ultraspeed#representation",
+      "revision": "1",
+      "digest": "3c590a3b0f2b098dfd4efeafda831a7ede8c19150bab328ee26610ca825abb14"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-xiaomi",
+      "name": "xiaomi/mimo-v2.6-pro-ultraspeed#meter",
+      "revision": "1",
+      "digest": "3c590a3b0f2b098dfd4efeafda831a7ede8c19150bab328ee26610ca825abb14"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-xiaomi",
+          "name": "xiaomi/mimo-v2.6-flash-mopd",
+          "revision": "1",
+          "digest": "6e803764509bd0fc33d7afd9e8a20b90829930e7704a9986f218f658824aa9ab"
+        },
+        "provider": "openrouter",
+        "model": "xiaomi/mimo-v2.6-flash-mopd",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "1048576",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-flash-mopd",
+              "revision": "1",
+              "digest": "6e803764509bd0fc33d7afd9e8a20b90829930e7704a9986f218f658824aa9ab"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "1048576",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xiaomi",
+                "name": "xiaomi/mimo-v2.6-flash-mopd#evidence",
+                "revision": "1",
+                "digest": "6e803764509bd0fc33d7afd9e8a20b90829930e7704a9986f218f658824aa9ab"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "32768",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-flash-mopd",
+              "revision": "1",
+              "digest": "6e803764509bd0fc33d7afd9e8a20b90829930e7704a9986f218f658824aa9ab"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "32768",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xiaomi",
+                "name": "xiaomi/mimo-v2.6-flash-mopd#evidence",
+                "revision": "1",
+                "digest": "6e803764509bd0fc33d7afd9e8a20b90829930e7704a9986f218f658824aa9ab"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xiaomi",
+              "name": "xiaomi/mimo-v2.6-flash-mopd",
+              "revision": "1",
+              "digest": "6e803764509bd0fc33d7afd9e8a20b90829930e7704a9986f218f658824aa9ab"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-xiaomi",
+      "name": "xiaomi/mimo-v2.6-flash-mopd#representation",
+      "revision": "1",
+      "digest": "6e803764509bd0fc33d7afd9e8a20b90829930e7704a9986f218f658824aa9ab"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-xiaomi",
+      "name": "xiaomi/mimo-v2.6-flash-mopd#meter",
+      "revision": "1",
+      "digest": "6e803764509bd0fc33d7afd9e8a20b90829930e7704a9986f218f658824aa9ab"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-argon",
           "revision": "4",

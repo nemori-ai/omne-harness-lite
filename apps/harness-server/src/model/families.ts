@@ -19,6 +19,7 @@ import {
 import { createGlmFamily } from '@omne-harness/pi-ai-glm'
 import { createJevFamily } from '@omne-harness/pi-ai-jev'
 import { createKimiFamily } from '@omne-harness/pi-ai-kimi'
+import { createXiaomiFamily } from '@omne-harness/pi-ai-xiaomi'
 import { createMiniMaxFamily } from '@omne-harness/pi-ai-minimax'
 import { createQwenFamily, createQwenGenerationFamilies } from '@omne-harness/pi-ai-qwen'
 import { createStudiosFamilies } from '@omne-harness/pi-ai-studios'
@@ -36,7 +37,16 @@ export const MEDIA_READER: MediaReaderBinding = { tool: 'Files', command: 'open'
 export function releaseFamilies(
   config: Pick<
     ModelRequestPreparationConfig,
-    'openai' | 'anthropic' | 'qwen' | 'kimi' | 'deepseek' | 'glm' | 'minimax' | 'google' | 'xai'
+    | 'openai'
+    | 'anthropic'
+    | 'qwen'
+    | 'kimi'
+    | 'deepseek'
+    | 'glm'
+    | 'minimax'
+    | 'xiaomi'
+    | 'google'
+    | 'xai'
   >,
   executor: Pick<TiktokenExecutor, 'acquire'>,
 ): ReturnType<typeof composeFamilies> {
@@ -86,6 +96,12 @@ export function releaseFamilies(
       ...reading,
     }),
     createXaiFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.xai, ...reading }),
+    createXiaomiFamily({
+      tokenizer: openAiTokenizerResources(),
+      executor,
+      ...config.xiaomi,
+      ...reading,
+    }),
     createOpenAiDecisionsFamily(),
     createOpenAiDirectDecisionsFamily(),
     createJevFamily(),

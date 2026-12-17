@@ -134,6 +134,7 @@ export function modelRowsOperatorConfig(options: {
     deepseek: structuredClone(family),
     glm: structuredClone(family),
     minimax: structuredClone(family),
+    xiaomi: structuredClone(family),
     google: structuredClone(family),
     xai: structuredClone(family),
   }

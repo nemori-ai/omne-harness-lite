@@ -1,0 +1,56 @@
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"Count divisible by 3: floor","reasoning_details":[{"type":"reasoning.text","text":"Count divisible by 3: floor","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"(99/3)=33","reasoning_details":[{"type":"reasoning.text","text":"(99/3)=33","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":". By 7: floor(99/","reasoning_details":[{"type":"reasoning.text","text":". By 7: floor(99/","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"7)=14. By ","reasoning_details":[{"type":"reasoning.text","text":"7)=14. By ","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"21: floor(99/","reasoning_details":[{"type":"reasoning.text","text":"21: floor(99/","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"21)=4. Divisible by","reasoning_details":[{"type":"reasoning.text","text":"21)=4. Divisible by","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" 3 or 7 =","reasoning_details":[{"type":"reasoning.text","text":" 3 or 7 =","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" 33+14-4","reasoning_details":[{"type":"reasoning.text","text":" 33+14-4","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"=43. Not by","reasoning_details":[{"type":"reasoning.text","text":"=43. Not by","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" both (i.e., exclusive","reasoning_details":[{"type":"reasoning.text","text":" both (i.e., exclusive","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" or): 43-","reasoning_details":[{"type":"reasoning.text","text":" or): 43-","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"4=39. ","reasoning_details":[{"type":"reasoning.text","text":"4=39. ","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"39 odd → Lima.","reasoning_details":[{"type":"reasoning.text","text":"39 odd → Lima.","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"**Count:** Divisible by 3: 33","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"; by 7: 14","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"; by 21 (","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"both): 4. Divisible","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":" by 3 or 7 =","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":" 33+14−4","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":" = 43. Excluding","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":" those divisible by both: 43−4 = **","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"39**, which is odd → Lima","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":".","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"id":"call_65aa68b0e16146ba9b985516","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"{\"city\": \"Lima\"}"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}]}
+
+data: {"id":"gen-1797503900-NvbYM96SNBUuAWsyx5zx","object":"chat.completion.chunk","created":1797503900,"model":"xiaomi/mimo-v2.6-pro","provider":"Xiaomi","service_tier":null,"choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}],"usage":{"prompt_tokens":147,"completion_tokens":188,"total_tokens":335,"cost":0.000227505,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.000227505,"upstream_inference_prompt_cost":0.000063945,"upstream_inference_completions_cost":0.00016356},"completion_tokens_details":{"reasoning_tokens":94,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+
