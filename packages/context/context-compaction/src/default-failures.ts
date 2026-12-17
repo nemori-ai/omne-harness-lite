@@ -1,7 +1,6 @@
-import type { CompactionFailure } from '@omne-harness/agent-contract'
+import type { CompactionFailure, CompactionOutcome } from '@omne-harness/agent-contract'
 import type * as M from '@omne-harness/model-contract'
 import { fail } from '@omne-harness/operation-result'
-import type { SummaryOutcome } from './default-state.ts'
 import { canonical } from './evidence.ts'
 
 // A task is frozen at admission, so a refusal comes back the same on every turn and ends it.
@@ -30,7 +29,9 @@ export function fromModel(failure: M.ModelFailure, dependency: string): Compacti
 }
 
 /** The outcome a refusal ends the task with; null when the failure may pass. */
-export function refusalOutcome(failure: CompactionFailure): SummaryOutcome | null {
+export function refusalOutcome(
+  failure: CompactionFailure,
+): Exclude<CompactionOutcome, { kind: 'cancelled' }> | null {
   return failure.kind === 'denied' || failure.kind === 'invalid'
     ? { kind: 'failed', reason: 'execution-failed', diagnostic: canonical(failure) }
     : null

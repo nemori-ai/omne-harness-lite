@@ -1,0 +1,192 @@
+import type { FoldEntry } from './folded-entries.ts'
+
+export type FoldCall = FoldEntry['calls'][number]
+
+const RECEIPT_EXIT_RE = /(?:exit\s+code[:\s]+(-?\d+)|exited\s+with\s+code\s+(-?\d+))/i
+const RECEIPT_ERR_CODE_RE =
+  /\b(?:TS\d{4}|E[A-Z0-9_]{3,20}|ERR_[A-Z0-9_]{3,28}|HTTP\s*[45]\d{2}|[A-Za-z0-9_]+Error|FAILED|FAIL|PASS|ok)\b/g
+const QUANT_FACT_RE =
+  /\b\d+(?:\.\d+)?\s*(?:ms|s|sec|kB|KB|MB|GB|tok|tokens|%|pp|rows|items|files|tests|passed|failed)\b|#[1-9]\d{2,5}\b|\b[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+\.(?:ts|tsx|js|mjs|py|md|json|tla|rs|go|sh|gz|mp4|svg)\b/g
+export const READ_ONLY_TOOLS = new Set([
+  'read',
+  'read_file',
+  'grep',
+  'glob',
+  'ls',
+  'find',
+  'search',
+  'list',
+  'show',
+  'sessions',
+  'toolsearch',
+])
+const MILESTONE_SIGNAL_WORDS = [
+  'root cause',
+  'decided',
+  'fixed',
+  'merged',
+  'rejected',
+  'refused',
+  'failed',
+  'passed',
+  'concluded',
+  '根因',
+  '结论',
+  '决定',
+  '采纳',
+  '放弃',
+  '回滚',
+  '通过',
+  '失败',
+  '上限',
+  '红线',
+]
+const CALL_TARGET_KEYS = [
+  'file_path',
+  'path',
+  'command',
+  'cmd',
+  'url',
+  'pattern',
+  'query',
+  'skill',
+  'description',
+] as const
+
+export function hasNonAscii(text: string): boolean {
+  for (const char of text) if ((char.codePointAt(0) ?? 0) >= 0x80) return true
+  return false
+}
+
+export function matches(pattern: RegExp, text: string): string[] {
+  const fresh = new RegExp(
+    pattern.source,
+    pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`,
+  )
+  return [...text.matchAll(fresh)].map(item => item[0])
+}
+
+export function upperCount(word: string): number {
+  let count = 0
+  for (const char of word) if (char !== char.toLowerCase() && char === char.toUpperCase()) count++
+  return count
+}
+
+function parseCallArguments(rawArgs: string): Record<string, unknown> | null {
+  let parsed: unknown = null
+  try {
+    parsed = rawArgs.length > 0 ? JSON.parse(rawArgs) : {}
+  } catch {
+    parsed = null
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+  return parsed as Record<string, unknown>
+}
+
+function compactTargetText(key: string, value: string): string {
+  const text = value.trim().split(/\s+/u).join(' ')
+  if ((key === 'file_path' || key === 'path') && text.includes('/')) {
+    const parts = text.split('/')
+    return parts.length > 3 ? parts.slice(-3).join('/') : text
+  }
+  if (text.length > 46) return `${text.slice(0, 43)}...`
+  return text
+}
+
+export function extractCallTarget(name: string, rawArgs: string): string {
+  const record = parseCallArguments(rawArgs)
+  if (record === null) return name
+  for (const key of CALL_TARGET_KEYS) {
+    const value = record[key]
+    if (typeof value !== 'string' || value.trim().length === 0) continue
+    return `${name}(${compactTargetText(key, value)})`
+  }
+  return name
+}
+
+function nonEmptyLines(text: string): string[] {
+  return text
+    .split(/\r?\n/u)
+    .map(line => line.trim())
+    .filter(line => line.length > 0)
+}
+
+function receiptExitStatus(toolText: string): string | null {
+  const exit =
+    RECEIPT_EXIT_RE.exec(toolText.slice(0, 600)) ?? RECEIPT_EXIT_RE.exec(toolText.slice(-600))
+  if (exit === null) return null
+  return `exit=${exit[1] ?? exit[2] ?? ''}`
+}
+
+function hasErrorPrefix(toolText: string): boolean {
+  return toolText.startsWith('[error]') || toolText.startsWith('Error:')
+}
+
+function outcomeStatus(toolText: string): string {
+  const exit = receiptExitStatus(toolText)
+  if (exit !== null) return exit
+  return hasErrorPrefix(toolText) ? 'err' : 'ok'
+}
+
+function quantSegmentsOf(lines: readonly string[]): string[] {
+  return [lines[0] ?? '', lines.at(-1) ?? '', lines.length >= 2 ? (lines.at(-2) ?? '') : '']
+}
+
+function addSegmentQuants(quants: string[], segment: string): boolean {
+  for (const fact of matches(QUANT_FACT_RE, segment)) {
+    if (quants.includes(fact)) continue
+    quants.push(fact)
+    if (quants.length >= 3) return true
+  }
+  return false
+}
+
+function collectQuants(lines: readonly string[]): string[] {
+  const quants: string[] = []
+  for (const segment of quantSegmentsOf(lines)) {
+    if (addSegmentQuants(quants, segment)) return quants
+  }
+  return quants
+}
+
+function collectErrors(toolText: string): string[] {
+  const errs: string[] = []
+  for (const candidate of matches(
+    RECEIPT_ERR_CODE_RE,
+    `${toolText.slice(0, 800)} ${toolText.slice(-800)}`,
+  )) {
+    if (candidate !== 'ok' && candidate !== 'PASS' && !errs.includes(candidate))
+      errs.push(candidate)
+    if (errs.length >= 2) return errs
+  }
+  return errs
+}
+
+export function extractToolOutcomeMicro(toolText: string): string {
+  if (toolText.length === 0) return 'empty'
+  const lines = nonEmptyLines(toolText)
+  if (lines.length === 0) return 'empty'
+  const status = outcomeStatus(toolText)
+  const quants = collectQuants(lines)
+  const errs = collectErrors(toolText)
+  const extras = [...errs, ...quants].slice(0, 3)
+  if (extras.length > 0) return `${status} [${extras.join(', ')}]`
+  return `${status} (${(lines.at(-1) ?? '').slice(0, 54)})`
+}
+
+export function scoreAssistantSignal(text: string, hasMutatingCall: boolean): number {
+  let score = 1
+  if (hasMutatingCall) score += 0.55
+  const hits = matches(QUANT_FACT_RE, text.slice(0, 2400)).length
+  score += Math.min(1.8, hits * 0.35)
+  const low = text.toLowerCase()
+  if (MILESTONE_SIGNAL_WORDS.some(word => low.includes(word))) score += 1.15
+  if (text.includes('=') || text.includes('`')) score += 0.35
+  return Math.round(score * 1000) / 1000
+}
+
+export function quotaAmount(text: string): boolean {
+  if (matches(QUANT_FACT_RE, text).length > 0) return true
+  if (text.includes('exit=') && !text.includes('exit=0')) return true
+  return text.includes('err')
+}

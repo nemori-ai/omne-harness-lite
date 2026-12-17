@@ -1,0 +1,393 @@
+import type { CompactionInput } from '@omne-harness/agent-contract'
+import type { RecordEntryRef } from '@omne-harness/message'
+import { foldEntriesOf, type FoldEntry } from './folded-entries.ts'
+import { estimateTokens, flattenText } from './folded-text.ts'
+import { isPriorFoldEntry } from './folded-progress.ts'
+import {
+  READ_ONLY_TOOLS,
+  extractCallTarget,
+  extractToolOutcomeMicro,
+  quotaAmount,
+  scoreAssistantSignal,
+  type FoldCall,
+} from './folded-receipts.ts'
+
+export type SpineItem = {
+  ordinal: number
+  kind: 'assistant' | 'receipt'
+  signal: number
+  tokens: number
+  line: string
+}
+
+export const SPINE_HEADER =
+  '## Folded Chronological Milestone Reasoning & Action-Outcome Spine (cold details via Sessions)'
+
+type SpineBudget = Readonly<{ avail: number; receiptCap: number }>
+type SpineTake = { kept: Set<number>; used: number; usedReceipts: number }
+
+export function decileIndexOf(ordinal: number, maxPosition: number): number {
+  return Math.min(9, Math.floor((ordinal / (maxPosition + 1)) * 10))
+}
+
+function limitSpineReceipts(
+  ordered: readonly SpineItem[],
+  avail: number,
+  receiptCap: number,
+  receiptMaxShare: number,
+): readonly SpineItem[] {
+  if (receiptMaxShare >= 0.99) return ordered
+  const nonReceipt = ordered
+    .filter(item => item.kind !== 'receipt')
+    .reduce((sum, item) => sum + item.tokens, 0)
+  const receipts = ordered.filter(item => item.kind === 'receipt')
+  const receiptTokens = receipts.reduce((sum, item) => sum + item.tokens, 0)
+  if (nonReceipt + Math.min(receiptTokens, receiptCap) > avail || receiptTokens <= receiptCap)
+    return ordered
+  const sorted = [...receipts].sort(
+    (left, right) => right.signal - left.signal || right.ordinal - left.ordinal,
+  )
+  const kept = new Set<number>()
+  let used = 0
+  for (const item of sorted) {
+    if (used + item.tokens > receiptCap) continue
+    kept.add(item.ordinal)
+    used += item.tokens
+  }
+  return ordered.filter(item => item.kind !== 'receipt' || kept.has(item.ordinal))
+}
+
+function canTakeSpine(
+  take: SpineTake,
+  budget: SpineBudget,
+  ordered: readonly SpineItem[],
+  index: number,
+  cap: number,
+): boolean {
+  const item = ordered[index]
+  if (item === undefined || take.used + item.tokens > cap) return false
+  if (item.kind === 'receipt' && take.usedReceipts + item.tokens > budget.receiptCap) return false
+  return true
+}
+
+function takeSpine(take: SpineTake, ordered: readonly SpineItem[], index: number): void {
+  const item = ordered[index]
+  if (item === undefined) return
+  take.kept.add(index)
+  take.used += item.tokens
+  if (item.kind === 'receipt') take.usedReceipts += item.tokens
+}
+
+function decileReceiptCandidates(
+  ordered: readonly SpineItem[],
+  kept: ReadonlySet<number>,
+  decile: number,
+  maxPosition: number,
+): { item: SpineItem; index: number }[] {
+  const candidates: { item: SpineItem; index: number }[] = []
+  ordered.forEach((item, index) => {
+    if (kept.has(index) || item.kind !== 'receipt') return
+    if (decileIndexOf(item.ordinal, maxPosition) !== decile) return
+    candidates.push({ item, index })
+  })
+  candidates.sort(
+    (left, right) => right.item.signal - left.item.signal || right.item.ordinal - left.item.ordinal,
+  )
+  return candidates
+}
+
+function seedSpineDecileReceipts(
+  ordered: readonly SpineItem[],
+  take: SpineTake,
+  budget: SpineBudget,
+  receiptMaxShare: number,
+  maxPosition: number,
+): void {
+  if (receiptMaxShare >= 0.99) return
+  const reserve = Math.max(160, Math.floor(budget.avail * Math.min(0.08, receiptMaxShare * 0.65)))
+  const perDecileReceipt = Math.max(24, Math.floor(reserve / 10))
+  for (let decile = 0; decile < 10; decile += 1)
+    seedDecileReceipts(ordered, take, budget, decile, perDecileReceipt, maxPosition)
+}
+
+function seedDecileReceipts(
+  ordered: readonly SpineItem[],
+  take: SpineTake,
+  budget: SpineBudget,
+  decile: number,
+  perDecileReceipt: number,
+  maxPosition: number,
+): void {
+  let decileUsed = 0
+  for (const { item, index } of decileReceiptCandidates(ordered, take.kept, decile, maxPosition)) {
+    if (decileUsed + item.tokens > perDecileReceipt) continue
+    if (!canTakeSpine(take, budget, ordered, index, budget.avail)) continue
+    takeSpine(take, ordered, index)
+    decileUsed += item.tokens
+  }
+}
+
+function selectSpineRecentNonReceipts(
+  ordered: readonly SpineItem[],
+  take: SpineTake,
+  budget: SpineBudget,
+  count: number,
+): void {
+  const recentFloor = Math.floor(count * 0.82)
+  const recentCap = Math.floor(budget.avail * 0.56)
+  for (let index = count - 1; index >= recentFloor; index -= 1) {
+    const item = ordered[index]
+    if (item === undefined || take.kept.has(index) || item.kind === 'receipt') continue
+    if (canTakeSpine(take, budget, ordered, index, recentCap)) takeSpine(take, ordered, index)
+  }
+}
+
+function compareSpineIndex(ordered: readonly SpineItem[], left: number, right: number): number {
+  const l = ordered[left]
+  const r = ordered[right]
+  if (l === undefined || r === undefined) return left - right
+  const kind = (l.kind === 'receipt' ? 1 : 0) - (r.kind === 'receipt' ? 1 : 0)
+  return kind || r.signal - l.signal || r.ordinal - l.ordinal
+}
+
+function bucketSpineIndexes(
+  ordered: readonly SpineItem[],
+  kept: ReadonlySet<number>,
+  maxPosition: number,
+): number[][] {
+  const buckets: number[][] = Array.from({ length: 10 }, () => [])
+  ordered.forEach((item, index) => {
+    if (!kept.has(index)) (buckets[decileIndexOf(item.ordinal, maxPosition)] ?? []).push(index)
+  })
+  return buckets
+}
+
+function fillSpineBuckets(
+  ordered: readonly SpineItem[],
+  take: SpineTake,
+  budget: SpineBudget,
+  maxPosition: number,
+): void {
+  const remaining = Math.max(0, budget.avail - take.used)
+  const perDecileCap = Math.max(120, Math.floor(remaining / 10))
+  const buckets = bucketSpineIndexes(ordered, take.kept, maxPosition)
+  const compare = (left: number, right: number) => compareSpineIndex(ordered, left, right)
+  for (const bucket of buckets) {
+    let decileUsed = 0
+    for (const index of [...bucket].sort(compare)) {
+      const item = ordered[index]
+      if (item === undefined) continue
+      if (decileUsed + item.tokens > perDecileCap) continue
+      if (!canTakeSpine(take, budget, ordered, index, budget.avail)) continue
+      takeSpine(take, ordered, index)
+      decileUsed += item.tokens
+    }
+  }
+}
+
+function fillSpineLeftover(
+  ordered: readonly SpineItem[],
+  take: SpineTake,
+  budget: SpineBudget,
+): void {
+  if (take.used >= budget.avail) return
+  const compare = (left: number, right: number) => compareSpineIndex(ordered, left, right)
+  const leftover = ordered
+    .map((_, index) => index)
+    .filter(index => !take.kept.has(index))
+    .sort(compare)
+  for (const index of leftover) {
+    if (canTakeSpine(take, budget, ordered, index, budget.avail)) takeSpine(take, ordered, index)
+  }
+}
+
+function chooseSpineLines(
+  ordered: readonly SpineItem[],
+  avail: number,
+  receiptMaxShare: number,
+  receiptCap: number,
+): string[] {
+  const count = ordered.length
+  const last = ordered[count - 1]
+  const maxPosition = Math.max(1, last?.ordinal ?? 1)
+  const take: SpineTake = { kept: new Set<number>(), used: 0, usedReceipts: 0 }
+  const budget: SpineBudget = { avail, receiptCap }
+  seedSpineDecileReceipts(ordered, take, budget, receiptMaxShare, maxPosition)
+  selectSpineRecentNonReceipts(ordered, take, budget, count)
+  fillSpineBuckets(ordered, take, budget, maxPosition)
+  fillSpineLeftover(ordered, take, budget)
+  const chosen = [...take.kept].sort((left, right) => left - right)
+  return chosen.map(index => ordered[index]?.line ?? '')
+}
+
+export function buildSpine(
+  items: readonly SpineItem[],
+  budgetTokens: number,
+  receiptMaxShare: number,
+): string {
+  if (items.length === 0) return ''
+  const headerTokens = estimateTokens(SPINE_HEADER) + 24
+  const avail = Math.max(160, budgetTokens - headerTokens)
+  const receiptCap = Math.floor(avail * receiptMaxShare)
+  const ordered = limitSpineReceipts(
+    [...items].sort((left, right) => left.ordinal - right.ordinal),
+    avail,
+    receiptCap,
+    receiptMaxShare,
+  )
+  if (ordered.length === 0) return ''
+  const total = ordered.reduce((sum, item) => sum + item.tokens, 0)
+  if (total <= avail) return [SPINE_HEADER, ...ordered.map(item => item.line)].join('\n')
+  const lines = chooseSpineLines(ordered, avail, receiptMaxShare, receiptCap)
+  return [SPINE_HEADER, ...lines].join('\n')
+}
+
+type SpineCollect = {
+  spine: Map<number, SpineItem>
+  roNames: string[]
+  roStart: FoldEntry | null
+}
+
+function isReadOnlyRun(calls: readonly FoldCall[]): boolean {
+  return calls.length > 0 && calls.every(call => READ_ONLY_TOOLS.has(call.name.toLowerCase()))
+}
+
+function flushReadOnlyRun(
+  state: SpineCollect,
+  ordinals: ReadonlyMap<RecordEntryRef, number>,
+): void {
+  const { roStart, roNames } = state
+  state.roNames = []
+  state.roStart = null
+  if (roNames.length < 3 || roStart === null) return
+  const ordinal = ordinals.get(roStart.ref) ?? roStart.index
+  const uniq = [...new Set(roNames)].slice(0, 4)
+  const line = `[e${ordinal} ACT]: Read/Search x${roNames.length} (${uniq.join(', ')})`
+  state.spine.set(ordinal, {
+    ordinal,
+    kind: 'receipt',
+    signal: 0.65,
+    tokens: estimateTokens(line) + 1,
+    line,
+  })
+}
+
+function pushReadOnlyNames(state: SpineCollect, calls: readonly FoldCall[]): void {
+  for (const call of calls.slice(0, 2))
+    state.roNames.push(extractCallTarget(call.name, call.arguments))
+}
+
+function receiptEntries(
+  calls: readonly FoldCall[],
+  rawTxt: string,
+  resultByCallId: ReadonlyMap<string, string>,
+): string[] {
+  const receipts: string[] = []
+  for (const call of calls.slice(0, 4)) {
+    const readOnly = READ_ONLY_TOOLS.has(call.name.toLowerCase())
+    if (readOnly && rawTxt.length > 0) continue
+    const target = extractCallTarget(call.name, call.arguments)
+    const resultText = resultByCallId.get(call.callId)
+    receipts.push(
+      resultText !== undefined ? `${target}->${extractToolOutcomeMicro(resultText)}` : target,
+    )
+  }
+  return receipts
+}
+
+function mutatingCallTag(calls: readonly FoldCall[]): string {
+  if (calls.length === 0) return ''
+  return ` [->${calls
+    .slice(0, 4)
+    .map(call => call.name)
+    .join(', ')}]`
+}
+
+function clipAssistant(flat: string, epoch: number): string {
+  const clipLimit = Math.max(920, 2200 - Math.max(0, epoch - 1) * 90)
+  if (flat.length <= clipLimit) return flat
+  const head = Math.floor(clipLimit * 0.68)
+  const tail = Math.max(180, clipLimit - head - 10)
+  return `${flat.slice(0, head)} ... ${flat.slice(-tail)}`
+}
+
+function assistantSpineLine(
+  ordinal: number,
+  rawTxt: string,
+  calls: readonly FoldCall[],
+  rcSuffix: string,
+  epoch: number,
+): string {
+  const callTag = mutatingCallTag(calls)
+  const flat = clipAssistant(flattenText(rawTxt), epoch)
+  return `[e${ordinal} ASST${callTag}]: ${flat}${rcSuffix}`
+}
+
+function appendAssistantSpine(
+  state: SpineCollect,
+  entry: FoldEntry,
+  ordinal: number,
+  rawTxt: string,
+  resultByCallId: ReadonlyMap<string, string>,
+  epoch: number,
+): void {
+  const receipts = receiptEntries(entry.calls, rawTxt, resultByCallId)
+  if (rawTxt.length === 0) {
+    if (receipts.length === 0) return
+    const line = `[e${ordinal} ACT]: ${receipts.join('; ')}`
+    state.spine.set(ordinal, {
+      ordinal,
+      kind: 'receipt',
+      signal: quotaAmount(line) ? 2.15 : 0.95,
+      tokens: estimateTokens(line) + 1,
+      line,
+    })
+    return
+  }
+  const rcSuffix = receipts.length > 0 ? ` | outcome: ${receipts.slice(0, 2).join('; ')}` : ''
+  const line = assistantSpineLine(ordinal, rawTxt, entry.calls, rcSuffix, epoch)
+  state.spine.set(ordinal, {
+    ordinal,
+    kind: 'assistant',
+    signal: scoreAssistantSignal(rawTxt + rcSuffix, receipts.length > 0) + 0.65,
+    tokens: estimateTokens(line) + 1,
+    line,
+  })
+}
+
+function collectResultTexts(input: CompactionInput): Map<string, string> {
+  const resultByCallId = new Map<string, string>()
+  for (const entry of foldEntriesOf(input.history.entries, input.history.logOrder)) {
+    if (entry.resultCallId !== null && !resultByCallId.has(entry.resultCallId))
+      resultByCallId.set(entry.resultCallId, entry.text)
+  }
+  return resultByCallId
+}
+
+export function collectSpine(
+  input: CompactionInput,
+  priorSpine: ReadonlyMap<number, SpineItem>,
+  summarized: readonly FoldEntry[],
+  ordinals: ReadonlyMap<RecordEntryRef, number>,
+  epoch: number,
+): SpineItem[] {
+  const resultByCallId = collectResultTexts(input)
+  const state: SpineCollect = { spine: new Map(priorSpine), roNames: [], roStart: null }
+  const freshOrdered = summarized
+    .filter(entry => !isPriorFoldEntry(entry))
+    .sort((left, right) => left.index - right.index)
+  for (const entry of freshOrdered) {
+    if (entry.role !== 'assistant') continue
+    const ordinal = ordinals.get(entry.ref) ?? entry.index
+    const rawTxt = entry.text.trim()
+    if (rawTxt.length === 0 && isReadOnlyRun(entry.calls)) {
+      if (state.roStart === null) state.roStart = entry
+      pushReadOnlyNames(state, entry.calls)
+      continue
+    }
+    flushReadOnlyRun(state, ordinals)
+    appendAssistantSpine(state, entry, ordinal, rawTxt, resultByCallId, epoch)
+  }
+  flushReadOnlyRun(state, ordinals)
+  return [...state.spine.values()].sort((left, right) => left.ordinal - right.ordinal)
+}
