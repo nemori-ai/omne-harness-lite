@@ -1,5 +1,5 @@
 // A worker asks its unit gate before it serves a routed request, and when the daemon names a unit to claim.
-import { readTenantText } from '@omne-harness/public-contract'
+import { encodeTenantText, readTenantText } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
 import type { RouteDeclaration } from '../../../src/route-request.ts'
 import type { Declarations } from '../../../src/rows/server-entry/daemon-routes.ts'
@@ -39,6 +39,80 @@ describe('the unit a routed request must be held under', () => {
       elsewhere,
     )
     expect(asked).toEqual([{ tenant: TENANT, session: 's-1' }])
+  })
+
+  it('refuses a call whose login may not act for the tenant it names before any gate is asked', async () => {
+    const unit = gateAnswering({ kind: 'held' })
+    const stood: string[] = []
+    const tenant: TenantGate = async named => {
+      stood.push(named)
+      return { kind: 'held' }
+    }
+    const hold = holdForRequest({ unit: () => unit.gate, tenant: () => tenant }, () => declared)
+    const acting = (answer: 'yes' | 'no' | 'unknown') => {
+      const named: string[] = []
+      const actsFor = async (asked: string) => {
+        named.push(asked)
+        return answer
+      }
+      return { actsFor, named }
+    }
+    const no = acting('no')
+    const send = {
+      ...request('/api/session/v1/send-input', { session: 's-1' }),
+      actsFor: no.actsFor,
+    }
+    expect(await hold(send)).toEqual({ kind: 'refused' })
+    const list = { ...request('/api/session/v1/list-sessions', {}), actsFor: no.actsFor }
+    expect(await hold(list)).toEqual({ kind: 'refused' })
+    expect([no.named, unit.asked, stood]).toEqual([[TENANT, TENANT], [], []])
+    const unknown = acting('unknown')
+    expect(await hold({ ...send, actsFor: unknown.actsFor })).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'acting_unknown',
+    })
+    const yes = acting('yes')
+    expect(await hold({ ...list, actsFor: yes.actsFor })).toEqual({ kind: 'held' })
+    expect(stood).toEqual([TENANT])
+  })
+
+  it('refuses every tenant but the one its login acts for, whatever it is named, before any gate is asked (W3-6)', async () => {
+    const ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz'
+    let seed = 0x2333
+    const next = (): number => {
+      seed = (Math.imul(seed, 1103515245) + 12345) | 0
+      return (seed >>> 8) % ALPHABET.length
+    }
+    const id = (prefix: string) =>
+      prefix + Array.from({ length: 26 }, () => ALPHABET[next()]).join('')
+    const mine = encodeTenantText(readTenantText(TENANT)!)
+    const unit = gateAnswering({ kind: 'held' })
+    const stood: string[] = []
+    const tenantGate: TenantGate = async named => {
+      stood.push(named)
+      return { kind: 'held' }
+    }
+    const hold = holdForRequest({ unit: () => unit.gate, tenant: () => tenantGate }, () => declared)
+    const actsFor = async (named: string) => (named === mine ? 'yes' : 'no') as 'yes' | 'no'
+    const seen = new Set<string>()
+    for (let draw = 0; draw < 300; draw += 1) {
+      const other = JSON.stringify({ organization: id('org_'), account: id('acc_') })
+      seen.add(other)
+      const headers = { 'omne-acting-tenant': other }
+      const session = { session: `s-${String(next())}` }
+      expect(
+        await hold({ ...request('/api/session/v1/send-input', session, headers), actsFor }),
+      ).toEqual({ kind: 'refused' })
+      expect(
+        await hold({ ...request('/api/session/v1/list-sessions', {}, headers), actsFor }),
+      ).toEqual({ kind: 'refused' })
+    }
+    expect([unit.asked, stood]).toEqual([[], []])
+    expect(await hold({ ...request('/api/session/v1/list-sessions', {}), actsFor })).toEqual({
+      kind: 'held',
+    })
+    expect(stood).toEqual([mine])
+    console.info(`W3-6 tenants: ${String(seen.size)} distinct`)
   })
 
   it('passes without asking the gate when the request names no unit', async () => {

@@ -174,13 +174,13 @@
 ### UL-interruption-reminder · 中断提醒 · Interruption Reminder
 
 > **中**：**一次模型调用的回复流断在半路之后，系统补给 agent 的那条 `SystemReminderMessage`，告诉它「刚才发生了一次中断」。**
-> 不分情形都补——用户叫停的、出错断的、写到上限截断的，**哪怕什么内容都没留下**；它说清刚才是怎么断的。
+> 不分情形都补——用户叫停的、出错断的，**哪怕什么内容都没留下**；它说清刚才是怎么断的。
 > 首 token 之后因故障断流时，**它本身就充当那一跳交给 agent 的上交条目**，不另立一条。
 >
 > **EN**: **The `SystemReminderMessage` the system adds for the agent after a model call's reply
 > stream breaks off, telling it "an interruption just happened".** It is added in every case —
-> stopped by the user, broken by an error, truncated at the output limit — **even when no content
-> was left behind**, and says how the stream ended. When a fault breaks the stream after the first
+> stopped by the user or broken by an error — **even when no content was left behind**, and says
+> how the stream ended. When a fault breaks the stream after the first
 > token, **it serves as the escalation entry for that hop to the agent**; no separate entry is made.
 
 - **形态**：变体（父：[消息](#ul-message--消息--message)）
@@ -189,6 +189,23 @@
   [PF-013 §5.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#55-上交交给谁看模型说没说出话)（rev 17）
 - **注意 ①**：系统为已经发生的中断追补的提醒[本身不取得待处理资格](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-014-inbound-intake-and-queueing/design.md#57-穷举一什么会让队列从空变成非空)（PF-014 rev 14），不因此重开工作；Trigger 是推进通知，不能把这条提醒变成新输入。
 - **注意 ②**：**它管的是模型回复那一路。**工具执行没走完就收场的，交代原因的是那次调用位置上的[占位消息](#ul-placeholder-message--占位消息--placeholder-message)，不是它
+- **别混**：**不是[截断提醒](#ul-truncation-reminder--截断提醒--truncation-reminder)**——回复停在上限处是正常收尾，不是断在半路，见[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 15）与 [C-99](../conflicts.md#c-99到上限截断的回复算不算中断)
+
+### UL-truncation-reminder · 截断提醒 · Truncation Reminder
+
+> **中**：**一次模型回复成为[截断的回复](execution-and-outcome.md#ul-truncated-reply--截断的回复--truncated-reply)之后，Agent 写进会话历史、给模型看的那条 `SystemReminderMessage`。**
+> 它说清上一次回复停在了上限处、哪些工具调用因为半截而没有执行，并建议把长内容分几次写进文件。
+> Agent 在记下「被截断」这件事的同一次提交里写它，位置在这次回复封好的块之后、下一次模型调用之前。
+>
+> **EN**: **The `SystemReminderMessage` that Agent writes into the session history for the model
+> after a model reply becomes a truncated reply.** It states that the previous reply stopped at a
+> limit and which tool calls were not executed because they were partial, and it suggests writing
+> long content to a file in parts. Agent writes it in the same commit in which it records the
+> truncation, after the sealed blocks of that reply and before the next model call.
+
+- **形态**：变体（父：[消息](#ul-message--消息--message)）
+- **出处**：[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败) · [J-MD04](../../product/model-invocation/design.md#j-md04)（rev 16）；[Agent 规格：一次主模型调用怎样收场](../../../../packages/agent/SPEC.md#一次主模型调用怎样收场)（PanQiWei 2026-12-17 认可设计）
+- **别混**：**不是[中断提醒](#ul-interruption-reminder--中断提醒--interruption-reminder)**——中断提醒说回复流断在了半路；截断提醒说回复收尾了，只是停在上限处
 
 ### UL-placeholder-message · 占位消息 · Placeholder Message
 
@@ -288,7 +305,7 @@
 
 - **形态**：对象
 - **出处**：[PF-009 §4 消息的内容是一串块](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-009-context-message-types/design.md#消息的内容是一串块不是一段文本)（rev 9） ·
-  [模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 15）
+  [模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 16）
 - **别混**：**裸写「块」不作数**——那个词到处都是
 - **注意**：**为什么不能是一段文本**——一条消息里可能既有文字又有图；
   **模型的思考与它的回答是两回事，混在一起就再也分不开**；
@@ -301,19 +318,26 @@
 
 ### UL-reasoning-state · 推理续接状态 · Reasoning State
 
-> **中**：**一段由供应商加密或签名、原样保存的推理状态，单独成为一个内容块，只出现在模型的回复里。**
-> 它不给人看，系统不解读它的内容；下一次请求把它原样交回能消费它的模型，这个模型的推理才接得上。
-> 同一段推理的可读文字放在思考块里，与它分开存放。
+> **中**：**模型回复里供应商为续接推理附带的、可读推理文字以外的那部分，单独成为一个内容块，只出现在模型的回复里。**
+> 它只装上游续接所需的残余：签名、加密段、各项的身份、格式与切分。它原样保存，存成一个 JSON 值，不是一段 JSON 文本字符串。
+> 它不给人看，系统不解读它的内容。同一段推理的可读文字只在与它配对的思考块里。
+> 回放时，Model 按格式把它与配对思考块里的文字组装成上游要的原生推理项，与当初收到的逐字节相同，这个模型的推理才接得上。
 >
-> **EN**: **A reasoning state that the supplier encrypted or signed, kept verbatim as its own content block,
-> and found only in a model's reply.** No person reads it and the system does not interpret it. A later
-> request hands it back verbatim to a model that can consume it, so that this model's reasoning continues.
-> The readable text of the same reasoning sits in a thinking block, apart from it.
+> **EN**: **The part of a model reply that the supplier attaches so that its reasoning can continue,
+> other than the readable reasoning text. It is its own content block and is found only in a model's
+> reply.** It holds only the residue that the upstream needs to continue: signatures, encrypted
+> segments, the identity of each item, and its format and segmentation. It is kept verbatim as a
+> JSON value, not as a JSON text string. No person reads it and the system does not interpret it.
+> The readable text of the same reasoning is only in the thinking block paired with it. On replay,
+> Model assembles it with the text of the paired thinking block, by format, into the native reasoning
+> items that the upstream expects. These items are byte-identical to the ones received, so the
+> model's reasoning continues.
 
 - **形态**：变体（父：[内容块](#ul-content-block--内容块--content-block)）
-- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 15）
-- **别混**：**不是思考块**——思考块装可读的推理文字，可以给人看；推理续接状态装的是读不懂的状态，只给能消费它的模型
-- **注意**：哪些模型能消费它，看它所在回复的[推理回放范围](#ul-reasoning-replay-scope--推理回放范围--reasoning-replay-scope)；形状与受理规则归 [message 成员](../../../../packages/common/SPEC.md#消息)
+- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 16）；[Common 规格：消息](../../../../packages/common/SPEC.md#消息)（PanQiWei 2026-12-17 认可设计）
+- **别混**：**不是思考块**——思考块装可读的推理文字，可以给人看；推理续接状态装上游续接要的残余，不重复可读文字，只给能消费它的模型
+- **注意 ①**：只有与配对思考块里那段逐字节相同的文字，才不在它里面再存一份。上游给的文字与可读来源不是同一份时（例如摘要与全文不同），那段照原样留在它里面
+- **注意 ②**：哪些模型能消费它，看它所在回复的[推理回放范围](#ul-reasoning-replay-scope--推理回放范围--reasoning-replay-scope)；形状与受理规则归 [message 成员](../../../../packages/common/SPEC.md#消息)
 
 ### UL-reasoning-replay · 推理回放 · Reasoning Replay
 
@@ -326,7 +350,7 @@
 > states are carried again.
 
 - **形态**：过程
-- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 15）
+- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 16）
 - **别混**：**不是 Agent 接续时的[回放](agent-runtime-loop.md#ul-replay--回放--replay)**——那是把挂起中的拓展件按日志重跑到停处；推理回放只决定一次请求带上哪些推理状态。两者都可能简称「回放」，跨 topic 时写全名
 - **注意**：一块推理状态只交给能用它的那一家：认得它的范围与格式、在这条请求链上没表示过不认它、按前缀绑定时它前面实际发出的内容未变。上游拒绝或报告丢掉的那几块沿请求链记下，之后不再带；被拒绝时立即再发一次。原消费者可以对一次请求关闭推理回放。精确规则归 [Model 规格的推理回放](../../../../packages/model/SPEC.md#推理回放)
 
@@ -342,7 +366,7 @@
 > same model at the same recipient.
 
 - **形态**：属性
-- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 15）
+- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 16）
 - **别混**：**不是[租户](subjects-and-ownership.md#ul-tenant--租户--tenant)或账户的范围**——它只说哪些模型认得这段状态，不授予任何访问资格；凭据换了账户，状态仍可能被上游拒绝
 - **注意**：消息上的键名是 `replay.scope`；档案上的声明归 [Model 规格](../../../../packages/model/SPEC.md#推理回放)
 
@@ -368,7 +392,7 @@
 - **形态**：属性
 - **出处**：[媒体：为它准备别的表示](../../product/media/design.md#为它准备别的表示) ·
   [agent 拿到的媒体](../../product/media/design.md#agent-拿到的媒体)（rev 5） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 15）
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 16）
 - **别混**：**不是[结果卸载](execution-and-outcome.md#ul-result-offloading--结果卸载--result-offloading)的占位**——占位替换了原件，派生表示与原件并存；**也不是[请求版本](#ul-request-version--请求版本--request-version)**——请求版本与原件同一种模态，仍算原件这一级
 - **注意**：**取哪一份不需要选择规则**——看模型收得下什么、直接取对应的那份
 
@@ -394,7 +418,7 @@
 - **形态**：属性
 - **出处**：[媒体：为它准备别的表示](../../product/media/design.md#为它准备别的表示) ·
   [agent 拿到的媒体](../../product/media/design.md#agent-拿到的媒体)（rev 5） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 15） ·
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 16） ·
   [PF-013 §5.11](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#511-有-transcript-的块不再把任何模型挡在外面)（rev 17）
 - **别混**：**不专指语音转写**——图、视频、文件的兜底文本都叫它
 - **弃用说法**：~~文本那一份~~ ~~块上的文本字段~~
@@ -420,7 +444,7 @@
 
 - **形态**：属性
 - **出处**：[PF-013 §4 模态](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#模态)（rev 17） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 15）
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 16）
 - **⚠️ 别混**：**八类块 ≠ 四种模态**——块的类型归 [PF-009](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-009-context-message-types/design.md#消息的内容是一串块不是一段文本)，模态归 PF-013
 - **注意 ①**：两处对不上时**挡在算合法目标那一刻**，不是挡在出门那一刻
 - **注意 ②**：**档案的「收得下」里没有视频**——模型看视频靠[视频读取](#ul-video-read--视频读取--video-read)，读出的帧是图、声音是语音，所以收图的模型都能看视频；供应商接口有没有原生的视频读取写法，只决定线上怎样写，见[模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 15）
@@ -440,7 +464,7 @@
 > video-read format is only how one interface writes it.
 
 - **形态**：对象
-- **出处**：[模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 15） ·
+- **出处**：[模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 16） ·
   [媒体：看视频](../../product/media/design.md#看视频)（rev 5）
 - **别混**：**不是[派生表示](#ul-derived-rendering--派生表示--derived-rendering)**——派生表示在消息接纳前由转换件做好、挂在原块上；视频读取是模型在回复途中按需发出的，结果是一条工具结果
 - **注意**：读出的帧与声音只受图与语音的限额管；视频原件不进模型请求
@@ -465,7 +489,7 @@
 
 - **形态**：属性
 - **出处**：[PF-009 §4 消息的内容是一串块](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-009-context-message-types/design.md#消息的内容是一串块不是一段文本)（rev 9） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 15） ·
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 16） ·
   [媒体：模型读哪一份](../../product/media/design.md#模型读哪一份)（rev 5）
 - **别混**：**不是块的类型**——块的类型是载体（八类），媒体类型是载体里那样东西的格式；**视频没有自己的块类型，靠媒体类型认出来**
 - **注意**：一个文件**同时命中「模态」与「具体媒体类型」两份转换件定义时，具体媒体类型那一份生效**——更具体的压过更一般的
@@ -489,7 +513,7 @@
 - **形态**：视图
 - **出处**：[PF-013 §4 模态投影](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#模态投影) ·
   [§6.18](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#618-模态投影要答得快而且是增量维护出来的)（rev 17） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 15）
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 16）
 - **别混 ①**：**不是「这一次请求里带了哪些模态」**——那随压缩与筛选变；投影说的是整个会话曾经有过什么
 - **别混 ②**：**不是「当前模型收得下哪些模态」**——那是档案说的能力；投影说的是历史
 - **注意 ①**：**一段视频对模型的要求是收图**；工具交回的媒体**不进投影**，[媒体切片](#ul-media-slice--媒体切片--media-slice)也是，它们取不到表示时总有[媒体说明](#ul-media-note--媒体说明--media-note)
@@ -560,7 +584,7 @@
 
 - **形态**：变体（父：[媒体对象](#ul-media-object--媒体对象--media-object)）
 - **出处**：[媒体：读出来的切片](../../product/media/design.md#读出来的切片)（rev 5） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 15）
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 16）
 - **别混 ①**：**不是[派生表示](#ul-derived-rendering--派生表示--derived-rendering)**——派生表示是转换件为同一份内容做的另一种模态，挂在原块上；媒体切片是切出来的一部分，是一个独立的媒体对象
 - **别混 ②**：**不是[请求版本](#ul-request-version--请求版本--request-version)**——请求版本是整份图片缩小的一版；媒体切片是原内容的一段
 - **注意**：区间是它的属性，由切它的一方写下；人发来的内容不是媒体切片
@@ -582,7 +606,7 @@
 - **形态**：视图
 - **出处**：[媒体：agent 拿到的媒体](../../product/media/design.md#agent-拿到的媒体) ·
   [读出来的切片](../../product/media/design.md#读出来的切片)（rev 5） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 15）
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 16）
 - **别混 ①**：**不是[结果卸载](execution-and-outcome.md#ul-result-offloading--结果卸载--result-offloading)的占位**——卸载的占位写进日志、代替原件；媒体说明只在一次请求里，日志里的媒体不动，人在历史里仍看得到它
 - **别混 ②**：**人发来的内容不用它**——人发的内容取不到表示时，这次请求如实失败并点名
 - **注意 ①**：「工具交回的媒体」包括模型自己产出的媒体：凡不是人发来的，都按它处理
@@ -604,7 +628,7 @@
 > assembly.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §6](../../product/runtime-context/design.md#6-一次模型请求采用合法完整输入)（rev 14） ·
+- **出处**：[运行感知与一次模型请求 §6](../../product/runtime-context/design.md#6-一次模型请求采用合法完整输入)（rev 15） ·
   [媒体：为它准备别的表示](../../product/media/design.md#为它准备别的表示)（rev 5）
 - **别混**：**不是[上下文快照提醒](#ul-context-snapshot-reminder--上下文快照提醒--context-snapshot-reminder)**——那是 runtime context 块的完整值，写成一条提醒
 - **注意**：它的形状归 [Common 规格的内容块](../../../../packages/common/SPEC.md#内容块)
@@ -770,7 +794,7 @@
 > go and do it.**
 
 - **形态**：对象
-- **出处**：[元能力：`TodoItems()`](../../product/meta-capabilities/design.md#meta-todo)（rev 29）·
+- **出处**：[元能力：`TodoItems()`](../../product/meta-capabilities/design.md#meta-todo)（rev 31）·
   [PF-015 §5.6 第 13 项](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#56-十四项-meta-runtime-context)（rev 21）
 - **别混**：**与「目标」不是一回事**——那是**跨会话**的东西，
   [元能力：明写它不装在这扇门后面，而设计链里还没有它的家](../../product/meta-capabilities/design.md#meta-todo)
@@ -780,6 +804,28 @@
   [meta runtime context](scope-and-resolution.md#ul-meta-runtime-context--元-runtime-context--meta-runtime-context)**（第 13 项）
 - **注意 ③**：**写是逐条的，不是整份覆盖**——失手的代价不同：
   错一条只错一条，**整份覆盖会连带改写或丢掉其余几条，而且不容易发现**
+
+### UL-body-chunk · 正文分片 · Body Chunk
+
+> **中**：**一份大内容为了让每条存储命令的字节与内容大小无关而切成的一片。**
+> 各片分一次或几次提交写进存储。引用这份内容的记录，在它的全部分片都已在存储里的那一次提交里才写下，所以已提交的记录引用的内容总是完整的。
+> 一片的身份是它所属的内容加序号；按内容共用的分片，身份是它自己的内容摘要。
+> 还没有记录引用的分片不长期留着，由它所在领域的清扫删掉。
+>
+> **EN**: **One piece of a large content, cut so that the size of each storage command does not
+> depend on the size of the content.** The pieces go into the store in one or more commits. The
+> record that refers to the content is written only in the commit in which all its pieces are
+> already in the store, so a committed record always refers to complete content. A piece is
+> identified by the content it belongs to plus a sequence number. A piece shared by content is
+> identified by its own content digest. Pieces that no record refers to yet do not stay for long:
+> the owning domain's sweep deletes them.
+
+- **形态**：对象
+- **出处**：[Model 规格：受理与调用身份](../../../../packages/model/SPEC.md#受理与调用身份) · [不变式 MD-18](../../../../packages/model/SPEC.md#不变式)；[跨系统技术约定「存一次，寿命跟着用途」](../../../../docs/architecture/cross-cutting-concepts.md#存一次寿命跟着用途)（PanQiWei 2026-12-17 认可设计）
+- **别混 ①**：**不是[内容块](#ul-content-block--内容块--content-block)**——内容块是消息里按含义分的块；正文分片按字节切，一片可能只是一个内容块的一段
+- **别混 ②**：**不是[媒体切片](#ul-media-slice--媒体切片--media-slice)**——那是按一段时间切出来的另一个媒体对象；也不是分布式存储按键把数据分到不同位置的那种分片
+- **别混 ③**：**不是媒体上传的分片**——那是客户端经协议逐段交来的一段，大小由入口的消息体上限定；正文分片是一个领域写自己存储时切的一片
+- **弃用**：~~正文块~~——Model 规格对请求正文分片的旧叫法；裸写「块」与内容块撞，见 [C-100](../conflicts.md#c-100大内容切成的一片叫什么)
 
 ## 拿去用的那两份
 
@@ -892,7 +938,7 @@
 > **EN**: The **derived computation and fit guarantee** for the input of one model request. Every input is a fact someone else owns: the evidence for reading history, tool definitions and bindings, the model profile and its limits, prompt contributions, and current conditions. The output is one request candidate and one fit verdict. It owns no fact, sends no request, fixes no adoption and writes no history.
 
 - **形态**：总称
-- **出处**：[运行感知与一次模型请求 §6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 14）
+- **出处**：[运行感知与一次模型请求 §6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 15）
 - **别混 ①**：不是 [runtime context](scope-and-resolution.md#ul-runtime-context--运行时-context--runtime-context)——那是被读的块，这是读了之后算出请求的那一步。两者同在一个产品 topic，**正文里不再用「Context」泛指两者**
 - **别混 ②**：不是[上下文组装](#ul-context-assembly--上下文组装--context-assembly)这个过程本身——组装是它做的事之一；它还裁装不装得下、给覆盖证据
 - **注意**：中文名沿「运行时 context」的写法，`context` 不译
@@ -904,7 +950,7 @@
 > **EN**: The model input Request Context computes from one set of assembly inputs: system prompt, tool declarations, history projection, reminders and representation choices are in place, and coverage evidence travels with it. Its identity is the candidate id plus the input digest. Computing the same inputs again yields the same candidate. It lives until the coordinator fixes it as a request, a new candidate replaces it, or it is discarded.
 
 - **形态**：对象
-- **出处**：[运行感知与一次模型请求 §6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 14）
+- **出处**：[运行感知与一次模型请求 §6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 15）
 - **别混**：不是固定下来的最终请求。固定与记录归协调者；候选装得下才成立，装不下的不是候选
 
 ### UL-coverage-evidence · 覆盖证据 · Coverage Evidence
@@ -914,7 +960,7 @@
 > **EN**: The list given with a request candidate that records, item by item, which inputs and revisions this assembly used: the history range, the effective compaction records, the source of each prompt section, the profile and parameters, a digest of tool declarations, a digest of representation choices, a digest of the budget report, and why the prefix changed. It makes the history projection and what the model actually saw reconcilable.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 14）
+- **出处**：[运行感知与一次模型请求 §6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 15）
 - **别混**：不是[压缩覆盖范围](#ul-compacted-range--压缩覆盖范围--compacted-range)。覆盖范围记一次压缩摘要了哪段历史；覆盖证据记一次组装读了哪些输入
 
 ### UL-fit-verdict · 装入裁定 · Fit Verdict
@@ -924,7 +970,7 @@
 > **EN**: The conclusion Request Context reaches after comparing a candidate input with the model's limits, one of four: fits, fixed part over the limit, needs compaction, or limit unknown. Limit unknown is **not a failure**. The candidate stands and the sender judges against real capability.
 
 - **形态**：状态
-- **出处**：[运行感知与一次模型请求 §6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 14）
+- **出处**：[运行感知与一次模型请求 §6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 15）
 - **注意**：阈值比较与取整在这里做；计量数字由模型侧报告
 
 ### UL-representation-choice · 表示决定 · Representation Choice
@@ -949,7 +995,7 @@
 
 - **形态**：属性
 - **出处**：[运行感知与一次模型请求 §6](../../product/runtime-context/design.md#6-一次模型请求采用合法完整输入) ·
-  [§6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 14） ·
+  [§6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 15） ·
   [媒体：模型读哪一份](../../product/media/design.md#模型读哪一份) ·
   [agent 拿到的媒体](../../product/media/design.md#agent-拿到的媒体) ·
   [读出来的切片](../../product/media/design.md#读出来的切片)（rev 5）
@@ -962,7 +1008,7 @@
 > **EN**: One item a contributor registers into system-prompt assembly, of exactly two kinds: an **ordered section** (a text and its order) or a **variable** (the value of one template name). Its identity is the name plus the scope. A duplicate name at the same level is rejected, and a scoped contribution shadows a global one. It lives as long as its contributor. Facts that change per request do not go through it. They go through runtime context blocks.
 
 - **形态**：对象
-- **出处**：[运行感知与一次模型请求 §6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 14）
+- **出处**：[运行感知与一次模型请求 §6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 15）
 - **别混**：不是[提示词槽位](capabilities-and-composition.md#ul-prompt-slot--提示词槽位--prompt-slot)。槽位是提示词里一个恒定的位置；贡献是填进去的一条材料
 - **注意**：它是[拓展贡献](architecture-core-and-extension.md#ul-extension-contribution--拓展贡献--extension-contribution)的一种，放在系统提示词的组装这个拓展点里
 - **弃用**：~~「动态事实段」~~——那一类不存在，动态事实走块
@@ -974,7 +1020,7 @@
 > **EN**: The reminder the scope holder writes into the session log: the complete values of every runtime context block the model may read. It is written when the model has not yet been told in the current stretch of history: before the first model request of the session, before the first model request after a compaction, and after the holder lost its record of what was already told. Its position does not change after it is written.
 
 - **形态**：视图
-- **出处**：[运行感知与一次模型请求 §5.1](../../product/runtime-context/design.md#51-快照与变化都写进历史)（rev 14）
+- **出处**：[运行感知与一次模型请求 §5.1](../../product/runtime-context/design.md#51-快照与变化都写进历史)（rev 15）
 - **别混**：不是变化提醒。快照说全部块的当前值；变化提醒由[变化材料](scope-and-resolution.md#ul-change-material--变化材料--change-material)生成，只说一块从什么变成什么。两者都追加进历史
 - **弃用**：~~「快照锚点」~~、~~「尾部易变提醒」~~——提醒只经会话日志到达模型，请求里没有历史之外的位置
 
@@ -1003,7 +1049,7 @@
 - **形态**：过程
 - **出处**：[PF-010 §5.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-010-context-management-and-assembly/design.md#56-压缩是一个闭包它的调子是三个联合目标)（rev 8） ·
   [运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作) ·
-  [RC-J07](../../product/runtime-context/design.md#rc-j07-长期工作接近窗口限制保留未完事项再继续)（rev 14）
+  [RC-J07](../../product/runtime-context/design.md#rc-j07-长期工作接近窗口限制保留未完事项再继续)（rev 15）
 - **⚠️ 注意 ①**：**它不回头去翻[块上那一位](#ul-block-annotation--块标注--block-annotation)。**
   那一位由产生这个块的人在落盘那一刻写下，**之后不再变**。
   压缩之后模型看到什么，由块标注和最近一条压缩记录共同算出，见[压缩记录](#ul-compaction-record--压缩记录--compaction-record)
@@ -1016,6 +1062,7 @@
 - **注意 ④**：**悬着的东西的占位不许被摘要**。没答完的卡片、转后台还没回来的执行，
   它们的占位要么进保留名单，要么留在覆盖范围之后。**占位一旦对模型不可见，agent 就不知道自己还有东西在外面跑**
 - **注意 ⑤**：**取哪个平衡是策略，不是产品设计的事**
+- **注意 ⑥**：可交接的主会话多次压缩后逼近单会话保真上限且无未结屏障时，压缩服务不再追加新的压缩记录，而是建议[接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)并交出[接续交接棒](#ul-handoff-baton--接续交接棒--handoff-baton)
 
 ### UL-compaction-record · 压缩记录 · Compaction Record
 
@@ -1034,10 +1081,26 @@
 
 - **形态**：变体（父：[消息](#ul-message--消息--message)）
 - **出处**：[PF-009 §4 CompactionMessage](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-009-context-message-types/design.md#compactionmessage)（rev 9） ·
-  [运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 14）
+  [运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 15）
 - **⚠️ 注意**：**边界不是一条截断线。**覆盖范围之前仍要原样给模型看的消息，靠保留名单留下，
   所以模型看到的旧消息可能落在压缩记录之前。保留名单以**消息**为单位，在压缩时固定，之后不变
 - **弃用**：~~「排除名单」~~（现在用[保留名单](#ul-retained-set--保留名单--retained-set)表达同一次压缩的结果）
+
+### UL-handoff-baton · 接续交接棒 · Handoff Baton
+
+> **中**：压缩服务在建议[接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)时交出的那份交接材料：在目标模型预算内汇集有效用户目标与约束账本、阶段状态脉络、未完工作前沿，以及指向整条前序会话链的检索坐标。它不进入原会话的模型视图，而是作为后继独立主会话的起始输入；缺省全文搜索不索引它，以免跨代搜索命中交接目录自身。
+>
+> **EN**: The handoff material returned by the compaction service when it advises a continuity
+> handoff. Measured within the target model budget, it consolidates the active user goals and
+> constraints, the staged progress spine, the unfinished frontier, and retrieval coordinates into
+> the ancestor session chain. It does not enter the origin session's model view; instead, it
+> becomes the initial input of the successor primary session, and default full-text search skips
+> it so multi-generation searches hit original records rather than the baton index.
+
+- **形态**：属性
+- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-可替换的上下文压缩服务)（rev 15） ·
+  [会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 19）
+- **别混**：**不是[压缩记录](#ul-compaction-record--压缩记录--compaction-record)**——压缩记录追加在原会话日志里，使原会话同一轮继续；接续交接棒交给后继主会话开篇，使后继会话从干净窗口起步
 
 ### UL-compacted-range · 压缩覆盖范围 · Compacted Range
 
@@ -1054,7 +1117,7 @@
 > retained messages fall inside the new range.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 14）
+- **出处**：[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 15）
 - **别混**：与 Request Context 覆盖证据里的 `coverage` 不是一回事。`coverage` 记一次组装读了哪些输入，覆盖范围记一次压缩摘要了哪段历史
 
 ### UL-retained-set · 保留名单 · Retained Set
@@ -1071,7 +1134,7 @@
 
 - **形态**：属性
 - **出处**：[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作) ·
-  [RC-J07](../../product/runtime-context/design.md#rc-j07-长期工作接近窗口限制保留未完事项再继续)（rev 14）
+  [RC-J07](../../product/runtime-context/design.md#rc-j07-长期工作接近窗口限制保留未完事项再继续)（rev 15）
 - **别混**：与[块标注](#ul-block-annotation--块标注--block-annotation)的「给模型看吗」不是一回事。块标注在块落盘时写下，之后不变；保留名单是压缩记录的属性，不改任何块的标注
 - **注意**：未结工作的消息（上一次模型请求之后新来的输入、悬着的东西的占位）是名单的下界：它们在覆盖范围内时必须进名单
 - **弃用**：~~「排除名单」~~
@@ -1083,7 +1146,7 @@
 > **EN**: A provider-owned plan for one compaction, identified by that provider and defining its internal steps and bounds. It is not the service contract consumed by Agent. A provider need not use a plan.
 
 - **形态**：对象
-- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-压缩计划与步骤)（rev 14）
+- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-压缩计划与步骤)（rev 15）
 
 ### UL-compaction-plan-progress · 压缩计划进度 · Compaction Plan Progress
 
@@ -1092,7 +1155,7 @@
 > **EN**: The execution position of a provider-owned compaction plan. The provider retains and recovers it. Agent does not have to store the service’s internal steps.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-压缩计划与步骤)（rev 14）
+- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-压缩计划与步骤)（rev 15）
 
 ### UL-compaction-step-request · 压缩步请求 · Compaction Step Request
 
@@ -1101,7 +1164,7 @@
 > **EN**: A request for an internal step of a provider-owned compaction plan, identified by the plan and step number. It is not a request for Agent to execute on behalf of the service.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-压缩计划与步骤)（rev 14）
+- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-压缩计划与步骤)（rev 15）
 
 ### UL-pruning-step · 修剪步 · Pruning Step
 
@@ -1110,7 +1173,7 @@
 > **EN**: An internal compaction step that shortens material for summarization without calling a model or changing the original history or model view. Only algorithms that use pruning have this step.
 
 - **形态**：状态
-- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-压缩计划与步骤)（rev 14）
+- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-压缩计划与步骤)（rev 15）
 
 ### UL-summary-step · 摘要步 · Summary Step
 
@@ -1119,7 +1182,7 @@
 > **EN**: An internal compaction step that calls a model to produce a summary. The provider owns the call, result, cost, and recovery. Its result is not a main-loop reply.
 
 - **形态**：状态
-- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-压缩计划与步骤)（rev 14）
+- **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-压缩计划与步骤)（rev 15）
 
 ### UL-business-calendar · 业务日历 · Business Calendar
 
@@ -1282,7 +1345,7 @@
 > call, and does not change afterwards. Computing it does not change the session history.
 
 - **形态**：视图
-- **出处**：[运行感知与一次模型请求：6.2 通话的开场视图与通话留下的历史](../../product/runtime-context/design.md#62-通话的开场视图与通话留下的历史)（rev 14）
+- **出处**：[运行感知与一次模型请求：6.2 通话的开场视图与通话留下的历史](../../product/runtime-context/design.md#62-通话的开场视图与通话留下的历史)（rev 15）
 - **别混**：**不是 `live` 类型的模型自己的上下文**。那是它在通话里的工作副本，会自己丢掉旧的，系统不回读它；会话里的事实只在会话日志里。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

@@ -1,7 +1,15 @@
 import type { Context, Fiber, Plugin } from '@deepseek-ai/cordis'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
-import { principalVerifierKey, tenantStandingKey } from '@omne-harness/identity/cordis'
-import type { CredentialPort, ModelClock } from '@omne-harness/model-contract/provider'
+import {
+  principalIssuerKey,
+  principalVerifierKey,
+  tenantStandingKey,
+} from '@omne-harness/identity/cordis'
+import type {
+  CredentialPort,
+  ModelClock,
+  ModelCommands,
+} from '@omne-harness/model-contract/provider'
 import {
   modelClockKey,
   modelCommandsKey,
@@ -25,6 +33,11 @@ import {
   type ModelCommandsEvidence,
   type ModelInitialExecution,
 } from '@omne-harness/model/commands'
+import {
+  resolveModelInvocationRef,
+  type ModelFailure,
+  type ModelReferenceFailure,
+} from '@omne-harness/model-contract'
 import type { TiktokenExecutor } from '@omne-harness/tokenizer-tiktoken'
 import { modelTokenizersKey, type ModelTokenizers } from '@omne-harness/tokenizer-tiktoken/cordis'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
@@ -36,11 +49,19 @@ import {
 } from '@omne-harness/sql-contract/cordis'
 import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
 import { currentForReader } from '../../entry/runtime-context-trust.ts'
+import {
+  createSlotReads,
+  localityKey,
+  type Locality,
+  type SlotReads,
+} from '../../locality/index.ts'
+import { qualifyingReads } from '../../model/commands-qualifying.ts'
+import { MODEL_SLOT_READS_TOPIC, modelSlotOps } from '../../model/slot-reads.ts'
 import { mountReads } from './diagnostics.ts'
 import { toolResultDisclosureOf } from '../../model/tool-result-disclosure.ts'
 import { agentCustodyOf, createModelEvidence } from '../../model/evidence.ts'
 import { compactionEvidenceOf } from '../../model/compaction-evidence.ts'
-import { layModelCrossingGround, modelRecordsPortOf } from '../../model/ports.ts'
+import { layModelCrossingGround, layModelSlotReads, modelRecordsPortOf } from '../../model/ports.ts'
 import { observationTiming } from '../../model/observation.ts'
 import { createModelQualification } from '../../model/qualification.ts'
 import { officialSendSources } from '../../model/sources.ts'
@@ -281,14 +302,70 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
   })
   new Records(ctx, config.member)
   const current = currentForReader(new WeakMap(), ctx)
-  mountReads(ctx, {
+  const qualifyRead = (access: Parameters<typeof qualification.qualifyRead>[0]) =>
+    qualification.qualifyRead(access, current)
+  mountSlotReads(ctx, {
     storage: given.storage,
     domains: given.slotDomainLookup,
     authority: qualification.authority,
-    qualify: access => qualification.qualifyRead(access, current),
+    qualify: qualifyRead,
     diagnostics: config.diagnostics,
+    verifier: given.principalVerifier,
   })
 }
+
+type SlotMount = Omit<Parameters<typeof mountReads>[1], 'slotReads' | 'dispatches' | 'inspect'> &
+  Readonly<{ verifier: PrincipalVerifier }>
+
+/** The records of this slot answer the other workers; theirs answer here. */
+function mountSlotReads(ctx: Context, given: SlotMount): void {
+  const held: { reads: SlotReads<string> | undefined } = { reads: undefined }
+  const reads = () => {
+    const commands = ctx.get(modelCommandsKey, false) as ModelCommands<unknown> | undefined
+    return commands === undefined ? undefined : qualifyingReads(commands, given.qualify)
+  }
+  const local = mountReads(ctx, {
+    ...given,
+    slotReads: () => held.reads,
+    dispatches: async input => reads()?.dispatches(input) ?? { failure: COMMANDS_AWAY },
+    inspect: async ({ principal, tenant, reference }) => {
+      const resolved = resolveModelInvocationRef(reference, tenant)
+      if ('failure' in resolved) return { failure: unreadable(resolved.failure) }
+      return (await reads()?.recall({ principal, ...resolved.ok })) ?? { failure: COMMANDS_AWAY }
+    },
+  })
+  ctx.effect(() => layModelSlotReads(ctx, () => held.reads), 'model-records.slot-reads-port')
+  ctx.inject([localityKey], function modelRecordsSlotReads(child) {
+    const locality = child.get(localityKey) as Locality
+    child.effect(() => {
+      const reads = createSlotReads({
+        locality,
+        topic: MODEL_SLOT_READS_TOPIC,
+        verifier: () => given.verifier,
+        issuer: () => child.get(principalIssuerKey, false) ?? undefined,
+        ops: modelSlotOps(local, () => locality.selfSlot()),
+      })
+      held.reads = reads
+      return () => {
+        if (held.reads === reads) held.reads = undefined
+        reads.withdraw()
+      }
+    }, 'model-records.slot-reads')
+  })
+}
+
+// The same answer the Model runtime gives a reference it cannot read.
+function unreadable(failure: ModelReferenceFailure): ModelFailure {
+  return failure.kind === 'malformed'
+    ? { kind: 'invalid', field: 'reference', reason: 'reference-' + failure.rejection.reason }
+    : { kind: 'denied', action: 'tenant' }
+}
+
+const COMMANDS_AWAY = Object.freeze({
+  kind: 'unavailable',
+  dependency: 'modelCommands',
+  diagnostic: 'not-provided',
+} as const)
 
 const recordsPlugin = (input: ModelRecordsRowInput): Plugin.Object => ({
   name: 'model-records',

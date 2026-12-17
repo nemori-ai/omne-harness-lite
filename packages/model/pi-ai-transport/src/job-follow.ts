@@ -28,14 +28,15 @@ export type JobRoute = Readonly<{
 }>
 
 type Answer = JobAnswer<SentFact>
-type Ask = Readonly<{
-  method: 'GET' | 'PUT'
+export type Ask = Readonly<{
+  method: 'GET' | 'PUT' | 'POST'
   url: URL
   headers: Readonly<Record<string, string>>
   timeoutMs: number
   maxBytes: number
+  body?: Uint8Array
 }>
-type Fetched =
+export type Fetched =
   | Readonly<{ kind: 'done'; status: number; headers: IncomingHttpHeaders; bytes: Buffer }>
   | Readonly<{ kind: 'failed'; diagnostic: string }>
 type Listed = Readonly<{ url: string; mediaType: string | null }>
@@ -68,7 +69,7 @@ function failed(cause: ModelFault['cause'], diagnostic: string, status: number |
   return finished([{ kind: 'ended', termination: { kind: 'failed', fault } }])
 }
 
-function fetchBytes(
+export function fetchBytes(
   resources: ExchangeResources,
   ask: Ask,
   signal: AbortSignal,
@@ -130,7 +131,7 @@ function fetchBytes(
     signal.addEventListener('abort', abort, { once: true })
     req.on('timeout', () => fail('timeout'))
     req.on('error', () => finish({ kind: 'failed', diagnostic: 'network' }))
-    req.end()
+    req.end(ask.body)
   })
 }
 
@@ -166,27 +167,44 @@ function recordOf(bytes: Buffer): Record<string, unknown> | null {
   }
 }
 
-function listProducts(body: Record<string, unknown>): readonly Listed[] {
+const NAMED: Readonly<Record<GenerationOutput, readonly string[]>> = {
+  image: ['images', 'image'],
+  video: ['video'],
+  voice: ['audio'],
+}
+const FAMILY: Readonly<Record<GenerationOutput, string>> = {
+  image: 'image/',
+  video: 'video/',
+  voice: 'audio/',
+}
+const ADDRESS_LISTS = ['unsigned_urls', 'urls']
+const RESULT_DEPTH = 4
+
+function listProducts(body: Record<string, unknown>, output: GenerationOutput): readonly Listed[] {
   const found: Listed[] = []
-  for (const key of ['images', 'image', 'video', 'audio']) {
-    const value = body[key]
-    for (const item of Array.isArray(value) ? value : [value]) {
-      if (typeof item !== 'object' || item === null) continue
-      const { url, content_type: type } = item as Record<string, unknown>
-      if (typeof url === 'string')
-        found.push({ url, mediaType: typeof type === 'string' ? type : null })
+  const of = (mediaType: string | null, named: boolean) =>
+    mediaType === null ? named : named || mediaType.startsWith(FAMILY[output])
+  const visit = (value: unknown, named: boolean, depth: number): void => {
+    if (depth > RESULT_DEPTH || typeof value !== 'object' || value === null) return
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, named, depth + 1)
+      return
     }
+    const { url, content_type: type } = value as Record<string, unknown>
+    const mediaType = typeof type === 'string' ? type : null
+    if (typeof url === 'string') {
+      if (of(mediaType, named)) found.push({ url, mediaType })
+      return
+    }
+    for (const [key, inner] of Object.entries(value))
+      if (!ADDRESS_LISTS.includes(key)) visit(inner, NAMED[output].includes(key), depth + 1)
   }
+  visit(body, false, 0)
   // One product may be named twice, plain and signed; the plain name is the one taken.
   const addresses = body['unsigned_urls'] ?? body['urls']
-  for (const item of Array.isArray(addresses) ? addresses : [addresses]) {
+  for (const item of Array.isArray(addresses) ? addresses : [addresses])
     if (typeof item === 'string') found.push({ url: item, mediaType: null })
-    else if (typeof item === 'object' && item !== null) {
-      const { url, content_type: type } = item as Record<string, unknown>
-      if (typeof url === 'string')
-        found.push({ url, mediaType: typeof type === 'string' ? type : null })
-    }
-  }
+    else visit(item, true, RESULT_DEPTH)
   return found
 }
 
@@ -197,7 +215,7 @@ function reportedCostOf(body: Record<string, unknown>): number | null {
   return typeof cost === 'number' && Number.isFinite(cost) ? cost : null
 }
 
-function hostAllowed(url: URL, hosts: readonly string[], submissionHost: string): boolean {
+export function hostAllowed(url: URL, hosts: readonly string[], submissionHost: string): boolean {
   if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return false
   if (url.host === submissionHost) return true
   return hosts.some(host => url.hostname === host || url.hostname.endsWith(`.${host}`))
@@ -311,7 +329,7 @@ async function takeResult(
   if (refused !== null) return refused
   const body = recordOf(got.bytes)
   if (body === null) return failed('upstream-protocol', 'job-result-not-an-object', null)
-  const listed = listProducts(body)
+  const listed = listProducts(body, route.output)
   if (listed.length === 0) return failed('upstream-protocol', 'job-no-product', null)
   return takeListed(
     resources,
@@ -360,7 +378,7 @@ export async function followJob(
     )
   if (!COMPLETED.has(state)) return failed('upstream-protocol', 'job-status-unknown', null)
   if (job.result === null) {
-    const listed = listProducts(body ?? {})
+    const listed = listProducts(body ?? {}, route.output)
     if (listed.length === 0) return failed('upstream-protocol', 'job-without-result-address', null)
     return takeListed(
       resources,

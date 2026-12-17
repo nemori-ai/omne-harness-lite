@@ -51,6 +51,7 @@ import {
   type SessionDiagnostic,
   type SessionMeasure,
   type SessionInstance,
+  type CascadeRelay,
 } from '../../src/index.ts'
 import type { Backend, BackendFactory, InitializationCommand } from './backends.ts'
 
@@ -104,6 +105,7 @@ export type HarnessOptions = Readonly<{
   resolver?: UtteranceResolver<string> | 'none' | null
   drive?: boolean
   measure?: SessionMeasure
+  relay?: CascadeRelay<unknown>
 }>
 
 export async function harness(options: HarnessOptions) {
@@ -273,6 +275,7 @@ export async function harness(options: HarnessOptions) {
     { policy: { ...defaultSchedulingPolicy, ...options.policy } },
     {
       ...(options.measure === undefined ? {} : { measure: options.measure }),
+      ...(options.relay === undefined ? {} : { relay: options.relay }),
       diagnose: diagnostic => {
         diagnostics.push(diagnostic)
       },

@@ -116,12 +116,14 @@ export type ProtocolShown = Readonly<{
   rules: ProtocolRules
 }>
 
+export type ClientsNow = readonly ClientTree[] | 'unavailable'
+
 export type ExtensionSight = Readonly<{
   scope: Scope
   /** The registry of the server tree now, or unavailable when it cannot be read. */
   server(): Registry | 'unavailable'
-  /** The clients of this tenant connected now: empty when none is; unavailable when they cannot be read. */
-  clients(): readonly ClientTree[] | 'unavailable'
+  /** The clients of this tenant connected now: empty when none is; unavailable when they cannot be read. A call reads them once. */
+  clients(): ClientsNow | Promise<ClientsNow>
   revisions: Revisions
   admission?(side: 'server' | 'client', name: string, rules: PointRules, form: boolean): Admission
   protocol?(name: string, major: number): ProtocolShown | 'not-found' | 'unavailable'

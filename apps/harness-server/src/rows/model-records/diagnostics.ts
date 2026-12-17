@@ -14,7 +14,9 @@ import {
   createSqlModelDispatchFacts,
   type SqlModelDiagnosticsOptions,
 } from '@omne-harness/model-storage-sql'
+import type { SlotReads } from '../../locality/index.ts'
 import type { ModelReadLease } from '../../model/qualification.ts'
+import { modelSlotReads, type ModelLocalReads } from '../../model/slot-reads.ts'
 
 type Qualify = (access: Access<unknown>) => Promise<ModelReadLease>
 
@@ -64,25 +66,36 @@ type Reads = Pick<SqlModelDiagnosticsOptions<unknown>, 'storage' | 'domains' | '
   Readonly<{
     qualify: Qualify
     diagnostics: Pick<SqlModelDiagnosticsOptions<unknown>, 'diagnosticsRead' | 'retention'>
+    dispatches: ModelLocalReads['dispatches']
+    inspect: ModelLocalReads['inspect']
+    slotReads: () => SlotReads<string> | undefined
   }>
 
-/** Provides the two tenant reads of the Model records: the diagnostics and the dispatch facts. */
-export function mountReads(ctx: Context, reads: Reads): void {
+/** Provides the two tenant reads of the Model records, each answered from every slot that keeps some;
+ *  returns what this slot answers by itself. */
+export function mountReads(ctx: Context, reads: Reads): ModelLocalReads {
   const { storage, domains, authority, qualify } = reads
-  class Diagnostics extends ModelDiagnosticsService<unknown> {
-    readonly list = qualifyingDiagnostics(
+  const local: ModelLocalReads = {
+    inspect: reads.inspect,
+    dispatches: reads.dispatches,
+    facts: qualifyingDispatchFacts(
+      createSqlModelDispatchFacts({ storage, domains, authority }),
+      qualify,
+    ),
+    diagnostics: qualifyingDiagnostics(
       createSqlModelDiagnostics({ storage, domains, authority, ...reads.diagnostics }),
       qualify,
-    ).list
+    ),
   }
-  const facts = qualifyingDispatchFacts(
-    createSqlModelDispatchFacts({ storage, domains, authority }),
-    qualify,
-  )
+  const across = modelSlotReads(reads.slotReads, local)
+  class Diagnostics extends ModelDiagnosticsService<unknown> {
+    readonly list = across.diagnostics.list
+  }
   class DispatchFacts extends ModelDispatchFactsService<unknown> {
-    readonly list = facts.list
-    readonly ofCall = facts.ofCall
+    readonly list = across.facts.list
+    readonly ofCall = across.facts.ofCall
   }
   new Diagnostics(ctx)
   new DispatchFacts(ctx)
+  return local
 }

@@ -1,6 +1,9 @@
 import {
+  defineKeyedPoint,
   definePoint,
   defineRenderPoint,
+  type ClientGuestForm,
+  type KeyedPoint,
   type Point,
   type PointCodec,
   type RenderPoint,
@@ -15,6 +18,7 @@ const sessionSubject: PointCodec<SessionSubject> = {
 }
 
 export const SESSION_DOCK = 'session.dock'
+export const SESSION_AGENT_SIDE = 'session.agent-side'
 export const SESSION_SIDE = 'session.side'
 export const SESSION_STATUS = 'session.status'
 
@@ -31,6 +35,80 @@ export const sessionSide: Point<SessionSubject> = definePoint({
   summary: 'The tabs of the side area of the open session.',
   subject: sessionSubject,
 })
+
+export const sessionAgentSide: KeyedPoint<SessionSubject> = defineKeyedPoint({
+  name: SESSION_AGENT_SIDE,
+  title: '会话的专属侧边页签',
+  key: 'the exact name of the agent definition adopted by the open session',
+  summary:
+    'Tabs for sessions of this agent definition. Where the side area docks, it opens on the first matching tab until the person chooses.',
+  subject: sessionSubject,
+})
+
+export const sessionAgentSideForm: ClientGuestForm = {
+  takes: {
+    kind: 'object',
+    says: 'an attached tab for sessions of the agent definition named by key',
+    fields: {
+      id: { shape: { kind: 'text' }, says: 'this tab among the others here' },
+      order: { shape: { kind: 'number' }, says: 'where it sits among them, smaller first' },
+      label: {
+        shape: { kind: 'text' },
+        optional: true,
+        says: 'what a person sees the tab called',
+      },
+      anchor: {
+        shape: { kind: 'text' },
+        optional: true,
+        says: 'session.agent-side:<key> when written out',
+      },
+      render: {
+        shape: {
+          kind: 'function',
+          takes: [
+            {
+              name: 'given',
+              shape: {
+                kind: 'object',
+                fields: {
+                  scope: { shape: { kind: 'text' }, says: 'the tenant now shown' },
+                  subject: { shape: { kind: 'text' }, says: 'the open session id' },
+                },
+              },
+            },
+          ],
+          gives: { kind: 'opaque', name: 'an element', says: 'what React draws' },
+        },
+        says: 'draws the tab body',
+      },
+    },
+  },
+  trial:
+    'Publish it, then open a session using that agent definition: the tab appears in the session side area.',
+  example: [
+    '{"point":"session.agent-side","key":"coding","id":"notes","rank":20,"module":"notes.js","export":"notes"}',
+    'notes.js:',
+    "export const notes = ({ React }) => ({ id: 'notes', order: 20, label: '笔记',",
+    "  render: ({ subject }) => React.createElement('div', null, subject) })",
+  ].join('\n'),
+  form(given, { key }) {
+    if (!key || typeof given !== 'object' || given === null)
+      throw new Error('An agent tab needs a definition key and a contribution.')
+    const { id, order, label, render, anchor: declared } = given as Record<string, unknown>
+    if (
+      typeof id !== 'string' ||
+      !id ||
+      !Number.isFinite(order) ||
+      typeof render !== 'function' ||
+      (label !== undefined && typeof label !== 'string')
+    )
+      throw new Error('An agent tab needs an id, order and renderer.')
+    const anchor = SESSION_AGENT_SIDE + ':' + key
+    if (declared !== undefined && declared !== anchor)
+      throw new Error('The agent tab does not match the declared definition.')
+    return { id, order, label, render, anchor }
+  },
+}
 
 export const sessionStatus: Point<SessionSubject> = definePoint({
   name: SESSION_STATUS,

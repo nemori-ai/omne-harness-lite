@@ -45,7 +45,7 @@ RecallExternal == /\ s.phase = "pending" /\ s.uncertain
              !.started = IF Bug = "retry-unknown" THEN @ + 1 ELSE @]
 
 Produce == /\ s.phase = "pending" /\ s.started > 0 /\ ~s.uncertain
-  /\ \E result \in {"completed", "cannot-fit", "failed"} :
+  /\ \E result \in {"completed", "handoff-advised", "cannot-fit", "failed"} :
       s' = [s EXCEPT !.phase = "terminal", !.outcome = result,
                     !.body = TRUE, !.physical = "settled"]
 
@@ -67,7 +67,7 @@ SaveReceived == /\ s.live /\ s.seen /\ ~s.saved
   /\ s' = [s EXCEPT !.saved = TRUE]
 
 Dispose == /\ s.live /\ (s.seen \/ s.saved) /\ s.disposition = "none"
-  /\ (~s.active \/ s.outcome # "completed")
+  /\ (~s.active \/ ~(s.outcome \in {"completed", "handoff-advised"}))
   /\ s' = [s EXCEPT !.disposition = IF ~s.active THEN "excluded" ELSE "failed"]
 
 CommitDerived == /\ s.live /\ s.saved /\ s.outcome = "completed"
@@ -79,10 +79,19 @@ CommitDerived == /\ s.live /\ s.saved /\ s.outcome = "completed"
          !.badAdoption = @ \/ ~s.active,
          !.disposition = IF Bug = "split-commit" THEN @ ELSE "adopted"]
 
+CommitHandoff == /\ s.live /\ s.saved /\ s.outcome = "handoff-advised"
+  /\ s.disposition = "none" /\ s.commits < 2
+  /\ (s.active \/ Bug = "ignore-revocation")
+  /\ \E response \in {"known", "unknown"} :
+      s' = [s EXCEPT !.commits = @ + 1,
+         !.log = Append(@, "handoff"), !.reply = response,
+         !.badAdoption = @ \/ ~s.active,
+         !.disposition = IF Bug = "split-commit" THEN @ ELSE "handed-off"]
+
 RecallCommit == /\ s.live /\ s.reply = "unknown"
   /\ s' = [s EXCEPT !.reply = "known"]
 
-Processed == s.disposition \in {"adopted", "excluded", "failed"}
+Processed == s.disposition \in {"adopted", "handed-off", "excluded", "failed"}
 Ack == /\ s.live /\ s.phase = "terminal" /\ ~s.ack
   /\ (s.saved \/ Processed \/ (Bug = "early-ack" /\ s.seen))
   /\ s' = [s EXCEPT !.ack = TRUE]
@@ -101,18 +110,19 @@ Recover == /\ ~s.live
 Next == SaveIntent \/ Send \/ DeliverAdmit \/ StartExecution \/
   LoseExternalAnswer \/ RecallExternal \/ Produce \/ Revoke \/ CancelProvider \/
   SettlePhysical \/ Observe \/ SaveReceived \/ Dispose \/ CommitDerived \/
-  RecallCommit \/ Ack \/ Release \/ Crash \/ Recover
+  CommitHandoff \/ RecallCommit \/ Ack \/ Release \/ Crash \/ Recover
 
 Spec == Init /\ [][Next]_vars
 FairSpec == Spec /\ WF_vars(SaveIntent) /\ WF_vars(Send) /\
   WF_vars(DeliverAdmit) /\ WF_vars(StartExecution) /\ WF_vars(RecallExternal) /\
   WF_vars(Produce) /\ WF_vars(CancelProvider) /\ WF_vars(Observe) /\
   WF_vars(SaveReceived) /\ WF_vars(Dispose) /\ WF_vars(CommitDerived) /\
-  WF_vars(RecallCommit) /\ WF_vars(Ack) /\ WF_vars(Release) /\ WF_vars(Recover)
+  WF_vars(CommitHandoff) /\ WF_vars(RecallCommit) /\ WF_vars(Ack) /\
+  WF_vars(Release) /\ WF_vars(Recover)
 
 TypeOK == /\ s.phase \in {"absent", "pending", "terminal"}
-  /\ s.outcome \in {"none", "completed", "cannot-fit", "failed", "cancelled"}
-  /\ s.disposition \in {"none", "adopted", "excluded", "failed"}
+  /\ s.outcome \in {"none", "completed", "handoff-advised", "cannot-fit", "failed", "cancelled"}
+  /\ s.disposition \in {"none", "adopted", "handed-off", "excluded", "failed"}
   /\ s.physical \in {"pending", "settled", "unknown"}
   /\ s.tasks \in 0..MaxSends /\ s.started \in 0..2
   /\ s.sends \in 0..MaxSends /\ s.deliveries \in 0..s.sends
@@ -125,7 +135,7 @@ CustodyBeforeRelease == (s.ack \/ (s.phase = "terminal" /\ ~s.body)) =>
   (s.saved \/ Processed)
 NoAdoptionAfterRevocation == ~s.badAdoption
 OneCompaction == s.commits <= 1
-AtomicAdoption == (s.commits = 1) <=> (s.disposition = "adopted")
+AtomicAdoption == (s.commits = 1) <=> (s.disposition \in {"adopted", "handed-off"})
 AppendOnly == /\ Head(s.log) = "original" /\ Len(s.log) = 1 + s.commits
 AllowanceSurvives == s.intent => s.allowance
 EventuallyAccounted == s.intent ~> (Processed /\ s.ack)

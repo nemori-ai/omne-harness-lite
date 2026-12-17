@@ -124,7 +124,7 @@ export function credentialProviders(): ReadonlyMap<ProviderName, CredentialProvi
 }
 
 // An operator address replaces the address of every endpoint of the provider; an interface over a
-// socket takes the same address as wss.
+// socket takes the same address as wss, and the upload store keeps its path on the operator's origin.
 function routeOf(provider: ReleaseProvider, url: string | undefined): PiRoute {
   const { body } = provider
   const endpoints: Partial<Record<ProviderEndpoint, PiRouteEndpoint>> = {}
@@ -147,7 +147,20 @@ function routeOf(provider: ReleaseProvider, url: string | undefined): PiRoute {
     accounting: body.accounting,
     auth: credential === undefined ? null : { kind: body.auth ?? 'bearer', item: credential.item },
     ...(body.productHosts === undefined ? {} : { productHosts: body.productHosts }),
+    ...(body.uploads === undefined
+      ? {}
+      : {
+          uploads: {
+            ...body.uploads,
+            url: url === undefined ? body.uploads.url : storeOn(body.uploads.url, url),
+          },
+        }),
   }
+}
+
+function storeOn(store: string, operator: string): string {
+  const { pathname, search } = new URL(store)
+  return new URL(`${pathname}${search}`, new URL(operator).origin).href
 }
 
 export function providerRoutes(

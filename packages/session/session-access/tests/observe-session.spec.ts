@@ -17,7 +17,12 @@ const FRAMES: readonly SessionObservationFrame[] = [
     attempts: null,
     target: { projection: 'model-output-v1' },
   },
-  { kind: 'snapshot', projection: 'model-output-v1', value: { kind: 'string', value: 'he' } },
+  {
+    kind: 'snapshot',
+    projection: 'model-output-v1',
+    value: { kind: 'string', value: 'he' },
+    anchor: '5' as SessionRevision,
+  },
   { kind: 'delta', projection: 'model-output-v1', value: { kind: 'string', value: 'llo' } },
   { kind: 'gap', reason: 'buffer' },
   { kind: 'refreshing' },

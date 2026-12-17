@@ -133,6 +133,7 @@ export type {
   ToolEmitReceipt,
   ToolExecutionContext,
   ToolExecutionScope,
+  ToolMediaBytes,
   ToolMediaFragment,
   ToolMediaOriginal,
   ToolMediaProduct,

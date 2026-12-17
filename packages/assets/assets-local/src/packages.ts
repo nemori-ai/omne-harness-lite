@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, type Dirent } from 'node:fs'
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
+  PackageReadFailure,
   capabilityId,
+  createDigester,
   digestBytes,
   judgePackageContent,
   packageDigest,
   pinBody,
   referencesOf,
+  streamOf,
   type CapabilityId,
   type CategoryContracts,
   type JsonValue,
@@ -24,6 +27,7 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { DurableFiles } from '@omne-harness/sql-contract'
 import { digest } from './encoding.ts'
+import { fileParts } from './file-parts.ts'
 import type { AssetsMutationResult, AssetsPublishAndHold } from './types.ts'
 
 export type PackageStep = 'staged' | 'swapped' | 'placed' | 'set-aside' | 'pins-read'
@@ -244,6 +248,20 @@ async function discardStagings(area: string): Promise<number> {
 
 const isStagingArea = (name: string): boolean => name === STAGING || name.startsWith(`${STAGING}-`)
 
+/** Clears the named staging areas under one root whose name the caller calls retired: no process publishes into them any more. */
+export async function discardStagingAreas(
+  root: string,
+  retired: (name: string) => boolean,
+): Promise<number> {
+  let discarded = 0
+  for (const area of await namesIn(root)) {
+    if (!area.startsWith(`${STAGING}-`) || !retired(area.slice(STAGING.length + 1))) continue
+    discarded += await discardStagings(join(root, area))
+    await rmdir(join(root, area)).catch(() => undefined)
+  }
+  return discarded
+}
+
 async function pinnedPlaces(root: string): Promise<Set<string>> {
   const pinned = new Set<string>()
   for (const area of (await namesIn(root)).filter(isStagingArea))
@@ -294,6 +312,32 @@ async function putBack(root: string, entry: string, place: string): Promise<void
   }
 }
 
+/** Writes one listed file from the source part by part, checking its size and digest as it goes; the draft is never published when they differ. */
+async function copied(
+  durable: DurableFiles,
+  target: string,
+  entry: PackageManifestEntry,
+  from: PackageReader,
+): Promise<PackageSourceFailure | undefined> {
+  try {
+    await durable.write(target, async draft => {
+      const digester = createDigester()
+      let bytes = 0
+      for await (const part of streamOf(from, entry.path, entry.digest)) {
+        bytes += part.byteLength
+        if (bytes > entry.bytes) throw new PackageReadFailure('material-unavailable')
+        digester.update(part)
+        await draft.write(part)
+      }
+      if (digester.digest() !== entry.digest) throw new PackageReadFailure('material-unavailable')
+    })
+    return undefined
+  } catch (error) {
+    if (error instanceof PackageReadFailure) return error.failure
+    throw error
+  }
+}
+
 function packageDisk(durable: DurableFiles): PackageDisk {
   return {
     async pin(staging, place) {
@@ -305,14 +349,11 @@ function packageDisk(durable: DurableFiles): PackageDisk {
       await mkdir(files, { recursive: true })
       const directories = new Set([files, staging, dirname(staging)])
       for (const entry of manifest.entries) {
-        const opened = await from.open(entry.path, entry.digest)
-        if (!('ok' in opened)) return opened.failure
-        if (opened.ok.length !== entry.bytes || digestBytes(opened.ok) !== entry.digest)
-          return 'material-unavailable'
         const target = join(files, entry.path)
         await mkdir(dirname(target), { recursive: true })
         for (let dir = dirname(target); dir !== files; dir = dirname(dir)) directories.add(dir)
-        await durable.write(target, draft => draft.writeFile(opened.ok))
+        const failure = await copied(durable, target, entry, from)
+        if (failure !== undefined) return failure
       }
       for (const directory of [...directories].sort((a, b) => b.length - a.length))
         await durable.directory(directory)
@@ -367,7 +408,13 @@ function packagePublisher(
     await discard(staging)
     await disk.pin(staging, place)
     if (!(await isDirectory(final))) {
-      const failure = await disk.stage(staging, manifest, request.from)
+      let failure: PackageSourceFailure | undefined
+      try {
+        failure = await disk.stage(staging, manifest, request.from)
+      } catch (error) {
+        await discard(staging)
+        throw error
+      }
       if (failure !== undefined) {
         await discard(staging)
         return rejected({ kind: 'source-failed', failure })
@@ -483,6 +530,15 @@ function packageReader(
         return fail('material-unavailable')
       }
       return digestBytes(bytes) === expected ? succeed(bytes) : fail('material-unavailable')
+    },
+    async *stream(path, expected, range) {
+      const place = await located()
+      if (!('ok' in place)) throw new PackageReadFailure(place.failure)
+      const entry = place.ok.manifest.entries.find(
+        one => one.path === path && one.digest === expected,
+      )
+      if (entry === undefined) throw new PackageReadFailure('entry-not-found')
+      yield* fileParts(join(place.ok.final, entry.path), entry, range)
     },
   }
 }

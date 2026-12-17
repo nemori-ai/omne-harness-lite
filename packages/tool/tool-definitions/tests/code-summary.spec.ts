@@ -82,4 +82,32 @@ describe('TL-73 the summary of the calls of a program, made from the position ta
       ].join('\n'),
     )
   })
+
+  it('names completed sub-call ordinals when the program ends in failed or stopped, capping at 12 with count', () => {
+    const failure = { kind: 'failed', effect: 'none', message: 'rejected' } as const
+    const failedWrite = {
+      ...base(3, 'Files', 'write'),
+      state: 'retained',
+      result: 'v1',
+      terminal: { kind: 'failed' },
+      effect: { kind: 'none' },
+      late: false,
+    } as unknown as ProgramPosition
+    expect(
+      callsSummary(
+        table(done(1), done(2), failedWrite),
+        answered({ 3: { entry: 'Files.write', failure } }),
+        'failed',
+      ),
+    ).toBe(
+      [
+        'calls: 2 completed, 1 failed',
+        '- completed before failed: #1 Files.read, #2 Files.read',
+        '- #3 Files.write failed, effect none: rejected',
+      ].join('\n'),
+    )
+    const many = Array.from({ length: 14 }, (_, idx) => done(idx + 1))
+    expect(callsSummary(table(...many), none, 'stopped')).toContain(', ... (+2 more)')
+    expect(callsSummary(table(done(1), done(2)), none, 'returned')).toBe('calls: 2 completed')
+  })
 })

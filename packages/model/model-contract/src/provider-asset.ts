@@ -12,7 +12,6 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { decodeProviderName } from './provider-name.ts'
 import { MODALITIES, type Modality } from '@omne-harness/modality'
-import type { ModelModality } from './profile.ts'
 import { REASONING_EFFORTS, type ProviderName, type ReasoningEffort } from './root.ts'
 
 export const MODEL_PROVIDER_CATEGORY = 'model-provider'
@@ -41,7 +40,7 @@ export type ModelProviderEndpoint = Readonly<{ protocol: string; url: string; en
 type CatalogCommon = Readonly<{
   model: string
   title: string
-  input: readonly ModelModality[]
+  input: readonly Modality[]
   output: readonly Modality[]
   enabled: boolean
 }>
@@ -72,6 +71,12 @@ export type ProviderAccounting = Readonly<{
 
 export type ProviderAuth = 'bearer' | 'key'
 
+export type ProviderUploads = Readonly<{
+  url: string
+  hosts: readonly string[]
+  lifetime: Readonly<{ header: string; field: string }>
+}>
+
 export type ModelProviderBody = Readonly<{
   name: ProviderName
   endpoints: readonly ModelProviderEndpoint[]
@@ -80,6 +85,7 @@ export type ModelProviderBody = Readonly<{
   models: readonly CatalogModel[]
   auth?: ProviderAuth
   productHosts?: readonly string[]
+  uploads?: ProviderUploads
 }>
 
 /** What a tenant chose over a catalog: the models of each kind that are on, and the default effort of some chat models. */
@@ -106,6 +112,7 @@ export type ModelProviderBodyRejection =
   | 'invalid-models'
   | 'invalid-auth'
   | 'invalid-product-hosts'
+  | 'invalid-uploads'
 
 const CREDENTIAL_ITEM = /^[a-zA-Z][a-zA-Z0-9]{0,63}$/u
 const HEADER_NAME = /^[a-z][a-z0-9-]{0,63}$/u
@@ -114,7 +121,7 @@ const CREDENTIALS_GROUP = 'credentials'
 const SETTINGS_PROVIDER_ID = MODEL_PROVIDER_CATEGORY
 
 const schemaRead = readBodyText(
-  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
+  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"uploads":{"url":"string","hosts":["string"],"lifetime":{"header":"string","field":"string"}},"endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
   {
     maxBytes: 2000,
     maxDepth: 8,
@@ -150,6 +157,8 @@ export function parseModelProviderBody(
   if (auth === 'invalid') return fail('invalid-auth')
   const productHosts = productHostsOf(field(body, 'productHosts'))
   if (productHosts === 'invalid') return fail('invalid-product-hosts')
+  const uploads = uploadsOf(field(body, 'uploads'))
+  if (uploads === 'invalid') return fail('invalid-uploads')
   return succeed({
     name,
     endpoints,
@@ -158,6 +167,7 @@ export function parseModelProviderBody(
     models,
     ...(auth === undefined ? {} : { auth }),
     ...(productHosts === undefined ? {} : { productHosts }),
+    ...(uploads === undefined ? {} : { uploads }),
   })
 }
 
@@ -238,6 +248,31 @@ function productHostsOf(value: JsonValue | undefined): readonly string[] | undef
   if (value === undefined) return undefined
   const hosts = textsOf(value)
   return hosts !== undefined && hosts.every(host => PRODUCT_HOST.test(host)) ? hosts : 'invalid'
+}
+
+function uploadsOf(value: JsonValue | undefined): ProviderUploads | undefined | 'invalid' {
+  if (value === undefined) return undefined
+  if (!isObject(value)) return 'invalid'
+  const url = stringField(value, 'url')
+  const address = url !== undefined && URL.canParse(url) ? new URL(url) : null
+  const hosts = productHostsOf(field(value, 'hosts'))
+  const lifetime = field(value, 'lifetime')
+  const header = isObject(lifetime) ? stringField(lifetime, 'header') : undefined
+  const name = isObject(lifetime) ? stringField(lifetime, 'field') : undefined
+  if (
+    address?.protocol !== 'https:' ||
+    address.username !== '' ||
+    address.password !== '' ||
+    address.hash !== '' ||
+    hosts === undefined ||
+    hosts === 'invalid' ||
+    header === undefined ||
+    !HEADER_NAME.test(header) ||
+    name === undefined ||
+    name === ''
+  )
+    return 'invalid'
+  return { url: address.href, hosts, lifetime: { header, field: name } }
 }
 
 function accountingOf(value: JsonValue | undefined): ModelProviderBody['accounting'] | undefined {
@@ -402,7 +437,6 @@ function preferencesAndCredentials(provider: ModelProviderBody) {
 }
 
 const WINDOW = /^[1-9][0-9]{0,15}$/u
-const MODEL_MODALITIES: ReadonlySet<string> = new Set(['text', 'image', 'voice'])
 
 function textsOf(value: JsonValue | undefined): string[] | undefined {
   if (value?.kind !== 'array') return undefined
@@ -414,16 +448,9 @@ function textsOf(value: JsonValue | undefined): string[] | undefined {
   return out
 }
 
-const isModelModality = (text: string): text is ModelModality => MODEL_MODALITIES.has(text)
+const takesVideoIn = (kind: CatalogKind): boolean => kind === 'generation'
 
-function modalitiesOf(value: JsonValue | undefined): ModelModality[] | undefined {
-  const texts = textsOf(value)
-  if (texts === undefined || texts.length === 0) return undefined
-  const modalities = texts.filter(isModelModality)
-  return modalities.length === texts.length ? modalities : undefined
-}
-
-function outputsOf(value: JsonValue | undefined): Modality[] | undefined {
+function modalitiesOf(value: JsonValue | undefined): Modality[] | undefined {
   const texts = textsOf(value)
   if (texts === undefined || texts.length === 0) return undefined
   const modalities = texts.filter((text): text is Modality =>
@@ -497,10 +524,11 @@ function catalogModelOf(entry: JsonValue): CatalogModel | undefined {
   const title = stringField(entry, 'title')
   const enabled = field(entry, 'enabled')
   const input = modalitiesOf(field(entry, 'input'))
-  const output = outputsOf(field(entry, 'output'))
+  const output = modalitiesOf(field(entry, 'output'))
   const own = ownCatalogOf(entry)
   if (!model || !title || own === undefined) return undefined
   if (enabled?.kind !== 'boolean' || input === undefined || output === undefined) return undefined
+  if (!takesVideoIn(own.kind) && input.includes('video')) return undefined
   return { model, title, input, output, enabled: enabled.value, ...own }
 }
 

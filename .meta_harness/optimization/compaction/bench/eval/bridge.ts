@@ -341,6 +341,8 @@ function makeHistoryEntry(
 class SandboxInstance {
   readonly sandboxId: string
   readonly activeSessionId: SessionId
+  activeSessionIdCurrent: SessionId
+  visibleMaxEntryNum: number | null = null
   readonly sessionTitle: string | null
   readonly profile: ResolvedModelProfile
   readonly rows: StoredRow[] = []
@@ -350,7 +352,13 @@ class SandboxInstance {
   readonly sessionTitles = new Map<string, string | null>()
   readonly sessionFirstAt = new Map<string, string>()
   readonly sessionLastAt = new Map<string, string>()
+  readonly sessionRelations = new Map<
+    string,
+    { relation: 'main' | 'child' | 'handoff'; origin: SessionId | null }
+  >()
+  private currentSessionStartRow = 0
   private epochCounter = 1
+  private handoffCounter = 0
   private searchService: ReturnType<typeof createHistorySearch<string>>
 
   constructor(
@@ -361,6 +369,7 @@ class SandboxInstance {
   ) {
     this.sandboxId = sandboxId
     this.activeSessionId = activeSessionId as SessionId
+    this.activeSessionIdCurrent = activeSessionId as SessionId
     this.sessionTitle = sessionTitle
     this.profile = profile
     this.memoryIndex = createMemoryIndex()
@@ -431,6 +440,9 @@ class SandboxInstance {
           sess === this.activeSessionId ? this.sessionTitle : `Session ${sess}`,
         )
       }
+      if (!this.sessionRelations.has(sess)) {
+        this.sessionRelations.set(sess, { relation: 'main', origin: null })
+      }
       if (!this.sessionFirstAt.has(sess)) this.sessionFirstAt.set(sess, atIso)
       this.sessionLastAt.set(sess, atIso)
       if (raw.role === 'tool') {
@@ -455,9 +467,21 @@ class SandboxInstance {
     await this.rebuildSearchIndex()
   }
 
+  private isRowVisible(r: StoredRow): boolean {
+    if (this.visibleMaxEntryNum === null) return true
+    const p = r.position as string
+    if (p.startsWith('e')) {
+      const n = Number(p.slice(1))
+      if (!Number.isNaN(n) && n > this.visibleMaxEntryNum) return false
+    }
+    return true
+  }
+
   private async rebuildSearchIndex(): Promise<void> {
     const bySession = new Map<SessionId, StoredRow[]>()
     for (const r of this.rows) {
+      if (r.role === 'compaction' || (r.position as string).startsWith('b')) continue
+      if (!this.isRowVisible(r)) continue
       const list = bySession.get(r.session) ?? []
       list.push(r)
       bySession.set(r.session, list)
@@ -596,7 +620,7 @@ class SandboxInstance {
   }
 
   private historyRowsUpTo(upToIndex: number): HistoryRow[] {
-    return this.rows.slice(0, upToIndex + 1).map((r, idx) => ({
+    return this.rows.slice(this.currentSessionStartRow, upToIndex + 1).map((r, idx) => ({
       seq: String(idx + 1) as never,
       entry: r.position,
       prefixDigest: `d_${String(idx)}`,
@@ -678,7 +702,7 @@ class SandboxInstance {
   }
 
   private currentWindowRows(upToIndex: number): StoredRow[] {
-    const slice = this.rows.slice(0, upToIndex + 1)
+    const slice = this.rows.slice(this.currentSessionStartRow, upToIndex + 1)
     let previous: StoredRow | undefined
     for (let i = slice.length - 1; i >= 0; i--) {
       if (slice[i]!.role === 'compaction') {
@@ -713,7 +737,7 @@ class SandboxInstance {
     if (windowRows.length === 0) {
       return { kind: 'cannot-fit' as const, reason: 'empty-window', retained: [] as string[] }
     }
-    const origin = this.rows[0]!.position
+    const origin = this.rows[this.currentSessionStartRow]!.position
     const priorComp = this.latestPriorCompaction(windowRows)
     const windowPosSet = new Set(windowRows.map(r => r.position as string))
     const activePairings: PairingWitness[] = this.pairings.filter(p =>
@@ -856,7 +880,7 @@ class SandboxInstance {
   }) {
     const upToIndex = options.upToIndex ?? this.rows.length - 1
     const windowRows = this.currentWindowRows(upToIndex)
-    const origin = this.rows[0]!.position
+    const origin = this.rows[this.currentSessionStartRow]!.position
     const priorComp = this.latestPriorCompaction(windowRows)
     const windowPosSet = new Set(windowRows.map(r => r.position as string))
     const activePairings: PairingWitness[] = this.pairings.filter(p =>
@@ -904,7 +928,7 @@ class SandboxInstance {
     )
     const compRow: StoredRow = {
       position: compPos,
-      session: this.activeSessionId,
+      session: this.activeSessionIdCurrent,
       seq: this.rows.length + 1,
       atIso,
       role: 'compaction',
@@ -926,6 +950,75 @@ class SandboxInstance {
       ok: true as const,
       compactionPosition: compPos as string,
       epoch: this.epochCounter,
+      newUpToIndex: newUpTo,
+      activePositions: view.activePositions,
+      activeTokens: view.activeTokens,
+      underResearchGuard: view.activeTokens < this.profile.researchGuardTokens,
+    }
+  }
+
+  async commitSessionHandoff(options: {
+    upToIndex?: number
+    newSessionId?: string
+    batonText: string
+    batonTokens: number
+  }) {
+    const upToIndex = options.upToIndex ?? this.rows.length - 1
+    const prevSession = this.activeSessionIdCurrent
+    this.handoffCounter += 1
+    const nextSession = (options.newSessionId ??
+      `${String(this.activeSessionId)}_h${String(this.handoffCounter)}`) as SessionId
+    const batonPos = `b${String(this.handoffCounter)}` as RecordEntryRef
+    const atIso = this.rows[upToIndex]?.atIso ?? new Date().toISOString()
+    const msg = makeMessage(batonPos, 'user', options.batonText)
+    const hEntry = makeHistoryEntry(
+      batonPos,
+      String(this.rows.length + 1),
+      'user',
+      options.batonText,
+      [],
+      null,
+    )
+    const batonRow: StoredRow = {
+      position: batonPos,
+      session: nextSession,
+      seq: this.rows.length + 1,
+      atIso,
+      role: 'user',
+      text: options.batonText,
+      calls: [],
+      resultCallId: null,
+      tokens: options.batonTokens,
+      message: msg,
+      historyEntry: hEntry,
+    }
+    this.rows.splice(upToIndex + 1, 0, batonRow)
+    this.byPos.set(batonPos, batonRow)
+    this.currentSessionStartRow = upToIndex + 1
+    this.activeSessionIdCurrent = nextSession
+    this.sessionTitles.set(
+      nextSession,
+      `${this.sessionTitle ?? String(this.activeSessionId)} (handoff #${String(this.handoffCounter)})`,
+    )
+    this.sessionRelations.set(nextSession, { relation: 'handoff', origin: prevSession })
+    this.sessionFirstAt.set(nextSession, atIso)
+    this.sessionLastAt.set(nextSession, atIso)
+    for (let i = upToIndex + 2; i < this.rows.length; i++) {
+      const r = this.rows[i]!
+      if (r.session === prevSession) {
+        r.session = nextSession
+        if (r.atIso) this.sessionLastAt.set(nextSession, r.atIso)
+      }
+    }
+    this.indexDirty = true
+    const newUpTo = upToIndex + 1
+    const view = this.projectedActiveView(newUpTo)
+    return {
+      ok: true as const,
+      batonPosition: batonPos as string,
+      handoffGeneration: this.handoffCounter,
+      previousSessionId: prevSession as string,
+      activeSessionId: nextSession as string,
       newUpToIndex: newUpTo,
       activePositions: view.activePositions,
       activeTokens: view.activeTokens,
@@ -1045,6 +1138,7 @@ class SandboxInstance {
     const summaries = (): SessionSummary[] => {
       const list: SessionSummary[] = []
       for (const [sess, title] of this.sessionTitles.entries()) {
+        const rel = this.sessionRelations.get(sess) ?? { relation: 'main' as const, origin: null }
         list.push({
           session: sess,
           title,
@@ -1053,9 +1147,9 @@ class SandboxInstance {
           lastActivityAt: this.sessionLastAt.get(sess) ?? null,
           archivedAt: null,
           archivedBy: null,
-          relation: 'main',
+          relation: rel.relation,
           parent: null,
-          origin: null,
+          origin: rel.origin,
           depth: 0,
           attendance: 'attended',
           definition: 'coding',
@@ -1086,7 +1180,11 @@ class SandboxInstance {
       },
       read: async ({ session, cursor, direction, pageBytes, after }) => {
         const sessRows = this.rows.filter(
-          r => (r.session as string) === session && r.role !== 'compaction',
+          r =>
+            (r.session as string) === session &&
+            r.role !== 'compaction' &&
+            !(r.position as string).startsWith('b') &&
+            this.isRowVisible(r),
         )
         if (sessRows.length === 0 && !this.sessionTitles.has(session)) {
           return { failure: { kind: 'not-found' } }
@@ -1265,6 +1363,24 @@ async function dispatch(req: Record<string, any>): Promise<Record<string, unknow
       summaryText: String(req['summaryText'] ?? ''),
       summaryTokens: Number(req['summaryTokens'] ?? 0),
     })
+  }
+  if (cmd === 'commit-session-handoff') {
+    const sb = sandboxes.get(String(req['sandboxId']))
+    if (!sb) return { ok: false, error: 'sandbox-not-found' }
+    return await sb.commitSessionHandoff({
+      upToIndex: req['upToIndex'] !== undefined ? Number(req['upToIndex']) : undefined,
+      newSessionId: req['newSessionId'] ? String(req['newSessionId']) : undefined,
+      batonText: String(req['batonText'] ?? ''),
+      batonTokens: Number(req['batonTokens'] ?? 0),
+    })
+  }
+  if (cmd === 'set-visible-max-entry') {
+    const sb = sandboxes.get(String(req['sandboxId']))
+    if (!sb) return { ok: false, error: 'sandbox-not-found' }
+    const val = req['maxEntryNum']
+    sb.visibleMaxEntryNum = val === null || val === undefined ? null : Number(val)
+    ;(sb as unknown as { indexDirty: boolean }).indexDirty = true
+    return { ok: true, visibleMaxEntryNum: sb.visibleMaxEntryNum }
   }
   if (cmd === 'call-sessions') {
     const sb = sandboxes.get(String(req['sandboxId']))

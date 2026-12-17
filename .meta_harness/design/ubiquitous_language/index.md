@@ -241,6 +241,7 @@
 | [UL-primary-session](terms/agent-runtime-loop.md#ul-primary-session--主会话--primary-session) | 主会话 | Primary Session | 不是任何会话之子会话的那个；**彼此生命周期独立** |
 | [UL-child-session](terms/agent-runtime-loop.md#ul-child-session--子会话--child-session) | 子会话 | Child Session | `delegate`/`spawn` 出的子 agent 所在的会话；**`spawn` 的从父会话分叉而来，`delegate` 的不带父的对话** |
 | [UL-session-fork](terms/agent-runtime-loop.md#ul-session-fork--会话分叉--session-fork) | 会话分叉 | Session Fork | 新会话从另一个会话的某一刻接着走；**之前的对话按引用共享，不复制**；现在只有 `spawn` 产生 |
+| [UL-continuity-handoff](terms/agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff) | 接续交接 | Continuity Handoff | 主会话多次压缩逼近保真上限且无未结屏障时，由会话治理建 `handoff` 后继主会话带交接棒与待取输入继续原工作 |
 | [UL-session-attendance](terms/agent-runtime-loop.md#ul-session-attendance--会话值守--session-attendance) | 会话值守 | Session Attendance | 随创建固定：另一头有没有人可以沟通、交互、接收通知；**不是协作模式** |
 | [UL-session-archival](terms/agent-runtime-loop.md#ul-session-archival--会话归档--session-archival) | 会话归档 | Session Archival | **唯一那个「协作到此为止」的锚点**；**租户手动或到期自动**；**本身可撤销，连带的三件事不可逆**；冻结过的会话撤销归档后回到冻结 |
 | [UL-session-freeze](terms/agent-runtime-loop.md#ul-session-freeze--会话冻结--session-freeze) | 会话冻结 | Session Freeze | 采用点判定常驻工具形状无法保持时进入的会话状态；**不再开始新的运行，不可逆，不是归档** |
@@ -401,6 +402,9 @@
 | [UL-upstream-send](terms/execution-and-outcome.md#ul-upstream-send--一次发出--upstream-send) | 一次发出 | Upstream Send | 调用里经**一家**供应商发出的那一次；失败的每次留痕、不进方程；**一次调用可多次发出、只有一份回复** |
 | [UL-first-token](terms/execution-and-outcome.md#ul-first-token--首-token--first-token) | 首 token | First Token | 回复交出的**第一样内容**，不论模态；它之后一律不重发、不回在途 |
 | [UL-model-response](terms/execution-and-outcome.md#ul-model-response--模型响应体--model-response) | 模型响应体 | Model Response | 每份已确认模型请求责任的收场记录；**记录存在不证明已发送**，进日志不进上下文；**裸写「响应体」不作数** |
+| [UL-output-token-budget](terms/execution-and-outcome.md#ul-output-token-budget--输出-token-预算--output-token-budget) | 输出 token 预算 | Output Token Budget | 一次模型请求允许上游产出的 token 数：显式带了取显式的，没带取档案的输出上限；**不是档案的输出上限本身** |
+| [UL-reply-buffer-budget](terms/execution-and-outcome.md#ul-reply-buffer-budget--回复缓冲预算--reply-buffer-budget) | 回复缓冲预算 | Reply Buffer Budget | 输出 token 预算乘每 token 字节上界，解码一次回复时本地最多缓冲的字节总数；推理、参数、字符串、单帧共用这一个数 |
+| [UL-reply-capacity](terms/execution-and-outcome.md#ul-reply-capacity--回复容量--reply-capacity) | 回复容量 | Reply Capacity | 一套装配沿途每一层都收得下的一次回复的最大字节数；回复缓冲预算超过它时 Model 显式带上折成的输出 token 数；**不是回复缓冲预算** |
 | [UL-tool-wait-state](terms/execution-and-outcome.md#ul-tool-wait-state--工具等待态--tool-wait-state) | 工具等待态 | Tool Wait State | 一次工具执行停下来等一个应答，**「谁来应答」不是它的一部分** |
 | [UL-frame-emission](terms/execution-and-outcome.md#ul-frame-emission--发帧--frame-emission) | 发帧 | Frame Emission | 跑的过程中交出「我正在干什么」，**不承诺任何事** |
 | [UL-execution-frame](terms/execution-and-outcome.md#ul-execution-frame--执行帧--execution-frame) | 执行帧 | Execution Frame | **一条 `ToolInternalMessage` 的到达增量**，走与模型回复同一套到达语法 |
@@ -423,6 +427,7 @@
 | [UL-delivery-release](terms/execution-and-outcome.md#ul-delivery-release--交付责任解除--delivery-release) | 交付责任解除 | Delivery Release | 生产方（一次模型调用或一次工具执行）对已收场结果所负交付责任的解除，消费方处理完成或可靠保管后成立，只有两条路径；**模型一侧叫 ACK**；**读到、展示、开始处理都不够**；**不是事件流确认** |
 | [UL-consumption-position](terms/execution-and-outcome.md#ul-consumption-position--消费位置--consumption-position) | 消费位置 | Consumption Position | 一次调用的结果要交回的那一处；发起时确定，换推进者、重建、恢复都不改；**结果不变成新输入** |
 | [UL-execution-outcome](terms/execution-and-outcome.md#ul-execution-outcome--执行收场--execution-outcome) | 执行收场 | Execution Outcome | 六种，**非完成的四种里只有一种是失败** |
+| [UL-truncated-reply](terms/execution-and-outcome.md#ul-truncated-reply--截断的回复--truncated-reply) | 截断的回复 | Truncated Reply | 以「完成、到上限」收尾的回复，带截断来源：上游的输出 token 预算或本地的回复缓冲预算；半截的调用不执行；**不是被打断，不是故障** |
 | [UL-consecutive-veto-limit](terms/execution-and-outcome.md#ul-consecutive-veto-limit--连续否决上限--consecutive-veto-limit) | 连续否决上限 | Consecutive Veto Limit | **已弃用**：现行规则下连续拒收不设次数上限，不因此使 Run 失败；**不是试尽** |
 | [UL-open-work](terms/execution-and-outcome.md#ul-open-work--未结工作--open-work) | 未结工作 | Open Work | 会话里已发起或已受理、还没了结的工作，从日志算出；**结局未知的执行仍算未结** |
 | [UL-nominal-path](terms/execution-and-outcome.md#ul-nominal-path--主路径--nominal-path) | 主路径 | Nominal Path | 一层没出非常态时本该的样子，**推进式或稳态式** |
@@ -431,6 +436,9 @@
 | [UL-retry-exhaustion](terms/execution-and-outcome.md#ul-retry-exhaustion--试尽--retry-exhaustion) | 试尽 | Retry Exhaustion | 模型调用这一层**不再有可试的手段**，是拓展件的判断；**只管故障** |
 | [UL-model-call-escalation-cause](terms/execution-and-outcome.md#ul-model-call-escalation-cause--模型调用上交成因--model-call-escalation-cause) | 模型调用上交成因 | Model-Call Escalation Cause | 上交时带的**恰八个**分类，答「谁能让它不再发生」；状态码另外原样带着 |
 | [UL-terminal-disposition](terms/execution-and-outcome.md#ul-terminal-disposition--终局--terminal-disposition) | 终局 | Terminal Disposition | 交到头也回不去了；**落终局的是那件事，不是那一层** |
+| [UL-unit-busy](terms/execution-and-outcome.md#ul-unit-busy--单元在办--unit-busy) | 单元在办 | Unit Busy | 会话单元此刻有一轮开着或有请求在持有者上处理；由持有者陈述，只用来给持有者的倒下记账；**不是未结工作，不是肇事判断** |
+| [UL-unit-pause](terms/execution-and-outcome.md#ul-unit-pause--单元暂停--unit-pause) | 单元暂停 | Unit Pause | 在办的工作连续到上限次数被持有者的倒下打断后不再自动重放：在途一轮以它为原因失败、会话等人；**挡推进不挡读**；弃用 ~~毒单元~~ |
+| [UL-unit-isolation](terms/execution-and-outcome.md#ul-unit-isolation--单元隔离--unit-isolation) | 单元隔离 | Unit Isolation | 只写结局时持有者又倒下，daemon 不再把单元交给任何进程、前门直接作答；**「暂停不挡读」唯一的例外**；不是沙箱的隔离 |
 | [UL-schedule](terms/execution-and-outcome.md#ul-schedule--日程--schedule) | 日程 | Schedule | 包含一份工作例程描述的日程安排，同时持有一次性或重复的时间规则、边界与补跑／重叠声明；每次实际形成的工作以定时作业区分。 |
 | [UL-system-schedule](terms/execution-and-outcome.md#ul-system-schedule--系统日程--system-schedule) | 系统日程 | System Schedule | 系统自身拥有、只触发机械操作的日程；不归账号、组织或租户，不启动 agent 会话。 |
 | [UL-job](terms/execution-and-outcome.md#ul-job--作业--job) | 作业 | Job | 人、agent 或系统调度器发起并经准入接受的单次工作，具有独立身份、冻结要求、来源和结果。 |
@@ -463,6 +471,7 @@
 | [UL-run-wait-state](terms/interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state) | 运行等待态 | Run Wait State | 系统算出来的、**直接把 run 停住**的那种等 |
 | [UL-decision-card](terms/interaction-and-dispatch.md#ul-decision-card--决策卡片--decision-card) | 决策卡片 | Decision Card | 让人**当场**就能判断；**一张只能答一次**；来源三种：agent / 系统 / 拓展件 |
 | [UL-release-detail](terms/interaction-and-dispatch.md#ul-release-detail--放行详情--release-detail) | 放行详情 | Release Detail | 放行卡片上讲这一次调用具体要做什么的那一块；由能力的实现方算；条目必有，带种类的值可选 |
+| [UL-release-target](terms/interaction-and-dispatch.md#ul-release-target--放行目标--release-target) | 放行目标 | Release Target | 一次要放行的动作落在哪里；实现方读出的一个可逐字比较的值；判断、卡片与执行用同一个；读不出就是没有 |
 | [UL-card-batch](terms/interaction-and-dispatch.md#ul-card-batch--一批卡片--card-batch) | 一批卡片 | Card Batch | 一次停下来产生的那批卡片，全了才解除阻塞 |
 | [UL-decision-pool](terms/interaction-and-dispatch.md#ul-decision-pool--决策池--decision-pool) | 决策池 | Decision Pool | 租户内所有等着的卡片，**是陈列不是主体** |
 | [UL-admission-decision](terms/interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision) | 放行判断 | Admission Decision | 一个函数，**既是判官也是撰稿人**；三样输入合起来 |
@@ -568,12 +577,13 @@
 | [UL-session-log-projection](terms/record-and-context.md#ul-session-log-projection--会话日志投影--session-log-projection) | 会话日志投影 | Session Log Projection | 从日志派生的视图，**不是第二份权威**；重算必得同一答案 |
 | [UL-message](terms/record-and-context.md#ul-message--消息--message) | 消息 | Message | 事实记录里的消息字段，**七种，按谁在说话分**；除 `SystemMessage` 外都落日志 |
 | [UL-interruption-reminder](terms/record-and-context.md#ul-interruption-reminder--中断提醒--interruption-reminder) | 中断提醒 | Interruption Reminder | 回复流断在半路后**不分情形都补**的那条提醒；本身不取得待处理资格，不重开工作 |
+| [UL-truncation-reminder](terms/record-and-context.md#ul-truncation-reminder--截断提醒--truncation-reminder) | 截断提醒 | Truncation Reminder | 回复成为截断的回复后 Agent 在下一次模型调用之前写进历史的系统提醒：停在上限处、哪些调用没执行、长内容分几次写进文件；**不是中断提醒** |
 | [UL-placeholder-message](terms/record-and-context.md#ul-placeholder-message--占位消息--placeholder-message) | 占位消息 | Placeholder Message | 交不出真实结果时放在调用位置上的 `ToolMessage`，**必须写明原因**；不是失败 |
 | [UL-placeholder-reason](terms/record-and-context.md#ul-placeholder-reason--占位原因--placeholder-reason) | 占位原因 | Placeholder Reason | 占位上写的「为什么此刻没有结果」；**是原因不是收场** |
 | [UL-source-tag](terms/record-and-context.md#ul-source-tag--来源标记--source-tag) | 来源标记 | Source Tag | 入站到达与提醒上的「谁捎来的」，**是属性不是另一类**；**不是资产来源、不是来路标记** |
 | [UL-origin-tag](terms/record-and-context.md#ul-origin-tag--来路标记--origin-tag) | 来路标记 | Origin Tag | 一块文字上「这段字不是人打的，它来自哪一份」：引用装进来的 Skill 正文；**是块上的属性，不是来源标记** |
 | [UL-content-block](terms/record-and-context.md#ul-content-block--内容块--content-block) | 内容块 | Content Block | 一条消息装的是若干个块，**不是一段文本**；分八类 |
-| [UL-reasoning-state](terms/record-and-context.md#ul-reasoning-state--推理续接状态--reasoning-state) | 推理续接状态 | Reasoning State | 供应商加密或签名的推理状态，单独成块、原样保存，只在模型回复里；**不是思考块**，不给人看 |
+| [UL-reasoning-state](terms/record-and-context.md#ul-reasoning-state--推理续接状态--reasoning-state) | 推理续接状态 | Reasoning State | 上游续接推理要的残余（签名、加密段、项的身份与格式），单独成块、存成 JSON 值，只在模型回复里；可读文字只在配对的思考块里，回放时两者组装成原生项；**不是思考块**，不给人看 |
 | [UL-reasoning-replay](terms/record-and-context.md#ul-reasoning-replay--推理回放--reasoning-replay) | 推理回放 | Reasoning Replay | 每次发出只把能消费的推理续接状态交给这一家，其余略去并留诊断；历史不改；**不是 Agent 接续时的回放** |
 | [UL-reasoning-replay-scope](terms/record-and-context.md#ul-reasoning-replay-scope--推理回放范围--reasoning-replay-scope) | 推理回放范围 | Reasoning Replay Scope | 回复上标明其推理续接状态能交给哪些模型的不透明值；默认是同一接收方的同一模型 |
 | [UL-derived-rendering](terms/record-and-context.md#ul-derived-rendering--派生表示--derived-rendering) | 派生表示 | Derived Rendering | 转换件做出、挂在原块上的一组别的模态的块；原块不动，进日志前写好不变；转出来了也可以没有它 |
@@ -596,6 +606,7 @@
 | [UL-arrival-assembly](terms/record-and-context.md#ul-arrival-assembly--到达装配--arrival-assembly) | 到达装配 | Arrival Assembly | 把增量照到达语法拼成完整块与消息的那件事；**不是 Agent 装配、不是上下文组装**；旧说法 ~~流装配器~~ |
 | [UL-increment-throttling](terms/record-and-context.md#ul-increment-throttling--增量节流--increment-throttling) | 增量节流 | Increment Throttling | 可以合并相邻增量，**不许默默丢**，砍了要说 |
 | [UL-todo-item](terms/record-and-context.md#ul-todo-item--待办条目--todo-item) | 待办条目 | Todo Item | agent 记给自己看的一条待办，活在一次会话里 |
+| [UL-body-chunk](terms/record-and-context.md#ul-body-chunk--正文分片--body-chunk) | 正文分片 | Body Chunk | 大内容为让每条存储命令与内容大小无关而切成的一片；分次提交，全部分片都在的那次提交才引用；**不是内容块**；弃用 ~~正文块~~ |
 | [UL-context-assembly](terms/record-and-context.md#ul-context-assembly--上下文组装--context-assembly) | 上下文组装 | Context Assembly | 从日志拼出给某一方看的那份，**只读不写** |
 | [UL-user-facing-context](terms/record-and-context.md#ul-user-facing-context--给用户看的上下文--user-facing-context) | 给用户看的上下文 | User-Facing Context | 两个动作，**方向相反、锚点不同** |
 | [UL-model-facing-context](terms/record-and-context.md#ul-model-facing-context--给模型看的上下文--model-facing-context) | 给模型看的上下文 | Model-Facing Context | 两块分别组装，**只有第二块压得动** |
@@ -603,6 +614,7 @@
 | [UL-prefix-consistency](terms/record-and-context.md#ul-prefix-consistency--前缀一致--prefix-consistency) | 前缀一致 | Prefix Consistency | 开头那段与上一次逐字相同，**尽可能最大化** |
 | [UL-context-compaction](terms/record-and-context.md#ul-context-compaction--上下文压缩--context-compaction) | 上下文压缩 | Context Compaction | **三个目标两两相冲**；定范围、写摘要、点保留名单 |
 | [UL-compaction-record](terms/record-and-context.md#ul-compaction-record--压缩记录--compaction-record) | 压缩记录 | Compaction Record | `CompactionMessage`；模型看到保留名单 ‖ 它 ‖ 范围之后 |
+| [UL-handoff-baton](terms/record-and-context.md#ul-handoff-baton--接续交接棒--handoff-baton) | 接续交接棒 | Handoff Baton | 压缩越界建议接续交接时交出的经预算核验的交接材料，作为后继主会话起始输入且不混入缺省全文搜索 |
 | [UL-compacted-range](terms/record-and-context.md#ul-compacted-range--压缩覆盖范围--compacted-range) | 压缩覆盖范围 | Compacted Range | 一条压缩记录摘要的那段历史，从日志起点到压缩点之前 |
 | [UL-retained-set](terms/record-and-context.md#ul-retained-set--保留名单--retained-set) | 保留名单 | Retained Set | 覆盖范围内仍原样给模型的消息引用；弃用 ~~排除名单~~ |
 | [UL-request-context](terms/record-and-context.md#ul-request-context--请求-context--request-context) | 请求 context | Request Context | 一次模型请求输入的**派生计算与装入保证**；不拥有事实、不发请求、不写历史；不是 runtime context |

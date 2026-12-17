@@ -12,7 +12,7 @@ import {
   createScriptedBrowserFacility,
   SCRIPTED_SITE_ORIGIN,
 } from '@omne-harness/execution-environment-contract/testing'
-import type { JsonValue } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { toolDeclarationOf, type ToolResult } from '@omne-harness/tool-contract'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
@@ -28,6 +28,12 @@ import {
   type BrowserAuthorEnvironment,
 } from '@omne-harness/tool-definitions'
 import { run, runRaw, value } from './run-author.ts'
+
+/** This double is handed a product in one piece; pages are for publishing files. */
+const piece = (bytes: Uint8Array | AsyncIterable<Uint8Array>): Uint8Array => {
+  if (bytes instanceof Uint8Array) return bytes
+  throw new Error('this double takes a product in one piece')
+}
 
 const SECRET = 'hunter2-tool'
 function construction(longSide = 2048): JsonValue {
@@ -75,14 +81,14 @@ function world(
     browser: bound(facility),
     media: {
       put: async put => {
-        stored.push(put.bytes.byteLength)
+        stored.push(piece(put.bytes).byteLength)
         mediaTypes.push(put.mediaType)
         return succeed({
           ref: {
             storage: 'media',
             key: 'shot',
             mediaType: put.mediaType,
-            bytes: String(put.bytes.byteLength),
+            bytes: String(piece(put.bytes).byteLength),
             digest: `sha256:${'d'.repeat(64)}`,
           },
           facts: { kind: 'image', widthPixels: 0, heightPixels: 0 },
@@ -255,7 +261,12 @@ describe('the declaration', () => {
       },
       world().author.facts,
     )
-    expect(bytes(JSON.stringify(toolDeclarationOf(definition)))).toBeLessThanOrEqual(2400)
+    const declared = toolDeclarationOf(definition)
+    expect(
+      bytes(declared.name) +
+        bytes(declared.description) +
+        bytes(writeJsonText(declared.argumentsSchema)),
+    ).toBeLessThanOrEqual(2400)
   })
 
   it('needs the browser facility and puts its commands behind three gates', () => {

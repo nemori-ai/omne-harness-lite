@@ -93,8 +93,8 @@ export function createReads(
     length: number,
   ): Promise<Outcome<Uint8Array, MaterialUnavailable | MediaUnavailable>> {
     if (!verified.has(row.key)) {
-      const whole = await objects.whole(row)
-      if ('failure' in whole) return whole
+      const intact = await objects.intact(row)
+      if ('failure' in intact) return intact
       if (verified.size >= VERIFIED_KEYS) verified.clear()
       verified.add(row.key)
     }

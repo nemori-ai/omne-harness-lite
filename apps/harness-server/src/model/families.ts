@@ -12,14 +12,17 @@ import { createDeepSeekFamily } from '@omne-harness/pi-ai-deepseek'
 import { createFalFamily } from '@omne-harness/pi-ai-fal'
 import {
   createGoogleFamily,
+  createGoogleSongFamily,
   createGoogleSpeechFamily,
   createGoogleVideoFamily,
 } from '@omne-harness/pi-ai-google'
 import { createGlmFamily } from '@omne-harness/pi-ai-glm'
 import { createJevFamily } from '@omne-harness/pi-ai-jev'
 import { createKimiFamily } from '@omne-harness/pi-ai-kimi'
+import { createXiaomiFamily } from '@omne-harness/pi-ai-xiaomi'
 import { createMiniMaxFamily } from '@omne-harness/pi-ai-minimax'
-import { createQwenFamily } from '@omne-harness/pi-ai-qwen'
+import { createQwenFamily, createQwenGenerationFamilies } from '@omne-harness/pi-ai-qwen'
+import { createStudiosFamilies } from '@omne-harness/pi-ai-studios'
 import { createXaiFamily } from '@omne-harness/pi-ai-xai'
 import type { MediaReaderBinding } from '@omne-harness/model-contract'
 import { composeFamilies, type PiFamilyBinding } from '@omne-harness/pi-ai-transport'
@@ -34,7 +37,16 @@ export const MEDIA_READER: MediaReaderBinding = { tool: 'Files', command: 'open'
 export function releaseFamilies(
   config: Pick<
     ModelRequestPreparationConfig,
-    'openai' | 'anthropic' | 'qwen' | 'kimi' | 'deepseek' | 'glm' | 'minimax' | 'google' | 'xai'
+    | 'openai'
+    | 'anthropic'
+    | 'qwen'
+    | 'kimi'
+    | 'deepseek'
+    | 'glm'
+    | 'minimax'
+    | 'xiaomi'
+    | 'google'
+    | 'xai'
   >,
   executor: Pick<TiktokenExecutor, 'acquire'>,
 ): ReturnType<typeof composeFamilies> {
@@ -84,6 +96,12 @@ export function releaseFamilies(
       ...reading,
     }),
     createXaiFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.xai, ...reading }),
+    createXiaomiFamily({
+      tokenizer: openAiTokenizerResources(),
+      executor,
+      ...config.xiaomi,
+      ...reading,
+    }),
     createOpenAiDecisionsFamily(),
     createOpenAiDirectDecisionsFamily(),
     createJevFamily(),
@@ -92,6 +110,9 @@ export function releaseFamilies(
     createFalFamily(),
     createGoogleVideoFamily(),
     createGoogleSpeechFamily(),
+    createGoogleSongFamily(),
     ...createBytedanceFamilies(),
+    ...createQwenGenerationFamilies(),
+    ...createStudiosFamilies(),
   ])
 }

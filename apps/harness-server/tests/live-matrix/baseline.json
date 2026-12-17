@@ -200,6 +200,46 @@
       "dropped": 0,
       "costUsd": 0.049889
     },
+    "alternate:xiaomi/mimo-v2.6-flash-mopd~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-17",
+      "revisions": {
+        "xiaomi/mimo-v2.6-flash-mopd": "1",
+        "anthropic/claude-haiku-5.5": "6"
+      },
+      "hitRate": 0.998,
+      "dropped": 0,
+      "costUsd": 0.003406
+    },
+    "alternate:xiaomi/mimo-v2.6-flash~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-17",
+      "revisions": {
+        "xiaomi/mimo-v2.6-flash": "1",
+        "anthropic/claude-haiku-5.5": "6"
+      },
+      "hitRate": 0.996,
+      "dropped": 0,
+      "costUsd": 0.007585
+    },
+    "alternate:xiaomi/mimo-v2.6-pro-ultraspeed~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-17",
+      "revisions": {
+        "xiaomi/mimo-v2.6-pro-ultraspeed": "1",
+        "anthropic/claude-haiku-5.5": "6"
+      },
+      "hitRate": 0.995,
+      "dropped": 0,
+      "costUsd": 0.019926
+    },
+    "alternate:xiaomi/mimo-v2.6-pro~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-17",
+      "revisions": {
+        "xiaomi/mimo-v2.6-pro": "1",
+        "anthropic/claude-haiku-5.5": "6"
+      },
+      "hitRate": 0.989,
+      "dropped": 0,
+      "costUsd": 0.001322
+    },
     "alternate:z-ai/glm-5.2~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-12",
       "revisions": {
@@ -653,6 +693,42 @@
       "hitRate": 0.994,
       "dropped": 0,
       "costUsd": 0.059772
+    },
+    "single:xiaomi/mimo-v2.6-flash": {
+      "measuredOn": "2026-12-17",
+      "revisions": {
+        "xiaomi/mimo-v2.6-flash": "1"
+      },
+      "hitRate": 0.996,
+      "dropped": 0,
+      "costUsd": 0.003596
+    },
+    "single:xiaomi/mimo-v2.6-flash-mopd": {
+      "measuredOn": "2026-12-17",
+      "revisions": {
+        "xiaomi/mimo-v2.6-flash-mopd": "1"
+      },
+      "hitRate": 0.999,
+      "dropped": 0,
+      "costUsd": 0.014778
+    },
+    "single:xiaomi/mimo-v2.6-pro": {
+      "measuredOn": "2026-12-17",
+      "revisions": {
+        "xiaomi/mimo-v2.6-pro": "1"
+      },
+      "hitRate": 0.991,
+      "dropped": 0,
+      "costUsd": 0.000895
+    },
+    "single:xiaomi/mimo-v2.6-pro-ultraspeed": {
+      "measuredOn": "2026-12-17",
+      "revisions": {
+        "xiaomi/mimo-v2.6-pro-ultraspeed": "1"
+      },
+      "hitRate": 0.998,
+      "dropped": 0,
+      "costUsd": 0.020278
     },
     "single:z-ai/glm-5.2": {
       "measuredOn": "2026-12-12",

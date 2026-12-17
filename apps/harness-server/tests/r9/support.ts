@@ -24,6 +24,7 @@ import {
   LOCAL_TOKENIZERS,
   LOCAL_TOOL_RESULT_BYTES,
 } from '../../src/local/operator-defaults.ts'
+import { mediaConfig, publishMaxBytesOf } from '../../src/rows/media/config.ts'
 import { providerConfig } from '../rows/storage/fixtures/tree.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../../src/assembly/compaction-provider.ts'
 import { SEARCH_RANKING } from '../../src/entry/search-ranking.ts'
@@ -133,6 +134,7 @@ export function modelRowsOperatorConfig(options: {
     deepseek: structuredClone(family),
     glm: structuredClone(family),
     minimax: structuredClone(family),
+    xiaomi: structuredClone(family),
     google: structuredClone(family),
     xai: structuredClone(family),
   }
@@ -337,7 +339,11 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
     filesRoot,
     construction: {
       Shell: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...shell, env },
-      Files: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_OPEN_LIMITS },
+      Files: {
+        resultMaxBytes: LOCAL_TOOL_RESULT_BYTES,
+        publishMaxBytes: publishMaxBytesOf(mediaConfig.parse({}).productMaxBytes),
+        ...LOCAL_OPEN_LIMITS,
+      },
       Tools: { resultMaxBytes: 65536, outputModalities: ['text'] },
       TodoItems: { resultMaxBytes: 1_048_576 },
       BkgToolCalls: { resultMaxBytes: 65_536 },

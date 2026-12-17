@@ -82,11 +82,18 @@ describe('the SwitchWorkspace declaration', () => {
     if (definition.kind !== 'function') throw new Error('function')
     expect(definition.name).toBe('SwitchWorkspace')
     const text = { type: 'string', minLength: 1, maxLength: 4096 }
+    const descByPath = Object.fromEntries(
+      definition.parameters.descriptions.map(each => [each.path, each.text]),
+    )
     expect(definition.parameters.schema).toEqual(
       json({
         type: 'object',
         additionalProperties: false,
-        properties: { directory: text, workspace: text, none: { const: true } },
+        properties: {
+          directory: { ...text, description: descByPath['directory'] },
+          workspace: { ...text, description: descByPath['workspace'] },
+          none: { const: true, description: descByPath['none'] },
+        },
       }),
     )
     expect(definition.parameters.descriptions.map(each => each.path)).toEqual([

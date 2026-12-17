@@ -211,4 +211,29 @@ describe('external rows on the release tree', () => {
       ['ext-tenant-standing', 'refused', 'not-for-external-rows'],
     ])
   })
+
+  it('the asset rows offer the read port of held assets and the contribution of a category; the management service stays closed (I-1)', async () => {
+    const asking = (id: string, requires: Record<string, string>) => ({
+      id,
+      directory: directory({ 'row.mjs': externalRowSource({ row: id, requires }) }),
+    })
+    const run = await serveOnce({
+      distribution: release,
+      operator: await layerWith([
+        asking('ext-reads', { heldAssetReads: 'heldAssetReads/1' }),
+        asking('ext-categories', { assetCategoryContributions: 'assetCategoryContributions/1' }),
+        asking('ext-management', { assetManagement: 'assetManagement/1' }),
+      ]),
+      readinessTimeoutMs: 15_000,
+      shutdownDeadlineMs: 5000,
+    })
+    expect(run.result.exitCode).toBe(0)
+    expect(
+      run.of('external-row').map(record => [record['id'], record['admission'], record['reason']]),
+    ).toEqual([
+      ['ext-reads', 'admitted', undefined],
+      ['ext-categories', 'admitted', undefined],
+      ['ext-management', 'refused', 'not-for-external-rows'],
+    ])
+  })
 })

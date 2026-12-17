@@ -126,9 +126,9 @@ export type WorkflowArguments = {
 type RunArguments = Extract<WorkflowArguments, { command: 'run' }>
 
 const summaries: Readonly<Record<WorkflowCommandName, string>> = {
-  help: 'Read command usage, how to write a graph and the nodes a workflow has.',
-  run: 'Run a graph, or a published workflow definition by its name, once in a session of its own, in the background. Nothing runs unless the whole graph checks; its outcome comes back later as a reminder.',
-  stop: 'Stop a workflow this session ran: its run is cancelled and every node still at work is withdrawn. The outcome comes once every node has its end.',
+  help: 'Read command usage, graph schema, and allowed workflow node kinds.',
+  run: 'Run either a published workflow by name or an inline graph (pass one, not both) once in a background session with string input; outcome arrives later as a reminder.',
+  stop: 'Cancel a workflow started by this session and withdraw active nodes.',
 }
 
 const ENCODING = 'wrapped' as const
@@ -260,7 +260,7 @@ export function createWorkflowAuthor(
     gates: GATES,
     implementation: {
       description:
-        'Run a graph of nodes once, in a session of its own, and get the reply it ends with.',
+        'Run an inline workflow graph or a published workflow definition once in a background session and receive its final reply.',
       backgroundAllowed: true,
       declarations: {
         adoption: workflowAdoption,

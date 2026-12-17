@@ -656,6 +656,10 @@ describe('where a held plugin is placed now', () => {
       await says(() => new Map([['tidy', { kind: 'loaded', version: 'b'.repeat(64) }]])),
     ).toEqual(['not known', 'the server has not loaded it yet'])
     expect(await says(() => new Map())).toEqual(['not known', 'the server has not loaded it yet'])
+    expect(await says(() => undefined)).toEqual(['not known', 'the server cannot be read now'])
+    expect(
+      await says(async () => new Map([['tidy', { kind: 'loaded', version: 'a'.repeat(64) }]])),
+    ).toEqual(['in effect', ''])
     expect(await says(() => null)).toEqual([
       'not in effect',
       'the server side does not load plugins in this build',

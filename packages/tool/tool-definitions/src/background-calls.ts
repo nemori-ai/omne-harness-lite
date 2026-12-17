@@ -23,6 +23,7 @@ import {
 } from './background-calls-port.ts'
 import { parseConstruction, tree } from './protocol.ts'
 import { textReturns } from './returns.ts'
+import { bounded, utf8Length } from './text.ts'
 
 export const BKG_TOOL_CALLS = 'BkgToolCalls'
 export const backgroundCallsAdoption = describedAdoption({
@@ -200,7 +201,22 @@ export function listLine(item: BackgroundCallItem): string {
   return `${item.id}  ${item.status}  ${item.intent ?? '(no intent)'}  ${item.action}${stop}${last}`
 }
 
-function outputText(view: BackgroundOutputView): string {
+function pagedOutputText(
+  head: string,
+  text: string,
+  kind: 'open' | 'sealed',
+  next: string,
+  ended: string,
+  maxBytes: number,
+): string {
+  const tail = `\nnext: ${next} (${kind}; pass it as after to read only what is new)${ended}`
+  const full = `${head}\n${text}${tail}`
+  if (utf8Length(full) <= maxBytes) return full
+  const bodyBudget = maxBytes - utf8Length(`${head}\n`) - utf8Length(tail)
+  return bodyBudget >= 64 ? `${head}\n${bounded(text, bodyBudget)}${tail}` : full
+}
+
+function outputText(view: BackgroundOutputView, maxBytes: number): string {
   const head = `${view.id} ${view.status}`
   const ended =
     view.status === 'ended'
@@ -212,7 +228,14 @@ function outputText(view: BackgroundOutputView): string {
     case 'unreadable':
       return `${head}\nThe output cannot be read now: ${view.output.reason}${ended}`
     default:
-      return `${head}\n${view.output.text}\nnext: ${view.output.next} (${view.output.kind}; pass it as after to read only what is new)${ended}`
+      return pagedOutputText(
+        head,
+        view.output.text,
+        view.output.kind,
+        view.output.next,
+        ended,
+        maxBytes,
+      )
   }
 }
 
@@ -222,23 +245,24 @@ function answerText<T>(command: string, reply: BackgroundReply<T>, show: (ok: T)
     : `done ${BKG_TOOL_CALLS} ${command}\n${show(reply.ok)}`
 }
 
-async function execute(args: BackgroundArguments, context: ToolExecutionContext): Promise<string> {
-  if (args.kind === 'help')
-    return `done ${BKG_TOOL_CALLS} help${args.name === undefined ? '' : ` ${args.name}`}\n${commandGuide(menu, args.name)}`
-  const calls = backgroundCallsOf(context)
-  if (calls === undefined)
-    return failureText(args.kind, { kind: 'unavailable', diagnostic: 'the Session is not bound' })
+const OUTPUT_PREFIX_BYTES = utf8Length(`done ${BKG_TOOL_CALLS} output\n`)
+
+async function executeBound(
+  args: Exclude<BackgroundArguments, { kind: 'help' }>,
+  calls: NonNullable<ReturnType<typeof backgroundCallsOf>>,
+  maximum: number,
+): Promise<string> {
   switch (args.kind) {
     case 'list':
       return answerText('list', await calls.list(), items =>
         items.length === 0 ? 'No calls in the background.' : items.map(listLine).join('\n'),
       )
-    case 'output':
-      return answerText(
-        'output',
-        await calls.output({ id: args.id, after: args.after }),
-        outputText,
+    case 'output': {
+      const budget = Math.max(0, maximum - OUTPUT_PREFIX_BYTES)
+      return answerText('output', await calls.output({ id: args.id, after: args.after }), view =>
+        outputText(view, budget),
       )
+    }
     case 'terminate':
       return answerText(
         'terminate',
@@ -249,6 +273,19 @@ async function execute(args: BackgroundArguments, context: ToolExecutionContext)
             : `${stop.id} stop requested. It has not stopped yet; its outcome arrives later as a system reminder that says you stopped it.`,
       )
   }
+}
+
+async function execute(
+  args: BackgroundArguments,
+  context: ToolExecutionContext,
+  maximum: number,
+): Promise<string> {
+  if (args.kind === 'help')
+    return `done ${BKG_TOOL_CALLS} help${args.name === undefined ? '' : ` ${args.name}`}\n${commandGuide(menu, args.name)}`
+  const calls = backgroundCallsOf(context)
+  if (calls === undefined)
+    return failureText(args.kind, { kind: 'unavailable', diagnostic: 'the Session is not bound' })
+  return executeBound(args, calls, maximum)
 }
 
 function operationOf(name: CommandName, maximum: number) {
@@ -268,8 +305,8 @@ function operationOf(name: CommandName, maximum: number) {
       waits: [],
       executor: {
         async execute(args, _environment, context) {
-          const answer = await execute(args, context)
-          return new TextEncoder().encode(answer).byteLength <= maximum ? answer : tooLarge
+          const answer = await execute(args, context, maximum)
+          return utf8Length(answer) <= maximum ? answer : tooLarge
         },
       },
       codec: {
@@ -326,7 +363,7 @@ export function createBackgroundCallsAuthor(
   const author = defineCommandTool({
     implementation: {
       description:
-        'See, read and stop the calls of the current Session that run in the background.',
+        'List, read staged output from, and stop background tool calls of this Session (such as Shell execute with run_in_background=true). Does not start background calls or track unmanaged OS processes.',
       backgroundAllowed: false,
       declarations: {
         adoption: backgroundCallsAdoption,

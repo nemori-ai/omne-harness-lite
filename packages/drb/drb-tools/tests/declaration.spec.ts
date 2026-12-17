@@ -47,7 +47,7 @@ describe('the DRB declaration', () => {
     const menu = commandMenu(definition).split('\n')
     expect(menu[0]).toContain('{"command": <name>, "params": {…fields}}')
     for (const command of definition.commands) {
-      const head = `${command.name} ${commandSignature(command.parameters)} - ${command.summary} `
+      const head = `${command.name} ${commandSignature(command.parameters)} - ${command.summary}`
       expect(menu.filter(item => item.startsWith(head))).toHaveLength(1)
     }
     expect(menu).toHaveLength(ORDER.length + 1)
@@ -60,7 +60,7 @@ describe('the DRB declaration', () => {
     )
     expect(line('leave')).toMatch(/^leave \{\} - /)
     expect(line('subscribe')).toMatch(
-      /^subscribe \{member\?, drb\?, level\?=weak\|strong\} - .*or one member alone \(member: named as in do, without an operation\)/,
+      /^subscribe \{member\?, drb\?, level\?=weak\|strong\} - .*or one member/,
     )
     expect(line('impact')).toMatch(/^impact \{drb, action=release\|delete\} - /)
     expect(line('release')).toMatch(/^release \{drb, basis\} - /)

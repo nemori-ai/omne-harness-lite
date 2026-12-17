@@ -180,7 +180,7 @@ declare const observeSessionFrame: {
             readonly kind: 'object';
             readonly fields: {
                 readonly kind: {
-                    readonly rule: {
+                    rule: {
                         readonly kind: 'literal';
                         readonly values: readonly [
                             "snapshot"
@@ -199,6 +199,13 @@ declare const observeSessionFrame: {
                     rule: {
                         readonly kind: 'json';
                     };
+                };
+                readonly anchor: {
+                    readonly rule: {
+                        readonly kind: 'string';
+                    };
+                    readonly optional: true;
+                    readonly since: 14;
                 };
             };
         },
@@ -1372,10 +1379,6 @@ export declare const sessionProtocol: {
                 readonly projection: "model-output-v1";
                 readonly value: import("@omne-harness/json-text").JsonValue;
             } | {
-                readonly kind: "snapshot";
-                readonly projection: "model-output-v1";
-                readonly value: import("@omne-harness/json-text").JsonValue;
-            } | {
                 readonly attempts?: {
                     readonly allowed: number;
                     readonly last: {
@@ -1392,6 +1395,11 @@ export declare const sessionProtocol: {
                 readonly target: {
                     readonly projection: "model-output-v1";
                 } | null;
+            } | {
+                readonly anchor?: string;
+                readonly kind: "snapshot";
+                readonly projection: "model-output-v1";
+                readonly value: import("@omne-harness/json-text").JsonValue;
             } | {
                 readonly kind: "gap";
                 readonly reason: "buffer" | "source-history";

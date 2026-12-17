@@ -41,6 +41,7 @@ import { monotonicClock } from '../../shutdown.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { modelHostConfig, type ModelHostConfig } from './config.ts'
 import { modelCrossing, type ModelCrossingDeps } from './crossing.ts'
+import { modelStreamsCrossing } from './streams.ts'
 
 export function lateBoundSendBoundary(ctx: Context): ModelSendBoundary<unknown> {
   const served = (): ModelSendBoundary<unknown> | null => {
@@ -182,6 +183,7 @@ function hostPlugin(
         releaseExecution: binding.releaseExecution,
         qualifyObservation: access => binding.qualifyObservation(access),
         observation: observation.ok,
+        streams: modelStreamsCrossing(),
         results: {
           ledger: binding.ledger,
           limits: config.results,

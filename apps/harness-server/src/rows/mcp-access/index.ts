@@ -17,6 +17,8 @@ import { defineRow } from '../../row.ts'
 import { subscriberOf } from '../mcp/principal-key.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
+import type { SlotReads } from '../../locality/index.ts'
+import { inspectOnSlots, statusOnSlots } from './slots.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
@@ -39,8 +41,10 @@ function mcpPrincipals(ctx: Context): McpPrincipals {
  *  the tenant. */
 export function mcpStatusOf(status: McpFaces['status'], ctx: Context): McpFaces['status'] {
   const elsewhere = elsewhereOf(ctx)
+  const reads = slotReads.get(ctx.root)
   return {
-    inspect: (access, ref) => status.inspect(access, ref),
+    inspect: async (access, ref) =>
+      inspectOnSlots(reads?.(), await status.inspect(access, ref), { ...access, ref } as never),
     subscribe: listener =>
       bothEnded(
         status.subscribe(listener),
@@ -53,6 +57,8 @@ export function mcpStatusOf(status: McpFaces['status'], ctx: Context): McpFaces[
       ),
   }
 }
+
+const slotReads = new WeakMap<Context, () => SlotReads<'inspect'> | undefined>()
 
 // The services of MCP are read at each call; while one is away the answer is basis-unavailable.
 function facesOf(ctx: Context): McpFaces | undefined {
@@ -88,5 +94,11 @@ export const mcpAccessRow = defineRow({
     ...plugin,
     inject: [accessRegistryKey, principalIssuerKey],
     Config: mcpAccessConfig,
+    // Each worker keeps its own connections: they are told to each other once the row is up.
+    apply(ctx: Context, config: unknown) {
+      const local = () => ctx.get(mcpEndpointStatusKey, false) as McpFaces['status'] | undefined
+      slotReads.set(ctx.root, statusOnSlots(ctx, local))
+      return plugin.apply(ctx, config)
+    },
   },
 })

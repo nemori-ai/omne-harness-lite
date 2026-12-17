@@ -1,4 +1,5 @@
 import { PREVIEW_IPC } from '../shared/preview-bridge.ts'
+import { SAVE_IPC, type SaveAnswer, type SaveBridge } from '../shared/save-bridge.ts'
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   CONNECTION_IPC,
@@ -33,6 +34,7 @@ function installDesktopBridge(): void {
         return { kind: 'failed', reason: 'Printing is unavailable' }
       }
     },
+    save: saveBridge(),
     connection: givenUp(),
     visual: {
       seed,
@@ -48,6 +50,23 @@ function installDesktopBridge(): void {
     },
   }
   contextBridge.exposeInMainWorld('omneDesktop', bridge)
+}
+
+function saveBridge(): SaveBridge {
+  const asked = async (channel: string, ...args: unknown[]): Promise<SaveAnswer> => {
+    try {
+      return (await ipcRenderer.invoke(channel, ...args)) as SaveAnswer
+    } catch {
+      return { kind: 'failed', reason: 'the main process did not answer' }
+    }
+  }
+  return {
+    begin: input => asked(SAVE_IPC.begin, input),
+    write: (id, part) => asked(SAVE_IPC.write, id, part),
+    end: id => asked(SAVE_IPC.end, id),
+    keep: id => asked(SAVE_IPC.keep, id),
+    discard: id => asked(SAVE_IPC.discard, id),
+  }
 }
 
 function givenUp(): ConnectionGivenUp {

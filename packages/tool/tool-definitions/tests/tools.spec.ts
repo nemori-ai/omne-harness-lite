@@ -78,8 +78,9 @@ async function call(
   params: unknown,
   bound?: ToolsCapability,
   outputModalities = ['text'],
+  resultMaxBytes = 65536,
 ) {
-  const made = author(outputModalities)
+  const made = author(outputModalities, resultMaxBytes)
   const registration = readToolRegistration(made.implementation)
   if (registration?.kind !== 'commands') throw new Error('Fixture commands absent')
   const operation = registration.operations.find(([name]) => name === command)?.[1]
@@ -159,7 +160,7 @@ describe('Tools complete author', () => {
   it.each([
     ['search', { query: 'files', after: null, limit: 0 }],
     ['search', { query: 'files', after: null, limit: 3, tenant: 'other' }],
-    ['inspect', { name: 'Files' }],
+    ['inspect', { name: 'Files', extra: true }],
     ['execute', { name: 'Files', command: 'read', arguments: {}, source: 'direct' }],
     ['read_result', { kind: 'raw', reference: 'x', after: null }],
     ['read_result', { kind: 'invocation', reference, after: 'cursor' }],
@@ -190,7 +191,9 @@ describe('Tools complete author', () => {
 
   it('shows lawful resident metadata and returns the exact next cursor', async () => {
     const files = value(
-      filesToolModule.createAuthor(tree({ resultMaxBytes: 4096, ...OPEN_LIMITS })),
+      filesToolModule.createAuthor(
+        tree({ resultMaxBytes: 4096, publishMaxBytes: 1_048_576, ...OPEN_LIMITS }),
+      ),
     )
     const definition = deriveDefinition(
       {
@@ -224,23 +227,20 @@ describe('Tools complete author', () => {
       ),
     )
     expect(seen).toEqual([{ query: 'open', after: null, limit: 2 }])
-    expect(JSON.parse(textOf(reply))).toMatchObject({
-      tools: [{ name: 'Files', resident: false, directCall: false }],
-      next: 'opaque-next',
-    })
+    const text = textOf(reply)
+    expect(text).toContain('Files (16 commands)')
+    expect(text).toContain('"after": "opaque-next"')
     // C103: each command carries its parameter signature, derived as the usage line of inspect is.
     if (definition.kind !== 'commands') throw new Error('Files has commands')
-    const commands = JSON.parse(textOf(reply)).tools[0].commands
-    expect(commands.map((command: { signature: string }) => command.signature)).toEqual(
-      definition.commands.map(command => commandSignature(command.parameters)),
-    )
-    expect(commands.find((command: { name: string }) => command.name === 'read').signature).toMatch(
-      /^\{path/u,
-    )
+    for (const command of definition.commands) {
+      expect(text).toContain(`  ${command.name} ${commandSignature(command.parameters)} - `)
+    }
   })
 
   it('search with programmable: true asks only for what a program can call and shows the functions of each tool', async () => {
-    const files = value(createFilesAuthor(tree({ resultMaxBytes: 1024, ...OPEN_LIMITS })))
+    const files = value(
+      createFilesAuthor(tree({ resultMaxBytes: 1024, publishMaxBytes: 1_048_576, ...OPEN_LIMITS })),
+    )
     const definition = deriveDefinition(
       { asset: { name: 'Files', adoption }, requiredCapabilities: [], programmable: true },
       files.facts,
@@ -264,14 +264,11 @@ describe('Tools complete author', () => {
       },
     })
     const asked = { query: 'read', after: null, limit: 5 }
-    const narrowed = JSON.parse(
-      textOf(value(await call('search', { ...asked, programmable: true }, found))),
-    )
-    expect(narrowed.tools[0].program).toBe(programSignature(definition))
-    expect(narrowed.tools[0].program).toContain('declare const Files: {')
+    const narrowed = textOf(value(await call('search', { ...asked, programmable: true }, found)))
+    expect(narrowed).toContain('declare const Files: {')
     // Without the condition, and with false, the call and its answer are what they were.
     const plain = textOf(value(await call('search', asked, found)))
-    expect(JSON.parse(plain).tools[0]).not.toHaveProperty('program')
+    expect(plain).not.toContain('declare const Files:')
     expect(textOf(value(await call('search', { ...asked, programmable: false }, found)))).toBe(
       plain,
     )
@@ -299,6 +296,54 @@ describe('Tools complete author', () => {
     ])
       expect(await call('search', wrong, found)).toHaveProperty('failure')
     expect(seen).toEqual([asked, { ...asked, after: 'cursor' }])
+  })
+
+  it('shrinks search limit when a page exceeds resultMaxBytes and advises inspect when one huge tool still overflows', async () => {
+    const files = value(
+      createFilesAuthor(tree({ resultMaxBytes: 1024, publishMaxBytes: 1_048_576, ...OPEN_LIMITS })),
+    )
+    const definition = deriveDefinition(
+      { asset: { name: 'Files', adoption }, requiredCapabilities: [] },
+      files.facts,
+    )
+    const entry = {
+      kind: 'available' as const,
+      definition,
+      executor: filesToolModule.executor,
+      layer: { kind: 'official' as const },
+      resident: false,
+    }
+    const shrunk = value(
+      await call(
+        'search',
+        { query: 'file', limit: 4 },
+        capability({
+          search: async ({ limit: lim }) =>
+            succeed({
+              entries: Array.from({ length: lim }, (_, idx) => ({
+                ...entry,
+                definition: { ...definition, name: `Files${String(idx)}` },
+              })),
+              next: 'next-tok',
+            }),
+        }),
+        ['text'],
+        4800,
+      ),
+    )
+    expect(textOf(shrunk)).toContain('of 4 asked (shrunk to fit one result)')
+    const tooBig = value(
+      await call(
+        'search',
+        { query: 'file', limit: 2 },
+        capability({
+          search: async () => succeed({ entries: [entry], next: 'after-big' }),
+        }),
+        ['text'],
+        768,
+      ),
+    )
+    expect(textOf(tooBig)).toContain('Files has too many commands to list in one search result.')
   })
 
   it.each(['schema', 'executor-owned'] as const)(
@@ -395,7 +440,9 @@ describe('Tools complete author', () => {
   )
 
   it('inspect gives the functions of a programmable tool as a TypeScript declaration', async () => {
-    const files = value(createFilesAuthor(tree({ resultMaxBytes: 1024, ...OPEN_LIMITS })))
+    const files = value(
+      createFilesAuthor(tree({ resultMaxBytes: 1024, publishMaxBytes: 1_048_576, ...OPEN_LIMITS })),
+    )
     const definition = deriveDefinition(
       { asset: { name: 'Files', adoption }, requiredCapabilities: [], programmable: true },
       files.facts,

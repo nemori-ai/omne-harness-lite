@@ -156,9 +156,17 @@ const descriptor = Object.freeze({
 export type LoadFailurePorts = Readonly<{
   tenantText(tenant: unknown): string | null
   listed(tenant: string): Promise<ListedPlugins>
-  /** What the connected clients of a tenant told; undefined when that cannot be read now. */
-  reports(tenant: string): readonly ReportedClient[] | undefined
-  server?(tenant: string): ReadonlyMap<string, Kept> | null
+  /** What the connected clients of a tenant told; undefined when that cannot be read now. They may be read elsewhere. */
+  reports(
+    tenant: string,
+  ): readonly ReportedClient[] | undefined | Promise<readonly ReportedClient[] | undefined>
+  server?(
+    tenant: string,
+  ):
+    | ReadonlyMap<string, Kept>
+    | null
+    | undefined
+    | Promise<ReadonlyMap<string, Kept> | null | undefined>
   now(): string
 }>
 
@@ -169,12 +177,19 @@ export function loadFailuresBlock(ports: LoadFailurePorts): StaticBlock {
     declaration: descriptor,
     supply: async ({ tenant }) => {
       const text = ports.tenantText(tenant)
-      const clients = text === null ? undefined : ports.reports(text)
+      const clients = text === null ? undefined : await ports.reports(text)
       const holding = text === null || clients === undefined ? undefined : await ports.listed(text)
       if (text === null || clients === undefined || holding?.kind !== 'read')
         return { kind: 'unknown' } as const
-      const server = ports.server?.(text) ?? new Map<string, Kept>()
-      const value = standingItemsOfFailures(text, holding.plugins, clients, first, server)
+      const server = ports.server === undefined ? null : await ports.server(text)
+      if (server === undefined) return { kind: 'unknown' } as const
+      const value = standingItemsOfFailures(
+        text,
+        holding.plugins,
+        clients,
+        first,
+        server ?? undefined,
+      )
       return { kind: 'value', value } as const
     },
   })

@@ -5,6 +5,12 @@ import type { ReadRequest, VideoAnswer, VideoMetadata, VideoRead } from '@omne-h
 import { describe, expect, it } from 'vitest'
 import { createVideoReader } from '@omne-harness/media-adapters'
 
+/** This double is handed a product in one piece; pages are for publishing files. */
+const piece = (bytes: Uint8Array | AsyncIterable<Uint8Array>): Uint8Array => {
+  if (bytes instanceof Uint8Array) return bytes
+  throw new Error('this double takes a product in one piece')
+}
+
 const VIDEO = {
   storage: 'media',
   key: 'k-clip',
@@ -66,7 +72,7 @@ function reader(setup: Setup = {}) {
             storage: 'media',
             key: `kept-${String(kept.length)}`,
             mediaType,
-            bytes: String(bytes.byteLength),
+            bytes: String(piece(bytes).byteLength),
             digest: 'e'.repeat(64),
           },
           facts: voice

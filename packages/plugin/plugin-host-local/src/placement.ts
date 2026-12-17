@@ -21,9 +21,9 @@ export type ClientTold = Readonly<{
   notCarried?: readonly Spot[]
 }>
 
-/** How the server stands with the version the tenant holds; `state` is null when it has not taken it up yet. */
+/** How the server stands with the version the tenant holds; `state` is null when it has not taken it up yet, `unread` when that cannot be read now. */
 export type ServerTold = Readonly<{
-  state: 'loading' | 'loaded' | 'failed' | 'waiting' | 'held' | null
+  state: 'loading' | 'loaded' | 'failed' | 'waiting' | 'held' | 'unread' | null
   reason: string | null
 }>
 
@@ -113,6 +113,8 @@ function serverStanding(server: ServerTold | null): Standing {
   switch (server.state) {
     case null:
       return { standing: 'not known', says: 'the server has not loaded it yet' }
+    case 'unread':
+      return { standing: 'not known', says: 'the server cannot be read now' }
     case 'loading':
       return { standing: 'not known', says: 'the server is loading it' }
     case 'loaded':

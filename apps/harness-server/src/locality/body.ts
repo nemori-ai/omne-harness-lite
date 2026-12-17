@@ -124,15 +124,23 @@ export function createBody<A, R>(
 
   return {
     async ask(asking: A): Promise<Asked<R>> {
-      const local = await here.answer(asking)
-      if (local !== ABSENT) {
-        return { kind: 'answered', answer: local }
-      }
       const peers = ensureAnswered()
+      const unit = of(asking)
+      const pinnedElsewhere =
+        peers !== undefined &&
+        unit.kind === 'slot' &&
+        unit.tenant === undefined &&
+        unit.slot !== peers.self
+      if (!pinnedElsewhere) {
+        const local = await here.answer(asking)
+        if (local !== ABSENT) {
+          return { kind: 'answered', answer: local }
+        }
+      }
       if (peers === undefined) {
         return { kind: 'absent' }
       }
-      const target = await resolveOwner(peers, of(asking))
+      const target = await resolveOwner(peers, unit)
       if (target.kind === 'localOrUnheld') return { kind: 'absent' }
       if (target.kind === 'unavailable') return target
       const payload = here.packAsking ? here.packAsking(asking) : asking

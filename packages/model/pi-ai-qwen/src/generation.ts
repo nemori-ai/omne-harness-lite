@@ -1,0 +1,140 @@
+import type { Adoption, ModelProfileDefinition } from '@omne-harness/model-contract'
+import type { PiFamily, PiGenerationBinding } from '@omne-harness/pi-ai-transport'
+import {
+  defineGenerationFamily,
+  officialGenerationProfilesOf,
+  type GenerationRecord,
+} from '@omne-harness/pi-ai-transport/family-kit'
+
+export const QWEN_VIDEOS_OWNER = '@omne-harness/pi-ai-qwen/videos'
+export const QWEN_SPEECH_OWNER = '@omne-harness/pi-ai-qwen/speech'
+
+const frame = { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' } as const
+const happyWan = (model: string, evidence: string): GenerationRecord => ({
+  name: model,
+  revision: '1',
+  route: { provider: 'openrouter', model },
+  status: 'current',
+  generation: {
+    output: 'video',
+    maxProducts: '1',
+    parameters: [
+      { name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } },
+      { name: 'durationSeconds', required: true, value: { kind: 'integer', min: '2', max: '45' } },
+      {
+        name: 'resolution',
+        required: false,
+        value: { kind: 'choice', values: ['480p', '720p', '1080p'] },
+      },
+      {
+        name: 'aspectRatio',
+        required: false,
+        value: { kind: 'choice', values: ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'] },
+      },
+      { name: 'audio', required: false, value: { kind: 'switch' } },
+      { name: 'firstFrame', required: false, value: frame },
+      { name: 'lastFrame', required: false, value: frame },
+    ],
+    wire: {
+      prompt: { field: 'prompt' },
+      durationSeconds: { field: 'duration' },
+      resolution: { field: 'resolution' },
+      aspectRatio: { field: 'aspect_ratio' },
+      audio: { field: 'generate_audio' },
+      firstFrame: {
+        field: 'frame_images',
+        media: { mediaTypes: ['image/jpeg'], frame: 'first_frame' },
+      },
+      lastFrame: {
+        field: 'frame_images',
+        media: { mediaTypes: ['image/jpeg'], frame: 'last_frame' },
+      },
+    },
+  },
+  profile: { evidence },
+})
+
+export const QWEN_VIDEOS_RECORDS: readonly GenerationRecord[] = [
+  happyWan(
+    'alibaba/happywan',
+    'OpenRouter videos interface, measured 2026-12-16 (probe V3): prompt, duration 2, resolution 480p, aspect_ratio 16:9, generate_audio false and frame_images with a JPEG first_frame and the same JPEG as last_frame, both data addresses, answer 202; the job completes in 155 seconds with one unsigned_urls entry, an 854x480 mp4 of 2.04 seconds without sound that opens and ends on the given image, and usage.cost 0.10. The durations 2 to 45, 720p and 1080p and the other ratios are read from the videos model list, not measured.',
+  ),
+  happyWan(
+    'alibaba/happywan-prime',
+    'OpenRouter videos interface, measured 2026-12-16 (probe V4): prompt, duration 2, resolution 480p, aspect_ratio 16:9 and frame_images with a JPEG first_frame as a data address, without generate_audio, answer 202; the job completes in 43 seconds with one unsigned_urls entry, an 854x480 mp4 of 2.04 seconds with sound (so sound is on when not asked), and usage.cost 0.136. The durations 2 to 45, 720p and 1080p, the other ratios, generate_audio false and the last frame are read from the videos model list, not measured here; they are measured on alibaba/happywan.',
+  ),
+]
+
+const speech = (
+  model: string,
+  voices: readonly [string, ...string[]] | null,
+  evidence: string,
+): GenerationRecord => ({
+  name: model,
+  revision: '1',
+  route: { provider: 'openrouter', model },
+  status: 'current',
+  generation: {
+    output: 'voice',
+    maxProducts: '1',
+    parameters: [
+      // The length is a coarse guard of this record's own, not a measured ceiling of the model.
+      { name: 'text', required: true, value: { kind: 'text', maxLength: '4096' } },
+      ...(voices === null
+        ? []
+        : [{ name: 'voice', required: false, value: { kind: 'choice', values: voices } } as const]),
+    ],
+    wire: { text: { field: 'input' }, ...(voices === null ? {} : { voice: { field: 'voice' } }) },
+    fixed: { ...(voices === null ? {} : { voice: voices[0] }), response_format: 'mp3' },
+  },
+  profile: { evidence },
+})
+
+export const QWEN_SPEECH_RECORDS: readonly GenerationRecord[] = [
+  speech(
+    'qwen/qwen-audio-3.1-tts-flash',
+    ['longanhuan_v3.1', 'longanlingxin_v3.1', 'longanfengyue_v3.1'],
+    'OpenRouter speech interface, upstream Alibaba, measured 2026-12-16 (probes S1a, S1b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice longanhuan_v3.1 and response_format mp3 it answers 200 in 1.9 seconds with audio/mpeg, mono 24 kHz, 3.8 seconds; GET /api/v1/generation reports total_cost 0.00009065. The two other voices are read from the speech model list, not measured.',
+  ),
+  speech(
+    'qwen/qwen-audio-3.1-tts-plus',
+    ['longanlingxin_v3.1', 'xunanchuan_v3.1', 'longanhuan_v3.1', 'longanfengyue_v3.1'],
+    'OpenRouter speech interface, upstream Alibaba, measured 2026-12-16 (probes S2a, S2b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice longanlingxin_v3.1 and response_format mp3 it answers 200 in 2.9 seconds with audio/mpeg, mono 24 kHz, 3.3 seconds; total_cost 0.00147. The other voices are read from the speech model list, not measured.',
+  ),
+  speech(
+    'qwen/qwen-audio-3.1-tts-next',
+    null,
+    'OpenRouter speech interface, upstream Alibaba, measured 2026-12-16 (probe P2b): input and response_format mp3, without voice, answer 200 in 19.7 seconds with audio/mpeg of 6.4 seconds whose transcription is the input; total_cost 0.00058. With one input_audio reference part, with or without its transcript (probes P2, P2c, P2d), it answers 200 but the transcription is not the input, so the record takes no reference recording.',
+  ),
+  speech(
+    'qwen/qwen3-tts-1.7b',
+    ['vivian', 'serena', 'dylan', 'ryan'],
+    'OpenRouter speech interface, upstream Together, measured 2026-12-16 (probes S4a, S4b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice vivian and response_format mp3 it answers 200 in 0.5 seconds with audio/mpeg, mono 24 kHz, 4.0 seconds; total_cost 0.00098. The other voices are read from the speech model list, not measured.',
+  ),
+]
+
+/** The generation families of Alibaba on the openrouter provider, one per interface. */
+export function createQwenGenerationFamilies(): readonly PiFamily<PiGenerationBinding>[] {
+  return [
+    defineGenerationFamily({
+      owner: QWEN_VIDEOS_OWNER,
+      endpoint: 'videos',
+      records: QWEN_VIDEOS_RECORDS,
+    }),
+    defineGenerationFamily({
+      owner: QWEN_SPEECH_OWNER,
+      endpoint: 'speech',
+      records: QWEN_SPEECH_RECORDS,
+    }),
+  ]
+}
+
+/** The official generation profiles of the Alibaba video and speech models. */
+export function officialQwenGenerationProfiles(
+  input: Readonly<{ retryPolicy: Adoption }>,
+): readonly ModelProfileDefinition<'generation'>[] {
+  return [
+    ...officialGenerationProfilesOf(QWEN_VIDEOS_OWNER, QWEN_VIDEOS_RECORDS, input),
+    ...officialGenerationProfilesOf(QWEN_SPEECH_OWNER, QWEN_SPEECH_RECORDS, input),
+  ]
+}

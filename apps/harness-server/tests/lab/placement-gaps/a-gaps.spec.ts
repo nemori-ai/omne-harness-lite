@@ -6,13 +6,14 @@ import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { distributionPath } from '../../r9/support.ts'
 import {
-  PLACES,
+  eventually,
+  type LabDaemon,
   place,
+  type Placed,
+  PLACES,
   startLabDaemon,
   underBoth,
   until,
-  type LabDaemon,
-  type Placed,
 } from '../../support/lab-placement.ts'
 import { uploadAsset, uploadPlugin } from '../../support/plugin-packages.ts'
 import {
@@ -24,13 +25,14 @@ import {
 } from '../../support/protocol-clients.ts'
 import {
   A_SCRIPT,
-  CUSTOM_AGENT_MD,
-  INPUT_SOURCE_MANIFEST,
-  INPUT_SOURCE_PROTOCOL_JS,
   callPluginProtocol,
   childPidOf,
+  CUSTOM_AGENT_MD,
   drbClient,
   fastRoundOf,
+  holdersOver,
+  INPUT_SOURCE_MANIFEST,
+  INPUT_SOURCE_PROTOCOL_JS,
   isRunActive,
   lastToolTexts,
   parseDaemonLines,
@@ -364,7 +366,7 @@ describe('group a placement gaps (session and agent)', () => {
     },
   )
 
-  it.fails(
+  it(
     'K3-1: list-background-calls state and stop-call work when a background tool call runs on another execution slot',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -413,7 +415,7 @@ describe('group a placement gaps (session and agent)', () => {
     },
   )
 
-  it.fails(
+  it(
     'K3-2: a plugin protocol on the tenant holder delivers an input through ports.sessions.send to a session on another worker',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -437,26 +439,37 @@ describe('group a placement gaps (session and agent)', () => {
           'notesrc-send/v1 protocol to mount',
         )
 
-        const delivered = await callPluginProtocol(world, 'notesrc-send/v1/deliver', {
-          to: world.first,
-          request: 'k32-req-1',
-          words: 'k32-plugin-words',
-        })
-        const parsed = JSON.parse(JSON.parse(delivered.text).body) as { outcome: string }
+        const deliver = async () => {
+          const told = await callPluginProtocol(world, 'notesrc-send/v1/deliver', {
+            to: world.first,
+            request: 'k32-req-1',
+            words: 'k32-plugin-words',
+          })
+          const said = JSON.parse(JSON.parse(told.text).body) as {
+            outcome: string
+            reason?: string
+          }
+          return { told, said }
+        }
+        const { told: delivered, said: parsed } = await eventually(
+          deliver,
+          ({ said }) => said.outcome !== 'unavailable',
+          20_000,
+        )
         if (parsed.outcome === 'done') {
           await until(async () => {
             const page = await readHistoryPage(world.clients(), world.tenant, world.first)
             return JSON.stringify(entriesOf(page)).includes('k32-answered')
           }, 'k32 plugin input run to finish')
         }
-        return { status: delivered.status, outcome: parsed.outcome }
+        return { status: delivered.status, outcome: parsed.outcome, reason: parsed.reason }
       })
       expect(seen.together).toEqual({ status: 200, outcome: 'done' })
       expect(seen.apart).toEqual(seen.together)
     },
   )
 
-  it.fails(
+  it(
     'K3-3: archiving a parent session cascades archive to its child session held on another worker',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -618,7 +631,7 @@ describe('group a placement gaps (session and agent)', () => {
     },
   )
 
-  it.fails(
+  it(
     'K3-5: a Code program placed on another execution slot admits nested tool actions through the session Agent runtime',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -649,7 +662,7 @@ describe('group a placement gaps (session and agent)', () => {
     },
   )
 
-  it.fails(
+  it(
     'K3-4 (with Ua-6): read-session-diagnostics returns model dispatch facts and tool diagnostics after a session moves to another worker slot',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -689,6 +702,7 @@ describe('group a placement gaps (session and agent)', () => {
       const pid3 = childPidOf(beforeLines, 'worker', 3)
       if (!(pid3 > 0)) throw new Error('missing pid of worker slot 3')
       const beforeCount = beforeLines.length
+      const stayingHeld = holdersOver(lab, world.tenant, sessionDomainOf(world.tenant, staying))
       process.kill(pid3, 'SIGKILL')
 
       await until(async () => {
@@ -722,9 +736,10 @@ describe('group a placement gaps (session and agent)', () => {
 
       const stayingDiag = await readDiag(staying)
       const movingDiag = await readDiag(moving)
-      expect(await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, staying))).toBe(
-        'worker-3',
-      )
+      expect(
+        await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, staying)),
+        `staying held since the fall: ${(await stayingHeld()).join(', ')}`,
+      ).toBe('worker-3')
       expect(await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, moving))).not.toBe(
         'worker-3',
       )

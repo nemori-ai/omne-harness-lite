@@ -14,6 +14,15 @@ import {
   type SessionId,
 } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
+import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
+import {
+  createSessionCalls,
+  localityKey,
+  type Asked,
+  type Locality,
+  type SessionCalls,
+  type SlotAccess,
+} from '../../locality/index.ts'
 
 export const SESSIONS_PORT = 'sessions'
 
@@ -113,25 +122,103 @@ export function sessionsPort(deps: SessionsPortDeps): PortFactory<PortCaller> {
   })
 }
 
-/** The intake as this release has it: Session's face for the intake caller class, read at each call. */
-export function sessionsPortDeps(ctx: Context): SessionsPortDeps {
+type Work = SessionService['work']
+type IntakeOp = 'accept' | 'readInputFate'
+
+export const SESSION_INTAKE_TOPIC = 'session.intake'
+
+const held = new WeakMap<Context, { calls: SessionCalls<IntakeOp> | undefined }>()
+
+function heldOf(ctx: Context): { calls: SessionCalls<IntakeOp> | undefined } {
+  const known = held.get(ctx.root)
+  if (known !== undefined) return known
+  const made = { calls: undefined }
+  held.set(ctx.root, made)
+  return made
+}
+
+const workOf = (ctx: Context): (() => Work | undefined) => {
   const intake = ctx.intercept(sessionKey, { caller: 'intake' })
+  return () => (intake.get(sessionKey, false) as SessionService | undefined)?.work
+}
+
+const isOutcome = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && ('ok' in value || 'failure' in value)
+
+export function viaHolder<R>(
+  calls: SessionCalls<IntakeOp>,
+  op: IntakeOp,
+  request: Readonly<{ session: string }>,
+  lost: (said: Exclude<Asked<unknown>, { kind: 'answered' | 'absent' }>) => R,
+): Promise<R> {
+  return calls.call(op, request as SlotAccess & typeof request).then(asked => {
+    if (asked.kind === 'answered' && isOutcome(asked.answer)) return asked.answer as R
+    if (asked.kind === 'unavailable' || asked.kind === 'unknown') return lost(asked)
+    return lost({ kind: 'unknown', diagnostic: 'the holder gave no outcome' })
+  })
+}
+
+const OWNER = '@omne-harness/session-input-sources'
+
+export function answerSessionIntake(ctx: Context): void {
+  const slot = heldOf(ctx)
+  const work = workOf(ctx)
+  const away = {
+    failure: { kind: 'unavailable', owner: OWNER, diagnostic: 'Session is not here now' },
+  }
+  ctx.inject([localityKey], function sessionIntakeCalls(child) {
+    const locality = child.get(localityKey) as Locality
+    child.effect(() => {
+      const calls = createSessionCalls<IntakeOp>({
+        locality,
+        topic: SESSION_INTAKE_TOPIC,
+        verifier: () => child.get(principalVerifierKey, false) ?? undefined,
+        issuer: () => child.get(principalIssuerKey, false) ?? undefined,
+        ops: {
+          accept: async input => work()?.accept(input as never) ?? away,
+          readInputFate: async input => work()?.readInputFate(input as never) ?? away,
+        },
+      })
+      slot.calls = calls
+      return () => {
+        if (slot.calls === calls) slot.calls = undefined
+        calls.withdraw()
+      }
+    }, 'session-input-sources.intake-calls')
+  })
+}
+
+/** The intake as this release has it: Session's face for the intake caller class, read at each call, made where the session is held. */
+export function sessionsPortDeps(ctx: Context): SessionsPortDeps {
+  const work = workOf(ctx)
   return {
     accept() {
-      const work = (intake.get(sessionKey, false) as SessionService | undefined)?.work
-      return work && (request => work.accept(request))
+      const here = work()
+      if (here === undefined) return undefined
+      const calls = heldOf(ctx).calls
+      if (calls === undefined) return request => here.accept(request)
+      return request =>
+        viaHolder(calls, 'accept', request, said =>
+          said.kind === 'unknown'
+            ? { failure: { kind: 'commit-unknown', operation: request.operation } }
+            : { failure: { kind: 'unavailable', owner: OWNER, diagnostic: said.diagnostic } },
+        )
     },
   }
 }
 
-/** Where an input is now, as the intake caller class reads it; undefined while Session is not there. It is not lent to plugins. */
-export function inputFateRead(
-  ctx: Context,
-): () => SessionService['work']['readInputFate'] | undefined {
-  const intake = ctx.intercept(sessionKey, { caller: 'intake' })
+/** Where an input is now, as the intake caller class reads it where the session is held; undefined while Session is not there. It is not lent to plugins. */
+export function inputFateRead(ctx: Context): () => Work['readInputFate'] | undefined {
+  const work = workOf(ctx)
   return () => {
-    const work = (intake.get(sessionKey, false) as SessionService | undefined)?.work
-    return work && (request => work.readInputFate(request))
+    const here = work()
+    if (here === undefined) return undefined
+    const calls = heldOf(ctx).calls
+    if (calls === undefined) return request => here.readInputFate(request)
+    return request =>
+      viaHolder(calls, 'readInputFate', request, said => ({
+        failure: { kind: 'unavailable', owner: OWNER, diagnostic: said.diagnostic ?? 'unknown' },
+      }))
   }
 }
 

@@ -98,7 +98,8 @@ const commandBodies: Readonly<Record<SkillsCommandName, Omit<Command, 'name'>>> 
     ],
   },
   read: {
-    summary: 'Read the SKILL.md body of one Skill, with the local directory that holds its files.',
+    summary:
+      'Read the SKILL.md body of one Skill, with its local directory=<path> when stored on this machine (Skills never executes scripts; run local Skill scripts via Shell).',
     program: TEXT_PAGE,
     fields: [skillField, offsetField],
   },

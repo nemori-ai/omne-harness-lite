@@ -7,7 +7,7 @@ import {
 } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolArguments, ToolCommandDeclaration, ToolDefinition } from './definitions.ts'
-import { declaredReturn, declaredReturnGuide } from './return-description.ts'
+import { declaredReturnGuide } from './return-description.ts'
 
 export const COMMAND_CALL_ENCODINGS = ['wrapped', 'flat'] as const
 export type CommandCallEncoding = (typeof COMMAND_CALL_ENCODINGS)[number]
@@ -186,19 +186,68 @@ function strings(value: JsonValue | undefined): readonly string[] {
     : []
 }
 
+const OPEN_OBJECT: JsonValue = Object.freeze({
+  kind: 'object',
+  entries: Object.freeze([
+    Object.freeze({ key: 'type', value: Object.freeze({ kind: 'string', value: 'object' }) }),
+  ]),
+})
+
+function stringMember(value: JsonValue, key: string): string | undefined {
+  const found = member(value, key)
+  return found?.kind === 'string' ? found.value : undefined
+}
+function unionItems(value: JsonValue): readonly JsonValue[] | undefined {
+  const union = member(value, 'oneOf') ?? member(value, 'anyOf')
+  return union?.kind === 'array' ? union.items : undefined
+}
+function forms(schema: JsonValue): readonly JsonValue[] {
+  return unionItems(schema) ?? [schema]
+}
+function isNull(value: JsonValue): boolean {
+  return stringMember(value, 'type') === 'null'
+}
+function enumChoices(value: JsonValue): readonly string[] {
+  const constant = stringMember(value, 'const')
+  return constant !== undefined ? [constant] : strings(member(value, 'enum'))
+}
+function isOptionalOption(option: JsonValue): boolean {
+  return (
+    member(option, 'default') !== undefined ||
+    isNull(option) ||
+    (unionItems(option)?.some(isNull) ?? false)
+  )
+}
+function fieldOptions(alternatives: readonly JsonValue[], name: string): readonly JsonValue[] {
+  const out: JsonValue[] = []
+  for (const form of alternatives) {
+    const props = member(form, 'properties')
+    const found = props === undefined ? undefined : member(props, name)
+    if (found !== undefined) out.push(found)
+  }
+  return out
+}
+function signatureField(alternatives: readonly JsonValue[], name: string): string {
+  const options = fieldOptions(alternatives, name)
+  const optional =
+    alternatives.some(form => !strings(member(form, 'required')).includes(name)) ||
+    options.some(isOptionalOption)
+  const choices = [...new Set(options.flatMap(enumChoices))]
+  return `${name}${optional ? '?' : ''}${choices.length === 0 ? '' : `=${choices.join('|')}`}`
+}
+
 export function commandSignature(parameters: ToolCommandDeclaration['parameters']): string {
   if (parameters.kind === 'executor-owned') return '{…}'
-  const schema = parameters.value.schema
-  const required = new Set(strings(member(schema, 'required')))
-  const properties = member(schema, 'properties')
-  const fields =
-    properties?.kind === 'object'
-      ? properties.entries.map(({ key, value }) => {
-          const choices = strings(member(value, 'enum'))
-          return `${key}${required.has(key) ? '' : '?'}${choices.length === 0 ? '' : `=${choices.join('|')}`}`
-        })
-      : []
-  return `{${fields.join(', ')}}`
+  const alternatives = forms(parameters.value.schema)
+  const names = [
+    ...new Set(
+      alternatives.flatMap(form => {
+        const properties = member(form, 'properties')
+        return properties?.kind === 'object' ? properties.entries.map(item => item.key) : []
+      }),
+    ),
+  ]
+  return `{${names.map(name => signatureField(alternatives, name)).join(', ')}}`
 }
 
 const INTENT_EXAMPLE = '"intent": "<one line: why you make this call>"'
@@ -222,17 +271,17 @@ export function commandMenu(definition: CommandTable): string {
     `Call with ${form}. In signatures, ? marks an optional field and a|b lists the allowed values.`,
     ...definition.commands.map(
       command =>
-        `${command.name} ${commandSignature(command.parameters)} - ${command.summary} ${declaredReturn(command.returns)}${command.background === undefined ? '' : INTENT_NOTE}`,
+        `${command.name} ${commandSignature(command.parameters)} - ${command.summary}${command.background === undefined ? '' : INTENT_NOTE}`,
     ),
   ].join('\n')
 }
 
-const INTENT_NOTE = ' The call also needs "intent": one line saying why you make it.'
+const INTENT_NOTE =
+  ' The call also needs top-level "intent" (beside "command"): one line saying why you make it.'
 
 const string = (value: string): JsonValue => ({ kind: 'string', value })
 const entry = (key: string, value: JsonValue): JsonEntry => ({ key, value })
 
-/** A flat call writes the fields beside the command, so the declaration names each field of each command once. */
 function flatFields(commands: CommandTable['commands']): JsonEntry[] {
   const fields = new Map<string, JsonValue>()
   for (const command of commands) {
@@ -246,6 +295,185 @@ function flatFields(commands: CommandTable['commands']): JsonEntry[] {
     }
   }
   return [...fields].map(([key, value]) => entry(key, value))
+}
+
+const LITERAL_KEYS = new Set(['type', 'enum', 'const'])
+const NUMERIC_KEYS = new Set([
+  'minimum',
+  'maximum',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'minLength',
+  'minItems',
+  'maxItems',
+])
+const COMBINATORS = ['properties', 'oneOf', 'anyOf', 'allOf'] as const
+
+function keepSchemaEntry(item: JsonEntry, maxDepth: number, inRequired: boolean): boolean {
+  if (LITERAL_KEYS.has(item.key)) return true
+  if (!NUMERIC_KEYS.has(item.key)) return false
+  if (item.key === 'minLength' && (inRequired || maxDepth === 0)) return false
+  return item.value.kind === 'number' && Math.abs(Number(item.value.lexeme)) <= 1_000_000_000
+}
+
+function isScalarBranch(item: JsonValue): boolean {
+  return COMBINATORS.every(key => member(item, key) === undefined)
+}
+
+function compactUnion(
+  items: readonly JsonValue[],
+  depth: number,
+  maxDepth: number,
+  inRequired: boolean,
+): JsonValue {
+  const nonNull = items.filter(item => !isNull(item))
+  if (nonNull.length === 1) {
+    return compactSchema(nonNull[0]!, depth, maxDepth, inRequired)
+  }
+  if (depth <= maxDepth) {
+    const mapped = items.map(item => compactSchema(item, depth, maxDepth, inRequired))
+    return { kind: 'object', entries: [entry('anyOf', { kind: 'array', items: mapped })] }
+  }
+  if (nonNull.length <= 4 && nonNull.every(isScalarBranch)) {
+    const mapped = nonNull.map(item => compactSchema(item, depth, depth, inRequired))
+    return { kind: 'object', entries: [entry('anyOf', { kind: 'array', items: mapped })] }
+  }
+  const kinds = [
+    ...new Set(
+      nonNull
+        .map(item => stringMember(item, 'type'))
+        .filter((kind): kind is string => kind !== undefined),
+    ),
+  ]
+  return {
+    kind: 'object',
+    entries: [entry('type', string(kinds.length === 1 ? kinds[0]! : 'string'))],
+  }
+}
+
+function shouldExpandObject(
+  properties: JsonObject,
+  depth: number,
+  maxDepth: number,
+  inRequired: boolean,
+): boolean {
+  if (depth <= maxDepth) return true
+  if (depth !== 1) return false
+  if (inRequired && properties.entries.length <= 5) return true
+  return (
+    properties.entries.length <= 4 &&
+    properties.entries.every(item => member(item.value, 'properties') === undefined)
+  )
+}
+
+function compactObject(
+  value: JsonObject,
+  properties: JsonObject,
+  depth: number,
+  maxDepth: number,
+  inRequired: boolean,
+): JsonValue {
+  if (!shouldExpandObject(properties, depth, maxDepth, inRequired)) return OPEN_OBJECT
+  if (properties.entries.length === 0) return OPEN_OBJECT
+  const req = strings(member(value, 'required')).filter(name => {
+    const field = member(properties, name)
+    return field !== undefined && member(field, 'default') === undefined
+  })
+  const reqSet = new Set(req)
+  const nextProps = properties.entries.map(item =>
+    entry(item.key, compactSchema(item.value, depth + 1, maxDepth, reqSet.has(item.key))),
+  )
+  return {
+    kind: 'object',
+    entries: [
+      entry('type', string('object')),
+      ...(req.length === 0 ? [] : [entry('required', { kind: 'array', items: req.map(string) })]),
+      entry('properties', { kind: 'object', entries: nextProps }),
+    ],
+  }
+}
+
+function shouldExpandArray(
+  items: JsonValue,
+  depth: number,
+  maxDepth: number,
+  inRequired: boolean,
+): boolean {
+  if (depth <= maxDepth) return true
+  if (depth !== 1) return false
+  const itemProps = member(items, 'properties')
+  return (
+    itemProps === undefined ||
+    (inRequired && itemProps.kind === 'object' && itemProps.entries.length <= 4)
+  )
+}
+
+function compactSchema(
+  value: JsonValue,
+  depth: number,
+  maxDepth: number,
+  inRequired = true,
+): JsonValue {
+  if (value.kind !== 'object') return value
+  const union = unionItems(value)
+  if (union !== undefined) return compactUnion(union, depth, maxDepth, inRequired)
+  const properties = member(value, 'properties')
+  if (properties?.kind === 'object') {
+    return compactObject(value, properties, depth, maxDepth, inRequired)
+  }
+  const kept = value.entries.filter(item => keepSchemaEntry(item, maxDepth, inRequired))
+  const items = member(value, 'items')
+  if (items !== undefined && shouldExpandArray(items, depth, maxDepth, inRequired)) {
+    return {
+      kind: 'object',
+      entries: [...kept, entry('items', compactSchema(items, depth, maxDepth, inRequired))],
+    }
+  }
+  return kept.length > 0 ? { kind: 'object', entries: kept } : OPEN_OBJECT
+}
+
+function hasOptionalFields(form: JsonValue): boolean {
+  const props = member(form, 'properties')
+  const propCount = props?.kind === 'object' ? props.entries.length : 0
+  return strings(member(form, 'required')).length < propCount
+}
+
+function collectCommandForms(commands: CommandTable['commands']): readonly JsonValue[] {
+  const out: JsonValue[] = []
+  for (const command of commands) {
+    if (command.name !== 'help') {
+      out.push(
+        ...forms(
+          (
+            command.parameters as Extract<
+              ToolCommandDeclaration['parameters'],
+              { kind: 'declared' }
+            >
+          ).value.schema,
+        ),
+      )
+    }
+  }
+  return out
+}
+
+function wrappedParamsSchema(commands: CommandTable['commands']): JsonValue {
+  if (commands.some(command => command.parameters.kind === 'executor-owned')) return OPEN_OBJECT
+  const hasHelp = commands.some(command => command.name === 'help')
+  const maxDepth = hasHelp ? 0 : 4
+  const commandForms = collectCommandForms(commands)
+  const branches = new Map<string, JsonValue>()
+  let allowOpen = hasHelp
+  for (const form of commandForms) {
+    if (hasOptionalFields(form)) allowOpen = true
+    const compact = compactSchema(form, 0, maxDepth)
+    branches.set(writeJsonText(compact), compact)
+  }
+  if (allowOpen) branches.set(writeJsonText(OPEN_OBJECT), OPEN_OBJECT)
+  const unique = [...branches.values()]
+  return unique.length === 1
+    ? unique[0]!
+    : { kind: 'object', entries: [entry('anyOf', { kind: 'array', items: unique })] }
 }
 
 export function commandCallSchema(definition: CommandTable): JsonValue {
@@ -271,9 +499,7 @@ export function commandCallSchema(definition: CommandTable): JsonValue {
       }),
     )
   if (definition.encoding === 'wrapped')
-    properties.push(
-      entry(PARAMS_FIELD, { kind: 'object', entries: [entry('type', string('object'))] }),
-    )
+    properties.push(entry(PARAMS_FIELD, wrappedParamsSchema(definition.commands)))
   else properties.push(...flatFields(definition.commands))
   return {
     kind: 'object',

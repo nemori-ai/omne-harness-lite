@@ -8,7 +8,7 @@ import {
   type SessionObservationEnd,
   type SessionObservationFrame,
 } from './frames.ts'
-import { Locator, LOCATE_KINDS, type Located, type LocateResult } from './locate.ts'
+import { Locator, LOCATE_KINDS, type Located, type LocateResult, type MainCall } from './locate.ts'
 import { PendingWindow } from './pending-window.ts'
 import type { SessionObservationPorts } from './ports.ts'
 import { RefreshBudget } from './refresh-budget.ts'
@@ -44,6 +44,8 @@ type Selection =
 type Step = Readonly<{ frames: SessionObservationFrame[]; end?: SessionObservationEnd }>
 
 type Entry = StreamEvent | 'notice'
+
+type ContentFrame = Extract<StreamEvent['frame'], { kind: 'snapshot' | 'delta' }>
 
 const NO_CALL: CallView = { phase: null, attempts: null }
 
@@ -156,7 +158,7 @@ export function createSessionObservation<P>(
       let closedRef: StreamRef | null = null
 
       const nextWait = (): DuePlan => {
-        const ask = stream.kind === 'none' && pending.live ? view.mainCall : null
+        const ask = stream.kind === 'none' && pending.live ? view.main : null
         return { delay: ask === null ? budget.delay() : pending.interval, ask }
       }
 
@@ -206,20 +208,20 @@ export function createSessionObservation<P>(
         if (closed) return { frames: [] }
         if (result.kind !== 'located') return { frames: [], end: result.kind }
         const next = result.view
-        const changed = next.mainCall !== view.mainCall
+        const changed = next.main?.reference !== view.main?.reference
         view = next
         const target = targetOf(stream)
         if (result.transient === true && target !== null)
           ports.diagnose({ code: 'observation.locate-transient', detail: target.reference })
-        if (next.mainCall === null || next.mainCall === target?.reference) return quiet(cause)
+        if (next.main === null || next.main.reference === target?.reference) return quiet(cause)
         if (changed) {
           budget.reset()
           pending.begin()
         }
-        return asked(next.mainCall, await select(next.mainCall), cause)
+        return asked(next.main, await select(next.main.reference), cause)
       }
 
-      function asked(reference: ModelInvocationRef, selection: Selection, cause: Cause): Step {
+      function asked({ reference, at }: MainCall, selection: Selection, cause: Cause): Step {
         if (reference !== callRef) {
           // Another main call: nothing of the one before stays, whatever the Model answered.
           call = NO_CALL
@@ -229,7 +231,7 @@ export function createSessionObservation<P>(
         if (selection.kind === 'end') return { frames: state(), end: selection.reason }
         if (selection.call !== null) call = selection.call
         if (selection.kind === 'stream') {
-          subscribe({ reference, ref: selection.ref })
+          subscribe({ reference, ref: selection.ref, anchor: at })
           budget.reset()
           return { frames: state() }
         }
@@ -255,7 +257,7 @@ export function createSessionObservation<P>(
         switch (frame.kind) {
           case 'snapshot':
           case 'delta':
-            return content(frame)
+            return content(frame, stream.subscription.target)
           case 'gap':
             return frame.reason === 'buffer'
               ? interrupted([{ kind: 'gap', reason: 'buffer' }])
@@ -271,10 +273,10 @@ export function createSessionObservation<P>(
         }
       }
 
-      function content(frame: Extract<StreamEvent['frame'], { kind: 'snapshot' | 'delta' }>): Step {
+      function content(frame: ContentFrame, target: Target): Step {
         const value =
           frame.kind === 'snapshot'
-            ? translator.snapshot(frame.value)
+            ? translator.snapshot(frame.value, target.anchor)
             : translator.delta(frame.value, call.phase ?? frame.value.state.phase)
         if (value === null) return { frames: [], end: 'unavailable' }
         call = callViewOf(frame.kind === 'snapshot' ? frame.value.value.state : frame.value.state)
@@ -331,7 +333,7 @@ export function createSessionObservation<P>(
         waits.clearDue()
         if (wait.ask !== null) {
           pending.spend(wait.delay)
-          return asked(wait.ask, await select(wait.ask), 'pending')
+          return asked(wait.ask, await select(wait.ask.reference), 'pending')
         }
         budget.waited(wait.delay)
         if (stream.kind === 'reobserve') {

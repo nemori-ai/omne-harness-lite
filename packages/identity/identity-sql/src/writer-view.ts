@@ -1,36 +1,44 @@
-import type { CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
+import type { CommitPosition, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
 
 export const VIEW_KEYS = 4096
 
 export type Told = 'applied' | 'not-applied' | 'unknown'
 
 export type WriterView<V> = Readonly<{
-  hit(key: string): V | undefined
+  hit(key: string, needed?: CommitPosition): V | undefined
   begin(): number
-  keep(key: string, value: V, begun: number): void
+  keep(key: string, value: V, begun: number, at?: CommitPosition): void
   sent(): void
   told(outcome: Told): void
 }>
 
+/** A value read at `at` answers for `needed` when no other commit can lie between: same numbering, not behind. */
+const covers = (at: CommitPosition | undefined, needed: CommitPosition | undefined): boolean =>
+  needed === undefined ||
+  (at !== undefined && at.generation === needed.generation && at.seq >= needed.seq)
+
 export function createWriterView<V>(keys: number = VIEW_KEYS): WriterView<V> {
   if (!Number.isSafeInteger(keys) || keys < 1)
     throw new RangeError(`a view holds a whole number of keys above zero, got ${String(keys)}`)
-  const held = new Map<string, V>()
+  const held = new Map<string, Readonly<{ value: V; at: CommitPosition | undefined }>>()
   let onTheWay = 0
   let doubted = false
   let epoch = 0
   const current = (): boolean => onTheWay === 0 && !doubted
   return {
-    hit: key => (current() ? held.get(key) : undefined),
+    hit(key, needed) {
+      const entry = current() ? held.get(key) : undefined
+      return entry !== undefined && covers(entry.at, needed) ? entry.value : undefined
+    },
     begin: () => epoch,
-    keep(key, value, begun) {
+    keep(key, value, begun, at) {
       if (!current() || begun !== epoch) return
       held.delete(key)
       for (const oldest of held.keys()) {
         if (held.size < keys) break
         held.delete(oldest)
       }
-      held.set(key, value)
+      held.set(key, { value, at })
     },
     sent() {
       onTheWay += 1

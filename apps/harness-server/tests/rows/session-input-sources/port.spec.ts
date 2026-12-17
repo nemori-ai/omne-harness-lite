@@ -11,6 +11,7 @@ import {
   SESSIONS_PORT,
   sessionsPort,
   sessionsPortEntry,
+  viaHolder,
 } from '../../../src/rows/session-input-sources/port.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -187,5 +188,35 @@ describe("the sessions port: Session's answer", () => {
     expect(JSON.stringify(entry.item.methods.send.takes)).toContain(
       'the same request is the same input',
     )
+  })
+})
+
+describe('an input to a session another worker holds is taken by that worker', () => {
+  const calls = (told: unknown) => ({
+    call: async () => told as never,
+    withdraw: () => undefined,
+  })
+  const lost = (said: { kind: string; diagnostic?: string }) => ({ lost: said.kind })
+
+  it('passes the outcome of the holder on as it was given', async () => {
+    const said = await viaHolder(
+      calls({ kind: 'answered', answer: { ok: { input: 'inp_1' } } }),
+      'accept',
+      { session: 'ses_1' },
+      lost,
+    )
+    expect(said).toEqual({ ok: { input: 'inp_1' } })
+  })
+
+  it('a holder that cannot say, or an answer that is no outcome, goes to the caller as not known', async () => {
+    for (const [told, kind] of [
+      [{ kind: 'unavailable', diagnostic: 'unit_holder_down' }, 'unavailable'],
+      [{ kind: 'unknown', diagnostic: 'unit_holder_unreachable' }, 'unknown'],
+      [{ kind: 'answered', answer: 'done' }, 'unknown'],
+      [{ kind: 'absent' }, 'unknown'],
+    ] as const)
+      expect(await viaHolder(calls(told), 'accept', { session: 'ses_1' }, lost)).toEqual({
+        lost: kind,
+      })
   })
 })

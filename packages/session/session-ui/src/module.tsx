@@ -57,6 +57,8 @@ import {
   sessionRunFailure,
   sessionComposerAttachments,
   sessionDock,
+  sessionAgentSide,
+  sessionAgentSideForm,
   sessionSide,
   sessionStatus,
   sessionToolCall,
@@ -138,6 +140,7 @@ export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-en
 
 const SESSION_POINTS = [
   sessionDock,
+  sessionAgentSide,
   sessionSide,
   sessionStatus,
   sessionCallDetail,
@@ -259,14 +262,19 @@ function sideDrawer(
   loop: LoopTab,
   scope: string | undefined,
 ) {
-  return (session: string, preview?: AttachedEntry): ReactNode =>
+  return (session: string, preview?: AttachedEntry, definition?: string): ReactNode =>
     sessionSide.slot(shell, { session }, entries => {
       const shown = preview === undefined ? entries : [...entries, preview]
-      return scope === undefined ? (
-        <SidePanel entries={shown} />
-      ) : (
+      if (scope === undefined) return <SidePanel entries={shown} />
+      const draw = (matched: readonly AttachedEntry[]) => (
         <SideWithBackground
+          key={JSON.stringify([scope, session])}
           entries={shown}
+          matched={matched.map(entry => ({
+            ...entry,
+            label: entry.label ?? entry.id,
+            id: JSON.stringify([sessionAgentSide.name, definition, entry.id]),
+          }))}
           store={background}
           loop={loop}
           tenant={scope}
@@ -274,6 +282,9 @@ function sideDrawer(
           detail={call => sessionCallDetail.slot(shell, { session, call }, fragments)}
         />
       )
+      return !definition
+        ? shell.arranged('', '', () => draw([]))
+        : sessionAgentSide.slot(shell, definition, { session }, draw)
     })
 }
 
@@ -537,6 +548,7 @@ const apply = (
 ): ReturnType<Apply> => {
   for (const part of sessionParts) part.declare(shell)
   for (const point of SESSION_POINTS) point.declare(shell)
+  shell.putItem({ point: 'plugin.guest-forms', key: sessionAgentSide.name }, sessionAgentSideForm)
   const models = new ModelSelectionStore(client)
   const drafts = new ComposerDraftStore()
   provide(sessionComposerIntakeKey, drafts)

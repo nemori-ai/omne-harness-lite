@@ -175,9 +175,25 @@ describe('full metering', () => {
     })
   })
 
+  it('a source call that does not exist is a named invalid input, never a wait and never zero', async () => {
+    const h = harness()
+    expect(
+      await calibratedAmount(
+        h.input({
+          calibration: {
+            anchor: null,
+            outputs: [{ message: A1, kind: 'withheld', reason: 'source-unreadable' }],
+          },
+        }),
+      ),
+    ).toEqual({
+      failure: { kind: 'invalid', field: 'calibration.outputs', reason: 'source-unreadable' },
+    })
+    expect(h.counts).toEqual([])
+  })
+
   it.each([
     'source-missing',
-    'source-unreadable',
     'source-unavailable',
     'ambiguous-dispatch',
     'output-unknown',

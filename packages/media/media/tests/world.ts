@@ -91,6 +91,7 @@ export const holder = (work: string): Holder => ({
 
 export const CONFIG: MediaConfig = {
   maxBytes: { image: 64, voice: 64, video: 64, file: 64 },
+  productMaxBytes: { image: 64, voice: 64, video: 64, file: 64 },
   partBytes: 8,
   uploadTtlMs: 60_000,
   stagingTtlMs: 600_000,
@@ -134,7 +135,11 @@ export function fakeImage() {
   return { codec, fits }
 }
 
-export function world(config: Partial<MediaConfig> = {}) {
+/** `stores`: the byte stores in place of the memory store; new objects go to the first. */
+export function world({
+  stores: given,
+  ...config
+}: Partial<MediaConfig> & { stores?: readonly ByteStore[] } = {}) {
   const medium = createMemoryMedium()
   const crash = createCrashSwitch()
   type Call = (...args: never[]) => Promise<unknown>
@@ -188,11 +193,14 @@ export function world(config: Partial<MediaConfig> = {}) {
   }
   let keys = 0
   const woken: string[] = []
-  const stores: ByteStore[] = [crash.wrap(store)]
+  const stores: ByteStore[] =
+    given === undefined
+      ? [crash.wrap(store)]
+      : given.map(each => crash.wrap(faulty<ByteStore>(each, () => null)))
   const open = (): Media =>
     createMedia({
       stores,
-      writeTo: store.name,
+      writeTo: stores[0]?.name ?? store.name,
       index: crash.wrap(index),
       image: image.codec,
       detect: detectBySignature,

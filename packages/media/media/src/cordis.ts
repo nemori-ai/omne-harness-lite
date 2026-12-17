@@ -26,6 +26,11 @@ export function createMediaPlugin(
     clock: MediaClock
     /** Stands in for the detector over `file-type`; a test hands one that knows its short bytes. */
     detect?: (bytes: Uint8Array) => Promise<string | null>
+    /** What the assembly puts before the representations of this process; absent, they are its own. */
+    representations?: (
+      local: MediaService['representations'],
+      ctx: Context,
+    ) => MediaService['representations']
   }>,
 ): MediaPluginClass {
   return class MediaProvider extends MediaService {
@@ -60,7 +65,8 @@ export function createMediaPlugin(
       this.custody = media.custody
       this.variants = media.variants
       this.reads = media.reads
-      this.representations = media.representations
+      this.representations =
+        input.representations?.(media.representations, ctx) ?? media.representations
     }
   }
 }

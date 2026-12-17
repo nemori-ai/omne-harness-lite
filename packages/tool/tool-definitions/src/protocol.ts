@@ -43,6 +43,7 @@ export type Field = Readonly<{
     | 'frames'
   required?: boolean
   choices?: readonly string[]
+  default?: string
   description: string
 }>
 export type Command = Readonly<{
@@ -300,6 +301,17 @@ export class Arguments {
   }
 }
 
+function fillDefaults(
+  values: ReadonlyMap<string, JsonValue>,
+  fields: readonly Field[],
+): ReadonlyMap<string, JsonValue> {
+  const filled = new Map(values)
+  for (const field of fields)
+    if (field.default !== undefined && !filled.has(field.name))
+      filled.set(field.name, { kind: 'string', value: field.default })
+  return filled
+}
+
 export function parseFields(value: JsonValue, fields: readonly Field[]) {
   const values = entries(value)
   if (values === null) return fail({ kind: 'invalid', reason: 'object-required' } as const)
@@ -310,7 +322,7 @@ export function parseFields(value: JsonValue, fields: readonly Field[]) {
   }
   const missing = fields.find(field => field.required && !values.has(field.name))
   return missing === undefined
-    ? succeed(new Arguments(values))
+    ? succeed(new Arguments(fillDefaults(values, fields)))
     : fail({ kind: 'invalid', reason: `missing-field:${missing.name}` } as const)
 }
 export function parseConstruction(value: JsonValue, fields: readonly Field[]) {
@@ -441,6 +453,7 @@ function stringSchema(field: Field): unknown {
     type: 'string',
     ...(field.kind === 'string' ? { minLength: 1 } : {}),
     ...(field.choices === undefined ? {} : { enum: field.choices }),
+    ...(field.default === undefined ? {} : { default: field.default }),
   }
 }
 export function contract(command: Command): ParameterContract {

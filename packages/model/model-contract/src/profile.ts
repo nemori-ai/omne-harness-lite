@@ -121,19 +121,32 @@ export const GENERATION_PARAMETERS = [
   'quality',
   'audio',
   'voice',
+  'language',
   'lyrics',
   'seed',
   'images',
   'firstFrame',
   'lastFrame',
+  'videos',
+  'audios',
 ] as const
 export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number]
+export type GenerationMediaModality = Exclude<Modality, 'text'>
+export const GENERATION_MEDIA: Readonly<
+  Partial<Record<GenerationParameterName, GenerationMediaModality>>
+> = Object.freeze({
+  images: 'image',
+  firstFrame: 'image',
+  lastFrame: 'image',
+  videos: 'video',
+  audios: 'voice',
+})
 export type GenerationValueRule =
   | Readonly<{ kind: 'text'; maxLength: string }>
   | Readonly<{ kind: 'integer'; min: string; max: string }>
   | Readonly<{ kind: 'choice'; values: readonly [string, ...string[]] }>
   | Readonly<{ kind: 'switch' }>
-  | Readonly<{ kind: 'media'; modality: 'image'; max: string; maxBytes: string }>
+  | Readonly<{ kind: 'media'; modality: GenerationMediaModality; max: string; maxBytes: string }>
 export type GenerationParameterDeclaration = Readonly<{
   name: GenerationParameterName
   required: boolean
@@ -143,17 +156,27 @@ export type GenerationOutput = 'image' | 'video' | 'voice'
 export const GENERATION_OUTPUTS: readonly GenerationOutput[] = ['image', 'video', 'voice']
 export type GenerationProfile = Readonly<{
   kind: 'generation'
+  input: readonly [Modality, ...Modality[]]
   output: readonly [GenerationOutput]
   parameters: readonly GenerationParameterDeclaration[]
   maxProducts: string
   usageUnit?: string
 }>
+
+export function generationInputOf(
+  parameters: readonly GenerationParameterDeclaration[],
+): readonly [Modality, ...Modality[]] {
+  const media = new Set(
+    parameters.flatMap(({ value }) => (value.kind === 'media' ? [value.modality] : [])),
+  )
+  return ['text', ...(['image', 'voice', 'video'] as const).filter(each => media.has(each))]
+}
 export type ProfileKind = ModelKind
 export type ModelProfileDefinition<K extends ProfileKind = ProfileKind> = Readonly<{
   llm: ProfileCommon & LlmProfile
   decisions: ProfileCommon & DecisionsProfile
   live: ProfileCommon & LiveProfile
-  generation: Omit<ProfileCommon, 'output'> & GenerationProfile
+  generation: Omit<ProfileCommon, 'output' | 'input'> & GenerationProfile
 }>[K]
 export type ModelProfile<K extends ProfileKind = ProfileKind> = Readonly<{
   identity: ProfileIdentity

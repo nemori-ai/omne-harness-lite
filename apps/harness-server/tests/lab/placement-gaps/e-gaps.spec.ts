@@ -310,7 +310,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
     },
   )
 
-  it.fails(
+  it(
     'K3-13: when the tenant holder hands over a dispatch report, it reaches the dispatching tool call even when that call lives in another worker slot',
     { tags: ['slow'], timeout: 180_000 },
     async () => {

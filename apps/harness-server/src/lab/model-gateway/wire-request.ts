@@ -7,6 +7,7 @@ type ChatPart =
       image_url: Readonly<{ url: string; detail?: string | undefined }>
     }>
   | Readonly<{ type: 'file'; file: Readonly<{ filename?: string | undefined; file_data: string }> }>
+  | Readonly<{ type: 'input_audio'; input_audio: Readonly<{ data: string; format: string }> }>
 
 type ChatToolCall = Readonly<{
   id: string | undefined
@@ -77,7 +78,20 @@ type ResponsesPart = Readonly<{
   detail?: string
   filename?: string
   file_data?: string
+  audio_url?: string
 }>
+
+const AUDIO_FORMATS: Readonly<Record<string, string>> = { 'audio/mpeg': 'mp3', 'audio/wav': 'wav' }
+
+/** A recording given by its data address, as the chat completions wire writes it. */
+function audioPart(url: string): ChatPart {
+  const [head = '', data = ''] = url.split(',', 2)
+  const mediaType = head.replace(/^data:/u, '').replace(/;base64$/u, '')
+  const format = AUDIO_FORMATS[mediaType]
+  if (format === undefined)
+    throw new Error(`gateway-wire: a recording of type ${mediaType} is not covered`)
+  return { type: 'input_audio', input_audio: { data, format } }
+}
 
 type ResponsesItem = Readonly<{
   type?: string
@@ -111,6 +125,8 @@ function responsesParts(content: ResponsesItem['content']): readonly ChatPart[] 
       return { type: 'image_url', image_url: { url: part.image_url, detail: part.detail } }
     if (part.type === 'input_file' && part.file_data !== undefined)
       return { type: 'file', file: { filename: part.filename, file_data: part.file_data } }
+    if (part.type === 'input_audio' && part.audio_url !== undefined)
+      return audioPart(part.audio_url)
     throw new Error(`gateway-wire: a content part of type ${part.type} is not covered`)
   })
 }

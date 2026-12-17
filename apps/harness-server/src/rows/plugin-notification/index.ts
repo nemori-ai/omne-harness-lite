@@ -94,8 +94,11 @@ export const pluginNotificationRow = defineRow({
         return text.ok ? text.value : null
       },
       listed,
-      reports: tenant =>
-        (ctx.get(pluginReportsKey) as PluginReportsService | undefined)?.reportsOf(tenant),
+      reports: async tenant => {
+        const reports = ctx.get(pluginReportsKey) as PluginReportsService | undefined
+        const held = await reports?.heldReportsOf(tenant)
+        return held === 'unavailable' ? undefined : held
+      },
       server,
       now: () => instantTextOf(ctx, 'plugin-notification'),
     })

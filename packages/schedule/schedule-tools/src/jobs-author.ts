@@ -48,7 +48,7 @@ const GATE_OF: Readonly<Record<JobsCommandName, string>> = {
 const ENCODING = 'wrapped' as const
 const guide = [
   'A Job is one run: a schedule makes one at each time it accepts, and start makes one outside any schedule. list shows the runs of one schedule, or of all, newest first; a missed stretch is one row with how many times were missed and why.',
-  'start makes one Job now from work, as the purpose of a schedule carries it: agent work {kind: "agent", instruction, session} (see Schedules help; sessionRef "current" is this session, and a new session takes what it leaves out from this one), or {kind: "program", programRef, input}. It counts toward no schedule. show without job lists the Jobs this session carries out or carried out. The where of a Job carried out in a session names the session; its account.since is the position the work began after: give it to Sessions read as after to read that round; when it is null, read the session from its start. cancel stops a Job: one not started never starts, a running one is asked to stop and ends cancelled once its work has stopped.',
+  'start makes one Job now from work: agent work {kind: "agent", instruction, session, returnTo?, resultPolicy?} or program work {kind: "program", programRef, input}. instruction is a goal body {purpose, criteria: [{statement, evidence}]} where each criterion has only statement and evidence (for session output, evidence {kind: "activity"}). session is {mode: "existing", sessionRef} ("current" is this session) or {mode: "new"} (inheriting this session\'s Agent definition, modes and workspace for omitted fields). For report-back to this session, set returnTo {kind: "external", targetRef: "current"} with session {mode: "new"}. resultPolicy defaults to silent, published in the Job session, unarchived; pass only overrides such as {archive: {kind: "provider", providerRef: "drb", targetRef: "<drb>:<member>.keep:<file>"}}. show without job lists the Jobs this session carries out or carried out; where.account.since is the position to pass as after to Sessions read. cancel stops a Job: unstarted never starts, running is asked to stop and ends cancelled.',
   'A write that answers unknown may or may not have happened: read with show or list; do not send it again.',
   'Failures are one line, <kind> reason=<why> code=<code>: not_found, conflict, invalid, unavailable.',
 ].join('\n\n')
@@ -133,7 +133,7 @@ export function createJobsAuthor(
     gates: GATES,
     implementation: {
       description:
-        'See the runs of the owner schedules and their outcomes, run a registered program once, or cancel a run.',
+        'Inspect runs of owner schedules and direct Jobs, start a one-off agent or program Job immediately, or cancel a Job.',
       backgroundAllowed: false,
       declarations: {
         adoption: jobsAdoption,

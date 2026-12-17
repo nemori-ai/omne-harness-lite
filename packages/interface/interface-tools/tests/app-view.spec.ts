@@ -15,6 +15,12 @@ import {
   type Nowed,
 } from '@omne-harness/interface-tools'
 
+/** This double is handed a product in one piece; pages are for publishing files. */
+const piece = (bytes: Uint8Array | AsyncIterable<Uint8Array>): Uint8Array => {
+  if (bytes instanceof Uint8Array) return bytes
+  throw new Error('this double takes a product in one piece')
+}
+
 const ONE_PIXEL = Uint8Array.from(
   atob(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -90,9 +96,9 @@ async function call(
         return succeed({
           ref: {
             storage: 'media',
-            key: `kept-${String(bytes.byteLength)}`,
+            key: `kept-${String(piece(bytes).byteLength)}`,
             mediaType,
-            bytes: String(bytes.byteLength),
+            bytes: String(piece(bytes).byteLength),
             digest: `sha256:${'d'.repeat(64)}`,
           },
           facts: { kind: 'image', widthPixels: 1, heightPixels: 1 },

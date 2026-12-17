@@ -21,7 +21,7 @@ const world = (crossing: Crossing) =>
     crossing,
   )
 
-it('hands the assembly its own runtime once, and publishes what the assembly puts before the four operations', async () => {
+it('hands the assembly its own runtime once, and publishes what the assembly puts before every operation that finds a call by its reference', async () => {
   const handed: Local[] = []
   const went: string[] = []
   const made = await world(local => {
@@ -31,6 +31,8 @@ it('hands the assembly its own runtime once, and publishes what the assembly put
       tools: {
         invoke: input => (went.push('invoke'), tools.invoke(input)),
         queries: {
+          ...tools.queries,
+          lookup: input => (went.push('lookup'), tools.queries.lookup(input)),
           contact: input => (went.push('contact'), tools.queries.contact(input)),
           queryOperation: input => (
             went.push('queryOperation'),
@@ -38,22 +40,26 @@ it('hands the assembly its own runtime once, and publishes what the assembly put
           ),
         },
         commands: {
+          ...tools.commands,
           control: input => (went.push('control'), tools.commands.control(input)),
         },
+        content: { read: input => (went.push('read'), tools.content.read(input)) },
       },
     }
   })
   try {
     const reference = accepted(await made.api.invoke(made.invocation('crossed')))
+    expect(went).toEqual(['invoke'])
     await made.settled(reference)
+    went.length = 0
     expect(unbox(await made.api.queries.contact(made.query(reference))).kind).toBe('settled')
     expect(unbox(await made.api.queries.lookup(made.query(reference))).kind).toBe('found')
     expect(handed).toHaveLength(1)
-    expect(went).toEqual(['invoke', 'contact'])
+    expect(went).toEqual(['contact', 'lookup'])
     expect(unbox(await handed[0]!.tools.queries.contact(made.query(reference))).kind).toBe(
       'settled',
     )
-    expect(went).toEqual(['invoke', 'contact'])
+    expect(went).toEqual(['contact', 'lookup'])
   } finally {
     await made.close()
   }

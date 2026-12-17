@@ -12,6 +12,8 @@ export abstract class PluginServerService extends Service {
   }
   /** By the name of each plugin; undefined for a tenant the server has not taken up. */
   abstract readonly states: (tenant: string) => ReadonlyMap<string, Kept> | undefined
+  /** How every worker stands with the plugins of a tenant, put together; undefined when a worker cannot be asked now. */
+  abstract readonly standing: (tenant: string) => Promise<ReadonlyMap<string, Kept> | undefined>
   /** The members of the version of a tenant's plugin that a fiber put, as its manifest wrote them; undefined for a fiber of no plugin. */
   abstract readonly members: (tenant: string, fiber: string) => readonly Member[] | undefined
   /** What the code of one plugin of one tenant left lately, newest first. */
@@ -27,16 +29,19 @@ declare module '@deepseek-ai/cordis' {
 
 class PluginServerImpl extends PluginServerService {
   readonly states: PluginServerService['states']
+  readonly standing: PluginServerService['standing']
   readonly members: PluginServerService['members']
   readonly failures: PluginServerService['failures']
   constructor(
     ctx: Context,
     states: PluginServerService['states'],
+    standing: PluginServerService['standing'],
     members: PluginServerService['members'],
     failures: PluginServerService['failures'],
   ) {
     super(ctx)
     this.states = states
+    this.standing = standing
     this.members = members
     this.failures = failures
   }
@@ -45,8 +50,9 @@ class PluginServerImpl extends PluginServerService {
 export function providePluginServer(
   ctx: Context,
   states: PluginServerService['states'],
+  standing: PluginServerService['standing'],
   members: PluginServerService['members'] = () => undefined,
   failures: PluginServerService['failures'] = () => [],
 ) {
-  return new PluginServerImpl(ctx, states, members, failures)
+  return new PluginServerImpl(ctx, states, standing, members, failures)
 }

@@ -8,6 +8,12 @@ import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import { createFilesAuthor, type FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
 import { MEDIA_READER } from '../../src/model/families.ts'
 
+/** This double is handed a product in one piece; pages are for publishing files. */
+const piece = (bytes: Uint8Array | AsyncIterable<Uint8Array>): Uint8Array => {
+  if (bytes instanceof Uint8Array) return bytes
+  throw new Error('this double takes a product in one piece')
+}
+
 const LIMITS = {
   maxBytes: 65_536,
   maxDepth: 16,
@@ -32,7 +38,7 @@ const ref = (mediaType: string) => ({
 const media: FilesAuthorEnvironment['media'] = {
   put: async ({ mediaType, bytes }) =>
     succeed({
-      ref: { ...ref(mediaType), key: `k-${String(bytes.byteLength)}` },
+      ref: { ...ref(mediaType), key: `k-${String(piece(bytes).byteLength)}` },
       facts: mediaType.startsWith('audio/')
         ? { kind: 'voice', durationMs: 500, sampleRate: 16_000, channels: 1 }
         : { kind: 'image', widthPixels: 4, heightPixels: 3 },
@@ -69,6 +75,7 @@ const environment = {
 const author = createFilesAuthor(
   json({
     resultMaxBytes: 32_768,
+    publishMaxBytes: 65_536,
     openMaxBytes: 65_536,
     openVideoMaxBytes: 131_072,
     imageMaxWidth: 64,

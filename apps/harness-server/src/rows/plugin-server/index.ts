@@ -65,6 +65,7 @@ import { followTenants, type Following } from './following.ts'
 import { type HeldRef } from './load.ts'
 import { guestUnits } from './guest.ts'
 import { providePluginServer, pluginServerKey } from './service.ts'
+import { standingOfSlots } from './standing.ts'
 
 export const pluginServerRowConfig = z.strictObject({
   floorDirectory: z.string().min(1),
@@ -434,9 +435,11 @@ export const pluginServerRow = defineRow({
     const gone = (tenant: string, points: readonly Absent[]) => goneOf(ctx, tenant, points)
     const side = createServerSide({ floor, install, present, gone })
     halting = side.halt
+    const states = (tenant: string) => side.states(tenant)
     providePluginServer(
       ctx,
-      tenant => side.states(tenant),
+      states,
+      standingOfSlots(ctx, states),
       (tenant, fiber) => {
         const plugin = pluginOfFiber(fiber)
         return plugin === undefined ? undefined : membersOf.get(`${tenant}\n${plugin}`)

@@ -152,6 +152,11 @@ describe('session observation on the release tree', () => {
         .join('')
       expect(content).toContain('one')
       expect(content).toContain(' two')
+      const snapshot = seen.find(frame => frame.kind === 'snapshot')
+      const ended = seen.findLast(frame => frame.kind === 'state')
+      if (snapshot?.kind !== 'snapshot' || ended?.kind !== 'state') throw new Error('frames')
+      expect(Number(snapshot.anchor)).toBeGreaterThan(0)
+      expect(Number(snapshot.anchor)).toBeLessThan(Number(ended.revision))
     })
   })
 

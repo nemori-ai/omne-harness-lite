@@ -19,6 +19,8 @@ import type {
 import { createSessionDiagnosticsAccessPlugin } from '@omne-harness/session-diagnostics-access/cordis'
 import { toolRuntimeKey, type ToolRuntimeService } from '@omne-harness/tool-cordis-contract/cordis'
 import { z } from 'zod'
+import { modelSlotReadsOf } from '../../model/ports.ts'
+import { dispatchesOnSlots, inspectOnSlots } from '../../model/slot-reads.ts'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 
@@ -86,9 +88,11 @@ function diagnosticPorts(ctx: Context): DiagnosticPorts<Principal> {
     present(ctx.get(modelDispatchFactsKey), 'modelDispatchFacts')
   const tools = () => present(ctx.get(toolRuntimeKey) as ToolRuntime | undefined, 'toolRuntime')
   return {
+    // A session that moved keeps its earlier calls in the slots it left: they are read there.
     modelCalls: {
-      inspect: input => calls().inspect(input),
-      dispatches: input => calls().dispatches(input),
+      inspect: input => inspectOnSlots(modelSlotReadsOf(ctx), input, i => calls().inspect(i)),
+      dispatches: input =>
+        dispatchesOnSlots(modelSlotReadsOf(ctx), input, i => calls().dispatches(i)),
     },
     modelDiagnostics: { list: input => attempts().list(input) },
     modelFacts: { ofCall: input => present(facts().ofCall, 'modelDispatchFacts.ofCall')(input) },

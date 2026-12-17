@@ -12,13 +12,115 @@ import {
   type MessageResult,
 } from './tools-results.ts'
 
+const callText = (params: ReadArguments) =>
+  `Tools {"command": "read_result", "params": ${JSON.stringify(params)}}`
+
+type LoadedPage = {
+  terminal: { kind: string }
+  actualTerminal?: { kind: string } | null
+  relation: string
+  value: Pick<MessageResult, 'content' | 'attachments' | 'original'>
+}
+
+function isSimpleCompletedPage(page: LoadedPage): boolean {
+  return (
+    page.terminal.kind === 'completed' &&
+    (page.actualTerminal ?? null) === null &&
+    page.relation === 'original' &&
+    page.value.content.length > 0 &&
+    page.value.content.every(block => block.kind === 'text')
+  )
+}
+
+function quietResult(
+  page: LoadedPage,
+  next: string | null,
+  original: string,
+  attachments: readonly string[],
+  reference: string,
+): MessageResult | null {
+  if (!isSimpleCompletedPage(page)) return null
+  if (next !== null || original !== 'none' || attachments.length > 0) return null
+  return {
+    content: [...page.value.content, ...message(formatKeyValue({ reference })).content],
+    data: { kind: 'none' },
+    original: { kind: 'none' },
+    attachments: page.value.attachments,
+  }
+}
+
+function withinResultBudget(
+  allowed: (ref: string) => boolean,
+  callable: (value: ReadArguments) => boolean,
+  reference: string,
+  next: string | null,
+  attachments: readonly string[],
+  original: string,
+): boolean {
+  const allRefs = [reference, ...attachments]
+  if (next !== null) allRefs.push(next)
+  if (original !== 'none') allRefs.push(original)
+  if (!allRefs.every(allowed)) return false
+  if (!callable({ kind: 'result', reference, after: null })) return false
+  if (next !== null && !callable({ kind: 'result', reference, after: next })) return false
+  if (attachments.some(item => !callable({ kind: 'attachment', reference: item, after: null })))
+    return false
+  return original === 'none' || callable({ kind: 'body', reference: original, after: null })
+}
+
+function verboseResultMessage(
+  page: LoadedPage,
+  reference: string,
+  next: string | null,
+  attachments: readonly string[],
+  original: string,
+): MessageResult {
+  const state = formatKeyValue({
+    reading: 'success',
+    sourceTerminal: page.terminal.kind,
+    sourceActualTerminal: page.actualTerminal?.kind ?? 'none',
+    relation: page.relation,
+    content: next === null ? 'end' : 'more',
+    original: original === 'none' ? 'none' : 'offloaded; text unread',
+    reference,
+    next: next ?? 'null',
+  })
+  const instruction =
+    next === null
+      ? 'Content traversal ended. Read bodyReference with kind=body for offloaded text. Attachments use kind=attachment.'
+      : `Next page: ${callText({ kind: 'result', reference, after: next })}`
+  const files = attachments
+    .map((attachment, index) =>
+      formatKeyValue({ attachment: String(index), reference: attachment }),
+    )
+    .join('\n')
+  const offloadedLines =
+    original === 'none'
+      ? []
+      : [
+          formatKeyValue({ bodyReference: original }),
+          `If the preview lacks what you need, read offloaded text: ${callText({ kind: 'body', reference: original, after: null })}`,
+        ]
+  return message(
+    [formatSuccess('result read'), section('Status', state), instruction, files, ...offloadedLines]
+      .filter(Boolean)
+      .join('\n'),
+    page.value.content,
+    page.value.attachments,
+  )
+}
+
 export function createToolsPresenter<P>(runtime: ToolsReadRuntime<P>, options: ToolsOptions) {
   const refs = protocol(options.arguments)
   const readBody = createToolsBodyReader(runtime, options)
   const callable = (value: ReadArguments) => callableRead(value, options.arguments)
   const finish = (value: MessageResult) => bounded(value, options)
   const error = (failure: Parameters<typeof failureResult>[0]) => finish(failureResult(failure))
-  async function resultPage(access: ToolsAccess<P>, after: string | null): Promise<MessageResult> {
+  async function resultPage(
+    access: ToolsAccess<P>,
+    after: string | null,
+    allowQuiet = false,
+  ): Promise<MessageResult> {
     const response = await runtime.queries.readResult({ ...access, after })
     if ('failure' in response) return error(response.failure)
     const page = response.ok
@@ -31,66 +133,11 @@ export function createToolsPresenter<P>(runtime: ToolsReadRuntime<P>, options: T
       page.value.original.kind === 'none'
         ? 'none'
         : refs.body({ ...access, bodyId: page.value.original.bodyId })
-    if (
-      ![
-        reference,
-        ...attachments,
-        ...(next === null ? [] : [next]),
-        ...(original === 'none' ? [] : [original]),
-      ].every(refs.allowed) ||
-      !callable({ kind: 'result', reference, after: null }) ||
-      (next !== null && !callable({ kind: 'result', reference, after: next })) ||
-      attachments.some(reference => !callable({ kind: 'attachment', reference, after: null })) ||
-      (original !== 'none' && !callable({ kind: 'body', reference: original, after: null }))
-    )
+    if (!withinResultBudget(refs.allowed, callable, reference, next, attachments, original))
       return error(budgetFailure())
-    const state = formatKeyValue({
-      reading: 'success',
-      sourceTerminal: page.terminal.kind,
-      sourceActualTerminal: page.actualTerminal?.kind ?? 'none',
-      relation: page.relation,
-      content: next === null ? 'end' : 'more',
-      original: original === 'none' ? 'none' : 'offloaded; text unread',
-      reference,
-      next: next ?? 'null',
-    })
-    const instruction =
-      next === null
-        ? 'Content traversal ended. Read bodyReference with kind=body for offloaded text. Attachments use kind=attachment.'
-        : formatUsage(
-            'Tools',
-            'read_result',
-            JSON.stringify({ kind: 'result', reference, after: next }),
-          )
-    const files = attachments
-      .map((attachment, index) =>
-        formatKeyValue({ attachment: String(index), reference: attachment }),
-      )
-      .join('\n')
-    return finish(
-      message(
-        [
-          formatSuccess('result read'),
-          section('Status', state),
-          instruction,
-          files,
-          ...(original === 'none'
-            ? []
-            : [
-                formatKeyValue({ bodyReference: original }),
-                formatUsage(
-                  'Tools',
-                  'read_result',
-                  JSON.stringify({ kind: 'body', reference: original, after: null }),
-                ),
-              ]),
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        page.value.content,
-        page.value.attachments,
-      ),
-    )
+    const compact = allowQuiet ? quietResult(page, next, original, attachments, reference) : null
+    if (compact !== null) return finish(compact)
+    return finish(verboseResultMessage(page, reference, next, attachments, original))
   }
   async function read(argumentsValue: ReadArguments, access: Access<P>): Promise<MessageResult> {
     const after = refs.after(argumentsValue)

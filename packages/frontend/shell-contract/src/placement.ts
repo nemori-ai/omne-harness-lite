@@ -55,6 +55,11 @@ const ATTACHED_SHAPE = {
       says: 'this item among the others here (also write id and rank on the member in plugin.json)',
     },
     order: { shape: whole, says: 'where it sits among them, smaller first' },
+    label: {
+      shape: text,
+      optional: true,
+      says: 'what a tab is called when the place shows tabs',
+    },
     anchor: {
       shape: text,
       says: 'the place it attaches to: "<point>" when unkeyed, or "<point>:<key>" when keyed',

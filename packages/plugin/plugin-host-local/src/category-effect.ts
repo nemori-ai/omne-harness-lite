@@ -49,22 +49,31 @@ export type ToldByClient = Readonly<{
 }>
 
 type Spot = Readonly<{ point: string; key: string; id?: string }>
+type ServerStates = ReadonlyMap<string, Kept> | null | undefined
 
 export type PluginEffectPorts = Readonly<{
   listed(tenant: string): Promise<ListedPlugins>
   serverPoints(tenant: string): readonly KnownPoint[]
   serverPorts?(tenant: string): readonly string[]
   serverProtocols?(tenant: string): readonly string[]
-  /** The connected clients of one tenant; undefined when they cannot be read now. */
-  clients(tenant: string): readonly ToldByClient[] | undefined
-  /** How the server stands with each plugin of one tenant, by name; null when this tree loads no plugin on the server. */
-  server(tenant: string): ReadonlyMap<string, Kept> | null
+  /** The connected clients of one tenant; undefined when they cannot be read now. They may be read elsewhere. */
+  clients(
+    tenant: string,
+  ): readonly ToldByClient[] | undefined | Promise<readonly ToldByClient[] | undefined>
+  /** How the server stands with each plugin of one tenant, by name; null when this tree loads no plugin on the server, undefined when it cannot be read now. */
+  server(tenant: string): ServerStates | Promise<ServerStates>
   /** What the server loader kept of one plugin, newest first; undefined when it cannot be asked. */
   failures?(tenant: string, name: string): readonly Failure[] | undefined
   lockedBy?(tenant: string, point: string, key: string, id: string): string | undefined
 }>
 
-function serverTold(kept: Kept | undefined, held: string): ServerTold {
+function serverTold(
+  states: ReadonlyMap<string, Kept> | undefined,
+  name: string,
+  held: string,
+): ServerTold {
+  if (states === undefined) return { state: 'unread', reason: null }
+  const kept = states.get(name)
   if (kept === undefined || `sha256:${kept.version}` !== held) return { state: null, reason: null }
   if (kept.kind === 'waiting') return { state: 'waiting', reason: lacksText(kept.lacks) }
   return { state: kept.kind, reason: kept.kind === 'failed' ? kept.reason : null }
@@ -335,7 +344,7 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
         if (written === undefined) return notHeld(capability.name)
         if (typeof written === 'string') return { kind: 'unavailable', reason: written }
         const { manifest, unread, large, files } = written
-        const clients = ports.clients(tenant) ?? []
+        const clients = (await ports.clients(tenant)) ?? []
         const told = pluginImpact({
           name: capability.name,
           change,
@@ -343,7 +352,7 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
           held: sameLayer(manifest, capability.name, holding.plugins),
           points: [...ports.serverPoints(tenant), ...clientPoints(clients)],
           unknownSides: clients.length === 0 ? ['client'] : [],
-          serverLoads: ports.server(tenant) !== null,
+          serverLoads: (await ports.server(tenant)) !== null,
           ...impactOptionalsOf(ports, tenant, clients, files),
         })
         const advice = joined([
@@ -364,8 +373,8 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
           each => each.name === capability.name && each.category === capability.category,
         )
         if (mine === undefined) return notHeld(capability.name)
-        const clients = ports.clients(tenant)
-        const server = ports.server(tenant)
+        const clients = await ports.clients(tenant)
+        const server = await ports.server(tenant)
         const failures = ports.failures?.(tenant, mine.name)
         const told = pluginPlacement({
           ...(failures !== undefined && { failures }),
@@ -374,7 +383,7 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
           enabled: mine.enabled,
           held: sameLayer(mine.manifest, mine.name, holding.plugins),
           clients: clients === undefined ? null : toldOf(clients, mine.name, mine.held.version),
-          server: server === null ? null : serverTold(server.get(mine.name), mine.held.version),
+          server: server === null ? null : serverTold(server, mine.name, mine.held.version),
           points: [
             ...ports.serverPoints(tenant),
             ...(clients === undefined ? [] : clientPoints(clients)),

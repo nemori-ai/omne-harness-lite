@@ -31,7 +31,11 @@ export type VariantTarget = Readonly<{
   maxHeight: number
 }>
 
-export type MediaUnavailable = Readonly<{ kind: 'unavailable'; dependency: string }>
+export type MediaUnavailable = Readonly<{
+  kind: 'unavailable'
+  dependency: string
+  reason?: string
+}>
 export type MediaUnknown = Readonly<{ kind: 'outcome-unknown' }>
 export type MediaReply<T, F = never> = Promise<Outcome<T, F | MediaUnavailable | MediaUnknown>>
 export type MediaRead<T, F = never> = Promise<Outcome<T, F | MediaUnavailable>>
@@ -108,11 +112,12 @@ export interface Uploads {
 }
 
 export interface Custody {
-  /** A referrer inside the server stores a product and holds it in one step. */
+  /** A referrer inside the server stores a product as it arrives and holds it in one step. */
   put(input: {
     tenant: TenantId
     mediaType: string
     bytes: AsyncIterable<Uint8Array>
+    declaredBytes?: number
     holder: Holder
   }): MediaReply<Committed, PutFailure>
   hold(input: {

@@ -66,7 +66,7 @@ describe('K8-1 refused calls leave nothing behind', () => {
     if (lab !== undefined) expect(await lab.stop(), lab.err().slice(-2000)).toBe(0)
   }, 60_000)
 
-  it.fails(
+  it(
     'refuses calls naming another tenant, a nonexistent tenant, or a nonexistent session without adding ledger rows, state files, or tenant jobs',
     { tags: ['slow'], timeout: 180_000 },
     async () => {

@@ -316,6 +316,40 @@ describe('readModelProviderBody', () => {
   })
 })
 
+describe('the upload store of a provider body', () => {
+  const STORE = {
+    url: 'https://rest.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3',
+    hosts: ['fal.media'],
+    lifetime: { header: 'x-fal-object-lifecycle', field: 'expiration_duration_seconds' },
+  }
+
+  it('reads the store to ask, the hosts of its addresses and where the lifetime is written', () => {
+    expect(readModelProviderBody(body(plainBody({ uploads: STORE })))?.uploads).toEqual(STORE)
+    expect(readModelProviderBody(body(plainBody()))).not.toHaveProperty('uploads')
+  })
+
+  it('refuses a store that is not an https address of its own, or that does not say where the lifetime goes', () => {
+    for (const uploads of [
+      'https://rest.fal.ai/storage/upload/initiate',
+      { ...STORE, url: 'http://rest.fal.ai/storage/upload/initiate' },
+      { ...STORE, url: 'https://user@rest.fal.ai/storage/upload/initiate' },
+      { ...STORE, url: 'https://:pw@rest.fal.ai/storage/upload/initiate' },
+      { ...STORE, url: 'https://rest.fal.ai/storage/upload/initiate#here' },
+      { ...STORE, url: 'not an address' },
+      { ...STORE, hosts: ['fal'] },
+      { url: STORE.url, lifetime: STORE.lifetime },
+      { ...STORE, lifetime: { header: 'X-Fal-Object-Lifecycle', field: 'seconds' } },
+      { ...STORE, lifetime: { header: 'x-fal-object-lifecycle', field: '' } },
+      { ...STORE, lifetime: { field: 'expiration_duration_seconds' } },
+      { ...STORE, lifetime: { header: 'x-fal-object-lifecycle' } },
+      { ...STORE, lifetime: 'x-fal-object-lifecycle' },
+    ])
+      expect(parseModelProviderBody(body(plainBody({ uploads })))).toEqual({
+        failure: 'invalid-uploads',
+      })
+  })
+})
+
 describe('decodeProviderName', () => {
   it('mints a name in the provider alphabet and refuses any other text', () => {
     expect(decodeProviderName('openrouter')).toEqual({ ok: 'openrouter' })
@@ -434,6 +468,24 @@ describe('the provider model catalog (C1, C2)', () => {
     if (!('ok' in parsed)) throw new Error(String(parsed.failure))
     expect(parsed.ok.models).toEqual([MODEL, limited, film])
     expect(Object.hasOwn(parsed.ok.models[2] ?? {}, 'maxProducts')).toBe(false)
+  })
+
+  it('takes video as an input of a generation model alone', () => {
+    const film = {
+      kind: 'generation',
+      model: 'vendor/remix',
+      title: 'Remix',
+      input: ['text', 'video'],
+      output: ['video'],
+      enabled: false,
+    }
+    const parsed = parseModelProviderBody(body(plainBody({ models: [MODEL, film] })))
+    if (!('ok' in parsed)) throw new Error(String(parsed.failure))
+    expect(parsed.ok.models).toEqual([MODEL, film])
+    const watching = { ...MODEL, model: 'vendor/watch', input: ['text', 'video'] }
+    expect(parseModelProviderBody(body(plainBody({ models: [watching] })))).toEqual({
+      failure: 'invalid-models',
+    })
   })
 
   it('reads a live model beside a chat model, with the session limit it states or none', () => {

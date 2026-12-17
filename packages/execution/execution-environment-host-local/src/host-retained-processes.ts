@@ -161,13 +161,50 @@ function countOf(pids: readonly number[], gatePid: number | undefined): number {
   return pids.filter(pid => pid !== gatePid).length
 }
 
+function entryOfMarker(parsed: Marker, reading: MembersReading): Entry {
+  const gatePid = parsed.gatePid ?? undefined
+  return {
+    key: parsed.key,
+    scope: parsed.scope,
+    tenant: parsed.tenant,
+    unit: parsed.unit,
+    bootId: parsed.bootId,
+    origin: parsed.origin as OriginRef,
+    generation: parsed.generation,
+    handedOverAtMs: parsed.handedOverAtMs,
+    gatePid,
+    directory: reading.kind === 'members' ? reading.directory : undefined,
+    state: 'running',
+    members: reading.kind === 'members' ? countOf(reading.pids, gatePid) : 'unknown',
+    ledger: undefined,
+    output: 'unavailable',
+    stopping: undefined,
+    marker: 'written',
+  }
+}
+
+const unseenMarker = (name: string, known: ReadonlySet<string>): boolean =>
+  name.endsWith('.json') && !known.has(name.slice(0, -'.json'.length))
+
+const missing = (error: unknown): boolean =>
+  error instanceof Error && 'code' in error && error.code === 'ENOENT'
+
+function heldAs(entry: Entry | undefined, ref: RetainedProcessRef, scope: string, owner: string) {
+  if (entry === undefined || entry.state === 'reserved') return undefined
+  const same =
+    entry.scope === scope && entry.tenant === owner && entry.generation === ref.generation
+  return same ? entry : undefined
+}
+
 export function createRetainedProcessIndex(input: RetainedProcessIndexInput): RetainedProcessIndex {
   const directory = join(input.stateDirectory, 'retained-processes')
   const entries = new Map<string, Entry>()
+  const known = new Set<string>()
   const generations = new Set<string>()
   const watched = new WeakSet<AbortSignal>()
   const scopeLedgers = new Map<string, RetainedProcessLedger>()
   let loading: Promise<boolean> | undefined
+  let rereading: Promise<boolean> | undefined
   let loaded = false
   let timer: ReturnType<typeof setInterval> | undefined
   let ticking: Promise<number> | undefined
@@ -267,34 +304,16 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       return 'discarded'
     }
     if (reading.kind === 'unreadable' && reading.show === undefined) return 'unreadable'
-    const gatePid = parsed.gatePid ?? undefined
-    return {
-      key: parsed.key,
-      scope: parsed.scope,
-      tenant: parsed.tenant,
-      unit: parsed.unit,
-      bootId: parsed.bootId,
-      origin: parsed.origin as OriginRef,
-      generation: parsed.generation,
-      handedOverAtMs: parsed.handedOverAtMs,
-      gatePid,
-      directory: reading.kind === 'members' ? reading.directory : undefined,
-      state: 'running',
-      members: reading.kind === 'members' ? countOf(reading.pids, gatePid) : 'unknown',
-      ledger: undefined,
-      output: 'unavailable',
-      stopping: undefined,
-      marker: 'written',
-    }
+    return entryOfMarker(parsed, reading)
   }
 
   const load = async (): Promise<boolean> => {
     let names: string[]
     try {
-      names = (await readdir(directory)).filter(name => name.endsWith('.json'))
+      names = (await readdir(directory)).filter(name => unseenMarker(name, known))
     } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') names = []
-      else return false
+      if (!missing(error)) return false
+      names = []
     }
     if (names.length === 0) return true
     const supervision = await input.supervision()
@@ -303,7 +322,10 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
     const read = await Promise.all(names.map(name => loadMarker(name, bootId, supervision)))
     if (read.includes('unreadable')) return false
     for (const entry of read)
-      if (typeof entry !== 'string' && !entries.has(entry.key)) entries.set(entry.key, entry)
+      if (typeof entry !== 'string' && !entries.has(entry.key)) {
+        entries.set(entry.key, entry)
+        known.add(entry.key)
+      }
     return true
   }
 
@@ -319,6 +341,14 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
         loading = undefined
       })
     return loading
+  }
+
+  const reread = async (): Promise<boolean> => {
+    if (!(await ready())) return false
+    rereading ??= load().finally(() => {
+      rereading = undefined
+    })
+    return rereading
   }
 
   const occupied = (scope: string) =>
@@ -435,21 +465,15 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
     return entry
   }
 
-  const held = (
+  const held = async (
     ref: RetainedProcessRef,
     scope: ScopeRef,
     tenant: TenantId,
-  ): Entry | undefined | 'unavailable' => {
+  ): Promise<Entry | undefined | 'unavailable'> => {
     const owner = tenantText(tenant)
-    if (owner === undefined) return 'unavailable'
-    const entry = entries.get(ref.id)
-    return entry !== undefined &&
-      entry.state !== 'reserved' &&
-      entry.scope === scopeDigest(scope) &&
-      entry.tenant === owner &&
-      entry.generation === ref.generation
-      ? entry
-      : undefined
+    if (!(await ready()) || owner === undefined) return 'unavailable'
+    if (!entries.has(ref.id) && !(await reread())) return 'unavailable'
+    return heldAs(entries.get(ref.id), ref, scopeDigest(scope), owner)
   }
 
   const closeScope = async (
@@ -491,6 +515,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
         marker: 'none',
       }
       entries.set(key, entry)
+      known.add(key)
       return Object.freeze({
         key,
         abort() {
@@ -517,7 +542,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       return stopping
     },
     async list(scope, tenant) {
-      if (!(await ready())) return 'unavailable'
+      if (!(await reread())) return 'unavailable'
       const owner = tenantText(tenant)
       if (owner === undefined) return 'unavailable'
       const own = ofScope(scope).filter(
@@ -547,8 +572,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       return stop(entry)
     },
     async output(ref, scope, tenant, from) {
-      if (!(await ready())) return 'unavailable'
-      const entry = held(ref, scope, tenant)
+      const entry = await held(ref, scope, tenant)
       if (entry === 'unavailable' || entry === undefined) return entry ?? 'notFound'
       if (entry.output === 'unavailable') return 'unavailable'
       if (entry.output === 'unsupported') return { kind: 'unsupported' }
@@ -557,8 +581,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       return entry.output.read(from)
     },
     async stopRef(ref, scope, tenant, ledger) {
-      if (!(await ready())) return 'unavailable'
-      const entry = held(ref, scope, tenant)
+      const entry = await held(ref, scope, tenant)
       if (entry === 'unavailable') return 'unavailable'
       if (entry !== undefined) {
         // A process loaded after a restart has no ledger; the caller's view of its scope records it.
@@ -585,14 +608,14 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       signal.addEventListener('abort', () => void closeScope(scope), { once: true })
     },
     async recover(resource) {
-      await ready()
+      if (!entries.has(resource.key)) await reread()
       const entry = entries.get(resource.key)
       if (entry === undefined || entry.state === 'reserved') return undefined
       if (JSON.stringify(resourceOf(entry)) !== JSON.stringify(resource)) return undefined
       return stop(entry)
     },
     async mayHold(key) {
-      return !(await ready()) || entries.has(key)
+      return entries.has(key) || !(await reread()) || entries.has(key)
     },
     maintain,
     join(generation) {

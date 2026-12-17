@@ -35,6 +35,14 @@ const MANIFEST = JSON.stringify(
           export: 'side',
         },
         {
+          point: 'session.agent-side',
+          key: 'coding',
+          id: 'relay-agent-side',
+          rank: 50,
+          module: 'views.js',
+          export: 'agentSide',
+        },
+        {
           point: 'session.dock',
           key: '',
           id: 'relay-dock',
@@ -167,6 +175,7 @@ const VIEWS_JS = [
   '  render: () => React.createElement("div", null, id),',
   '})',
   'export const side = attached("relay-side", "session.side")',
+  'export const agentSide = attached("relay-agent-side", "session.agent-side:coding")',
   'export const dock = attached("relay-dock", "session.dock")',
   'export const status = attached("relay-status", "session.status")',
   'export const callDetail = attached("relay-call-detail", "session.call-detail")',

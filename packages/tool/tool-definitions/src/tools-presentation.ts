@@ -35,37 +35,77 @@ export const toolsFailure = (failure: ToolFailure) =>
     `ERROR: ${failure.kind}${failure.kind === 'invalid' ? ` (${failure.field}: ${failure.reason})` : ''}`,
   )
 
-/** `functions`: the search asked for what a program can call, so each tool shows how a program calls it. */
+function searchHeader(count: number, functions: boolean, asked?: number): string {
+  if (count === 0) return '0 tools.'
+  const shrunk = asked === undefined ? '' : ` of ${asked} asked (shrunk to fit one result)`
+  const plural = count === 1 ? '' : 's'
+  if (functions) return `${count} programmable tool${plural}${shrunk}.`
+  return `${count} tool${plural}${shrunk}. Invoke a nonresident target via Tools {"command": "execute", "params": {"name": "<tool>", "command": "<cmd>", "arguments": {...}}} (omit "command" for function targets); Tools inspect shows full parameter and return schemas.`
+}
+
+function entryHeading(entry: SearchPage['entries'][number], functions: boolean): string {
+  const { definition } = entry
+  const shape =
+    definition.kind === 'commands'
+      ? `${definition.commands.length} command${definition.commands.length === 1 ? '' : 's'}`
+      : 'function'
+  const notes = [shape]
+  if (functions && definition.programmable) notes.push('programmable')
+  if (entry.kind !== 'available') notes.push(entry.kind)
+  if (entry.resident) notes.push('resident: call directly')
+  return `${definition.name} (${notes.join('; ')})`
+}
+
+function formatSearchEntry(entry: SearchPage['entries'][number], functions: boolean): string[] {
+  const { definition } = entry
+  const lines = [
+    entryHeading(entry, functions),
+    ...definition.description
+      .split('\n')
+      .filter(line => line.trim() !== '')
+      .map(line => `  ${line}`),
+  ]
+  if (definition.kind === 'function')
+    lines.push(`  ${commandSignature({ kind: 'declared', value: definition.parameters })}`)
+  else
+    for (const command of definition.commands)
+      lines.push(`  ${command.name} ${commandSignature(command.parameters)} - ${command.summary}`)
+  if (functions)
+    lines.push(
+      ...programSignature(definition)
+        .split('\n')
+        .map(line => `  ${line}`),
+    )
+  return lines
+}
+
 export function presentSearch(
   page: SearchPage,
   functions: boolean,
+  asked?: number,
 ): ToolResult<ToolMessageContentBlock> {
+  const lines = [
+    searchHeader(page.entries.length, functions, asked),
+    ...page.entries.flatMap(entry => formatSearchEntry(entry, functions)),
+    ...(page.withheld ?? []).map(item => `${item.name}: not callable now, ${item.reason}`),
+  ]
+  if (page.next !== null)
+    lines.push(
+      `More results: Tools {"command": "search", "params": {"query": <same>, "after": ${JSON.stringify(page.next)}}}`,
+    )
+  return toolsText(lines.join('\n'))
+}
+
+export function tooLarge(name: string, next: string | null): ToolResult<ToolMessageContentBlock> {
   return toolsText(
-    JSON.stringify({
-      tools: page.entries.map(entry => ({
-        name: entry.definition.name,
-        description: entry.definition.description,
-        resident: entry.resident,
-        directCall: entry.resident && entry.kind === 'available',
-        programmable: entry.definition.programmable,
-        availability: entry.kind,
-        commands:
-          entry.definition.kind === 'commands'
-            ? entry.definition.commands.map(command => ({
-                name: command.name,
-                summary: command.summary,
-                signature: commandSignature(command.parameters),
-                returns: returnSummary(command.returns),
-              }))
-            : [],
-        ...(entry.definition.kind === 'function'
-          ? { returns: returnSummary(entry.definition.returns) }
-          : {}),
-        ...(functions ? { program: programSignature(entry.definition) } : {}),
-      })),
-      ...(page.withheld === undefined ? {} : { withheld: page.withheld }),
-      next: page.next,
-    }),
+    [
+      `${name} has too many commands to list in one search result. Call Tools {"command": "inspect", "params": {"name": ${JSON.stringify(name)}}} for its overview, or add "command" to inspect one command.`,
+      ...(next === null
+        ? []
+        : [
+            `More results: Tools {"command": "search", "params": {"query": <same>, "after": ${JSON.stringify(next)}}}`,
+          ]),
+    ].join('\n'),
   )
 }
 

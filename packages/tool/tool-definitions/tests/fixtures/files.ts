@@ -21,7 +21,15 @@ import type {
 } from '@omne-harness/tool-contract/provider'
 import type { FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
 
-type Put = Parameters<ToolMediaSink['put']>[0]
+/** A put as the store took it: the pages joined, so a test reads what was stored. */
+type Put = Readonly<{ mediaType: string; bytes: Uint8Array; declaredBytes?: number }>
+/** The bytes a sink is given, taken page by page as media takes them; a source that throws stores nothing. */
+export async function taken(bytes: Parameters<ToolMediaSink['put']>[0]['bytes']) {
+  if (bytes instanceof Uint8Array) return bytes
+  const pages: Uint8Array[] = []
+  for await (const page of bytes) pages.push(page.slice())
+  return new Uint8Array(Buffer.concat(pages))
+}
 /** A product as the store would answer it: the reference names the bytes it was given. */
 export const productOf = (put: Put): ToolMediaProduct => ({
   ref: {
@@ -105,7 +113,18 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
   })
   const environment: FilesAuthorEnvironment = {
     media: {
-      put: async put => {
+      put: async ({ mediaType, bytes, declaredBytes }) => {
+        let whole: Uint8Array
+        try {
+          whole = await taken(bytes)
+        } catch (error) {
+          return fail({ kind: 'unavailable', operation: 'media.put', reason: String(error) })
+        }
+        const put = {
+          mediaType,
+          bytes: whole,
+          ...(declaredBytes === undefined ? {} : { declaredBytes }),
+        }
         puts.push(put)
         return stored.answer(put)
       },
@@ -225,7 +244,12 @@ export const OPEN_LIMITS = {
 }
 
 export function filesConstruction(overrides: Readonly<Record<string, number>> = {}): JsonValue {
-  const values = { resultMaxBytes: 32_768, ...OPEN_LIMITS, ...overrides }
+  const values = {
+    resultMaxBytes: 32_768,
+    publishMaxBytes: 1_048_576,
+    ...OPEN_LIMITS,
+    ...overrides,
+  }
   return {
     kind: 'object',
     entries: Object.entries(values).map(([key, value]) => ({

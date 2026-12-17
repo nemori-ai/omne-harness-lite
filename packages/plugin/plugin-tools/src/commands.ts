@@ -11,7 +11,7 @@ import {
   uncarriedLines,
 } from './client.ts'
 import { exemplarShown, exemplarsOn, exemplarsUsingPoint, exemplarsUsingPort } from './exemplars.ts'
-import type { ClientTree, ExtensionSight, PointRules } from './port.ts'
+import type { ClientTree, ClientsNow, ExtensionSight, PointRules } from './port.ts'
 import { lentPortPlace, type ShownPort } from './ports-shown.ts'
 import type { ArgumentsOf, ExtensionPointsCommandName } from './protocol.ts'
 import { PROTOCOL_KEY, protocolLines } from './protocol-shape.ts'
@@ -27,6 +27,8 @@ import {
 } from './server.ts'
 import { columns, nearest, placeOf, scopeText, score, stateText } from './text.ts'
 
+export type SightNow = Omit<ExtensionSight, 'clients'> & Readonly<{ clients(): ClientsNow }>
+
 type Side = 'server' | 'client'
 type Seen = Readonly<{
   server: Registry | 'unavailable'
@@ -34,7 +36,7 @@ type Seen = Readonly<{
 }>
 
 /** What the port answers now. A read that throws has no basis: it is unavailable, never empty. */
-function seen(sight: ExtensionSight): Seen {
+function seen(sight: SightNow): Seen {
   const attempt = <T>(read: () => T): T | 'unavailable' => {
     try {
       return read()
@@ -69,7 +71,7 @@ function notFound(what: string, asked: string, names: Iterable<string>, read: Se
 }
 
 export type Handler<K extends ExtensionPointsCommandName> = (
-  sight: ExtensionSight,
+  sight: SightNow,
   params: ArgumentsOf<K>['params'],
 ) => Answer
 

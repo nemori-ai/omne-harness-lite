@@ -20,10 +20,13 @@ import { writeBare } from './pipeline/answer.ts'
 import {
   createCallerKeeping,
   createCredentialCalls,
+  createForwardedCalls,
   createInProcessCalls,
 } from './pipeline/in-process.ts'
 import {
   createPipeline,
+  type ForwardedAnswer,
+  type ForwardedCall,
   type PipelineAccess,
   type Pipeline,
   type RequestSlots,
@@ -41,6 +44,7 @@ export interface ServerEntry {
   call(input: InProcessCall): Promise<InProcessAnswer>
   callWithToken(input: CredentialedCall): Promise<InProcessAnswer>
   keepCaller(input: CallerToKeep): Promise<KeptCaller>
+  callForwarded(input: ForwardedCall): Promise<ForwardedAnswer>
 }
 
 const UNAVAILABLE: InProcessAnswer = { kind: 'not-executed', reason: 'unavailable' }
@@ -57,6 +61,7 @@ function inProcessOf(access: ServerEntryAccess | undefined, config: ServerEntryC
   return {
     call: createInProcessCalls(access, limits),
     withToken: createCredentialCalls(access, limits),
+    forwarded: createForwardedCalls(access, limits),
     keep: createCallerKeeping(access),
   }
 }
@@ -163,6 +168,8 @@ export function createServerEntry(input: {
     callWithToken: async call =>
       inProcess === undefined ? UNAVAILABLE : inProcess.withToken(call),
     keepCaller: async caller => (inProcess === undefined ? NOT_KEPT : inProcess.keep(caller)),
+    callForwarded: async call =>
+      inProcess === undefined ? { kind: 'answer', answer: UNAVAILABLE } : inProcess.forwarded(call),
     start() {
       if (listening !== undefined) return Promise.resolve(listening)
       if (config.listenAddress !== LOOPBACK_ADDRESS)
