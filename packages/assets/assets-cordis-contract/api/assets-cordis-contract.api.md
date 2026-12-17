@@ -43,7 +43,6 @@
 - `INDEPENDENT_SETTINGS_POINT` · `cordis.d.ts`
 - `IndependentSettingsService` · `cordis.d.ts`
 - `assetCategoriesPlugin` · `cordis.d.ts`
-- `assetCategoryContributionsPlugin` · `external.d.ts`
 - `broughtDefinitionsPlugin` · `cordis.d.ts`
 - `categoryContributionPlugin` · `cordis.d.ts`
 - `independentSettingsPlugin` · `cordis.d.ts`
@@ -131,13 +130,13 @@ export declare function independentSettingsPlugin(name: string, definition: Sett
 export declare const assetCategoriesPlugin: Plugin.Object;
 export declare function broughtDefinitionsPlugin(name: string, point: string, held: readonly BroughtDefinition[]): Plugin.Object;
 export declare function categoryContributionPlugin(name: string, category: Omit<CategoryContribution, 'point'>, point: HeldPoint): Plugin.Object;
-export { AssetCategoryContributionsService, HeldAssetReadsService, assetCategoryContributionsPlugin, } from './external.ts';
+export { AssetCategoryContributionsService, HeldAssetReadsService } from './external.ts';
 ```
 
 ## 声明文件 `external.d.ts`
 
 ```ts
-import { Service, type Context, type Plugin } from '@deepseek-ai/cordis';
+import { Service, type Context } from '@deepseek-ai/cordis';
 import type { CategoryContribution, HeldAssetReads, HeldOpen, HeldPoint, ManagedList } from '@omne-harness/assets';
 import type { AssetCategoriesService } from './cordis.ts';
 export declare class HeldAssetReadsService extends Service implements HeldAssetReads<unknown> {
@@ -150,10 +149,9 @@ export declare class HeldAssetReadsService extends Service implements HeldAssetR
 export declare class AssetCategoryContributionsService extends Service {
     static readonly provide = "assetCategoryContributions";
     protected readonly categories: AssetCategoriesService;
-    constructor(ctx: Context);
+    constructor(ctx: Context, categories: AssetCategoriesService);
     contribute(category: Omit<CategoryContribution, 'point'>, point: HeldPoint): void;
 }
-export declare const assetCategoryContributionsPlugin: Plugin.Object;
 declare module '@deepseek-ai/cordis' {
     interface Context {
         heldAssetReads: HeldAssetReadsService;

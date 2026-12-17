@@ -9,7 +9,6 @@ import {
   AssetCategoriesService,
   HeldAssetReadsService,
   assetCategoriesPlugin,
-  assetCategoryContributionsPlugin,
 } from '@omne-harness/assets-cordis-contract/cordis'
 import {
   ASSET_CATEGORIES_POINT,
@@ -37,7 +36,6 @@ async function tree() {
   const root = new Context()
   await root.plugin(DynamisService)
   await root.plugin(assetCategoriesPlugin)
-  await root.plugin(assetCategoryContributionsPlugin)
   return { root, categories: root.assetCategories as AssetCategoriesService }
 }
 

@@ -43,6 +43,7 @@ import {
   type IndependentSettingsView,
   type SettingDefinitions,
 } from '@omne-harness/settings'
+import { AssetCategoryContributionsService } from './external.ts'
 import {
   ASSET_CATEGORIES_POINT,
   assetCategoriesKey,
@@ -532,11 +533,12 @@ export function independentSettingsPlugin(
   }
 }
 
+/** The category service, and the narrow way external rows contribute through it. */
 export const assetCategoriesPlugin: Plugin.Object = {
   name: 'asset-categories',
   inject: [dynamisKey],
   apply(ctx: Context) {
-    new AssetCategoriesService(ctx)
+    new AssetCategoryContributionsService(ctx, new AssetCategoriesService(ctx))
   },
 }
 
@@ -569,8 +571,4 @@ export function categoryContributionPlugin(
   }
 }
 
-export {
-  AssetCategoryContributionsService,
-  HeldAssetReadsService,
-  assetCategoryContributionsPlugin,
-} from './external.ts'
+export { AssetCategoryContributionsService, HeldAssetReadsService } from './external.ts'

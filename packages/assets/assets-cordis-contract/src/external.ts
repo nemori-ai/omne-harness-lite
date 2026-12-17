@@ -1,4 +1,4 @@
-import { Service, type Context, type Plugin } from '@deepseek-ai/cordis'
+import { Service, type Context } from '@deepseek-ai/cordis'
 import type {
   CategoryContribution,
   HeldAssetReads,
@@ -7,7 +7,7 @@ import type {
   ManagedList,
 } from '@omne-harness/assets'
 import type { AssetCategoriesService } from './cordis.ts'
-import { assetCategoriesKey, assetCategoryContributionsKey, heldAssetReadsKey } from './index.ts'
+import { assetCategoryContributionsKey, heldAssetReadsKey } from './index.ts'
 
 /**
  * The read port of held assets lent to external rows (`heldAssetReads/1`): it lists and opens what a tenant holds as
@@ -39,24 +39,15 @@ export class HeldAssetReadsService extends Service implements HeldAssetReads<unk
 export class AssetCategoryContributionsService extends Service {
   static readonly provide = assetCategoryContributionsKey
   protected readonly categories: AssetCategoriesService
-  constructor(ctx: Context) {
+  constructor(ctx: Context, categories: AssetCategoriesService) {
     super(ctx, AssetCategoryContributionsService.provide)
-    this.categories = ctx.assetCategories
+    this.categories = categories
   }
 
   contribute(category: Omit<CategoryContribution, 'point'>, point: HeldPoint): void {
     // Read from `this`, not captured: Cordis gives the caller its own view, so the category is put as the caller.
     this.categories.contribute(category, point)
   }
-}
-
-/** Lends the category service's `contribute` once the category service is there. */
-export const assetCategoryContributionsPlugin: Plugin.Object = {
-  name: 'asset-category-contributions',
-  inject: [assetCategoriesKey],
-  apply(ctx: Context) {
-    new AssetCategoryContributionsService(ctx)
-  },
 }
 
 declare module '@deepseek-ai/cordis' {
