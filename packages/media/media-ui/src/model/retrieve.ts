@@ -6,9 +6,7 @@ export type SaveSink = Readonly<{
   write(part: Uint8Array): Promise<void>
   /** Ends the write: the digest of every byte written, as `sha256:<hex>`. */
   digest(): Promise<string>
-  /** Puts the written file where the person chose. */
   keep(): Promise<void>
-  /** Removes what was written. */
   discard(): Promise<void>
 }>
 /** Asks the person where to save a file; null when they cancelled. */
@@ -16,7 +14,6 @@ export type SaveFile = (
   input: Readonly<{ name: string; mediaType: string; bytes: number }>,
 ) => Promise<SaveSink | null>
 
-/** What a client reads whole for a preview or a player, by default. */
 export const PREVIEW_MAX_BYTES = 64 * 1024 * 1024
 
 export type Retrieved =
@@ -120,6 +117,5 @@ export async function retrieveMedium(input: RetrieveInput): Promise<Retrieved> {
   return { kind: 'downloaded', url, name: input.name }
 }
 
-/** The words for a medium too large to read whole for a preview or a player. */
 export const overPreview = (bytes: number, limit: number): string =>
   `这个文件有 ${sizeWords(bytes)}，超过预览的上限 ${sizeWords(limit)}，可以用「取回」保存原件。`
