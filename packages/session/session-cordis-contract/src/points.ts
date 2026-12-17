@@ -154,10 +154,72 @@ const beforeIntakeContract: Contract = Object.freeze({
         run: Object.freeze({
           shape: Object.freeze({
             kind: 'function',
-            takes: [Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) })],
-            gives: Object.freeze({ kind: 'json' }),
+            takes: [
+              Object.freeze({
+                name: 'input',
+                shape: Object.freeze({
+                  kind: 'object',
+                  fields: Object.freeze({
+                    original: Object.freeze({
+                      shape: Object.freeze({ kind: 'json' }),
+                      says: 'Message { id, role, blocks }',
+                    }),
+                    effective: Object.freeze({
+                      shape: Object.freeze({ kind: 'json' }),
+                      says: 'Message after earlier processors',
+                    }),
+                    source: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                    request: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+                    access: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+                  }),
+                }),
+              }),
+            ],
+            gives: Object.freeze({
+              kind: 'one-of',
+              shapes: Object.freeze([
+                Object.freeze({
+                  kind: 'object',
+                  fields: Object.freeze({
+                    kind: Object.freeze({
+                      shape: Object.freeze({ kind: 'literal', values: ['pass'] }),
+                    }),
+                    effective: Object.freeze({
+                      shape: Object.freeze({ kind: 'json' }),
+                      optional: true,
+                    }),
+                  }),
+                }),
+                Object.freeze({
+                  kind: 'object',
+                  fields: Object.freeze({
+                    kind: Object.freeze({
+                      shape: Object.freeze({ kind: 'literal', values: ['block'] }),
+                    }),
+                    reason: Object.freeze({
+                      shape: Object.freeze({ kind: 'text' }),
+                      says: 'why the input was blocked',
+                    }),
+                    block: Object.freeze({
+                      shape: Object.freeze({ kind: 'text' }),
+                      optional: true,
+                      says: 'optional block id',
+                    }),
+                  }),
+                }),
+                Object.freeze({
+                  kind: 'object',
+                  fields: Object.freeze({
+                    kind: Object.freeze({
+                      shape: Object.freeze({ kind: 'literal', values: ['unavailable'] }),
+                    }),
+                    diagnostic: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                  }),
+                }),
+              ]),
+            }),
           }),
-          says: 'reads the input before it is queued and answers what to do with it',
+          says: 'reads { original, effective, source, request, access } and answers { kind: "pass", effective? } | { kind: "block", reason, block? } | { kind: "unavailable", diagnostic }',
         }),
       }),
     } as const),

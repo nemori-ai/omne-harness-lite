@@ -488,6 +488,7 @@ describe('find', () => {
       entries: [{ name: 'ui.PageHeader', kind: 'part', says: 'Top header of a page.' }],
     })
     const s = sighted(world({ server, clients: [client] }), '7c1f', {
+      protocols: () => ['notification/v2', 'board/v1'],
       categories: () => [
         {
           category: 'workflow',
@@ -498,6 +499,17 @@ describe('find', () => {
         },
       ],
     })
+    const portsWithProtocols = await s.text('show', { name: 'plugin.ports' })
+    expect(portsWithProtocols).toContain('protocols served now, also borrowable in client.needs')
+    expect(portsWithProtocols).toContain('  notification/v2, board/v1')
+    const throwingProtocols = sighted(world({ server, clients: [client] }), '7c1f', {
+      protocols: () => {
+        throw new Error('down')
+      },
+    })
+    expect(await throwingProtocols.text('show', { name: 'plugin.ports' })).not.toContain(
+      'protocols served now',
+    )
     expect(await s.text('find', { query: 'notes-demo' })).toContain('exemplar:notes-demo')
     expect(await s.text('find', { query: '固定流程' })).toContain('category:workflow')
     expect(await s.text('find', { query: 'PageHeader' })).toContain('ui.PageHeader')

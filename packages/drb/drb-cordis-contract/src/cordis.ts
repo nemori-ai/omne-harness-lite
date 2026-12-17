@@ -44,9 +44,19 @@ export const RESOURCE_KIND_EXAMPLE = [
   '  return {',
   '    title: "Notes board",',
   '    reference: \'a board by its id: {"kind":"notes.board","identity":"board-1"}\',',
-  '    resolve: async (ref, asker) => ({ state: "found", title: ref.identity, describe: "a board of notes" }),',
+  '    resolve: async ref => ({ state: "found", title: ref.identity, describe: "a board of notes" }),',
   '    availability: async () => ({ state: "ready" }),',
-  '    operations: async () => ({ state: "unsupported", reason: "a board is read in its page" }),',
+  '    operations: async ref => ({',
+  '      state: "supported",',
+  '      value: [{',
+  '        name: "fetch",',
+  '        summary: "Fetches the board page.",',
+  '        parameters: { type: "object", properties: {}, additionalProperties: false },',
+  '        target: { tool: "Web", command: "fetch" },',
+  '        bind: () => ({ ok: true, arguments: { url: ref.identity } }),',
+  '        effect: "internal",',
+  '      }],',
+  '    }),',
   '    changes: async () => ({ state: "query-only", how: "open the board" }),',
   '    contributes: async () => ({ roots: [], layer: [] }),',
   '    settle: async () => ({ state: "done" }),',
@@ -54,40 +64,305 @@ export const RESOURCE_KIND_EXAMPLE = [
   '}',
 ].join('\n')
 
-const asked = (name: string, says: string) =>
-  Object.freeze({
-    shape: Object.freeze({
-      kind: 'function',
-      takes: [
-        Object.freeze({ name: 'ref', shape: Object.freeze({ kind: 'json' }) }),
-        Object.freeze({ name: 'asker', shape: Object.freeze({ kind: 'json' }) }),
-      ],
-      gives: Object.freeze({ kind: 'json' }),
+const textShape = Object.freeze({ kind: 'text' } as const)
+const jsonShape = Object.freeze({ kind: 'json' } as const)
+const refAndAsker = Object.freeze([
+  Object.freeze({ name: 'ref', shape: jsonShape }),
+  Object.freeze({ name: 'asker', shape: jsonShape }),
+])
+
+const OPERATION_SPEC_SHAPE = Object.freeze({
+  kind: 'object',
+  says: 'one operation DRB.do can run on a member by binding arguments to a target tool command',
+  fields: Object.freeze({
+    name: Object.freeze({ shape: textShape }),
+    summary: Object.freeze({ shape: textShape }),
+    parameters: Object.freeze({ shape: jsonShape, says: 'JSON Schema object of caller input' }),
+    target: Object.freeze({
+      shape: Object.freeze({
+        kind: 'object',
+        fields: Object.freeze({
+          tool: Object.freeze({ shape: textShape, says: 'target tool name, e.g. "Web"' }),
+          command: Object.freeze({ shape: textShape, says: 'target command name, e.g. "fetch"' }),
+        }),
+      }),
     }),
-    says,
-  })
+    bind: Object.freeze({
+      shape: Object.freeze({
+        kind: 'function',
+        takes: Object.freeze([
+          Object.freeze({ name: 'input', shape: jsonShape }),
+          Object.freeze({ name: 'scope', shape: jsonShape }),
+        ]),
+        gives: Object.freeze({
+          kind: 'one-of',
+          shapes: Object.freeze([
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                ok: Object.freeze({ shape: Object.freeze({ kind: 'literal', values: [true] }) }),
+                arguments: Object.freeze({
+                  shape: jsonShape,
+                  says: 'arguments passed to target tool command',
+                }),
+                request: Object.freeze({ shape: textShape, optional: true }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                ok: Object.freeze({ shape: Object.freeze({ kind: 'literal', values: [false] }) }),
+                reason: Object.freeze({ shape: textShape }),
+              }),
+            }),
+          ]),
+        }),
+      }),
+      says: 'maps caller input + member scope into { ok: true, arguments } for target.tool/target.command, or { ok: false, reason }',
+    }),
+    source: Object.freeze({
+      optional: true,
+      shape: Object.freeze({
+        kind: 'function',
+        takes: Object.freeze([Object.freeze({ name: 'input', shape: jsonShape })]),
+        gives: jsonShape,
+      }),
+    }),
+    conditions: Object.freeze({
+      optional: true,
+      shape: Object.freeze({ kind: 'array', item: textShape }),
+    }),
+    effect: Object.freeze({
+      shape: Object.freeze({ kind: 'literal', values: ['internal', 'external'] }),
+    }),
+  }),
+} as const)
 
 const RESOURCE_KIND_SHAPE = Object.freeze({
   kind: 'object',
   says: 'one kind of resource a DRB can hold',
   fields: Object.freeze({
     title: Object.freeze({
-      shape: Object.freeze({ kind: 'text' }),
+      shape: textShape,
       says: 'what a person sees this kind called',
     }),
     reference: Object.freeze({
-      shape: Object.freeze({ kind: 'text' }),
+      shape: textShape,
       says: 'how a member of this kind is written, with one to copy',
     }),
-    resolve: asked('resolve', 'found, not found, or the basis is unavailable'),
-    availability: asked(
-      'availability',
-      'ready, missing with a next step, unavailable, or no basis',
-    ),
-    operations: asked('operations', 'what can be done with it here, or unsupported'),
-    changes: asked('changes', 'observable with a source, query-only, or unsupported'),
-    contributes: asked('contributes', 'the roots and layer sources a session that selects it gets'),
-    settle: asked('settle', 'what it takes back on sleep, wake, release and delete'),
+    resolve: Object.freeze({
+      shape: Object.freeze({
+        kind: 'function',
+        takes: refAndAsker,
+        gives: Object.freeze({
+          kind: 'one-of',
+          shapes: Object.freeze([
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['found'] }),
+                }),
+                title: Object.freeze({ shape: textShape }),
+                describe: Object.freeze({ shape: textShape }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['not-found'] }),
+                }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['basis-unavailable'] }),
+                }),
+                reason: Object.freeze({ shape: textShape }),
+              }),
+            }),
+          ]),
+        }),
+      }),
+      says: '{ state: "found", title, describe } | { state: "not-found" } | { state: "basis-unavailable", reason }',
+    }),
+    availability: Object.freeze({
+      shape: Object.freeze({
+        kind: 'function',
+        takes: refAndAsker,
+        gives: Object.freeze({
+          kind: 'one-of',
+          shapes: Object.freeze([
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['ready'] }),
+                }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['missing'] }),
+                }),
+                condition: Object.freeze({ shape: textShape }),
+                next: Object.freeze({ shape: textShape }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'literal',
+                    values: ['unavailable', 'basis-unavailable'],
+                  }),
+                }),
+                reason: Object.freeze({ shape: textShape }),
+                lastKnown: Object.freeze({ shape: jsonShape, optional: true }),
+              }),
+            }),
+          ]),
+        }),
+      }),
+      says: '{ state: "ready" } | { state: "missing", condition, next } | { state: "unavailable" | "basis-unavailable", reason }',
+    }),
+    operations: Object.freeze({
+      shape: Object.freeze({
+        kind: 'function',
+        takes: Object.freeze([
+          Object.freeze({ name: 'ref', shape: jsonShape }),
+          Object.freeze({ name: 'role', shape: jsonShape }),
+          Object.freeze({ name: 'asker', shape: jsonShape }),
+        ]),
+        gives: Object.freeze({
+          kind: 'one-of',
+          shapes: Object.freeze([
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['supported'] }),
+                }),
+                value: Object.freeze({
+                  shape: Object.freeze({ kind: 'array', item: OPERATION_SPEC_SHAPE }),
+                }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['unsupported'] }),
+                }),
+                reason: Object.freeze({ shape: textShape }),
+              }),
+            }),
+          ]),
+        }),
+      }),
+      says: '{ state: "supported", value: OperationSpec[] } | { state: "unsupported", reason }',
+    }),
+    changes: Object.freeze({
+      shape: Object.freeze({
+        kind: 'function',
+        takes: refAndAsker,
+        gives: Object.freeze({
+          kind: 'one-of',
+          shapes: Object.freeze([
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['observable'] }),
+                }),
+                source: Object.freeze({ shape: textShape }),
+                filter: Object.freeze({ shape: jsonShape }),
+                subscriptions: Object.freeze({ shape: jsonShape, optional: true }),
+                standing: Object.freeze({ shape: jsonShape, optional: true }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['query-only'] }),
+                }),
+                how: Object.freeze({ shape: textShape }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['unsupported'] }),
+                }),
+                reason: Object.freeze({ shape: textShape }),
+              }),
+            }),
+          ]),
+        }),
+      }),
+      says: '{ state: "observable", source, filter } | { state: "query-only", how } | { state: "unsupported", reason }',
+    }),
+    contributes: Object.freeze({
+      shape: Object.freeze({
+        kind: 'function',
+        takes: refAndAsker,
+        gives: Object.freeze({
+          kind: 'object',
+          fields: Object.freeze({
+            roots: Object.freeze({ shape: Object.freeze({ kind: 'array', item: jsonShape }) }),
+            layer: Object.freeze({ shape: Object.freeze({ kind: 'array', item: jsonShape }) }),
+          }),
+        }),
+      }),
+      says: '{ roots: { directory, scope }[], layer: { key, source }[] }',
+    }),
+    settle: Object.freeze({
+      shape: Object.freeze({
+        kind: 'function',
+        takes: Object.freeze([
+          Object.freeze({ name: 'ref', shape: jsonShape }),
+          Object.freeze({ name: 'event', shape: textShape }),
+          Object.freeze({ name: 'drb', shape: textShape }),
+          Object.freeze({ name: 'asker', shape: jsonShape }),
+        ]),
+        gives: Object.freeze({
+          kind: 'one-of',
+          shapes: Object.freeze([
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['done'] }),
+                }),
+                verified: Object.freeze({
+                  shape: Object.freeze({ kind: 'boolean' }),
+                  optional: true,
+                }),
+                note: Object.freeze({ shape: textShape, optional: true }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['basis-unavailable'] }),
+                }),
+                reason: Object.freeze({ shape: textShape }),
+              }),
+            }),
+          ]),
+        }),
+      }),
+      says: '{ state: "done", verified?, note? } | { state: "basis-unavailable", reason }',
+    }),
   }),
 } as const)
 

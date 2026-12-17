@@ -14,7 +14,7 @@ import type { Shape } from '@omne-harness/shape'
 export const skillCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '技能',
   summary: '一份说明加配套文件，代理需要时读取。',
-  when: '你要让 agent 在用得上的时候读到一份做法，而不是每次自己写进话里时，做这一类。',
+  when: '你要让 agent 在说到某类活或某个口令词时按固定格式、模板或步骤去做，而不是塞进每轮对话的系统提示词时，做这一类。',
   trial: '发布之后 Skills list 列得到它，read 读得到正文。',
   creation: '一个目录，根下有 SKILL.md，配套文件放在它旁边。',
   authoring: [

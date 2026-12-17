@@ -63,6 +63,13 @@ export function serverPointsOf(
   })
 }
 
+function keysAtPoint(ctx: Context, point: string, tenant: string): readonly string[] {
+  const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
+  if (registry === undefined) return []
+  const read = list(registry, point, null, scopeOfLayer('tenant', tenant))
+  return read.kind === 'read' ? read.items.map(({ entry }) => entry.key) : []
+}
+
 /** What the Plugin category asks of this tree to tell of its own. Each is read at the call, not held. */
 export function pluginEffectPorts(ctx: Context): PluginEffectPorts {
   const assets = (): TenantAssetsService | undefined =>
@@ -79,12 +86,8 @@ export function pluginEffectPorts(ctx: Context): PluginEffectPorts {
         ctx.get(assetCategoriesKey)?.view,
         tenant,
       ),
-    serverPorts: tenant => {
-      const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
-      if (registry === undefined) return []
-      const read = list(registry, PORTS_POINT, null, scopeOfLayer('tenant', tenant))
-      return read.kind === 'read' ? read.items.map(({ entry }) => entry.key) : []
-    },
+    serverPorts: tenant => keysAtPoint(ctx, PORTS_POINT, tenant),
+    serverProtocols: tenant => keysAtPoint(ctx, 'access.protocols', tenant),
     clients: tenant =>
       (ctx.get(pluginReportsKey) as PluginReportsService | undefined)?.reportsOf(tenant),
     server: tenant => {

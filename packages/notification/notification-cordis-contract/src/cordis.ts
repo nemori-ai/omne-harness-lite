@@ -239,10 +239,71 @@ const sourcesContract: Contract = Object.freeze({
             takes: Object.freeze([
               Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) }),
             ]),
-            gives: Object.freeze({ kind: 'json' }),
+            gives: Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                events: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'array',
+                    item: Object.freeze({
+                      kind: 'object',
+                      fields: Object.freeze({
+                        id: Object.freeze({
+                          shape: Object.freeze({ kind: 'text' }),
+                          says: '1..200 chars',
+                        }),
+                        type: Object.freeze({
+                          shape: Object.freeze({ kind: 'text' }),
+                          says: 'a declared type.name',
+                        }),
+                        subject: Object.freeze({
+                          shape: Object.freeze({
+                            kind: 'one-of',
+                            shapes: Object.freeze([
+                              Object.freeze({ kind: 'text' }),
+                              Object.freeze({ kind: 'null' }),
+                            ]),
+                          }),
+                          says: 'non-empty string or null (must match subject.presence)',
+                        }),
+                        at: Object.freeze({
+                          shape: Object.freeze({ kind: 'text' }),
+                          says: 'ISO 8601 UTC instant ending in Z',
+                        }),
+                        title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                        body: Object.freeze({
+                          shape: Object.freeze({ kind: 'text' }),
+                          says: 'required string (use "" when empty)',
+                        }),
+                        locator: Object.freeze({
+                          shape: Object.freeze({
+                            kind: 'one-of',
+                            shapes: Object.freeze([
+                              Object.freeze({ kind: 'null' }),
+                              Object.freeze({ kind: 'json' }),
+                            ]),
+                          }),
+                          says: 'required: null or a locator object',
+                        }),
+                      }),
+                    }),
+                  }),
+                }),
+                cursor: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'one-of',
+                    shapes: Object.freeze([
+                      Object.freeze({ kind: 'text' }),
+                      Object.freeze({ kind: 'null' }),
+                    ]),
+                  }),
+                  says: 'required: non-empty string cursor (JSON.stringify if structured) or null, never an object',
+                }),
+              }),
+            }),
           }),
           optional: true,
-          says: 'asked for what is new since a cursor; it answers events and the next cursor',
+          says: 'for external polling only; omit pull when your plugin pushes events directly with ports.notifications.send',
         }),
       }),
     } as const),

@@ -39,6 +39,7 @@ export type PluginImpactInput = Readonly<{
   lockedBy?: (point: string, key: string, id: string) => string | undefined
   files?: readonly string[]
   knownPorts?: Partial<Readonly<Record<SideName, readonly string[]>>>
+  knownProtocols?: readonly string[]
 }>
 
 export type PluginImpact = Readonly<{
@@ -146,13 +147,35 @@ function missingPath(member: Member, files: readonly string[] | undefined): stri
   return null
 }
 
+const PROTOCOL_NEED = /^[^/]+\/v[1-9][0-9]*$/u
+
+function missingClientProtocol(input: PluginImpactInput, needed: string): string | null {
+  const ownProtocols = (input.manifest.server?.members ?? []).map(member => member.key)
+  if (ownProtocols.includes(needed)) return null
+  if (input.knownProtocols === undefined || input.knownProtocols.includes(needed)) return null
+  return `→ needs: protocol "${needed}" is not served on server. OmneExtensionPoints tree lists the served protocols. It would wait and not be in effect.`
+}
+
+function oneMissingNeed(
+  input: PluginImpactInput,
+  side: SideName,
+  lent: readonly string[],
+  needed: string,
+): string | null {
+  if (side === 'client' && PROTOCOL_NEED.test(needed)) return missingClientProtocol(input, needed)
+  if (lent.includes(needed)) return null
+  const listed = lent.length === 0 ? 'none' : lent.join(', ')
+  return `→ needs: port "${needed}" is not lent on ${side} (lent: ${listed}). OmneExtensionPoints show plugin.ports lists them. It would wait and not be in effect.`
+}
+
 function missingPort(input: PluginImpactInput, side: SideName): string | null {
   const lent = input.knownPorts?.[side]
   if (lent === undefined || input.unknownSides?.includes(side) === true) return null
-  const absent = (input.manifest[side]?.needs ?? []).find(needed => !lent.includes(needed))
-  if (absent === undefined) return null
-  const listed = lent.length === 0 ? 'none' : lent.join(', ')
-  return `→ needs: port "${absent}" is not lent on ${side} (lent: ${listed}). OmneExtensionPoints show plugin.ports lists them. It would wait and not be in effect.`
+  for (const needed of input.manifest[side]?.needs ?? []) {
+    const fault = oneMissingNeed(input, side, lent, needed)
+    if (fault !== null) return fault
+  }
+  return null
 }
 
 function codeEffectText(member: Member, point: KnownPoint): string {

@@ -30,9 +30,9 @@ allow.push(workspace)
 const under = (path, root) => path === root || path.startsWith(`${root}/`)
 const allowed = path => allow.some(root => under(path, root))
 const forbidden = path => forbid.some(root => under(path, root))
-// System places a command may name: they hold no part of the harness.
+// System places and HTTP protocol routes (/api/<protocol>/v<major>/...) a command or doc may name: they hold no part of the harness filesystem.
 const SYSTEM =
-  /^\/(?:usr|bin|sbin|opt|dev|etc|tmp|private\/tmp|var|System|Library|Applications|proc)(?:\/|$)/u
+  /^\/(?:usr|bin|sbin|opt|dev|etc|tmp|private\/tmp|var|System|Library|Applications|proc|api\/[a-z0-9-]+\/v[0-9]+)(?:\/|$)/u
 const PATHS = /(?<![\w.@~$}:/-])\/(?:[\w.@+~-]+\/)+[\w.@+~-]+/gu
 const DENIED =
   /Operation not permitted|Permission denied|not permitted|outside the|refused|denied/iu

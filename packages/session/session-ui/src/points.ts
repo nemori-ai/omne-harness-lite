@@ -104,6 +104,7 @@ const BLOCK_EXAMPLE = [
 const TOOL_CALL_EXAMPLE = [
   '{"point":"session.tool-call","key":"Web","module":"web-card.js","export":"card"}',
   'web-card.js:',
+  '// Open a specific session in AppView with page: "conversation" and subject: "<session id>" to see its cards:',
   'export const card = ({ React }) => ({ subject }) =>',
   "  React.createElement('div', null, subject.name + ': ' + subject.state)",
 ].join('\n')

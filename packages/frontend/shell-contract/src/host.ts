@@ -96,7 +96,7 @@ export const LENT_ENTRIES: readonly LentEntry[] = Object.freeze([
   Object.freeze({
     name: 'shell.toast',
     kind: 'function' as const,
-    says: '(toast: { kind: "said" | "went-wrong"; text: string }) => void — say one line to the person',
+    says: '(toast: { id: string; tone: "info" | "attention"; title: string; body?: string; action?: { label: string; page: string; subject?: string } }) => void — show a short notice with title (and optional body/action) to the person',
   }),
   Object.freeze({
     name: 'shell.scope',

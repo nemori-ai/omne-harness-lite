@@ -34,6 +34,15 @@ function actorOf(deps: NotificationsPortDeps, caller: PortCaller, input: unknown
   return { kind: 'system', source: source.data }
 }
 
+function withDefaultTenant(input: unknown, tenant: string): unknown {
+  if (typeof input !== 'object' || input === null) return input
+  const identity = (input as { identity?: unknown }).identity
+  if (typeof identity !== 'object' || identity === null) return input
+  const record = identity as Record<string, unknown>
+  if (record['tenant'] !== undefined) return input
+  return { ...(input as Record<string, unknown>), identity: { ...record, tenant } }
+}
+
 /** Notification's own entry lent to plugins: one call sends one event as the caller, and Notification judges it as it judges any. */
 export function notificationsPort(deps: NotificationsPortDeps): PortFactory<PortCaller> {
   return caller => ({
@@ -44,7 +53,8 @@ export function notificationsPort(deps: NotificationsPortDeps): PortFactory<Port
         return { outcome: 'unavailable', reason: 'notification is not there now' }
       const actor = actorOf(deps, caller, input)
       const context = { tenant: tenantId.data, subject: caller.principal, actor }
-      const answer = await sending.send(context, input as SendRequestInput)
+      const normalized = withDefaultTenant(input, tenantId.data)
+      const answer = await sending.send(context, normalized as SendRequestInput)
       if (answer.kind === 'done') return { outcome: 'done', value: { recalled: answer.recalled } }
       if (answer.kind === 'refused') return { outcome: 'refused', reason: answer.reason }
       if (answer.kind === 'unknown') return { outcome: 'unknown' }
@@ -82,7 +92,11 @@ export const notificationsPortEntry = (ctx: Context) => ({
               shape: {
                 kind: 'object',
                 fields: {
-                  tenant: { shape: { kind: 'text' } },
+                  tenant: {
+                    shape: { kind: 'text' },
+                    optional: true,
+                    says: 'optional; defaults to this plugin tenant',
+                  },
                   source: {
                     shape: { kind: 'text' },
                     says: 'a source this plugin declares on notification.sources, or owner.posts',
@@ -91,14 +105,66 @@ export const notificationsPortEntry = (ctx: Context) => ({
                 },
               },
             },
-            event: { shape: { kind: 'json' }, says: 'in the shape the send of Notification takes' },
+            event: {
+              shape: {
+                kind: 'object',
+                fields: {
+                  type: {
+                    shape: { kind: 'text' },
+                    says: 'an event type name declared on the source (or "post" for owner.posts)',
+                  },
+                  subject: {
+                    shape: {
+                      kind: 'one-of',
+                      shapes: [{ kind: 'text' }, { kind: 'null' }],
+                    },
+                  },
+                  alsoAbout: {
+                    shape: { kind: 'array', item: { kind: 'text' } },
+                    optional: true,
+                  },
+                  attributes: { shape: { kind: 'json' }, optional: true },
+                  at: { shape: { kind: 'text' }, says: 'ISO 8601 UTC instant ending in Z' },
+                  content: {
+                    shape: {
+                      kind: 'object',
+                      fields: {
+                        title: { shape: { kind: 'text' } },
+                        body: { shape: { kind: 'text' }, says: 'required string (use "" if none)' },
+                        locator: {
+                          shape: {
+                            kind: 'one-of',
+                            shapes: [{ kind: 'null' }, { kind: 'json' }],
+                          },
+                        },
+                      },
+                    },
+                  },
+                  replaceKey: {
+                    shape: {
+                      kind: 'one-of',
+                      shapes: [{ kind: 'text' }, { kind: 'null' }],
+                    },
+                  },
+                  renotify: { shape: { kind: 'boolean' } },
+                  named: { shape: { kind: 'array', item: { kind: 'json' } } },
+                  origin: {
+                    shape: {
+                      kind: 'one-of',
+                      shapes: [{ kind: 'null' }, { kind: 'json' }],
+                    },
+                  },
+                },
+              },
+              says: 'EventFacts delivered immediately to subscribers (including default person: "strong" / "weak")',
+            },
           },
         },
         answers:
-          'done with { recalled } (true when the same event was sent before); refused with the reason Notification gives; unavailable; unknown',
+          'done with { recalled } (true when the same eventId was sent before); refused with the reason Notification gives; unavailable; unknown',
       },
     },
     example:
-      '{"port": "notifications", "method": "send", "input": {"identity": {"tenant": "tnt_…", "source": "owner.posts", "eventId": "evt-1"}, "event": {"title": "a build finished"}}}',
+      'await ports.notifications.send({ identity: { source: "my-plugin.alerts", eventId: "evt-1" }, event: { type: "posted", subject: null, at: new Date().toISOString(), content: { title: "A build finished", body: "", locator: null }, replaceKey: null, renotify: false, named: [], origin: null } })',
   } satisfies PortItem,
 })

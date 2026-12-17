@@ -1011,9 +1011,46 @@ describe('settings', () => {
     if (kind === 'unavailable') expect(failure.operation).toBe('OmneExtensions.settings')
   })
 
-  it('a category not there now names the ones that are', async () => {
+  it('a category not there now names the ones that are, while category "independent" reads and writes independent settings by <provider>/<definition>', async () => {
     const failure = await configuring().s.failure('settings', { category: 'nope', name: 'docs' })
     expect(failure.reason).toContain('Categories now: bundle, kit, note.')
+    const { w, s } = configuring()
+    w.settings.items.set('independent/plugin:brief/mode', [
+      {
+        kind: 'ordinary',
+        item: 'on',
+        title: '简报模式',
+        revision: '1',
+        schema: { type: 'boolean' },
+        own: { kind: 'unset' },
+        effective: { kind: 'set', value: false },
+        source: 'default',
+        writable: 'yes',
+      },
+    ])
+    expect(
+      await s.text('settings', { category: 'independent', name: 'plugin:brief/mode' }),
+    ).toContain('on   false   default   boolean')
+    expect(
+      await s.text('configure', {
+        id: 'ind-1',
+        category: 'independent',
+        name: 'plugin:brief/mode',
+        item: 'on',
+        value: true,
+      }),
+    ).toContain(
+      '"category":"independent","name":"plugin:brief/mode","item":"on","value":true,"changed":true}',
+    )
+    const missingInd = await s.failure('settings', {
+      category: 'independent',
+      name: 'plugin:brief/missing',
+    })
+    expect(missingInd).toEqual({
+      kind: 'invalid',
+      reason:
+        'independent settings "plugin:brief/missing" is not declared (write name as "<provider>/<definition>").',
+    })
   })
 })
 

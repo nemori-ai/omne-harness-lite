@@ -54,6 +54,7 @@ export type PluginEffectPorts = Readonly<{
   listed(tenant: string): Promise<ListedPlugins>
   serverPoints(tenant: string): readonly KnownPoint[]
   serverPorts?(tenant: string): readonly string[]
+  serverProtocols?(tenant: string): readonly string[]
   /** The connected clients of one tenant; undefined when they cannot be read now. */
   clients(tenant: string): readonly ToldByClient[] | undefined
   /** How the server stands with each plugin of one tenant, by name; null when this tree loads no plugin on the server. */
@@ -288,6 +289,36 @@ function toldOf(clients: readonly ToldByClient[], name: string, version: string)
   )
 }
 
+function knownPortsOf(ports: PluginEffectPorts, tenant: string, clients: readonly ToldByClient[]) {
+  const server = ports.serverPorts?.(tenant)
+  const withPorts = clients.filter(each => each.ports !== undefined)
+  const client =
+    withPorts.length === 0
+      ? undefined
+      : [...new Set(withPorts.flatMap(each => each.ports!.map(port => port.key)))]
+  if (server === undefined && client === undefined) return undefined
+  return { ...(server !== undefined && { server }), ...(client !== undefined && { client }) }
+}
+
+function impactOptionalsOf(
+  ports: PluginEffectPorts,
+  tenant: string,
+  clients: readonly ToldByClient[],
+  files: readonly string[] | undefined,
+) {
+  const knownPorts = knownPortsOf(ports, tenant, clients)
+  const knownProtocols = ports.serverProtocols?.(tenant)
+  return {
+    ...(files !== undefined && { files }),
+    ...(knownPorts !== undefined && { knownPorts }),
+    ...(knownProtocols !== undefined && { knownProtocols }),
+    ...(ports.lockedBy !== undefined && {
+      lockedBy: (point: string, key: string, id: string) =>
+        ports.lockedBy?.(tenant, point, key, id),
+    }),
+  }
+}
+
 export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
   return {
     impact: {
@@ -305,19 +336,6 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
         if (typeof written === 'string') return { kind: 'unavailable', reason: written }
         const { manifest, unread, large, files } = written
         const clients = ports.clients(tenant) ?? []
-        const serverLent = ports.serverPorts?.(tenant)
-        const clientWithPorts = clients.filter(each => each.ports !== undefined)
-        const clientLent =
-          clientWithPorts.length === 0
-            ? undefined
-            : [...new Set(clientWithPorts.flatMap(each => each.ports!.map(port => port.key)))]
-        const knownPorts =
-          serverLent !== undefined || clientLent !== undefined
-            ? {
-                ...(serverLent !== undefined && { server: serverLent }),
-                ...(clientLent !== undefined && { client: clientLent }),
-              }
-            : undefined
         const told = pluginImpact({
           name: capability.name,
           change,
@@ -326,11 +344,7 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
           points: [...ports.serverPoints(tenant), ...clientPoints(clients)],
           unknownSides: clients.length === 0 ? ['client'] : [],
           serverLoads: ports.server(tenant) !== null,
-          ...(files !== undefined && { files }),
-          ...(knownPorts !== undefined && { knownPorts }),
-          ...(ports.lockedBy === undefined
-            ? {}
-            : { lockedBy: (point, key, id) => ports.lockedBy?.(tenant, point, key, id) }),
+          ...impactOptionalsOf(ports, tenant, clients, files),
         })
         const advice = joined([
           unreadAdvice(unread),

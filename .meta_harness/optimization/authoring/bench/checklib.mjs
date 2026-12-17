@@ -58,7 +58,7 @@ export async function everyHeld(d) {
 
 /** One asset whole: its listing, its standing and its content. */
 export async function described(d, category, name) {
-  return body(await d.call('assets/v1', 'describe-asset', { category, name }))
+  return body(await d.call('assets/v1', 'describe-asset', { category, name }, { revision: 11 }))
 }
 
 /** Whether one held asset is enabled and is the one in use. */

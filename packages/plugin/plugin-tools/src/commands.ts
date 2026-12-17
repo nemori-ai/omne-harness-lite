@@ -204,6 +204,40 @@ function protocolShown(sight: ExtensionSight, asked: string, name: string, major
   )
 }
 
+function protocolsOf(sight: ExtensionSight): readonly string[] | undefined {
+  try {
+    const got = sight.protocols?.()
+    return Array.isArray(got) ? got : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function serverShowOf(
+  sight: ExtensionSight,
+  server: Registry,
+  exemplars: ReturnType<typeof exemplarsOn>,
+  name: string,
+) {
+  const points = serverPoints(server, sight.scope)
+  const contract = points.get(name)
+  const names = [...points.keys()]
+  if (contract === undefined) return { names, lines: undefined }
+  const form = serverForm(server, name)
+  const admission = sight.admission?.('server', name, rulesOf(contract), form)
+  const titleOf = sight.memberTitle ?? (() => undefined)
+  const lines = serverPointLines(
+    server,
+    contract,
+    sight.scope,
+    admission,
+    titleOf,
+    exemplarsUsingPoint(exemplars, name),
+    protocolsOf(sight),
+  )
+  return { names, lines }
+}
+
 const show: Handler<'show'> = (sight, { name }) => {
   const protocol = PROTOCOL_KEY.exec(name)
   if (protocol !== null) return protocolShown(sight, name, protocol[1]!, Number(protocol[2]))
@@ -216,24 +250,9 @@ const show: Handler<'show'> = (sight, { name }) => {
   if (running !== undefined) return done('show', running, sight.revisions.current())
   const exemplars = exemplarsOn(read.server, sight.scope)
   if (read.server !== 'unavailable') {
-    const points = serverPoints(read.server, sight.scope)
-    const contract = points.get(name)
-    if (contract !== undefined) {
-      const form = serverForm(read.server, name)
-      const admission = sight.admission?.('server', name, rulesOf(contract), form)
-      const titleOf = sight.memberTitle ?? (() => undefined)
-      blocks.push(
-        serverPointLines(
-          read.server,
-          contract,
-          sight.scope,
-          admission,
-          titleOf,
-          exemplarsUsingPoint(exemplars, name),
-        ),
-      )
-    }
-    names.push(...points.keys())
+    const serverShown = serverShowOf(sight, read.server, exemplars, name)
+    if (serverShown.lines !== undefined) blocks.push(serverShown.lines)
+    names.push(...serverShown.names)
   }
   if (read.clients !== 'unavailable') {
     const part = read.clients.flatMap(client =>

@@ -161,7 +161,7 @@ const promptContract: Contract = Object.freeze({
   keys: 'private',
   conformance: null,
   summary:
-    "The sections and variables of the system prompt. Read for the scope a request is assembled in and the tenant that scope is in; the deployment's are locked, and a scope's own goes over the deployment's.",
+    "The sections and variables of the system prompt, always included in every request unconditionally (use a Skill or prompt command instead for task-specific formats or trigger phrases; a static prompt section cannot read dynamic settings on its own—pair with a tool or runtime-context block when toggled). Read for the scope a request is assembled in and the tenant that scope is in; the deployment's are locked, and a scope's own goes over the deployment's.",
   example: PROMPT_EXAMPLE,
 })
 

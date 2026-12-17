@@ -9,14 +9,14 @@ import {
   type ObjectPickerSubject,
 } from '../src/points.ts'
 
-it('the example of a row of the inbox draws the title and the level of the notification', async () => {
+it('the example of a row of the inbox draws the title of the notification', async () => {
   const { shell } = await startShell()
   notificationEntry.declare(shell)
   await putExample(shell, notificationEntry.contract, { React })
   const { key } = exampleOf(notificationEntry.contract).member
   const subject = { source: key, title: '日报写好了', level: 'weak' } as NotificationEntrySubject
   const drawn = notificationEntry.draw(shell, key, subject, () => 'generic')
-  expect(renderToStaticMarkup(<>{drawn}</>)).toBe('<div><strong>日报写好了</strong> weak</div>')
+  expect(renderToStaticMarkup(<>{drawn}</>)).toBe('<div>✎ <em>日报写好了</em></div>')
   expect(notificationEntry.contract.gives).toContain('the subject (one notification of the inbox:')
 })
 

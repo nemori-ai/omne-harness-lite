@@ -83,25 +83,73 @@ function narrowed(view: SettingView): ActingSettingView {
   return { owner, item, revision, declaration, kind }
 }
 
+const INDEPENDENT_CATEGORY = 'independent'
+
+type IndependentOwner = Readonly<{
+  kind: 'independent'
+  providerId: string
+  definitionId: string
+}>
+
+function independentOwnerOf(asset: TenantSettingsAssetRef): IndependentOwner | null {
+  if (asset.category !== INDEPENDENT_CATEGORY) return null
+  const slash = asset.name.indexOf('/')
+  if (slash <= 0 || slash >= asset.name.length - 1) return null
+  return {
+    kind: 'independent',
+    providerId: asset.name.slice(0, slash),
+    definitionId: asset.name.slice(slash + 1),
+  }
+}
+
+function matchesIndependent(item: SettingView, owner: IndependentOwner): boolean {
+  return (
+    item.owner.kind === 'independent' &&
+    item.owner.providerId === owner.providerId &&
+    item.owner.definitionId === owner.definitionId
+  )
+}
+
+function listPlanOf(asset: TenantSettingsAssetRef) {
+  const independent = independentOwnerOf(asset)
+  if (independent === null)
+    return {
+      scope: { kind: 'asset', asset } as const,
+      pick: (items: readonly SettingView[]) => items,
+      emptyIsNotVisible: false,
+    }
+  return {
+    scope: { kind: 'independent' } as const,
+    pick: (items: readonly SettingView[]) =>
+      items.filter(item => matchesIndependent(item, independent)),
+    emptyIsNotVisible: true,
+  }
+}
+
+const finalizedList = (found: readonly ActingSettingView[], emptyIsNotVisible: boolean) =>
+  emptyIsNotVisible && found.length === 0 ? ('not-visible' as const) : found
+
 export function createActingSettings(face: Face): ActingSettings {
   async function listed(input: Target) {
     const found: ActingSettingView[] = []
     let after: string | null = null
+    const { principal, tenant } = input
+    const plan = listPlanOf(input.asset)
     do {
-      const { principal, tenant, asset } = input
-      const scope = { kind: 'asset', asset } as const
-      const page = await face.list({ principal, tenant, scope, after, limit: PAGE })
+      const page = await face.list({ principal, tenant, scope: plan.scope, after, limit: PAGE })
       if (page.kind === 'denied' || page.kind === 'not-visible') return page.kind
       if (page.kind !== 'listed' || page.completeness !== 'complete') return 'unavailable'
-      found.push(...page.items.map(narrowed))
+      found.push(...plan.pick(page.items).map(narrowed))
       after = page.next
     } while (after !== null)
-    return found
+    return finalizedList(found, plan.emptyIsNotVisible)
   }
   return Object.freeze({
     list: input => listed(input).catch(() => 'unavailable' as const),
     async write({ principal, tenant, asset, item, operation, expectedRevision, change }) {
-      const at = { principal, tenant, owner: { kind: 'asset', ...asset }, item } as const
+      const independent = independentOwnerOf(asset)
+      const owner = independent ?? ({ kind: 'asset', ...asset } as const)
+      const at = { principal, tenant, owner, item } as const
       const read = await face.describe(at).catch(() => ({ kind: 'unavailable' }) as const)
       if (read.kind !== 'described') return read.kind === 'conflict' ? { kind: 'conflict' } : read
       if (read.item.kind !== 'ordinary') return NOT_ORDINARY

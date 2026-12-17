@@ -183,7 +183,7 @@ describe('show', () => {
     )
   })
 
-  it('a part that opens two depths lists only those two', async () => {
+  it('a part that opens two depths lists only those two, and notes that closed render cannot replace markup or button text', async () => {
     const lines = (await sighted(world()).text('show', { name: 'session.composer' })).split('\n')
     expect(lines.slice(1, 4)).toEqual([
       'session.composer   part, client   输入区',
@@ -193,6 +193,7 @@ describe('show', () => {
     expect(
       lines.filter(line => line.includes('member:')).map(line => line.trim().split(' ')[0]),
     ).toEqual(['tokens', 'style'])
+    expect(lines.join('\n')).toContain('render is not open on this part')
   })
 
   it('a client point: its name and what it is, nothing the report does not carry', async () => {

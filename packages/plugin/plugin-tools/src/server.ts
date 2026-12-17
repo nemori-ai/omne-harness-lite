@@ -188,6 +188,18 @@ function portLines(registry: Registry, scope: Scope): string[] {
   return typeof ports === 'string' ? [ports] : lentPortLines('server', ports)
 }
 
+function protocolClientLines(
+  registry: Registry,
+  scope: Scope,
+  protocols?: readonly string[],
+): string[] {
+  if (protocols === undefined || protocols.length === 0) return []
+  return [
+    'protocols served now, also borrowable in client.needs (await ports["<name>/v<major>"].<op>(body) -> { outcome, body }; show <name>/v<major> for operations):',
+    `  ${protocols.join(', ')}`,
+  ]
+}
+
 /** One server point in full, read from its contract and from what the asker sees placed on it. */
 export function serverPointLines(
   registry: Registry,
@@ -196,13 +208,20 @@ export function serverPointLines(
   admission?: Admission,
   titleOf: MemberTitle = () => undefined,
   exemplarLines: readonly string[] = [],
+  protocols?: readonly string[],
 ): string[] {
   const rules = rulesOf(contract)
   const form = formOf(registry, contract.name)
   const head = { name: contract.name, side: contract.tree, summary: contract.summary }
   return [
     ...pointLines(head, rules, admission, form, portsText(contract, form), exemplarLines),
-    ...(contract.name === PORTS ? [...portLines(registry, scope), ...exemplarLines] : []),
+    ...(contract.name === PORTS
+      ? [
+          ...portLines(registry, scope),
+          ...protocolClientLines(registry, scope, protocols),
+          ...exemplarLines,
+        ]
+      : []),
     'now:',
     ...placedLines(registry, contract, scope, titleOf),
   ]

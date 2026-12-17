@@ -140,13 +140,14 @@ const EXAMPLE = {
     '{"point":"shell.float","key":"","id":"weather-chip","rank":50,"module":"weather-chip.js","export":"chip"}',
     'weather-chip.js',
     [
+      '// Store shared state in window.localStorage and notify via window events so actions and reloads see the same value:',
       "export const chip = ({ React }) => ({ id: 'weather-chip', order: 50,",
       "  render: ({ grip }) => React.createElement('div', grip, 'Sunny') })",
     ],
   ),
   back: copied('{"point":"shell.back","key":"","module":"back.js","export":"back"}', 'back.js', [
     "export const back = ({ React }) => ({ id: 'plain-back',",
-    "  render: ({ turn }) => React.createElement('button', { onClick: turn }, 'Turn back') })",
+    "  render: ({ turn }) => React.createElement('button', { type: 'button', onClick: turn }, 'Turn back') })",
   ]),
   say: copied('{"point":"shell.say","key":"","module":"say.js","export":"say"}', 'say.js', [
     "export const say = () => ({ id: 'nowhere', targets: () => [], current: () => undefined,",

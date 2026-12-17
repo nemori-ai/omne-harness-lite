@@ -517,7 +517,8 @@ const independentContract: Contract = Object.freeze({
       }),
     } as const),
   }),
-  trial: 'Publish it, then OmneExtensions settings lists these items and configure writes one.',
+  trial:
+    'Publish it, then call OmneExtensions settings with category "independent" and name "<providerId>/<definitionId>" to list these items, and configure to write one.',
   resolve: 'conflict',
   binding: 'run',
   onError:

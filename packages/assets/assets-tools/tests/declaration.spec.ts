@@ -161,7 +161,7 @@ describe('the OmneExtensions declaration', () => {
     expect(await s.text('help', { name: 'publish', category: 'bundle' })).toBe(
       [
         'done OmneExtensions help publish',
-        commandGuide(definition, 'publish'),
+        'Usage: OmneExtensions {"command": "publish", "params": {id, category, name, dir?, data?, brings?=source|code|data}}',
         'category bundle: from a directory. a directory with bundle.json on top',
         'bundle.json, whole:',
         '{"members":[]}',
@@ -251,10 +251,15 @@ describe('help 带类别时印出这一类正文的形状，第一层', () => {
   it('印出第一层：有哪些栏、哪些可以不写，更深的按路径再问', async () => {
     const s = bound(world())
     const said = await s.text('help', { name: 'publish', category: 'bundle' })
+    expect(said).toContain('Usage: OmneExtensions {"command": "publish"')
     expect(said).toContain('takes:')
     expect(said).toContain('members: …[]')
     expect(said).toContain('title?: text')
     expect(said, '更深的一层不在这一答里，按路径再问').toContain('ask for members to see inside')
+    const defaultPublish = await s.text('help', { category: 'bundle' })
+    expect(defaultPublish).toContain('Usage: OmneExtensions {"command": "publish"')
+    const impactHelp = await s.text('help', { name: 'impact', category: 'bundle' })
+    expect(impactHelp).toContain('Usage: OmneExtensions {"command": "impact"')
     const deeper = await s.text('help', { name: 'publish', category: 'bundle/members' })
     expect(deeper).toContain('point: text')
   })

@@ -197,9 +197,10 @@ function categoryOverview(
   const { creation: how, authoring, when, trial } = listing.display
   const line = `category ${category}: ${HOW[listing.creation]}.${how === undefined ? '' : ` ${how}`}`
   const shape = faces.categories.lookup(category)?.shape
+  const usageLine = commandGuide(menu, name ?? 'publish').split('\n')[0]!
   return capHelp(
     [
-      commandGuide(menu, name),
+      usageLine,
       line,
       ...(when === undefined ? [] : [`when to use: ${when}`]),
       ...(authoring === undefined ? [] : authoring.split('\n')),

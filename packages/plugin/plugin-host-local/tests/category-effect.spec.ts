@@ -236,6 +236,117 @@ describe('what a change of a plugin would do', () => {
     expect(portRes.kind === 'changes' && portRes.lines[0]?.says).toContain(
       'port "no-port" is not lent on client',
     )
+
+    const { effect: withProtocols } = world({
+      clients: () => [told],
+      server: () => new Map(),
+      serverProtocols: () => ['notification/v2'],
+      serverPoints: () => [
+        { name: 'access.protocols', side: 'server', takes: 'code', when: 'running' },
+      ],
+    })
+    const officialProto = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        client: {
+          needs: ['notification/v2'],
+          members: [{ point: 'shell.say-phrase', key: 'hi', data: { label: 'Hi' } }],
+        },
+      }),
+    })
+    const protoOk = await withProtocols.impact.of(publish(officialProto))
+    expect(protoOk.kind === 'changes' && protoOk.lines[0]?.mark).toBe('+')
+
+    const ownProto = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        client: {
+          needs: ['tidy-api/v1'],
+          members: [{ point: 'shell.say-phrase', key: 'hi', data: { label: 'Hi' } }],
+        },
+        server: {
+          members: [{ point: 'access.protocols', key: 'tidy-api/v1', module: 'p.js', export: 'p' }],
+        },
+      }),
+      'p.js': 'export const p = () => ({})',
+    })
+    const ownProtoOk = await withProtocols.impact.of(publish(ownProto))
+    expect(ownProtoOk.kind === 'changes' && ownProtoOk.lines.every(l => l.mark === '+')).toBe(true)
+
+    const missingProto = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        client: {
+          needs: ['unknown/v9'],
+          members: [{ point: 'shell.say-phrase', key: 'hi', data: { label: 'Hi' } }],
+        },
+      }),
+    })
+    const protoBad = await withProtocols.impact.of(publish(missingProto))
+    expect(protoBad.kind === 'changes' && protoBad.lines[0]?.mark).toBe('!')
+    expect(protoBad.kind === 'changes' && protoBad.lines[0]?.says).toContain(
+      'protocol "unknown/v9" is not served',
+    )
+
+    const { effect: withServerAndLocks } = world({
+      clients: () => [
+        {
+          ...told,
+          ports: [{ key: 'observe' }, { key: 'call' }],
+        },
+      ],
+      server: () => new Map(),
+      serverPorts: () => ['storage', 'outbound'],
+      serverPoints: () => [
+        { name: 'tool.tools', side: 'server', takes: 'directory', when: 'running' },
+      ],
+      lockedBy: (_tenant, point, key) =>
+        point === 'tool.tools' && key === 'Files' ? 'host' : undefined,
+    })
+    const serverNeedsAndLock = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        client: {
+          needs: ['observe', 'bad/v1/extra'],
+          members: [{ point: 'shell.say-phrase', key: 'hi', data: { label: 'Hi' } }],
+        },
+        server: {
+          needs: ['storage', 'notification/v2'],
+          members: [{ point: 'tool.tools', key: 'Files', directory: 'd' }],
+        },
+      }),
+      'd/tool.json': '{}',
+    })
+    const serverRes = await withServerAndLocks.impact.of(publish(serverNeedsAndLock))
+    expect(serverRes.kind === 'changes' && serverRes.lines.map(l => l.says).join('\n')).toContain(
+      'port "bad/v1/extra" is not lent on client (lent: observe, call)',
+    )
+    expect(serverRes.kind === 'changes' && serverRes.lines.map(l => l.says).join('\n')).toContain(
+      'port "notification/v2" is not lent on server (lent: storage, outbound)',
+    )
+
+    const lockOnly = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        server: {
+          needs: ['storage'],
+          members: [{ point: 'tool.tools', key: 'Files', directory: 'd' }],
+        },
+      }),
+      'd/tool.json': '{}',
+    })
+    const lockRes = await withServerAndLocks.impact.of(publish(lockOnly))
+    expect(lockRes.kind === 'changes' && lockRes.lines[0]?.says).toContain('host')
   })
 
   it('says which fields of the manifest are not read, and where members go', async () => {
