@@ -19,3 +19,5 @@ export {
   mp3Facts,
   wavFacts,
 } from './sniff.ts'
+export { contentCheck, type ContentCheck } from './text-check.ts'
+export { OFFICE_MEDIA_TYPES, officePackageMatchesAt } from './office.ts'

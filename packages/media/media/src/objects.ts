@@ -1,7 +1,6 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   MEASURED_IMAGE_TYPES,
-  acceptsMediaType,
   modalityOf,
   matchesMediaType,
   mp3Facts,
@@ -30,6 +29,9 @@ export const UNTYPED = 'application/octet-stream'
 const invalidReference = fail<InvalidReference>({ kind: 'invalid-reference' })
 const materialUnavailable = fail<MaterialUnavailable>({ kind: 'material-unavailable' })
 
+export const said = (failure: Readonly<{ kind: string; diagnostic?: string }>): string =>
+  failure.diagnostic ?? failure.kind
+
 /** Where an object is and whose it is: all that deleting it or staging it needs of its row. */
 export type Placed = Pick<MediaRow, 'key' | 'tenant' | 'storage' | 'write' | 'mediaType'>
 
@@ -48,17 +50,19 @@ type Storing = Readonly<{
 function keeping(deps: MediaDependencies, { storeOf, discard, settle }: Storing) {
   const { index } = deps
 
-  async function write(row: Placed, bytes: Uint8Array): Promise<boolean> {
+  async function write(row: Placed, bytes: Uint8Array): Promise<string | null | undefined> {
     const target = storeOf(row.storage)
-    if (target === undefined) return false
+    if (target === undefined) return undefined
     const begun = await target.begin(row.key)
-    if ('failure' in begun) return false
+    if ('failure' in begun) return said(begun.failure)
     let sequence = 0
     for (const part of partsOf(bytes, deps.config.partBytes)) {
-      if ('failure' in (await target.append(begun.ok.write, sequence, part))) return false
+      const appended = await target.append(begun.ok.write, sequence, part)
+      if ('failure' in appended) return said(appended.failure)
       sequence += 1
     }
-    return 'ok' in (await target.seal(begun.ok.write, sequence))
+    const sealed = await target.seal(begun.ok.write, sequence)
+    return 'failure' in sealed ? said(sealed.failure) : null
   }
 
   /** Stores bytes a referrer inside the server brings and holds them for it, in one step. */
@@ -82,9 +86,10 @@ function keeping(deps: MediaDependencies, { storeOf, discard, settle }: Storing)
     })
     if ('failure' in inserted) return writeFailure('index', inserted.failure)
     const row = { key, tenant, storage: deps.writeTo, mediaType, write: null }
-    if (!(await write(row, bytes))) {
+    const failed = await write(row, bytes)
+    if (failed !== null) {
       await discard(row)
-      return unavailable('store')
+      return unavailable('store', failed)
     }
     const settled = await settle({
       row,
@@ -138,22 +143,6 @@ export function createObjects(deps: MediaDependencies) {
       return fail({ kind: probed.failure.kind === 'over-budget' ? 'over-budget' : 'type-mismatch' })
     const { widthPixels, heightPixels } = probed.ok
     return succeed({ kind: 'image', widthPixels, heightPixels })
-  }
-
-  async function recognizedOrUntyped(
-    bytes: Uint8Array,
-  ): Promise<Readonly<{ mediaType: string; facts: MediaFacts }>> {
-    const shown = await deps.detect(bytes)
-    if (
-      shown !== null &&
-      shown !== UNTYPED &&
-      acceptsMediaType(shown) &&
-      bytes.byteLength <= deps.config.maxBytes[modalityOf(shown)]
-    ) {
-      const measured = await measure(shown, bytes, shown)
-      if ('ok' in measured) return { mediaType: shown, facts: measured.ok }
-    }
-    return { mediaType: UNTYPED, facts: { kind: 'file' } }
   }
 
   /** Deletes an object that is marked deleting: its bytes first, its row last. */
@@ -238,7 +227,6 @@ export function createObjects(deps: MediaDependencies) {
     storeOf,
     committed,
     measure,
-    recognized: recognizedOrUntyped,
     erase,
     discard,
     settle,

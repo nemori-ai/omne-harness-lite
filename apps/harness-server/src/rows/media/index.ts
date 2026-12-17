@@ -21,6 +21,7 @@ import { representationsOnSlots } from './running.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 const MIB = 1024 * 1024
+const GIB = 1024 * MIB
 const HOUR_MS = 60 * 60 * 1000
 
 /** A part is sent as base64 inside a message of the `input` limit: 256 KiB of bytes fit with room. */
@@ -32,6 +33,15 @@ export const mediaConfig = z.strictObject({
       voice: positive.default(25 * MIB),
       video: positive.default(256 * MIB),
       file: positive.default(32 * MIB),
+    })
+    .prefault({}),
+  /** Products a referrer inside the server stores: pictures and recordings are read whole to be measured. */
+  productMaxBytes: z
+    .strictObject({
+      image: positive.default(20 * MIB),
+      voice: positive.default(25 * MIB),
+      video: positive.default(16 * GIB),
+      file: positive.default(16 * GIB),
     })
     .prefault({}),
   partBytes: positive.max(512 * 1024).default(256 * 1024),

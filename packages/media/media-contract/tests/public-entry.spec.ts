@@ -15,8 +15,10 @@ it('exports the pure functions of the contract', async () => {
   expect(Object.keys(root).sort()).toEqual([
     'ACCEPTED_MEDIA_TYPES',
     'MEASURED_IMAGE_TYPES',
+    'OFFICE_MEDIA_TYPES',
     'REPRESENTATION_OWNER',
     'acceptsMediaType',
+    'contentCheck',
     'declarationProblem',
     'definitionNamesOf',
     'digestText',
@@ -29,6 +31,7 @@ it('exports the pure functions of the contract', async () => {
     'matchesMediaType',
     'modalityOf',
     'mp3Facts',
+    'officePackageMatchesAt',
     'representationHolder',
     'wavFacts',
   ])
