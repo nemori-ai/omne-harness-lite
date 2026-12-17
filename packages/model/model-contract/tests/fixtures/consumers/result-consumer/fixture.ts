@@ -212,6 +212,7 @@ async function readsPartialWithoutALiveRoute(): Promise<void> {
     {
       kind: 'partial',
       content: 'tool-arguments',
+      tool: 'lookup',
       value: '{}',
       trims: [{ removed: '2', reason: 'actual' }],
     },
