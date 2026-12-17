@@ -699,7 +699,7 @@ export async function assembleLine(input: LineInput) {
     transportLimits: TRANSPORT_LIMITS,
     preparation: { maxCitedCalls: 8, supplierOf: factorySupplier<unknown>() },
   })
-  await load(Stage, { maxRetainedAttempts: 4 })
+  await load(Stage)
 
   const ledger = createMemoryResultPushLedger()
   const facts: TransportFact[] = []

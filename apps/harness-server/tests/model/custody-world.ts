@@ -474,7 +474,6 @@ function modelRecords(custody: { open: boolean; view?: Context }) {
       unacknowledgedResults: SHARE,
     },
     sending: {
-      maxRetainedAttempts: 8,
       credentials: {
         layerOf: () => ({ failure: { kind: 'unavailable' } }),
         resolve: input =>

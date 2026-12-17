@@ -50,7 +50,6 @@ export type LocalModelConfig<P> = Readonly<{
   network: NetworkConfig
   routes: Readonly<Record<string, PiRoute>>
   transportLimits: PiTransportLimits
-  maxRetainedAttempts: number
   materialization: PiMaterializationOptions
   requestDisclosure?: PiSendResourcesConfig['requestDisclosure']
   onConnectRetry?: (retry: ConnectRetryReport) => void
@@ -123,10 +122,9 @@ function checkMaterialization<P>(config: LocalModelConfig<P>): void {
     !materialization ||
     !Number.isSafeInteger(materialization.maxRecords) ||
     materialization.maxRecords <= 0 ||
-    materialization.maxRecords < config.maxRetainedAttempts ||
     typeof materialization.execution !== 'function'
   )
-    throw new RangeError('materialization.maxRecords must cover maxRetainedAttempts')
+    throw new RangeError('materialization needs a positive maxRecords and execution authority')
 }
 
 const sendResourcesOf = <P, N extends ClosableNetwork>(
@@ -173,7 +171,6 @@ const sendBoundaryOf = <P>(config: LocalModelConfig<P>, resources: PiSendResourc
     coordinator: config.coordinator,
     credentials: config.credentials,
     resources,
-    maxRetainedAttempts: config.maxRetainedAttempts,
     ...(config.beforeStart === undefined ? {} : { beforeStart: config.beforeStart }),
     ...(config.warmFirst === undefined ? {} : { warmFirst: warmFirstOf(config, config.warmFirst) }),
     ...(config.handshake === undefined ? {} : { handshake: config.handshake }),

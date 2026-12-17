@@ -86,7 +86,6 @@ export type ModelSendBoundaryOptions<P> = Readonly<{
   coordinator: SendCoordinator<P>
   credentials: CredentialPort<P>
   resources: SendResources<P>
-  maxRetainedAttempts: number
   /** The side holding the devices of direct calls, read at each use, and how long a call may wait for it. */
   handshake?: () => ModelLiveHandshake | undefined
   handshakeWait?: Readonly<{ ms: number; now: () => string }>

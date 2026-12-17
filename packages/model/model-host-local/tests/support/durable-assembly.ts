@@ -199,7 +199,7 @@ const HOST_SETTINGS = {
   scanBatchSize: 10,
   scanIntervalMs: 25,
 }
-const STAGE_SETTINGS = { maxRetainedAttempts: 64 }
+const STAGE_RECORDS = 64
 const PUSH_LIMITS: ResultPushLimits = {
   maxConcurrentCalls: 4,
   maxRedeliveries: 2,
@@ -644,7 +644,6 @@ function memoryBackend(
     maxQueued: 64,
     sends: [],
     sending: {
-      maxRetainedAttempts: STAGE_SETTINGS.maxRetainedAttempts,
       credentials: {
         layerOf: () => ({ failure: { kind: 'unavailable' } }),
         resolve: () => ({ failure: { kind: 'unavailable' } }),
@@ -1110,7 +1109,7 @@ export async function durableSubject(
         clock: { now: () => new Date().toISOString() },
         coordinator,
         materialization: {
-          maxRecords: STAGE_SETTINGS.maxRetainedAttempts,
+          maxRecords: STAGE_RECORDS,
           execution: () => ({ ok: { owner: 'host', subject: 'channel', revision: '1' } }),
         },
         families: FAMILIES,
@@ -1194,7 +1193,7 @@ export async function durableSubject(
           plugin: {
             name: 'fixture-capture-send-child',
             apply(child: Context) {
-              stage = child.plugin(stageOver(coordinator), STAGE_SETTINGS)
+              stage = child.plugin(stageOver(coordinator))
               stageReady.resolve(stage)
             },
           },
@@ -1247,7 +1246,7 @@ export async function durableSubject(
     const commandsFiber = root.plugin(commandsServiceOver(commands))
     fibers.push(commandsFiber)
     await commandsFiber
-    stage = root.plugin(stageOver(backend.coordinator), STAGE_SETTINGS)
+    stage = root.plugin(stageOver(backend.coordinator))
   }
   if (stage === undefined) throw new Error('durable assembly: no send child')
   const sendChild = stage

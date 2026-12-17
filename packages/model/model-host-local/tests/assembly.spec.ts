@@ -108,7 +108,6 @@ function config(overrides: Partial<LocalModelConfig<Principal>> = {}): LocalMode
         maxNumberLength: 8,
       },
     },
-    maxRetainedAttempts: 1,
     materialization: {
       maxRecords: 1,
       execution: () => ({ failure: { kind: 'denied', action: 'execution-channel' } }),
@@ -135,10 +134,6 @@ describe('assembleLocalModel', () => {
         }),
       ),
     ).toThrow(RangeError)
-  })
-
-  it('refuses a limit that the send boundary refuses when it is built', () => {
-    expect(() => assembleLocalModel(config({ maxRetainedAttempts: 0 }))).toThrow(RangeError)
   })
 
   it('refuses a network configuration that the network refuses when it is built', () => {
@@ -286,11 +281,15 @@ async function unhandledDuring(body: () => void): Promise<readonly unknown[]> {
 }
 
 describe('the resources of the assembly', () => {
-  it('rejects materialization capacity below retained attempts before opening the network', () => {
+  it('rejects a materialization capacity that is not a positive integer before opening the network', () => {
     const { events, factories } = observedFactories()
-    expect(() => assembleOver({ config: config({ maxRetainedAttempts: 2 }), factories })).toThrow(
-      /materialization/u,
-    )
+    for (const maxRecords of [0, 1.5])
+      expect(() =>
+        assembleOver({
+          config: config({ materialization: { ...config().materialization, maxRecords } }),
+          factories,
+        }),
+      ).toThrow(/materialization/u)
     expect(events).toEqual([])
   })
 
@@ -374,15 +373,6 @@ describe('the resources of the assembly', () => {
     })
     expect(events).toEqual(['network', 'resources', 'network-close'])
     expect(unhandled).toEqual([])
-  })
-
-  it('closes the built send resources and then the network when the send boundary refuses the configuration', async () => {
-    const { events, factories } = observedFactories()
-    expect(() => assembleOver({ config: config({ maxRetainedAttempts: 0 }), factories })).toThrow(
-      RangeError,
-    )
-    for (let turn = 0; turn < 5; turn += 1) await new Promise(resolve => setImmediate(resolve))
-    expect(events).toEqual(['network', 'resources', 'resources-close', 'network-close'])
   })
 
   it('runs both closes to the end and throws both failures as one AggregateError', async () => {
