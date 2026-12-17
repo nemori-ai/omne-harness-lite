@@ -120,6 +120,14 @@ function makeTenantJob(ports: LocalityPorts, key: string, run: JobRun): HeldJob 
       for (const tenant of held.tenants()) fire(tenant, 'resubscribed')
     },
   )
+  const systemUnnoticed = systemNoticed(
+    ports.notices,
+    ports.after,
+    () => {
+      for (const tenant of held.tenants()) fire(tenant, 'noticed')
+    },
+    () => undefined,
+  )
   const owns = async (tenant: TenantId | string): Promise<boolean> => {
     if (await held.owns(tenant)) return true
     const mark = markOf(tenant)
@@ -138,6 +146,7 @@ function makeTenantJob(ports: LocalityPorts, key: string, run: JobRun): HeldJob 
       if (await owns(mark)) fire(mark, 'woken')
     },
     withdraw(): void {
+      systemUnnoticed()
       unnoticed()
       held.withdraw()
     },

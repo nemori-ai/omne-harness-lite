@@ -299,11 +299,23 @@ function frozen<T>(value: T): T {
   return value
 }
 
+/** Only the process that keeps the session's unit may trust its cache without the version: there its own
+ *  commits move the stamp, while a session kept elsewhere changes with no stamp here moving. */
+function keptHere(reach: WorkReach): boolean {
+  const holding = (reach.storage as { holding?: (domain: DomainRef) => number | undefined }).holding
+  if (typeof holding !== 'function') return true
+  try {
+    return holding(reach.domain) !== undefined
+  } catch {
+    return false
+  }
+}
+
 export async function readCachedWork(reach: WorkReach): Promise<WorkRead> {
   const cache = workCacheOf(reach.storage, reach.bounds)
   const key = workKey(reach.domain.transactionDomain, reach.tenant, reach.session)
   const writer = writerOf(cache, reach)
-  const answered = await viewed(cache, key, writer)
+  const answered = keptHere(reach) ? await viewed(cache, key, writer) : undefined
   return answered === undefined
     ? askedOfStore(reach, cache, key, writer)
     : { kind: 'state', snapshot: answered.snapshot }

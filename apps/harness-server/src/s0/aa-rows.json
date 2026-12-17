@@ -1290,6 +1290,12 @@
           "scenario": "—"
         },
         {
+          "name": "base",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "calls",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1356,6 +1362,12 @@
           "scenario": "—"
         },
         {
+          "name": "local",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "modules",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1404,6 +1416,12 @@
           "scenario": "—"
         },
         {
+          "name": "stops",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "supported",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1435,6 +1453,12 @@
         },
         {
           "name": "validItemCounts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "watching",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

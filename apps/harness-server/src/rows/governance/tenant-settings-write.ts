@@ -41,6 +41,7 @@ import { INDEPENDENT_SETTINGS_CONFIGURATION } from './independent-settings.ts'
 import { createIndependentSettingsPreparation } from './independent-settings-write.ts'
 import { HELD_SETTINGS_CONFIGURATION } from './held-settings-current.ts'
 import { createHeldSettingsPreparation } from './held-settings-write.ts'
+import { secretRevisionCommand } from './secret-revision.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
 import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
 import { NAMED_TARGETS } from './governed-capture.ts'
@@ -408,9 +409,26 @@ export function createTenantSettingsWrite(options: TenantSettingsWriteOptions) {
       return () => leaving.forEach(leave => leave())
     },
   }
+  async function secretWritten(): Promise<void> {
+    try {
+      await options.storage.commit({
+        identity: {
+          ...domain,
+          operation: 'harness.secret-revision',
+          protocolVersion: '2',
+          operationKey: randomUUID(),
+        },
+        ...reference(combinations.secretRevision),
+        commands: [secretRevisionCommand(scope.tenantRef)],
+      })
+    } catch {
+      return
+    }
+  }
   return {
     writer,
     changes,
+    secretWritten,
     observe: release.observe,
     rebase: release.rebase,
     destination: {

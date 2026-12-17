@@ -81,11 +81,18 @@ async function k1_10_mediaWatchAcrossWorkers(
     const running = fastRoundOf(world, world.first, `in-${tag}`, 'go-k1-10')
     await until(() => gate.arrived() === 1, `transcribe arrival for ${tag}`)
     const waitMs = world.placement === 'together' ? 5000 : 1800
-    const sawStart = await tryUntil(() => frames.length > 0, waitMs)
+    const sawStartFrame = await tryUntil(() => frames.length > 0, waitMs)
+    const started = sawStartFrame ? await media['describe-media']({ tenant, ref }) : undefined
+    const sawStart = started?.outcome === 'succeeded' && started.body.preprocess.kind === 'running'
     frames.length = 0
     gate.release(500, 'upstream down')
     await running
-    const sawFail = await tryUntil(() => frames.length > 0, waitMs)
+    const sawFailFrame = await tryUntil(() => frames.length > 0, waitMs)
+    const failed = sawFailFrame ? await media['describe-media']({ tenant, ref }) : undefined
+    const sawFail =
+      failed?.outcome === 'succeeded' &&
+      failed.body.preprocess.kind === 'failed' &&
+      failed.body.preprocess.reason === 'engine-unavailable'
     return { sawStart, sawFail }
   } finally {
     gate.release(500, 'cleanup')
@@ -399,7 +406,7 @@ describe('placement gaps group d: media and DRB', () => {
     await transcribe.close()
   }, 60_000)
 
-  it.fails(
+  it(
     'K1-10: an observer of a medium hears when a conversion on another worker starts and fails',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -472,7 +479,7 @@ describe('placement gaps group d: media and DRB', () => {
     },
   )
 
-  it.fails(
+  it(
     'K7-2: a failed conversion on one worker is reported as failed rather than not-started or unended on another worker',
     { tags: ['slow'], timeout: 240_000 },
     async () => {

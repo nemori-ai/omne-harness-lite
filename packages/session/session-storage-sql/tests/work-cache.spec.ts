@@ -188,6 +188,29 @@ describe('readWork after a commit', () => {
     expect(readsOf(a, WHOLE, from)).toBe(0)
   })
 
+  it('a reader that does not keep the session asks the holder for its version before answering from its cache', async () => {
+    const a = await app()
+    await a.create(TENANT_A)
+    const storage = Object.assign(
+      {
+        database: {},
+        registerCombination: (input: Parameters<SqlStorage['registerCombination']>[0]) =>
+          a.provider.storage.registerCombination(input),
+        commit: (request: Parameters<SqlStorage['commit']>[0]) =>
+          a.provider.storage.commit(request),
+        query: (identity: Parameters<SqlStorage['query']>[0]) => a.provider.storage.query(identity),
+        read: (request: Parameters<SqlStorage['read']>[0]) => a.provider.storage.read(request),
+      },
+      { holding: () => undefined },
+    ) as unknown as SqlStorage
+    const reader = createSessionStorage<string>({ ...a.storageOptions, storage })
+    const before = okOf(await reader.readWork(a.access(TENANT_A)))
+    expect(await a.accept(TENANT_A, 'session-1', 'i-1')).toHaveProperty('ok')
+    const after = okOf(await reader.readWork(a.access(TENANT_A)))
+    expect(after.revision).not.toBe(before.revision)
+    expect(after.pending.length).toBe(before.pending.length + 1)
+  })
+
   it('once the view is in doubt, a commit that did not pass the exit of this database is found by the version, and read again', async () => {
     const a = await app()
     await a.create(TENANT_A)

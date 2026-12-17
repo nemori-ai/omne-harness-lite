@@ -83,18 +83,23 @@ describe('group a placement gaps (session and agent)', () => {
     expect(await lab.stop(), lab.err().slice(-2000)).toBe(0)
   }, 60_000)
 
-  it.fails(
+  it(
     'K1-7: Sessions.search from an agent session returns complete results once commits have settled',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const seen = await underBoth(lab, 'k17', async (world: Placed) => {
         const slots = PLACES[world.placement]
+        const accountMark = (JSON.parse(world.tenant) as { account: string }).account
         await world.omne(['asset', 'list'], slots.tenant)
         await until(
           () =>
-            (lab.out() + lab.err()).includes(
-              `tenant job started: job=history-index tenant=${world.tenant}`,
-            ),
+            (lab.out() + lab.err())
+              .split('\n')
+              .some(
+                line =>
+                  line.includes('tenant job started: job=history-index') &&
+                  line.includes(accountMark),
+              ),
           `history-index job to start for ${world.tenant}`,
         )
         for (let batch = 0; batch < 8; batch += 1) {
@@ -162,7 +167,7 @@ describe('group a placement gaps (session and agent)', () => {
     },
   )
 
-  it.fails(
+  it(
     'K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -209,7 +214,7 @@ describe('group a placement gaps (session and agent)', () => {
     },
   )
 
-  it.fails(
+  it(
     'K2-5: creating a session immediately after publishing a tenant agent definition succeeds on any worker',
     { tags: ['slow'], timeout: 240_000 },
     async () => {

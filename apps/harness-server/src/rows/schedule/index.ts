@@ -61,11 +61,9 @@ import {
   type TenantDomainRegistration,
 } from '../governance/tenant-domain-registration-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
-import { localityKey, type Locality } from '../../locality/index.ts'
+import { localityKey, type HeldJob, type Locality } from '../../locality/index.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { ownsSystemOf } from '../../unit-gate.ts'
-import { heldTenants } from '../work-unit/held-tenants.ts'
-import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
 import { createScheduleAuthorizers } from './authorizer.ts'
 import {
   createCarriers,
@@ -336,26 +334,31 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
     if (application === undefined && opened.get(key) === opening) opened.delete(key)
     return application
   }
-  const held = heldTenants(
-    ctx.get(tenantJobsKey) as TenantJobsService,
-    'schedule',
-    tenant =>
-      void openTenant(textOf(tenant))
-        .then(application => application?.wake?.())
-        .catch(reportOf(ctx)),
-  )
+  const wake = (tenant: string): void =>
+    void openTenant(tenant)
+      .then(application => application?.wake?.())
+      .catch(reportOf(ctx))
   const look = (tenantRef: string): void =>
     void openTenant(tenantRef)
       .then(application => application?.look?.())
       .catch(reportOf(ctx))
+  let job: HeldJob | undefined
   ctx.inject([localityKey], child => {
     const locality = child.get(localityKey) as Locality
     // The jobs of a tenant another process wrote: whoever watches them here reads again, and the holder looks again.
     const signal = locality.signal('schedule.elsewhere')
-    const unsub = signal.subscribe(tenant => {
-      if (held.tenants().includes(tenant)) look(tenant)
-      watchers.changed(tenant)
-    })
+    const unsub = signal.subscribe(tenant => watchers.changed(tenant))
+    child.effect(() => {
+      const mine = locality.job('schedule', (tenant, reason) => {
+        if (reason === 'gained') wake(tenant)
+        else look(tenant)
+      })
+      job = mine
+      return () => {
+        mine.withdraw()
+        if (job === mine) job = undefined
+      }
+    }, 'schedule.tenant-job')
     child.effect(
       () => () => {
         unsub()
@@ -367,7 +370,7 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
   const system = systemPlace(ownsSystemOf(ctx.get(storageKey) as SqlStorage))
   function openTenant(tenantRef: string) {
     return openAt(`tenant:${tenantRef}`, () =>
-      tenantPlace(ctx, tenantRef, () => held.owns(tenantRef)),
+      tenantPlace(ctx, tenantRef, () => job?.owns(tenantRef) ?? Promise.resolve(false)),
     )
   }
   const openSystem = () => openAt('system', async () => system)
@@ -422,7 +425,7 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
       return owner.systemScopeRef === OWNER ? openSystem() : undefined
     },
     async close() {
-      held.withdraw()
+      job?.withdraw()
       watchers.close()
       const all = await Promise.all(opened.values())
       opened.clear()
@@ -562,7 +565,6 @@ export const scheduleRow = defineRow({
       calendarQueryKey,
       tenantIndependentSettingsKey,
       dynamisKey,
-      tenantJobsKey,
     ],
     sameProviderGroup: null,
   },

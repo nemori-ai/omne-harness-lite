@@ -35,22 +35,22 @@ function valuesOf(views: Views): Values {
 // A tenant's two settings on a release provider over its catalog; settings it does not hold yet leave the
 // release default, a read that fails is unavailable. A read is kept until the tenant's settings are written.
 export function createProviderPreferences(ctx: Context): ModelPreferencesPort {
-  const kept = new Map<string, Readonly<{ stamp: number; values: Values }>>()
+  const kept = new Map<string, Readonly<{ stamp: string | undefined; values: Values }>>()
 
   async function tenantValues(tenant: TenantId): Promise<Values | undefined> {
     const settings = ctx.get(tenantAssetSettingsKey, false)
     if (settings === undefined) return undefined
     const encoded = tenantCodec.encode(tenant)
     const key = encoded.ok ? encoded.value : undefined
-    const stamp = settings.writes(tenant)
+    const stamp = settings.revision(tenant)
     const have = key === undefined ? undefined : kept.get(key)
-    if (have?.stamp === stamp) return have.values
+    if (stamp !== undefined && have?.stamp === stamp) return have.values
     const views = await settings.items({ tenant, category: MODEL_PROVIDER_CATEGORY })
     if (views === 'unknown') return undefined
     const values = valuesOf(views)
     if (key === undefined) return values
     kept.delete(key)
-    kept.set(key, { stamp, values })
+    if (stamp !== undefined) kept.set(key, { stamp, values })
     if (kept.size > KEPT_MAX) kept.delete(kept.keys().next().value as string)
     return values
   }

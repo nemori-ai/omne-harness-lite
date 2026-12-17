@@ -63,7 +63,7 @@ function ctxWith(
               ? items()
               : []
           },
-          writes: (tenant: TenantId) => (textOf(tenant) === TENANT ? writes : -1),
+          revision: () => String(writes),
         }
   return {
     get: (key: string) => (key === tenantAssetSettingsKey ? service : undefined),

@@ -92,7 +92,6 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomains',
       'tenantDomainScannerPrincipal',
       'dispatchPrincipal',
-      'tenantJobs',
     ],
     phase: 'composition',
   },
@@ -124,13 +123,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   goal: {
     provides: ['goals', 'goalChecking', 'goalReconciling'],
-    injects: [
-      'storage',
-      'tenantDomainLookup',
-      'tenantDomains',
-      'tenantDomainScannerPrincipal',
-      'tenantJobs',
-    ],
+    injects: ['storage', 'tenantDomainLookup', 'tenantDomains', 'tenantDomainScannerPrincipal'],
     phase: 'composition',
   },
   'goal-session': {
@@ -296,7 +289,6 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'calendarQuery',
       'tenantIndependentSettings',
       'dynamis',
-      'tenantJobs',
     ],
     phase: 'composition',
   },
@@ -320,7 +312,6 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomains',
       'tenantDomainScannerPrincipal',
       'notificationPrincipal',
-      'tenantJobs',
     ],
     phase: 'composition',
   },
