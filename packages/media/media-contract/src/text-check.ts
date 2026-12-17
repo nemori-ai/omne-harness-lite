@@ -1,4 +1,3 @@
-/** A check of bytes that arrive in order against a declared type, without holding them. */
 export type ContentCheck = Readonly<{
   /** False once the bytes taken so far cannot begin a value of the type; it stays false. */
   take(part: Uint8Array): boolean
@@ -74,6 +73,7 @@ function jsonSyntax(): ContentCheck {
   let left: readonly number[] = []
   let leftAt = 0
   let hex = 0
+  /** The first bytes, held until they show whether they are a byte order mark, which decoding drops. */
   let lead: number[] | null = []
   const top = () => (objects[(depth - 1) >> 3]! >> ((depth - 1) & 7)) & 1
   const push = (object: boolean) => {
@@ -174,8 +174,7 @@ function jsonSyntax(): ContentCheck {
   const feed = (b: number) => {
     if (state !== FAILED) state = step(b)
   }
-  /** A byte order mark before the text is dropped, as decoding drops it. */
-  const unlead = (final: boolean) => {
+  const dropMark = (final: boolean) => {
     if (lead === null || (!final && lead.length < BOM.length)) return
     const marked = lead.length === BOM.length && lead.every((b, at) => b === BOM[at])
     const held = lead
@@ -187,14 +186,14 @@ function jsonSyntax(): ContentCheck {
       for (const b of part) {
         if (lead !== null) {
           lead.push(b)
-          unlead(false)
+          dropMark(false)
         } else feed(b)
         if (state === FAILED) return false
       }
       return true
     },
     end() {
-      unlead(true)
+      dropMark(true)
       return depth === 0 && (state === AFTER || ENDS_A_NUMBER.has(state))
     },
   }

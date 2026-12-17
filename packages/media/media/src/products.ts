@@ -29,11 +29,9 @@ import { UNTYPED, said, type Objects, type Placed } from './objects.ts'
 
 /** The most one segment of a product holds: a store writes it as it comes, at most this much at a time. */
 const PART_BYTES = 4 * 1024 * 1024
-/** The start of bytes of no type that detection reads. */
 const HEAD_BYTES = 1024 * 1024
 const FILE_FACTS: MediaFacts = { kind: 'file' }
 
-/** The source of a product failed; the put answers that `source` is unavailable, with this reason. */
 class SourceFailed extends Error {}
 
 const reasonOf = (error: unknown): string =>
@@ -57,7 +55,6 @@ function arriving(chunks: AsyncIterable<Uint8Array>) {
     if (step.done === true) done = true
     return step.done === true ? null : step.value
   }
-  /** Every chunk once, the held ones first. */
   async function* all(): AsyncIterable<Uint8Array> {
     while (held.length > 0) {
       const chunk = held.shift()!
@@ -67,18 +64,15 @@ function arriving(chunks: AsyncIterable<Uint8Array>) {
     for (let chunk = await pull(); chunk !== null; chunk = await pull()) yield chunk
   }
   return {
-    /** Holds back at least `size` bytes of the start, or all there are, and answers them. */
     async head(size: number): Promise<Uint8Array> {
       while (heldBytes < size) {
         const chunk = await pull()
         if (chunk === null) break
-        // A source may fill the same buffer again: what is held is a copy.
         held.push(chunk.slice())
         heldBytes += chunk.byteLength
       }
       return new Uint8Array(Buffer.concat(held)).subarray(0, size)
     },
-    /** All the bytes in one piece, or null as soon as they are more than `limit`. */
     async whole(limit: number): Promise<Uint8Array | null> {
       const taken: Uint8Array[] = []
       let size = 0
@@ -112,7 +106,6 @@ function arriving(chunks: AsyncIterable<Uint8Array>) {
         }
       if (filled > 0) yield part.subarray(0, filled)
     },
-    /** Tells a source that was not read to its end that no more is wanted. */
     async close(): Promise<void> {
       if (done) return
       done = true
@@ -130,67 +123,65 @@ type Written = Outcome<Readonly<{ digest: string; bytes: number }>, Failed>
 const measuredWhole = (mediaType: string): boolean =>
   modalityOf(mediaType) === 'voice' || MEASURED_IMAGE_TYPES.includes(mediaType)
 const isOffice = (mediaType: string): boolean => OFFICE_MEDIA_TYPES.includes(mediaType)
-/** Types whose bytes carry a signature at their start: all but text, Office and bytes of no type. */
 const signed = (mediaType: string): boolean =>
   mediaType !== UNTYPED && contentCheck(mediaType) === null && !isOffice(mediaType)
 
 type Put = Parameters<Custody['put']>[0]
 
+/** Writes all the parts while it counts them and takes their digest; every failure is an answer. */
+async function writeAll(
+  target: ByteStore,
+  key: string,
+  source: Arriving,
+  rule: Readonly<{ limit: number; declared: number | undefined; check: ContentCheck | null }>,
+): Promise<Written> {
+  const begun = await target.begin(key)
+  if ('failure' in begun) return unavailable('store', said(begun.failure))
+  const digest = createHash('sha256')
+  let bytes = 0
+  let sequence = 0
+  try {
+    for await (const part of source.parts(PART_BYTES)) {
+      bytes += part.byteLength
+      if (bytes > rule.limit) return fail({ kind: 'too-large', limit: rule.limit })
+      if (rule.declared !== undefined && bytes > rule.declared)
+        return unavailable('source', `more bytes came than the ${rule.declared} declared`)
+      if (rule.check !== null && !rule.check.take(part)) return fail({ kind: 'type-mismatch' })
+      const appended = await target.append(begun.ok.write, sequence, part)
+      if ('failure' in appended) return unavailable('store', said(appended.failure))
+      digest.update(part)
+      sequence += 1
+    }
+  } catch (error) {
+    if (error instanceof SourceFailed) return unavailable('source', error.message)
+    throw error
+  }
+  if (rule.declared !== undefined && bytes !== rule.declared)
+    return unavailable('source', `${bytes} bytes came, not the ${rule.declared} declared`)
+  if (rule.check !== null && !rule.check.end()) return fail({ kind: 'type-mismatch' })
+  const sealed = await target.seal(begun.ok.write, sequence)
+  if ('failure' in sealed)
+    return sealed.failure.kind === 'unknown'
+      ? unknownOutcome
+      : unavailable('store', said(sealed.failure))
+  if (sealed.ok.bytes !== bytes)
+    return unavailable('store', `the store sealed ${sealed.ok.bytes} bytes, not ${bytes}`)
+  return succeed({ digest: digestText(digest.digest('hex')), bytes })
+}
+
+async function officeFits(target: ByteStore, row: Placed, size: number) {
+  let unread = false
+  const fits = await officePackageMatchesAt(row.mediaType, size, async (offset, length) => {
+    const opened = await target.open(row.key, { offset, length })
+    if ('ok' in opened) return collect(opened.ok)
+    unread = true
+    return new Uint8Array(0)
+  })
+  return unread ? null : fits
+}
+
 export function createProducts(deps: MediaDependencies, objects: Objects) {
   const { index, config } = deps
-
-  /** Writes all the parts while it counts them and takes their digest; every failure is an answer. */
-  async function writeAll(
-    target: ByteStore,
-    key: string,
-    source: Arriving,
-    rule: Readonly<{ limit: number; declared: number | undefined; check: ContentCheck | null }>,
-  ): Promise<Written> {
-    const begun = await target.begin(key)
-    if ('failure' in begun) return unavailable('store', said(begun.failure))
-    const digest = createHash('sha256')
-    let bytes = 0
-    let sequence = 0
-    try {
-      for await (const part of source.parts(PART_BYTES)) {
-        bytes += part.byteLength
-        if (bytes > rule.limit) return fail({ kind: 'too-large', limit: rule.limit })
-        if (rule.declared !== undefined && bytes > rule.declared)
-          return unavailable('source', `more bytes came than the ${rule.declared} declared`)
-        if (rule.check !== null && !rule.check.take(part)) return fail({ kind: 'type-mismatch' })
-        const appended = await target.append(begun.ok.write, sequence, part)
-        if ('failure' in appended) return unavailable('store', said(appended.failure))
-        digest.update(part)
-        sequence += 1
-      }
-    } catch (error) {
-      if (error instanceof SourceFailed) return unavailable('source', error.message)
-      throw error
-    }
-    if (rule.declared !== undefined && bytes !== rule.declared)
-      return unavailable('source', `${bytes} bytes came, not the ${rule.declared} declared`)
-    if (rule.check !== null && !rule.check.end()) return fail({ kind: 'type-mismatch' })
-    const sealed = await target.seal(begun.ok.write, sequence)
-    if ('failure' in sealed)
-      return sealed.failure.kind === 'unknown'
-        ? unknownOutcome
-        : unavailable('store', said(sealed.failure))
-    if (sealed.ok.bytes !== bytes)
-      return unavailable('store', `the store sealed ${sealed.ok.bytes} bytes, not ${bytes}`)
-    return succeed({ digest: digestText(digest.digest('hex')), bytes })
-  }
-
-  /** Whether the sealed object is the Office package its type names, read range by range. */
-  async function officeFits(target: ByteStore, row: Placed, size: number) {
-    let unread = false
-    const fits = await officePackageMatchesAt(row.mediaType, size, async (offset, length) => {
-      const opened = await target.open(row.key, { offset, length })
-      if ('ok' in opened) return collect(opened.ok)
-      unread = true
-      return new Uint8Array(0)
-    })
-    return unread ? null : fits
-  }
 
   /** Stores a product as it arrives, a segment at a time: a reference only once it is sealed and settled. */
   async function streamed(
@@ -247,7 +238,6 @@ export function createProducts(deps: MediaDependencies, objects: Objects) {
     return settled.failure.kind === 'not-uploading' ? unavailable('index') : fail(settled.failure)
   }
 
-  /** A picture or a recording is measured: it is read whole, within the limit of its type. */
   async function measured(
     input: Put,
     source: Arriving,

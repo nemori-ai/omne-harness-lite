@@ -360,3 +360,68 @@ describe('a product that fails on the way leaves nothing a referrer can name (C6
     expect(ok(await w.index.listDeleting(tenantText(T1), 10))).toEqual([])
   })
 })
+
+describe('a page of a large original (C10 on the server side)', () => {
+  it(
+    'is read after a digest taken as the original streams by, never the original whole',
+    {
+      tags: ['slow'],
+      timeout: 120_000,
+    },
+    async () => {
+      // slow: a quarter of a gigabyte goes through the digest twice.
+      setFlagsFromString('--expose-gc')
+      const collect = runInNewContext('gc') as () => void
+      const held = () => {
+        collect()
+        const now = process.memoryUsage()
+        return now.heapUsed + now.arrayBuffers
+      }
+      const total = 256 * MIB
+      const chunkAt = (at: number, size: number) => new Uint8Array(size).fill((at / MIB) & 0xff)
+      async function* content(from: number, to: number) {
+        for (let at = from; at < to; at += Math.min(MIB, to - at))
+          yield chunkAt(at, Math.min(MIB, to - at))
+      }
+      const before = held()
+      let peak = 0
+      let chunks = 0
+      const store: ByteStore = {
+        ...countingStore(),
+        async open(_key, range) {
+          const from = range?.offset ?? 0
+          const to = Math.min(total, from + (range?.length ?? total))
+          async function* sampled() {
+            for await (const chunk of content(from, to)) {
+              chunks += 1
+              if (chunks % 16 === 0) peak = Math.max(peak, held() - before)
+              yield chunk
+            }
+          }
+          return succeed(sampled())
+        },
+      }
+      const w = world({ productMaxBytes: BIG, stores: [store] })
+      const put = ok(
+        await w.media.custody.put({
+          tenant: T1,
+          mediaType: 'application/octet-stream',
+          bytes: content(0, total),
+          holder: holder('call-p'),
+        }),
+      )
+      const page = ok(
+        await w.media.reads.page({
+          tenant: T1,
+          ref: put.ref,
+          offset: 3 * MIB,
+          limit: 64,
+          target: null,
+        }),
+      )
+      expect([page.part.byteLength, page.part[0], page.next]).toEqual([8, 3, 3 * MIB + 8])
+      expect(chunks).toBeGreaterThan(200)
+      expect(peak).toBeLessThanOrEqual(64 * MIB)
+    },
+  )
+})

@@ -16,7 +16,7 @@ import {
   type MediaUnavailable,
   type MediaUnknown,
 } from '@omne-harness/media-contract'
-import { collect, digestOf, partsOf } from './bytes.ts'
+import { collect, digestOf, digestOfAll, partsOf } from './bytes.ts'
 import { isPortFailure, later, unavailable, writeFailure, type MediaDependencies } from './deps.ts'
 
 export type Measured = Outcome<
@@ -222,6 +222,17 @@ export function createObjects(deps: MediaDependencies) {
     return digestOf(bytes) === row.digest ? succeed(bytes) : materialUnavailable
   }
 
+  async function intact(
+    row: MediaRow,
+  ): Promise<Outcome<null, MaterialUnavailable | MediaUnavailable>> {
+    const store = storeOf(row.storage)
+    if (store === undefined) return unavailable('store')
+    const opened = await store.open(row.key)
+    if ('failure' in opened)
+      return opened.failure.kind === 'not-found' ? materialUnavailable : unavailable('store')
+    return (await digestOfAll(opened.ok)) === row.digest ? succeed(null) : materialUnavailable
+  }
+
   const keep = keeping(deps, { storeOf, discard, settle })
   return {
     storeOf,
@@ -232,6 +243,7 @@ export function createObjects(deps: MediaDependencies) {
     settle,
     resolve,
     whole,
+    intact,
     keep,
   }
 }
