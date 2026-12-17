@@ -148,6 +148,9 @@ const givesText = (
       ? 'code, or data the form takes'
       : way
 
+const PLUGIN_MANIFEST_LINE =
+  'plugin.json: {"schema":1,"name":"<name>","summary":"...","client":{"members":[...]},"server":{"members":[...]}} (no help call needed)'
+
 function admissionLines(
   name: string,
   admission: Admission | undefined,
@@ -166,7 +169,10 @@ function admissionLines(
   return [
     ...(admission === undefined
       ? []
-      : [`plugins: open. A member gives ${givesText(admission.way, form)}.`]),
+      : [
+          `plugins: open. A member gives ${givesText(admission.way, form)}.`,
+          ...(admission.category === undefined ? [PLUGIN_MANIFEST_LINE] : []),
+        ]),
     ...(form === undefined ? [] : [`your code gives back: ${form.gives}`]),
     ...(admission?.way !== 'code' || handed === undefined || handed.length === 0
       ? []

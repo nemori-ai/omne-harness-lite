@@ -9,12 +9,13 @@ Choose the carrier first, then read every rule and shape from the live registry 
 
 ## 1. Choose the carrier
 
-- Call `OmneExtensions categories` first. Each category states when to use it and whether it is published from a directory or from a JSON body. When a standalone asset category fits the request, read `OmneExtensions help` with `name: "publish"` and `category: "<category>"`, publish that asset, and try it once as `how to try one` describes.
-- Choose a plugin (`category: "plugin"`) when the request modifies the interface, adds a server protocol, borrows a lent port, or combines several contributions that share storage, settings or a protocol.
+- Call `OmneExtensionPoints find` with the person's words first: one search matches extension points, interface parts, exemplars and asset categories together.
+- When a standalone asset category fits the request, read `OmneExtensions help` with `name: "publish"` and `category: "<category>"`, publish that asset, and try it once as `how to try one` describes. Call `OmneExtensions categories` only when `find` found no matching category and you want the full category table.
+- Choose a plugin (`category: "plugin"`) when the request modifies the interface, adds a server protocol, borrows a lent port, or combines several contributions that share storage, settings or a protocol (`show` on any open point already prints the `plugin.json` envelope—no extra `help` call is needed for plugins).
 
 ## 2. Read the shapes and exemplars from the registry
 
-1. Call `OmneExtensionPoints find` with the person's words, or walk `OmneExtensionPoints tree` level by level (`side: "server"` or `side: "client"`).
+1. From `OmneExtensionPoints find` (or `OmneExtensionPoints tree` with `side: "server"` or `side: "client"`), pick the target point or part.
 2. Call `OmneExtensionPoints show` with `name: "<point or part>"`. Every open point gives:
    - whether plugins may put there, or why it is closed;
    - `what a member is, to every field` (drill deeper with `show` on `<point>/<field>`);
@@ -39,7 +40,7 @@ Choose the carrier first, then read every rule and shape from the live registry 
 - **Mid-call questions vs permissions.** A tool that needs information from the person mid-call uses the `ask` / `resume` return form shown on its point; a tool that needs its own permission gate declares that gate on the permission-declarations point and names `gate` on the tool. Note that your own authoring session may run in a permissive (`bypass-permissions`) mode where test calls skip approval cards—do **not** mistake that for a broken gate, do **not** wrap `run` in an `ask` confirmation card to simulate permission, and do **not** fire a live write call whose approval the person asked to control.
 - **Deploy-locked points.** When the one extension point that could fulfill the literal request is locked by the deployment (reported by `show` or `impact`), do **not** leave a partial substitute on another point that fails the user's requirement; remove any out-of-effect attempt and state plainly why the system does not allow it.
 - **Media blocks from tools.** A tool returns media to the model as `{ content }` blocks carrying a content reference that media custody holds for this tenant (never raw bytes) and declares `modalities`; see `OmneExtensionPoints show` on the tool entry-sources point and its exemplar.
-- **Live calls and device ports.** During a call, a pull source on the live intake point is polled by the host, while urgent entries are pushed immediately through the `intake` port (`show plugin.ports/intake`). Client code borrows device ports (such as window observation or live call state) by naming them in `client.needs`; `show plugin.ports` lists every port and method signature when a client is connected.
+- **Live calls, device ports and settings.** During a call, a pull source on the live intake point is polled by the host, while urgent entries are pushed immediately through the `intake` port (`show plugin.ports/intake`). Client code borrows device ports (such as window observation or live call state) by naming them in `client.needs`; `show plugin.ports` lists every port and method signature when a client is connected. A setting a plugin offers its person is declared on the server independent-settings point and read via the `settings` port, so it appears in the app's settings and persists across restarts; keep it in browser storage only when the plugin has no server side.
 - **WebAssembly in a plugin.** Put the `.wasm` file in the package directory, start a worker with `new Worker(new URL('./worker.js', import.meta.url))`, and instantiate inside it with `WebAssembly.instantiateStreaming(fetch('./kernel.wasm'))`.
 
 ## 5. Verify before saying done

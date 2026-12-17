@@ -173,6 +173,14 @@ const filesAt = (place: string): object =>
       insidePackage(path) ? `${place}${path}` : undefined,
   })
 
+function withMemberTitle(rules: PointRules, member: Member, item: object): object {
+  const shape = rules.item.shape
+  const hasLabel = shape?.kind === 'object' && 'label' in shape.fields
+  if (!hasLabel || typeof member.title !== 'string' || member.title === '') return item
+  const current = (item as Record<string, unknown>)['label']
+  return typeof current === 'string' && current !== '' ? item : { ...item, label: member.title }
+}
+
 /** Loads the file of a member of code and takes its export: how to put its drawing, or why it cannot be. */
 async function drawingOf(listed: Listed, pending: Pending, scope: Scope): Promise<Put | string> {
   const { code, member, rules, form, ports } = pending
@@ -194,9 +202,10 @@ async function drawingOf(listed: Listed, pending: Pending, scope: Scope): Promis
         ? genericItem(rules, given, member)
         : { item: form.form(given, { key: member.key }) }
     if ('kind' in item) throw new Error(reasonText(item))
+    const titled = withMemberTitle(rules, member, item.item)
     shell.putItem(
       spotOf(member),
-      { ...item.item, ...(source !== undefined && { source }) },
+      { ...titled, ...(source !== undefined && { source }) },
       scope,
       true,
     )

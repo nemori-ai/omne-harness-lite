@@ -96,7 +96,7 @@ const categoriesContract: Contract = Object.freeze({
               }),
               schema: Object.freeze({
                 shape: Object.freeze({ kind: 'json' }),
-                says: 'JsonValue representation ({ kind: "object"|"string"|..., entries/value })',
+                says: 'JsonValue representation ({ kind: "object", entries: [{ key, value }] }, { kind: "string", value }, { kind: "number", lexeme: "1" }, { kind: "boolean", value }, { kind: "array", items }, { kind: "null" })',
               }),
               shape: Object.freeze({
                 shape: Object.freeze({ kind: 'json' }),

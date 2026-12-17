@@ -14,6 +14,7 @@ import {
   createToastStore,
   defineKeyedPoint,
   definePart,
+  definePoint,
   defineRenderPoint,
   tenantScope,
   type ToastBoard,
@@ -537,6 +538,98 @@ describe('a member that is code', () => {
       { point: 'desk.tray', key: '' },
       { point: 'desk.panel', key: 'p', id: 'main' },
     ])
+  })
+
+  it('fills an omitted or empty attached tab label from manifest title, while keeping an explicit label or plain point untouched', async () => {
+    const sidePoint = definePoint<string>({
+      name: 'more.tabs',
+      title: '测试页签',
+      summary: '页签附着点',
+      subject: { encode: s => s, decode: s => s },
+    })
+    const t = await world({
+      'tabs.js': {
+        omitted: () => ({ id: 't1', order: 1, anchor: 'more.tabs', render: () => null }),
+        empty: () => ({ id: 't2', order: 2, label: '', anchor: 'more.tabs', render: () => null }),
+        explicit: () => ({
+          id: 't3',
+          order: 3,
+          label: '自定名',
+          anchor: 'more.tabs',
+          render: () => null,
+        }),
+        plain: () => () => null,
+      },
+    })
+    await t.root.plugin({
+      name: 'more-tabs-ui',
+      inject: ['shell'],
+      apply(ctx: Context) {
+        sidePoint.declare(ctx.shell)
+      },
+    })
+    const installed = await t.install(
+      brand(
+        {
+          point: 'more.tabs',
+          key: '',
+          id: 't1',
+          rank: 1,
+          title: '看屏幕',
+          module: 'tabs.js',
+          export: 'omitted',
+        },
+        {
+          point: 'more.tabs',
+          key: '',
+          id: 't2',
+          rank: 2,
+          title: '空标签回退',
+          module: 'tabs.js',
+          export: 'empty',
+        },
+        {
+          point: 'more.tabs',
+          key: '',
+          id: 't3',
+          rank: 3,
+          title: '不覆盖',
+          module: 'tabs.js',
+          export: 'explicit',
+        },
+        {
+          point: 'more.tabs',
+          key: '',
+          id: 't4',
+          rank: 4,
+          title: '',
+          module: 'tabs.js',
+          export: 'omitted',
+        },
+        {
+          point: RENDER_POINT,
+          key: 'notes.send',
+          title: '发送别名',
+          module: 'tabs.js',
+          export: 'plain',
+        },
+      ),
+    )
+    expect(installed.kind).toBe('installed')
+    const items = t.shell
+      .registry()
+      .placed.filter(e => e.point === 'more.tabs')
+      .map(e => [e.id, (e.item as { label?: string }).label])
+    expect(items).toEqual([
+      ['t1', '看屏幕'],
+      ['t2', '空标签回退'],
+      ['t3', '自定名'],
+      ['t4', undefined],
+    ])
+    const sendPlaced = t.shell
+      .registry()
+      .placed.find(e => e.point === RENDER_POINT && e.key === 'notes.send')
+    expect('label' in (sendPlaced?.item as object)).toBe(false)
   })
 })
 
