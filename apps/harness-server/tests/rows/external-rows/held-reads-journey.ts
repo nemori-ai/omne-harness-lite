@@ -252,7 +252,8 @@ async function uploadFiles(
   return committed.body
 }
 
-export type Phases = Readonly<{ note(phase: string): void }>
+/** What a caller is told of the read; `settled` runs after it while the tree is still up. */
+export type Phases = Readonly<{ note(phase: string): void; settled?(): Promise<void> }>
 
 /**
  * The journey of C6 on the release tree: the external row puts its two categories, a person publishes a directory with
@@ -404,6 +405,7 @@ export async function heldReadsJourney(
       )
       expect(written).toMatchObject({ kind: 'written', bytes, digest: source, listed: source })
       expect(written['largest']).toBeLessThanOrEqual(4 * MIB)
+      await options.phases?.settled?.()
       Object.assign(report, { out, source, version: reel.version, written })
     },
   )
