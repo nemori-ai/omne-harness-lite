@@ -108,9 +108,9 @@ const ARGUMENT_LIMITS = {
   maxNumberLength: 64,
 }
 
-function objectOf(text: string): JsonObject {
+function objectOf(text: string): JsonObject | null {
   const read = readJsonText(text, ARGUMENT_LIMITS)
-  return read.kind === 'ok' && read.value.kind === 'object' ? read.value : EMPTY_PARAMS
+  return read.kind === 'ok' && read.value.kind === 'object' ? read.value : null
 }
 
 // A call naming no known command, or lacking a needed intent, is answered here and never runs;
@@ -120,12 +120,12 @@ export function callOf(
   effectiveArguments: string,
 ): Readonly<{ command: string | null; label: ToolCallLabel }> | Readonly<{ answer: string }> {
   if (definition.kind === 'function') {
-    const label = callLabel(definition, {
-      command: null,
-      intent: null,
-      params: objectOf(effectiveArguments),
-    })
-    return { command: null, label }
+    const params = objectOf(effectiveArguments)
+    if (params === null)
+      return {
+        answer: `${definition.name}: the arguments are not one JSON object. Give one JSON object that follows the parameters of the tool.`,
+      }
+    return { command: null, label: callLabel(definition, { command: null, intent: null, params }) }
   }
   const selected = selectCommandText(
     definition.commands.map(command => command.name),
@@ -139,7 +139,7 @@ export function callOf(
   const rejection = call.failure
   if (rejection.kind === 'intent-missing' || rejection.kind === 'intent-invalid')
     return { answer: describeCommandCallRejection(definition, rejection) }
-  const given = objectOf(effectiveArguments).entries.find(entry => entry.key === 'intent')?.value
+  const given = objectOf(effectiveArguments)?.entries.find(entry => entry.key === 'intent')?.value
   const intent = given?.kind === 'string' ? given.value : null
   return { command, label: callLabel(definition, { command, intent, params: EMPTY_PARAMS }) }
 }
