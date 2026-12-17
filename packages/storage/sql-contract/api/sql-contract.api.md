@@ -106,6 +106,7 @@
 - `TenantDomains` · `types.d.ts`
 - `UnknownV2` · `types.d.ts`
 - `combinationManifest` · `manifest.d.ts`
+- `commandTextBytes` · `text-chunks.d.ts`
 - `commitRejectionNature` · `rejection.d.ts`
 - `inputDigestV2` · `digest.d.ts`
 - `inputDigestV2Written` · `digest.d.ts`
@@ -115,6 +116,7 @@
 - `noticeIsNewer` · `types.d.ts`
 - `sessionDomainOf` · `owner-domains.d.ts`
 - `slotDomainOf` · `owner-domains.d.ts`
+- `textChunks` · `text-chunks.d.ts`
 
 ## 入口 `./cordis` · `cordis.d.ts`
 
@@ -301,6 +303,7 @@ export { combinationManifest, manifestDigest } from './manifest.ts';
 export { inputDigestV2, inputDigestV2Written } from './digest.ts';
 export { commitRejectionNature, type RejectionNature } from './rejection.ts';
 export { isOwnerDomain, isSessionDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
+export { commandTextBytes, textChunks } from './text-chunks.ts';
 export type { OwnerDomainAccess } from './owner-domains.ts';
 export type { DurableFiles, DurableProbe, DraftWriter } from './durable-files.ts';
 ```
@@ -491,6 +494,13 @@ export type TenantDomainLookupVerdicts = Readonly<{
     notApplicable: readonly string[];
 }>;
 export declare function runTenantDomainLookupConformance(fixture: () => TenantDomainLookupFixture | Promise<TenantDomainLookupFixture>): Promise<TenantDomainLookupVerdicts>;
+```
+
+## 声明文件 `text-chunks.d.ts`
+
+```ts
+export declare const commandTextBytes: (text: string) => number;
+export declare function textChunks(text: string, bytes: number): readonly string[];
 ```
 
 ## 声明文件 `text-pack.d.ts`

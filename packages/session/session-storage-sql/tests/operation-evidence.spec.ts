@@ -118,6 +118,7 @@ describe('the migration of the evidence table', () => {
       'execution-record/009-adoption',
       'execution-record/010-unsettled',
       'execution-record/011-request-choices-with-a-medium',
+      'execution-record/012-shared-content-awaiting-a-record',
     ])
     const found = migrations.find(item => item.id === '003-operation-evidence')
     expect(found?.requires).toEqual([{ owner: 'session', id: '002-execution-index' }])

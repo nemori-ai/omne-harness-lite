@@ -36,6 +36,7 @@ import {
   ADOPTION_MIGRATION,
   ADOPTION_TABLES,
   CHOICE_MIGRATION,
+  PENDING_CONTENT_MIGRATION,
   UNSETTLED_MIGRATION,
   BLOCK_MIGRATION,
   BLOCK_TABLES,
@@ -172,6 +173,7 @@ const unsettledMigrationRef = Object.freeze({
   id: UNSETTLED_MIGRATION.id,
 })
 const choiceMigrationRef = Object.freeze({ ...CHOICE_MIGRATION })
+const pendingContentMigrationRef = Object.freeze({ ...PENDING_CONTENT_MIGRATION })
 const indexMigrations = [
   MODEL_PROVENANCE_MIGRATION,
   migrationRef,
@@ -821,6 +823,7 @@ export function sessionStorageMaterials(
       migrationOf(adoptionMigrationRef, 'adoption-migration', [blockMigrationRef]),
       migrationOf(unsettledMigrationRef, 'unsettled-migration', [adoptionMigrationRef]),
       migrationOf(choiceMigrationRef, 'request-choice-migration', [unsettledMigrationRef]),
+      migrationOf(pendingContentMigrationRef, 'pending-content-migration', [choiceMigrationRef]),
     ],
     readHandlers: HANDLERS.map(item => {
       const file = module(item.file)

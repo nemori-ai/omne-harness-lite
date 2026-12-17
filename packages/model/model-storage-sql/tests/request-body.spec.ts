@@ -7,7 +7,8 @@ import { createSqlModelCommands } from '@omne-harness/model-storage-sql'
 import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { chunkDigest } from '../src/body-facts.ts'
-import { chunksOf, RequestBodies, requestChunks } from '../src/request-body.ts'
+import { textChunks as chunksOf } from '@omne-harness/sql-contract'
+import { RequestBodies, requestChunks } from '../src/request-body.ts'
 import {
   DIGEST,
   REQUEST,

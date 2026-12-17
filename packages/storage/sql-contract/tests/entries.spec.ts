@@ -40,6 +40,7 @@ describe('runtime exports of the entries', () => {
     const root = await import('@omne-harness/sql-contract')
     expect(Object.keys(root).sort()).toEqual([
       'combinationManifest',
+      'commandTextBytes',
       'commitRejectionNature',
       'inputDigestV2',
       'inputDigestV2Written',
@@ -49,6 +50,7 @@ describe('runtime exports of the entries', () => {
       'noticeIsNewer',
       'sessionDomainOf',
       'slotDomainOf',
+      'textChunks',
     ])
   })
 

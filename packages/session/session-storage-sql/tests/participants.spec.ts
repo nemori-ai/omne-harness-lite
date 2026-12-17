@@ -129,6 +129,7 @@ describe('the ./participants entry', () => {
       'decodeSessionReply',
       'decodeSessionWork',
       'executionRecordBlobFacts',
+      'executionRecordDiscardFacts',
       'executionRecordFacts',
       'executionRecordSweepFacts',
       'planPublishedCount',

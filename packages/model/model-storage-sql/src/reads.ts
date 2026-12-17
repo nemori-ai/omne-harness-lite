@@ -8,11 +8,12 @@ import {
 } from '@omne-harness/model-contract'
 import { judgeStoredModelRequest } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type {
-  DomainRef,
-  JsonValue,
-  SqlStorage,
-  TenantDomainLookup,
+import {
+  commandTextBytes,
+  type DomainRef,
+  type JsonValue,
+  type SqlStorage,
+  type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import {
   unpackText,
@@ -21,7 +22,6 @@ import {
   type SqlCell,
 } from '@omne-harness/sql-contract/worker'
 import { parseCallRead, type CallRead } from './documents.ts'
-import { encodedBytes } from './request-body.ts'
 import { PROTOCOL, TABLES, type Table } from './schema.ts'
 
 export const CALL_HANDLER = 'model.call'
@@ -131,7 +131,7 @@ function partPage(port: ReadPort, tenant: string, call: string, after: PartKey |
       [tenant, call, ...(cursor ?? []).map(BigInt), BigInt(PART_BATCH_ROWS)],
     )
     for (const row of batch) {
-      const size = encodedBytes(String(row['payload']))
+      const size = commandTextBytes(String(row['payload']))
       const last = parts[parts.length - 1]
       if (last !== undefined && (used + size > CALL_PAGE_BYTES || parts.length === CALL_PAGE_ROWS))
         return { parts, more: keyOf(last) }

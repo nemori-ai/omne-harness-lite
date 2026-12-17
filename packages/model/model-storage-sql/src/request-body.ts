@@ -1,37 +1,7 @@
 import type { FixedModelRequest } from '@omne-harness/model-contract'
 import { isJudgedModelMessage } from '@omne-harness/model-contract/provider'
+import { commandTextBytes, textChunks } from '@omne-harness/sql-contract'
 import type { BodyManifest } from './write-facts.ts'
-
-const HIGH_SURROGATE_FIRST = 0xd800
-const HIGH_SURROGATE_LAST = 0xdbff
-
-export const encodedBytes = (text: string): number =>
-  Buffer.byteLength(JSON.stringify(text), 'utf8')
-
-function sliceEnd(text: string, from: number, size: number): number {
-  const end = Math.min(text.length, from + size)
-  const last = text.charCodeAt(end - 1)
-  const splits = end < text.length && last >= HIGH_SURROGATE_FIRST && last <= HIGH_SURROGATE_LAST
-  return splits && end - 1 > from ? end - 1 : end
-}
-
-// Chunks of at most `bytes` encoded bytes; a chunk is at least one character, so `bytes` must
-// hold the largest encoded character.
-export function chunksOf(text: string, bytes: number): readonly string[] {
-  const chunks: string[] = []
-  for (let from = 0; from < text.length;) {
-    let size = bytes
-    let end = sliceEnd(text, from, size)
-    for (let encoded = encodedBytes(text.slice(from, end)); encoded > bytes && size > 1;) {
-      size = Math.max(1, Math.min(size - 1, Math.floor((size * bytes) / encoded)))
-      end = sliceEnd(text, from, size)
-      encoded = encodedBytes(text.slice(from, end))
-    }
-    chunks.push(text.slice(from, end))
-    from = end
-  }
-  return chunks
-}
 
 type Digest = (piece: string) => string
 
@@ -45,7 +15,7 @@ function writtenOf(message: object): Written {
   const known = written.get(message)
   if (known !== undefined) return known
   const text = JSON.stringify(message)
-  const made = { text, encoded: encodedBytes(text) }
+  const made = { text, encoded: commandTextBytes(text) }
   if (judged) written.set(message, made)
   return made
 }
@@ -90,7 +60,7 @@ function runOf(
   const text = members
     .map((member, at) => (leading || at > 0 ? ',' : '') + writtenOf(member).text)
     .join('')
-  const cuts = chunksOf(text, bytes).map(kept)
+  const cuts = textChunks(text, bytes).map(kept)
   if (judged) runs.set(first, { members, leading, bytes, cuts })
   return cuts
 }
@@ -110,12 +80,12 @@ type Part = Readonly<{ size: number; message: object | null; text: () => string 
 const QUOTES = 2
 
 function cutRequest(request: FixedModelRequest, bytes: number): readonly Cut[] {
-  if (!('messages' in request)) return chunksOf(JSON.stringify(request), bytes).map(once)
+  if (!('messages' in request)) return textChunks(JSON.stringify(request), bytes).map(once)
   const messages: readonly object[] = request.messages
   const envelope = envelopeOf(request)
-  if (envelope === null) return chunksOf(JSON.stringify(request), bytes).map(once)
+  if (envelope === null) return textChunks(JSON.stringify(request), bytes).map(once)
   const outer = (text: string): Part => ({
-    size: encodedBytes(text) - QUOTES,
+    size: commandTextBytes(text) - QUOTES,
     message: null,
     text: () => text,
   })
@@ -144,7 +114,7 @@ function cutRequest(request: FixedModelRequest, bytes: number): readonly Cut[] {
     const members = group.flatMap(part => (part.message === null ? [] : [part.message]))
     const [first] = members
     if (first === undefined || members.length < group.length)
-      return chunksOf(group.map(part => part.text()).join(''), bytes).map(once)
+      return textChunks(group.map(part => part.text()).join(''), bytes).map(once)
     return runOf(first, members, first !== messages[0], bytes)
   })
 }

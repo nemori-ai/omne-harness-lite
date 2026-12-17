@@ -20,8 +20,16 @@ import { big, oneRow, readVersion, text, type Executor, type Row } from './suppo
 import { parsedSnapshots } from './parsed-snapshots.ts'
 import { indexAfter } from './work-carried.ts'
 import type { CarriedAfter, PublicationCarried } from '../work-cache.ts'
-import { storeSharedBlob } from './shared-blobs.ts'
-import { storeExecutionBlock } from './execution-blocks.ts'
+import { claimSharedContents, sweepPendingContents } from './shared-blobs.ts'
+import {
+  contentMissing,
+  discardBlobs,
+  parseBlob,
+  storeBlobs,
+  storeBlobsAhead,
+  tenantOf,
+  type Blob,
+} from './execution-blobs.ts'
 import { parseAdoption, writeAdoption, type AdoptionWrite } from './adoption.ts'
 
 const PROTOCOL = '1'
@@ -47,7 +55,6 @@ type Boundary = Readonly<{
 }>
 type Event = Readonly<{ sequence: string; kinds: readonly string[]; projection: Json }>
 type Fact = Readonly<{ execution: string; kind: string; event: Event | null; body: string }>
-type Blob = Readonly<{ digest: string; media: string; payload: string; shared: boolean }>
 // One item of an execution view this publication opens or changes; `open` is its state after it.
 type Item = Readonly<{
   execution: string
@@ -79,6 +86,7 @@ type Write = Readonly<{
   digest: string
   facts: readonly Fact[]
   blobs: readonly Blob[]
+  claims: readonly string[]
   items: readonly Item[]
   contents: readonly Content[]
   discards: readonly ItemKey[]
@@ -95,6 +103,10 @@ const isInteger = (value: JsonValue | undefined): value is string =>
   typeof value === 'string' && INTEGER.test(value)
 const utf8 = (value: string): number => Buffer.byteLength(value, 'utf8')
 
+function textsOf(value: JsonValue | undefined): string[] | null {
+  return Array.isArray(value) && value.every(isText) ? [...value] : null
+}
+
 function listOf<T>(value: JsonValue | undefined, parse: (item: Json) => T | null): T[] | null {
   if (!Array.isArray(value)) return null
   const out: T[] = []
@@ -104,15 +116,6 @@ function listOf<T>(value: JsonValue | undefined, parse: (item: Json) => T | null
     out.push(parsed)
   }
   return out
-}
-
-function tenantOf(raw: JsonValue | undefined): string | null {
-  try {
-    const encoded = tenantCodec.encode(decodeValue(raw ?? null) as never)
-    return encoded.ok ? encoded.value : null
-  } catch {
-    return null
-  }
 }
 
 function parseBoundary(item: Json): Boundary | null {
@@ -156,17 +159,6 @@ function parseFact(execution: string): (item: Json) => Fact | null {
     const body = JSON.stringify(item['body'] ?? null)
     return utf8(body) > EXECUTION_FACT_MAX_BYTES ? null : { execution: owner, kind, event, body }
   }
-}
-
-function parseBlob(item: Json): Blob | null {
-  const { digest, media, payload, shared } = item
-  return isText(digest) &&
-    isText(media) &&
-    typeof payload === 'string' &&
-    (shared === undefined || typeof shared === 'boolean') &&
-    blobDigest(payload) === digest
-    ? { digest, media, payload, shared: shared === true }
-    : null
 }
 
 function parseItem(execution: string): (item: Json) => Item | null {
@@ -267,6 +259,7 @@ function parseWrite(raw: JsonValue | undefined): Write | string {
   if (head === null) return 'the head'
   const facts = listOf(raw['facts'], parseFact(head.execution))
   const blobs = listOf(raw['blobs'] ?? [], parseBlob)
+  const claims = textsOf(raw['claims'] ?? [])
   const items = listOf(raw['items'] ?? [], parseItem(head.execution))
   const contents = listOf(raw['contents'] ?? [], parseContent(head.execution))
   const discards = listOf(raw['discards'] ?? [], parseItemKey(head.execution))
@@ -274,6 +267,7 @@ function parseWrite(raw: JsonValue | undefined): Write | string {
   const admissions = listOf(raw['admissions'], parseAdmission)
   if (facts === null) return 'a fact'
   if (blobs === null) return 'a blob'
+  if (claims === null) return 'a claimed content'
   if (items === null) return brokenItem(raw['items'], head.execution)
   if (contents === null) return 'an item content'
   if (discards === null) return 'an item content discard'
@@ -296,6 +290,7 @@ function parseWrite(raw: JsonValue | undefined): Write | string {
     ...head,
     facts,
     blobs,
+    claims,
     items,
     contents,
     discards,
@@ -375,17 +370,6 @@ function writeItems(port: Executor, write: Write, pub: bigint): void {
     if (changed.changes !== 1n)
       throw new Error('an open item checked in this publication did not change')
   }
-}
-
-function storeBlobs(
-  port: Executor,
-  tenant: string,
-  execution: string | null,
-  blobs: readonly Blob[],
-): void {
-  for (const { shared, ...blob } of blobs)
-    if (shared || execution === null) storeSharedBlob(port, tenant, blob)
-    else storeExecutionBlock(port, tenant, execution, blob)
 }
 
 function writeContents(port: Executor, write: Write): void {
@@ -487,11 +471,15 @@ function publish(port: ParticipantPort, write: Write): ParticipantReply {
     }
   const refused = itemConflict(port, write)
   if (refused !== null) return refused
+  const missing = [
+    ...storeBlobs(port, tenant, execution, write.blobs),
+    ...claimSharedContents(port, tenant, write.claims),
+  ]
+  if (missing.length > 0) return contentMissing(missing)
   const next = published + 1n
   appendBatch(port, write, next)
   writeItems(port, write, next)
   writeContents(port, write)
-  storeBlobs(port, tenant, execution, write.blobs)
   port.execute(
     'INSERT INTO er_operation (tenant, operation, session, execution, digest, published) VALUES (?, ?, ?, ?, ?, ?)',
     [tenant, write.operation, session, execution, write.digest, next],
@@ -607,17 +595,8 @@ function sweep(port: Executor, raw: JsonValue | undefined): ParticipantReply {
     'DELETE FROM er_execution WHERE tenant = ? AND settled IS NOT NULL AND settled_by <> ?',
     [tenant, generation],
   )
+  sweepPendingContents(port, tenant, generation)
   return { kind: 'participated', response: { swept: String(swept.changes) } }
-}
-
-function blobs(port: Executor, raw: JsonValue | undefined): ParticipantReply {
-  const tenant = isJson(raw) ? tenantOf(raw['tenant']) : null
-  const list = isJson(raw) ? listOf(raw['blobs'], parseBlob) : null
-  const execution = isJson(raw) ? (raw['execution'] ?? null) : null
-  if (tenant === null || list === null || list.length === 0 || !optionalText(execution))
-    return unsupported('the blocks are malformed')
-  storeBlobs(port, tenant, execution, list)
-  return { kind: 'participated', response: { stored: list.map(blob => blob.digest) } }
 }
 
 const optionalText = (value: JsonValue | undefined): value is string | null =>
@@ -746,7 +725,8 @@ const participant: ParticipantModule = {
   protocol: PROTOCOL,
   execute(facts, port) {
     if (facts['intent'] === 'preadmission') return preadmission(port, facts)
-    if (facts['intent'] === 'blobs') return blobs(port, facts['write'])
+    if (facts['intent'] === 'blobs') return storeBlobsAhead(port, facts['write'])
+    if (facts['intent'] === 'discard') return discardBlobs(port, facts['write'])
     if (facts['intent'] === 'sweep') return sweep(port, facts['write'])
     if (facts['intent'] !== 'publish')
       return unsupported('the facts are neither a publication, blocks, a sweep nor a preadmission')

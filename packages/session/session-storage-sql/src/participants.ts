@@ -158,14 +158,17 @@ export type ExecutionBlobRecord = Readonly<{
   media: string
   payload: string
   shared?: boolean
+  /** Set on a row of shared content as it is stored: an envelope, whose payload names its children. */
+  size?: number
 }>
 
 const blobFacts = (blobs: readonly ExecutionBlobRecord[]): JsonValue[] =>
-  blobs.map(({ digest, media, payload, shared }) => ({
+  blobs.map(({ digest, media, payload, shared, size }) => ({
     digest,
     media,
     payload,
     ...(shared === true ? { shared } : {}),
+    ...(size === undefined ? {} : { size }),
   }))
 
 // One item of an execution view a publication opens or changes; `open` is its state after it.
@@ -201,6 +204,8 @@ export type ExecutionRecordWrite = Readonly<{
   digest: string
   facts: readonly ExecutionFactRecord[]
   blobs: readonly ExecutionBlobRecord[]
+  /** The shared contents written ahead of this record that it names. */
+  claims?: readonly string[]
   items: readonly ExecutionItemRecord[]
   contents?: readonly ExecutionItemContentRecord[]
   discards?: readonly ExecutionItemKeyRecord[]
@@ -212,7 +217,7 @@ export type ExecutionRecordWrite = Readonly<{
 }>
 
 export function executionRecordFacts(write: ExecutionRecordWrite): FactCommandV2 {
-  const { facts, blobs, items, contents = [], discards = [], ...rest } = write
+  const { facts, blobs, claims = [], items, contents = [], discards = [], ...rest } = write
   const encoded = encodeValue(rest) as Readonly<Record<string, JsonValue>>
   return {
     participant: EXECUTION_RECORD_PARTICIPANT,
@@ -240,6 +245,7 @@ export function executionRecordFacts(write: ExecutionRecordWrite): FactCommandV2
               }),
         })),
         blobs: blobFacts(blobs),
+        ...(claims.length === 0 ? {} : { claims: [...claims] }),
         items: items.map(({ execution, family, item, change, open, body }) => ({
           ...(execution === undefined ? {} : { execution }),
           family,
@@ -258,6 +264,8 @@ export type ExecutionBlobsWrite = Readonly<{
   tenant: TenantId
   execution?: string
   blobs: readonly ExecutionBlobRecord[]
+  /** The writer generation, when the blocks are written ahead of the record that will name them. */
+  generation?: string
 }>
 
 export function executionRecordBlobFacts(write: ExecutionBlobsWrite): FactCommandV2 {
@@ -268,9 +276,21 @@ export function executionRecordBlobFacts(write: ExecutionBlobsWrite): FactComman
       write: {
         tenant: encodeValue(write.tenant),
         ...(write.execution === undefined ? {} : { execution: write.execution }),
+        ...(write.generation === undefined ? {} : { generation: write.generation }),
         blobs: blobFacts(write.blobs),
       },
     },
+  }
+}
+
+/** The record the contents were written ahead of did not commit: those still awaiting one are deleted. */
+export function executionRecordDiscardFacts(
+  tenant: TenantId,
+  digests: readonly string[],
+): FactCommandV2 {
+  return {
+    participant: EXECUTION_RECORD_PARTICIPANT,
+    facts: { intent: 'discard', write: { tenant: encodeValue(tenant), digests: [...digests] } },
   }
 }
 
@@ -313,6 +333,7 @@ export type ExecutionRecordParticipation =
       item: string
       held: 'none' | 'open' | 'closed'
     }>
+  | Readonly<{ kind: 'content-missing'; missing: readonly string[] }>
   | Readonly<{ kind: 'failed'; diagnostic: string }>
   | Readonly<{ kind: 'unsupported'; reason: string }>
 
@@ -348,6 +369,11 @@ export function decodeExecutionRecordReply(reply: RecordedReply): ExecutionRecor
           ? { kind: 'item-conflict', execution, family, item, held }
           : { kind: 'failed', diagnostic: 'an execution-record item conflict without a basis' }
       }
+      const missing = basis?.['missing']
+      if (basis?.['kind'] === 'content')
+        return Array.isArray(missing) && missing.every(item => typeof item === 'string')
+          ? { kind: 'content-missing', missing: missing as readonly string[] }
+          : { kind: 'failed', diagnostic: 'an execution-record content conflict without a basis' }
       const published = basis?.['published']
       const revision = basis?.['revision']
       if (typeof published !== 'string')

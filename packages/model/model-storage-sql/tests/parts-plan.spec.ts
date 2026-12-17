@@ -10,7 +10,7 @@ import {
 import type { DispatchDocument } from '@omne-harness/model/commands'
 import { encodePartRow, foldDispatch, parsePartRow, type StoredPart } from '../src/documents.ts'
 import { PART_MERGE_THRESHOLD, planParts } from '../src/parts-plan.ts'
-import { encodedBytes } from '../src/request-body.ts'
+import { commandTextBytes } from '@omne-harness/sql-contract'
 
 const TENANT = 'tenant-a'
 const made = decodeModelCallId('mcall_parts')
@@ -154,7 +154,7 @@ function walk(states: readonly VisibleBlock[][], bytes: number): Walk {
     for (const part of plan.insert) {
       expect(store.has(keyOf(part))).toBe(false)
       if (part.kind === 'append') {
-        expect(encodedBytes(part.delta)).toBeLessThanOrEqual(bytes)
+        expect(commandTextBytes(part.delta)).toBeLessThanOrEqual(bytes)
         written += part.delta.length
       } else {
         const row = encodePartRow(TENANT, CALL, part)

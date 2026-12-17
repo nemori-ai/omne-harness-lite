@@ -2,7 +2,7 @@ import type { DispatchDocument } from '@omne-harness/model/commands'
 import { growingContentOf, type ModelBlock, type VisibleBlock } from '@omne-harness/model-contract'
 import type { StoredPart } from './documents.ts'
 import { comparePartKeys, sameStored, storedText } from './documents.ts'
-import { chunksOf, encodedBytes } from './request-body.ts'
+import { commandTextBytes, textChunks } from '@omne-harness/sql-contract'
 import { sealOver, sealWith } from './sealed-content.ts'
 
 /** From this many small content parts at the end of one block, they are merged into whole parts. */
@@ -26,7 +26,7 @@ function grows(prior: VisibleBlock, next: VisibleBlock | undefined): boolean {
 }
 
 const contentRows = (at: At, from: number, text: string, bytes: number): Content[] =>
-  chunksOf(text, bytes).map((delta, offset) => ({
+  textChunks(text, bytes).map((delta, offset) => ({
     ...at,
     part: from + offset,
     kind: 'append',
@@ -105,7 +105,7 @@ function bound(stored: readonly StoredPart[], plan: PartPlan, bytes: number): Pa
       .filter(part => keyOf(part) === key)
       .sort(comparePartKeys)
     let from = growth.length
-    while (from > 0 && encodedBytes(growth[from - 1]?.delta ?? '') * 2 < bytes) from -= 1
+    while (from > 0 && commandTextBytes(growth[from - 1]?.delta ?? '') * 2 < bytes) from -= 1
     const small = growth.slice(from)
     const first = small[0]
     if (first === undefined || small.length < PART_MERGE_THRESHOLD) continue

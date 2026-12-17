@@ -1,11 +1,10 @@
-import type { JsonValue } from '@omne-harness/sql-contract'
+import { commandTextBytes, type JsonValue } from '@omne-harness/sql-contract'
 import {
   packText,
   type ParticipantPort,
   type ParticipantReply,
 } from '@omne-harness/sql-contract/worker'
 import type { Row } from './documents.ts'
-import { encodedBytes } from './request-body.ts'
 import { count, FactError, isFactRecord, text, type StagedRange } from './write-facts.ts'
 
 /** How one write goes to storage: the rows it carries itself, and the content rows staged ahead of it. */
@@ -15,7 +14,7 @@ export type SplitParts = Readonly<{
   adopt: readonly StagedRange[]
 }>
 
-const sizeOf = (row: Row): number => encodedBytes(String(row['payload']))
+const sizeOf = (row: Row): number => commandTextBytes(String(row['payload']))
 
 function rangesOf(rows: readonly Row[]): StagedRange[] {
   const ranges: StagedRange[] = []
