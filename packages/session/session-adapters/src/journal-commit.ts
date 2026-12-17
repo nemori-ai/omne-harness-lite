@@ -1,5 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import type { Failure } from '@omne-harness/agent-contract'
-import type { SessionCommitHeard } from '@omne-harness/session-storage-sql/participants'
+import {
+  sessionLookupAnswer,
+  sessionLookupCommands,
+  type SessionCommitHeard,
+} from '@omne-harness/session-storage-sql/participants'
 import {
   commitRejectionNature,
   type CommitRejectReason,
@@ -177,4 +182,45 @@ export async function standingOf(
   } catch {
     return 'unknown'
   }
+}
+
+/** Whether a Session command sent with no receipt landed: once its attempts settled, the Session's own table says. */
+export async function landedSessionCommand(
+  input: Readonly<{
+    storage: SqlStorage
+    domain: DomainRef
+    combination: JournalCombination
+    tenant: string
+    session: string
+    operation: string
+    generations: GenerationMemory
+  }>,
+): Promise<'committed' | 'not-run' | 'unknown'> {
+  const { storage, domain, operation } = input
+  const key = memoryKey(domain, operation)
+  const last = input.generations.get(key) ?? 1
+  for (let attempt = 1; attempt <= last; attempt += 1)
+    if ((await standingOf(storage, domain, operation, attempt, 'never')) !== 'settled')
+      return 'unknown'
+  const looked = await storage
+    .commit({
+      identity: {
+        scope: domain.scope,
+        transactionDomain: domain.transactionDomain,
+        operation: 'session.lookup',
+        protocolVersion: '2',
+        operationKey: `lookup#${operation}#${randomUUID()}`,
+        recall: 'never',
+      },
+      ...input.combination,
+      commands: sessionLookupCommands(input.tenant, input.session, operation),
+    })
+    .catch(() => undefined)
+  const answer = looked?.kind === 'committed' ? sessionLookupAnswer(looked.responses) : null
+  if (answer?.kind === 'operation') input.generations.delete(key)
+  return answer?.kind === 'operation'
+    ? 'committed'
+    : answer?.kind === 'unknown'
+      ? 'not-run'
+      : 'unknown'
 }

@@ -86,6 +86,7 @@ function originalGuidanceIdentity(
     protocolVersion: '2',
     operation,
     operationKey: operation + '#1',
+    recall: 'never',
   }
 }
 
@@ -120,7 +121,7 @@ export async function reconcileGuidanceSubmission(
     return typeof result === 'string'
       ? { kind: 'again' }
       : { kind: 'answer', value: { failure: result } }
-  } else if (receipt.kind === 'unknown' || receipt.kind === 'settled') {
+  } else if (receipt.kind === 'unknown') {
     return unavailable('the original workspace guidance submission is still unknown')
   }
   resolved.set(book, identity.operation)
