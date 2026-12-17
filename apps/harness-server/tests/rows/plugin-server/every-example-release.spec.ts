@@ -159,7 +159,7 @@ it(
 
       const sights = createExtensionSights({
         registry: () => dynamis.registry(),
-        reportsOf: () => undefined,
+        reportsOf: async () => undefined,
         onChanged: () => () => undefined,
         process: 'test',
       })

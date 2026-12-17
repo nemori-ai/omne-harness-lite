@@ -528,9 +528,9 @@ describe('a member that is code', () => {
     expect(okTokens.kind).toBe('installed')
     expect(
       elsewhereOf({ carries: point => !point.startsWith('desk.') }, [
-        { point: 'desk.widget', key: 'clock' },
-        { point: 'desk.tray', key: '', id: '' },
-        { point: 'desk.panel', key: 'p', id: 'main' },
+        { point: 'desk.widget', key: 'clock', data: {} },
+        { point: 'desk.tray', key: '', id: '', data: {} },
+        { point: 'desk.panel', key: 'p', id: 'main', data: {} },
       ]),
     ).toStrictEqual([
       { point: 'desk.widget', key: 'clock' },

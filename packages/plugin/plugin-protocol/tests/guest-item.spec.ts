@@ -93,7 +93,7 @@ it('refuses non-object returns, passes non-object shapes through, and skips abse
             },
           },
           raw: {
-            shape: { kind: 'opaque', name: 'hook' },
+            shape: { kind: 'opaque', name: 'hook', says: 'host hook' },
           },
         },
       },

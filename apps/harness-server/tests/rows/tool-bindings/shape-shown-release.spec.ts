@@ -31,7 +31,7 @@ it(
 
       const sights = createExtensionSights({
         registry: () => service.registry(),
-        reportsOf: () => undefined,
+        reportsOf: async () => undefined,
         onChanged: () => () => undefined,
         process: 'test',
       })
@@ -78,7 +78,7 @@ it(
       const service = tree.scope.get(dynamisKey) as DynamisService
       const sights = createExtensionSights({
         registry: () => service.registry(),
-        reportsOf: () => undefined,
+        reportsOf: async () => undefined,
         onChanged: () => () => undefined,
         process: 'test',
       })

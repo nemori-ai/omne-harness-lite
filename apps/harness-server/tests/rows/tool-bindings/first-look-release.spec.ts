@@ -34,7 +34,7 @@ it(
 
       const sights = createExtensionSights({
         registry: () => service.registry(),
-        reportsOf: () => undefined,
+        reportsOf: async () => undefined,
         onChanged: () => () => undefined,
         process: 'test',
       })

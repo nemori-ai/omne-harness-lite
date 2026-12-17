@@ -280,10 +280,12 @@ it('prints exact stubs, parentheses, stepAt/deeper paths, line width boundaries,
       { depth: 1, at: [] },
     ),
   ).toEqual(['(a: { … }) => text', '  ask for a to see inside'])
-  expect(of({ kind: 'pattern', pattern: '^[a-z]+$' }, { depth: 2 })).toEqual([
-    'text matching ^[a-z]+$',
+  expect(of({ kind: 'pattern', pattern: '^[a-z]+$', says: 'letters' }, { depth: 2 })).toEqual([
+    'text matching ^[a-z]+$  // letters',
   ])
-  expect(of({ kind: 'opaque', name: 'a handle' }, { depth: 2 })).toEqual(['a handle'])
+  expect(of({ kind: 'opaque', name: 'a handle', says: 'held' }, { depth: 2 })).toEqual([
+    'a handle  // held',
+  ])
   expect(of({ kind: 'array', item: { kind: 'text', says: 'short note' } }, { depth: 2 })).toEqual([
     'text[]',
   ])
@@ -333,14 +335,14 @@ it('prints exact stubs, parentheses, stepAt/deeper paths, line width boundaries,
         item: {
           kind: 'one-of',
           shapes: [
-            { kind: 'opaque', name: 'a'.repeat(70) },
-            { kind: 'opaque', name: 'b'.repeat(70) },
+            { kind: 'literal', values: ['a'.repeat(68)] },
+            { kind: 'literal', values: ['b'.repeat(68)] },
           ],
         },
       },
       { depth: 2 },
     ),
-  ).toEqual([`(${'a'.repeat(70)} | ${'b'.repeat(45)}…`])
+  ).toEqual([`("${'a'.repeat(68)}" | "${'b'.repeat(44)}…`])
 
   const nav: Shape = {
     kind: 'object',
@@ -426,9 +428,12 @@ it('prints exact stubs, parentheses, stepAt/deeper paths, line width boundaries,
   const splitNoteAndOne: Shape = {
     kind: 'object',
     says: 'note above',
-    fields: { f: { shape: { kind: 'opaque', name: 'x'.repeat(113) } } },
+    fields: { f: { shape: { kind: 'literal', values: ['x'.repeat(111)] } } },
   }
-  expect(of(splitNoteAndOne, { depth: 2 })).toEqual(['// note above', `{ f: ${'x'.repeat(113)} }`])
+  expect(of(splitNoteAndOne, { depth: 2 })).toEqual([
+    '// note above',
+    `{ f: "${'x'.repeat(111)}" }`,
+  ])
 
   const shallowWideObject: Shape = {
     kind: 'object',
@@ -464,8 +469,8 @@ it('prints exact stubs, parentheses, stepAt/deeper paths, line width boundaries,
   expect(printedShallowOneOf[0]).toBe('one of:')
   expect(printedShallowOneOf[1]).toBe('  | { … }')
 
-  const cutOneLine: Shape = { kind: 'opaque', name: 'z'.repeat(121) }
-  expect(of(cutOneLine, { depth: 1 })).toEqual([`${'z'.repeat(119)}…`])
+  const cutOneLine: Shape = { kind: 'literal', values: ['z'.repeat(119)] }
+  expect(of(cutOneLine, { depth: 1 })).toEqual([`"${'z'.repeat(118)}…`])
 
   const widePlainArr: Shape = {
     kind: 'array',
@@ -488,7 +493,7 @@ it('prints exact stubs, parentheses, stepAt/deeper paths, line width boundaries,
       kind: 'one-of',
       shapes: [
         { kind: 'opaque', name: 'a'.repeat(70), says: 'left' },
-        { kind: 'opaque', name: 'b'.repeat(70) },
+        { kind: 'literal', values: ['b'.repeat(68)] },
       ],
     },
     { depth: 2 },
@@ -496,7 +501,7 @@ it('prints exact stubs, parentheses, stepAt/deeper paths, line width boundaries,
   expect(wideChoiceOut).toEqual([
     'one of:',
     `  | ${'a'.repeat(70)}  // left`,
-    `  | ${'b'.repeat(70)}`,
+    `  | "${'b'.repeat(68)}"`,
   ])
 
   const makeFields = (count: number) => {
@@ -511,11 +516,14 @@ it('prints exact stubs, parentheses, stepAt/deeper paths, line width boundaries,
   const size38 = exact40.reduce((acc, line) => acc + Buffer.byteLength(line, 'utf8') + 1, 0)
   const padValueLen = 4032 - size38 - Buffer.byteLength('  kpad: ', 'utf8') - 1
   const exactFields = makeFields(38)
-  exactFields['kpad'] = { shape: { kind: 'opaque', name: 'p'.repeat(padValueLen) } }
+  exactFields['kpad'] = { shape: { kind: 'literal', values: ['p'.repeat(padValueLen - 2)] } }
   const atBoundary = of({ kind: 'object', fields: exactFields }, { depth: 2 })
   expect(atBoundary.reduce((acc, line) => acc + Buffer.byteLength(line, 'utf8') + 1, 0)).toBe(4032)
   expect(atBoundary.at(-1)).toBe('}')
-  const overFields = { ...exactFields, kover: { shape: { kind: 'text' } } }
+  const overFields: Record<string, { shape: Shape }> = {
+    ...exactFields,
+    kover: { shape: { kind: 'text' } },
+  }
   const overBoundary = of({ kind: 'object', fields: overFields }, { depth: 2 })
   expect(overBoundary.at(-1)).toBe('… 2 more lines: ask for a place on its own')
 })
