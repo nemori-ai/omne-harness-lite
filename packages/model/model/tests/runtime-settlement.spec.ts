@@ -149,10 +149,17 @@ it('keeps completed/limit and the actual trim reminder with the saved partial ou
       await finish(f, [
         ...prefix,
         { kind: 'trim', index: '0', removed: '7', reason: 'output-limit' },
-        end({ kind: 'ended', termination: { kind: 'completed', reason: 'limit' } }),
+        end({
+          kind: 'ended',
+          termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+        }),
       ]),
     ).toEqual({ ok: undefined })
-    expect((await settlement(f)).termination).toEqual({ kind: 'completed', reason: 'limit' })
+    expect((await settlement(f)).termination).toEqual({
+      kind: 'completed',
+      reason: 'limit',
+      truncation: 'output-budget',
+    })
     expect(await savedParts(f)).toEqual([
       {
         kind: 'partial',
@@ -708,7 +715,7 @@ it('settles the immutable confirmed ended fact even after a late terminal change
             fact: {
               kind: 'terminal',
               event: 'different-terminal',
-              actual: { kind: 'completed', reason: 'limit' },
+              actual: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
             },
           }),
         )
@@ -720,6 +727,7 @@ it('settles the immutable confirmed ended fact even after a late terminal change
     expect(unbox(await f.provider.runtime.calls.dispatches(f.admit))[0]?.terminal).toEqual({
       kind: 'completed',
       reason: 'limit',
+      truncation: 'output-budget',
     })
     expect((await settlement(f)).termination).toEqual(completed)
   } finally {
@@ -733,7 +741,10 @@ it('keeps a rejected preserve release failure visible on repeated drives without
   try {
     const first = await finish(f, [
       { kind: 'block-delta', index: '0', delta: 'unopened' },
-      { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } },
+      {
+        kind: 'ended',
+        termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+      },
     ])
     expect(first).toMatchObject({ failure: { diagnostic: 'resource-release-failed' } })
     expect(await f.drive()).toEqual(first)

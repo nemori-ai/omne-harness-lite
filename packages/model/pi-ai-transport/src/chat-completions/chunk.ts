@@ -29,7 +29,7 @@ export type Delta = Readonly<{
   toolCalls: readonly ToolFragment[]
 }>
 
-export type Choice = Readonly<{ finish: string | null; delta: Delta }>
+export type Choice = Readonly<{ finish: string | null; atLimit: boolean; delta: Delta }>
 
 export type Chunk = Readonly<{
   model: string | null
@@ -106,11 +106,21 @@ function choiceOf(value: JsonValue | undefined): Choice | null {
   const [first] = value.items
   if (first === undefined) return null
   const members = membersOf(first, 'choices-shape')
+  const finish = optionalText(members.get('finish_reason'), 'finish-shape')
+  const native = members.get('native_finish_reason')
   return {
-    finish: optionalText(members.get('finish_reason'), 'finish-shape'),
+    finish,
+    atLimit: native?.kind === 'string' && NATIVE_LIMIT.has(native.value),
     delta: deltaOf(members.get('delta')),
   }
 }
+
+const NATIVE_LIMIT: ReadonlySet<string> = new Set([
+  'length',
+  'max_tokens',
+  'MAX_TOKENS',
+  'max_output_tokens',
+])
 
 const EMPTY_DELTA: Delta = Object.freeze({
   content: null,

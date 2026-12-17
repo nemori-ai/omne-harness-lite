@@ -66,14 +66,11 @@ const HEAD = {
 
 const LIMITS: ChatCompletionsLimits = {
   toolArguments: {
-    maxBytes: 4_096,
     maxDepth: 16,
     maxItems: 256,
     maxMembers: 64,
-    maxStringLength: 4_096,
     maxNumberLength: 32,
   },
-  maxReasoningText: 4_096,
 }
 
 function supplierOf(record: PiModelRecordHead): Supplier {
@@ -144,6 +141,7 @@ function requestOf(supplier: Supplier): LlmModelRequest {
     representation: adoption('representation'),
     parameterAdoptions: [],
     source: adoption('source'),
+    contextWindow: { tokens: '200000', output: '32768', compactionTriggerPercent: '80' },
   })
   if (!('ok' in judged)) throw new Error(`test request refused: ${JSON.stringify(judged.failure)}`)
   return judged.ok
@@ -369,7 +367,14 @@ const reasoningItem = (id: string, data: string) => ({
   type: 'reasoning',
 })
 const thinking = (signature: string) => ({ signature, thinking: '', type: 'thinking' })
-const ended = (reason: string) => ({ kind: 'ended', termination: { kind: 'completed', reason } })
+const ended = (reason: string) => ({
+  kind: 'ended',
+  termination: {
+    kind: 'completed',
+    reason,
+    ...(reason === 'limit' ? { truncation: 'output-budget' } : {}),
+  },
+})
 
 describe('renderReply: the chat answer of a script, on the Responses interface', () => {
   it('a text reply decodes to its text and a stop', async () => {

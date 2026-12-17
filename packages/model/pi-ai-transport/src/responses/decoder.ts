@@ -16,6 +16,16 @@ import type { RouteAccounting } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
 import type { PiProtocolFrame, PiResponseDecoder } from '../family.ts'
 import { plainDecimal } from '../chat-completions/decimal.ts'
+import {
+  argumentLimits,
+  BUFFER_TRUNCATION,
+  FRAME_TOO_LARGE,
+  fittingStart,
+  payloadFits,
+  STATE_TOO_LARGE,
+  type ReplyBudget,
+  type StateTooLarge,
+} from '../reply-budget.ts'
 import type { ToolNames } from '../chat-completions/tool-names.ts'
 import { skippedEvent } from '../skipped-events.ts'
 import { withWords } from '../upstream-words.ts'
@@ -34,6 +44,7 @@ export type ResponsesDecoderInput = Readonly<{
   record: ResponsesRecord
   accounting: RouteAccounting
   limits: ResponsesLimits
+  budget: ReplyBudget
   names: ToolNames
   video?: Readonly<{
     name: string
@@ -42,7 +53,6 @@ export type ResponsesDecoderInput = Readonly<{
   }> | null
 }>
 
-const REASONING_STATE_PAYLOAD_MAX_LENGTH = 1048576
 const ACCOUNT_EVENT = 'usage'
 const SHOWN = Object.freeze({ toHuman: true, toModel: true })
 const HIDDEN = Object.freeze({ toHuman: false, toModel: true })
@@ -74,8 +84,10 @@ type Streaming = Readonly<{
   open: Open | null
   closed: readonly (Written | ToolUse)[]
   entries: readonly ItemEntry[]
-  reasoningText: number
+  buffered: number
 }>
+
+type Draining = Readonly<{ kind: 'draining' }>
 
 type Finished = Readonly<{
   kind: 'finished'
@@ -83,7 +95,7 @@ type Finished = Readonly<{
   usage: Usage
 }>
 
-type Phase = Streaming | Finished | Readonly<{ kind: 'ended' }>
+type Phase = Streaming | Draining | Finished | Readonly<{ kind: 'ended' }>
 type Step = Readonly<{ phase: Phase; facts: readonly TransportFact[] }>
 type Refusal = Readonly<{ fault: ModelFault }>
 type StepResult = Step | Refusal
@@ -98,8 +110,9 @@ const START: Streaming = Object.freeze({
   open: null,
   closed: [],
   entries: [],
-  reasoningText: 0,
+  buffered: 0,
 })
+const DRAINING: Draining = Object.freeze({ kind: 'draining' })
 
 export function createResponsesDecoder(input: ResponsesDecoderInput): PiResponseDecoder {
   let phase: Phase = START
@@ -115,6 +128,7 @@ export function createResponsesDecoder(input: ResponsesDecoderInput): PiResponse
   return Object.freeze({
     accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame, skipped)),
     end: () => settle(end(input, phase)),
+    frameDropped: () => settle(frameDropped(input, phase)),
   })
 }
 
@@ -133,7 +147,22 @@ function accept(
   const event = read.ok
   if (event.type === 'skipped') return { phase, facts: skippedEvent(skipped, event.name) }
   if (event.type === 'failed') return inBandError(event.code, event.errorType, event.words)
+  if (phase.kind === 'draining')
+    return event.type === 'completed' || event.type === 'incomplete'
+      ? {
+          phase: { kind: 'finished', termination: BUFFER_TRUNCATION, usage: event.usage },
+          facts: [],
+        }
+      : { phase, facts: [] }
   return stream(input, phase, event)
+}
+
+function frameDropped(input: ResponsesDecoderInput, phase: Phase): StepResult {
+  if (phase.kind === 'ended') return protocol('frame-after-end')
+  if (phase.kind === 'draining') return { phase, facts: [] }
+  if (phase.kind === 'finished' || !phase.started) return protocol(FRAME_TOO_LARGE)
+  const cut = phase.open?.kind === 'reasoning' ? 'reasoning' : 'content'
+  return truncate(input, { phase, facts: [] }, cut)
 }
 
 function stream(
@@ -153,9 +182,9 @@ function stream(
       return itemDone(input, work, event)
     case 'text':
     case 'summary':
-      return partStep(input.limits, work, event)
+      return partStep(input, work, event)
     case 'arguments':
-      return argumentsStep(input.limits, work, event)
+      return argumentsStep(input, work, event)
     case 'completed':
     case 'incomplete':
       return finish(input, work, event)
@@ -199,7 +228,7 @@ function added(
   const index = openBlock(work, 'tool-arguments')
   const tool: ToolUse = { kind: 'tool', index, id: item.callId, name: item.name, json: '' }
   work.phase = { ...work.phase, open: { kind: 'function_call', at, id: item.id, tool } }
-  return argumentsStep(input.limits, work, { at, delta: item.arguments })
+  return argumentsStep(input, work, { at, delta: item.arguments })
 }
 
 type PartOpen = Extract<Open, { kind: 'reasoning' | 'message' }>
@@ -210,21 +239,31 @@ function opened(work: Work, open: PartOpen, content: 'text' | 'thinking'): void 
   work.phase = { ...work.phase, open: { ...open, growing } }
 }
 
-function grow(limits: ResponsesLimits, work: Work, piece: string): StepResult {
+function grow(input: ResponsesDecoderInput, work: Work, piece: string): StepResult {
   const open = work.phase.open
   if (piece === '' || open === null || (open.kind !== 'reasoning' && open.kind !== 'message'))
     return work
   if (open.growing === null) return work
-  if (open.kind === 'reasoning') {
-    const reasoningText = work.phase.reasoningText + piece.length
-    if (reasoningText > limits.maxReasoningText) return protocol('reasoning-over-buffer-limit')
-    work.phase = { ...work.phase, reasoningText }
-  }
+  const kept = fittingStart(piece, input.budget.bufferBytes - work.phase.buffered)
+  const buffered = work.phase.buffered + Buffer.byteLength(kept, 'utf8')
   const { growing } = open
-  work.facts.push({ kind: 'block-delta', index: growing.index, delta: piece })
-  const grown = { ...growing, value: growing.value + piece }
-  work.phase = { ...work.phase, open: { ...open, growing: grown } }
-  return work
+  if (kept !== '') work.facts.push({ kind: 'block-delta', index: growing.index, delta: kept })
+  const grown = { ...growing, value: growing.value + kept }
+  work.phase = { ...work.phase, buffered, open: { ...open, growing: grown } }
+  if (kept === piece) return work
+  return truncate(input, work, open.kind === 'message' ? 'content' : 'reasoning')
+}
+
+function truncate(input: ResponsesDecoderInput, work: Work, cut: 'content' | 'reasoning') {
+  const open = work.phase.open
+  if (open?.kind === 'message' && open.growing) {
+    const { index, value } = open.growing
+    const written: Written = { kind: 'text', index, value }
+    work.phase = { ...work.phase, closed: [...work.phase.closed, written] }
+  }
+  const sealed = sealAll(input, work, true, cut === 'content')
+  if (sealed !== null && 'fault' in sealed) return sealed
+  return { phase: DRAINING, facts: work.facts }
 }
 
 function closed(work: Work, open: PartOpen, part: number): StepResult {
@@ -239,34 +278,39 @@ function closed(work: Work, open: PartOpen, part: number): StepResult {
   return work
 }
 
-type PartRun = (limits: ResponsesLimits, work: Work, open: PartOpen, step: PartStep) => StepResult
+type PartRun = (
+  input: ResponsesDecoderInput,
+  work: Work,
+  open: PartOpen,
+  step: PartStep,
+) => StepResult
 type PartRule = Readonly<{ misplaced: string; run: PartRun }>
 
-const unchanged: PartRun = (_limits, work) => work
+const unchanged: PartRun = (_input, work) => work
 
 const TEXT_STEPS: Readonly<Record<PartStep['kind'], PartRule>> = {
   start: {
     misplaced: 'part-out-of-order',
-    run: (limits, work, open, step) => {
+    run: (input, work, open, step) => {
       if (open.growing !== null || open.count !== step.part) return protocol('part-out-of-order')
       opened(work, open, 'text')
-      return grow(limits, work, step.text)
+      return grow(input, work, step.text)
     },
   },
   delta: {
     misplaced: 'delta-out-of-place',
-    run: (limits, work, open, step) =>
+    run: (input, work, open, step) =>
       open.growing?.at === step.part
-        ? grow(limits, work, step.text)
+        ? grow(input, work, step.text)
         : protocol('delta-out-of-place'),
   },
   'text-done': {
     misplaced: 'stop-out-of-place',
-    run: (_limits, work, open, step) => closed(work, open, step.part),
+    run: (_input, work, open, step) => closed(work, open, step.part),
   },
   end: {
     misplaced: 'stop-out-of-place',
-    run: (_limits, work, open, step) =>
+    run: (_input, work, open, step) =>
       open.growing === null && open.count === step.part + 1 ? work : protocol('stop-out-of-place'),
   },
 }
@@ -276,16 +320,16 @@ const SUMMARY_STEPS: Readonly<Record<PartStep['kind'], PartRule>> = {
   start: { misplaced: 'delta-out-of-place', run: unchanged },
   delta: {
     misplaced: 'delta-out-of-place',
-    run: (limits, work, open, step) => {
+    run: (input, work, open, step) => {
       const next = open.growing === null ? open.count : open.growing.at
       if (next !== step.part) return protocol('delta-out-of-place')
       if (open.growing === null) opened(work, open, 'thinking')
-      return grow(limits, work, step.text)
+      return grow(input, work, step.text)
     },
   },
   'text-done': {
     misplaced: 'stop-out-of-place',
-    run: (_limits, work, open, step) => {
+    run: (_input, work, open, step) => {
       if (open.growing !== null || step.text !== '') return closed(work, open, step.part)
       if (open.count !== step.part) return protocol('stop-out-of-place')
       work.phase = { ...work.phase, open: { ...open, count: open.count + 1 } }
@@ -296,7 +340,7 @@ const SUMMARY_STEPS: Readonly<Record<PartStep['kind'], PartRule>> = {
 }
 
 function partStep(
-  limits: ResponsesLimits,
+  input: ResponsesDecoderInput,
   work: Work,
   event: Extract<ResponsesEvent, { type: 'text' | 'summary' }>,
 ): StepResult {
@@ -304,21 +348,22 @@ function partStep(
   const open = work.phase.open
   const kind = event.type === 'text' ? 'message' : 'reasoning'
   if (open === null || open.kind !== kind || open.at !== event.at) return protocol(rule.misplaced)
-  return rule.run(limits, work, open, event.step)
+  return rule.run(input, work, open, event.step)
 }
 
 function argumentsStep(
-  limits: ResponsesLimits,
+  input: ResponsesDecoderInput,
   work: Work,
   { at, delta }: Readonly<{ at: number; delta: string | null }>,
 ): StepResult {
   const open = work.phase.open
   if (open?.kind !== 'function_call' || open.at !== at) return protocol('delta-out-of-place')
   if (delta === null || delta === '') return work
-  const json = open.tool.json + delta
-  if (json.length > limits.toolArguments.maxBytes) return protocol('tool-arguments-over-limit')
+  const buffered = work.phase.buffered + Buffer.byteLength(delta, 'utf8')
+  if (buffered > input.budget.bufferBytes) return truncate(input, work, 'content')
   work.facts.push({ kind: 'block-delta', index: open.tool.index, delta })
-  work.phase = { ...work.phase, open: { ...open, tool: { ...open.tool, json } } }
+  const json = open.tool.json + delta
+  work.phase = { ...work.phase, buffered, open: { ...open, tool: { ...open.tool, json } } }
   return work
 }
 
@@ -382,12 +427,26 @@ function finish(
   if (work.phase.open !== null) return protocol('finish-with-open-item')
   const termination = terminationOf(work.phase, event)
   if (termination === null) return protocol('finish-without-reason')
+  let ending = termination
   if (termination.kind === 'completed') {
-    const sealed = sealAll(input, work, termination.reason === 'limit')
-    if (sealed !== null) return sealed
+    const sealed = sealAll(input, work, termination.reason === 'limit', true)
+    if (sealed !== null && 'fault' in sealed) return sealed
+    if (sealed !== null) ending = BUFFER_TRUNCATION
   }
-  return { phase: { kind: 'finished', termination, usage: event.usage }, facts: work.facts }
+  return {
+    phase: { kind: 'finished', termination: ending, usage: event.usage },
+    facts: work.facts,
+  }
 }
+
+const UNREPORTED: Usage = Object.freeze({
+  input: null,
+  output: null,
+  cacheRead: null,
+  cacheWrite: null,
+  reasoning: null,
+  cost: null,
+})
 
 function terminationOf(
   phase: Streaming,
@@ -395,7 +454,8 @@ function terminationOf(
 ): TransportTermination | null {
   if (event.type === 'incomplete') {
     if (event.reason === null) return null
-    if (event.reason === 'max_output_tokens') return { kind: 'completed', reason: 'limit' }
+    if (event.reason === 'max_output_tokens')
+      return { kind: 'completed', reason: 'limit', truncation: 'output-budget' }
     return failed(
       'input-rejected',
       `finish-reason-${STOP_WORD.test(event.reason) ? event.reason : 'other'}`,
@@ -413,24 +473,39 @@ function failed(
   return { kind: 'failed', fault: { cause, diagnostic, upstreamStatus: null } }
 }
 
-function sealAll(input: ResponsesDecoderInput, work: Work, truncated: boolean): Refusal | null {
+function sealAll(
+  input: ResponsesDecoderInput,
+  work: Work,
+  truncated: boolean,
+  reasoning: boolean,
+): Refusal | StateTooLarge | null {
   const thinkingIds: BlockId[] = []
+  const calls = new Set<string>()
   for (const block of work.phase.closed) {
-    if (block.kind === 'tool' && truncated) continue
-    const sealed = block.kind === 'tool' ? toolCall(input, block) : written(block)
+    const sealed =
+      block.kind !== 'tool'
+        ? written(block)
+        : truncated
+          ? wholeCall(input, block)
+          : toolCall(input, block)
+    if (sealed === null) continue
     if ('fault' in sealed) return sealed
     if (block.kind === 'thinking') thinkingIds.push(sealed.id)
+    if (block.kind === 'tool') calls.add(block.id)
     work.facts.push({ kind: 'block-seal', index: block.index, block: sealed })
   }
-  // A call the output limit cut is not sealed, so its item does not go back either.
-  const entries = truncated
-    ? work.phase.entries.filter(entry => !isCall(entry))
-    : work.phase.entries
-  sealReasoning(work, entries, thinkingIds)
-  return null
+  if (!reasoning) return null
+  const entries = work.phase.entries.filter(entry => !isCall(entry) || calls.has(entry.callId))
+  return sealReasoning(input, work, entries, thinkingIds)
 }
 
-function isCall(entry: ItemEntry): boolean {
+function wholeCall(input: ResponsesDecoderInput, block: ToolUse): ModelBlock | null {
+  if (block.json.length === 0) return null
+  const sealed = toolCall(input, block)
+  return 'fault' in sealed ? null : sealed
+}
+
+function isCall(entry: ItemEntry): entry is Extract<ItemEntry, { callId: string }> {
   return entry.type !== 'reasoning' && entry.type !== 'message'
 }
 
@@ -439,7 +514,7 @@ function written(block: Written): ModelBlock {
 }
 
 function toolCall(input: ResponsesDecoderInput, block: ToolUse): ModelBlock | Refusal {
-  const decoded = decodeArguments(input.limits, block.json)
+  const decoded = decodeArguments(input, block.json)
   if (decoded === null) return protocol('tool-arguments-invalid')
   return {
     kind: 'tool_call',
@@ -451,29 +526,25 @@ function toolCall(input: ResponsesDecoderInput, block: ToolUse): ModelBlock | Re
   }
 }
 
-function decodeArguments(limits: ResponsesLimits, text: string): JsonValue | null {
+function decodeArguments(input: ResponsesDecoderInput, text: string): JsonValue | null {
   if (text.length === 0) return { kind: 'object', entries: [] }
-  const read = readJsonText(text, limits.toolArguments)
+  const read = readJsonText(text, argumentLimits(input.limits.toolArguments, input.budget))
   return read.kind === 'ok' ? read.value : null
 }
 
 // Only a reasoning item or a phase has anything to go back; without either nothing is sealed.
-function sealReasoning(work: Work, entries: readonly ItemEntry[], pairs: readonly BlockId[]): void {
+function sealReasoning(
+  input: ResponsesDecoderInput,
+  work: Work,
+  entries: readonly ItemEntry[],
+  pairs: readonly BlockId[],
+): StateTooLarge | null {
   const carries = entries.some(
     entry => entry.type === 'reasoning' || (entry.type === 'message' && entry.phase !== null),
   )
-  if (!carries) return
+  if (!carries) return null
   const payload = sealItems(entries)
-  if (payload.length > REASONING_STATE_PAYLOAD_MAX_LENGTH) {
-    work.facts.push(
-      diagnosticFact({
-        kind: 'reasoning-state-dropped',
-        reason: 'payload-too-long',
-        length: payload.length,
-      }),
-    )
-    return
-  }
+  if (!payloadFits(input.budget, payload)) return STATE_TOO_LARGE
   const index = String(work.phase.next)
   work.phase = { ...work.phase, next: work.phase.next + 1 }
   work.facts.push({
@@ -481,6 +552,7 @@ function sealReasoning(work: Work, entries: readonly ItemEntry[], pairs: readonl
     index,
     block: { kind: 'reasoning_state', id: blockId(index), visibility: HIDDEN, payload, pairs },
   })
+  return null
 }
 
 function end(input: ResponsesDecoderInput, phase: Phase): StepResult {
@@ -489,6 +561,8 @@ function end(input: ResponsesDecoderInput, phase: Phase): StepResult {
       return {
         fault: { cause: 'stream-lost', diagnostic: 'ended-without-finish', upstreamStatus: null },
       }
+    case 'draining':
+      return end(input, { kind: 'finished', termination: BUFFER_TRUNCATION, usage: UNREPORTED })
     case 'finished': {
       const uncached = uncachedInput(phase.usage)
       return {

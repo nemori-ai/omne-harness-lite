@@ -16,6 +16,7 @@ import {
   testMeter,
   textBlock,
   tool,
+  TEST_BUDGET,
 } from './support/chat-record.ts'
 import {
   ITEMS_FORMAT,
@@ -43,6 +44,7 @@ function decoded(fixture: string): readonly ModelBlock[] {
   const decoder = bind().createDecoder({
     request: fixedRequest(RECORD, { messages: [ASK], tools: TOOLS }),
     accounting: { place: 'gateway', costUnit: 'credit' },
+    budget: TEST_BUDGET,
   })
   const blocks: ModelBlock[] = []
   for (const frame of responsesFramesOf(fixture)) {

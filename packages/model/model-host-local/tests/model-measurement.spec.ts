@@ -79,6 +79,7 @@ const judged = judgeModelRequest('llm', {
   profile: ADOPTION,
   contextWindow: {
     tokens: PROFILE.definition.context.window.provided,
+    output: PROFILE.definition.context.output.provided,
     compactionTriggerPercent: PROFILE.definition.context.compactionTriggerPercent,
   },
   suppliers: [supplier],

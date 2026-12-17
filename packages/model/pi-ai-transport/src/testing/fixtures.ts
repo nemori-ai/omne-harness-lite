@@ -10,6 +10,7 @@ import { decodeBody, type Progress } from '../fact-stream.ts'
 import { composeFamilies, familyRecords, recordProvider, type PiFamily } from '../family-table.ts'
 import { chatBindingsOf, type PiChatBinding, type PiMaterializedMedia } from '../family.ts'
 import { terminationOf } from '../termination.ts'
+import { frameLimitsOf, replyBudgetOf, type ReplyBudget } from '../reply-budget.ts'
 
 export const GATEWAY_END_MARKER = '[DONE]'
 
@@ -227,6 +228,12 @@ async function checkDecode(
   ]
 }
 
+function budgetOf(request: LlmModelRequest): ReplyBudget {
+  const budget = replyBudgetOf(request)
+  if (budget === null) throw new Error('a request needs an output limit or a window')
+  return budget
+}
+
 export async function replayStream(
   binding: PiChatBinding,
   stream: Uint8Array,
@@ -235,12 +242,13 @@ export async function replayStream(
 ): Promise<readonly SentFact[]> {
   const facts: SentFact[] = []
   const progress: Progress = { bodyComplete: false }
+  const budget = budgetOf(request)
   const decoding = decodeBody({
     body: oneChunk(stream),
-    decoder: binding.createDecoder({ request, accounting }),
+    decoder: binding.createDecoder({ request, accounting, budget }),
     url: new URL('https://api.test.example/v1/'),
     endMarker: endMarkerOf(binding.endpoint),
-    limits: { maxEventBytes: Math.max(1, stream.length), json: budgetsOf(stream.length) },
+    limits: frameLimitsOf(budget, budgetsOf(stream.length)),
     received: () => true,
     progress,
   })

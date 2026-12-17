@@ -1,7 +1,8 @@
 import type { CacheMode } from '../cache-mode.ts'
 import type { FileWire } from '../media.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
-import type { JsonLimits, JsonValue } from '@omne-harness/json-text'
+import type { JsonValue } from '@omne-harness/json-text'
+import type { JsonStructureLimits } from '../reply-budget.ts'
 import type {
   Adoption,
   LlmModelRequest,
@@ -137,10 +138,7 @@ export type ChatCompletionsRecord = PiModelRecordHead &
     }>
   }>
 
-export type ChatCompletionsLimits = Readonly<{
-  toolArguments: JsonLimits
-  maxReasoningText: number
-}>
+export type ChatCompletionsLimits = Readonly<{ toolArguments: JsonStructureLimits }>
 
 export type ReasoningDetail = Readonly<{
   type: 'reasoning.text' | 'reasoning.summary' | 'reasoning.encrypted' | 'other'

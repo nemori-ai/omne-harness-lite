@@ -27,14 +27,11 @@ try {
     executor,
     limits: {
       toolArguments: {
-        maxBytes: 65_536,
         maxDepth: 32,
         maxItems: 1_024,
         maxMembers: 256,
-        maxStringLength: 65_536,
         maxNumberLength: 64,
       },
-      maxReasoningText: 1_048_576,
     },
     margin: { percent: '10', source: exampleAdoption('margin-policy') },
   })

@@ -719,7 +719,10 @@ it('accepts an account after terminal in the same batch and rejects later conten
     receipt: 'received',
   }
   const facts: TransportFact[] = [
-    { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } },
+    {
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+    },
     { kind: 'account', event: 'tail', value: report },
   ]
   const before = await f.commands.loadRecovery(f.admit)
@@ -735,7 +738,7 @@ it('accepts an account after terminal in the same batch and rejects later conten
   expect(unbox(await f.commands.dispatches(f.admit))[0]?.account).toBeNull()
   unbox(await f.commands.preserve({ ...(await f.write()), dispatch: f.dispatch, window, facts }))
   expect(unbox(await f.commands.dispatches(f.admit))[0]).toMatchObject({
-    terminal: { kind: 'completed', reason: 'limit' },
+    terminal: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
     account,
   })
 })
@@ -767,7 +770,6 @@ it('keeps provider diagnostics on the dispatch without changing blocks, first co
   unbox(await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: f.dispatch, window }))
   const diagnostics: readonly ProviderDiagnostic[] = [
     { kind: 'reasoning-disabled', reason: 'foreign-prefix' },
-    { kind: 'reasoning-state-dropped', reason: 'payload-too-long', length: 2_000_000 },
     { kind: 'usage-inconsistent', field: 'completion_tokens' },
     {
       kind: 'replay-omitted',
@@ -789,7 +791,10 @@ it('keeps provider diagnostics on the dispatch without changing blocks, first co
   ]
   const facts: readonly TransportFact[] = [
     ...diagnostics.map(value => ({ kind: 'diagnostic', value }) as const),
-    { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } },
+    {
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+    },
   ]
   const before = unbox(await f.commands.dispatches(f.admit))[0]
   const snapshot = unbox(
@@ -800,7 +805,7 @@ it('keeps provider diagnostics on the dispatch without changing blocks, first co
   expect(unbox(await f.commands.dispatches(f.admit))[0]).toEqual({
     ...before,
     firstContent: 'uncertain',
-    terminal: { kind: 'completed', reason: 'limit' },
+    terminal: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
   })
 })
 
@@ -842,11 +847,7 @@ it('refuses a diagnostic that carries more than its kind allows, and keeps nothi
   unbox(await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: f.dispatch, window }))
   const before = await f.commands.loadRecovery(f.admit)
   for (const value of [
-    Object.assign(
-      { kind: 'reasoning-state-dropped', reason: 'payload-too-long', length: 3 } as const,
-      { payload: 'secret' },
-    ),
-    { kind: 'reasoning-state-dropped', reason: 'payload-too-long', length: -1 } as const,
+    Object.assign({ kind: 'usage-inconsistent', field: 'output' } as const, { payload: 'secret' }),
     { kind: 'usage-inconsistent', field: '' } as const,
     {
       kind: 'upstream-transformed',

@@ -163,6 +163,7 @@ export declare const sessionDiagnosticsProtocol: {
                                 } | {
                                     readonly kind: "completed";
                                     readonly reason: "limit" | "stop" | "tool-suggestions";
+                                    readonly truncation?: "buffer-budget" | "output-budget";
                                 } | {
                                     readonly kind: "interrupted";
                                 } | {

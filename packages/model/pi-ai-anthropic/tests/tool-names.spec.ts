@@ -5,6 +5,8 @@ import { OPENROUTER_ACCOUNTING } from '@omne-harness/pi-ai-transport/testing'
 import { bindingOf, encodeInput, fixedRequest, supplierOf, tool } from './support/anthropic.ts'
 import { LAB_MESSAGES as LAB } from './support/lab.ts'
 
+const BUDGET = { outputTokens: 1024, bufferBytes: 8192 }
+
 function data(value: object) {
   const read = readJsonText(JSON.stringify(value), {
     maxBytes: 65_536,
@@ -27,7 +29,11 @@ describe('dotted tool names through the Anthropic binding', () => {
     const body = JSON.parse(writeJsonText(encoded.ok.body)) as { tools: { name: string }[] }
     expect(body.tools.map(item => item.name)).toEqual(['Files_read', 'Shell_execute'])
 
-    const decoder = binding.createDecoder({ request, accounting: OPENROUTER_ACCOUNTING })
+    const decoder = binding.createDecoder({
+      request,
+      accounting: OPENROUTER_ACCOUNTING,
+      budget: BUDGET,
+    })
     const facts: TransportFact[] = []
     for (const outcome of [
       decoder.accept(

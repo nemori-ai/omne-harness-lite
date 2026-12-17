@@ -52,6 +52,7 @@ const request: LlmModelRequest = {
   representation: adoption('representation'),
   parameterAdoptions: [],
   source: adoption('source'),
+  contextWindow: { tokens: '200000', output: '32768', compactionTriggerPercent: '80' },
 }
 
 function createDecoder(): PiResponseDecoder {

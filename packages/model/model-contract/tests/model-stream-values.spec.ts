@@ -628,7 +628,7 @@ describe('projection progress and state', () => {
       const before = snapshot([], settled)
       const changes = {
         version: must(decodeResultVersion('mrver_b')),
-        termination: { kind: 'completed', reason: 'limit' } as const,
+        termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' } as const,
         cursor: cursor('2'),
         source: { ...settled.settlement.source, digest: 'other' },
       }

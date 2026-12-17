@@ -1,6 +1,12 @@
 import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
-import { readSseEvents, SseProtocolError, type SseFailureReason } from '../src/sse.ts'
+import {
+  OVERSIZED_EVENT,
+  readSseEvents,
+  SseProtocolError,
+  type SseEvent,
+  type SseFailureReason,
+} from '../src/sse.ts'
 import { recordingSource } from './support/sources.ts'
 
 const encoder = new TextEncoder()
@@ -23,9 +29,15 @@ async function collect(events: AsyncIterable<string>): Promise<string[]> {
   return result
 }
 
-async function failureOf(events: AsyncIterable<string>): Promise<SseFailureReason> {
+async function every(events: AsyncIterable<SseEvent>): Promise<SseEvent[]> {
+  const result: SseEvent[] = []
+  for await (const event of events) result.push(event)
+  return result
+}
+
+async function failureOf(events: AsyncIterable<SseEvent>): Promise<SseFailureReason> {
   try {
-    await collect(events)
+    await every(events)
   } catch (error) {
     if (error instanceof SseProtocolError) return error.reason
     throw error
@@ -151,6 +163,38 @@ describe('failing a malformed SSE stream with a closed reason', () => {
   it('comment and ignored field bytes count toward the event limit', async () => {
     const stream = encoder.encode(`: ${'x'.repeat(40)}\ndata: a\n\n`)
     expect(await failureOf(readSseEvents(cutAt(stream, []), 20))).toBe('event-too-large')
+  })
+
+  it('skipping drops an event past the limit, reports it in place and reads on', async () => {
+    const stream = encoder.encode(`data: a\n\ndata: ${'x'.repeat(40)}\ndata: more\n\ndata: b\n\n`)
+    for (const cuts of [[], [12], [30, 31, 61]])
+      expect(await every(readSseEvents(cutAt(stream, cuts), 20, 'skip'))).toEqual([
+        'a',
+        OVERSIZED_EVENT,
+        'b',
+      ])
+  })
+
+  it('skipping ends a dropped event at its blank line, whatever the line ending', async () => {
+    const long = 'x'.repeat(40)
+    for (const eol of ['\n', '\r\n', '\r']) {
+      const stream = encoder.encode(`data: ${long}${eol}${eol}data: b${eol}${eol}`)
+      expect(await every(readSseEvents(cutAt(stream, [45]), 20, 'skip'))).toEqual([
+        OVERSIZED_EVENT,
+        'b',
+      ])
+    }
+  })
+
+  it('skipping keeps the limit exact: an event at the limit passes, one byte more is dropped', async () => {
+    const stream = encoder.encode('data:你\n\n')
+    expect(await every(readSseEvents(cutAt(stream, []), 10, 'skip'))).toEqual(['你'])
+    expect(await every(readSseEvents(cutAt(stream, []), 9, 'skip'))).toEqual([OVERSIZED_EVENT])
+  })
+
+  it('a stream that ends inside a dropped event fails as unterminated', async () => {
+    const stream = encoder.encode(`data: ${'x'.repeat(40)}\n`)
+    expect(await failureOf(readSseEvents(cutAt(stream, []), 20, 'skip'))).toBe('unterminated')
   })
 
   it('a stream that ends after a data line fails as unterminated', async () => {

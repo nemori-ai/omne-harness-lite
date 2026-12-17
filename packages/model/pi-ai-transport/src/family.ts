@@ -37,6 +37,7 @@ import type {
   ProviderDiagnostic,
 } from '@omne-harness/model-contract/provider'
 import type { ProductFiles } from './product-files.ts'
+import type { ReplyBudget } from './reply-budget.ts'
 import type { ContinuedMarks } from './wire-prefix.ts'
 
 export type Refusal = Readonly<{ fault: ModelFault; at: string | null; reason: string }>
@@ -47,6 +48,7 @@ export type PiProtocolFrame =
 export interface PiResponseDecoder<F extends SentFact = TransportFact> {
   accept(frame: PiProtocolFrame): Outcome<readonly F[], ModelFault>
   end(): Outcome<readonly F[], ModelFault>
+  frameDropped?(): Outcome<readonly F[], ModelFault>
   refused?(status: number, body: string): Refusal | null
   acceptProduct?(
     input: Readonly<{ into: string; mediaType: string | null; files: ProductFiles }>,
@@ -95,7 +97,7 @@ export type PiChatBinding = Readonly<{
     TransportFailure
   >
   createDecoder(
-    input: Readonly<{ request: LlmModelRequest; accounting: RouteAccounting }>,
+    input: Readonly<{ request: LlmModelRequest; accounting: RouteAccounting; budget: ReplyBudget }>,
   ): PiResponseDecoder
   release(): Promise<void>
 }>

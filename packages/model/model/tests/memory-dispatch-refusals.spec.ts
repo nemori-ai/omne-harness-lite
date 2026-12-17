@@ -328,10 +328,19 @@ describe('a completed terminal that forms no message', () => {
   it('a reply cut at the output limit ends without forming a message, even when it holds no block', async () => {
     const f = await receiving()
     unbox(
-      await f.preserve([{ kind: 'ended', termination: { kind: 'completed', reason: 'limit' } }]),
+      await f.preserve([
+        {
+          kind: 'ended',
+          termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+        },
+      ]),
     )
     const [record] = unbox(await f.commands.dispatches(f.admit))
-    expect(record?.terminal).toEqual({ kind: 'completed', reason: 'limit' })
+    expect(record?.terminal).toEqual({
+      kind: 'completed',
+      reason: 'limit',
+      truncation: 'output-budget',
+    })
   })
 })
 

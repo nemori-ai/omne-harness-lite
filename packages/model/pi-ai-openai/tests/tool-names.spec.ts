@@ -19,6 +19,7 @@ import {
 } from './support/openai.ts'
 import { LAB_CHAT as LAB } from './support/lab.ts'
 
+const BUDGET = { outputTokens: 1024, bufferBytes: 8192 }
 const GATEWAY_NAME = /^[a-zA-Z0-9_-]+$/
 
 const DOTTED = ['Files.read', 'Shell.close_session', 'Tools.status'] as const
@@ -98,7 +99,11 @@ async function decodedCalls(
 ): Promise<readonly ModelBlock[]> {
   const binding = await bindingOf(LAB)
   try {
-    const decoder = binding.createDecoder({ request, accounting: OPENROUTER_ACCOUNTING })
+    const decoder = binding.createDecoder({
+      request,
+      accounting: OPENROUTER_ACCOUNTING,
+      budget: BUDGET,
+    })
     const facts: TransportFact[] = []
     const take = (outcome: ReturnType<typeof decoder.accept>): void => {
       if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
@@ -235,9 +240,13 @@ describe('names that cannot go out', () => {
   it('a decoder is not made for a request whose names encode refuses', async () => {
     const binding = await bindingOf(LAB)
     const request = fixedRequest(LAB, { tools: [tool('a.b'), tool('a_b')] })
-    expect(() => binding.createDecoder({ request, accounting: OPENROUTER_ACCOUNTING })).toThrow(
-      RangeError,
-    )
+    expect(() =>
+      binding.createDecoder({
+        request,
+        accounting: OPENROUTER_ACCOUNTING,
+        budget: BUDGET,
+      }),
+    ).toThrow(RangeError)
     await binding.release()
   })
 })

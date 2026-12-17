@@ -370,7 +370,7 @@ describe('bindResponses: a record the engine cannot write is refused at binding'
         record,
         supplier: supplierOf(record),
         meter: testMeter(record, engineProbe()),
-        limits: { ...LIMITS, maxReasoningText: 0 },
+        limits: { toolArguments: { ...LIMITS.toolArguments, maxDepth: 0 } },
         release: async () => {},
       }),
     ).toThrow(/limits/)

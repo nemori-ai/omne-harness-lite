@@ -44,7 +44,7 @@ async function setup() {
   const settle = (
     parts: readonly ResultPart[],
     target: number,
-    termination: Termination = { kind: 'completed', reason: 'limit' },
+    termination: Termination = { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
   ) =>
     subject.controller.settle({
       ...callRef('a'),
@@ -145,7 +145,7 @@ it('uses exact canonical-array bytes, freezes the scripted result and refuses an
     const input = {
       ...callRef('a'),
       version: version('a'),
-      termination: { kind: 'completed', reason: 'limit' } as const,
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' } as const,
       parts: structuredClone(expected),
       source: evidence('settlement'),
       pageSize: 10,

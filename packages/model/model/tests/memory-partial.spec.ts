@@ -114,7 +114,7 @@ for (const content of [
             ending === 'failed'
               ? failure
               : ending === 'limit'
-                ? { kind: 'completed', reason: 'limit' }
+                ? { kind: 'completed', reason: 'limit', truncation: 'output-budget' }
                 : { kind: 'interrupted', stop: 'confirmed' },
         },
       ]
@@ -125,7 +125,7 @@ for (const content of [
         ending === 'failed'
           ? failure
           : ending === 'limit'
-            ? { kind: 'completed', reason: 'limit' }
+            ? { kind: 'completed', reason: 'limit', truncation: 'output-budget' }
             : { kind: 'interrupted', control }
       const read = await f.read(termination)
       expect(read.page.parts).toEqual([
@@ -160,11 +160,14 @@ it('keeps sealed and partial positions interleaved, with trims, stable pages and
         { kind: 'trim', index: '2', removed: '4', reason: 'empty-but-trimmed' },
         { kind: 'block-open', index: '3', content: 'text', mode: 'append' },
         { kind: 'block-delta', index: '3', delta: '' },
-        { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } },
+        {
+          kind: 'ended',
+          termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+        },
       ])
     ).result,
   )
-  const read = await f.read({ kind: 'completed', reason: 'limit' })
+  const read = await f.read({ kind: 'completed', reason: 'limit', truncation: 'output-budget' })
   expect(read.page.parts).toEqual([
     { kind: 'partial', content: 'text', value: '', trims: [] },
     { kind: 'sealed', block, trims: [{ removed: '3', reason: 'before-seal' }] },
@@ -315,10 +318,17 @@ it('rejects a trimmed executable tool seal and a completed terminal atomically, 
   unbox(
     await f.commands.preserve({
       ...bad.input,
-      facts: [{ kind: 'ended', termination: { kind: 'completed', reason: 'limit' } }],
+      facts: [
+        {
+          kind: 'ended',
+          termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+        },
+      ],
     }),
   )
-  expect((await f.read({ kind: 'completed', reason: 'limit' })).page.parts).toEqual([
+  expect(
+    (await f.read({ kind: 'completed', reason: 'limit', truncation: 'output-budget' })).page.parts,
+  ).toEqual([
     {
       kind: 'partial',
       content: 'tool-arguments',
@@ -542,11 +552,14 @@ it('admits a maximal owner with a bounded genuine ACK and refuses oversized evid
       await f.preserve([
         { kind: 'block-open', index: '0', content: 'text', mode: 'append' },
         { kind: 'block-delta', index: '0', delta: 'kept' },
-        { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } },
+        {
+          kind: 'ended',
+          termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+        },
       ])
     ).result,
   )
-  const read = await f.read({ kind: 'completed', reason: 'limit' })
+  const read = await f.read({ kind: 'completed', reason: 'limit', truncation: 'output-budget' })
   const completion = proof(`${f.admit.call}/${read.settlement.version}`, consumerOwner)
   expect(
     await f.commands.handoff({

@@ -15,6 +15,7 @@ import {
   type ResultPart,
   type Settlement,
   type Termination,
+  type TruncationSource,
 } from '@omne-harness/model-contract'
 
 type Json = Extract<Material<ContentBlock>, { kind: 'facts' }>['value']
@@ -64,16 +65,19 @@ export function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 const fault = (value: unknown): value is ModelFault => faultProblem(value) === null
-const COMPLETED: Record<Extract<Termination, { kind: 'completed' }>['reason'], true> = {
-  stop: true,
-  limit: true,
-  'tool-suggestions': true,
+const TRUNCATIONS: Record<TruncationSource, true> = { 'output-budget': true, 'buffer-budget': true }
+function completed(value: Record<string, unknown>): boolean {
+  if (value.reason === 'limit')
+    return typeof value.truncation === 'string' && Object.hasOwn(TRUNCATIONS, value.truncation)
+  return (
+    (value.reason === 'stop' || value.reason === 'tool-suggestions') && !('truncation' in value)
+  )
 }
 function termination(value: unknown): value is Termination {
   return (
     object(value) &&
     (value.kind === 'completed'
-      ? typeof value.reason === 'string' && Object.hasOwn(COMPLETED, value.reason)
+      ? completed(value)
       : value.kind === 'failed'
         ? fault(value.fault)
         : value.kind === 'interrupted' && 'ok' in decodeModelOperationId(value.control))

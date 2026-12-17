@@ -220,7 +220,7 @@ async function readsPartialWithoutALiveRoute(): Promise<void> {
   world.controller.settle({
     ...callRef('a'),
     version: version('a'),
-    termination: { kind: 'completed', reason: 'limit' },
+    termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
     parts,
     source: evidence('partial'),
     pageSize: 2,

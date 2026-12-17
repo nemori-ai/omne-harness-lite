@@ -7,7 +7,10 @@ import { judgeContentBlock } from '@omne-harness/content-block'
 
 const open: TransportFact = { kind: 'block-open', index: '0', mode: 'append', content: 'text' }
 const delta = (text: string): TransportFact => ({ kind: 'block-delta', index: '0', delta: text })
-const end: TransportFact = { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } }
+const end: TransportFact = {
+  kind: 'ended',
+  termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+}
 async function observer(f: ReturnType<typeof runtimeFixture>) {
   const route = unbox(
     await f.provider.runtime.instances.connect({

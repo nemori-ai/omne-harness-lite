@@ -577,6 +577,16 @@
               "pending": false
             },
             {
+              "name": "TruncationSource",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "CompletedTermination",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "Termination",
               "kind": "type",
               "pending": false

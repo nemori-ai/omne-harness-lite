@@ -323,15 +323,21 @@ async function* readBody(
   const frames =
     input.framing === 'whole' || input.framing === 'job'
       ? readWholeBody(body, limits.json)
-      : readProtocolFrames(readSseEvents(body, limits.maxEventBytes), {
-          endMarker,
-          json: limits.json,
-        })
+      : readProtocolFrames(
+          readSseEvents(
+            body,
+            limits.maxEventBytes,
+            decoder.frameDropped === undefined ? 'fail' : 'skip',
+          ),
+          { endMarker, json: limits.json },
+        )
   let bodyComplete = true
   try {
     for await (const frame of frames) {
       if (!('ok' in frame)) return { kind: 'frame-failed', reason: frame.failure }
-      const accepted = decoder.accept(frame.ok)
+      const accepted =
+        frame.ok.kind === 'dropped' ? decoder.frameDropped?.() : decoder.accept(frame.ok)
+      if (accepted === undefined) return { kind: 'sse-failed', reason: 'event-too-large' }
       if (!('ok' in accepted)) return { kind: 'decoder-fault', fault: accepted.failure }
       const fault = yield* passFacts(accepted.ok, held, input.url)
       if (fault !== null) return { kind: 'decoder-fault', fault }

@@ -153,6 +153,28 @@ describe('consumeModelResult keeps the reasoning state of a result that carries 
   })
 })
 
+describe('how a settlement ended as Agent reads it back', () => {
+  const read = (termination: unknown) =>
+    decodeSettlement({ ...settlement({ kind: 'completed', reason: 'stop' }), termination })
+
+  it('reads a reply at its limit only with what truncated it, and no other completion with one', () => {
+    for (const truncation of ['output-budget', 'buffer-budget'])
+      expect(read({ kind: 'completed', reason: 'limit', truncation })?.termination).toEqual({
+        kind: 'completed',
+        reason: 'limit',
+        truncation,
+      })
+    expect(read({ kind: 'completed', reason: 'tool-suggestions' })?.termination).toEqual({
+      kind: 'completed',
+      reason: 'tool-suggestions',
+    })
+    expect(read({ kind: 'completed', reason: 'limit' })).toBeNull()
+    expect(read({ kind: 'completed', reason: 'limit', truncation: 'invented' })).toBeNull()
+    expect(read({ kind: 'completed', reason: 'stop', truncation: 'output-budget' })).toBeNull()
+    expect(read({ kind: 'completed', reason: 'invented' })).toBeNull()
+  })
+})
+
 describe('the replay range of a settlement as Agent reads it back (C11)', () => {
   const plain = settlement({ kind: 'completed', reason: 'stop' })
   const read = (replay: unknown) => decodeSettlement({ ...plain, replay })

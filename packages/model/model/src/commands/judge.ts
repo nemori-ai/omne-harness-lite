@@ -536,10 +536,11 @@ function finishReplay(
       'the request must declare every supplier, and cleanup must clear the blocks with the request',
   )
 }
-/** The replay range a settled result carries: the latest dispatch completed it. */
 function settledReplay(call: CallDocument, termination: Termination): SettledReplay | undefined {
   const latest = call.dispatches.at(-1)
   if (termination.kind !== 'completed' || latest === undefined) return undefined
+  const cut = latest.blocks.some(block => block.kind === 'growing' && block.content === 'thinking')
+  if (termination.reason === 'limit' && cut) return undefined
   const sealed = latest.blocks.flatMap(b => (b.kind === 'sealed' ? [b.block] : []))
   const replay = finishReplay(call, latest, sealed)
   return replay.kind === 'range' ? replay.range : undefined
@@ -606,7 +607,6 @@ function sealedCompletion(call: CallDocument, dispatch: DispatchDocument): Compl
 const DIAGNOSTIC_FIELDS: Readonly<Record<ProviderDiagnostic['kind'], readonly string[]>> = {
   'replay-omitted': ['kind', 'message', 'scope', 'format', 'omittedParts', 'reason'],
   'reasoning-disabled': ['kind', 'reason'],
-  'reasoning-state-dropped': ['kind', 'reason', 'length'],
   'usage-inconsistent': ['kind', 'field'],
   'upstream-transformed': ['kind', 'type', 'path', 'reason'],
   'replay-refused': ['kind', 'path', 'reason'],
@@ -652,8 +652,6 @@ export function wellFormed(diagnostic: ProviderDiagnostic): boolean {
       return replayOmittedWellFormed(diagnostic)
     case 'reasoning-disabled':
       return diagnostic.reason === 'foreign-prefix'
-    case 'reasoning-state-dropped':
-      return diagnostic.reason === 'payload-too-long' && isCount(diagnostic.length)
     case 'usage-inconsistent':
       return isText(diagnostic.field)
     case 'upstream-transformed':

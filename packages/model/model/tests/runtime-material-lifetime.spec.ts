@@ -48,7 +48,12 @@ it.each(['completed', 'stream-lost'] as const)(
         { kind: 'block-delta', index: '0', delta: 'complete' },
       ])
       if (ending === 'completed')
-        stream.push([{ kind: 'ended', termination: { kind: 'completed', reason: 'limit' } }])
+        stream.push([
+          {
+            kind: 'ended',
+            termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+          },
+        ])
       else stream.finish()
       const claim = {
         principal: f.principal,

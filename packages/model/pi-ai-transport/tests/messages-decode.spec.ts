@@ -11,6 +11,7 @@ import {
   supplierOf,
   testMeter,
   tool,
+  TEST_BUDGET,
 } from './support/chat-record.ts'
 import { frame, framesOf, messagesRecord } from './support/messages-record.ts'
 import { factsOfSend } from '../src/fact-stream.ts'
@@ -30,7 +31,7 @@ function decoderOf(record: MessagesRecord = UPSTREAM): PiResponseDecoder {
     release: async () => {},
   })
   const request = fixedRequest(record, { tools: [tool('get_weather')] })
-  return binding.createDecoder({ request, accounting: ACCOUNTING })
+  return binding.createDecoder({ request, accounting: ACCOUNTING, budget: TEST_BUDGET })
 }
 
 type Run = Readonly<{ facts: readonly SentFact[]; fault: ModelFault | null }>
@@ -183,7 +184,7 @@ describe('decode: events written for the case', () => {
   it.each([
     ['end_turn', { kind: 'completed', reason: 'stop' }],
     ['stop_sequence', { kind: 'completed', reason: 'stop' }],
-    ['max_tokens', { kind: 'completed', reason: 'limit' }],
+    ['max_tokens', { kind: 'completed', reason: 'limit', truncation: 'output-budget' }],
     [
       'refusal',
       {
@@ -219,7 +220,7 @@ describe('decode: events written for the case', () => {
     expect(sealed(facts)).toEqual([])
     expect(facts.at(-1)).toEqual({
       kind: 'ended',
-      termination: { kind: 'completed', reason: 'limit' },
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
     })
   })
 

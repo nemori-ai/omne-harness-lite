@@ -30,6 +30,7 @@
 - `CallState` · `result.d.ts`
 - `ChainBasis` · `cache-account.d.ts`
 - `CleanupStage` · `result.d.ts`
+- `CompletedTermination` · `result.d.ts`
 - `ConnectRetryReason` · `call-surface.d.ts`
 - `ConsumerRef` · 包 `@omne-harness/exchange-refs`
 - `ContextLimits` · `profile.d.ts`
@@ -240,6 +241,7 @@
 - `ToolDeclaration` · `root.d.ts`
 - `ToolSuggestion` · `result.d.ts`
 - `TransportFailure` · `provider-protocol.d.ts`
+- `TruncationSource` · `result.d.ts`
 - `UpstreamLimit` · `profile.d.ts`
 - `VideoFragment` · `video-read.d.ts`
 - `VideoFragmentRequest` · `video-read.d.ts`
@@ -1596,7 +1598,7 @@ export interface ModelDecisionPreparation<P> {
 
 ```ts
 import type { Adoption, CallAccess, DispatchId, Identity, ModelCallId, Revision } from './root.ts';
-import type { DurableEvidence, ModelFault, Reply } from './result.ts';
+import type { CompletedTermination, DurableEvidence, ModelFault, Reply } from './result.ts';
 import type { ConnectRetryReason, DispatchInstants } from './call-surface.ts';
 export type ModelDiagnosticId = Identity<'ModelDiagnosticId'>;
 export type ModelDiagnosticCursor = Identity<'ModelDiagnosticCursor'>;
@@ -1616,10 +1618,7 @@ export type ModelAttemptDiagnostic = Readonly<{
     firstContent: 'none-proven' | 'observed' | 'uncertain';
     outcome: Readonly<{
         kind: 'pending';
-    }> | Readonly<{
-        kind: 'completed';
-        reason: 'stop' | 'limit' | 'tool-suggestions';
-    }> | Readonly<{
+    }> | CompletedTermination | Readonly<{
         kind: 'interrupted';
     }> | Readonly<{
         kind: 'failed';
@@ -1655,7 +1654,7 @@ export interface ModelDiagnostics<P> {
 ```ts
 import type { Access, Adoption, ConsumerRef, ContextWindow, DispatchId, ModelCallId, Parameter, Supplier } from './root.ts';
 import type { CallAccount } from '@omne-harness/call-account';
-import type { ModelFault, Reply } from './result.ts';
+import type { CompletedTermination, ModelFault, Reply } from './result.ts';
 import type { DispatchInstants, DispatchRecord } from './call-surface.ts';
 import type { CostLookupState } from './cost-lookup.ts';
 import type { CacheAccount } from './cache-account.ts';
@@ -1676,10 +1675,7 @@ export type ModelDispatchFact = Readonly<{
     send: 'not-sent' | 'sent' | 'unknown';
     outcome: Readonly<{
         kind: 'pending';
-    }> | Readonly<{
-        kind: 'completed';
-        reason: 'stop' | 'limit' | 'tool-suggestions';
-    }> | Readonly<{
+    }> | CompletedTermination | Readonly<{
         kind: 'interrupted';
     }> | Readonly<{
         kind: 'failed';
@@ -3232,10 +3228,6 @@ export type ProviderDiagnostic = Readonly<{
     kind: 'reasoning-disabled';
     reason: 'foreign-prefix';
 }> | Readonly<{
-    kind: 'reasoning-state-dropped';
-    reason: 'payload-too-long';
-    length: number;
-}> | Readonly<{
     kind: 'usage-inconsistent';
     field: string;
 }> | Readonly<{
@@ -4033,10 +4025,16 @@ export type ModelFault = Readonly<{
     }>;
     replayCarried?: true;
 }>);
-export type Termination = Readonly<{
+export type TruncationSource = 'output-budget' | 'buffer-budget';
+export type CompletedTermination = Readonly<{
     kind: 'completed';
-    reason: 'stop' | 'limit' | 'tool-suggestions';
+    reason: 'stop' | 'tool-suggestions';
 }> | Readonly<{
+    kind: 'completed';
+    reason: 'limit';
+    truncation: TruncationSource;
+}>;
+export type Termination = CompletedTermination | Readonly<{
     kind: 'failed';
     fault: ModelFault;
 }> | Readonly<{
@@ -4299,6 +4297,7 @@ export type Supplier = Readonly<{
 }>;
 export type ContextWindow = Readonly<{
     tokens: string;
+    output: string;
     compactionTriggerPercent: string;
 }>;
 export type RequestCommon = Readonly<{

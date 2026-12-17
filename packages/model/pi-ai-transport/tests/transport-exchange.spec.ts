@@ -20,6 +20,7 @@ import { collect, slotFree, transportOver, type TransportUnderTest } from './sup
 
 const PATH = '/api/v1/chat/completions'
 const TEXT = (value: string): string => JSON.stringify({ kind: 'text', value })
+const FRAME_LIMIT = 32_768 * 8 + 65_536
 const STOP = JSON.stringify({ kind: 'stop' })
 const COMPLETED: TransportFact = {
   kind: 'ended',
@@ -481,9 +482,9 @@ describe('the failures after the send', () => {
     )
   })
 
-  it('an SSE event beyond the limit ends failed as upstream-protocol', async () => {
+  it('an SSE event beyond the frame limit ends failed as upstream-protocol for a decoder that takes no dropped frame', async () => {
     await withTransport(
-      res => answerSse(res, sseBody(TEXT('x'.repeat(LIMITS.maxEventBytes)))),
+      res => answerSse(res, sseBody(TEXT('x'.repeat(FRAME_LIMIT)))),
       async ({ resources, transport }) => {
         const facts = await collect(
           (await transport.materialize()).start(new AbortController().signal),

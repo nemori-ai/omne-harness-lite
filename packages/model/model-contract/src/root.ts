@@ -89,8 +89,11 @@ export type Supplier = Readonly<{
   model: string
   credential: CredentialLayer
 }>
-/** The context window of the profile a request was prepared on, as the profile said then. */
-export type ContextWindow = Readonly<{ tokens: string; compactionTriggerPercent: string }>
+export type ContextWindow = Readonly<{
+  tokens: string
+  output: string
+  compactionTriggerPercent: string
+}>
 /** What a fixed request of every kind states. */
 export type RequestCommon = Readonly<{
   profile: Adoption

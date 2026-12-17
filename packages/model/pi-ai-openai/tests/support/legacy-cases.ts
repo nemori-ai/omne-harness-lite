@@ -138,7 +138,11 @@ function account(record: string, counts: Counts, cost: string | null = null): ob
 }
 
 function completed(reason: 'stop' | 'tool-suggestions' | 'limit'): object {
-  return { kind: 'ended', termination: { kind: 'completed', reason } }
+  const termination =
+    reason === 'limit'
+      ? { kind: 'completed', reason, truncation: 'output-budget' }
+      : { kind: 'completed', reason }
+  return { kind: 'ended', termination }
 }
 
 function failed(cause: string, diagnostic: string, upstreamStatus: string | null = null): object {

@@ -46,6 +46,7 @@ export const SUPPLIER: Supplier = {
 export const REQUEST: LlmModelRequest = {
   kind: 'llm',
   profile: adoption('profile'),
+  contextWindow: { tokens: '200000', output: '32768', compactionTriggerPercent: '80' },
   suppliers: [SUPPLIER],
   fallback: false,
   retryPolicy: adoption('retry'),

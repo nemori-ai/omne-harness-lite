@@ -127,6 +127,7 @@ function requestOf(
     profile: profile.adoption,
     contextWindow: {
       tokens: profile.definition.context.window.provided,
+      output: profile.definition.context.output.provided,
       compactionTriggerPercent: profile.definition.context.compactionTriggerPercent,
     },
     suppliers: lease.bindings.map(binding => binding.supplier),

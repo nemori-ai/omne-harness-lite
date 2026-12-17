@@ -550,7 +550,6 @@ describe('the ownership of a materialized transport', () => {
       executor,
       limits: {
         toolArguments: LIMITS.json,
-        maxReasoningText: 65_536,
       },
       margin: {
         percent: '10',

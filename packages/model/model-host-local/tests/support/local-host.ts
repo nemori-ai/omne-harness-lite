@@ -59,14 +59,11 @@ const TEST_ADOPTION: Adoption = {
 }
 const FAMILY_LIMITS = {
   toolArguments: {
-    maxBytes: 65_536,
     maxDepth: 32,
     maxItems: 1_024,
     maxMembers: 256,
-    maxStringLength: 65_536,
     maxNumberLength: 64,
   },
-  maxReasoningText: 65_536,
 }
 export const MARGIN_PERCENT = 10n
 const MARGIN = { percent: String(MARGIN_PERCENT), source: TEST_ADOPTION }

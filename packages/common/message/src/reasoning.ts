@@ -6,8 +6,6 @@ import {
 } from '@omne-harness/content-block'
 import { closedFields, hasDuplicates, nonEmpty, readDataItems } from './values.ts'
 
-export const REASONING_STATE_PAYLOAD_MAX_LENGTH = 1048576
-
 export const REPLAY_TAG_MAX_LENGTH = 256
 
 export type ReasoningStatePart = Readonly<{
@@ -52,11 +50,7 @@ function isBlockRef(raw: string): raw is BlockId {
 }
 
 function isPayload(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length > 0 &&
-    value.length <= REASONING_STATE_PAYLOAD_MAX_LENGTH
-  )
+  return typeof value === 'string' && value.length > 0
 }
 
 function readPairs(raw: unknown): readonly BlockId[] | undefined {

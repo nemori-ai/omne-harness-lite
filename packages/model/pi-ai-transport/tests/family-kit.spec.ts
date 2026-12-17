@@ -614,7 +614,9 @@ describe('defineGatewayFamily', () => {
   })
 
   it('returns the lease when binding throws, and reports a lease that fails to return', async () => {
-    const throwing = familyWith({ limits: { ...TEST_DECODER_LIMITS, maxReasoningText: 0 } })
+    const throwing = familyWith({
+      limits: { toolArguments: { ...TEST_DECODER_LIMITS.toolArguments, maxItems: 0 } },
+    })
     await expect(
       composeFamilies([throwing.family]).acquire(supplierOf(throwing.record), live()),
     ).rejects.toThrow(RangeError)

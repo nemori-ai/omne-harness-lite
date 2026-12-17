@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  REASONING_STATE_PAYLOAD_MAX_LENGTH,
   REPLAY_TAG_MAX_LENGTH,
   judgeCompaction,
   isReplayTag,
@@ -56,20 +55,11 @@ function stateWith(pairs: unknown): Record<string, unknown> {
 
 describe('the limits', () => {
   it('are in UTF-16 code units', () => {
-    expect(REASONING_STATE_PAYLOAD_MAX_LENGTH).toBe(1048576)
     expect(REPLAY_TAG_MAX_LENGTH).toBe(256)
   })
 
-  it('count a code unit, not a character, in the payload and in scope and format', () => {
+  it('count a code unit, not a character, in scope and format', () => {
     const wide = '\u{1F600}'
-    expect(
-      judgePart({ ...state, payload: wide.repeat(REASONING_STATE_PAYLOAD_MAX_LENGTH / 2) }),
-    ).toHaveProperty('ok')
-    expect(
-      judgePart({ ...state, payload: wide.repeat(REASONING_STATE_PAYLOAD_MAX_LENGTH / 2 + 1) }),
-    ).toEqual({
-      rejected: 'payload',
-    })
     const tag = wide.repeat(REPLAY_TAG_MAX_LENGTH / 2)
     expect(
       judgeMessage(assistant({ replay: { ...replay, scope: tag, format: tag } })),

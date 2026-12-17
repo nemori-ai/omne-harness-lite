@@ -52,7 +52,10 @@ function deferred() {
   return { promise, resolve }
 }
 const open: TransportFact = { kind: 'block-open', index: '0', mode: 'append', content: 'text' }
-const end: TransportFact = { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } }
+const end: TransportFact = {
+  kind: 'ended',
+  termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+}
 
 it('retains the original started stream when its optional projection read throws', async () => {
   let failRead = false

@@ -28,14 +28,11 @@ const TEST_ADOPTION = (name: string): Adoption => ({
 })
 const LIMITS = {
   toolArguments: {
-    maxBytes: 65536,
     maxDepth: 32,
     maxItems: 1024,
     maxMembers: 256,
-    maxStringLength: 65536,
     maxNumberLength: 64,
   },
-  maxReasoningText: 1048576,
 }
 const text = (value: string) => ({ kind: 'string', value })
 const WEATHER_SCHEMA = {

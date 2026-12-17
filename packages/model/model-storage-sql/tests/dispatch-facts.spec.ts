@@ -41,7 +41,7 @@ const REPORT: CallAccountReport = {
   duration: { state: 'unknown' },
   revision: '1',
 }
-const WINDOW = { tokens: '200000', compactionTriggerPercent: '80' }
+const WINDOW = { tokens: '200000', output: '32768', compactionTriggerPercent: '80' }
 const PROMPT_CANARY = 'SECRET-PROMPT-CANARY'
 const REPLY_CANARY = 'SECRET-REPLY-CANARY'
 

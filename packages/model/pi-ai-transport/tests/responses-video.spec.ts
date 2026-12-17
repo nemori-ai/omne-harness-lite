@@ -34,6 +34,7 @@ import {
   testMeter,
   textBlock,
   tool,
+  TEST_BUDGET,
 } from './support/chat-record.ts'
 import { ITEMS_FORMAT, reasoningItem, responsesRecord, stream } from './support/responses-record.ts'
 
@@ -608,7 +609,7 @@ type Run = Readonly<{ facts: readonly TransportFact[]; fault: ModelFault | null 
 
 function decode(frames: readonly PiProtocolFrame[], messages: readonly unknown[] = [asked]): Run {
   const request = fixedRequest(WATCHING, { messages, tools: TOOLS })
-  const decoder = bind().createDecoder({ request, accounting: ACCOUNTING })
+  const decoder = bind().createDecoder({ request, accounting: ACCOUNTING, budget: TEST_BUDGET })
   const facts: TransportFact[] = []
   for (const item of [...frames, stream.completed()]) {
     const accepted = decoder.accept(item)
@@ -751,7 +752,11 @@ describe('decode: a call of the native reader', () => {
 
   it('is refused as out of place when no reader is bound', () => {
     const request = fixedRequest(WATCHING, { messages: [asked], tools: TOOLS })
-    const decoder = bind(WATCHING, null).createDecoder({ request, accounting: ACCOUNTING })
+    const decoder = bind(WATCHING, null).createDecoder({
+      request,
+      accounting: ACCOUNTING,
+      budget: TEST_BUDGET,
+    })
     decoder.accept(stream.created)
     expect(
       decoder.accept(stream.added(0, { type: 'video_read_call', id: 'vrc_up', call_id: 'call_9' })),

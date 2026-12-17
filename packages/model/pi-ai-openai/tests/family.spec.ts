@@ -260,7 +260,7 @@ it.each([
     let releases = 0
     const family = define({
       ...CONFIG,
-      limits: { ...CONFIG.limits, maxReasoningText: 0 },
+      limits: { toolArguments: { ...CONFIG.limits.toolArguments, maxDepth: 0 } },
       executor: {
         acquire(definition, signal) {
           const acquired = CONFIG.executor.acquire(definition, signal)

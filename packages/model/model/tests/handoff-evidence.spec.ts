@@ -56,13 +56,16 @@ async function settledWith(answer: (input: HandoffEvidenceInput) => Promise<Answ
   const facts: TransportFact[] = [
     { kind: 'block-open', index: '0', mode: 'append', content: 'text' },
     { kind: 'block-delta', index: '0', delta: 'saved' },
-    { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } },
+    {
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+    },
   ]
   unbox(await commands.preserve({ ...(await write()), dispatch, window: 'window', facts }))
   const settlement = unbox(
     await commands.settle({
       ...(await write()),
-      termination: { kind: 'completed', reason: 'limit' },
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
     }),
   )
   const custody = proof(`${f.admit.call}/${settlement.version}`, 'consumer')

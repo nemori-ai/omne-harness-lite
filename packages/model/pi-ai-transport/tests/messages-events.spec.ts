@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { PiProtocolFrame, PiResponseDecoder } from '../src/index.ts'
 import { bindMessages } from '../src/messages/index.ts'
 import { readThinking, sealThinking } from '../src/messages/reasoning.ts'
+import type { ReplyBudget } from '../src/reply-budget.ts'
 import {
   LIMITS,
   engineProbe,
@@ -16,12 +17,14 @@ import { frame, messagesRecord } from './support/messages-record.ts'
 
 const RECORD = messagesRecord({ serving: { order: ['upstream'], reports: ['Lab'] } })
 
-function decoder(limits = LIMITS): PiResponseDecoder {
+const BUDGET: ReplyBudget = { outputTokens: 32_768, bufferBytes: 262_144 }
+
+function decoder(budget = BUDGET): PiResponseDecoder {
   return bindMessages({
     record: RECORD,
     supplier: supplierOf(RECORD),
     meter: testMeter(RECORD, engineProbe()),
-    limits,
+    limits: LIMITS,
     release: async () => {},
   }).createDecoder({
     request: fixedRequest(RECORD, { tools: [tool('lookup')] }),
@@ -30,17 +33,21 @@ function decoder(limits = LIMITS): PiResponseDecoder {
       costUnit: 'credit',
       generation: { requestHeader: 'x-generation-id', path: '/api/v1/generation' },
     },
+    budget,
   })
 }
 
+const DROPPED = 'dropped'
+
 function run(
-  frames: readonly PiProtocolFrame[],
-  options: Readonly<{ limits?: typeof LIMITS; end?: boolean }> = {},
+  frames: readonly (PiProtocolFrame | typeof DROPPED)[],
+  options: Readonly<{ budget?: ReplyBudget; end?: boolean }> = {},
 ): Readonly<{ facts: readonly TransportFact[]; fault: ModelFault | null }> {
-  const decoding = decoder(options.limits)
+  const decoding = decoder(options.budget)
   const facts: TransportFact[] = []
   for (const item of frames) {
-    const accepted = decoding.accept(item)
+    const accepted = item === DROPPED ? decoding.frameDropped?.() : decoding.accept(item)
+    if (accepted === undefined) throw new Error('the decoder takes no dropped frame')
     if (!('ok' in accepted)) return { facts, fault: accepted.failure }
     facts.push(...accepted.ok)
   }
@@ -281,32 +288,177 @@ describe('what the decoder refuses', () => {
     expect(decoding.end()).toEqual({ failure: protocol('decoder-already-ended') })
   })
 
-  it('refuses reasoning text and tool arguments beyond their limits', () => {
-    const small = {
-      ...LIMITS,
-      maxReasoningText: 3,
-      toolArguments: { ...LIMITS.toolArguments, maxBytes: 4 },
-    }
-    expect(
-      run(
-        [
-          START,
-          block(0, { type: 'thinking', thinking: '', signature: '' }),
-          delta(0, { type: 'thinking_delta', thinking: 'abcd' }),
-        ],
-        { limits: small },
-      ).fault,
-    ).toEqual(protocol('reasoning-over-buffer-limit'))
-    expect(
-      run(
-        [
-          START,
-          block(0, { type: 'tool_use', id: 't', name: 'lookup' }),
-          delta(0, { type: 'input_json_delta', partial_json: '{"q":1}' }),
-        ],
-        { limits: small },
-      ).fault,
-    ).toEqual(protocol('tool-arguments-over-limit'))
+  it('truncates the reply where its buffer budget runs out, keeps what fit, and reads the rest for its usage', () => {
+    const { facts, fault } = run(
+      [
+        START,
+        block(0, { type: 'thinking', thinking: '', signature: '' }),
+        delta(0, { type: 'thinking_delta', thinking: 'ab' }),
+        delta(0, { type: 'signature_delta', signature: 's' }),
+        stop(0),
+        block(1, { type: 'text', text: '' }),
+        delta(1, { type: 'text_delta', text: 'hé' + 'x'.repeat(70) }),
+        delta(1, { type: 'text_delta', text: 'more' }),
+        stop(1),
+        finish('end_turn', { output_tokens: 9 }),
+        frame({ type: 'message_stop' }),
+      ],
+      { budget: { outputTokens: 1, bufferBytes: 64 } },
+    )
+    expect(fault).toBeNull()
+    const seals = facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
+    expect(seals.map(block => [block.kind, 'text' in block ? block.text : null])).toEqual([
+      ['thinking', 'ab'],
+      ['text', 'hé' + 'x'.repeat(58)],
+      ['reasoning_state', null],
+    ])
+    expect(facts.at(-2)).toMatchObject({
+      kind: 'account',
+      value: {
+        usage: expect.arrayContaining([
+          { name: 'output', state: 'known', lexeme: '9', unit: 'token' },
+        ]),
+      },
+    })
+    expect(facts.at(-1)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'limit', truncation: 'buffer-budget' },
+    })
+  })
+
+  it('truncates at a dropped frame: keeps what came before it, and reads the rest for its usage', () => {
+    const { facts, fault } = run([
+      START,
+      block(0, { type: 'thinking', thinking: '', signature: '' }),
+      delta(0, { type: 'thinking_delta', thinking: 'ab' }),
+      delta(0, { type: 'signature_delta', signature: 's' }),
+      stop(0),
+      block(1, { type: 'text', text: '' }),
+      delta(1, { type: 'text_delta', text: 'hello' }),
+      DROPPED,
+      delta(1, { type: 'text_delta', text: 'more' }),
+      stop(1),
+      finish('end_turn', { output_tokens: 9 }),
+      frame({ type: 'message_stop' }),
+    ])
+    expect(fault).toBeNull()
+    const seals = facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
+    expect(seals.map(block => [block.kind, 'text' in block ? block.text : null])).toEqual([
+      ['thinking', 'ab'],
+      ['text', 'hello'],
+      ['reasoning_state', null],
+    ])
+    expect(facts.at(-2)).toMatchObject({
+      kind: 'account',
+      value: {
+        usage: expect.arrayContaining([
+          { name: 'output', state: 'known', lexeme: '9', unit: 'token' },
+        ]),
+      },
+    })
+    expect(facts.at(-1)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'limit', truncation: 'buffer-budget' },
+    })
+  })
+
+  it('leaves the thinking growing and seals no reasoning state when the dropped frame fell inside a thinking block', () => {
+    const { facts, fault } = run([
+      START,
+      block(0, { type: 'thinking', thinking: '', signature: '' }),
+      delta(0, { type: 'thinking_delta', thinking: 'first' }),
+      delta(0, { type: 'signature_delta', signature: 's' }),
+      stop(0),
+      block(1, { type: 'thinking', thinking: '', signature: '' }),
+      delta(1, { type: 'thinking_delta', thinking: 'ab' }),
+      DROPPED,
+      DROPPED,
+      finish('end_turn', { output_tokens: 9 }),
+      frame({ type: 'message_stop' }),
+    ])
+    expect(fault).toBeNull()
+    const seals = facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
+    expect(seals.map(block => [block.kind, 'text' in block ? block.text : null])).toEqual([
+      ['thinking', 'first'],
+    ])
+    expect(facts.at(-1)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'limit', truncation: 'buffer-budget' },
+    })
+  })
+
+  it('fails as upstream-protocol at a dropped frame before the message starts or after it finished', () => {
+    expect(run([DROPPED]).fault).toEqual(protocol('sse-event-too-large'))
+    const after = run(
+      [
+        START,
+        block(0, { type: 'text', text: '' }),
+        delta(0, { type: 'text_delta', text: 'hi' }),
+        stop(0),
+        finish('end_turn', { output_tokens: 1 }),
+        DROPPED,
+      ],
+      { end: false },
+    )
+    expect(after.fault).toEqual(protocol('sse-event-too-large'))
+  })
+
+  it('leaves the thinking it cut growing and seals no reasoning state when the budget runs out inside a thinking block', () => {
+    const { facts } = run(
+      [
+        START,
+        block(0, { type: 'thinking', thinking: '', signature: '' }),
+        delta(0, { type: 'thinking_delta', thinking: 'abcdef' }),
+        finish('end_turn'),
+      ],
+      { budget: { outputTokens: 1, bufferBytes: 4 } },
+    )
+    const seals = facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
+    expect(seals).toEqual([])
+    expect(facts.filter(fact => fact.kind === 'block-delta')).toEqual([
+      { kind: 'block-delta', index: '0', delta: 'abcd' },
+    ])
+    expect(facts.at(-1)).toMatchObject({ termination: { truncation: 'buffer-budget' } })
+  })
+
+  it('seals the calls that closed whole when the budget runs out in a later call, not the call cut short', () => {
+    const { facts, fault } = run(
+      [
+        START,
+        block(0, { type: 'tool_use', id: 't1', name: 'lookup' }),
+        delta(0, { type: 'input_json_delta', partial_json: '{"q":1}' }),
+        stop(0),
+        block(1, { type: 'tool_use', id: 't2', name: 'lookup' }),
+        delta(1, { type: 'input_json_delta', partial_json: '{"q":' }),
+        delta(1, { type: 'input_json_delta', partial_json: '"long"}' }),
+      ],
+      { budget: { outputTokens: 1, bufferBytes: 14 } },
+    )
+    expect(fault).toBeNull()
+    const seals = facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
+    expect(seals).toEqual([expect.objectContaining({ kind: 'tool_call', callId: 't1' })])
+    expect(facts.at(-1)).toMatchObject({ termination: { truncation: 'buffer-budget' } })
+  })
+
+  it('answers an output limit with the output budget as its source, and seals only the calls that read whole', () => {
+    const { facts, fault } = run([
+      START,
+      block(0, { type: 'tool_use', id: 't1', name: 'lookup' }),
+      delta(0, { type: 'input_json_delta', partial_json: '{"q":1}' }),
+      stop(0),
+      block(1, { type: 'tool_use', id: 't2', name: 'lookup' }),
+      delta(1, { type: 'input_json_delta', partial_json: '{"q":' }),
+      stop(1),
+      finish('max_tokens'),
+      frame({ type: 'message_stop' }),
+    ])
+    expect(fault).toBeNull()
+    const seals = facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
+    expect(seals).toEqual([expect.objectContaining({ kind: 'tool_call', callId: 't1' })])
+    expect(facts.at(-1)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+    })
   })
 
   it.each([

@@ -1,5 +1,5 @@
 import type { Adoption, CallAccess, DispatchId, Identity, ModelCallId, Revision } from './root.ts'
-import type { DurableEvidence, ModelFault, Reply } from './result.ts'
+import type { CompletedTermination, DurableEvidence, ModelFault, Reply } from './result.ts'
 import type { ConnectRetryReason, DispatchInstants } from './call-surface.ts'
 
 export type ModelDiagnosticId = Identity<'ModelDiagnosticId'>
@@ -17,7 +17,7 @@ export type ModelAttemptDiagnostic = Readonly<{
   firstContent: 'none-proven' | 'observed' | 'uncertain'
   outcome:
     | Readonly<{ kind: 'pending' }>
-    | Readonly<{ kind: 'completed'; reason: 'stop' | 'limit' | 'tool-suggestions' }>
+    | CompletedTermination
     | Readonly<{ kind: 'interrupted' }>
     | Readonly<{ kind: 'failed'; cause: ModelFault['cause']; upstreamStatus: string | null }>
   instants: DispatchInstants

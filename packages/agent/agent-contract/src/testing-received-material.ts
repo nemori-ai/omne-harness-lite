@@ -7,7 +7,6 @@ import {
   decodeOutputCursor,
   decodeResultVersion,
   faultProblem,
-  type Termination,
 } from '@omne-harness/model-contract'
 import { decodeToolCallId, decodeToolOperationId } from '@omne-harness/tool-contract'
 import {
@@ -51,12 +50,6 @@ const reference = z
     digest: text.min(1),
   })
   .strict()
-type Completed = Extract<Termination, { kind: 'completed' }>['reason']
-const COMPLETED = Object.keys({
-  stop: true,
-  limit: true,
-  'tool-suggestions': true,
-} satisfies Record<Completed, true>) as [Completed, ...Completed[]]
 const modelFault = z.unknown().refine(value => faultProblem(value) === null, 'invalid ModelFault')
 const modelPage = z.object({
   parts: z.array(
@@ -77,14 +70,22 @@ const modelPage = z.object({
     version: identity(decodeResultVersion),
     cursor: identity(decodeOutputCursor),
     source: evidence,
-    termination: z.discriminatedUnion('kind', [
-      z.object({
-        kind: z.literal('completed'),
-        reason: z.enum(COMPLETED),
-      }),
-      z.object({ kind: z.literal('failed'), fault: modelFault }),
-      z.object({ kind: z.literal('interrupted'), control: identity(decodeModelOperationId) }),
-    ]),
+    termination: z
+      .discriminatedUnion('kind', [
+        z.object({
+          kind: z.literal('completed'),
+          reason: z.enum(['stop', 'limit', 'tool-suggestions']),
+          truncation: z.enum(['output-budget', 'buffer-budget']).optional(),
+        }),
+        z.object({ kind: z.literal('failed'), fault: modelFault }),
+        z.object({ kind: z.literal('interrupted'), control: identity(decodeModelOperationId) }),
+      ])
+      .refine(
+        value =>
+          value.kind !== 'completed' ||
+          (value.reason === 'limit') === (value.truncation !== undefined),
+        { path: ['truncation'] },
+      ),
   }),
 })
 const terminal = z.discriminatedUnion('kind', [

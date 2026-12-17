@@ -268,7 +268,7 @@ it('holds the material for a keep-alive that is prepared and not yet read, whene
   unbox(await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: kept, window: 'w' }))
   const ended: TransportFact = {
     kind: 'ended',
-    termination: { kind: 'completed', reason: 'limit' },
+    termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
   }
   unbox(
     await f.commands.preserve({

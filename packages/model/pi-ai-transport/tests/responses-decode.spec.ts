@@ -11,6 +11,7 @@ import {
   supplierOf,
   testMeter,
   tool,
+  TEST_BUDGET,
 } from './support/chat-record.ts'
 import {
   callItem,
@@ -44,7 +45,7 @@ function decoderOf(
     release: async () => {},
   })
   const request = fixedRequest(record, { tools: [tool('get_weather'), tool('lookup')] })
-  return binding.createDecoder({ request, accounting })
+  return binding.createDecoder({ request, accounting, budget: TEST_BUDGET })
 }
 
 type Run = Readonly<{ facts: readonly TransportFact[]; fault: ModelFault | null }>
@@ -281,7 +282,7 @@ describe('decode: events written for the case', () => {
     expect(payloadOf(facts).entries?.map(entry => entry.type)).toEqual(['reasoning', 'message'])
     expect(facts.at(-1)).toEqual({
       kind: 'ended',
-      termination: { kind: 'completed', reason: 'limit' },
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
     })
   })
 
