@@ -210,3 +210,78 @@ describe('Files publish declares the types of sound and pictures (C7)', () => {
     )
   })
 })
+
+describe('Files publish stops on what happens to the file between and after the pages', () => {
+  const MIB_10 = 10 * MIB
+  const changedAfter = (answer: 'version' | 'size') => {
+    const w = pagedWorld({ '/out/film.bin': filled(MIB_10, 5) }, asked => asked)
+    let stats = 0
+    const environment: FilesAuthorEnvironment = {
+      ...w.environment,
+      files: {
+        ...w.environment.files,
+        stat: async request => {
+          stats += 1
+          const said = await w.environment.files.stat(request)
+          if (stats < 2 || said.kind !== 'done') return said
+          return answer === 'version'
+            ? { ...said, value: { ...said.value, version: 'later' } }
+            : { ...said, value: { ...said.value, sizeBytes: said.value.sizeBytes + 1 } }
+        },
+      },
+    }
+    return { w, environment }
+  }
+
+  it.each(['version', 'size'] as const)(
+    'a %s that changed after the last page: the file changed while it was published',
+    async answer => {
+      const { w, environment } = changedAfter(answer)
+      await expect(
+        runRaw(publishOf(), 'publish', { path: '/out/film.bin' }, environment),
+      ).rejects.toThrow('the file changed while it was published; publish it again')
+      expect(w.stored).toEqual([])
+    },
+  )
+
+  it('a page the facility cannot read: the call fails with the reply of the facility, and nothing is kept', async () => {
+    const w = pagedWorld({ '/out/film.bin': filled(MIB_10, 6) }, asked => asked)
+    let reads = 0
+    const environment: FilesAuthorEnvironment = {
+      ...w.environment,
+      files: {
+        ...w.environment.files,
+        read: async request => {
+          reads += 1
+          return reads === 2
+            ? { kind: 'rejected', requestId: 'page-2', reason: 'unavailable' }
+            : w.environment.files.read(request)
+        },
+      },
+    }
+    await expect(
+      runRaw(publishOf(), 'publish', { path: '/out/film.bin' }, environment),
+    ).rejects.toThrow('rejected request=\\"page-2\\" reason=unavailable')
+    expect(w.stored).toEqual([])
+  })
+
+  it('a page longer than the file was when it began: the file changed while it was published', async () => {
+    const w = pagedWorld({ '/out/film.bin': filled(MIB_10, 7) }, asked => asked)
+    const environment: FilesAuthorEnvironment = {
+      ...w.environment,
+      files: {
+        ...w.environment.files,
+        read: async request => {
+          const said = await w.environment.files.read(request)
+          return said.kind === 'done' && (request.offsetBytes ?? 0) > 0
+            ? { ...said, value: { ...said.value, bytes: new Uint8Array(4 * MIB + 1) } }
+            : said
+        },
+      },
+    }
+    await expect(
+      runRaw(publishOf(), 'publish', { path: '/out/film.bin' }, environment),
+    ).rejects.toThrow('the file changed while it was published; publish it again')
+    expect(w.stored).toEqual([])
+  })
+})

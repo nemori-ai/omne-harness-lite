@@ -425,3 +425,70 @@ describe('a page of a large original (C10 on the server side)', () => {
     },
   )
 })
+
+describe('the source of a product, as media reads it (C5)', () => {
+  it('keeps what it holds of a source that fills the same buffer again', async () => {
+    const bytes = filled(3 * MIB + 5, 9)
+    async function* reused() {
+      const buffer = new Uint8Array(256 * 1024)
+      for (let at = 0; at < bytes.byteLength; at += buffer.byteLength) {
+        const piece = bytes.subarray(at, at + buffer.byteLength)
+        buffer.set(piece)
+        yield buffer.subarray(0, piece.byteLength)
+      }
+    }
+    for (const mediaType of ['application/octet-stream', 'image/png'] as const) {
+      const w = world({
+        productMaxBytes: BIG,
+        maxBytes: { image: 64, voice: 64, video: 64, file: 64 },
+      })
+      const source = mediaType === 'image/png' ? png(4, 3, 7) : bytes
+      async function* given() {
+        if (mediaType === 'image/png') yield source
+        else yield* reused()
+      }
+      const put = ok(
+        await w.media.custody.put({ tenant: T1, mediaType, bytes: given(), holder: holder('c') }),
+      )
+      expect(put.ref.digest, mediaType).toBe(digestOf(source))
+    }
+  })
+
+  it('tells a source it stopped reading that no more is wanted', async () => {
+    const w = world({ productMaxBytes: { ...BIG, video: 2 * MIB } })
+    let closed = false
+    async function* watched() {
+      try {
+        yield* generated(8 * MIB, MIB, MP4)
+      } finally {
+        closed = true
+      }
+    }
+    expect(
+      failureOf(
+        await w.media.custody.put({
+          tenant: T1,
+          mediaType: 'video/mp4',
+          bytes: watched(),
+          holder: holder('c'),
+        }),
+      ),
+    ).toBe('too-large')
+    expect(closed).toBe(true)
+  })
+
+  it('a store that cannot begin the write of a video: unavailable with its reason, nothing left', async () => {
+    const w = world({ productMaxBytes: BIG })
+    w.faults.methods.set('begin', 'unavailable')
+    expect(
+      await w.media.custody.put({
+        tenant: T1,
+        mediaType: 'video/mp4',
+        bytes: generated(5 * MIB, MIB, MP4),
+        holder: holder('c'),
+      }),
+    ).toEqual({ failure: { kind: 'unavailable', dependency: 'store', reason: 'begin is off' } })
+    w.faults.methods.clear()
+    await nothingLeft(w)
+  })
+})
