@@ -73,7 +73,8 @@ function childControls(
   const facts: unknown[] = []
   const hook: CommitHook = (input, next) => {
     const { command } = input
-    if (command.kind === 'receive') facts.push(command.input.fact)
+    if (command.kind === 'receive' && command.input.fact.kind === 'cascade')
+      facts.push(command.input.fact)
     if (command.kind !== 'control' || command.input.session === sessionId('parent')) return next()
     const { session, operation, intent } = command.input
     seen.push({ session, operation, intent })

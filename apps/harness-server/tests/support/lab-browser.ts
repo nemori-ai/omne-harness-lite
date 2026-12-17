@@ -41,7 +41,6 @@ export async function serveTestSite() {
 }
 
 export const BROWSE = '去测试站填资料 diff'
-export const BROWSE_STEPS = 4
 const TAB = 'tab=([0-9a-z]+[.][0-9]+[.][0-9]+)'
 const step = (after: string, id: string, command: string, params: object) => ({
   when: { has: [BROWSE, after], lacks: [id] },
@@ -88,37 +87,23 @@ export const browsedEntries = (history: string): string[] =>
         .replace(/ · model read: \w+/gu, ''),
     )
 
-const count = (entries: readonly Entry[], kind: string): number =>
-  entries.filter(entry => entry.kind === kind).length
-
-/** Each step is a round of its own, cancelled once its result is in: on the release tree a round
- * does not ask the model again after a tool result (#2299). The script answers each round by the history. */
-export async function inRoundsOfOneStep(tree: ReleaseTree, words: string, steps: number) {
+/** The first round of a new session, to its end and with every execution of it settled. */
+export async function inOneRound(
+  tree: ReleaseTree,
+  words: string,
+): Promise<Readonly<{ session: string; entries: readonly Entry[] }>> {
   const session = await tree.startSession(words)
-  for (let step = 1; ; step += 1) {
-    const entries = await pollUntil(
-      `the result of step ${String(step)}`,
-      () => historyOf(tree, session),
-      found => count(found, 'message.tool') >= step,
-    )
-    const run = String(entries.findLast(entry => entry.kind === 'run.started')?.payload['run'])
-    const cancel = ['cancel-run', '--session', session, '--run', run, '--urgency', 'force']
-    const cancelled = await tree.cli(cancel)
-    if (cancelled.status !== 0) throw new Error(`cancel-run failed: ${cancelled.stdout}`)
-    const ended = await pollUntil(
-      `round ${String(step)} to end`,
-      () => historyOf(tree, session),
-      found => count(found, 'run.terminal') >= step,
-    )
-    await pollUntil(
-      `round ${String(step)} to settle`,
-      () => unsettledExecutions(tree.storageRoot, session),
-      open => open === 0,
-    )
-    if (step === steps) return { session, entries: ended }
-    const sent = await tree.cli(['send-input', '--session', session, '--text', '接着做'])
-    if (sent.status !== 0) throw new Error(`send-input failed: ${sent.stdout}`)
-  }
+  const entries = await pollUntil(
+    'the round to end',
+    () => historyOf(tree, session),
+    found => found.some(entry => entry.kind === 'run.terminal'),
+  )
+  await pollUntil(
+    'the round to settle',
+    () => unsettledExecutions(tree.storageRoot, session),
+    open => open === 0,
+  )
+  return { session, entries }
 }
 
 /** The same browsing on the release tree, one process: what its client reads, as `stableOf` gives it. */
@@ -131,7 +116,7 @@ export async function browsedOnTheReleaseTree(site: string): Promise<unknown> {
     hostBrowser: BROWSER_HOST,
   }
   await onReleaseTree(options, async tree => {
-    const { session } = await inRoundsOfOneStep(tree, BROWSE, BROWSE_STEPS)
+    const { session } = await inOneRound(tree, BROWSE)
     const history = (await tree.cli(['read-history', '--session', session])).stdout
     const tenant = tenantCodec.encode(tree.registrar().tenant)
     if (!tenant.ok) throw new Error('the tenant of the release tree does not encode')

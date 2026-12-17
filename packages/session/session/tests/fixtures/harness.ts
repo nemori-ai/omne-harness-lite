@@ -15,6 +15,7 @@ import type {
   SessionFaces,
   SessionFailure,
   SessionTransactionPort,
+  ScopeReleasePort,
   SessionCallControl,
   SessionCallStates,
 } from '@omne-harness/session-contract'
@@ -239,6 +240,7 @@ export async function harness(options: HarnessOptions) {
   let drivePresent = options.drive ?? true
   const callControl: { port: SessionCallControl | null } = { port: null }
   const callStates: { port: SessionCallStates | null } = { port: null }
+  const release: { port: ScopeReleasePort | null } = { port: scopeRelease }
 
   const dependencies: SessionDependencies<string> = {
     accessCheck: checks,
@@ -256,7 +258,7 @@ export async function harness(options: HarnessOptions) {
     idle,
     context,
     agentDrive: { current: () => (drivePresent ? drive : null) },
-    scopeRelease: { current: () => scopeRelease },
+    scopeRelease: { current: () => release.port },
     callControl: { current: () => callControl.port },
     callStates: { current: () => callStates.port },
     principals: { coordinator: 'system:coordinator', maintainer: 'system:maintainer' },
@@ -318,6 +320,9 @@ export async function harness(options: HarnessOptions) {
     backend,
     callControl,
     callStates,
+    scopeRelease,
+    /** The release port the instance takes at its next drive; null: the port is away. */
+    release,
     diagnostics: (): readonly SessionDiagnostic[] => [...diagnostics],
     checks: {
       asked: () => checks.controls.asked(),

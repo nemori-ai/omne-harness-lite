@@ -290,6 +290,25 @@ describe('the host provider offers the browser only where it reaches a seat', ()
     ])
   })
 
+  it('lets go of the browser part of a released scope under the tenant it is given, with no acquisition open', async () => {
+    const without = createHostFilesProvider({ domain: createHostFilesDomain() })
+    expect(without.releaseScopeHoldings).toBeUndefined()
+    const cases: readonly [SeatAnswer, 'released' | 'unavailable'][] = [
+      [{ kind: 'answered', answer: null }, 'released'],
+      [{ kind: 'unavailable', holderGone: true }, 'released'],
+      [{ kind: 'unavailable', holderGone: false }, 'unavailable'],
+      [{ kind: 'unknown' }, 'unavailable'],
+    ]
+    for (const [answer, expected] of cases) {
+      const { provider, asked } = browserHost(() => answer)
+      const scope = { ref: 'scope-browser' } as Parameters<
+        NonNullable<typeof provider.releaseScopeHoldings>
+      >[0]
+      expect(await provider.releaseScopeHoldings?.(scope, tenant)).toBe(expected)
+      expect(asked).toEqual([{ tenant, call: { op: 'release', scope: 'scope-browser' } }])
+    }
+  })
+
   it('does not describe its prerequisites as satisfied while the browser ones are unknown or missing', async () => {
     expect((await browserHost(answered, 'unknown').provider.describe()).prerequisites).not.toBe(
       'satisfied',

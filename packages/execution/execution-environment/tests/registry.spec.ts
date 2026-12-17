@@ -597,3 +597,52 @@ it('closes by refusing new acquisitions, invalidating leases and retiring provid
   expect(late).toEqual({ kind: 'rejected', requestId: 'late', reason: 'closed' })
   expect(calls.start).toBe(0)
 })
+
+it('asks a provider to let go of what it keeps for a released scope, under the tenant the scope is bound to', async () => {
+  const ports = openPorts()
+  const registry = createEnvironmentRegistry<string>({ ...ports, recovery })
+  const asked: (readonly [string, TenantId])[] = []
+  let answer: 'released' | 'unavailable' = 'released'
+  let throws = false
+  registry.registerProvider({
+    ...stubProvider({
+      name: 'holder',
+      bindingKinds: ['session_sandbox'],
+      continuity: { kind: 'not_guaranteed' },
+      facilities: {},
+      keys: [],
+    }),
+    releaseScopeHoldings: async (released, tenant) => {
+      if (throws) throw new Error('the provider threw')
+      asked.push([released.ref, tenant])
+      return answer
+    },
+  })
+  const access = createRecoveryAccess()
+  const holder = { name: 'holder', generation: '1', version: 'test-version' }
+  const bound = await ports.bindings.lookup(scopeB)
+  if (bound.kind !== 'bound') throw new Error('scope-b is bound in the doubles')
+
+  expect(await registry.recoverOwned(scopeB, access)).toMatchObject({ unavailable: [] })
+  expect(asked).toEqual([])
+  expect(await registry.releaseScope(scopeB, access)).toMatchObject({ unavailable: [] })
+  expect(asked).toEqual([[scopeB.ref, bound.tenant]])
+
+  answer = 'unavailable'
+  expect(await registry.releaseScope(scopeB, access)).toMatchObject({ unavailable: [holder] })
+  answer = 'released'
+  throws = true
+  expect(await registry.releaseScope(scopeB, access)).toMatchObject({ unavailable: [holder] })
+  throws = false
+
+  ports.bindings.answer(scopeB, { kind: 'unavailable' })
+  expect(await registry.releaseScope(scopeB, access)).toMatchObject({ unavailable: [holder] })
+  ports.bindings.answer(scopeB, { kind: 'unbound' })
+  expect(await registry.releaseScope(scopeB, access)).toMatchObject({ unavailable: [] })
+  expect(asked).toHaveLength(2)
+  const lookup = ports.bindings.lookup
+  ports.bindings.lookup = () => Promise.reject(new Error('the bindings are away'))
+  expect(await registry.releaseScope(scopeB, access)).toMatchObject({ unavailable: [holder] })
+  ports.bindings.lookup = lookup
+  expect(asked).toHaveLength(2)
+})

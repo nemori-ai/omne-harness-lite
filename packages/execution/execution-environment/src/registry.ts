@@ -755,7 +755,7 @@ export function createEnvironmentRegistry<P>(
           failProvisional(record, 'referenceExpired')
         }
     }
-    return driveRecovery(target, routes(), originals, observeSettlement)
+    return driveRecovery(target, routes(), originals, observeSettlement, release && ports.bindings)
   }
 
   const registry: EnvironmentRegistry<P> = {

@@ -8661,6 +8661,9 @@ importers:
       '@omne-harness/exchange-refs':
         specifier: workspace:*
         version: link:../../common/exchange-refs
+      '@omne-harness/execution-environment-contract':
+        specifier: workspace:*
+        version: link:../../execution/execution-environment-contract
       '@omne-harness/identity':
         specifier: workspace:*
         version: link:../../identity/identity

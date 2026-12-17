@@ -113,6 +113,7 @@ export {
   createToolCallControl,
   type ToolCallControlInput,
 } from './cordis/tool-call-control.ts'
+export { createSessionScopeReleasePlugin } from './cordis/scope-release.ts'
 export {
   createSessionToolLogConsumptionPlugin,
   type SessionToolLogConsumptionConfig,

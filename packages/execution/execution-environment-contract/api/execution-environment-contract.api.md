@@ -571,6 +571,7 @@ export interface EnvironmentProvider {
     settleAcquisition(original: OriginalAcquisition): Promise<AcquisitionSettlement>;
     listRecoveryResources?(scope: ScopeRef): Promise<RecoveryListing>;
     recover?(resource: ManagedResource): Promise<ResourceRecovery>;
+    releaseScopeHoldings?(scope: ScopeRef, tenant: TenantId): Promise<'released' | 'unavailable'>;
     retainedProcesses?(scope: ScopeRef, tenant: TenantId): Promise<readonly RetainedProcessInformation[] | 'unavailable'>;
     retire(): Promise<Retirement>;
 }
