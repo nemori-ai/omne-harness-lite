@@ -129,5 +129,14 @@ export function createModelSendBoundary<P>(
       if (result.kind === 'not-started') attempt.device?.notOpened('unreachable')
       return result
     },
+    async letGo(demand) {
+      const tenant = tenantCodec.encode(demand.tenant)
+      if (!tenant.ok) return
+      const id = JSON.stringify([tenant.value, demand.call, demand.dispatch])
+      const attempt = attempts.get(id)
+      if (attempt === undefined || attempt.busy || !sameDemand(attempt.input, demand)) return
+      attempts.delete(id)
+      await letGo(attempt)
+    },
   }
 }

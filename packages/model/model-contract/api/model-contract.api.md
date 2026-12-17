@@ -3674,6 +3674,7 @@ export interface ModelSendBoundary<P> {
     cancelJob?(input: CallAccess<P> & Readonly<{
         dispatch: DispatchId;
     }>, signal: AbortSignal): Promise<JobCancelAnswer>;
+    letGo?(input: SendDemand<P>): Promise<void>;
 }
 export interface ModelRetryPolicy<P> {
     decide(input: CallAccess<P> & Readonly<{

@@ -593,7 +593,7 @@ describe('the plugin and its dependencies', () => {
     expect(ctx.modelSendBoundary).toBeInstanceOf(ModelSendBoundaryService)
     expect(
       Object.keys(ctx.modelSendBoundary).filter(key => key !== 'ctx' && key !== 'name'),
-    ).toEqual(['send', 'lookupCost', 'follow', 'cancelJob'])
+    ).toEqual(['send', 'lookupCost', 'follow', 'cancelJob', 'letGo'])
     expect(watch.events).toEqual(['network', 'resources'])
 
     await fiber.dispose()

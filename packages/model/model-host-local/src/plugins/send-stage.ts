@@ -79,6 +79,7 @@ export function sendStagePluginOver<P>(
     readonly lookupCost: NonNullable<ModelSendBoundary<P>['lookupCost']>
     override readonly follow: NonNullable<ModelSendBoundary<P>['follow']>
     override readonly cancelJob: NonNullable<ModelSendBoundary<P>['cancelJob']>
+    override readonly letGo: NonNullable<ModelSendBoundary<P>['letGo']>
 
     constructor(ctx: Context) {
       super(ctx)
@@ -131,6 +132,7 @@ export function sendStagePluginOver<P>(
         Promise.resolve({ kind: 'unavailable', diagnostic: 'job-follow-unsupported' })
       this.cancelJob = (demand, signal) =>
         local.send.cancelJob?.(demand, signal) ?? Promise.resolve('unsupported')
+      this.letGo = demand => local.send.letGo?.(demand) ?? Promise.resolve()
       ctx.fiber.effect(() => async () => {
         credentials.withdraw()
         withdrawEvidence(ctx, withdrawals)

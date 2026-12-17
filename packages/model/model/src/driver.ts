@@ -32,6 +32,7 @@ import { refreshing, type Refreshes } from './driver-refresh.ts'
 import { createWarmth, type KeepAlivePolicy } from './cache/warmth.ts'
 import { endLive } from './live/ending.ts'
 import { createStopAsk } from './stop-request.ts'
+import { createHeldSends } from './held-sends.ts'
 import type { DriverLive } from './live/hosting.ts'
 import type { LiveEnd, LiveRunner } from './live/runner.ts'
 
@@ -226,6 +227,14 @@ function receiverFor<P>(
     confirm: snapshot => view.confirm(snapshot),
     refresh,
   })
+}
+function countsOf(
+  open: ReadonlySet<string>,
+  running: ReadonlySet<string>,
+): Readonly<{ pending: number; running: number }> {
+  let pending = 0
+  for (const key of open) if (!running.has(key)) pending++
+  return { pending, running: running.size }
 }
 async function retire<P>(active: Activity<P>, receiver: Receiver<P>): Promise<void> {
   active.spent.push(receiver)
@@ -486,11 +495,7 @@ export function createModelDriver<P>(
     const key = keyOf(input)
     if (key) open.delete(key)
   }
-  function counts(): Readonly<{ pending: number; running: number }> {
-    let pending = 0
-    for (const key of open) if (!running.has(key)) pending++
-    return { pending, running: running.size }
-  }
+  const counts = () => countsOf(open, running)
   async function refresh(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
     const key = keyOf(input)
     const active = key && activities.get(key)
@@ -504,6 +509,7 @@ export function createModelDriver<P>(
   }
   const requestRefresh = refreshing<P>(refreshes, refresh)
   const askStop = createStopAsk({ send, commands, refresh: requestRefresh })
+  const held = createHeldSends(send)
   const { settle } = createSettlement({ commands, refreshProjection, ended })
   async function finish(
     active: Activity<P>,
@@ -682,7 +688,7 @@ export function createModelDriver<P>(
     input: ModelDriveInput<P>,
     signal: AbortSignal,
   ): Reply<void> {
-    const sent = await send.send(demand, signal)
+    const sent = await held.send(demand, signal)
     if (sent.kind === 'unknown') {
       refreshProjection(input)
       return blocked(sent.diagnostic)
@@ -968,6 +974,7 @@ export function createModelDriver<P>(
         try {
           const competition: TerminalCompetition = { replaced: false }
           const ran = await resume(input, initial.ok, key, signal, competition)
+          await held.settle(input, activities.get(key)?.stage, ran)
           return 'failure' in ran ? ran : await warmthStep(input, initial.ok.state.warmth, signal)
         } finally {
           running.delete(key)
