@@ -433,7 +433,10 @@ function heldBodies(app: App) {
     Number(
       app.sqlite.inspect(domainNameOf(TENANT_A), `SELECT COUNT(*) AS n FROM ${table}`)[0]?.['n'],
     )
-  return { manifests: count('tl_body_manifest'), due: count("tl_due WHERE key LIKE 'body:%'") }
+  return {
+    manifests: count("tl_body_manifest WHERE body NOT LIKE '#arguments/%'"),
+    due: count("tl_due WHERE key LIKE 'body:%'"),
+  }
 }
 
 function tenantHostDomains(app: App) {

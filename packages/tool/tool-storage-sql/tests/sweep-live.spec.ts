@@ -26,20 +26,20 @@ it('a reclaimed body leaves no row in the body tables or the due index; its entr
     after: null,
     maxBytes: 64,
   }
-  expect(count(app, 'tl_body_chunk')).toBeGreaterThan(0)
-  expect(count(app, 'tl_body_manifest')).toBe(1)
+  expect(count(app, "tl_body_chunk WHERE body NOT LIKE '#arguments/%'")).toBeGreaterThan(0)
+  expect(count(app, "tl_body_manifest WHERE body NOT LIKE '#arguments/%'")).toBe(1)
   expect(count(app, 'tl_due')).toBe(1)
   const beforeExpiry = new Date(Date.parse(body.retention.expiresAt) - 1).toISOString()
   expect(ok(await live.ledger.sweep(TENANT_A, ok(decodeToolInstant(beforeExpiry)), 10))).toEqual({
     reclaimed: 0,
     removed: 0,
   })
-  expect(count(app, 'tl_body_chunk')).toBeGreaterThan(0)
+  expect(count(app, "tl_body_chunk WHERE body NOT LIKE '#arguments/%'")).toBeGreaterThan(0)
   live.setNow(body.retention.expiresAt)
   const at = ok(decodeToolInstant(body.retention.expiresAt))
   expect(ok(await live.ledger.sweep(TENANT_A, at, 10))).toEqual({ reclaimed: 1, removed: 0 })
-  expect(count(app, 'tl_body_chunk')).toBe(0)
-  expect(count(app, 'tl_body_manifest')).toBe(0)
+  expect(count(app, "tl_body_chunk WHERE body NOT LIKE '#arguments/%'")).toBe(0)
+  expect(count(app, "tl_body_manifest WHERE body NOT LIKE '#arguments/%'")).toBe(0)
   expect(count(app, 'tl_due')).toBe(0)
   const loaded = await app.store.read({ kind: 'call', tenant: TENANT_A, call: live.access.call })
   if (loaded.kind !== 'complete') throw new Error(JSON.stringify(loaded))

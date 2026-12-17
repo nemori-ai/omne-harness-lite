@@ -26,7 +26,7 @@ it.each([32, 5 * 1024 * 1024])(
       expect(entries).toHaveLength(offloaded ? 1 : 0)
       const chunks = app.sqlite.inspect(
         domainNameOf(TENANT_A),
-        'SELECT COUNT(*) AS n FROM tl_body_chunk',
+        "SELECT COUNT(*) AS n FROM tl_body_chunk WHERE body NOT LIKE '#arguments/%'",
       )
       expect(Number(chunks[0]?.['n'])).toBe(offloaded ? Math.ceil(bytes / 65_536) : 0)
       if (live.value.original.kind !== 'offloaded') return

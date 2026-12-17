@@ -33,6 +33,14 @@ export type LedgerAssertionFact = Readonly<{ kind: DomainKind; name: string; rev
 export type DefinitionFact = Readonly<{ digest: string; adoption: string }> &
   (Readonly<{ text: string }> | Readonly<{ chunks: number }>)
 
+export type ArgumentsFact = Readonly<{ key: string; digest: string; bytes: number; text?: string }>
+
+export const argumentsAddressOf = (domain: DomainAddress, key: string): BodyAddress => ({
+  tenant: domain.tenant,
+  call: domain.kind === 'call' ? domain.name : `#${domain.kind}/${domain.name}`,
+  body: `#arguments/${key}`,
+})
+
 export type LedgerFacts = DomainAddress &
   Readonly<{
     intent: 'ledger'
@@ -41,6 +49,7 @@ export type LedgerFacts = DomainAddress &
     writes: readonly LedgerWriteFact[]
     asserts: readonly LedgerAssertionFact[]
     definitions: readonly DefinitionFact[]
+    arguments?: readonly ArgumentsFact[]
     pending?: boolean
   }>
 
@@ -70,6 +79,7 @@ export type StopBasis =
   | Readonly<{ reason: 'assertion'; current: string }>
   | Readonly<{ reason: 'fixed-missing' }>
   | Readonly<{ reason: 'definition-missing' }>
+  | Readonly<{ reason: 'arguments-missing' }>
   | Readonly<{ reason: 'body-conflict' }>
   | Readonly<{ reason: 'body-not-ready'; diagnostic: string }>
 
@@ -260,6 +270,17 @@ function assertionOf(value: JsonValue): LedgerAssertionFact | null {
   return name === null || revision === null || !isDomainKind(kind) ? null : { kind, name, revision }
 }
 
+function argumentsOf(value: JsonValue): ArgumentsFact | null {
+  if (!isObject(value)) return null
+  const key = textOf(value, 'key')
+  const digest = textOf(value, 'digest')
+  const bytes = countOf(value, 'bytes')
+  const text = value['text']
+  if (key === null || digest === null || bytes === null) return null
+  if (text === undefined) return { key, digest, bytes }
+  return typeof text === 'string' ? { key, digest, bytes, text } : null
+}
+
 function ledgerOf(value: JsonObject): LedgerFacts | null {
   const domain = domainOf(value)
   const expected = textOf(value, 'expected')
@@ -282,6 +303,10 @@ function ledgerOf(value: JsonObject): LedgerFacts | null {
   if (!Array.isArray(listed)) return null
   const definitions = listed.map(definitionOf)
   if (!definitions.every((item): item is DefinitionFact => item !== null)) return null
+  const given = value['arguments'] ?? []
+  if (!Array.isArray(given)) return null
+  const texts = given.map(argumentsOf)
+  if (!texts.every((item): item is ArgumentsFact => item !== null)) return null
   const facts = {
     ...domain,
     intent: 'ledger',
@@ -290,6 +315,7 @@ function ledgerOf(value: JsonObject): LedgerFacts | null {
     writes: parsed,
     asserts: assertions,
     definitions,
+    ...(texts.length === 0 ? {} : { arguments: texts }),
   } as const
   const pending = value['pending']
   if (pending === undefined) return facts

@@ -19,8 +19,11 @@ const limitsShape = record({
   maxNumberLength: positiveSafeInteger,
 })
 
+const argumentsDigest = record({ digest: text, bytes: positiveSafeInteger })
+
 export const toolArguments: Check<ToolArguments> = record({
-  original: text,
+  original: (value, at) =>
+    typeof value === 'string' ? text(value, at) : argumentsDigest(value, at),
   effective: text,
   complete: bool,
 })
@@ -89,6 +92,8 @@ export function judgeToolArguments(
   const shaped = judgeUnknown(toolArguments, input, 'ToolArguments')
   if ('failure' in shaped) return fail({ kind: 'shape', ...shaped.failure })
   if (!shaped.ok.complete) return fail({ kind: 'incomplete' })
+  if (typeof shaped.ok.original !== 'string')
+    return fail({ kind: 'invalid', field: 'original', reason: 'only its digest is kept' })
   const original = readJsonText(shaped.ok.original, budgets.ok)
   if (original.kind !== 'ok')
     return fail({ kind: 'invalid', field: 'original', reason: describeJsonFailure(original) })
