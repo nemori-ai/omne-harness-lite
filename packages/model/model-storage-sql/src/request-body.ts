@@ -5,7 +5,8 @@ import type { BodyManifest } from './write-facts.ts'
 const HIGH_SURROGATE_FIRST = 0xd800
 const HIGH_SURROGATE_LAST = 0xdbff
 
-const encodedBytes = (text: string): number => Buffer.byteLength(JSON.stringify(text), 'utf8')
+export const encodedBytes = (text: string): number =>
+  Buffer.byteLength(JSON.stringify(text), 'utf8')
 
 function sliceEnd(text: string, from: number, size: number): number {
   const end = Math.min(text.length, from + size)

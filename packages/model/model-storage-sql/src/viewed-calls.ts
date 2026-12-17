@@ -10,14 +10,7 @@ import type {
 import { callKey, toldOf, type CallTold, type CallView } from './call-view.ts'
 import { parseCallRead, type CallRead } from './documents.ts'
 import { MODEL_PARTICIPANT } from './schema.ts'
-import {
-  CALL_HANDLER,
-  readCall,
-  readHandler,
-  unavailable,
-  type CallReadInput,
-  type DomainOf,
-} from './reads.ts'
+import { readCall, readCallView, unavailable, type CallReadInput, type DomainOf } from './reads.ts'
 
 export type ViewedCalls = Readonly<{
   read(domain: DomainOf, input: CallReadInput): Promise<Outcome<CallRead, ModelFailure>>
@@ -83,11 +76,7 @@ export function viewedCalls(storage: SqlStorage, view: CallView): ViewedCalls {
       let text = view.hit(key)
       if (text === undefined) {
         const begun = view.begin()
-        const output = await readHandler(storage, domain.domain, CALL_HANDLER, {
-          tenant: input.tenant,
-          call: input.call,
-          operation: null,
-        })
+        const output = await readCallView(storage, domain.domain, input)
         if ('failure' in output) return output
         text = JSON.stringify(output.ok)
         view.keep(key, text, begun)

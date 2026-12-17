@@ -39,7 +39,7 @@ import {
   type SqlValue,
 } from '@omne-harness/sql-contract/worker'
 import {
-  CALL_READ_MAX_ROWS,
+  CALL_HANDLER,
   PART_MERGE_THRESHOLD,
   REQUEST_CHUNK,
   REQUEST_MANIFEST,
@@ -50,6 +50,7 @@ import {
   dispatchFactsMigration,
   modelMigration,
   quotaMigration,
+  stagedPartMigration,
   requestChunkMigration,
   pendingHandler,
   requestHandler,
@@ -60,6 +61,7 @@ import {
   type SqlModelStorageOptions,
 } from '@omne-harness/model-storage-sql'
 import participant from '../src/commit.ts'
+import { CALL_PAGE_BYTES, CALL_PAGE_ROWS, CALL_READ_ATTEMPTS } from '../src/reads.ts'
 import { columnNames } from '../src/rows.ts'
 import { providerName } from './provider-name.ts'
 
@@ -116,6 +118,7 @@ function sqliteStorage() {
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     quotaMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    stagedPartMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, ReceiptV2>() }
     domains.set(name, domain)
     return domain
@@ -1844,7 +1847,7 @@ describe('parts', () => {
       block: { type: 'text', text: 'ab' } as never,
     }
     await write(store, call, opId('seal'), withBlocks([sealed]))
-    expect(partRows(sqlite)).toEqual(['seal'])
+    expect(partRows(sqlite)).toEqual(['append', 'seal'])
     expect((await stored(store, call)).record?.document.dispatches[0]?.blocks).toEqual([sealed])
   })
 
@@ -1858,26 +1861,250 @@ describe('parts', () => {
     expect(partRows(sqlite)).toEqual([])
   })
 
-  it('reads a call at the row bound and answers unavailable one row above it', async () => {
+  const BUDGET = 1024
+  const sealedText = (text: string): VisibleBlock => ({
+    kind: 'sealed',
+    index: '0',
+    block: { type: 'text', text } as never,
+  })
+  type Seen = Readonly<{ intent: string; content: number; kinds: readonly string[] }>
+  function watched(
+    sqlite: ReturnType<typeof sqliteStorage>,
+    onWrite: (request: CommitRequestV2, nth: number) => CommitResultV2 | null = () => null,
+  ) {
+    const seen: Seen[] = []
+    let writes = 0
+    const storage: SqlStorage = {
+      ...sqlite.storage,
+      commit(request) {
+        const facts = request.commands[0]?.facts
+        if (!isObject(facts)) throw new Error('no facts')
+        const rows = [facts['rows'], facts['parts']].flatMap(list =>
+          Array.isArray(list) ? list.filter(isObject) : [],
+        )
+        const content = rows
+          .filter(row => row['kind'] === undefined || row['kind'] === 'append')
+          .reduce((sum, row) => sum + Buffer.byteLength(JSON.stringify(row['payload'])), 0)
+        seen.push({
+          intent: String(facts['intent']),
+          content,
+          kinds: rows.map(row => String(row['kind'] ?? 'staged')),
+        })
+        if (facts['intent'] === 'write') {
+          writes += 1
+          const answer = onWrite(request, writes)
+          if (answer !== null) return Promise.resolve(answer)
+        }
+        return sqlite.storage.commit(request)
+      },
+    }
+    return { storage, seen, since: (from: number) => seen.slice(from) }
+  }
+  const stagedRows = (sqlite: ReturnType<typeof sqliteStorage>) =>
+    sqlite.rows('domain-a', 'SELECT count(*) FROM md_part_staged')[0]?.[0]
+  const small = (storage: SqlStorage) =>
+    createSqlModelStorage(
+      options(storage, { limits: { tenantResults: 1, requestChunkBytes: BUDGET } }),
+    )
+
+  it('stages content above the chunk budget in commits each within it, and the write that adopts it carries none', async () => {
     const sqlite = sqliteStorage()
-    const store = createSqlModelStorage(options(sqlite.storage))
-    const call = callId('rows')
+    const watch = watched(sqlite)
+    const store = small(watch.storage)
+    const call = callId('staged')
     await started(store, call)
+    const from = watch.seen.length
+    const text = 'reply '.repeat(1700)
+    expect(await write(store, call, opId('seal'), withBlocks([sealedText(text)]))).toEqual({
+      ok: 'written',
+    })
+    const commits = watch.since(from)
+    const stages = commits.filter(commit => commit.intent === 'part-stage')
+    expect(stages.length).toBeGreaterThanOrEqual(Math.ceil((text.length + 2) / BUDGET))
+    for (const stage of stages) expect(stage.content).toBeLessThanOrEqual(BUDGET)
+    expect(stages.reduce((sum, stage) => sum + stage.content, 0)).toBeGreaterThan(text.length)
+    expect(commits.map(commit => commit.intent)).toEqual([
+      ...stages.map(() => 'part-stage'),
+      'write',
+    ])
+    expect(commits.at(-1)).toMatchObject({ content: 0, kinds: ['seal'] })
+    expect(stagedRows(sqlite)).toBe(0n)
+    expect(new Set(partRows(sqlite).slice(0, -1))).toEqual(new Set(['append']))
+    expect(partRows(sqlite).at(-1)).toBe('seal')
+    expect((await stored(store, call)).record?.document.dispatches[0]?.blocks).toEqual([
+      sealedText(text),
+    ])
+  })
+
+  it('seals a block whose staged growth already is its content with one row and no staging', async () => {
+    const sqlite = sqliteStorage()
+    const watch = watched(sqlite)
+    const store = small(watch.storage)
+    const call = callId('grown')
+    await started(store, call)
+    const text = 'grow '.repeat(900)
+    await write(store, call, opId('g'), withBlocks([growingBlock(text)]))
+    expect(stagedRows(sqlite)).toBe(0n)
+    const grown = partRows(sqlite)
+    const from = watch.seen.length
+    await write(store, call, opId('seal'), withBlocks([sealedText(text)]))
+    expect(watch.since(from)).toEqual([{ intent: 'write', content: 0, kinds: ['seal'] }])
+    expect(partRows(sqlite)).toEqual([...grown, 'seal'])
+    expect((await stored(store, call)).record?.document.dispatches[0]?.blocks).toEqual([
+      sealedText(text),
+    ])
+  })
+
+  it('discards what it staged when the write that would adopt it is refused', async () => {
+    const sqlite = sqliteStorage()
+    const watch = watched(sqlite, request => ({
+      kind: 'rejected_before_accept',
+      identity: request.identity,
+      reason: 'manifest_mismatch',
+      diagnostic: null,
+    }))
+    const admit = small(sqlite.storage)
+    const call = callId('refused')
+    await started(admit, call)
+    const store = small(watch.storage)
+    const result = await write(
+      store,
+      call,
+      opId('seal'),
+      withBlocks([sealedText('x'.repeat(5000))]),
+    )
+    expect('failure' in result).toBe(true)
+    expect(watch.seen.at(-1)?.intent).toBe('part-discard')
+    expect(stagedRows(sqlite)).toBe(0n)
+    expect(partRows(sqlite)).toEqual([])
+  })
+
+  it('stages again and writes when the staged content is gone at the write that adopts it', async () => {
+    const sqlite = sqliteStorage()
+    const watch = watched(sqlite, (_request, nth) => {
+      if (nth === 1) sqlite.seed('domain-a', 'DELETE FROM md_part_staged WHERE part > 0', [])
+      return null
+    })
+    const admit = small(sqlite.storage)
+    const call = callId('gone')
+    await started(admit, call)
+    const store = small(watch.storage)
+    const text = 'y'.repeat(5000)
+    expect(await write(store, call, opId('seal'), withBlocks([sealedText(text)]))).toEqual({
+      ok: 'written',
+    })
+    expect(watch.seen.filter(commit => commit.intent === 'write')).toHaveLength(2)
+    expect(stagedRows(sqlite)).toBe(0n)
+    expect((await stored(store, call)).record?.document.dispatches[0]?.blocks).toEqual([
+      sealedText(text),
+    ])
+  })
+
+  function paged(sqlite: ReturnType<typeof sqliteStorage>, between: () => Promise<void>) {
+    const reads: number[] = []
+    const storage: SqlStorage = {
+      ...sqlite.storage,
+      async read(request) {
+        const answer = await sqlite.storage.read(request)
+        if (request.handler !== CALL_HANDLER) return answer
+        reads.push(
+          answer.kind === 'read' ? Buffer.byteLength(JSON.stringify(answer.output), 'utf8') : -1,
+        )
+        await between()
+        return answer
+      },
+    }
+    return { storage, reads }
+  }
+  const seedOpenParts = (sqlite: ReturnType<typeof sqliteStorage>, call: string, count: number) =>
     sqlite.seed(
       'domain-a',
       `INSERT INTO md_part (tenant, call, seq, block, part, kind, payload)
        WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
        SELECT ?, ?, 0, i, 0, 'open', ? FROM n`,
-      [BigInt(CALL_READ_MAX_ROWS - 5), A, call, OPEN_PART],
+      [BigInt(count - 1), A, call, OPEN_PART],
     )
-    const atBound = await store.readCall({ tenant: A, call, operation: null })
-    expect('ok' in atBound && atBound.ok.record?.parts).toHaveLength(CALL_READ_MAX_ROWS - 4)
-    sqlite.seed(
-      'domain-a',
-      `INSERT INTO md_part (tenant, call, seq, block, part, kind, payload) VALUES (?, ?, 0, ?, 0, 'open', ?)`,
-      [A, call, BigInt(CALL_READ_MAX_ROWS - 4), OPEN_PART],
-    )
-    const above = await store.readCall({ tenant: A, call, operation: null })
-    expect('failure' in above && above.failure.kind).toBe('unavailable')
+
+  it('reads the parts of a call in pages of a bounded count of rows and puts them together', async () => {
+    const sqlite = sqliteStorage()
+    const call = callId('rows')
+    await started(createSqlModelStorage(options(sqlite.storage)), call)
+    const count = 2 * CALL_PAGE_ROWS + 5
+    seedOpenParts(sqlite, call, count)
+    const pages = paged(sqlite, () => Promise.resolve())
+    const read = await createSqlModelStorage(options(pages.storage)).readCall({
+      tenant: A,
+      call,
+      operation: null,
+    })
+    expect('ok' in read && read.ok.record?.parts).toHaveLength(count)
+    expect(pages.reads).toHaveLength(3)
+  })
+
+  it('reads a reply above the page budget in reads each bounded by a page and one part, and reads it back whole', async () => {
+    const sqlite = sqliteStorage()
+    const call = callId('pages')
+    const writer = createSqlModelStorage(options(sqlite.storage))
+    await started(writer, call)
+    const text = 'page '.repeat(600_000)
+    expect(await write(writer, call, opId('seal'), withBlocks([sealedText(text)]))).toEqual({
+      ok: 'written',
+    })
+    const pages = paged(sqlite, () => Promise.resolve())
+    const reader = createSqlModelStorage(options(pages.storage))
+    expect((await stored(reader, call)).record?.document.dispatches[0]?.blocks).toEqual([
+      sealedText(text),
+    ])
+    expect(pages.reads.length).toBeGreaterThanOrEqual(3)
+    for (const bytes of pages.reads) expect(bytes).toBeLessThanOrEqual(CALL_PAGE_BYTES + 2 * 65536)
+    expect((await stored(writer, call)).record?.document.dispatches[0]?.blocks).toEqual([
+      sealedText(text),
+    ])
+  })
+
+  it('reads the pages again from the first when the call changed between two of them', async () => {
+    const sqlite = sqliteStorage()
+    const call = callId('moved')
+    const writer = createSqlModelStorage(options(sqlite.storage))
+    await started(writer, call)
+    const before = 'a'.repeat(3_000_000)
+    const after = 'b'.repeat(3_000_000)
+    await write(writer, call, opId('one'), withBlocks([sealedText(before)]))
+    let moved = false
+    const pages = paged(sqlite, async () => {
+      if (moved) return
+      moved = true
+      await write(writer, call, opId('two'), withBlocks([sealedText(after)]))
+    })
+    const reader = createSqlModelStorage(options(pages.storage))
+    expect((await stored(reader, call)).record?.document.dispatches[0]?.blocks).toEqual([
+      sealedText(after),
+    ])
+    expect(pages.reads.length).toBeGreaterThanOrEqual(2 + 3)
+  })
+
+  it('answers unavailable when the call changes under every read of its pages', async () => {
+    const sqlite = sqliteStorage()
+    const call = callId('restless')
+    const writer = createSqlModelStorage(options(sqlite.storage))
+    await started(writer, call)
+    let round = 0
+    const pages = paged(sqlite, async () => {
+      round += 1
+      await write(
+        writer,
+        call,
+        opId(`w${round}`),
+        withBlocks([sealedText(String(round % 10).repeat(3_000_000))]),
+      )
+    })
+    await write(writer, call, opId('w0'), withBlocks([sealedText('0'.repeat(3_000_000))]))
+    const read = await createSqlModelStorage(options(pages.storage)).readCall({
+      tenant: A,
+      call,
+      operation: null,
+    })
+    expect(read).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(pages.reads).toHaveLength(2 * CALL_READ_ATTEMPTS)
   })
 })

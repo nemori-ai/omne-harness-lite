@@ -66,6 +66,8 @@ import { MODEL_PARTICIPANT, PROTOCOL, TABLES } from './schema.ts'
 import { callRowsOf } from './reads.ts'
 import { viewedCalls } from './viewed-calls.ts'
 import { planParts } from './parts-plan.ts'
+import { adoptStaged, discardParts, splitParts, stageParts } from './staged-parts.ts'
+import { quotaAsk, quotaGive, quotaPromise } from './quota-participant.ts'
 import {
   DEFAULT_REQUEST_CHUNK_GRACE_MS,
   checkOptions,
@@ -75,7 +77,6 @@ import {
 import {
   FactError,
   isFactRecord,
-  text,
   writeFacts,
   type BodyManifest,
   type WriteFacts,
@@ -256,12 +257,13 @@ function factsOf(
   share: number,
   body: BodyManifest | null,
   unknown: readonly ModelOperationId[],
+  bytes: number,
 ): Readonly<Record<string, JsonValue>> {
   const call = stagedCall(staged)
   const callId = stagedCallId(staged)
   const { expected } = staged
   const before = read.record?.document.dispatches ?? []
-  const plan = planParts(read.record?.parts ?? [], before, call?.dispatches ?? [])
+  const plan = planParts(read.record?.parts ?? [], before, call?.dispatches ?? [], bytes)
   const dispatches = changedDispatches(tenant, callId, before, call?.dispatches ?? [])
   return {
     intent: 'write',
@@ -278,6 +280,7 @@ function factsOf(
       part: part.part,
     })),
     parts: plan.insert.map(part => must(encodePartRow(tenant, callId, part))),
+    adoptParts: [],
     binding:
       staged.kind === 'commit'
         ? must(encodeOperationRow(tenant, staged.write.operation, staged.write.binding))
@@ -294,13 +297,15 @@ function encodedFacts(
   staged: Staged,
   read: CallRead,
   slot: string,
-  share: number,
+  limits: ModelStorageLimits,
   body: BodyManifest | null,
   unresolved: Unresolved,
 ): Outcome<Readonly<Record<string, JsonValue>>, ModelFailure> {
+  const { tenantResults, requestChunkBytes } = limits
+  const others = unresolved.others(tenant, staged)
   try {
     return succeed(
-      factsOf(tenant, staged, read, slot, share, body, unresolved.others(tenant, staged)),
+      factsOf(tenant, staged, read, slot, tenantResults, body, others, requestChunkBytes),
     )
   } catch (error) {
     if (!(error instanceof EncodeError)) throw error
@@ -347,6 +352,45 @@ function afterRollback(receipt: ReceiptV2): Step {
     failure: unavailable(`the model participant stopped the commit: ${stop?.kind ?? 'none'}`),
   }
 }
+
+type SideFacts = Readonly<Record<string, JsonValue>>
+type Side = (facts: SideFacts) => Promise<CommitResultV2>
+
+/** Sends side commits in order; the failure of the first that did not commit. */
+async function sideCommits(
+  side: Side,
+  all: readonly SideFacts[],
+  what: string,
+  committed: (at: number) => unknown = () => undefined,
+): Promise<ModelFailure | null> {
+  for (const [at, facts] of all.entries()) {
+    const result = await side(facts)
+    if (result.kind === 'committed') {
+      committed(at)
+      continue
+    }
+    return result.kind === 'rejected_before_accept' && result.reason !== 'writer_not_current'
+      ? rejected(result.reason)
+      : unavailable(`${what} did not commit: ${result.kind}`)
+  }
+  return null
+}
+
+const bodyChunks = (
+  body: AdmittedBody,
+  total: number,
+  missing: readonly RequestPiece[],
+  sweep: boolean,
+): SideFacts[] =>
+  missing.map((piece, at) => ({
+    intent: 'body-chunk',
+    ...refOf(body),
+    seq: piece.seq,
+    total,
+    chunk: piece.chunk,
+    body: piece.text,
+    sweep: sweep && at === 0,
+  }))
 
 function rejected(reason: CommitRejectReason): ModelFailure {
   return commitRejectionNature(reason) === 'temporary'
@@ -570,7 +614,14 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     const { uploads, manifest } = bodies.plan(tenant, admitted, sweep)
     const total = manifest.chunks.length
     const written =
-      uploads.length === 0 ? null : await putBody(domain, admitted, total, uploads, sweep)
+      uploads.length === 0
+        ? null
+        : await sideCommits(
+            more => sideCommit(domain, tenant, admitted.call, 'body', more),
+            bodyChunks(admitted, total, uploads, sweep),
+            'the request body write',
+            at => at === 0 && swept.add(tenant),
+          )
     const step: Step =
       written !== null
         ? { kind: 'done', failure: written }
@@ -579,7 +630,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     bodies.settled(tenant, manifest.chunks, committed)
     if (committed) swept.add(tenant)
     else if (uploads.length > 0)
-      await bodyCommit(domain, tenant, admitted.call, {
+      await sideCommit(domain, tenant, admitted.call, 'body', {
         intent: 'body-discard',
         ...refOf(admitted),
       })
@@ -593,63 +644,50 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     read: CallRead,
     body: BodyManifest | null,
   ): Promise<Step> {
-    const facts = encodedFacts(tenant, staged, read, slot, limits.tenantResults, body, unresolved)
-    if ('failure' in facts) return { kind: 'done', failure: facts.failure }
+    const encoded = encodedFacts(tenant, staged, read, slot, limits, body, unresolved)
+    if ('failure' in encoded) return { kind: 'done', failure: encoded.failure }
     const first = identityFor(domain, tenant, staged)
     if ('kind' in first) return first
+    const call = stagedCallId(staged)
+    const split = splitParts(encoded.ok['parts'] as readonly Row[], limits.requestChunkBytes)
+    const facts = { ...encoded.ok, parts: split.carried, adoptParts: split.adopt }
+    const side: Side = more => sideCommit(domain, tenant, call, 'parts', more)
+    const unstaged = await sideCommits(
+      side,
+      split.batches.map(rows => ({ intent: 'part-stage', rows })),
+      'staging reply parts',
+    )
+    if (unstaged !== null) return { kind: 'done', failure: unstaged }
     for (let target = first; ;) {
-      const result = await viewed.commit(domain, tenant, stagedCallId(staged), {
+      const result = await viewed.commit(domain, tenant, call, {
         identity: target.identity,
         ...combination,
-        commands: [{ participant: MODEL_PARTICIPANT, facts: facts.ok }],
+        commands: [{ participant: MODEL_PARTICIPANT, facts }],
       })
       target.saw?.(generationOutcome(result))
-      if (target.next === undefined || !spent(result))
-        return afterCommit(result, tenant, staged, target.next !== undefined)
+      if (target.next === undefined || !spent(result)) {
+        const step = afterCommit(result, tenant, staged, target.next !== undefined)
+        const failed = step.kind === 'again' || step.failure !== null
+        if (failed && split.batches.length > 0) await side({ intent: 'part-discard' })
+        return step
+      }
       target = target.next()
     }
   }
 
-  async function bodyCommit(
+  async function sideCommit(
     domain: DomainRef,
     tenant: string,
     call: ModelCallId,
+    side: 'body' | 'parts',
     facts: Readonly<Record<string, JsonValue>>,
   ): Promise<CommitResultV2> {
-    const operation = `${call}#body`
+    const operation = `${call}#${side}`
     return viewed.commit(domain, tenant, call, {
       identity: withoutReceipt(domain, operation, `${operation}@${randomUUID()}`),
       ...combination,
-      commands: [{ participant: MODEL_PARTICIPANT, facts }],
+      commands: [{ participant: MODEL_PARTICIPANT, facts: { tenant, call, ...facts } }],
     })
-  }
-
-  async function putBody(
-    domain: DomainRef,
-    body: AdmittedBody,
-    total: number,
-    missing: readonly RequestPiece[],
-    sweep: boolean,
-  ): Promise<ModelFailure | null> {
-    for (const [at, piece] of missing.entries()) {
-      const result = await bodyCommit(domain, body.tenant, body.call, {
-        intent: 'body-chunk',
-        ...refOf(body),
-        seq: piece.seq,
-        total,
-        chunk: piece.chunk,
-        body: piece.text,
-        sweep: sweep && at === 0,
-      })
-      if (result.kind === 'committed') {
-        if (at === 0) swept.add(body.tenant)
-        continue
-      }
-      if (result.kind === 'rejected_before_accept' && result.reason !== 'writer_not_current')
-        return rejected(result.reason)
-      return unavailable(`the request body write did not commit: ${result.kind}`)
-    }
-    return null
   }
 
   async function attempt<T>(
@@ -796,6 +834,7 @@ function write(port: ParticipantPort, facts: WriteFacts): ParticipantReply {
   if (refused !== null) return stop(refused)
   const missing = writeChildren(port, facts)
   if (missing !== null) return stop(missing)
+  if (!adoptStaged(port, facts.tenant, facts.call, facts.adoptParts)) return stop('chunks-missing')
   const body = writeBody(port, facts)
   if (body !== null) return stop(body)
   if (facts.share !== null && overShare(port, facts.tenant, facts.slot, facts.share))
@@ -817,125 +856,10 @@ function withView(
   const { tenant, call } = facts
   if (reply.kind !== 'participated' || typeof tenant !== 'string' || typeof call !== 'string')
     return reply
-  const view = callRowsOf(port, tenant, call, null)
-  const text = view === 'over-bound' ? null : JSON.stringify(view)
+  const read = callRowsOf(port, tenant, call, null)
+  const text = read === 'over-bound' || read.more !== null ? null : JSON.stringify(read.view)
   if (text === null || text.length > CALL_VIEW_CALL_BYTES) return reply
   return { ...reply, carried: text }
-}
-
-const applied = (
-  port: ParticipantPort,
-  tenant: string,
-  slot: string,
-  kind: string,
-  message: string,
-): boolean =>
-  port.execute(
-    'SELECT 1 FROM md_quota_message WHERE tenant = ? AND slot = ? AND kind = ? AND message = ? LIMIT 1',
-    [tenant, slot, kind, message],
-  ).rows.length > 0
-
-function remember(
-  port: ParticipantPort,
-  tenant: string,
-  slot: string,
-  kind: string,
-  message: string,
-): void {
-  port.execute('INSERT INTO md_quota_message (tenant, slot, kind, message) VALUES (?, ?, ?, ?)', [
-    tenant,
-    slot,
-    kind,
-    message,
-  ])
-}
-
-function number(facts: Readonly<Record<string, JsonValue>>, name: string, least: number): number {
-  const value = facts[name]
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < least)
-    throw new FactError(name)
-  return value
-}
-
-/** A slot asks the tenant for one more permit, once per message number. */
-function quotaAsk(
-  port: ParticipantPort,
-  facts: Readonly<Record<string, JsonValue>>,
-): ParticipantReply {
-  const tenant = text(facts['tenant'], 'tenant')
-  const slot = text(facts['slot'], 'slot')
-  const message = text(facts['message'], 'message')
-  const share = number(facts, 'share', 1)
-  if (applied(port, tenant, slot, 'ask', message))
-    return { kind: 'participated', response: { applied: false } }
-  const row =
-    port.execute('SELECT coalesce(sum(allocated), 0) FROM md_quota WHERE tenant = ?', [tenant])
-      .rows[0]?.[0] ?? 0n
-  port.execute(
-    'INSERT OR IGNORE INTO md_quota (tenant, slot, allocated, promised) VALUES (?, ?, 0, 0)',
-    [tenant, slot],
-  )
-  const total = typeof row === 'bigint' || typeof row === 'number' ? BigInt(row) : 0n
-  if (total < BigInt(share))
-    port.execute('UPDATE md_quota SET allocated = allocated + 1 WHERE tenant = ? AND slot = ?', [
-      tenant,
-      slot,
-    ])
-  remember(port, tenant, slot, 'ask', message)
-  return { kind: 'participated', response: { applied: true } }
-}
-
-/** The tenant takes back one permit, once per message number; the slot already promised it. */
-function quotaGive(
-  port: ParticipantPort,
-  facts: Readonly<Record<string, JsonValue>>,
-): ParticipantReply {
-  const tenant = text(facts['tenant'], 'tenant')
-  const slot = text(facts['slot'], 'slot')
-  const message = text(facts['message'], 'message')
-  if (applied(port, tenant, slot, 'give', message))
-    return { kind: 'participated', response: { applied: false } }
-  port.execute(
-    'INSERT OR IGNORE INTO md_quota (tenant, slot, allocated, promised) VALUES (?, ?, 0, 0)',
-    [tenant, slot],
-  )
-  port.execute(
-    'UPDATE md_quota SET allocated = max(allocated - 1, 0) WHERE tenant = ? AND slot = ?',
-    [tenant, slot],
-  )
-  remember(port, tenant, slot, 'give', message)
-  return { kind: 'participated', response: { applied: true } }
-}
-
-/** The slot records a permit it no longer needs, before it tells the tenant. */
-function quotaPromise(
-  port: ParticipantPort,
-  facts: Readonly<Record<string, JsonValue>>,
-): ParticipantReply {
-  const tenant = text(facts['tenant'], 'tenant')
-  const slot = text(facts['slot'], 'slot')
-  const message = text(facts['message'], 'message')
-  if (applied(port, tenant, slot, 'give', message))
-    return { kind: 'participated', response: { applied: false } }
-  const row = port.execute(
-    'SELECT allocated, promised FROM md_quota WHERE tenant = ? AND slot = ? LIMIT 1',
-    [tenant, slot],
-  ).rows[0]
-  if (row === undefined) return stop('quota-missing')
-  const held = port.execute(HELD_CALLS_SQL, [tenant]).rows[0]?.[0] ?? 0
-  if (
-    BigInt(row[0] as bigint | number) -
-      BigInt(row[1] as bigint | number) -
-      BigInt(held as bigint | number) <=
-    0n
-  )
-    return stop('quota-busy')
-  port.execute('UPDATE md_quota SET promised = promised + 1 WHERE tenant = ? AND slot = ?', [
-    tenant,
-    slot,
-  ])
-  remember(port, tenant, slot, 'give', message)
-  return { kind: 'participated', response: { applied: true } }
 }
 
 const participant: ParticipantModule = {
@@ -950,6 +874,10 @@ const participant: ParticipantModule = {
           return withView(port, facts, putChunk(port, facts))
         case 'body-discard':
           return withView(port, facts, discardBody(port, facts))
+        case 'part-stage':
+          return stageParts(port, facts)
+        case 'part-discard':
+          return discardParts(port, facts)
         case 'quota-ask':
           return quotaAsk(port, facts)
         case 'quota-give':
