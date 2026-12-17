@@ -33,6 +33,20 @@ export type DriverOutcome =
   | { readonly kind: 'obscured'; readonly by: TreeNode | null }
   | { readonly kind: 'unknown' }
 
+type EpochSeconds = number
+
+export type BrowserCookie = {
+  readonly name: string
+  readonly value: string
+  readonly domain: string
+  readonly hostOnly: boolean
+  readonly path: string
+  readonly secure: boolean
+  readonly httpOnly: boolean
+  readonly sameSite: 'unspecified' | 'no_restriction' | 'lax' | 'strict'
+  readonly expires: EpochSeconds | null
+}
+
 export type Picture = {
   readonly width: number
   readonly height: number
@@ -60,6 +74,7 @@ export interface DriverPage {
   drain(): readonly PageEvent[]
   show(): Promise<boolean>
   hide(): Promise<void>
+  onHidden(listener: () => void): void
   close(): Promise<void>
 }
 
@@ -68,6 +83,9 @@ export interface BrowserDriver {
   /** A tab in the identity of a scope; identities do not see each other's state. */
   open(identity: ScopeKey): Promise<DriverPage>
   forget(identity: ScopeKey): Promise<void>
+  export(identity: ScopeKey): Promise<readonly BrowserCookie[]>
+  import(identity: ScopeKey, cookies: readonly BrowserCookie[]): Promise<void>
+  onCookies(listener: (identity: ScopeKey) => void): void
   stop(): Promise<void>
 }
 

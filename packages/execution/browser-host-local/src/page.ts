@@ -247,22 +247,33 @@ const CHOOSE = `function (option) {
   return true
 }`
 
+export type PageWindow = {
+  readonly show: () => Promise<boolean>
+  readonly hide: () => Promise<void>
+  readonly close: () => Promise<void>
+}
+
 export class PuppeteerPage implements DriverPage {
   readonly #page: Page
   readonly #raw: CDPSession
   readonly #around: AroundAction
-  readonly #close: () => Promise<void>
+  readonly #window: PageWindow
+  readonly #hidden: (() => void)[] = []
   #events: PageEvent[] = []
 
-  constructor(page: Page, raw: CDPSession, around: AroundAction, close: () => Promise<void>) {
+  constructor(page: Page, raw: CDPSession, around: AroundAction, window: PageWindow) {
     this.#page = page
     this.#raw = raw
     this.#around = around
-    this.#close = close
+    this.#window = window
   }
 
   heard(happened: PageEvent): void {
     this.#events.push(happened)
+  }
+
+  hiddenByPerson(): void {
+    for (const listener of this.#hidden) listener()
   }
 
   async document(): Promise<DocumentId> {
@@ -480,14 +491,19 @@ export class PuppeteerPage implements DriverPage {
     return events
   }
 
-  /** The first host protocol has no way to show a window. */
-  async show(): Promise<boolean> {
-    return false
+  show(): Promise<boolean> {
+    return this.#window.show()
   }
 
-  async hide(): Promise<void> {}
+  hide(): Promise<void> {
+    return this.#window.hide()
+  }
+
+  onHidden(listener: () => void): void {
+    this.#hidden.push(listener)
+  }
 
   close(): Promise<void> {
-    return this.#close()
+    return this.#window.close()
   }
 }

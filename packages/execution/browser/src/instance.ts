@@ -290,6 +290,12 @@ class TabbedInstance implements BrowserInstance {
     }
   }
 
+  private watchHidden(tab: Tab): void {
+    tab.page.onHidden(() => {
+      if (tab.hold.holder === 'person') tab.hold = { ...tab.hold, window: 'hidden' }
+    })
+  }
+
   private drain(tab: Tab): readonly PageEvent[] {
     return [...tab.notes.splice(0), ...tab.page.drain()]
   }
@@ -468,7 +474,7 @@ class TabbedInstance implements BrowserInstance {
       this.process.considerIdle()
       return late ?? rejected('closed')
     }
-    this.open_.set(id, {
+    const made: Tab = {
       id,
       hold: AGENT,
       secretly: new Set(),
@@ -481,7 +487,9 @@ class TabbedInstance implements BrowserInstance {
       shot: null,
       waiting: 0,
       chain: Promise.resolve(),
-    })
+    }
+    this.watchHidden(made)
+    this.open_.set(id, made)
     return this.onTab(scope, id, 'unknown', tab => this.navigate(tab, { url }))
   }
 
@@ -672,11 +680,15 @@ class TabbedInstance implements BrowserInstance {
     if (present !== 'yes') return 'not-present'
     const answer = await this.turn(tab, 'closed', async each => {
       const before = each.hold
-      each.hold =
+      const held: Extract<TabHold, { holder: 'person' }> =
         before.holder === 'agent'
-          ? { holder: 'person', window: 'shown', why: 'person', token: null }
-          : { ...before, window: 'shown' }
-      if (await each.page.show().catch(() => false)) return done('shown' as const)
+          ? { holder: 'person', window: 'hidden', why: 'person', token: null }
+          : before
+      each.hold = held
+      if (await each.page.show().catch(() => false)) {
+        each.hold = { ...held, window: 'shown' }
+        return done('shown' as const)
+      }
       each.hold = before
       return done('failed' as const)
     })

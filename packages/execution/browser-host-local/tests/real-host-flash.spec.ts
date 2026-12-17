@@ -171,3 +171,35 @@ describe('a page that asks to choose a file', () => {
     }
   })
 })
+
+describe('a window the person asked for', () => {
+  const until = async (done: () => boolean, what: string) => {
+    for (const end = Date.now() + 5_000; Date.now() < end; await sleep(20)) if (done()) return
+    throw new Error(`${what} did not happen within five seconds`)
+  }
+
+  it("shows in front as the person's, stays out of the app list, and gives the front back when hidden", async () => {
+    const world = await realWorld()
+    try {
+      const before = readSeat([]).front
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/plain` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const tab = opened.value.tab
+      const hosts = hostProcesses()
+      const main = hosts[0]!
+      expect(await world.instance.show('a', tab, 'yes')).toBe('shown')
+      await until(() => readSeat(hosts).front === main, 'the shown window in front')
+      expect(appType(main)).toBe('UIElement')
+      expect(readSeat(hosts).windows).toBe(1)
+      expect(await world.instance.hide('a', tab)).toBe('hidden')
+      await until(() => readSeat(hosts).front === before, 'the front back to where it was')
+      expect(readSeat(hosts).windows).toBe(0)
+      expect(world.log.filter(line => line.includes('the seat was touched'))).toEqual([])
+    } finally {
+      await world.dispose()
+    }
+  })
+})

@@ -21,6 +21,7 @@ type Command =
   | { readonly do: 'handoff' }
   | { readonly do: 'show'; readonly present: 'yes' | 'no' | 'unknown'; readonly fails: boolean }
   | { readonly do: 'hide' }
+  | { readonly do: 'closeWindow' }
   | { readonly do: 'giveBack' }
   | { readonly do: 'answer' }
   | { readonly do: 'consume' }
@@ -47,6 +48,7 @@ const command: fc.Arbitrary<Command> = fc.oneof(
     }),
   },
   { weight: 2, arbitrary: fc.constant({ do: 'hide' as const }) },
+  fc.constant({ do: 'closeWindow' as const }),
   { weight: 3, arbitrary: fc.constant({ do: 'giveBack' as const }) },
   { weight: 3, arbitrary: fc.constant({ do: 'answer' as const }) },
   { weight: 3, arbitrary: fc.constant({ do: 'consume' as const }) },
@@ -144,6 +146,9 @@ async function world(agent: Agent) {
         return
       case 'hide':
         if (tab !== undefined) await instance.hide(scope, tab)
+        return
+      case 'closeWindow':
+        fake.personHides()
         return
       case 'giveBack':
         if (tab !== undefined) await instance.giveBack(scope, tab, cardLive() ? 'yes' : 'no')
@@ -316,6 +321,42 @@ describe('giving a tab to the person and taking it back', () => {
       expect(await instance.show('a', tab, present)).toBe('not-present')
     expect(await hold()).toEqual({ holder: 'agent' })
     expect(fake.windows()).toBe(0)
+  })
+
+  it('holds the tab for the person with the window hidden until the host answers, and turns it back when the host refuses', async () => {
+    const { fake, instance, tab, hold } = await opened()
+    const release = fake.holdShows()
+    fake.failShows('refused')
+    const showing = instance.show('a', tab, 'yes')
+    await new Promise(resolve => setImmediate(resolve))
+    expect(await hold()).toEqual({ holder: 'person', window: 'hidden', why: 'person', token: null })
+    release()
+    expect(await showing).toBe('failed')
+    expect(await hold()).toEqual({ holder: 'agent' })
+    expect(fake.windows()).toBe(0)
+  })
+
+  it('takes a window the person closed or minimized as hidden, and leaves the tab with them', async () => {
+    const { fake, instance, tab, hold } = await opened()
+    await instance.give('a', { tab, token: 't1' })
+    expect(await instance.show('a', tab, 'yes')).toBe('shown')
+    fake.personHides()
+    expect(fake.windows()).toBe(0)
+    expect(await hold()).toEqual({ holder: 'person', window: 'hidden', why: 'card', token: 't1' })
+    expect(await instance.show('a', tab, 'yes')).toBe('shown')
+    expect(await hold()).toEqual({ holder: 'person', window: 'shown', why: 'card', token: 't1' })
+  })
+
+  it('counts a window shown only once the host says so: a hide the person did before does not undo it', async () => {
+    const { fake, instance, tab, hold } = await opened()
+    expect(await instance.show('a', tab, 'yes')).toBe('shown')
+    const release = fake.holdShows()
+    const again = instance.show('a', tab, 'yes')
+    await new Promise(resolve => setImmediate(resolve))
+    fake.personHides()
+    release()
+    expect(await again).toBe('shown')
+    expect(await hold()).toEqual({ holder: 'person', window: 'shown', why: 'person', token: null })
   })
 
   it('keeps a tab held for a waiting card when the person gives it back, and lets it go when the card waits no more', async () => {

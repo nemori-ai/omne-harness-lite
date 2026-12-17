@@ -1,6 +1,7 @@
 export {
   DEFAULT_BROWSER_POLICY,
   type BrowserBackend,
+  type BrowserCookie,
   type BrowserDriver,
   type BrowserPolicy,
   type DocumentId,

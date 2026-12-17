@@ -1,11 +1,27 @@
-import { BrowserWindow, session as sessions, type Session, type WebContents } from 'electron'
+import {
+  BrowserWindow,
+  app,
+  session as sessions,
+  type Cookie,
+  type CookiesSetDetails,
+  type Session,
+  type WebContents,
+} from 'electron'
+import type { BrowserCookie } from '@omne-harness/browser-host-local/host-protocol'
 import type { HostTabs, SeatReading } from './control.ts'
+import { SEAL_CHANNEL } from './page-report.ts'
 import { SESSION_SEAL, TAB_SEAL, tabWindow, type Report } from './seal.ts'
 
 /** An in-memory partition per identity; the prefix keeps any identity from naming a persistent one. */
 export const partitionOf = (identity: string): string => `omne:${identity}`
 
 type Tab = { readonly window: BrowserWindow; readonly identity: string }
+
+export type HostNotices = {
+  readonly report: Report
+  readonly hidden: (target: string) => void
+  readonly cookies: (identity: string) => void
+}
 
 /** The host's own debugger session on a tab keeps file choosers intercepted, whatever the driver does. */
 async function watchChooser(contents: WebContents, report: Report): Promise<string> {
@@ -21,26 +37,67 @@ async function watchChooser(contents: WebContents, report: Report): Promise<stri
   return targetInfo.targetId
 }
 
+const exported = (cookie: Cookie): BrowserCookie => ({
+  name: cookie.name,
+  value: cookie.value,
+  domain: cookie.domain ?? '',
+  hostOnly: cookie.hostOnly ?? false,
+  path: cookie.path ?? '/',
+  secure: cookie.secure ?? false,
+  httpOnly: cookie.httpOnly ?? false,
+  sameSite: cookie.sameSite,
+  expires: cookie.session === true ? null : (cookie.expirationDate ?? null),
+})
+
+/** A host-only cookie is written by its url alone, so it stays host-only. */
+const imported = (cookie: BrowserCookie): CookiesSetDetails => ({
+  url: `${cookie.secure ? 'https' : 'http'}://${cookie.domain.replace(/^\./, '')}${cookie.path}`,
+  name: cookie.name,
+  value: cookie.value,
+  ...(cookie.hostOnly ? {} : { domain: cookie.domain }),
+  path: cookie.path,
+  secure: cookie.secure,
+  httpOnly: cookie.httpOnly,
+  sameSite: cookie.sameSite,
+  ...(cookie.expires === null ? {} : { expirationDate: cookie.expires }),
+})
+
 export class WindowTabs implements HostTabs {
   readonly #preload: string
-  readonly #report: Report
+  readonly #notices: HostNotices
   readonly #byTarget = new Map<string, Tab>()
   readonly #targets = new WeakMap<WebContents, string>()
   readonly #sealed = new WeakSet<Session>()
+  /** The windows the person has now because a command showed them: the only ones that touch no seat. */
+  readonly #onCommand = new WeakSet<BrowserWindow>()
 
-  constructor(preload: string, report: Report) {
+  constructor(preload: string, notices: HostNotices) {
     this.#preload = preload
-    this.#report = report
+    this.#notices = notices
   }
 
   targetOf(contents: WebContents | null | undefined): string | undefined {
     return contents === null || contents === undefined ? undefined : this.#targets.get(contents)
   }
 
+  shownOnCommand(window: BrowserWindow): boolean {
+    return this.#onCommand.has(window)
+  }
+
+  anyShownOnCommand(): boolean {
+    return BrowserWindow.getAllWindows().some(window => this.#onCommand.has(window))
+  }
+
+  pasteboardSealed(contents: WebContents): boolean {
+    const window = BrowserWindow.fromWebContents(contents)
+    return window === null || !this.#onCommand.has(window)
+  }
+
   #session(identity: string): Session {
     const session = sessions.fromPartition(partitionOf(identity))
     if (!this.#sealed.has(session)) {
-      for (const seal of SESSION_SEAL) seal(session, this.#report)
+      for (const seal of SESSION_SEAL) seal(session, this.#notices.report)
+      session.cookies.on('changed', () => this.#notices.cookies(identity))
       this.#sealed.add(session)
     }
     return session
@@ -50,12 +107,17 @@ export class WindowTabs implements HostTabs {
     const window = new BrowserWindow(tabWindow(this.#session(identity), this.#preload))
     const contents = window.webContents
     try {
-      for (const seal of TAB_SEAL) seal(contents, this.#report)
+      for (const seal of TAB_SEAL) seal(contents, this.#notices.report)
       await window.loadURL('about:blank')
-      const target = await watchChooser(contents, this.#report)
+      const target = await watchChooser(contents, this.#notices.report)
       this.#targets.set(contents, target)
       this.#byTarget.set(target, { window, identity })
       window.once('closed', () => this.#byTarget.delete(target))
+      window.on('close', event => {
+        event.preventDefault()
+        this.#hiddenByPerson(target, window)
+      })
+      window.on('minimize', () => this.#hiddenByPerson(target, window))
       return target
     } catch (failure) {
       window.destroy()
@@ -77,11 +139,54 @@ export class WindowTabs implements HostTabs {
     await session.clearAuthCache()
   }
 
+  show(target: string): boolean {
+    const window = this.#byTarget.get(target)?.window
+    if (window === undefined || window.isDestroyed()) return false
+    this.#onCommand.add(window)
+    this.#pasteboard(window.webContents, false)
+    if (window.isMinimized()) window.restore()
+    window.show()
+    app.focus({ steal: true })
+    window.focus()
+    return true
+  }
+
+  hide(target: string): void {
+    const window = this.#byTarget.get(target)?.window
+    if (window !== undefined && !window.isDestroyed()) this.#putAway(window)
+  }
+
+  #putAway(window: BrowserWindow): void {
+    if (!this.#onCommand.delete(window)) return
+    this.#pasteboard(window.webContents, true)
+    window.hide()
+    if (!this.anyShownOnCommand()) app.hide()
+  }
+
+  #hiddenByPerson(target: string, window: BrowserWindow): void {
+    if (!this.#onCommand.has(window)) return
+    this.#putAway(window)
+    this.#notices.hidden(target)
+  }
+
+  #pasteboard(contents: WebContents, sealed: boolean): void {
+    for (const frame of contents.mainFrame.framesInSubtree) frame.send(SEAL_CHANNEL, sealed)
+  }
+
   seat(): SeatReading {
     const windows = BrowserWindow.getAllWindows()
     return {
-      visible: windows.filter(window => window.isVisible()).length,
+      visible: windows.filter(window => window.isVisible() && !this.#onCommand.has(window)).length,
       unmuted: windows.filter(window => !window.webContents.isAudioMuted()).length,
     }
+  }
+
+  async export(identity: string): Promise<readonly BrowserCookie[]> {
+    return (await this.#session(identity).cookies.get({})).map(exported)
+  }
+
+  async import(identity: string, cookies: readonly BrowserCookie[]): Promise<void> {
+    const session = this.#session(identity)
+    for (const cookie of cookies) await session.cookies.set(imported(cookie))
   }
 }

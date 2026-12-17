@@ -1,11 +1,13 @@
-import type { SeatTrip } from '@omne-harness/browser'
+import type { BrowserCookie, SeatTrip } from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/execution-environment-contract'
+
+export type { BrowserCookie }
 
 /** What the host reports of a page; the instance adds what it knows itself. */
 export type HostPageEvent = Exclude<PageEvent, { readonly kind: 'person-used' }>
 
 /** The messages between a browser backend and the host program it starts; both ends read them through these parsers. */
-export const HOST_PROTOCOL = 1
+export const HOST_PROTOCOL = 2
 
 /** The key of its Info.plist under which a packaged host program declares the protocol it speaks. */
 export const HOST_PROTOCOL_KEY = 'OmneHostProtocol'
@@ -24,12 +26,16 @@ export const HOST_EXIT = {
 } as const
 export type HostExit = keyof typeof HOST_EXIT
 
+/** The cookie limits are Chromium's own: cookies a browser keeps, a name with its value, one attribute. */
 export const HOST_LIMITS = {
   identity: 512,
   target: 128,
   url: 2048,
   message: 500,
   permission: 64,
+  cookies: 3300,
+  cookieText: 4096,
+  cookieAttribute: 1024,
 } as const
 
 export type HostTrip = Extract<SeatTrip, 'became-active' | 'window-shown'>
@@ -39,6 +45,9 @@ export type HostCommand =
   | { readonly do: 'close'; readonly target: string }
   | { readonly do: 'forget'; readonly identity: string }
   | { readonly do: 'seat' }
+  | { readonly do: 'show' | 'hide'; readonly target: string }
+  | { readonly do: 'export'; readonly identity: string }
+  | { readonly do: 'import'; readonly identity: string; readonly cookies: readonly BrowserCookie[] }
 
 export type HostRequest = { readonly ask: number; readonly command: HostCommand }
 
@@ -47,6 +56,10 @@ export type HostReply =
   | { readonly to: 'close' }
   | { readonly to: 'forget' }
   | { readonly to: 'seat'; readonly visible: number; readonly unmuted: number }
+  | { readonly to: 'show'; readonly shown: boolean }
+  | { readonly to: 'hide' }
+  | { readonly to: 'export'; readonly cookies: readonly BrowserCookie[] }
+  | { readonly to: 'import' }
 
 export type HostRefusal = 'not-ready' | 'exiting' | 'failed'
 
@@ -58,6 +71,8 @@ export type HostEvent =
   | { readonly event: 'ready'; readonly protocol: number }
   | { readonly event: 'trip'; readonly which: HostTrip }
   | { readonly event: 'page'; readonly target: string; readonly happened: HostPageEvent }
+  | { readonly event: 'window'; readonly target: string }
+  | { readonly event: 'cookies'; readonly identity: string }
 
 export type HostMessage = HostAnswer | HostEvent
 
@@ -72,22 +87,75 @@ const text = (value: unknown, limit: number): string | undefined =>
 const count = (value: unknown): number | undefined =>
   Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : undefined
 
+const sameSiteOf = (value: unknown): value is BrowserCookie['sameSite'] =>
+  value === 'unspecified' || value === 'no_restriction' || value === 'lax' || value === 'strict'
+
+function readCookie(value: unknown): BrowserCookie | undefined {
+  const fields = record(value)
+  if (fields === undefined) return undefined
+  const { name, value: kept, hostOnly, secure, httpOnly, sameSite, expires } = fields
+  const domain = text(fields.domain, HOST_LIMITS.cookieAttribute)
+  const path = text(fields.path, HOST_LIMITS.cookieAttribute)
+  if (typeof name !== 'string' || typeof kept !== 'string') return undefined
+  if (name.length + kept.length > HOST_LIMITS.cookieText) return undefined
+  if (domain === undefined || path === undefined || !sameSiteOf(sameSite)) return undefined
+  if (typeof hostOnly !== 'boolean' || typeof secure !== 'boolean' || typeof httpOnly !== 'boolean')
+    return undefined
+  const at =
+    expires === null ? null : typeof expires === 'number' && expires >= 0 ? expires : undefined
+  if (at === undefined) return undefined
+  return {
+    name,
+    value: kept,
+    domain,
+    hostOnly,
+    path,
+    secure,
+    httpOnly,
+    sameSite,
+    expires: at,
+  }
+}
+
+function readCookies(value: unknown): readonly BrowserCookie[] | undefined {
+  if (!Array.isArray(value) || value.length > HOST_LIMITS.cookies) return undefined
+  const cookies = value.map(readCookie)
+  return cookies.every(cookie => cookie !== undefined) ? cookies : undefined
+}
+
 /** Cuts a text the page supplied to what a message may carry. */
 export const clip = (value: string, limit: number): string => value.slice(0, limit)
 
+const identityOf = (fields: Fields) => text(fields.identity, HOST_LIMITS.identity)
+const targetOf = (fields: Fields) => text(fields.target, HOST_LIMITS.target)
+const having = <T, R>(value: T | undefined, make: (value: T) => R): R | undefined =>
+  value === undefined ? undefined : make(value)
+
+type Readers<K extends string, R> = Readonly<Record<K, (fields: Fields) => R | undefined>>
+
+const byKind = <K extends string, R>(readers: Readers<K, R>, kind: unknown, fields: Fields) =>
+  typeof kind === 'string' && Object.hasOwn(readers, kind) ? readers[kind as K](fields) : undefined
+
+const COMMANDS: Readers<HostCommand['do'], HostCommand> = {
+  open: fields => having(identityOf(fields), identity => ({ do: 'open', identity })),
+  forget: fields => having(identityOf(fields), identity => ({ do: 'forget', identity })),
+  export: fields => having(identityOf(fields), identity => ({ do: 'export', identity })),
+  close: fields => having(targetOf(fields), target => ({ do: 'close', target })),
+  show: fields => having(targetOf(fields), target => ({ do: 'show', target })),
+  hide: fields => having(targetOf(fields), target => ({ do: 'hide', target })),
+  seat: () => ({ do: 'seat' }),
+  import: fields => {
+    const identity = identityOf(fields)
+    const cookies = readCookies(fields.cookies)
+    return identity === undefined || cookies === undefined
+      ? undefined
+      : { do: 'import', identity, cookies }
+  },
+}
+
 function readCommand(value: unknown): HostCommand | undefined {
   const fields = record(value)
-  if (fields === undefined) return undefined
-  if (fields.do === 'seat') return { do: 'seat' }
-  if (fields.do === 'open' || fields.do === 'forget') {
-    const identity = text(fields.identity, HOST_LIMITS.identity)
-    return identity === undefined ? undefined : { do: fields.do, identity }
-  }
-  if (fields.do === 'close') {
-    const target = text(fields.target, HOST_LIMITS.target)
-    return target === undefined ? undefined : { do: 'close', target }
-  }
-  return undefined
+  return fields === undefined ? undefined : byKind(COMMANDS, fields.do, fields)
 }
 
 export function readHostRequest(value: unknown): HostRequest | undefined {
@@ -97,11 +165,8 @@ export function readHostRequest(value: unknown): HostRequest | undefined {
   return ask === undefined || command === undefined ? undefined : { ask, command }
 }
 
-const REPLIES: Readonly<Record<HostReply['to'], (fields: Fields) => HostReply | undefined>> = {
-  open: fields => {
-    const target = text(fields.target, HOST_LIMITS.target)
-    return target === undefined ? undefined : { to: 'open', target }
-  },
+const REPLIES: Readers<HostReply['to'], HostReply> = {
+  open: fields => having(targetOf(fields), target => ({ to: 'open', target })),
   close: () => ({ to: 'close' }),
   forget: () => ({ to: 'forget' }),
   seat: fields => {
@@ -111,13 +176,19 @@ const REPLIES: Readonly<Record<HostReply['to'], (fields: Fields) => HostReply | 
       ? undefined
       : { to: 'seat', visible, unmuted }
   },
+  show: fields =>
+    typeof fields.shown === 'boolean' ? { to: 'show', shown: fields.shown } : undefined,
+  hide: () => ({ to: 'hide' }),
+  export: fields => {
+    const cookies = readCookies(fields.cookies)
+    return cookies === undefined ? undefined : { to: 'export', cookies }
+  },
+  import: () => ({ to: 'import' }),
 }
 
 function readReply(value: unknown): HostReply | undefined {
   const fields = record(value)
-  if (fields === undefined || typeof fields.to !== 'string' || !Object.hasOwn(REPLIES, fields.to))
-    return undefined
-  return REPLIES[fields.to as HostReply['to']](fields)
+  return fields === undefined ? undefined : byKind(REPLIES, fields.to, fields)
 }
 
 const PAGE_EVENT_FIELD: Readonly<
@@ -147,27 +218,25 @@ export function readPageEvent(value: unknown): HostPageEvent | undefined {
 const REFUSALS: ReadonlySet<unknown> = new Set<HostRefusal>(['not-ready', 'exiting', 'failed'])
 const TRIPS: ReadonlySet<unknown> = new Set<HostTrip>(['became-active', 'window-shown'])
 
-function readEvent(fields: Fields): HostEvent | undefined {
-  if (fields.event === 'ready') {
-    const protocol = count(fields.protocol)
-    return protocol === undefined ? undefined : { event: 'ready', protocol }
-  }
-  if (fields.event === 'trip')
-    return TRIPS.has(fields.which) ? { event: 'trip', which: fields.which as HostTrip } : undefined
-  if (fields.event === 'page') {
-    const target = text(fields.target, HOST_LIMITS.target)
+const EVENTS: Readers<HostEvent['event'], HostEvent> = {
+  ready: fields => having(count(fields.protocol), protocol => ({ event: 'ready', protocol })),
+  trip: fields =>
+    TRIPS.has(fields.which) ? { event: 'trip', which: fields.which as HostTrip } : undefined,
+  page: fields => {
+    const target = targetOf(fields)
     const happened = readPageEvent(fields.happened)
     return target === undefined || happened === undefined
       ? undefined
       : { event: 'page', target, happened }
-  }
-  return undefined
+  },
+  window: fields => having(targetOf(fields), target => ({ event: 'window', target })),
+  cookies: fields => having(identityOf(fields), identity => ({ event: 'cookies', identity })),
 }
 
 export function readHostMessage(value: unknown): HostMessage | undefined {
   const fields = record(value)
   if (fields === undefined) return undefined
-  if ('event' in fields) return readEvent(fields)
+  if ('event' in fields) return byKind(EVENTS, fields.event, fields)
   const ask = count(fields.ask)
   if (ask === undefined) return undefined
   if (REFUSALS.has(fields.refused)) return { ask, refused: fields.refused as HostRefusal }

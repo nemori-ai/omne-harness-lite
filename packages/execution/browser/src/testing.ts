@@ -9,6 +9,7 @@ import {
 import type { SecretResolver } from './instance.ts'
 import type {
   BrowserBackend,
+  BrowserCookie,
   BrowserDriver,
   DriverAction,
   DriverOutcome,
@@ -67,7 +68,9 @@ export type FakeBrowserBackend = Readonly<{
   moveAfter(steps: number, origin: string): void
   /** How many live pages show a window now. */
   windows(): number
-  failShows(on: boolean): void
+  failShows(how: boolean | 'refused'): void
+  holdShows(): () => void
+  personHides(): void
   /** Page actions wait until the returned function is called. */
   holdPerforms(): () => void
   typed(): readonly Readonly<{ scope: ScopeKey; text: string; secret: boolean }>[]
@@ -115,8 +118,10 @@ class FakeMachine {
   performed: ScopeKey[] = []
   current: FakeDriver | undefined
   move: { left: number; origin: string } | undefined
-  showFails = false
+  showFails: boolean | 'refused' = false
+  shows: Promise<void> | undefined
   performs: Promise<void> | undefined
+  readonly cookies = new Map<ScopeKey, readonly BrowserCookie[]>()
   typed: { scope: ScopeKey; text: string; secret: boolean }[] = []
   points: ({ scope: ScopeKey } & Point)[] = []
   readonly frames = new Map<string, string>()
@@ -350,8 +355,11 @@ class FakePage implements DriverPage {
     this.events = []
     return drained
   }
+  private readonly hidden: (() => void)[] = []
   async show() {
     this.check()
+    await this.machine.shows
+    if (this.machine.showFails === 'refused') throw new Error('the host refused to show it')
     if (this.machine.showFails) return false
     this.showing = true
     return true
@@ -359,6 +367,13 @@ class FakePage implements DriverPage {
   async hide() {
     this.check()
     this.showing = false
+  }
+  onHidden(listener: () => void) {
+    this.hidden.push(listener)
+  }
+  personHides() {
+    this.showing = false
+    for (const listener of this.hidden) listener()
   }
   async close() {
     this.closed = true
@@ -400,6 +415,13 @@ class FakeDriver implements BrowserDriver {
     return page
   }
   async forget() {}
+  async export(identity: ScopeKey) {
+    return this.machine.cookies.get(identity) ?? []
+  }
+  async import(identity: ScopeKey, cookies: readonly BrowserCookie[]) {
+    this.machine.cookies.set(identity, [...cookies])
+  }
+  onCookies() {}
   async stop() {
     if (this.machine.inIdle && this.machine.opening > 0) this.machine.bad.add('idle-cut')
     this.die()
@@ -489,8 +511,19 @@ export function createFakeBrowserBackend(): FakeBrowserBackend {
     windows() {
       return [...machine.pages].filter(page => page.driver.up && page.showing).length
     },
-    failShows(on) {
-      machine.showFails = on
+    failShows(how) {
+      machine.showFails = how
+    },
+    holdShows() {
+      const held = Promise.withResolvers<void>()
+      machine.shows = held.promise
+      return () => {
+        machine.shows = undefined
+        held.resolve()
+      }
+    },
+    personHides() {
+      for (const page of machine.pages) if (page.driver.up && page.showing) page.personHides()
     },
     holdPerforms() {
       const held = Promise.withResolvers<void>()

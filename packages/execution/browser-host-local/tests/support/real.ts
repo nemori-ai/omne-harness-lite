@@ -62,6 +62,7 @@ const SEAT_PAGES: Readonly<Record<string, string>> = {
   '/seat/file-input':
     '<input type="file" id="f"><button onclick="document.getElementById(\'f\').click()">Choose</button>',
   '/seat/replace': '<button onclick="this.outerHTML = this.outerHTML">Again</button>',
+  '/seat/closer': '<input aria-label="Note"><button onclick="window.close()">Close</button>',
   '/seat/download': '<a href="/seat/file" download>Save</a>',
   '/seat/external': '<a href="omne-test-void://nothing">Mail</a>',
   '/seat/sound':

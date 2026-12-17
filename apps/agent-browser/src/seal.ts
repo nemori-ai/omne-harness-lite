@@ -1,9 +1,12 @@
 import type { App, BrowserWindowConstructorOptions, Session, WebContents } from 'electron'
-import { HOST_LIMITS, clip } from '@omne-harness/browser-host-local/host-protocol'
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import {
+  HOST_LIMITS,
+  clip,
+  type HostPageEvent,
+} from '@omne-harness/browser-host-local/host-protocol'
 
 /** Hands what a page did to whoever reports it; a contents the host does not know is dropped. */
-export type Report = (contents: WebContents | null | undefined, happened: PageEvent) => void
+export type Report = (contents: WebContents | null | undefined, happened: HostPageEvent) => void
 
 /** Switches set before the app is ready: never the person's keychain, never their media keys. */
 export const HOST_SWITCHES: readonly (readonly [name: string, value?: string])[] = [

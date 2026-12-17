@@ -17,7 +17,7 @@ import {
   browserFacilityConformance,
   runConformanceCase,
 } from '@omne-harness/execution-environment-contract/testing'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { macosSeatProbe } from '../src/macos-seat.ts'
 import { diagnoseBrowser } from '../src/platforms.ts'
 import { seatMarkAt } from '../src/seat-mark.ts'
@@ -126,6 +126,7 @@ const SEAT_CASES: Readonly<
   '/seat/external': { control: byName('link', 'Mail'), heard: 'permission-refused' },
   '/seat/sound': { control: byName('button', 'Sound'), heard: null },
   '/seat/copy': { control: byName('button', 'Copy'), heard: 'copy-refused' },
+  '/seat/closer': { control: byName('button', 'Close'), heard: null },
 }
 
 describe('the person keeps their seat while the agent browses', () => {
@@ -201,6 +202,7 @@ describe('the person keeps their seat while the agent browses', () => {
     if (acted.kind === 'done') events.push(...acted.value.events)
     await sleep(500)
     const later = await world.instance.act('a', { tab, steps: [{ do: 'press', key: 'Shift' }] })
+    expect(later.kind).toBe('done')
     if (later.kind === 'done') events.push(...later.value.events)
     if (expected.heard !== null) expect(events.map(each => each.kind)).toContain(expected.heard)
     unchanged()
@@ -360,6 +362,35 @@ describe('a scope released at the instance', () => {
       ).toMatchObject({ kind: 'rejected', reason: 'closed' })
       expect(await cookieOf('a')).toBe('cookie:')
       expect((await visit('b')).shown).toContain('cookie:mark=2')
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('the cookies of an identity through the driver', () => {
+  it('go out whole, come into another identity, and each change of them is told', async () => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/cookie?set=7` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const driver = world.driver()!
+      const told: string[] = []
+      driver.onCookies(identity => told.push(identity))
+      const page = await driver.open('a')
+      expect(await page.go({ url: `${site.origin}/seat/cookie?set=8` })).toBe('arrived')
+      await page.close()
+      await vi.waitFor(() => expect(told).toContain('a'), { timeout: 5_000 })
+      const out = await driver.export('a')
+      expect(out).toMatchObject([{ name: 'mark', value: '8', hostOnly: true }])
+      await driver.import('b', out)
+      const other = await driver.open('b')
+      expect(await other.go({ url: `${site.origin}/seat/cookie` })).toBe('arrived')
+      expect((await other.text(null)).trim()).toBe('cookie:mark=8')
+      await other.close()
     } finally {
       await world.dispose()
     }

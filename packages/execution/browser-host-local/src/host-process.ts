@@ -22,6 +22,8 @@ export const HOST_STOP_MS = 2_000
 export type HostListener = {
   readonly trip: (which: HostTrip) => void
   readonly page: (target: string, happened: PageEvent) => void
+  readonly window: (target: string) => void
+  readonly cookies: (identity: string) => void
   readonly log: (line: string) => void
 }
 
@@ -69,6 +71,8 @@ export class HostProcess {
       this.#asked.delete(message.ask)
     } else if (message.event === 'trip') listener.trip(message.which)
     else if (message.event === 'page') listener.page(message.target, message.happened)
+    else if (message.event === 'window') listener.window(message.target)
+    else if (message.event === 'cookies') listener.cookies(message.identity)
   }
 
   /** Starts the host and waits for it to be ready; anything else is a reason it is not available. */

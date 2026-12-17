@@ -1,5 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import type { BrowserCookie } from '@omne-harness/browser'
 import {
   HOST_DATA_SWITCH,
   HOST_LIMITS,
@@ -16,11 +17,32 @@ import {
 const within = (limit: number) => fc.string({ maxLength: limit })
 const ask = fc.nat()
 
+const cookie: fc.Arbitrary<BrowserCookie> = fc.record({
+  name: within(64),
+  value: within(HOST_LIMITS.cookieText - 64),
+  domain: within(HOST_LIMITS.cookieAttribute),
+  hostOnly: fc.boolean(),
+  path: within(HOST_LIMITS.cookieAttribute),
+  secure: fc.boolean(),
+  httpOnly: fc.boolean(),
+  sameSite: fc.constantFrom('unspecified', 'no_restriction', 'lax', 'strict'),
+  expires: fc.option(fc.double({ min: 0, max: 4e9, noNaN: true }), { nil: null }),
+})
+const cookies = fc.array(cookie, { maxLength: 8 })
+
 const command: fc.Arbitrary<HostCommand> = fc.oneof(
   within(HOST_LIMITS.identity).map(identity => ({ do: 'open' as const, identity })),
   within(HOST_LIMITS.target).map(target => ({ do: 'close' as const, target })),
   within(HOST_LIMITS.identity).map(identity => ({ do: 'forget' as const, identity })),
   fc.constant({ do: 'seat' as const }),
+  within(HOST_LIMITS.target).map(target => ({ do: 'show' as const, target })),
+  within(HOST_LIMITS.target).map(target => ({ do: 'hide' as const, target })),
+  within(HOST_LIMITS.identity).map(identity => ({ do: 'export' as const, identity })),
+  fc.record({
+    do: fc.constant('import' as const),
+    identity: within(HOST_LIMITS.identity),
+    cookies,
+  }),
 )
 
 const pageEvent: fc.Arbitrary<HostPageEvent> = fc.oneof(
@@ -52,6 +74,10 @@ const message: fc.Arbitrary<HostMessage> = fc.oneof(
         visible: fc.nat(),
         unmuted: fc.nat(),
       }),
+      fc.boolean().map(shown => ({ to: 'show' as const, shown })),
+      fc.constant({ to: 'hide' as const }),
+      cookies.map(cookies => ({ to: 'export' as const, cookies })),
+      fc.constant({ to: 'import' as const }),
     ),
   }),
   fc.nat().map(protocol => ({ event: 'ready' as const, protocol })),
@@ -64,9 +90,23 @@ const message: fc.Arbitrary<HostMessage> = fc.oneof(
     target: within(HOST_LIMITS.target),
     happened: pageEvent,
   }),
+  within(HOST_LIMITS.target).map(target => ({ event: 'window' as const, target })),
+  within(HOST_LIMITS.identity).map(identity => ({ event: 'cookies' as const, identity })),
 )
 
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
+
+const SID: BrowserCookie = {
+  name: 'sid',
+  value: 'v',
+  domain: 'a.test',
+  hostOnly: true,
+  path: '/',
+  secure: false,
+  httpOnly: true,
+  sameSite: 'lax',
+  expires: null,
+}
 
 describe('the messages between a backend and its host program', () => {
   it('reads back every request it can send', () => {
@@ -101,11 +141,68 @@ describe('the messages between a backend and its host program', () => {
       'a target past its limit',
       { ask: 1, command: { do: 'close', target: 't'.repeat(HOST_LIMITS.target + 1) } },
     ],
+    ['a show without a target', { ask: 1, command: { do: 'show' } }],
+    ['an export without an identity', { ask: 1, command: { do: 'export' } }],
+    ['an import without cookies', { ask: 1, command: { do: 'import', identity: 'i' } }],
+    [
+      'an import with a cookie missing a field',
+      { ask: 1, command: { do: 'import', identity: 'i', cookies: [{ ...SID, path: undefined }] } },
+    ],
+    [
+      'an import with a cookie of an unknown same-site',
+      { ask: 1, command: { do: 'import', identity: 'i', cookies: [{ ...SID, sameSite: 'none' }] } },
+    ],
+    [
+      'an import whose name and value are past their limit together',
+      {
+        ask: 1,
+        command: {
+          do: 'import',
+          identity: 'i',
+          cookies: [
+            { ...SID, name: 'n'.repeat(96), value: 'v'.repeat(HOST_LIMITS.cookieText - 95) },
+          ],
+        },
+      },
+    ],
+    [
+      'an import of more cookies than a browser keeps',
+      {
+        ask: 1,
+        command: { do: 'import', identity: 'i', cookies: Array(HOST_LIMITS.cookies + 1).fill(SID) },
+      },
+    ],
+    ['an import without an identity', { ask: 1, command: { do: 'import', cookies: [SID] } }],
+    [
+      'an unknown command shaped like an import',
+      { ask: 1, command: { do: 'smuggle', identity: 'i', cookies: [SID] } },
+    ],
+    [
+      'an import with a cookie that is not a record',
+      { ask: 1, command: { do: 'import', identity: 'i', cookies: ['sid=v'] } },
+    ],
     ['an array', [1, { do: 'seat' }]],
     ['a string', 'seat'],
     ['null', null],
   ])('refuses a request with %s', (_name, value) => {
     expect(readHostRequest(value)).toBeUndefined()
+  })
+
+  it.each([
+    ['a name that is not text', { name: 1 }],
+    ['a value that is not text', { value: 1 }],
+    ['no domain', { domain: undefined }],
+    ['a host-only that is not a yes or no', { hostOnly: 'yes' }],
+    ['a secure that is not a yes or no', { secure: 'no' }],
+    ['an http-only that is not a yes or no', { httpOnly: 0 }],
+    ['an expiry that is not a time', { expires: 'soon' }],
+    ['an expiry written as text', { expires: '5' }],
+    ['an expiry that is a yes or no', { expires: true }],
+  ] as const)('refuses an import with a cookie that has %s', (_name, change) => {
+    const cookies = [{ ...SID, ...change }]
+    expect(
+      readHostRequest({ ask: 1, command: { do: 'import', identity: 'i', cookies } }),
+    ).toBeUndefined()
   })
 
   it.each([
@@ -129,6 +226,22 @@ describe('the messages between a backend and its host program', () => {
       },
     ],
     ['an unknown refusal', { ask: 1, refused: 'busy' }],
+    ['a show reply without its answer', { ask: 1, reply: { to: 'show' } }],
+    [
+      'an export reply whose cookies are not a list',
+      { ask: 1, reply: { to: 'export', cookies: SID } },
+    ],
+    [
+      'a cookie expiring at a negative time',
+      { ask: 1, reply: { to: 'export', cookies: [{ ...SID, expires: -1 }] } },
+    ],
+    ['a window event without a target', { event: 'window' }],
+    ['an unknown event carrying an identity', { event: 'crashed', identity: 'i' }],
+    [
+      'a show reply whose answer is not a yes or no',
+      { ask: 1, reply: { to: 'show', shown: 'yes' } },
+    ],
+    ['a cookies event without an identity', { event: 'cookies' }],
     ['a reply to an unknown command', { ask: 1, reply: { to: 'navigate' } }],
     ['a reply whose command only reads like one', { ask: 1, reply: { to: ['close'] } }],
     ['an open reply without a target', { ask: 1, reply: { to: 'open' } }],
@@ -160,6 +273,36 @@ describe('the messages between a backend and its host program', () => {
     [{ kind: 'chooser-refused' }],
   ])('reads back a page event of each kind: %o', happened => {
     expect(readPageEvent(wire(happened))).toEqual(happened)
+  })
+
+  it.each([
+    ['an open', { ask: 1, reply: { to: 'open', target: 't1' } }],
+    ['a close', { ask: 1, reply: { to: 'close' } }],
+    ['a forget', { ask: 1, reply: { to: 'forget' } }],
+    ['a seat reading', { ask: 1, reply: { to: 'seat', visible: 0, unmuted: 2 } }],
+    ['a hide', { ask: 1, reply: { to: 'hide' } }],
+    ['a show that shows', { ask: 1, reply: { to: 'show', shown: true } }],
+    ['a show that does not', { ask: 1, reply: { to: 'show', shown: false } }],
+    ['an import', { ask: 1, reply: { to: 'import' } }],
+    ['an export of nothing', { ask: 1, reply: { to: 'export', cookies: [] } }],
+    [
+      'a cookie whose name and value are exactly at their limit, and expires at the start of time',
+      {
+        ask: 1,
+        reply: {
+          to: 'export',
+          cookies: [
+            { ...SID, name: 'n', value: 'v'.repeat(HOST_LIMITS.cookieText - 1), expires: 0 },
+          ],
+        },
+      },
+    ],
+    [
+      'as many cookies as a browser keeps',
+      { ask: 1, reply: { to: 'export', cookies: Array(HOST_LIMITS.cookies).fill(SID) } },
+    ],
+  ])('reads back %s', (_name, sent) => {
+    expect(readHostMessage(wire(sent))).toEqual(sent)
   })
 
   it('does not take a page event kind from the prototype chain, nor one that only reads like a kind', () => {
