@@ -189,7 +189,7 @@ describe('a published package streams what was published (I-5)', () => {
     if (published.kind !== 'published') throw new Error(published.kind)
     const file = join(root, 'reels', 'cut', versionDirectoryName(published.version), 'cut.bin')
     const changed = bytes.slice()
-    changed[changed.byteLength - 1] ^= 0xff
+    changed[changed.byteLength - 1] = (changed.at(-1) ?? 0) ^ 0xff
     writeFileSync(file, changed)
     const reader = packages.reader({ assetRef: 'reel/cut', version: published.version })
     let seen = 0

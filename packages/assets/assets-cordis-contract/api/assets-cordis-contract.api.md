@@ -7,27 +7,43 @@
 ## 入口 `.` · `index.d.ts`
 
 - `ASSET_CATEGORIES_POINT` · `index.d.ts`
+- `AssetRow` · 包 `@omne-harness/assets`
+- `ByteRange` · 包 `@omne-harness/assets`
+- `CategoryContribution` · 包 `@omne-harness/assets`
+- `HeldAssetReads` · 包 `@omne-harness/assets`
+- `HeldOpen` · 包 `@omne-harness/assets`
 - `HeldPlacing` · `index.d.ts`
+- `HeldPoint` · 包 `@omne-harness/assets`
+- `ManagedList` · 包 `@omne-harness/assets`
+- `PACKAGE_PART_BYTES` · 包 `@omne-harness/assets`
+- `PackageReadFailure` · 包 `@omne-harness/assets`
+- `StreamingPackageReader` · 包 `@omne-harness/assets`
 - `assetCategoriesKey` · `index.d.ts`
+- `assetCategoryContributionsKey` · `index.d.ts`
 - `assetChangesKey` · `index.d.ts`
 - `assetManagementKey` · `index.d.ts`
 - `assetPublishingKey` · `index.d.ts`
 - `createHeldSync` · `index.d.ts`
+- `heldAssetReadsKey` · `index.d.ts`
 - `heldEntry` · `index.d.ts`
+- `heldPoint` · 包 `@omne-harness/assets`
 - `independentSettingsKey` · `index.d.ts`
 
 ## 入口 `./cordis` · `cordis.d.ts`
 
 - `AssetCategoriesService` · `cordis.d.ts`
+- `AssetCategoryContributionsService` · `external.d.ts`
 - `AssetChangeListener` · `cordis.d.ts`
 - `AssetChanges` · `cordis.d.ts`
 - `AssetChangesService` · `cordis.d.ts`
 - `AssetManagementService` · `cordis.d.ts`
 - `AssetPublishingService` · `cordis.d.ts`
 - `BroughtDefinition` · `cordis.d.ts`
+- `HeldAssetReadsService` · `external.d.ts`
 - `INDEPENDENT_SETTINGS_POINT` · `cordis.d.ts`
 - `IndependentSettingsService` · `cordis.d.ts`
 - `assetCategoriesPlugin` · `cordis.d.ts`
+- `assetCategoryContributionsPlugin` · `external.d.ts`
 - `broughtDefinitionsPlugin` · `cordis.d.ts`
 - `categoryContributionPlugin` · `cordis.d.ts`
 - `independentSettingsPlugin` · `cordis.d.ts`
@@ -115,7 +131,35 @@ export declare function independentSettingsPlugin(name: string, definition: Sett
 export declare const assetCategoriesPlugin: Plugin.Object;
 export declare function broughtDefinitionsPlugin(name: string, point: string, held: readonly BroughtDefinition[]): Plugin.Object;
 export declare function categoryContributionPlugin(name: string, category: Omit<CategoryContribution, 'point'>, point: HeldPoint): Plugin.Object;
-export {};
+export { AssetCategoryContributionsService, HeldAssetReadsService, assetCategoryContributionsPlugin, } from './external.ts';
+```
+
+## 声明文件 `external.d.ts`
+
+```ts
+import { Service, type Context, type Plugin } from '@deepseek-ai/cordis';
+import type { CategoryContribution, HeldAssetReads, HeldOpen, HeldPoint, ManagedList } from '@omne-harness/assets';
+import type { AssetCategoriesService } from './cordis.ts';
+export declare class HeldAssetReadsService extends Service implements HeldAssetReads<unknown> {
+    static readonly provide = "heldAssetReads";
+    private readonly reads;
+    constructor(ctx: Context, reads: HeldAssetReads<unknown>);
+    list(input: Parameters<HeldAssetReads<unknown>['list']>[0]): Promise<ManagedList>;
+    open(input: Parameters<HeldAssetReads<unknown>['open']>[0]): Promise<HeldOpen>;
+}
+export declare class AssetCategoryContributionsService extends Service {
+    static readonly provide = "assetCategoryContributions";
+    protected readonly categories: AssetCategoriesService;
+    constructor(ctx: Context);
+    contribute(category: Omit<CategoryContribution, 'point'>, point: HeldPoint): void;
+}
+export declare const assetCategoryContributionsPlugin: Plugin.Object;
+declare module '@deepseek-ai/cordis' {
+    interface Context {
+        heldAssetReads: HeldAssetReadsService;
+        assetCategoryContributions: AssetCategoryContributionsService;
+    }
+}
 ```
 
 ## 声明文件 `index.d.ts`
@@ -128,6 +172,9 @@ export declare const assetPublishingKey = "assetPublishing";
 export declare const assetManagementKey = "assetManagement";
 export declare const assetChangesKey = "assetChanges";
 export declare const independentSettingsKey = "independentSettings";
+export declare const heldAssetReadsKey = "heldAssetReads";
+export declare const assetCategoryContributionsKey = "assetCategoryContributions";
+export { PACKAGE_PART_BYTES, PackageReadFailure, heldPoint, type AssetRow, type ByteRange, type CategoryContribution, type HeldAssetReads, type HeldOpen, type HeldPoint, type ManagedList, type StreamingPackageReader, } from '@omne-harness/assets';
 export declare const ASSET_CATEGORIES_POINT = "assets.categories";
 export declare function heldEntry(point: string, name: string, scope: HeldScope, held: HeldItem): Entry<HeldItem>;
 export type HeldPlacing = Readonly<{

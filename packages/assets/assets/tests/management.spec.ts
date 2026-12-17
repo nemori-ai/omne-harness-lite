@@ -852,7 +852,12 @@ describe('a version read back (AS-39)', () => {
       },
     })
     const read = (offset: number, limit?: number) =>
-      setup({ store }).management.readVersion({ ...asking, path: 'big.bin', offset, limit })
+      setup({ store }).management.readVersion({
+        ...asking,
+        path: 'big.bin',
+        offset,
+        ...(limit === undefined ? {} : { limit }),
+      })
     const middle = await read(5, 7)
     expect(middle).toMatchObject({ kind: 'part', next: 12, bytes: LONG.length })
     expect(text(middle)).toBe('x'.repeat(7))
