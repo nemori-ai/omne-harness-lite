@@ -2,10 +2,15 @@ import { expect, it } from 'vitest'
 import { judgeContentBlock } from '@omne-harness/content-block'
 import { judgeMessage } from '@omne-harness/message'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
-import type { LlmModelRequest, Parameter } from '@omne-harness/model-contract'
+import {
+  decodeDispatchId,
+  type LlmModelRequest,
+  type Parameter,
+} from '@omne-harness/model-contract'
+import type { CallAccountReport, TransportFact } from '@omne-harness/model-contract/provider'
 import { ofKind } from '@omne-harness/model-contract/testing'
 import { canonical } from '../src/testing/value.ts'
-import { adoption, fixture, unbox } from './memory-fixture.ts'
+import { adoption, callId, fixture, instance, op, proof, unbox } from './memory-fixture.ts'
 
 const numeric = ['temperature', 'top-p', 'frequency-penalty', 'presence-penalty'] as const
 for (const kind of numeric) {
@@ -453,4 +458,114 @@ it('canonical input encoding refuses holes without changing dense array bytes', 
   expect(canonical([])).toBe('[]')
   expect(canonical([null])).toBe('[null]')
   expect(canonical([{ z: '界\ud800', a: [true, 'x'] }])).toBe('[{"a":[true,"x"],"z":"界\\ud800"}]')
+})
+
+const LOST = {
+  kind: 'failed',
+  fault: { cause: 'stream-lost', diagnostic: 'socket closed', upstreamStatus: null },
+} as const
+const COST: CallAccountReport = {
+  usage: [],
+  cost: [{ state: 'known', lexeme: '0.0000916', unit: 'openrouter-credit', source: 'billable' }],
+  trimmed: { state: 'unknown', unit: 'token' },
+  place: 'openrouter/OpenAI',
+  duration: { state: 'unknown' },
+  revision: '1',
+}
+
+/** A tenant whose share is one, holding one call whose result its consumer acknowledged. */
+async function acknowledgedInShareOfOne(warmth?: Readonly<{ until: string }>) {
+  const f = fixture()
+  Object.assign(f.options.limits, { unacknowledgedResults: 1 })
+  const { commands } = createMemoryModelCommands(f.options)
+  unbox(await commands.admit({ ...f.admit, ...(warmth && { warmth }) }))
+  const execution = unbox(
+    await commands.claim({
+      ...f.admit,
+      operation: op('claim'),
+      instance: instance(),
+      continuity: proof(f.admit.call),
+    }),
+  )
+  let serial = 0
+  const write = async () => ({
+    ...execution,
+    operation: op(`write-${++serial}`),
+    expected: unbox(await commands.loadRecovery(f.admit)).state.revision,
+  })
+  const dispatch = unbox(decodeDispatchId('mdisp_one'))
+  const supplier = f.admit.request.suppliers[0]
+  unbox(
+    await commands.prepareDispatch({
+      ...(await write()),
+      dispatch,
+      supplier,
+      policyDecision: null,
+    }),
+  )
+  unbox(
+    await commands.recordMaterialization({
+      ...(await write()),
+      dispatch,
+      receipt: {
+        supplier: supplier.adoption,
+        representation: f.admit.request.representation,
+        payloadDigest: 'a'.repeat(64),
+      },
+      window: 'w-1',
+    }),
+  )
+  unbox(await commands.recordSend({ ...(await write()), dispatch, state: 'started' }))
+  const facts: TransportFact[] = [
+    { kind: 'response', request: 'gen-17950-abc' },
+    { kind: 'block-open', index: '0', mode: 'append', content: 'text' },
+    { kind: 'block-delta', index: '0', delta: 'half' },
+    { kind: 'ended', termination: LOST },
+  ]
+  unbox(await commands.preserve({ ...(await write()), dispatch, window: 'w-1', facts }))
+  const settlement = unbox(await commands.settle({ ...(await write()), termination: LOST }))
+  unbox(
+    await commands.handoff({
+      ...f.admit,
+      operation: op('ack'),
+      result: settlement.version,
+      evidence: {
+        kind: 'processed',
+        completion: proof(`${f.admit.call}/${settlement.version}`, 'consumer'),
+      },
+    }),
+  )
+  const second = { ...f.admit, call: callId('second'), operation: op('admit-second') }
+  const cleanup = async (name: string) =>
+    unbox(await commands.advanceCleanup({ ...execution, operation: op(name) }))
+  return { f, commands, dispatch, second, cleanup }
+}
+
+it('admits the next call while the acknowledged one before it is kept warm', async () => {
+  const s = await acknowledgedInShareOfOne({ until: '2026-10-19T02:00:00.000Z' })
+  expect(await s.cleanup('cleanup-warm')).toMatchObject({
+    kind: 'acknowledged',
+    cleanup: 'blocked',
+    diagnostic: 'warmth-wanted',
+  })
+  expect(unbox(await s.commands.admit(s.second)).call).toBe(callId('second'))
+})
+
+it('admits the next call while a late account of the acknowledged one before it is undelivered', async () => {
+  const s = await acknowledgedInShareOfOne()
+  unbox(
+    await s.commands.recordLateFact({
+      ...s.f.admit,
+      dispatch: s.dispatch,
+      operation: op('late'),
+      source: proof(`${s.f.admit.call}/${s.dispatch}`, 'supplier'),
+      fact: { kind: 'account', event: 'cost-lookup', value: COST },
+    }),
+  )
+  expect(await s.cleanup('cleanup-late')).toMatchObject({
+    kind: 'acknowledged',
+    cleanup: 'blocked',
+    diagnostic: 'unresolved-write-or-receive',
+  })
+  expect(unbox(await s.commands.admit(s.second)).call).toBe(callId('second'))
 })
