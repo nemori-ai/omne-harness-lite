@@ -9,7 +9,12 @@ import {
   type SettledCallLookup,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { type DomainRef, type JsonValue, type SqlStorage } from '@omne-harness/sql-contract'
+import {
+  type DomainRef,
+  type HeldEpoch,
+  type JsonValue,
+  type SqlStorage,
+} from '@omne-harness/sql-contract'
 import { decodeValue, encodeValue } from './codec.ts'
 import { readEntryTexts, StoredEntryMalformed } from './entry-codec.ts'
 import type { HistoryBasis } from './worker/history-index.ts'
@@ -302,13 +307,8 @@ function frozen<T>(value: T): T {
 /** Only the process that keeps the session's unit may trust its cache without the version: there its own
  *  commits move the stamp, while a session kept elsewhere changes with no stamp here moving. */
 function keptHere(reach: WorkReach): boolean {
-  const holding = (reach.storage as { holding?: (domain: DomainRef) => number | undefined }).holding
-  if (typeof holding !== 'function') return true
-  try {
-    return holding(reach.domain) !== undefined
-  } catch {
-    return false
-  }
+  const holding = (reach.storage as { holding?: HeldEpoch }).holding
+  return holding === undefined || holding(reach.domain) !== undefined
 }
 
 export async function readCachedWork(reach: WorkReach): Promise<WorkRead> {

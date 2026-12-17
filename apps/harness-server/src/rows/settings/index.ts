@@ -63,13 +63,8 @@ class SettingsSecretItemsImpl extends SettingsSecretItemsService {
       write: Promise<T>,
     ) => {
       const outcome = await write
-      if (outcome.kind === 'written' || outcome.kind === 'unknown') {
-        try {
-          await ctx.get(tenantSettingsKey, false)?.noteSecretWrite(tenant)
-        } catch {
-          // The secret is written; a revision that failed to record leaves other processes to their next read.
-        }
-      }
+      if (outcome.kind === 'written' || outcome.kind === 'unknown')
+        await ctx.get(tenantSettingsKey, false)?.noteSecretWrite(tenant)
       return outcome
     }
     this.list = input => delegate.list(input)

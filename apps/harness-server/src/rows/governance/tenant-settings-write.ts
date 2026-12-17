@@ -410,20 +410,16 @@ export function createTenantSettingsWrite(options: TenantSettingsWriteOptions) {
     },
   }
   async function secretWritten(): Promise<void> {
-    try {
-      await options.storage.commit({
-        identity: {
-          ...domain,
-          operation: 'harness.secret-revision',
-          protocolVersion: '2',
-          operationKey: randomUUID(),
-        },
-        ...reference(combinations.secretRevision),
-        commands: [secretRevisionCommand(scope.tenantRef)],
-      })
-    } catch {
-      return
-    }
+    await options.storage.commit({
+      identity: {
+        ...domain,
+        operation: 'harness.secret-revision',
+        protocolVersion: '2',
+        operationKey: randomUUID(),
+      },
+      ...reference(combinations.secretRevision),
+      commands: [secretRevisionCommand(scope.tenantRef)],
+    })
   }
   return {
     writer,

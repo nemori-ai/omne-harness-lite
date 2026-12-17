@@ -449,7 +449,7 @@ describe('locality constructs against Locality.tla properties and totalization t
     const limits = new Map(
       [...cluster.nodes.entries()].map(([id, n]) => [
         id,
-        n.runtime.limit('transcribe', 'tenant', key => (key === TENANT_TEXT ? held[id]! : 0)),
+        n.runtime.limit('transcribe', key => (key === TENANT_TEXT ? held[id]! : 0)),
       ]),
     )
     expect(await limits.get('worker-3')!.elsewhere(TENANT_TEXT)).toBe(3)
@@ -457,9 +457,10 @@ describe('locality constructs against Locality.tla properties and totalization t
     expect(await limits.get('worker-1')!.elsewhere('another')).toBe(0)
     cluster.nodes.get('worker-2')!.up = false
     expect(await limits.get('worker-3')!.elsewhere(TENANT_TEXT)).toBe(2)
-    const own = cluster.nodes.get('worker-1')!.runtime.limit('own', 'process', () => 5)
-    expect(await own.elsewhere(TENANT_TEXT)).toBe(0)
-    for (const limit of [own, ...limits.values()]) limit.withdraw()
+    cluster.nodes.get('worker-2')!.up = true
+    limits.get('worker-1')!.withdraw()
+    expect(await limits.get('worker-3')!.elsewhere(TENANT_TEXT)).toBe(1)
+    for (const limit of limits.values()) limit.withdraw()
   })
 
   it('covers matchAsked, UnitRef domains, wire edge cases, systemJob, signal, views, limits, LocalityService and localityUnavailable', async () => {
@@ -506,7 +507,7 @@ describe('locality constructs against Locality.tla properties and totalization t
     })
     unavailBody.withdraw()
     localityUnavailable.dropUnit({ kind: 'system' })
-    const unavailLim = localityUnavailable.limit('l', 'tenant', () => 1)
+    const unavailLim = localityUnavailable.limit('l', () => 1)
     expect(await unavailLim.elsewhere('k')).toBe(0)
     unavailLim.withdraw()
     expect(await localityUnavailable.ownsTenant(TENANT_TEXT)).toBe(false)
@@ -604,6 +605,7 @@ describe('locality constructs against Locality.tla properties and totalization t
         },
       },
       peers: () => currentPeers,
+      slots: ['worker-1', 'worker-2'],
       after: (_ms, run) => {
         const entry = { run, cancelled: false }
         timers.push(entry)
@@ -887,7 +889,7 @@ describe('locality constructs against Locality.tla properties and totalization t
     v2.withdraw()
 
     currentPeers = peersA
-    const tenLim = svc.limit('ten', 'tenant', key => (key === TENANT_TEXT ? 1 : 0))
+    const tenLim = svc.limit('ten', key => (key === TENANT_TEXT ? 1 : 0))
     const limHandler = handlers.get('locality.limit.ten')!
     for (const badAsk of [null, 'str', { slot: 'worker-1' }, { key: 'k' }, { slot: 1, key: 'k' }]) {
       await expect(limHandler(badAsk)).rejects.toThrow('malformed asking')
@@ -896,8 +898,12 @@ describe('locality constructs against Locality.tla properties and totalization t
       kind: 'answered',
       answer: 1,
     })
-    customAsk = async () => ({ kind: 'answered', answer: { kind: 'answered', answer: -1 } })
-    expect(await tenLim.elsewhere(TENANT_TEXT)).toBe(0)
+    const counted: number[] = []
+    for (const told of [2, -1, 1.5, '3', null]) {
+      customAsk = async () => ({ kind: 'answered', answer: { kind: 'answered', answer: told } })
+      counted.push(await tenLim.elsewhere(TENANT_TEXT))
+    }
+    expect(counted).toEqual([2, 0, 0, 0, 0])
     customAsk = undefined
 
     tenLim.withdraw()

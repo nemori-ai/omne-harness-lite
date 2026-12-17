@@ -23,9 +23,10 @@ export function createTenantCalls<Op extends string>(
     async call(op, input) {
       const tenant = tenantCodec.encode(input.tenant)
       if (locality.selfSlot() === undefined || !tenant.ok) return answeredHere(ops, op, input)
-      if (await locality.ownsTenant(tenant.value)) return answeredHere(ops, op, input)
+      const taken = () => locality.ownsTenant(tenant.value)
+      if (await taken()) return answeredHere(ops, op, input)
       const sent = await calls.send({ kind: 'tenant', tenant: tenant.value }, op, input)
-      return sent.kind === 'absent' ? answeredHere(ops, op, input) : sent
+      return sent.kind === 'absent' && (await taken()) ? answeredHere(ops, op, input) : sent
     },
     withdraw: () => calls.withdraw(),
   }

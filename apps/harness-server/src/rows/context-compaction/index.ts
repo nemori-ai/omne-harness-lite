@@ -31,7 +31,7 @@ export type ContextCompactionRowInput = Readonly<{
 }>
 
 /** A task is reconciled by the process that holds its tenant; that process looks again when another commits. */
-function heldTenants(ctx: Context) {
+export function heldTenants(ctx: Context) {
   const held: { locality: Locality | undefined } = { locality: undefined }
   const wakes = new Set<() => void>()
   ctx.inject([localityKey], child => {

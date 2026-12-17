@@ -16,7 +16,6 @@ import type {
   JobReason,
   JobRun,
   Limit,
-  LimitScope,
   Locality,
   Signal,
   SystemJobRun,
@@ -269,8 +268,7 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
     signal: () => makeSignal(ports),
     body: (topic, of, here) => createBody(ports.peers, drops, topic, of, here),
     dropUnit,
-    limit: (name, scope, count) =>
-      createLimit(ports.peers, () => ports.slots ?? [], drops, name, scope, count),
+    limit: (name, count) => createLimit(ports.peers, () => ports.slots ?? [], drops, name, count),
     slots: () => ports.slots ?? [],
     selfSlot: () => ports.peers()?.self,
     ownsTenant,
@@ -329,8 +327,8 @@ export class LocalityService extends Service implements Locality {
     this.runtime.dropUnit(unit)
   }
 
-  limit(name: string, scope: LimitScope, count: (key: string) => number): Limit {
-    return this.runtime.limit(name, scope, count)
+  limit(name: string, count: (key: string) => number): Limit {
+    return this.runtime.limit(name, count)
   }
 
   slots(): readonly string[] {

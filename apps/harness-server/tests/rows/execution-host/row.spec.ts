@@ -21,9 +21,55 @@ import {
 } from '../../../src/rows/execution-host/index.ts'
 import type { BrowserSource } from '../../../src/rows/execution-host/browser.ts'
 import { hostOffers } from '../../../src/rows/execution-host/offers.ts'
+import { localityKey } from '../../../src/locality/index.ts'
 import { rowDeclarationOf } from '../../../src/row.ts'
 
 afterEach(() => vi.useRealTimers())
+
+function acquisitionInput(
+  provider: EnvironmentProvider,
+  tenant: ProviderAcquireInput['tenant'],
+  acquisition: string,
+): ProviderAcquireInput {
+  const scopeText = 'host-reload'
+  function isScope(value: string): value is ProviderAcquireInput['scope']['ref'] {
+    return value.length > 0
+  }
+  if (!isScope(scopeText)) throw new Error('invalid fixture scope')
+  return {
+    tenant,
+    acquisition: acquisitionRef(acquisition),
+    origin: originRef('call'),
+    scope: { ref: scopeText },
+    placement: {
+      kind: 'placement',
+      requirement: {
+        allowedBindings: [{ kind: 'host_machine' }],
+        facilities: ['files'],
+        isolation: [],
+      },
+      binding: { kind: 'host_machine' },
+      provider: { name: provider.name, generation: provider.generation, version: provider.version },
+      continuity: { kind: 'not_guaranteed' },
+      quotaDomain: provider.quotaDomain,
+    },
+    ledger: {
+      closed: new AbortController().signal,
+      plan: async () => 'recorded',
+      permit: async () => 'confirmed',
+      adopt: async () => 'confirmed',
+      stopped: async () => 'recorded',
+    },
+  }
+}
+
+function fixtureTenant(account: string) {
+  const parsed = tenantCodec.parse(
+    JSON.stringify({ organization: 'org_0123456789abcdefghjkmnpqrs', account }),
+  )
+  if (!parsed.ok) throw new Error('invalid fixture tenant')
+  return parsed.value
+}
 
 it('keeps the maintenance field outside member config and requires native absolute roots', async () => {
   const runtime = createHostFilesRuntime({ diagnose: vi.fn() })
@@ -82,6 +128,62 @@ it('keeps the maintenance field outside member config and requires native absolu
   }
 })
 
+it('counts a tenant quota across workers through the locality while the row runs', async () => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'app-host-quota-')))
+  const runtime = createHostFilesRuntime({ diagnose: vi.fn() })
+  const providers: EnvironmentProvider[] = []
+  class Registry extends ExecutionEnvironmentRegistry<unknown> {
+    protected override onRegisterProvider(provider: EnvironmentProvider) {
+      providers.push(provider)
+      return super.onRegisterProvider(provider)
+    }
+  }
+  const limits: { name: string; count: (key: string) => number; withdrawn: boolean }[] = []
+  let others = 64
+  const root = new Context()
+  try {
+    await root.plugin(DynamisService)
+    await root.plugin(Registry)
+    root.provide(localityKey)
+    root.set(localityKey, {
+      limit(name: string, count: (key: string) => number) {
+        const limit = { name, count, withdrawn: false }
+        limits.push(limit)
+        return { elsewhere: async () => others, withdraw: () => void (limit.withdrawn = true) }
+      },
+    } as never)
+    const { plugin } = createExecutionHostBinding(runtime, systemSources(process.pid))
+    const fiber = await root.plugin(plugin, { stateDirectory: directory, screen: false })
+    await new Promise(done => setTimeout(done, 0))
+    const provider = providers[0]
+    if (provider === undefined) throw new Error('provider was not registered')
+    const tenant = fixtureTenant('acc_0123456789abcdefghjkmnpqrv')
+    const text = tenantCodec.encode(tenant)
+    if (!text.ok) throw new Error('invalid fixture tenant')
+    expect(await provider.acquire(acquisitionInput(provider, tenant, 'full'))).toEqual({
+      kind: 'rejected',
+      reason: 'quotaExceeded',
+    })
+    others = 63
+    expect((await provider.acquire(acquisitionInput(provider, tenant, 'last'))).kind).toBe(
+      'acquired',
+    )
+    const [limit] = limits
+    expect([limits.length, limit?.name, limit?.count(text.value), limit?.count('')]).toEqual([
+      1,
+      'execution-host.unsettled',
+      1,
+      1,
+    ])
+    await fiber.dispose()
+    expect(limit?.withdrawn).toBe(true)
+  } finally {
+    await runtime.close()
+    await root.fiber.dispose()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
 it('reuses the original acquisition history when a real Cordis factory row reloads', async () => {
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'app-host-reload-')))
   const runtime = createHostFilesRuntime({ diagnose: vi.fn() })
@@ -101,43 +203,8 @@ it('reuses the original acquisition history when a real Cordis factory row reloa
     const first = await root.plugin(plugin, config)
     const old = providers[0]
     if (old === undefined) throw new Error('provider was not registered')
-    const parsed = tenantCodec.parse(
-      JSON.stringify({
-        organization: 'org_0123456789abcdefghjkmnpqrs',
-        account: 'acc_0123456789abcdefghjkmnpqrs',
-      }),
-    )
-    if (!parsed.ok) throw new Error('invalid fixture tenant')
-    const scopeText = 'host-reload'
-    function isScope(value: string): value is ProviderAcquireInput['scope']['ref'] {
-      return value.length > 0
-    }
-    if (!isScope(scopeText)) throw new Error('invalid fixture scope')
-    const input: ProviderAcquireInput = {
-      tenant: parsed.value,
-      acquisition: acquisitionRef('before-reload'),
-      origin: originRef('call'),
-      scope: { ref: scopeText },
-      placement: {
-        kind: 'placement',
-        requirement: {
-          allowedBindings: [{ kind: 'host_machine' }],
-          facilities: ['files'],
-          isolation: [],
-        },
-        binding: { kind: 'host_machine' },
-        provider: { name: old.name, generation: old.generation, version: old.version },
-        continuity: { kind: 'not_guaranteed' },
-        quotaDomain: old.quotaDomain,
-      },
-      ledger: {
-        closed: new AbortController().signal,
-        plan: async () => 'recorded',
-        permit: async () => 'confirmed',
-        adopt: async () => 'confirmed',
-        stopped: async () => 'recorded',
-      },
-    }
+    const tenant = fixtureTenant('acc_0123456789abcdefghjkmnpqrs')
+    const input = acquisitionInput(old, tenant, 'before-reload')
     const acquired = await old.acquire(input)
     if (acquired.kind !== 'acquired') throw new Error('expected acquisition')
     const files = acquired.lease.facility('files')
@@ -146,7 +213,7 @@ it('reuses the original acquisition history when a real Cordis factory row reloa
     await writeFile(path, 'kept')
     const read = await files.read({
       requestId: 'inside',
-      access: { tenant: parsed.value, principal: 'fixture' },
+      access: { tenant, principal: 'fixture' },
       origin: input.origin,
       binding: { kind: 'host_machine' },
       path,

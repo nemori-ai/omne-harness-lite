@@ -55,7 +55,7 @@ function countedAcrossWorkers(ctx: Context, runtime: HostFilesRuntime): void {
   ctx.inject([localityKey], child => {
     const locality = child.get(localityKey) as Locality
     child.effect(() => {
-      const limit = locality.limit('execution-host.unsettled', 'tenant', key =>
+      const limit = locality.limit('execution-host.unsettled', key =>
         runtime.domain.unsettled(key === '' ? null : key),
       )
       const undo = runtime.domain.beside(tenant => limit.elsewhere(tenant ?? ''))
