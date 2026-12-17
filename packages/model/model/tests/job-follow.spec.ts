@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { JobHandle } from '@omne-harness/model-contract/provider'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { runtimeFixture, eventually } from './runtime-fixture.ts'
-import { instance, op, unbox } from './memory-fixture.ts'
+import { callId, instance, op, unbox } from './memory-fixture.ts'
 
 const JOB: JobHandle = {
   id: 'job-1',
@@ -135,6 +135,40 @@ it('takes a submitted job over by its handle from a new process', async () => {
     // newer instance and leave, so the fixture can dispose.
     f.jobAnswers.push({ kind: 'finished', facts: finished() })
     f.controls.clock.advanceTo('2026-10-19T00:00:05.000Z')
+  } finally {
+    await f.dispose()
+  }
+})
+
+it('ends the send of a job once it goes on to be followed, so the next call is sent (#2398)', async () => {
+  const f = runtimeFixture({}, undefined, undefined, undefined, undefined, [], 2)
+  const jobs = [f.admit, { ...f.admit, call: callId('second'), operation: op('admit-second') }]
+  const next = { ...f.admit, call: callId('third'), operation: op('admit-third') }
+  try {
+    for (const job of jobs) {
+      unbox(await f.provider.runtime.calls.admit(job))
+      await f.start(job.call)
+      f.channel(job.call).push([SUBMITTED])
+    }
+    await eventually(() => f.controls.clock.pending() >= jobs.length)
+    const atHandoff = jobs.map(job => {
+      const { returns, closes } = f.channel(job.call)
+      return { returns, closes }
+    })
+    f.jobAnswers.push(
+      { kind: 'finished', facts: finished() },
+      { kind: 'finished', facts: finished() },
+    )
+    f.controls.clock.advanceTo('2026-10-19T00:00:01.000Z')
+    await eventually(() => jobs.every(job => f.results.has(job.call)))
+    for (const job of jobs) expect(f.results.get(job.call)).toEqual({ ok: undefined })
+    unbox(await f.provider.runtime.calls.admit(next))
+    f.channel(next.call).ready.resolve()
+    await eventually(() => f.channel(next.call).starts === 1 || f.results.has(next.call))
+    expect(f.results.get(next.call)).toBeUndefined()
+    expect(f.channel(next.call).starts).toBe(1)
+    // The submission's stream was closed and its send resources released while the jobs still ran.
+    expect(atHandoff).toEqual(jobs.map(() => ({ returns: 1, closes: 1 })))
   } finally {
     await f.dispose()
   }

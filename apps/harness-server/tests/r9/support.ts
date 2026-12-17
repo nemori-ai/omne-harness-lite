@@ -104,6 +104,7 @@ export function modelRowsOperatorConfig(options: {
   storageRoot: string
   modelRoute?: string
   unacknowledgedResults?: number
+  materializationRecords?: number
 }) {
   const profiles = {
     retryPolicy: { owner: 'r9', name: 'retry', revision: '1', digest: '0'.repeat(64) },
@@ -220,8 +221,8 @@ export function modelRowsOperatorConfig(options: {
     },
     initial: { maxBindings: 4 },
     sendStage: {
-      maxRetainedAttempts: 16,
-      materialization: { maxRecords: 16 },
+      maxRetainedAttempts: options.materializationRecords ?? 16,
+      materialization: { maxRecords: options.materializationRecords ?? 16 },
       profiles: {
         retryPolicy: profiles.retryPolicy,
         compactionTriggerPercent: profiles.compactionTriggerPercent,
@@ -478,6 +479,7 @@ export function operatorLayer(options: {
   maxJsonDepth?: number
   exaEndpoint?: string
   unacknowledgedResults?: number
+  materializationRecords?: number
 }): unknown {
   const deadline = options.shutdownDeadlineMs ?? SHUTDOWN_DEADLINE_MS
   const model = modelRowsOperatorConfig(options)
