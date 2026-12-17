@@ -47,7 +47,11 @@ describe('a workspace directory read as a package streams its files', () => {
   it.each(['../x', '/abs', 'a/../b.txt', 'missing.txt'])(
     'a path %j that is not a file of the package ends with entry-not-found',
     async path => {
-      const { working } = workspace({ 'a/b.txt': 'x' })
+      const { root, working } = workspace({ 'a/b.txt': 'x' })
+      // Real files with the expected bytes where an unchecked path would land, so only the path
+      // check, not a missing file, can end the read.
+      writeFileSync(join(root, 'x'), 'x')
+      writeFileSync(join(root, 'pkg', 'b.txt'), 'x')
       const reader = await directoryIn(working, 'pkg')
       if (typeof reader === 'string') throw new Error(reader)
       expect(await failureOf(reader.stream!(path, digestBytes(encoder.encode('x'))))).toBe(
