@@ -666,12 +666,16 @@ async function readVersion<P>(
     if (entry === undefined) return ABSENT
     return await pageOf(read.from, entry, input)
   } catch (error) {
-    return error instanceof PackageReadFailure ? sourceRead(error.failure) : UNAVAILABLE
+    return failedRead(error)
   }
 }
 
 function sourceRead(failure: PackageSourceFailure): VersionRead {
   return failure === 'package-not-found' || failure === 'entry-not-found' ? ABSENT : UNAVAILABLE
+}
+
+function failedRead(error: unknown): VersionRead {
+  return error instanceof PackageReadFailure ? sourceRead(error.failure) : UNAVAILABLE
 }
 
 async function pageOf(
