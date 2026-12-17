@@ -75,22 +75,25 @@ const refusal = (at: Path, value: unknown, shape: Shape): Misfit => ({
   allows: allowsOf(shape),
 })
 
-function leafMisfit(shape: Shape, value: unknown, at: Path): Misfit | null {
+type LeafShape = Extract<
+  Shape,
+  { kind: 'text' | 'number' | 'integer' | 'boolean' | 'null' | 'json' }
+>
+
+function leafMisfit(shape: LeafShape, value: unknown, at: Path): Misfit | null {
   switch (shape.kind) {
     case 'text':
       return typeof value === 'string' ? null : refusal(at, value, shape)
     case 'number':
-      return typeof value === 'number' && Number.isFinite(value) ? null : refusal(at, value, shape)
+      return Number.isFinite(value) ? null : refusal(at, value, shape)
     case 'integer':
-      return typeof value === 'number' && Number.isInteger(value) ? null : refusal(at, value, shape)
+      return Number.isInteger(value) ? null : refusal(at, value, shape)
     case 'boolean':
       return typeof value === 'boolean' ? null : refusal(at, value, shape)
     case 'null':
       return value === null ? null : refusal(at, value, shape)
     case 'json':
       return value === undefined || typeof value === 'function' ? refusal(at, value, shape) : null
-    default:
-      return refusal(at, value, shape)
   }
 }
 
@@ -135,11 +138,12 @@ function misfitAt(shape: Shape, value: unknown, at: Path): Misfit | null {
     case 'array': {
       if (!Array.isArray(value)) return refusal(at, value, shape)
       if (shape.nonempty === true && value.length === 0) return refusal(at, value, shape)
-      if (shape.max !== undefined && value.length > shape.max)
+      const max = shape.max ?? Number.POSITIVE_INFINITY
+      if (value.length > max)
         return {
           at,
           given: `a list of ${String(value.length)}`,
-          allows: `at most ${String(shape.max)}`,
+          allows: `at most ${String(max)}`,
         }
       for (const [index, item] of value.entries()) {
         const inside = misfitAt(shape.item, item, [...at, index])
@@ -170,8 +174,7 @@ export function shapeProblem(value: unknown, at: Path = []): string | null {
   const where = at.length === 0 ? 'the shape' : `the shape at ${at.join('/')}`
   if (!isRecord(value)) return `${where} is not an object`
   const kind = value['kind']
-  if (typeof kind !== 'string' || !KINDS.includes(kind as (typeof KINDS)[number]))
-    return `${where} has no kind it can be`
+  if (!(KINDS as readonly unknown[]).includes(kind)) return `${where} has no kind it can be`
   if (kind === 'pattern') {
     if (typeof value['pattern'] !== 'string') return `${where} has no pattern`
     try {
@@ -193,10 +196,8 @@ export function shapeProblem(value: unknown, at: Path = []): string | null {
       if (inside !== null) return inside
     }
   }
-  if (kind === 'array' || kind === 'record') {
-    const inside = shapeProblem(value[kind === 'array' ? 'item' : 'value'], [...at, kind])
-    if (inside !== null) return inside
-  }
+  if (kind === 'array' || kind === 'record')
+    return shapeProblem(value[kind === 'array' ? 'item' : 'value'], [...at, kind])
   if (kind === 'one-of') {
     const shapes = value['shapes']
     if (!Array.isArray(shapes) || shapes.length === 0) return `${where} is a choice of nothing`
@@ -214,8 +215,7 @@ export function shapeProblem(value: unknown, at: Path = []): string | null {
       const inside = shapeProblem(param['shape'], [...at, 'takes', index])
       if (inside !== null) return inside
     }
-    const gives = shapeProblem(value['gives'], [...at, 'gives'])
-    if (gives !== null) return gives
+    return shapeProblem(value['gives'], [...at, 'gives'])
   }
   if (kind === 'opaque' && typeof value['name'] !== 'string') return `${where} has no name`
   return null
@@ -289,7 +289,7 @@ function written(shape: Shape, depth: number): string {
   }
 }
 
-const isIndex = (step: string | number): boolean => typeof step === 'number' || /^\d+$/u.test(step)
+const isIndex = (step: string | number): boolean => /^\d+$/u.test(String(step))
 
 function stepAt(here: Shape, step: string | number): Shape | null {
   const unwrapped = here.kind === 'array' && !isIndex(step) ? stepAt(here.item, step) : undefined
@@ -376,7 +376,7 @@ function expandedLines(
   }
   if (shape.kind === 'one-of') {
     const ways = shape.shapes.flatMap(each => block(each, depth - 1, inner, '| ', '', each.says))
-    return [`${pad}${before}one of:`, ...ways, ...(after === '' ? [] : [`${pad}${after}`])]
+    return [`${pad}${before}one of:`, ...ways]
   }
   if (shape.kind === 'function') {
     const takes = shape.takes.flatMap(param =>
@@ -421,10 +421,8 @@ function within(made: readonly string[]): readonly string[] {
   let size = 0
   for (const [index, line] of made.entries()) {
     const next = size + bytesOf(line) + 1
-    if (next > FIRST_ANSWER_BYTES - 64) {
-      kept.push(`… ${String(made.length - index)} more lines: ask for a place on its own`)
-      break
-    }
+    if (next > FIRST_ANSWER_BYTES - 64)
+      return [...kept, `… ${String(made.length - index)} more lines: ask for a place on its own`]
     kept.push(line)
     size = next
   }

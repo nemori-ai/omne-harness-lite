@@ -29,8 +29,8 @@ function drawnParts(root: Document): readonly string[] {
   const seen = new Set<string>()
   for (const element of root.querySelectorAll(PART_SELECTOR)) {
     if (isHidden(element)) continue
-    const name = element.getAttribute(PART_ATTRIBUTE) ?? ''
-    if (name !== '') seen.add(name)
+    const name = element.getAttribute(PART_ATTRIBUTE)
+    if (name) seen.add(name)
   }
   return [...seen]
 }
@@ -88,8 +88,7 @@ function writeNativeValue(field: HTMLElement, text: string, view: DomGlobals): v
     field.tagName === 'TEXTAREA'
       ? view.HTMLTextAreaElement.prototype
       : view.HTMLInputElement.prototype
-  const desc = Object.getOwnPropertyDescriptor(proto, 'value')
-  desc?.set?.call(field, text)
+  Reflect.set(proto, 'value', text, field)
   const tracker = (field as unknown as { _valueTracker?: { setValue(v: string): void } })
     ._valueTracker
   if (tracker !== undefined) tracker.setValue(previous !== text ? previous : text === '' ? ' ' : '')

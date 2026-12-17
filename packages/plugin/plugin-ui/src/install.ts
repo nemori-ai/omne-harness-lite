@@ -332,7 +332,7 @@ export function handedEntries(
   const { dynamicEntries } = resolvedHandedPieces(code, shell)
   const all = [...(code.entries ?? []), ...dynamicEntries, ...LENT_ENTRIES]
   const byName = new Map(all.map(entry => [entry.name, entry] as const))
-  return [...byName.values()].sort((left, right) => (left.name < right.name ? -1 : 1))
+  return [...byName.values()].sort((left, right) => left.name.localeCompare(right.name))
 }
 
 export function handedNames(code: Code | undefined, shell: InstallShell): readonly string[] {
@@ -387,7 +387,7 @@ export function elsewhereOf(
     .map(({ point, key, id }) => ({
       point,
       key,
-      ...(id !== undefined && id !== '' && { id }),
+      ...(id ? { id } : {}),
     }))
 }
 

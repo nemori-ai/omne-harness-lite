@@ -1,7 +1,7 @@
 ---
 topic: authoring
 piece: 工具、Skill、Agent 定义（给 agent 写拓展用的那一部分）
-status: 进行中。调优集 71+2 题（覆盖格 49/49）已钉在 266536bc；r01 达 57/71（80.3%，p=0.00754），正在继续收敛至 90% 门槛
+status: 卡 #2351 机制与三轮登记侧调优已锁定（eee107d526 / 95ffc27005）。数据钉在 e42dba8d78（dev 71 题、stress 2 题、late 6 题）；dev 达 66/71（93.0%，+21/-0 零退化，假成功 0，越界读 0），late 达 6/6（100.0%），DeepSeek V4.1 Flash 达 57/71（80.3%），MiniMax M4 达 47/71（66.2%）
 anchor: 轨道 7d1e3a25c7（2026-12-15），卡 #2351 的起点
 ---
 
@@ -15,7 +15,7 @@ anchor: 轨道 7d1e3a25c7（2026-12-15），卡 #2351 的起点
 
 | 你要做什么 | 读什么 |
 | --- | --- |
-| 知道现在怎样 | 本页。`report/README.md` 还没有 |
+| 知道现在怎样与完整技术报告 | 本页与 [report/README.md](report/README.md) |
 | 知道量什么、怎样算做成 | [problem.md](problem.md) |
 | 起一次盲测 | 本页的「环境」与「怎样跑」两节 |
 | 写或改一个任务 | 数据仓库 `authoring/README.md`（数据说明书）与 `slots.tsv`（槽位表） |
@@ -73,11 +73,15 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 
 ## 最近一次读数
 
-逐轮完整读数、配对检验与美元花费见 [ledger.md](ledger.md)。最近一轮 `r01`（`openai/gpt-6.2-sol`，`dev` 71 题）：做成 **57/71（80.3%，95% Wilson 69.6%–87.9%）**，相对锚点 45/71（63.4%）净增 +16.9 个百分点（精确 McNemar $p = 0.00754$），越界读 0 份，耗时中位数 70 秒（锚点 145 秒），基线做成子集配对总 token 中位数 -22 570，整轮上游花费 $16.30。
+逐轮完整读数、配对检验与美元花费见 [ledger.md](ledger.md)，面向汇报的完整对比报告见 [report/README.md](report/README.md)：
+
+- **主测型号 `openai/gpt-6.2-sol`（`r03` 锁定版，`dev` 71 题）**：做成 **66/71（93.0%，95% Wilson 84.6%–97.0%）**，相对锚点 45/71（63.4%）净增 **+29.6 个百分点**（**+21 / -0 零退化**，精确 McNemar $p = 9.54 \times 10^{-7}$），12 个族 100% 满格，**假成功 0 条**，**越界读 0 份**，要人/做不到交代率 **100%（8/8）**，耗时中位数 **88 秒**（锚点 145 秒），整轮花费 $16.72。
+- **迟到夹具领域 `late` 6 题（`C502`，工具/技能/提示词 0 字节改动）**：**6/6（100.0%）** 全部一次做成，越界读 0，假成功 0，耗时中位数 **41 秒**，花费 $0.71。
+- **跨模型家族 `dev` 71 题（`C308`）**：`deepseek/deepseek-v4.1-flash` **57/71（80.3%，$p = 0.0290$，花费 $2.35）**，`minimax/minimax-m4` **47/71（66.2%，真实假成功 0 条，花费 $18.53）**，三家模型要人/做不到交代率均为 **100%（8/8）**。
 
 ## 数据
 
-在数据仓库 `nemori-ai/omne-harness-benchmarks` 的 `authoring/`，由 `data-pin.json` 钉住提交。现在有调优集：`single/tuning` 71 个任务、`stress/tuning` 2 个，覆盖格 49/49。留出集、留出的复合题与晚到集还没有，计划见 [problem.md 的数据计划](problem.md#数据计划)。
+在数据仓库 `nemori-ai/omne-harness-benchmarks` 的 `authoring/`，由 `data-pin.json` 钉住提交 `e42dba8d782702b697b39269deca987acc949152`。现有三套已钉数据集：`single/tuning`（`dev`）71 个任务（覆盖格 49/49）、`stress/tuning`（`stress`）2 个多轮复合任务、`late/fresh`（`late`）6 个运行时迟到领域任务。独立留出集（`heldout`、`heldout-stress`）待独立写者会话补建（已用 0/3 次），计划见 [problem.md 的数据计划](problem.md#数据计划)。
 
 ## 目录
 
@@ -99,13 +103,15 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 | `bench/usage.mjs` | 一次运行的 token 与花费，从上游对每次请求的答复里逐条相加 |
 | `bench/explore.mjs` | 起一个和盲测一样的部署并留着，写任务的人用来试 |
 
+| `report/README.md` | 技术报告的本课题章节：系统现行做法、数据集构成、逐轮爬山图表、部件消融与残余错例剖析 |
+
 覆盖格怎样算：一格是作者能做或能用的一样、写法自成一种的东西。可新建的类别各一格；专门写法各一格；借出的口各一格；别的开着的点按「哪棵树、一项交什么、收不收代码、放几项、键取不取自别的点」归成种类，每个种类一格。登记表多了一样条目，格就多一个或某一格多一个成员，`coverage.mjs --check` 报出没有任务的格。
 
-`prereg/`、`report/`、`papers/` 还没有。
+`prereg/`、`papers/` 还没有。
 
 ## 还没做的
 
-- 留出集与留出的复合题等独立的写者；晚到集等夹具领域（卡 #2351 的后段）。
-- 四个型号的读数与难度定级。
+- 留出集（`heldout`）与留出的复合题（`heldout-stress`）等未读过设计的独立写者会话补建（当前留出集使用次数 `0 / 3`）。
+- 补齐 Anthropic 家族整套 71 题后按四家测验组做题目难度（L1/L2/L3）正式定级。
 
 返回 [优化区](../README.md)。

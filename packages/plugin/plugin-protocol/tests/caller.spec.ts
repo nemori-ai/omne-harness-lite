@@ -19,7 +19,15 @@ function binder() {
       ports: {
         who: {
           ask: async (): Promise<PortAnswer> =>
-            one.closed ? { outcome: 'closed' } : { outcome: 'done', value: String(principal) },
+            one.closed
+              ? { outcome: 'closed' }
+              : {
+                  outcome: 'done',
+                  value:
+                    typeof principal === 'object' && principal !== null
+                      ? '[object Object]'
+                      : String(principal),
+                },
         },
       },
       close: () => void (one.closed = true),
@@ -32,10 +40,12 @@ describe('the ports of one call, where the point names its caller', () => {
   it('opens the ports for the field the point names, strips a non-plain host token while keeping plain data, and closes them when the call settles', async () => {
     const { opened, bind } = binder()
     const seen: object[] = []
+    const inputs: unknown[] = []
     const item = callerBound(
       {
         name: 'tidy',
-        run: async (_input: unknown, at: Who) => {
+        run: async (input: unknown, at: Who) => {
+          inputs.push(input)
           seen.push(at)
           return asked(at)
         },
@@ -43,7 +53,8 @@ describe('the ports of one call, where the point names its caller', () => {
       { argument: 1, field: 'principal' },
       bind,
     ) as { run(input: unknown, at: object): Promise<string> }
-    expect(await item.run({}, { jobId: 'j1', principal: 'alice' })).toBe('alice')
+    expect(await item.run({ query: 'q1' }, { jobId: 'j1', principal: 'alice' })).toBe('alice')
+    expect(inputs[0]).toEqual({ query: 'q1' })
     const uncloneablePrincipal = { kind: 'system', hidden: Symbol('host-principal') }
     expect(await item.run({}, { jobId: 'j2', principal: uncloneablePrincipal })).toBe(
       '[object Object]',
@@ -55,6 +66,47 @@ describe('the ports of one call, where the point names its caller', () => {
     expect(seen[0]).toHaveProperty('principal', 'alice')
     expect(seen[1]).not.toHaveProperty('principal')
     expect(seen[1]).toHaveProperty('jobId', 'j2')
+
+    const nullProto = Object.assign(Object.create(null) as Record<string, unknown>, {
+      ok: true,
+      count: 3,
+      nil: null,
+      bytes: new Uint8Array([7]),
+      tags: ['a', 1],
+    })
+    const plainCases: unknown[] = [
+      true,
+      null,
+      42,
+      new Uint8Array([1, 2]),
+      ['x', false],
+      { org: 'acme', count: 3 },
+      nullProto,
+    ]
+    for (const principal of plainCases) {
+      seen.length = 0
+      await item.run({}, { jobId: 'plain', principal })
+      expect(seen[0]).toHaveProperty('principal', principal)
+    }
+
+    class HostHandle {
+      id = 'h1'
+    }
+    const nonPlainCases: unknown[] = [
+      undefined,
+      { kind: 'tagged', [Symbol('host-tag')]: 'secret' },
+      new HostHandle(),
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      ['ok', () => 1],
+      () => 'fn-token',
+    ]
+    for (const principal of nonPlainCases) {
+      seen.length = 0
+      await item.run({}, { jobId: 'nonplain', principal })
+      expect(seen[0]).not.toHaveProperty('principal')
+      expect(seen[0]).toHaveProperty('jobId', 'nonplain')
+    }
   })
 
   it('closes them also when the call throws, and when it answers at once', async () => {

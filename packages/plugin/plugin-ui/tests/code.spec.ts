@@ -6,6 +6,7 @@ import { fiberOf, type Member } from '@omne-harness/plugin-protocol'
 import { handedEntries, installOn, type Code, type Listed } from '@omne-harness/plugin-ui'
 import { elsewhereOf, handedNames } from '../src/install.ts'
 import {
+  GUEST_FORMS_POINT,
   HANDED_POINT,
   PORTS_POINT,
   RENDER_POINT,
@@ -393,6 +394,112 @@ describe('a member that is code', () => {
     expect(await failure(brand(sendCode), {}, 'none')).toBe(
       'member 1 (shell.part-render notes.send): this application loads no code',
     )
+  })
+
+  it('installs plain data points without a guest form, and checks data points with a guest form against takes', async () => {
+    const t = await world({})
+    await t.root.plugin({
+      name: 'more-ui',
+      inject: ['shell'],
+      apply(ctx: Context) {
+        ctx.shell.declare({
+          name: 'more.plain-data',
+          title: '纯数据点',
+          tree: 'client',
+          arity: 'keyed-one',
+          keyFrom: null,
+          key: 'name',
+          gives: 'nothing',
+          item: {
+            kind: 'data',
+            fields: { text: 'string' },
+            shape: { kind: 'object', fields: { text: { shape: { kind: 'text' } } } },
+          },
+          trial: 'put data',
+          example: '{"point":"more.plain-data","key":"a","data":{"text":"hi"}}',
+          resolve: 'most-specific',
+          binding: 'run',
+          onError: 'refused',
+          version: 1,
+          revision: 1,
+          keys: 'private',
+          conformance: null,
+          summary: 'plain data point',
+        })
+        definePart<{ label: string }>({
+          name: 'more.themed',
+          label: '主题块',
+          summary: '允许换令牌的部位',
+          depths: ['tokens'],
+        }).declare(ctx.shell)
+        ctx.shell.declare({
+          name: 'more.form-data',
+          title: '带写法的数据点',
+          tree: 'client',
+          arity: 'keyed-one',
+          keyFrom: null,
+          key: 'name',
+          gives: 'nothing',
+          item: {
+            kind: 'data',
+            fields: { text: 'string' },
+            shape: { kind: 'json' },
+          },
+          trial: 'put data',
+          example: '{"point":"more.form-data","key":"a","data":{"text":"hi"}}',
+          resolve: 'most-specific',
+          binding: 'run',
+          onError: 'refused',
+          version: 1,
+          revision: 1,
+          keys: 'private',
+          conformance: null,
+          summary: 'form data point',
+        })
+        ctx.shell.putItem(
+          { point: GUEST_FORMS_POINT, key: 'more.form-data' },
+          {
+            form: (given: unknown) => ({ text: String((given as { text: string }).text) }),
+            takes: { kind: 'object', fields: { text: { shape: { kind: 'text' } } } },
+            example: '{"text":"hi"}',
+            trial: 'put data',
+          },
+        )
+      },
+    })
+    const okPlain = await t.install(
+      brand({ point: 'more.plain-data', key: 'a', data: { text: 'hello' } }),
+    )
+    expect(okPlain.kind).toBe('installed')
+    const badForm = await t.install(brand({ point: 'more.form-data', key: 'a', data: { text: 7 } }))
+    expect(badForm).toEqual({
+      kind: 'failed',
+      reason: 'member 1 (more.form-data a): text: the number 7; this place takes text',
+    })
+    const okForm = await t.install(
+      brand({ point: 'more.form-data', key: 'a', data: { text: 'good' } }),
+    )
+    expect(okForm.kind).toBe('installed')
+    const badTokens = await t.install(
+      brand({ point: TOKENS_POINT, key: 'shell.sidebar', data: ['bad'] }),
+    )
+    expect(badTokens).toEqual({
+      kind: 'failed',
+      reason: `member 1 (${TOKENS_POINT} shell.sidebar): the value: a list; this place takes an object of any names`,
+    })
+    const okTokens = await t.install(brand({ point: TOKENS_POINT, key: 'more.themed', data: {} }))
+    expect(okTokens.kind).toBe('installed')
+    expect(
+      elsewhereOf({ carries: point => !point.startsWith('desk.') }, [
+        { point: 'desk.widget', key: 'clock' },
+        { point: 'desk.tray', key: '', id: '' },
+        { point: 'desk.panel', key: 'p', id: 'main' },
+      ]),
+    ).toStrictEqual([
+      { point: 'desk.widget', key: 'clock' },
+      { point: 'desk.tray', key: '' },
+      { point: 'desk.panel', key: 'p', id: 'main' },
+    ])
   })
 })
 

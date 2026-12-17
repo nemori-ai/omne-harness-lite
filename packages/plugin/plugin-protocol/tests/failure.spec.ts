@@ -33,11 +33,11 @@ it('reading without adding keeps what is there, still at most twenty', () => {
 })
 
 it('what it says is one line and no longer than the limit', () => {
-  expect(failureSays('  two   lines\nhere  ')).toBe('two lines here')
-  const long = 'x'.repeat(FAILURE_SAYS_LIMIT + 50)
+  expect(failureSays('  two   lines\t\nhere  ')).toBe('two lines here')
+  expect(failureSays('a'.repeat(FAILURE_SAYS_LIMIT))).toBe('a'.repeat(FAILURE_SAYS_LIMIT))
+  const long = 'x'.repeat(FAILURE_SAYS_LIMIT + 1)
   const said = failureSays(long)
-  expect(said).toHaveLength(FAILURE_SAYS_LIMIT)
-  expect(said.endsWith('…')).toBe(true)
+  expect(said).toBe(`${'x'.repeat(FAILURE_SAYS_LIMIT - 1)}…`)
 })
 
 it('anything a guest throws becomes one readable line', () => {
@@ -77,15 +77,23 @@ describe('包一层', () => {
 
   it('抛出来时留一条原因，位置带到那个字段，调用方得到空', () => {
     const { kept, call } = made()
-    const answer = wrapGuest(call, ['render'], fits, (() => {
+    const answer = wrapGuest(call, ['render', 'header'], fits, (() => {
       throw new Error('the feed is down')
     }) as never)()
     expect(answer).toBeUndefined()
     expect(kept).toHaveLength(1)
     expect(kept[0]).toMatchObject({
-      member: { id: 'm1/render' },
+      member: { id: 'm1/render/header' },
       moment: 'call',
       says: 'Error: the feed is down',
+    })
+    wrapGuest(call, [], fits, (() => {
+      throw new Error('top')
+    }) as never)()
+    expect(kept[1]).toMatchObject({
+      member: { id: 'm1' },
+      moment: 'call',
+      says: 'Error: top',
     })
   })
 
@@ -126,10 +134,12 @@ describe('口的入参在进出借方之前核', () => {
     expect(portMisfit({}, { anything: 1 })).toBeNull()
   })
 
-  it('带凭据的调用被拒时不重复那个值', () => {
+  it('带凭据的调用被拒时不重复那个值，合时放行', () => {
+    expect(portMisfit({ takes, carriesCredential: true }, { key: 'tok-ok' })).toBeNull()
     const found = portMisfit({ takes, carriesCredential: true }, { key: ['tok-live-7'] })
     expect(found?.at).toEqual(['key'])
     expect(found?.allows).toBe('text')
+    expect(found?.given).toBe('withheld: this call carries a credential')
     expect(JSON.stringify(found)).not.toContain('tok-live-7')
   })
 })
@@ -144,15 +154,21 @@ describe('接入层经一个回调把失败交出来', () => {
       failure => kept.push(failure),
     )
     told.failed('port', 'the storage did not answer')
-    told.failed('call', '  two   lines\nhere  ', ['save'])
+    told.failed('port', 'empty path array', [])
+    told.failed('call', '  two   lines\nhere  ', ['save', 'inner'])
     expect(kept[0]).toMatchObject({
       moment: 'port',
       member: { id: 'm1' },
       says: 'the storage did not answer',
     })
     expect(kept[1]).toMatchObject({
+      moment: 'port',
+      member: { id: 'm1' },
+      says: 'empty path array',
+    })
+    expect(kept[2]).toMatchObject({
       moment: 'call',
-      member: { id: 'm1/save' },
+      member: { id: 'm1/save/inner' },
       says: 'two lines here',
     })
   })

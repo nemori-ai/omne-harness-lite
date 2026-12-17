@@ -51,3 +51,58 @@ it('a point that declares no shape takes what it is given, as it did before', ()
   const given = { anything: 1 }
   expect(guestItem(plain, given, wrap)).toEqual({ ok: given })
 })
+
+it('refuses non-object returns, passes non-object shapes through, and skips absent optional functions or opaque function values', () => {
+  expect(guestItem(rules, 'bad', wrap)).toEqual({
+    failure: { at: [], given: 'string', allows: 'an object' },
+  })
+  expect(guestItem(rules, null, wrap)).toEqual({
+    failure: { at: [], given: 'object', allows: 'an object' },
+  })
+  expect(guestItem(rules, [1, 2], wrap)).toEqual({
+    failure: { at: [], given: 'object', allows: 'an object' },
+  })
+
+  const recordRules: PointRules = {
+    binding: 'run',
+    item: { kind: 'pure', fields: {}, shape: { kind: 'record', value: { kind: 'text' } } },
+  }
+  expect(guestItem(recordRules, { a: 'one' }, wrap)).toEqual({ ok: { a: 'one' } })
+
+  const mixedRules: PointRules = {
+    binding: 'run',
+    item: {
+      kind: 'pure',
+      fields: {},
+      shape: {
+        kind: 'object',
+        fields: {
+          render: {
+            shape: {
+              kind: 'function',
+              takes: [],
+              gives: { kind: 'text' },
+            },
+          },
+          cleanup: {
+            optional: true,
+            shape: {
+              kind: 'function',
+              takes: [],
+              gives: { kind: 'null' },
+            },
+          },
+          raw: {
+            shape: { kind: 'opaque', name: 'hook' },
+          },
+        },
+      },
+    },
+  }
+  wrapped.length = 0
+  const rawHook = () => 'unwrapped'
+  const made = guestItem(mixedRules, { render: () => 'ok', raw: rawHook }, wrap)
+  expect(wrapped).toEqual(['render'])
+  expect('ok' in made && made.ok['raw']).toBe(rawHook)
+  expect('ok' in made && 'cleanup' in made.ok).toBe(false)
+})

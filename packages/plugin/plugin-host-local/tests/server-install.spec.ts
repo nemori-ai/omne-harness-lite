@@ -1,4 +1,5 @@
 import {
+  SERVER_RUNTIME,
   serverInstall,
   type ServerEntry,
   type ServerInstallPorts,
@@ -449,6 +450,19 @@ describe('the members a plugin writes for the server, put by the loader', () => 
     const w = world()
     expect((await w.install(wanted())).kind).toBe('installed')
     expect(w.placed).toEqual([])
+    expect(SERVER_RUNTIME).toBe(
+      [
+        'A module member is loaded on the server when the plugin it belongs to is loaded, from the directory of',
+        'the version this tenant holds, and only once its bytes match the digest the package lists.',
+        'Its named export is called once with the ports the plugin named in needs; what it gives back is the item,',
+        'judged against the rules of the point before it is put. A port that is not there answers unavailable, and',
+        'the plugin that needs it is not loaded at all.',
+        'It reaches the network only through the hosts its manifest lists under server.outbound, with the',
+        'credentials a person sets for it there; it opens nothing else and reads no file of another plugin.',
+        'A call that throws, answers the wrong shape or never answers leaves the point answering as its rules say,',
+        'and the plugin is told; what it already put stays put until it is unloaded as a whole.',
+      ].join(' '),
+    )
   })
 })
 

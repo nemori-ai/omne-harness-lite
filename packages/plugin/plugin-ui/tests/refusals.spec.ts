@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Trouble } from '@omne-harness/shell-contract'
+import { handedEntries, runtimeText } from '../src/install.ts'
 import { createRefusals, failuresOf, troublesOf } from '../src/refusals.ts'
 import { beforeRevisionFour, beforeRevisionThree, reportsOf, type Reported } from '../src/report.ts'
 
@@ -170,6 +171,46 @@ describe('what went wrong while the host drew an item, as the failures of the pl
         says: 'it threw',
       },
     ])
+    expect(unowned.has(undefined as unknown as string)).toBe(false)
+    const seen = new Map<string, string>()
+    const t1 = thrown('draw')
+    const t2: Trouble = { ...thrown('event'), id: 'other' }
+    let tick = 1
+    failuresOf(
+      [t1, t2],
+      () => 'weather',
+      seen,
+      () => `t${String(tick++)}`,
+    )
+    expect(seen.size).toBe(2)
+    // Next pass has only t2: t1 must be dropped from `seen` so a later reappearance gets a fresh timestamp.
+    const second = failuresOf(
+      [t2],
+      () => 'weather',
+      seen,
+      () => `t${String(tick++)}`,
+    )
+    expect(seen.size).toBe(1)
+    expect(second.get('weather')?.[0]?.when).toBe('t2')
+    const third = failuresOf(
+      [t1, t2],
+      () => 'weather',
+      seen,
+      () => `t${String(tick++)}`,
+    )
+    expect(third.get('weather')?.map(f => [f.id, f.when])).toEqual([
+      ['weather', 't3'],
+      ['other', 't2'],
+    ])
+    // troublesOf must ignore troubles that carry a runtime moment (`draw` / `event`).
+    expect([
+      ...troublesOf(
+        [t1, t2],
+        () => 'weather',
+        new Map(),
+        () => 'now',
+      ),
+    ]).toEqual([])
     const unkeyed = failuresOf(
       [
         {
@@ -187,5 +228,40 @@ describe('what went wrong while the host drew an item, as the failures of the pl
       () => 'now',
     )
     expect(unkeyed.get('weather')?.[0]?.id).toBe('shell.back')
+  })
+
+  it('describes the client runtime with and without code, and sorts handed entries strictly by name', () => {
+    expect(runtimeText(undefined)).toBe(
+      'this tree runs no code of a plugin: data members alone are put here.',
+    )
+    expect(
+      runtimeText({
+        given: {},
+        load: async () => ({}),
+      }),
+    ).toBe(
+      [
+        'A module member is loaded as an ES module in the page, once, when the plugin it belongs to is loaded,',
+        'and its named export is called once with one object: the names show gives for each of them.',
+        'What it gives back is the item, judged against the rules of the point before it is put.',
+        'It is not isolated from the page: it runs with the same rights as the application, so it may reach only',
+        'what it is handed and what its own files hold. It gets no network of its own; a server side does.',
+        'A package carries .js, .css, .json, .wasm and images (.png, .jpg, .webp, .avif, .svg); no file of',
+        'another kind is carried. It is held to no most: not in the number of its files, nor in the size of one.',
+        'Drawing throws, or an event handler throws: that one place falls back to what was shipped and the',
+        'plugin is told; nothing else of the interface stops.',
+      ].join(' '),
+    )
+    const entries = handedEntries({
+      given: {},
+      load: async () => ({}),
+      entries: [
+        { name: 'z', kind: 'value', says: 'last' },
+        { name: 'a', kind: 'value', says: 'first' },
+      ],
+    })
+    const names = entries.map(e => e.name)
+    expect(names).toEqual([...names].sort())
+    expect(names.indexOf('a')).toBeLessThan(names.indexOf('z'))
   })
 })

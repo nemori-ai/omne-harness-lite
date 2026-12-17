@@ -100,6 +100,44 @@ describe('standingOf：一个点的四种状态', () => {
       conformance: null,
       summary: 'The catalog: one item declares one extension point and carries its contract.',
     })
+    expect(catalogContract.item.shape).toEqual({
+      kind: 'object',
+      says: 'one declaration: the contract of the point',
+      fields: {
+        name: { shape: { kind: 'text' } },
+        title: { shape: { kind: 'text' } },
+        tree: { shape: { kind: 'literal', values: ['server', 'client'] } },
+        arity: {
+          shape: { kind: 'literal', values: ['one', 'list', 'keyed-one', 'keyed-list'] },
+        },
+        keyFrom: { shape: { kind: 'one-of', shapes: [{ kind: 'text' }, { kind: 'null' }] } },
+        key: { shape: { kind: 'text' } },
+        keyShape: { shape: { kind: 'json' }, optional: true },
+        gives: { shape: { kind: 'text' } },
+        item: {
+          shape: {
+            kind: 'object',
+            fields: {
+              kind: { shape: { kind: 'literal', values: ['data', 'pure', 'effect'] } },
+              fields: { shape: { kind: 'json' } },
+              shape: { shape: { kind: 'json' } },
+            },
+          },
+        },
+        trial: { shape: { kind: 'text' } },
+        example: { shape: { kind: 'text' } },
+        resolve: { shape: { kind: 'literal', values: ['conflict', 'most-specific'] } },
+        binding: { shape: { kind: 'literal', values: ['build', 'run'] } },
+        onError: { shape: { kind: 'text' } },
+        version: { shape: { kind: 'integer' } },
+        revision: { shape: { kind: 'integer' } },
+        keys: { shape: { kind: 'literal', values: ['private', 'public'] } },
+        conformance: { shape: { kind: 'one-of', shapes: [{ kind: 'text' }, { kind: 'null' }] } },
+        scopes: { shape: { kind: 'json' }, optional: true },
+        caller: { shape: { kind: 'json' }, optional: true },
+        summary: { shape: { kind: 'text' } },
+      },
+    })
     expect(Object.isFrozen(catalogContract) && Object.isFrozen(catalogContract.item.fields)).toBe(
       true,
     )
@@ -199,6 +237,7 @@ describe('standingOf：一个点的四种状态', () => {
     ['键公不公开没写', { ...host(), item: { ...good, keys: undefined } }],
     ['符合性用例既不是文字也不是空', { ...host(), item: { ...good, conformance: 3 } }],
     ['例子不是文字', { ...host(), item: { ...good, example: { point: 'p' } } }],
+    ['例子是空白', { ...host(), item: { ...good, example: '   ' } }],
     ['没有形状', { ...host(), item: { ...good, item: { kind: 'data', fields: {} } } }],
     ['没有怎样试一次', { ...host(), item: { ...good, trial: '  ' } }],
   ]
@@ -237,6 +276,7 @@ describe('standingOf：一个点的四种状态', () => {
     键公不公开没写: 'whether the keys are public is unknown',
     符合性用例既不是文字也不是空: 'conformance is neither text nor null',
     例子不是文字: 'example is empty or not text: a point gives one item to copy',
+    例子是空白: 'example is empty or not text: a point gives one item to copy',
     没有形状: 'the item says no shape: a point says what one of its items looks like',
     没有怎样试一次: 'trial is empty or not text: a point says how to try one',
   }

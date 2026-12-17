@@ -151,7 +151,7 @@ it('writes out object and record branches in allowsOf for one-of, and unfolds wi
     kind: 'function',
     takes: [
       {
-        name: 'firstLongParameter',
+        name: 'firstVeryLongParameterNameForExpansion',
         shape: {
           kind: 'object',
           says: 'param note',
@@ -159,8 +159,12 @@ it('writes out object and record branches in allowsOf for one-of, and unfolds wi
         },
       },
       {
-        name: 'secondLongParameter',
+        name: 'secondVeryLongParameterNameForExpansion',
         shape: { kind: 'object', fields: { anotherInnerKeyName: { shape: { kind: 'integer' } } } },
+      },
+      {
+        name: 'thirdVeryLongParameterNameForExpansion',
+        shape: { kind: 'text' },
       },
     ],
     gives: {
@@ -169,9 +173,351 @@ it('writes out object and record branches in allowsOf for one-of, and unfolds wi
       fields: { returnedKeyName: { shape: { kind: 'boolean' } } },
     },
   }
-  const printedFn = of(wideFn, { depth: 3 }).join('\n')
-  expect(printedFn).toContain(') =>')
-  expect(printedFn).toContain('// return note')
+  expect(of(wideFn, { depth: 3 })).toEqual([
+    '(',
+    '  firstVeryLongParameterNameForExpansion: { innerKeyName: text }  // param note',
+    '  secondVeryLongParameterNameForExpansion: { anotherInnerKeyName: whole number }',
+    '  thirdVeryLongParameterNameForExpansion: text',
+    ') => { returnedKeyName: boolean }  // return note',
+  ])
+  expect(of(wideFn, { depth: 1 })).toEqual([
+    '(',
+    '  firstVeryLongParameterNameForExpansion: { … }  // param note',
+    '  secondVeryLongParameterNameForExpansion: { … }',
+    '  thirdVeryLongParameterNameForExpansion: text',
+    ') => { … }  // return note',
+    '  ask for firstVeryLongParameterNameForExpansion, secondVeryLongParameterNameForExpansion, gives to see inside',
+  ])
+})
+
+it('prints exact stubs, parentheses, stepAt/deeper paths, line width boundaries, and within byte cap boundaries', () => {
+  expect(of({ kind: 'object', fields: {} }, { depth: 0 })).toEqual(['{}'])
+  expect(of({ kind: 'object', fields: { a: { shape: { kind: 'text' } } } }, { depth: 0 })).toEqual([
+    '{ … }',
+  ])
+  expect(of({ kind: 'record', value: { kind: 'text' } }, { depth: 0 })).toEqual(['{ [name]: … }'])
+  expect(
+    of(
+      { kind: 'record', value: { kind: 'object', fields: { a: { shape: { kind: 'text' } } } } },
+      { depth: 1 },
+    ),
+  ).toEqual(['{ [name]: { … } }'])
+  expect(of({ kind: 'array', item: { kind: 'text' } }, { depth: 0 })).toEqual(['…[]'])
+  expect(
+    of(
+      { kind: 'array', item: { kind: 'object', fields: { a: { shape: { kind: 'text' } } } } },
+      { depth: 1 },
+    ),
+  ).toEqual(['{ … }[]'])
+  expect(
+    of({ kind: 'array', item: { kind: 'text' }, nonempty: true, max: 3 }, { depth: 2 }),
+  ).toEqual(['text[], at least one, at most 3'])
+  expect(
+    of(
+      {
+        kind: 'array',
+        item: { kind: 'one-of', shapes: [{ kind: 'text' }, { kind: 'null' }] },
+      },
+      { depth: 2 },
+    ),
+  ).toEqual(['(text | null)[]'])
+  expect(
+    of(
+      {
+        kind: 'array',
+        item: { kind: 'function', takes: [], gives: { kind: 'text' } },
+      },
+      { depth: 2 },
+    ),
+  ).toEqual(['(() => text)[]'])
+  expect(
+    of({ kind: 'one-of', shapes: [{ kind: 'text' }, { kind: 'null' }] }, { depth: 0 }),
+  ).toEqual(['… | …'])
+  expect(
+    of(
+      {
+        kind: 'one-of',
+        shapes: [
+          {
+            kind: 'object',
+            fields: {
+              a: { shape: { kind: 'object', fields: { x: { shape: { kind: 'text' } } } } },
+            },
+          },
+          {
+            kind: 'object',
+            fields: {
+              b: { shape: { kind: 'object', fields: { y: { shape: { kind: 'integer' } } } } },
+            },
+          },
+        ],
+      },
+      { depth: 1 },
+    ),
+  ).toEqual(['{ … } | { … }', '  ask for a, b to see inside'])
+  expect(
+    of(
+      {
+        kind: 'function',
+        takes: [
+          { name: 'a', shape: { kind: 'object', fields: { x: { shape: { kind: 'text' } } } } },
+          { name: 'b', shape: { kind: 'text' } },
+        ],
+        gives: { kind: 'object', fields: { y: { shape: { kind: 'boolean' } } } },
+      },
+      { depth: 1 },
+    ),
+  ).toEqual(['(a: { … }, b: text) => { … }', '  ask for a, gives to see inside'])
+  expect(
+    of(
+      {
+        kind: 'function',
+        takes: [
+          { name: 'a', shape: { kind: 'object', fields: { x: { shape: { kind: 'text' } } } } },
+        ],
+        gives: { kind: 'text' },
+      },
+      { depth: 1, at: [] },
+    ),
+  ).toEqual(['(a: { … }) => text', '  ask for a to see inside'])
+  expect(of({ kind: 'pattern', pattern: '^[a-z]+$' }, { depth: 2 })).toEqual([
+    'text matching ^[a-z]+$',
+  ])
+  expect(of({ kind: 'opaque', name: 'a handle' }, { depth: 2 })).toEqual(['a handle'])
+  expect(of({ kind: 'array', item: { kind: 'text', says: 'short note' } }, { depth: 2 })).toEqual([
+    'text[]',
+  ])
+  expect(
+    of(
+      {
+        kind: 'object',
+        says: 'top note',
+        fields: { a: { shape: { kind: 'text', says: 'note' } } },
+      },
+      { depth: 0 },
+    ),
+  ).toEqual(['{ … }  // top note'])
+  expect(
+    of(
+      {
+        kind: 'object',
+        fields: {
+          ['p'.repeat(118)]: {
+            shape: { kind: 'object', fields: { k: { shape: { kind: 'text' } } } },
+          },
+        },
+      },
+      { depth: 0, at: ['p'.repeat(118)] },
+    ),
+  ).toEqual([`${'p'.repeat(118)}:…`])
+  expect(
+    of(
+      {
+        kind: 'array',
+        says: 'matrix',
+        item: {
+          kind: 'array',
+          item: {
+            kind: 'object',
+            fields: { a: { shape: { kind: 'text', says: 'cell' } } },
+          },
+        },
+      },
+      { depth: 3 },
+    ),
+  ).toEqual(['{ a: text }[][]  // matrix'])
+  expect(
+    of(
+      {
+        kind: 'array',
+        item: {
+          kind: 'one-of',
+          shapes: [
+            { kind: 'opaque', name: 'a'.repeat(70) },
+            { kind: 'opaque', name: 'b'.repeat(70) },
+          ],
+        },
+      },
+      { depth: 2 },
+    ),
+  ).toEqual([`(${'a'.repeat(70)} | ${'b'.repeat(45)}…`])
+
+  const nav: Shape = {
+    kind: 'object',
+    fields: {
+      plain: { shape: { kind: 'text' } },
+      rec: { shape: { kind: 'record', value: { kind: 'text' } } },
+      arr: {
+        shape: {
+          kind: 'array',
+          item: {
+            kind: 'object',
+            fields: {
+              deep: { shape: { kind: 'object', fields: { leaf: { shape: { kind: 'text' } } } } },
+            },
+          },
+        },
+      },
+      choice: {
+        shape: {
+          kind: 'one-of',
+          shapes: [
+            { kind: 'text' },
+            { kind: 'object', fields: { picked: { shape: { kind: 'integer' } } } },
+          ],
+        },
+      },
+      fn: {
+        shape: {
+          kind: 'function',
+          takes: [
+            { name: 'first', shape: { kind: 'text' } },
+            {
+              name: 'second',
+              shape: { kind: 'object', fields: { ok: { shape: { kind: 'boolean' } } } },
+            },
+          ],
+          gives: { kind: 'object', fields: { out: { shape: { kind: 'text' } } } },
+        },
+      },
+    },
+  }
+  expect(of(nav, { depth: 1 })).toEqual([
+    '{ plain: text, rec: { [name]: … }, arr: …[], choice: … | …, fn: (first: text, second: { … }) => { … } }',
+    '  ask for rec, arr, choice, fn to see inside',
+  ])
+  expect(of(nav, { depth: 1, at: ['fn'] })).toEqual([
+    'fn: (first: text, second: { … }) => { … }',
+    '  ask for fn/second, fn/gives to see inside',
+  ])
+  expect(of(nav, { depth: 1, at: ['arr'] })).toEqual([
+    'arr: { … }[]',
+    '  ask for arr/deep to see inside',
+  ])
+  expect(of(nav, { depth: 2, at: ['arr', '12', 'deep', 'leaf'] })).toEqual([
+    'arr/12/deep/leaf: text',
+  ])
+  expect(of(nav, { depth: 2, at: ['arr', '0a'] })).toEqual(['arr/0a: no place of this name'])
+  expect(of(nav, { depth: 2, at: ['arr', 'a0'] })).toEqual(['arr/a0: no place of this name'])
+  expect(
+    of({ kind: 'object', fields: { '0': { shape: { kind: 'text' } } } }, { depth: 1, at: [0] }),
+  ).toEqual(['0: no place of this name'])
+  expect(of(nav, { depth: 2, at: [0] })).toEqual(['0: no place of this name'])
+  expect(of(nav, { depth: 2, at: ['fn', 'second', 'ok'] })).toEqual(['fn/second/ok: boolean'])
+  expect(of(nav, { depth: 2, at: ['fn', 'missing'] })).toEqual([
+    'fn/missing: no place of this name',
+  ])
+  expect(of(nav, { depth: 2, at: ['choice', 'picked'] })).toEqual(['choice/picked: whole number'])
+  expect(of(nav, { depth: 2, at: ['nowhere', 'deeper'] })).toEqual([
+    'nowhere/deeper: no place of this name',
+  ])
+
+  const tenNested: Record<string, { shape: Shape }> = {}
+  for (let i = 0; i < 10; i += 1)
+    tenNested[`n${String(i)}`] = {
+      shape: { kind: 'object', fields: { k: { shape: { kind: 'text' } } } },
+    }
+  const tenLines = of({ kind: 'object', fields: tenNested }, { depth: 1 })
+  expect(tenLines.at(-1)).toBe('  ask for n0, n1, n2, n3, n4, n5, n6, n7 to see inside')
+
+  const exactInline: Shape = { kind: 'opaque', name: 'x'.repeat(100), says: 'y'.repeat(15) }
+  expect(of(exactInline, { depth: 1 })).toEqual([`${'x'.repeat(100)}  // ${'y'.repeat(15)}`])
+
+  const splitNoteAndOne: Shape = {
+    kind: 'object',
+    says: 'note above',
+    fields: { f: { shape: { kind: 'opaque', name: 'x'.repeat(113) } } },
+  }
+  expect(of(splitNoteAndOne, { depth: 2 })).toEqual(['// note above', `{ f: ${'x'.repeat(113)} }`])
+
+  const shallowWideObject: Shape = {
+    kind: 'object',
+    fields: {
+      firstVeryLongNestedObjectFieldName: {
+        shape: { kind: 'object', fields: { leaf: { shape: { kind: 'text' } } } },
+      },
+      secondVeryLongNestedObjectFieldName: {
+        shape: { kind: 'object', fields: { leaf: { shape: { kind: 'integer' } } } },
+      },
+      thirdVeryLongNestedObjectFieldName: {
+        shape: { kind: 'object', fields: { leaf: { shape: { kind: 'boolean' } } } },
+      },
+    },
+  }
+  expect(of(shallowWideObject, { depth: 1 })).toEqual([
+    '{',
+    '  firstVeryLongNestedObjectFieldName: { … }',
+    '  secondVeryLongNestedObjectFieldName: { … }',
+    '  thirdVeryLongNestedObjectFieldName: { … }',
+    '}',
+    '  ask for firstVeryLongNestedObjectFieldName, secondVeryLongNestedObjectFieldName, thirdVeryLongNestedObjectFieldName t…',
+  ])
+
+  const shallowWideOneOf: Shape = {
+    kind: 'one-of',
+    shapes: Array.from({ length: 16 }, (_, idx) => ({
+      kind: 'object' as const,
+      fields: { [`sub${String(idx)}`]: { shape: { kind: 'text' as const } } },
+    })),
+  }
+  const printedShallowOneOf = of(shallowWideOneOf, { depth: 1 })
+  expect(printedShallowOneOf[0]).toBe('one of:')
+  expect(printedShallowOneOf[1]).toBe('  | { … }')
+
+  const cutOneLine: Shape = { kind: 'opaque', name: 'z'.repeat(121) }
+  expect(of(cutOneLine, { depth: 1 })).toEqual([`${'z'.repeat(119)}…`])
+
+  const widePlainArr: Shape = {
+    kind: 'array',
+    item: {
+      kind: 'object',
+      fields: {
+        firstLongFieldNameForArrayBlock: { shape: { kind: 'text' } },
+        secondLongFieldNameForArrayBlock: { shape: { kind: 'integer' } },
+        thirdLongFieldNameForArrayBlock: { shape: { kind: 'boolean' } },
+      },
+    },
+  }
+  const plainArrOut = of(widePlainArr, { depth: 2 })
+  expect(plainArrOut[0]).toBe('{')
+  expect(plainArrOut[1]).toBe('  firstLongFieldNameForArrayBlock: text')
+  expect(plainArrOut.at(-1)).toBe('}[]')
+
+  const wideChoiceOut = of(
+    {
+      kind: 'one-of',
+      shapes: [
+        { kind: 'opaque', name: 'a'.repeat(70), says: 'left' },
+        { kind: 'opaque', name: 'b'.repeat(70) },
+      ],
+    },
+    { depth: 2 },
+  )
+  expect(wideChoiceOut).toEqual([
+    'one of:',
+    `  | ${'a'.repeat(70)}  // left`,
+    `  | ${'b'.repeat(70)}`,
+  ])
+
+  const makeFields = (count: number) => {
+    const f: Record<string, { shape: Shape }> = {}
+    for (let i = 0; i < count; i += 1) {
+      const key = `k${String(i).padStart(2, '0')}`
+      f[key] = { shape: { kind: 'opaque', name: 'v'.repeat(90), says: 's' } }
+    }
+    return f
+  }
+  const exact40 = of({ kind: 'object', fields: makeFields(38) }, { depth: 2 })
+  const size38 = exact40.reduce((acc, line) => acc + Buffer.byteLength(line, 'utf8') + 1, 0)
+  const padValueLen = 4032 - size38 - Buffer.byteLength('  kpad: ', 'utf8') - 1
+  const exactFields = makeFields(38)
+  exactFields['kpad'] = { shape: { kind: 'opaque', name: 'p'.repeat(padValueLen) } }
+  const atBoundary = of({ kind: 'object', fields: exactFields }, { depth: 2 })
+  expect(atBoundary.reduce((acc, line) => acc + Buffer.byteLength(line, 'utf8') + 1, 0)).toBe(4032)
+  expect(atBoundary.at(-1)).toBe('}')
+  const overFields = { ...exactFields, kover: { shape: { kind: 'text' } } }
+  const overBoundary = of({ kind: 'object', fields: overFields }, { depth: 2 })
+  expect(overBoundary.at(-1)).toBe('… 2 more lines: ask for a place on its own')
 })
 
 it('the first answer keeps under its cap, however wide the shape is', () => {

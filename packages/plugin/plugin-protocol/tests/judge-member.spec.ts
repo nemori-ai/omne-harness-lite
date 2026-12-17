@@ -124,6 +124,10 @@ describe('一个成员怎样判：两棵树共用的一张表', () => {
         { kind: 'wrong-way', takes: 'directory', gives: 'code' },
         { kind: 'threw', detail: 'pins threw: boom' },
         { kind: 'refused', detail: 'the item lacks label' },
+        {
+          kind: 'misfit',
+          misfit: { at: ['label'], given: 'the number 7', allows: 'text' },
+        },
       ].map(reason => reasonText(reason as never)),
     ).toEqual([
       'notes.board is not a point now',
@@ -132,6 +136,7 @@ describe('一个成员怎样判：两棵树共用的一张表', () => {
       'the point takes a directory; this member gives code',
       'pins threw: boom',
       'the item lacks label',
+      'label: the number 7; this place takes text',
     ])
   })
 })

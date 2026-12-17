@@ -30,6 +30,10 @@ it('names the place it happened in, and says nothing of who put it', () => {
 it('reads anything that was thrown into one line', () => {
   const book = troubleBook()
   book.told(spot, 'event')('plain words')
+  book.told(spot, 'event')('  spaced\t\nwords  ')
+  book.told(spot, 'event')(new Error(''))
+  book.told(spot, 'event')('a'.repeat(240))
+  book.told(spot, 'event')('b'.repeat(241))
   book.told(spot, 'event')({ code: 7 })
   const cycle: Record<string, unknown> = {}
   cycle['self'] = cycle
@@ -37,6 +41,25 @@ it('reads anything that was thrown into one line', () => {
   expect(book.troubles().map(each => each.given)).toEqual([
     'something that cannot be written down',
     '{"code":7}',
+    `${'b'.repeat(239)}…`,
+    'a'.repeat(240),
+    'Error',
+    'spaced words',
     'plain words',
   ])
+  expect(book.troubles()[0]?.allows).toBe('a handler that answers without throwing')
+})
+
+it('deduplicates only when point, key, id, moment and given all match, moving the duplicate to the front', () => {
+  const book = troubleBook()
+  book.told(spot, 'draw')('same')
+  book.told({ ...spot, point: 'notes.other' }, 'draw')('same')
+  book.told({ ...spot, key: 'other' }, 'draw')('same')
+  book.told({ ...spot, id: 'm2' }, 'draw')('same')
+  book.told(spot, 'event')('same')
+  book.told(spot, 'draw')('other')
+  expect(book.troubles()).toHaveLength(6)
+  book.told(spot, 'draw')('same')
+  expect(book.troubles()).toHaveLength(6)
+  expect(book.troubles()[0]).toMatchObject({ ...spot, moment: 'draw', given: 'same' })
 })

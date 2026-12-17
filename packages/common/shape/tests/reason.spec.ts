@@ -46,6 +46,40 @@ it('a refusal says what was given there and what that place takes', () => {
     given: 'the text "not an object"',
     allows: 'an object',
   })
+  expect(misfit({ kind: 'text' }, null)).toEqual({
+    at: [],
+    given: 'null',
+    allows: 'text',
+  })
+  expect(misfit({ kind: 'text' }, { a: 1 })).toEqual({
+    at: [],
+    given: 'an object',
+    allows: 'text',
+  })
+  expect(misfit({ kind: 'boolean' }, 7)).toEqual({
+    at: [],
+    given: 'the number 7',
+    allows: 'true or false',
+  })
+  expect(misfit({ kind: 'boolean' }, false)).toBeNull()
+  expect(misfit({ kind: 'record', value: { kind: 'text' } }, 7)).toEqual({
+    at: [],
+    given: 'the number 7',
+    allows: 'an object of any names',
+  })
+  expect(misfit({ kind: 'array', item: { kind: 'text' } }, 7)).toEqual({
+    at: [],
+    given: 'the number 7',
+    allows: 'a list',
+  })
+  expect(misfit({ kind: 'array', item: { kind: 'text' } }, ['a', 'b', 'c'])).toBeNull()
+  expect(misfit({ kind: 'function', takes: [], gives: { kind: 'null' } }, 7)).toEqual({
+    at: [],
+    given: 'the number 7',
+    allows: 'a function',
+  })
+  expect(misfit({ kind: 'function', takes: [], gives: { kind: 'null' } }, () => null)).toBeNull()
+  expect(misfit(person, { name: 'ada', age: undefined, look: 'bold' })).toBeNull()
 })
 
 it('a field that may be left out is not demanded, and a list says its place', () => {
@@ -83,6 +117,9 @@ it('a refusal reads as one line naming the place and both sides', () => {
   expect(misfitText({ at: [], given: 'a list', allows: 'an object' })).toBe(
     'the value: a list; this place takes an object',
   )
+  expect(misfitText({ at: ['items', 2, 'name'], given: 'null', allows: 'text' })).toBe(
+    'items/2/name: null; this place takes text',
+  )
 })
 
 it('a description prints every field name and says what each takes', () => {
@@ -105,6 +142,9 @@ it('a shape of the kinds is one, and each way of writing one wrong says where', 
   expect(shapeProblem({ kind: 'nothing' })).toBe('the shape has no kind it can be')
   expect(shapeProblem({ kind: 'pattern', says: 'x' })).toBe('the shape has no pattern')
   expect(shapeProblem({ kind: 'pattern', pattern: '[', says: 'x' })).toBe(
+    'the shape has a pattern that is no pattern',
+  )
+  expect(shapeProblem({ kind: 'pattern', pattern: '\\a', says: 'x' })).toBe(
     'the shape has a pattern that is no pattern',
   )
   expect(shapeProblem({ kind: 'literal', values: [] })).toBe('the shape lists no values')
