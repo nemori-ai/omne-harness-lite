@@ -2,6 +2,7 @@ import { type Dirent } from 'node:fs'
 import { appendFile, mkdir, readdir, readFile, rm, stat, utimes } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
+  PackageReadFailure,
   capabilityId,
   declarationRejection,
   digestBytes,
@@ -15,6 +16,7 @@ import {
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { DurableFiles } from '@omne-harness/sql-contract'
 import { digest, equal } from './encoding.ts'
+import { fileDigest, fileParts } from './file-parts.ts'
 
 /** How long an untouched upload is kept, how many a tenant may have open, and how big one part is. */
 export type UploadPolicy = Readonly<{ idleMs: number; maxOpen: number; partBytes: number }>
@@ -145,6 +147,11 @@ function stagedReader(files: string, manifest: PackageManifest): PackageReader {
       } catch {
         return fail('material-unavailable')
       }
+    },
+    async *stream(path, expected, range) {
+      const entry = manifest.entries.find(one => one.path === path && one.digest === expected)
+      if (entry === undefined) throw new PackageReadFailure('entry-not-found')
+      yield* fileParts(join(files, entry.path), entry, range)
     },
   }
 }
@@ -323,7 +330,7 @@ async function reader(staging: Staging, operationId: string): Promise<UploadRead
     const entries = await Promise.all(
       declaration.entries.map(async entry => ({
         ...entry,
-        digest: digestBytes(await readFile(join(files, entry.path))),
+        digest: await fileDigest(join(files, entry.path)),
       })),
     )
     return {

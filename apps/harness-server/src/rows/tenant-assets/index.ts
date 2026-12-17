@@ -1,6 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
-import { contractsFor, createTenantManagement, createTenantPublishing } from '@omne-harness/assets'
+import {
+  contractsFor,
+  createHeldAssetReads,
+  createTenantManagement,
+  createTenantPublishing,
+} from '@omne-harness/assets'
 import {
   createTenantLayerStore,
   createTenantPublisher,
@@ -11,11 +16,13 @@ import {
   assetChangesKey,
   assetManagementKey,
   assetPublishingKey,
+  heldAssetReadsKey,
 } from '@omne-harness/assets-cordis-contract'
 import {
   AssetChangesService,
   AssetManagementService,
   AssetPublishingService,
+  HeldAssetReadsService,
 } from '@omne-harness/assets-cordis-contract/cordis'
 import { principalVerifierKey, tenantStandingKey } from '@omne-harness/identity/cordis'
 import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
@@ -91,7 +98,13 @@ export const tenantAssetsRow = defineRow({
   implementation: 'real',
   swap: 'rerun',
   manifest: {
-    provides: [tenantAssetsKey, assetPublishingKey, assetManagementKey, assetChangesKey],
+    provides: [
+      tenantAssetsKey,
+      assetPublishingKey,
+      assetManagementKey,
+      assetChangesKey,
+      heldAssetReadsKey,
+    ],
     injects: [
       storageKey,
       tenantDomainLookupKey,
@@ -101,6 +114,8 @@ export const tenantAssetsRow = defineRow({
     ],
     sameProviderGroup: null,
   },
+  contracts: { [heldAssetReadsKey]: `${heldAssetReadsKey}/1` },
+  forExternalRows: [heldAssetReadsKey],
   lifecycle: { kind: 'body', phase: 'composition' },
   async body(ctx, raw) {
     const config = tenantAssetsRowConfig.parse(raw)
@@ -174,17 +189,17 @@ export const tenantAssetsRow = defineRow({
       whoPublishes: publisherOf,
     })
     new AssetPublishingService(ctx, publishing)
-    new AssetManagementService(
-      ctx,
-      createTenantManagement({
-        acting,
-        categories,
-        publishing,
-        storeOf: async tenant => layerStoreOf(tenant, await host.open(tenant)),
-        writableStoreOf: async tenant => layerStoreOf(tenant, await host.openForWriting(tenant)),
-        official,
-      }),
-    )
+    const managed = {
+      acting,
+      categories,
+      publishing,
+      storeOf: async (tenant: string) => layerStoreOf(tenant, await host.open(tenant)),
+      writableStoreOf: async (tenant: string) =>
+        layerStoreOf(tenant, await host.openForWriting(tenant)),
+      official,
+    }
+    new AssetManagementService(ctx, createTenantManagement(managed))
+    new HeldAssetReadsService(ctx, createHeldAssetReads(managed))
     new AssetChangesService(ctx, changes)
     // Another process may commit to a tenant's domain too: what this process placed of the tenant's holdings is a
     // view of the tenant, read again at its commit notices and where a run adopts (`remoteFollower` says when to tell).

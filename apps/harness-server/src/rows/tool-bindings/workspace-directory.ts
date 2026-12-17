@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { mkdir, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, open, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { digestBytes, type PackageReader } from '@omne-harness/assets'
+import { PackageReadFailure, digestBytes, streamOf, type PackageReader } from '@omne-harness/assets'
+import { fileParts } from '@omne-harness/assets-local'
 import type { Placed } from '@omne-harness/assets-tools'
 import {
   scopeRoots,
@@ -57,6 +58,16 @@ function directoryPackage(root: string): PackageReader {
       } catch {
         return { failure: 'entry-not-found' }
       }
+    },
+    async *stream(path, expected, range) {
+      if (!safe(path)) throw new PackageReadFailure('entry-not-found')
+      const file = join(root, ...path.split('/'))
+      const size = await stat(file).then(
+        found => found.size,
+        () => undefined,
+      )
+      if (size === undefined) throw new PackageReadFailure('entry-not-found')
+      yield* fileParts(file, { bytes: size, digest: expected }, range)
     },
   }
 }
@@ -116,11 +127,14 @@ async function writeAll(target: string, exists: boolean, from: PackageReader, fi
   const staged = `${target}.export-${randomBytes(4).toString('hex')}`
   try {
     for (const { path, digest } of files) {
-      const opened = await from.open(path, digest)
-      if (!('ok' in opened)) throw new Error(opened.failure)
       const file = join(staged, ...path.split('/'))
       await mkdir(dirname(file), { recursive: true })
-      await writeFile(file, opened.ok)
+      const handle = await open(file, 'wx')
+      try {
+        for await (const part of streamOf(from, path, digest)) await handle.write(part)
+      } finally {
+        await handle.close()
+      }
     }
     if (!exists) return await rename(staged, target)
     for (const name of await readdir(staged)) await rename(join(staged, name), join(target, name))

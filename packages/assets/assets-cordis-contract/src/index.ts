@@ -6,6 +6,24 @@ export const assetPublishingKey = 'assetPublishing'
 export const assetManagementKey = 'assetManagement'
 export const assetChangesKey = 'assetChanges'
 export const independentSettingsKey = 'independentSettings'
+/** The read port of held assets an external row may require, as `heldAssetReads/1`. */
+export const heldAssetReadsKey = 'heldAssetReads'
+/** The way an external row contributes a locked category, as `assetCategoryContributions/1`. */
+export const assetCategoryContributionsKey = 'assetCategoryContributions'
+
+export {
+  PACKAGE_PART_BYTES,
+  PackageReadFailure,
+  heldPoint,
+  type AssetRow,
+  type ByteRange,
+  type CategoryContribution,
+  type HeldAssetReads,
+  type HeldOpen,
+  type HeldPoint,
+  type ManagedList,
+  type StreamingPackageReader,
+} from '@omne-harness/assets'
 
 /** The point on the server's tree whose keys are the category names; its keys are public. */
 export const ASSET_CATEGORIES_POINT = 'assets.categories'

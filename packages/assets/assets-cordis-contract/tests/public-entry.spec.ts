@@ -1,15 +1,20 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports only the service keys, the name of the categories point and the entry of a held item', async () => {
+it('the root entry exports only the service keys, the name of the categories point, the entry of a held item and what an external row reads held assets with', async () => {
   const root = (await import('@omne-harness/assets-cordis-contract')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'ASSET_CATEGORIES_POINT',
+    'PACKAGE_PART_BYTES',
+    'PackageReadFailure',
     'assetCategoriesKey',
+    'assetCategoryContributionsKey',
     'assetChangesKey',
     'assetManagementKey',
     'assetPublishingKey',
     'createHeldSync',
+    'heldAssetReadsKey',
     'heldEntry',
+    'heldPoint',
     'independentSettingsKey',
   ])
   expect(root['ASSET_CATEGORIES_POINT']).toBe('assets.categories')
@@ -18,4 +23,6 @@ it('the root entry exports only the service keys, the name of the categories poi
   expect(root['assetManagementKey']).toBe('assetManagement')
   expect(root['assetPublishingKey']).toBe('assetPublishing')
   expect(root['independentSettingsKey']).toBe('independentSettings')
+  expect(root['heldAssetReadsKey']).toBe('heldAssetReads')
+  expect(root['assetCategoryContributionsKey']).toBe('assetCategoryContributions')
 })

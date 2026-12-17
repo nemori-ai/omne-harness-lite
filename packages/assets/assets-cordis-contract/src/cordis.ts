@@ -568,3 +568,9 @@ export function categoryContributionPlugin(
     },
   }
 }
+
+export {
+  AssetCategoryContributionsService,
+  HeldAssetReadsService,
+  assetCategoryContributionsPlugin,
+} from './external.ts'

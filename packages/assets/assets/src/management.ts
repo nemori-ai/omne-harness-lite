@@ -3,7 +3,15 @@ import { evaluate, type Evaluation } from './evaluate.ts'
 import type { CapabilityId, JsonValue } from './identity.ts'
 import { collectCandidates, type AssetEntry, type AssetLayerSource } from './layers.ts'
 import { MAX_ASSET_PAGE } from './layers.ts'
-import type { PackageManifestEntry, PackageReader, PackageSourceFailure } from './package.ts'
+import {
+  PackageReadFailure,
+  rangeWithin,
+  streamOf,
+  type ByteRange,
+  type PackageManifestEntry,
+  type PackageReader,
+  type PackageSourceFailure,
+} from './package.ts'
 import {
   officialCursor,
   officialOf,
@@ -73,6 +81,16 @@ export type HeldFiles =
   | Readonly<{ kind: 'files'; version: string; from: PackageReader }>
   | Readonly<{ kind: 'body'; version: string; body: JsonValue }>
   | Readonly<{ kind: 'absent' | 'unavailable' }>
+
+/** A package reader whose files always stream: `streamOf` stands in where the reader has no stream of its own. */
+export type StreamingPackageReader = PackageReader &
+  Readonly<{ stream: NonNullable<PackageReader['stream']> }>
+
+/** One held asset opened for an external row: a directory as its streaming reader, data as its body, each with its version. */
+export type HeldOpen =
+  | Readonly<{ kind: 'files'; version: string; from: StreamingPackageReader }>
+  | Readonly<{ kind: 'body'; version: string; body: JsonValue }>
+  | Readonly<{ kind: 'absent' | 'denied' | 'unavailable' }>
 
 /** The most bytes one page of a file read back answers, as `read-media-page` answers at most its part. */
 export const MAX_VERSION_PART = 262_144
@@ -342,6 +360,19 @@ export type TenantManagement<P> = Readonly<{
   recallById(input: Scope<P> & Readonly<{ operationId: string }>): Promise<OperationRecall>
 }>
 
+/**
+ * The read-only face of a tenant's held assets an external row is given: `list` is the management list itself, and
+ * `open` reads the held version, or one version of its line, behind the same admission. Nothing here writes.
+ */
+export type HeldAssetReads<P> = Readonly<{
+  list: TenantManagement<P>['list']
+  open(
+    input: Scope<P> & Readonly<{ capability: CapabilityId; version?: string }>,
+  ): Promise<HeldOpen>
+}>
+
+export type ManagementPorts<P> = Ports<P>
+
 type Ports<P> = Readonly<{
   acting: TenantActing<P>
   categories: Pick<CategoryView, 'describe' | 'lookup'>
@@ -569,15 +600,55 @@ async function files<P>(
   const store = await storeFor(input)
   if ('kind' in store) return store
   try {
-    const read = await store.files(input.capability)
-    if (read.kind !== 'absent') return read
-    const all = readOfficial(official)
-    if (all === undefined) return UNAVAILABLE
-    const asset = all.find(each => sameCapability(each.capability, input.capability))
-    if (asset === undefined) return read
-    return asset.files === undefined
-      ? { kind: 'body', version: asset.version, body: asset.body }
-      : { kind: 'files', version: asset.version, from: asset.files }
+    return await heldFiles(store, official, input.capability)
+  } catch {
+    return UNAVAILABLE
+  }
+}
+
+/** The held version of one capability in this layer, or the official asset of that name when this layer holds none. */
+async function heldFiles(
+  store: TenantLayerStore,
+  official: OfficialAssets,
+  capability: CapabilityId,
+): Promise<HeldFiles> {
+  const read = await store.files(capability)
+  if (read.kind !== 'absent') return read
+  const all = readOfficial(official)
+  if (all === undefined) return UNAVAILABLE
+  const asset = all.find(each => sameCapability(each.capability, capability))
+  if (asset === undefined) return read
+  return asset.files === undefined
+    ? { kind: 'body', version: asset.version, body: asset.body }
+    : { kind: 'files', version: asset.version, from: asset.files }
+}
+
+function streaming(reader: PackageReader): StreamingPackageReader {
+  return Object.freeze({
+    manifest: () => reader.manifest(),
+    open: (path: string, expected: string) => reader.open(path, expected),
+    stream: (path: string, expected: string, range?: ByteRange) =>
+      streamOf(reader, path, expected, range),
+  })
+}
+
+async function openHeld<P>(
+  storeFor: StoreFor<P>,
+  ports: Ports<P>,
+  input: Parameters<HeldAssetReads<P>['open']>[0],
+): Promise<HeldOpen> {
+  const store = await storeFor(input)
+  if ('kind' in store) return store
+  const listing = ports.categories.describe(input.capability.category, input.tenant)
+  if (listing === undefined || 'unusable' in listing) return UNAVAILABLE
+  try {
+    const read =
+      input.version === undefined
+        ? await heldFiles(store, ports.official, input.capability)
+        : await store.version(input.capability, input.version)
+    return read.kind === 'files'
+      ? { kind: 'files', version: read.version, from: streaming(read.from) }
+      : read
   } catch {
     return UNAVAILABLE
   }
@@ -599,10 +670,9 @@ async function readVersion<P>(
     if (input.path === undefined) return { kind: 'manifest', entries: listed.ok.entries }
     const entry = listed.ok.entries.find(one => one.path === input.path)
     if (entry === undefined) return ABSENT
-    const opened = await read.from.open(entry.path, entry.digest)
-    return 'ok' in opened ? pageOf(opened.ok, input) : sourceRead(opened.failure)
-  } catch {
-    return UNAVAILABLE
+    return await pageOf(read.from, entry, input)
+  } catch (error) {
+    return error instanceof PackageReadFailure ? sourceRead(error.failure) : UNAVAILABLE
   }
 }
 
@@ -610,19 +680,26 @@ function sourceRead(failure: PackageSourceFailure): VersionRead {
   return failure === 'package-not-found' || failure === 'entry-not-found' ? ABSENT : UNAVAILABLE
 }
 
-function pageOf(
-  bytes: Uint8Array,
+/** One page of a file: only its stretch is read, so a page costs its own bytes whatever the size of the file. */
+async function pageOf(
+  from: PackageReader,
+  entry: PackageManifestEntry,
   asked: Readonly<{ offset?: number; limit?: number }>,
-): VersionRead {
-  const offset = Math.max(0, Math.trunc(asked.offset ?? 0))
-  const length = Math.max(
-    0,
-    Math.min(Math.trunc(asked.limit ?? MAX_VERSION_PART), MAX_VERSION_PART),
-  )
-  const part = bytes.subarray(offset, offset + length)
-  const end = offset + part.byteLength
-  const next = part.byteLength > 0 && end < bytes.byteLength ? end : null
-  return { kind: 'part', part, next, bytes: bytes.byteLength }
+): Promise<VersionRead> {
+  const length = Math.min(Math.trunc(asked.limit ?? MAX_VERSION_PART), MAX_VERSION_PART)
+  const { start, end } = rangeWithin(entry.bytes, { offset: asked.offset ?? 0, length })
+  const part = new Uint8Array(end - start)
+  let filled = 0
+  for await (const piece of streamOf(from, entry.path, entry.digest, {
+    offset: start,
+    length: end - start,
+  })) {
+    part.set(piece.subarray(0, part.byteLength - filled), filled)
+    filled = Math.min(part.byteLength, filled + piece.byteLength)
+  }
+  const reached = start + filled
+  const next = filled > 0 && reached < entry.bytes ? reached : null
+  return { kind: 'part', part: part.subarray(0, filled), next, bytes: entry.bytes }
 }
 
 function officialChange(official: OfficialAssets, holdingRef: string): HoldingOutcome {
@@ -847,6 +924,15 @@ async function recallById<P>(
   } catch {
     return UNAVAILABLE
   }
+}
+
+/** The read port of held assets for external rows, behind the admission and over the reads of the management service. */
+export function createHeldAssetReads<P>(ports: Ports<P>): HeldAssetReads<P> {
+  const storeFor = storeForOf(ports)
+  return Object.freeze({
+    list: input => list(storeFor, ports, input),
+    open: input => openHeld(storeFor, ports, input),
+  })
 }
 
 export function createTenantManagement<P>(ports: Ports<P>): TenantManagement<P> {
