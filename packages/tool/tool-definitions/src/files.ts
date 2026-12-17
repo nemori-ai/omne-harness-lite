@@ -20,6 +20,7 @@ import {
   type OpenLimits,
 } from './files-open.ts'
 import { explainedRefusal } from './files-refusal.ts'
+import { limitField } from './pictures.ts'
 import { publishFile } from './files-publish.ts'
 import {
   placedFiles,
@@ -35,6 +36,11 @@ import { confirmation, identityText, writeEffectOf } from './text.ts'
 
 /** The most one read takes, whatever the call asks: a page always fits the value a program is given. */
 export const READ_PAGE_MAX_BYTES = 1024 * 1024
+/** Derived from the product limits of media by the assembly, never an operator value of its own. */
+const publishMaximumField = limitField(
+  'publishMaxBytes',
+  'Required positive safe integer: the largest file publish and preview deliver, in bytes.',
+)
 export const resultMaximumField: Field = {
   name: 'resultMaxBytes',
   kind: 'positive',
@@ -46,9 +52,14 @@ export function createFilesAuthor(
 ): ReturnType<
   ToolImplementationModule<FilesAuthorEnvironment, ToolMessageContentBlock>['createAuthor']
 > {
-  const parsed = parseConstruction(construction, [resultMaximumField, ...openLimitFields])
+  const parsed = parseConstruction(construction, [
+    resultMaximumField,
+    publishMaximumField,
+    ...openLimitFields,
+  ])
   if ('failure' in parsed) return fail({ field: 'construction', reason: parsed.failure.reason })
   const maximum = parsed.ok.number('resultMaxBytes', 0)
+  const publishMaxBytes = parsed.ok.number('publishMaxBytes', 1)
   const limits = openLimits((name, minimum) => parsed.ok.number(name, minimum))
   return succeed(
     createAuthor<FilesAuthorEnvironment>(
@@ -64,11 +75,11 @@ export function createFilesAuthor(
         structured: {
           preview: {
             modalities: [],
-            execute: (args, environment) => publish(args, environment, limits.maxBytes, 'preview'),
+            execute: (args, environment) => publish(args, environment, publishMaxBytes, 'preview'),
           },
           publish: {
             modalities: [],
-            execute: (args, environment) => publish(args, environment, limits.maxBytes),
+            execute: (args, environment) => publish(args, environment, publishMaxBytes),
           },
           open: {
             modalities: ['image', 'voice'],
@@ -112,10 +123,10 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '7',
+    revision: '8',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'Open takes a path or a content reference, opens recordings, and describes a video or reads an interval of it through the reader of the call.',
+      'Publish and preview read the file page by page within publishMaxBytes, apart from the open limit, and refuse a file that changed meanwhile.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,

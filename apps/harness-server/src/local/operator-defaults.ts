@@ -10,6 +10,7 @@ import {
 } from './settings.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
+import { mediaConfig, publishMaxBytesOf } from '../rows/media/config.ts'
 
 export const DEFAULT_READINESS_TIMEOUT_MS = 60_000
 export const DEFAULT_SHUTDOWN_DEADLINE_MS = 10_000
@@ -670,6 +671,16 @@ const executionHost = (stateDirectory: string, browserHost: string | undefined) 
   ...(browserHost === undefined ? {} : { browser: { executable: browserHost } }),
 })
 
+/** The largest file `Files` publishes, from the product limits of the media row of the distribution. */
+function publishMaxBytesFrom(rows: ReleaseRows): number {
+  const media = mediaConfig.safeParse(rows.get('media') ?? {})
+  if (media.success) return publishMaxBytesOf(media.data.productMaxBytes)
+  const [issue] = media.error.issues
+  throw new LocalProfileError(
+    `the media row of the distribution is not valid at ${issue?.path.join('.') ?? ''}: ${issue?.message ?? ''}`,
+  )
+}
+
 export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
   const rows = releaseRows(input.distribution)
   const combinationVersion = combinationVersionOf(rows)
@@ -715,6 +726,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
             env: shellEnvironment(platform, settings.shellEnvironment, locations.hostFilesDir),
           },
           ...LOCAL_TOOL_CONSTRUCTION,
+          Files: { ...LOCAL_TOOL_CONSTRUCTION.Files, publishMaxBytes: publishMaxBytesFrom(rows) },
         },
       },
     ],
