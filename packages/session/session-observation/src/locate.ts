@@ -18,10 +18,12 @@ export const LOCATE_KINDS = ['call.bound', ...RUN_KINDS] as const
 
 const PAGE_BYTES = 65_536
 
+export type MainCall = Readonly<{ reference: ModelInvocationRef; at: SessionRevision }>
+
 export type Located = Readonly<{
   revision: SessionRevision
   run: RunId | null
-  mainCall: ModelInvocationRef | null
+  main: MainCall | null
 }>
 
 export type LocateResult =
@@ -37,18 +39,23 @@ type Swept =
   | Readonly<{ ok: Readonly<{ scan: BackwardScan; revision: SessionRevision; whole: boolean }> }>
   | Failed
 
-function mainCallOf(entry: HistoryEntry): ModelInvocationRef | undefined {
+function mainCallOf(entry: HistoryEntry): MainCall | undefined {
   const found = readCallRegistration(entry.payload)
   if (found?.purpose !== 'main') return undefined
   const decoded = decodeModelInvocationRef(found.reference)
-  return 'ok' in decoded ? decoded.ok : undefined
+  return 'ok' in decoded ? { reference: decoded.ok, at: entry.revision } : undefined
+}
+
+function laterMain(held: MainCall | null, seen: MainCall | undefined): MainCall | null {
+  if (seen === undefined) return held
+  return held?.reference === seen.reference ? held : seen
 }
 
 class BackwardScan {
   newest: EntryId | null = null
   run: RunId | undefined
   open = false
-  mainCall: ModelInvocationRef | undefined
+  mainCall: MainCall | undefined
   readonly #ended = new Set<RunId>()
 
   add(entry: HistoryEntry): void {
@@ -170,12 +177,12 @@ export class Locator<P> {
     let last = after
     let run = this.#run
     let open = this.#open
-    let mainCall = this.#view?.mainCall ?? null
+    let mainCall = this.#view?.main ?? null
     for (;;) {
       if ('failure' in read) return { failure: read.failure, face }
       for (const entry of read.ok.entries) {
         last = entry.id
-        mainCall = mainCallOf(entry) ?? mainCall
+        mainCall = laterMain(mainCall, mainCallOf(entry))
         const boundary = readRunBoundary(entry)
         if (boundary?.kind === 'started') {
           run = boundary.run
@@ -197,8 +204,8 @@ export class Locator<P> {
     return page.exhausted || page.next === null
   }
 
-  #settle(revision: SessionRevision, mainCall: ModelInvocationRef | null): Located {
-    this.#view = { revision, run: this.#open ? this.#run : null, mainCall }
+  #settle(revision: SessionRevision, main: MainCall | null): Located {
+    this.#view = { revision, run: this.#open ? this.#run : null, main }
     return this.#view
   }
 }

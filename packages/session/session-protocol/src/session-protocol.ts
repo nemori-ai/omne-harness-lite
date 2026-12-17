@@ -417,7 +417,12 @@ const observeSessionFrame = {
       attempts: { rule: dispatchProgress, optional: true },
       target: { rule: nullable(object({ projection: modelOutput })) },
     }),
-    projected('snapshot'),
+    object({
+      kind: { rule: literal('snapshot') },
+      projection: modelOutput,
+      value: { rule: json },
+      anchor: { rule: anyText, optional: true, since: 14 },
+    }),
     projected('delta'),
     object({
       kind: { rule: literal('gap') },

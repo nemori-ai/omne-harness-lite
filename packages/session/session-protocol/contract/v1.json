@@ -12,11 +12,12 @@
     "10": "sha256:6d84725d573af2b915896b960b1d50c4113229b0caa4c39673568a5c2c4a08c2",
     "11": "sha256:fdac8588165c682209675849430b06c952516bfb0d0e4510b32270fba82476b9",
     "12": "sha256:bc099f8419c63d7135b3596df109e3c3b7812a07da6f052c93bef6a7834fc640",
-    "13": "sha256:053dd477cc99393fd4ddf5370131e96653b60723fe87071eb04607b78a95d0bc"
+    "13": "sha256:053dd477cc99393fd4ddf5370131e96653b60723fe87071eb04607b78a95d0bc",
+    "14": "sha256:d8dd2238f387fdff4a631caca1653609dff5230ce236f4aa6e04c220d7c98aa2"
   },
   "major": 1,
   "name": "session",
-  "revision": 13,
+  "revision": 14,
   "rules": {
     "observations": {
       "observe-session": {
@@ -160,6 +161,13 @@
             },
             {
               "fields": {
+                "anchor": {
+                  "optional": true,
+                  "rule": {
+                    "kind": "string"
+                  },
+                  "since": 14
+                },
                 "kind": {
                   "rule": {
                     "kind": "literal",

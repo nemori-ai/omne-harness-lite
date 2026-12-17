@@ -4,6 +4,7 @@ import type {
   ModelStreamDelta,
   ModelStreamSnapshot,
 } from '@omne-harness/model-contract'
+import type { SessionRevision } from '@omne-harness/session-contract'
 import type { StreamFrame, StreamRef } from '@omne-harness/stream-arrival'
 import type { SessionObservationPorts } from './ports.ts'
 
@@ -12,7 +13,11 @@ export type StreamEvent = Readonly<{
   frame: StreamFrame<ModelStreamSnapshot, ModelStreamDelta> | Readonly<{ kind: 'broken' }>
 }>
 
-export type Target = Readonly<{ reference: ModelInvocationRef; ref: StreamRef }>
+export type Target = Readonly<{
+  reference: ModelInvocationRef
+  ref: StreamRef
+  anchor: SessionRevision
+}>
 
 export class StreamSubscription {
   readonly target: Target

@@ -688,7 +688,7 @@ const FRAME: FrameHandlers = {
     return behind(next, revision) ? startHistoryRead(next) : same(next)
   },
   snapshot: (live, frame) => {
-    const applied = applySnapshot(live.content, frame.value, live.revision ?? '0')
+    const applied = applySnapshot(live.content, frame.value, frame.anchor ?? live.revision ?? '0')
     return applied.kind === 'applied'
       ? same({ ...live, content: applied.content })
       : same({ ...live, notice: UNREADABLE })
