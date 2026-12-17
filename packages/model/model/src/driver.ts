@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   decodeDispatchId,
   decodeOutputCursor,
@@ -33,6 +32,7 @@ import { createWarmth, type KeepAlivePolicy } from './cache/warmth.ts'
 import { endLive } from './live/ending.ts'
 import { createStopAsk } from './stop-request.ts'
 import { createHeldSends } from './held-sends.ts'
+import { keyOf, onKeyOf } from './call-key.ts'
 import type { DriverLive } from './live/hosting.ts'
 import type { LiveEnd, LiveRunner } from './live/runner.ts'
 
@@ -262,9 +262,20 @@ function refusePrepare<P>(
       return { ok: undefined }
   }
 }
-function keyOf<P>(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
-  const tenant = tenantCodec.encode(input.tenant)
-  return tenant.ok ? JSON.stringify([tenant.value, input.call]) : null
+async function recoveryOf<P>(
+  commands: ModelCommands<P>,
+  open: Set<string>,
+  input: ModelDriveInput<P>,
+  key: string,
+) {
+  try {
+    const initial = await commands.loadRecovery(input)
+    if ('ok' in initial && initial.ok.state.phase === 'settled') open.delete(key)
+    else if ('ok' in initial) open.add(key)
+    return initial
+  } catch {
+    return blocked('drive-unconfirmed')
+  }
 }
 // A process that never drove the call takes it up from its last dispatch: one the store holds
 // ended is concluded; one that may have gone out lost its transport; one never materialized is sent.
@@ -487,14 +498,8 @@ export function createModelDriver<P>(
   const retryStep = createRetryStage({ commands, retry, clock, instances })
   const warm = { policy: configuration.keepAlive ?? null, ...batching(configuration) }
   const warmthStep = createWarmth({ commands, send, clock, instances, ...warm })
-  function admitted(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
-    const key = keyOf(input)
-    if (key) open.add(key)
-  }
-  function ended(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
-    const key = keyOf(input)
-    if (key) open.delete(key)
-  }
+  const admitted = onKeyOf(key => open.add(key))
+  const ended = onKeyOf(key => open.delete(key))
   const counts = () => countsOf(open, running)
   async function refresh(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
     const key = keyOf(input)
@@ -948,10 +953,7 @@ export function createModelDriver<P>(
       competition,
     )
   }
-  function released(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>): void {
-    const key = keyOf(input)
-    if (key) activities.delete(key)
-  }
+  const released = onKeyOf(key => activities.delete(key))
   const driver: ModelDriver<P> = {
     async drive(original, signal) {
       const { principal, tenant, call, instance, operation, continuity } = original
@@ -963,26 +965,29 @@ export function createModelDriver<P>(
       if (signal.aborted) return { ok: undefined }
       const key = keyOf(input)
       if (!key) return { failure: { kind: 'denied', action: 'tenant' } }
+      const initial = await recoveryOf(commands, open, input, key)
+      if ('ok' in initial && signal.aborted) return { ok: undefined }
+      if (running.has(key)) return 'failure' in initial ? initial : blocked('drive-already-running')
+      running.add(key)
+      let ran: Awaited<Reply<void>> = 'failure' in initial ? initial : blocked('drive-unconfirmed')
       try {
-        const initial = await commands.loadRecovery(input)
-        if ('failure' in initial) return initial
-        if (initial.ok.state.phase === 'settled') open.delete(key)
-        else open.add(key)
-        if (signal.aborted) return { ok: undefined }
-        if (running.has(key)) return blocked('drive-already-running')
-        running.add(key)
-        try {
-          const competition: TerminalCompetition = { replaced: false }
-          const ran = await resume(input, initial.ok, key, signal, competition)
-          await held.settle(input, activities.get(key)?.stage, ran)
-          return 'failure' in ran ? ran : await warmthStep(input, initial.ok.state.warmth, signal)
-        } finally {
-          running.delete(key)
-        }
+        if ('ok' in initial) ran = await driveOnce(input, key, initial.ok, signal)
       } catch {
-        return blocked('drive-unconfirmed')
+      } finally {
+        await held.settle(input, activities.get(key)?.stage, ran)
+        running.delete(key)
       }
+      return ran
     },
+  }
+  async function driveOnce(
+    input: ModelDriveInput<P>,
+    key: string,
+    initial: Recovery<P>,
+    signal: AbortSignal,
+  ) {
+    const ran = await resume(input, initial, key, signal, { replaced: false })
+    return 'failure' in ran ? ran : await warmthStep(input, initial.state.warmth, signal)
   }
   return { driver, requestRefresh, admitted, counts, released }
 }

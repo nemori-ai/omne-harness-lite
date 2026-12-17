@@ -1,11 +1,11 @@
 // The send of each call that the send boundary may still hold, so that the driver lets it go once it will not make that send again.
-import { tenantCodec } from '@omne-harness/legal-identity'
 import type { Reply } from '@omne-harness/model-contract'
 import type {
   ModelSendBoundary,
   SendDemand,
   SendResult,
 } from '@omne-harness/model-contract/provider'
+import { keyOf } from './call-key.ts'
 import { drivable } from './commands/execution-write.ts'
 
 type Call<P> = Pick<SendDemand<P>, 'tenant' | 'call'>
@@ -13,15 +13,13 @@ type Stage<P> = Readonly<{ kind: string; demand?: SendDemand<P> }> | undefined
 
 export function createHeldSends<P>(boundary: ModelSendBoundary<P>) {
   const held = new Map<string, SendDemand<P>>()
-  const keyOf = (input: Call<P>): string | null => {
-    const tenant = tenantCodec.encode(input.tenant)
-    return tenant.ok ? JSON.stringify([tenant.value, input.call]) : null
-  }
   async function letGo(key: string): Promise<void> {
     const demand = held.get(key)
     if (demand === undefined) return
     held.delete(key)
-    await boundary.letGo?.(demand).catch(() => undefined)
+    try {
+      await boundary.letGo?.(demand)
+    } catch {}
   }
   return {
     /** Sends; another send of the same call that this one replaces is let go first. */
