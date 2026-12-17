@@ -112,6 +112,7 @@ describe('the cells come from the records', () => {
         '@omne-harness/pi-ai-deepseek',
         '@omne-harness/pi-ai-glm',
         '@omne-harness/pi-ai-minimax',
+        '@omne-harness/pi-ai-xiaomi',
         '@omne-harness/pi-ai-google',
         '@omne-harness/pi-ai-xai',
       ]),

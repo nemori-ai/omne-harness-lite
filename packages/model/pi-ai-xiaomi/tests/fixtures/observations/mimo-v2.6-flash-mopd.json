@@ -1,0 +1,3702 @@
+{
+ "observedOn": "2026-12-17",
+ "model": "xiaomi/mimo-v2.6-flash-mopd",
+ "providerOrder": [
+  "Featherless"
+ ],
+ "allowFallbacks": false,
+ "note": "Hashes are of the request and response bodies kept with the probe output; requireParameters says whether the request asked the gateway to refuse parameters the endpoint does not take.",
+ "coldCalibration": {
+  "tokenizer": "o200k_base",
+  "samples": [
+   "system-none",
+   "system-short",
+   "calib-plain",
+   "calib-code",
+   "calib-zh",
+   "image-base",
+   "tool-auto-strict",
+   "tools-two",
+   "effort-hard-high",
+   "replay-bare",
+   "fixture",
+   "release-tools"
+  ],
+  "maxPositiveResidual": 2908,
+  "controllingSamples": [
+   "release-tools"
+  ]
+ },
+ "calibration": [
+  {
+   "name": "system-none",
+   "upstream": 14,
+   "counted": 53
+  },
+  {
+   "name": "system-short",
+   "upstream": 21,
+   "counted": 70
+  },
+  {
+   "name": "calib-plain",
+   "upstream": 21,
+   "counted": 70
+  },
+  {
+   "name": "calib-code",
+   "upstream": 31,
+   "counted": 80
+  },
+  {
+   "name": "calib-zh",
+   "upstream": 25,
+   "counted": 76
+  },
+  {
+   "name": "image-base",
+   "upstream": 36,
+   "counted": 84
+  },
+  {
+   "name": "tool-auto-strict",
+   "upstream": 118,
+   "counted": 121
+  },
+  {
+   "name": "tools-two",
+   "upstream": 186,
+   "counted": 162
+  },
+  {
+   "name": "effort-hard-high",
+   "upstream": 48,
+   "counted": 107
+  },
+  {
+   "name": "replay-bare",
+   "upstream": 46,
+   "counted": 116
+  },
+  {
+   "name": "fixture",
+   "upstream": 147,
+   "counted": 161
+  },
+  {
+   "name": "release-tools",
+   "upstream": 24481,
+   "counted": 21573
+  }
+ ],
+ "samples": {
+  "default": {
+   "requireParameters": false,
+   "requestSha256": "ffb3d4335a804a0ddb9b91436aaf3dca0d7048f3a2244e155fcb3dba435e226c",
+   "responseSha256": "3d6fa074f8472f1a1e12463ac8c6c7947d57168f45e1f8441f3c018d82b93870",
+   "status": 200,
+   "requestId": "gen-1797501482-AtYbC02pA2sYwFrfW3Gm",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 15,
+    "total_tokens": 29,
+    "cost": 0.000022,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000022,
+     "upstream_inference_prompt_cost": 0.000007,
+     "upstream_inference_completions_cost": 0.000015
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-none": {
+   "requireParameters": false,
+   "requestSha256": "21425fea35b5f096fd66a6c958c9c6f8545752f70cd9a1953d3ac99215ce14af",
+   "responseSha256": "0250b133f2cfc2aa2aadd71f811570f98a51402cdf2c5c25468984adb9cae568",
+   "status": 200,
+   "requestId": "gen-1797501483-JhBwkM3LjgZWujzgYuHK",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 16,
+    "completion_tokens": 2,
+    "total_tokens": 18,
+    "cost": 0.00001,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00001,
+     "upstream_inference_prompt_cost": 0.000008,
+     "upstream_inference_completions_cost": 0.000002
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-minimal": {
+   "requireParameters": false,
+   "requestSha256": "5c7b3d29dd96fe56544d8db73f061b53e7b3ff770718f38485df03a3f4f14bcd",
+   "responseSha256": "8338fa1f980f81416c930148d2dde816ae29bab14739b9124f50bad7525fef98",
+   "status": 200,
+   "requestId": "gen-1797501484-qhVZrA1kbYNWzn1b0n9R",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 15,
+    "total_tokens": 29,
+    "cost": 0.000022,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000022,
+     "upstream_inference_prompt_cost": 0.000007,
+     "upstream_inference_completions_cost": 0.000015
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-low": {
+   "requireParameters": false,
+   "requestSha256": "2e6fc66db65fc58dbb5850fb9f6ff7f0b19755a4e7eb54460ba0ec3594326342",
+   "responseSha256": "8855fa79cbc50560da8db9254d4ceb25f676cce77a02d46eb1c594b2eb861447",
+   "status": 429,
+   "error": {
+    "message": "Provider returned error",
+    "code": 429,
+    "metadata": {
+     "raw": "xiaomi/mimo-v2.6-flash-mopd is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok",
+     "provider_name": "Featherless",
+     "is_byok": false,
+     "provider_error_code": "capacity_exhausted",
+     "limit_source": "upstream_provider_shared_pool",
+     "remedy_hint": "Retry shortly, add your own provider key to use your own limits (https://openrouter.ai/workspaces/default/byok), or route to another provider with provider routing: https://openrouter.ai/docs/features/provider-routing.",
+     "retry_after_seconds": 2,
+     "retry_after_seconds_raw": 2,
+     "headers": {
+      "Retry-After": "2"
+     }
+    }
+   }
+  },
+  "effort-medium": {
+   "requireParameters": false,
+   "requestSha256": "f6d7fa8d539e3954effc92d30f6afe37f8cd144ff93b4fe4c98770981a1c07be",
+   "responseSha256": "8855fa79cbc50560da8db9254d4ceb25f676cce77a02d46eb1c594b2eb861447",
+   "status": 429,
+   "error": {
+    "message": "Provider returned error",
+    "code": 429,
+    "metadata": {
+     "raw": "xiaomi/mimo-v2.6-flash-mopd is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok",
+     "provider_name": "Featherless",
+     "is_byok": false,
+     "provider_error_code": "capacity_exhausted",
+     "limit_source": "upstream_provider_shared_pool",
+     "remedy_hint": "Retry shortly, add your own provider key to use your own limits (https://openrouter.ai/workspaces/default/byok), or route to another provider with provider routing: https://openrouter.ai/docs/features/provider-routing.",
+     "retry_after_seconds": 2,
+     "retry_after_seconds_raw": 2,
+     "headers": {
+      "Retry-After": "2"
+     }
+    }
+   }
+  },
+  "effort-high": {
+   "requireParameters": false,
+   "requestSha256": "32b729849e11eb1106463d3c3ffab7176792efb08ade8a3763958eff9c9a1f7d",
+   "responseSha256": "8855fa79cbc50560da8db9254d4ceb25f676cce77a02d46eb1c594b2eb861447",
+   "status": 429,
+   "error": {
+    "message": "Provider returned error",
+    "code": 429,
+    "metadata": {
+     "raw": "xiaomi/mimo-v2.6-flash-mopd is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok",
+     "provider_name": "Featherless",
+     "is_byok": false,
+     "provider_error_code": "capacity_exhausted",
+     "limit_source": "upstream_provider_shared_pool",
+     "remedy_hint": "Retry shortly, add your own provider key to use your own limits (https://openrouter.ai/workspaces/default/byok), or route to another provider with provider routing: https://openrouter.ai/docs/features/provider-routing.",
+     "retry_after_seconds": 2,
+     "retry_after_seconds_raw": 2,
+     "headers": {
+      "Retry-After": "2"
+     }
+    }
+   }
+  },
+  "effort-xhigh": {
+   "requireParameters": false,
+   "requestSha256": "5f557c6b12a0aa70a051d5bdde945387ccce6905019beae34d36210b127cfcf1",
+   "responseSha256": "8855fa79cbc50560da8db9254d4ceb25f676cce77a02d46eb1c594b2eb861447",
+   "status": 429,
+   "error": {
+    "message": "Provider returned error",
+    "code": 429,
+    "metadata": {
+     "raw": "xiaomi/mimo-v2.6-flash-mopd is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok",
+     "provider_name": "Featherless",
+     "is_byok": false,
+     "provider_error_code": "capacity_exhausted",
+     "limit_source": "upstream_provider_shared_pool",
+     "remedy_hint": "Retry shortly, add your own provider key to use your own limits (https://openrouter.ai/workspaces/default/byok), or route to another provider with provider routing: https://openrouter.ai/docs/features/provider-routing.",
+     "retry_after_seconds": 2,
+     "retry_after_seconds_raw": 2,
+     "headers": {
+      "Retry-After": "2"
+     }
+    }
+   }
+  },
+  "effort-max": {
+   "requireParameters": false,
+   "requestSha256": "c9acd9c9eaeab16d8244f3acc29db5ed9b5dcbeeefe0ec9c3c343c6d6354c028",
+   "responseSha256": "95f4b1df9ce95c903be561221b5f05a59d1d3d73369623180b549ef994e0c174",
+   "status": 200,
+   "requestId": "gen-1797501487-LifRDD4Jq3mTS0FwhCgG",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 15,
+    "total_tokens": 29,
+    "cost": 0.000022,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000022,
+     "upstream_inference_prompt_cost": 0.000007,
+     "upstream_inference_completions_cost": 0.000015
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "reasoning-off": {
+   "requireParameters": false,
+   "requestSha256": "62e1f16c924178db284325552fcec0bec50d4a673743b0c4c8707171aa6114d0",
+   "responseSha256": "b1e14f520dc552df42c0686017e55db22284c45bedd9037972007edc68ac3e52",
+   "status": 200,
+   "requestId": "gen-1797501489-A8REbHucSSf1lyY025gK",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 16,
+    "completion_tokens": 2,
+    "total_tokens": 18,
+    "cost": 0.00001,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00001,
+     "upstream_inference_prompt_cost": 0.000008,
+     "upstream_inference_completions_cost": 0.000002
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "sampling-temperature": {
+   "requireParameters": false,
+   "requestSha256": "ec7b59a406d91d4a8069ca7dca82ae2dd7935f8c6896858c5beb940647d52a8c",
+   "responseSha256": "9c93cc34f0434c4e22f2961055ab51294ce9658b66b70cd49666a731d893dc03",
+   "status": 200,
+   "requestId": "gen-1797501491-y1DgZHrW41JIhwd4o4n2",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 15,
+    "total_tokens": 29,
+    "cost": 0.000022,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000022,
+     "upstream_inference_prompt_cost": 0.000007,
+     "upstream_inference_completions_cost": 0.000015
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "sampling-top_p": {
+   "requireParameters": false,
+   "requestSha256": "f8176e7c09c41a861b13e5056d53e01d48cf351a0272752903015856bdec09aa",
+   "responseSha256": "9eaf4f79f9a9d395812fbe47808558ca9751aa38aeb97146d88037b7065d4a14",
+   "status": 200,
+   "requestId": "gen-1797501491-dTae7oRcXrI2rKNQps8Q",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 12,
+    "total_tokens": 26,
+    "cost": 0.000019,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000019,
+     "upstream_inference_prompt_cost": 0.000007,
+     "upstream_inference_completions_cost": 0.000012
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "sampling-top_k": {
+   "requireParameters": false,
+   "requestSha256": "dfb4dd06454b9b08fcb537e8fa4ecf70db3b4b723821c28527077cca7525e95d",
+   "responseSha256": "75ff25b71ebc905d736c6631c091a25ce193a5dd4d133267f86efdf91f527c4f",
+   "status": 200,
+   "requestId": "gen-1797501494-3rRMs0ugIoJqQN7TDXJW",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 15,
+    "total_tokens": 29,
+    "cost": 0.000022,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000022,
+     "upstream_inference_prompt_cost": 0.000007,
+     "upstream_inference_completions_cost": 0.000015
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "sampling-seed": {
+   "requireParameters": false,
+   "requestSha256": "9d21c57ac7d8cbef4a3745b28b98b081a317d110c826f065dcf9a0fdd64355e6",
+   "responseSha256": "f70549bf3981f1a15f4dab67cf4f6aecd7c9580de064f0014c35e361ade93244",
+   "status": 200,
+   "requestId": "gen-1797501495-yHF9Xs5a90a1bGQJc3tF",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 15,
+    "total_tokens": 29,
+    "cost": 0.000022,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000022,
+     "upstream_inference_prompt_cost": 0.000007,
+     "upstream_inference_completions_cost": 0.000015
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-auto": {
+   "requireParameters": false,
+   "requestSha256": "155a06ed588db5d0064cb1ecb7144a7c60ee1b56452369cc5be193a79444c0aa",
+   "responseSha256": "ab7ce353f0d10233b508d572ac7a53670d9f3a198106dce522e936a399290ab2",
+   "status": 200,
+   "requestId": "gen-1797501495-B5bLU8mmaXbakKTgEYZf",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 104,
+    "completion_tokens": 31,
+    "total_tokens": 135,
+    "cost": 0.000083,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000083,
+     "upstream_inference_prompt_cost": 0.000052,
+     "upstream_inference_completions_cost": 0.000031
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-none": {
+   "requireParameters": false,
+   "requestSha256": "217fdec0ee80ff59272fdd025c32f5d6c96019ce98284a8b39156207a2e9e63a",
+   "responseSha256": "a5f754b801522827fe928ea87dd40b505f4ee5c1129d50b0dfe36e04896a56fa",
+   "status": 200,
+   "requestId": "gen-1797501496-mF5xkoJSrW7fSIoeCqzJ",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 18,
+    "completion_tokens": 189,
+    "total_tokens": 207,
+    "cost": 0.000198,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000198,
+     "upstream_inference_prompt_cost": 0.000009,
+     "upstream_inference_completions_cost": 0.000189
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 45,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-forced": {
+   "requireParameters": false,
+   "requestSha256": "d6284bdc2e8496777008eb3863b2a155e91b6dcb80228694d9a2ea44685d1caa",
+   "responseSha256": "b5e91e85c69dbff4279ba370ddbcb9cb86a352c72bb7adcf3193751bd9bfe728",
+   "status": 200,
+   "requestId": "gen-1797501497-9Hlyuwmpz2RzzPZhwkbr",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 104,
+    "completion_tokens": 30,
+    "total_tokens": 134,
+    "cost": 0.000082,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000082,
+     "upstream_inference_prompt_cost": 0.000052,
+     "upstream_inference_completions_cost": 0.00003
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-named": {
+   "requireParameters": false,
+   "requestSha256": "f9eb15a656481547a95f81d84df03aee7b5cabc1e413f757d4e3f83dffac28db",
+   "responseSha256": "b180f6f6a9e13377be101eb42d50267c8fab631ac728446236a8c36ebc12e7e2",
+   "status": 200,
+   "requestId": "gen-1797501498-Zg0vP0XruZyQcpnrbZNS",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 104,
+    "completion_tokens": 30,
+    "total_tokens": 134,
+    "cost": 0.000082,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000082,
+     "upstream_inference_prompt_cost": 0.000052,
+     "upstream_inference_completions_cost": 0.00003
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "ends-with-assistant": {
+   "requireParameters": false,
+   "requestSha256": "fd613d442d9ba1506898b44eeba9ccc3f8ff32ee384235ae53d25415ec124507",
+   "responseSha256": "a7dec301cb483d1c6a887e04cc37e507104f1deacb267d47b2c9ed0816ee1083",
+   "status": 200,
+   "requestId": "gen-1797501499-LyIhcFSoypQ4hG1y0IWz",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 19,
+    "completion_tokens": 17,
+    "total_tokens": 36,
+    "cost": 0.0000265,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000265,
+     "upstream_inference_prompt_cost": 0.0000095,
+     "upstream_inference_completions_cost": 0.000017
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "replay-1": {
+   "requireParameters": false,
+   "requestSha256": "c7eb2c066a7ff08da470b6a43ef4910a373db854141785c4ae4d34e3145f57cc",
+   "responseSha256": "0c41ae6241d8a390948ba69bf440d5343677020af7757a76d994af84ecb7e7e4",
+   "status": 200,
+   "requestId": "gen-1797501499-MuCMMWtQdNYcx3HH1ALM",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 21,
+    "completion_tokens": 45,
+    "total_tokens": 66,
+    "cost": 0.0000555,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000555,
+     "upstream_inference_prompt_cost": 0.0000105,
+     "upstream_inference_completions_cost": 0.000045
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 36,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "cache-1": {
+   "requireParameters": false,
+   "requestSha256": "12454e451e11db9dc31ccb9be3e06c4729aeacdd2e9382b4212d80db97832125",
+   "responseSha256": "4f839b778caebf0d391f827d423d543de026bd97bc5f5c0a200a7d74c6217bc8",
+   "status": 200,
+   "requestId": "gen-1797501502-CJx7z2R0Lax08CbWTOrM",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 1414,
+    "completion_tokens": 12,
+    "total_tokens": 1426,
+    "cost": 0.000719,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000719,
+     "upstream_inference_prompt_cost": 0.000707,
+     "upstream_inference_completions_cost": 0.000012
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "cache-2": {
+   "requireParameters": false,
+   "requestSha256": "56e20d12dc365665ac3e8538ace2ed82f2a5706f8cbe2f8d394b2a3b0d1808e2",
+   "responseSha256": "d4f054f68179425c2dc0147593eb44b944836ac8643d6947fa0522cd843a090a",
+   "status": 200,
+   "requestId": "gen-1797501502-YkHZwi6VMjMWRyUWXUgN",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 1443,
+    "completion_tokens": 17,
+    "total_tokens": 1460,
+    "cost": 0.0000932,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 1434,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000932,
+     "upstream_inference_prompt_cost": 0.0000762,
+     "upstream_inference_completions_cost": 0.000017
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "cache-3": {
+   "requireParameters": false,
+   "requestSha256": "ade3bf4584f7976852c8f000bf32edf709ee7c7e2b8ca3cdecb3b265f7bdd06d",
+   "responseSha256": "113a69b25451fc14d0d2638fc3901bcfba537cb5c68b7d78d097f5a3071d843f",
+   "status": 200,
+   "requestId": "gen-1797501503-786XZQRbpqLu6QKNlDQe",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 1477,
+    "completion_tokens": 17,
+    "total_tokens": 1494,
+    "cost": 0.0000949,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 1468,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000949,
+     "upstream_inference_prompt_cost": 0.0000779,
+     "upstream_inference_completions_cost": 0.000017
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "consecutive-user": {
+   "requireParameters": false,
+   "requestSha256": "c854a0e9828564aa098836ead433a121deda0334455cbb46bfbad6a435c04701",
+   "responseSha256": "4125af65554b3104c2b91e2e4ee14e89fbe432767d7e66465cb8c4ca0066fd5f",
+   "status": 200,
+   "requestId": "gen-1797502489-rybTr4tiu5kYHdr9W2bi",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 27,
+    "completion_tokens": 17,
+    "total_tokens": 44,
+    "cost": 0.0000305,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000305,
+     "upstream_inference_prompt_cost": 0.0000135,
+     "upstream_inference_completions_cost": 0.000017
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "empty-user": {
+   "requireParameters": false,
+   "requestSha256": "6ee649ed7b2285f6c69285670288e92bc7eef8f952fde03a4590ed1b1e46feb7",
+   "responseSha256": "199378c8c0463cf1a9f313755c2c9395209c674b7927b7b7890f44723478298b",
+   "status": 400,
+   "requestId": null,
+   "provider": "",
+   "upstreamModel": "",
+   "finish": null,
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "error": {
+    "message": "Input must have at least 1 token.",
+    "code": 400,
+    "metadata": {
+     "provider_name": null
+    }
+   }
+  },
+  "system-none": {
+   "requireParameters": false,
+   "requestSha256": "becaaebe43b31f8484b3f6b599c4ea99894f5a46afc5a1ae285faa9930eebdbc",
+   "responseSha256": "901513961e7bd879c55350f41432d4061bc4f9d95c7b9b5e889bc443cabaee02",
+   "status": 200,
+   "requestId": "gen-1797502491-wm1QnAAmlMVx2xiZ7ty8",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 12,
+    "total_tokens": 26,
+    "cost": 0.000019,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000019,
+     "upstream_inference_prompt_cost": 0.000007,
+     "upstream_inference_completions_cost": 0.000012
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "system-short": {
+   "requireParameters": false,
+   "requestSha256": "7ce96749388e07a6923ba43ba74f43ec272920f9de2bc1a76c20889e882bce9f",
+   "responseSha256": "419f385fc1650cbd4f5049f16e6e4fff42ae49637e1a976c7a798cc815b436f3",
+   "status": 200,
+   "requestId": "gen-1797502491-k6f7ORNOQr5OxRSLv2Ku",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 21,
+    "completion_tokens": 17,
+    "total_tokens": 38,
+    "cost": 0.0000275,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000275,
+     "upstream_inference_prompt_cost": 0.0000105,
+     "upstream_inference_completions_cost": 0.000017
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "calib-plain": {
+   "requireParameters": false,
+   "requestSha256": "7ce96749388e07a6923ba43ba74f43ec272920f9de2bc1a76c20889e882bce9f",
+   "responseSha256": "36cda6953c3998ec4ac91bc2dfea447e48aba49bb1b4c52533c9e301a9494a36",
+   "status": 200,
+   "requestId": "gen-1797502492-IwVCxuIFPanypw9fqtMt",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 21,
+    "completion_tokens": 15,
+    "total_tokens": 36,
+    "cost": 0.0000255,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000255,
+     "upstream_inference_prompt_cost": 0.0000105,
+     "upstream_inference_completions_cost": 0.000015
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "calib-code": {
+   "requireParameters": false,
+   "requestSha256": "8c88ef4f628e1f6d89300cff75b34a7b4aa58f11920e5bb7a53ceee50a1051f7",
+   "responseSha256": "0545687152ad86fa85157d5463a0df1633a9b4a44e639c5c8e784919e8898ad2",
+   "status": 200,
+   "requestId": "gen-1797502493-ujxHf7lo4pQhw1tH08f0",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 31,
+    "completion_tokens": 45,
+    "total_tokens": 76,
+    "cost": 0.0000605,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000605,
+     "upstream_inference_prompt_cost": 0.0000155,
+     "upstream_inference_completions_cost": 0.000045
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 21,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "calib-zh": {
+   "requireParameters": false,
+   "requestSha256": "6c6dab21c2bdb435e135c4b61d0c87cc465e144a24f1197f26eae4be4b79fc42",
+   "responseSha256": "552d1de9157e93be3ea29c33735e102db6adf0ced70e1b5dc13ea35be9eb829c",
+   "status": 200,
+   "requestId": "gen-1797502495-B6pjzQuF9WMrbyGJRqIu",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 25,
+    "completion_tokens": 24,
+    "total_tokens": 49,
+    "cost": 0.0000365,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000365,
+     "upstream_inference_prompt_cost": 0.0000125,
+     "upstream_inference_completions_cost": 0.000024
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 17,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-base": {
+   "requireParameters": false,
+   "requestSha256": "3793d20a477c69f077757fac474a6b1790545f4e7c33c20e6e8c381e26aa7af7",
+   "responseSha256": "bf702d52a4e97f5bc3c87866f46849139cd359355b0553c3a0427f17f417c271",
+   "status": 200,
+   "requestId": "gen-1797502497-Hjkxypw5M1t5M6ZEOl1y",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 36,
+    "completion_tokens": 46,
+    "total_tokens": 82,
+    "cost": 0.000064,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000064,
+     "upstream_inference_prompt_cost": 0.000018,
+     "upstream_inference_completions_cost": 0.000046
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 44,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-28x28": {
+   "requireParameters": false,
+   "requestSha256": "6c92994d57f9cd7813adccc0e09cb4d804d4e1bb792c896cab7c575359e4ed5d",
+   "responseSha256": "538c5e2386f76dbfca548a9b4e96ef8115ad4572673f0eb3516b30bf46196b84",
+   "status": 200,
+   "requestId": "gen-1797502497-rJMyD3OMhgffqyxOr5jg",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 36,
+    "completion_tokens": 46,
+    "total_tokens": 82,
+    "cost": 0.000064,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000064,
+     "upstream_inference_prompt_cost": 0.000018,
+     "upstream_inference_completions_cost": 0.000046
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 44,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-56x56": {
+   "requireParameters": false,
+   "requestSha256": "e24776d66b3c8ce664e001abc258f29d2f30b511e8d1dc1e8569133aa5540473",
+   "responseSha256": "ff3ee8cc93d8607e583f1821b5fe13fe1ed198528afc43ac5a659edb6cccedd5",
+   "status": 200,
+   "requestId": "gen-1797502499-Q9WkbPNnWsOPGnNiUNol",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 36,
+    "completion_tokens": 59,
+    "total_tokens": 95,
+    "cost": 0.000077,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000077,
+     "upstream_inference_prompt_cost": 0.000018,
+     "upstream_inference_completions_cost": 0.000059
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 57,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-112x112": {
+   "requireParameters": false,
+   "requestSha256": "87f93a3977e480b47be195d2240823f4b57608fb519fbff9ab1ef0ffbdb0f565",
+   "responseSha256": "8ac18f3e17136eb71c546ee286590cffe2be58780ceefbb581077c76d7c8dcd7",
+   "status": 200,
+   "requestId": "gen-1797502499-960Ke5g67H6JFU6tH5nu",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 43,
+    "completion_tokens": 52,
+    "total_tokens": 95,
+    "cost": 0.0000735,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000735,
+     "upstream_inference_prompt_cost": 0.0000215,
+     "upstream_inference_completions_cost": 0.000052
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 50,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-140x28": {
+   "requireParameters": false,
+   "requestSha256": "6276fdf8c467298513dedeb6bd2dac464e457d35e417411a33cc490fe5d6af1b",
+   "responseSha256": "87d3ff9a4c871179e422168af73e2389384958108494dcf2326d824604062c71",
+   "status": 200,
+   "requestId": "gen-1797502500-6fJUAXLuU7gFSorXKVAI",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 41,
+    "completion_tokens": 41,
+    "total_tokens": 82,
+    "cost": 0.0000615,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000615,
+     "upstream_inference_prompt_cost": 0.0000205,
+     "upstream_inference_completions_cost": 0.000041
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 39,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-168x168": {
+   "requireParameters": false,
+   "requestSha256": "4a4784ec226b5b7bc0c44c3b25bc84a138efada6555e158387bb8868cb52b747",
+   "responseSha256": "3e7c966f67153a734e3110972641083e1edc3233e7f97a3d154ccf1f8d9d1df3",
+   "status": 200,
+   "requestId": "gen-1797502501-D2QoQlcVyVtIlJSIjGxU",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 52,
+    "completion_tokens": 69,
+    "total_tokens": 121,
+    "cost": 0.000095,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000095,
+     "upstream_inference_prompt_cost": 0.000026,
+     "upstream_inference_completions_cost": 0.000069
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 67,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-192x192": {
+   "requireParameters": false,
+   "requestSha256": "a7b1502aa37bba4049eed0d03f6fa48c1a55aa0afaf53e00c0aabaefa28bb75e",
+   "responseSha256": "be0f14ccfd4565d0c626a5f46b7d3b5842c6916bfac115d5297dfd7c25c24172",
+   "status": 200,
+   "requestId": "gen-1797502501-wOmlMzSdeGPXYpEDXccI",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 75,
+    "total_tokens": 138,
+    "cost": 0.0001065,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0001065,
+     "upstream_inference_prompt_cost": 0.0000315,
+     "upstream_inference_completions_cost": 0.000075
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 73,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-196x196": {
+   "requireParameters": false,
+   "requestSha256": "c42f454c2543372ded56a5284223e15cc41ffffebd577e0b4cc60f73f06e0ee3",
+   "responseSha256": "e1d352e7aa26f22dbb78754aa97a63fb79ad73bc5c7f4a610a5b78057a750190",
+   "status": 200,
+   "requestId": "gen-1797502502-hgUIKZ6n5SGhxcjX9zr3",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 61,
+    "total_tokens": 124,
+    "cost": 0.0000925,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000925,
+     "upstream_inference_prompt_cost": 0.0000315,
+     "upstream_inference_completions_cost": 0.000061
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 59,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-384x384": {
+   "requireParameters": false,
+   "requestSha256": "261158848923d603564bbe70d162fa49628a6c84deaf82727bee10f8d33ac06b",
+   "responseSha256": "02bf740af834e3b9103e72bd5f1d9470d44ef05d3302d7d0520853eff6d7bc82",
+   "status": 200,
+   "requestId": "gen-1797502503-xue3ZfK9kqj5c0osrmsW",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 171,
+    "completion_tokens": 55,
+    "total_tokens": 226,
+    "cost": 0.0001405,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0001405,
+     "upstream_inference_prompt_cost": 0.0000855,
+     "upstream_inference_completions_cost": 0.000055
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 53,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-768x768": {
+   "requireParameters": false,
+   "requestSha256": "8146c664cbc1c0b37d719140deec9766641367e84bf8890531ecd40c218e7757",
+   "responseSha256": "6687111647253b57d28b0b7162cfacfda452492a14a99eff6b79cf1a9fe8febb",
+   "status": 200,
+   "requestId": "gen-1797502504-n3n1uPMyjx94LOV8p6wk",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 603,
+    "completion_tokens": 62,
+    "total_tokens": 665,
+    "cost": 0.0003635,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0003635,
+     "upstream_inference_prompt_cost": 0.0003015,
+     "upstream_inference_completions_cost": 0.000062
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 60,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-1024x1024": {
+   "requireParameters": false,
+   "requestSha256": "bfbcb0faa6024c57813fb3ac2e1cbd9de7bd53db9c53048156e06b0adbf00490",
+   "responseSha256": "82abb77dc6a8cb14452c779ccc81c633627705ccfcd7625b1f4b428debc610e4",
+   "status": 200,
+   "requestId": "gen-1797502505-Pf05U7gzxkA4PwHc9Vha",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 1051,
+    "completion_tokens": 62,
+    "total_tokens": 1113,
+    "cost": 0.0005875,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0005875,
+     "upstream_inference_prompt_cost": 0.0005255,
+     "upstream_inference_completions_cost": 0.000062
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 60,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-1024x512": {
+   "requireParameters": false,
+   "requestSha256": "dfe8f3311e836b9633543c8f9b96c386a533bce6999396bb0397c6128dad9aa1",
+   "responseSha256": "5f9c1c4ec04472a72ce0ff0e24b1c2bdfe71022ced90d2e17ab3f767a658b21a",
+   "status": 200,
+   "requestId": "gen-1797502506-6EnbgvDrmPpgyMYyg6Xd",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 539,
+    "completion_tokens": 62,
+    "total_tokens": 601,
+    "cost": 0.0003315,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0003315,
+     "upstream_inference_prompt_cost": 0.0002695,
+     "upstream_inference_completions_cost": 0.000062
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 60,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-2048x2048": {
+   "requireParameters": false,
+   "requestSha256": "6ae61ddc92123129ef818e4a2cee6dacc006e7addb9726d99d78b9deb8dbfd99",
+   "responseSha256": "5bf60a09d7ab292ed729b8f52ac3410dcfd848decee031f4696dd4afa2200dd6",
+   "status": 200,
+   "requestId": "gen-1797502507-YZKpmCgnqkAWt9UsxM67",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 4123,
+    "completion_tokens": 62,
+    "total_tokens": 4185,
+    "cost": 0.0021235,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0021235,
+     "upstream_inference_prompt_cost": 0.0020615,
+     "upstream_inference_completions_cost": 0.000062
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 60,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-auto-strict": {
+   "requireParameters": true,
+   "requestSha256": "415b0bb6231261fb23873cee118d7f7f6b61c7f0f874387b32abd5662d8af5ab",
+   "responseSha256": "952fc57a8af6b4e97b1342fa84592488162b2b259d906ff020bce8cd19b1fc8e",
+   "status": 200,
+   "requestId": "gen-1797507118-WkerOLEJN5bURVBhVbIa",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 29,
+    "total_tokens": 147,
+    "cost": 0.000088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000088,
+     "upstream_inference_prompt_cost": 0.000059,
+     "upstream_inference_completions_cost": 0.000029
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tools-two": {
+   "requireParameters": true,
+   "requestSha256": "8bf10143fbafdfc58a5eb41de79fe4e38e78e55d0bd7f0f08217485b28f33e3c",
+   "responseSha256": "03673cb50cca4e2832becff5388f7300a46bc2a39452b2f70163514c9e02eccd",
+   "status": 200,
+   "requestId": "gen-1797502509-3gWPv9AsmUo7ocSECp6H",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 186,
+    "completion_tokens": 28,
+    "total_tokens": 214,
+    "cost": 0.000121,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000121,
+     "upstream_inference_prompt_cost": 0.000093,
+     "upstream_inference_completions_cost": 0.000028
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 9,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-required-plain": {
+   "requireParameters": false,
+   "requestSha256": "b36ee200dbc681f1ef87b37931ffa12b198b4cf68c4eed303becc4bb206aceeb",
+   "responseSha256": "82ea7287ef4459ea678f2b7bfa6cd4b35cf2a0a5e670df2c0a54eda6c5eda9f9",
+   "status": 200,
+   "requestId": "gen-1797502511-OoluKW7ODhvLZnVWWcqS",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 30,
+    "total_tokens": 148,
+    "cost": 0.000089,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000089,
+     "upstream_inference_prompt_cost": 0.000059,
+     "upstream_inference_completions_cost": 0.00003
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-named-other": {
+   "requireParameters": false,
+   "requestSha256": "2693b2d7c7ad748603631f0bce9fc58e999a82831672dc99adfdb64c008198de",
+   "responseSha256": "050d17ef220611928d811eaaeb0ee7cc33b326604e4401e54e93e475ca7ac3c0",
+   "status": 200,
+   "requestId": "gen-1797502512-zfIoG3MMwRJhWtlMk2fM",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 30,
+    "total_tokens": 148,
+    "cost": 0.000089,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000089,
+     "upstream_inference_prompt_cost": 0.000059,
+     "upstream_inference_completions_cost": 0.00003
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-none-strict": {
+   "requireParameters": true,
+   "requestSha256": "be5f84408655e9cadab6e9d3e00eedce7bc890599ba231aa00478557652f8d3b",
+   "responseSha256": "add186f72e25b5720c233c6721bfbc64ca788059351d675d5c74d3eebabe394a",
+   "status": 404,
+   "error": {
+    "message": "No endpoints found that support the provided 'tool_choice' value. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection",
+    "code": 404,
+    "metadata": {
+     "routing_funnel": [
+      {
+       "step": "Initial Endpoints",
+       "endpoint_count": 1
+      }
+     ],
+     "failed_routing_step": "Filter by Tool Compatibility"
+    }
+   }
+  },
+  "tool-name-64": {
+   "requireParameters": false,
+   "requestSha256": "692b8f4d0b50f3e18c4eb417e1f4861af575b74f118c262cbe8f8524efbe77ab",
+   "responseSha256": "750e763c54bed2755684c6d1be6679d530bc81c4187b208af6bbfb1c2e8df201",
+   "status": 200,
+   "requestId": "gen-1797502512-DzXbsCTXQmIlK4l2kPMP",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+   ],
+   "usage": {
+    "prompt_tokens": 143,
+    "completion_tokens": 62,
+    "total_tokens": 205,
+    "cost": 0.0001335,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0001335,
+     "upstream_inference_prompt_cost": 0.0000715,
+     "upstream_inference_completions_cost": 0.000062
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-first": {
+   "requireParameters": true,
+   "requestSha256": "415b0bb6231261fb23873cee118d7f7f6b61c7f0f874387b32abd5662d8af5ab",
+   "responseSha256": "b99a38375ccfa9ecb7e37c9ad797f20285a6a77720a4f6e8de24947b372972bf",
+   "status": 200,
+   "requestId": "gen-1797502514-qW4cFwhyCIS2Eva8gYpv",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 31,
+    "total_tokens": 149,
+    "cost": 0.00009,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00009,
+     "upstream_inference_prompt_cost": 0.000059,
+     "upstream_inference_completions_cost": 0.000031
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-continuation": {
+   "requireParameters": true,
+   "requestSha256": "37d0a06ce169927c64e6078720097fbee54c57b26a61a08c27f1a99f7c5e3ecb",
+   "responseSha256": "f18c93e0736ca0bbd3957693cfbc971a4956a65879a2dcb88fb8164aa89fea80",
+   "status": 200,
+   "requestId": "gen-1797502515-APSuXYk4ce3ZLbHQMdu5",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 96,
+    "completion_tokens": 102,
+    "total_tokens": 198,
+    "cost": 0.00015,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00015,
+     "upstream_inference_prompt_cost": 0.000048,
+     "upstream_inference_completions_cost": 0.000102
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 34,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "replay-bare": {
+   "requireParameters": true,
+   "requestSha256": "cce9da92c39988e2215bba74f53287c810947fce6953f9cfd0f495c976957e86",
+   "responseSha256": "aefa0a157dbb9e68b93f0fe0fa289956cd50869ef15ed955af48738412c0de98",
+   "status": 200,
+   "requestId": "gen-1797502518-HZOrYyAplMD1DwPDo67u",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 46,
+    "completion_tokens": 15,
+    "total_tokens": 61,
+    "cost": 0.000038,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000038,
+     "upstream_inference_prompt_cost": 0.000023,
+     "upstream_inference_completions_cost": 0.000015
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "replay-details": {
+   "requireParameters": true,
+   "requestSha256": "b1a4037a8d1d0a015dd99f3f5093c2723537266f18e1c5e1f032ed813305f001",
+   "responseSha256": "71fc48d5e10b38a5151eb142f8804893202ad6937390094f9ac1ccd9d50b1c29",
+   "status": 200,
+   "requestId": "gen-1797502520-c33CTmgHuV7azD9Ug9la",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 80,
+    "completion_tokens": 12,
+    "total_tokens": 92,
+    "cost": 0.000052,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000052,
+     "upstream_inference_prompt_cost": 0.00004,
+     "upstream_inference_completions_cost": 0.000012
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "replay-corrupt": {
+   "requireParameters": true,
+   "requestSha256": "1241b70399db17d0f2c2c4992d6c7848abe3e416e0e856d4ed37302eb90f8b5c",
+   "responseSha256": "331702d90208a7115165aec9358b4b71073aa49504ab7983b84c30a6d5228bf8",
+   "status": 200,
+   "requestId": "gen-1797502522-ubVozadOL5GlDj784Z5r",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 51,
+    "completion_tokens": 12,
+    "total_tokens": 63,
+    "cost": 0.0000375,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000375,
+     "upstream_inference_prompt_cost": 0.0000255,
+     "upstream_inference_completions_cost": 0.000012
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "changed-prefix": {
+   "requireParameters": true,
+   "requestSha256": "ffd46372f4ba52172623133daa47faaf0bb99887dcdfdad6f7a25fcf0b608a97",
+   "responseSha256": "2e665d1ed959cb7cb63192a913e0995c3af600903262c744cf2adaf0f672fd86",
+   "status": 200,
+   "requestId": "gen-1797502523-XRjkHeD2QZxrgcb1Ez0t",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 88,
+    "completion_tokens": 12,
+    "total_tokens": 100,
+    "cost": 0.000056,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000056,
+     "upstream_inference_prompt_cost": 0.000044,
+     "upstream_inference_completions_cost": 0.000012
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "changed-prefix-bare": {
+   "requireParameters": true,
+   "requestSha256": "cdd8d005900cc8e45bdeddd095a00f779934f35d8bbd160cbf6e64ede26335b9",
+   "responseSha256": "7cc8226315ddd595d99a0ddb57c6af1644c75b3d79e6bd322260a5669ad977d8",
+   "status": 200,
+   "requestId": "gen-1797502525-yVqf5H6gbH7OA1yu4fat",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 54,
+    "completion_tokens": 15,
+    "total_tokens": 69,
+    "cost": 0.000042,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000042,
+     "upstream_inference_prompt_cost": 0.000027,
+     "upstream_inference_completions_cost": 0.000015
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "replay-2": {
+   "requireParameters": false,
+   "requestSha256": "08f7a7da59ba37e317141c32bc9119c2828b596a00900d6dc444f4c33a319fa0",
+   "responseSha256": "22a98e74404121c1e56f1bda5348704577d7a32c4b197f4e59974e2d820737f2",
+   "status": 200,
+   "requestId": "gen-1797502526-BJ6ibhQA3mB3fthfzbpL",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 80,
+    "completion_tokens": 12,
+    "total_tokens": 92,
+    "cost": 0.000052,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000052,
+     "upstream_inference_prompt_cost": 0.00004,
+     "upstream_inference_completions_cost": 0.000012
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "stream-tool": {
+   "requireParameters": true,
+   "requestSha256": "b22c72ab0d4de14332ba190188ecd947cc81fc17d3b7dbf2de4754504ab3f2f5",
+   "responseSha256": "244f8e077c1a1703c56d41afddae4139e43f3093c1375582e9bb8511846fc9fa",
+   "status": 200,
+   "frames": 19,
+   "finish": "tool_calls",
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 31,
+    "total_tokens": 149,
+    "cost": 0.00009,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00009,
+     "upstream_inference_prompt_cost": 0.000059,
+     "upstream_inference_completions_cost": 0.000031
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-none": {
+   "requireParameters": false,
+   "requestSha256": "06fe7e156215569123c62a0de63267eca6556ff0258154e0419185a05ee27fa2",
+   "responseSha256": "7b922647f36204cbcf273043c0336086cbf260d53b422f7f71f2a631bb947f65",
+   "status": 200,
+   "requestId": "gen-1797502530-kmxYPhi1tolhRcDAKeNn",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 50,
+    "completion_tokens": 3,
+    "total_tokens": 53,
+    "cost": 0.000028,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000028,
+     "upstream_inference_prompt_cost": 0.000025,
+     "upstream_inference_completions_cost": 0.000003
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-minimal": {
+   "requireParameters": false,
+   "requestSha256": "7b595d90d1703338e20668fc56027824c84264098fb11a05f65effed009c45c9",
+   "responseSha256": "328360741fdba84cc8a73a9b0a21ffb064ae143c67fcd41aa2e3e24787089403",
+   "status": 200,
+   "requestId": "gen-1797502531-4068hnB5AG1FMU4X0QWY",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 107,
+    "total_tokens": 155,
+    "cost": 0.000131,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000131,
+     "upstream_inference_prompt_cost": 0.000024,
+     "upstream_inference_completions_cost": 0.000107
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 104,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-low": {
+   "requireParameters": false,
+   "requestSha256": "66b96661fe44614ab6b543152416e199d0f3a5e583717778a3eb4f1936c334bb",
+   "responseSha256": "0cb718286b3934d21467f90aad30137c88691d6e8f74cf4b2e645b631ddbc8b9",
+   "status": 200,
+   "requestId": "gen-1797502533-NiiMkYlNBEJzWhQ3DRdP",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 107,
+    "total_tokens": 155,
+    "cost": 0.000131,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000131,
+     "upstream_inference_prompt_cost": 0.000024,
+     "upstream_inference_completions_cost": 0.000107
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 104,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-medium": {
+   "requireParameters": false,
+   "requestSha256": "178a9642aac074b729cfbf22ce2689e156424fbeeeca1cb8cc0655605922fd89",
+   "responseSha256": "4bbf5c8f2aead0ab3d6478626e03f510d45184b40c7f4a6a7ff1ba9b4cb01cc0",
+   "status": 200,
+   "requestId": "gen-1797502535-jXDRSd4z90NMZdRzWB8P",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 119,
+    "total_tokens": 167,
+    "cost": 0.000143,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000143,
+     "upstream_inference_prompt_cost": 0.000024,
+     "upstream_inference_completions_cost": 0.000119
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 116,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-high": {
+   "requireParameters": false,
+   "requestSha256": "d360cc1965aeea1e3784e5621e998221318e3fc740b541cc7469299fcc799aaf",
+   "responseSha256": "3add9d869a789654d6d7f628254919e91fbddde74c5373bb1d7725c4bb202bf9",
+   "status": 200,
+   "requestId": "gen-1797502537-a9Wrziz9UdljbNMilMVu",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 107,
+    "total_tokens": 155,
+    "cost": 0.000131,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000131,
+     "upstream_inference_prompt_cost": 0.000024,
+     "upstream_inference_completions_cost": 0.000107
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 104,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-xhigh": {
+   "requireParameters": false,
+   "requestSha256": "5efcedcecc7c34120a10b8d1479cfa84bcef61cefaf941a87f26fa827fcd9568",
+   "responseSha256": "daae5f2ef741f35765ba86e7cac83c3880dfbf8ac737346993070332b1c93b5a",
+   "status": 200,
+   "requestId": "gen-1797502539-cFmcKbuasIE4hm8K4BPn",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 98,
+    "total_tokens": 146,
+    "cost": 0.000122,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000122,
+     "upstream_inference_prompt_cost": 0.000024,
+     "upstream_inference_completions_cost": 0.000098
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 95,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-max": {
+   "requireParameters": false,
+   "requestSha256": "8fd080eab6547a27e215297f0a76758a8c75791e2db1f22f5cd002eb4e22ee43",
+   "responseSha256": "ece02e94fb008c829ad798b1a45638ac29cc77238ec07a4e3bb2a3660de2564b",
+   "status": 200,
+   "requestId": "gen-1797502540-zWVWp21AWF717BpaRlTO",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 107,
+    "total_tokens": 155,
+    "cost": 0.000131,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000131,
+     "upstream_inference_prompt_cost": 0.000024,
+     "upstream_inference_completions_cost": 0.000107
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 104,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-default": {
+   "requireParameters": false,
+   "requestSha256": "51205b5ea12f1982d4501b2866ce83df7559154e3181862ad649e1451564e30f",
+   "responseSha256": "6c4c6ce5a84d2a9ea6132753970c105c7457e34ef7e255208fa54f6617cdcb27",
+   "status": 200,
+   "requestId": "gen-1797502542-mOEjqKkmFBotRsuJWlXx",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 98,
+    "total_tokens": 146,
+    "cost": 0.000122,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000122,
+     "upstream_inference_prompt_cost": 0.000024,
+     "upstream_inference_completions_cost": 0.000098
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 95,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "length": {
+   "requireParameters": false,
+   "requestSha256": "4dc3a5e18feb2b4702389cf1badb624937039ff24d1e13348b13c1c1539e325d",
+   "responseSha256": "1424dfea531b21b444008bfac1f3c05c5df77015b746d1ddd128024aa706979a",
+   "status": 200,
+   "requestId": "gen-1797502543-FpeqHZJMgOTMK3bebAA6",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "length",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 16,
+    "total_tokens": 64,
+    "cost": 0.00004,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00004,
+     "upstream_inference_prompt_cost": 0.000024,
+     "upstream_inference_completions_cost": 0.000016
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 16,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "reminder-only-system": {
+   "requireParameters": false,
+   "requestSha256": "555bd9577b05706cb8b48eeefb1db0c6a39e3376c4d13370d961b9e41c3c8d45",
+   "responseSha256": "dbc032a63e69ab60f0b2c1fabfebfcabf852dae469f87df31fd5939dc362c267",
+   "status": 200,
+   "requestId": "gen-1797502544-yyQckVzHiVhUb5QkUirr",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 38,
+    "completion_tokens": 17,
+    "total_tokens": 55,
+    "cost": 0.000036,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000036,
+     "upstream_inference_prompt_cost": 0.000019,
+     "upstream_inference_completions_cost": 0.000017
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "reminder-only-user-xml": {
+   "requireParameters": false,
+   "requestSha256": "9e53821551505f26801c7ec4a4eed0929e6b7bd9e9e9cbd9a6ff944647d85b57",
+   "responseSha256": "5cd1fd5ea179df82bb86ad9addac446ff8446a2c76835bab96de85c4a251c978",
+   "status": 200,
+   "requestId": "gen-1797502545-Q7Pg9aRnb2HJlxCEo1fv",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 16,
+    "total_tokens": 64,
+    "cost": 0.00004,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00004,
+     "upstream_inference_prompt_cost": 0.000024,
+     "upstream_inference_completions_cost": 0.000016
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 14,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "reminder-then-human-user-xml": {
+   "requireParameters": false,
+   "requestSha256": "8914f225a6cce5f578a98a5f4ed0c08468c58c4a03e8b162ff608bb4a0599a87",
+   "responseSha256": "e01efdb8d070952249bb611700da123acc04c076cbc041c43b41b098d216d191",
+   "status": 200,
+   "requestId": "gen-1797502546-Rg5iP11CnrcyYoolo2XS",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 44,
+    "completion_tokens": 13,
+    "total_tokens": 57,
+    "cost": 0.000035,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000035,
+     "upstream_inference_prompt_cost": 0.000022,
+     "upstream_inference_completions_cost": 0.000013
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 11,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-text": {
+   "requireParameters": false,
+   "requestSha256": "bedad75e1af0aba811d9d3183b3dee4534409debea408e79d905b5f6a163b3e3",
+   "responseSha256": "12fe98c25495432d764d1cabb3f52aa3356a7d89e93a944e4652a8b1dcbefe4b",
+   "status": 200,
+   "requestId": "gen-1797503530-Y2oE7ajnT7WkA35fZaZF",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 25,
+    "completion_tokens": 28,
+    "total_tokens": 53,
+    "cost": 0.0000405,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000405,
+     "upstream_inference_prompt_cost": 0.0000125,
+     "upstream_inference_completions_cost": 0.000028
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 23,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "mid-system": {
+   "requireParameters": false,
+   "requestSha256": "faacfee902afd07ac39b32c678185037420422259b7a29493cde926377b6b99d",
+   "responseSha256": "76333e2ef962b7eac65176f8b81a636a34c7844231ca9103188ee730afbf43df",
+   "status": 200,
+   "requestId": "gen-1797505518-sW8Jj43hB3LPEBpJAXyY",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 49,
+    "completion_tokens": 15,
+    "total_tokens": 64,
+    "cost": 0.0000395,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000395,
+     "upstream_inference_prompt_cost": 0.0000245,
+     "upstream_inference_completions_cost": 0.000015
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "ok"
+  },
+  "image-64x64": {
+   "requireParameters": false,
+   "requestSha256": "89a57b6fe7b976bfd63b6d6d48e3fee3deb23368544be8725b26a65d0b9bfe46",
+   "responseSha256": "d8b76c5b268f766620dc5327ab2c3e06e5147ec8a086675593fa2bfa23ccb77f",
+   "status": 200,
+   "requestId": "gen-1797506078-NvQhDbgmSG46C8F5qpra",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 36,
+    "completion_tokens": 41,
+    "total_tokens": 77,
+    "cost": 0.000059,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000059,
+     "upstream_inference_prompt_cost": 0.000018,
+     "upstream_inference_completions_cost": 0.000041
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 39,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-320x320": {
+   "requireParameters": false,
+   "requestSha256": "e35a1a562d6d054c12615d9310b09077c886ff998b2bd52efe0f1d3785f2b08d",
+   "responseSha256": "4cb51955d21c1fd20453e41d65683f74a9157e0469a9b0c468198f80965ffb5a",
+   "status": 200,
+   "requestId": "gen-1797506079-F1qrECBPFLT8ZpsRBfAg",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 127,
+    "completion_tokens": 45,
+    "total_tokens": 172,
+    "cost": 0.0001085,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0001085,
+     "upstream_inference_prompt_cost": 0.0000635,
+     "upstream_inference_completions_cost": 0.000045
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 43,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-140x56": {
+   "requireParameters": false,
+   "requestSha256": "d7e8d5cde0b5c8484fe73637fffc7053d594f86a3953765a0283874ee8839ad9",
+   "responseSha256": "bf179fa49c50ae9bbc76de287094c353f00f7075d1df885c8f247b3111978bb3",
+   "status": 200,
+   "requestId": "gen-1797506080-hvLx2NrBeOTVXp9jD8yI",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 35,
+    "completion_tokens": 41,
+    "total_tokens": 76,
+    "cost": 0.0000585,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000585,
+     "upstream_inference_prompt_cost": 0.0000175,
+     "upstream_inference_completions_cost": 0.000041
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 39,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-280x28": {
+   "requireParameters": false,
+   "requestSha256": "40176c70c41715abf50c1e42c029e4a785789a2c573a7d66f75e5369c6a6d468",
+   "responseSha256": "5d9b6d1197d39dd4c211292169247979e17e28081b07c6b0c79fa881f8c7abd1",
+   "status": 200,
+   "requestId": "gen-1797506080-PL8awo70Ocb2FMxD08yu",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 37,
+    "completion_tokens": 46,
+    "total_tokens": 83,
+    "cost": 0.0000645,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000645,
+     "upstream_inference_prompt_cost": 0.0000185,
+     "upstream_inference_completions_cost": 0.000046
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 44,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-512x28": {
+   "requireParameters": false,
+   "requestSha256": "4668265fbf7df7db130f87e5db2c4ec73e0e50f6dd6519cd022528b07fe78a8b",
+   "responseSha256": "0cd84b4247b0ecfc16e682998ba42fb5492998af3fe77ec2553aa92543c819ba",
+   "status": 200,
+   "requestId": "gen-1797506081-MptuHj5kMLS948xWNtEN",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 45,
+    "completion_tokens": 75,
+    "total_tokens": 120,
+    "cost": 0.0000975,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000975,
+     "upstream_inference_prompt_cost": 0.0000225,
+     "upstream_inference_completions_cost": 0.000075
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 73,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-1000x20": {
+   "requireParameters": false,
+   "requestSha256": "c96a12c5b33c49b2f78e627456e1a9fc51e354f5758038ee8b7990ba2bb536cd",
+   "responseSha256": "6addb913c8c4058cfd8f53c5c3f0e860a41ae2fd4c5e7b3145bf66810e06bb3d",
+   "status": 200,
+   "requestId": "gen-1797506082-xvvGIrAAwFkI2yQY8G17",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 77,
+    "completion_tokens": 50,
+    "total_tokens": 127,
+    "cost": 0.0000885,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000885,
+     "upstream_inference_prompt_cost": 0.0000385,
+     "upstream_inference_completions_cost": 0.00005
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 48,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-60x200": {
+   "requireParameters": false,
+   "requestSha256": "ab41aedd104599b2ac39c02af776d4bf68db45c486a40b7bdf0b771dc0c10151",
+   "responseSha256": "9f501252aae9ffe50a1fc96a16c6e46490a5f80300c9c0f03f4e4ca28f38dd45",
+   "status": 200,
+   "requestId": "gen-1797506083-ZmDUSc2hapAfci7CWWds",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 39,
+    "completion_tokens": 46,
+    "total_tokens": 85,
+    "cost": 0.0000655,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000655,
+     "upstream_inference_prompt_cost": 0.0000195,
+     "upstream_inference_completions_cost": 0.000046
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 44,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-required-strict": {
+   "requireParameters": true,
+   "requestSha256": "2d59026d198bd4bbddc21c1694c4cfab70c7cba32879d06654728a3722d75fe6",
+   "responseSha256": "67fab6e0da824f011f7669b5aac86ffa6de825ef01e69a6ddea61e29dde0a803",
+   "status": 200,
+   "requestId": "gen-1797507115-dOlpr1gpOLIyNwTVpHEe",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 30,
+    "total_tokens": 148,
+    "cost": 0.000089,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000089,
+     "upstream_inference_prompt_cost": 0.000059,
+     "upstream_inference_completions_cost": 0.00003
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-named-strict": {
+   "requireParameters": true,
+   "requestSha256": "efa5ee3fcc1bac1d6ba602dad870755bbd55b2a2d0dbe3d963bbadf963bed303",
+   "responseSha256": "6792fa596e2e092481059a8f6f4d6f2c874fa3b9c26d93cc274039f261c26038",
+   "status": 200,
+   "requestId": "gen-1797507116-q1BiJg7znhQLYScbGijk",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 30,
+    "total_tokens": 148,
+    "cost": 0.000089,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000089,
+     "upstream_inference_prompt_cost": 0.000059,
+     "upstream_inference_completions_cost": 0.00003
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-named-other-strict": {
+   "requireParameters": true,
+   "requestSha256": "e0d162d270a0addfe39adb0afea4db5381038758b66684336531538ec319af15",
+   "responseSha256": "87264351a69e3262db94dcae5d9144e72356def0fc1fa7f14a2ba374b9197893",
+   "status": 200,
+   "requestId": "gen-1797507116-0vAfgtVHVB2AIEbzujy9",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_time"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 94,
+    "total_tokens": 212,
+    "cost": 0.000153,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000153,
+     "upstream_inference_prompt_cost": 0.000059,
+     "upstream_inference_completions_cost": 0.000094
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 76,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-2000x28": {
+   "requireParameters": false,
+   "requestSha256": "98fea2ac86f7a8a8281465f5fb923a876e9ca34a3d342762532077bdc6938e99",
+   "responseSha256": "d28bc93468c574183cd931647e712920cdafd67a42b9dc7cc9477e02dc95fb2b",
+   "status": 200,
+   "requestId": "gen-1797508370-5oFJbWkbl1TDYpuhmOco",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 98,
+    "completion_tokens": 50,
+    "total_tokens": 148,
+    "cost": 0.000099,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000099,
+     "upstream_inference_prompt_cost": 0.000049,
+     "upstream_inference_completions_cost": 0.00005
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 48,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-300x16": {
+   "requireParameters": false,
+   "requestSha256": "efe38165464b084ba8403ff268706e9a5f43e83819f4c642319049009cc1433e",
+   "responseSha256": "74e6312e39750c8f7e6cc077e5b8e9c9862d90075c21d4fd4769b8bcaec8b4fb",
+   "status": 200,
+   "requestId": "gen-1797508371-19ANbRGU03bqpL78t4El",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 46,
+    "completion_tokens": 57,
+    "total_tokens": 103,
+    "cost": 0.00008,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00008,
+     "upstream_inference_prompt_cost": 0.000023,
+     "upstream_inference_completions_cost": 0.000057
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 55,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-1024x33": {
+   "requireParameters": false,
+   "requestSha256": "1af0ddf2cede477fb5954175fb77671d4b1a846c6e7973aa7333a211f499fa5f",
+   "responseSha256": "09a3a17f721fd87036a638af0a2e37e5aad31d9a5f71285aedd99139ec394045",
+   "status": 200,
+   "requestId": "gen-1797508374-HMJi5OASxHic2gxcX4g4",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 59,
+    "completion_tokens": 50,
+    "total_tokens": 109,
+    "cost": 0.0000795,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000795,
+     "upstream_inference_prompt_cost": 0.0000295,
+     "upstream_inference_completions_cost": 0.00005
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 48,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-2000x20": {
+   "requireParameters": false,
+   "requestSha256": "fbb6421f7841bf502dd7c1405967f2fcf407b97bb4398340a48aa013e030a181",
+   "responseSha256": "8704f7ac0e68bba3dcdce097e0fb86edd600dfd2fa21841e69d53aaf4b585214",
+   "status": 200,
+   "requestId": "gen-1797509290-Yf21BaJ6co7m2sYdzGQt",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 127,
+    "completion_tokens": 52,
+    "total_tokens": 179,
+    "cost": 0.0001155,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0001155,
+     "upstream_inference_prompt_cost": 0.0000635,
+     "upstream_inference_completions_cost": 0.000052
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 50,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "Black"
+  },
+  "image-2000x8": {
+   "requireParameters": false,
+   "requestSha256": "be5417c28b7c8d40b2e706703398fd7119da5004683746800d9d24bdb8a18fa2",
+   "responseSha256": "ad4c29880525fdf3f3dc03013e78dc6b40b8bf0988ef1ccf09382727cb933903",
+   "status": 200,
+   "requestId": "gen-1797509291-T0cI8PFWVcSkyuoWNoqI",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 277,
+    "completion_tokens": 62,
+    "total_tokens": 339,
+    "cost": 0.0002005,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0002005,
+     "upstream_inference_prompt_cost": 0.0001385,
+     "upstream_inference_completions_cost": 0.000062
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 60,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "Blue"
+  },
+  "tool-required-word": {
+   "requestSha256": "a05c1f614da44b23b39033df563688f89b7e7ffc413565bbe6a9455111cb506c",
+   "responseSha256": "b2eef3930c1392bcf80ac4e99028dcc90ce87c9af6b578b70dbd91fade8979cb",
+   "status": 200,
+   "requestId": "gen-1797509517-uJvwRBpvjNhWRN28t1FE",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "toolArguments": [
+    "{}"
+   ],
+   "content": null,
+   "usage": {
+    "prompt_tokens": 107,
+    "completion_tokens": 27,
+    "total_tokens": 134,
+    "cost": 0.0000805,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000805,
+     "upstream_inference_prompt_cost": 0.0000535,
+     "upstream_inference_completions_cost": 0.000027
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": true
+  },
+  "reminder-fact-system": {
+   "requestSha256": "434ba7b54c89f5eb6d491850b367062ae130eac5d91606037d72839c51e0b9f2",
+   "responseSha256": "72c8a9a38778707b3125306716ea2356962193cd590b9f4cfbfddaa7beefd2d3",
+   "status": 200,
+   "requestId": "gen-1797509542-nkYIP1P76BE472UvMm05",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "toolArguments": [],
+   "content": "SAPPHIRE-614",
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 23,
+    "total_tokens": 86,
+    "cost": 0.0000545,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000545,
+     "upstream_inference_prompt_cost": 0.0000315,
+     "upstream_inference_completions_cost": 0.000023
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 14,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": true
+  },
+  "reminder-fact-user-xml": {
+   "requestSha256": "63ef5df7fa49024e7c2ad25cf7c3d7ff9a418e0d922219a8e9457977d963e769",
+   "responseSha256": "fe3c89f9a09cd58a8b2c590bb9ba9a13abdaab8743766bfbea084ef81c759a40",
+   "status": 200,
+   "requestId": "gen-1797509546-DaMM8xsQvPWKACXcw24h",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "toolArguments": [],
+   "content": "SAPPHIRE-614",
+   "usage": {
+    "prompt_tokens": 73,
+    "completion_tokens": 19,
+    "total_tokens": 92,
+    "cost": 0.0000555,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000555,
+     "upstream_inference_prompt_cost": 0.0000365,
+     "upstream_inference_completions_cost": 0.000019
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": true
+  },
+  "reminder-fact-system-2": {
+   "requireParameters": true,
+   "requestSha256": "4e20a1ea002b5edf81486b9cd1c6f1439c5097ba08babfe0c0a06504c4287384",
+   "responseSha256": "7137ff67d85ed24e25ac4231f328eb3ddf1f1cae44a7aa404c2740798248fe2d",
+   "status": 200,
+   "requestId": "gen-1797514609-XIq9qbhCiIqb4sXDasSr",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 19,
+    "total_tokens": 82,
+    "cost": 0.0000505,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000505,
+     "upstream_inference_prompt_cost": 0.0000315,
+     "upstream_inference_completions_cost": 0.000019
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "SAPPHIRE-614"
+  },
+  "reminder-fact-system-3": {
+   "requireParameters": true,
+   "requestSha256": "4e20a1ea002b5edf81486b9cd1c6f1439c5097ba08babfe0c0a06504c4287384",
+   "responseSha256": "5eb996116585d90bbc86185ff826c65f7f1e9bdd52be92ab3b728f60da9bc938",
+   "status": 200,
+   "requestId": "gen-1797514610-PJCn2tCXB1P75Jl6C9bM",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 23,
+    "total_tokens": 86,
+    "cost": 0.0000545,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000545,
+     "upstream_inference_prompt_cost": 0.0000315,
+     "upstream_inference_completions_cost": 0.000023
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 14,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "SAPPHIRE-614"
+  },
+  "reminder-fact-user-xml-2": {
+   "requireParameters": true,
+   "requestSha256": "fbb8f440478592f9906b12c7a6e46a0893ac79743c85c1bb93d372e46f7dc112",
+   "responseSha256": "894723388d8284306747b1809f117368d28e3209aa7d72e2277d8b136fb29973",
+   "status": 200,
+   "requestId": "gen-1797514657-AAgfWPXjMwWXfWRadz4q",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 73,
+    "completion_tokens": 19,
+    "total_tokens": 92,
+    "cost": 0.0000555,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000555,
+     "upstream_inference_prompt_cost": 0.0000365,
+     "upstream_inference_completions_cost": 0.000019
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "SAPPHIRE-614"
+  },
+  "reminder-fact-user-xml-3": {
+   "requireParameters": true,
+   "requestSha256": "fbb8f440478592f9906b12c7a6e46a0893ac79743c85c1bb93d372e46f7dc112",
+   "responseSha256": "ab0ea90820d0909425b884894a012a58161bbfbf4ed9e0d09f434b17a2b91b34",
+   "status": 200,
+   "requestId": "gen-1797514659-8metjAiaker55MBN5o7y",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 73,
+    "completion_tokens": 19,
+    "total_tokens": 92,
+    "cost": 0.0000555,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000555,
+     "upstream_inference_prompt_cost": 0.0000365,
+     "upstream_inference_completions_cost": 0.000019
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "SAPPHIRE-614"
+  },
+  "tool-required-arithmetic": {
+   "requestSha256": "b327f511e9c34c2ad5f78ff33d9fbdc93875545dd878cdc93110e1c149d7cdf0",
+   "responseSha256": "5c9be95a5d131415e439fdbd57b8ba0ebca74991d3b33084cbc0253c42398986",
+   "status": 200,
+   "requestId": "gen-1797510326-PlFDG4QpEZe7KIiDYG4V",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "content": null,
+   "usage": {
+    "prompt_tokens": 106,
+    "completion_tokens": 600,
+    "total_tokens": 706,
+    "cost": 0.000653,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000653,
+     "upstream_inference_prompt_cost": 0.000053,
+     "upstream_inference_completions_cost": 0.0006
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": true
+  },
+  "tool-required-instruction": {
+   "requestSha256": "82e311fb435b5ed0efed5710b9b7538fc9ba334010d88c8b0d832fb93c069dc3",
+   "responseSha256": "a800ae57a206cda705eb39ec5dd48f0e4145057d9bb37357c6814519431e367b",
+   "status": 200,
+   "requestId": "gen-1797510334-FlZ5qxnJHZ60YKz0pynA",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "content": null,
+   "usage": {
+    "prompt_tokens": 120,
+    "completion_tokens": 29,
+    "total_tokens": 149,
+    "cost": 0.000089,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000089,
+     "upstream_inference_prompt_cost": 0.00006,
+     "upstream_inference_completions_cost": 0.000029
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 4,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": true
+  },
+  "tool-none-loose": {
+   "requestSha256": "05b6df8bc1627bd08c833d6bb8a58d5b88f9441c737ab32da6e14f9b47cc317f",
+   "responseSha256": "fa1b6ae1995a5131eb6e81cdf23a62df903d8f8b992bb76c9fa1df65c175b719",
+   "status": 200,
+   "requestId": "gen-1797510336-yEOYp0MAdRhRjmRLuSeg",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "content": "I don't have access to real-time data, so I can't tell you the current weather in Paris. However, here are some ways you can find out:\n\n1. **Weather websites**: Check sites like [weather.com](https://weather.com), [AccuWeather](https://accuweather.com), or [Météo-France](https://meteofrance.com) (France's official weather service).\n2. **Search engines**: Simply Google \"weather in Paris\" for an instant forecast.\n3. **Weather apps**: Apps like Weather, AccuWeather, or The Weather Channel on your phone.\n4. **Voice assistants**: Ask Siri, Google Assistant, or Alexa.\n\nWould you like general information about Paris's climate or seasons instead?",
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 196,
+    "total_tokens": 210,
+    "cost": 0.000203,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000203,
+     "upstream_inference_prompt_cost": 0.000007,
+     "upstream_inference_completions_cost": 0.000196
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 42,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": false
+  },
+  "tool-auto-loose": {
+   "requestSha256": "46f6ca90004ebcafcc8fa53fc624ee6da9fc2a273ffd3f1cbeee1426237585b2",
+   "responseSha256": "740e0d16da2a7de55bd82f876400fd9222db175d39594094907f78994ca10154",
+   "status": 200,
+   "requestId": "gen-1797510340-tBTYHdAmmdJ0086dUuRP",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "content": null,
+   "usage": {
+    "prompt_tokens": 100,
+    "completion_tokens": 38,
+    "total_tokens": 138,
+    "cost": 0.000088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000088,
+     "upstream_inference_prompt_cost": 0.00005,
+     "upstream_inference_completions_cost": 0.000038
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 20,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": false
+  },
+  "fixture": {
+   "requireParameters": true,
+   "requestSha256": "9736444384f0a184a407c3fc0d4c74983b61086b614d2a47babfeed1fff0a2c7",
+   "responseSha256": "8e5997ffae25711d78662f80cabbe8b846ee96522dd660e5ced79e684f2d5ec3",
+   "status": 200,
+   "requestId": "gen-1797503905-XdQVNUGFKngBm9unQqUO",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "tool_calls",
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 147,
+    "completion_tokens": 385,
+    "total_tokens": 532,
+    "cost": 0.0004585,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0004585,
+     "upstream_inference_prompt_cost": 0.0000735,
+     "upstream_inference_completions_cost": 0.000385
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 217,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "countedVisibleTokens": 161
+  },
+  "release-tools": {
+   "requireParameters": true,
+   "requestSha256": "2ef79031289b1e59282d789746acc92fab979aacfb60905269beb6053c41c5ae",
+   "responseSha256": "0bef7f94bd9f0635612cb417004eb156b92bcd1a2c6fbe2c7911e1aee47e6e36",
+   "status": 200,
+   "requestId": "gen-1797504501-1RwPtaugr0UQ6Vrnu9R7",
+   "provider": "Featherless",
+   "upstreamModel": "xiaomi/mimo-v2.6-flash-mopd",
+   "finish": "stop",
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 24481,
+    "completion_tokens": 16,
+    "total_tokens": 24476,
+    "cost": 0.012246,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.012246,
+     "upstream_inference_prompt_cost": 0.01223,
+     "upstream_inference_completions_cost": 0.000016
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 5,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "countedVisibleTokens": 21573
+  }
+ }
+}

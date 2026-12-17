@@ -167,6 +167,7 @@ const PREPARATION = {
   deepseek: FAMILY,
   glm: FAMILY,
   minimax: FAMILY,
+  xiaomi: FAMILY,
   google: FAMILY,
   xai: FAMILY,
 } as const

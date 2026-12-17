@@ -11,6 +11,7 @@ import { GLM_RECORDS, officialGlmProfiles } from '@omne-harness/pi-ai-glm'
 import { GOOGLE_RECORDS, officialGoogleProfiles } from '@omne-harness/pi-ai-google'
 import { officialKimiProfiles, KIMI_RECORDS } from '@omne-harness/pi-ai-kimi'
 import { MINIMAX_RECORDS, officialMiniMaxProfiles } from '@omne-harness/pi-ai-minimax'
+import { XIAOMI_RECORDS, officialXiaomiProfiles } from '@omne-harness/pi-ai-xiaomi'
 import { officialQwenProfiles, QWEN_RECORDS } from '@omne-harness/pi-ai-qwen'
 import { officialXaiProfiles, XAI_RECORDS } from '@omne-harness/pi-ai-xai'
 import { expect, it } from 'vitest'
@@ -64,6 +65,7 @@ const ROUTES = [
   ...DEEPSEEK_RECORDS,
   ...GLM_RECORDS,
   ...MINIMAX_RECORDS,
+  ...XIAOMI_RECORDS,
   ...GOOGLE_RECORDS,
   ...XAI_RECORDS,
 ]
@@ -80,6 +82,7 @@ const OFFICIAL = (() => {
     ...officialDeepSeekProfiles(input),
     ...officialGlmProfiles(input),
     ...officialMiniMaxProfiles(input),
+    ...officialXiaomiProfiles(input),
     ...officialGoogleProfiles(input),
     ...officialXaiProfiles(input),
   ]
