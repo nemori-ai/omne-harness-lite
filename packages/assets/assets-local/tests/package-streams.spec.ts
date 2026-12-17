@@ -22,6 +22,7 @@ import {
 } from '@omne-harness/assets'
 import type { DurableFiles } from '@omne-harness/sql-contract'
 import { lookupOf } from './lookup.ts'
+import { fileDigest } from '../src/file-parts.ts'
 import {
   createPublishedPackages,
   versionDirectoryName,
@@ -239,6 +240,23 @@ describe('a published package streams what was published (I-5)', () => {
     expect(ending).toBe('material-unavailable')
   })
 
+  it('closes the file whether the caller reads it to the end or stops after one part', async () => {
+    const bytes = bytesOf(PACKAGE_PART_BYTES * 2 + 5, seeded(9))
+    const { root, packages } = setup()
+    const published = await publish(packages, streaming({ 'cut.bin': bytes }))
+    if (published.kind !== 'published') throw new Error(published.kind)
+    const reader = packages.reader({ assetRef: 'reel/cut', version: published.version })
+    const open = () => readdirSync('/dev/fd').length
+    const before = open()
+    for await (const _ of reader.stream!('cut.bin', digestBytes(bytes))) break
+    expect(open()).toBe(before)
+    await collected(reader.stream!('cut.bin', digestBytes(bytes)))
+    expect(open()).toBe(before)
+    const file = join(root, 'reels', 'cut', versionDirectoryName(published.version), 'cut.bin')
+    expect(await fileDigest(file)).toBe(digestBytes(bytes))
+    expect(open()).toBe(before)
+  })
+
   it('a path or digest outside the manifest ends with entry-not-found, a version without a record with package-not-found', async () => {
     const bytes = bytesOf(10, seeded(3))
     const { packages } = setup()
@@ -292,6 +310,22 @@ describe('the staging of a publish is written part by part (C4)', () => {
       index === 3 ? change(part) : part,
     )
     expect(await publish(packages, from)).toEqual({
+      kind: 'rejected',
+      rejection: { kind: 'source-failed', failure: 'material-unavailable' },
+    })
+    expect(stagingOf(root)).toEqual([])
+    expect(commits()).toBe(0)
+  })
+
+  it('a source that never stops is cut off once it passes the listed size', async () => {
+    const { root, packages, commits } = setup()
+    const endless: PackageReader = {
+      ...streaming({ 'cut.bin': bytes }),
+      async *stream() {
+        for (;;) yield new Uint8Array(PACKAGE_PART_BYTES)
+      },
+    }
+    expect(await publish(packages, endless)).toEqual({
       kind: 'rejected',
       rejection: { kind: 'source-failed', failure: 'material-unavailable' },
     })

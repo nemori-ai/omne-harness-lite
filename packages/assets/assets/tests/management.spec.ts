@@ -873,6 +873,7 @@ describe('a version read back (AS-39)', () => {
   it('a stream that gives more than the stretch is cut to the stretch, and the next page starts after it', async () => {
     const store = directory({
       async *stream() {
+        yield encoder.encode('y'.repeat(4))
         yield encoder.encode('y'.repeat(20))
       },
     })
