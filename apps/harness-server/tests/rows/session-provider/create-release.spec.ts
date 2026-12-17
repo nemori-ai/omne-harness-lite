@@ -41,10 +41,6 @@ import { storageSync } from '../../../src/entry/storage-host.ts'
 import { toolResidencyPrincipal } from '../../../src/entry/tool-residency-principal.ts'
 import { localOperatorLayer } from '../../../src/local/operator-defaults.ts'
 import { sessionClock } from '../../../src/entry/session-clock.ts'
-import {
-  sessionCustodySource,
-  sessionProductionSource,
-} from '../../../src/entry/session-evidence-sources.ts'
 import type { RowSpec } from '../../../src/loader.ts'
 import { defineRow } from '../../../src/row.ts'
 import { adoptionSourcesRow } from '../../../src/rows/adoption-sources/index.ts'
@@ -87,15 +83,18 @@ const residentNames = [
   'Calendar',
   'Schedules',
   'Notifications',
+  'DRB',
   'Canvas',
   'Sessions',
   'Agents',
   'DynamicWorkflow',
+  'Models',
   'Goal',
   'SwitchWorkspace',
   'OmneExtensionPoints',
   'OmneExtensions',
   'Screen',
+  'Browser',
   'AppView',
   'Skills',
   'Code',
@@ -235,8 +234,6 @@ async function start(
             },
           ]
         : []),
-      sessionProductionSource,
-      sessionCustodySource,
       ...(release
         ? [storageSync, toolResidencyPrincipal, toolReleaseRegistrant, toolContributionAuthority]
         : []),
