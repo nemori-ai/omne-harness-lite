@@ -18,6 +18,8 @@ export type SendEnd =
   | Readonly<{ kind: 'stopped' }>
   | Readonly<{ kind: 'credential-missing' }>
   | Readonly<{ kind: 'credential-unusable' }>
+  /** A medium did not reach the provider's store, or the deadline passed first: nothing was submitted. */
+  | Readonly<{ kind: 'upload-failed'; fault: ModelFault }>
 
 export function terminationOf(end: SendEnd): TransportTermination {
   switch (end.kind) {
@@ -26,6 +28,7 @@ export function terminationOf(end: SendEnd): TransportTermination {
     case 'submitted':
       return failed('upstream-protocol', 'submitted-without-job', null)
     case 'decoder-fault':
+    case 'upload-failed':
       return { kind: 'failed', fault: end.fault }
     case 'http-error': {
       const fault = end.fault ?? statusFault(end.status, `http-${end.status}`)

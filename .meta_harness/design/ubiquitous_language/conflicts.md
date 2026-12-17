@@ -659,3 +659,19 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 - **差别**：两处都让外面的事进到本系统。连接件的目录由连接件的作者写，订阅是持有上的一项设置。MCP 的目录由对端声明，订阅是一条有位置的耐久记录。连接件的产品状态是搁置，MCP 这一面已采用，两处现在不同时生效。
 - **处置**：四个词各带限定，不合并。2026-11-30 与 [C-87](#c-87连接件的投递方式与投递去处) 一起闭合：连接件不恢复，外面的事只经 MCP 与通知来源进来；连接件的事件目录与事件订阅随连接件一起搁置，不再有恢复的路。
 - **状态**：已闭合。
+
+### C-99：到上限截断的回复算不算中断
+
+- **类型**：定义打架。
+- **两处原文**：[UL-interruption-reminder](terms/record-and-context.md#ul-interruption-reminder--中断提醒--interruption-reminder) 原写中断提醒「不分情形都补——用户叫停的、出错断的、写到上限截断的」，出处是封存的 PF-009 §6.13。[模型调用：每次真实发出和失败](../product/model-invocation/design.md#每次真实发出和失败)（rev 15）写「输出限额截断按正常结果加提醒表达，不混成故障或自动重发」；[J-MD04](../product/model-invocation/design.md#j-md04)（rev 15）把「截断提醒」与流收场分开列。
+- **差别**：按词条，回复停在输出上限处是回复流断在半路，补的是中断提醒。按现行产品正文，它是一份正常结果，另有一条提醒。
+- **处置**：只有现行产品正文的读法成立。中断提醒不再列「写到上限截断的」。新立[截断的回复](terms/execution-and-outcome.md#ul-truncated-reply--截断的回复--truncated-reply)与[截断提醒](terms/record-and-context.md#ul-truncation-reminder--截断提醒--truncation-reminder)；本地回复缓冲预算截下的回复也算截断的回复（PanQiWei 2026-12-17 认可设计）。
+- **状态**：已闭合。
+
+### C-100：大内容切成的一片叫什么
+
+- **类型**：同义不同名。
+- **原文**：[Model 规格：受理与调用身份](../../../packages/model/SPEC.md#受理与调用身份)写请求「正文按固定字节数切块，块按自己的内容摘要每个租户存一次，调用只记它的块的清单」；[MD-18](../../../packages/model/SPEC.md#不变式) 写「无归属的正文块」。同一份规格里「块」又指回复的内容块（「内容块按块增删」）。
+- **差别**：同一种东西（大内容切成的一片，全部到齐的那次提交才被引用）在 Model 规格里叫「块」「正文块」，Session 与 Tool 也要用它。裸写「块」不作数（[UL-content-block](terms/record-and-context.md#ul-content-block--内容块--content-block) 的别混），「正文块」读起来也像一种内容块。
+- **处置**：正式名定为[正文分片](terms/record-and-context.md#ul-body-chunk--正文分片--body-chunk)，「正文块」进弃用。Model 规格的回改由 Model 规格的拥有者做。
+- **状态**：词条已定；Model 规格回改之后闭合。

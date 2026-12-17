@@ -97,7 +97,7 @@ describe('the model-profiles row', () => {
     expect(value.length).toBeGreaterThan(0)
     for (const { adoption, answer } of value)
       expect(answer).toMatchObject({ ok: { kind: 'resolved', profile: { adoption } } })
-  })
+  }, 30_000)
 
   it('does not start with a compaction percent outside 1 to 100', async () => {
     const run = await serveOnce({

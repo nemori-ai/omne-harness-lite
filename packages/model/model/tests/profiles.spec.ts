@@ -1,5 +1,6 @@
 import { organizationCodec, tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type {
+  ModelProfileDefinition,
   Adoption,
   DurableEvidence,
   ModalityRequirement,
@@ -62,7 +63,7 @@ function profileOf(
   over: Readonly<{
     route?: string
     scope?: ProfileScope
-    input?: ModelProfile['definition']['input']
+    input?: ModelProfileDefinition<'llm'>['input']
     availability?: ModelProfile['availability']
   }> = {},
 ): ModelProfile {

@@ -26,7 +26,7 @@ export type LiveEndpoint = 'live-sessions'
 
 export type LiveDirectEndpoint = 'live-sessions-direct'
 
-export type GenerationEndpoint = 'images' | 'queue' | 'videos' | 'speech'
+export type GenerationEndpoint = 'images' | 'queue' | 'videos' | 'speech' | 'completions-media'
 
 export type ProviderEndpoint =
   | EngineEndpoint
@@ -50,6 +50,7 @@ export const PROTOCOLS = {
   queue: { kind: 'generation', framing: 'job' },
   videos: { kind: 'generation', framing: 'job' },
   speech: { kind: 'generation', framing: 'media' },
+  'completions-media': { kind: 'generation', framing: 'events' },
 } as const satisfies Readonly<
   Record<ProviderEndpoint, Readonly<{ kind: ModelKind; framing: Framing }>>
 >
@@ -60,11 +61,22 @@ export function isProviderEndpoint(name: string): name is ProviderEndpoint {
 
 export type PiRouteEndpoint = Readonly<{ url: string; endMarker: string | null }>
 
+export type PiRouteUploads = Readonly<{
+  url: string
+  hosts: readonly string[]
+  lifetime: Readonly<{ header: string; field: string }>
+}>
 export type PiRoute = Readonly<{
   endpoints: Readonly<Partial<Record<ProviderEndpoint, PiRouteEndpoint>>>
   accounting: RouteAccounting
   auth: PiRouteAuth
   productHosts?: readonly string[]
+  uploads?: PiRouteUploads
+}>
+export type CheckedUploads = Readonly<{
+  url: URL
+  hosts: readonly string[]
+  lifetime: Readonly<{ header: string; field: string }>
 }>
 
 export type PiCredentialSlot = Readonly<{ read(): ReadonlyMap<string, string> | undefined }>
@@ -110,6 +122,7 @@ export type CheckedRoute = Readonly<{
   framing: Framing
   accounting: RouteAccounting
   auth: PiRouteAuth
+  uploads?: CheckedUploads
 }>
 
 export type CheckedProviderRoute = Readonly<{
@@ -117,6 +130,7 @@ export type CheckedProviderRoute = Readonly<{
   accounting: RouteAccounting
   auth: PiRouteAuth
   productHosts: readonly string[]
+  uploads?: CheckedUploads
 }>
 
 const ENGINE_ENDPOINTS: readonly EngineEndpoint[] = ['chat-completions', 'messages', 'responses']
@@ -135,7 +149,15 @@ export function routeFor(
   if (found === undefined) return undefined
   const { url, endMarker } = found
   const { framing } = PROTOCOLS[endpoint]
-  return { url, endMarker, framing, accounting: route.accounting, auth: route.auth }
+  const { accounting, auth, uploads } = route
+  return {
+    url,
+    endMarker,
+    framing,
+    accounting,
+    auth,
+    ...(uploads === undefined ? {} : { uploads }),
+  }
 }
 
 export type { PiMediaReader } from './media.ts'
@@ -236,6 +258,7 @@ function checkRoutes(
       accounting: checkAccounting(route.accounting),
       auth: checkAuth(route.auth),
       productHosts: checkProductHosts(route.productHosts),
+      ...(route.uploads === undefined ? {} : { uploads: checkUploads(route.uploads) }),
     })
   }
   return checked
@@ -251,6 +274,34 @@ function checkProductHosts(hosts: readonly string[] | undefined): readonly strin
   )
     throw new RangeError('each route productHosts must be absent or a list of dotted host names')
   return Object.freeze([...hosts])
+}
+
+const HEADER_NAME = /^[a-z][a-z0-9-]{0,63}$/u
+
+function checkUploads(uploads: PiRouteUploads): CheckedUploads {
+  const url = isObject(uploads) && URL.canParse(uploads.url) ? new URL(uploads.url) : null
+  if (
+    url === null ||
+    url.protocol !== 'https:' ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.hash !== ''
+  )
+    throw new RangeError(
+      'each route uploads url must be an https: URL without credentials or fragment',
+    )
+  const hosts = checkProductHosts(uploads.hosts)
+  const { header, field } = isObject(uploads.lifetime)
+    ? uploads.lifetime
+    : { header: '', field: '' }
+  if (
+    typeof header !== 'string' ||
+    !HEADER_NAME.test(header) ||
+    typeof field !== 'string' ||
+    field === ''
+  )
+    throw new RangeError('each route uploads lifetime names a header and a field')
+  return Object.freeze({ url, hosts, lifetime: Object.freeze({ header, field }) })
 }
 
 function checkAuth(auth: PiRouteAuth): PiRouteAuth {

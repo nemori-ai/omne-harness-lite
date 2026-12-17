@@ -112,17 +112,32 @@ export type PiLiveBinding = Readonly<{
   endpoint: LiveEndpoint
   release(): Promise<void>
 }>
+export type GenerationMediaEntry =
+  | 'image_url'
+  | 'video_url'
+  | 'audio_url'
+  | 'input_audio'
+  | 'address'
 export type GenerationMediaWire = Readonly<{
   mediaTypes: readonly [string, ...string[]]
   frame?: 'first_frame' | 'last_frame'
   framing?: 'whole'
+  entry?: GenerationMediaEntry
+  /** The field holds one medium, not a list of them. */
+  single?: true
+  /** The bytes go to the provider's own store first; the request names the address it gives. */
+  delivery?: 'upload'
 }>
 export type GenerationWireField = Readonly<{
   field: string
   values?: Readonly<Record<string, string>>
   numeric?: true
   media?: GenerationMediaWire
+  lead?: string
 }>
+export type GenerationFixed = Readonly<
+  Record<string, string | number | boolean | readonly string[]>
+>
 export type GenerationUsage = Readonly<{ header: string; unit: string }>
 export type PiGenerationBinding = Readonly<{
   supplier: Supplier
@@ -131,7 +146,7 @@ export type PiGenerationBinding = Readonly<{
   output: GenerationOutput
   parameters: readonly GenerationParameterDeclaration[]
   wire: Readonly<Partial<Record<GenerationParameterName, GenerationWireField>>>
-  fixed?: Readonly<Record<string, string | number | boolean>>
+  fixed?: GenerationFixed
   usage?: GenerationUsage
   framing?: 'whole'
   release(): Promise<void>

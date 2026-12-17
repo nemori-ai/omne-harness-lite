@@ -10,6 +10,13 @@
 (* Tool intent and invokes it (the external effect), T0 waits for results, *)
 (* T1/T5 take custody and publish the messages, I8 decides, F1/F3 end.     *)
 (*                                                                         *)
+(* A truncated reply (the call completed at its output budget) is a third  *)
+(* reply beside admitted and rejected: its sealed tool calls go on as a    *)
+(* batch, its partial ones never join it, and it is never a final reply.   *)
+(* Like a rejected reply it wants another step, which is a new call, so    *)
+(* the call limit ends any run of truncations. The environment may         *)
+(* truncate every reply.                                                   *)
+(*                                                                         *)
 (* `d.node` is the position the drive is at; `d.ckpt` is the position the  *)
 (* last commit saved. A crash keeps `ckpt`, the Model-side and Tool-side   *)
 (* facts and the Journal; it loses the in-memory flags. Recovery resumes   *)
@@ -42,7 +49,10 @@ CONSTANTS
   DropOnAbsent,        \* bug: a push without a registered receiver drops the result
   StallOnUnavailable,  \* bug: an unavailable admission is never asked again, the batch stays at A0
   ReleaseOnUnavailable,\* bug: actions allowed earlier are released although a later one is unavailable
-  CommitOnIdleWake     \* bug: every wake without progress commits the wait again
+  CommitOnIdleWake,    \* bug: every wake without progress commits the wait again
+  TruncateCompletes,   \* bug: a truncated reply goes the way of a reply without actions
+  TruncateNotCounted,  \* bug: a truncated reply re-requests inside the same step
+  DispatchPartial      \* bug: the partial calls of a truncated reply join the batch
 
 ASSUME MaxRunSteps \in 1..MaxSteps /\ MaxActions \in 1..2
 
@@ -51,7 +61,8 @@ Nodes == {"I0", "M0", "M0b", "M6", "M1", "I4", "A0", "A2", "T0", "I8", "F1", "F3
 Results == {"none", "produced", "pending", "committed", "lost"}
 
 VARIABLES
-  d,     \* the drive: position, checkpoint, step, requests, reply, actions, barrier, ...
+  d,     \* the drive: position, checkpoint, step, requests, reply, actions, partial calls,
+         \* barrier, ...
   m,     \* the main Model call of the step: intent, logical dispatches, Model-side state, result
   acts,  \* the actions of the step, one record each
   w,     \* the wait: asleep, woken, timer wakes, ticks
@@ -104,8 +115,9 @@ Readable ==
 TakeInputs ==
   /\ Ready /\ d.node = "I0" /\ d.step < MaxSteps
   /\ \/ /\ d' = [d EXCEPT !.node = "M0", !.ckpt = "M0", !.step = @ + 1, !.reply = "none",
-                          !.actions = 0, !.barrier = "none", !.admUnavail = FALSE,
-                          !.admWaited = FALSE, !.commits = 1, !.waitSaved = FALSE]
+                          !.actions = 0, !.partial = {}, !.barrier = "none",
+                          !.admUnavail = FALSE, !.admWaited = FALSE, !.commits = 1,
+                          !.waitSaved = FALSE]
         /\ m' = NoModel /\ acts' = NoActs
         /\ w' = [w EXCEPT !.asleep = FALSE, !.woken = FALSE]
         /\ UNCHANGED <<env, run>>
@@ -192,13 +204,23 @@ ReceiverUp ==
   /\ UNCHANGED <<d, m, acts, w, run>>
 
 (* M3 then I3: adopt the committed result (producer event), admit the reply (Ja). A rejected
-   reply goes to I8 and the next step; the bug re-requests inside the same step. *)
+   reply goes to I8 and the next step; the bug re-requests inside the same step. A truncated
+   reply goes on with its sealed parts like an admitted one, but is not complete; the
+   environment may give one every time. Its bug also re-requests inside the same step. *)
 ReadModel ==
   /\ Ready /\ d.node = "M1" /\ ~w.asleep /\ m.res = "committed"
   /\ UNCHANGED <<acts, w>>
   /\ \/ /\ d' = [d EXCEPT !.node = "I4", !.ckpt = "I4", !.commits = @ + 2,
                           !.reply = "admitted", !.waitSaved = FALSE]
         /\ UNCHANGED <<m, env, run>>
+     \/ /\ IF TruncateNotCounted
+             THEN /\ d' = [d EXCEPT !.node = "M0", !.ckpt = "M0", !.commits = @ + 2,
+                                    !.reply = "truncated", !.waitSaved = FALSE]
+                  /\ m' = NoModel
+             ELSE /\ d' = [d EXCEPT !.node = "I4", !.ckpt = "I4", !.commits = @ + 2,
+                                    !.reply = "truncated", !.waitSaved = FALSE]
+                  /\ UNCHANGED m
+        /\ UNCHANGED <<env, run>>
      \/ /\ env.rejects < MaxRejects
         /\ env' = [env EXCEPT !.rejects = @ + 1]
         /\ IF RejectNotCounted
@@ -211,13 +233,19 @@ ReadModel ==
         /\ UNCHANGED run
      \/ Refuse /\ UNCHANGED m
 
-(* I4: fix the action batch of the admitted reply. *)
+(* I4: fix the action batch of the reply from its n sealed calls. A truncated reply may also
+   carry p partial calls; they are kept as a fact of the step (slots n+1..n+p) and stay out of
+   the batch. The bug lets them join it. *)
 Actions ==
   /\ Ready /\ d.node = "I4"
-  /\ \/ \E n \in 0..MaxActions :
-          /\ d' = [d EXCEPT !.node = IF n = 0 THEN "I8" ELSE "A0",
-                            !.ckpt = IF n = 0 THEN "I8" ELSE "A0",
-                            !.commits = @ + 1, !.actions = n]
+  /\ \/ \E n \in 0..MaxActions, p \in 0..MaxActions :
+          /\ n + p <= MaxActions
+          /\ (d.reply /= "truncated" => p = 0)
+          /\ LET batch == IF DispatchPartial THEN n + p ELSE n
+             IN d' = [d EXCEPT !.node = IF batch = 0 THEN "I8" ELSE "A0",
+                               !.ckpt = IF batch = 0 THEN "I8" ELSE "A0",
+                               !.commits = @ + 1, !.actions = batch,
+                               !.partial = {i \in Acts : n < i /\ i <= n + p}]
           /\ UNCHANGED <<m, acts, w, env, run>>
      \/ Refuse /\ UNCHANGED <<m, acts, w>>
 
@@ -331,12 +359,15 @@ BatchDone ==
   /\ d' = [d EXCEPT !.node = "I8"]
   /\ UNCHANGED <<m, acts, w, env, run>>
 
-(* I8: a rejected reply or a reply with actions wants another step; the limit (R2-D221,
-   R2-D229) turns that into a guard failure. A final reply completes. *)
+(* I8: a rejected reply, a truncated reply or a reply with actions wants another step; the limit
+   (R2-D221, R2-D229) turns that into a guard failure. A final reply completes. The bug takes a
+   truncated reply for a final one. *)
 Decide ==
   /\ Ready /\ d.node = "I8"
   /\ UNCHANGED <<m, acts, w>>
-  /\ LET continue == d.reply = "rejected" \/ d.actions > 0
+  /\ LET continue == \/ d.reply = "rejected"
+                     \/ d.reply = "truncated" /\ ~TruncateCompletes
+                     \/ d.actions > 0
      IN \/ /\ continue /\ d.step < MaxRunSteps
            /\ Advance("I0", 1) /\ UNCHANGED <<env, run>>
         \/ /\ continue /\ d.step >= MaxRunSteps
@@ -385,8 +416,8 @@ Recover ==
 
 Init ==
   /\ d = [node |-> "I0", ckpt |-> "I0", step |-> 0, requests |-> 0, reply |-> "none",
-          actions |-> 0, barrier |-> "none", admUnavail |-> FALSE, admWaited |-> FALSE,
-          endReason |-> "none",
+          actions |-> 0, partial |-> {}, barrier |-> "none", admUnavail |-> FALSE,
+          admWaited |-> FALSE, endReason |-> "none",
           commits |-> 0, waitSaved |-> FALSE, stalled |-> FALSE]
   /\ m = NoModel /\ acts = NoActs
   /\ w = [asleep |-> FALSE, woken |-> FALSE, timerWakes |-> 0, ticks |-> 0]
@@ -415,8 +446,8 @@ Live == Spec /\ WF_vars(Drive) /\ WF_vars(Environment)
 
 TypeOK ==
   /\ d.node \in Nodes /\ d.ckpt \in Nodes /\ d.step \in 0..MaxSteps
-  /\ d.reply \in {"none", "admitted", "rejected"} /\ d.actions \in 0..MaxActions
-  /\ d.barrier \in {"none", "open", "all-denied"}
+  /\ d.reply \in {"none", "admitted", "rejected", "truncated"} /\ d.actions \in 0..MaxActions
+  /\ d.partial \subseteq Acts /\ d.barrier \in {"none", "open", "all-denied"}
   /\ d.endReason \in {"none", "complete", "guard", "failed"}
   /\ m.res \in Results /\ \A i \in Acts : acts[i].res \in Results
   /\ run.slot \in {"running", "free"}
@@ -426,8 +457,8 @@ TypeOK ==
    retries re-use the saved identity. *)
 P1_AtMostOnce == m.logical <= 1 /\ \A i \in Acts : acts[i].logical <= 1
 
-(* P2 the step limit: no step and no main request beyond maxRunSteps; rejected replies
-   count; the guard end names the limit. *)
+(* P2 the step limit: no step and no main request beyond maxRunSteps; rejected and truncated
+   replies count; the guard end names the limit. *)
 P2_StepBound == d.step <= MaxRunSteps /\ d.requests <= MaxRunSteps
 P2_GuardAtLimit == d.endReason = "guard" => d.step = MaxRunSteps
 P2_CompleteIsFinal == d.endReason = "complete" => (d.reply = "admitted" /\ d.actions = 0)
@@ -453,9 +484,23 @@ P6_CommitsBounded ==
   d.commits <= CBase + CAct * d.actions + env.crashes + env.refusals
                + (IF d.admWaited THEN 1 ELSE 0)
 
+(* P7 a truncated reply is never a final reply: the run does not complete on it, with or
+   without actions. *)
+P7_TruncatedNeverCompletes == d.endReason = "complete" => d.reply /= "truncated"
+
+(* P8 the partial calls of a truncated reply stay out of the batch: never judged, no saved
+   intent, never invoked. *)
+P8_PartialNeverDispatched == \A i \in d.partial : acts[i] = NoAct
+
 (* Liveness, under the fairness of `Live`. *)
 L1_RunEnds == <>(d.node = "ended")
 L2_AdmissionResolves == [](d.node = "A0" => <>(d.node /= "A0"))
 L3_FailedRunEnds == [](env.refusals > 0 => <>(d.node = "ended"))
+
+(* Witnesses: each states that a path never happens. A reach-* configuration checks one and
+   must report it violated, which shows that the path is there. *)
+W_NoStepAfterTruncation == ~(d.node = "I0" /\ d.reply = "truncated")
+W_NoGuardAfterTruncation == ~(d.endReason = "guard" /\ d.reply = "truncated")
+W_NoSealedBesidePartial == ~(d.partial /= {} /\ \E i \in Acts : acts[i].sent)
 
 ====

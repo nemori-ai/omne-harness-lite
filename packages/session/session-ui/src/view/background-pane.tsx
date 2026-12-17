@@ -275,6 +275,7 @@ function useLoopTab(
 
 export function SideWithBackground({
   entries,
+  matched = [],
   store,
   loop,
   tenant,
@@ -282,6 +283,7 @@ export function SideWithBackground({
   detail,
 }: {
   readonly entries: readonly AttachedEntry[]
+  readonly matched?: readonly AttachedEntry[]
   readonly store: BackgroundCallsStore
   readonly loop?: LoopTab
   readonly tenant: string
@@ -301,5 +303,5 @@ export function SideWithBackground({
   }
   const own = [...entries, ...useLoopTab(loop, tenant, session)]
   const all = count > 0 || shownFor === session ? [...own, entry] : own
-  return <SidePanel entries={all} />
+  return <SidePanel entries={[...matched, ...all]} preferred={matched[0]?.id} />
 }

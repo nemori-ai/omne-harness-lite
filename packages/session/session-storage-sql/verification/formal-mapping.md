@@ -1,6 +1,6 @@
 # 形式模型与规格、代码的对照
 
-本页对照 `session-storage-sql/verification` 下四个有限模型：同日志提交（`log-commit`）、授权到尝试的解析（`attempt-grant`）、受保护提交（`protected-basis`）、已发布计数（`models/published-count`）。条款在包组规格 [`packages/session/SPEC.md`](../../SPEC.md)。模型检查只说明有限范围内的设计性质。正控要求无反例，负控要求命中指定性质。
+本页对照 `session-storage-sql/verification` 下四个有限模型：同日志提交（`log-commit`）、授权到尝试的解析（`attempt-grant`）、受保护提交（`protected-basis`）、已发布计数（`models/published-count`）。第五个模型共用内容的分次写入（`models/shared-content`）的对照在[它自己的目录](models/shared-content/formal-mapping.md)。条款在包组规格 [`packages/session/SPEC.md`](../../SPEC.md)。模型检查只说明有限范围内的设计性质。正控要求无反例，负控要求命中指定性质。
 
 ## log-commit
 

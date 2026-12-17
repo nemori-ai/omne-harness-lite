@@ -1,4 +1,8 @@
-import type { Adoption, ModelProfileDefinition } from '@omne-harness/model-contract'
+import {
+  generationInputOf,
+  type Adoption,
+  type ModelProfileDefinition,
+} from '@omne-harness/model-contract'
 import type { GenerationEndpoint } from '../config.ts'
 import { bindGeneration } from '../images/binding.ts'
 import type { GenerationRecordData } from '../images/record.ts'
@@ -52,9 +56,7 @@ export function officialGenerationProfilesOf(
         },
       ],
       fallback: false,
-      input: record.generation.parameters.some(each => each.value.kind === 'media')
-        ? ['text', 'image']
-        : ['text'],
+      input: generationInputOf(record.generation.parameters),
       output: [record.generation.output],
       retryPolicy: input.retryPolicy,
       maxProducts: record.generation.maxProducts,

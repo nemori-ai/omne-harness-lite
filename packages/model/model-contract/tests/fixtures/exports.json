@@ -1131,6 +1131,21 @@
               "name": "AssembledContent",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "GENERATION_MEDIA",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "generationInputOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "GenerationMediaModality",
+              "kind": "type",
+              "pending": false
             }
           ]
         },
@@ -2832,6 +2847,10 @@
             },
             {
               "name": "ProviderAuth",
+              "kind": "type"
+            },
+            {
+              "name": "ProviderUploads",
               "kind": "type"
             }
           ]
