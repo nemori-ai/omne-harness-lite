@@ -66,9 +66,10 @@ function abandonment(input: AbandonInput<unknown>, revision: Revision): Abandone
 const held = (d: CallDocument['dispatches'][number]): boolean =>
   d.record.keepAlive === true
     ? d.record.terminal === null
-    : d.record.send === 'unknown' || [...d.windows.values()].includes('open')
+    : (d.record.send === 'unknown' && d.record.terminal === null) ||
+      [...d.windows.values()].includes('open')
 
-/** Custody ended: the material goes once no read, no write in doubt and no wish for warmth still needs it. */
+/** Custody ended: the material goes once no read, no write in doubt (on a dispatch not yet ended) and no wish for warmth needs it. */
 function cleanUp<P>(
   core: ModelCommandCore<P>,
   tenant: TenantDocuments,
