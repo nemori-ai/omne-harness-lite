@@ -109,34 +109,57 @@ export type ToolPermissionPorts = Readonly<{
 const unavailable = (diagnostic: string) => ({ kind: 'unavailable' as const, diagnostic })
 const undecidable = (diagnostic: string) => ({ kind: 'undecidable' as const, diagnostic })
 
+type Gated = Pick<ToolPermissionAction, 'capability' | 'definition' | 'gate'>
+type Declared = Readonly<{ entry: PermissionDeclaration; interpretation: PermissionInterpretation }>
+
 // A gate is found by the capability's identity in the declarations its category owners registered.
-export function declaredPermission(
+function lookUpDeclaration(
   declarations: readonly PermissionDeclaration[],
-  input: Pick<ToolPermissionAction, 'capability' | 'definition' | 'gate'>,
-) {
+  input: Gated,
+): Declared | Readonly<{ undeclared: string }> {
   const { category, name } = input.capability
+  const capability = `capability ${category}/${name}`
+  const gate = `gate ${input.gate.id}`
   const entries = declarations.filter(
     entry =>
       entry.asset.category === category &&
       entry.asset.name === name &&
       (entry.definition === null || sameAdoption(entry.definition, input.definition)),
   )
-  if (entries.length !== 1) return undefined
+  if (entries.length !== 1)
+    return {
+      undeclared: `No single permission declaration names ${capability}, so ${gate} has none.`,
+    }
   const entry = entries[0]!
   const key = categoryEnforcementKey(category, input.gate)
   const bindings = entry.governance.declaration.enforcementBindings.filter(
     binding => binding.action === 'invoke' && binding.enforcementKey === key,
   )
-  if (bindings.length !== 1) return undefined
+  if (bindings.length !== 1)
+    return {
+      undeclared: `The permission declaration of ${capability} has no single invoke binding for ${gate}.`,
+    }
   const expected = bindings[0]!
   const interpretations = entry.governance.interpretations.filter(
     value => canonicalText(value.binding) === canonicalText(expected),
   )
-  if (interpretations.length !== 1) return undefined
-  const resolved = resolvePermissionInterpretation(interpretations[0], expected)
-  return resolved.kind === 'supported'
-    ? { entry, interpretation: resolved.interpretation }
-    : undefined
+  const resolved =
+    interpretations.length === 1
+      ? resolvePermissionInterpretation(interpretations[0], expected)
+      : undefined
+  if (resolved?.kind !== 'supported')
+    return {
+      undeclared: `The invoke binding of ${gate} in the permission declaration of ${capability} has no single supported interpretation.`,
+    }
+  return { entry, interpretation: resolved.interpretation }
+}
+
+export function declaredPermission(
+  declarations: readonly PermissionDeclaration[],
+  input: Gated,
+): Declared | undefined {
+  const found = lookUpDeclaration(declarations, input)
+  return 'undeclared' in found ? undefined : found
 }
 
 function matchesAction(input: ToolPermissionAction, request: PermissionBasisRequest) {
@@ -316,9 +339,8 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
           definition: { ...input.definition },
           origin: structuredClone(input.origin),
         }
-        const released = declaredPermission(ports.declarations(captured.tenant), captured)
-        if (released === undefined)
-          return unavailable('No permission declaration names this capability and gate.')
+        const released = lookUpDeclaration(ports.declarations(captured.tenant), captured)
+        if ('undeclared' in released) return undecidable(released.undeclared)
         const { interpretation } = released
         const source = ports.source()
         if (source === undefined)

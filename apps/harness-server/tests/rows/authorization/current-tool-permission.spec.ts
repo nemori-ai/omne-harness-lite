@@ -496,18 +496,79 @@ it('rejects a substituted declaration even when its identity is unchanged', asyn
   })
 })
 
-it('answers unavailable, and reads nothing, when no declaration names the capability', async () => {
-  const w = world()
-  expect(
-    await createCurrentToolPermission(w.ports).check({
-      ...w.input,
-      definition: { ...w.input.definition, digest: 'other' },
-    }),
-  ).toMatchObject({ kind: 'unavailable' })
-  expect(
-    await createCurrentToolPermission({ ...w.ports, declarations: () => [] }).check(w.input),
-  ).toMatchObject({ kind: 'unavailable' })
-  expect(w.reads()).toBe(0)
+// The three are facts of the deployment and what it installed: asked again, the answer is the same.
+describe('a gate no declaration releases is undecidable, says which of three it is, and reads nothing', () => {
+  const NO_CAPABILITY =
+    'No single permission declaration names capability tool/Shell, so gate run has none.'
+  const NO_BINDING =
+    'The permission declaration of capability tool/Shell has no single invoke binding for gate run.'
+  const NO_INTERPRETATION =
+    'The invoke binding of gate run in the permission declaration of capability tool/Shell has no single supported interpretation.'
+  const shell = (w: World) => {
+    const declarations = w.ports.declarations(w.input.tenant)
+    const own = declarations.find(item => item.asset.name === 'Shell')
+    if (own === undefined) throw new Error('fixture declaration missing')
+    return { own, others: declarations.filter(item => item !== own) }
+  }
+  const judged = (w: World, ports: Partial<ToolPermissionPorts>, input = w.input) =>
+    createCurrentToolPermission({ ...w.ports, ...ports }).check(input)
+
+  it('no declaration names the capability: none at all, none for this definition, or more than one', async () => {
+    const w = world()
+    const { own, others } = shell(w)
+    const undecidable = { kind: 'undecidable', diagnostic: NO_CAPABILITY }
+    expect(await judged(w, { declarations: () => [] })).toEqual(undecidable)
+    const other = { ...w.input, definition: { ...w.input.definition, digest: 'other' } }
+    expect(await judged(w, {}, other)).toEqual(undecidable)
+    expect(await judged(w, { declarations: () => [...others, own, own] })).toEqual(undecidable)
+    expect(w.reads()).toBe(0)
+  })
+
+  it('the declaration has no invoke binding of this gate, or more than one', async () => {
+    const w = world()
+    const { own, others } = shell(w)
+    const { declaration } = own.governance
+    const bound = (enforcementBindings: typeof declaration.enforcementBindings) => () => [
+      ...others,
+      {
+        ...own,
+        governance: { ...own.governance, declaration: { ...declaration, enforcementBindings } },
+      },
+    ]
+    const run = declaration.enforcementBindings.filter(item => item.enforcementKey === 'tool.run')
+    expect(run).toHaveLength(1)
+    const without = declaration.enforcementBindings.filter(item => !run.includes(item))
+    const undecidable = { kind: 'undecidable', diagnostic: NO_BINDING }
+    expect(await judged(w, { declarations: bound(without) })).toEqual(undecidable)
+    const twice = [...declaration.enforcementBindings, ...run]
+    expect(await judged(w, { declarations: bound(twice) })).toEqual(undecidable)
+    const stray = { ...w.input, gate: { ...w.input.gate, id: 'stray' } }
+    expect(await judged(w, {}, stray)).toEqual({
+      kind: 'undecidable',
+      diagnostic: NO_BINDING.replace('gate run', 'gate stray'),
+    })
+    expect(w.reads()).toBe(0)
+  })
+
+  it('the binding of the gate has no interpretation, more than one, or one not supported', async () => {
+    const w = world()
+    const { own, others } = shell(w)
+    const { interpretations } = own.governance
+    const interpreted = (next: typeof interpretations) => () => [
+      ...others,
+      { ...own, governance: { ...own.governance, interpretations: next } },
+    ]
+    const run = interpretations.filter(item => item.binding.enforcementKey === 'tool.run')
+    expect(run).toHaveLength(1)
+    const without = interpretations.filter(item => !run.includes(item))
+    const unsupported = run.map(item => ({ ...item, effects: [] }))
+    for (const next of [without, [...interpretations, ...run], [...without, ...unsupported]])
+      expect(await judged(w, { declarations: interpreted(next) })).toEqual({
+        kind: 'undecidable',
+        diagnostic: NO_INTERPRETATION,
+      })
+    expect(w.reads()).toBe(0)
+  })
 })
 
 it('judges a capability outside the release once its category owner registers its declaration', async () => {
@@ -519,9 +580,12 @@ it('judges a capability outside the release once its category owner registers it
   const definition = { ...w.input.definition, name: 'TestCapability', digest: 'test-capability' }
   const registered = { ...own, asset: capability, definition }
   const outside = { ...w.input, capability, definition }
-  expect(await createCurrentToolPermission(w.ports).check(outside)).toMatchObject({
-    kind: 'unavailable',
+  expect(await createCurrentToolPermission(w.ports).check(outside)).toEqual({
+    kind: 'undecidable',
+    diagnostic:
+      'No single permission declaration names capability tool/TestCapability, so gate run has none.',
   })
+  expect(w.reads()).toBe(0)
   const check = createCurrentToolPermission({
     ...w.ports,
     declarations: () => [...released, registered],
@@ -530,6 +594,7 @@ it('judges a capability outside the release once its category owner registers it
     'TestCapability',
   )
   expect(await check.check(outside)).not.toMatchObject({ kind: 'unavailable' })
+  expect(w.reads()).toBe(1)
 })
 
 it('does not expose dependency exception details', async () => {

@@ -1439,6 +1439,34 @@ describe('agentActionAdmission', () => {
     expect(await admission.admit(input as never)).not.toEqual(answer)
   })
 
+  it('warns of an undecidable action with its tool and the command it names, and with no command of another shape', async () => {
+    const warned: string[] = []
+    const admission = createActionAdmission({
+      readResolution: ownResolution,
+      readAdmission: () => undefined,
+      readPermission: () => undefined,
+      warn: line => warned.push(line),
+    })
+    const reason = 'no action rule source is installed in this deployment'
+    for (const [effectiveArguments, called] of [
+      ['{"command":"execute","params":{}}', 'Tools execute'],
+      ['{"command":"run-it_2"}', 'Tools run-it_2'],
+      ['not json', 'Tools'],
+      ['null', 'Tools'],
+      ['["execute"]', 'Tools'],
+      ['{"command":["execute"]}', 'Tools'],
+      ['{"command":"two words"}', 'Tools'],
+      ['{"command":"run\\nforged"}', 'Tools'],
+      ['{"command":"9lives"}', 'Tools'],
+      [`{"command":"${'a'.repeat(65)}"}`, 'Tools'],
+    ]) {
+      warned.length = 0
+      const input = { action: 'a', original: { name: 'Tools' }, effectiveArguments }
+      expect(await admission.admit(input as never)).toMatchObject({ ok: { kind: 'undecidable' } })
+      expect(warned, effectiveArguments).toEqual([`undecidable action a (${called}): ${reason}`])
+    }
+  })
+
   it('has no default allow: every action is undecidable, with or without permissions or a decision', async () => {
     const admission = createActionAdmission({
       readResolution: ownResolution,
