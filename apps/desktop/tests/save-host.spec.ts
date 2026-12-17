@@ -127,3 +127,26 @@ describe('the main process writes a retrieved file page by page (C8)', () => {
     expect(h.handlers.size).toBe(0)
   })
 })
+
+describe('the steps that fail write their reason, and leave no draft (C8)', () => {
+  it('a place that cannot be written: begin answers why; a draft already ended or kept is not written again', async () => {
+    const h = host(name => `missing/${name}`)
+    expect(await h.bridge.begin({ name: 'film.mp4', bytes: 3 })).toEqual({
+      kind: 'failed',
+      reason: 'ENOENT',
+    })
+    const ok = host(name => name)
+    const begun = (await ok.bridge.begin({ name: 'f.bin', bytes: 1 })) as {
+      kind: 'begun'
+      id: string
+    }
+    expect(await ok.bridge.end(begun.id)).toMatchObject({ kind: 'ended' })
+    const refused = { kind: 'failed', reason: 'invalid request' }
+    expect(await ok.bridge.write(begun.id, new Uint8Array(1))).toEqual(refused)
+    expect(await ok.bridge.end(begun.id)).toEqual(refused)
+    rmSync(join(ok.dir, 'f.bin.omne-part'))
+    expect(await ok.bridge.keep(begun.id)).toEqual({ kind: 'failed', reason: 'ENOENT' })
+    expect(await ok.bridge.discard(begun.id)).toEqual({ kind: 'done' })
+    expect(ok.files()).toEqual([])
+  })
+})

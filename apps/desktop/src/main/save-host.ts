@@ -21,11 +21,15 @@ type Writing = {
   hash: Hash
 }
 
-const failed = (reason: string): SaveAnswer => ({ kind: 'failed', reason })
+const INVALID: SaveAnswer = { kind: 'failed', reason: 'invalid request' }
 const reasonOf = (error: unknown): string => {
   const code = (error as { code?: unknown } | null)?.code
   return typeof code === 'string' ? code : error instanceof Error ? error.message : String(error)
 }
+
+/** The answer of one step, or the failure it threw, by its code when it has one (such as ENOSPC). */
+const answered = (work: () => Promise<SaveAnswer>): Promise<SaveAnswer> =>
+  work().catch((error: unknown) => ({ kind: 'failed', reason: reasonOf(error) }))
 
 const chooseByDialog: ChooseTarget = async (window, name) => {
   const chosen = await dialog.showSaveDialog(window, { title: '取回', defaultPath: name })
@@ -44,6 +48,10 @@ export function installSaveHost(
     const window = current()
     return window !== undefined && isTrustedSender(event, window) ? window : undefined
   }
+  const writingOf = (raw: unknown) => {
+    const id = saveId(raw)
+    return id === undefined ? undefined : writes.get(id)
+  }
   const drop = async (id: string) => {
     const writing = writes.get(id)
     writes.delete(id)
@@ -53,68 +61,57 @@ export function installSaveHost(
   ipc.handle(SAVE_IPC.begin, async (event, raw: unknown): Promise<SaveAnswer> => {
     const window = trusted(event)
     const input = saveBegin(raw)
-    if (window === undefined || input === undefined) return failed('invalid request')
+    if (window === undefined || input === undefined) return INVALID
     const target = await choose(window, savedName(input.name))
     if (target === null) return { kind: 'cancelled' }
     const temp = `${target}.omne-part`
-    try {
-      const file = await open(temp, 'w')
+    return answered(async () => {
       const id = randomUUID()
-      writes.set(id, { file, temp, target, hash: createHash('sha256') })
+      writes.set(id, { file: await open(temp, 'w'), temp, target, hash: createHash('sha256') })
       return { kind: 'begun', id }
-    } catch (error) {
-      return failed(reasonOf(error))
-    }
+    })
   })
-  ipc.handle(SAVE_IPC.write, async (event, raw: unknown, data: unknown): Promise<SaveAnswer> => {
-    const id = saveId(raw)
-    const writing = id === undefined ? undefined : writes.get(id)
+  ipc.handle(SAVE_IPC.write, (event, raw: unknown, data: unknown): Promise<SaveAnswer> => {
+    const writing = writingOf(raw)
     const part = savePart(data)
-    if (trusted(event) === undefined || writing?.file == null || part === undefined)
-      return failed('invalid request')
-    try {
-      await writing.file.write(part)
+    const file = writing?.file
+    if (trusted(event) === undefined || writing === undefined || !file || part === undefined)
+      return Promise.resolve(INVALID)
+    return answered(async () => {
+      await file.write(part)
       writing.hash.update(part)
       return { kind: 'written' }
-    } catch (error) {
-      return failed(reasonOf(error))
-    }
+    })
   })
-  ipc.handle(SAVE_IPC.end, async (event, raw: unknown): Promise<SaveAnswer> => {
-    const id = saveId(raw)
-    const writing = id === undefined ? undefined : writes.get(id)
-    if (trusted(event) === undefined || writing?.file == null) return failed('invalid request')
-    try {
-      await writing.file.sync()
-      await writing.file.close()
+  ipc.handle(SAVE_IPC.end, (event, raw: unknown): Promise<SaveAnswer> => {
+    const writing = writingOf(raw)
+    const file = writing?.file
+    if (trusted(event) === undefined || writing === undefined || !file)
+      return Promise.resolve(INVALID)
+    return answered(async () => {
+      await file.sync()
+      await file.close()
       writing.file = null
       return { kind: 'ended', digest: `sha256:${writing.hash.digest('hex')}` }
-    } catch (error) {
-      return failed(reasonOf(error))
-    }
+    })
   })
-  ipc.handle(SAVE_IPC.keep, async (event, raw: unknown): Promise<SaveAnswer> => {
-    const id = saveId(raw)
-    const writing = id === undefined ? undefined : writes.get(id)
+  ipc.handle(SAVE_IPC.keep, (event, raw: unknown): Promise<SaveAnswer> => {
+    const writing = writingOf(raw)
     if (trusted(event) === undefined || writing === undefined || writing.file !== null)
-      return failed('invalid request')
-    try {
+      return Promise.resolve(INVALID)
+    return answered(async () => {
       await rename(writing.temp, writing.target)
-      writes.delete(id!)
+      writes.delete(saveId(raw)!)
       return { kind: 'done' }
-    } catch (error) {
-      return failed(reasonOf(error))
-    }
+    })
   })
-  ipc.handle(SAVE_IPC.discard, async (event, raw: unknown): Promise<SaveAnswer> => {
+  ipc.handle(SAVE_IPC.discard, (event, raw: unknown): Promise<SaveAnswer> => {
     const id = saveId(raw)
-    if (trusted(event) === undefined || id === undefined) return failed('invalid request')
-    try {
+    if (trusted(event) === undefined || id === undefined) return Promise.resolve(INVALID)
+    return answered(async () => {
       await drop(id)
       return { kind: 'done' }
-    } catch (error) {
-      return failed(reasonOf(error))
-    }
+    })
   })
   return () => {
     for (const id of writes.keys()) void drop(id).catch(() => undefined)
