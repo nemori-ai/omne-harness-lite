@@ -77,6 +77,16 @@ describe('会话文件阅读副本', () => {
     return service
   }
 
+  it('超过预览预算的文件不读原件，写明大小并指向「取回」（C9）', async () => {
+    const service = await shown('big.pdf', 'application/pdf', encode('%PDF-1.7 big'), {
+      previewMaxBytes: 4,
+    })
+    expect(
+      await screen.findByText('这个文件有 12 B，超过预览的上限 4 B，可以用「取回」保存原件。'),
+    ).not.toBeNull()
+    expect(service.calls.filter(call => call.operation === 'read-media-page')).toEqual([])
+  })
+
   it('读出来不是文字的格式点名「取回」；太大的不去读就这样说', async () => {
     await shown('数据.bin', 'application/octet-stream', new Uint8Array([0, 159, 146, 150]))
     expect((await screen.findByText(/「取回」/)).getAttribute('role')).toBe('status')

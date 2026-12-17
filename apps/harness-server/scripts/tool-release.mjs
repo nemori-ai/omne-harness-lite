@@ -11,6 +11,7 @@ const PROBES = [
     Shell: { resultMaxBytes: 1, executable: 'probe', argsPrefix: [], env: {} },
     Files: {
       resultMaxBytes: 1,
+      publishMaxBytes: 1,
       openMaxBytes: 1,
       openVideoMaxBytes: 1,
       imageMaxWidth: 1,
@@ -81,6 +82,7 @@ const PROBES = [
     },
     Files: {
       resultMaxBytes: 65536,
+      publishMaxBytes: 1048576,
       openMaxBytes: 1048576,
       openVideoMaxBytes: 1048576,
       imageMaxWidth: 4096,

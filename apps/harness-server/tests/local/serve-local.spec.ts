@@ -138,6 +138,7 @@ describe('localServeInputs', () => {
       'imageMaxHeight',
       'imageMaxDecodedBytes',
       'imageConcurrency',
+      'publishMaxBytes',
     ])
     expect(result.settings?.workspace).toBe(link)
     const written = JSON.parse(readFileSync(join(h.home, 'config', 'server.json'), 'utf8')) as {

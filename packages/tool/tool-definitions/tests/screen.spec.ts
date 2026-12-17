@@ -22,6 +22,12 @@ import {
 } from '@omne-harness/tool-definitions'
 import { run, runRaw, value } from './run-author.ts'
 
+/** This double is handed a product in one piece; pages are for publishing files. */
+const piece = (bytes: Uint8Array | AsyncIterable<Uint8Array>): Uint8Array => {
+  if (bytes instanceof Uint8Array) return bytes
+  throw new Error('this double takes a product in one piece')
+}
+
 const encoding = vi.hoisted(() => ({ fails: false }))
 vi.mock('@omne-harness/image', async original => {
   const real = await original<typeof import('@omne-harness/image')>()
@@ -122,9 +128,9 @@ function world(limits?: Readonly<Record<string, number>>) {
       succeed({
         ref: {
           storage: 'media',
-          key: `stored-${String(put.bytes.byteLength)}`,
+          key: `stored-${String(piece(put.bytes).byteLength)}`,
           mediaType: put.mediaType,
-          bytes: String(put.bytes.byteLength),
+          bytes: String(piece(put.bytes).byteLength),
           digest: `sha256:${'d'.repeat(64)}`,
         },
         facts: { kind: 'image', widthPixels: 0, heightPixels: 0 },
@@ -190,7 +196,7 @@ describe('Screen capture hands one frame to the store of products', () => {
     expect(asked).toEqual([{ screen: null, region: null }])
     expect(puts).toHaveLength(1)
     expect(puts[0]?.mediaType).toBe('image/png')
-    expect(Buffer.from(puts[0]!.bytes).equals(await png(64, 48))).toBe(true)
+    expect(Buffer.from(piece(puts[0]!.bytes)).equals(await png(64, 48))).toBe(true)
     expect(result).toEqual({
       content: [
         {
@@ -271,14 +277,14 @@ describe('Screen capture hands one frame to the store of products', () => {
   it('a frame whose longer side is over the limit is made smaller, in proportion, and the line says both sizes', async () => {
     const { capture, puts } = world({ captureMaxLongSide: 32 })
     const result = await capture()
-    const meta = await sharp(Buffer.from(puts[0]!.bytes)).metadata()
+    const meta = await sharp(Buffer.from(piece(puts[0]!.bytes))).metadata()
     expect([meta.format, meta.width, meta.height]).toEqual(['png', 32, 24])
     expect(textOf(result)).toBe(
       `<image>|done Screen capture screen="left" name="Built-in" screen_pixels=64x48 scale=2 region=0,0,64x48 image_pixels=32x24 taken_at=${TAKEN}`,
     )
     const exact = world({ captureMaxLongSide: 64 })
     await exact.capture()
-    expect(Buffer.from(exact.puts[0]!.bytes).equals(await png(64, 48))).toBe(true)
+    expect(Buffer.from(piece(exact.puts[0]!.bytes)).equals(await png(64, 48))).toBe(true)
   })
 
   it('a frame the library cannot make smaller is damaged, and nothing is stored', async () => {
@@ -300,7 +306,7 @@ describe('Screen capture hands one frame to the store of products', () => {
       value: await frameOf(LEFT, 16, 64),
     })
     expect(textOf(await capture())).toContain('image_pixels=8x32')
-    const meta = await sharp(Buffer.from(puts[0]!.bytes)).metadata()
+    const meta = await sharp(Buffer.from(piece(puts[0]!.bytes))).metadata()
     expect([meta.width, meta.height]).toEqual([8, 32])
   })
 })

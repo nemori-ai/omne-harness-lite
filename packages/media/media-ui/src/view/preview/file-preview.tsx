@@ -3,6 +3,7 @@ import { LoadingState } from '@omne-harness/ui-kit'
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { PrintDocument } from '../../model/preview-document.ts'
 import { readWhole, type MediaClient, type Reference } from '../../model/upload.ts'
+import { PREVIEW_MAX_BYTES, overPreview } from '../../model/retrieve.ts'
 import type { PdfData } from './pdf-pages.tsx'
 import { NO_PREVIEW } from './fallback-preview.tsx'
 import { PreviewBarContext, PreviewOwnsSaveContext } from './preview-tools.tsx'
@@ -18,10 +19,12 @@ function useOriginal(
   tenant: TenantId,
   medium: Reference,
   wanted: boolean,
+  limit: number,
 ): Read {
   const [read, setRead] = useState<Read>({ kind: 'reading' })
+  const over = Number(medium.bytes) > limit
   useEffect(() => {
-    if (!wanted) return undefined
+    if (!wanted || over) return undefined
     let live = true
     void readWhole({ client, tenant, ref: medium, target: null })
       .then(answer => {
@@ -41,8 +44,8 @@ function useOriginal(
     return () => {
       live = false
     }
-  }, [client, tenant, medium.key, medium.digest, wanted])
-  return read
+  }, [client, tenant, medium.key, medium.digest, wanted, over])
+  return over ? { kind: 'failed', reason: overPreview(Number(medium.bytes), limit) } : read
 }
 
 /** The preview of one delivered file: the shell reads it, the previewer of its media type draws it. */
@@ -56,6 +59,7 @@ export function FilePreview({
   pdfData,
   delivered = false,
   runDocument,
+  previewMaxBytes = PREVIEW_MAX_BYTES,
   actions,
 }: Readonly<{
   client: MediaClient
@@ -67,12 +71,14 @@ export function FilePreview({
   pdfData?: PdfData | undefined
   delivered?: boolean | undefined
   runDocument?: RunDocument | undefined
+  /** The most this preview reads whole. */
+  previewMaxBytes?: number | undefined
   /** What can be done with the file whatever its kind, drawn at the end of the bar. */
   actions?: ReactNode
 }>) {
   const chosen = previewerOf(medium.mediaType, Number(medium.bytes), name)
   const previewer = chosen?.previewer
-  const read = useOriginal(client, tenant, medium, previewer !== undefined)
+  const read = useOriginal(client, tenant, medium, previewer !== undefined, previewMaxBytes)
   const [bar, setBar] = useState<HTMLDivElement | null>(null)
   const [ownsSave, setOwnsSave] = useState(false)
   const View = previewer?.view

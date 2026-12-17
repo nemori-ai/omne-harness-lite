@@ -79,6 +79,7 @@ export const TEST_CONSTRUCTION = Object.freeze({
   },
   Files: {
     resultMaxBytes: 4096,
+    publishMaxBytes: 65_536,
     openMaxBytes: 65_536,
     openVideoMaxBytes: 131_072,
     imageMaxWidth: 256,

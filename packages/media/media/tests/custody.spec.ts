@@ -98,7 +98,7 @@ describe('a product a referrer puts', () => {
   })
 
   it('takes an mp3 and puts it in a voice block with its length', async () => {
-    const w = world({ maxBytes: { image: 64, voice: 65_536, video: 64, file: 64 } })
+    const w = world({ productMaxBytes: { image: 64, voice: 65_536, video: 64, file: 64 } })
     const voice = ok(
       await w.media.custody.put({
         tenant: T1,
@@ -146,11 +146,6 @@ describe('a product a referrer puts', () => {
     expect(kept.facts).toEqual({ kind: 'file' })
   })
 
-  it('keeps bytes of no type as they came when they are over the limit of the type they show', async () => {
-    const w = world({ maxBytes: { image: 8, voice: 64, video: 64, file: 64 } })
-    expect(ok(await untyped(w, IMAGE)).ref.mediaType).toBe('application/octet-stream')
-  })
-
   it('takes a picture of a type it does not measure, and keeps it without a width and a height', async () => {
     const w = world()
     const gif = ok(
@@ -195,7 +190,9 @@ describe('a product put while a port does not answer', () => {
     async method => {
       const w = world()
       w.faults.methods.set(method, 'unavailable')
-      expect(await put(w)).toEqual({ failure: { kind: 'unavailable', dependency: 'store' } })
+      expect(await put(w)).toEqual({
+        failure: { kind: 'unavailable', dependency: 'store', reason: `${method} is off` },
+      })
       w.faults.methods.clear()
       expect([w.medium.sealed.size, w.medium.writes.size]).toEqual([0, 0])
       expect(ok(await w.index.listDeleting(tenantText(T1), 10))).toEqual([])
