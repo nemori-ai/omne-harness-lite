@@ -279,4 +279,5 @@ it('writes what the client tree describes of itself, as data', async ({ skip }) 
     guestForms: itemsOf('plugin.guest-forms'),
   }
   writeFileSync(DUMP as string, `${JSON.stringify(dump, told, 1)}\n`)
+  expect(dump.points.length).toBeGreaterThan(0)
 })
