@@ -525,7 +525,7 @@ Kimi、DeepSeek、GLM、MiniMax、Xiaomi、Gemini、Grok 的固定上游请求�
 | MD-36 | 型号记录的每条适配事实有真实请求的出处                                                           | 记录照过期或转述有误的文档写，系统按错的事实发请求                   | 记录的出处类型；核对证据存在的用例                         |
 | MD-37 | 记下的时刻不改写；时长只由两个都记下的时刻算出；时刻不参与任何判定，时钟读不到时调用照常推进 | 诊断给出编出来的时长；时钟故障让调用失败或卡住 | `model` 的时刻用例与性质测试；时钟不可用的故障注入用例 |
 | MD-38 | 放弃只在接收方确定拒绝或结果读不出之后成立；结果未知不成为放弃；确认与放弃互斥 | 一个仍可能被保存的结果被丢掉，调用方另要一次并再付一次钱 | 模型 `model-contract/verification/models/ResultPush.tla` 的 `AbandonNeedsRefusal`、`SavedNotAbandoned`、`AckOrAbandon`；`model` 的保管用例 |
-| MD-39 | 每个占着份额的调用最终释放，或正有人在推进它；进程重启有限次时也成立 | 份额只减不增，租户最后发不出任何请求 | 模型 `model-contract/verification/models/ResultPush.tla` 含崩溃的进展性质 `EventuallyReleased`；`model-host-local` 的启动扫描用例；发行树的重启用例 |
+| MD-39 | 每个占着份额的调用最终释放，或正有人在推进它；进程重启有限次时也成立 | 份额只减不增，租户最后发不出任何请求 | 模型 `model-contract/verification/models/ResultPush.tla` 含崩溃的进展性质 `EventuallyReleased`；`model-host-local` 的启动扫描用例；发行树的重启用例；份额只数结果还在生产者保管中的调用：`model` 的 `memory-admission.spec.ts`（暖存与未交付的迟到账目不占名额）、`memory-consumption.spec.ts`（发送未知、以 runtime-lost 收场的调用确认后放掉材料），`model-storage-sql` 的 `tenant-share.spec.ts` 与 `custody-migration.spec.ts`（升级前被占掉的名额在第一次打开时结案） |
 | MD-40 | 启动扫描处理到一次调用之前，那一问不对它答 `lost` | 一个仍会被交回的结果被答成失联，同一个回复付两次钱 | 系统级模型 `docs/architecture/verification/recovery/SystemRecovery.tla` 的 `LostMeansNobodyHolds`（含扫描之前的那一段）；`model-host-local` 的那一问用例 |
 | MD-41 | 费用补查只读；查不到时费用保持未知；补查到的费用只作为原发出账目的后一修订进入 | 为对账又花一次钱；未知被写成零；同一笔费用记两次 | `pi-ai-transport` 的补查用例；`model` 的补录用例；录制的真实应答 |
 | MD-42 | 发出事实与发出记录同提交；不随清理删除；没有正文 | 清理之后用量变少；读口泄漏内容 | `model-storage-sql` 的提交与清理用例；发出事实的类型 |

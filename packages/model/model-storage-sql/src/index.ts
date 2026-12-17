@@ -101,6 +101,7 @@ export {
   dispatchFactEffortMigration,
 } from './fact-effort-schema.ts'
 export { BINDING_RELEASE_MIGRATION, bindingReleaseMigration } from './binding-release-schema.ts'
+export { CUSTODY_MIGRATION, callCustodyMigration } from './custody-schema.ts'
 export {
   CHUNK_MIGRATION,
   REQUEST_CHUNK,

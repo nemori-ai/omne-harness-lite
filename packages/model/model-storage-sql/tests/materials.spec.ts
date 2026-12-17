@@ -6,6 +6,7 @@ import {
   CALL_HANDLER,
   BINDING_RELEASE_MIGRATION,
   CHUNK_MIGRATION,
+  CUSTODY_MIGRATION,
   DIAGNOSTICS_HANDLER,
   DISPATCH_FACT,
   DISPATCH_FACTS_HANDLER,
@@ -57,6 +58,11 @@ describe('the materials of the Model records', () => {
       [CHUNK_MIGRATION.owner, CHUNK_MIGRATION.id, [{ ...FACT_EFFORT_MIGRATION }]],
       [QUOTA_MIGRATION.owner, QUOTA_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
       [BINDING_RELEASE_MIGRATION.owner, BINDING_RELEASE_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
+      [
+        CUSTODY_MIGRATION.owner,
+        CUSTODY_MIGRATION.id,
+        [{ owner: MIGRATION.owner, id: MIGRATION.id }],
+      ],
     ])
   })
 
@@ -73,7 +79,9 @@ describe('the materials of the Model records', () => {
     const facts = { owner: FACT_MIGRATION.owner, id: FACT_MIGRATION.id }
     const effort = { ...FACT_EFFORT_MIGRATION }
     const chunks = { ...CHUNK_MIGRATION }
+    const custody = { ...CUSTODY_MIGRATION }
     const required: Readonly<Record<string, readonly object[]>> = {
+      [CALL_HANDLER]: [record, custody],
       [DISPATCH_FACTS_HANDLER]: [record, facts, effort],
       'model.request': [record, chunks],
     }
@@ -94,7 +102,7 @@ describe('the materials of the Model records', () => {
       ...materials.migrations.map(item => [item.moduleUrl, item.checksum] as const),
       ...materials.readHandlers.map(item => [item.moduleUrl, item.codeDigest] as const),
     ]
-    expect(new Set(modules.map(([url]) => url)).size).toBe(12)
+    expect(new Set(modules.map(([url]) => url)).size).toBe(13)
     for (const [url, digest] of modules) {
       expect(url.startsWith('file:')).toBe(true)
       expect(sha256(url)).toBe(digest)
