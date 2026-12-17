@@ -17,6 +17,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { TenantDomains } from '@omne-harness/sql-contract'
 import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
+import { ABSENT, localityKey, type BodyHandle, type Locality } from '../../locality/index.ts'
 import { mayLeave, outboundGateOf } from '../../outbound-gate.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { createCallbackReceiver } from './callback-receiver.ts'
@@ -92,11 +93,55 @@ class Connector extends GrantConnectorService {
 class Receiver extends CallbackReceiverService {
   readonly open: CallbackReceiver['open']
   readonly address: () => string | undefined
-  constructor(ctx: Context, receiver: CallbackReceiver) {
+  constructor(ctx: Context, receiver: CallbackReceiver, opened: () => Opening | undefined) {
     super(ctx)
-    this.open = until => receiver.open(until)
+    this.open = async until => {
+      const at = opened()
+      if (at === undefined || (await at.locality.ownsSystem())) return receiver.open(until)
+      const asked = await at.body.ask({ until })
+      if (asked.kind === 'answered') return asked.answer
+      return asked.kind === 'absent' ? receiver.open(until) : fail('unavailable')
+    }
     this.address = () => receiver.address?.()
   }
+}
+
+type Opened = Awaited<ReturnType<CallbackReceiver['open']>>
+type Opening = Readonly<{
+  locality: Locality
+  body: BodyHandle<Readonly<{ until: number }>, Opened>
+}>
+export const MCP_CALLBACK_TOPIC = 'mcp.oauth.callback'
+
+/** The callback port is one on the machine: the holder of the system unit listens on it for connections begun in
+ *  any process, and keeps listening while one begun elsewhere may still come back. */
+function openedAtSystem(ctx: Context, receiver: CallbackReceiver, elsewhere: { until: number }) {
+  const held: { opening: Opening | undefined } = { opening: undefined }
+  ctx.inject([localityKey], child => {
+    const locality = child.get(localityKey) as Locality
+    if (locality.selfSlot() === undefined) return
+    child.effect(() => {
+      const body = locality.body<Readonly<{ until: number }>, Opened>(
+        MCP_CALLBACK_TOPIC,
+        () => ({ kind: 'system' }),
+        {
+          async answer({ until }) {
+            if (!(await locality.ownsSystem())) return ABSENT
+            elsewhere.until = Math.max(elsewhere.until, until)
+            return receiver.open(until)
+          },
+          read: answer => answer as Opened,
+          drop: () => undefined,
+        },
+      )
+      held.opening = { locality, body }
+      return () => {
+        if (held.opening?.body === body) held.opening = undefined
+        body.withdraw()
+      }
+    }, 'mcp.oauth.callback')
+  })
+  return () => held.opening
 }
 
 /** The OAuth grants of the release: the grants themselves, their connector for the core, and the loopback receiver. */
@@ -116,11 +161,13 @@ export function mountMcpOAuth(ctx: Context, config: McpOAuthConfig): McpAuthoriz
     tenants: () => tenantsOf(ctx),
   })
   const pass = outboundGateOf(ctx)
+  const elsewhere = { until: 0 }
+  const now = () =>
+    /* wall-clock: clock-source -- the clock of the receiver: when it may close. */ Date.now()
   const receiver = createCallbackReceiver({
     port: config.callbackPort,
-    now: () =>
-      /* wall-clock: clock-source -- the clock of the receiver: when it may close. */ Date.now(),
-    awaiting: () => grants.awaiting(),
+    now,
+    awaiting: () => grants.awaiting() || elsewhere.until > now(),
     answer: async query => {
       const outcome = await grants.callback(query, AbortSignal.timeout(config.requestMs))
       if (outcome !== 'connected' || (await mayLeave(pass))) return outcome
@@ -129,6 +176,6 @@ export function mountMcpOAuth(ctx: Context, config: McpOAuthConfig): McpAuthoriz
   })
   ctx.effect(() => () => receiver.close(), 'mcp.oauth.receiver')
   new Connector(ctx, grants, configuredSecret)
-  new Receiver(ctx, receiver)
+  new Receiver(ctx, receiver, openedAtSystem(ctx, receiver, elsewhere))
   return grants
 }

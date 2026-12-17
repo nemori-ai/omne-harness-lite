@@ -155,6 +155,7 @@ function buildCluster(rules: Rules = DESIGN_RULES) {
       tenants: async () => [TENANT_TEXT],
       notices,
       peers: () => peers,
+      slots: ['worker-1', 'worker-2', 'worker-3'],
       after: (_ms, run) => {
         let cancelled = false
         pendingTimers.push(() => {
@@ -442,27 +443,23 @@ describe('locality constructs against Locality.tla properties and totalization t
     expect(badLocalWake.violations.some(v => v.includes('Paid'))).toBe(true)
   })
 
-  it('enforces per-process vs tenant/instance limits at the unique owner', async () => {
+  it('counts a bound where each holding is and adds what the other processes say they hold', async () => {
     const cluster = buildCluster()
-    cluster.claim('worker-2')
+    const held: Readonly<Record<string, number>> = { 'worker-1': 2, 'worker-2': 1, 'worker-3': 0 }
     const limits = new Map(
       [...cluster.nodes.entries()].map(([id, n]) => [
         id,
-        n.runtime.limit('transcribe', 'tenant', 2),
+        n.runtime.limit('transcribe', 'tenant', key => (key === TENANT_TEXT ? held[id]! : 0)),
       ]),
     )
-    const a1 = await limits.get('worker-1')!.acquire(TENANT_TEXT)
-    const a2 = await limits.get('worker-3')!.acquire(TENANT_TEXT)
-    const a3 = await limits.get('worker-1')!.acquire(TENANT_TEXT)
-    expect(a1).toMatchObject({ kind: 'answered', answer: { kind: 'acquired' } })
-    expect(a2).toMatchObject({ kind: 'answered', answer: { kind: 'acquired' } })
-    expect(a3).toEqual({ kind: 'answered', answer: { kind: 'full' } })
-
-    if (a1.kind === 'answered' && a1.answer.kind === 'acquired') {
-      await a1.answer.lease.release()
-    }
-    const a4 = await limits.get('worker-3')!.acquire(TENANT_TEXT)
-    expect(a4).toMatchObject({ kind: 'answered', answer: { kind: 'acquired' } })
+    expect(await limits.get('worker-3')!.elsewhere(TENANT_TEXT)).toBe(3)
+    expect(await limits.get('worker-1')!.elsewhere(TENANT_TEXT)).toBe(1)
+    expect(await limits.get('worker-1')!.elsewhere('another')).toBe(0)
+    cluster.nodes.get('worker-2')!.up = false
+    expect(await limits.get('worker-3')!.elsewhere(TENANT_TEXT)).toBe(2)
+    const own = cluster.nodes.get('worker-1')!.runtime.limit('own', 'process', () => 5)
+    expect(await own.elsewhere(TENANT_TEXT)).toBe(0)
+    for (const limit of [own, ...limits.values()]) limit.withdraw()
   })
 
   it('covers matchAsked, UnitRef domains, wire edge cases, systemJob, signal, views, limits, LocalityService and localityUnavailable', async () => {
@@ -509,15 +506,8 @@ describe('locality constructs against Locality.tla properties and totalization t
     })
     unavailBody.withdraw()
     localityUnavailable.dropUnit({ kind: 'system' })
-    const unavailLim = localityUnavailable.limit('l', 'process', 1)
-    expect(await unavailLim.acquire('k')).toEqual({
-      kind: 'unavailable',
-      diagnostic: 'locality_unavailable',
-    })
-    expect(await unavailLim.active('k')).toEqual({
-      kind: 'unavailable',
-      diagnostic: 'locality_unavailable',
-    })
+    const unavailLim = localityUnavailable.limit('l', 'tenant', () => 1)
+    expect(await unavailLim.elsewhere('k')).toBe(0)
     unavailLim.withdraw()
     expect(await localityUnavailable.ownsTenant(TENANT_TEXT)).toBe(false)
     expect(await localityUnavailable.ownsSystem()).toBe(false)
@@ -896,128 +886,20 @@ describe('locality constructs against Locality.tla properties and totalization t
     v1.withdraw()
     v2.withdraw()
 
-    const procLim = svc.limit('proc', 'process', 2)
-    expect(await procLim.active()).toEqual({ kind: 'answered', answer: 0 })
-    expect(await procLim.active('k1')).toEqual({ kind: 'answered', answer: 0 })
-    const p1 = await procLim.acquire('k1')
-    const p2 = await procLim.acquire('k1')
-    const p3 = await procLim.acquire('k1')
-    expect(p3).toEqual({ kind: 'answered', answer: { kind: 'full' } })
-    expect(await procLim.active('k1')).toEqual({ kind: 'answered', answer: 2 })
-    expect(await procLim.active()).toEqual({ kind: 'answered', answer: 2 })
-    if (p1.kind === 'answered' && p1.answer.kind === 'acquired') {
-      await p1.answer.lease.release()
-      await p1.answer.lease.release()
-    }
-    expect(await procLim.active('k1')).toEqual({ kind: 'answered', answer: 1 })
-    if (p2.kind === 'answered' && p2.answer.kind === 'acquired') {
-      await p2.answer.lease.release()
-    }
-    expect(await procLim.active('k1')).toEqual({ kind: 'answered', answer: 0 })
-    procLim.withdraw()
-
     currentPeers = peersA
-    holderOwner = 'worker-1'
-    systemOwned = true
-    unitOwned = true
-    const instLim = svc.limit('inst', 'instance', 1)
-    const i1 = await instLim.acquire('global')
-    expect(i1).toMatchObject({ kind: 'answered', answer: { kind: 'acquired' } })
-    expect(await instLim.acquire('global')).toEqual({ kind: 'answered', answer: { kind: 'full' } })
-    expect(await instLim.active('global')).toEqual({ kind: 'answered', answer: 1 })
-    expect(await instLim.active()).toEqual({ kind: 'answered', answer: 1 })
-    svc.dropUnit({ kind: 'tenant', tenant: TENANT_TEXT })
-    expect(await instLim.active('global')).toEqual({ kind: 'answered', answer: 1 })
-    svc.dropUnit({ kind: 'system' })
-    expect(await instLim.active('global')).toEqual({ kind: 'answered', answer: 0 })
-
-    const tenLim = svc.limit('ten', 'tenant', 1)
-    const t1 = await tenLim.acquire(TENANT_TEXT)
-    expect(t1).toMatchObject({ kind: 'answered', answer: { kind: 'acquired' } })
-    expect(await tenLim.active(TENANT_TEXT)).toEqual({ kind: 'answered', answer: 1 })
-    svc.dropUnit({ kind: 'system' })
-    expect(await tenLim.active(TENANT_TEXT)).toEqual({ kind: 'answered', answer: 1 })
-    svc.dropUnit({ kind: 'tenant', tenant: 'other-tenant' })
-    expect(await tenLim.active(TENANT_TEXT)).toEqual({ kind: 'answered', answer: 1 })
-    svc.dropUnit({ kind: 'tenant', tenant: TENANT_TEXT })
-    expect(await tenLim.active(TENANT_TEXT)).toEqual({ kind: 'answered', answer: 0 })
-
-    unitOwned = false
-    expect(await tenLim.acquire(TENANT_TEXT)).toEqual({
-      kind: 'unknown',
-      diagnostic: 'limit_holder_moved',
-    })
-    expect(await tenLim.active(TENANT_TEXT)).toEqual({ kind: 'answered', answer: 0 })
-
+    const tenLim = svc.limit('ten', 'tenant', key => (key === TENANT_TEXT ? 1 : 0))
     const limHandler = handlers.get('locality.limit.ten')!
-    for (const badAsk of [
-      null,
-      'str',
-      { op: 'unknown' },
-      { op: 'acquire', key: 123 },
-      { op: 'release', key: 'k' },
-      { op: 'release', token: 't' },
-      { op: 'count', key: 123 },
-    ]) {
+    for (const badAsk of [null, 'str', { slot: 'worker-1' }, { key: 'k' }, { slot: 1, key: 'k' }]) {
       await expect(limHandler(badAsk)).rejects.toThrow('malformed asking')
     }
-    unitOwned = true
-    const rawAcq = (await limHandler({ op: 'acquire', key: TENANT_TEXT })) as {
-      kind: string
-      answer: { op: string; token: string }
-    }
-    expect(rawAcq.kind).toBe('answered')
-    expect(await limHandler({ op: 'count', key: TENANT_TEXT })).toEqual({
+    expect(await limHandler({ slot: 'worker-1', key: TENANT_TEXT })).toEqual({
       kind: 'answered',
-      answer: { op: 'counted', value: 1 },
+      answer: 1,
     })
-    expect(await limHandler({ op: 'count' })).toEqual({
-      kind: 'answered',
-      answer: { op: 'counted', value: 1 },
-    })
-    expect(
-      await limHandler({ op: 'release', key: TENANT_TEXT, token: rawAcq.answer.token }),
-    ).toEqual({
-      kind: 'answered',
-      answer: { op: 'released' },
-    })
-
-    unitOwned = false
-    holderOwner = 'worker-2'
-    for (const badReply of [
-      null,
-      { op: 'other' },
-      { op: 'acquired', token: 99 },
-      { op: 'counted', value: 'nan' },
-    ]) {
-      customAsk = async () => ({
-        kind: 'answered',
-        answer: { kind: 'answered', answer: badReply },
-      })
-      expect(await tenLim.acquire(TENANT_TEXT)).toEqual({
-        kind: 'unknown',
-        diagnostic: 'malformed_holder_answer',
-      })
-    }
-    customAsk = async () => ({
-      kind: 'answered',
-      answer: { kind: 'answered', answer: { op: 'counted', value: 1 } },
-    })
-    expect(await tenLim.acquire(TENANT_TEXT)).toEqual({
-      kind: 'unknown',
-      diagnostic: 'unexpected_limit_reply',
-    })
-    customAsk = async () => ({
-      kind: 'answered',
-      answer: { kind: 'answered', answer: { op: 'released' } },
-    })
-    expect(await tenLim.active(TENANT_TEXT)).toEqual({
-      kind: 'unknown',
-      diagnostic: 'unexpected_limit_reply',
-    })
+    customAsk = async () => ({ kind: 'answered', answer: { kind: 'answered', answer: -1 } })
+    expect(await tenLim.elsewhere(TENANT_TEXT)).toBe(0)
     customAsk = undefined
 
-    instLim.withdraw()
     tenLim.withdraw()
     rt.close()
   })

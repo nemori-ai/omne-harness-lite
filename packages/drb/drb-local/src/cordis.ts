@@ -20,9 +20,13 @@ import type { SqlStorage } from '@omne-harness/sql-contract'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { createDrbLocalApplication, type DrbLocalOptions } from './application.ts'
 
-/** What the assembly gives: everything but the storage, the kinds and the ports, which are injected. `scopeOf`: the scope a tenant reads the point in. */
+/** What the assembly gives: everything but the storage, the kinds and the ports, which are injected. `scopeOf`: the scope a tenant reads the point in. `at`: what the assembly puts before the services of this process; absent, they are its own. */
 export type DrbLocalConfiguration = Omit<DrbLocalOptions, 'sql' | 'kinds' | 'ports'> &
-  Readonly<{ sql: Omit<DrbLocalOptions['sql'], 'storage'>; scopeOf: ScopeOf }>
+  Readonly<{
+    sql: Omit<DrbLocalOptions['sql'], 'storage'>
+    scopeOf: ScopeOf
+    at?: (local: DrbServices, ctx: Context) => DrbServices
+  }>
 
 class LocalResources extends DrbResourcesService {
   private readonly kinds: ResourceKinds
@@ -106,7 +110,7 @@ export function createDrbLocalPlugin() {
     inject: [storageKey, dynamisKey],
     async apply(ctx: Context, config: DrbLocalConfiguration) {
       const tree = ctx.get(dynamisKey) as DynamisService
-      const { scopeOf, sql, ...rest } = config
+      const { scopeOf, sql, at, ...rest } = config
       const kinds = resourcesOn(tree, scopeOf)
       const ports: PortsSink = {}
       const points = [ctx.plugin(LocalResources, kinds), ctx.plugin(LocalPorts, ports)]
@@ -119,7 +123,7 @@ export function createDrbLocalPlugin() {
       })
       try {
         const bound = [
-          ctx.plugin(LocalDrb, application.services),
+          ctx.plugin(LocalDrb, at?.(application.services, ctx) ?? application.services),
           ctx.plugin(LocalChanges, application.subscribe),
         ]
         ctx.effect(() => () => application.close(), 'drb-local-drain')

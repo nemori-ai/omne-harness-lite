@@ -347,7 +347,7 @@ describe('group b placement gaps across model, tool, execution-host and usage', 
     },
   )
 
-  it.fails(
+  it(
     'K5-3: the per-tenant limit of 64 unsettled host acquisitions holds across the whole tenant rather than per worker process',
     { tags: ['slow'], timeout: 300_000 },
     async () => {

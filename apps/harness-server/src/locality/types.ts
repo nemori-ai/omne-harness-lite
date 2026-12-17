@@ -87,17 +87,10 @@ export type Signal = Readonly<{
 
 export type LimitScope = 'process' | 'tenant' | 'login' | 'instance'
 
-export type LimitLease = Readonly<{
-  release(): Promise<void>
-}>
-
-export type LimitAcquireResult =
-  | Readonly<{ kind: 'acquired'; lease: LimitLease }>
-  | Readonly<{ kind: 'full' }>
-
+/** A bound counted by every process for what it holds itself: the bound is checked against what is held here and
+ *  what the other processes hold, which is zero for a bound of one process. */
 export type Limit = Readonly<{
-  acquire(key: string): Promise<Asked<LimitAcquireResult>>
-  active(key?: string): Promise<Asked<number>>
+  elsewhere(key: string): Promise<number>
   withdraw(): void
 }>
 
@@ -109,7 +102,7 @@ export interface Locality {
   signal(name: string): Signal
   body<A, R>(topic: string, of: (asking: A) => UnitRef, here: Here<A, R>): BodyHandle<A, R>
   dropUnit(unit: UnitRef): void
-  limit(name: string, scope: LimitScope, max: number): Limit
+  limit(name: string, scope: LimitScope, count: (key: string) => number): Limit
   slots(): readonly string[]
   selfSlot(): string | undefined
   ownsTenant(tenant: string): Promise<boolean>

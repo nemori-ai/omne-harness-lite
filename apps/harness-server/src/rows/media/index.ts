@@ -17,7 +17,7 @@ import { tenantScope } from '../../entry/tenant-scope.ts'
 import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { ENGINES_EXAMPLE, ENGINES_GIVES, engineGuestForm } from './guest-engine.ts'
-import { representationsOnSlots } from './running.ts'
+import { representationsAtHolder } from './held.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 const MIB = 1024 * 1024
@@ -86,7 +86,7 @@ export const mediaRow = defineRow({
           writeTo,
           timer,
           clock,
-          representations: representationsOnSlots,
+          representations: representationsAtHolder,
         }),
       )
     },

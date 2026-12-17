@@ -350,6 +350,13 @@
       ]
     },
     {
+      "row": "session-search",
+      "names": [
+        "principalVerifier",
+        "principalIssuer"
+      ]
+    },
+    {
       "row": "session-ad12",
       "names": [
         "sessionWorkPrincipals"
@@ -640,7 +647,9 @@
       "names": [
         "storage",
         "tenantDomainLookup",
-        "tenantDomainRegistration"
+        "tenantDomainRegistration",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -771,6 +780,13 @@
       "names": [
         "principalIssuer",
         "tenantStanding"
+      ]
+    },
+    {
+      "row": "media",
+      "names": [
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -1644,7 +1660,14 @@
     },
     {
       "row": "media",
-      "states": []
+      "states": [
+        {
+          "name": "leaving",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "d-gaps"
+        }
+      ]
     },
     {
       "row": "media-storage-local",
@@ -3200,7 +3223,14 @@
     },
     {
       "row": "context-compaction",
-      "states": []
+      "states": [
+        {
+          "name": "wakes",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
     },
     {
       "row": "loop-extension",

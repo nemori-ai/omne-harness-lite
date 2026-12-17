@@ -53,6 +53,7 @@ export {
   type SlotReadsOptions,
 } from './slot-reads.ts'
 export { createSessionCalls, type SessionCalls } from './session-calls.ts'
+export { createTenantCalls, type TenantCalls } from './tenant-calls.ts'
 export { createSlotStreams, type SlotStreams, type SlotStreamsOptions } from './slot-streams.ts'
 
 export type LocalityPorts = Readonly<{
@@ -268,15 +269,8 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
     signal: () => makeSignal(ports),
     body: (topic, of, here) => createBody(ports.peers, drops, topic, of, here),
     dropUnit,
-    limit: (name, scope, max) =>
-      createLimit(
-        ports.peers,
-        unit => (unit.kind === 'tenant' ? ownsTenant(unit.tenant) : ownsSystem()),
-        drops,
-        name,
-        scope,
-        max,
-      ),
+    limit: (name, scope, count) =>
+      createLimit(ports.peers, () => ports.slots ?? [], drops, name, scope, count),
     slots: () => ports.slots ?? [],
     selfSlot: () => ports.peers()?.self,
     ownsTenant,
@@ -335,8 +329,8 @@ export class LocalityService extends Service implements Locality {
     this.runtime.dropUnit(unit)
   }
 
-  limit(name: string, scope: LimitScope, max: number): Limit {
-    return this.runtime.limit(name, scope, max)
+  limit(name: string, scope: LimitScope, count: (key: string) => number): Limit {
+    return this.runtime.limit(name, scope, count)
   }
 
   slots(): readonly string[] {
@@ -381,11 +375,7 @@ export const localityUnavailable: Locality = Object.freeze({
     withdraw: () => undefined,
   }),
   dropUnit: () => undefined,
-  limit: () => ({
-    acquire: async () => ({ kind: 'unavailable' as const, diagnostic: 'locality_unavailable' }),
-    active: async () => ({ kind: 'unavailable' as const, diagnostic: 'locality_unavailable' }),
-    withdraw: () => undefined,
-  }),
+  limit: () => ({ elsewhere: async () => 0, withdraw: () => undefined }),
   slots: () => [],
   selfSlot: () => undefined,
   ownsTenant: nowhere,

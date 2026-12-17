@@ -556,7 +556,7 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
     },
   )
 
-  it.fails(
+  it(
     'K4-4: lets two tenants held on different workers begin OAuth MCP connections concurrently without port 8788 collision',
     { tags: ['slow'], timeout: 180_000 },
     async () => {

@@ -456,7 +456,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
     },
   )
 
-  it.fails(
+  it(
     'K4-7: when a worker that already scanned an unheld tenant takes over holding it, Notification still pulls that tenant pull sources on schedule',
     { tags: ['slow'], timeout: 240_000 },
     async () => {

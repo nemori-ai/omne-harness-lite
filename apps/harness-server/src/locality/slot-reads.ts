@@ -14,7 +14,7 @@ export type SlotAccess = Readonly<Record<string, unknown>> &
 
 export type SlotReadOp = (input: SlotAccess) => Promise<unknown>
 
-type Unit = Extract<UnitRef, { kind: 'slot' | 'session' }>
+type Unit = Extract<UnitRef, { kind: 'slot' | 'session' | 'tenant' }>
 
 type Wire = Readonly<{
   unit: Unit
@@ -52,6 +52,8 @@ function unitOf(raw: unknown): Unit | undefined {
   if (raw['kind'] === 'slot' && text(raw['slot'])) return { kind: 'slot', slot: raw['slot'] }
   if (raw['kind'] === 'session' && text(raw['tenant']) && text(raw['session']))
     return { kind: 'session', tenant: raw['tenant'], session: raw['session'] }
+  if (raw['kind'] === 'tenant' && text(raw['tenant']))
+    return { kind: 'tenant', tenant: raw['tenant'] }
   return undefined
 }
 
