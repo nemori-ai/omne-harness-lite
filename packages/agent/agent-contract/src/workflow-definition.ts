@@ -143,6 +143,7 @@ export function workflowDefinitionCategoryDisplay(rules: WorkflowRules): Categor
       '  "end": { "kind": "finish", "reply": "\'sorted\'", "exits": { "vetoed": { "to": "end", "back": "budget" } } } } }',
       ...loopGraphGuide(rules.catalog),
       'input and outcome are optional JSON Schemas of an object. With input, a run is given JSON text that fits it; with outcome, the last reply of the run is JSON text that fits it.',
+      'In multi-agent graphs (such as writer + reviewer loops), prefer mode "spawn" on agent nodes so each step runs as a clean child session, and route review outcomes with tolerant checks (for example decide, or answer.data.report.contains("APPROVED") with any non-approved report falling through to the bounded revision route rather than a hard fail node) so minor wording differences do not abort the workflow. Wait for a test DynamicWorkflow run to finish before reporting the output.',
       'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, DynamicWorkflow run starts it by its name, and a workflow node of another graph runs it as one step.',
     ].join('\n'),
   })

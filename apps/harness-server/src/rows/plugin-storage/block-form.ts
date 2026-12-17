@@ -120,7 +120,7 @@ export function tenantBlockForm(read: ValueRead): GuestForm {
 }
 
 export const BLOCKS_GIVES =
-  '{ kind: "block", block } or { kind: "need", binding }, as the member to copy shows. Or, with no code, a member of data: {"point":"runtime-context.tenant-blocks","key":"<plugin>.<name>","data":{"summary":"<one sentence>","from":"<a key of port storage>"}}. Its key starts with the name of your plugin and a dot; its value is what your plugin keeps under from, read at each read; while nothing is kept there it is missing.'
+  '{ kind: "block", block } or { kind: "need", binding }, as the member to copy shows. Or, with no code, a member of data in plugin.json: {"point":"runtime-context.tenant-blocks","key":"<plugin>.<name>","data":{"summary":"<one sentence>","from":"<a key of port storage>"}} (its key starts with <plugin>. and its value is read from port storage for coordinator/tool/extension consumers; note that tenant-level blocks are NOT injected directly into model messages—to make every new conversation know a stored value, pair a read/write tool on tool.entry-sources over ports.storage with a short request-context.prompt section instructing new conversations to call the read tool when needed).'
 
 export const blockFormEntry = (read: ValueRead) => ({
   point: GUEST_FORMS_POINT,

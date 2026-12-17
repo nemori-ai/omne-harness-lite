@@ -1,7 +1,7 @@
 # 第 1 轮（`r01`）：十项共性机制修复与开发集验证
 
 - **时刻**：2026-12-17T00:15Z
-- **产品基准与改动**：在 `e3191aac84` 之上实施 `r01` 十项共性登记侧与元工具机制修复（见第 1 节）
+- **产品基准与改动**：`5cc4f2c9ad41cfbe475a514dd532cfa9237d2eda`（在 `e3191aac84` 之上实施 `r01` 十项共性登记侧与元工具机制修复，见第 1 节）
 - **数据钉**：`266536bc3ca7cf4d2c79d1bd9b150e2bc5b5e210`（`dev` 71 题，覆盖格 49/49）
 - **前台型号**：`openai/gpt-6.2-sol`（判读型号：`anthropic/claude-opus-5.5`）
 - **原件位置**：`/data/authoring-surface/r01-dev/`（`results.jsonl`、`judged.jsonl`、`report-vs-anchor.json`、`report-vs-anchor.md`、`report-vs-r00.json`、`report-vs-r00.md`）

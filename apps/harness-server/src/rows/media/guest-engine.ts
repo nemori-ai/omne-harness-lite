@@ -9,7 +9,7 @@ import type { GuestForm } from '@omne-harness/plugin-host-local'
 
 type Ports = Readonly<{ ports: Readonly<Record<string, unknown>> }>
 type GuestConvert = (
-  input: Pick<EngineInput, 'parameters' | 'signal'> &
+  input: Pick<EngineInput, 'parameters'> &
     Readonly<{ media: Readonly<{ mediaType: string; bytes: number; content: Uint8Array }> }>,
   host: Ports,
 ) => Promise<EngineOutput>
@@ -43,13 +43,14 @@ export const engineGuestForm: GuestForm = (made, context): HeldEngine => {
   const engine: ConverterEngine = {
     declaration: declaration as unknown as ConverterEngine['declaration'],
     async convert({ access, media, parameters, signal }) {
+      if (signal.aborted) return { kind: 'failed', reason: 'unavailable' }
       const bound = context.bind(access.principal)
       try {
         const content = await whole(media)
+        if (signal.aborted) return { kind: 'failed', reason: 'unavailable' }
         const given = {
           media: { mediaType: media.mediaType, bytes: media.bytes, content },
           parameters,
-          signal,
         }
         return await traced(() => (convert as GuestConvert)(given, { ports: bound.ports }))
       } finally {
@@ -61,7 +62,7 @@ export const engineGuestForm: GuestForm = (made, context): HeldEngine => {
 }
 
 export const ENGINES_GIVES =
-  '{ declaration, convert }: declaration is { name: the key, revision, accepts: media types such as text/plain or audio/*, maxBytes, egress: { kind: in-process | host | remote, destination }, concurrency, parameters: a JSON Schema }. convert({ media, parameters, signal }, { ports }) reads the bytes of the medium, all of them, from media.content and answers { kind: converted, text, derived: [] }, { kind: inconvertible } or { kind: failed, reason: unavailable | error }. It is lent to one conversion at a time; never who converts.'
+  '{ declaration, convert }: declaration is { name: the key, revision, accepts: media types such as text/plain or audio/*, maxBytes, egress: { kind: in-process | host | remote, destination }, concurrency, parameters: a JSON Schema }. convert({ media, parameters }, { ports }) reads the bytes of the medium, all of them, from media.content (no host AbortSignal crosses into the guest) and answers { kind: converted, text, derived: [] }, { kind: inconvertible } or { kind: failed, reason: unavailable | error }. It is lent to one conversion at a time; never who converts.'
 
 export const ENGINES_EXAMPLE = [
   '{"point":"media.engines","key":"notes-text","module":"engine.js","export":"engine"}',

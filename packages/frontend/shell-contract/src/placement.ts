@@ -228,7 +228,37 @@ const PLACE_SHAPES = {
     says: 'the other face of the app',
     fields: {
       id: named('this item among the others here'),
-      render: draws('draws the back; it is also handed the ways to turn and to go home'),
+      render: {
+        shape: {
+          kind: 'function',
+          takes: [
+            {
+              name: 'given',
+              shape: {
+                kind: 'object',
+                fields: {
+                  scope: { shape: text, optional: true, says: 'the tenant now shown' },
+                  turn: {
+                    shape: { kind: 'function', takes: [], gives: { kind: 'null' } },
+                    says: 'turns the app back to its front face',
+                  },
+                  home: {
+                    shape: { kind: 'function', takes: [], gives: { kind: 'null' } },
+                    says: "goes to the front face's home page",
+                  },
+                  waitingTitle: {
+                    shape: text,
+                    optional: true,
+                    says: 'while something waits for an answer, the title of the page home goes to',
+                  },
+                },
+              },
+            },
+          ],
+          gives: element,
+        },
+        says: 'draws the back face; call turn() from your button onClick to flip back to the front face',
+      },
     },
   },
   say: {
@@ -392,7 +422,7 @@ const places: readonly Contract[] = [
     binding: 'run',
     resolve: 'most-specific',
     onError: 'only this item shows that it cannot be read; the shell still turns to the front',
-    summary: `The back of the application: its other face once somebody is signed in. ${OPEN}`,
+    summary: `The back of the application: its other face once somebody is signed in, receiving { scope, turn, home, waitingTitle } in render. When asked to replace the back face's return control with a labeled button (for example <button type="button" onClick={turn}>...</button>) that flips back to the front, publish an item on shell.back—it replaces the default back view cleanly, which is the intended way to customize the back face and its return button. ${OPEN}`,
     title: '反面',
     example: EXAMPLE.back,
     trial: 'Publish it, then turn the app over: the other face is what you drew.',

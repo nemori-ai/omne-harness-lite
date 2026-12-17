@@ -72,8 +72,26 @@ const featuresContract: Contract = Object.freeze({
           says: 'whether a person may pause or resume the Job it made',
         }),
         parameters: Object.freeze({
-          shape: Object.freeze({ kind: 'json' }),
-          says: 'what a subscriber may set, as a schema',
+          shape: Object.freeze({
+            kind: 'record',
+            value: Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                kind: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'literal',
+                    values: Object.freeze(['string', 'number', 'boolean']),
+                  }),
+                }),
+                title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                default: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  optional: true,
+                }),
+              }),
+            }),
+          }),
+          says: 'record of parameter declarations { [name]: { kind: "string"|"number"|"boolean", title, default? } }',
         }),
         staggerWindowMs: Object.freeze({
           shape: Object.freeze({ kind: 'integer' }),
@@ -87,9 +105,77 @@ const featuresContract: Contract = Object.freeze({
           shape: Object.freeze({
             kind: 'function',
             takes: [Object.freeze({ name: 'parameters', shape: Object.freeze({ kind: 'json' }) })],
-            gives: Object.freeze({ kind: 'json' }),
+            gives: Object.freeze({
+              kind: 'object',
+              says: 'ScheduleDefinition (every required field below must be present or subscribe-feature fails with feature_unavailable)',
+              fields: Object.freeze({
+                label: Object.freeze({
+                  shape: Object.freeze({ kind: 'text' }),
+                  optional: true,
+                }),
+                recurrence: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  says: '{ kind: "cron", expression: "0 9 * * 5", begin: "2027-01-01T00:00:00", until: null } (or rrule / position / once)',
+                }),
+                limits: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'object',
+                    fields: Object.freeze({
+                      eligibleLimit: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+                      jobLimit: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+                      excludeDates: Object.freeze({
+                        shape: Object.freeze({
+                          kind: 'array',
+                          item: Object.freeze({ kind: 'text' }),
+                        }),
+                      }),
+                    }),
+                  }),
+                }),
+                binding: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'one-of',
+                    shapes: Object.freeze([
+                      Object.freeze({
+                        kind: 'object',
+                        fields: Object.freeze({
+                          kind: Object.freeze({
+                            shape: Object.freeze({
+                              kind: 'literal',
+                              values: Object.freeze(['followUserEnvironment']),
+                            }),
+                          }),
+                        }),
+                      }),
+                      Object.freeze({
+                        kind: 'object',
+                        fields: Object.freeze({
+                          kind: Object.freeze({
+                            shape: Object.freeze({
+                              kind: 'literal',
+                              values: Object.freeze(['explicit']),
+                            }),
+                          }),
+                          timezone: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                          calendar: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+                        }),
+                      }),
+                    ]),
+                  }),
+                  says: 'REQUIRED: { kind: "followUserEnvironment" } or { kind: "explicit", timezone: "UTC", calendar: null }',
+                }),
+                calendarOverlay: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  says: 'REQUIRED: null (or { predicate, adjust })',
+                }),
+                purpose: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  says: 'REQUIRED: e.g. { kind: "reminder", content: { title: "Title", body: "..." }, admissionPolicy: "reminder-window-v1", overlap: "parallel" }',
+                }),
+              }),
+            }),
           }),
-          says: 'makes the definition of the Job this subscription runs',
+          says: 'makes the definition of the Job this subscription runs (must include recurrence, limits, binding, calendarOverlay and purpose)',
         }),
       }),
     } as const),

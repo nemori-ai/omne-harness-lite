@@ -152,7 +152,8 @@ const promptContract: Contract = Object.freeze({
       }),
     } as const),
   }),
-  trial: 'Publish it, then start a run: what it brings is in the prompt of the next request.',
+  trial:
+    'Publish it, then start a run: what it brings is in the prompt of the next request. For persistent cross-session facts or switches updated by the user, pair a read/write tool on tool.entry-sources (over ports.storage or ports.settings) with a short request-context.prompt section telling new conversations to call that read tool (note: runtime-context.tenant-blocks supplies coordinator/tools/extensions, not model messages directly).',
   resolve: 'conflict',
   binding: 'run',
   onError: 'a name put twice differently in one place is used neither time; the others are',

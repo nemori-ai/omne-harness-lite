@@ -85,13 +85,104 @@ const categoriesContract: Contract = Object.freeze({
           says: 'the point its held definitions are put on',
         }),
         contract: Object.freeze({
-          shape: Object.freeze({ kind: 'json' }),
+          shape: Object.freeze({
+            kind: 'object',
+            says: 'how a body of this category is read and judged',
+            fields: Object.freeze({
+              category: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                says: 'must equal the category key',
+              }),
+              schema: Object.freeze({
+                shape: Object.freeze({ kind: 'json' }),
+                says: 'JsonValue representation ({ kind: "object"|"string"|..., entries/value })',
+              }),
+              shape: Object.freeze({
+                shape: Object.freeze({ kind: 'json' }),
+                optional: true,
+                says: 'optional Shape checked at publish time',
+              }),
+              layout: Object.freeze({
+                shape: Object.freeze({ kind: 'json' }),
+                optional: true,
+                says: 'omit for data categories; { namespace, limits, inspect } for directory categories',
+              }),
+              judge: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [Object.freeze({ name: 'body', shape: Object.freeze({ kind: 'json' }) })],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+                says: 'receives body as JsonValue ({ kind, entries/value/items }) and returns { ok: true } or { ok: false, rejected: text }',
+              }),
+              deriveDeclarations: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [Object.freeze({ name: 'body', shape: Object.freeze({ kind: 'json' }) })],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+                says: 'returns { entries: [] }',
+              }),
+              references: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [Object.freeze({ name: 'body', shape: Object.freeze({ kind: 'json' }) })],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+                says: 'returns []',
+              }),
+              settings: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [Object.freeze({ name: 'body', shape: Object.freeze({ kind: 'json' }) })],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+                optional: true,
+              }),
+              summarize: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [Object.freeze({ name: 'body', shape: Object.freeze({ kind: 'json' }) })],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+                optional: true,
+              }),
+            }),
+          }),
           says: 'how a body of this category is read and judged',
         }),
         display: Object.freeze({
-          shape: Object.freeze({ kind: 'json' }),
-          says: 'what a person sees it called, when to use it and how to try one',
+          shape: Object.freeze({
+            kind: 'object',
+            says: 'what a person and an agent see of this category (every field here is a plain non-empty string, never an object)',
+            fields: Object.freeze({
+              title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+              summary: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+              creation: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                optional: true,
+                says: 'optional plain string hint (NOT an object; omit or write a sentence)',
+              }),
+              when: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
+              trial: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
+              authoring: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
+            }),
+          }),
+          says: 'what a person sees it called, when to use it and how to try one (all fields are strings)',
         }),
+        generalCreation: Object.freeze({
+          shape: Object.freeze({ kind: 'literal', values: Object.freeze(['closed']) }),
+          optional: true,
+        }),
+        brings: Object.freeze({
+          shape: Object.freeze({
+            kind: 'literal',
+            values: Object.freeze(['source', 'code', 'data']),
+          }),
+          optional: true,
+        }),
+        effect: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+        portrait: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
       }),
     } as const),
   }),

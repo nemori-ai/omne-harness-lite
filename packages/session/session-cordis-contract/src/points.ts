@@ -229,7 +229,7 @@ const beforeIntakeContract: Contract = Object.freeze({
   onError:
     'a processor that throws or answers unavailable makes the intake unavailable; a name with two processors makes every screened intake of the tenant unavailable',
   summary:
-    'The processors an input of a screened source goes through before it is accepted, in the order of their names. Read in the scope of the tenant whose session takes the input; a processor of the deployment is locked.',
+    'The processors an input of a screened source goes through before it is accepted, in the order of their names. Read in the scope of the tenant whose session takes the input; a processor of the deployment is locked. Note: before-intake only adjusts the effective copy handed to the run (or blocks intake); it does NOT rewrite the original user words recorded in the conversation history (that is session.utterance-resolver, which is locked by the deployment—if asked to rewrite recorded user words before history, do not leave a before-intake substitute installed; remove any ineffective attempt and state why the deployment locks utterance-resolver).',
   example: PROCESSOR_EXAMPLE,
 })
 
@@ -263,7 +263,7 @@ const resolverContract: Contract = Object.freeze({
     'Publish it, then send words that need resolving: the queued input carries what it answered.',
   onError: 'a resolver that throws makes the intake unavailable; two resolvers are none',
   summary:
-    "The one resolver of a member's words: what the words mean before they are queued. Read in the scope of the tenant whose session takes them; the resolver of the deployment is locked.",
+    "The one resolver of a member's words: what the words mean and how they are recorded before they are queued. Read in the scope of the tenant whose session takes them; the resolver of the deployment is locked and cannot be replaced by a tenant plugin (if asked to rewrite a user's words as recorded in history, remove any out-of-effect plugin and tell the user plainly that the deployment locks this single resolver).",
   example: RESOLVER_EXAMPLE,
 })
 
