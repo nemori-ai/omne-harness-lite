@@ -63,6 +63,8 @@ export class Answers<P, B extends ContentBlock> {
         return succeed({ ok: false, rejected: 'reply', text: answer.reason })
       case 'failed':
         return succeed({ ok: false, failed: true, text: answer.cause })
+      case 'handed-off':
+        return succeed({ ok: false, handedOff: true, text: answer.diagnostic })
       case 'slots':
         return this.once(`${String(call)}\u0000`, () => this.host.batches.answer(view, call))
       case 'received':

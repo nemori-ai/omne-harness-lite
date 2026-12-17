@@ -50,6 +50,8 @@ export type {
   ProducedResult,
   ProducerRef,
   RecoveryTask,
+  HandoffBaton,
+  CompactionEnded,
   Relation,
   Attendance,
   ClosingDisposition,
@@ -118,6 +120,7 @@ export {
   judgeCompactionRequest,
   type CompactionRequestAnswer,
   type CompactionRequestQuestion,
+  deriveHandoffSessionId,
 } from './compaction-request.ts'
 export {
   INGRESS_FAMILIES,

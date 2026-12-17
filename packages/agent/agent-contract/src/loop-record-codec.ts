@@ -423,6 +423,16 @@ function answer(value: unknown): Read<LoopAnswer> {
     if (!('ok' in caused)) return caused
     return succeed({ kind: 'failed', consumption: consumption.ok, cause: caused.ok, diagnostic })
   }
+  if (value['kind'] === 'handed-off') {
+    const read = fields(value, ['kind', 'consumption', 'diagnostic'], 'the answer')
+    if (!('ok' in read)) return read
+    const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
+    if (!('ok' in consumption)) return consumption
+    const { diagnostic } = value
+    return typeof diagnostic === 'string'
+      ? succeed({ kind: 'handed-off', consumption: consumption.ok, diagnostic })
+      : fail('the diagnostic is not text')
+  }
   if (value['kind'] === 'rejected') {
     const read = fields(value, ['kind', 'consumption', 'reason'], 'the answer')
     if (!('ok' in read)) return read

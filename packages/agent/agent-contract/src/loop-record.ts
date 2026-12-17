@@ -735,6 +735,8 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
       !(outside && ['model', 'compact'].includes(found.target.kind))
     )
       return 'answer-shape'
+    if (answer.kind === 'handed-off' && !(outside && found.target.kind === 'compact'))
+      return 'answer-shape'
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
     if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'

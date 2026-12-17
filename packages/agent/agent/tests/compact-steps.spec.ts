@@ -1,0 +1,476 @@
+import { describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
+import {
+  decodeActionId,
+  decodeCompactionOperationId,
+  decodeCompactionOutcome,
+  decodeExecutionRevision,
+  type CompactionInput,
+  type CompactionOutcome,
+  type Failure,
+  type LoopCompaction,
+  type LoopRecordRead,
+  type LoopRecordView,
+} from '@omne-harness/agent-contract'
+import { judgeMessage, type CompactionMessage } from '@omne-harness/message'
+import { fail, succeed } from '@omne-harness/operation-result'
+import { canonical } from '../src/canonical.ts'
+import { CompactSteps } from '../src/engine/compact-steps.ts'
+import type { Commit, LoopDrive } from '../src/engine/drive.ts'
+import {
+  compactionAdoption,
+  compactionInput,
+  compactionInputRef,
+} from './fixtures/compaction-input.ts'
+import { evidence, execution, ok, operation } from './journal-support.ts'
+import { alice } from './loop-support.ts'
+
+const sha = (text: string) => createHash('sha256').update(text).digest('hex')
+
+function admitted(canHandoff: boolean): CompactionInput {
+  const base = compactionInput()
+  return { ...base, history: { ...base.history, canHandoff } }
+}
+
+const HANDOFF: CompactionOutcome = {
+  kind: 'handoff-advised',
+  baton: {
+    text: 'baton text',
+    archive: 'ses_origin',
+    originChain: ['ses_origin'],
+    diagnostic: 'pressure',
+  },
+  diagnostic: 'pressure',
+}
+const FAILED: CompactionOutcome = { kind: 'failed', reason: 'invalid-output', diagnostic: 'bad' }
+const FLOOR: CompactionOutcome = {
+  kind: 'cannot-fit',
+  reason: 'protected-floor',
+  diagnostic: 'floor',
+}
+const CANCELLED: CompactionOutcome = {
+  kind: 'cancelled',
+  operation: ok(decodeCompactionOperationId('cancel-1')),
+}
+
+function completed(): CompactionOutcome {
+  const base = compactionInput()
+  const judged = judgeMessage({
+    id: base.outputMessageId,
+    role: 'compaction',
+    blocks: [
+      { kind: 'text', id: 'summary', visibility: { toHuman: true, toModel: true }, text: 'summary' },
+    ],
+    covers: { from: base.history.origin, to: base.history.upper },
+    retained: [],
+    derivation: evidence('derivation'),
+  })
+  if ('rejected' in judged) throw new Error('invalid compaction message fixture')
+  return { kind: 'completed', message: judged.ok as CompactionMessage }
+}
+
+function decoded(outcome: CompactionOutcome): CompactionOutcome {
+  const parsed = decodeCompactionOutcome(JSON.stringify(outcome))
+  if ('failure' in parsed) throw new Error('invalid compaction outcome fixture')
+  return parsed.ok
+}
+
+type Options = Readonly<{
+  outcome?: CompactionOutcome
+  calledFor?: 'budget' | 'requested'
+  canHandoff?: boolean
+  query?: 'committed' | 'unknown' | { failure: Failure }
+  inspect?: 'terminal' | 'pending' | 'away'
+  readFailsFirst?: boolean
+  readFailsSecond?: boolean
+  assess?: unknown
+  joins?: boolean
+}>
+
+type Mutation = Readonly<{
+  state: Readonly<{ task: unknown; consumer: unknown; consumption: unknown }>
+}>
+
+function fixture(options: Options = {}) {
+  const frozen = admitted(options.canHandoff ?? true)
+  const calledFor = options.calledFor ?? 'requested'
+  const preparation = {
+    kind: 'needs-compaction' as const,
+    calledFor,
+    id: ok(decodeActionId('prepare-1')),
+    purpose: 'main' as const,
+    position: {
+      owner: '@omne-harness/agent',
+      work: `${execution()}/step-0`,
+      position: 'I3',
+      purpose: 'main',
+    },
+    source: evidence('preparation'),
+    state: null,
+    schema: compactionAdoption,
+    original: { input: evidence('original'), alterations: [], beforeModelCall: null },
+    input: compactionInputRef(frozen),
+  }
+  const compaction = {
+    call: 1,
+    preparation,
+    compact: 2,
+    task: null,
+    transition: null,
+  } as unknown as LoopCompaction
+  const view = { compactions: [compaction] } as unknown as LoopRecordView
+  const read = {} as LoopRecordRead
+  const outcome = decoded(options.outcome ?? HANDOFF)
+  const result = {
+    version: '1',
+    evidence: evidence('result'),
+    digest: `sha256:${sha(canonical(outcome))}`,
+  }
+  const receipt = {
+    operation: operation('compaction-op'),
+    execution: execution(),
+    revision: ok(decodeExecutionRevision('2')),
+    evidence: evidence('receipt'),
+    state: 'applied' as const,
+  }
+  const commits: { call: number; phase: string; change: Commit }[] = []
+  const refused: Failure[] = []
+  const calls: string[] = []
+  let reads = 0
+  let entry: unknown = null
+  let material: unknown = null
+  const readInputs: unknown[] = []
+  const deps = {
+    compactionInputs: {
+      read: async (input: unknown) => {
+        reads += 1
+        readInputs.push(input)
+        calls.push(`read-${reads}`)
+        if (options.readFailsFirst === true && reads === 1)
+          return fail({ kind: 'invalid', field: 'input', reason: 'gone' })
+        if (options.readFailsSecond === true && reads === 2)
+          return fail({ kind: 'invalid', field: 'input', reason: 'gone' })
+        return succeed(frozen)
+      },
+    },
+    received: {
+      query: async (mutation: Mutation) => {
+        calls.push('query')
+        if (options.query === 'unknown') return succeed({ kind: 'unknown' })
+        if (typeof options.query === 'object') return fail(options.query.failure)
+        const task = mutation.state.task
+        entry = {
+          kind: 'received',
+          delivery: { producer: 'compaction', key: { kind: 'result', task, result } },
+          consumer: mutation.state.consumer,
+          consumption: mutation.state.consumption,
+          material: evidence('material'),
+        }
+        material = {
+          kind: 'compaction',
+          result: {
+            producer: { kind: 'compaction', task },
+            version: result.version,
+            delivery: null,
+            source: result.evidence,
+          },
+          outcome,
+        }
+        return succeed({
+          kind: 'committed',
+          value: { receipt, saved: evidence('saved'), entry },
+        })
+      },
+    },
+    materials: {
+      read: async () => {
+        calls.push('material')
+        return succeed(material)
+      },
+    },
+    journal: {
+      recordResult: async () => {
+        calls.push('record')
+        return succeed(receipt)
+      },
+      query: async () => succeed({ kind: 'committed', receipt }),
+    },
+    compaction: {
+      inspect: async (call: { ref: unknown }) => {
+        calls.push('inspect')
+        if (options.inspect === 'away')
+          return fail({ kind: 'unavailable', dependency: 'compaction', diagnostic: 'down' })
+        if (options.inspect === 'pending')
+          return succeed({
+            kind: 'found',
+            state: {
+              ref: call.ref,
+              revision: '2',
+              physical: 'pending',
+              phase: 'pending',
+              knowledge: 'accepted',
+            },
+          })
+        return succeed({
+          kind: 'found',
+          state: {
+            ref: call.ref,
+            revision: '2',
+            physical: 'settled',
+            phase: 'terminal',
+            result,
+            outcome,
+            custody: 'provider',
+          },
+        })
+      },
+      admit: async () => {
+        throw new Error('unexpected admit')
+      },
+      acknowledge: async (call: { ref: unknown; result: unknown }) => {
+        calls.push('ack')
+        return succeed({ ref: call.ref, result: call.result, receipt: evidence('ack') })
+      },
+      cancel: async (call: { ref: unknown }) => {
+        calls.push('cancel')
+        return succeed({ ref: call.ref, result, receipt: evidence('cancel') })
+      },
+    },
+    requests: {
+      assessCompaction: async () => {
+        calls.push('assess')
+        return (
+          options.assess ?? fail({ kind: 'unavailable', owner: 'requests', diagnostic: 'down' })
+        )
+      },
+    },
+  }
+  const host = {
+    access: alice,
+    authority: {},
+    execution: execution(),
+    compactionProvider: { authority: 'test-compaction', adoption: compactionAdoption },
+    at: () => ({ ...alice, execution: execution() }),
+    deps,
+    writes: { joins: () => options.joins ?? false },
+    unless: (failure: Failure) => {
+      refused.push(failure)
+      return 'idle' as const
+    },
+    commit: async (_read: unknown, call: number, phase: string, change: Commit) => {
+      commits.push({ call, phase, change })
+      return 'progress' as const
+    },
+  }
+  const steps = new CompactSteps(host as unknown as LoopDrive<string, never>)
+  return {
+    steps,
+    view,
+    read,
+    commits,
+    refused,
+    calls,
+    readInputs,
+    reference: preparation.input,
+    frozen,
+  }
+}
+
+describe('a compaction call that settles', () => {
+  it('ends the run handed off when the provider advises it and the frozen history admits it', async () => {
+    const f = fixture({ outcome: HANDOFF, calledFor: 'requested' })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('progress')
+    expect(f.commits).toHaveLength(1)
+    expect(f.commits[0]?.phase).toBe('handed-off')
+    expect(f.commits[0]?.change.caller).toMatchObject({
+      kind: 'processed',
+      compaction: {
+        ending: 'handoff-advised',
+        calledFor: 'requested',
+        reason: 'pressure',
+        baton: HANDOFF.kind === 'handoff-advised' ? HANDOFF.baton : null,
+      },
+    })
+    expect(f.commits[0]?.change.append).toEqual([
+      {
+        kind: 'fed',
+        call: 2,
+        answer: {
+          kind: 'handed-off',
+          consumption: expect.any(String),
+          diagnostic: 'pressure',
+        },
+      },
+    ])
+    expect(f.readInputs).toHaveLength(2)
+    for (const input of f.readInputs)
+      expect(input).toMatchObject({
+        principal: alice.principal,
+        tenant: alice.tenant,
+        reference: f.reference,
+      })
+  })
+
+  it('fails the compaction when the frozen history does not admit the handoff it advised', async () => {
+    const f = fixture({ outcome: HANDOFF, canHandoff: false, calledFor: 'budget' })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('progress')
+    expect(f.commits).toHaveLength(1)
+    expect(f.commits[0]?.phase).toBe('failed')
+    expect(f.commits[0]?.change.caller).toMatchObject({
+      kind: 'processed',
+      compaction: {
+        ending: 'failed',
+        calledFor: 'budget',
+        reason: 'the compaction advised a handoff its frozen input does not admit',
+      },
+    })
+    expect(f.commits[0]?.change.append).toEqual([
+      expect.objectContaining({
+        kind: 'fed',
+        answer: expect.objectContaining({
+          kind: 'failed',
+          cause: { kind: 'compaction-failed', reason: 'invalid-output' },
+        }),
+      }),
+    ])
+  })
+
+  it('refuses the compaction when its frozen input cannot be read again for the handoff', async () => {
+    const f = fixture({ outcome: HANDOFF, readFailsSecond: true })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(f.refused).toEqual([{ kind: 'invalid', field: 'input', reason: 'gone' }])
+    expect(f.commits).toHaveLength(0)
+  })
+
+  it('stays idle while the compaction task is still pending', async () => {
+    const f = fixture({ query: 'unknown', inspect: 'pending' })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(f.commits).toHaveLength(0)
+    expect(f.calls).toContain('inspect')
+  })
+
+  it('keeps retrying when a budget compaction provider is away', async () => {
+    const f = fixture({ query: 'unknown', inspect: 'away', calledFor: 'budget' })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(f.refused).toEqual([
+      { kind: 'unavailable', owner: 'compaction', diagnostic: 'down' },
+    ])
+  })
+
+  it('cancels the task and goes on when a requested compaction provider is away', async () => {
+    const f = fixture({ query: 'unknown', inspect: 'away', calledFor: 'requested' })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(f.calls).toContain('cancel')
+    expect(f.refused).toEqual([])
+  })
+
+  it('hands the frozen input failure to the drive before a task starts', async () => {
+    const f = fixture({ readFailsFirst: true })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(f.refused).toEqual([{ kind: 'invalid', field: 'input', reason: 'gone' }])
+  })
+
+  it('hands a failure to check received custody to the drive', async () => {
+    const f = fixture({ query: { failure: { kind: 'denied', action: 'read' } } })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(f.refused).toEqual([{ kind: 'denied', action: 'read' }])
+  })
+
+  it('notes a failed compaction that was requested and keeps the request going', async () => {
+    const f = fixture({ outcome: FAILED, calledFor: 'requested' })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('progress')
+    expect(f.commits).toHaveLength(1)
+    expect(f.commits[0]?.phase).toBe('not-compacted')
+    expect(f.commits[0]?.change.append).toEqual([
+      {
+        kind: 'fed',
+        call: 2,
+        answer: {
+          kind: 'inline',
+          value: {
+            ok: false,
+            ended: 'failed',
+            calledFor: 'requested',
+            text: 'the compaction failed: invalid-output: bad',
+          },
+        },
+      },
+    ])
+  })
+
+  it('fails the run when a budget compaction cannot fit its protected floor', async () => {
+    const f = fixture({ outcome: FLOOR, calledFor: 'budget' })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('progress')
+    expect(f.commits).toHaveLength(1)
+    expect(f.commits[0]?.phase).toBe('failed')
+    expect(f.commits[0]?.change.append).toEqual([
+      expect.objectContaining({
+        kind: 'fed',
+        answer: expect.objectContaining({
+          kind: 'failed',
+          cause: { kind: 'cannot-fit', reason: 'protected-floor' },
+        }),
+      }),
+    ])
+  })
+
+  it('notes a cancelled requested compaction and goes on', async () => {
+    const f = fixture({ outcome: CANCELLED, calledFor: 'requested' })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('progress')
+    expect(f.commits[0]?.phase).toBe('not-compacted')
+    expect(f.commits[0]?.change.caller).toMatchObject({
+      kind: 'processed',
+      compaction: { ending: 'failed', calledFor: 'requested' },
+    })
+    expect(f.commits[0]?.change.append).toEqual([
+      expect.objectContaining({
+        kind: 'fed',
+        answer: expect.objectContaining({
+          kind: 'inline',
+          value: expect.objectContaining({ ok: false, ended: 'unavailable' }),
+        }),
+      }),
+    ])
+  })
+
+  it('fails the run when the compacted message cannot fit after compaction', async () => {
+    const f = fixture({
+      outcome: completed(),
+      calledFor: 'requested',
+      assess: succeed({ kind: 'cannot-fit', diagnostic: 'over' }),
+    })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('progress')
+    expect(f.commits[0]?.phase).toBe('failed')
+    expect(f.commits[0]?.change.caller).toMatchObject({
+      kind: 'processed',
+      compaction: { ending: 'cannot-fit', calledFor: 'requested' },
+    })
+  })
+
+  it('hands an assessment failure to the drive', async () => {
+    const f = fixture({
+      outcome: completed(),
+      assess: fail({ kind: 'unavailable', owner: 'requests', diagnostic: 'down' }),
+    })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(f.refused).toEqual([
+      { kind: 'unavailable', owner: 'requests', diagnostic: 'down' },
+    ])
+  })
+
+  it('refuses adoption when the journal cannot join the context transition', async () => {
+    const f = fixture({
+      outcome: completed(),
+      assess: succeed({ kind: 'accepted', value: {} as never }),
+      joins: false,
+    })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(f.refused).toEqual([
+      {
+        kind: 'invalid',
+        field: 'compaction',
+        reason: 'atomic context adoption is unavailable',
+      },
+    ])
+  })
+})

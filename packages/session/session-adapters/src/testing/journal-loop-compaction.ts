@@ -112,12 +112,14 @@ function failed<P>(
   if (!('ok' in found)) return found
   const current = inFlight(execution.loop.view)
   const goesOn = caller.compaction !== undefined
+  const handedOff = caller.compaction?.ending === 'handoff-advised'
   const answered = input.append.some(
     entry =>
       entry.kind === 'fed' &&
       entry.call === current?.compact &&
-      (entry.answer.kind === 'failed'
-        ? entry.answer.consumption === caller.consumption
+      (entry.answer.kind === 'failed' || entry.answer.kind === 'handed-off'
+        ? entry.answer.consumption === caller.consumption &&
+          (entry.answer.kind === 'handed-off') === handedOff
         : goesOn && entry.answer.kind === 'inline'),
   )
   if (current?.task?.consumption !== caller.consumption || !answered)

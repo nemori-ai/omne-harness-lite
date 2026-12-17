@@ -355,7 +355,8 @@ export function judgeCompletion(
       : { kind: 'terminal', terminal }
   if (snapshot.run.kind !== 'active' || snapshot.run.execution.execution !== execution)
     return { kind: 'allowed' }
-  if (conclusion === 'failed') return { kind: 'allowed' }
+  if (conclusion === 'failed' || snapshot.handedOffRun === snapshot.run.run)
+    return { kind: 'allowed' }
   const handed = new Set([...snapshot.handed, ...heldBack(snapshot)])
   const pendingInputs = snapshot.pending.filter(input => !handed.has(input))
   return pendingInputs.length === 0 ? { kind: 'allowed' } : { kind: 'blocked', pendingInputs }

@@ -69,6 +69,7 @@ export type LoopAnswer =
       cause: LoopFailureCause
       diagnostic: string
     }>
+  | Readonly<{ kind: 'handed-off'; consumption: ConsumptionId; diagnostic: string }>
 
 export type NeededCompaction = Extract<Preparation, { kind: 'needs-compaction' }>
 

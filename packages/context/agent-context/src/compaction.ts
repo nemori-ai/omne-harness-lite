@@ -130,7 +130,9 @@ async function freezeCompaction<P>(
         protected: window.open.filter(ref => visible.has(ref)),
         ...(window.archive === undefined ? {} : { archive: window.archive }),
         ...(window.originChain === undefined ? {} : { originChain: window.originChain }),
-        ...(window.canHandoff === undefined ? {} : { canHandoff: window.canHandoff }),
+        ...(window.canHandoff === undefined
+          ? {}
+          : { canHandoff: window.canHandoff && input.asksNothing !== true }),
       },
       frame: frameOf(need) ?? representation.frame,
       ...continuesOf(need.candidate.assembled, followed),

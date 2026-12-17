@@ -85,6 +85,9 @@ export function stopsAsked(
   })
 }
 
+export const handedOff = (entries: readonly LoopRecordEntry[]): boolean =>
+  entries.some(entry => entry.kind === 'fed' && entry.answer.kind === 'handed-off')
+
 export function asideOf(entries: readonly LoopRecordEntry[]): Aside | null {
   for (const entry of entries) {
     if (entry.kind === 'fed' && entry.answer.kind === 'failed')

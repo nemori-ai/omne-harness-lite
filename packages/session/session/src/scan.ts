@@ -8,6 +8,7 @@ import type {
 } from '@omne-harness/session-contract'
 import type { Advance } from './advance.ts'
 import type { CascadeDrive } from './cascade.ts'
+import type { ContinuityHandoffDrive } from './continuity-handoff.ts'
 import type { ControlPropagation } from './control.ts'
 import { OWNERS, unavailable } from './failures.ts'
 import type { Lifecycle } from './lifecycle.ts'
@@ -39,6 +40,7 @@ const PERIODIC_REASONS: readonly PendingReason[] = [
   'unresolved',
   'controls',
   'run',
+  'tasks',
 ]
 
 type Outcome = 'found' | 'empty' | 'incomplete'
@@ -62,10 +64,11 @@ export function createScan<P>(
     controls: ControlPropagation
     recovery: Recovery
     cascade: CascadeDrive
+    handoffs: ContinuityHandoffDrive
   }>,
 ): Scan {
   const { lifecycle, policy, scheduling, principals, maintainer } = input
-  const { advance, resolution, controls, recovery, cascade } = input
+  const { advance, resolution, controls, recovery, cascade, handoffs } = input
   const scanners = new Map<string, Scanner>()
 
   const page = (tenant: TenantId, after: string | null, reason?: PendingReason) =>
@@ -87,6 +90,7 @@ export function createScan<P>(
     if (snapshot.ok.run.kind === 'active') recovery.trigger(ref)
     else if (reason === undefined || reason === 'execution') recovery.close(ref)
     if (snapshot.ok.tasks.some(task => task.kind === 'cascade')) cascade.trigger(ref)
+    if (snapshot.ok.tasks.some(task => task.kind === 'continuity-handoff')) handoffs.trigger(ref)
     for (const operation of snapshot.ok.unresolved)
       resolution.watch(ref, operation, () => {
         advance.trigger(ref)

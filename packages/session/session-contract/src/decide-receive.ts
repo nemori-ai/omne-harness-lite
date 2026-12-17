@@ -90,6 +90,17 @@ export function decideProducerFact(
       )
         return invalid('fact.child', 'no matching cascade task')
       break
+    case 'continuity-handoff':
+      if (
+        !snapshot.tasks.some(
+          task =>
+            task.kind === 'continuity-handoff' &&
+            task.successor === fact.successor &&
+            task.createOperation === fact.createOperation,
+        )
+      )
+        return invalid('fact.successor', 'no matching handoff task')
+      break
     case 'routed-input':
       if (
         !snapshot.tasks.some(

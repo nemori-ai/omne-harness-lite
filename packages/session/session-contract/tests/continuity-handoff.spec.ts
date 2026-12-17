@@ -1,0 +1,330 @@
+import { describe, expect, it } from 'vitest'
+import { decideCompactionEnd, deriveHandoffSessionId } from '../src/compaction-request.ts'
+import { decodeEntry } from '../src/entries.ts'
+import { judgeCompletion } from '../src/judgments.ts'
+import { deriveSessionOperation } from '../src/operations.ts'
+import type { HandoffBaton, RoutedInput, WorkSnapshot } from '../src/values.ts'
+import type { SessionId } from '../src/identity.ts'
+import {
+  evidence,
+  ordinaryInput,
+  operationId,
+  succeeded,
+} from '@omne-harness/session-contract/testing'
+import { open, participation } from './scene.ts'
+
+type Scene = Awaited<ReturnType<typeof open>>
+
+const baton: HandoffBaton = {
+  text: '[OMNE_CONTINUITY_BATON_V1]\n[OMNE_WZ_SPINE_V3]\nledger',
+  archive: 'ses_origin',
+  originChain: ['ses_root'],
+  diagnostic: 'hot-state-saturation(D=0.244,k=14)',
+}
+
+const handoffEnded = (calledFor: 'budget' | 'requested' | 'before-prefix-change' = 'budget') =>
+  ({ ending: 'handoff-advised', calledFor, reason: 'sensor', baton }) as const
+
+async function handOff(s: Scene, operation = 'handoff-1', ended = handoffEnded()) {
+  const { run } = await s.active()
+  return s.commit({
+    kind: 'endCompaction',
+    input: {
+      ...s.base,
+      operation: operationId(operation),
+      participation: participation(run.execution.execution, 'processed'),
+      ended,
+      completion: evidence(`${operation}/completion`),
+    },
+  })
+}
+
+async function acceptInput(s: Scene, name: string, afterRun = false) {
+  const value: RoutedInput = afterRun
+    ? { ...ordinaryInput(name), afterRun: true }
+    : ordinaryInput(name)
+  return succeeded(
+    await s.commit({
+      kind: 'accept',
+      input: { ...s.base, operation: operationId(`accept-${name}`), value },
+    }),
+    `accept ${name}`,
+  )
+}
+
+const rows = (s: Scene) => s.port.controls.entriesOf(s.access.tenant, s.access.session)
+const handedOffEntries = (s: Scene) =>
+  rows(s).flatMap(row => {
+    const decoded = decodeEntry(row)
+    return 'ok' in decoded && decoded.ok.kind === 'session.handed-off' ? [decoded.ok] : []
+  })
+const handoffTasks = (snapshot: WorkSnapshot) =>
+  snapshot.tasks.filter(task => task.kind === 'continuity-handoff')
+
+describe('a compaction that advises a continuity handoff', () => {
+  it('writes one handed-off entry and one task, naming the successor its operation derives', async () => {
+    const s = await open()
+    succeeded(await handOff(s), 'handoff')
+    const [entry] = handedOffEntries(s)
+    const successor = deriveHandoffSessionId(
+      s.access.tenant,
+      s.access.session,
+      operationId('handoff-1'),
+    )
+    expect(successor).toMatch(/^ses_[0-9a-f]{32}$/)
+    const createOperation = deriveSessionOperation({
+      kind: 'continuity-handoff',
+      session: s.access.session,
+      successor,
+    })
+    expect(entry).toEqual({
+      kind: 'session.handed-off',
+      successor,
+      createOperation,
+      baton,
+      forwarded: [],
+      calledFor: 'budget',
+      reason: 'sensor',
+    })
+    const snapshot = await s.read()
+    expect(handoffTasks(snapshot)).toEqual([
+      expect.objectContaining({
+        kind: 'continuity-handoff',
+        successor,
+        createOperation,
+        baton,
+        forwarded: [],
+        state: 'pending',
+      }),
+    ])
+    expect(snapshot.handedOffRun).toBe(snapshot.run.kind === 'active' ? snapshot.run.run : null)
+    expect(rows(s).map(row => row.kind)).not.toContain('session.compaction-ended')
+  })
+
+  it('captures the pending inputs nothing has taken, and leaves the ones held for after a run', async () => {
+    const s = await open()
+    await acceptInput(s, 'second')
+    await acceptInput(s, 'later', true)
+    await acceptInput(s, 'third')
+    const before = await s.read()
+    expect(before.pending).toEqual(
+      expect.arrayContaining(['second', 'later', 'third'].map(name => ordinaryInput(name).input)),
+    )
+    succeeded(await handOff(s), 'handoff')
+    const [entry] = handedOffEntries(s)
+    expect(entry?.forwarded).toEqual([ordinaryInput('second').input, ordinaryInput('third').input])
+    const after = await s.read()
+    expect(after.pending).toEqual([ordinaryInput('first').input, ordinaryInput('later').input])
+    expect(handoffTasks(after)[0]?.forwarded).toEqual(entry?.forwarded)
+  })
+
+  it('lets the Run that handed off end complete although input came in after the handoff', async () => {
+    const s = await open()
+    const { run } = await s.active()
+    await acceptInput(s, 'before-handoff')
+    expect(judgeCompletion(await s.read(), run.execution.execution, 'complete')).toMatchObject({
+      kind: 'blocked',
+    })
+    succeeded(await handOff(s), 'handoff')
+    await acceptInput(s, 'after-handoff')
+    const snapshot = await s.read()
+    expect(snapshot.pending).toEqual([
+      ordinaryInput('first').input,
+      ordinaryInput('after-handoff').input,
+    ])
+    expect(judgeCompletion(snapshot, run.execution.execution, 'complete')).toEqual({
+      kind: 'allowed',
+    })
+  })
+
+  it('is recognised by the same operation, and keeps one task', async () => {
+    const s = await open()
+    const first = succeeded(await handOff(s), 'handoff')
+    const again = succeeded(await handOff(s), 'handoff again')
+    expect(again).toMatchObject({ operation: first.operation, revision: first.revision })
+    expect(handedOffEntries(s)).toHaveLength(1)
+    expect(handoffTasks(await s.read())).toHaveLength(1)
+  })
+
+  it('forwards only pending inputs that no run, handed or taken input already claims', async () => {
+    const s = await open()
+    const { run, snapshot } = await s.active()
+    const command = {
+      kind: 'endCompaction',
+      input: {
+        ...s.base,
+        operation: operationId('handoff-claimed'),
+        participation: participation(run.execution.execution, 'processed'),
+        ended: handoffEnded(),
+        completion: evidence('handoff-claimed/completion'),
+      },
+    } as const
+    const handed = ordinaryInput('handed').input
+    const taken = ordinaryInput('taken').input
+    const free = ordinaryInput('free').input
+    const decided = decideCompactionEnd(
+      { ...snapshot, pending: [handed, taken, free], handed: [handed], taken: [taken] },
+      command,
+    )
+    if (decided.kind !== 'entries') throw new Error('expected handed-off entries')
+    const [first] = decided.entries
+    if (first === undefined) throw new Error('expected one handed-off entry')
+    const decoded = decodeEntry(first)
+    if (!('ok' in decoded)) throw new Error('expected a readable handed-off entry')
+    expect(decoded.ok).toMatchObject({ kind: 'session.handed-off', forwarded: [free] })
+  })
+
+  it('is refused in a child session or one that is not active', async () => {
+    const s = await open()
+    const { run, snapshot } = await s.active()
+    const command = {
+      kind: 'endCompaction',
+      input: {
+        ...s.base,
+        operation: operationId('handoff-child'),
+        participation: participation(run.execution.execution, 'processed'),
+        ended: handoffEnded(),
+        completion: evidence('handoff-child/completion'),
+      },
+    } as const
+    const child = {
+      ...snapshot,
+      relation: { kind: 'child', parent: 'ses_parent' as SessionId, basis: evidence('b') },
+    } as const
+    expect(decideCompactionEnd(child, command)).toMatchObject({
+      failure: { kind: 'invalid', field: 'ended', reason: 'a child session never hands off' },
+    })
+    const handoffRelation = {
+      ...snapshot,
+      relation: { kind: 'handoff', origin: 'ses_before' as SessionId, basis: evidence('b') },
+    } as const
+    expect(decideCompactionEnd(handoffRelation, command)).toMatchObject({ kind: 'entries' })
+    expect(decideCompactionEnd({ ...snapshot, lifecycle: 'archived' }, command)).toMatchObject({
+      failure: { kind: 'archived' },
+    })
+    const frozen = {
+      ...snapshot,
+      frozen: {
+        cause: 'tool-shape-lost',
+        capability: 'probe',
+        evidence: evidence('f'),
+        commit: evidence('c'),
+      },
+    } as const
+    expect(decideCompactionEnd(frozen, command)).toMatchObject({
+      failure: { kind: 'invalid', field: 'ended', reason: 'only an active session hands off' },
+    })
+    for (const lifecycle of ['dormant', 'initializing', 'frozen'] as const)
+      expect(decideCompactionEnd({ ...snapshot, lifecycle }, command)).toMatchObject({
+        failure: { kind: 'invalid', field: 'ended', reason: 'only an active session hands off' },
+      })
+  })
+
+  it('settles its task by the fact of the same successor, and refuses any other', async () => {
+    const s = await open()
+    succeeded(await handOff(s), 'handoff')
+    const [task] = handoffTasks(await s.read())
+    if (task?.kind !== 'continuity-handoff') throw new Error('expected a handoff task')
+    const receive = (successor: SessionId, name: string) =>
+      s.commit({
+        kind: 'receive',
+        input: {
+          ...s.base,
+          operation: operationId(name),
+          fact: {
+            kind: 'continuity-handoff',
+            successor,
+            createOperation: task.createOperation,
+            source: evidence(`${name}/source`),
+          },
+        },
+      })
+    expect(await receive('ses_someone_else' as SessionId, 'wrong')).toMatchObject({
+      failure: { kind: 'invalid', field: 'fact.successor', reason: 'no matching handoff task' },
+    })
+    succeeded(await receive(task.successor, 'settle'), 'settle')
+    expect(handoffTasks(await s.read())).toEqual([])
+  })
+})
+
+function random(seed: number) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 2 ** 32
+  }
+}
+
+describe('continuity handoff under random input sequences', () => {
+  it('never drops a pending input, derives one successor per operation and never hands off a child', async () => {
+    const seen = new Set<string>()
+    for (let seed = 1; seen.size < 210; seed += 1) {
+      const next = random(seed)
+      const child = next() < 0.15
+      const before = Array.from({ length: Math.floor(next() * 5) }, (_, at) => ({
+        name: `in-${seed}-${at}`,
+        after: next() < 0.3,
+      }))
+      const later = Math.floor(next() * 3)
+      const replay = next() < 0.4
+      const calledFor = (['budget', 'requested', 'before-prefix-change'] as const)[
+        Math.floor(next() * 3)
+      ]
+      seen.add(
+        JSON.stringify([child, before.map(item => item.after), later, replay, calledFor]) +
+          `#${seed % 7}`,
+      )
+      const s = await open()
+      for (const item of before) await acceptInput(s, item.name, item.after)
+      const operation = `handoff-${seed}`
+      if (child) {
+        const { run, snapshot } = await s.active()
+        const decided = decideCompactionEnd(
+          {
+            ...snapshot,
+            relation: { kind: 'child', parent: 'ses_p' as SessionId, basis: evidence('b') },
+          },
+          {
+            kind: 'endCompaction',
+            input: {
+              ...s.base,
+              operation: operationId(operation),
+              participation: participation(run.execution.execution, 'processed'),
+              ended: handoffEnded(calledFor),
+              completion: evidence(`${operation}/completion`),
+            },
+          },
+        )
+        expect(decided).toMatchObject({ failure: { kind: 'invalid', field: 'ended' } })
+        continue
+      }
+      succeeded(await handOff(s, operation, handoffEnded(calledFor)), operation)
+      if (replay) succeeded(await handOff(s, operation, handoffEnded(calledFor)), 'replay')
+      for (let at = 0; at < later; at += 1) await acceptInput(s, `late-${seed}-${at}`)
+      const entries = handedOffEntries(s)
+      expect(entries).toHaveLength(1)
+      const [entry] = entries
+      const forwarded = before
+        .filter(item => !item.after)
+        .map(item => ordinaryInput(item.name).input)
+      const held = before.filter(item => item.after).map(item => ordinaryInput(item.name).input)
+      const lateInputs = Array.from(
+        { length: later },
+        (_, at) => ordinaryInput(`late-${seed}-${at}`).input,
+      )
+      expect(entry?.forwarded).toEqual(forwarded)
+      const snapshot = await s.read()
+      expect([...snapshot.pending].sort()).toEqual(
+        [ordinaryInput('first').input, ...held, ...lateInputs].sort(),
+      )
+      const union = new Set([...(entry?.forwarded ?? []), ...snapshot.pending])
+      for (const item of before) expect(union.has(ordinaryInput(item.name).input)).toBe(true)
+      expect(entry?.successor).toBe(
+        deriveHandoffSessionId(s.access.tenant, s.access.session, operationId(operation)),
+      )
+      expect(handoffTasks(snapshot)).toHaveLength(1)
+    }
+    console.info(`continuity handoff property: distinct=${seen.size}`)
+    expect(seen.size).toBeGreaterThanOrEqual(200)
+  })
+})

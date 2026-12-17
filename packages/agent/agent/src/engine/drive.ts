@@ -93,7 +93,14 @@ import { ResultSteps, toolResultOf } from './result-steps.ts'
 import { ModelSteps } from './model-steps.ts'
 import { WarmthSteps } from './warmth-steps.ts'
 import { PointSteps } from './point-steps.ts'
-import { asideOf, isAskedEnd, owedReminder, type Aside, type OwedReminder } from './reading.ts'
+import {
+  asideOf,
+  handedOff,
+  isAskedEnd,
+  owedReminder,
+  type Aside,
+  type OwedReminder,
+} from './reading.ts'
 import { loopAction, loopDetached, loopToolCall, minted } from './requests.ts'
 import { LiveSteps } from './live-steps.ts'
 import { loopToolBlock } from './tool-scope.ts'
@@ -415,6 +422,13 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (this.stopped !== null) {
       const outcome = { kind: 'fail', failure: this.stopped } as const
       return this.ends.close(read.ok, view, { kind: 'fault', outcome })
+    }
+    if (handedOff(read.ok.entries)) {
+      const finish = view.calls.find(isAskedEnd)
+      if (finish === undefined)
+        return this.ends.ask(read.ok, view, { kind: 'complete' }, view.calls.length + 1)
+      const outcome = { kind: 'complete' } as const
+      return this.ends.close(read.ok, view, { kind: 'handoff', call: finish.call, outcome })
     }
     const started = await this.started(read.ok, view)
     if (started !== null) return started
