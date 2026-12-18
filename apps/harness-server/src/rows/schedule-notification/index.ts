@@ -8,6 +8,7 @@ import {
   scheduleCarriersKey,
   scheduleQueriesKey,
 } from '@omne-harness/schedule-cordis-contract/cordis'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { publishStandingItems } from '../notification/standing.ts'
 import { archiveAwaitingContribution } from './archive-standing.ts'
@@ -36,9 +37,23 @@ export const scheduleNotificationRow = defineRow({
     })
     // 归档等确认 opens when a schedule is made and closes when its owner answers: both are management commands.
     const queries = () => ctx.get(scheduleQueriesKey, false) as ScheduleQueries | undefined
-    publishStandingItems(ctx, archiveAwaitingContribution(queries), changed =>
-      ctx.on('schedule-cordis-contract/managed', tenant => changed(tenant)),
-    )
+    let changed: ((tenant?: string) => void) | undefined
+    publishStandingItems(ctx, archiveAwaitingContribution(queries), told => {
+      changed = told
+      const off = ctx.on('schedule-cordis-contract/managed', tenant => told(tenant))
+      return () => {
+        off()
+        changed = undefined
+      }
+    })
+    // The holder of a tenant recomputes when a management command ran in another process.
+    ctx.inject([localityKey], child => {
+      const locality = child.get(localityKey) as Locality
+      child.effect(() => {
+        const job = locality.job('schedule-notification', tenant => changed?.(tenant))
+        return () => job.withdraw()
+      }, 'schedule-notification.noticed')
+    })
     return { stop: async () => ({ kind: 'settled' as const }) }
   },
 })

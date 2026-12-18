@@ -1,12 +1,19 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import type { ContextCompaction } from '@omne-harness/agent-contract'
 import { ContextCompactionService } from '@omne-harness/agent-cordis-contract/cordis'
+import type { CompactionTaskRef } from '@omne-harness/agent-contract'
 import { canonical } from './evidence.ts'
 import { createContextCompaction, type CompactionProviderOptions } from './provider.ts'
+
+export type CompactionHolding = Readonly<{
+  mine(ref: CompactionTaskRef): Promise<boolean>
+  follow(wake: () => void): () => void
+}>
 
 export type CompactionPluginInput = Readonly<{
   inject: readonly string[]
   create(ctx: Context): Promise<CompactionProviderOptions<unknown>>
+  holding?(ctx: Context): CompactionHolding
   pollMs?: number
   pageSize?: number
 }>
@@ -29,6 +36,7 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
     async apply(ctx) {
       const options = await input.create(ctx)
       const provider = createContextCompaction(options)
+      const holding = input.holding?.(ctx)
       let closed = false
       let running = false
       let timer: ReturnType<typeof setTimeout> | null = null
@@ -76,10 +84,11 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
             return
           }
           report('pending compaction tasks unreadable', null)
-          owed ||= page.ok.refs.length > 0
           after = page.ok.next
           for (const ref of page.ok.refs) {
             if (closed) break
+            if (holding !== undefined && !(await holding.mine(ref))) continue
+            owed = true
             const result = await provider.reconcile(ref)
             report(
               `compaction task ${ref.task} did not advance`,
@@ -113,6 +122,8 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
         readonly acknowledge = provider.service.acknowledge
       }
       new BoundService(ctx)
+      if (holding !== undefined)
+        ctx.effect(() => holding.follow(() => schedule(0)), 'compaction.holding')
       ctx.effect(() => () => {
         provider.withdraw()
         closed = true

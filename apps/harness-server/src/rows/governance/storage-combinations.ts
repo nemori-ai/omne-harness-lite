@@ -24,6 +24,7 @@ import {
 } from './session-permission-sources.ts'
 import { tenantSettingsCurrentParticipant } from './tenant-settings-current.ts'
 import { heldSettingsCurrentParticipant } from './held-settings-current.ts'
+import { SECRET_REVISION_PARTICIPANT } from './secret-revision.ts'
 
 const publications = [
   'assets.settings',
@@ -69,6 +70,7 @@ export const VERSION_DIGEST_LENGTH = 16
 
 export function governanceStorageCombinations(catalog: SqlMaterialCatalog) {
   const definitions = {
+    secretRevision: [SECRET_REVISION_PARTICIPANT.participant],
     metadata: ['governance.metadata-plan', 'governance.activation'],
     mutation: ['governance.mutation-plan', 'governance.activation'],
     assets: [...publications, ADOPTION_CURRENT_PARTICIPANT.participant],
@@ -148,6 +150,7 @@ export function governanceStorageCombinations(catalog: SqlMaterialCatalog) {
     }
   }
   return {
+    secretRevision: build('secretRevision'),
     metadata: build('metadata'),
     mutation: build('mutation'),
     assets: build('assets'),

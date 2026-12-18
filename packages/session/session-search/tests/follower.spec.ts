@@ -109,6 +109,28 @@ describe('following the logs of a tenant (SH-2, SH-3)', () => {
     expect(await pass()).toMatchObject({ ok: { adopted: true } })
   })
 
+  it('covers a session only through the head the tenant lists while its log is ahead', async () => {
+    const { w, pass } = logged()
+    const listed = w.log.reader.sessions.bind(w.log.reader)
+    const lag = { tail: '2' }
+    w.log.reader.sessions = async tenant => {
+      const answer = await listed(tenant)
+      if ('failure' in answer) return answer
+      return {
+        ok: answer.ok.map(item =>
+          item.session === S2 ? { ...item, tail: lag.tail as typeof item.tail } : item,
+        ),
+      }
+    }
+    expect(await pass()).toEqual({ ok: { behind: 0, steps: 3, adopted: true } })
+    expect(w.index.coverOf(1, S2)).toEqual({ through: '2', at: 2 })
+    expect(await w.search(NEEDLE)).not.toEqual({ failure: 'index-broken' })
+    lag.tail = '3'
+    expect(await pass()).toEqual({ ok: { behind: 0, steps: 1, adopted: false } })
+    expect(w.index.coverOf(1, S2)).toEqual({ through: '3', at: 3 })
+    expect(keysOf([await w.page(NEEDLE)])).toHaveLength(9)
+  })
+
   it('says unavailable when a build cannot be begun', async () => {
     const { w, pass } = logged()
     w.index.beginRebuild = async () => ({ failure: 'unavailable' })

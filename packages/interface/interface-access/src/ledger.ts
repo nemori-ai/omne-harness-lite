@@ -26,7 +26,10 @@ export type Answer =
   | Readonly<{ kind: 'seen'; seen: Seen; met: boolean }>
   | Readonly<{ kind: 'cannot'; reason: InspectionReason }>
   | Readonly<{ kind: 'client-absent' }>
-  | Readonly<{ kind: 'unavailable'; why: 'expired' | 'client-left' | 'too-many' }>
+  | Readonly<{
+      kind: 'unavailable'
+      why: 'expired' | 'client-left' | 'too-many' | 'holder-away' | 'no-reply'
+    }>
 
 export type LedgerEvent =
   | Readonly<{ kind: 'ask'; tenant: string; asked: InspectionFrame; now: number }>

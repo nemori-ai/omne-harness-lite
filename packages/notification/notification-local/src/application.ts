@@ -163,7 +163,7 @@ function createTurns(
   lifetime: ReturnType<typeof createLifetime>,
   report: (error: unknown) => void,
   work: Readonly<{
-    pull(tenant: TenantId): Promise<Instant | null>
+    pull(tenant: TenantId): Promise<Readonly<{ at: Instant | null }> | null>
     deliver(tenant: TenantId): Promise<unknown>
   }>,
 ): Readonly<{
@@ -175,9 +175,10 @@ function createTurns(
   const looked = new Set<TenantId>()
   const look = (tenant: TenantId) => {
     if (lifetime.stopping) return
-    looked.add(tenant)
-    lifetime.track(work.pull(tenant)).then(at => {
-      if (at !== null) hints.wakeAt(tenant, at)
+    lifetime.track(work.pull(tenant)).then(ran => {
+      if (ran === null) return
+      looked.add(tenant)
+      if (ran.at !== null) hints.wakeAt(tenant, ran.at)
     }, report)
   }
   const deliver = (tenant: TenantId) => {
@@ -263,7 +264,7 @@ export async function createNotificationLocalApplication(
   const deliver = (tenant: TenantId) =>
     passes.run('deliver', tenant, () => delivery.advance(tenant))
   const { hints, look, advance, wake } = createTurns(options.timers, lifetime, report, {
-    pull: tenant => passes.run('pull', tenant, () => pulls.look(tenant)),
+    pull: tenant => passes.run('pull', tenant, async () => ({ at: await pulls.look(tenant) })),
     deliver,
   })
   const delivery = createDelivery({

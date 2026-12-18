@@ -36,6 +36,7 @@ import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { ownsSystemOf } from '../../unit-gate.ts'
 import { epochMillisOf } from '../../entry/session-clock.ts'
 import { instantTextOf, runTimeOf } from '../../entry/time.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import {
   tenantIndependentSettingsKey,
@@ -191,7 +192,14 @@ export const calendarRow = defineRow({
       rowConfig.supplyRetryMs,
     )
     ctx.effect(() => risks.stop, 'calendar.supply-risk-watch')
-    risks.wake()
+    // The health of the supply is one fact of the system scope: the process that holds the system unit watches it.
+    ctx.inject([localityKey], child => {
+      const locality = child.get(localityKey) as Locality
+      child.effect(() => {
+        const job = locality.systemJob('calendar-supply-risks', () => risks.wake())
+        return () => job.withdraw()
+      }, 'calendar.supply-risk-job')
+    })
     const supplyKey = provideCalendarSupply(
       ctx,
       supply,

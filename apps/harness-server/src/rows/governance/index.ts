@@ -66,6 +66,8 @@ import {
   type TenantIndependentSettingsService,
 } from './independent-settings-service.ts'
 import { TenantGovernanceHost } from './tenant-host.ts'
+import { readSettingsRevision, SETTINGS_REVISION_READ } from './settings-revision.ts'
+import type { SettingsRevisions } from './settings-revisions.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { tenantDomainRegistrationKey } from './tenant-domain-registration-service.ts'
 import { openOrganizationSettingsSources } from './organization-settings.ts'
@@ -201,10 +203,11 @@ class GovernanceUnits extends Service {
     this.host = host
   }
 
-  /** Opens the tenant's governance here when it is not open yet; provider only where the tenant unit was claimed. */
-  async provider(tenantRef: string): Promise<boolean> {
+  /** Opens the tenant's governance here when it is not open yet: provider where the tenant unit was claimed, unknown when it cannot be opened now. */
+  async provider(tenantRef: string): Promise<'provider' | 'reader' | 'unknown'> {
     const runtime = await this.host.runtime(tenantRef).catch(() => undefined)
-    return runtime?.mode === 'provider'
+    if (runtime === undefined) return 'unknown'
+    return runtime.mode === 'provider' ? 'provider' : 'reader'
   }
 
   claimed(tenantRef: string): void {
@@ -222,6 +225,37 @@ class StandingDestination extends StandingDestinationResolverService {
           Promise.resolve({ kind: 'unavailable', diagnostic: 'the HITL host is not installed' }))
         : host.destination.seal(reservation)
   }
+}
+
+function followGovernanceView(
+  ctx: Context,
+  host: Pick<TenantGovernanceHost, 'refresh' | 'refreshAll'>,
+): void {
+  ctx.inject([localityKey], function governanceFollowed(child) {
+    const locality = child.get(localityKey) as Locality
+    child.effect(
+      () =>
+        locality.view('governance', {
+          tenant: tenantRef => host.refresh(tenantRef),
+          all: () => host.refreshAll(),
+        }).withdraw,
+      'governance.followed',
+    )
+  })
+}
+
+function followSettingsRevision(ctx: Context, revisions: SettingsRevisions): void {
+  ctx.inject([localityKey], function settingsRevisionFollowed(child) {
+    const locality = child.get(localityKey) as Locality
+    child.effect(
+      () =>
+        locality.view('settings-revision', {
+          tenant: tenantRef => revisions.refresh(tenantRef),
+          all: () => revisions.refreshAll(),
+        }).withdraw,
+      'settings.revision.followed',
+    )
+  })
 }
 
 export const governanceRow = defineRow({
@@ -352,18 +386,7 @@ export const governanceRow = defineRow({
     })
     new StandingDestination(ctx, host)
     new GovernanceUnits(ctx, host)
-    // What this process opened of a tenant's governance is a view of the tenant: other processes' commits keep it up.
-    ctx.inject([localityKey], function governanceFollowed(child) {
-      const locality = child.get(localityKey) as Locality
-      child.effect(
-        () =>
-          locality.view('governance', {
-            tenant: tenantRef => host.refresh(tenantRef),
-            all: () => host.refreshAll(),
-          }).withdraw,
-        'governance.followed',
-      )
-    })
+    followGovernanceView(ctx, host)
     provideExtensionSources(ctx, tenantRef => host.settings(tenantRef), config.deploymentId)
     new SessionBackend(ctx, host)
     new CurrentPermissionService(ctx, {
@@ -382,6 +405,9 @@ export const governanceRow = defineRow({
     )
     const deploymentRef = config.deploymentId
     lendSettings(ctx, independent, provideTenantIndependentSettings(ctx, { host, deploymentRef }))
+    const revisionHandler = materials.readHandlers.find(
+      item => item.handler === SETTINGS_REVISION_READ,
+    )
     const settingsFace = {
       host,
       scope: config,
@@ -395,8 +421,11 @@ export const governanceRow = defineRow({
       },
       active: () => active,
       cards: () => ctx.get(agentDecisionCardsKey, false),
+      readRevision: (tenantRef: string) => readSettingsRevision(ctx, revisionHandler, tenantRef),
     } satisfies TenantSettingsServiceOptions
-    provideTenantSettings(ctx, settingsFace)
+    const revisions = provideTenantSettings(ctx, settingsFace)
+    ctx.effect(() => () => revisions.close(), 'governance.settings-revisions.close')
+    followSettingsRevision(ctx, revisions)
     ctx.effect(
       () => () => host.close(monotonicClock.now() + config.closeTimeoutMs),
       'governance.close',

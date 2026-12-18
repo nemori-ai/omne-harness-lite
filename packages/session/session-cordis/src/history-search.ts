@@ -31,9 +31,17 @@ class SessionSearchImpl extends SessionSearchService<unknown> {
   }
 }
 
+/** `at`: what the assembly puts before the search of this process; absent, it is its own. */
+export type SessionSearchPlacement = Readonly<{
+  at?(local: HistorySearch<unknown>, ctx: Context): HistorySearch<unknown>
+}>
+
 // The history search and the follower that keeps the index behind the logs. A commit only wakes
 // the follower: nothing on the way of an intake or a Run reads the index, writes it or waits.
-export function createSessionSearchPlugin(config: SessionSearchConfig): Plugin.Object {
+export function createSessionSearchPlugin(
+  config: SessionSearchConfig,
+  placement: SessionSearchPlacement = {},
+): Plugin.Object {
   return {
     name: 'session-search',
     inject: [
@@ -73,7 +81,7 @@ export function createSessionSearchPlugin(config: SessionSearchConfig): Plugin.O
         now: Date.now,
         searched: tenant => follower.poke(tenant),
       })
-      new SessionSearchImpl(ctx, search)
+      new SessionSearchImpl(ctx, placement.at?.(search, ctx) ?? search)
     },
   }
 }

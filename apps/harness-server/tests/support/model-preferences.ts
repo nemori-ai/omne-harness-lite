@@ -80,7 +80,7 @@ export const everyModelSwitchedOnRow = defineRow({
       }))
       class EveryModelSwitchedOn extends TenantAssetSettingsService {
         readonly items = async () => views as never
-        readonly writes = () => 0
+        readonly revision = () => '0'
         readonly declared = async () => 'unknown' as const
       }
       new EveryModelSwitchedOn(ctx)

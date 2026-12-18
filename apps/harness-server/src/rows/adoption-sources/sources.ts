@@ -549,6 +549,8 @@ async function createdMaterial<P>(
   const recalled = await recallInitialContext(ctx, command, access, MAPPING_ENTRY_SCHEMA)
   if ('failure' in recalled) return recalled
   if (recalled.ok !== undefined) return initializationMaterial(recalled.ok)
+  const tenantRef = tenantCodec.encode(command.input.tenant)
+  if (tenantRef.ok) await runSources.caughtUp(tenantRef.value)
   const { creation, tenant } = command.input
   // A session made from another is made as that one's turn saw things: its workspace is read too.
   const from = madeFrom(creation.relation)
