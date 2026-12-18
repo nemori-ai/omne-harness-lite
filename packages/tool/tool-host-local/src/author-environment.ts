@@ -84,6 +84,8 @@ export interface FileObjectNaming<P> {
         operation: keyof FileSystemFacility<P>
         path: string
         role: 'object' | 'parent' | 'ancestor'
+        /** The request the name is for: its answer carries this id, so a diagnostic of the naming can name it too. */
+        requestId: string
       }>,
   ): Promise<Outcome<ObjectToken, ToolFailure>>
 }

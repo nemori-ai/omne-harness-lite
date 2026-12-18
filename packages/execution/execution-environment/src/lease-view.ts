@@ -23,6 +23,8 @@ export type StoredDescriptor = Readonly<{
 }>
 
 export type LeaseViewHooks = Readonly<{
+  /** Told when the guard threw: the operation is refused unavailable, so this is what the refusal is traced by. */
+  guardThrew: (detail: string) => void
   tenant: TenantId
   origin: OriginRef
   placement: Placement
@@ -171,6 +173,7 @@ export function createLeaseView<P>(
       decision = await guard.authorize(key, operation, request)
     } catch {
       decision = 'unavailable'
+      hooks.guardThrew(`${key}.${operation} request=${JSON.stringify(request.requestId)}`)
     }
     if (decision !== 'authorized') return refused(request.requestId, decision)
     if (!accepting()) return refused(request.requestId, 'closed')

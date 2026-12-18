@@ -69,6 +69,10 @@ export type RegistryDiagnostic = Readonly<{
     | 'contradictoryOriginal'
     | 'cleanupUnconfirmed'
     | 'providerThrew'
+    /** The provider answered its quota unavailable: the acquisition is refused unavailable. */
+    | 'quotaUnavailable'
+    /** The facility guard threw: the operation is refused unavailable; `detail` names the operation and request. */
+    | 'guardThrew'
   acquisition: string
   detail?: string
 }>
@@ -419,6 +423,8 @@ export function createEnvironmentRegistry<P>(
       evidence: receipt.evidence,
     })
     const view = createLeaseView(receipt.lease, record.guard, {
+      guardThrew: detail =>
+        diagnose({ event: 'guardThrew', acquisition: original.acquisition, detail }),
       tenant: original.tenant,
       origin: original.origin,
       placement: original.placement,
@@ -859,7 +865,10 @@ export function createEnvironmentRegistry<P>(
       const quota = await quotaPreflight(placed, access.tenant)
       if (quota !== 'declared' || !checked.current()) {
         if (records.get(key) === record) records.delete(key)
-        if (quota === 'unavailable') return rejected('unavailable')
+        if (quota === 'unavailable') {
+          diagnose({ event: 'quotaUnavailable', acquisition: original.acquisition })
+          return rejected('unavailable')
+        }
         if (quota === 'unknown') return unknownAcquisition(original.acquisition, 'preflight')
         return rejected('notAuthorized')
       }

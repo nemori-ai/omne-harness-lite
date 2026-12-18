@@ -157,6 +157,7 @@ export const tenantAssetsRow = defineRow({
           | undefined
         return (await registration?.ensure({ tenant }))?.kind === 'ready'
       },
+      warn: text => logger.warn(text),
     })
     const layerSources = held.sourcesOf(tenantRef => host.open(tenantRef))
     const official = () => ctx.assetCategories.official()
@@ -177,7 +178,11 @@ export const tenantAssetsRow = defineRow({
             layerSources(tenant),
             category => held.placed(category, tenant),
           )
-    const acting = publishActing({ verifier: ctx.principalVerifier, standing: ctx.tenantStanding })
+    const acting = publishActing({
+      verifier: ctx.principalVerifier,
+      standing: ctx.tenantStanding,
+      warn: text => logger.warn(text),
+    })
     const publishing = createTenantPublishing({
       acting,
       categories,

@@ -17,6 +17,7 @@ export function boundFiles<P>(
     operation: keyof FileSystemFacility<P>,
     path: string,
     role: 'object' | 'parent' | 'ancestor',
+    requestId: string,
   ) =>
     input.naming.name({
       ...input.access,
@@ -25,6 +26,7 @@ export function boundFiles<P>(
       operation,
       path,
       role,
+      requestId,
     })
   const absent = (requestId: string): FacilityResult<never> => ({
     kind: 'rejected',
@@ -43,7 +45,7 @@ export function boundFiles<P>(
   ): Promise<FacilityResult<T>> {
     const fixed = structuredClone(request)
     const common = requestOf(input)
-    const named = await name(operation, fixed.path, role)
+    const named = await name(operation, fixed.path, role, common.requestId)
     if ('failure' in named) return namingFailure(common.requestId, named.failure)
     const facility = input.lease.facility('files')
     if (!facility) return absent(common.requestId)
@@ -80,6 +82,7 @@ export function boundFiles<P>(
           'commitBatch',
           entry.path,
           entry.expectedVersion === null ? 'parent' : 'object',
+          common.requestId,
         )
         if ('failure' in named) return namingFailure(common.requestId, named.failure)
         entries.push({ ...entry, named: named.ok })
@@ -103,7 +106,7 @@ export function boundFiles<P>(
     request: Parameters<ToolEnvironmentValue['files']['move']>[0],
   ) {
     return file(operation, request, 'object', async (facility, source) => {
-      const target = await name(operation, source.target.path, 'parent')
+      const target = await name(operation, source.target.path, 'parent', source.requestId)
       if ('failure' in target) return namingFailure(source.requestId, target.failure)
       return facility[operation]({
         ...source,
