@@ -250,6 +250,14 @@ describe('folded encoder helpers', () => {
 })
 
 describe('prior artifact line anchors', () => {
+  it('reads back the fractional mutation estimate an epoch leaves, so the next epoch keeps its progress', () => {
+    const text = ['[OMNE_WZ_SPINE_V3]', '[OMNE_FOLD_META epoch=2 inv=6556 mut=112.88 dup=0]'].join(
+      '\n',
+    )
+    const parsed = parsePriorArtifacts([priorText(text)])
+    expect(parsed.meta).toEqual({ epoch: 2, inv: 6556, mut: 112.88, dup: 0 })
+  })
+
   it('only accepts whole meta lines and multi-digit counters', () => {
     const parsed = parsePriorArtifacts([
       priorText(

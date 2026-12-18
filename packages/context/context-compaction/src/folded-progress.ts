@@ -53,7 +53,7 @@ const MILESTONE_KEYWORDS = [
 ]
 
 const SYMBOL_RE = /[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+/g
-const META_RE = /^\[OMNE_FOLD_META epoch=(\d+) inv=(\d+) mut=(\d+) dup=(\d+)\]$/
+const META_RE = /^\[OMNE_FOLD_META epoch=(\d+) inv=(\d+) mut=(\d+(?:\.\d+)?) dup=(\d+)\]$/
 
 function isMilestone(entry: FoldEntry): boolean {
   if (entry.calls.length === 0) return true

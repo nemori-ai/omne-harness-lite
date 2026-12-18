@@ -27,7 +27,7 @@ export type FoldEncodeRequest = Readonly<{
   diagnostic?: string
 }>
 
-const META_LINE_RE = /^\[OMNE_FOLD_META epoch=(\d+) inv=(\d+) mut=(\d+) dup=(\d+)\]$/
+const META_LINE_RE = /^\[OMNE_FOLD_META epoch=(\d+) inv=(\d+) mut=(\d+(?:\.\d+)?) dup=(\d+)\]$/
 const SPINE_LINE_RE = /^\[e(\d+) /
 const MAP_LINE_RE = /^- e(\d+)\.\.e(\d+)[ :]/
 const SESSION_GROUP_RE = /^### session="(.*)"$/
