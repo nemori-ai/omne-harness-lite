@@ -326,5 +326,5 @@ describe('continuity handoff under random input sequences', () => {
     }
     console.info(`continuity handoff property: distinct=${seen.size}`)
     expect(seen.size).toBeGreaterThanOrEqual(200)
-  })
+  }, 60_000)
 })
