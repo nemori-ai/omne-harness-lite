@@ -394,6 +394,17 @@ function target(value: unknown, of: TargetOf): Read<LoopEffectTarget | LoopFinis
     : fail('vetoable is written and is not true')
 }
 
+function handedOffAnswer(value: Plain): Read<LoopAnswer> {
+  const read = fields(value, ['kind', 'consumption', 'diagnostic'], 'the answer')
+  if (!('ok' in read)) return read
+  const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
+  if (!('ok' in consumption)) return consumption
+  const { diagnostic } = value
+  return typeof diagnostic === 'string'
+    ? succeed({ kind: 'handed-off', consumption: consumption.ok, diagnostic })
+    : fail('the diagnostic is not text')
+}
+
 function answer(value: unknown): Read<LoopAnswer> {
   if (!isPlain(value)) return fail('the answer is not an object')
   if (value['kind'] === 'slots') {
@@ -423,16 +434,7 @@ function answer(value: unknown): Read<LoopAnswer> {
     if (!('ok' in caused)) return caused
     return succeed({ kind: 'failed', consumption: consumption.ok, cause: caused.ok, diagnostic })
   }
-  if (value['kind'] === 'handed-off') {
-    const read = fields(value, ['kind', 'consumption', 'diagnostic'], 'the answer')
-    if (!('ok' in read)) return read
-    const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
-    if (!('ok' in consumption)) return consumption
-    const { diagnostic } = value
-    return typeof diagnostic === 'string'
-      ? succeed({ kind: 'handed-off', consumption: consumption.ok, diagnostic })
-      : fail('the diagnostic is not text')
-  }
+  if (value['kind'] === 'handed-off') return handedOffAnswer(value)
   if (value['kind'] === 'rejected') {
     const read = fields(value, ['kind', 'consumption', 'reason'], 'the answer')
     if (!('ok' in read)) return read

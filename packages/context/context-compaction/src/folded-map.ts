@@ -9,9 +9,10 @@ import {
   flattenText,
   isAnchorTerm,
   normalizeTerm,
+  upperCount,
 } from './folded-text.ts'
 import { isPriorFoldEntry } from './folded-progress.ts'
-import { hasNonAscii, matches, upperCount, type FoldCall } from './folded-receipts.ts'
+import { hasNonAscii, matches, type FoldCall } from './folded-receipts.ts'
 import { decileIndexOf } from './folded-spine.ts'
 
 export type MapItem = { start: number; end: number; tokens: number; line: string }

@@ -66,12 +66,6 @@ export function matches(pattern: RegExp, text: string): string[] {
   return [...text.matchAll(fresh)].map(item => item[0])
 }
 
-export function upperCount(word: string): number {
-  let count = 0
-  for (const char of word) if (char !== char.toLowerCase() && char === char.toUpperCase()) count++
-  return count
-}
-
 function parseCallArguments(rawArgs: string): Record<string, unknown> | null {
   let parsed: unknown = null
   try {

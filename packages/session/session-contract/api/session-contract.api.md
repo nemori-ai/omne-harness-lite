@@ -4706,12 +4706,16 @@ export declare function projectSessionLog(snapshot: WorkSnapshot, observation: S
 
 ```ts
 import type { SessionEntry } from './entries.ts';
-import type { WorkSnapshot } from './values.ts';
-import type { DurableEvidence } from './identity.ts';
+import type { RecoveryTask, WorkSnapshot } from './values.ts';
+import type { DurableEvidence, SessionId, SessionOperationId } from './identity.ts';
 import type { SessionEntriesProgress } from './interpretation-values.ts';
 type Draft = {
     -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K];
 };
+export declare function isHandoffTaskOf(task: RecoveryTask, fact: Readonly<{
+    successor: SessionId;
+    createOperation: SessionOperationId;
+}>): boolean;
 export declare function applyExtended(draft: Draft, entry: SessionEntry, source: DurableEvidence): string | null;
 type ProgressRow = Extract<SessionEntry, {
     kind: 'entries.interpreted';
@@ -4777,8 +4781,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:ecf47b05e7689286fde9a97b45c279714f8658061cc40866c8ef0feee6c0062a";
-export declare const SESSION_RELEASE_DIGEST = "sha256:ecf47b05e7689286fde9a97b45c279714f8658061cc40866c8ef0feee6c0062a";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:7374ede643117824f52ad2c0e9f00d09c680244b6e61f14be943f854b042818d";
+export declare const SESSION_RELEASE_DIGEST = "sha256:7374ede643117824f52ad2c0e9f00d09c680244b6e61f14be943f854b042818d";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

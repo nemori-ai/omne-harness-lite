@@ -92,6 +92,40 @@ export function isPriorFoldEntry(entry: FoldEntry): boolean {
   )
 }
 
+/** Whether a user entry is the person speaking, not a notification the harness put in the user's place. */
+function isSpoken(raw: string): boolean {
+  return (
+    raw.length > 0 &&
+    !raw.startsWith('<task-notification>') &&
+    !raw.startsWith('<command-message>loop') &&
+    !raw.startsWith('[SYSTEM NOTIFICATION')
+  )
+}
+
+/** The hot tokens one entry adds: what a person said, and an assistant's milestone. */
+function hotTokensOf(entry: FoldEntry): Readonly<{ user: number; mut: number }> {
+  const raw = flattenText(entry.text)
+  if (entry.role === 'user')
+    return { user: isSpoken(raw) ? Math.min(450, entry.tokens) : 0, mut: 0 }
+  if (entry.role === 'assistant' && raw.length > 0 && isMilestone(entry))
+    return { user: 0, mut: Math.min(180, entry.tokens) }
+  return { user: 0, mut: 0 }
+}
+
+/** The most versions any symbol of this epoch has across the folds before it. */
+function duplicatesOf(
+  previous: number,
+  symbols: ReadonlySet<string>,
+  priorTexts: readonly string[],
+) {
+  let dup = previous
+  for (const symbol of symbols) {
+    const recurred = priorTexts.some(text => text.includes(symbol))
+    dup = Math.max(dup, recurred ? previous + 1 : 1)
+  }
+  return dup
+}
+
 export function advanceFoldProgress(
   previous: FoldMeta,
   summarized: readonly FoldEntry[],
@@ -106,32 +140,18 @@ export function advanceFoldProgress(
       priorTexts.push(entry.text)
       continue
     }
-    const raw = flattenText(entry.text)
-    if (entry.role === 'user') {
-      if (
-        raw.length > 0 &&
-        !raw.startsWith('<task-notification>') &&
-        !raw.startsWith('<command-message>loop') &&
-        !raw.startsWith('[SYSTEM NOTIFICATION')
-      )
-        userTokens += Math.min(450, entry.tokens)
-    } else if (entry.role === 'assistant' && raw.length > 0 && isMilestone(entry)) {
-      mutTokens += Math.min(180, entry.tokens)
-    }
+    const hot = hotTokensOf(entry)
+    userTokens += hot.user
+    mutTokens += hot.mut
     for (const symbol of entry.text.slice(0, 2000).matchAll(SYMBOL_RE)) symbols.add(symbol[0])
   }
   const epochUserCapped = Math.min(2600, userTokens)
   const epochMutCapped = Math.min(13500, Math.floor(mutTokens * 2.15))
   const idxStep = windowTokens >= 800_000 ? 2400 : 1450
-  let dup = previous.dup
-  for (const symbol of symbols) {
-    const recurred = priorTexts.some(text => text.includes(symbol))
-    dup = Math.max(dup, recurred ? previous.dup + 1 : 1)
-  }
   return {
     epoch: previous.epoch + 1,
     inv: previous.inv + epochUserCapped + idxStep,
     mut: previous.mut * 0.16 + epochMutCapped,
-    dup,
+    dup: duplicatesOf(previous.dup, symbols, priorTexts),
   }
 }

@@ -91,13 +91,13 @@ function batonValue(
   }
 }
 
-function chainOf(origin: WorkSnapshot): readonly SessionId[] {
+export function chainOf(origin: WorkSnapshot): readonly SessionId[] {
   const relation = origin.relation
   const ancestors = relation?.kind === 'handoff' ? (relation.chain ?? [relation.origin]) : []
   return [...ancestors, origin.session]
 }
 
-function loopOf(origin: WorkSnapshot): Pick<SessionCreation, 'initialLoop'> {
+export function loopOf(origin: WorkSnapshot): Pick<SessionCreation, 'initialLoop'> {
   const chosen = loopSelection(origin)
   if (chosen.kind === 'none') return {}
   const changed = origin.changes?.findLast((change): change is LoopChange => change.kind === 'loop')
@@ -111,14 +111,14 @@ function loopOf(origin: WorkSnapshot): Pick<SessionCreation, 'initialLoop'> {
   return { initialLoop }
 }
 
-function handedExecution(origin: WorkSnapshot): AgentExecutionId | undefined {
+export function handedExecution(origin: WorkSnapshot): AgentExecutionId | undefined {
   const run =
     origin.handedOffRun ?? (origin.run.kind === 'terminal' ? origin.run.terminal.run : undefined)
   const found = origin.executions?.find(item => item.run === run) ?? origin.executions?.at(-1)
   return found?.execution.execution as AgentExecutionId | undefined
 }
 
-async function graphOf(
+export async function graphOf(
   ctx: Context,
   actor: unknown,
   tenant: TenantId,
@@ -141,7 +141,7 @@ async function graphOf(
   }
 }
 
-function asReminder(message: Message): Message | undefined {
+export function asReminder(message: Message): Message | undefined {
   if (message.role === 'system_reminder') return message
   const judged = judgeMessage({ id: message.id, role: 'system_reminder', blocks: message.blocks })
   return 'ok' in judged ? judged.ok : undefined
@@ -160,6 +160,45 @@ async function maintainerOf(
   return 'ok' in issued ? issued.ok : undefined
 }
 
+type Mapped = Omit<
+  Exclude<Awaited<ReturnType<typeof mappedDefinitionFor>>, undefined | 'unavailable'>,
+  'tenantDefaults'
+>
+
+/** The creation of a successor: the origin's definition, place, modes, model, loop and attendance, related to it. */
+export function successorCreation(
+  origin: WorkSnapshot,
+  mapped: Mapped,
+  taken: Readonly<{
+    modes: Extract<SessionCreation['modes'], { kind: 'explicit' }>['value']
+    model: SavedModelSelection | undefined
+    initial: Ordinary
+    loop: Pick<SessionCreation, 'initialLoop'>
+    basis: Ordinary['origin']
+  }>,
+): SessionCreation {
+  const selected = selectedResource(origin)
+  return {
+    ...mapped,
+    definition: { name: origin.definition.name, candidate: mapped.candidate },
+    purpose: 'continuity-handoff',
+    workspace: selected?.kind === 'workspace' ? selected.workspace : null,
+    workspaceAttachment: selected?.kind === 'workspace' ? selected.attachment : null,
+    ...(selected?.kind === 'drb' ? { drb: { drb: selected.drb, basis: selected.basis } } : {}),
+    modes: { kind: 'explicit', value: taken.modes },
+    initial: taken.initial,
+    ...(taken.model === undefined ? {} : { initialModelSelection: taken.model }),
+    ...taken.loop,
+    ...(origin.attendance === undefined ? {} : { attendance: origin.attendance }),
+    relation: {
+      kind: 'handoff',
+      origin: origin.session,
+      basis: taken.basis,
+      chain: chainOf(origin),
+    },
+  }
+}
+
 export function createContinuityHandoffPort(
   ctx: Context,
   options: Readonly<{ system?: unknown }> = {},
@@ -169,6 +208,47 @@ export function createContinuityHandoffPort(
   const intake = face('intake')
   const maintainer = face('maintainer')
 
+  /** What the successor takes over from the origin: who acts for it, its modes and its model selection. */
+  async function originReads(tenant: TenantId, origin: WorkSnapshot) {
+    const actor = await maintainerOf(ctx, tenant, origin.session)
+    const maintenance = maintainer()
+    const installation = ctx.get(sessionModesInstallationKey)
+    if (actor === undefined || maintenance === undefined || installation === undefined) return null
+    const access: MaintainerAccess = { principal: actor, tenant, session: origin.session }
+    const [modesRead, modelRead] = await Promise.all([
+      installation.readModes(access),
+      maintenance.work.readModelSelection(access).catch(() => undefined),
+    ])
+    if (modesRead.kind !== 'read' || modelRead === undefined) return null
+    if ('failure' in modelRead && modelRead.failure.kind !== 'not-ready') return null
+    const model = 'ok' in modelRead ? modelRead.ok.selection : undefined
+    return { actor, modes: modesRead.modes, model }
+  }
+
+  /** The definition the successor starts from: the origin's, mapped for the tenant at its last turn. */
+  async function definitionOf(actor: unknown, tenant: TenantId, origin: WorkSnapshot) {
+    const mappings = ctx.get(definitionMappingsKey)
+    if (mappings === undefined) return null
+    const turn = lastTurnIn({ access: { principal: actor, tenant }, work: origin })
+    const resolved = await mappedDefinitionFor(
+      mappings,
+      turn === null ? { tenant } : { tenant, turn },
+      origin.definition.name,
+    )
+    if (resolved === undefined || resolved === 'unavailable') return null
+    const { tenantDefaults: _defaults, ...mapped } = resolved
+    return mapped
+  }
+
+  /** The loop the successor runs and, for a loop named by its digest, the graph it reads; null when unreadable. */
+  async function loopFor(actor: unknown, tenant: TenantId, origin: WorkSnapshot) {
+    const loop = loopOf(origin)
+    const digestOf = loop.initialLoop !== undefined && 'digest' in loop.initialLoop
+    if (!digestOf) return { loop, graph: undefined }
+    const graph = await graphOf(ctx, actor, tenant, origin, loop.initialLoop.digest)
+    return graph === undefined ? null : { loop, graph }
+  }
+
   async function create(
     input: Parameters<ContinuityHandoffPort['create']>[0],
   ): Promise<HandoffAnswer> {
@@ -176,74 +256,49 @@ export function createContinuityHandoffPort(
     const principal = options.system
     if (service === undefined || principal === undefined) return 'later'
     const { tenant, origin, successor, operation, baton, basis } = input
-    const actor = await maintainerOf(ctx, tenant, origin.session)
-    const maintenance = maintainer()
-    const mappings = ctx.get(definitionMappingsKey)
-    const installation = ctx.get(sessionModesInstallationKey)
-    if (
-      actor === undefined ||
-      maintenance === undefined ||
-      mappings === undefined ||
-      installation === undefined
-    )
-      return 'later'
-    const access: MaintainerAccess = { principal: actor, tenant, session: origin.session }
-    const [modesRead, modelRead] = await Promise.all([
-      installation.readModes(access),
-      maintenance.work.readModelSelection(access).catch(() => undefined),
-    ])
-    if (modesRead.kind !== 'read') return 'later'
-    if (
-      modelRead === undefined ||
-      ('failure' in modelRead && modelRead.failure.kind !== 'not-ready')
-    )
-      return 'later'
-    const turn = lastTurnIn({ access: { principal: actor, tenant }, work: origin })
-    const resolved = await mappedDefinitionFor(
-      mappings,
-      turn === null ? { tenant } : { tenant, turn },
-      origin.definition.name,
-    )
-    if (resolved === undefined || resolved === 'unavailable') return 'later'
-    const selected = selectedResource(origin)
-    const { tenantDefaults: _defaults, ...mapped } = resolved
-    const chosenModel: SavedModelSelection | undefined =
-      'ok' in modelRead ? modelRead.ok.selection : undefined
-    const initialModelSelection = chosenModel ?? mapped.initialModelSelection
+    const reads = await originReads(tenant, origin)
+    if (reads === null) return 'later'
+    const mapped = await definitionOf(reads.actor, tenant, origin)
     const initial = batonValue(successor, operation, baton, basis)
-    if (initial === undefined) return 'later'
-    const loop = loopOf(origin)
-    const graphDigest =
-      loop.initialLoop !== undefined && 'digest' in loop.initialLoop
-        ? loop.initialLoop.digest
-        : undefined
-    const loopGraph =
-      graphDigest === undefined ? undefined : await graphOf(ctx, actor, tenant, origin, graphDigest)
-    if (graphDigest !== undefined && loopGraph === undefined) return 'later'
-    const creation: SessionCreation = {
-      ...mapped,
-      definition: { name: origin.definition.name, candidate: mapped.candidate },
-      purpose: 'continuity-handoff',
-      workspace: selected?.kind === 'workspace' ? selected.workspace : null,
-      workspaceAttachment: selected?.kind === 'workspace' ? selected.attachment : null,
-      ...(selected?.kind === 'drb' ? { drb: { drb: selected.drb, basis: selected.basis } } : {}),
-      modes: { kind: 'explicit', value: modesRead.modes },
+    const looped = await loopFor(reads.actor, tenant, origin)
+    if (mapped === null || initial === undefined || looped === null) return 'later'
+    const creation = successorCreation(origin, mapped, {
+      modes: reads.modes,
+      model: reads.model ?? mapped.initialModelSelection,
       initial,
-      ...(initialModelSelection === undefined ? {} : { initialModelSelection }),
-      ...loop,
-      ...(origin.attendance === undefined ? {} : { attendance: origin.attendance }),
-      relation: { kind: 'handoff', origin: origin.session, basis, chain: chainOf(origin) },
-    }
+      loop: looped.loop,
+      basis,
+    })
     const request = { principal, tenant, session: successor, operation, creation }
     const { initialization } = contextInitialization(request)
     const answer = await service.management
       .create({
         ...request,
         creation: { ...creation, initialization },
-        ...(loopGraph === undefined ? {} : { loopGraph }),
+        ...(looped.graph === undefined ? {} : { loopGraph: looped.graph }),
       })
       .catch(() => undefined)
     return answer !== undefined && 'ok' in answer ? 'done' : 'later'
+  }
+
+  /** A person's input goes on under the login it came in with, its content as the person wrote it. */
+  function personForwarded(tenant: TenantId, value: Ordinary) {
+    const tenantText = tenantCodec.encode(tenant)
+    if (!tenantText.ok) return null
+    const issued = accessIdentityOfCall(ctx).resume(tenantText.value, value.origin.record)
+    if (issued.outcome !== 'issued') return null
+    return {
+      principal: issued.principal,
+      value: { ...value, message: originalContent(value.message) },
+    }
+  }
+
+  /** Any other input goes on from the system, as a reminder from the handoff source. */
+  function systemForwarded(value: Ordinary) {
+    const message = asReminder(value.message)
+    if (options.system === undefined || message === undefined) return null
+    const source = inputSourceName(SESSION_HANDOFF_SOURCE)
+    return { principal: options.system, value: { ...value, message, source } }
   }
 
   async function forward(
@@ -258,22 +313,9 @@ export function createContinuityHandoffPort(
         .catch(() => undefined)
       return answer !== undefined && 'ok' in answer ? 'done' : 'later'
     }
-    if (value.message.role === 'user' && value.origin.owner === 'login-entry') {
-      const tenantText = tenantCodec.encode(tenant)
-      if (!tenantText.ok) return 'later'
-      const issued = accessIdentityOfCall(ctx).resume(tenantText.value, value.origin.record)
-      if (issued.outcome !== 'issued') return 'later'
-      return send(issued.principal, { ...value, message: originalContent(value.message) })
-    }
-    const principal = options.system
-    if (principal === undefined) return 'later'
-    const message = asReminder(value.message)
-    if (message === undefined) return 'later'
-    return send(principal, {
-      ...value,
-      message,
-      source: inputSourceName(SESSION_HANDOFF_SOURCE),
-    })
+    const spoken = value.message.role === 'user' && value.origin.owner === 'login-entry'
+    const forwarded = spoken ? personForwarded(tenant, value) : systemForwarded(value)
+    return forwarded === null ? 'later' : send(forwarded.principal, forwarded.value)
   }
 
   return { create, forward }

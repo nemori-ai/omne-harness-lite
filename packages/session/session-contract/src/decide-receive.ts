@@ -10,6 +10,7 @@ import { NOT_INTERPRETED, resultRefusal, uninterpretedBinding } from './decide-r
 import type { SessionHistoryReads } from './history-values.ts'
 import { equalValue } from './session-validation.ts'
 import { executionStanding, releasedControls } from './control-release.ts'
+import { isHandoffTaskOf } from './reduce-extended.ts'
 
 export function decideProducerFact(
   snapshot: WorkSnapshot,
@@ -91,14 +92,7 @@ export function decideProducerFact(
         return invalid('fact.child', 'no matching cascade task')
       break
     case 'continuity-handoff':
-      if (
-        !snapshot.tasks.some(
-          task =>
-            task.kind === 'continuity-handoff' &&
-            task.successor === fact.successor &&
-            task.createOperation === fact.createOperation,
-        )
-      )
+      if (!snapshot.tasks.some(task => isHandoffTaskOf(task, fact)))
         return invalid('fact.successor', 'no matching handoff task')
       break
     case 'routed-input':

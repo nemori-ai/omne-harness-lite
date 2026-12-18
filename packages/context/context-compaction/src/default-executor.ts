@@ -14,6 +14,7 @@ import {
   judgeCompaction,
   judgeMessage,
   type CompactionContext,
+  type CompactionMessage,
   type Message,
   type RecordEntryRef,
 } from '@omne-harness/message'
@@ -91,20 +92,9 @@ async function runFolded<P>(
   request: CompactionRequest,
   generation: ReturnType<typeof compactionGeneration>,
 ): CompactionReply<CompactionExecution> {
-  const found = await options.store.read(request.ref)
-  if ('failure' in found) return found
-  if (found.ok === null) return fail({ kind: 'not-found' })
-  const record = found.ok
-  if (canonical(record.state.ref) !== canonical(request.ref))
-    return fail({ kind: 'conflict', ref: request.ref })
-  if (record.execution === null)
-    return fail({
-      kind: 'invalid',
-      field: 'execution',
-      reason: 'missing default compaction checkpoint',
-    })
-  const checkpoint = readFoldCheckpoint(record.execution)
-  if ('failure' in checkpoint) return checkpoint
+  const loaded = await checkpointOf(options, request)
+  if ('failure' in loaded) return loaded
+  const { record, configuration } = loaded.ok
   if (record.cancellation !== null)
     return succeed(
       terminal({
@@ -117,7 +107,24 @@ async function runFolded<P>(
   if ('failure' in acquired) return acquired
   if (!tenantEquals(acquired.ok.tenant, request.ref.tenant))
     return fail({ kind: 'denied', action: 'compaction-tenant' })
-  return execute(options, request, generation, acquired.ok, checkpoint.ok)
+  return execute(options, request, generation, acquired.ok, configuration)
+}
+
+async function checkpointOf<P>(options: DefaultCompactionOptions<P>, request: CompactionRequest) {
+  const found = await options.store.read(request.ref)
+  if ('failure' in found) return found
+  if (found.ok === null) return fail({ kind: 'not-found' as const })
+  const record = found.ok
+  if (canonical(record.state.ref) !== canonical(request.ref))
+    return fail({ kind: 'conflict' as const, ref: request.ref })
+  if (record.execution === null)
+    return fail({
+      kind: 'invalid' as const,
+      field: 'execution',
+      reason: 'missing default compaction checkpoint',
+    })
+  const checkpoint = readFoldCheckpoint(record.execution)
+  return 'failure' in checkpoint ? checkpoint : succeed({ record, configuration: checkpoint.ok })
 }
 
 type ExecutionContext<P> = Readonly<{
@@ -178,81 +185,13 @@ async function execute<P>(
     if (planned.ok.kind !== 'planned') return succeed(terminal(planned.ok))
     const plan = planned.ok
     const prepared = prepareFold(context, plan)
-    const { summarized } = prepared
-    const history = input.history
-    const prior = readPriorFoldState(summarized)
-    const previous: FoldMeta = prior.meta ?? { epoch: prior.blocks, inv: 0, mut: 0, dup: 0 }
-    const progress = advanceFoldProgress(previous, summarized, windowTokens)
-    const guard =
-      history.canHandoff === true &&
-      history.base.kind === 'previous' &&
-      history.protected.length === 0 &&
-      history.barriers.length === 0
-    if (guard) {
-      const reading = sensorReadingOf({ progress, windowTokens, configuration })
-      if (reading.verdict === 'handoff-advised')
-        return handoff(context, prepared, reading, progress)
-    }
-    const frameEstimate = estimateTokens(JSON.stringify(input.frame))
-    const textBudget = Math.max(
-      120,
-      Math.floor((allowedTotal - Number(plan.retainedTokens) - frameEstimate - 200) * textScale),
-    )
-    const text = encodeFoldedState({
-      input,
-      summarized,
-      kind: 'compaction',
-      genre: plan.genre,
-      configuration,
-      budgetTokens: textBudget,
-      meta: progress,
-    })
-    const judged = judgeMessage({
-      id: input.outputMessageId,
-      role: 'compaction',
-      blocks: [
-        {
-          kind: 'text',
-          id: 'folded-state',
-          visibility: { toModel: true, toHuman: true },
-          text,
-        },
-      ],
-      covers: { from: history.origin, to: plan.coverTo },
-      retained: plan.retained,
-      derivation: generation,
-    })
-    if ('rejected' in judged || judged.ok.role !== 'compaction') {
-      const reason = 'rejected' in judged ? judged.rejected : 'role'
-      return succeed(
-        terminal({
-          kind: 'failed',
-          reason: 'invalid-output',
-          diagnostic: `folded compaction message rejected: ${reason}`,
-        }),
-      )
-    }
-    const message = judged.ok
-    const contextWindow = compactionContextOf(input, plan.coverTo, byRef)
-    const checked = judgeCompaction(message, contextWindow)
-    if ('rejected' in checked)
-      return succeed(
-        terminal({
-          kind: 'failed',
-          reason: 'invalid-output',
-          diagnostic: `judgeCompaction: ${checked.rejected}`,
-        }),
-      )
-    const retainedMessages = plan.retained.flatMap(ref => byRef.get(ref)?.represented ?? [])
-    const afterIndex = history.logOrder.indexOf(plan.coverTo) + 1
-    const afterMessages = history.logOrder
-      .slice(afterIndex)
-      .flatMap(ref => byRef.get(ref)?.represented ?? [])
-    const fit = await measureFinal(context, [...retainedMessages, message, ...afterMessages])
-    if (!('kind' in fit)) return fit
-    if (fit.kind === 'fits') return succeed(terminal({ kind: 'completed', message }))
-    retainScale *= fit.scale
-    textScale *= fit.scale
+    const progress = foldProgressOf(prepared.summarized, windowTokens)
+    const reading = handoffAdvice(input.history, progress, windowTokens, configuration)
+    if (reading !== null) return handoff(context, prepared, reading, progress)
+    const attempted = await compactOnce(context, plan, prepared.summarized, progress, textScale)
+    if (attempted.kind === 'done') return attempted.reply
+    retainScale *= attempted.scale
+    textScale *= attempted.scale
   }
   return succeed(
     terminal({
@@ -261,6 +200,94 @@ async function execute<P>(
       diagnostic: 'compacted whole request exceeds the frozen target',
     }),
   )
+}
+
+type Reply = Awaited<CompactionReply<CompactionExecution>>
+type Attempt =
+  | Readonly<{ kind: 'done'; reply: Reply }>
+  | Readonly<{ kind: 'shrink'; scale: number }>
+
+function foldProgressOf(summarized: readonly FoldEntry[], windowTokens: number): FoldMeta {
+  const prior = readPriorFoldState(summarized)
+  const previous: FoldMeta = prior.meta ?? { epoch: prior.blocks, inv: 0, mut: 0, dup: 0 }
+  return advanceFoldProgress(previous, summarized, windowTokens)
+}
+
+/** The sensor reading that advises a handoff, or null; only a compacted history free to hand off is read. */
+export function handoffAdvice(
+  history: CompactionRequest['input']['history'],
+  progress: FoldMeta,
+  windowTokens: number,
+  configuration: StateFoldedWzConfiguration,
+): OnlineHandoffSensorReading | null {
+  if (history.canHandoff !== true || history.base.kind !== 'previous') return null
+  if (history.protected.length > 0 || history.barriers.length > 0) return null
+  const reading = sensorReadingOf({ progress, windowTokens, configuration })
+  return reading.verdict === 'handoff-advised' ? reading : null
+}
+
+const invalidReply = (diagnostic: string): Reply =>
+  succeed(terminal({ kind: 'failed', reason: 'invalid-output', diagnostic }))
+const invalidOutput = (diagnostic: string): Attempt => ({
+  kind: 'done',
+  reply: invalidReply(diagnostic),
+})
+
+function foldedMessageOf<P>(
+  context: ExecutionContext<P>,
+  plan: FoldedPlan,
+  text: string,
+): CompactionMessage | Attempt {
+  const input = context.request.input
+  const judged = judgeMessage({
+    id: input.outputMessageId,
+    role: 'compaction',
+    blocks: [
+      { kind: 'text', id: 'folded-state', visibility: { toModel: true, toHuman: true }, text },
+    ],
+    covers: { from: input.history.origin, to: plan.coverTo },
+    retained: plan.retained,
+    derivation: context.generation,
+  })
+  if ('rejected' in judged)
+    return invalidOutput(`folded compaction message rejected: ${judged.rejected}`)
+  const message = judged.ok
+  if (message.role !== 'compaction')
+    return invalidOutput('folded compaction message rejected: role')
+  const checked = judgeCompaction(message, compactionContextOf(input, plan.coverTo, context.byRef))
+  return 'rejected' in checked ? invalidOutput(`judgeCompaction: ${checked.rejected}`) : message
+}
+
+/** One try at the folded compaction: it is done when it fits or cannot be made, and asks to shrink otherwise. */
+async function compactOnce<P>(
+  context: ExecutionContext<P>,
+  plan: FoldedPlan,
+  summarized: readonly FoldEntry[],
+  progress: FoldMeta,
+  textScale: number,
+): Promise<Attempt> {
+  const { input } = context.request
+  const frameEstimate = estimateTokens(JSON.stringify(input.frame))
+  const room = context.allowedTotal - Number(plan.retainedTokens) - frameEstimate - 200
+  const text = encodeFoldedState({
+    input,
+    summarized,
+    kind: 'compaction',
+    genre: plan.genre,
+    configuration: context.configuration,
+    budgetTokens: Math.max(120, Math.floor(room * textScale)),
+    meta: progress,
+  })
+  const message = foldedMessageOf(context, plan, text)
+  if ('kind' in message) return message
+  const represented = (ref: RecordEntryRef) => context.byRef.get(ref)?.represented ?? []
+  const after = input.history.logOrder.slice(input.history.logOrder.indexOf(plan.coverTo) + 1)
+  const messages = [...plan.retained.flatMap(represented), message, ...after.flatMap(represented)]
+  const fit = await measureFinal(context, messages)
+  if (!('kind' in fit)) return { kind: 'done', reply: fit }
+  if (fit.kind === 'fits')
+    return { kind: 'done', reply: succeed(terminal({ kind: 'completed', message })) }
+  return { kind: 'shrink', scale: fit.scale }
 }
 
 type FinalFit = Readonly<{ kind: 'fits' }> | Readonly<{ kind: 'shrink'; scale: number }>
@@ -341,51 +368,43 @@ function batonMessage(input: CompactionRequest['input'], text: string) {
   })
 }
 
-async function handoff<P>(
-  context: ExecutionContext<P>,
-  prepared: PreparedFold | { kind: 'handoff' },
+export function handoffDiagnosticOf(
   reading?: OnlineHandoffSensorReading,
   progress?: FoldMeta,
-): Promise<Awaited<CompactionReply<CompactionExecution>>> {
-  const input = context.request.input
-  const history = input.history
-  const archive = history.archive ?? null
-  const chain = [...(history.originChain ?? []), ...(archive === null ? [] : [archive])]
-  const diagnostic =
-    reading === undefined || progress === undefined
-      ? 'degradation-sensor'
-      : `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},k=${progress.epoch})`
+): string {
+  if (reading === undefined || progress === undefined) return 'degradation-sensor'
+  return `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},k=${progress.epoch})`
+}
+
+const batonMetaOf = (batonTokens: number): FoldMeta => ({
+  epoch: 0,
+  inv: Math.min(9000, Math.floor(batonTokens * 0.35)),
+  mut: Math.min(6000, Math.floor(batonTokens * 0.25)),
+  dup: 0,
+})
+
+function batonEntriesOf<P>(context: ExecutionContext<P>): readonly FoldEntry[] {
+  const { history } = context.request.input
   const covered = new Set(coverablePrefix(history))
   const visible = history.logOrder
     .filter(ref => covered.has(ref))
     .map(ref => context.byRef.get(ref))
     .filter((entry): entry is VisibleHistoryEntry => entry !== undefined)
-  const batonEntries = foldEntriesOf(visible, history.logOrder)
-  const plan = prepared.kind === 'compact' ? prepared.plan : null
-  const genre = plan?.genre ?? 'trajectory'
-  let budget = Math.min(68000, Math.floor(context.windowTokens * 0.082))
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const provisional: FoldMeta = { epoch: 0, inv: 0, mut: 0, dup: 0 }
-    const draft = encodeFoldedState({
-      input,
-      summarized: batonEntries,
-      kind: 'baton',
-      genre,
-      configuration: context.configuration,
-      budgetTokens: budget,
-      meta: provisional,
-      diagnostic,
-    })
-    const batonTokens = estimateTokens(draft)
-    const meta: FoldMeta = {
-      epoch: 0,
-      inv: Math.min(9000, Math.floor(batonTokens * 0.35)),
-      mut: Math.min(6000, Math.floor(batonTokens * 0.25)),
-      dup: 0,
-    }
-    const text = encodeFoldedState({
-      input,
-      summarized: batonEntries,
+  return foldEntriesOf(visible, history.logOrder)
+}
+
+/** The baton text within a budget: drafted once to learn its size, then encoded with the meta of that size. */
+function batonTextOf<P>(
+  context: ExecutionContext<P>,
+  entries: readonly FoldEntry[],
+  genre: FoldedPlan['genre'],
+  budget: number,
+  diagnostic: string,
+): string {
+  const encode = (meta: FoldMeta) =>
+    encodeFoldedState({
+      input: context.request.input,
+      summarized: entries,
       kind: 'baton',
       genre,
       configuration: context.configuration,
@@ -393,18 +412,29 @@ async function handoff<P>(
       meta,
       diagnostic,
     })
-    const baton: CompactionBaton = { text, archive, originChain: chain, diagnostic }
+  return encode(batonMetaOf(estimateTokens(encode({ epoch: 0, inv: 0, mut: 0, dup: 0 }))))
+}
+
+async function handoff<P>(
+  context: ExecutionContext<P>,
+  prepared: PreparedFold | { kind: 'handoff' },
+  reading?: OnlineHandoffSensorReading,
+  progress?: FoldMeta,
+): Promise<Reply> {
+  const input = context.request.input
+  const archive = input.history.archive ?? null
+  const chain = [...(input.history.originChain ?? []), ...(archive === null ? [] : [archive])]
+  const diagnostic = handoffDiagnosticOf(reading, progress)
+  const entries = batonEntriesOf(context)
+  const genre = prepared.kind === 'compact' ? prepared.plan.genre : 'trajectory'
+  let budget = Math.min(68000, Math.floor(context.windowTokens * 0.082))
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const text = batonTextOf(context, entries, genre, budget, diagnostic)
     const message = batonMessage(input, text)
-    if ('rejected' in message)
-      return succeed(
-        terminal({
-          kind: 'failed',
-          reason: 'invalid-output',
-          diagnostic: `baton message rejected: ${message.rejected}`,
-        }),
-      )
+    if ('rejected' in message) return invalidReply(`baton message rejected: ${message.rejected}`)
     const fit = await measureFinal(context, [message.ok])
     if (!('kind' in fit)) return fit
+    const baton: CompactionBaton = { text, archive, originChain: chain, diagnostic }
     if (fit.kind === 'fits')
       return succeed(terminal({ kind: 'handoff-advised', baton, diagnostic }))
     budget = Math.floor(budget * fit.scale)

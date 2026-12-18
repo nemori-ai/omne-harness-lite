@@ -529,7 +529,9 @@ export async function runRounds(
         ? keepObserving({ directory: place.dataDirectory, server: lab.server, session })
         : null
     const from = process.hrtime.bigint()
-    let compactions = setup.history === false ? 0 : compactionsIn(await client.history(session))
+    const compactionsNow = async () =>
+      setup.history === false ? 0 : compactionsIn(await client.history(session))
+    let compactions = await compactionsNow()
     for (const [index, shape] of rounds.entries()) {
       const round = firstRound + index
       const cold = setup.restartBefore?.includes(round) === true
@@ -567,7 +569,7 @@ export async function runRounds(
         residentBytes: current.residentBytes(),
         stateBytes: current.stateBytes(),
       })
-      const took = setup.history === false ? 0 : compactionsIn(await client.history(session))
+      const took = await compactionsNow()
       openings.push(openingOf(round, cold, took - compactions, before, ofRound(), places))
       compactions = took
       if (setup.watchAfter?.includes(round) === true)

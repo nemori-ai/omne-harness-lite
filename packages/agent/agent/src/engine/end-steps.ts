@@ -161,7 +161,7 @@ export class EndSteps<P, B extends ContentBlock> {
     if (candidate.kind === 'cancel') return this.cancelled(read, view, candidate.control)
     const { execution } = this.host
     const { outcome } = candidate
-    const asked = candidate.kind === 'asked' || candidate.kind === 'handoff'
+    const asked = candidate.kind !== 'fault'
     const vetoable = candidate.kind === 'asked'
     const call = asked ? candidate.call : 0
     const invalidated = await this.invalidated(read, view, call)

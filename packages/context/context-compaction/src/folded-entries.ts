@@ -1,5 +1,5 @@
 import type { VisibleHistoryEntry } from '@omne-harness/agent-contract'
-import type { Message, RecordEntryRef } from '@omne-harness/message'
+import type { Message, RecordEntryRef, ToolCallPart } from '@omne-harness/message'
 import { estimateTokens } from './folded-text.ts'
 
 export type FoldCall = Readonly<{ callId: string; name: string; arguments: string }>
@@ -39,30 +39,22 @@ export function textOfMessage(message: Message): string {
   return modelTextBlocks(message).join('\n')
 }
 
-function plainJson(value: unknown): unknown {
-  if (value === null || typeof value !== 'object') return value
-  const tagged = value as Record<string, unknown>
-  switch (tagged.kind) {
+type JsonValue = ToolCallPart['arguments']
+
+/** The plain JSON a value tree spells; a number keeps its lexeme as text, as the receipts read it. */
+export function plainJson(value: JsonValue): unknown {
+  switch (value.kind) {
     case 'null':
       return null
     case 'boolean':
     case 'string':
-      return tagged.value
+      return value.value
     case 'number':
-      return tagged.lexeme
+      return value.lexeme
     case 'array':
-      return Array.isArray(tagged.items) ? tagged.items.map(plainJson) : []
+      return value.items.map(plainJson)
     case 'object':
-      return Object.fromEntries(
-        Array.isArray(tagged.entries)
-          ? tagged.entries.map(item => {
-              const pair = item as { key?: unknown; value?: unknown }
-              return [String(pair.key ?? ''), plainJson(pair.value)]
-            })
-          : [],
-      )
-    default:
-      return value
+      return Object.fromEntries(value.entries.map(entry => [entry.key, plainJson(entry.value)]))
   }
 }
 
@@ -71,12 +63,7 @@ export function callsOfMessage(message: Message): FoldCall[] {
   const calls: FoldCall[] = []
   for (const block of message.blocks) {
     if (block.kind !== 'tool_call') continue
-    let args = ''
-    try {
-      args = JSON.stringify(plainJson(block.arguments))
-    } catch {
-      args = ''
-    }
+    const args = JSON.stringify(plainJson(block.arguments))
     calls.push({ callId: block.callId, name: block.name, arguments: args })
   }
   return calls

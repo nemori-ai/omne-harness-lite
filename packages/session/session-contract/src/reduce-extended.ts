@@ -2,7 +2,7 @@ import { applyPermissionEvent } from './permission-state.ts'
 import { reduceAuthorizations } from './authorizations.ts'
 import type { SessionEntry } from './entries.ts'
 import type { RecoveryTask, WorkSnapshot } from './values.ts'
-import type { DurableEvidence } from './identity.ts'
+import type { DurableEvidence, SessionId, SessionOperationId } from './identity.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
 import { applyResult, applyProducerFact } from './reduce-results.ts'
 import { requestControl, validateControlProgress } from './control-state.ts'
@@ -306,6 +306,18 @@ function applyHandedOff(
   return null
 }
 
+/** The handoff task a fact of its successor settles: the same successor, created by the same operation. */
+export function isHandoffTaskOf(
+  task: RecoveryTask,
+  fact: Readonly<{ successor: SessionId; createOperation: SessionOperationId }>,
+): boolean {
+  return (
+    task.kind === 'continuity-handoff' &&
+    task.successor === fact.successor &&
+    task.createOperation === fact.createOperation
+  )
+}
+
 function applyControlRequested(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'control.requested' }>,
@@ -339,12 +351,7 @@ function applyControlProgress(
         : draft.tasks.map(task => (answered(task) ? { ...task, state: 'denied' } : task))
   }
   if (fact.kind === 'continuity-handoff')
-    draft.tasks = draft.tasks.filter(
-      task =>
-        task.kind !== 'continuity-handoff' ||
-        task.successor !== fact.successor ||
-        task.createOperation !== fact.createOperation,
-    )
+    draft.tasks = draft.tasks.filter(task => !isHandoffTaskOf(task, fact))
   if (fact.kind === 'routed-input')
     draft.tasks = draft.tasks.filter(
       task => task.kind !== 'routed-input' || task.originalOperation !== fact.originalOperation,

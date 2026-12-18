@@ -947,10 +947,14 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
     }
     if (answer.ok.kind === 'epoch-changed') return this.epochChanged(located, answer.ok.current)
     const { value } = answer.ok
-    const read = await this.call(() => work.readWork(located.session))
-    const snapshot = 'ok' in read ? read.ok : null
-    const standing = handoffStanding(snapshot, located.session.session, value.open.length)
+    const standing = await this.standingOf(work, located.session, value.open.length)
     return { kind: 'context', value: { ...value, ...standing }, evidence }
+  }
+
+  /** A snapshot that cannot be read leaves the history unable to hand off; the compaction still runs. */
+  private async standingOf(work: WorkReads, session: SessionAccess<unknown>, openWork: number) {
+    const read = await this.call(() => work.readWork(session))
+    return handoffStanding('ok' in read ? read.ok : null, session.session, openWork)
   }
 }
 

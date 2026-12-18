@@ -4,7 +4,7 @@ const HANDOFF_CHAIN = 16
 
 /** What a compaction may know of where this history came from, and whether it may end in a handoff. */
 export function handoffStanding(
-  snapshot: WorkSnapshot | null,
+  snapshot: Pick<WorkSnapshot, 'relation' | 'lifecycle' | 'frozen'> | null,
   session: SessionId,
   openWork: number,
 ): Readonly<{ archive: string; originChain: readonly string[]; canHandoff: boolean }> {
