@@ -60,18 +60,9 @@ import { createLeaseView, type StoredDescriptor } from './lease-view.ts'
 import { queryOriginal, routeFor, type DomainRoute } from './original.ts'
 import { driveRecovery, recoverGiven, sameOriginal } from './recovery.ts'
 import { registrations, type RegistryHolding } from './holding.ts'
+import type { RegistryDiagnostic } from './diagnostic.ts'
 
-/** A structured diagnostic. It carries keys and reasons, never provider error text or secrets. */
-export type RegistryDiagnostic = Readonly<{
-  event:
-    | 'receiptForOtherKey'
-    | 'originalConflict'
-    | 'contradictoryOriginal'
-    | 'cleanupUnconfirmed'
-    | 'providerThrew'
-  acquisition: string
-  detail?: string
-}>
+export type { RegistryDiagnostic } from './diagnostic.ts'
 
 export type RegistryDependencies<P> = Readonly<{
   recovery: RecoveryAuthority
@@ -234,6 +225,19 @@ async function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined
     ])
   } finally {
     clearTimeout(timer)
+  }
+}
+
+async function quotaPreflight(
+  entry: ProviderEntry,
+  tenant: TenantId,
+): Promise<'declared' | 'unavailable' | 'unknown'> {
+  try {
+    const answer = await entry.provider.quota(tenant)
+    if (answer?.kind === 'declared' || answer?.kind === 'unavailable') return answer.kind
+    return 'unknown'
+  } catch {
+    return 'unknown'
   }
 }
 
@@ -419,6 +423,8 @@ export function createEnvironmentRegistry<P>(
       evidence: receipt.evidence,
     })
     const view = createLeaseView(receipt.lease, record.guard, {
+      guardThrew: detail =>
+        diagnose({ event: 'guardThrew', acquisition: original.acquisition, detail }),
       tenant: original.tenant,
       origin: original.origin,
       placement: original.placement,
@@ -508,19 +514,6 @@ export function createEnvironmentRegistry<P>(
         record.inFlight = false
         transition(record, { kind: 'allocationUnknown', acquisition: original.acquisition })
         return unknownAcquisition(original.acquisition, 'allocation')
-    }
-  }
-
-  const quotaPreflight = async (
-    entry: ProviderEntry,
-    tenant: TenantId,
-  ): Promise<'declared' | 'unavailable' | 'unknown'> => {
-    try {
-      const answer = await entry.provider.quota(tenant)
-      if (answer?.kind === 'declared' || answer?.kind === 'unavailable') return answer.kind
-      return 'unknown'
-    } catch {
-      return 'unknown'
     }
   }
 
@@ -859,7 +852,10 @@ export function createEnvironmentRegistry<P>(
       const quota = await quotaPreflight(placed, access.tenant)
       if (quota !== 'declared' || !checked.current()) {
         if (records.get(key) === record) records.delete(key)
-        if (quota === 'unavailable') return rejected('unavailable')
+        if (quota === 'unavailable') {
+          diagnose({ event: 'quotaUnavailable', acquisition: original.acquisition })
+          return rejected('unavailable')
+        }
         if (quota === 'unknown') return unknownAcquisition(original.acquisition, 'preflight')
         return rejected('notAuthorized')
       }
