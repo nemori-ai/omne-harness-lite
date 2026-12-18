@@ -293,7 +293,16 @@ export type AdmissionDecision =
       notice?: string
     }>
   | Readonly<{ kind: 'need-decision'; card: DecisionCardDraft; evidence: DurableEvidence }>
-  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+  | Readonly<{
+      kind: 'unavailable'
+      diagnostic: string
+      /**
+       * Settles when asking again may answer otherwise. It lives in this process and is taken once;
+       * a source that cannot tell gives none, a restart loses it, and the check instant remains.
+       * It never rejects.
+       */
+      wake?: Promise<void>
+    }>
   | Readonly<{ kind: 'undecidable'; diagnostic: string }>
 export interface ActionAdmission<P> {
   admit(

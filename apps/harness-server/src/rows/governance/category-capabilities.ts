@@ -280,6 +280,7 @@ const refusalsBegun = (
   return next.filter(each => !known.has(canonicalText(each)))
 }
 
+type Named = Parameters<DeclarationStateRead>[0]
 type Judgement = Readonly<{
   declared(key: string): boolean
   on: ReadonlySet<string> | undefined
@@ -373,6 +374,27 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   let again = false
   let following = false
   let closed = false
+  // One wake for each capability asked about while it is pending: taken at the question, given back
+  // when the capability is pending no longer or the tenant closes. At most one for each held capability.
+  const waking = new Map<string, Readonly<{ named: Named; wake: PromiseWithResolvers<void> }>>()
+  const judgement = (): Judgement => ({
+    declared: key => (following ? desired.some(each => keyOf(each) === key) : adopted.has(key)),
+    on: judged,
+    refused,
+  })
+
+  /** Settles the wake of each capability that left pending. One that cannot be read now waits on. */
+  async function wake() {
+    if (waking.size === 0 || closed) return
+    const read = await heldBy(options)
+    if (read === undefined || closed) return
+    const wanted = namedBy(templates, read)
+    for (const [key, { named, wake }] of waking) {
+      if (stateAmong(wanted, named, judgement()).kind === 'pending') continue
+      waking.delete(key)
+      wake.resolve()
+    }
+  }
 
   const registering = registrations(options, released, (capability, contribution) => {
     leased.set(keyOf(capability), { capability, contribution })
@@ -450,7 +472,11 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   }
 
   function schedule() {
-    if (following && !closed) running = running.then(follow).catch(() => undefined)
+    if (following && !closed)
+      running = running
+        .then(follow)
+        .then(wake)
+        .catch(() => undefined)
     if (opened === undefined || closed || again) return
     again = true
     running = running.then(async () => {
@@ -463,6 +489,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
       } catch {
         options.warn('the reconciliation of gated capabilities threw')
       }
+      await wake().catch(() => undefined)
     })
   }
 
@@ -470,13 +497,16 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     if (options.read === undefined) return { kind: 'unsupported' }
     const read = closed ? undefined : await heldBy(options)
     if (read === undefined || closed) return { kind: 'unreadable' }
-    const state = stateAmong(namedBy(templates, read), named, {
-      declared: key => (following ? desired.some(each => keyOf(each) === key) : adopted.has(key)),
-      on: judged,
-      refused,
-    })
-    if (state.kind === 'pending') schedule()
-    return state
+    const state = stateAmong(namedBy(templates, read), named, judgement())
+    if (state.kind !== 'pending') return state
+    schedule()
+    const key = canonicalText([named.category, named.name])
+    const held = waking.get(key) ?? {
+      named: { category: named.category, name: named.name },
+      wake: Promise.withResolvers<void>(),
+    }
+    waking.set(key, held)
+    return { kind: 'pending', settled: held.wake.promise }
   }
 
   return {
@@ -487,15 +517,15 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     async open(current: Opened): Promise<ToolInstallationResult> {
       opened = current
       const first = running.then(() => reconcile(current))
-      running = first.then(
-        () => undefined,
-        () => undefined,
-      )
+      running = first.then(wake, wake).catch(() => undefined)
       return first
     },
     follow(): Promise<void> {
       following = true
-      running = running.then(follow).catch(() => undefined)
+      running = running
+        .then(follow)
+        .then(wake)
+        .catch(() => undefined)
       return running
     },
     changed: schedule,
@@ -504,6 +534,8 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
       closed = true
       for (const withdraw of declared) withdraw()
       declared = []
+      for (const { wake } of waking.values()) wake.resolve()
+      waking.clear()
     },
   }
 }
