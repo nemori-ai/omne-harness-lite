@@ -570,3 +570,21 @@ it('a place whose words are longer than a line keeps every word, wrapped across 
     .map(line => line.slice(line.indexOf('// ') + 3))
   expect(words.join(' ')).toBe(said)
 })
+
+it('words that just fit stay on one line; a word longer than a line is cut at the width; no line is empty', () => {
+  const noted = (said: string) =>
+    of(
+      { kind: 'object', fields: { schema: { shape: { kind: 'json', says: said } } } },
+      { depth: 2 },
+    ).filter(line => line.trimStart().startsWith('//'))
+  const probe = noted(`${'word '.repeat(40)}end`)
+  const room = 120 - (probe[0]!.indexOf('// ') + 3)
+  const exact = `${'a'.repeat(room - 2)} b`
+  expect(noted(exact).map(line => line.slice(line.indexOf('// ') + 3))).toEqual([exact])
+  const long = 'x'.repeat(room + 10)
+  const cut = noted(long)
+  expect(cut.every(line => line.length <= 120)).toBe(true)
+  expect(cut.map(line => line.slice(line.indexOf('// ') + 3)).join('')).toBe(long)
+  const spaced = noted(` ${'y'.repeat(room + 5)}`)
+  expect(spaced.every(line => line.slice(line.indexOf('// ') + 3).trim() !== '')).toBe(true)
+})

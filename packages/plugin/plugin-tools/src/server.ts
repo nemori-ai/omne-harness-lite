@@ -69,8 +69,7 @@ function namedNote(note: string, asker: Scope): string {
 
 function rowsOf(node: Cut, indent: string, summaries: ReadonlyMap<string, string>, asker: Scope) {
   const note = node.kind === 'entry' ? namedNote(node.note, asker) : node.note
-  const tagged = (text: string) =>
-    [text, note === '' ? '' : `[${note}]`].filter(part => part !== '').join('  ')
+  const tagged = (text: string) => (note === '' ? text : `${text}  [${note}]`)
   const cells =
     node.kind === 'point'
       ? [`${indent}${node.label}`, 'point', tagged(summaries.get(node.label) ?? '')]

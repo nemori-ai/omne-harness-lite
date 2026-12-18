@@ -147,9 +147,10 @@ describe('show a point: both trees in one form', () => {
       name: 'reports.sections',
     })
     expect(text).toContain(
-      'a member, to copy:\n  {"point":"reports.sections","key":"<name>","directory":"<name>"}\n  <name> is the name it is published under. What one report holds: OmneExtensions help with name publish and category report.\n',
+      'plugins: open. A member gives a directory.\na member, to copy:\n  {"point":"reports.sections","key":"<name>","directory":"<name>"}\n  <name> is the name it is published under. What one report holds: OmneExtensions help with name publish and category report.\n',
     )
     expect(text).not.toContain('held/sales')
+    expect(text).not.toContain('plugin.json:')
   })
 
   it('a server point with an example shows it to copy, before now', async () => {
@@ -288,7 +289,10 @@ describe('show a server point that takes code: what a member gives', () => {
       .split('\n')
       .filter(
         line =>
-          line.startsWith('plugins:') || line.startsWith('your') || line.startsWith('each call'),
+          line.startsWith('plugins:') ||
+          line.startsWith('plugin.json:') ||
+          line.startsWith('your') ||
+          line.startsWith('each call'),
       )
   }
 
@@ -296,6 +300,7 @@ describe('show a server point that takes code: what a member gives', () => {
     const server = registryOf(['notes', [declare(blocks), declare(forms)]], ['host', [form]])
     expect(await said(server)).toEqual([
       'plugins: open. A member gives code, or data the form takes.',
+      'plugin.json: {"schema":1,"name":"<name>","summary":"...","client":{"members":[...]},"server":{"members":[...]}} (no help call needed)',
       'your code gives back: { kind } or data { from }',
       'your code gets the ports of each call as the form above says',
     ])
@@ -304,6 +309,7 @@ describe('show a server point that takes code: what a member gives', () => {
   it('without one, code alone: no ports where the point names no caller', async () => {
     expect(await said(registryOf(['notes', [declare(blocks), declare(forms)]]))).toEqual([
       'plugins: open. A member gives code.',
+      'plugin.json: {"schema":1,"name":"<name>","summary":"...","client":{"members":[...]},"server":{"members":[...]}} (no help call needed)',
       'your code gets no ports here: a call of this point names no caller',
     ])
   })
@@ -315,6 +321,7 @@ describe('show a server point that takes code: what a member gives', () => {
     })
     expect(await said(registryOf(['notes', [declare(named), declare(forms)]]))).toEqual([
       'plugins: open. A member gives code.',
+      'plugin.json: {"schema":1,"name":"<name>","summary":"...","client":{"members":[...]},"server":{"members":[...]}} (no help call needed)',
       'each call of your code carries the ports of its caller: argument 2 has them as ports, opened for its principal',
     ])
   })

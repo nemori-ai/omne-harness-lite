@@ -150,6 +150,7 @@ it('这一轮结束了还没有结果的调用，画法收到的状态是没有�
 
 // As a tool of a plugin answers through Tools execute: its own block, then the status block of Tools.
 const DICE_TEXT = 'done dice__roll\n{"faces":[2,5,6]}'
+const UNNAMED = 'a block that names no id'
 
 it('经 Tools execute 转发的非常驻工具调用，命中目标工具名在 session.tool-call 上的画法，交出解包后的参数与目标自己的结果', async () => {
   const seen: unknown[] = []
@@ -185,12 +186,13 @@ it('经 Tools execute 转发的非常驻工具调用，命中目标工具名在 
     messageEntry('2', '2', 'tool', [
       { kind: 'tool_result', id: 'act_dice/result', visibility, callId: 'c_dice' },
       { kind: 'text', id: 'plugin.result', visibility, text: DICE_TEXT },
+      { kind: 'text', visibility, text: UNNAMED },
       { kind: 'text', id: 'Tools.status', visibility, text: 'reference: tr1.WzEsIl0' },
     ]),
   ]
   ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(entries, '2') })
   await settle()
-  expect(screen.getAllByTestId('dice-card')[0]?.textContent).toBe(`🎲 ${DICE_TEXT}`)
+  expect(screen.getAllByTestId('dice-card')[0]?.textContent).toBe(`🎲 ${DICE_TEXT}\n${UNNAMED}`)
   expect(lines()).toEqual(['Tools', 'OtherTool'])
   expect(seen).toEqual([
     {
@@ -199,7 +201,7 @@ it('经 Tools execute 转发的非常驻工具调用，命中目标工具名在 
       name: 'dice__roll',
       arguments: { count: 3 },
       state: 'completed',
-      result: DICE_TEXT,
+      result: `${DICE_TEXT}\n${UNNAMED}`,
     },
     {
       session: 'ses_a',
