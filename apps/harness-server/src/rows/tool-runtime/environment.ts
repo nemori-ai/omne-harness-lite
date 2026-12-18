@@ -60,9 +60,13 @@ const unavailable = (dependency: string, diagnostic: string) =>
 
 const missingCodes = new Set(['ENOENT', 'ENOTDIR'])
 
-function missing(error: unknown): boolean {
+function codeOf(error: unknown): string {
   const code = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
-  return typeof code === 'string' && missingCodes.has(code)
+  return typeof code === 'string' ? code : 'no-code'
+}
+
+function missing(error: unknown): boolean {
+  return missingCodes.has(codeOf(error))
 }
 
 async function canonicalPath(path: string, follow: boolean): Promise<string | undefined> {
@@ -180,7 +184,11 @@ export async function confinedToScope(
 
 type NamingResult = Awaited<ReturnType<LocalToolRuntimeInput['environment']['naming']['name']>>
 
-/** The token at a path, its parent, or its nearest ancestor below the root (the top when there is none). */
+/**
+ * The token at a path, its parent, or its nearest ancestor below the root (the top when there is none). A path or
+ * parent that is not there is named by its nearest ancestor: the facility then answers that it is not there, or a
+ * conflict when something has been put there since.
+ */
 async function nearestToken(
   root: string | undefined,
   path: string,
@@ -188,13 +196,17 @@ async function nearestToken(
 ): Promise<NamingResult> {
   const top = async (at: string) =>
     root === undefined ? dirname(at) === at : (await placeAgainstRoot(root, at, false)) === 'root'
-  let current = role === 'parent' || role === 'ancestor' ? dirname(path) : path
+  const first = role === 'parent' || role === 'ancestor' ? dirname(path) : path
+  let current = first
   for (;;) {
     try {
       return succeed(await hostObjectToken(current))
-    } catch {
-      if (role !== 'ancestor' || (await top(current)))
-        return unavailable('host-object-naming', 'the exact host object could not be named')
+    } catch (error) {
+      if ((role !== 'ancestor' && !missing(error)) || (await top(current)))
+        return unavailable(
+          'host-object-naming',
+          `the ${current === first ? role : 'nearest ancestor'} of the path could not be named (${codeOf(error)})`,
+        )
       current = dirname(current)
       if (root !== undefined && (await placeAgainstRoot(root, current, false)) === 'outside')
         return fail({ kind: 'denied', action: 'name-host-object' })
@@ -381,13 +393,16 @@ export function createReleaseEnvironment(
 
   const unverified = (where: string, diagnostic: string): void =>
     options.warn?.(`session work principal not verified for ${where}: ${diagnostic}`)
+  const requested = (operation: string, requestId: string) =>
+    `${operation} request=${JSON.stringify(requestId)}`
 
   const guard: FacilityGuard<unknown> = {
     async authorize(facility, operation, request) {
+      const asked = requested(`${facility}.${operation}`, request.requestId)
       try {
         const caller = await identity.caller(request.access.principal, request.access.tenant)
         if (caller.kind === 'unavailable') {
-          unverified('the facility guard', caller.diagnostic)
+          unverified(`the facility guard of ${asked}`, caller.diagnostic)
           return 'unavailable'
         }
         const scope = fences.scopeOf(request.origin)
@@ -395,7 +410,10 @@ export function createReleaseEnvironment(
         return (await confinedToScope(scope, facility, operation, request))
           ? 'authorized'
           : 'notAuthorized'
-      } catch {
+      } catch (error) {
+        options.warn?.(
+          `the facility guard of ${asked} threw (${error instanceof Error ? error.name : typeof error}); answered unavailable`,
+        )
         return 'unavailable'
       }
     },
@@ -403,12 +421,21 @@ export function createReleaseEnvironment(
 
   const naming: EnvironmentInput['naming'] = {
     async name(input) {
+      const asked = requested(`files.${input.operation}`, input.requestId)
       const caller = await identity.caller(input.principal, input.tenant)
       if (caller.kind === 'unavailable') {
-        unverified('the host object naming', caller.diagnostic)
+        unverified(`the host object naming of ${asked}`, caller.diagnostic)
         return unavailable('principalVerifier', caller.diagnostic)
       }
-      return nameUnder(caller.kind === 'denied' ? undefined : fences.scopeOf(input.origin), input)
+      const named = await nameUnder(
+        caller.kind === 'denied' ? undefined : fences.scopeOf(input.origin),
+        input,
+      )
+      if ('failure' in named && named.failure.kind === 'unavailable')
+        options.warn?.(
+          `the host object naming of ${asked} answered unavailable: ${named.failure.dependency}: ${named.failure.diagnostic}`,
+        )
+      return named
     },
   }
 
