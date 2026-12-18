@@ -19,7 +19,6 @@ import {
   type Locality,
 } from '../../locality/index.ts'
 import { defineRow, type RowEntry } from '../../row.ts'
-import { unitOwnerOf } from '../../roles.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import {
   ownsSystemOf,
@@ -30,6 +29,7 @@ import {
 } from '../../unit-gate.ts'
 import { governanceUnitsKey } from '../governance/index.ts'
 import { beatsOf, claiming, standClaiming } from './beats.ts'
+import { readSlots } from './read-slots.ts'
 import { markOf } from './held-tenants.ts'
 import {
   beatTenantJobs,
@@ -170,11 +170,10 @@ export const workUnitRow = defineRow({
       const claims = claiming(runs, tenant => units.claimed(tenant), beat)
       const owns = ownsTenantOf(storage)
       const stand = tenantStandOf(storage)
-      const peers = unitPeersOf(storage)
-      const slots =
-        peers === undefined
-          ? []
-          : Object.freeze(Array.from({ length: workers ?? 1 }, (_, slot) => unitOwnerOf(slot)))
+      const held = unitPeersOf(storage)
+      const { leftBy } = storage as { leftBy?: (owner: string) => Promise<readonly string[]> }
+      const read = held === undefined ? undefined : readSlots(held, workers ?? 1, leftBy)
+      const peers = read?.peers
       const runtime = createLocality({
         jobs,
         unit: async tenant => claims(tenant, await owns(tenant)),
@@ -183,7 +182,7 @@ export const workUnitRow = defineRow({
         tenants: async () => ((await tenantsOf(directory, scanner)) ?? []).map(textOf),
         notices: noticesToHolder(storage, othersCommit),
         peers: () => peers,
-        slots,
+        slots: () => read?.slots() ?? [],
         after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
       })
       new LocalityService(ctx, runtime)
@@ -192,11 +191,15 @@ export const workUnitRow = defineRow({
       if (stand !== undefined) ctx.provide(TENANT_GATE_KEY, gate)
       ctx.effect(() => {
         const time = runTimeOf(ctx)
+        const learnt = (): void => void read?.learn().catch(() => undefined)
         const first = time.after(0, beat, { background: true })
         const periodic = every(time, tickMs, beat, { background: true })
+        const slots = every(time, tickMs, learnt, { background: true })
+        learnt()
         return () => {
           first()
           periodic()
+          slots()
         }
       }, 'work-unit.beat')
     },

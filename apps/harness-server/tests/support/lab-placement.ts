@@ -87,6 +87,8 @@ export type LabDaemon = Readonly<{
   holderOf(tenant: string, domain: string): Promise<string | undefined>
   out(): string
   err(): string
+  /** Stops the daemon and starts it again over the same state; what it wrote before is in `out` no more. */
+  restart?(): Promise<void>
   stop(): Promise<number | null>
 }>
 
@@ -204,23 +206,29 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
       throw new Error(`seed live provider key failed: ${seeded.stderr.toString()}`)
     }
   }
-  const serving = lab([
-    'serve',
-    '--distribution',
-    distribution,
-    '--stop-on-stdin-close',
-    '--model-script',
-    script,
-    ...(options.liveUpstreamUrl === undefined ? [] : ['--live-upstream', options.liveUpstreamUrl]),
-    ...(options.serveArgs ?? []),
-  ])
+  const serve = () =>
+    lab([
+      'serve',
+      '--distribution',
+      distribution,
+      '--stop-on-stdin-close',
+      '--model-script',
+      script,
+      ...(options.liveUpstreamUrl === undefined
+        ? []
+        : ['--live-upstream', options.liveUpstreamUrl]),
+      ...(options.serveArgs ?? []),
+    ])
+  let serving = serve()
   const accepting = (): boolean =>
     serving
       .out()
       .split('\n')
       .some(line => line.includes('"startup-result"') && line.includes('"accepting":true'))
+  const accepted = () =>
+    until(accepting, `the lab daemon to accept: ${serving.err().slice(-2000)}`, 300_000)
   try {
-    await until(accepting, `the lab daemon to accept: ${serving.err().slice(-2000)}`, 300_000)
+    await accepted()
   } catch (error) {
     for (const child of started) killTree(child)
     rmSync(root, { recursive: true, force: true })
@@ -245,8 +253,16 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
       const held = await (await ledger()).ownerOf(leaseKeyOf({ kind: 'tenant', tenant }, domain))
       return held?.live === true ? held.owner : undefined
     },
-    out: serving.out,
-    err: serving.err,
+    out: () => serving.out(),
+    err: () => serving.err(),
+    restart: async () => {
+      storage?.close()
+      storage = undefined
+      serving.child.stdin.end()
+      await serving.ended
+      serving = serve()
+      await accepted()
+    },
     stop: async () => {
       storage?.close()
       for (const { door } of doors.values()) door.close()

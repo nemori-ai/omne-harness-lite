@@ -56,7 +56,7 @@ describe('the supervision of the children of a daemon', () => {
       stop.signal,
       record => written.push(record),
       (slot, pid) => forgot.push([slot, pid, started.length]),
-      (name, accepting) => returned.push([name, accepting]),
+      (name, accepting) => void returned.push([name, accepting]),
     )
     fall({ name: worker, code: null, signal: 'SIGKILL' })
     await turn()
@@ -83,7 +83,7 @@ describe('the supervision of the children of a daemon', () => {
       stop.signal,
       record => written.push(record),
       slot => forgot.push(slot),
-      (name, accepting) => returned.push([name, accepting]),
+      (name, accepting) => void returned.push([name, accepting]),
     )
     fall({ name: storage, code: 1, signal: null })
     await turn()

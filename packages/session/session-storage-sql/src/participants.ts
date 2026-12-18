@@ -62,6 +62,7 @@ export const SESSION_EXECUTION_RUN_END_HANDLER = 'session.execution-run-end'
 export const SESSION_ENTRY_MESSAGE_HANDLER = 'session.entry-message'
 export const SESSION_COMPACTION_INPUT_CHECK_HANDLER = 'session.compaction-input-check'
 export const SESSION_INPUT_SOURCES_HANDLER = 'session.input-sources'
+export { sessionAtRest } from './at-rest.ts'
 export {
   EXECUTION_ITEM_KEYS_A_READ,
   EXECUTION_RECORD_HANDLERS,

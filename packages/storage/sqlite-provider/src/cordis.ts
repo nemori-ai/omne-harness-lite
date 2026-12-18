@@ -11,6 +11,7 @@ import {
   type SqlStorage,
   type StandDomain,
   type StorageNotices,
+  type LetUnitGo,
 } from '@omne-harness/sql-contract'
 import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordis'
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
@@ -38,6 +39,8 @@ type Holding = Readonly<{
   heldFile?: HeldFile
   peers?: UnitPeers
   workers?: WorkerSlots
+  letGo?: LetUnitGo
+  leftBy?: (owner: string) => Promise<readonly string[]>
 }>
 
 class SqliteStorageService extends StorageService {
@@ -53,19 +56,24 @@ class SqliteStorageService extends StorageService {
   readonly present?: DomainPresence
   /** Beside `holding`: the file the lock of a unit is on, for a process that keeps its units itself. */
   readonly heldFile?: HeldFile
+  readonly letGo?: LetUnitGo
+  readonly leftBy?: (owner: string) => Promise<readonly string[]>
   readonly [CARRIED_NOTICES]: StorageNotices | undefined
   readonly [UNIT_PEERS]: UnitPeers | undefined
   readonly [WORKER_SLOTS]: WorkerSlots | undefined
 
   constructor(ctx: Context, storage: SqlStorage, held: Holding = {}) {
     super(ctx)
-    const { hold, holding, stand, position, present, heldFile, peers, workers } = held
+    const { hold, holding, stand, position, present, heldFile, peers, workers, letGo, leftBy } =
+      held
     if (hold !== undefined) this.hold = hold
     if (position !== undefined) this.position = position
     if (present !== undefined) this.present = present
     if (holding !== undefined) this.holding = holding
     if (stand !== undefined) this.stand = stand
     if (heldFile !== undefined) this.heldFile = heldFile
+    if (letGo !== undefined) this.letGo = letGo
+    if (leftBy !== undefined) this.leftBy = leftBy
     this.database = storage.database
     this.registerCombination = input => storage.registerCombination(input)
     this.commit = (input, options) => storage.commit(input, options)
@@ -295,6 +303,8 @@ async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<
     position: storage.position,
     present: storage.present,
     heldFile: storage.heldFile,
+    letGo: storage.letGo,
+    leftBy: storage.leftBy,
     workers: created.workers,
     ...(unit === undefined ? {} : { peers: unit.peers }),
   })

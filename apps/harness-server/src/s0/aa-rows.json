@@ -956,6 +956,12 @@
           "scenario": "—"
         },
         {
+          "name": "came",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "claiming",
           "kind": "进程自己的",
           "scope": "进程",
@@ -975,6 +981,12 @@
         },
         {
           "name": "epochs",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "goers",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -1011,6 +1023,12 @@
         },
         {
           "name": "left",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "letting",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

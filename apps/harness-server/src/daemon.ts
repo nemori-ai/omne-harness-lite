@@ -11,12 +11,13 @@ import { Liveness } from './daemon-liveness.ts'
 import { askChild, UNIT_TOPIC } from './parent-channel.ts'
 import { loadTree } from './plugin-tree.ts'
 import { tracedUnitOf } from './process-fall.ts'
+import type { SlotStatus } from './route-table.ts'
 import { serveProfile } from './profile.ts'
 import type { RunServeOptions, ServeResult } from './run.ts'
 import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
-import { WORKER_HEARTBEAT } from './local/operator-defaults.ts'
+import { SLOT_SPAWN_AT_BUSY, WORKER_HEARTBEAT } from './local/operator-defaults.ts'
 import { budgetFor, budgetOf, unfitOf, type Budget, type BudgetRule } from './slot-budget.ts'
 import { SlotsHeard, placementOf } from './slot-standing.ts'
 import { poisonOf, settledWorkers, type ChildName } from './workers.ts'
@@ -141,7 +142,53 @@ type Cast = Readonly<{
   children: Children
   heard: SlotsHeard
   budget: Budget
+  starts: SlotStarts
+  swaps: unknown[]
+  cameUp: (slot: number) => Promise<void>
 }>
+
+/** The slots past the first: each starts when the door needs it, and takes calls once it has the swaps it missed. */
+class SlotStarts {
+  readonly #starting = new Map<number, Promise<boolean>>()
+  readonly #children: () => Children
+  readonly #live: (slot: number) => boolean
+  readonly #cameUp: (slot: number) => Promise<void>
+
+  constructor(
+    children: () => Children,
+    live: (slot: number) => boolean,
+    cameUp: (slot: number) => Promise<void>,
+  ) {
+    this.#children = children
+    this.#live = live
+    this.#cameUp = cameUp
+  }
+
+  status(slot: number): SlotStatus {
+    if (this.#starting.has(slot)) return 'starting'
+    if (this.#children().of({ role: 'worker', slot }) === undefined) return 'cold'
+    return this.#live(slot) ? 'up' : 'down'
+  }
+
+  start(slot: number): Promise<boolean> {
+    const at = this.status(slot)
+    if (at !== 'cold') return this.#starting.get(slot) ?? Promise.resolve(at === 'up')
+    const name: ChildName = { role: 'worker', slot }
+    const up = this.#children()
+      .start(name)
+      .then(async child => {
+        if (child === undefined) {
+          this.#children().of(name)?.process.kill('SIGKILL')
+          return false
+        }
+        await this.#cameUp(slot)
+        return true
+      })
+      .finally(() => this.#starting.delete(slot))
+    this.#starting.set(slot, up)
+    return up
+  }
+}
 
 const machineOf = () => ({ cores: availableParallelism(), memoryBytes: totalmem() })
 
@@ -158,12 +205,31 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
   const budget = budgetFor(
     rule,
     slots.map(each => each.slot as number),
+    [1],
   )
   const liveness = new Liveness(WORKER_HEARTBEAT.unresponsiveMs, () =>
     /* wall-clock: observation-time -- when a worker last answered */ Date.now(),
   )
   const alive = (slot: number): boolean =>
     children.of({ role: 'worker', slot }) !== undefined && liveness.live(slot)
+  const swaps: unknown[] = []
+  const cameUp = async (slot: number): Promise<void> => {
+    const child = children.of({ role: 'worker', slot })
+    for (const asking of swaps)
+      if (child !== undefined) await askChild(child, 'control')(asking, () => undefined)
+    budget.started(slot)
+    liveness.ready(slot)
+    front.reassign()
+  }
+  const starts = new SlotStarts(
+    () => children,
+    alive,
+    async slot => {
+      await cameUp(slot)
+      const pid = children.of({ role: 'worker', slot })?.pid ?? 0
+      options.write({ kind: 'child-started', role: 'worker', slot, pid })
+    },
+  )
   const front = new Front({
     stateRoot,
     slots,
@@ -172,6 +238,9 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
     stderr,
     poison: poisonOf(options.distribution),
     named: options.instance === 'lab',
+    status: slot => starts.status(slot),
+    start: slot => starts.start(slot),
+    busyAt: SLOT_SPAWN_AT_BUSY,
     adopt: (slot, unit) => {
       const child = children.of({ role: 'worker', slot })
       if (child === undefined) return
@@ -199,14 +268,28 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
     },
   })
   const names = [storage, ...slots]
-  return { workers, files, storage, slots, names, liveness, front, children, heard, budget }
+  return {
+    workers,
+    files,
+    storage,
+    slots,
+    names,
+    liveness,
+    front,
+    children,
+    heard,
+    budget,
+    starts,
+    swaps,
+    cameUp,
+  }
 }
 
 async function notUp({ children, storage, slots, liveness }: Cast): Promise<string | undefined> {
   if ((await children.start(storage)) === undefined) return 'the storage service'
-  const up = await Promise.all(slots.map(slot => children.start(slot)))
-  if (up.includes(undefined)) return 'a worker'
-  for (const name of slots) liveness.ready(name.slot as number)
+  const [first] = slots
+  if (first === undefined || (await children.start(first)) === undefined) return 'a worker'
+  liveness.ready(first.slot as number)
   return undefined
 }
 
@@ -244,12 +327,15 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
           return
         }
         const answers = await Promise.all(
-          cast.slots.map(slot => ask('worker', 'control', asking, slot.slot as number)),
+          cast.slots
+            .filter(slot => children.of(slot) !== undefined)
+            .map(slot => ask('worker', 'control', asking, slot.slot as number)),
         )
         const lines = answers.flat()
         const refused = lines.filter(
           line => line['kind'] === 'result' && line['outcome'] !== 'swapped',
         )
+        if (refused.length === 0) cast.swaps.push(asking)
         for (const line of lines) if (!refused.includes(line)) tell(line)
         for (const line of refused) tell(line)
       },
@@ -271,7 +357,10 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
     accepting: true,
     port: options.port,
     workers,
-    children: names.map(name => ({ ...name, accepting: true, pid: children.of(name)?.pid ?? 0 })),
+    running: slots.filter(slot => children.of(slot) !== undefined).length,
+    children: names
+      .filter(name => children.of(name) !== undefined)
+      .map(name => ({ ...name, accepting: true, pid: children.of(name)?.pid ?? 0 })),
   })
   return { heartbeat, door, control }
 }
@@ -290,7 +379,8 @@ async function wound(
     served.door.close(() => resolve())
   })
   if (loop !== undefined) options.write(loop)
-  const left = await stopAll(children, names, options.shutdownDeadlineMs)
+  const started = names.filter(name => children.of(name) !== undefined)
+  const left = await stopAll(children, started, options.shutdownDeadlineMs)
   rmSync(files.distribution, { force: true })
   if (files.operator !== undefined) rmSync(files.operator, { force: true })
   for (const name of names) rmSync(socketOf(options.stateRoot, name), { force: true })
@@ -346,8 +436,8 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
       front.fell(slot, tracedUnitOf(options.stateRoot, { role: 'worker', slot: slot - 1 }, pid))
       front.reassign()
     },
-    (name, accepting) => {
-      if (accepting && name.slot !== undefined) liveness.ready(name.slot)
+    async (name, accepting) => {
+      if (accepting && name.slot !== undefined) await cast.cameUp(name.slot)
       front.reassign()
     },
   )

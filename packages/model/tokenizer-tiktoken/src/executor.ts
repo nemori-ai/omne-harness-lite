@@ -15,6 +15,7 @@ import {
   type WorkerCommand,
   type WorkerReply,
 } from './worker-protocol.ts'
+import { adoptionProblem } from './adoption.ts'
 import { spawnWorker, type SpawnWorker, type WorkerPort } from './worker-port.ts'
 
 type Cleanup = Outcome<undefined, TokenizationFailure>
@@ -58,6 +59,7 @@ type SlotPhase =
   | { kind: 'clearing'; lease: Lease; timer: ReturnType<typeof setTimeout> }
   | { kind: 'stopping'; previous: Exclude<SlotPhase, { kind: 'stopping' } | Workerless> }
   | { kind: 'backoff'; timer: ReturnType<typeof setTimeout> }
+  | { kind: 'resting' }
   | { kind: 'dead' }
 type Workerless = { kind: 'backoff' } | { kind: 'dead' }
 type Slot = {
@@ -70,6 +72,7 @@ type Slot = {
   backoffs: number
   initialized: ReturnType<typeof Promise.withResolvers<Cleanup>>
   exited: ReturnType<typeof Promise.withResolvers<void>>
+  rest: ReturnType<typeof setTimeout> | undefined
 }
 
 function workerless(slot: Slot): boolean {
@@ -112,29 +115,24 @@ class Executor implements TiktokenExecutor {
     )
   }
 
-  async initialize(): Promise<Cleanup> {
+  /** No thread starts here: a slot starts its worker for its first count, and lets it go once idle. */
+  initialize(): void {
     for (let index = 0; index < this.input.limits.workers; index++) {
       const slot: Slot = {
         generation: 0,
         port: undefined,
-        phase: { kind: 'dead' },
+        phase: { kind: 'resting' },
         ready: [],
         stats: emptyStats(),
         replacements: [],
         backoffs: 0,
         initialized: Promise.withResolvers(),
         exited: Promise.withResolvers(),
+        rest: undefined,
       }
+      slot.exited.resolve()
       this.slots.push(slot)
-      this.start(slot)
     }
-    const results = await Promise.all(this.slots.map(slot => slot.initialized.promise))
-    const failed = results.find(result => 'failure' in result)
-    if (failed !== undefined) {
-      await this.close()
-      return failed
-    }
-    return succeed(undefined)
   }
 
   acquire(
@@ -193,7 +191,8 @@ class Executor implements TiktokenExecutor {
 
   snapshot(): ReturnType<TiktokenExecutor['snapshot']> {
     return Object.freeze({
-      workers: this.slots.filter(slot => !workerless(slot)).length,
+      workers: this.slots.filter(slot => !workerless(slot) && slot.phase.kind !== 'resting')
+        .length,
       leases: this.leases.size,
       queuedJobs: this.queuedJobs,
       queuedBytes: this.queuedBytes,
@@ -209,7 +208,9 @@ class Executor implements TiktokenExecutor {
   }
 
   private availableSlot(): Slot | undefined {
-    const eligible = this.slots.filter(slot => !workerless(slot) && slot.phase.kind !== 'stopping')
+    const leaving = (slot: Slot) =>
+      slot.phase.kind === 'stopping' && slot.phase.previous.kind !== 'resting'
+    const eligible = this.slots.filter(slot => !workerless(slot) && !leaving(slot))
     const assigned = (slot: Slot) =>
       [...this.leases.values()].filter(lease => lease.slot === slot).length
     return eligible.reduce<Slot | undefined>(
@@ -267,10 +268,13 @@ class Executor implements TiktokenExecutor {
   }
 
   private hasCapacity(lease: Lease, bytes: number): boolean {
-    if (lease.slot.phase.kind === 'idle' && lease.slot.ready.length === 0) return true
+    const { phase, ready } = lease.slot
+    if ((phase.kind === 'idle' || phase.kind === 'resting') && ready.length === 0) return true
+    // The job a starting worker runs first is not queued: it is the one an idle worker would be running.
+    const next = phase.kind === 'starting' && ready[0] === lease ? 1 : 0
     return (
-      lease.jobs.length < this.input.limits.maxLeaseQueuedJobs &&
-      this.queuedJobs < this.input.limits.maxQueuedJobs &&
+      lease.jobs.length - next < this.input.limits.maxLeaseQueuedJobs &&
+      this.queuedJobs - next < this.input.limits.maxQueuedJobs &&
       bytes <= this.input.limits.maxQueuedBytes - this.queuedBytes
     )
   }
@@ -282,9 +286,12 @@ class Executor implements TiktokenExecutor {
   }
 
   private dispatch(slot: Slot): void {
-    if (slot.phase.kind !== 'idle' || this.phase !== 'open') return
+    if (this.phase !== 'open') return
+    if (slot.phase.kind === 'resting' && slot.ready.length > 0) return this.start(slot)
+    if (slot.phase.kind !== 'idle') return
+    clearTimeout(slot.rest)
     const lease = slot.ready.shift()
-    if (lease === undefined) return
+    if (lease === undefined) return this.restLater(slot)
     if (lease.phase === 'releasing') {
       slot.phase = {
         kind: 'clearing',
@@ -373,7 +380,7 @@ class Executor implements TiktokenExecutor {
       this.answer(slot.phase.job, unavailable('tokenizer lease released'))
       this.cancelRunning(slot, slot.phase.job)
     }
-    if (workerless(slot)) this.finishRelease(lease)
+    if (workerless(slot) || slot.phase.kind === 'resting') this.finishRelease(lease)
     else {
       this.enqueue(lease)
       this.dispatch(slot)
@@ -386,6 +393,25 @@ class Executor implements TiktokenExecutor {
     this.leases.delete(lease.id)
     lease.slot.ready = lease.slot.ready.filter(item => item !== lease)
     lease.release.resolve(succeed(undefined))
+  }
+
+  /** A worker with no lease and nothing queued leaves once it has been so for the idle time; the next count starts one. */
+  private restLater(slot: Slot): void {
+    const idleMs = this.input.limits.idleMs ?? 0
+    clearTimeout(slot.rest)
+    if (idleMs === 0) return
+    slot.rest = setTimeout(() => {
+      slot.rest = undefined
+      if (slot.phase.kind !== 'idle' || slot.ready.length > 0 || this.holdsLeases(slot)) return
+      slot.phase = { kind: 'stopping', previous: { kind: 'resting' } }
+      slot.port?.terminate()
+    }, idleMs)
+    slot.rest.unref()
+  }
+
+  private holdsLeases(slot: Slot): boolean {
+    for (const lease of this.leases.values()) if (lease.slot === slot) return true
+    return false
   }
 
   private start(slot: Slot): void {
@@ -514,6 +540,11 @@ class Executor implements TiktokenExecutor {
   }
 
   private stop(slot: Slot, diagnostic: string): void {
+    clearTimeout(slot.rest)
+    if (slot.phase.kind === 'resting') {
+      slot.phase = { kind: 'dead' }
+      return
+    }
     if (slot.phase.kind === 'backoff') {
       clearTimeout(slot.phase.timer)
       slot.phase = { kind: 'dead' }
@@ -577,6 +608,10 @@ class Executor implements TiktokenExecutor {
     slot.port = undefined
     slot.stats = emptyStats()
     slot.exited.resolve()
+    if (previous.kind === 'resting' && this.phase === 'open') {
+      slot.phase = { kind: 'resting' }
+      return this.dispatch(slot)
+    }
     this.settleExitedWork(slot, previous)
     const next = this.replace(slot, previous)
     if (next === 'started') return
@@ -607,9 +642,12 @@ export async function createExecutor(
   const keys = snapshot.resources.map(resource => definitionKey(resource.definition))
   if (new Set(keys).size !== keys.length)
     return unavailable('tokenizer resources contain duplicate definitions')
+  for (const resource of snapshot.resources) {
+    const problem = adoptionProblem(resource)
+    if (problem !== undefined) return unavailable(problem)
+  }
   const executor = new Executor(snapshot, spawn)
-  const initialized = await executor.initialize()
-  if ('failure' in initialized) return initialized
+  executor.initialize()
   return succeed(
     Object.freeze({
       acquire: (definition: TokenizerDefinition, signal: AbortSignal) =>

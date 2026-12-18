@@ -1,5 +1,14 @@
 export type Assignment = Readonly<{ slot: number; epoch: number }>
 
+export type SlotStatus = 'cold' | 'starting' | 'up' | 'down'
+
+export type Placement =
+  | Readonly<{ kind: 'sent'; assignment: Assignment }>
+  | Readonly<{ kind: 'start'; slot: number }>
+  | Readonly<{ kind: 'coming'; slot: number }>
+  | Readonly<{ kind: 'wait' }>
+  | Readonly<{ kind: 'none' }>
+
 /** The daemon's table of units to slots. A lost table costs one more try, never a wrong answer. */
 export class RouteTable {
   readonly #slots: readonly number[]
@@ -44,6 +53,46 @@ export class RouteTable {
     const assignment = { slot: least, epoch: this.#epoch }
     this.#units.set(unit, assignment)
     return assignment
+  }
+
+  place(unit: string, status: (slot: number) => SlotStatus, busyAt: number): Placement {
+    const up = (slot: number): boolean => status(slot) === 'up'
+    const known = this.#units.get(unit)
+    const home = known?.slot ?? this.#fellFrom.get(unit)
+    if (home !== undefined) {
+      const at = status(home)
+      if (at === 'up') return known === undefined ? sentOrNone(this.claim(unit, up)) : sent(known)
+      return at === 'cold' ? { kind: 'start', slot: home } : { kind: 'wait' }
+    }
+    for (const [waiting, slot] of this.#waitsFor)
+      if (status(slot) !== 'starting') this.#waitsFor.delete(waiting)
+    const roomy = (slot: number): boolean => up(slot) && this.unitsOf(slot) < busyAt
+    if (this.#slots.some(roomy)) return this.#sent(unit, this.claim(unit, roomy))
+    const starting = this.#slots.filter(slot => status(slot) === 'starting')
+    const booked = (slot: number): number =>
+      [...this.#waitsFor].filter(([waiting, to]) => to === slot && waiting !== unit).length
+    const coming = starting.find(slot => booked(slot) < busyAt)
+    if (coming !== undefined) return this.#waitFor(unit, coming, 'coming')
+    const cold = this.#slots.find(slot => status(slot) === 'cold')
+    if (cold !== undefined) return this.#waitFor(unit, cold, 'start')
+    if (starting.length > 0) return { kind: 'wait' }
+    return this.#sent(unit, this.claim(unit, up))
+  }
+
+  readonly #waitsFor = new Map<string, number>()
+
+  #waitFor(unit: string, slot: number, kind: 'start' | 'coming'): Placement {
+    this.#waitsFor.set(unit, slot)
+    return { kind, slot }
+  }
+
+  #sent(unit: string, assignment: Assignment | undefined): Placement {
+    this.#waitsFor.delete(unit)
+    return sentOrNone(assignment)
+  }
+
+  released(slot: number, unit: string): void {
+    if (this.#units.get(unit)?.slot === slot) this.#units.delete(unit)
   }
 
   /** A worker says it holds the unit at an epoch: an older report, or an equal one from another slot, is not taken; a newer one is a takeover. */
@@ -95,3 +144,8 @@ export class RouteTable {
     }
   }
 }
+
+const sent = (assignment: Assignment): Placement => ({ kind: 'sent', assignment })
+
+const sentOrNone = (assignment: Assignment | undefined): Placement =>
+  assignment === undefined ? { kind: 'none' } : sent(assignment)

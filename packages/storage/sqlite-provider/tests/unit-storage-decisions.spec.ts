@@ -8,6 +8,7 @@ import type {
 } from '@omne-harness/sql-contract'
 import { describe, expect, it } from 'vitest'
 import { leaseKeyOf } from '../src/leases.ts'
+import { tick } from './gate.ts'
 import { attachNotices, noticesOf } from '../src/notices.ts'
 import type { ServiceStorage } from '../src/service.ts'
 import { unitStorage, UNIT_HELD_ELSEWHERE, type LocalUnits } from '../src/unit-storage.ts'
@@ -325,5 +326,68 @@ describe('what a worker passes on', () => {
       leave?.()
     }
     expect(subscribed).toEqual(['local', 'local left', 'service', 'service left'])
+  })
+})
+
+describe('a session unit whose writer idled out', () => {
+  function idling(script: Partial<Script> = {}) {
+    const made = world({ holding: 4, ...script })
+    let idle: ((domain: string, scope: DomainRef['scope']) => void) | undefined
+    const rested: string[] = []
+    const local = {
+      ...made.local,
+      idle: (listener: typeof idle) => {
+        idle = listener
+      },
+      rest: async (domain: string) => (rested.push(domain), true),
+    } as unknown as LocalUnits
+    const storage = unitStorage({ local, service: made.service })
+    const told: string[] = []
+    const goer = (may: boolean) =>
+      storage.letGo({
+        may: async domain => (told.push(`may ${domain.transactionDomain}`), may),
+        gone: domain => void told.push(`gone ${domain.transactionDomain}`),
+      })
+    const fire = (domain: DomainRef) => idle?.(domain.transactionDomain, domain.scope)
+    return { ...made, storage, told, rested, goer, fire }
+  }
+  const settle = () => tick(5)
+
+  it('is let go once its holder says it may: the writer leaves, then the lease, then the holder hears it went', async () => {
+    const w = idling()
+    w.goer(true)
+    w.fire(UNIT)
+    await settle()
+    expect([w.told, w.rested, w.calls.filter(call => call.startsWith('release'))]).toEqual([
+      [`may ${UNIT.transactionDomain}`, `gone ${UNIT.transactionDomain}`],
+      [UNIT.transactionDomain],
+      [`release:${KEY}`],
+    ])
+  })
+
+  it('keeps its lease when its holder says it may not, and only its writer leaves', async () => {
+    const w = idling()
+    w.goer(false)
+    w.fire(UNIT)
+    await settle()
+    expect([w.told, w.rested, w.calls.filter(call => call.startsWith('release'))]).toEqual([
+      [`may ${UNIT.transactionDomain}`],
+      [UNIT.transactionDomain],
+      [],
+    ])
+  })
+
+  it('only rests the writer of a domain that is no session, or when nobody registered to let units go', async () => {
+    const slot: DomainRef = { scope: TENANT, transactionDomain: 'slot/tenant-a/local' }
+    const w = idling()
+    w.fire(UNIT)
+    w.goer(true)
+    w.fire(slot)
+    await settle()
+    expect([w.told, w.rested, w.calls.filter(call => call.startsWith('release'))]).toEqual([
+      [],
+      [UNIT.transactionDomain, slot.transactionDomain],
+      [],
+    ])
   })
 })

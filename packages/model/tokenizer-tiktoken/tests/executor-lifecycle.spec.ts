@@ -87,6 +87,7 @@ it('starts replacements only after actual exit and fails all waiting work when t
 
 it('ignores stale generations and rejects a reply with the wrong job identity', async () => {
   const { executor, lease, worker } = await controlled({ maxReplacementsPerMinute: 0 })
+  const { completedJobs } = executor.snapshot()
   const acquired = lease()
   const counting = acquired.tokenizer.count(input)
   const command = worker().countCommand()
@@ -98,7 +99,7 @@ it('ignores stale generations and rejects a reply with the wrong job identity', 
     result: { ok: { tokens: '999' } },
     stats: { cacheBytes: 0, cacheEntries: 0, pieceHits: 0, pieceMisses: 0 },
   })
-  expect(executor.snapshot()).toMatchObject({ runningJobs: 1, completedJobs: 0 })
+  expect(executor.snapshot()).toMatchObject({ runningJobs: 1, completedJobs })
   worker().reply({
     kind: 'counted',
     generation: command.generation,
@@ -281,4 +282,35 @@ it('cancels the restart of a backed-off slot on close', async () => {
   await vi.advanceTimersByTimeAsync(60000)
   expect(workers).toHaveLength(1)
   expect(executor.snapshot()).toMatchObject({ workers: 0, leases: 0 })
+}, 5000)
+
+it('lets a worker with no lease and nothing queued leave after the idle time, and starts one for the next count', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const { executor, lease, worker, workers } = await controlled({ idleMs: 1000 })
+  const first = lease()
+  const counted = first.tokenizer.count(input)
+  worker().complete()
+  expect(await counted).toEqual({ ok: { tokens: '1' } })
+  const releasing = first.release()
+  worker().cleared()
+  await releasing
+  worker().exitOnTerminate = true
+  vi.advanceTimersByTime(999)
+  expect([worker().terminated, executor.snapshot().workers]).toEqual([false, 1])
+  vi.advanceTimersByTime(1)
+  expect([worker().terminated, executor.snapshot().workers]).toEqual([true, 0])
+  const again = lease().tokenizer.count(input)
+  await vi.waitFor(() => expect(workers).toHaveLength(2))
+  await vi.waitFor(() => expect(worker().commands.some(command => command.kind === 'count')).toBe(true))
+  worker().complete()
+  expect(await again).toEqual({ ok: { tokens: '1' } })
+  expect(executor.snapshot()).toMatchObject({ workers: 1, replacements: 0 })
+}, 5000)
+
+it('keeps a worker while a lease is held on it, however long it is idle', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const { executor, lease, worker } = await controlled({ idleMs: 1000 })
+  lease()
+  vi.advanceTimersByTime(5000)
+  expect([worker().terminated, executor.snapshot().workers]).toEqual([false, 1])
 }, 5000)

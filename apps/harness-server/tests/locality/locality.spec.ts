@@ -155,7 +155,7 @@ function buildCluster(rules: Rules = DESIGN_RULES) {
       tenants: async () => [TENANT_TEXT],
       notices,
       peers: () => peers,
-      slots: ['worker-1', 'worker-2', 'worker-3'],
+      slots: () => ['worker-1', 'worker-2', 'worker-3'],
       after: (_ms, run) => {
         let cancelled = false
         pendingTimers.push(() => {
@@ -605,7 +605,7 @@ describe('locality constructs against Locality.tla properties and totalization t
         },
       },
       peers: () => currentPeers,
-      slots: ['worker-1', 'worker-2'],
+      slots: () => ['worker-1', 'worker-2'],
       after: (_ms, run) => {
         const entry = { run, cancelled: false }
         timers.push(entry)

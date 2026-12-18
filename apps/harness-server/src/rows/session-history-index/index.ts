@@ -73,6 +73,7 @@ export function tenantWriter(ctx: Context): IndexWriter {
 export const sessionHistoryIndexRowConfigSchema = z.strictObject({
   /** Where the index files of all tenants live: its own directory, outside the storage root. */
   root: z.string().refine(isAbsolute, 'root must be an absolute path'),
+  idleMs: z.number().int().nonnegative().max(2147483647).optional(),
 })
 
 class HistoryIndexImpl extends SessionHistoryIndexService {
@@ -84,8 +85,8 @@ class HistoryIndexImpl extends SessionHistoryIndexService {
 }
 
 async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
-  const { root } = sessionHistoryIndexRowConfigSchema.parse(raw)
-  const index = createSqliteHistoryIndex({ root })
+  const { root, idleMs } = sessionHistoryIndexRowConfigSchema.parse(raw)
+  const index = createSqliteHistoryIndex({ root, ...(idleMs === undefined ? {} : { idleMs }) })
   new HistoryIndexImpl(ctx, indexingOnDisk(index, outboundGateOf(ctx), tenantWriter(ctx)))
   return {
     async stop() {

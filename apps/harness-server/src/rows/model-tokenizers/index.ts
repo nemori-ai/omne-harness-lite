@@ -23,7 +23,8 @@ class SharedTokenizers extends ModelTokenizersService {
 }
 
 async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
-  const limits = modelTokenizersConfig.parse(raw)
+  const { idleMs, ...kept } = modelTokenizersConfig.parse(raw)
+  const limits = idleMs === undefined ? kept : { ...kept, idleMs }
   const initializing = createTiktokenExecutor({
     resources: [openAiTokenizerResources(), anthropicTokenizerResources()],
     limits,

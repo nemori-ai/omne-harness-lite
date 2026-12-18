@@ -63,7 +63,7 @@ export type LocalityPorts = Readonly<{
   tenants(): Promise<readonly string[]>
   notices: StorageNotices | undefined
   peers: () => BodyPeers | undefined
-  slots?: readonly string[]
+  slots?: () => readonly string[]
   after(ms: number, run: () => void): () => void
 }>
 
@@ -268,8 +268,9 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
     signal: () => makeSignal(ports),
     body: (topic, of, here) => createBody(ports.peers, drops, topic, of, here),
     dropUnit,
-    limit: (name, count) => createLimit(ports.peers, () => ports.slots ?? [], drops, name, count),
-    slots: () => ports.slots ?? [],
+    limit: (name, count) =>
+      createLimit(ports.peers, () => ports.slots?.() ?? [], drops, name, count),
+    slots: () => ports.slots?.() ?? [],
     selfSlot: () => ports.peers()?.self,
     ownsTenant,
     ownsSystem,

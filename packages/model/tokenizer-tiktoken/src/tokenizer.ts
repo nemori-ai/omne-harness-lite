@@ -5,8 +5,7 @@ import type {
   TokenizationSegment,
 } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { ranksDigest, resourceDigest, ResourceShapeError } from './digest.ts'
-import { installedEngineVersion } from './engine-version.ts'
+import { adoptionProblem } from './adoption.ts'
 import { createOrdinaryCounter } from './ordinary-counter.ts'
 import type { TiktokenResources } from './resources.ts'
 import type { PieceCache } from './piece-cache.ts'
@@ -26,19 +25,6 @@ export type WorkerTokenizer = Readonly<{
 
 function unavailable(diagnostic: string): Outcome<never, TokenizationFailure> {
   return fail({ kind: 'unavailable', diagnostic })
-}
-
-function adoptionMismatch(resources: TiktokenResources): string | undefined {
-  const { implementation, vocabulary, configuration } = resources.definition
-  const engine = installedEngineVersion()
-  if ('failure' in engine) return engine.failure
-  if (implementation.revision !== engine.ok)
-    return `implementation revision ${implementation.revision} is not the installed js-tiktoken ${engine.ok}`
-  if (vocabulary.digest !== ranksDigest(resources.ranks))
-    return 'vocabulary digest does not match the SHA-256 of the canonical JSON of the ranks'
-  if (configuration.digest !== resourceDigest(resources.specialTokens))
-    return 'configuration digest does not match the SHA-256 of the canonical JSON of the special tokens'
-  return undefined
 }
 
 function countSegments(
@@ -74,13 +60,7 @@ function countSegments(
 export function createWorkerTokenizer(
   resources: TiktokenResources,
 ): Outcome<WorkerTokenizer, TokenizationFailure> {
-  let mismatch: string | undefined
-  try {
-    mismatch = adoptionMismatch(resources)
-  } catch (error) {
-    if (error instanceof ResourceShapeError) return unavailable(error.message)
-    throw error
-  }
+  const mismatch = adoptionProblem(resources)
   if (mismatch !== undefined) return unavailable(mismatch)
   const { patStr, specialTokens, bpeRanks } = resources.ranks
   const engine = new Tiktoken({

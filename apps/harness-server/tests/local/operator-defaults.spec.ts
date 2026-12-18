@@ -26,6 +26,7 @@ import {
   LOCAL_HISTORY_KINDS,
   WINDOWS_POWERSHELL_PRELUDE,
   LocalProfileError,
+  THREAD_IDLE_MS,
   externalRowInserts,
   localOperatorLayer,
   shellArguments,
@@ -380,6 +381,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(configOf(layer, 'skills')).toEqual({ ranking: SEARCH_RANKING })
     expect(configOf(layer, 'session-history-index')).toEqual({
       root: input('linux').locations.historyIndexRoot,
+      idleMs: THREAD_IDLE_MS,
     })
     expect(configOf(layer, 'media-storage-local')).toEqual({
       root: input('linux').locations.mediaRoot,

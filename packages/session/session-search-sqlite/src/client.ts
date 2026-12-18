@@ -24,6 +24,8 @@ export type SqliteHistoryIndexOptions = Readonly<{
   writeDeadlineMs?: number
   /** Adopting a generation merges and packs its whole file first, so it may take much longer. */
   adoptDeadlineMs?: number
+  /** How long a thread with no call in flight stays; absent or 0, it stays. */
+  idleMs?: number
 }>
 
 export type SqliteHistoryIndex = HistoryIndex & Readonly<{ close(): Promise<void> }>
@@ -32,10 +34,23 @@ type Waiting = Readonly<{ resolve(value: unknown): void; reject(cause: Error): v
 
 // One thread and its calls in flight. A thread that dies, or does not answer in time, fails them;
 // the next call starts another.
-function lane(options: StoreOptions, deadlineOf: (method: keyof Store) => number) {
+function lane(options: StoreOptions, deadlineOf: (method: keyof Store) => number, idleMs = 0) {
   let worker: Worker | null = null
   let serial = 0
+  let rest: NodeJS.Timeout | undefined
   const waiting = new Map<number, Waiting>()
+
+  function restLater(): void {
+    clearTimeout(rest)
+    if (idleMs === 0 || waiting.size > 0 || worker === null) return
+    rest = setTimeout(() => {
+      if (waiting.size > 0) return
+      const thread = worker
+      worker = null
+      void thread?.terminate()
+    }, idleMs)
+    rest.unref()
+  }
 
   function failAll(cause: Error): void {
     for (const call of waiting.values()) call.reject(cause)
@@ -78,16 +93,19 @@ function lane(options: StoreOptions, deadlineOf: (method: keyof Store) => number
           return (value: T) => {
             clearTimeout(timer)
             settle(value)
+            restLater()
           }
         }
         waiting.set(serial, {
           resolve: settled(resolve as Waiting['resolve']),
           reject: settled(reject),
         })
+        clearTimeout(rest)
         started().postMessage({ id: serial, method, args } satisfies WorkerCall)
       })
     },
     async close(): Promise<void> {
+      clearTimeout(rest)
       const thread = worker
       worker = null
       await thread?.terminate()
@@ -131,9 +149,17 @@ export function createSqliteHistoryIndex(options: SqliteHistoryIndexOptions): Sq
     extraction: EXTRACTION_VERSION,
     vocabularyLimit: options.vocabularyLimit ?? 512,
   }
-  const reads = lane({ ...shared, readOnly: true }, () => options.readDeadlineMs ?? 10_000)
-  const writes = lane({ ...shared, readOnly: false }, method =>
-    method === 'adopt' ? (options.adoptDeadlineMs ?? 900_000) : (options.writeDeadlineMs ?? 60_000),
+  const idleMs = options.idleMs ?? 0
+  const reads = lane(
+    { ...shared, readOnly: true },
+    () => options.readDeadlineMs ?? 10_000,
+    idleMs,
+  )
+  const writes = lane(
+    { ...shared, readOnly: false },
+    method =>
+      method === 'adopt' ? (options.adoptDeadlineMs ?? 900_000) : (options.writeDeadlineMs ?? 60_000),
+    idleMs,
   )
   const textOf = (tenant: TenantId): string | null => {
     const text = tenantCodec.encode(tenant)

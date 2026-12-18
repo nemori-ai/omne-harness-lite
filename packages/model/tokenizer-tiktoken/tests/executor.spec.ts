@@ -1,5 +1,5 @@
 import { jobsOf } from '../src/input-jobs.ts'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { createTiktokenExecutor } from '../src/index.ts'
 import { executorOf, limits } from './support/executor.ts'
 import { syntheticResources } from './support/resources.ts'
@@ -187,6 +187,7 @@ it('terminates a worker stuck inside one regex match while the main event loop r
       completed = true
       return result
     })
+  await vi.waitFor(() => expect(executor.snapshot().runningJobs).toBe(1), { timeout: 10_000 })
   await new Promise(resolve => setTimeout(resolve, 30))
   expect(completed).toBe(false)
   controller.abort()
@@ -228,3 +229,15 @@ it('rejects invalid explicit limits and duplicate definitions before starting wo
     await createTiktokenExecutor({ resources: [resources, resources], limits }),
   ).toHaveProperty('failure')
 }, 5000)
+
+it('starts no worker until the first count, and still refuses resources it may not adopt when it is made', async () => {
+  const resources = syntheticResources()
+  const executor = await executorOf([resources])
+  expect(executor.snapshot().workers).toBe(0)
+  const lease = executor.acquire(resources.definition, new AbortController().signal)
+  if ('failure' in lease) throw new Error('acquire failed')
+  expect(await lease.ok.tokenizer.count([{ kind: 'text', text: 'abcd' }])).toEqual({
+    ok: { tokens: '1' },
+  })
+  expect(executor.snapshot().workers).toBe(1)
+}, 15000)

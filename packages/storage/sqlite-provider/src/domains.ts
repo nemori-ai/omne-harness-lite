@@ -150,6 +150,7 @@ export class Domains {
   private readonly departing = new Map<string, Promise<void>>()
   private readonly verified = new Map<string, VerifiedDomain>()
   private readonly resting = new Map<string, NodeJS.Timeout>()
+  private idler: ((domain: string, scope: StorageScope) => void) | undefined = undefined
   private readonly opened = new Map<string, number>()
   private readonly left = new Map<string, Record<Left, number>>()
   private readonly seats: SeatTable
@@ -188,6 +189,10 @@ export class Domains {
       },
       takeBack: domain => this.takeBackSeat(domain),
     })
+  }
+
+  onIdle(listener: (domain: string, scope: StorageScope) => void): void {
+    this.idler = listener
   }
 
   noteStatements(domain: string, deltas: readonly StatementDelta[]): void {
@@ -269,6 +274,7 @@ export class Domains {
       if (entry?.state !== 'ready' || this.holds.has(domain)) return
       if (!setAtRest(entry.writeSet) || entry.wal.state !== 'normal')
         return this.restUntilIdle(domain)
+      if (this.idler !== undefined) return this.idler(domain, entry.scope)
       void this.release(domain, 'idled')
     }, idleMs)
     timer.unref()
@@ -457,8 +463,7 @@ export class Domains {
     this.pressed += 1
     this.pressedNow += 1
     try {
-      const retiring = this.hooks.readers.retireIdle()
-      if (retiring !== null) void retiring.then(() => this.seats.wake(this.heldNow()))
+      void this.hooks.readers.retireIdle()
       return await taken
     } finally {
       this.pressedNow -= 1

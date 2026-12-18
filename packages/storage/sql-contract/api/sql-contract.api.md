@@ -38,6 +38,8 @@
 - `HoldDomain` · `types.d.ts`
 - `IdentityConflictV2` · `types.d.ts`
 - `JsonValue` · `types.d.ts`
+- `LetGo` · `types.d.ts`
+- `LetUnitGo` · `types.d.ts`
 - `LockedFile` · `types.d.ts`
 - `ManifestMigration` · `types.d.ts`
 - `ManifestParticipant` · `types.d.ts`
@@ -544,6 +546,11 @@ export type StandAnswer = (Stood & Readonly<{
     diagnostic: string;
 }>;
 export type StandDomain = (domain: DomainRef, moving?: boolean) => Promise<StandAnswer>;
+export type LetGo = Readonly<{
+    may(domain: DomainRef): Promise<boolean>;
+    gone(domain: DomainRef): void;
+}>;
+export type LetUnitGo = (input: LetGo) => () => void;
 export type DomainPresence = (domain: DomainRef) => Promise<'present' | 'missing' | 'unknown'>;
 export type PositionAnswer = Readonly<{
     kind: 'at';
