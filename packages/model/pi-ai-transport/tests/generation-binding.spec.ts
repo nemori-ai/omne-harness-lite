@@ -80,7 +80,8 @@ function requestOf(
     fallback: false,
     retryPolicy: REQUEST.retryPolicy,
     parameters,
-    deadline: '2026-12-03T04:00:00.000Z',
+    sendBy: '2026-12-03T04:00:00.000Z',
+    deadlineMs: '900000',
     source: REQUEST.source,
   }
 }

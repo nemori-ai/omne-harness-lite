@@ -44,7 +44,7 @@ export type LocalModelConfig<P> = Readonly<{
   credentials: CredentialPort<P>
   commands: ModelCommands<P>
   coordinator: SendCoordinator<P>
-  /** The clock of Model: the marks of a continued request are aged by it, as the moment of a send is taken from it. */
+  /** The clock of Model: the marks of a continued request are aged by it, the moment of a send is taken from it, and a request past its send-by instant is not sent. */
   clock: Pick<ModelClock, 'now'>
   families: PiFamilyContributions
   network: NetworkConfig
@@ -166,6 +166,7 @@ const sendBoundaryOf = <P>(config: LocalModelConfig<P>, resources: PiSendResourc
     coordinator: config.coordinator,
     credentials: config.credentials,
     resources,
+    clock: config.clock,
     ...(config.beforeStart === undefined ? {} : { beforeStart: config.beforeStart }),
     ...(config.warmFirst === undefined ? {} : { warmFirst: warmFirstOf(config, config.warmFirst) }),
     ...(config.handshake === undefined ? {} : { handshake: config.handshake }),

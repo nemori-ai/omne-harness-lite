@@ -514,7 +514,8 @@ it('takes a referenced voice whole in a generation call, as a product comes from
       fallback: false,
       retryPolicy: request.retryPolicy,
       parameters: [{ name: 'text' as const, value: 'read this' }],
-      deadline: '2026-10-19T01:00:00.000Z',
+      sendBy: '2026-10-19T01:00:00.000Z',
+      deadlineMs: '3600000',
       source: request.source,
     },
   }

@@ -65,7 +65,8 @@ const request: GenerationModelRequest = {
     { name: 'resolution', value: '720p' },
     { name: 'audio', value: false },
   ],
-  deadline: '2026-12-03T04:00:00.000Z',
+  sendBy: '2026-12-03T04:00:00.000Z',
+  deadlineMs: '900000',
   source: REQUEST.source,
 }
 const binding = () => bindGeneration(OWNER, RECORD, SUPPLIER, 'videos')

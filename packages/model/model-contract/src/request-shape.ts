@@ -599,9 +599,9 @@ function generationParameter(value: unknown, field: string): Checked<GenerationP
   return media === null ? rejected(`${field}/value`, 'value') : succeed({ name, value: media })
 }
 
-/** A generation request: its parameters sorted by name, each once, and an instant it must end by. */
+/** A generation request: its parameters sorted by name, each once; the instant it must be sent by and the upstream's span. */
 function generationRequest(value: unknown, field: string): Checked<GenerationModelRequest> {
-  const record = closed(value, [...COMMON_KEYS, 'parameters', 'deadline'], field)
+  const record = closed(value, [...COMMON_KEYS, 'parameters', 'sendBy', 'deadlineMs'], field)
   if ('failure' in record) return record
   const routing = requestRouting(record.ok, field)
   if ('failure' in routing) return routing
@@ -612,14 +612,17 @@ function generationRequest(value: unknown, field: string): Checked<GenerationMod
   const names = parameters.ok.map(parameter => parameter.name)
   if (names.some((name, index) => index > 0 && (names[index - 1] ?? '') >= name))
     return rejected(`${field}/parameters`, 'value')
-  const deadline = text(record.ok.deadline, `${field}/deadline`)
-  if ('failure' in deadline) return deadline
-  if (Number.isNaN(Date.parse(deadline.ok))) return rejected(`${field}/deadline`, 'value')
+  const sendBy = text(record.ok.sendBy, `${field}/sendBy`)
+  if ('failure' in sendBy) return sendBy
+  if (Number.isNaN(Date.parse(sendBy.ok))) return rejected(`${field}/sendBy`, 'value')
+  const deadlineMs = integer(record.ok.deadlineMs, `${field}/deadlineMs`, true)
+  if ('failure' in deadlineMs) return deadlineMs
   return succeed({
     kind: 'generation',
     ...routing.ok,
     parameters: parameters.ok,
-    deadline: deadline.ok,
+    sendBy: sendBy.ok,
+    deadlineMs: deadlineMs.ok,
     source: source.ok,
   })
 }

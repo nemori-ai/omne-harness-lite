@@ -60,7 +60,8 @@ const request: GenerationModelRequest = {
     { name: 'aspectRatio', value: '1:1' },
     { name: 'prompt', value: 'a red bicycle leaning on a white wall, photo' },
   ],
-  deadline: '2026-12-03T04:00:00.000Z',
+  sendBy: '2026-12-03T04:00:00.000Z',
+  deadlineMs: '900000',
   source: REQUEST.source,
 }
 const binding = () => bindGeneration(OWNER, RECORD, SUPPLIER, 'queue')

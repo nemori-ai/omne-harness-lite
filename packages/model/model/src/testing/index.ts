@@ -62,6 +62,7 @@ export function createTestModelDependencies<P>(options: TestModelDependenciesOpt
         resolve: () => fail({ kind: 'unavailable' }),
       },
       resources: scripted.resources,
+      clock: clock.clock,
       ...overrides,
     })
   const send = createSender()
