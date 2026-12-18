@@ -1735,6 +1735,10 @@ export type ModelDriveInput<P> = CallAccess<P> & Readonly<{
 }>;
 export interface ModelDriver<P> {
     drive(input: ModelDriveInput<P>, signal: AbortSignal): Reply<void>;
+    letGo?(target: Readonly<{
+        tenant: TenantId;
+        call: ModelCallId;
+    }>): Promise<void>;
 }
 export interface ModelHostAuthority<P> {
     resolve(input: Readonly<{

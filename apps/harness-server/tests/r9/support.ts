@@ -139,7 +139,7 @@ export function modelRowsOperatorConfig(options: {
     xai: structuredClone(family),
   }
   const host = {
-    host: { concurrencyLimit: 4, scanBatchSize: 10, scanIntervalMs: 1000 },
+    host: { concurrencyLimit: 4, scanBatchSize: 10, delaysMs: [1000] },
     runtime: {
       outputBatchBytes: 16_384,
       outputBatchDelayMs: 100,

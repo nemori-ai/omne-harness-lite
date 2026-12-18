@@ -50,7 +50,6 @@ const evidence = { owner: 'host', record: 'r', revision: '1', digest: '1'.repeat
 const SETTINGS = {
   concurrencyLimit: 2,
   scanBatchSize: 10,
-  scanIntervalMs: 250,
   delaysMs: [250] as readonly number[],
 }
 
@@ -540,9 +539,10 @@ it('fails to load when a bound is missing or out of range, and gives no number a
     ['a zero concurrencyLimit', { ...SETTINGS, concurrencyLimit: 0 }],
     ['a fractional concurrencyLimit', { ...SETTINGS, concurrencyLimit: 1.5 }],
     ['a negative scanBatchSize', { ...SETTINGS, scanBatchSize: -1 }],
-    ['no scanIntervalMs', { ...SETTINGS, scanIntervalMs: undefined }],
-    ['a negative scanIntervalMs', { ...SETTINGS, scanIntervalMs: -5 }],
-    ['an infinite scanIntervalMs', { ...SETTINGS, scanIntervalMs: Infinity }],
+    ['no delaysMs', { ...SETTINGS, delaysMs: undefined }],
+    ['an empty delaysMs', { ...SETTINGS, delaysMs: [] }],
+    ['a zero pause in delaysMs', { ...SETTINGS, delaysMs: [100, 0] }],
+    ['an infinite pause in delaysMs', { ...SETTINGS, delaysMs: [Infinity] }],
   ]
   for (const [name, config] of bad) {
     const f = fixture()
@@ -640,11 +640,14 @@ it('does not drive a call without trusted input, and the durable pending work st
       diagnostic: 'no-termination-evidence',
     },
   })
+  // The pause before the next look never ends here: the call stays owed a wake.
+  f.state.wait = () => new Promise(() => {})
   expect(await f.ctx.modelInstanceHost.schedule({ tenant: TENANT, call })).toEqual({
     ok: { queued: true },
   })
   await until(() => f.messages.some(line => line.includes('no trusted input')), 'the report')
   expect(f.driven).toEqual([])
+  expect(f.waits).toEqual(['2026-11-02T00:00:00.250Z'])
 
   const scanned = await f.ctx.modelCommands.scanPending({
     principal: PRINCIPAL,
@@ -1114,7 +1117,7 @@ describe('a full answer has a waiter that comes back (#2404)', () => {
         drives.push(input.call)
         return outcomes.shift() ?? { ok: undefined }
       },
-      letGo: (target: { tenant: TenantId; call: ModelCallId }) => {
+      letGo: async (target: { tenant: TenantId; call: ModelCallId }) => {
         letGo.push(target)
       },
     }
@@ -1135,7 +1138,7 @@ describe('a full answer has a waiter that comes back (#2404)', () => {
 
   it('waits the next pause of the table after each answer to wake again, and keeps the last', async () => {
     const f = scripted([busy, busy, busy, busy, { ok: undefined }, busy])
-    await f.load({ scanIntervalMs: 100, delaysMs: [100, 200, 400] })
+    await f.load({ delaysMs: [100, 200, 400] })
     await f.ctx.modelInstanceHost.schedule(wake('a'))
     await until(() => f.drives.length === 5, 'the drive that ends the run of answers')
     expect(f.waits).toEqual([

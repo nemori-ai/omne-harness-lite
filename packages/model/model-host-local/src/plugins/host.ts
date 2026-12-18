@@ -37,6 +37,7 @@ import {
 } from '@omne-harness/model-cordis-contract/cordis'
 import { modelHostConfigSchema, type ModelHostSettings } from './config.ts'
 import { whenEmpty } from './idle.ts'
+import { delayAfter } from './push-values.ts'
 import { createRuntimeStage, reportRuntimeEvent, type ResultPushOptions } from './runtime.ts'
 import { createModelStreamLocalPlugin, type ModelStreamsBetween } from './stream-observation.ts'
 
@@ -56,7 +57,7 @@ export type HostEvent =
   | Readonly<{ kind: 'handed-over'; undispatched: number }>
 
 type HostInput = Readonly<{
-  settings: Pick<ModelHostSettings, 'concurrencyLimit' | 'scanIntervalMs'>
+  settings: Pick<ModelHostSettings, 'concurrencyLimit' | 'delaysMs'>
   authority: ModelHostAuthority<unknown>
   clock: ModelClock
   qualifyObservation: ModelHostPluginOptions['qualifyObservation']
@@ -78,27 +79,37 @@ type LocalDriverHost = ModelDriverHost<unknown> &
     drives(target: Wake): boolean
   }>
 
+type Turn = 'again' | 'ended'
+
 async function driveOnce(
   { authority, report }: Pick<HostInput, 'authority' | 'report'>,
   signal: AbortSignal,
   driver: ModelDriver<unknown>,
   target: Wake,
-): Promise<boolean> {
+): Promise<Turn> {
   try {
     const resolved = await authority.resolve(target)
     if ('failure' in resolved) {
       report({ kind: 'blocked', failure: resolved.failure.kind })
-      return false
+      if (drivable(resolved.failure)) return 'again'
+      await letGo(driver, target)
+      return 'ended'
     }
-    if (signal.aborted) return false
+    if (signal.aborted) return 'ended'
     const outcome = await driver.drive(resolved.ok, signal)
-    if ('ok' in outcome) return false
+    if ('ok' in outcome) return 'ended'
     report({ kind: 'drive-failed', failure: outcome.failure.kind })
-    return drivable(outcome.failure)
+    return drivable(outcome.failure) ? 'again' : 'ended'
   } catch {
     report({ kind: 'drive-threw' })
-    return false
+    return 'again'
   }
+}
+
+async function letGo(driver: ModelDriver<unknown>, target: Wake): Promise<void> {
+  try {
+    await driver.letGo?.(target)
+  } catch {}
 }
 
 type WakeQueue = Readonly<{ wakes: Map<string, Wake>; stop: AbortSignal }>
@@ -110,8 +121,8 @@ function createLaterWakes(
 ) {
   const owed = new Set<string>()
   const asked = new Map<string, AbortController>()
-  const afterPause = () => new Date(Date.parse(clock.now()) + settings.scanIntervalMs).toISOString()
-  async function wake(key: string, target: Wake, at = afterPause(), taken?: AbortSignal) {
+  const runs = new Map<string, number>()
+  async function wake(key: string, target: Wake, at: string, taken?: AbortSignal) {
     if (owed.has(key)) return
     owed.add(key)
     const ends = taken === undefined ? stop : AbortSignal.any([stop, taken])
@@ -125,7 +136,15 @@ function createLaterWakes(
     pump()
   }
   return {
-    wake,
+    again(key: string, target: Wake): void {
+      const before = runs.get(key) ?? 0
+      runs.set(key, before + 1)
+      const pause = delayAfter(settings.delaysMs, before)
+      void wake(key, target, new Date(Date.parse(clock.now()) + pause).toISOString())
+    },
+    ended(key: string): void {
+      runs.delete(key)
+    },
     owes: (key: string): boolean => owed.has(key),
     ask(key: string, target: Wake, at: string): void {
       const taken = new AbortController()
@@ -142,8 +161,6 @@ function createLaterWakes(
 
 function createLocalDriverHost(input: HostInput): LocalDriverHost {
   const { settings, clock, report } = input
-  // The calls owed one more drive; a wake of a call already owed one adds nothing. It has no cap of its
-  // own: only accepted calls are woken, and the tenant shares bound how many of those there are.
   const wakes = new Map<string, Wake>()
   const running = new Map<string, Promise<void>>()
   const routes = new Map<string, { publication: Publication; handle: ModelHandle<unknown> }>()
@@ -157,9 +174,10 @@ function createLocalDriverHost(input: HostInput): LocalDriverHost {
   const later = createLaterWakes(input, { wakes, stop: stopDrives.signal }, () => pump())
 
   function start(driver: ModelDriver<unknown>, key: string, target: Wake): void {
-    const task = drive(driver, target).then(again => {
+    const task = drive(driver, target).then(turn => {
       running.delete(key)
-      if (again) void later.wake(key, target)
+      if (turn === 'again') later.again(key, target)
+      else later.ended(key)
       pump()
     })
     running.set(key, task)

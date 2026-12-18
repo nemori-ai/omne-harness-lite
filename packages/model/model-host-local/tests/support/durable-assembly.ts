@@ -197,7 +197,7 @@ const RETRY_SETTINGS = {
 const HOST_SETTINGS = {
   concurrencyLimit: 8,
   scanBatchSize: 10,
-  scanIntervalMs: 25,
+  delaysMs: [25],
 }
 const PUSH_LIMITS: ResultPushLimits = {
   maxConcurrentCalls: 4,

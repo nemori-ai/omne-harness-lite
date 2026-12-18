@@ -390,7 +390,7 @@
       },
       "packages/model/model-host-local/src/plugins/host.ts": {
         "count": 1,
-        "longest": 173
+        "longest": 171
       },
       "packages/model/model-host-local/src/plugins/runtime.ts": {
         "count": 1,
