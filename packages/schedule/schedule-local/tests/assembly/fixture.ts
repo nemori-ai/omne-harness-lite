@@ -16,7 +16,7 @@ export function localOptions(world: World): ScheduleLocalOptions {
       manifestDigest: world.combination.manifestDigest,
       guards: world.guards,
     },
-    worker: { maxConcurrent: 1, maxQueued: 2 },
+    worker: { maxConcurrent: 1, maxQueued: 2, idleMs: 60_000 },
     management: world.dependencies,
     prediction: {
       calendar: { list: unused, get: unused, effective: unused, resolve: unused, health: unused },

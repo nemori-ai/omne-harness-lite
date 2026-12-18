@@ -33,7 +33,7 @@ const world = await openWorld({
   }),
 })
 const time = simulatedTime({ wall: START + MINUTE + 10_000 })
-const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 4 })
+const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 4, idleMs: 60_000 })
 const prediction = createSchedulePredictionService({
   ...localOptions(world).prediction,
   calculator: worker.calculator,

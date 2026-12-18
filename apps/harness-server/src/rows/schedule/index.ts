@@ -76,6 +76,7 @@ import {
 import { SCHEDULE_PARTICIPANTS, scheduleDispatchGuards, scheduleGuards } from './guard.ts'
 import { tenantDomainOf } from './tenant-domain.ts'
 import { liveCallOrigin } from '../tool-bindings/live-calls.ts'
+import { THREAD_IDLE_MS } from '../../local/operator-defaults.ts'
 
 const OWNER = 'harness-server.schedule'
 
@@ -236,7 +237,7 @@ async function openApplication(
       ...fixed,
       guards: scheduleGuards,
     },
-    worker: { maxConcurrent: 2, maxQueued: 16 },
+    worker: { maxConcurrent: 2, maxQueued: 16, idleMs: THREAD_IDLE_MS },
     prediction: {
       calendar,
       environment: createScheduleCalendarEnvironment(environmentOf(independent())),

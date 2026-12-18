@@ -25,7 +25,7 @@ it(
         `
     import assert from 'node:assert/strict'
     import { createScheduleCalculationWorker } from '@omne-harness/schedule-local'
-    const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 0 })
+    const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 0, idleMs: 60_000 })
     try {
       const result = await worker.calculator.enumerate({
         recurrence: { kind: 'once', localAt: '2026-11-04T09:00:00' },
@@ -64,7 +64,7 @@ it(
           `
       import assert from 'node:assert/strict'
       import { createScheduleCalculationWorker } from '@omne-harness/schedule-local'
-      const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 1 })
+      const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 1, idleMs: 60_000 })
       try {
         const input = { recurrence: { kind: 'once', localAt: '2026-11-04T09:00:00' },
           after: null, inclusive: true, take: 1, budget: { maxCandidates: 1, maxYears: 1 } }
