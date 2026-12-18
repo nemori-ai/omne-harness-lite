@@ -24,8 +24,10 @@ export type GenerationPreparationOptions<P> = Readonly<{
   supplierOf: SupplierPort<P>
   /** The present instant, or null when the clock cannot be read: then nothing is prepared. */
   now: () => string | null
-  /** How long a generation call may take from its preparation. */
+  /** How long the upstream may take, counted from the moment the request leaves. */
   deadlineMs: number
+  /** How long the request may wait in the host after its preparation; past that it is not sent. */
+  sendWithinMs: number
 }>
 
 type Failed = { failure: ModelFailure }
@@ -163,7 +165,8 @@ export function createGenerationPreparation<P>(
         fallback: false,
         retryPolicy: NO_RESEND_RETRY_POLICY,
         parameters: judged.ok,
-        deadline: new Date(Date.parse(now) + options.deadlineMs).toISOString(),
+        sendBy: new Date(Date.parse(now) + options.sendWithinMs).toISOString(),
+        deadlineMs: String(options.deadlineMs),
         source,
       })
       return 'ok' in request ? request : invalid(request.failure.field, request.failure.reason)

@@ -425,7 +425,7 @@ export function generationCodec(
   binding: PiGenerationBinding,
   parameters: readonly GenerationParameter[],
   limits: Readonly<{ maxProductBytes: number; json: JsonLimits }>,
-  deadline: string,
+  deadlineMs: number,
 ): Pick<PiRequestSend, 'encode' | 'createDecoder' | 'frameLimits' | 'framing' | 'uploads'> {
   const whole = answeredWhole(binding, parameters)
   const uploads = uploadsOf(binding, parameters)
@@ -450,7 +450,7 @@ export function generationCodec(
       return { ok: { body: read.value, diagnostics: [], replayPrefix: '', carried: [] } }
     },
     ...(whole ? { framing: 'whole' as const } : {}),
-    ...(uploads === null ? {} : { uploads: { media: uploads, deadline } }),
+    ...(uploads === null ? {} : { uploads: { media: uploads, deadlineMs } }),
     createDecoder: accounting => {
       const framing = PROTOCOLS[binding.endpoint].framing
       if (binding.endpoint === 'completions-media')

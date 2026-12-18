@@ -160,6 +160,7 @@ const PREPARATION = {
   // every such reply it carries; the bound guards one preparation against an unbounded read.
   maxCitedCalls: 1_024,
   generationDeadlineMs: 900_000,
+  generationSendWithinMs: 900_000,
   openai: FAMILY,
   anthropic: FAMILY,
   qwen: FAMILY,

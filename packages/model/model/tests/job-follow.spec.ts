@@ -174,28 +174,36 @@ it('ends the send of a job once it goes on to be followed, so the next call is s
   }
 })
 
+/** The call of the fixture as a generation: sent by the instant given, the upstream given the span from the send. */
+const generation = (
+  f: ReturnType<typeof runtimeFixture>,
+  deadlineMs: string,
+  sendBy = '2026-10-19T01:00:00.000Z',
+) => ({
+  ...f.admit,
+  request: {
+    kind: 'generation' as const,
+    profile: f.admit.request.profile,
+    suppliers: f.admit.request.suppliers,
+    fallback: false,
+    retryPolicy: f.admit.request.retryPolicy,
+    parameters: [{ name: 'prompt' as const, value: 'a paper boat' }],
+    sendBy,
+    deadlineMs,
+    source: f.admit.request.source,
+  },
+})
+const settled = async (f: ReturnType<typeof runtimeFixture>) => {
+  const found = unbox(
+    await f.provider.runtime.calls.inspect({ ...f.admit, reference: f.reference }),
+  )
+  if (found.kind !== 'found') throw new Error('missing call')
+  return found.state
+}
+
 describe('a generation job followed past its deadline', () => {
-  /** The call of the fixture as a generation whose deadline falls before the job is first followed. */
-  const pastDeadline = (f: ReturnType<typeof runtimeFixture>) => ({
-    ...f.admit,
-    request: {
-      kind: 'generation' as const,
-      profile: f.admit.request.profile,
-      suppliers: f.admit.request.suppliers,
-      fallback: false,
-      retryPolicy: f.admit.request.retryPolicy,
-      parameters: [{ name: 'prompt' as const, value: 'a paper boat' }],
-      deadline: '2026-10-19T00:00:00.500Z',
-      source: f.admit.request.source,
-    },
-  })
-  const settled = async (f: ReturnType<typeof runtimeFixture>) => {
-    const found = unbox(
-      await f.provider.runtime.calls.inspect({ ...f.admit, reference: f.reference }),
-    )
-    if (found.kind !== 'found') throw new Error('missing call')
-    return found.state
-  }
+  /** A generation whose deadline from the send falls before the job is first followed. */
+  const pastDeadline = (f: ReturnType<typeof runtimeFixture>) => generation(f, '500')
 
   it('takes the products of a job the upstream finished, and asks it to stop nothing', async () => {
     const f = runtimeFixture()
@@ -241,6 +249,59 @@ describe('a generation job followed past its deadline', () => {
           },
         },
       })
+    } finally {
+      await f.dispose()
+    }
+  })
+})
+
+describe('the deadline of a generation, counted from its send', () => {
+  it('does not run while the send waits in the host: a job sent late is followed past the span from its admission', async () => {
+    const f = runtimeFixture()
+    try {
+      unbox(await f.provider.runtime.calls.admit(generation(f, '2000')))
+      f.controls.clock.advanceTo('2026-10-19T00:00:01.900Z')
+      await f.start(f.admit.call)
+      f.channel(f.admit.call).push([SUBMITTED])
+      f.channel(f.admit.call).finish()
+      await eventually(() => f.controls.clock.pending() >= 1)
+      f.controls.clock.advanceTo('2026-10-19T00:00:03.000Z')
+      await eventually(() => f.jobAsks.length >= 1)
+      await eventually(() => f.controls.clock.pending() >= 1 || f.results.has(f.admit.call))
+      expect(f.cancels).toEqual([])
+      expect(f.results.has(f.admit.call)).toBe(false)
+      f.jobAnswers.push({ kind: 'finished', facts: finished() })
+      f.controls.clock.advanceTo('2026-10-19T00:00:04.000Z')
+      await eventually(() => f.results.has(f.admit.call))
+      expect(await settled(f)).toMatchObject({
+        phase: 'settled',
+        settlement: { termination: { kind: 'completed' } },
+      })
+    } finally {
+      await f.dispose()
+    }
+  })
+
+  it('ends a request held past its send-by instant as not sent, and starts nothing upstream', async () => {
+    const f = runtimeFixture()
+    try {
+      unbox(
+        await f.provider.runtime.calls.admit(generation(f, '600000', '2026-10-19T00:00:01.000Z')),
+      )
+      f.controls.clock.advanceTo('2026-10-19T00:00:02.000Z')
+      f.channel(f.admit.call).ready.resolve()
+      await eventually(() => f.results.has(f.admit.call))
+      expect(f.channel(f.admit.call).starts).toBe(0)
+      const [record] = unbox(await f.provider.runtime.calls.dispatches(f.admit))
+      expect(record).toMatchObject({
+        send: 'not-sent',
+        terminal: {
+          kind: 'failed',
+          fault: { cause: 'upstream-unavailable', diagnostic: 'send-deadline' },
+        },
+      })
+      // How the call ends after it is the retry policy's to decide; this fixture's has no plan.
+      expect(await settled(f)).toMatchObject({ phase: 'settled' })
     } finally {
       await f.dispose()
     }

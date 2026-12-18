@@ -25,7 +25,7 @@ import {
 import { createObservation } from './observation.ts'
 import { executionFailure, verdictOf } from './commands/execution-write.ts'
 import { createReceiver, newOperation, type TerminalCompetition } from './receive.ts'
-import { deadlinePassed } from './job-deadline.ts'
+import { jobOverdue } from './job-deadline.ts'
 import { createRetryStage } from './retry-stage.ts'
 import { refreshing, type Refreshes } from './driver-refresh.ts'
 import { createWarmth, type KeepAlivePolicy } from './cache/warmth.ts'
@@ -80,6 +80,7 @@ type Stage<P> =
       execution: ExecutionRef
       job: JobHandle
       nextAt: string
+      due?: string
       cancelAsked?: boolean
       cancelPropagation?: 'sent' | 'unavailable'
     }
@@ -739,8 +740,7 @@ export function createModelDriver<P>(
     if (waited === 'cancelled') return { ok: undefined }
     const current = await commands.loadRecovery(entry.demand)
     if ('failure' in current) return current
-    const sdue = current.ok.request.kind === 'generation' ? current.ok.request.deadline : null
-    const overdue = sdue !== null && deadlinePassed(clock.now(), sdue)
+    const overdue = await jobOverdue({ commands, clock }, entry, current.ok.request)
     const asked = await askStop(entry, current.ok.state, input, signal, false)
     if ('failure' in asked) return asked
     const follow = send.follow

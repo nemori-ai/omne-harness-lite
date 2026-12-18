@@ -4366,7 +4366,8 @@ export type LiveAsk = Readonly<{
 export type GenerationRequest = Readonly<{
     kind: 'generation';
     parameters: readonly GenerationParameter[];
-    deadline: string;
+    sendBy: string;
+    deadlineMs: string;
 }>;
 export type LlmModelRequest = RequestCommon & LlmRequest;
 export type DecisionsModelRequest = RequestCommon & DecisionsRequest;

@@ -123,9 +123,11 @@ export async function uploadAll(
   ask: UploadAllAsk,
   signal: AbortSignal,
 ): Promise<Outcome<Uint8Array, SendEnd>> {
+  // The uploads begin at the send: the deadline of the upstream runs from here.
+  const due = ask.now() + ask.uploads.deadlineMs
   let text = new TextDecoder().decode(ask.body)
   for (const reference of ask.uploads.media) {
-    const left = Date.parse(ask.uploads.deadline) - ask.now()
+    const left = due - ask.now()
     if (!(left > 0)) return { failure: DEADLINE_PASSED }
     const key = referenceKey(reference)
     const medium = ask.media.find(read => referenceKey(read.reference) === key)
