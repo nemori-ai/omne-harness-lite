@@ -647,7 +647,10 @@ export class Domains {
           const was = wal.state
           wal.state = state
           if (was === 'normal') this.hooks.readGate.pause(domain)
-          else if (state === 'normal') this.hooks.readGate.resume(domain)
+          else if (state === 'normal') {
+            this.hooks.readGate.resume(domain)
+            if (this.seats.isLeaving(domain)) void this.takeBackSeat(domain)
+          }
         },
         answered => this.hooks.durability.sent(domain, answered),
         deltas => this.hooks.statements(domain, deltas),

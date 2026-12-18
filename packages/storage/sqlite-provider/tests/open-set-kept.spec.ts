@@ -7,7 +7,7 @@ import { domainFileOf } from '../src/domain-file.ts'
 import { Domains } from '../src/domains.ts'
 import { syncLog } from '../src/durability.ts'
 import { createSqliteStorage } from '../src/index.ts'
-import { advance, until } from './gate.ts'
+import { advance, tick, until } from './gate.ts'
 import type { OwnerDomains } from '../src/provider.ts'
 import {
   buildMaterials,
@@ -208,6 +208,23 @@ describe('the writer that gives its slot to another domain', () => {
     expect(made.peekReady(TWO)).toBeNull()
     holding()
     await freeing
+    await until(() => made.seatState().seated.length === 1)
+    expect(made.seatState().seated).toEqual([ONE])
+  })
+
+  it('takes back a domain marked while its WAL was paused once the WAL is normal again', async () => {
+    const made = await table(100)
+    const client = made.peekReady(TWO)?.client as unknown as {
+      worker: { emit: (name: string, message: object) => void }
+      generation: number
+    }
+    const wal = (state: string) =>
+      client.worker.emit('message', { event: 'wal', generation: client.generation, state })
+    wal('read-paused')
+    void made.yieldIdle(null)
+    await tick(5)
+    expect([made.seatState().leaving, made.seatState().seated.length]).toEqual([[TWO], 2])
+    wal('normal')
     await until(() => made.seatState().seated.length === 1)
     expect(made.seatState().seated).toEqual([ONE])
   })
