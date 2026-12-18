@@ -425,8 +425,8 @@ export function childPidOf(
       }
     }
     if (
-      line['kind'] === 'child-restarted' &&
-      line['accepting'] === true &&
+      (line['kind'] === 'child-started' ||
+        (line['kind'] === 'child-restarted' && line['accepting'] === true)) &&
       line['role'] === role &&
       (role === 'storage' || Number(line['slot']) === slot)
     )

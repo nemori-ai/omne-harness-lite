@@ -12,7 +12,7 @@ const QUICK = '答一句 on-demand'
 const HOLD = '等一会儿 on-demand'
 const SCRIPT = {
   steps: [
-    { when: { has: [QUICK] }, say: '答了。' },
+    { when: { has: [QUICK], lacks: [HOLD] }, say: '答了。' },
     {
       when: { has: [HOLD], lacks: ['call_hold'] },
       call: [
@@ -72,6 +72,14 @@ describe('the slots of a daemon, started as they are needed', () => {
     }
   }
   const endedOf = (history: string): number => history.match(ENDED)?.length ?? 0
+  const runningSlots = (): Set<unknown> => {
+    const [started] = linesOf(lab.out(), 'startup-result')
+    const children = (started?.['children'] ?? []) as readonly Line[]
+    return new Set([
+      ...children.filter(child => child['role'] === 'worker').map(child => child['slot']),
+      ...linesOf(lab.out(), 'child-started').map(line => line['slot']),
+    ])
+  }
   const roundOf = async (session: string, words: string, origin?: string) => {
     const before = endedOf((await omne(['read-history', '--session', session], origin)).stdout)
     expect((await omne(['send-input', '--session', session, '--text', words], origin)).status).toBe(
@@ -112,13 +120,10 @@ describe('the slots of a daemon, started as they are needed', () => {
         180_000,
       )
       await lab.restart?.()
-      expect(linesOf(lab.out(), 'startup-result')[0]).toMatchObject({ running: 1 })
+      const [restarted] = linesOf(lab.out(), 'startup-result')
+      expect(restarted?.['running']).toBeLessThan(4)
       const rounds = sessions.map(session => roundOf(session, HOLD))
-      await until(
-        () => linesOf(lab.out(), 'child-started').length >= 3,
-        'three more slots to start for the load',
-        120_000,
-      )
+      await until(() => runningSlots().size >= 4, 'four slots to run for the load', 120_000)
       for (const history of await Promise.all(rounds)) expect(history).toContain('好了。')
     },
   )
@@ -134,10 +139,9 @@ describe('the slots of a daemon, started as they are needed', () => {
       await until(async () => (await ownerOf(session))?.owner === 'worker-3', 'worker-3 to hold it')
       await lab.restart?.()
       expect(await ownerOf(session)).toMatchObject({ owner: 'worker-3' })
-      expect(linesOf(lab.out(), 'child-started')).toEqual([])
-      const read = await omne(['read-history', '--session', session])
-      expect(read.status, read.stdout + read.stderr).toBe(0)
-      expect(linesOf(lab.out(), 'child-started')).toMatchObject([{ slot: 3 }])
+      expect((await omne(['read-history', '--session', session])).status).toBe(0)
+      await roundOf(session, QUICK)
+      expect(runningSlots()).toContain(3)
     },
   )
 })

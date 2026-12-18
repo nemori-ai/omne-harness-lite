@@ -560,7 +560,8 @@ describe('group f placement gaps', () => {
       let pid3 =
         pid3Startup?.children?.find(child => child.role === 'worker' && child.slot === 3)?.pid ?? 0
       for (const line of activeLab.out().split('\n')) {
-        if (line.includes('"kind":"child-restarted"') && line.includes('"slot":3')) {
+        const started = /"kind":"child-(restarted|started)"/.test(line)
+        if (started && line.includes('"slot":3')) {
           pid3 = Number((JSON.parse(line) as { pid?: number }).pid ?? pid3)
         }
       }
@@ -631,7 +632,8 @@ describe('group f placement gaps', () => {
       let worker3Pid =
         startup?.children?.find(child => child.role === 'worker' && child.slot === 3)?.pid ?? 0
       for (const line of activeLab.out().split('\n')) {
-        if (line.includes('"kind":"child-restarted"') && line.includes('"slot":3')) {
+        const started = /"kind":"child-(restarted|started)"/.test(line)
+        if (started && line.includes('"slot":3')) {
           worker3Pid = Number((JSON.parse(line) as { pid?: number }).pid ?? worker3Pid)
         }
       }

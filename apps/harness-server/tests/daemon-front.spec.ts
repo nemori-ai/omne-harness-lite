@@ -1167,12 +1167,14 @@ describe('a request that names the slot it goes to', () => {
 describe('slots that start as the door needs them', () => {
   const three = [1, 2, 3].map(slot => ({ role: 'worker' as const, slot }))
 
-  async function cold(busyAt: number) {
+  async function cold(busyAt: number, saysOwner: Readonly<Record<number, string>> = {}) {
     root = sharedRoot()
     const seen: string[] = []
     for (const { slot } of three)
       await workerAt(root, slot, () => {
         seen.push(`worker-${String(slot)}`)
+        const owner = saysOwner[slot]
+        if (owner !== undefined) return { status: 409, owner, text: '' }
         return { status: 200, text: `served by ${String(slot)}` }
       })
     const up = new Set([1])
@@ -1239,6 +1241,14 @@ describe('slots that start as the door needs them', () => {
     front.heldBy('/ses_x', 'worker-2')
     await new Promise(done => setTimeout(done, 80))
     expect(started).toEqual([2])
+  })
+
+  it('waits for the slot a worker says holds the unit when that slot is on its way, and serves the call there', async () => {
+    const { front, send, seen, started } = await cold(Infinity, { 1: 'worker-3' })
+    front.announced({ role: 'worker', slot: 1 }, { announce: 'wanted', owners: ['worker-3'] })
+    expect(await send('ses_w')).toBe('served by 3')
+    expect(started).toEqual([3])
+    expect(seen).toEqual(['worker-1', 'worker-3'])
   })
 
   it('places a unit its worker let go by the load of that moment', async () => {

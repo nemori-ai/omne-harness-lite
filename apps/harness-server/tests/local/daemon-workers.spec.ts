@@ -236,7 +236,7 @@ async function omneWith(
 }
 
 describe('N workers under one daemon', () => {
-  it('starts every slot, answers through the front door, and reports each slot on shutdown', async () => {
+  it('starts the first slot only, answers through the front door, and reports each started child on shutdown', async () => {
     const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('two', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
@@ -245,8 +245,8 @@ describe('N workers under one daemon', () => {
     expect(children.map(c => `${String(c['role'])}:${String(c['slot'] ?? '')}`)).toEqual([
       'storage:',
       'worker:1',
-      'worker:2',
     ])
+    expect(started).toMatchObject({ workers: 2, running: 1 })
     const answered = await probe(port)
     expect(answered.status).toBeLessThan(500)
     served.child.stdin?.end()
@@ -256,7 +256,7 @@ describe('N workers under one daemon', () => {
     const reported = ((shutdown?.['children'] as Record_[]) ?? []).map(
       c => `${String(c['role'])}:${String(c['slot'] ?? '')}:${String(c['overall'])}`,
     )
-    expect(reported).toEqual(['storage::settled', 'worker:1:settled', 'worker:2:settled'])
+    expect(reported).toEqual(['storage::settled', 'worker:1:settled'])
   }, 240_000)
 
   it('restarts a worker that went down, and keeps answering', async () => {
@@ -264,12 +264,12 @@ describe('N workers under one daemon', () => {
     const served = daemon(env, daemonDistribution('restart', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
-    const second = ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === 2)
-    const firstPid = Number(second?.['pid'])
-    if (!(firstPid > 0)) throw new Error('no pid of the second worker')
+    const first = ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === 1)
+    const firstPid = Number(first?.['pid'])
+    if (!(firstPid > 0)) throw new Error('no pid of the first worker')
     process.kill(firstPid, 'SIGKILL')
     const again = await served.waitFor(
-      r => r['kind'] === 'child-restarted' && r['slot'] === 2,
+      r => r['kind'] === 'child-restarted' && r['slot'] === 1,
       60_000,
     )
     expect(again).toBeDefined()
@@ -285,9 +285,9 @@ describe('N workers under one daemon', () => {
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
     const pid = Number(
-      ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === 2)?.['pid'],
+      ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === 1)?.['pid'],
     )
-    if (!(pid > 0)) throw new Error('no pid of the second worker')
+    if (!(pid > 0)) throw new Error('no pid of the first worker')
     // What a worker assembles is no longer readable: every start of it from now on ends at once.
     writeFileSync(join(String(env['OMNE_SERVER_HOME']), 'state', 'daemon-distribution.json'), '{')
     process.kill(pid, 'SIGKILL')
@@ -295,18 +295,18 @@ describe('N workers under one daemon', () => {
     expect(loop).toEqual({
       kind: 'crash-loop',
       role: 'worker',
-      slot: 2,
+      slot: 1,
       falls: 6,
       stableMs: 10_000,
     })
-    expect(served.all().filter(r => r['kind'] === 'child-exited' && r['slot'] === 2).length).toBe(6)
+    expect(served.all().filter(r => r['kind'] === 'child-exited' && r['slot'] === 1).length).toBe(6)
     expect(await served.closed).toBe(3)
     const shutdown = served.all().find(r => r['kind'] === 'shutdown-result')
     expect(shutdown).toMatchObject({ overall: 'incomplete' })
     const ended = ((shutdown?.['children'] as Record_[]) ?? []).map(
       c => `${String(c['role'])}:${String(c['slot'] ?? '')}:${String(c['overall'])}`,
     )
-    expect(ended).toEqual(['storage::settled', 'worker:1:settled', 'worker:2:incomplete'])
+    expect(ended).toEqual(['storage::settled', 'worker:1:incomplete'])
   }, 240_000)
 
   it('starts the storage service again when it went down, and the workers reach the new one', async () => {

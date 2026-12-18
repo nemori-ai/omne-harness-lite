@@ -557,7 +557,8 @@ export function workerPidOf(labOut: string, slot: number): number {
       slot?: number
       pid?: number
     }
-    if (parsed.kind === 'child-restarted' && Number(parsed.slot) === slot) {
+    const started = parsed.kind === 'child-restarted' || parsed.kind === 'child-started'
+    if (started && Number(parsed.slot) === slot) {
       const pid = Number(parsed.pid ?? 0)
       if (Number.isInteger(pid) && pid > 0) return pid
     }

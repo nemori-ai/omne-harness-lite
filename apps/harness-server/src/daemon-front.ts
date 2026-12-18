@@ -138,7 +138,7 @@ export class Front {
       if (typeof unit !== 'string' || this.#table.of(unit) !== undefined) continue
       const owner = kept[unit]
       const home = typeof owner === 'string' ? this.#slotOfOwner(owner) : undefined
-      if (home !== undefined && this.#status(home) === 'cold') this.#table.belongs(unit, home)
+      if (home !== undefined && this.#unstarted(home)) this.#table.belongs(unit, home)
       this.#orphans.add(unit)
     }
     this.reassign()
@@ -160,7 +160,7 @@ export class Front {
   heldBy(unit: string, owner: string): void {
     const slot = this.#slotOfOwner(owner)
     if (slot === undefined) return this.#askAgain(unit)
-    if (this.#status(slot) === 'cold') {
+    if (this.#unstarted(slot)) {
       this.#table.belongs(unit, slot)
       this.#orphans.add(unit)
       return this.reassign()
@@ -322,10 +322,16 @@ export class Front {
     relay.outgoing.once('close', () => clearTimeout(again))
   }
 
+  /** A slot that has not run since the daemon started: cold, or on its way up for the first time. */
+  #unstarted(slot: number): boolean {
+    const at = this.#status(slot)
+    return at === 'cold' || at === 'starting'
+  }
+
   #slotOfOwner(owner: string): number | undefined {
     const named = slotOfOwner(owner)
-    const cold = named !== undefined && this.#status(named) === 'cold'
-    return this.#owners.get(owner) ?? (cold ? named : undefined)
+    const unstarted = named !== undefined && this.#unstarted(named)
+    return this.#owners.get(owner) ?? (unstarted ? named : undefined)
   }
 
   #sentOn(relay: Relay, said: Readonly<{ slot: number; owner: string }>, at: Tried): boolean {
