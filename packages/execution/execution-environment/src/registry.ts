@@ -60,22 +60,9 @@ import { createLeaseView, type StoredDescriptor } from './lease-view.ts'
 import { queryOriginal, routeFor, type DomainRoute } from './original.ts'
 import { driveRecovery, recoverGiven, sameOriginal } from './recovery.ts'
 import { registrations, type RegistryHolding } from './holding.ts'
+import type { RegistryDiagnostic } from './diagnostic.ts'
 
-/** A structured diagnostic. It carries keys and reasons, never provider error text or secrets. */
-export type RegistryDiagnostic = Readonly<{
-  event:
-    | 'receiptForOtherKey'
-    | 'originalConflict'
-    | 'contradictoryOriginal'
-    | 'cleanupUnconfirmed'
-    | 'providerThrew'
-    /** The provider answered its quota unavailable: the acquisition is refused unavailable. */
-    | 'quotaUnavailable'
-    /** The facility guard threw: the operation is refused unavailable; `detail` names the operation and request. */
-    | 'guardThrew'
-  acquisition: string
-  detail?: string
-}>
+export type { RegistryDiagnostic } from './diagnostic.ts'
 
 export type RegistryDependencies<P> = Readonly<{
   recovery: RecoveryAuthority
@@ -238,6 +225,19 @@ async function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined
     ])
   } finally {
     clearTimeout(timer)
+  }
+}
+
+async function quotaPreflight(
+  entry: ProviderEntry,
+  tenant: TenantId,
+): Promise<'declared' | 'unavailable' | 'unknown'> {
+  try {
+    const answer = await entry.provider.quota(tenant)
+    if (answer?.kind === 'declared' || answer?.kind === 'unavailable') return answer.kind
+    return 'unknown'
+  } catch {
+    return 'unknown'
   }
 }
 
@@ -514,19 +514,6 @@ export function createEnvironmentRegistry<P>(
         record.inFlight = false
         transition(record, { kind: 'allocationUnknown', acquisition: original.acquisition })
         return unknownAcquisition(original.acquisition, 'allocation')
-    }
-  }
-
-  const quotaPreflight = async (
-    entry: ProviderEntry,
-    tenant: TenantId,
-  ): Promise<'declared' | 'unavailable' | 'unknown'> => {
-    try {
-      const answer = await entry.provider.quota(tenant)
-      if (answer?.kind === 'declared' || answer?.kind === 'unavailable') return answer.kind
-      return 'unknown'
-    } catch {
-      return 'unknown'
     }
   }
 

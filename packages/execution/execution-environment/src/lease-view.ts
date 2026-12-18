@@ -168,11 +168,10 @@ export function createLeaseView<P>(
     if (!sameBinding(hooks.placement.binding, request.binding))
       return refused(request.requestId, 'invalidInput')
     if (!retention && !descriptor.guarded.includes(operation)) return 'pass'
-    let decision: 'authorized' | 'notAuthorized' | 'unavailable'
+    let decision: 'authorized' | 'notAuthorized' | 'unavailable' = 'unavailable'
     try {
       decision = await guard.authorize(key, operation, request)
     } catch {
-      decision = 'unavailable'
       hooks.guardThrew(`${key}.${operation} request=${JSON.stringify(request.requestId)}`)
     }
     if (decision !== 'authorized') return refused(request.requestId, decision)

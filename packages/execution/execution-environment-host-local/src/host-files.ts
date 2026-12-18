@@ -334,6 +334,7 @@ export function createHostFilesEngine(
   const { scope, fences, unrooted, macosRoots } = scopedRoots(options)
   const bounds = hostFilesLimits(limits)
   const macosPrerequisite = macosFilesPrerequisite(options.stateDirectory)
+  const { diagnose } = options
   const generation = randomUUID()
   const running = new Set<string>()
   const sealed = new Set<string>()
@@ -404,22 +405,12 @@ export function createHostFilesEngine(
     }
 
     const paths = bindScoped(fences, unrooted, closeOrTrack)
-    const closeCheck = createCloseCheck({
-      paths,
-      fences,
-      macosRoots,
-      macosPrerequisite,
-      diagnose: options.diagnose,
-    })
+    const closeCheck = createCloseCheck({ paths, fences, macosRoots, macosPrerequisite, diagnose })
     const tree = createHostFileTree({
       paths,
       limits: bounds,
       close: closeOrTrack,
-      issue: object => {
-        const handle = { object, generation: String(nextGeneration++) }
-        handles.set(issuedKey(handle), { owner, live: undefined })
-        return handle
-      },
+      issue,
       drain: drainPendingClose,
     })
     const batch = createHostFileBatch({
@@ -905,7 +896,7 @@ export function createHostFilesEngine(
         limits: bounds,
         prerequisite: macosPrerequisite,
         issue,
-        diagnose: options.diagnose,
+        diagnose,
       })
       operations.list = macos.list
       operations.search = macos.search

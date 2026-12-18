@@ -184,11 +184,7 @@ export async function confinedToScope(
 
 type NamingResult = Awaited<ReturnType<LocalToolRuntimeInput['environment']['naming']['name']>>
 
-/**
- * The token at a path, its parent, or its nearest ancestor below the root (the top when there is none). A path or
- * parent that is not there is named by its nearest ancestor: the facility then answers that it is not there, or a
- * conflict when something has been put there since.
- */
+/** The token at a path, its parent, or its nearest ancestor below the root, which names one not there. */
 async function nearestToken(
   root: string | undefined,
   path: string,
@@ -329,6 +325,66 @@ const placementFacts: EnvironmentInput['plan']['facts'] = async placement => {
   })
 }
 
+type Fences = ReturnType<typeof createFences>
+type Warn = ReleaseEnvironmentOptions['warn']
+
+const unverified = (warn: Warn, where: string, diagnostic: string): void =>
+  warn?.(`session work principal not verified for ${where}: ${diagnostic}`)
+const requested = (operation: string, requestId: string) =>
+  `${operation} request=${JSON.stringify(requestId)}`
+
+function facilityGuard(
+  identity: ReleaseToolIdentity,
+  fences: Fences,
+  warn: Warn,
+): FacilityGuard<unknown> {
+  return {
+    async authorize(facility, operation, request) {
+      const asked = requested(`${facility}.${operation}`, request.requestId)
+      try {
+        const caller = await identity.caller(request.access.principal, request.access.tenant)
+        if (caller.kind === 'unavailable') {
+          unverified(warn, `the facility guard of ${asked}`, caller.diagnostic)
+          return 'unavailable'
+        }
+        const scope = fences.scopeOf(request.origin)
+        if (caller.kind === 'denied' || scope === undefined) return 'notAuthorized'
+        return (await confinedToScope(scope, facility, operation, request))
+          ? 'authorized'
+          : 'notAuthorized'
+      } catch (error) {
+        const thrown = error instanceof Error ? error.name : typeof error
+        warn?.(`the facility guard of ${asked} threw (${thrown}); answered unavailable`)
+        return 'unavailable'
+      }
+    },
+  }
+}
+
+function hostNaming(
+  identity: ReleaseToolIdentity,
+  fences: Fences,
+  warn: Warn,
+): EnvironmentInput['naming'] {
+  return {
+    async name(input) {
+      const asked = requested(`files.${input.operation}`, input.requestId)
+      const caller = await identity.caller(input.principal, input.tenant)
+      if (caller.kind === 'unavailable') {
+        unverified(warn, `the host object naming of ${asked}`, caller.diagnostic)
+        return unavailable('principalVerifier', caller.diagnostic)
+      }
+      const scope = caller.kind === 'denied' ? undefined : fences.scopeOf(input.origin)
+      const named = await nameUnder(scope, input)
+      if ('failure' in named && named.failure.kind === 'unavailable')
+        warn?.(
+          `the host object naming of ${asked} answered unavailable: ${named.failure.dependency}: ${named.failure.diagnostic}`,
+        )
+      return named
+    },
+  }
+}
+
 export function createReleaseEnvironment(
   holder: ToolRuntimeHolder,
   identity: ReleaseToolIdentity,
@@ -391,53 +447,8 @@ export function createReleaseEnvironment(
   holder.residents.set('origins', () => fences.origins.size)
   holder.residents.set('ledgerViews', () => ledgerViews.size)
 
-  const unverified = (where: string, diagnostic: string): void =>
-    options.warn?.(`session work principal not verified for ${where}: ${diagnostic}`)
-  const requested = (operation: string, requestId: string) =>
-    `${operation} request=${JSON.stringify(requestId)}`
-
-  const guard: FacilityGuard<unknown> = {
-    async authorize(facility, operation, request) {
-      const asked = requested(`${facility}.${operation}`, request.requestId)
-      try {
-        const caller = await identity.caller(request.access.principal, request.access.tenant)
-        if (caller.kind === 'unavailable') {
-          unverified(`the facility guard of ${asked}`, caller.diagnostic)
-          return 'unavailable'
-        }
-        const scope = fences.scopeOf(request.origin)
-        if (caller.kind === 'denied' || scope === undefined) return 'notAuthorized'
-        return (await confinedToScope(scope, facility, operation, request))
-          ? 'authorized'
-          : 'notAuthorized'
-      } catch (error) {
-        options.warn?.(
-          `the facility guard of ${asked} threw (${error instanceof Error ? error.name : typeof error}); answered unavailable`,
-        )
-        return 'unavailable'
-      }
-    },
-  }
-
-  const naming: EnvironmentInput['naming'] = {
-    async name(input) {
-      const asked = requested(`files.${input.operation}`, input.requestId)
-      const caller = await identity.caller(input.principal, input.tenant)
-      if (caller.kind === 'unavailable') {
-        unverified(`the host object naming of ${asked}`, caller.diagnostic)
-        return unavailable('principalVerifier', caller.diagnostic)
-      }
-      const named = await nameUnder(
-        caller.kind === 'denied' ? undefined : fences.scopeOf(input.origin),
-        input,
-      )
-      if ('failure' in named && named.failure.kind === 'unavailable')
-        options.warn?.(
-          `the host object naming of ${asked} answered unavailable: ${named.failure.dependency}: ${named.failure.diagnostic}`,
-        )
-      return named
-    },
-  }
+  const guard = facilityGuard(identity, fences, options.warn)
+  const naming = hostNaming(identity, fences, options.warn)
 
   const plan: EnvironmentInput['plan'] = {
     async requirement(request) {
