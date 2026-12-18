@@ -63,6 +63,21 @@ it('a data member that does not fit is refused, saying the field, what was given
   })
 })
 
+it('on a point with a form the data is still held to the shape; the fields are checked on what the form makes', () => {
+  const formed: Target = { kind: 'point', rules: rules(), form: true }
+  expect(judgeMember(formed, member({ label: 'Pins', look: 'bold' }))).toEqual({ kind: 'data' })
+  expect(judgeMember(formed, member({ look: 'bold' }))).toEqual({
+    kind: 'not',
+    reason: { kind: 'misfit', misfit: { at: ['label'], given: 'nothing', allows: 'text' } },
+  })
+  const plain: Target = {
+    kind: 'point',
+    rules: rules({ item: { kind: 'data', fields: { label: 'string' } } }),
+    form: true,
+  }
+  expect(judgeMember(plain, member({ made: 'by the form' }))).toEqual({ kind: 'data' })
+})
+
 it('a point that declares no shape still checks the fields it declares, as the catalog does', () => {
   const plain: Target = {
     kind: 'point',

@@ -95,13 +95,15 @@ function placeJudgment(rules: PointRules, member: Member): Judgment | null {
   return null
 }
 
-function dataJudgment(rules: PointRules, member: Member): Judgment {
+function shapeJudgment(rules: PointRules, data: unknown): Judgment {
+  const found = rules.item.shape === undefined ? null : misfit(rules.item.shape, data)
+  return found === null ? { kind: 'data' } : not({ kind: 'misfit', misfit: found })
+}
+
+function dataJudgment(rules: PointRules, member: Member, form: boolean): Judgment {
   const data = (member as { data?: unknown }).data
-  const shape = rules.item.shape
-  if (shape !== undefined) {
-    const found = misfit(shape, data)
-    if (found !== null) return not({ kind: 'misfit', misfit: found })
-  }
+  const shaped = shapeJudgment(rules, data)
+  if (shaped.kind === 'not' || form) return shaped
   const fault = itemFault(rules, data)
   return fault === null ? { kind: 'data' } : not({ kind: 'refused', detail: fault })
 }
@@ -130,7 +132,7 @@ export function judgeMember(target: Target, member: Member): Judgment {
   if (rules.item.kind === 'data') {
     if (wayOf(member) !== 'data') return wrong('data', member)
     const key = keyJudgment(rules, member)
-    return key ?? (form ? { kind: 'data' } : dataJudgment(rules, member))
+    return key ?? dataJudgment(rules, member, form)
   }
   if (form && wayOf(member) === 'data') return keyJudgment(rules, member) ?? { kind: 'data' }
   if (!('module' in member)) return wrong('code', member)
