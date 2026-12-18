@@ -554,3 +554,19 @@ it('what it prints is what it checks, for every shape it is given', () => {
     }
   }
 })
+
+it('a place whose words are longer than a line keeps every word, wrapped across lines', () => {
+  const said =
+    'JsonValue representation ({ kind: "object", entries: [{ key, value }] }, { kind: "string", value }, { kind: "number", lexeme: "1" }, { kind: "boolean", value }, { kind: "array", items }, { kind: "null" })'
+  const shape: Shape = {
+    kind: 'object',
+    fields: { schema: { shape: { kind: 'json', says: said } } },
+  }
+  const lines = of(shape, { depth: 2 })
+  expect(lines.some(line => line.includes('lexeme'))).toBe(true)
+  expect(lines.every(line => line.length <= 120)).toBe(true)
+  const words = lines
+    .filter(line => line.trimStart().startsWith('//'))
+    .map(line => line.slice(line.indexOf('// ') + 3))
+  expect(words.join(' ')).toBe(said)
+})

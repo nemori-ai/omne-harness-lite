@@ -389,6 +389,22 @@ function expandedLines(
 }
 
 /** One place as an author writes it: on one line while it fits, a field to a line when it does not. */
+/** A place's words, wrapped rather than cut: what it says is kept whole, each line within the width. */
+function noteLines(pad: string, said: string): string[] {
+  const head = `${pad}// `
+  const room = Math.max(1, LINE - head.length)
+  const out: string[] = []
+  let rest = said
+  while (rest.length > room) {
+    const at = rest.lastIndexOf(' ', room)
+    const stop = at > 0 ? at : room
+    out.push(`${head}${rest.slice(0, stop)}`)
+    rest = rest.slice(stop).trimStart()
+  }
+  out.push(`${head}${rest}`)
+  return out
+}
+
 function block(
   shape: Shape,
   depth: number,
@@ -400,7 +416,7 @@ function block(
   const one = `${pad}${before}${written(shape, depth)}${after}`
   const telling = hasTellingField(shape, depth)
   if (!telling && `${one}${comment(said)}`.length <= LINE) return [`${one}${comment(said)}`]
-  const note = said === undefined ? [] : [cut(`${pad}// ${said}`)]
+  const note = said === undefined ? [] : noteLines(pad, said)
   if (!telling && one.length <= LINE) return [...note, one]
   const opened = expandedLines(shape, depth, pad, before, after)
   return opened === null ? [...note, cut(one)] : [...note, ...opened]
