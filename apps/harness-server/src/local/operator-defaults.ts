@@ -260,8 +260,9 @@ function modelRecords(combinationVersion: string) {
       diagnosticsRead: 'tenant-self',
       retention: { ...ADOPTION, name: 'local-single-user/model-diagnostics-retention' },
     },
-    // A call keeps its publication until its result body is released, so `maxRetainedCalls` must be
-    // at least the calls in flight plus the unacknowledged results; a publication beyond it fails.
+    // A call keeps its publication until its result body is released. With `maxRetainedCalls` all
+    // taken, a settled call nobody watches gives way; with none to give way, a new call is driven
+    // without a live stream.
     observation: {
       maxSnapshotBytes: 4_194_304,
       maxDeltaBytes: 1_048_576,
