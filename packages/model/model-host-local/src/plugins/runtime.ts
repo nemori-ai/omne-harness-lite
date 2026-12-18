@@ -41,14 +41,15 @@ import { createCostLookups } from './cost-lookups.ts'
 import { createLateAccounts, pendingOf } from './late-accounts.ts'
 import {
   answerOf,
+  askedOf,
   awaitsReceiver,
   custodyEnded,
-  askedOf,
   definite,
   due,
   frozen,
   isDelayTable,
   laterRevision,
+  refusalOf,
   unfinished,
 } from './push-values.ts'
 import { whenEmpty } from './idle.ts'
@@ -168,7 +169,7 @@ export type RuntimeEvent =
   | Readonly<{ kind: 'no-receiver' }>
   | Readonly<{ kind: 'push-waiting'; reason: string }>
   | Readonly<{ kind: 'push-unknown' }>
-  | Readonly<{ kind: 'push-failed'; failure: 'rejected' | 'receipt-mismatch' }>
+  | Readonly<{ kind: 'push-failed'; failure: 'rejected' | 'receipt-mismatch'; detail: string }>
   | Readonly<{ kind: 'freeze-failed'; step: string }>
   | Readonly<{ kind: 'ack-failed'; failure: ModelFailure['kind'] }>
   | Readonly<{ kind: 'abandon-failed'; failure: ModelFailure['kind'] }>
@@ -185,6 +186,9 @@ export type RuntimeEvent =
       again: boolean
     }>
   | Readonly<{ kind: 'recovered'; woken: number }>
+
+const mismatched = (detail: string) =>
+  ({ kind: 'push-failed', failure: 'receipt-mismatch', detail }) as const
 
 const LIMIT_NAMES = [
   'maxConcurrentCalls',
@@ -679,7 +683,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
         conclude({ status: 'saved', receipt: answer.saved })
         break
       }
-      if (answer.foreign) report({ kind: 'push-failed', failure: 'receipt-mismatch' })
+      if (answer.foreign !== null) report(mismatched(answer.foreign))
       const { failure } = answer
       if (failure.kind === 'outcome-unknown') {
         conclude({ status: 'unknown' })
@@ -697,7 +701,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
         report({ kind: 'push-waiting', reason: failure.kind })
         conclude({ status: 'waiting', reason: failure.kind })
       } else {
-        report({ kind: 'push-failed', failure: 'rejected' })
+        report({ kind: 'push-failed', failure: 'rejected', detail: refusalOf(delivery, failure) })
         conclude({ status: 'failed', failure: { kind: 'rejected', failure } })
       }
       break
@@ -942,7 +946,7 @@ export function reportRuntimeEvent(ctx: Context, event: RuntimeEvent): void {
       ctx.logger.warn('model result push: a delivery stays unknown after its redeliveries')
       return
     case 'push-failed':
-      ctx.logger.warn(`model result push: a push failed (${event.failure})`)
+      ctx.logger.warn(`model result push: a push failed (${event.failure}): ${event.detail}`)
       return
     case 'freeze-failed':
       ctx.logger.warn(`model result push: a delivery could not be frozen (${event.step})`)

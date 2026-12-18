@@ -19,6 +19,7 @@ import type {
 } from '../index.ts'
 import type { ModelProvider } from '../provider/index.ts'
 import { decodeModelOperationId, MODEL_IDENTITY_PREFIXES } from '../identity-values.ts'
+import { receiptMismatch } from '../result-delivery-judge.ts'
 import type { ScriptController, ScriptedCall } from './controller.ts'
 import { misuse } from './error.ts'
 import type { ScriptedModelProvider } from './provider.ts'
@@ -33,7 +34,7 @@ export type ScriptedResultPusherOptions<P> = Readonly<{
 
 export type PushFailure =
   | Readonly<{ kind: 'no-receiver' }>
-  | Readonly<{ kind: 'receipt-key-mismatch'; receipt: ModelSavedReceipt }>
+  | Readonly<{ kind: 'receipt-mismatch'; differs: 'key' | 'owner'; receipt: ModelSavedReceipt }>
   | Readonly<{
       kind: 'rejected'
       failure: Exclude<ModelDeliveryFailure, { kind: 'outcome-unknown' }>
@@ -156,6 +157,13 @@ function savedOf(record: Record): Saved | null {
 const RESERVED_OPERATION_PREFIXES = ['ack', 'push-read'].map(
   kind => `${MODEL_IDENTITY_PREFIXES.ModelOperationId}${kind}-`,
 )
+
+function standingOf(delivery: ModelDelivery, receipt: ModelSavedReceipt) {
+  const differs = receiptMismatch(delivery, receipt)
+  return differs === null
+    ? ({ status: 'saved', receipt } as const)
+    : ({ status: 'failed', failure: { kind: 'receipt-mismatch', differs, receipt } } as const)
+}
 
 export function createScriptedResultPusher<P>(
   options: ScriptedResultPusherOptions<P>,
@@ -301,9 +309,7 @@ export function createScriptedResultPusher<P>(
       }
       if ('ok' in outcome) {
         const receipt = frozenCopy(outcome.ok)
-        return sameValue(receipt.key, record.key)
-          ? { status: 'saved', receipt }
-          : { status: 'failed', failure: { kind: 'receipt-key-mismatch', receipt } }
+        return standingOf(delivery, receipt)
       }
       if (outcome.failure.kind !== 'outcome-unknown')
         return { status: 'failed', failure: { kind: 'rejected', failure: outcome.failure } }

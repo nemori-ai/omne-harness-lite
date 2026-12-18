@@ -39,6 +39,113 @@ async function setup() {
   return { records: provider.received as AgentReceivedRecords<string>, push, question }
 }
 
+// A result pushed again after its execution settled is answered with a settled receipt: the record it was saved in is gone.
+describe('the Agent custody evidence of a settled receipt (#2400)', () => {
+  const settlement: DurableEvidence = {
+    owner: 'session-log',
+    record: 'tenant/session/entry/9',
+    revision: '9',
+    digest: 'sha256:end',
+  }
+  async function settled() {
+    const { assembly, waiting, delivery } = await settledModelResult()
+    if (delivery.kind !== 'result') throw new Error('frozen result required')
+    const provider = assembly.controls.journal.provider
+    const asked: unknown[] = []
+    const resolve: ModelReceiverDependencies<string>['targets']['resolve'] = async input => {
+      asked.push({
+        consumer: input.consumer,
+        reference: input.reference,
+        execution: input.execution,
+      })
+      return { ok: { kind: 'settled', evidence: settlement } }
+    }
+    const receiver = ok(
+      createAgentModelReceiver(
+        {
+          provider,
+          access: assembly.controls.access.port,
+          targets: { ...assembly.controls.journal.targets, resolve },
+          models: assembly.dependencies.models.calls,
+          capacity: () => ({ records: 10, bytes: 1000000, attachments: 10, inFlight: 2 }),
+        },
+        createModelReceiverState<string>(),
+      ),
+    )
+    const receipt = ok(
+      await receiver.push({ access: alice, delivery, signal: new AbortController().signal }),
+    ).evidence
+    const question = (custody: DurableEvidence): AgentCustodyQuestion<string> => ({
+      principal: alice.principal,
+      tenant: alice.tenant,
+      call: waiting.call,
+      consumer: delivery.consumer,
+      reference: delivery.key.reference,
+      result: delivery.key.result,
+      evidence: { kind: 'retained', custody },
+    })
+    const records = provider.received as AgentReceivedRecords<string>
+    return { records, receipt, question, resolve, asked, delivery }
+  }
+
+  it('confirms the receipt when the execution is settled now, by asking and making the receipt anew', async () => {
+    const s = await settled()
+    s.asked.length = 0
+    const adapter = createAgentCustodyEvidence(s.records, { resolve: s.resolve })
+    expect(await adapter.verify(s.question(s.receipt))).toEqual({ ok: s.receipt })
+    expect(s.asked).toEqual([
+      {
+        consumer: s.delivery.consumer,
+        reference: s.delivery.key.reference,
+        execution: expect.any(String),
+      },
+    ])
+  })
+
+  it('refuses a settled receipt of an execution that has not settled, and one that stands on another settlement', async () => {
+    const s = await settled()
+    const live = createAgentCustodyEvidence(s.records, {
+      resolve: async () => ({ failure: { kind: 'denied', action: 'resolve' } }),
+    })
+    expect(await live.verify(s.question(s.receipt))).toMatchObject({
+      failure: { kind: 'unavailable', dependency: 'consumer-evidence' },
+    })
+    const other = createAgentCustodyEvidence(s.records, {
+      resolve: async () => ({
+        ok: { kind: 'settled', evidence: { ...settlement, revision: '10' } },
+      }),
+    })
+    expect(await other.verify(s.question(s.receipt))).toEqual({
+      failure: { kind: 'handoff-invalid', reason: 'settled-receipt-differs' },
+    })
+    const forged = { ...s.receipt, digest: '0'.repeat(64) }
+    const adapter = createAgentCustodyEvidence(s.records, { resolve: s.resolve })
+    expect(await adapter.verify(s.question(forged))).toEqual({
+      failure: { kind: 'handoff-invalid', reason: 'settled-receipt-differs' },
+    })
+  })
+
+  it('answers unavailable when the settlement cannot be read, and never takes the settled receipt of another owner', async () => {
+    const s = await settled()
+    const absent = createAgentCustodyEvidence(s.records)
+    expect(await absent.verify(s.question(s.receipt))).toMatchObject({
+      failure: { kind: 'unavailable', dependency: 'consumer-evidence' },
+    })
+    const throwing = createAgentCustodyEvidence(s.records, {
+      resolve: async () => {
+        throw new Error('fixture: targets threw')
+      },
+    })
+    expect(await throwing.verify(s.question(s.receipt))).toMatchObject({
+      failure: { kind: 'unavailable', dependency: 'consumer-evidence' },
+    })
+    const adapter = createAgentCustodyEvidence(s.records, { resolve: s.resolve })
+    expect(await adapter.verify(s.question({ ...s.receipt, owner: 'session-log' }))).toEqual({
+      failure: { kind: 'handoff-invalid', reason: 'not-the-agent-consumer' },
+    })
+  })
+})
+
 describe('the Agent custody evidence of a Model ACK', () => {
   it('confirms the evidence of the record the receiver committed for the delivery', async () => {
     const s = await setup()

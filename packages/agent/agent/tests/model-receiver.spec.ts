@@ -13,6 +13,7 @@ import {
   decodeModelOperationId,
   decodeResultVersion,
   encodeModelInvocationRef,
+  receiptMismatch,
   resolveModelInvocationRef,
   type ModelDelivery,
   type ModelFault,
@@ -71,7 +72,7 @@ async function setup() {
 }
 
 describe('host Model receiver', () => {
-  it('answers saved with the pushed key and the settlement evidence when the consuming execution has settled, without reading or writing, and still refuses an execution it never knew', async () => {
+  it('answers saved in its own name, with the pushed key and a receipt that stands on the settlement, when the consuming execution has settled, without reading or writing, and still refuses an execution it never knew (#2400)', async () => {
     const s = await setup()
     const settlement = evidence('settled')
     const touched: string[] = []
@@ -112,9 +113,48 @@ describe('host Model receiver', () => {
       createModelReceiverState<string>(),
     )
     const signal = new AbortController().signal
-    expect(await receiver.push({ access: alice, delivery: s.delivery, signal })).toEqual({
-      ok: { key: s.delivery.key, evidence: settlement },
+    const saved = await receiver.push({ access: alice, delivery: s.delivery, signal })
+    expect(saved).toEqual({
+      ok: {
+        key: s.delivery.key,
+        evidence: {
+          owner: s.delivery.consumer.owner,
+          record: expect.stringMatching(/^settled:[0-9a-f]{64}$/u),
+          revision: settlement.revision,
+          digest: expect.stringMatching(/^[0-9a-f]{64}$/u),
+        },
+      },
     })
+    // The settlement is the session's record. Model takes a receipt only from the consumer it delivered to.
+    expect(settlement.owner).not.toBe(s.delivery.consumer.owner)
+    expect(receiptMismatch(s.delivery, ok(saved))).toBeNull()
+    expect(await receiver.push({ access: alice, delivery: s.delivery, signal })).toEqual(saved)
+    // An account that comes after the execution settled is answered the same way: nothing is owed to it.
+    const account = {
+      kind: 'account',
+      key: {
+        kind: 'account',
+        reference: s.delivery.key.reference,
+        dispatch: 'mdisp_late',
+        revision: '2',
+      },
+      consumer: s.delivery.consumer,
+      account: {},
+    } as unknown as ModelDelivery
+    const late = await receiver.push({ access: alice, delivery: account, signal })
+    expect(late).toEqual({
+      ok: {
+        key: account.key,
+        evidence: {
+          owner: account.consumer.owner,
+          record: expect.stringMatching(/^settled:[0-9a-f]{64}$/u),
+          revision: settlement.revision,
+          digest: expect.stringMatching(/^[0-9a-f]{64}$/u),
+        },
+      },
+    })
+    expect(receiptMismatch(account, ok(late))).toBeNull()
+    expect(ok(late).evidence.record).not.toBe(ok(saved).evidence.record)
     const foreign = { ...s.delivery.consumer, owner: 'another-owner' }
     expect(
       await receiver.push({
