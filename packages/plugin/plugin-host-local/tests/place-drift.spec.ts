@@ -104,7 +104,8 @@ describe('the judgment of a member and the rule the catalog reads an entry by ag
         }
         expect(catalog !== null).toBe(refused)
         if (judged.kind === 'not' && catalog !== null && judged.reason.kind === 'refused') {
-          if (judged.reason.detail.startsWith('the item')) expect(catalog).toBe(judged.reason.detail)
+          if (judged.reason.detail.startsWith('the item'))
+            expect(catalog).toBe(judged.reason.detail)
         }
       },
     )
