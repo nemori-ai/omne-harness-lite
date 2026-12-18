@@ -31,6 +31,7 @@ import {
   toolBindingsKey,
   toolGenerationsKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
+import { listedEntry, sourcedEntriesOf } from '../../entry/tool-entry-sources.ts'
 import { releaseOf, type ToolRelease } from '../../entry/tool-release.ts'
 import { TOOL_RELEASE_FILE } from '../../entry/tool-release-manifest.ts'
 import type { ResidentReference } from '../agent-adoptions/definition-mappings.ts'
@@ -49,7 +50,7 @@ type Trusted = Extract<ToolRelease, { kind: 'trusted' }>
 export type PlannedResidents = ResidentAdoption & Readonly<{ verdict?: FreezeVerdict }>
 export type ResidentsAnswer = Outcome<PlannedResidents, SessionFailure>
 
-const unavailable = (diagnostic: string): ResidentsAnswer =>
+const unavailable = (diagnostic: string): Outcome<never, SessionFailure> =>
   fail({ kind: 'unavailable', owner: OWNER, diagnostic: `resident tools: ${diagnostic}` })
 
 export const NO_RESIDENTS: ResidentAdoption = Object.freeze({
@@ -79,18 +80,17 @@ export function releaseDefinitionOf(
   return Object.freeze({ authority, version: adoption.revision, admitted })
 }
 
-/** The tool the tenant of the session holds in force under a name, loaded; a text says why there is none to plan. */
+/** The tool the tenant of the session holds in force under a name, loaded; a text says why it cannot be planned; undefined: it holds none. */
 async function heldDefinitionOf<P>(
   ctx: Context,
   access: SessionAccess<P>,
   capability: string,
   turn: Turn | null,
-): Promise<AdoptionDefinition | string> {
+): Promise<AdoptionDefinition | string | undefined> {
   const held = await currentHeldTool(ctx, access, capability, turn)
   if (held.kind === 'unavailable') return held.diagnostic
   if (held.kind === 'unfit') return held.reason
-  if (held.kind === 'none')
-    return `${capability} is not a tool of the trusted release, nor one this tenant holds in force`
+  if (held.kind === 'none') return undefined
   const { authority } = held
   return Object.freeze({
     authority,
@@ -144,7 +144,9 @@ function recordedTools(kept: KeptResidents): readonly RecordedTool[] {
   })
 }
 
-/** Each one as it stands now, so a newer version can win; a kept one not to be read now is judged without it. */
+type Sorted = Readonly<{ definitions: Map<string, AdoptionDefinition>; claimed: string[] }>
+
+/** Each one as it stands now, so a newer version can win; a kept one not to be read now is judged without it. A name neither source has goes to the source of tool entries that claims it. */
 async function definitionsOf<P>(
   ctx: Context,
   release: Trusted,
@@ -152,35 +154,48 @@ async function definitionsOf<P>(
   turn: Turn | null,
   capabilities: readonly string[],
   recorded: readonly RecordedTool[],
-): Promise<Map<string, AdoptionDefinition> | string> {
+): Promise<Sorted | string> {
   const load = async (capability: string) =>
     releaseDefinitionOf(release, capability) ?? heldDefinitionOf(ctx, access, capability, turn)
-  const definitions = new Map<string, AdoptionDefinition>()
+  const sources = sourcedEntriesOf(ctx)
+  const sorted: Sorted = { definitions: new Map(), claimed: [] }
   for (const capability of capabilities) {
     const definition = await load(capability)
     if (typeof definition === 'string') return definition
-    definitions.set(capability, definition)
+    if (definition !== undefined) sorted.definitions.set(capability, definition)
+    else if (sources.owns(access, capability)) sorted.claimed.push(capability)
+    else
+      return `${capability} is not a tool of the trusted release, nor one this tenant holds in force, nor under the prefix of a source of tool entries`
   }
   for (const { capability } of recorded) {
     const definition = await load(capability)
-    if (typeof definition !== 'string') definitions.set(capability, definition)
+    if (typeof definition === 'object') sorted.definitions.set(capability, definition)
   }
-  return definitions
+  return sorted
 }
+
+type PlannedTools = Outcome<
+  PlannedResidents & Readonly<{ claimed: readonly string[] }>,
+  SessionFailure
+>
 
 async function plannedTools<P>(
   ctx: Context,
-  capabilities: readonly string[],
+  named: readonly string[],
   access: SessionAccess<P> | undefined,
   turn: Turn | null,
   recorded: readonly RecordedTool[] = [],
-): Promise<ResidentsAnswer> {
-  if (capabilities.length === 0 && recorded.length === 0) return succeed(NO_RESIDENTS)
+): Promise<PlannedTools> {
+  if (named.length === 0 && recorded.length === 0) return succeed({ ...NO_RESIDENTS, claimed: [] })
   if (access === undefined) return unavailable('the create carries no access to plan them with')
   const release = releaseOf(ctx)
   if (release.kind !== 'trusted') return unavailable(`tool release: ${release.diagnostic}`)
-  const definitions = await definitionsOf(ctx, release, access, turn, capabilities, recorded)
-  if (typeof definitions === 'string') return unavailable(definitions)
+  const sorted = await definitionsOf(ctx, release, access, turn, named, recorded)
+  if (typeof sorted === 'string') return unavailable(sorted)
+  const { definitions, claimed } = sorted
+  const capabilities = named.filter(name => !claimed.includes(name))
+  if (capabilities.length === 0 && recorded.length === 0)
+    return succeed({ ...NO_RESIDENTS, claimed })
   if (current(ctx, toolBindingsKey, ToolBindingsService) === undefined)
     return unavailable('the tool binding registry (toolBindings) is absent')
   const planner = createAdoptionPlanner<P>({
@@ -197,12 +212,12 @@ async function plannedTools<P>(
         'readable to this tenant, or a first load that the tool generations coordinator admits',
     )
   const { material, verdict } = planned.ok
-  if (verdict !== null) return succeed({ ...material, verdict })
+  if (verdict !== null) return succeed({ ...material, verdict, claimed })
   const covered = new Set(material.keys.map(pair => pair.capability))
   const missing = all.filter(capability => !covered.has(capability))
   if (missing.length > 0 || material.residents.length !== capabilities.length)
     return unavailable(`the plan left out ${missing.join(', ') || 'a first definition'}`)
-  return succeed(material)
+  return succeed({ ...material, claimed })
 }
 
 export const SKILLS_SEGMENT = 'skills'
@@ -258,7 +273,11 @@ async function skillsSegment<P>(
 
 const ENDPOINT_CATEGORY = mcpEndpointGates.category
 
-function sourcedResident(entry: ToolSourceEntry, tenant: TenantId): ResidentTool | string {
+function sourcedResident(
+  entry: ToolSourceEntry,
+  tenant: TenantId,
+  record: string,
+): ResidentTool | string {
   const { definition } = entry
   const key = {
     layer: { kind: 'tenant' as const, tenant },
@@ -272,7 +291,7 @@ function sourcedResident(entry: ToolSourceEntry, tenant: TenantId): ResidentTool
     shape: facts.ok.shape,
     admitted: {
       owner: definition.adoption.owner,
-      record: `${ENDPOINT_CATEGORY}/${entry.capability.name}`,
+      record,
       revision: definition.adoption.revision,
       digest: definition.adoption.digest,
     },
@@ -302,7 +321,8 @@ async function plannedEndpoints<P>(
     else if (found.kind === 'unreadable') said(`it cannot be read now (${found.reason})`)
     else if (found.kind === 'withheld') said(`it is withheld (${found.reason})`)
     else {
-      const resident = sourcedResident(found.entry, access.tenant)
+      const record = `${ENDPOINT_CATEGORY}/${found.entry.capability.name}`
+      const resident = sourcedResident(found.entry, access.tenant, record)
       if (typeof resident === 'string') said(resident)
       else out.push(resident)
     }
@@ -310,7 +330,35 @@ async function plannedEndpoints<P>(
   return out
 }
 
-/** What a session adopts as resident from the references of its definition, over what it already keeps. */
+async function plannedEntries<P>(
+  ctx: Context,
+  names: readonly string[],
+  worker: SessionAccess<P> | undefined,
+  report: ResidentReport,
+): Promise<readonly ResidentTool[]> {
+  const out: ResidentTool[] = []
+  for (const name of names) {
+    const said = (why: string) => report(`resident tool ${name}: ${why}`)
+    if (worker === undefined) {
+      said('the session has no work principal to ask its source with yet; its first run adopts it')
+      continue
+    }
+    const entry = await listedEntry(ctx, worker as SessionAccess<unknown>, name)
+    const resident =
+      typeof entry === 'string'
+        ? entry
+        : sourcedResident(
+            entry,
+            worker.tenant,
+            `${entry.capability.category}/${entry.capability.name}`,
+          )
+    if (typeof resident === 'string') said(resident)
+    else out.push(resident)
+  }
+  return out
+}
+
+/** What a session adopts as resident from the references of its definition, over what it already keeps. `worker`: the work principal of the session, where the adoption point has one. */
 export async function plannedResidents<P>(
   ctx: Context,
   references: readonly ResidentReference[],
@@ -318,17 +366,20 @@ export async function plannedResidents<P>(
   report: ResidentReport,
   turn: Turn | null = null,
   kept: KeptResidents = NOTHING_KEPT,
+  worker?: SessionAccess<P>,
 ): Promise<ResidentsAnswer> {
   const keptTools = new Set(kept.residents.map(resident => resident.capability))
-  const tools = await plannedTools(
+  const planned = await plannedTools(
     ctx,
     namesOf(references, TOOL_CATEGORY).filter(name => !keptTools.has(name)),
     access,
     turn,
     recordedTools(kept),
   )
-  if ('failure' in tools) return tools
-  if (tools.ok.verdict !== undefined) return tools
+  if ('failure' in planned) return planned
+  const { claimed, ...tools } = planned.ok
+  if (tools.verdict !== undefined) return succeed(tools)
+  const entries = await plannedEntries(ctx, claimed, worker, report)
   const endpoints = await plannedEndpoints(
     ctx,
     namesOf(references, ENDPOINT_CATEGORY),
@@ -343,12 +394,12 @@ export async function plannedResidents<P>(
     kept.segments?.find(item => item.key === SKILLS_SEGMENT),
     report,
   )
-  const judged = new Set(tools.ok.keys.map(pair => pair.capability))
+  const judged = new Set(tools.keys.map(pair => pair.capability))
   return succeed({
-    residents: [...tools.ok.residents, ...endpoints],
+    residents: [...tools.residents, ...entries, ...endpoints],
     keys: [
       ...(kept.residentKeys ?? []).filter(pair => !judged.has(pair.capability)),
-      ...tools.ok.keys,
+      ...tools.keys,
     ],
     ...(segment === undefined ? {} : { segments: [segment] }),
   })
