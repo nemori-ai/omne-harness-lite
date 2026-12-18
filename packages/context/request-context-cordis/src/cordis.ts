@@ -60,8 +60,7 @@ function isContribution(key: string, item: unknown): item is PromptContribution 
     item['kind'] === 'section' &&
     isText(item['order']) &&
     isText(item['template']) &&
-    Array.isArray(uses) &&
-    uses.every(isText)
+    (uses === undefined || (Array.isArray(uses) && uses.every(isText)))
   )
 }
 
@@ -75,10 +74,9 @@ function withVariables(entries: readonly Placed<PromptContribution>[]) {
   )
   return entries.filter(({ scope, item }) => {
     if (scope.length === 0 || item.kind !== 'section') return true
+    const uses = item.uses ?? []
     const named = [...item.template.matchAll(/\{\{([^{}]+)\}\}/gu)].map(match => match[1] ?? '')
-    return (
-      item.uses.every(name => variables.has(name)) && named.every(name => item.uses.includes(name))
-    )
+    return uses.every(name => variables.has(name)) && named.every(name => uses.includes(name))
   })
 }
 
@@ -292,6 +290,7 @@ export class RequestContextProvider extends RequestContextService<unknown> {
       set: {
         contributions: entries.map(({ item, digest }) => ({
           ...item,
+          ...(item.kind === 'section' && { uses: item.uses ?? [] }),
           scope: item.scope ?? null,
           revision: item.revision ?? hashOf(digest),
         })),

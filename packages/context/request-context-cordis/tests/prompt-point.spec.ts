@@ -114,6 +114,14 @@ describe('the point request-context.prompt', () => {
     expect(values(ctx, null)).toEqual({})
   })
 
+  it('a section that names no variable may leave out uses: it counts with none, and one with uses that are not a list of names does not', async () => {
+    const ctx = await tree()
+    const bare = { kind: 'section', name: 'rule', order: '1', template: 'Keep it short.', source }
+    await ctx.plugin(tenantPuts('rule', bare, 't1'))
+    await ctx.plugin(tenantPuts('odd', { ...bare, name: 'odd', uses: 'notes' }, 't1'))
+    expect(values(ctx, scope)).toEqual({ rule: null })
+  })
+
   it("a tenant's items with the long digests of plugin members still give a group token a request can carry", async () => {
     const ctx = await tree()
     const long = (name: string) =>
