@@ -6,7 +6,6 @@ function schemaOf<T>(validate: (value: unknown) => Parsed<T>) {
 
 export type ModelHostSettings = Readonly<{
   concurrencyLimit: number
-  wakeCapacity: number
   scanBatchSize: number
   scanIntervalMs: number
 }>
@@ -15,16 +14,13 @@ function parseHostSettings(value: unknown): Parsed<ModelHostSettings> {
   const concurrencyLimit = fieldOf(value, 'concurrencyLimit')
   if (!isIntegerAtLeast(concurrencyLimit, 1))
     return rejected('concurrencyLimit must be a positive safe integer')
-  const wakeCapacity = fieldOf(value, 'wakeCapacity')
-  if (!isIntegerAtLeast(wakeCapacity, 1))
-    return rejected('wakeCapacity must be a positive safe integer')
   const scanBatchSize = fieldOf(value, 'scanBatchSize')
   if (!isIntegerAtLeast(scanBatchSize, 1))
     return rejected('scanBatchSize must be a positive safe integer')
   const scanIntervalMs = fieldOf(value, 'scanIntervalMs')
   if (!isIntegerAtLeast(scanIntervalMs, 1))
     return rejected('scanIntervalMs must be a positive safe integer')
-  return { value: { concurrencyLimit, wakeCapacity, scanBatchSize, scanIntervalMs } }
+  return { value: { concurrencyLimit, scanBatchSize, scanIntervalMs } }
 }
 
 export const modelHostConfigSchema = schemaOf(parseHostSettings)

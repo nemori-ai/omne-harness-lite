@@ -189,7 +189,6 @@ const TOOL_ORPHAN_GRACE_MS = 60_000
 const MODEL_HOST = {
   host: {
     concurrencyLimit: LOCAL_CONCURRENT_MODEL_CALLS,
-    wakeCapacity: 64,
     scanBatchSize: 10,
     scanIntervalMs: 1000,
   },

@@ -56,7 +56,7 @@ export type HostEvent =
   | Readonly<{ kind: 'handed-over'; undispatched: number }>
 
 type HostInput = Readonly<{
-  settings: Pick<ModelHostSettings, 'concurrencyLimit' | 'wakeCapacity' | 'scanIntervalMs'>
+  settings: Pick<ModelHostSettings, 'concurrencyLimit' | 'scanIntervalMs'>
   authority: ModelHostAuthority<unknown>
   clock: ModelClock
   qualifyObservation: ModelHostPluginOptions['qualifyObservation']
@@ -116,11 +116,7 @@ function createLaterWakes(
     owed.add(key)
     const ends = taken === undefined ? stop : AbortSignal.any([stop, taken])
     try {
-      for (let instant = at; ; instant = afterPause()) {
-        const waited = await clock.waitUntil(instant, ends)
-        if (waited !== 'elapsed') return
-        if (wakes.has(key) || wakes.size < settings.wakeCapacity) break
-      }
+      if ((await clock.waitUntil(at, ends)) !== 'elapsed') return
       wakes.set(key, target)
     } catch {
     } finally {
@@ -146,6 +142,8 @@ function createLaterWakes(
 
 function createLocalDriverHost(input: HostInput): LocalDriverHost {
   const { settings, clock, report } = input
+  // The calls owed one more drive; a wake of a call already owed one adds nothing. It has no cap of its
+  // own: only accepted calls are woken, and the tenant shares bound how many of those there are.
   const wakes = new Map<string, Wake>()
   const running = new Map<string, Promise<void>>()
   const routes = new Map<string, { publication: Publication; handle: ModelHandle<unknown> }>()
@@ -241,10 +239,7 @@ function createLocalDriverHost(input: HostInput): LocalDriverHost {
         later.ask(key, { tenant, call }, notBefore)
         return { ok: { queued: true } }
       }
-      if (!wakes.has(key)) {
-        if (wakes.size >= settings.wakeCapacity) return unavailable('queue-full')
-        wakes.set(key, { tenant, call })
-      }
+      wakes.set(key, { tenant, call })
       pump()
       return { ok: { queued: true } }
     },

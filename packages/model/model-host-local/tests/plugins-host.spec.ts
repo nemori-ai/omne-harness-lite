@@ -49,7 +49,6 @@ const evidence = { owner: 'host', record: 'r', revision: '1', digest: '1'.repeat
 
 const SETTINGS = {
   concurrencyLimit: 2,
-  wakeCapacity: 3,
   scanBatchSize: 10,
   scanIntervalMs: 250,
   delaysMs: [250] as readonly number[],
@@ -539,8 +538,7 @@ it('fails to load when a bound is missing or out of range, and gives no number a
     ['no configuration', undefined],
     ['no concurrencyLimit', { ...SETTINGS, concurrencyLimit: undefined }],
     ['a zero concurrencyLimit', { ...SETTINGS, concurrencyLimit: 0 }],
-    ['a fractional wakeCapacity', { ...SETTINGS, wakeCapacity: 1.5 }],
-    ['no wakeCapacity', { ...SETTINGS, wakeCapacity: undefined }],
+    ['a fractional concurrencyLimit', { ...SETTINGS, concurrencyLimit: 1.5 }],
     ['a negative scanBatchSize', { ...SETTINGS, scanBatchSize: -1 }],
     ['no scanIntervalMs', { ...SETTINGS, scanIntervalMs: undefined }],
     ['a negative scanIntervalMs', { ...SETTINGS, scanIntervalMs: -5 }],
@@ -558,7 +556,7 @@ it('fails to load when a bound is missing or out of range, and gives no number a
 })
 
 it('runs at most the concurrency limit of drives and starts the next one when one hands back', async () => {
-  const f = fixture({ concurrencyLimit: 2, wakeCapacity: 5 })
+  const f = fixture({ concurrencyLimit: 2 })
   await f.load()
   const host = f.ctx.modelInstanceHost
   for (const name of ['a', 'b', 'c'])
@@ -574,25 +572,8 @@ it('runs at most the concurrency limit of drives and starts the next one when on
   f.gateOf(callOf('c')).open()
 })
 
-it('refuses a wake when the wake capacity is full and does not drive the refused call later', async () => {
-  const f = fixture({ concurrencyLimit: 1, wakeCapacity: 1 })
-  await f.load()
-  const host = f.ctx.modelInstanceHost
-  expect(await host.schedule(wake('a'))).toEqual({ ok: { queued: true } })
-  await until(() => f.driven.length === 1, 'the first drive')
-  expect(await host.schedule(wake('b'))).toEqual({ ok: { queued: true } })
-  const refused = await host.schedule(wake('c'))
-  expect(refused).toMatchObject({ failure: { kind: 'unavailable', diagnostic: 'queue-full' } })
-
-  f.gateOf(callOf('a')).open()
-  await until(() => f.driven.length === 2, 'the second drive')
-  f.gateOf(callOf('b')).open()
-  await new Promise(resolve => setTimeout(resolve, 20))
-  expect(f.driven).toEqual([callOf('a'), callOf('b')])
-})
-
 it('merges repeated wakes of one call into one bit, also while the call is running', async () => {
-  const f = fixture({ concurrencyLimit: 2, wakeCapacity: 2 })
+  const f = fixture({ concurrencyLimit: 2 })
   await f.load()
   const host = f.ctx.modelInstanceHost
   await host.schedule(wake('a'))
@@ -681,7 +662,7 @@ it('does not drive a call without trusted input, and the durable pending work st
 })
 
 it('shuts down in order: quiesce, then stop dispatching and wait for the drives, then withdraw the services', async () => {
-  const f = fixture({ concurrencyLimit: 1, wakeCapacity: 2 })
+  const f = fixture({ concurrencyLimit: 1 })
   const fiber = await f.load()
   const host = f.ctx.modelInstanceHost
   await host.schedule(wake('running'))
@@ -738,7 +719,7 @@ describe('drain: the first half of a planned stop, while the callers are still a
 
   it('closes the admission first, then lets the drive in flight and the woken call run to their end without a stop signal', async () => {
     const f = fixture()
-    const instance = await loadInstance(f, { concurrencyLimit: 1, wakeCapacity: 2 })
+    const instance = await loadInstance(f, { concurrencyLimit: 1 })
     const host = f.ctx.modelInstanceHost
     await host.schedule(wake('running'))
     await host.schedule(wake('queued'))
@@ -811,7 +792,7 @@ describe('drain: the first half of a planned stop, while the callers are still a
 })
 
 it('keeps the host that a consumer holds from reaching a successor, and the drive in flight on its own driver', async () => {
-  const f = fixture({ concurrencyLimit: 1, wakeCapacity: 2 })
+  const f = fixture({ concurrencyLimit: 1 })
   const first = await f.load()
   const old = f.ctx.modelInstanceHost
   await old.schedule(wake('a'))
@@ -919,7 +900,7 @@ describe('what the host keeps apart, and what it refuses to share', () => {
   const OTHER = tenant(organization.value, otherAccount.value)
 
   it('keeps the wakes of two tenants for one call id apart: each is driven for its own tenant', async () => {
-    const f = fixture({ concurrencyLimit: 2, wakeCapacity: 3 })
+    const f = fixture({ concurrencyLimit: 2 })
     await f.load()
     const resolvedFor: TenantId[] = []
     const resolve = f.state.resolve
@@ -939,27 +920,8 @@ describe('what the host keeps apart, and what it refuses to share', () => {
     f.gateOf(call).open()
   })
 
-  it('takes a repeated wake of a call that already waits when the queue is full, and refuses a new call', async () => {
-    const f = fixture({ concurrencyLimit: 1, wakeCapacity: 1 })
-    await f.load()
-    const host = f.ctx.modelInstanceHost
-    await host.schedule(wake('a'))
-    await until(() => f.driven.length === 1, 'the first drive')
-    expect(await host.schedule(wake('b'))).toEqual({ ok: { queued: true } })
-    expect(await host.schedule(wake('b'))).toEqual({ ok: { queued: true } })
-    expect(await host.schedule(wake('c'))).toMatchObject({
-      failure: { kind: 'unavailable', diagnostic: 'queue-full' },
-    })
-
-    f.gateOf(callOf('a')).open()
-    await until(() => f.driven.length === 2, 'the drive of b')
-    f.gateOf(callOf('b')).open()
-    await new Promise(resolve => setTimeout(resolve, 20))
-    expect(f.driven).toEqual([callOf('a'), callOf('b')])
-  })
-
   it('fails a successor that loads while the old host still drains, and leaves no host after the old unload (known limit: one provider per service key)', async () => {
-    const f = fixture({ concurrencyLimit: 1, wakeCapacity: 2 })
+    const f = fixture({ concurrencyLimit: 1 })
     const first = await f.load()
     await f.ctx.modelInstanceHost.schedule(wake('a'))
     await until(() => f.driven.length === 1, 'the drive')
@@ -1128,7 +1090,7 @@ describe('a drive that ended without ending the call', () => {
 
 describe('a full answer has a waiter that comes back (#2404)', () => {
   it('drives every call it took a wake for, however many wait behind a busy drive', async () => {
-    const f = fixture({ concurrencyLimit: 1, wakeCapacity: 1 })
+    const f = fixture({ concurrencyLimit: 1 })
     await f.load()
     const host = f.ctx.modelInstanceHost
     await host.schedule(wake('busy'))

@@ -6,7 +6,6 @@ const text = z.string().min(1)
 export const modelHostConfig = z.strictObject({
   host: z.strictObject({
     concurrencyLimit: count(1),
-    wakeCapacity: count(1),
     scanBatchSize: count(1),
     scanIntervalMs: count(1),
   }),

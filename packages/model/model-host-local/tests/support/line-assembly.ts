@@ -110,7 +110,6 @@ const CONFIGURATION: ModelConfiguration = {
 }
 const HOST_SETTINGS = {
   concurrencyLimit: 4,
-  wakeCapacity: 16,
   scanBatchSize: 10,
   scanIntervalMs: 25,
 }

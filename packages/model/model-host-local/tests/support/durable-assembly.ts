@@ -196,7 +196,6 @@ const RETRY_SETTINGS = {
 }
 const HOST_SETTINGS = {
   concurrencyLimit: 8,
-  wakeCapacity: 64,
   scanBatchSize: 10,
   scanIntervalMs: 25,
 }

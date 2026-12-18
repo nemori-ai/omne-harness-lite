@@ -35,7 +35,7 @@ const PRINCIPAL = Object.freeze({ subject: 'configured-host-test' })
 const CALL = unbox(decodeModelCallId('mcall_configured'))
 const ADOPTION = { owner: 'test', name: 'test', revision: '1', digest: '0'.repeat(64) }
 const CONFIG = {
-  host: { concurrencyLimit: 4, wakeCapacity: 16, scanBatchSize: 10, scanIntervalMs: 25 },
+  host: { concurrencyLimit: 4, scanBatchSize: 10, scanIntervalMs: 25 },
   runtime: {
     outputBatchBytes: 1,
     outputBatchDelayMs: 0,
