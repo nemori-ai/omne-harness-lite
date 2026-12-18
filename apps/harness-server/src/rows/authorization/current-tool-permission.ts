@@ -31,6 +31,7 @@ import { onceAuthorizationFor, sessionGrantFor } from './authorization-facts.ts'
 import { capturedInquirySchema } from '../governance/permission-inquiry.ts'
 import type {
   CapabilityIdentity,
+  DeclarationState,
   PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
 import { interpretPermission } from '../governance/permission-interpreter.ts'
@@ -102,6 +103,7 @@ export type ToolPermissionContext = ToolPermissionAction &
   Readonly<{ inquiry: SessionInquiryView | null }>
 export type ToolPermissionPorts = Readonly<{
   declarations(tenant: TenantId): readonly PermissionDeclaration[]
+  declarationState(input: ToolPermissionAction): Promise<DeclarationState>
   source(): CurrentPermissionSource | undefined
   inquiry(input: ToolPermissionAction): Promise<SessionInquiryView | null>
 }>
@@ -109,34 +111,94 @@ export type ToolPermissionPorts = Readonly<{
 const unavailable = (diagnostic: string) => ({ kind: 'unavailable' as const, diagnostic })
 const undecidable = (diagnostic: string) => ({ kind: 'undecidable' as const, diagnostic })
 
+type Gated = Pick<ToolPermissionAction, 'capability' | 'definition' | 'gate'>
+type Declared = Readonly<{ entry: PermissionDeclaration; interpretation: PermissionInterpretation }>
+
+const capabilityOf = (input: Gated) =>
+  `capability ${input.capability.category}/${input.capability.name}`
+
 // A gate is found by the capability's identity in the declarations its category owners registered.
-export function declaredPermission(
+function lookUpDeclaration(
   declarations: readonly PermissionDeclaration[],
-  input: Pick<ToolPermissionAction, 'capability' | 'definition' | 'gate'>,
-) {
+  input: Gated,
+): Declared | Readonly<{ undeclared: string }> | Readonly<{ unlisted: true }> {
   const { category, name } = input.capability
-  const entries = declarations.filter(
-    entry =>
-      entry.asset.category === category &&
-      entry.asset.name === name &&
-      (entry.definition === null || sameAdoption(entry.definition, input.definition)),
+  const capability = capabilityOf(input)
+  const gate = `gate ${input.gate.id}`
+  const named = declarations.filter(
+    entry => entry.asset.category === category && entry.asset.name === name,
   )
-  if (entries.length !== 1) return undefined
+  if (named.length === 0) return { unlisted: true }
+  const entries = named.filter(
+    entry => entry.definition === null || sameAdoption(entry.definition, input.definition),
+  )
+  if (entries.length !== 1)
+    return {
+      undeclared: `No single permission declaration names ${capability}, so ${gate} has none.`,
+    }
   const entry = entries[0]!
   const key = categoryEnforcementKey(category, input.gate)
   const bindings = entry.governance.declaration.enforcementBindings.filter(
     binding => binding.action === 'invoke' && binding.enforcementKey === key,
   )
-  if (bindings.length !== 1) return undefined
+  if (bindings.length !== 1)
+    return {
+      undeclared: `The permission declaration of ${capability} has no single invoke binding for ${gate}.`,
+    }
   const expected = bindings[0]!
   const interpretations = entry.governance.interpretations.filter(
     value => canonicalText(value.binding) === canonicalText(expected),
   )
-  if (interpretations.length !== 1) return undefined
-  const resolved = resolvePermissionInterpretation(interpretations[0], expected)
-  return resolved.kind === 'supported'
-    ? { entry, interpretation: resolved.interpretation }
-    : undefined
+  const resolved =
+    interpretations.length === 1
+      ? resolvePermissionInterpretation(interpretations[0], expected)
+      : undefined
+  if (resolved?.kind !== 'supported')
+    return {
+      undeclared: `The invoke binding of ${gate} in the permission declaration of ${capability} has no single supported interpretation.`,
+    }
+  return { entry, interpretation: resolved.interpretation }
+}
+
+export function declaredPermission(
+  declarations: readonly PermissionDeclaration[],
+  input: Gated,
+): Declared | undefined {
+  const found = lookUpDeclaration(declarations, input)
+  return 'entry' in found ? found : undefined
+}
+
+function unlisted(state: DeclarationState, input: Gated) {
+  const capability = capabilityOf(input)
+  const none = `so gate ${input.gate.id} has none.`
+  switch (state.kind) {
+    case 'pending':
+      return unavailable(`The permission declaration of ${capability} is being registered.`)
+    case 'unreadable':
+      return unavailable(
+        `Whether a permission declaration of ${capability} is being registered could not be read now.`,
+      )
+    case 'refused':
+      return undecidable(
+        `The permission declaration of ${capability} was not registered, because ${
+          state.reason === 'lease-budget'
+            ? 'the governance scope of the tenant has no lease left for it'
+            : 'its registration was refused'
+        }, ${none}`,
+      )
+    case 'not-held':
+      return undecidable(
+        `No permission declaration names ${capability}, and the tenant holds no enabled capability of that name under a gated category, ${none}`,
+      )
+    case 'unsupported':
+      return undecidable(
+        `No permission declaration names ${capability}, and this deployment registers none for what a tenant holds, ${none}`,
+      )
+    case 'registered':
+      return undecidable(
+        `The permission declaration of ${capability} is registered, yet this process lists none, ${none}`,
+      )
+  }
 }
 
 function matchesAction(input: ToolPermissionAction, request: PermissionBasisRequest) {
@@ -316,9 +378,14 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
           definition: { ...input.definition },
           origin: structuredClone(input.origin),
         }
-        const released = declaredPermission(ports.declarations(captured.tenant), captured)
-        if (released === undefined)
-          return unavailable('No permission declaration names this capability and gate.')
+        let released = lookUpDeclaration(ports.declarations(captured.tenant), captured)
+        if ('unlisted' in released) {
+          const state = await ports.declarationState(captured)
+          if (state.kind === 'registered')
+            released = lookUpDeclaration(ports.declarations(captured.tenant), captured)
+          if ('unlisted' in released) return unlisted(state, captured)
+        }
+        if ('undeclared' in released) return undecidable(released.undeclared)
         const { interpretation } = released
         const source = ports.source()
         if (source === undefined)
