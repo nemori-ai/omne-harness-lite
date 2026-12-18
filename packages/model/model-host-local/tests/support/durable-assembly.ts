@@ -71,6 +71,7 @@ import {
   ModelLiveHandshakeService,
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
+  callCustodyMigration,
   callHandler,
   createSqlModelCommands,
   dispatchFactEffortMigration,
@@ -364,6 +365,7 @@ function sqliteStorage(): SqlStorage {
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     quotaMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    callCustodyMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, Receipt>() }
     domains.set(name, domain)
     return domain

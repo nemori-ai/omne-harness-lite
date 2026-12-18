@@ -19,6 +19,7 @@ it('the commands subpath exports the shared core and its method set, and the roo
       'dispatchOutcome',
       'drivable',
       'hasRecoveryWork',
+      'holdsShare',
       'judgeCache',
       'modelCommands',
       'modelRequestDigest',

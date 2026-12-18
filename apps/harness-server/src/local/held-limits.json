@@ -140,14 +140,12 @@
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "modelRecords.limits.unacknowledgedResults",
-      "holds": "租户份额：一个已受理、材料还没释放的模型调用占一个",
-      "taken": "受理时按 SQL 行数核（`packages/model/model/src/commands/commands.ts#shareRefusal(core.options.limits.unacknowledgedResults, core.storage)`，`packages/model/model-storage-sql/src/reads.ts#FROM md_call WHERE tenant = ? AND request IS NOT NULL`）",
-      "returned": "清理走到 released 时 `packages/model/model/src/commands/custody.ts#if (cleanup === 'released') releaseMaterial(call)`：确认或放弃之后、没有在读、没有迟到账目、暖存期已过才还；非 keepAlive 的派发发送未知时不看终局，清理永远受阻，不还；计数在 SQL 里，进程退出也不清",
+      "holds": "租户份额：一个已受理、结果还没被确认也没被放弃（custody 还是 producer）的模型调用占一个；读取、暖存与没交付完的迟到账目只让材料多留，不占",
+      "taken": "受理时核持有数（`packages/model/model/src/commands/commands.ts#shareRefusal(core.options.limits.unacknowledgedResults, core.storage)`）；持有数只数 custody 为 producer 的调用（`packages/model/model/src/commands/admitted.ts#return state.custody.kind === 'producer'`），SQL 存储随调用行写下这一列并按它计数（`packages/model/model-storage-sql/src/documents.ts#producer: holdsShare(call.state) ? 1 : 0`，`packages/model/model-storage-sql/src/reads.ts#FROM md_call WHERE tenant = ? AND producer = 1`）",
+      "returned": "custody 离开 producer 时还：消费者确认（`packages/model/model/src/commands/commands.ts#if (call.state.custody.kind === 'producer') {`）或确定拒收后放弃（`packages/model/model/src/commands/custody.ts#abandonment(input, bump(call))`）。确认与放弃都要调用已收场：成功、失败、取消照常收场；发送未知的，同一进程里发送边界放掉之后记 runtime-lost 收场（`packages/model/model/src/driver.ts#return lostSend(active, demand, await sentLost(commands, demand)) ?? blocked(sent.diagnostic)`），换进程接手时同样记 runtime-lost（`packages/model/model/src/driver.ts#ending ?? RUNTIME_LOST,`）；交给作业续收的照续收收场；进程退出时持有数在 SQL 里不丢，启动扫描接着推进。升级前按留着请求计、已被占掉的名额由迁移 006 结案（`packages/model/model-storage-sql/src/custody-schema.ts#UPDATE md_call SET producer = 1 WHERE tenant = ? AND call = ?`）",
       "whenFull": "受理答 unavailable（`packages/model/model/src/commands/admitted.ts#the tenant share is full: unacknowledged results`），不排队；Agent 当作依赖不可用，按核对的间隔（1 到 30 秒）再来",
-      "guard": "`packages/model/model/tests/memory-consumption.spec.ts#gives the place of a call back after ACK and real resource completion, and holds nothing for a failed admission`",
-      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly-profiles.md「本机缺省的上限」）；对话轮、生成作业与每个 run 的暖存共用这一份",
-      "card": "#2403",
-      "onClose": "#2403 合入时照它改 returned（份额按结果未确认计，发送未知有终局之后归还），再删 card 与 onClose"
+      "guard": "`packages/model/model/tests/runtime-send-unknown.spec.ts#ends a call whose sending stayed unknown as runtime-lost in the same process, sends nothing again, and gives its place back once acknowledged`；`packages/model/model/tests/memory-admission.spec.ts#admits the next call while the acknowledged one before it is kept warm`；`packages/model/model-storage-sql/tests/tenant-share.spec.ts#counts a call whose sending stayed unknown no more once it ended as lost and its result was acknowledged`",
+      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly-profiles.md「本机缺省的上限」）；对话轮、生成作业与每个 run 的暖存共用这一份"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
