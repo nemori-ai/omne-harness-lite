@@ -10,6 +10,7 @@ import {
   decodeResultVersion,
   encodeModelInvocationRef,
   judgeModelDelivery,
+  receiptMismatch,
   type ModelDelivery,
   type ModelInvocationRef,
   type ResultPart,
@@ -1369,5 +1370,30 @@ describe('R18 reply loss and waiter lifetime regressions', () => {
     expect(store.resources(tenant())).toEqual(resources)
     expect(commits(store, 'material')).toBe(1)
     expect(commits(store, 'responsibility')).toBe(1)
+  })
+})
+
+// A producer takes a receipt as a save only from the consumer it delivered to, and only for the key it pushed (#2400).
+describe('whether a receipt proves the save of a delivery', () => {
+  const delivery = resultDelivery()
+  const evidence = { owner: delivery.consumer.owner, record: 'kept', revision: '1', digest: 'd' }
+
+  it('proves it when it names the pushed key and is given by the consumer of the delivery', () => {
+    expect(receiptMismatch(delivery, { key: { ...delivery.key }, evidence })).toBeNull()
+  })
+
+  it('names the key when the receipt is for another one, whoever gave it', () => {
+    const other = {
+      ...delivery.key,
+      reference: `${delivery.key.reference}x`,
+    } as typeof delivery.key
+    expect(receiptMismatch(delivery, { key: other, evidence })).toBe('key')
+    const stranger = { ...evidence, owner: 'another-owner' }
+    expect(receiptMismatch(delivery, { key: other, evidence: stranger })).toBe('key')
+  })
+
+  it('names the owner when another owner than the consumer gave it, as the record of a session is', () => {
+    const settlement = { ...evidence, owner: 'session-log' }
+    expect(receiptMismatch(delivery, { key: delivery.key, evidence: settlement })).toBe('owner')
   })
 })

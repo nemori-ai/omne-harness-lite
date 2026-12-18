@@ -613,7 +613,7 @@ it('treats a second push of a key that is still being written as unknown without
   ).toHaveLength(1)
 })
 
-it('answers saved with the pushed key and the settlement evidence when the consuming execution has settled, without reading or writing, and still refuses an execution it never knew', async () => {
+it('answers saved in its own name, with the pushed key and a receipt that stands on the settlement, when the consuming execution has settled, without reading or writing, and still refuses an execution it never knew (#2400)', async () => {
   const s = await setup()
   const settlement = evidence('settled')
   const settledCall = reference(access, 'call-1')
@@ -656,9 +656,20 @@ it('answers saved with the pushed key and the settlement evidence when the consu
       createToolReceiverState<string>(),
     ),
   )
-  expect(await receiver.push({ access, delivery: s.delivery, signal: signal() })).toEqual({
-    ok: { key: s.delivery.key, evidence: settlement },
+  const saved = await receiver.push({ access, delivery: s.delivery, signal: signal() })
+  expect(saved).toEqual({
+    ok: {
+      key: s.delivery.key,
+      evidence: {
+        owner: s.delivery.consumer.owner,
+        record: expect.stringMatching(/^settled:[0-9a-f]{64}$/u),
+        revision: settlement.revision,
+        digest: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      },
+    },
   })
+  // The tool host keeps a saved delivery only with the evidence of the consumer it delivered to.
+  expect(settlement.owner).not.toBe(s.delivery.consumer.owner)
   const never = { ...s.delivery.key, reference: reference(access, 'call-0') }
   expect(
     await receiver.push({ access, delivery: { ...s.delivery, key: never }, signal: signal() }),
