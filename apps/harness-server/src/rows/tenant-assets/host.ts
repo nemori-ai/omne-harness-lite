@@ -75,7 +75,6 @@ export type TenantAssetsHostOptions = Readonly<{
   open(domain: DomainRef): Promise<AssetsLocal>
   /** Registers the domain of a tenant; true when it is ready. Without it a write of a tenant never registered finds nothing. */
   register?(tenantRef: string): Promise<boolean>
-  /** Told why the assets of a tenant could not be opened: whoever asked is answered unavailable. */
   warn?(text: string): void
 }>
 
@@ -90,7 +89,10 @@ export class TenantAssetsHost {
   }
 
   open(tenantRef: string): Promise<AssetsLocal | undefined> {
-    if (this.closed) return Promise.resolve(undefined)
+    if (this.closed) {
+      this.options.warn?.(`the assets of tenant ${tenantRef} were not opened: the host is closed`)
+      return Promise.resolve(undefined)
+    }
     const known = this.opening.get(tenantRef)
     if (known !== undefined) return known
     const made = this.make(tenantRef)
@@ -132,7 +134,6 @@ export class TenantAssetsHost {
     }
     try {
       const found = await this.options.domains.lookup({ tenant: tenantRef })
-      // A tenant that never registered holds nothing: that is known, not a failure to tell of.
       if (found.kind === 'unregistered') return undefined
       if (found.kind !== 'ready') return unopened(`its domain lookup: ${found.diagnostic}`)
       const { domain } = found

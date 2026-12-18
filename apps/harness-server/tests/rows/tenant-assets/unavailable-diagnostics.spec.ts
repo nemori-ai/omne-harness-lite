@@ -85,6 +85,20 @@ describe('the assets of a tenant that cannot be opened', () => {
     ])
   })
 
+  it('are none, with a warning, once the host is closed', async () => {
+    const warn = vi.fn()
+    const host = new TenantAssetsHost({
+      domains: { lookup: async () => ({ kind: 'unregistered' }) },
+      open: async () => opened,
+      warn,
+    })
+    await host.close()
+    expect(await host.open('alpha')).toBeUndefined()
+    expect(warn.mock.calls).toEqual([
+      ['the assets of tenant alpha were not opened: the host is closed'],
+    ])
+  })
+
   it('are none, without a warning, for a tenant that never registered', async () => {
     const warn = vi.fn()
     const host = new TenantAssetsHost({
