@@ -183,6 +183,7 @@ export const workUnitRow = defineRow({
         notices: noticesToHolder(storage, othersCommit),
         peers: () => peers,
         slots: () => read?.slots() ?? [],
+        workers: workers ?? 1,
         after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
       })
       new LocalityService(ctx, runtime)

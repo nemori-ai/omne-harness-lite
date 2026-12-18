@@ -14,7 +14,7 @@ export function settleRetiredLedgers(
     let running: Promise<void> | undefined
     const settle = (): Promise<void> =>
       (running ??= (async () => {
-        for (const directory of await retiredPlaces(base, locality.slots().length))
+        for (const directory of await retiredPlaces(base, locality.workers()))
           await settleLedgers(directory)
       })()
         .catch((error: unknown) => warn(`retired call ledgers: ${String(error)}`))

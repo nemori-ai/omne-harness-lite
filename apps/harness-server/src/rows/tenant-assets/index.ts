@@ -143,7 +143,7 @@ export const tenantAssetsRow = defineRow({
       heldOf: held.heldOf,
     }
     ctx.inject([localityKey], function retiredStagings(child) {
-      const workers = (child.get(localityKey) as Locality).slots().length
+      const workers = (child.get(localityKey) as Locality).workers()
       void discardRetiredStagings(config.packageRoot, workers).catch((error: unknown) =>
         logger.warn(`retired staging areas: ${String(error)}`),
       )

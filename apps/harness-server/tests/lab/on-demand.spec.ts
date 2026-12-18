@@ -1,5 +1,6 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
@@ -142,6 +143,21 @@ describe('the slots of a daemon, started as they are needed', () => {
       expect((await omne(['read-history', '--session', session])).status).toBe(0)
       await roundOf(session, QUICK)
       expect(runningSlots()).toContain(3)
+    },
+  )
+
+  it(
+    'keeps at a restart the staging areas of the slots it may start and has not started, and clears those past its slots',
+    { tags: ['slow'], timeout: 120_000 },
+    async () => {
+      const domain = join(lab.stateRoot, 'assets', 'on-demand-domain')
+      for (const area of ['.staging-3', '.staging-5']) {
+        mkdirSync(join(domain, area, 'op'), { recursive: true })
+        writeFileSync(join(domain, area, 'op', 'left'), 'left\n')
+      }
+      await lab.restart?.()
+      await until(() => !existsSync(join(domain, '.staging-5')), 'the area past the slots to go')
+      expect(existsSync(join(domain, '.staging-3', 'op', 'left'))).toBe(true)
     },
   )
 })
