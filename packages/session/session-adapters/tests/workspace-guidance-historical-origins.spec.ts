@@ -74,6 +74,7 @@ it('reads pre-015 inline summary epoch rows through real SQL and closes when the
       'bytes',
       'prefix_digest',
       'message',
+      'shape',
     ])
     const summary = judgeMessage({
       id: 'msg_abcdefghijklmnopqrstuv',

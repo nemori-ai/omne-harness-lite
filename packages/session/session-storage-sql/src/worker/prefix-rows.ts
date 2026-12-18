@@ -71,6 +71,7 @@ function blobRows(port: Executor, tenant: string, digest: string, seen: Set<stri
 }
 
 function bodyOf(encoded: string): string | null {
+  if (!encoded.includes('"messageBody"')) return null
   const { payload } = readEntryText(encoded)
   const body =
     payload.kind === 'object' ? payload.entries.find(item => item.key === 'messageBody') : undefined
