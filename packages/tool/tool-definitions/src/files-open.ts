@@ -186,7 +186,7 @@ const doneLine = (o: PathOpening, { bytes, product }: Kept) =>
 async function openPicture(o: PathOpening): Promise<Opened> {
   const bytes = await wholeFile(o, o.limits.maxBytes, 'file')
   if (!(bytes instanceof Uint8Array)) return bytes
-  const picture = await open({ bytes, budget: o.limits.budget })
+  const picture = await open({ bytes, budget: o.limits.budget, signal: o.signal })
   if (picture.kind !== 'opened')
     return said(`rejected reason=${PICTURE_REFUSALS[picture.reason]} ${o.header}`)
   const { mediaType, orientedWidth, orientedHeight } = picture.declaration

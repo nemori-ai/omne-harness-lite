@@ -127,8 +127,10 @@ async function run() {
     pngOverWidth: await solid('png', 8193, 64),
     pngOverHeight: await solid('png', 64, 8193),
   }
+  // A full pool keeps a caller waiting; the probes stop waiting after a moment and say so.
+  const patience = () => AbortSignal.timeout(50)
   const openKind = async (bytes, target = budget) =>
-    kind(await open({ bytes, budget: target }), bytes)
+    kind(await open({ bytes, budget: target, signal: patience() }), bytes)
 
   await scenario(
     'png 1920x1080 open, encode jpeg, close',
@@ -174,7 +176,7 @@ async function run() {
   }
   await scenario(
     'open png 1920x1080 while two are held',
-    { outcome: 'rejected:concurrent', count: 2, bytes: 128_000_000 },
+    { outcome: 'rejected:cancelled', count: 2, bytes: 128_000_000 },
     budget,
     async () => ({ outcome: await openKind(fixtures.typical) }),
   )
@@ -182,7 +184,7 @@ async function run() {
     'encode png, jpeg, webp on held #1, with open and reading during each encode',
     {
       outcome:
-        'png:ok held=2/128000000 open=rejected:concurrent jpeg:ok held=2/128000000 open=rejected:concurrent webp:ok held=2/128000000 open=rejected:concurrent',
+        'png:ok held=2/128000000 open=rejected:cancelled jpeg:ok held=2/128000000 open=rejected:cancelled webp:ok held=2/128000000 open=rejected:cancelled',
       count: 2,
       bytes: 128_000_000,
     },
@@ -219,7 +221,7 @@ async function run() {
   await scenario(
     'caller stops waiting after 1 ms while another handle is held',
     {
-      outcome: 'timeout held=2 third=rejected:concurrent opened 4000x4000 held=2 closed closed',
+      outcome: 'timeout held=2 third=rejected:cancelled opened 4000x4000 held=2 closed closed',
       ...empty,
     },
     budget,
@@ -250,7 +252,7 @@ async function run() {
   await scenario(
     'variant with five concurrent: fifth full-size open',
     {
-      outcome: 'opened opened opened opened rejected:in-flight-bytes',
+      outcome: 'opened opened opened opened rejected:cancelled',
       count: 4,
       bytes: 256_000_000,
     },
@@ -258,7 +260,11 @@ async function run() {
     async () => {
       const outcomes = []
       for (let i = 0; i < 5; i += 1) {
-        const opened = await open({ bytes: fixtures.solidAtPixelCap, budget: fiveWide })
+        const opened = await open({
+          bytes: fixtures.solidAtPixelCap,
+          budget: fiveWide,
+          signal: patience(),
+        })
         if (opened.kind === 'opened') wide.push(opened.handle)
         outcomes.push(opened.kind === 'opened' ? 'opened' : `rejected:${opened.reason}`)
       }
