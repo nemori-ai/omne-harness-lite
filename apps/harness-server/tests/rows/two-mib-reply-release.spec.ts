@@ -1,7 +1,11 @@
 // @module-tag slow
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { describe, expect, it } from 'vitest'
+import { cliOk } from '../support/planned-model.ts'
 import {
   executionFailures,
   onReleaseTree,
@@ -39,7 +43,7 @@ function writeCallsStream(writes: readonly Write[]): string {
   const calls = writes.flatMap(({ path, text }, index) => {
     const call = JSON.stringify({
       command: 'write',
-      params: { mode: 'replace', parents: true, path, text },
+      params: { mode: 'create', parents: true, path, text },
     })
     const opening = chunk({
       tool_calls: [
@@ -68,38 +72,48 @@ function writeCallsStream(writes: readonly Write[]): string {
   ])
 }
 
-type Stored = Readonly<{ table: string; bytes: number }>
+type Stored = Readonly<{ table: string; total: number; largest: number; sample: string }>
 
-const unpacked = (value: unknown): number => {
-  if (typeof value === 'string') return Buffer.byteLength(value)
-  if (!(value instanceof Uint8Array)) return 0
-  if (value[0] !== 0 && value[0] !== 1) return value.byteLength
+const unpackedText = (value: unknown): string | null => {
+  if (typeof value === 'string') return value
+  if (!(value instanceof Uint8Array)) return null
+  if (value[0] !== 0 && value[0] !== 1) return Buffer.from(value).toString('latin1')
   try {
-    return Buffer.byteLength(unpackText(value))
+    return unpackText(value)
   } catch {
-    return value.byteLength
+    return Buffer.from(value).toString('latin1')
   }
 }
 
 function storageReading(storageRoot: string): readonly Stored[] {
-  const largest = new Map<string, number>()
+  const tables = new Map<string, { total: number; largest: number; sample: string }>()
   for (const file of sqliteFiles(storageRoot)) {
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
-      const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
+      const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
         name: string
       }[]
-      for (const { name } of tables)
+      for (const { name } of names)
         for (const row of db.prepare(`SELECT * FROM "${name}"`).all())
-          for (const value of Object.values(row))
-            largest.set(name, Math.max(largest.get(name) ?? 0, unpacked(value)))
+          for (const value of Object.values(row)) {
+            const text = unpackedText(value)
+            if (text === null) continue
+            const bytes = Buffer.byteLength(text)
+            const seen = tables.get(name) ?? { total: 0, largest: 0, sample: '' }
+            seen.total += bytes
+            if (bytes > seen.largest) {
+              seen.largest = bytes
+              seen.sample = text.slice(0, 160)
+            }
+            tables.set(name, seen)
+          }
     } finally {
       db.close()
     }
   }
-  return [...largest]
-    .map(([table, bytes]) => ({ table, bytes }))
-    .toSorted((left, right) => right.bytes - left.bytes)
+  return [...tables]
+    .map(([table, seen]) => ({ table, ...seen }))
+    .toSorted((left, right) => right.total - left.total)
 }
 
 type LogEntry = Readonly<{ kind: string; text: string }>
@@ -164,70 +178,110 @@ describe('a reply above 2 MiB on the release tree', () => {
         text: reportText(file),
       }))
       const bodies: string[] = []
-      await onReleaseTree(
-        {
-          permission: 'bypass-permissions',
-          model: MODEL,
-          unacknowledgedResults: 4,
-          script: ({ body }) => {
-            bodies.push(body)
-            return {
-              status: 200,
-              contentType: 'text/event-stream',
-              body:
-                bodies.length === 1
-                  ? writeCallsStream(writes)
-                  : sse([
-                      {
-                        model: MODEL,
-                        provider: 'Minimax',
-                        choices: [{ delta: { content: 'done' } }],
-                      },
-                      { choices: [{ delta: {}, finish_reason: 'stop' }] },
-                    ]),
-            }
+      const project = realpathSync(mkdtempSync(join(tmpdir(), 'two-mib-reply-')))
+      try {
+        await onReleaseTree(
+          {
+            permission: 'bypass-permissions',
+            model: MODEL,
+            unacknowledgedResults: 4,
+            script: ({ body }) => {
+              bodies.push(body)
+              return {
+                status: 200,
+                contentType: 'text/event-stream',
+                body:
+                  bodies.length === 1
+                    ? writeCallsStream(writes)
+                    : sse([
+                        {
+                          model: MODEL,
+                          provider: 'Minimax',
+                          choices: [{ delta: { content: 'done' } }],
+                        },
+                        { choices: [{ delta: {}, finish_reason: 'stop' }] },
+                      ]),
+              }
+            },
           },
-        },
-        async tree => {
-          const session = await tree.startSession('write the long report')
-          const log = await pollUntil(
-            'the round ends',
-            () => storedLog(tree.storageRoot, session),
-            entries => outcomes(entries).length >= 1,
-          )
-          expect(
-            outcomes(log),
-            log
-              .filter(entry => entry.kind === 'run.terminal')
-              .map(entry => entry.text)
-              .join('\n'),
-          ).toEqual(['completed'])
-          const results = log
-            .filter(entry => entry.kind === 'message.tool')
-            .flatMap(entry =>
-              [...entry.text.matchAll(/"callId":"(call_report_\d)"/gu)].map(found => found[1]),
+          async tree => {
+            const { workspace, instance } = (await cliOk(tree, ['workspace', 'register', project]))
+              .body
+            const session = String(
+              (
+                await cliOk(tree, [
+                  'create-session',
+                  '--definition',
+                  'coding',
+                  '--workspace',
+                  String(workspace),
+                  '--instance',
+                  String(instance),
+                ])
+              ).body['session'],
             )
-          expect(results.toSorted()).toEqual(
-            writes.map((_, index) => `call_report_${String(index)}`),
-          )
-          const kept = storedArguments(tree.storageRoot)
-          expect(kept).toHaveLength(FILES)
-          for (const { chunks, bytes } of kept) {
-            expect(bytes).toBeGreaterThan(FILE_BYTES)
-            expect(chunks).toBeGreaterThan(1)
-          }
-          expect(bodies).toHaveLength(2)
-          const reply = Buffer.byteLength(writeCallsStream(writes))
-          expect(reply).toBeGreaterThan(REPLY_BYTES)
-          expect(Buffer.byteLength(bodies[1] ?? '')).toBeGreaterThan(REPLY_BYTES)
-          for (const { text } of writes) expect(bodies[1]).toContain(text.split('\n').at(-2))
-          expect(executionFailures(tree.storageRoot)).toEqual([])
-          const reading = storageReading(tree.storageRoot).slice(0, 8)
-          console.log(
-            `two-mib-reply: reply stream ${String(reply)} bytes; largest value per table, unpacked: ${reading.map(item => `${item.table} ${String(item.bytes)}`).join(', ')}`,
-          )
-        },
-      )
+            await cliOk(tree, [
+              'send-input',
+              '--session',
+              session,
+              '--text',
+              'write the long report',
+            ])
+            const log = await pollUntil(
+              'the round ends',
+              () => storedLog(tree.storageRoot, session),
+              entries => outcomes(entries).length >= 1,
+            )
+            expect(
+              outcomes(log),
+              log
+                .filter(entry => entry.kind === 'run.terminal')
+                .map(entry => entry.text)
+                .join('\n'),
+            ).toEqual(['completed'])
+            const results = log
+              .filter(entry => entry.kind === 'message.tool')
+              .flatMap(entry =>
+                [...entry.text.matchAll(/"callId":"(call_report_\d)"/gu)].map(found => found[1]),
+              )
+            expect(results.toSorted()).toEqual(
+              writes.map((_, index) => `call_report_${String(index)}`),
+            )
+            const kept = storedArguments(tree.storageRoot)
+            expect(kept).toHaveLength(FILES)
+            for (const { chunks, bytes } of kept) {
+              expect(bytes).toBeGreaterThan(FILE_BYTES)
+              expect(chunks).toBeGreaterThan(1)
+            }
+            expect(bodies).toHaveLength(2)
+            const reply = Buffer.byteLength(writeCallsStream(writes))
+            expect(reply).toBeGreaterThan(REPLY_BYTES)
+            expect(Buffer.byteLength(bodies[1] ?? '')).toBeGreaterThan(REPLY_BYTES)
+            for (const { text } of writes) expect(bodies[1]).toContain(text.split('\n').at(-2))
+            expect(executionFailures(tree.storageRoot)).toEqual([])
+            const answered = log
+              .filter(entry => entry.kind === 'message.tool')
+              .flatMap(entry =>
+                [...entry.text.matchAll(/"text":"(\w+) request=/gu)].map(found => found[1]),
+              )
+            expect(answered).toEqual(writes.map(() => 'done'))
+            for (const { path, text } of writes)
+              expect(readFileSync(join(project, path), 'utf8') === text, path).toBe(true)
+            const reading = storageReading(tree.storageRoot).slice(0, 12)
+            console.log(
+              [
+                `two-mib-reply: reply stream ${String(reply)} bytes; per table, unpacked: total / largest / start of the largest`,
+                ...reading.map(
+                  item =>
+                    `  ${item.table} ${String(item.total)} / ${String(item.largest)} / ${JSON.stringify(item.sample)}`,
+                ),
+              ].join('\n'),
+            )
+          },
+        )
+      } finally {
+        rmSync(project, { recursive: true, force: true })
+      }
     },
   )
 })
