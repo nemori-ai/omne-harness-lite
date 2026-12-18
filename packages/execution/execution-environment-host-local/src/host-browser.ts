@@ -1,10 +1,21 @@
-import { facilityResultOf, type InstanceAnswer, type TabWhere } from '@omne-harness/browser'
+import {
+  facilityResultOf,
+  type CardAnswer,
+  type GivenBack,
+  type InstanceAnswer,
+  type Knowing,
+  type Shown,
+  type TabPicture,
+  type TabWhere,
+} from '@omne-harness/browser'
 import type {
   AcquisitionSettlement,
   BrowserFacility,
   ElementRef,
   FacilityRequest,
   FacilityResult,
+  PageFrame,
+  TabInfo,
 } from '@omne-harness/execution-environment-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 
@@ -27,6 +38,15 @@ export type SeatCall =
     }
   | { readonly op: 'release'; readonly scope: string }
   | { readonly op: 'where'; readonly tab: string; readonly refs: readonly ElementRef[] }
+  | { readonly op: 'person'; readonly call: PersonCall }
+
+/** What the person asks of the tabs of their tenant: one tab by its number, or the tabs of one scope. */
+export type PersonCall =
+  | { readonly kind: 'tabs'; readonly scope: string }
+  | { readonly kind: 'show'; readonly tab: string; readonly present: Knowing }
+  | { readonly kind: 'hide'; readonly tab: string }
+  | { readonly kind: 'giveBack'; readonly tab: string; readonly card: CardAnswer | null }
+  | { readonly kind: 'picture'; readonly tab: string }
 
 export type SeatAnswer =
   | { readonly kind: 'answered'; readonly answer: unknown }
@@ -120,3 +140,89 @@ export async function browserTabWhere(
   const asked = await seat.ask(tenant, { op: 'where', tab, refs })
   return asked.kind === 'answered' ? whereOf(asked.answer, refs.length) : undefined
 }
+
+export type Reach<T> =
+  | Readonly<{ kind: 'answered'; value: T }>
+  | Readonly<{ kind: 'absent' | 'unavailable' | 'unknown' }>
+
+type Fields = Readonly<Record<string, unknown>>
+const fields = (value: unknown): Fields | undefined =>
+  typeof value === 'object' && value !== null ? (value as Fields) : undefined
+const oneOf =
+  <T extends string>(...values: readonly T[]) =>
+  (answer: unknown): T | undefined =>
+    values.find(value => value === answer)
+
+function tabOf(value: unknown): TabInfo | undefined {
+  const tab = fields(value)
+  const hold = fields(tab?.hold)
+  const held = hold?.holder === 'agent' || hold?.holder === 'person'
+  return tab !== undefined && text(tab.tab) && text(tab.url) && text(tab.title) && held
+    ? (tab as unknown as TabInfo)
+    : undefined
+}
+
+function tabsOf(answer: unknown): readonly TabInfo[] | undefined {
+  if (!Array.isArray(answer)) return undefined
+  const tabs = answer.map(tabOf)
+  return tabs.every(tab => tab !== undefined) ? tabs : undefined
+}
+
+function givenBackOf(answer: unknown): GivenBack | undefined {
+  const plain = oneOf('returned', 'card-waits', 'not-found')(answer)
+  if (plain !== undefined) return plain
+  const ask = fields(answer)?.ask
+  return text(ask) ? { ask } : undefined
+}
+
+function frameOf(value: unknown): PageFrame | undefined {
+  const frame = fields(value)
+  const image = fields(frame?.image)
+  const drawn =
+    image !== undefined &&
+    image.mediaType === 'image/png' &&
+    image.bytes instanceof Uint8Array &&
+    typeof image.width === 'number' &&
+    typeof image.height === 'number'
+  return frame !== undefined && text(frame.tab) && text(frame.takenAt) && drawn
+    ? (frame as unknown as PageFrame)
+    : undefined
+}
+
+function pictureOf(answer: unknown): TabPicture | 'not-found' | undefined {
+  if (answer === 'not-found') return answer
+  const picture = fields(answer)
+  const info = tabOf(picture?.info)
+  const frame = frameOf(picture?.frame)
+  return info === undefined || frame === undefined ? undefined : { info, frame }
+}
+
+/** The person reaches the tabs of their tenant only by asking its holder, as the facility does. */
+export function personBrowser(seat: BrowserSeat) {
+  async function ask<T>(
+    tenant: TenantId,
+    call: PersonCall,
+    read: (answer: unknown) => T | undefined,
+  ): Promise<Reach<T>> {
+    const asked = await seat.ask(tenant, { op: 'person', call })
+    if (asked.kind !== 'answered') return { kind: asked.kind }
+    const value = read(asked.answer)
+    return value === undefined ? { kind: 'unknown' } : { kind: 'answered', value }
+  }
+  return {
+    tabs: (tenant: TenantId, scope: string) => ask(tenant, { kind: 'tabs', scope }, tabsOf),
+    show: (tenant: TenantId, tab: string, present: Knowing) =>
+      ask<Shown>(
+        tenant,
+        { kind: 'show', tab, present },
+        oneOf('shown', 'not-present', 'not-found', 'failed'),
+      ),
+    hide: (tenant: TenantId, tab: string) =>
+      ask(tenant, { kind: 'hide', tab }, oneOf('hidden', 'not-found')),
+    giveBack: (tenant: TenantId, tab: string, card: CardAnswer | null) =>
+      ask(tenant, { kind: 'giveBack', tab, card }, givenBackOf),
+    picture: (tenant: TenantId, tab: string) => ask(tenant, { kind: 'picture', tab }, pictureOf),
+  }
+}
+
+export type PersonBrowser = ReturnType<typeof personBrowser>

@@ -339,6 +339,31 @@ async function browsesTheSite(world: Placed): Promise<unknown> {
   return browsedEntries(history)
 }
 
+/** The person lists the tabs of the session, hides one and gives it back: the tab's own number is the incarnation's, so it
+ *  is left out of what is compared. */
+async function personHandlesTheTabs(world: Placed): Promise<unknown> {
+  const listed = await world.omne(['list-browser-tabs', '--session', world.first])
+  const answer = JSON.parse(listed.stdout) as { body: { tabs: { tab: string }[] } }
+  const tab = answer.body.tabs[0]?.tab
+  if (tab === undefined) throw new Error(`no tab listed: ${listed.stdout}${listed.stderr}`)
+  const done = async (command: string) => {
+    const run = await world.omne([command, '--tab', tab])
+    if (run.status !== 0) throw new Error(`${command} failed: ${run.stdout}${run.stderr}`)
+    return (JSON.parse(run.stdout) as { outcome: string }).outcome
+  }
+  return {
+    tabs: answer.body.tabs.map(({ tab: _tab, ...rest }) => rest),
+    hidden: await done('hide-browser-tab'),
+    returned: await done('return-browser-tab'),
+  }
+}
+
+/** The person handles the tabs the agent left open in the browser it just used: the machine runs two browser processes at
+ *  most, and each placement's tenant already holds one. */
+async function browsesThenThePersonHandles(world: Placed) {
+  return { browsed: await browsesTheSite(world), person: await personHandlesTheTabs(world) }
+}
+
 describe('what a client sees of the agent using its browser, whichever workers hold the units', () => {
   let site: Awaited<ReturnType<typeof serveTestSite>> | undefined
   let lab: LabDaemon | undefined
@@ -360,15 +385,21 @@ describe('what a client sees of the agent using its browser, whichever workers h
   }, 60_000)
 
   it(
-    'is the same when the agent opens a page, fills and saves it, reads it back and takes a picture, and on the release tree',
+    'is the same when the agent opens a page, fills and saves it, reads it back and takes a picture, and on the release tree; and when the person then lists the tabs of the session, hides one and gives it back',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       if (lab === undefined || site === undefined) throw new Error('the lab did not start')
-      const seen = await underBoth(lab, 'browse', browsesTheSite)
-      expect(JSON.stringify(seen.together)).toContain('Your profile was saved.')
-      expect(JSON.stringify(seen.together)).toContain('[image image/png]')
+      const seen = await underBoth(lab, 'browse', browsesThenThePersonHandles)
+      const together = seen.together as { browsed: unknown; person: unknown }
+      expect(JSON.stringify(together.browsed)).toContain('Your profile was saved.')
+      expect(JSON.stringify(together.browsed)).toContain('[image image/png]')
+      expect(together.person).toMatchObject({
+        tabs: [{ holder: 'agent' }],
+        hidden: 'succeeded',
+        returned: 'succeeded',
+      })
       expect(seen.apart).toEqual(seen.together)
-      expect(await browsedOnTheReleaseTree(site.origin)).toEqual(seen.together)
+      expect(await browsedOnTheReleaseTree(site.origin)).toEqual(together.browsed)
     },
   )
 })

@@ -13,6 +13,7 @@ import { createHostFilesProvider } from '../src/host-provider.ts'
 import {
   browserTabWhere,
   createBrowserFacility,
+  personBrowser,
   releaseBrowserScope,
   type BrowserPrerequisites,
   type BrowserSeat,
@@ -221,6 +222,151 @@ describe('where a tab of the tenant is', () => {
           call.op === 'where' && 'tab' in call && call.tab === 't1' && call.refs.length === 2,
       ),
     ).toBe(true)
+  })
+})
+
+describe("what the person asks of a tenant's browser", () => {
+  const frame = {
+    tab: 't1',
+    image: { width: 4, height: 3, mediaType: 'image/png', bytes: new Uint8Array([1, 2]) },
+    takenAt: '2026-12-18T00:00:00.000Z',
+  }
+  const info = { tab: 't1', url: 'http://s/', title: 'S', hold: { holder: 'agent' } }
+  const listed = [
+    { tab: 't1', url: 'http://s/', title: 'S', hold: { holder: 'agent' } },
+    {
+      tab: 't2',
+      url: 'http://s/2',
+      title: '',
+      hold: { holder: 'person', window: 'shown', why: 'card', token: 'k' },
+    },
+  ]
+  const reach = (answer: unknown) => async (ask: (seat: BrowserSeat) => Promise<unknown>) => {
+    const { seat, asked } = seatAnswering(() => ({ kind: 'answered', answer }))
+    return { got: await ask(seat), asked: asked.map(each => each.call) }
+  }
+
+  it.each([
+    [
+      'the tabs of a scope',
+      listed,
+      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
+      { kind: 'tabs', scope: 's1' },
+    ],
+    [
+      'a shown window',
+      'shown',
+      (seat: BrowserSeat) => personBrowser(seat).show(tenant, 't1', 'yes'),
+      { kind: 'show', tab: 't1', present: 'yes' },
+    ],
+    [
+      'a person not there',
+      'not-present',
+      (seat: BrowserSeat) => personBrowser(seat).show(tenant, 't1', 'no'),
+      { kind: 'show', tab: 't1', present: 'no' },
+    ],
+    [
+      'a hidden window',
+      'hidden',
+      (seat: BrowserSeat) => personBrowser(seat).hide(tenant, 't1'),
+      { kind: 'hide', tab: 't1' },
+    ],
+    [
+      'the card to ask about',
+      { ask: 'k' },
+      (seat: BrowserSeat) => personBrowser(seat).giveBack(tenant, 't1', null),
+      { kind: 'giveBack', tab: 't1', card: null },
+    ],
+    [
+      'a card that waits',
+      'card-waits',
+      (seat: BrowserSeat) =>
+        personBrowser(seat).giveBack(tenant, 't1', { token: 'k', waits: 'yes' }),
+      { kind: 'giveBack', tab: 't1', card: { token: 'k', waits: 'yes' } },
+    ],
+    [
+      'a picture',
+      { info, frame },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+      { kind: 'picture', tab: 't1' },
+    ],
+    [
+      'no such tab',
+      'not-found',
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+      { kind: 'picture', tab: 't1' },
+    ],
+  ] as const)(
+    'asks the holder by the tenant alone and reads %s',
+    async (_name, answer, ask, call) => {
+      const { got, asked } = await reach(answer)(ask)
+      expect(got).toEqual({ kind: 'answered', value: answer })
+      expect(asked).toEqual([{ op: 'person', call }])
+    },
+  )
+
+  it.each([
+    [
+      'tabs that are not a list',
+      'shown',
+      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
+    ],
+    [
+      'a tab with no hold',
+      [{ tab: 't1', url: 'u', title: 't' }],
+      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
+    ],
+    [
+      'a show answered as a hide',
+      'hidden',
+      (seat: BrowserSeat) => personBrowser(seat).show(tenant, 't1', 'yes'),
+    ],
+    [
+      'a card with no token',
+      { ask: 1 },
+      (seat: BrowserSeat) => personBrowser(seat).giveBack(tenant, 't1', null),
+    ],
+    [
+      'a picture without bytes',
+      { info, frame: { ...frame, image: { ...frame.image, bytes: [1] } } },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+    ],
+    [
+      'a picture of no tab',
+      { info: { tab: 't1' }, frame },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+    ],
+    [
+      'a tab with no address',
+      [{ ...info, url: null }],
+      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
+    ],
+    [
+      'a picture that is not a PNG',
+      { info, frame: { ...frame, image: { ...frame.image, mediaType: 'image/jpeg' } } },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+    ],
+    [
+      'a picture with no width',
+      { info, frame: { ...frame, image: { ...frame.image, width: '4' } } },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+    ],
+    [
+      'a picture taken at no time',
+      { info, frame: { ...frame, takenAt: 0 } },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+    ],
+  ] as const)('takes %s as not known', async (_name, answer, ask) => {
+    expect((await reach(answer)(ask)).got).toEqual({ kind: 'unknown' })
+  })
+
+  it.each([
+    [{ kind: 'absent' }, { kind: 'absent' }],
+    [{ kind: 'unavailable', holderGone: true }, { kind: 'unavailable' }],
+    [{ kind: 'unknown' }, { kind: 'unknown' }],
+  ] as const)('passes on a seat that answered %o', async (answer, reached) => {
+    const { seat } = seatAnswering(() => answer)
+    expect(await personBrowser(seat).hide(tenant, 't1')).toEqual(reached)
   })
 })
 

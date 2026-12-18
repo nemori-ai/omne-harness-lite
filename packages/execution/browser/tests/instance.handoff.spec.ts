@@ -141,18 +141,25 @@ async function world(agent: Agent) {
       case 'show':
         if (tab === undefined) return
         fake.failShows(c.fails)
-        await instance.show(scope, tab, c.present)
+        await instance.show(tab, c.present)
         fake.failShows(false)
         return
       case 'hide':
-        if (tab !== undefined) await instance.hide(scope, tab)
+        if (tab !== undefined) await instance.hide(tab)
         return
       case 'closeWindow':
         fake.personHides()
         return
-      case 'giveBack':
-        if (tab !== undefined) await instance.giveBack(scope, tab, cardLive() ? 'yes' : 'no')
+      case 'giveBack': {
+        if (tab === undefined) return
+        const first = await instance.giveBack(tab, null)
+        if (typeof first === 'object')
+          await instance.giveBack(tab, {
+            token: first.ask,
+            waits: first.ask === state.given && cardLive() ? 'yes' : 'no',
+          })
         return
+      }
       case 'answer':
         if (state.card === 'pending' && state.work === 'running') state.card = 'decided'
         return
@@ -303,7 +310,7 @@ describe('giving a tab to the person and taking it back', () => {
   it('gives the tab back to the agent with the token, and tells the next receipt the person used it', async () => {
     const { fake, instance, tab, hold } = await opened()
     await instance.give('a', { tab, token: 't1' })
-    expect(await instance.show('a', tab, 'yes')).toBe('shown')
+    expect(await instance.show(tab, 'yes')).toBe('shown')
     expect(fake.windows()).toBe(1)
     const back = await instance.takeBack('a', { tab, token: 't1' })
     expect(back).toMatchObject({ kind: 'done', value: { events: [{ kind: 'person-used' }] } })
@@ -314,11 +321,11 @@ describe('giving a tab to the person and taking it back', () => {
   it('turns the hold back when the window cannot be shown, and shows nothing to a person not there', async () => {
     const { fake, instance, tab, hold } = await opened()
     fake.failShows(true)
-    expect(await instance.show('a', tab, 'yes')).toBe('failed')
+    expect(await instance.show(tab, 'yes')).toBe('failed')
     expect(await hold()).toEqual({ holder: 'agent' })
     fake.failShows(false)
     for (const present of ['no', 'unknown'] as const)
-      expect(await instance.show('a', tab, present)).toBe('not-present')
+      expect(await instance.show(tab, present)).toBe('not-present')
     expect(await hold()).toEqual({ holder: 'agent' })
     expect(fake.windows()).toBe(0)
   })
@@ -327,7 +334,7 @@ describe('giving a tab to the person and taking it back', () => {
     const { fake, instance, tab, hold } = await opened()
     const release = fake.holdShows()
     fake.failShows('refused')
-    const showing = instance.show('a', tab, 'yes')
+    const showing = instance.show(tab, 'yes')
     await new Promise(resolve => setImmediate(resolve))
     expect(await hold()).toEqual({ holder: 'person', window: 'hidden', why: 'person', token: null })
     release()
@@ -339,19 +346,19 @@ describe('giving a tab to the person and taking it back', () => {
   it('takes a window the person closed or minimized as hidden, and leaves the tab with them', async () => {
     const { fake, instance, tab, hold } = await opened()
     await instance.give('a', { tab, token: 't1' })
-    expect(await instance.show('a', tab, 'yes')).toBe('shown')
+    expect(await instance.show(tab, 'yes')).toBe('shown')
     fake.personHides()
     expect(fake.windows()).toBe(0)
     expect(await hold()).toEqual({ holder: 'person', window: 'hidden', why: 'card', token: 't1' })
-    expect(await instance.show('a', tab, 'yes')).toBe('shown')
+    expect(await instance.show(tab, 'yes')).toBe('shown')
     expect(await hold()).toEqual({ holder: 'person', window: 'shown', why: 'card', token: 't1' })
   })
 
   it('counts a window shown only once the host says so: a hide the person did before does not undo it', async () => {
     const { fake, instance, tab, hold } = await opened()
-    expect(await instance.show('a', tab, 'yes')).toBe('shown')
+    expect(await instance.show(tab, 'yes')).toBe('shown')
     const release = fake.holdShows()
-    const again = instance.show('a', tab, 'yes')
+    const again = instance.show(tab, 'yes')
     await new Promise(resolve => setImmediate(resolve))
     fake.personHides()
     release()
@@ -362,16 +369,17 @@ describe('giving a tab to the person and taking it back', () => {
   it('keeps a tab held for a waiting card when the person gives it back, and lets it go when the card waits no more', async () => {
     const { instance, tab, hold } = await opened()
     await instance.give('a', { tab, token: 't1' })
+    expect(await instance.giveBack(tab, null)).toEqual({ ask: 't1' })
     for (const waits of ['yes', 'unknown'] as const)
-      expect(await instance.giveBack('a', tab, waits)).toBe('card-waits')
+      expect(await instance.giveBack(tab, { token: 't1', waits })).toBe('card-waits')
     expect(await hold()).toMatchObject({ holder: 'person', why: 'card' })
-    expect(await instance.giveBack('a', tab, 'no')).toBe('returned')
+    expect(await instance.giveBack(tab, { token: 't1', waits: 'no' })).toBe('returned')
     expect(await hold()).toEqual({ holder: 'agent' })
   })
 
   it('keeps the reason of a tab the person took when the agent hands it off, and takes it back with that token', async () => {
     const { instance, tab, hold } = await opened()
-    expect(await instance.show('a', tab, 'yes')).toBe('shown')
+    expect(await instance.show(tab, 'yes')).toBe('shown')
     expect(await hold()).toEqual({ holder: 'person', window: 'shown', why: 'person', token: null })
     expect(await instance.give('a', { tab, token: 't1' })).toMatchObject({ kind: 'done' })
     expect(await hold()).toEqual({ holder: 'person', window: 'shown', why: 'person', token: 't1' })
@@ -385,7 +393,7 @@ describe('giving a tab to the person and taking it back', () => {
     const go = fake.holdPerforms()
     const press = { tab, steps: [{ do: 'press', key: 'Tab' }] } as const
     const first = instance.act('a', press)
-    const shown = instance.show('a', tab, 'yes')
+    const shown = instance.show(tab, 'yes')
     const second = instance.act('a', press)
     go()
     expect(await first).toMatchObject({ kind: 'done' })
@@ -398,10 +406,13 @@ describe('giving a tab to the person and taking it back', () => {
     expect(fake.performed()).toHaveLength(1)
   })
 
-  it('answers not-found to the person for a tab of another scope or none', async () => {
+  it('answers not-found to the person for a tab that is not open, or whose scope was released', async () => {
     const { instance, tab } = await opened()
-    expect(await instance.show('b', tab, 'yes')).toBe('not-found')
-    expect(await instance.hide('b', tab)).toBe('not-found')
-    expect(await instance.giveBack('a', 'first.1.9', 'no')).toBe('not-found')
+    expect(await instance.show('first.1.9', 'yes')).toBe('not-found')
+    await instance.release('a')
+    expect(await instance.show(tab, 'yes')).toBe('not-found')
+    expect(await instance.hide(tab)).toBe('not-found')
+    expect(await instance.giveBack(tab, null)).toBe('not-found')
+    expect(await instance.picture(tab)).toBe('not-found')
   })
 })

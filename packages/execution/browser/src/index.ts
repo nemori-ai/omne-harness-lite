@@ -27,6 +27,9 @@ export {
   type InstanceRefusal,
   type Knowing,
   type Shown,
+  type CardAnswer,
+  type GivenBack,
+  type TabPicture,
   type TabWhere,
 } from './instance.ts'
 export { facilityResultOf, instanceFacility } from './facility.ts'

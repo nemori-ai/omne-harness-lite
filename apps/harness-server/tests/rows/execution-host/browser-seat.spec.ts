@@ -5,6 +5,7 @@ import { originRef, type BrowserFacility } from '@omne-harness/execution-environ
 import {
   browserTabWhere,
   createBrowserFacility,
+  personBrowser,
   releaseBrowserScope,
   type HostBrowser,
 } from '@omne-harness/execution-environment-host-local'
@@ -16,7 +17,12 @@ import { secretReference } from '@omne-harness/tool-contract'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createLocality, LocalityService, type BodyPeers } from '../../../src/locality/index.ts'
 import { PROCESSES_TOPIC } from '../../../src/rows/execution-host/browser-processes.ts'
-import { hostBrowserSeat, offerBrowser } from '../../../src/rows/execution-host/browser.ts'
+import {
+  hostBrowserOffer,
+  hostBrowserSeat,
+  offerBrowser,
+  offerNoBrowser,
+} from '../../../src/rows/execution-host/browser.ts'
 import { FORM_SECRET_KEEPER } from '../../../src/rows/tool-hitl/bridge.ts'
 import { toolHitlHolder } from '../../../src/rows/tool-hitl/holder.ts'
 
@@ -396,6 +402,65 @@ describe('the release detail of an action', () => {
   })
 })
 
+describe("what the person asks of a tenant's browser", () => {
+  it('starts no browser for a tenant that has none, and claims no tenant', async () => {
+    const world = await cluster()
+    const person = personBrowser(world.at('worker-2').host.seat)
+    expect(await person.tabs(A, 'scope-1')).toEqual({ kind: 'absent' })
+    expect(await person.show(A, 'first.1.1', 'yes')).toEqual({ kind: 'absent' })
+    expect(world.holders.has(textOf(A))).toBe(false)
+    expect(
+      world.at('worker-1').fake.observe().live + world.at('worker-2').fake.observe().live,
+    ).toBe(0)
+  })
+
+  it('is answered at the holder from a worker that is not the holder, as at the holder', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    for (const id of ['worker-2', 'worker-1']) {
+      const person = personBrowser(world.at(id).host.seat)
+      expect(await person.tabs(A, 'scope-1')).toMatchObject({
+        kind: 'answered',
+        value: [{ tab: page.tab, hold: { holder: 'agent' } }],
+      })
+      expect(await person.tabs(A, 'scope-2')).toEqual({ kind: 'answered', value: [] })
+      expect(await person.show(A, page.tab, 'yes')).toEqual({ kind: 'answered', value: 'shown' })
+      expect(await person.picture(A, page.tab)).toMatchObject({
+        kind: 'answered',
+        value: {
+          info: { tab: page.tab, hold: { holder: 'person' } },
+          frame: { tab: page.tab, image: { mediaType: 'image/png' } },
+        },
+      })
+      expect(await person.giveBack(A, page.tab, null)).toEqual({
+        kind: 'answered',
+        value: 'returned',
+      })
+      expect(await person.hide(B, page.tab)).toEqual({ kind: 'absent' })
+    }
+    expect(world.at('worker-1').fake.windows()).toBe(0)
+  })
+
+  it('tells who listens at the holder that the tabs of the tenant may have changed', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    const heard = { holder: 0, other: 0 }
+    const changesAt = (id: string) => {
+      const offer = hostBrowserOffer(world.at(id).root)
+      return offer === undefined || offer === 'none' ? undefined : offer.changes
+    }
+    changesAt('worker-1')?.subscribe(textOf(A), () => (heard.holder += 1))
+    changesAt('worker-2')?.subscribe(textOf(A), () => (heard.other += 1))
+    const stop = changesAt('worker-1')?.subscribe(textOf(B), () => {
+      throw new Error('another tenant changed nothing')
+    })
+    await personBrowser(world.at('worker-2').host.seat).show(A, page.tab, 'yes')
+    expect(heard.holder).toBeGreaterThan(0)
+    expect(heard.other).toBe(0)
+    stop?.()
+  })
+})
+
 async function eventually(what: string, check: () => Promise<boolean>): Promise<void> {
   for (let tries = 0; tries < 100; tries += 1) {
     if (await check()) return
@@ -536,6 +601,17 @@ describe('the seat other rows of the tree read', () => {
     expect(hostBrowserSeat(worker.root)).toBe(worker.host.seat)
     await world.kill('worker-1')
     expect(hostBrowserSeat(worker.root)).toBeUndefined()
+  })
+
+  it('says the host offers none when it has no browser, until the row unloads', async () => {
+    const root = new Context()
+    roots.push(root)
+    expect(hostBrowserOffer(root)).toBeUndefined()
+    await root.plugin({ name: 'browser', apply: child => offerNoBrowser(child) })
+    expect(hostBrowserOffer(root)).toBe('none')
+    expect(hostBrowserSeat(root)).toBeUndefined()
+    await root.fiber.dispose()
+    expect(hostBrowserOffer(root)).toBeUndefined()
   })
 })
 

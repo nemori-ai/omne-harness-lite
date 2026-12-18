@@ -171,6 +171,7 @@
 | `model-access` | `@omne-harness/model-access` 的 `./cordis` 插件 `createModelAccessPlugin`：`model/v1` 的接入插件。装上这一行，新地址才开放 `model/v1` | 无。插件把 `model/v1` 的贡献（列出模型 1 个操作）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `session-diagnostics-access`：经 `createMemberActing` 把登录换成为目标租户行事的主体） | `modelProfiles`。取不到时调用答 `basis-unavailable`，协议不撤下。列模型带会话时按调用读 `session`（`caller: 'reader'` 取历史面）与 `sessionWorkPrincipals`（受信）：这次调用的登录已核过可以为目标租户行事，本行以这个会话的协调者主体读它的模型视图，用 `session-access` 换型号的同一个要求判可不可选并带回挡路的块；模型视图读不到时答 `basis-unavailable`，不当成空历史放行 | 无 |
 | `usage-access` | `@omne-harness/usage-access` 的 `./cordis` 插件 `createUsageAccessPlugin`：`usage/v1` 的接入插件。装上这一行，新地址才开放 `usage/v1` | 无。插件把 `usage/v1` 的贡献（统计、逐笔记录、上下文占比 3 个读操作）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `session-diagnostics-access`：经 `createMemberActing` 把登录换成为目标租户行事的主体） | `usage`。取不到时调用答 `basis-unavailable`，协议不撤下 | 无 |
 | `canvas-access` | `@omne-harness/canvas-access` 的 `./cordis` 插件 `createCanvasAccessPlugin`：`canvas/v1` 的接入插件。装上这一行，新地址才开放 `canvas/v1`。登录能为租户行事时，行事的是这个租户的人，上下文不带工具调用 | 无。插件把 `canvas/v1` 的贡献（读画布、读拿走了的、读种类 3 个读操作，摆上、一批改动、拿走、叠成一叠、散开、锁上与解开 6 个写操作，一条观察 `observe-changes`）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `canvas` 与 `canvasChanges`。`canvas` 取不到时调用答 `basis-unavailable`，协议不撤下；变化源取不到时观察答 `basis-unavailable`，源撤下时观察以不可用结束 | 无 |
+| `browser-access` | `@omne-harness/browser-access` 的 `./cordis` 插件 `createBrowserAccessPlugin`：`browser/v1` 的接入插件。装上这一行，新地址才开放 `browser/v1`。登录能为租户行事时，行事的是这个租户的人 | 无。插件把 `browser/v1` 的贡献（列出一个会话的标签、取一张图 2 个读操作，显示、收起、还回 3 个写操作，一条观察 `observe-browser`）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `execution-host` 的浏览器座位口与按租户的变化；`session` 的工作快照（取会话最新的作用域）；工具运行时（问卡还等不等）。座位口取不到时调用答 `basis-unavailable`，协议不撤下；变化取不到时观察答 `basis-unavailable`。在场按前门只听回环地址答「在」 | 无 |
 | `agent-access` | `@omne-harness/agent-access` 的 `./cordis` 插件 `createAgentAccessPlugin`：`agent/v1` 的接入插件。装上这一行，新地址才开放 `agent/v1`。读的是登录核过能为之行事的那个租户眼中胜出的定义；出处、运行时与摘要由本行的适配从定义映射表拼出，插件不认识它。一个会话的环由本行拼出：从会话的工作快照找到开着的执行，读执行记录的头得到钉住的环图与最近挂上的实例，再以这次登录换来的主体连接那个实例、读它的站位流 | 无。插件把 `agent/v1` 的贡献（读一份定义、读一个会话的环 2 个读操作；观察一个会话的环 `observe-session-loop`，帧是站位或「依据变了」）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `definitionMappings`（受信），按调用读它的 `named`，只看官方层与租户层。取不到时调用答 `basis-unavailable`，协议不撤下。会话的环按调用读 `session`（`caller: 'coordinator'` 读工作快照，`caller: 'reader'` 读终结条目里的终局站位）、`agentLoopJournal`、`agentLoopDefinitions`、`agentLoopGraphs`、`agentAdoptions`、`agentInstances`，并听会话的提交通知；连接实例与观察站位各过一次 Agent 的访问核对。其中一样取不到时这两样答 `basis-unavailable` | 无 |
 | `interface-access` | `@omne-harness/interface-access` 的 `./cordis` 插件 `createInterfaceAccessPlugin`：`interface/v1` 的接入插件与在途请求的账。装上这一行，新地址才开放 `interface/v1`。登录能为租户行事时，行事的是这个租户的人 | `interfaceInspections`：工具 `AppView` 经它问这个租户的一个客户端一页长什么样 | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | 无。账在内存里，进程重启后在途的请求都没了 | `dueMs`：一次请求从发给客户端起等多久；`perTenant`：每个租户同一刻在途的请求至多几个 |
 | `plugin-access` | `@omne-harness/plugin-access` 的 `./cordis` 插件 `createPluginAccessPlugin`：`plugin/v1` 的接入插件。装上这一行，新地址才开放 `plugin/v1`另向 `plugin.guest-forms` 放 `access.protocols` 的客人写法：plugin 写的协议翻成一份贡献，再用入口的 `protocolItem` 做成那个点的一项。 | `pluginReports`：每个租户连着的客户端最后报的样子，给 agent 的工具读客户端那棵树用；不受信，`tool-bindings` 行按调用读取。插件把 `plugin/v1` 的贡献（列出一侧要装的、分页读一份的文件 2 个读操作，报告装成了没有 1 个提交操作；观察要装的，帧只说可能变了）挂上 `accessRegistry`。要装的来自两个来源：这个租户持有的 plugin（按调用现取 `tenantAssets` 与 `assetChanges`，不在时答取不到）与本行的开发目录；回报记在本进程里，客户端只向持有它租户的进程报；多工作进程时别的进程读回报经 `plugin.reports` 问持有者，没人持有读本进程的，问不到答读不出 | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`）；按调用读取 `tenantAssets`、`assetChanges` | 无 | `devDirectory`：可选的绝对路径，开发目录，下面每个子目录是一份 plugin，对所有租户给出同一组；缺省时要装的是空表，观察照常开着 |
@@ -472,6 +473,11 @@ flowchart LR
   server-entry --> canvas-access
   identity -.-> canvas-access
   canvas -.-> canvas-access
+  server-entry --> browser-access
+  identity -.-> browser-access
+  execution-host -.-> browser-access
+  session -.-> browser-access
+  tool-runtime -.-> browser-access
   server-entry --> agent-access
   identity -.-> agent-access
   agent-adoptions -.-> agent-access
@@ -664,6 +670,7 @@ flowchart LR
 | `model-access` | `principalIssuer`、`tenantStanding`、`sessionWorkPrincipals` |
 | `usage-access` | `principalIssuer`、`tenantStanding` |
 | `canvas-access` | `principalIssuer`、`tenantStanding` |
+| `browser-access` | `principalIssuer`、`tenantStanding` |
 | `agent-access` | `definitionMappings`、`principalIssuer`、`tenantStanding` |
 | `interface-access` | `principalIssuer`、`tenantStanding` |
 | `plugin-access` | `principalIssuer`、`tenantStanding` |
@@ -784,7 +791,7 @@ flowchart LR
 | `execution-files` | 无 |
 | `execution-command` | 无 |
 | `execution-program` | `entries`（进程自己的／进程／—）；`records`（进程自己的／进程／—）；`roots`（进程自己的／进程／—）；`threads`（进程自己的／进程／—）；`units`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—） |
-| `execution-host` | `REFUSALS`（固定的／进程／—）；`SEATED`（固定的／进程／—）；`TRIPS`（固定的／进程／—）；`asked`（活体／租户／placement-diff）；`browsers`（活体／租户／placement-diff）；`known`（进程自己的／进程／—）；`occupied`（上限／整机／browser-seat）；`offered`（上限／租户／b-gaps）；`pages`（活体／租户／placement-diff）；`seated`（活体／租户／browser-seat） |
+| `execution-host` | `REFUSALS`（固定的／进程／—）；`SEATED`（固定的／进程／—）；`TRIPS`（固定的／进程／—）；`asked`（活体／租户／placement-diff）；`browsers`（活体／租户／placement-diff）；`heard`（活体／租户／browser-seat）；`known`（进程自己的／进程／—）；`occupied`（上限／整机／browser-seat）；`offered`（上限／租户／b-gaps）；`pages`（活体／租户／placement-diff）；`seated`（活体／租户／browser-seat） |
 | `request-context` | 无 |
 | `agent-context` | 无 |
 | `context-compaction` | 无 |
@@ -835,6 +842,7 @@ flowchart LR
 | `model-access` | 无 |
 | `usage-access` | 无 |
 | `canvas-access` | 无 |
+| `browser-access` | 无 |
 | `agent-access` | `BASIS`（固定的／进程／—）；`hearers`（活体／会话／—） |
 | `interface-access` | `callers`（活体／会话／c-gaps）；`claims`（进程自己的／进程／—）；`timers`（活体／会话／c-gaps）；`watchers`（活体／租户／placement-diff）；`early`（活体／租户／c-gaps）；`looking`（活体／租户／c-gaps） |
 | `plugin-access` | `byName`（进程自己的／进程／—）；`byTenant`（活体／租户／plugin-client-members）；`kept`（视图／租户／plugin-client-members）；`last`（进程自己的／进程／—）；`listeners`（活体／租户／plugin-client-members）；`names`（进程自己的／进程／—）；`there`（活体／租户／plugin-client-members）；`warned`（进程自己的／进程／—）；`watched`（进程自己的／进程／—） |

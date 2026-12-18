@@ -1496,6 +1496,11 @@
       "config": {}
     },
     {
+      "id": "browser-access",
+      "plugin": "browserAccessRow",
+      "config": {}
+    },
+    {
       "id": "agent-access",
       "plugin": "agentAccessRow",
       "config": {}

@@ -18,6 +18,7 @@ import {
   attachBrowserKeeping,
   attachBrowserReleaseSource,
   type BrowserKeepingPort,
+  type CardWaits,
 } from '@omne-harness/tool-definitions'
 import { invocationSourceIdentities } from '@omne-harness/tool-host-local'
 import { heldConditions, type SessionInteractionRead } from '../../entry/meta-capabilities.ts'
@@ -138,21 +139,23 @@ export function attachReleaseBrowserHandoff(
   const { admission } = invocationSourceIdentities(input.tenant, input.request.consumer)
   const token = encodeToolInvocationRef({ tenant: input.tenant, call: input.call, admission })
   if ('failure' in token) return kept
+  const asking = cardWaitsOf(ctx)
   return attachBrowserHandoff(kept, {
     token: token.ok,
-    async cardWaits(text) {
-      const reference = decodeToolInvocationRef(text)
-      const runtime = ctx.get(toolRuntimeKey, false)
-      if (runtime === undefined || 'failure' in reference) return 'unknown'
-      const contact = await runtime.queries
-        .contact({ principal: input.principal, tenant: input.tenant, reference: reference.ok })
-        .catch(() => undefined)
-      if (contact === undefined || 'failure' in contact) return 'unknown'
-      return contact.ok.kind === 'holding'
-        ? 'yes'
-        : contact.ok.kind === 'unknown'
-          ? 'unknown'
-          : 'no'
-    },
+    cardWaits: text => asking(input.principal, input.tenant, text),
   })
+}
+
+export function cardWaitsOf(ctx: Context) {
+  return async (principal: unknown, tenant: TenantId, token: string): Promise<CardWaits> => {
+    const reference = decodeToolInvocationRef(token)
+    const runtime = ctx.get(toolRuntimeKey, false)
+    if (runtime === undefined || 'failure' in reference) return 'unknown'
+    const contact = await runtime.queries
+      .contact({ principal, tenant, reference: reference.ok })
+      .catch(() => undefined)
+    if (contact === undefined || 'failure' in contact) return 'unknown'
+    if (contact.ok.kind === 'holding') return 'yes'
+    return contact.ok.kind === 'unknown' ? 'unknown' : 'no'
+  }
 }

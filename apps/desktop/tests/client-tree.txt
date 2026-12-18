@@ -171,6 +171,8 @@ system
           served:agent/v1#1  [effective]
         assets/v1
           served:assets/v1#1  [effective]
+        browser/v1
+          served:browser/v1#1  [effective]
         calendar/v1
           served:calendar/v1#1  [effective]
         canvas/v1
@@ -221,6 +223,8 @@ system
         drb-ui#1  [effective]
     human-intervention
       human-intervention.release-detail  [keyed-one, closed: speaks-as-system]
+        browser-tab
+          browser-ui#1  [effective]
         schedule.activation@1
           schedule-ui#1  [effective]
     identity
@@ -305,6 +309,7 @@ system
         session-ui#1  [effective]
       session.side  [list, v1.2]
         goal  [effective, goal-ui#1]
+        browser  [effective, browser-ui#1]
         usage  [effective, usage-ui#1]
       session.status  [list, v1.2]
         usage.occupancy  [effective, usage-ui#1]
@@ -418,6 +423,10 @@ system
           assets-ui#1  [effective]
         assets.tabs.tab
           assets-ui#1  [effective]
+        browser.session-tabs
+          browser-ui#1  [effective]
+        browser.tab-card
+          browser-ui#1  [effective]
         calendar.environment
           calendar-ui#1  [effective]
         calendar.lookup

@@ -64,6 +64,7 @@
     "@omne-harness/agent-tools": "workspace:*",
     "@omne-harness/authorization": "workspace:*",
     "@omne-harness/browser": "workspace:*",
+    "@omne-harness/browser-access": "workspace:*",
     "@omne-harness/browser-host-local": "workspace:*",
     "@omne-harness/calendar": "workspace:*",
     "@omne-harness/calendar-access": "workspace:*",
