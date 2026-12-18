@@ -173,6 +173,26 @@ describe('the writer that gives its slot to another domain', () => {
     expect([made.peekReady(ONE) !== null, made.peekReady(TWO) !== null]).toEqual([true, false])
   })
 
+  it('is, between two that stayed as long, the one whose write set is closed', async () => {
+    const made = await table()
+    opened(made, TWO).open = true
+    const asked = { one: askedOf(made, ONE), two: askedOf(made, TWO) }
+    expect((await made.ensure(THREE, null)).kind).toBe('ready')
+    expect(asked).toEqual({ one: ['close'], two: [] })
+  })
+
+  it('starts nothing new on a domain marked to leave: a request waits until it left, then opens it again', async () => {
+    const made = await table(100)
+    const holding = made.hold(TWO)
+    void made.yieldIdle(TWO)
+    const again = made.ensure(TWO, null)
+    await tick(5)
+    expect(made.opens(TWO)).toBe(1)
+    holding()
+    expect((await again).kind).toBe('ready')
+    expect([made.opens(TWO), made.seatState().leaving]).toEqual([2, []])
+  })
+
   it('has its write set committed first when every candidate has one open, and only then leaves', async () => {
     const made = await table()
     opened(made, ONE).open = true
@@ -223,7 +243,7 @@ describe('the writer that gives its slot to another domain', () => {
     wal('read-paused')
     void made.yieldIdle(null)
     await tick(5)
-    expect([made.seatState().leaving, made.seatState().seated.length]).toEqual([[TWO], 2])
+    expect([made.seatState().leaving, made.writeSetReader(TWO) !== null]).toEqual([[TWO], true])
     wal('normal')
     await until(() => made.seatState().seated.length === 1)
     expect(made.seatState().seated).toEqual([ONE])

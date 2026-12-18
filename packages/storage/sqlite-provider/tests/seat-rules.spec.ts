@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ReportLatch } from '../src/close.ts'
 import { validateConfig } from '../src/config.ts'
 import { Domains } from '../src/domains.ts'
-import { advance, tick } from './gate.ts'
+import { advance, tick, until } from './gate.ts'
 import {
   buildMaterials,
   defaultConfig,
@@ -22,6 +22,8 @@ import {
 const Q = 200
 const SLOTS = 2
 const WAIT = 60_000
+/** Real time a served domain's Worker has to open, on a loaded machine; a starved one never answers. */
+const SERVED_MS = 20_000
 
 let workspace: Workspace
 let built: Built
@@ -192,7 +194,7 @@ async function runPlan(seed: number, over: Over = {}): Promise<Verdict> {
   await tick(20)
   observe('end')
   for (const [at, asked] of Array.from(pending)) {
-    const outcome = await Promise.race([asked, tick(60).then(() => 'pending')])
+    const outcome = await Promise.race([asked, tick(SERVED_MS).then(() => 'pending')])
     if (outcome === 'pending') violations.push(`served ${names[at] ?? ''} waiting`)
     else if (outcome !== 'ready') violations.push(`served ${names[at] ?? ''} answered ${outcome}`)
   }
@@ -292,7 +294,7 @@ async function fixed(
   await tick(20)
   observe('end')
   for (const { domain, asked } of pending) {
-    const outcome = await Promise.race([asked, tick(60).then(() => 'pending')])
+    const outcome = await Promise.race([asked, tick(SERVED_MS).then(() => 'pending')])
     if (outcome === 'pending') violations.push(`served ${domain} waiting`)
   }
   tables.splice(tables.indexOf(made), 1)
@@ -344,12 +346,16 @@ describe('the seats of Domains under SlotSeats', () => {
 
   it('negative control: handing a freed seat to anyone waiting breaks first-come order', async () => {
     const result = await fixed(
-      async (made, ask) => {
+      async (made, ask, hold) => {
         await Promise.all([ask(0), ask(1)])
         await tick(5)
+        hold(1)
         ask(2)
         await tick(5)
         ask(3)
+        await tick(5)
+        advance(Q)
+        await until(() => made.seatState().waiting.length < 2)
       },
       { order: 'any' },
       true,

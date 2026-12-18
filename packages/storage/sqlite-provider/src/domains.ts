@@ -299,6 +299,16 @@ export class Domains {
     this.readerStarved = true
   }
 
+  readerLeft(): void {
+    this.seats.wake(this.heldNow())
+  }
+
+  private idleWriter(domain: string): ReadyDomain | null {
+    const entry = this.entries.get(domain)
+    if (entry?.state !== 'ready' || this.holds.has(domain)) return null
+    return entry.wal.state === 'normal' ? entry : null
+  }
+
   /** The seats as SlotSeats models them: who is seated, held, leaving, and who waits. */
   seatState(): Readonly<{
     seated: readonly string[]
@@ -389,11 +399,9 @@ export class Domains {
 
   async release(domain: string, why?: Left): Promise<boolean> {
     await this.departing.get(domain)
-    const entry = this.entries.get(domain)
-    if (entry === undefined) return true
-    if (entry.state !== 'ready' || this.holds.has(domain) || entry.wal.state !== 'normal')
-      return false
-    if (!setAtRest(entry.writeSet)) return false
+    if (!this.entries.has(domain)) return true
+    const entry = this.idleWriter(domain)
+    if (entry === null || !setAtRest(entry.writeSet)) return false
     await this.leave(entry, why)
     return true
   }
@@ -459,16 +467,12 @@ export class Domains {
 
   /** A marked domain with no work under way gives its seat back; with a write set open it commits that first. */
   private async takeBackSeat(domain: string): Promise<void> {
-    let entry = this.entries.get(domain)
-    if (entry?.state === 'opening') {
-      await entry.opening
-      entry = this.entries.get(domain)
-    }
-    if (entry?.state !== 'ready' || this.holds.has(domain) || entry.wal.state !== 'normal') return
-    if (!setAtRest(entry.writeSet)) {
-      await this.settleWriteSet(domain)
-      if (this.entries.get(domain) !== entry || this.holds.has(domain)) return
-    }
+    const opening = this.entries.get(domain)
+    if (opening?.state === 'opening') await opening.opening
+    const entry = this.idleWriter(domain)
+    if (entry === null) return
+    await this.settleWriteSet(domain)
+    if (this.idleWriter(domain) !== entry || !setAtRest(entry.writeSet)) return
     await this.leave(entry, 'yielded')
   }
 
@@ -652,10 +656,9 @@ export class Domains {
       const live: LiveWorker = { domain, leaseName, client: started, scope: create?.scope ?? null }
       this.workers.set(leaseName, live)
       settleSlot()
-      if (isOwnerDomain(domain)) this.seats.setLease(domain, leaseName)
       void started.exited.then(() => {
         this.workers.delete(leaseName)
-        if (isOwnerDomain(domain)) this.seats.unseat(domain, this.heldNow(), leaseName)
+        if (isOwnerDomain(domain)) this.seats.unseat(domain, this.heldNow())
         releaseWriter(claim)
         this.hooks.latch.release(() => this.leases.release(lease))
         this.hooks.readers.slotFreed()

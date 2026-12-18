@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { validateConfig } from '../src/config.ts'
 import type { WorkerSlots } from '../src/index.ts'
-import { advance, gate, stillPending } from './gate.ts'
+import { advance, gate, stillPending, until } from './gate.ts'
 import {
   buildReadMaterials,
   closeProviders,
@@ -252,11 +252,41 @@ describe('a domain waiting for the seat of another', () => {
     expect((await registerOwner(provider, 'two')).kind).toBe('registered')
     expect(provider.workers.state().waiting).toBe(0)
     const waiting = registerOwner(provider, 'three')
+    await until(() => provider.workers.state().waiting === 1)
     await stillPending(waiting)
-    expect(provider.workers.state().waiting).toBe(1)
     advance(600)
     expect((await waiting).kind).toBe('registered')
     expect(liveWorkers()).toBeLessThanOrEqual(3)
+  })
+
+  it('keeps to a lowered limit however short the stays, and seats the next one once the limit is raised', async () => {
+    const staying = { ...roomy, maxWorkers: 4, writerMinStayMs: 600_000 }
+    const provider = await limited(staying)
+    for (const name of ['one', 'two', 'three'])
+      expect((await registerOwner(provider, name)).kind).toBe('registered')
+    expect(liveWorkers()).toBe(4)
+    await provider.workers.limit(2)
+    expect([liveWorkers(), provider.workers.state().used]).toEqual([2, 2])
+    const waiting = registerOwner(provider, 'four')
+    await stillPending(waiting)
+    await provider.workers.limit(4)
+    expect((await waiting).kind).toBe('registered')
+    expect([liveWorkers(), provider.workers.state().used]).toEqual([3, 3])
+  })
+
+  it('gives a waiting domain the slot a reader leaves when it idles out', async () => {
+    const staying = { ...roomy, maxWorkers: 3, writerMinStayMs: 600_000 }
+    const provider = await limited(staying)
+    await registerOwner(provider, 'one')
+    const read = await held(provider)
+    expect(liveWorkers()).toBe(3)
+    const waiting = registerOwner(provider, 'two')
+    await stillPending(waiting)
+    read.gate.open()
+    expect(summary(await read.result)).toBe('read')
+    await stillPending(waiting)
+    advance(defaultConfig(workspace.storageRoot).readerIdleMs)
+    expect((await waiting).kind).toBe('registered')
   })
 
   it('answers domain_unavailable once the wait limit passes with no seat given', async () => {
@@ -288,8 +318,8 @@ describe('a domain waiting for the seat of another', () => {
     await registerOwner(provider, 'one')
     await registerOwner(provider, 'two')
     const waiting = registerOwner(provider, 'three')
+    await until(() => provider.workers.state().waiting === 1)
     await stillPending(waiting)
-    expect(provider.workers.state().waiting).toBe(1)
     expect(provider.control.readings().writers?.reduce((sum, item) => sum + item.marked, 0)).toBe(0)
     advance(600)
     expect((await waiting).kind).toBe('registered')
