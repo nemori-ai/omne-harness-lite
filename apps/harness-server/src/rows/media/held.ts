@@ -87,8 +87,7 @@ export function representationsAtHolder(local: Representations, ctx: Context): R
       )
       Object.assign(held, { calls, state, locality })
       return () => {
-        if (held.calls === calls)
-          Object.assign(held, { calls: undefined, state: undefined, locality: undefined })
+        Object.assign(held, { calls: undefined, state: undefined, locality: undefined })
         calls.withdraw()
         state.withdraw()
       }
