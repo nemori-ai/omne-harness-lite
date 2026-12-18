@@ -24,7 +24,7 @@ export type ChildSetting = Readonly<{
   stderr: (line: string) => void
   /** What a child announces about itself, by the child it came from. */
   announce?: (from: ChildName, message: Readonly<Record<string, unknown>>) => void
-  /** A child started or answered the heartbeat: the ports that served it are there. */
+  /** A child started or sent anything: a message, a record, an answer to the heartbeat. */
   onAlive?: (from: ChildName) => void
   onBeat?: (from: ChildName, said: unknown) => void
 }>
@@ -73,10 +73,9 @@ function eachRecord(
 function onSaid(name: ChildName, setting: ChildSetting): (said: unknown) => void {
   return said => {
     if (typeof said !== 'object' || said === null) return
-    if (!('control' in said)) return setting.announce?.(name, said as Record<string, unknown>)
-    if (said.control !== 'pong') return
     setting.onAlive?.(name)
-    setting.onBeat?.(name, said)
+    if (!('control' in said)) return setting.announce?.(name, said as Record<string, unknown>)
+    if (said.control === 'pong') setting.onBeat?.(name, said)
   }
 }
 
@@ -108,6 +107,7 @@ export function startChild(
   const told = (): void =>
     setting.stderr(`daemon: ${labelOf(name)} wrote a line that is not a record`)
   eachRecord(spawned.stdout, told, record => {
+    setting.onAlive?.(name)
     if (record.kind === 'startup-result' && record['accepting'] === true) readySeen(true)
     else if (record.kind === 'shutdown-result') shutdownSeen(record)
     else setting.forward({ kind: 'child-record', role: name.role, slot: name.slot ?? null, record })

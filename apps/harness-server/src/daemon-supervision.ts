@@ -26,13 +26,16 @@ export class Children {
     this.#setting = setting
   }
 
-  /** Starts the child on a socket nobody listens on, and waits until it accepts. */
+  /** Starts the child on a socket nobody listens on, and waits until it accepts. One that does not accept by the
+   *  deadline is stopped, so that it falls where the restart rule sees it rather than staying unrouted. */
   async start(name: ChildName): Promise<Child | undefined> {
     rmSync(socketOf(this.#setting.stateRoot, name), { force: true })
     const started = startChild(name, this.#setting)
     this.#running.set(labelOf(name), started.child)
     const ready = await withDeadline(started.ready, this.#setting.readinessTimeoutMs)
-    return ready === true ? started.child : undefined
+    if (ready === true) return started.child
+    await stopChild(started.child, this.#setting.shutdownDeadlineMs)
+    return undefined
   }
 
   of(name: ChildName): Child | undefined {
@@ -87,7 +90,9 @@ export async function supervise(
   forgot?: (slot: number, pid: number) => void,
   returned?: (name: ChildName, accepting: boolean) => void,
 ): Promise<CrashLoop | undefined> {
-  const log = new RestartLog(Date.now)
+  const log = new RestartLog(() =>
+    /* wall-clock: operation-timing -- how long a child served before it fell, for the restart limit */ performance.now(),
+  )
   const asked = stopAsked(stop)
   for (;;) {
     const woken = await Promise.race([asked, children.fallen()])

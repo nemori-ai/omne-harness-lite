@@ -52,7 +52,7 @@ function entryPortOf(rows: readonly PluginRow[]): number | undefined {
   return typeof port === 'number' ? port : undefined
 }
 
-/** A worker that stops answering is killed: its socket may still take requests the stopped process never reads. */
+/** A worker judged stopped is killed: its socket may still take requests the stopped process never reads. */
 function beatWorkers(
   children: Children,
   slots: readonly ChildName[],
@@ -62,10 +62,11 @@ function beatWorkers(
 ): ReturnType<typeof setInterval> {
   const heartbeat = setInterval(() => {
     const tell = telling()
+    const stopped = new Set(liveness.tick())
     for (const slot of slots) {
       const child = children.of(slot)
       if (child === undefined) continue
-      if (liveness.silent(slot.slot as number)) {
+      if (stopped.has(slot.slot as number)) {
         stderr(`daemon: worker ${String(slot.slot)} stopped answering; killing it`)
         child.process.kill('SIGKILL')
         continue
@@ -159,11 +160,11 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
     rule,
     slots.map(each => each.slot as number),
   )
-  const liveness = new Liveness(WORKER_HEARTBEAT.unresponsiveMs, () =>
-    /* wall-clock: observation-time -- when a worker last answered */ Date.now(),
+  const liveness = new Liveness(WORKER_HEARTBEAT, () =>
+    /* wall-clock: operation-timing -- the ticks of the worker heartbeat and whether one came late */ performance.now(),
   )
   const alive = (slot: number): boolean =>
-    children.of({ role: 'worker', slot }) !== undefined && liveness.live(slot)
+    children.of({ role: 'worker', slot }) !== undefined && liveness.serves(slot)
   const front = new Front({
     stateRoot,
     slots,

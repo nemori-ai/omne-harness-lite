@@ -694,7 +694,7 @@ describe('N workers under one daemon', () => {
     // The daemon must stop sending work to it, kill it, and only then let the slot's next worker claim the session.
     const exited = await served.waitFor(
       r => r['kind'] === 'child-exited' && Number(r['slot']) === slot,
-      45_000,
+      90_000,
     )
     expect(exited, served.stderr.join(' | ')).toMatchObject({ signal: 'SIGKILL' })
     await omne('send-input', '--session', session, '--text', 'after the stop')

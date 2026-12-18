@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { startChild, stopChild, type ChildSetting } from '../src/daemon-children.ts'
+import { Children } from '../src/daemon-supervision.ts'
 import type { S0Record } from '../src/run.ts'
 import type { ChildName } from '../src/workers.ts'
 
@@ -22,11 +23,11 @@ process.stderr.write('a word on stderr\\n')
 process.send({ announce: 'routes', routes: [] })
 process.on('message', said => { if (said.control === 'ping') process.send({ control: 'pong', working: ['t/ses_1'] }) })
 process.on('SIGTERM', () => {
-  if (act === 'stays') return
+  if (act === 'stays' || act === 'late-stays') return
   say({ kind: 'shutdown-result', overall: 'settled' })
   process.exit(0)
 })
-say({ kind: 'startup-result', accepting: act !== 'refuses' })
+setTimeout(() => say({ kind: 'startup-result', accepting: act !== 'refuses' }), act.startsWith('late') ? 600 : 0)
 setInterval(() => undefined, 1000)
 `
 const script = join(dir, 'stand-in.mjs')
@@ -130,8 +131,9 @@ describe('one child of the daemon', () => {
       expect(() => child.process.emit('message', said, undefined)).not.toThrow()
     expect(h.announced).toHaveLength(1)
     child.process.send({ control: 'ping' })
-    await until(() => h.alive.length >= 2)
-    expect(h.alive).toEqual([worker, worker])
+    await until(() => h.beats.length >= 1)
+    // Alive at the start, and at each record (argv, startup-result), the announcement and the answer to the ping.
+    expect(h.alive).toEqual([worker, worker, worker, worker, worker])
     expect(h.beats).toEqual([[worker, { control: 'pong', working: ['t/ses_1'] }]])
     await stopChild(child, 2000)
     expect(h.forwarded.map(each => (each['record'] as S0Record).kind)).toEqual(['argv'])
@@ -161,5 +163,35 @@ describe('one child of the daemon', () => {
     expect(() => startChild(worker, heard('serves').setting)).toThrow(
       'daemon: no entry script to start children with',
     )
+  })
+})
+
+describe('a child started again that does not say it accepts in time (C22 of #2381)', () => {
+  const late = (stateRoot: string) => ({
+    ...heard(stateRoot).setting,
+    readinessTimeoutMs: 150,
+    shutdownDeadlineMs: 300,
+  })
+
+  it('is asked to stop past the deadline and has left when the start answers, so the restart rule sees it fall', async () => {
+    const children = new Children(late('late'))
+    expect(await children.start(worker)).toBeUndefined()
+    const fallen = children.of(worker)
+    expect(fallen?.process.exitCode).toBe(0)
+    expect(await children.fallen()).toBe(fallen)
+  })
+
+  it('is killed when it does not leave within the grace', async () => {
+    const children = new Children(late('late-stays'))
+    expect(await children.start(worker)).toBeUndefined()
+    expect(children.of(worker)?.process.signalCode).toBe('SIGKILL')
+  })
+
+  it('keeps one that accepts in time', async () => {
+    const children = new Children(late('serves'))
+    const started = await children.start(worker)
+    expect(started?.process.exitCode).toBeNull()
+    expect(started?.process.signalCode).toBeNull()
+    if (started !== undefined) await stopChild(started, 2000)
   })
 })
