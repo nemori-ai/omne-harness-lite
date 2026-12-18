@@ -37,6 +37,16 @@ it('a login principal lists the independent settings with their defaults apart f
           .sort(),
       ).toEqual([
         [
+          'agent/cache-warmth/idle-hours',
+          '缓存保温',
+          { value: { kind: 'set', value: 0 }, source: 'default' },
+        ],
+        [
+          'agent/cache-warmth/while-running',
+          '缓存保温',
+          { value: { kind: 'set', value: true }, source: 'default' },
+        ],
+        [
           'calendar/environment/calendar',
           '日历与时区',
           { value: { kind: 'set', value: 'cn-legal-holidays' }, source: 'default' },

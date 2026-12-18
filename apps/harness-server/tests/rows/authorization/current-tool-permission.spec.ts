@@ -166,6 +166,7 @@ function world() {
     declarations: () =>
       release.kind === 'trusted' ? release.manifest.entries.map(releasedDeclaration) : [],
     inquiry: async () => inquiry,
+    declarationState: async () => ({ kind: 'not-held' }),
     source: () => ({
       readCurrent: async () => {
         reads++
@@ -496,18 +497,203 @@ it('rejects a substituted declaration even when its identity is unchanged', asyn
   })
 })
 
-it('answers unavailable, and reads nothing, when no declaration names the capability', async () => {
-  const w = world()
-  expect(
-    await createCurrentToolPermission(w.ports).check({
-      ...w.input,
-      definition: { ...w.input.definition, digest: 'other' },
-    }),
-  ).toMatchObject({ kind: 'unavailable' })
-  expect(
-    await createCurrentToolPermission({ ...w.ports, declarations: () => [] }).check(w.input),
-  ).toMatchObject({ kind: 'unavailable' })
-  expect(w.reads()).toBe(0)
+// The three are facts of the deployment and what it installed: asked again, the answer is the same.
+describe('a gate no declaration releases is undecidable, says which of three it is, and reads nothing', () => {
+  const NO_CAPABILITY =
+    'No single permission declaration names capability tool/Shell, so gate run has none.'
+  const NOT_HELD =
+    'No permission declaration names capability tool/Shell, and the tenant holds no enabled capability of that name under a gated category, so gate run has none.'
+  const NO_BINDING =
+    'The permission declaration of capability tool/Shell has no single invoke binding for gate run.'
+  const NO_INTERPRETATION =
+    'The invoke binding of gate run in the permission declaration of capability tool/Shell has no single supported interpretation.'
+  const shell = (w: World) => {
+    const declarations = w.ports.declarations(w.input.tenant)
+    const own = declarations.find(item => item.asset.name === 'Shell')
+    if (own === undefined) throw new Error('fixture declaration missing')
+    return { own, others: declarations.filter(item => item !== own) }
+  }
+  const judged = (w: World, ports: Partial<ToolPermissionPorts>, input = w.input) =>
+    createCurrentToolPermission({ ...w.ports, ...ports }).check(input)
+
+  it('no declaration names the capability: none at all, none for this definition, or more than one', async () => {
+    const w = world()
+    const { own, others } = shell(w)
+    const undecidable = { kind: 'undecidable', diagnostic: NO_CAPABILITY }
+    expect(await judged(w, { declarations: () => [] })).toEqual({
+      kind: 'undecidable',
+      diagnostic: NOT_HELD,
+    })
+    const other = { ...w.input, definition: { ...w.input.definition, digest: 'other' } }
+    expect(await judged(w, {}, other)).toEqual(undecidable)
+    expect(await judged(w, { declarations: () => [...others, own, own] })).toEqual(undecidable)
+    expect(w.reads()).toBe(0)
+  })
+
+  it('the declaration has no invoke binding of this gate, or more than one', async () => {
+    const w = world()
+    const { own, others } = shell(w)
+    const { declaration } = own.governance
+    const bound = (enforcementBindings: typeof declaration.enforcementBindings) => () => [
+      ...others,
+      {
+        ...own,
+        governance: { ...own.governance, declaration: { ...declaration, enforcementBindings } },
+      },
+    ]
+    const run = declaration.enforcementBindings.filter(item => item.enforcementKey === 'tool.run')
+    expect(run).toHaveLength(1)
+    const without = declaration.enforcementBindings.filter(item => !run.includes(item))
+    const undecidable = { kind: 'undecidable', diagnostic: NO_BINDING }
+    expect(await judged(w, { declarations: bound(without) })).toEqual(undecidable)
+    const twice = [...declaration.enforcementBindings, ...run]
+    expect(await judged(w, { declarations: bound(twice) })).toEqual(undecidable)
+    const stray = { ...w.input, gate: { ...w.input.gate, id: 'stray' } }
+    expect(await judged(w, {}, stray)).toEqual({
+      kind: 'undecidable',
+      diagnostic: NO_BINDING.replace('gate run', 'gate stray'),
+    })
+    expect(w.reads()).toBe(0)
+  })
+
+  it('the binding of the gate has no interpretation, more than one, or one not supported', async () => {
+    const w = world()
+    const { own, others } = shell(w)
+    const { interpretations } = own.governance
+    const interpreted = (next: typeof interpretations) => () => [
+      ...others,
+      { ...own, governance: { ...own.governance, interpretations: next } },
+    ]
+    const run = interpretations.filter(item => item.binding.enforcementKey === 'tool.run')
+    expect(run).toHaveLength(1)
+    const without = interpretations.filter(item => !run.includes(item))
+    const unsupported = run.map(item => ({ ...item, effects: [] }))
+    for (const next of [without, [...interpretations, ...run], [...without, ...unsupported]])
+      expect(await judged(w, { declarations: interpreted(next) })).toEqual({
+        kind: 'undecidable',
+        diagnostic: NO_INTERPRETATION,
+      })
+    expect(w.reads()).toBe(0)
+  })
+})
+
+// Whether a declaration is on its way is governance's to say, from what the tenant holds at that moment.
+describe('a capability no declaration names yet is judged by the state governance gives for it', () => {
+  const capability = { category: 'tool', name: 'TestCapability' }
+  const named = 'capability tool/TestCapability'
+  function outside(w: World) {
+    const released = w.ports.declarations(w.input.tenant)
+    const own = released.find(item => item.asset.name === 'Shell')
+    if (own === undefined) throw new Error('fixture declaration missing')
+    const definition = { ...w.input.definition, name: 'TestCapability', digest: 'test-capability' }
+    return {
+      input: { ...w.input, capability, definition },
+      registered: [...released, { ...own, asset: capability, definition }],
+    }
+  }
+
+  it('pending: unavailable, so the Agent asks again; once registered the same call is judged by the declaration', async () => {
+    const w = world()
+    const { input, registered } = outside(w)
+    let listed = w.ports.declarations(w.input.tenant)
+    const asked: unknown[] = []
+    let state: 'pending' | 'registered' = 'pending'
+    const check = createCurrentToolPermission({
+      ...w.ports,
+      declarations: () => listed,
+      declarationState: async action => {
+        asked.push(action.capability)
+        return { kind: state }
+      },
+    })
+    expect(await check.check(input)).toEqual({
+      kind: 'unavailable',
+      diagnostic: `The permission declaration of ${named} is being registered.`,
+    })
+    expect(asked).toEqual([capability])
+    expect(w.reads()).toBe(0)
+    listed = registered
+    state = 'registered'
+    expect(await check.check(input)).not.toMatchObject({ kind: 'unavailable' })
+    expect(await check.check(input)).not.toMatchObject({ kind: 'undecidable' })
+    expect(asked).toEqual([capability])
+    expect(w.reads()).toBe(2)
+  })
+
+  it('registered between the listing and the asking: the listing is read again and the call is judged', async () => {
+    const w = world()
+    const { input, registered } = outside(w)
+    let listed = w.ports.declarations(w.input.tenant)
+    const check = createCurrentToolPermission({
+      ...w.ports,
+      declarations: () => listed,
+      declarationState: async () => {
+        listed = registered
+        return { kind: 'registered' }
+      },
+    })
+    const decided = await check.check(input)
+    expect(decided).not.toMatchObject({ kind: 'unavailable' })
+    expect(decided).not.toMatchObject({ kind: 'undecidable' })
+    expect(w.reads()).toBe(1)
+  })
+
+  it.each([
+    [
+      { kind: 'refused', reason: 'lease-budget' },
+      `The permission declaration of ${named} was not registered, because the governance scope of the tenant has no lease left for it, so gate run has none.`,
+    ],
+    [
+      { kind: 'refused', reason: 'registration' },
+      `The permission declaration of ${named} was not registered, because its registration was refused, so gate run has none.`,
+    ],
+    [
+      { kind: 'not-held' },
+      `No permission declaration names ${named}, and the tenant holds no enabled capability of that name under a gated category, so gate run has none.`,
+    ],
+    [
+      { kind: 'unsupported' },
+      `No permission declaration names ${named}, and this deployment registers none for what a tenant holds, so gate run has none.`,
+    ],
+    [
+      { kind: 'registered' },
+      `The permission declaration of ${named} is registered, yet this process lists none, so gate run has none.`,
+    ],
+  ] as const)('%o: undecidable, and the diagnostic says which', async (state, diagnostic) => {
+    const w = world()
+    const { input } = outside(w)
+    const check = createCurrentToolPermission({ ...w.ports, declarationState: async () => state })
+    expect(await check.check(input)).toEqual({ kind: 'undecidable', diagnostic })
+    expect(w.reads()).toBe(0)
+  })
+
+  it('unreadable: unavailable, for what the tenant holds may be read at the next asking', async () => {
+    const w = world()
+    const { input } = outside(w)
+    const check = createCurrentToolPermission({
+      ...w.ports,
+      declarationState: async () => ({ kind: 'unreadable' }),
+    })
+    expect(await check.check(input)).toEqual({
+      kind: 'unavailable',
+      diagnostic: `Whether a permission declaration of ${named} is being registered could not be read now.`,
+    })
+  })
+
+  it('a declaration that names the capability for another definition is not asked about: it is there, and it is not this one', async () => {
+    const w = world()
+    let asked = 0
+    const check = createCurrentToolPermission({
+      ...w.ports,
+      declarationState: async () => {
+        asked++
+        return { kind: 'pending' }
+      },
+    })
+    const other = { ...w.input, definition: { ...w.input.definition, digest: 'other' } }
+    expect(await check.check(other)).toMatchObject({ kind: 'undecidable' })
+    expect(asked).toBe(0)
+  })
 })
 
 it('judges a capability outside the release once its category owner registers its declaration', async () => {
@@ -519,9 +705,12 @@ it('judges a capability outside the release once its category owner registers it
   const definition = { ...w.input.definition, name: 'TestCapability', digest: 'test-capability' }
   const registered = { ...own, asset: capability, definition }
   const outside = { ...w.input, capability, definition }
-  expect(await createCurrentToolPermission(w.ports).check(outside)).toMatchObject({
-    kind: 'unavailable',
+  expect(await createCurrentToolPermission(w.ports).check(outside)).toEqual({
+    kind: 'undecidable',
+    diagnostic:
+      'No permission declaration names capability tool/TestCapability, and the tenant holds no enabled capability of that name under a gated category, so gate run has none.',
   })
+  expect(w.reads()).toBe(0)
   const check = createCurrentToolPermission({
     ...w.ports,
     declarations: () => [...released, registered],
@@ -530,6 +719,7 @@ it('judges a capability outside the release once its category owner registers it
     'TestCapability',
   )
   expect(await check.check(outside)).not.toMatchObject({ kind: 'unavailable' })
+  expect(w.reads()).toBe(1)
 })
 
 it('does not expose dependency exception details', async () => {
@@ -617,6 +807,70 @@ it('uses the same immutable published inquiry for capture and interpretation', a
   expect(await check.check(w.input)).toMatchObject({ kind: 'deny', reason: 'inquiry-policy' })
   expect(captured).toMatchObject({ inquiry: { policy: { onAsk: 'deny' } } })
   expect(await check.check(w.input)).toMatchObject({ kind: 'allow' })
+})
+
+it('the permission service asks the governance of the tenant of the action where the declaration of its capability stands', async () => {
+  const w = world()
+  const ctx = new Context()
+  const standing = {
+    read: async () => ({
+      kind: 'member' as const,
+      role: { model: { model: 'default-team', revision: '1' }, role: 'member' },
+      qualifications: [],
+      evidence: { record: 'standing-fixture', revision: '1' },
+    }),
+  }
+  type Opened = Awaited<
+    ReturnType<ConstructorParameters<typeof CurrentPermissionService>[1]['runtime']>
+  >
+  let opened: Opened
+  const tenants: string[] = []
+  const asked: unknown[] = []
+  const mounted = await ctx.plugin(scope => {
+    new CurrentPermissionService(scope, {
+      identity: { verifier: w.authority.verifier, standing },
+      runtime: async tenant => {
+        tenants.push(tenant)
+        return opened
+      },
+    })
+  })
+  const service = ctx.currentToolPermission
+  try {
+    // The governance of the tenant is not open here now: asked again, it may be.
+    expect(await service.declarationState(w.input)).toEqual({ kind: 'unreadable' })
+    opened = { permissionBasis: undefined }
+    expect(await service.declarationState(w.input)).toEqual({ kind: 'unsupported' })
+    opened = {
+      permissionBasis: undefined,
+      declarationState: async capability => {
+        asked.push(capability)
+        return { kind: 'refused', reason: 'lease-budget' }
+      },
+    }
+    expect(await service.declarationState(w.input)).toEqual({
+      kind: 'refused',
+      reason: 'lease-budget',
+    })
+    expect(asked).toEqual([{ category: 'tool', name: 'Shell' }])
+    const tenant = tenantCodec.encode(w.input.tenant)
+    expect(new Set(tenants)).toEqual(new Set([tenant.ok ? tenant.value : '']))
+    opened = {
+      permissionBasis: undefined,
+      declarationState: async () => {
+        throw new Error('fixture: governance threw')
+      },
+    }
+    expect(await service.declarationState(w.input)).toEqual({ kind: 'unreadable' })
+    const stranger = { ...w.input, tenant: {} as never }
+    tenants.length = 0
+    expect(await service.declarationState(stranger)).toEqual({ kind: 'unreadable' })
+    expect(tenants).toEqual([])
+  } finally {
+    await mounted.dispose()
+    await ctx.fiber.dispose()
+  }
+  expect(await service.declarationState(w.input)).toEqual({ kind: 'unreadable' })
 })
 
 it('the default authorization row adopts the current source on each call without a startup dependency', async () => {
