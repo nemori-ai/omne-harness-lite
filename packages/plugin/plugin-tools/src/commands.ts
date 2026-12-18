@@ -2,6 +2,7 @@ import { visible, type Registry, type Scope } from '@omne-harness/dynamis'
 import {
   NONE_CONNECTED,
   clientCandidates,
+  clientLentPorts,
   clientNames,
   clientPointLines,
   clientTreeLines,
@@ -9,16 +10,23 @@ import {
   partLines,
   uncarriedLines,
 } from './client.ts'
-import type { ClientTree, ExtensionSight, ClientsNow } from './port.ts'
+import { exemplarShown, exemplarsOn, exemplarsUsingPoint, exemplarsUsingPort } from './exemplars.ts'
+import type { ClientTree, ClientsNow, ExtensionSight, PointRules } from './port.ts'
+import { lentPortPlace, type ShownPort } from './ports-shown.ts'
 import type { ArgumentsOf, ExtensionPointsCommandName } from './protocol.ts'
 import { PROTOCOL_KEY, protocolLines } from './protocol-shape.ts'
 import { CANNOT_READ, done, invalid, unavailable, type Answer } from './results.ts'
 import type { TreeChange } from './revisions.ts'
-import { pointText, rulesOf } from './rules.ts'
-import { serverForm, serverPointLines, serverPoints, serverTreeLines } from './server.ts'
+import { placeLines, pointText, rulesOf } from './rules.ts'
+import {
+  serverForm,
+  serverLentPorts,
+  serverPointLines,
+  serverPoints,
+  serverTreeLines,
+} from './server.ts'
 import { columns, nearest, placeOf, scopeText, score, stateText } from './text.ts'
 
-/** The trees as one call reads them: the clients were read once when the call began. */
 export type SightNow = Omit<ExtensionSight, 'clients'> & Readonly<{ clients(): ClientsNow }>
 
 type Side = 'server' | 'client'
@@ -121,6 +129,21 @@ const find: Handler<'find'> = (sight, { query, side, limit = FIND_LIMIT }) => {
           text: pointText(name, contract.summary, rulesOf(contract)),
           cells: ['point', contract.summary, '', 'server'],
         })
+      for (const ex of exemplarsOn(read.server, sight.scope))
+        rows.set(`exemplar:${ex.name}`, {
+          text: [ex.name, ex.title, ex.summary, ...ex.points, ...ex.ports].join(' '),
+          cells: ['exemplar', `${ex.title} — ${ex.summary}`, 'OmneExtensions export', 'server'],
+        })
+      for (const cat of sight.categories?.() ?? [])
+        rows.set(`category:${cat.category}`, {
+          text: [cat.category, cat.title, cat.summary, cat.when ?? ''].join(' '),
+          cells: [
+            'category',
+            `${cat.title} — ${cat.when ?? cat.summary}`,
+            `OmneExtensions help category=${cat.category}`,
+            'server',
+          ],
+        })
     }
   }
   if (wants(side, 'client')) {
@@ -129,6 +152,13 @@ const find: Handler<'find'> = (sight, { query, side, limit = FIND_LIMIT }) => {
       readable += 1
       for (const [name, row] of clientCandidates(read.clients))
         if (!rows.has(name)) rows.set(name, row)
+      for (const client of read.clients)
+        for (const entry of client.entries ?? [])
+          if (!rows.has(entry.name))
+            rows.set(entry.name, {
+              text: `${entry.name} ${entry.kind} ${entry.says}`,
+              cells: ['handed', `${entry.kind} — ${entry.says.slice(0, 80)}`, '', 'client'],
+            })
     }
   }
   if (readable === 0) return unavailable('find', NEITHER)
@@ -176,6 +206,40 @@ function protocolShown(sight: ExtensionSight, asked: string, name: string, major
   )
 }
 
+function protocolsOf(sight: ExtensionSight): readonly string[] | undefined {
+  try {
+    const got = sight.protocols?.()
+    return Array.isArray(got) ? got : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function serverShowOf(
+  sight: ExtensionSight,
+  server: Registry,
+  exemplars: ReturnType<typeof exemplarsOn>,
+  name: string,
+) {
+  const points = serverPoints(server, sight.scope)
+  const contract = points.get(name)
+  const names = [...points.keys()]
+  if (contract === undefined) return { names, lines: undefined }
+  const form = serverForm(server, name)
+  const admission = sight.admission?.('server', name, rulesOf(contract), form)
+  const titleOf = sight.memberTitle ?? (() => undefined)
+  const lines = serverPointLines(
+    server,
+    contract,
+    sight.scope,
+    admission,
+    titleOf,
+    exemplarsUsingPoint(exemplars, name),
+    protocolsOf(sight),
+  )
+  return { names, lines }
+}
+
 const show: Handler<'show'> = (sight, { name }) => {
   const protocol = PROTOCOL_KEY.exec(name)
   if (protocol !== null) return protocolShown(sight, name, protocol[1]!, Number(protocol[2]))
@@ -184,16 +248,13 @@ const show: Handler<'show'> = (sight, { name }) => {
     return unavailable('show', NEITHER)
   const blocks: string[][] = []
   const names: string[] = []
+  const running = runtimeLines(sight, read, name)
+  if (running !== undefined) return done('show', running, sight.revisions.current())
+  const exemplars = exemplarsOn(read.server, sight.scope)
   if (read.server !== 'unavailable') {
-    const points = serverPoints(read.server, sight.scope)
-    const contract = points.get(name)
-    if (contract !== undefined) {
-      const form = serverForm(read.server, name)
-      const admission = sight.admission?.('server', name, rulesOf(contract), form)
-      const titleOf = sight.memberTitle ?? (() => undefined)
-      blocks.push(serverPointLines(read.server, contract, sight.scope, admission, titleOf))
-    }
-    names.push(...points.keys())
+    const serverShown = serverShowOf(sight, read.server, exemplars, name)
+    if (serverShown.lines !== undefined) blocks.push(serverShown.lines)
+    names.push(...serverShown.names)
   }
   if (read.clients !== 'unavailable') {
     const part = read.clients.flatMap(client =>
@@ -201,18 +262,133 @@ const show: Handler<'show'> = (sight, { name }) => {
     )[0]
     const owner = read.clients.find(client => client.points.some(one => one.name === name))
     const point = owner?.points.find(one => one.name === name)
-    if (part !== undefined) blocks.push(part)
-    else if (point !== undefined) {
+    if (point !== undefined) {
       const admission =
         point.contract === undefined
           ? undefined
           : sight.admission?.('client', name, point.contract, point.form !== undefined)
-      blocks.push(clientPointLines(point, owner?.handed, admission))
+      blocks.push(
+        clientPointLines(
+          point,
+          owner?.handed,
+          admission,
+          owner?.ports,
+          exemplarsUsingPoint(exemplars, name),
+        ),
+      )
     }
-    names.push(...read.clients.flatMap(clientNames))
+    if (part !== undefined) blocks.push(part)
+    const handed = handedLines(read.clients, name)
+    if (handed !== undefined) blocks.push(handed)
+    names.push(...read.clients.flatMap(clientNames), ...read.clients.flatMap(handedNamesOf))
   }
-  if (blocks.length === 0) return notFound('point or part', name, names, read)
-  return done('show', blocks.flat(), sight.revisions.current())
+  if (blocks.length === 0) {
+    const bare = name.startsWith('exemplar:') ? name.slice('exemplar:'.length) : name
+    const ex = exemplars.find(each => each.name === bare)
+    if (ex !== undefined)
+      return done('show', firstLook(exemplarShown(ex)), sight.revisions.current())
+    const portShown = lentPortPlace(name, allLentPorts(sight, read))
+    if (portShown !== undefined) {
+      const portKey = name.slice('plugin.ports/'.length).split(/[/.]/u)[0] ?? ''
+      const withEx = [...portShown, ...exemplarsUsingPort(exemplars, portKey)]
+      return done('show', firstLook(withEx), sight.revisions.current())
+    }
+    const place = placeOfPoint(name, pointRules(sight, read))
+    if (place !== undefined) return done('show', firstLook(place), sight.revisions.current())
+    return notFound(
+      'point, part or handed name',
+      name,
+      [...names, ...exemplars.map(e => e.name)],
+      read,
+    )
+  }
+  return done('show', firstLook(blocks.flat()), sight.revisions.current())
+}
+
+function allLentPorts(sight: ExtensionSight, read: Seen): readonly ShownPort[] {
+  const server = read.server === 'unavailable' ? [] : serverLentPorts(read.server, sight.scope)
+  const client = read.clients === 'unavailable' ? [] : clientLentPorts(read.clients)
+  return [...(typeof server === 'string' ? [] : server), ...client]
+}
+
+function pointRules(sight: ExtensionSight, read: Seen): ReadonlyMap<string, PointRules> {
+  const rules = new Map<string, PointRules>()
+  if (read.server !== 'unavailable')
+    for (const [name, contract] of serverPoints(read.server, sight.scope))
+      rules.set(name, rulesOf(contract))
+  if (read.clients !== 'unavailable')
+    for (const client of read.clients)
+      for (const point of client.points)
+        if (point.contract !== undefined && !rules.has(point.name))
+          rules.set(point.name, point.contract)
+  return rules
+}
+
+function placeOfPoint(
+  asked: string,
+  points: ReadonlyMap<string, PointRules>,
+): string[] | undefined {
+  const owner = [...points.keys()]
+    .filter(point => asked.startsWith(`${point}/`) || asked.startsWith(`${point}.`))
+    .sort((left, right) => right.length - left.length)[0]
+  if (owner === undefined) return undefined
+  const rest = asked.slice(owner.length + 1)
+  const at = rest.split(rest.includes('/') ? '/' : '.').filter(step => step !== '')
+  return placeLines(owner, points.get(owner) as PointRules, at)
+}
+
+const FIRST_LOOK_BYTES = 4096
+
+const sizeOf = (line: string): number => new TextEncoder().encode(line).length
+
+const PLACED_BYTES = 1024
+const MORE_FIELDS = (left: number) =>
+  `… ${String(left)} more lines. Ask for one place on its own: show the name of a field, or of a method, to read it whole.`
+const MORE_PLACED = (left: number) =>
+  `… ${String(left)} more placed now: tree with under set to this point lists every one.`
+
+function cutTo(lines: readonly string[], room: number, more: (left: number) => string): string[] {
+  const kept: string[] = []
+  let size = 0
+  for (const [index, line] of lines.entries()) {
+    size += sizeOf(line) + 1
+    if (size > room) return [...kept, more(lines.length - index)]
+    kept.push(line)
+  }
+  return kept
+}
+
+/** The first look at one entry, cut to one readable go: what is placed now keeps a share of its own, so a long description does not hide it. */
+export function firstLook(lines: readonly string[]): readonly string[] {
+  const room = FIRST_LOOK_BYTES - 160
+  const at = lines.indexOf('now:')
+  if (at < 0) return cutTo(lines, room, MORE_FIELDS)
+  const placed = cutTo(lines.slice(at), PLACED_BYTES, MORE_PLACED)
+  const used = placed.reduce((sum, line) => sum + sizeOf(line) + 1, 0)
+  return [...cutTo(lines.slice(0, at), room - used, MORE_FIELDS), ...placed]
+}
+
+/** The head of a tree answers for the tree itself: how code runs there. `tree` prints these heads. */
+function runtimeLines(sight: ExtensionSight, read: Seen, name: string): string[] | undefined {
+  if (name === 'server') {
+    const says = sight.serverRuntime?.()
+    return says === undefined ? undefined : ['server', 'how code runs here', says]
+  }
+  if (read.clients === 'unavailable') return undefined
+  const client = read.clients.find(one => one.client === name)
+  if (client?.runtime === undefined) return undefined
+  return [`client ${name}`, 'how code runs here', client.runtime]
+}
+
+const handedNamesOf = (client: ClientTree): readonly string[] =>
+  (client.entries ?? []).map(entry => entry.name)
+
+/** What one name handed to the code of a plugin is. A name handed without an entry says so, rather than nothing. */
+function handedLines(clients: readonly ClientTree[], name: string): string[] | undefined {
+  const described = clients.flatMap(client => client.entries ?? []).find(one => one.name === name)
+  if (described !== undefined) return [`handed ${described.name}`, described.kind, described.says]
+  const held = clients.some(client => (client.handed ?? []).includes(name))
+  return held ? [`handed ${name}`, 'undescribed', 'whoever hands it says nothing of it'] : undefined
 }
 
 function changeRow(change: TreeChange, asker: Scope): string[] {

@@ -27,7 +27,45 @@ const entrySourcesContract: Contract = Object.freeze({
       list: 'function',
       take: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one source of the slash commands a person can type',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of this source; it is the key too',
+        }),
+        space: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the namespace its commands are typed under',
+        }),
+        official: Object.freeze({
+          shape: Object.freeze({ kind: 'boolean' }),
+          says: 'whether it comes with the release rather than from a tenant',
+        }),
+        list: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'asking', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'the commands it has for this asker now',
+        }),
+        take: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'asking', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'call', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'runs one of its commands and answers what it made',
+        }),
+      }),
+    } as const),
   }),
+  trial: 'Publish it, then type a slash in its namespace: its commands are among the ones offered.',
   resolve: 'conflict',
   binding: 'run',
   onError:

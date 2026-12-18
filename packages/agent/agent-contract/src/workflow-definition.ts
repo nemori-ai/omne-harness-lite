@@ -127,6 +127,8 @@ export function workflowDefinitionCategoryDisplay(rules: WorkflowRules): Categor
   return Object.freeze({
     title: '工作流定义',
     summary: '一张编排好的图：按名字发起一次，或在别的图里当一步用。',
+    when: '几步活的次序是定死的、不需要 agent 每次自己决定时，做这一类。',
+    trial: '发布之后按它的名字发起一次，Dispatch 里看得到它走到了哪一步。',
     creation: `一个目录，根下 ${WORKFLOW_FILE} 与 ${WORKFLOW_GRAPH_FILE}：${WORKFLOW_FILE} 的头部写名字、说明与可缺的输入形状、结局形状，${WORKFLOW_GRAPH_FILE} 是环图。`,
     authoring: [
       `A workflow definition is a directory with ${WORKFLOW_FILE} and ${WORKFLOW_GRAPH_FILE}. ${WORKFLOW_FILE}, whole and minimal:`,
@@ -141,6 +143,7 @@ export function workflowDefinitionCategoryDisplay(rules: WorkflowRules): Categor
       '  "end": { "kind": "finish", "reply": "\'sorted\'", "exits": { "vetoed": { "to": "end", "back": "budget" } } } } }',
       ...loopGraphGuide(rules.catalog),
       'input and outcome are optional JSON Schemas of an object. With input, a run is given JSON text that fits it; with outcome, the last reply of the run is JSON text that fits it.',
+      'In multi-agent graphs (such as writer + reviewer loops), prefer mode "spawn" on agent nodes so each step runs as a clean child session, and route review outcomes with tolerant checks (for example decide, or answer.data.report.contains("APPROVED") with any non-approved report falling through to the bounded revision route rather than a hard fail node) so minor wording differences do not abort the workflow. Wait for a test DynamicWorkflow run to finish before reporting the output.',
       'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, DynamicWorkflow run starts it by its name, and a workflow node of another graph runs it as one step.',
     ].join('\n'),
   })

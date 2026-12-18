@@ -135,11 +135,11 @@ export function deployment(dir) {
    * Starts the server the way an operator does: under `supervise` when the build has it, else `serve` alone.
    * `serve.pid` is the process to stop (the supervisor when there is one).
    */
-  async function serve({ waitMs = 120_000, args = [], alone = false } = {}) {
+  async function serve({ waitMs = 120_000, args = [], alone = false, env: more = {} } = {}) {
     const before = read('serve.out').length
     const command = supervised() && !alone ? ['supervise', '--stable-ms', '3000'] : ['serve']
     const child = spawn(process.execPath, [serverBin(), ...command, ...args], {
-      env: env(),
+      env: { ...env(), ...more },
       cwd: D,
       detached: true,
       stdio: ['ignore', openSync(file('serve.out'), 'a'), openSync(file('serve.err'), 'a')],
@@ -199,20 +199,22 @@ export function deployment(dir) {
     /**
      * Sets the server up on a free port with the real model key, starts it, registers and logs the person in.
      * `key` is the key itself for a journey that got it from its environment; absent, it is the key file's.
+     * `setup` is more flags for `setup`, as an operator would give them; `waitMs` is how long a loaded machine gets
+     * to accept; `serveEnv` is for the serving process alone.
      */
-    async up({ args = [], key } = {}) {
+    async up({ args = [], key, setup: more = [], waitMs = 120_000, serveEnv = {} } = {}) {
       const head = install()
       if (port() === '') writeFileSync(file('port'), String(await freePort()))
       const stdin =
         key === undefined ? { stdio: [openSync(KEY, 'r'), 'pipe', 'pipe'] } : { input: `${key}\n` }
       const setup = spawnSync(
         process.execPath,
-        [serverBin(), 'setup', '--port', port(), '--workspace', join(D, 'workspace')],
+        [serverBin(), 'setup', '--port', port(), '--workspace', join(D, 'workspace'), ...more],
         { env: env(), cwd: D, ...stdin, encoding: 'utf8' },
       )
       writeFileSync(file('setup.log'), `${setup.stdout}${setup.stderr}`)
       if (setup.status !== 0) throw new Error('setup failed: see setup.log')
-      const started = await serve({ args })
+      const started = await serve({ args, waitMs, env: serveEnv })
       if (!started.accepting) throw new Error(`serve did not accept: ${JSON.stringify(started)}`)
       // A credential of this run only: the person types it in the desktop app, the CLI reads it from a file.
       if (!existsSync(file('person.credential')))
@@ -243,18 +245,24 @@ export function deployment(dir) {
     forceStop(pid) {
       if (alive(pid)) process.kill(pid, 'SIGKILL')
     },
-    session(name, definition = 'coding') {
-      const made = omne(['create-session', '--definition', definition])
+    /** `place` is a registered workspace and its instance: without one the session has no scope for its files. */
+    session(name, definition = 'coding', place) {
+      const within =
+        place === undefined ? [] : ['--workspace', place.workspace, '--instance', place.instance]
+      const made = omne(['create-session', '--definition', definition, ...within])
       const id = json(made.stdout)?.body?.session
       if (typeof id !== 'string') throw new Error(`no session: ${made.stdout}${made.stderr}`)
       writeFileSync(file(`${name}.id`), id)
       return id
     },
-    say(name, text) {
-      return omne(['send-input', '--session', read(`${name}.id`).trim(), '--text', text])
+    say(name, text, attach = []) {
+      const files = attach.flatMap(file => ['--attach', file])
+      return omne(['send-input', '--session', read(`${name}.id`).trim(), '--text', text, ...files])
     },
-    history(name) {
-      return omne(['read-history', '--session', read(`${name}.id`).trim()]).stdout
+    /** The history as the CLI prints it; `json` asks for whole entries, which the text form cuts. */
+    history(name, { json = false } = {}) {
+      const args = ['read-history', '--session', read(`${name}.id`).trim()]
+      return omne(json ? [...args, '--json'] : args).stdout
     },
     /** Waits until the session has `count` ended runs or a pending card. */
     async wait(name, count, minutes = 10) {

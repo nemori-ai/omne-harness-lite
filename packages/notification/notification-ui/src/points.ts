@@ -40,10 +40,11 @@ export const notificationEntry: RenderPoint<NotificationEntrySubject> = defineRe
   subject:
     'one notification of the inbox: source and event; recipient; sequence; type; title; level, which is weak or strong; cause; acceptedAt; marks, with seenAt, resolved and supersededBy',
   example: [
-    '{"point":"notification.entry","key":"agent.posts","module":"post-row.js","export":"row"}',
+    '{"point":"notification.entry","key":"owner.posts","module":"post-row.js","export":"row"}',
     'post-row.js:',
+    '// Render real text and elements directly (e.g. <em> for italic title) rather than CSS ::before pseudo-elements:',
     'export const row = ({ React }) => ({ subject }) =>',
-    "  React.createElement('div', null, React.createElement('strong', null, subject.title), ' ' + subject.level)",
+    "  React.createElement('div', null, '✎ ', React.createElement('em', null, subject.title))",
   ].join('\n'),
 })
 

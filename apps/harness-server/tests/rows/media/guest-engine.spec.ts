@@ -1,7 +1,7 @@
 // The form that makes a plugin's code an engine of the point media.engines.
 import type { HeldEngine } from '@omne-harness/media-contract'
 import { describe, expect, it } from 'vitest'
-import { engineGuestForm } from '../../../src/rows/media/guest-engine.ts'
+import { ENGINES_GIVES, engineGuestForm } from '../../../src/rows/media/guest-engine.ts'
 
 const declaration = {
   name: 'notes-text',
@@ -39,8 +39,39 @@ describe('the form of media.engines', () => {
       text: 'x',
       derived: [],
     })
-    expect(seen).toEqual([['media', 'parameters', 'signal'], ['ports']])
+    expect(seen).toEqual([['media', 'parameters'], ['ports']])
     expect(opened).toEqual(['who converts', 'closed'])
+    const aborted = new AbortController()
+    aborted.abort()
+    expect(
+      await lease?.engine.convert({
+        access,
+        media: medium,
+        parameters: {},
+        signal: aborted.signal,
+      }),
+    ).toEqual({ kind: 'failed', reason: 'unavailable' })
+    expect(opened).toEqual(['who converts', 'closed'])
+    const midRead = new AbortController()
+    const abortingMedium = {
+      mediaType: 'text/plain',
+      bytes: 1,
+      open: async function* () {
+        yield new Uint8Array([65])
+        midRead.abort()
+      },
+    }
+    expect(
+      await lease?.engine.convert({
+        access,
+        media: abortingMedium,
+        parameters: {},
+        signal: midRead.signal,
+      }),
+    ).toEqual({ kind: 'failed', reason: 'unavailable' })
+    expect(seen).toHaveLength(2)
+    expect(opened).toEqual(['who converts', 'closed', 'who converts', 'closed'])
+    expect(ENGINES_GIVES).toContain('no host AbortSignal crosses into the guest')
     const closing = held.close()
     expect(held.lend()).toBeNull()
     lease?.release()

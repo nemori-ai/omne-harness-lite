@@ -1,6 +1,8 @@
 import type { AccessContribution, OperationHandler } from '@omne-harness/access-cordis-contract'
 import {
   guestContract,
+  rejectionText,
+  type Codec,
   type GuestContractData,
   type OperationContract,
   type ProtocolContract,
@@ -20,10 +22,15 @@ export type GuestHandler = (
 /** What the ports of one call are: handed to the handler, closed when it returns or throws. */
 export type GuestBound = Readonly<{ ports: Readonly<Record<string, unknown>>; close(): void }>
 
+export type GuestReporting = Readonly<{
+  failed(moment: 'call' | 'return', says: string, at?: readonly (string | number)[]): void
+}>
+
 export type GuestContext = Readonly<{
   key: string
   bind: (principal: unknown) => GuestBound
   within?: <T>(run: () => T) => T
+  reporting?: GuestReporting
 }>
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -48,27 +55,61 @@ function readOf(made: unknown): Read {
   return { ...read.ok, handlers }
 }
 
+const CHECK_LIMITS = {
+  maxBytes: 16 * 1024 * 1024,
+  maxDepth: 64,
+  maxItems: 65_536,
+  maxMembers: 4096,
+  maxStringLength: 4 * 1024 * 1024,
+  maxNumberLength: 64,
+} as const
+
+const errorWords = (thrown: unknown): string =>
+  thrown instanceof Error ? `${thrown.name}: ${thrown.message}` : String(thrown)
+
+function checkedGuestOutcome(
+  name: string,
+  answer: unknown,
+  resultCodec: Codec<unknown>,
+  effect: OperationContract['effect'],
+  reporting: GuestReporting | undefined,
+) {
+  const failReturn = (says: string) => {
+    reporting?.failed('return', says, [name])
+    return { outcome: FAILED[effect] } as never
+  }
+  if (!isRecord(answer)) return failReturn('handler did not answer { outcome, body } as declared')
+  const outcome = String(answer['outcome'])
+  if (PASSED.has(outcome)) return { outcome } as never
+  if (outcome !== 'succeeded' || !('body' in answer))
+    return failReturn('handler did not answer { outcome, body } as declared')
+  const checked = resultCodec.write(answer['body'], CHECK_LIMITS)
+  if (!checked.ok) return failReturn(rejectionText(checked.rejection))
+  return { outcome: 'succeeded' as const, body: answer['body'] }
+}
+
 /** Each call opens the ports as its caller and closes them when the handler returns or throws. */
 function handlerOf(
+  name: string,
   handler: GuestHandler,
-  effect: OperationContract['effect'],
-  { bind, within }: GuestContext,
+  contract: OperationContract,
+  { bind, within, reporting }: GuestContext,
 ): OperationHandler<OperationContract> {
+  const { effect } = contract
+  const resultCodec = contract.outcomes['succeeded'] as Codec<unknown>
   return async (call, body) => {
     const bound = bind(call.principal)
+    let answer: unknown
     try {
       const run = () => handler(body, { ports: bound.ports })
-      const answer: unknown = await (within === undefined ? run() : within(run))
-      if (isRecord(answer) && answer['outcome'] === 'succeeded' && 'body' in answer)
-        return { outcome: 'succeeded', body: answer['body'] }
-      if (isRecord(answer) && PASSED.has(String(answer['outcome'])))
-        return { outcome: String(answer['outcome']) } as never
-      return { outcome: FAILED[effect] } as never
-    } catch {
+      answer = await (within === undefined ? run() : within(run))
+    } catch (thrown) {
+      reporting?.failed('call', errorWords(thrown), [name])
       return { outcome: FAILED[effect] } as never
     } finally {
       bound.close()
     }
+    return checkedGuestOutcome(name, answer, resultCodec, effect, reporting)
   }
 }
 
@@ -89,7 +130,7 @@ export function guestProtocol(
   const operations = Object.fromEntries(
     names.map(name => [
       name,
-      handlerOf(handlers[name] as GuestHandler, data.operations[name]!.effect, context),
+      handlerOf(name, handlers[name] as GuestHandler, contract.operations[name]!, context),
     ]),
   )
   const contribution = { protocol: contract, operations, observations: {} }

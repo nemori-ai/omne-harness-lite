@@ -16,6 +16,8 @@ import {
   PORTS_POINT,
   type GuestForm,
   type PortCaller,
+  type GuestFormItem,
+  type PortItem,
 } from '@omne-harness/plugin-host-local'
 import {
   pluginOfFiber,
@@ -82,12 +84,22 @@ export const pointsPortEntry = (read: Read) => ({
     make: pointsPort(read),
     methods: {
       read: {
-        takes: '{ point, key? }: a point your plugin declared, its name beginning with your name',
+        takes: {
+          kind: 'object',
+          fields: {
+            point: {
+              shape: { kind: 'text' },
+              says: 'a point your plugin declared, its name beginning with your name',
+            },
+            key: { shape: { kind: 'text' }, optional: true },
+          },
+        },
         answers:
           'done with { items: [{ key, id, data, from }] }: what is placed on it now for your tenant, from the plugin that placed it; refused with not-yours for a point your plugin did not declare; unavailable with the reason when it cannot be read, such as undeclared',
       },
     },
-  },
+    example: '{"port": "points", "method": "read", "input": {"point": "notes.board"}}',
+  } satisfies PortItem,
 })
 
 const PROBE = { fiber: 'plugin-declaration', generation: 1 } as const
@@ -136,7 +148,7 @@ export const DECLARATION_GIVES =
   'the contract of the point, as data: its name is the key, <plugin>.<name>; item.kind is data. Another plugin puts on it with { point: <the name>, key, data }; your code reads it through the port points.'
 
 export const DECLARATION_EXAMPLE =
-  '{"point":"dynamis.points","key":"notes.sources","data":{"name":"notes.sources","title":"笔记的来源","tree":"server","arity":"keyed-one","keyFrom":null,"key":"the name of a source","gives":"nothing: an item is data","item":{"kind":"data","fields":{"url":"string"}},"resolve":"conflict","binding":"run","onError":"a source that cannot be read is skipped","version":1,"revision":1,"keys":"private","conformance":null,"summary":"Where notes are read from: one item names one source."}}'
+  '{"point":"dynamis.points","key":"notes.sources","data":{"name":"notes.sources","title":"笔记的来源","tree":"server","arity":"keyed-one","keyFrom":null,"key":"the name of a source","gives":"nothing: an item is data","item":{"kind":"data","fields":{"url":"string"},"shape":{"kind":"object","fields":{"url":{"shape":{"kind":"text"}}}}},"trial":"Publish a member on notes.sources, then read it through the port points.","example":"{\\"point\\":\\"notes.sources\\",\\"key\\":\\"main\\",\\"data\\":{\\"url\\":\\"https://example.test/notes\\"}}","resolve":"conflict","binding":"run","onError":"a source that cannot be read is skipped","version":1,"revision":1,"keys":"private","conformance":null,"summary":"Where notes are read from: one item names one source."}}'
 
 export const declarationFormEntry = (read: Read) => ({
   point: GUEST_FORMS_POINT,
@@ -145,5 +157,10 @@ export const declarationFormEntry = (read: Read) => ({
   scope: [],
   rank: 0,
   digest: `${CATALOG}@plugin-storage`,
-  item: { form: declarationForm(read), gives: DECLARATION_GIVES, example: DECLARATION_EXAMPLE },
+  item: {
+    form: declarationForm(read),
+    gives: DECLARATION_GIVES,
+    example: DECLARATION_EXAMPLE,
+    trial: 'Publish it, then OmneExtensionPoints show tells the point and what it now holds.',
+  } satisfies GuestFormItem,
 })

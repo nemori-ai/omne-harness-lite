@@ -262,3 +262,104 @@ describe('the settings of a held asset, for a row', () => {
     expect(await unread.settings.write(write)).toEqual({ kind: 'unavailable' })
   })
 })
+
+describe('the settings of an independent declaration, for a row', () => {
+  const IND_OWNER = {
+    kind: 'independent',
+    providerId: 'web-search',
+    definitionId: 'searxng',
+  } as const
+  const IND_ORDINARY: SettingView = {
+    ...ORDINARY,
+    owner: IND_OWNER,
+    item: 'base-url',
+  }
+  const OTHER_IND: SettingView = {
+    ...ORDINARY,
+    owner: { kind: 'independent', providerId: 'web-search', definitionId: 'other' },
+    item: 'base-url',
+  }
+
+  it('lists only items of the named provider/definition, and not-visible when none match', async () => {
+    const OTHER_PROV: SettingView = {
+      ...ORDINARY,
+      owner: { kind: 'independent', providerId: 'other-prov', definitionId: 'searxng' },
+      item: 'base-url',
+    }
+    const { settings, calls } = world({
+      async list(input) {
+        calls.push(['list', input])
+        return {
+          kind: 'listed',
+          items: [IND_ORDINARY, OTHER_IND, OTHER_PROV, ORDINARY],
+          next: null,
+          completeness: 'complete',
+        }
+      },
+    })
+    const listed = await settings.list({
+      principal: work,
+      tenant: A,
+      asset: { category: 'independent', name: 'web-search/searxng' },
+    })
+    expect(listed).toEqual([IND_ORDINARY])
+    expect(calls[0]).toEqual([
+      'list',
+      {
+        principal: work,
+        tenant: A,
+        scope: { kind: 'independent' },
+        after: null,
+        limit: 100,
+      },
+    ])
+    const missing = await settings.list({
+      principal: work,
+      tenant: A,
+      asset: { category: 'independent', name: 'web-search/missing' },
+    })
+    expect(missing).toBe('not-visible')
+  })
+
+  it('treats malformed independent names as regular asset references and writes independent owner when valid', async () => {
+    const { settings, calls } = world({
+      async describe(input) {
+        calls.push(['describe', input.owner, input.item])
+        return { kind: 'described', item: IND_ORDINARY }
+      },
+    })
+    for (const bad of ['noslash', '/leading', 'trailing/']) {
+      await settings.list({
+        principal: work,
+        tenant: A,
+        asset: { category: 'independent', name: bad },
+      })
+      expect((calls.at(-1) as [string, { scope: unknown }])[1].scope).toEqual({
+        kind: 'asset',
+        asset: { category: 'independent', name: bad },
+      })
+    }
+    const written = await settings.write({
+      principal: work,
+      tenant: A,
+      asset: { category: 'independent', name: 'web-search/searxng' },
+      item: 'base-url',
+      operation: 'op-ind',
+      expectedRevision: '4',
+      change: { kind: 'set', value: 'https://search.local' },
+    })
+    expect(written).toEqual({ kind: 'written', revision: '5' })
+    expect(calls.at(-1)).toEqual([
+      'set',
+      {
+        principal: work,
+        tenant: A,
+        owner: IND_OWNER,
+        item: 'base-url',
+        operation: 'op-ind',
+        expectedRevision: '4',
+        value: { kind: 'ordinary', value: 'https://search.local' },
+      },
+    ])
+  })
+})

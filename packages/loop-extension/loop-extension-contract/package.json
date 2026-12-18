@@ -30,7 +30,8 @@
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/operation-result": "workspace:*",
     "@omne-harness/runtime-context-contract": "workspace:*",
-    "@omne-harness/settings": "workspace:*"
+    "@omne-harness/settings": "workspace:*",
+    "@omne-harness/shape": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

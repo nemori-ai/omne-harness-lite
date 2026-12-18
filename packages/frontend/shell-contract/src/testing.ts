@@ -106,7 +106,23 @@ const PROTOCOLS: Contract = {
   keyFrom: null,
   key: 'the protocol name and its major, <name>/v<major>',
   gives: 'the client of this major of the protocol',
-  item: { kind: 'pure', fields: { protocol: 'string', major: 'number', client: 'object' } },
+  item: {
+    kind: 'pure',
+    fields: { protocol: 'string', major: 'number', client: 'object' },
+    shape: {
+      kind: 'object',
+      says: 'one protocol a case serves',
+      fields: {
+        protocol: { shape: { kind: 'text' } },
+        major: { shape: { kind: 'integer' } },
+        client: { shape: { kind: 'json' }, says: 'the client of that major' },
+      },
+    },
+  },
+  trial:
+    'Serve one in a case, then let a module of that tree call it: the call reaches this client.',
+  example:
+    "{ protocol: 'weather', major: 1, client: { now: async () => ({ outcome: 'succeeded' }) } }",
   resolve: 'conflict',
   binding: 'run',
   onError: 'a call answers unavailable',

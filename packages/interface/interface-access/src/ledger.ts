@@ -4,6 +4,7 @@ import type {
   InspectionReason,
   InspectionResult,
   SeenResult,
+  TryoutReason,
 } from '@omne-harness/interface-protocol'
 
 export type Channel = 'look' | 'now'
@@ -24,7 +25,12 @@ export type Seen = Exclude<SeenResult, { kind: 'cannot' }>
 export type Answer =
   | Readonly<{ kind: 'image'; image: Extract<InspectionResult, { kind: 'image' }> }>
   | Readonly<{ kind: 'seen'; seen: Seen; met: boolean }>
-  | Readonly<{ kind: 'cannot'; reason: InspectionReason }>
+  | Readonly<{
+      kind: 'cannot'
+      reason: InspectionReason
+      tryout?: TryoutReason
+      parts?: readonly string[]
+    }>
   | Readonly<{ kind: 'client-absent' }>
   | Readonly<{
       kind: 'unavailable'
@@ -86,10 +92,19 @@ const withEntry = <V>(map: ReadonlyMap<string, V>, key: string, value: V): Reado
 
 export const channelOf = (asked: InspectionFrame): Channel => ('page' in asked ? 'look' : 'now')
 
+const requiredRevision = (asked: InspectionFrame): number => {
+  if ('page' in asked) {
+    if (asked.steps !== undefined) return 3
+    if (asked.part !== undefined || asked.until !== undefined) return 2
+    return 1
+  }
+  return 2
+}
+
 const readers = (asked: InspectionFrame, observers: readonly Observer[]): readonly Observer[] => {
   const channel = channelOf(asked)
-  const later = 'page' in asked && (asked.part !== undefined || asked.until !== undefined)
-  return observers.filter(each => each.channel === channel && (!later || each.revision >= 2))
+  const least = requiredRevision(asked)
+  return observers.filter(each => each.channel === channel && each.revision >= least)
 }
 
 function ask(ledger: Ledger, event: Extract<LedgerEvent, { kind: 'ask' }>, policy: LedgerPolicy) {
@@ -134,7 +149,12 @@ function deliver(
     return { ledger, effects: [NOT_FOUND] }
   const answer: Answer =
     result.kind === 'cannot'
-      ? { kind: 'cannot', reason: result.reason }
+      ? {
+          kind: 'cannot',
+          reason: result.reason,
+          ...(result.tryout !== undefined && { tryout: result.tryout }),
+          ...(result.parts !== undefined && { parts: result.parts }),
+        }
       : event.kind === 'deliver-seen'
         ? { kind: 'seen', seen: result, met: event.met }
         : { kind: 'image', image: result as Extract<InspectionResult, { kind: 'image' }> }

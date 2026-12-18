@@ -46,7 +46,45 @@ export const sessionAgentSide: KeyedPoint<SessionSubject> = defineKeyedPoint({
 })
 
 export const sessionAgentSideForm: ClientGuestForm = {
-  gives: 'An attached tab. The manifest key names the agent definition and determines its anchor.',
+  takes: {
+    kind: 'object',
+    says: 'an attached tab for sessions of the agent definition named by key',
+    fields: {
+      id: { shape: { kind: 'text' }, says: 'this tab among the others here' },
+      order: { shape: { kind: 'number' }, says: 'where it sits among them, smaller first' },
+      label: {
+        shape: { kind: 'text' },
+        optional: true,
+        says: 'what a person sees the tab called',
+      },
+      anchor: {
+        shape: { kind: 'text' },
+        optional: true,
+        says: 'session.agent-side:<key> when written out',
+      },
+      render: {
+        shape: {
+          kind: 'function',
+          takes: [
+            {
+              name: 'given',
+              shape: {
+                kind: 'object',
+                fields: {
+                  scope: { shape: { kind: 'text' }, says: 'the tenant now shown' },
+                  subject: { shape: { kind: 'text' }, says: 'the open session id' },
+                },
+              },
+            },
+          ],
+          gives: { kind: 'opaque', name: 'an element', says: 'what React draws' },
+        },
+        says: 'draws the tab body',
+      },
+    },
+  },
+  trial:
+    'Publish it, then open a session using that agent definition: the tab appears in the session side area.',
   example: [
     '{"point":"session.agent-side","key":"coding","id":"notes","rank":20,"module":"notes.js","export":"notes"}',
     'notes.js:',
@@ -142,8 +180,11 @@ const BLOCK_EXAMPLE = [
 ].join('\n')
 
 const TOOL_CALL_EXAMPLE = [
-  '{"point":"session.tool-call","key":"Web","module":"web-card.js","export":"card"}',
-  'web-card.js:',
+  '{"point":"session.tool-call","key":"mytool__run","module":"card.js","export":"card"}',
+  'card.js:',
+  '// Open a specific session in AppView with page: "conversation" and subject: "<session id>".',
+  '// Export a function that returns the drawing function ({ subject, generic }) => element directly (or { render }).',
+  '// For TodoItems, list replies have result JSON { ok: { items: [...] } } (count = items.length) while single-item add/update replies have { ok: { item: {...} } } (count = 1):',
   'export const card = ({ React }) => ({ subject }) =>',
   "  React.createElement('div', null, subject.name + ': ' + subject.state)",
 ].join('\n')
@@ -213,7 +254,7 @@ export const sessionToolCall: RenderPoint<SessionToolCallSubject> = defineRender
     'How a call of one tool is drawn in the conversation: the card of the call, by the tool.',
   keysFrom: TOOL_NAMES,
   subject:
-    'one call of the tool: session; call, its reference, or null before it has one; name; arguments; state, which is working, completed, failed or no-result; result, its text (a failed one says why), or null',
+    'one call of the tool: session; call, its reference, or null before it has one; name; arguments; state, which is working, completed, failed or no-result; result, its text (a failed one says why; for TodoItems, list replies have JSON { ok: { items: [...] } } with count = items.length, while single-item add/update replies have { ok: { item: {...} } } with count = 1), or null',
   example: TOOL_CALL_EXAMPLE,
 })
 

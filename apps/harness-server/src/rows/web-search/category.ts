@@ -3,9 +3,11 @@ import {
   heldPoint,
   readSnapshot,
   refusal,
+  type CategoryDisplay,
   type JsonValue,
   type SyncBodyContract,
 } from '@omne-harness/assets'
+import type { Shape } from '@omne-harness/shape'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { SettingDefinitions } from '@omne-harness/settings'
 import { z } from 'zod'
@@ -18,6 +20,26 @@ import {
 import { officialHolding, officialItem, releaseDocument } from '../../assets/official-holdings.ts'
 
 export const WEB_SEARCH_CATEGORY = 'web-search'
+
+export const webSearchCategoryDisplay: CategoryDisplay = Object.freeze({
+  title: '搜索引擎',
+  summary: 'Web 搜索使用的独立服务配置。',
+  when: '发行里的搜索服务不是你要用的那个，或者你要用自己的账号搜时，做这一类。',
+  trial:
+    '用新的名字 publish 一份租户自己的 web-search 数据资产；选为 Web 默认引擎（以及填密钥）由人在应用设置里完成，无桌面连接时如实说明这一步留给人做。',
+  creation: '一份数据：哪个引擎、发往哪个地址、带什么原生选项、用哪一项凭据。',
+  authoring: [
+    'A search configuration is data, not a directory. To add a team or custom search instance, always publish a new tenant web-search asset under your own name (do not merely configure an official preinstalled example item, which neither creates a tenant asset nor switches the active Web engine). Publish with data, whole and minimal:',
+    '{"engine":"searxng","protocolVersion":1,"target":"https://search.example/search","options":{},"credentials":[]}',
+    'or with an API key credential:',
+    '{"engine":"jina","protocolVersion":1,"target":"https://s.jina.ai/","options":{},"credentials":[{"item":"apiKey","header":"authorization","scheme":"bearer"}]}',
+    'engine names the engine whose native options this writes ("searxng", "exa", "jina", "deepseek", "kimi-basic", "kimi-pro", or one from web.search-engines). protocolVersion is always 1.',
+    'target is the address a query is sent to: https, or http only on 127.0.0.1 or localhost, with no user, password, query or fragment.',
+    'options is what that engine reads natively; an engine whose defaults suit you takes {}.',
+    'credentials names at most one item the person fills (use [] when the service needs no key): item is its name, header the request header it goes in, and scheme "bearer" (allowed on the authorization header alone).',
+    'The key itself is never written here. Choosing the newly published web-search asset as the active searchConfiguration of the Web tool (and setting any secret key) is a step only the person can do in settings; state plainly that this selection step remains for the person.',
+  ].join('\n'),
+})
 export const searchConfigurationSelectionSchema = z.strictObject({
   tenant: z.string().min(1),
   holdingRef: z.string().min(1),
@@ -163,6 +185,38 @@ export function webSearchSettings(
   const version = createHash('sha256').update(JSON.stringify({ groups, items })).digest('hex')
   return { providerId: assetRef, definitionId: name, version, groups, items }
 }
+const text = { kind: 'text' } as const
+
+/** What one search configuration looks like. The key itself is a setting, not written here. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one search configuration',
+  fields: {
+    engine: { shape: text, says: 'whose native options `options` is checked against' },
+    protocolVersion: { shape: { kind: 'literal', values: [1] } },
+    target: { shape: text, says: 'the address a query is sent to' },
+    options: {
+      shape: { kind: 'record', value: { kind: 'json' } },
+      says: 'the native options of that engine',
+    },
+    credentials: {
+      says: 'at most one item the person fills in; the key is never written here',
+      shape: {
+        kind: 'array',
+        max: 1,
+        item: {
+          kind: 'object',
+          fields: {
+            item: { shape: text, says: 'the name of the setting the person fills' },
+            header: { shape: text, says: 'the request header it goes in' },
+            scheme: { shape: { kind: 'literal', values: ['bearer'] }, optional: true },
+          },
+        },
+      },
+    },
+  },
+}
+
 export function webSearchBodyContract(): SyncBodyContract {
   const typed = (value: JsonValue, name?: string) => {
     const result = parseWebSearchConfiguration(value)
@@ -171,6 +225,7 @@ export function webSearchBodyContract(): SyncBodyContract {
   }
   return {
     category: WEB_SEARCH_CATEGORY,
+    shape: bodyShape,
     schema: releaseDocument({
       kind: 'web-search-configuration',
       engine: 'string',

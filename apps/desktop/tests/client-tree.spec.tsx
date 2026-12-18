@@ -91,6 +91,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'notification.object-picker',
     'plugin-ui.wear',
     'plugin.guest-forms',
+    'plugin.handed',
     'plugin.ports',
     'session.agent-side',
     'session.block-reads-source',

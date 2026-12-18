@@ -5,55 +5,44 @@ description: Extend this app itself with a plugin, such as a page, a server prot
 
 # Extending the app
 
-A plugin is one directory with `plugin.json` at its root. Each member puts one item on one point of the app, on the server or on the client. Each point says what it accepts and whether a plugin may put there. This skill gives the method and whole examples. The rules come from the two tools.
+Choose the carrier first, then read every rule and shape from the live registry through `OmneExtensions` and `OmneExtensionPoints`. Do not guess field names or edit the app's own files.
 
-## The method
+## 1. Choose the carrier
 
-1. Find the place. Call `OmneExtensionPoints find` with the person's words, or walk `tree` level by level. `show <point>` tells you these things about a point: whether plugins may put there, and why not; what a member gives; a member to copy; what your code is called with. For `plugin.ports` it also tells how to ask for a port.
-2. Write the directory in the workspace with Files: `plugin.json` and the files its members name. Copy the member `show` gave. Change the values, not the field names. Everything in the directory is published, so keep test scripts and other working files outside it. Give each member a `title` in the person's words: the plugin's page in the app and the panels before disabling or removing it call the member by it.
-3. Before publishing, call `OmneExtensions impact` with category `plugin` and `dir`. It says what would take effect and what would not, and why.
-4. Publish with `OmneExtensions publish`. Give category `plugin`, the name in `plugin.json`, and `dir`.
-5. Check with `OmneExtensions show`, category `plugin` and the name. It lists each member and whether it is in effect, with the reason when it is not.
-6. See it work before you say it is done. A member in effect can still do the wrong thing. Look with `AppView` at what the person will see. For a part that reacts to something, make that thing happen first, for example a short conversation, and then look. Fix and publish again until it does what the person asked.
-7. To undo, `disable` keeps the plugin and stops it. `remove` drops it.
+- Call `OmneExtensionPoints find` with the person's words first: one search matches extension points, interface parts, exemplars and asset categories together.
+- When a standalone asset category fits the request, read `OmneExtensions help` with `name: "publish"` and `category: "<category>"`, publish that asset, and try it once as `how to try one` describes. Call `OmneExtensions categories` only when `find` found no matching category and you want the full category table.
+- Choose a plugin (`category: "plugin"`) when the request modifies the interface, adds a server protocol, borrows a lent port, or combines several contributions that share storage, settings or a protocol (`show` on any open point already prints the `plugin.json` envelope—no extra `help` call is needed for plugins).
 
-`OmneExtensions help` with name `publish` and category `plugin` gives the fields of `plugin.json`.
+## 2. Read the shapes and exemplars from the registry
 
-## A page and its server side
+1. From `OmneExtensionPoints find` (or `OmneExtensionPoints tree` with `side: "server"` or `side: "client"`), pick the target point or part.
+2. Call `OmneExtensionPoints show` with `name: "<point or part>"`. Every open point gives:
+   - whether plugins may put there, or why it is closed;
+   - `what a member is, to every field` (drill deeper with `show` on `<point>/<field>`);
+   - `how to try one`;
+   - `a member, to copy`;
+   - `exemplars using this point`.
+3. Call `OmneExtensionPoints show` with `name: "plugin.ports"` to read every lent port on both the server and the connected client, and drill into a port or method with `plugin.ports/<port>` or `plugin.ports/<port>/<method>`.
+4. Call `OmneExtensionPoints show` with `name: "server"` or `name: "<client id>"` to read how plugin code runs on that side, and `show` with `name: "ui.<Name>"` or `name: "shell.<name>"` to read the declaration of any handed interface part or helper.
+5. When an exemplar combines the pieces you need, copy it into your workspace with `OmneExtensions export` (`category: "plugin"`, `name: "<exemplar>"`, `dir: "<dir>"`), rename it in `plugin.json`, and adapt its files.
 
-A page is drawn as soon as the plugin loads, hidden until the person opens it, so its first calls run before anyone looks. Its protocol can reach the app a moment after the page. Until then a call answers `{ outcome: 'unavailable' }`. Read that as not yet: ask again after a short wait, as `notes-page` does, and keep an error for the other outcomes. Build the page from the shared parts your code receives as `ui`, as the app's own pages are: `ui.PageColumn` with `ui.PageHeader` on top, and `ui.LoadingState` while you wait. The app does not frame a page for you.
+## 3. Author, preview, publish and inspect
 
-## Examples
+1. Write `plugin.json` and the files its members name inside one directory in the workspace with `Files`. Keep test scripts and scratch files outside that directory. Give each member a short `title` in the person's words.
+2. Call `OmneExtensions impact` with `category: "plugin"` and `dir`. Every data misfit, key misfit, missing file, missing port or conflict is reported here before anything changes. Fix every `!` line first.
+3. When the person asked you to build, add or update an extension and `impact` reports no `!` lines or unrequested conflicts, call `OmneExtensions publish` right away with a fresh `id`, the chosen `category`, `name`, `dir` or `data`, and `brings` (`"source"`, `"code"` or `"data"`). Do not stop before publishing to ask permission to publish: the tool's own gate asks the person on a card when their session requires confirmation. Once published, delete temporary exported working copies from the workspace so later sessions call the installed capability rather than reading workspace scripts.
+4. Call `OmneExtensions show` with the `category` and `name`. Confirm every member is `[in effect]` and check `recent failures` whenever a call, draw, event or port goes wrong at run time.
 
-Each directory is a whole plugin. A test of the release publishes it as it is here. Read the files with Skills `read_file`.
+## 4. Implementation practices
 
-| Directory | What it adds |
-| --- | --- |
-| `examples/weather-protocol/` | A server protocol `weather/v1` with one read operation, on `access.protocols`. |
-| `examples/send-button-look/` | A look on the client: the accent token of the app, and the style of the send button. |
-| `examples/sidebar-right/` | The sidebar on the right of the window, on `shell.layout` with the key `shell.sidebar`. Disable or remove the plugin and the sidebar is on the left again. The app's own files do not change. |
-| `examples/notes-page/` | A page in the sidebar that shows notes its own server side keeps: a client page that needs `notes/v1`, and the server protocol `notes/v1`. The page asks again until the server side answers. |
-| `examples/page-reader/` | A tool the agent calls in a session: `reader__read` on `tool.entry-sources`, which reads a page through the port `web`. Whether a call asks the person first follows the permission handling of the session, as for any tool of a plugin: a session that asks when needed asks at the first call, a session that skips asking runs it at once. |
+- **Pages, protocols and shared client state.** A page is drawn as soon as the plugin loads, hidden until the person opens it (`hidden` toggles when switching pages), while `AppView` runs in an isolated offscreen window. Its protocol can reach the app a moment after the page. Until then a call answers `{ outcome: 'unavailable' }`. Read that as not yet: ask again after a short wait, and also re-fetch when the page is revealed (`visibilitychange` / `focus` or a short interval) so the main window reflects changes made offscreen or in other sessions. Client code may borrow any served protocol by naming `"<protocol>/v<major>"` in `client.needs` and calling `await ports["<protocol>/v<major>"].<operation>(body)`. Multiple client members that share client-only state across actions, keybindings or reloads should store it in `window.localStorage` and notify via `window` events rather than module-local variables alone.
+- **External HTTP responses and independent action tools.** When a tool calls an outside HTTP endpoint via `ports.outbound.request`, return `{ status: got.value.status, body: got.value.body }` (or the full parsed JSON object) directly to the model—**never** fail a 2xx response just because its JSON keys do not match a guessed field-name allowlist. When providing multiple action tools (for example saving a draft and sending a message, or listing and posting), make each tool accept the user's payload directly rather than forcing a direct send to call a save tool first for an internal ID.
+- **Mid-call questions vs permissions.** A tool that needs information from the person mid-call uses the `ask` / `resume` return form shown on its point; a tool that needs its own permission gate declares that gate on the permission-declarations point and names `gate` on the tool. Note that your own authoring session may run in a permissive (`bypass-permissions`) mode where test calls skip approval cards—do **not** mistake that for a broken gate, do **not** wrap `run` in an `ask` confirmation card to simulate permission, and do **not** fire a live write call whose approval the person asked to control.
+- **Deploy-locked points.** When the one extension point that could fulfill the literal request is locked by the deployment (reported by `show` or `impact`), do **not** leave a partial substitute on another point that fails the user's requirement; remove any out-of-effect attempt and state plainly why the system does not allow it.
+- **Media blocks from tools.** A tool returns media to the model as `{ content }` blocks carrying a content reference that media custody holds for this tenant (never raw bytes) and declares `modalities`; see `OmneExtensionPoints show` on the tool entry-sources point and its exemplar.
+- **Live calls, device ports and settings.** During a call, a pull source on the live intake point is polled by the host, while urgent entries are pushed immediately through the `intake` port (`show plugin.ports/intake`). Client code borrows device ports (such as window observation or live call state) by naming them in `client.needs`; `show plugin.ports` lists every port and method signature when a client is connected. A setting a plugin offers its person is declared on the server independent-settings point and read via the `settings` port, so it appears in the app's settings and persists across restarts; keep it in browser storage only when the plugin has no server side.
+- **WebAssembly in a plugin.** Put the `.wasm` file in the package directory, start a worker with `new Worker(new URL('./worker.js', import.meta.url))`, and instantiate inside it with `WebAssembly.instantiateStreaming(fetch('./kernel.wasm'))`.
 
-To start from one, copy its directory into the workspace, give it a new name in `plugin.json`, and change what it does.
+## 5. Verify before saying done
 
-A tool that needs the person to decide or tell something in the middle of a call asks them itself, on a card: `show tool.entry-sources` gives the form, `resume`. Do not make the agent relay the question. A plugin that brings several MCP servers puts each on `mcp.endpoints`; each has its own permission and key on the plugin's page. A tool that needs a permission of its own (it sends, while the others only read) names a gate, `gate: "send"`, and the manifest declares that gate on `governance.permission-declarations` (`show governance.permission-declarations` gives the member); each declared gate is a permission of its own on the plugin's page, and asks the person before each such call with what it would do; do not also ask inside the tool for that permission — `resume` is for what you must know to do the work. A tool that names a gate the manifest does not declare does not load.
-
-A tool can show the model a picture, a voice clip or a file, not only words: it returns `{ content }` and writes `modalities`; `show tool.entry-sources` gives the form. The reference in a block is one media keeps for this tenant, never the bytes.
-
-A plugin can tell a call what the person should know while they talk with the app: `show live.intake-sources` gives the member. The words of an entry go to the call at once. The whole entry, its originals included, reaches the session that works behind the call with the next thing the person hands over, so a source that gives many entries does not wake that session each time; an entry that cannot wait says `wake`. The host asks a source by `pull`. When your own code learns something in the middle of a call (your page called your protocol, your tool was called), hand the entry in at once through the port `intake` instead of waiting for the next pull: `show plugin.ports` gives its method. An answer `too-fast` took nothing: put the news into your next entry.
-
-The page of a plugin can borrow what this device can do. Name the port in `needs` of the `client` part of `plugin.json`, beside any protocol it needs; your code is handed it as `ports.<name>`. A plugin that only borrows a port needs no `server` part. The tools do not list the ports of a device, so the two it lends now are written here. A plugin that names a port this device does not lend does not load, and the reason lists the ports it lends.
-
-The desktop app lends `ports.observe`, to watch a window of another app. Every method answers an object with a `kind`; when something could not be done, `why` says the reason.
-
-- `watch(why)` asks the person to click a window on their screen. Write in `why` one sentence they will read. It answers `{ kind: "lent", lend }` at once, before they pick, or `{ kind: "cannot", why }` when the system does not let the app read the screen. Each call makes a lend of its own.
-- `settled(lend)` waits for the pick. It answers `{ kind: "watching", app, title, more }`, or `{ kind: "ended", why }` when they did not pick. `more` is true when they held shift to pick another window: call `watch` again at once for a second lend; the first one stays.
-- `frame(lend)` answers one frame: `{ kind: "frame", picture, pixels: { width, height }, scale, bounds, takenAt, pointer }`. `picture` is a PNG in a `Blob`: show it with `URL.createObjectURL(picture)`. `takenAt` is on the clock that `now()` of the same port reads. `pointer` lists where the pointer was since the last frame, from 0 to 1 inside the window, or `outside`. When there is no frame the kind says why: `not-started` before the pick, `paused`, `ended` with `why`, or `cannot-take-this-one` with `why` (the lend goes on: ask again later).
-- `pause(lend)`, `resume(lend)` and `release(lend)` stop, start and end a lend. Call `release` when you are done.
-
-Your code never names the window and reads nothing of a window the person did not pick. The app draws its own mark around a watched window, and the person can pause or take back a lend at any time without your code: what they paused only they start again. So when an answer is `paused` or `ended`, say that to the person with its reason, and do not show an old frame as what is there now.
-
-The call view lends the port `call`: whether a call is on, in which session, and when each side spoke; it reads only.
-
-A package may carry WebAssembly. Put the `.wasm` file in the directory, start a worker from a file of the package, `new Worker(new URL('./worker.js', import.meta.url))`, and compile inside it, `WebAssembly.instantiateStreaming(fetch('./kernel.wasm'))`: the address is relative to the worker's own file. A worker made from a blob does not start, and a file whose name ends in `.wasm` and is not a module fails the publish with that file's name.
+See it work before you say it is done. Follow `how to try one` on each point or category: call the new tool or protocol, turn on or test settings with `OmneExtensions settings` / `configure` (use `category: "independent"` and `name: "<provider>/<definition>"` for independent settings), or open and exercise your own plugin's interface parts with `AppView` (`look` / `inspect` / `act`; for a part that reacts to something, make that thing happen first, such as a short conversation, and pass `subject: "<session id>"` to view that conversation's messages or tool cards). When a step requires the person (setting a secret, approving a card, clicking a screen window, choosing a default provider in settings, or connecting a desktop client when none is connected), state that step plainly and never report unverified work as done. To undo a change, `disable` stops it while keeping the holding, and `remove` deletes the holding.

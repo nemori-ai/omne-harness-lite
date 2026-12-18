@@ -7,6 +7,8 @@ export type CategoryDisplay = Readonly<{
   title: string
   summary: string
   creation?: string
+  when?: string
+  trial?: string
   /** For whoever writes one by hand: the layout, whole, with one to copy. Text of several lines. */
   authoring?: string
 }>
@@ -223,13 +225,15 @@ export function admitCategory(contribution: CategoryContribution): CategoryContr
     throw new TypeError('category display is incomplete')
   const schema = copyTree(contract.schema, false)
   if (schema === undefined) throw new TypeError('schema could not be copied')
-  const { title, summary, creation, authoring } = display
+  const { title, summary, creation, when, trial, authoring } = display
   return Object.freeze({
     contract: Object.freeze({ ...contract, schema }),
     display: Object.freeze({
       title,
       summary,
       ...(creation === undefined ? {} : { creation }),
+      ...(when === undefined ? {} : { when }),
+      ...(trial === undefined ? {} : { trial }),
       ...(authoring === undefined ? {} : { authoring }),
     }),
     ...(generalCreation === undefined ? {} : { generalCreation }),

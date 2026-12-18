@@ -24,13 +24,13 @@ async function holding(w: World, ...names: string[]) {
 }
 
 describe('categories', () => {
-  it('lists the categories registered now, each as its owner wrote it, and how one is made', async () => {
+  it('lists the categories registered now, saying when to use each, and how one is made', async () => {
     expect(await bound(world()).text('categories')).toBe(
       lines(
         'done OmneExtensions categories',
         'bundle   from a directory   包 — 一组成员。',
         'kit      not through here   套件 — 随部署安装。',
-        'note     from a body        笔记 — 一段短文。',
+        'note     from a body        你要记下一段话，过后还要读到它时，做这一类。',
         '3 categories now.',
         'tree rev 7c1f.41',
       ),
@@ -898,6 +898,29 @@ describe('export', () => {
     expect((await bound(w).failure('export', EXPORT)).kind).toBe(kind)
     expect(w.placeAsked).toEqual([])
   })
+
+  it('exports a plugin exemplar when the tenant holds no plugin of that name', async () => {
+    const w = world({
+      exemplars: new Map([
+        [
+          'sample-plugin',
+          directoryOf({ 'plugin.json': '{"schema":1,"name":"sample-plugin","summary":"s"}' }),
+        ],
+      ]),
+    })
+    w.categories.contribute({
+      contract: { ...BUNDLE.contract, category: 'plugin' },
+      display: { title: '插件', summary: '插件' },
+      point: 'plugin.plugins',
+    })
+    const out = await bound(w).text('export', {
+      category: 'plugin',
+      name: 'sample-plugin',
+      dir: 'work/sample-plugin',
+    })
+    expect(out).toContain('exemplar   wrote 1 file')
+    expect(w.placeAsked.map(p => p.dir)).toEqual(['work/sample-plugin'])
+  })
 })
 
 const DOCS = { category: 'note', name: 'docs' }
@@ -988,9 +1011,46 @@ describe('settings', () => {
     if (kind === 'unavailable') expect(failure.operation).toBe('OmneExtensions.settings')
   })
 
-  it('a category not there now names the ones that are', async () => {
+  it('a category not there now names the ones that are, while category "independent" reads and writes independent settings by <provider>/<definition>', async () => {
     const failure = await configuring().s.failure('settings', { category: 'nope', name: 'docs' })
     expect(failure.reason).toContain('Categories now: bundle, kit, note.')
+    const { w, s } = configuring()
+    w.settings.items.set('independent/plugin:brief/mode', [
+      {
+        kind: 'ordinary',
+        item: 'on',
+        title: '简报模式',
+        revision: '1',
+        schema: { type: 'boolean' },
+        own: { kind: 'unset' },
+        effective: { kind: 'set', value: false },
+        source: 'default',
+        writable: 'yes',
+      },
+    ])
+    expect(
+      await s.text('settings', { category: 'independent', name: 'plugin:brief/mode' }),
+    ).toContain('on   false   default   boolean')
+    expect(
+      await s.text('configure', {
+        id: 'ind-1',
+        category: 'independent',
+        name: 'plugin:brief/mode',
+        item: 'on',
+        value: true,
+      }),
+    ).toContain(
+      '"category":"independent","name":"plugin:brief/mode","item":"on","value":true,"changed":true}',
+    )
+    const missingInd = await s.failure('settings', {
+      category: 'independent',
+      name: 'plugin:brief/missing',
+    })
+    expect(missingInd).toEqual({
+      kind: 'invalid',
+      reason:
+        'independent settings "plugin:brief/missing" is not declared (write name as "<provider>/<definition>").',
+    })
   })
 })
 

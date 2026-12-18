@@ -13,6 +13,7 @@ const directory: Member = { point: 'notes.board', key: 'pins', directory: 'skill
 const code: Member = { point: 'notes.board', key: 'pins', module: 'pins.js', export: 'pins' }
 
 const rules = (over: Partial<PointRules> = {}): PointRules => ({
+  arity: 'keyed-one',
   binding: 'run',
   item: { kind: 'data', fields: { label: 'string' } },
   ...over,
@@ -124,6 +125,10 @@ describe('一个成员怎样判：两棵树共用的一张表', () => {
         { kind: 'wrong-way', takes: 'directory', gives: 'code' },
         { kind: 'threw', detail: 'pins threw: boom' },
         { kind: 'refused', detail: 'the item lacks label' },
+        {
+          kind: 'misfit',
+          misfit: { at: ['label'], given: 'the number 7', allows: 'text' },
+        },
       ].map(reason => reasonText(reason as never)),
     ).toEqual([
       'notes.board is not a point now',
@@ -132,6 +137,7 @@ describe('一个成员怎样判：两棵树共用的一张表', () => {
       'the point takes a directory; this member gives code',
       'pins threw: boom',
       'the item lacks label',
+      'label: the number 7; this place takes text',
     ])
   })
 })
@@ -218,5 +224,39 @@ describe('通用写法：代码交回的东西成为这个点的一项', () => {
       kind: 'refused',
       detail: 'what was given is not an item of the point, which asks for available, run',
     })
+  })
+})
+
+describe('where a member is put follows how many items the point holds', () => {
+  const at = (arity: PointRules['arity']): Target => ({
+    kind: 'point',
+    rules: rules({ arity, item: { kind: 'data', fields: {} } }),
+    form: false,
+  })
+  const put = (over: Partial<Member>): Member => ({ ...data, data: {}, ...over }) as Member
+  const refused = (detail: string) => ({ kind: 'not', reason: { kind: 'refused', detail } })
+
+  it('a point without keys takes a member whose key is empty, and refuses one with a key', () => {
+    for (const arity of ['one', 'list'] as const) {
+      expect(judgeMember(at(arity), put({ key: '' }))).toEqual({ kind: 'data' })
+      expect(judgeMember(at(arity), put({ key: 'pins' }))).toEqual(
+        refused('this point takes no key'),
+      )
+    }
+    for (const arity of ['keyed-one', 'keyed-list'] as const)
+      expect(judgeMember(at(arity), put({ key: 'pins' }))).toEqual({ kind: 'data' })
+  })
+
+  it('a point that holds one item refuses an id or a rank; a list takes both', () => {
+    const one = refused('the point holds one item, so a member writes no id and no rank')
+    const keyed = refused(
+      'the point holds one item for a key, so a member writes no id and no rank',
+    )
+    expect(judgeMember(at('one'), put({ key: '', id: 'a' }))).toEqual(one)
+    expect(judgeMember(at('one'), put({ key: '', rank: 1 }))).toEqual(one)
+    expect(judgeMember(at('keyed-one'), put({ id: 'a' }))).toEqual(keyed)
+    expect(judgeMember(at('keyed-one'), put({ rank: 1 }))).toEqual(keyed)
+    expect(judgeMember(at('list'), put({ key: '', id: 'a', rank: 1 }))).toEqual({ kind: 'data' })
+    expect(judgeMember(at('keyed-list'), put({ id: 'a', rank: 1 }))).toEqual({ kind: 'data' })
   })
 })

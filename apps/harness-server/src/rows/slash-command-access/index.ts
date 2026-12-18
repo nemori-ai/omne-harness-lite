@@ -45,7 +45,7 @@ function portsOf(ctx: Context): SlashCommandAccessPorts {
       if (sources === undefined) return undefined
       const stops = sources
         .sources(tenantScope(asker.tenant))
-        .map(slot => slot.source.watch?.(asker.tenant, changed))
+        .flatMap(slot => (slot.official ? [slot.source.watch?.(asker.tenant, changed)] : []))
       return () => {
         for (const stop of stops) stop?.()
       }

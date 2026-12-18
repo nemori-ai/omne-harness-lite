@@ -1,6 +1,9 @@
+import type { Context } from '@deepseek-ai/cordis'
+import { scopeOfLayer } from '@omne-harness/assets'
 import { declare, empty, install, type Contract, type Registry } from '@omne-harness/dynamis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { describe, expect, it } from 'vitest'
-import { serverPointsOf } from '../../../src/rows/plugin-host/effect-ports.ts'
+import { pluginEffectPorts, serverPointsOf } from '../../../src/rows/plugin-host/effect-ports.ts'
 
 const contract = (name: string, kind: Contract['item']['kind'], binding: Contract['binding']) =>
   ({
@@ -10,7 +13,9 @@ const contract = (name: string, kind: Contract['item']['kind'], binding: Contrac
     keyFrom: null,
     key: 'a name',
     gives: 'nothing',
-    item: { kind, fields: {} },
+    item: { kind, fields: {}, shape: { kind: 'json' } },
+    trial: 'Put one, then read the point: it is there.',
+    example: `{"point":"${name}","key":"<key>","data":{}}`,
     resolve: 'most-specific',
     binding,
     onError: 'nothing',
@@ -55,7 +60,9 @@ describe('the points of the server tree, as a plugin member is checked against t
   }
 
   it('the point of a category takes what the category is made from; another takes data or code as declared', () => {
-    expect(serverPointsOf(registry, categories, 'tenant-1')).toEqual([
+    expect(
+      serverPointsOf(registry, categories, 'tenant-1').map(({ rules: _rules, ...rest }) => rest),
+    ).toEqual([
       {
         name: 'dynamis.points',
         side: 'server',
@@ -120,5 +127,82 @@ describe('the points of the server tree, as a plugin member is checked against t
 
   it('gives none when the tree is not there', () => {
     expect(serverPointsOf(undefined, categories, 'tenant-1')).toEqual([])
+  })
+})
+
+describe('一个租户的 Plugin 声明的点，别的租户看不到', () => {
+  const own = contract('notes.board', 'data', 'run')
+  const shared = contract('skill.skills', 'data', 'run')
+
+  function registryWithTenantPoint(): Registry {
+    const made = install(empty, { fiber: 'plugin:notes', generation: 1 }, [
+      declare(shared),
+      declare(own, scopeOfLayer('tenant', 'tenant-1')),
+    ])
+    if (made.kind !== 'installed') throw new Error(JSON.stringify(made))
+    return made.registry
+  }
+
+  it('持有它的那个租户看得到它，也看得到整个部署的那些', () => {
+    const names = serverPointsOf(registryWithTenantPoint(), undefined, 'tenant-1').map(
+      point => point.name,
+    )
+    expect(names).toContain('notes.board')
+    expect(names).toContain('skill.skills')
+  })
+
+  it('别的租户只看得到整个部署的，那一个点在它眼里不存在', () => {
+    const names = serverPointsOf(registryWithTenantPoint(), undefined, 'tenant-2').map(
+      point => point.name,
+    )
+    expect(names).not.toContain('notes.board')
+    expect(names).toContain('skill.skills')
+  })
+})
+
+describe('pluginEffectPorts reads lent ports and served protocols visible to the tenant', () => {
+  it('lists keys at plugin.ports and access.protocols when present, and empty when registry or point is absent', () => {
+    const emptyPorts = pluginEffectPorts({ get: () => undefined } as unknown as Context)
+    expect(emptyPorts.serverPorts?.('tenant-1')).toEqual([])
+    expect(emptyPorts.serverProtocols?.('tenant-1')).toEqual([])
+
+    const made = install(empty, { fiber: 'host', generation: 1 }, [
+      declare(contract('plugin.ports', 'effect', 'build')),
+      declare(contract('access.protocols', 'effect', 'run')),
+      {
+        point: 'plugin.ports',
+        key: 'storage',
+        id: '',
+        scope: [],
+        rank: 0,
+        digest: 'p1',
+        item: {},
+      },
+      {
+        point: 'access.protocols',
+        key: 'notification/v2',
+        id: '',
+        scope: [],
+        rank: 0,
+        digest: 'a1',
+        item: {},
+      },
+      {
+        point: 'access.protocols',
+        key: 'board/v1',
+        id: '',
+        scope: scopeOfLayer('tenant', 'tenant-1'),
+        rank: 0,
+        digest: 'a2',
+        item: {},
+      },
+    ])
+    if (made.kind !== 'installed') throw new Error(JSON.stringify(made))
+    const ports = pluginEffectPorts({
+      get: (key: string) => (key === dynamisKey ? { registry: () => made.registry } : undefined),
+    } as unknown as Context)
+    expect(ports.serverPorts?.('tenant-1')).toEqual(['storage'])
+    expect(ports.serverProtocols?.('tenant-1')).toEqual(['board/v1', 'notification/v2'])
+    expect(ports.serverProtocols?.('tenant-2')).toEqual(['notification/v2'])
   })
 })

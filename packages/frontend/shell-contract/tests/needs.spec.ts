@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { ask, declare, type Contract, type Entry } from '@omne-harness/dynamis'
+import { contractFor } from '@omne-harness/dynamis/testing'
 import { describe, expect, it } from 'vitest'
 import {
   definePoint,
@@ -14,7 +15,7 @@ import { render, startShell } from './reference-shell.ts'
 
 const PROTOCOLS = 'connection.protocols'
 
-const protocols: Contract = {
+const protocols: Contract = contractFor({
   title: 'test',
   name: PROTOCOLS,
   tree: 'client',
@@ -22,7 +23,11 @@ const protocols: Contract = {
   keyFrom: null,
   key: 'the protocol name and its major',
   gives: 'the client of this major',
-  item: { kind: 'pure', fields: { protocol: 'string', major: 'number', client: 'object' } },
+  item: {
+    kind: 'pure',
+    fields: { protocol: 'string', major: 'number', client: 'object' },
+    shape: { kind: 'json' },
+  },
   resolve: 'conflict',
   binding: 'run',
   onError: 'a call answers unavailable',
@@ -31,7 +36,7 @@ const protocols: Contract = {
   keys: 'private',
   conformance: null,
   summary: 'The protocols this client can call now.',
-}
+})
 
 type Notes = { ping(body: object): Promise<{ outcome: string }> }
 

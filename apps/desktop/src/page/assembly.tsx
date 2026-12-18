@@ -4,6 +4,7 @@ import { DesktopWebPreview } from './web-preview.tsx'
 import { bridgeSaveFile } from './save-file.ts'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
+import { GIVEN_ENTRIES } from './handed.ts'
 import '@omne-harness/agent-ui/agent-ui.css'
 import { createAgentUiModule, sessionLoopViewKey } from '@omne-harness/agent-ui/cordis'
 import '@omne-harness/assets-ui/assets-ui.css'
@@ -62,7 +63,7 @@ import {
 } from '@omne-harness/notification-ui/cordis'
 import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
-import { measure, waitFor } from '@omne-harness/interface-ui'
+import { measure, tryout, waitFor } from '@omne-harness/interface-ui'
 import { createInterfaceUiModule } from '@omne-harness/interface-ui/cordis'
 import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { createPluginUiModule, createPluginViewModule } from '@omne-harness/plugin-ui/cordis'
@@ -100,7 +101,7 @@ import { sessionProtocol, type SessionProtocol } from '@omne-harness/session-pro
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { needProtocol, PORTS_POINT, serviceKey } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
-import { endObservePort, OBSERVE_TELLS, observePort } from './surface/observe-port.ts'
+import { endObservePort, OBSERVE_METHODS, observePort } from './surface/observe-port.ts'
 import { createComposer } from '@omne-harness/slash-command-contract'
 import {
   createSlashCommandUiModule,
@@ -163,7 +164,12 @@ const observePortModule = defineUiModule({
   apply(shell) {
     return shell.putItem(
       { point: PORTS_POINT, key: 'observe' },
-      { make: () => observePort(), tells: OBSERVE_TELLS, unmake: endObservePort },
+      {
+        make: () => observePort(),
+        methods: OBSERVE_METHODS,
+        unmake: endObservePort,
+        example: '{"port": "observe", "method": "watch", "input": {"point": "notes.board"}}',
+      },
     ) as () => void
   },
 })
@@ -230,6 +236,14 @@ function pageDrawn(): boolean {
   return root !== null && root.childElementCount > 0 && root.querySelector('.booting') === null
 }
 
+const guestCode = () => ({
+  given: { React, ui },
+  entries: GIVEN_ENTRIES,
+  load: (name: string, version: string, path: string) =>
+    import(/* @vite-ignore */ pluginFilePath(name, version, path)),
+  files: (name: string, version: string) => pluginFilePath(name, version, ''),
+})
+
 export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
   const floor = storedFloor(store, whenDrawn(pageDrawn))
   const view = hostView()
@@ -239,6 +253,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
     reading: {
       waitFor: (until, signal) => waitFor(document, until, signal),
       drawn: (part, page) => measure(document, { ...(part === undefined ? {} : { part }), page }),
+      act: (steps, options) => tryout(document, steps, options),
     },
     modules: [
       identityUiModule,
@@ -342,18 +357,13 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         floor,
         looks: looks ?? storedTenantTexts(store, LOOK_KEY),
         reports: !viewing,
-        code: {
-          given: { React, ui },
-          load: (name, version, path) =>
-            import(/* @vite-ignore */ pluginFilePath(name, version, path)),
-          files: (name, version) => pluginFilePath(name, version, ''),
-        },
+        code: guestCode(),
       }),
       ...(viewing
         ? []
         : [
             createInterfaceUiModule({
-              draw: async ({ page, subject, mode, part, until }, signal, tenant) =>
+              draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
                 (await view(
                   {
                     tenant,
@@ -362,6 +372,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
                     ...mode,
                     ...(part === undefined ? {} : { part }),
                     ...(until === undefined ? {} : { until }),
+                    ...(steps === undefined ? {} : { steps }),
                   },
                   signal,
                 )) as InspectionResult,

@@ -9,6 +9,7 @@ export type {
   KeptAnswer,
   KeptData,
   LoadReport,
+  PluginFailure,
   PluginReports,
   PluginSource,
   ReportedClient,

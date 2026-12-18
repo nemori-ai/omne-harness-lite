@@ -35,7 +35,38 @@ export const tenantJobsContract: Contract = Object.freeze({
   key: 'the job key',
   gives:
     'on the process that holds the tenant unit, from holding it until the hold ends: the start of one job for one tenant',
-  item: Object.freeze({ kind: 'effect', fields: Object.freeze({}) }),
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({ key: 'string', start: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one job run for each tenant',
+      fields: Object.freeze({
+        key: Object.freeze({ shape: Object.freeze({ kind: 'text' }), says: 'the job key' }),
+        start: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: Object.freeze([
+              Object.freeze({ name: 'tenant', shape: Object.freeze({ kind: 'json' }) }),
+            ]),
+            gives: Object.freeze({
+              kind: 'function',
+              takes: Object.freeze([]),
+              gives: Object.freeze({ kind: 'json' }),
+            }),
+          }),
+          says: 'starts this job for one tenant and returns its stop function',
+        }),
+      }),
+    } as const),
+  }),
+  scopes: Object.freeze({
+    only: 'deployment',
+    why: 'one-per-process',
+    note: 'A tenant job runs in the process that holds the tenant unit across every tenant of the deployment; a tenant uses schedules for recurring work.',
+  } as const),
+  trial:
+    'It is put by the deployment; the row log tells when it ran for each tenant and how it ended.',
   resolve: 'conflict',
   binding: 'run',
   onError:

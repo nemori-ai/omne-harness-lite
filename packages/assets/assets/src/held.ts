@@ -24,6 +24,8 @@ export type HeldPort = Readonly<{
   missed(reason: 'unread' | 'failed'): void
 }>
 
+type DeclaredShape = Readonly<{ kind: string }> & Readonly<Record<string, unknown>>
+
 export type HeldPoint = Readonly<{
   name: string
   tree: 'server'
@@ -36,7 +38,10 @@ export type HeldPoint = Readonly<{
     fields: Readonly<
       Record<Exclude<keyof HeldItem, 'within' | 'valueAt' | 'from'>, 'string' | 'boolean'>
     >
+    shape: DeclaredShape
   }>
+  trial: string
+  example: string
   resolve: 'most-specific'
   binding: 'run'
   onError: string
@@ -46,6 +51,32 @@ export type HeldPoint = Readonly<{
   conformance: null
   summary: string
 }>
+
+const text = Object.freeze({ kind: 'text' } as const)
+const flag = Object.freeze({ kind: 'boolean' } as const)
+
+const HELD_SHAPE = Object.freeze({
+  kind: 'object',
+  says: 'one held definition of this category',
+  fields: Object.freeze({
+    asset: Object.freeze({ shape: text, says: 'the asset it was published from' }),
+    version: Object.freeze({ shape: text, says: 'the version this layer holds' }),
+    disabled: Object.freeze({ shape: flag, says: 'held but not in effect' }),
+    immutable: Object.freeze({ shape: flag, says: 'this version may not be replaced' }),
+    replaceLocked: Object.freeze({
+      shape: flag,
+      says: 'a lock keeps another from taking its place',
+    }),
+  }),
+} as const)
+
+const HELD_EXAMPLE = JSON.stringify({
+  asset: 'held/reviewer',
+  version: 'sha256:0f1e2d…',
+  disabled: false,
+  immutable: false,
+  replaceLocked: false,
+})
 
 /** The rules of the point of one category. Most specific is how a tree shows it; an evaluation takes every layer. */
 export function heldPoint(
@@ -67,7 +98,10 @@ export function heldPoint(
         immutable: 'boolean',
         replaceLocked: 'boolean',
       }),
+      shape: HELD_SHAPE,
     }),
+    trial: `Publish one with OmneExtensions publish, then OmneExtensions show ${rules.name.split('.')[0] ?? ''} <name> tells where it stands.`,
+    example: HELD_EXAMPLE,
     resolve: 'most-specific',
     binding: 'run',
     onError: 'nothing is called: the item is data',

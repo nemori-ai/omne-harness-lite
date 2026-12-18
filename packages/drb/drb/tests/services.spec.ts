@@ -1,7 +1,7 @@
 import type { Outcome } from '@omne-harness/drb-contract'
 import { describe, expect, it } from 'vitest'
 import type { DrbId, MemberId, ResourceKind } from '@omne-harness/drb-contract'
-import { directoryKind } from '../src/testing/index.ts'
+import { directoryKind, unfitKind } from '../src/testing/index.ts'
 import {
   AGENT,
   ASKER,
@@ -926,5 +926,29 @@ describe('what a turn adopts from a DRB under a key', () => {
     w.store.unreadable(true)
     expect(codeOf(await w.services.selection.adopted(ASKER, 'run-1'))).toBe('basis-unavailable')
     expect(codeOf(await w.services.selection.adopt(ASKER, id, 'run-1'))).toBe('basis-unavailable')
+  })
+})
+
+describe('一种资源答得出话、但答得不合声明时，只有那一样成员受影响', () => {
+  it('这份 DRB 照答，别的成员照常，坏的那一样标成不可用并带原因', async () => {
+    const w = world([], { kinds: { unfit: unfitKind } })
+    const id = await w.make('Spring', [
+      ['materials', dir('/materials')],
+      ['odd', { kind: 'unfit', identity: 'u' }],
+    ])
+    const view = valueOf(await w.services.manage.show(ASKER, id))
+    expect(view.standing, 'the whole DRB still answers').toBe('awake')
+    const [materials, odd] = view.members ?? []
+    expect(materials?.resolved.state, 'the other member is untouched').toBe('found')
+    expect(materials?.operations).toEqual([
+      expect.objectContaining({ name: 'search' }),
+      expect.objectContaining({ name: 'write' }),
+      expect.objectContaining({ name: 'send' }),
+    ])
+    expect(odd?.availability, 'the one that answered wrongly').toMatchObject({
+      state: 'basis-unavailable',
+    })
+    expect(JSON.stringify(odd?.availability)).toContain('unfit')
+    expect(odd?.operations).toMatchObject({ unsupported: expect.stringContaining('unfit') })
   })
 })

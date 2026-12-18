@@ -47,15 +47,16 @@ export function featureParameters(
   return filled
 }
 
-function made(
+async function made(
   feature: ScheduleFeature,
   parameters: ScheduleFeatureParameters,
   label: string,
   kept: ScheduleSubscription | null,
-): SubscriptionDecision {
+): Promise<SubscriptionDecision> {
   let definition: ScheduleDefinition
   try {
-    const parsed = ScheduleDefinitionSchema.safeParse({ ...feature.template(parameters), label })
+    const built = await Promise.resolve(feature.template(parameters))
+    const parsed = ScheduleDefinitionSchema.safeParse({ ...built, label })
     if (!parsed.success) return refused('feature_unavailable', 'The template answers no definition')
     definition = parsed.data
   } catch {
@@ -91,14 +92,14 @@ export function assignedBySystem(context: Pick<ScheduleCallContext, 'owner' | 'a
 }
 
 /** Subscribing an owner: the feature on the point, controllable or assigned by the system, parameters as declared, no live subscription of the owner to it. */
-export function decideSubscribe(
+export async function decideSubscribe(
   input: Readonly<{
     feature: ScheduleFeature | undefined
     parameters: ScheduleFeatureParameters
     owned: readonly ScheduleView[]
     assigned: boolean
   }>,
-): SubscriptionDecision {
+): Promise<SubscriptionDecision> {
   const { feature } = input
   if (feature === undefined) return refused('unknown_feature', 'No such system feature')
   if (!feature.controllable && !input.assigned)
@@ -113,13 +114,13 @@ export function decideSubscribe(
 }
 
 /** Changing the parameters of a subscription: its schedule is replaced, by the version it was made with; the offset stays. */
-export function decideSubscriptionChange(
+export async function decideSubscriptionChange(
   input: Readonly<{
     view: ScheduleView
     feature: ScheduleFeature | undefined
     parameters: ScheduleFeatureParameters
   }>,
-): SubscriptionDecision {
+): Promise<SubscriptionDecision> {
   const { view, feature } = input
   const kept = view.subscription
   if (kept === null) return refused('invalid_input', 'The schedule is no subscription')

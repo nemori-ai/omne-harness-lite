@@ -353,7 +353,7 @@ export async function createNotificationLocalApplication(
       catalogChanged()
       everyTenant(wake)
     },
-    look: advance,
+    look: wake,
     standingChanged: tenant => (tenant === undefined ? everyTenant(advance) : advance(tenant)),
     changes: { subscribe: changes.subscribe },
     demand: {

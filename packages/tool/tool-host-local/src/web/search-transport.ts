@@ -8,6 +8,7 @@ import {
   sourceUrlSchema,
   type WebSearchCodec,
   type WebSearchInput,
+  type WebSearchRequest,
 } from './search-codec.ts'
 
 export type WebSearchTransportOptions = Readonly<{
@@ -45,6 +46,51 @@ const forbiddenCredentialHeaders = new Set([
   'cookie',
   'proxy-authorization',
 ])
+
+function upstreamStatusFailure(status: number): Outcome<never, WebFailure> {
+  switch (status) {
+    case 401:
+      return fail({ kind: 'denied' })
+    case 402:
+      return fail({ kind: 'quota-exhausted' })
+    case 429:
+      return fail({ kind: 'rate-limited' })
+    default:
+      return fail({ kind: 'upstream', status })
+  }
+}
+
+async function decodeResponseJson(
+  decode: WebSearchCodec['decode'],
+  bytes: Uint8Array,
+  input: WebSearchInput,
+  configuration: unknown,
+): Promise<Outcome<readonly SearchHit[], WebFailure>> {
+  let value: unknown
+  try {
+    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  } catch {
+    return fail({ kind: 'unavailable', diagnostic: 'search provider returned invalid JSON' })
+  }
+  let decoded: Outcome<readonly SearchHit[], WebFailure>
+  try {
+    decoded = await Promise.resolve(decode(value, input, configuration))
+  } catch {
+    return fail({ kind: 'unavailable', diagnostic: 'search decoder failed' })
+  }
+  if (typeof decoded !== 'object' || decoded === null)
+    return fail({ kind: 'unavailable', diagnostic: 'search decoder exceeded result bounds' })
+  if ('failure' in decoded) return decoded
+  const hits = z.array(hitSchema).max(input.limit).safeParse(decoded.ok)
+  return hits.success
+    ? succeed(
+        hits.data.map(({ publishedAt, ...hit }) => ({
+          ...hit,
+          ...(publishedAt === undefined ? {} : { publishedAt }),
+        })),
+      )
+    : fail({ kind: 'unavailable', diagnostic: 'search decoder exceeded result bounds' })
+}
 
 /** Executes one already-authorized, claimed sending position. Never retries or follows redirects. */
 export async function executeWebSearch(
@@ -93,12 +139,14 @@ export async function executeWebSearch(
       credential.value.length > 16_384)
   )
     return fail({ kind: 'denied' })
-  let encoded
+  let encoded: Outcome<WebSearchRequest, WebFailure>
   try {
-    encoded = encode(input, configuration)
+    encoded = await Promise.resolve(encode(input, configuration))
   } catch {
     return fail({ kind: 'unavailable', diagnostic: 'search encoder failed' })
   }
+  if (typeof encoded !== 'object' || encoded === null)
+    return fail({ kind: 'unavailable', diagnostic: 'invalid encoded search request' })
   if ('failure' in encoded) return encoded
   const request = requestSchema.safeParse(encoded.ok)
   if (!request.success)
@@ -147,43 +195,13 @@ export async function executeWebSearch(
     })
     if (response.status < 200 || response.status >= 300) {
       await response.body?.cancel()
-      switch (response.status) {
-        case 401:
-          return fail({ kind: 'denied' })
-        case 402:
-          return fail({ kind: 'quota-exhausted' })
-        case 429:
-          return fail({ kind: 'rate-limited' })
-        default:
-          return fail({ kind: 'upstream', status: response.status })
-      }
+      return upstreamStatusFailure(response.status)
     }
     const body = await readCapped(response.body, maximum)
     if (body.truncated) return fail({ kind: 'too-large' })
     if (parseContentType(response.headers.get('content-type')).mediaType !== 'application/json')
       return fail({ kind: 'unavailable', diagnostic: 'search provider did not return JSON' })
-    let value: unknown
-    try {
-      value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body.bytes))
-    } catch {
-      return fail({ kind: 'unavailable', diagnostic: 'search provider returned invalid JSON' })
-    }
-    let decoded
-    try {
-      decoded = decode(value, input, configuration)
-    } catch {
-      return fail({ kind: 'unavailable', diagnostic: 'search decoder failed' })
-    }
-    if ('failure' in decoded) return decoded
-    const hits = z.array(hitSchema).max(input.limit).safeParse(decoded.ok)
-    return hits.success
-      ? succeed(
-          hits.data.map(({ publishedAt, ...hit }) => ({
-            ...hit,
-            ...(publishedAt === undefined ? {} : { publishedAt }),
-          })),
-        )
-      : fail({ kind: 'unavailable', diagnostic: 'search decoder exceeded result bounds' })
+    return await decodeResponseJson(decode, body.bytes, input, configuration)
   } catch {
     return fail({
       kind: 'unknown',

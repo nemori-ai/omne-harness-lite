@@ -6,7 +6,7 @@ export {
   type DeviceClock,
 } from './model/connection.ts'
 export {
-  CALL_TELLS,
+  CALL_METHODS,
   callPort,
   SPEECH_EVERY_CEILING_MS,
   SPEECH_EVERY_MS,

@@ -58,6 +58,7 @@ export {
   withinDirectory,
   type JudgedPackage,
 } from './package-content.ts'
+export { bodyMisfit } from './body-shape.ts'
 export { isReadBody, readBodyText, readSnapshot } from './read-body.ts'
 export {
   admitCategory,
@@ -179,6 +180,7 @@ export {
   type ChangeImpact,
   type ClientLine,
   type CodeMember,
+  type FailedLine,
   type RefusedLine,
   type HeldEffectPorts,
   type ImpactLine,

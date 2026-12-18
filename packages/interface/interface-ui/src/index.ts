@@ -9,3 +9,4 @@ export {
   type SeeNow,
 } from './answer.ts'
 export { measure, waitFor, type MeasureOptions } from './measure.ts'
+export { tryout, type TryoutOptions, type TryoutOutcome } from './tryout.ts'

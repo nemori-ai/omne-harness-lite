@@ -143,7 +143,9 @@ describe("the intake port: Live's answer", () => {
       digest: 'intake@live',
     })
     expect(Object.keys(item.methods)).toEqual(['give'])
-    expect(entry.item.methods.give.takes).toContain('the same request is the same entry')
+    expect(JSON.stringify(entry.item.methods.give.takes)).toContain(
+      'the same request is the same entry',
+    )
     expect(entry.item.methods.give.answers).toContain('too-fast: wait <n> ms')
   })
 })

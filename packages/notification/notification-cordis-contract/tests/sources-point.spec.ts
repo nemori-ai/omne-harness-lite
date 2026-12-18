@@ -115,7 +115,9 @@ describe('the point notification.sources', () => {
     expect(point?.entry.item.item).toEqual({
       kind: 'effect',
       fields: { name: 'string', label: 'string', types: 'array' },
+      shape: expect.objectContaining({ kind: 'object' }),
     })
+    expect(point?.entry.item.trial, 'an author reads how to try one').toMatch(/\S/u)
     expect(point?.entry.item.caller).toEqual({ argument: 0, field: 'principal' })
     expect(keysOn(root)).toEqual([])
   })

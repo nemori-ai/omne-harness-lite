@@ -1,5 +1,12 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { judgeView, memoryStorage, viewLooks, type ViewFacts } from '../src/page/shell/view.ts'
+import {
+  judgeView,
+  memoryStorage,
+  shownPageReady,
+  viewLooks,
+  type ViewFacts,
+} from '../src/page/shell/view.ts'
 import type { ViewAsked } from '../src/shared/view.ts'
 
 const BUILT_IN: ViewAsked = {
@@ -80,5 +87,34 @@ describe('what the drawing page keeps', () => {
     ])
     store.removeItem('omne.visual')
     expect(store.getItem('omne.visual')).toBeNull()
+  })
+
+  it('checks the visible workspace section rather than the preceding sidebar link with the same data-page', () => {
+    document.body.innerHTML = `<nav><a class="shell-nav-link" data-page="notes"><span>便签</span></a></nav>`
+    expect(shownPageReady(document, 'notes')).toBe(false)
+
+    document.body.innerHTML = `
+      <nav><a class="shell-nav-link" data-page="notes"><span>便签</span></a></nav>
+      <section class="shell-page" data-page="notes" hidden><div>内容</div></section>
+    `
+    expect(shownPageReady(document, 'notes')).toBe(false)
+
+    document.body.innerHTML = `
+      <nav><a class="shell-nav-link" data-page="notes"><span>便签</span></a></nav>
+      <section class="shell-page" data-page="notes"><span class="omne-loading-state">读取中</span></section>
+    `
+    expect(shownPageReady(document, 'notes')).toBe(false)
+
+    document.body.innerHTML = `
+      <nav><a class="shell-nav-link" data-page="notes"><span>便签</span></a></nav>
+      <section class="shell-page" data-page="notes"><div aria-busy="true">保存中</div></section>
+    `
+    expect(shownPageReady(document, 'notes')).toBe(false)
+
+    document.body.innerHTML = `
+      <nav><a class="shell-nav-link" data-page="notes"><span>便签</span></a></nav>
+      <section class="shell-page" data-page="notes"><div>已就绪</div></section>
+    `
+    expect(shownPageReady(document, 'notes')).toBe(true)
   })
 })

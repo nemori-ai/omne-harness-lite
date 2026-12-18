@@ -1,5 +1,6 @@
+import { shapeProblem } from '@omne-harness/shape'
 import { describe, expect, it } from 'vitest'
-import { endObservePort, OBSERVE_TELLS, observePort } from '../src/page/surface/observe-port.ts'
+import { endObservePort, OBSERVE_METHODS, observePort } from '../src/page/surface/observe-port.ts'
 
 type Call = Readonly<{ path: string; method: string; body: string | undefined }>
 
@@ -161,8 +162,13 @@ describe('pointing at a place in the watched window', () => {
     ])
   })
 
-  it('every way the port lends is told to whoever borrows it, this one too', () => {
+  it('every way the port lends says what it takes and what it answers, this one too', () => {
     const port = observePort(() => Promise.reject(new Error('not called')))
-    for (const name of Object.keys(port)) expect(OBSERVE_TELLS[name], name).toBeTypeOf('string')
+    for (const name of Object.keys(port)) {
+      const method = OBSERVE_METHODS[name]
+      expect(method, name).toBeDefined()
+      expect(shapeProblem(method?.takes), name).toBeNull()
+      expect(method?.answers, name).toBeTypeOf('string')
+    }
   })
 })

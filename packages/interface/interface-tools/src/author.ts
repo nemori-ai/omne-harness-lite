@@ -17,6 +17,8 @@ import {
 import { z } from 'zod'
 import { appViewOf, type LookAsked, type Looked, type NowAsked, type Nowed } from './port.ts'
 import {
+  actContract,
+  actParameterCodec,
   appViewAdoption,
   lookContract,
   lookParameterCodec,
@@ -24,6 +26,7 @@ import {
   nowContract,
   nowParameterCodec,
   untilOf,
+  type ActArguments,
   type LookArguments,
   type NowArguments,
   type NowCommand,
@@ -36,6 +39,7 @@ const GATES: readonly ToolGate[] = [
   { id: 'invoke', title: '看界面', default: 'auto' },
   { id: 'inspect', title: '看此刻', default: 'auto' },
   { id: 'shot', title: '截此刻', default: 'auto' },
+  { id: 'act', title: '试用自己做的界面', default: 'auto' },
 ]
 
 const GUIDE = [
@@ -43,10 +47,12 @@ const GUIDE = [
   'The ids of the pages are the keys on shell.pages: OmneExtensionPoints show shell.pages lists them, a page a plugin brings among them. Not giving a mode is the light theme, the standard text size, the built-in look, 1280 by 800.',
   'The line after the picture names the page and the mode. When the app cannot draw it, the line says why: no-page, no-skin, bad-mode, not-settled (the page did not finish drawing in time) or unsupported.',
   'AppView inspect reads what the person sees right now, in the window they use: each part drawn with its text and its box, and any dialog, alert or menu open on top. AppView shot is a picture of that window now; with part, of that part only. Neither changes the page, the focus or what the person typed.',
+  'AppView act tries out UI drawn by a plugin this tenant holds, on the same offscreen page: up to 20 steps (click, type, key), each naming a data-omne-part. The code in that part runs for real, while the window the person uses does not move. If any step lands on built-in or restyled UI, the whole tryout is refused with reason=not-yours and zero steps run; if a part is not drawn, it answers reason=not-drawn and lists the drawn parts; if a handler throws, the thrown message is reported; if the outcome is unavailable after sending, do not repeat act blindly—look first.',
   'Every command takes part, to keep to one part and what is in it, and wait_for (with wait_text and wait, in seconds), to wait until a part is drawn before answering; when it does not come in time, the answer says so and shows what was drawn then.',
 ].join('\n\n')
 
 const VISIBLE = { toHuman: true, toModel: true }
+type OffscreenCommand = 'look' | 'act'
 
 function block(value: unknown): ToolMessageContentBlock {
   const judged = judgeContentBlock(value)
@@ -57,7 +63,7 @@ function block(value: unknown): ToolMessageContentBlock {
 function resultOf(
   text: string,
   product?: ToolMediaProduct,
-  command: 'look' | NowCommand = 'look',
+  command: OffscreenCommand | NowCommand = 'look',
 ): ToolResult<ToolMessageContentBlock> {
   const line = block({ kind: 'text', id: `AppView.${command}.text`, visibility: VISIBLE, text })
   const picture =
@@ -85,11 +91,57 @@ const subjectOf = (asked: LookAsked): string => {
   const { theme, size, look, width, height } = asked.mode
   const skin = look.kind === 'skin' ? ` skin=${JSON.stringify(look.name)}` : ''
   const subject = asked.subject === undefined ? '' : ` subject=${JSON.stringify(asked.subject)}`
-  return `page=${JSON.stringify(asked.page)}${subject} theme=${theme} size=${size}${skin} viewport=${String(width)}x${String(height)}`
+  const steps = asked.steps === undefined ? '' : ` steps=${String(asked.steps.length)}`
+  return `page=${JSON.stringify(asked.page)}${subject} theme=${theme} size=${size}${skin} viewport=${String(width)}x${String(height)}${steps}`
+}
+
+function cannotLine(looked: Extract<Looked, { kind: 'cannot' }>, subject: string): string {
+  if (looked.tryout === 'not-yours')
+    return `rejected reason=not-yours ${subject} act only touches parts drawn by a plugin this tenant holds; built-in or restyled parts can only be inspected`
+  if (looked.tryout === 'not-drawn') {
+    const listed =
+      looked.parts === undefined || looked.parts.length === 0 ? 'none' : looked.parts.join(', ')
+    return `rejected reason=not-drawn ${subject} that part is not drawn on this page now (drawn parts: ${listed})`
+  }
+  return `rejected reason=${looked.reason} ${subject}`
+}
+
+function offscreenRefusal(
+  command: OffscreenCommand,
+  looked: Exclude<Looked, { kind: 'image' }>,
+  subject: string,
+): ToolResult<ToolMessageContentBlock> {
+  if (looked.kind === 'client-absent')
+    return resultOf(
+      `unavailable reason=client-absent ${subject} no desktop app of this tenant is open; ask the person to open it`,
+      undefined,
+      command,
+    )
+  if (looked.kind === 'unavailable') {
+    const tail =
+      command === 'act'
+        ? 'whether the actions ran is unknown; inspect with look before repeating'
+        : 'the app gave no picture; asking again is safe'
+    return resultOf(`unavailable reason=${looked.why} ${subject} ${tail}`, undefined, command)
+  }
+  if (looked.kind === 'cancelled') return resultOf(`cancelled ${subject}`, undefined, command)
+  return resultOf(cannotLine(looked, subject), undefined, command)
+}
+
+function imageReadLines(
+  asked: LookAsked,
+  image: Extract<Looked, { kind: 'image' }>['image'],
+): readonly string[] {
+  const thrown = image.threw === undefined ? [] : [`handler threw: ${image.threw}`]
+  const { structure } = image
+  if (structure === undefined) return thrown
+  const met = structure.parts.some(each => each.part === asked.until?.part)
+  return [...thrown, ...waitedLine(asked.until, met), ...structureLines(structure, asked.part)]
 }
 
 /** The answer of the application, as the line the model reads and, for a picture within the budget, the picture kept as a product. */
 async function answered(
+  command: OffscreenCommand,
   looked: Looked,
   asked: LookAsked,
   budget: ImageBudget,
@@ -97,72 +149,69 @@ async function answered(
   signal: AbortSignal,
 ): Promise<ToolResult<ToolMessageContentBlock>> {
   const subject = subjectOf(asked)
-  if (looked.kind === 'client-absent')
-    return resultOf(
-      `unavailable reason=client-absent ${subject} no desktop app of this tenant is open; ask the person to open it`,
-    )
-  if (looked.kind === 'unavailable')
-    return resultOf(
-      `unavailable reason=${looked.why} ${subject} the app gave no picture; asking again is safe`,
-    )
-  if (looked.kind === 'cancelled') return resultOf(`cancelled ${subject}`)
-  if (looked.kind === 'cannot') return resultOf(`rejected reason=${looked.reason} ${subject}`)
+  if (looked.kind !== 'image') return offscreenRefusal(command, looked, subject)
   const picture = await open({ bytes: looked.image.bytes, budget, signal })
   if (picture.kind !== 'opened')
     return resultOf(
       picture.reason === 'cancelled'
         ? `cancelled ${subject}`
         : `rejected reason=over-budget ${subject} ${picture.reason}`,
+      undefined,
+      command,
     )
   try {
     const stored = await media.put({ mediaType: 'image/png', bytes: picture.verifiedBytes })
     if ('failure' in stored)
       return resultOf(
         `unavailable reason=unstored ${subject} the picture was not kept: ${stored.failure.reason}`,
+        undefined,
+        command,
       )
-    const { width, height, structure } = looked.image
-    const head = `done AppView look ${subject} image_pixels=${String(width)}x${String(height)}`
-    const read =
-      structure === undefined
-        ? []
-        : [
-            ...waitedLine(
-              asked.until,
-              structure.parts.some(each => each.part === asked.until?.part),
-            ),
-            ...structureLines(structure, asked.part),
-          ]
-    return resultOf([head, ...read].join('\n'), stored.ok)
+    const { width, height } = looked.image
+    const head = `done AppView ${command} ${subject} image_pixels=${String(width)}x${String(height)}`
+    return resultOf([head, ...imageReadLines(asked, looked.image)].join('\n'), stored.ok, command)
   } finally {
     await picture.handle.close()
   }
 }
 
-async function look(
-  args: LookArguments,
-  execution: ToolExecutionContext,
-  budget: ImageBudget,
-): Promise<ToolResult<ToolMessageContentBlock>> {
-  const source = appViewOf(execution)
+function buildLookAsked(args: LookArguments | ActArguments): LookAsked | string {
   const mode = modeOfArguments(args.params)
-  const { page, subject } = args.params
+  const { page, subject, part } = args.params
   if (mode === 'bad-mode')
-    return resultOf(
-      `rejected reason=bad-mode page=${JSON.stringify(page)} width is 320 to 2560 and height 240 to 2560, whole pixels`,
-    )
+    return `rejected reason=bad-mode page=${JSON.stringify(page)} width is 320 to 2560 and height 240 to 2560, whole pixels`
   const until = untilOf(args.params)
-  if (typeof until === 'string') return resultOf(`rejected reason=bad-wait ${until}`)
-  const { part } = args.params
-  const asked: LookAsked = {
+  if (typeof until === 'string') return `rejected reason=bad-wait ${until}`
+  const steps = args.command === 'act' ? args.params.steps : undefined
+  return {
     page,
     mode,
     ...(subject !== undefined && { subject }),
     ...(part !== undefined && { part }),
     ...(until !== undefined && { until }),
+    ...(steps !== undefined && { steps }),
   }
-  if (source === undefined) return resultOf(`unavailable reason=unbound ${subjectOf(asked)}`)
-  const looked = await source.look(asked, execution.signal)
-  return answered(looked, asked, budget, source.media, execution.signal)
+}
+
+async function offscreen(
+  args: LookArguments | ActArguments,
+  execution: ToolExecutionContext,
+  budget: ImageBudget,
+): Promise<ToolResult<ToolMessageContentBlock>> {
+  const { command } = args
+  const asked = buildLookAsked(args)
+  if (typeof asked === 'string') return resultOf(asked, undefined, command)
+  const source = appViewOf(execution)
+  if (source === undefined)
+    return resultOf(`unavailable reason=unbound ${subjectOf(asked)}`, undefined, command)
+  return answered(
+    command,
+    await source.look(asked, execution.signal),
+    asked,
+    budget,
+    source.media,
+    execution.signal,
+  )
 }
 
 const nowSubjectOf = (asked: NowAsked): string =>
@@ -328,26 +377,28 @@ export function createAppViewAuthor(
         },
       },
     })
-  const looking = operationOf(lookContract(), lookParameterCodec(), (args, execution) =>
-    look(args, execution, created.budget),
-  )
-  const inspecting = operationOf(nowContract(), nowParameterCodec('inspect'), (args, execution) =>
-    now(args, execution, created.budget),
-  )
-  const shooting = operationOf(nowContract(), nowParameterCodec('shot'), (args, execution) =>
-    now(args, execution, created.budget),
-  )
-  if ('failure' in looking)
-    return fail({ field: 'commands', reason: JSON.stringify(looking.failure) })
-  if ('failure' in inspecting)
-    return fail({ field: 'commands', reason: JSON.stringify(inspecting.failure) })
-  if ('failure' in shooting)
-    return fail({ field: 'commands', reason: JSON.stringify(shooting.failure) })
+  const operations = {
+    look: operationOf(lookContract(), lookParameterCodec(), (args, execution) =>
+      offscreen(args, execution, created.budget),
+    ),
+    act: operationOf(actContract(), actParameterCodec(), (args, execution) =>
+      offscreen(args, execution, created.budget),
+    ),
+    inspect: operationOf(nowContract(), nowParameterCodec('inspect'), (args, execution) =>
+      now(args, execution, created.budget),
+    ),
+    shot: operationOf(nowContract(), nowParameterCodec('shot'), (args, execution) =>
+      now(args, execution, created.budget),
+    ),
+  }
+  const broken = Object.values(operations).find(each => 'failure' in each)
+  if (broken !== undefined)
+    return fail({ field: 'commands', reason: JSON.stringify(broken.failure) })
   const author = defineCommandTool({
     gates: GATES,
     implementation: {
       description:
-        'See this app: a page as a picture in a mode you name, or what the person sees now, as parts and text or as a picture, without changing what they see.',
+        'See this app or try out UI your tenant plugin brings: a page as a picture in a mode you name, actions inside your plugin’s parts on an offscreen page, or what the person sees now.',
       backgroundAllowed: false,
       declarations: {
         adoption: appViewAdoption,
@@ -364,7 +415,7 @@ export function createAppViewAuthor(
       look: {
         summary:
           'Render a named page offscreen in a specified mode (theme, size, skin, width, height) as a picture and part tree.',
-        operation: looking.ok,
+        operation: (operations.look as Extract<typeof operations.look, { ok: unknown }>).ok,
         release: { gate: 'invoke' },
         readOnly: true,
         modalities: ['image'],
@@ -372,7 +423,7 @@ export function createAppViewAuthor(
       inspect: {
         summary:
           'What the person sees in the live window now: parts, text, boxes, and open dialogs.',
-        operation: inspecting.ok,
+        operation: (operations.inspect as Extract<typeof operations.inspect, { ok: unknown }>).ok,
         release: { gate: 'inspect' },
         readOnly: true,
         modalities: ['text'],
@@ -380,9 +431,17 @@ export function createAppViewAuthor(
       shot: {
         summary:
           "Capture a picture of this app's live window as the person sees it now (or of one part only).",
-        operation: shooting.ok,
+        operation: (operations.shot as Extract<typeof operations.shot, { ok: unknown }>).ok,
         release: { gate: 'shot' },
         readOnly: true,
+        modalities: ['image'],
+      },
+      act: {
+        summary:
+          'Click, type or press keys inside parts drawn by a plugin this tenant holds, on an offscreen page, and get the resulting picture and structure.',
+        operation: (operations.act as Extract<typeof operations.act, { ok: unknown }>).ok,
+        release: { gate: 'act' },
+        readOnly: false,
         modalities: ['image'],
       },
     },
@@ -396,9 +455,9 @@ export const appViewToolModule: ToolImplementationModule<null, ToolMessageConten
   executor: describedAdoption({
     owner: '@omne-harness/interface-tools',
     name: APP_VIEW,
-    revision: '2',
+    revision: '3',
     changes:
-      'Three read-only commands: a page of the app in a mode, and what the person sees now as a structure or a picture, asked of a client of the tenant of the call; a picture is kept as a product of the call.',
+      'Three read-only commands (look, inspect, shot) and act for interface tryout inside parts drawn by plugins this tenant holds; pictures are kept as products of the call.',
   }),
   createAuthor: createAppViewAuthor,
 }

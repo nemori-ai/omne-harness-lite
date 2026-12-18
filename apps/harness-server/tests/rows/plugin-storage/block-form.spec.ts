@@ -134,6 +134,13 @@ describe('the guest form of runtime-context.tenant-blocks (C21)', () => {
       value: { any: 'value' },
     })
     expect(made(need, 'notes.count')).toBe(need)
+    const shapedNeed = {
+      kind: 'need',
+      binding: { key: 'notes.count', need: { name: 'n', shape: schema } },
+    }
+    const heldNeed = made(shapedNeed, 'notes.count') as typeof shapedNeed
+    expect(heldNeed.binding.need.shape).not.toBe(schema)
+    expect(heldNeed.binding.need.shape['~standard'].validate('ok')).toEqual({ value: 'ok' })
   })
 })
 

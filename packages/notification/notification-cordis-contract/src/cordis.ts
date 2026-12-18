@@ -165,7 +165,11 @@ export const CHANNEL_EXAMPLE = [
   '    address: { hint: "a name for the log", accepts: address => address.length > 0 },',
   '    leavesSystem: false,',
   '    defaultMinIntervalMs: 0,',
-  '    deliver: async ({ unit }) => ({ kind: "delivered" }),',
+  '    deliver: async ({ unit }) => {',
+  '      const entries = unit.body.kind === "single" ? [unit.body.entry] : (unit.body.listed ?? [])',
+  '      const titles = entries.map(each => each.title)',
+  '      return titles.length >= 0 ? { kind: "delivered" } : { kind: "failed", reason: "empty", retryable: false }',
+  '    },',
   '  }',
   '}',
 ].join('\n')
@@ -183,7 +187,133 @@ const sourcesContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', label: 'string', types: 'array' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one source a tenant can send as or subscribe to',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of the source; it is the key too',
+        }),
+        label: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'what a person sees it called',
+        }),
+        types: Object.freeze({
+          shape: Object.freeze({
+            kind: 'array',
+            item: Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                name: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                label: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                description: Object.freeze({
+                  shape: Object.freeze({ kind: 'text' }),
+                  optional: true,
+                  says: 'one line a person reads about this kind',
+                }),
+                kind: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+                subject: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+                subscribable: Object.freeze({
+                  shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'text' }) }),
+                  optional: true,
+                }),
+                nameable: Object.freeze({
+                  shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'text' }) }),
+                  optional: true,
+                }),
+                defaults: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+                external: Object.freeze({
+                  shape: Object.freeze({ kind: 'boolean' }),
+                  optional: true,
+                }),
+              }),
+            }),
+          }),
+          says: 'the kinds of event it tells, each one a person can subscribe to on its own',
+        }),
+        pullEveryMs: Object.freeze({
+          shape: Object.freeze({ kind: 'integer' }),
+          optional: true,
+          says: 'how often it is pulled, in milliseconds',
+        }),
+        pull: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: Object.freeze([
+              Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) }),
+            ]),
+            gives: Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                events: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'array',
+                    item: Object.freeze({
+                      kind: 'object',
+                      fields: Object.freeze({
+                        id: Object.freeze({
+                          shape: Object.freeze({ kind: 'text' }),
+                          says: '1..200 chars',
+                        }),
+                        type: Object.freeze({
+                          shape: Object.freeze({ kind: 'text' }),
+                          says: 'a declared type.name',
+                        }),
+                        subject: Object.freeze({
+                          shape: Object.freeze({
+                            kind: 'one-of',
+                            shapes: Object.freeze([
+                              Object.freeze({ kind: 'text' }),
+                              Object.freeze({ kind: 'null' }),
+                            ]),
+                          }),
+                          says: 'non-empty string or null (must match subject.presence)',
+                        }),
+                        at: Object.freeze({
+                          shape: Object.freeze({ kind: 'text' }),
+                          says: 'ISO 8601 UTC instant ending in Z',
+                        }),
+                        title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                        body: Object.freeze({
+                          shape: Object.freeze({ kind: 'text' }),
+                          says: 'required string (use "" when empty)',
+                        }),
+                        locator: Object.freeze({
+                          shape: Object.freeze({
+                            kind: 'one-of',
+                            shapes: Object.freeze([
+                              Object.freeze({ kind: 'null' }),
+                              Object.freeze({ kind: 'json' }),
+                            ]),
+                          }),
+                          says: 'required: null or a locator object',
+                        }),
+                      }),
+                    }),
+                  }),
+                }),
+                cursor: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'one-of',
+                    shapes: Object.freeze([
+                      Object.freeze({ kind: 'text' }),
+                      Object.freeze({ kind: 'null' }),
+                    ]),
+                  }),
+                  says: 'required: non-empty string cursor (JSON.stringify if structured) or null, never an object',
+                }),
+              }),
+            }),
+          }),
+          optional: true,
+          says: 'for external polling only; omit pull when your plugin pushes events directly with ports.notifications.send',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then subscribe to one of its types: what it pulls becomes a notification of this tenant.',
   resolve: 'conflict',
   binding: 'run',
   onError:
@@ -217,7 +347,43 @@ const channelsContract: Contract = Object.freeze({
       defaultMinIntervalMs: 'number',
       deliver: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one way a notification leaves for a person',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of the channel; it is the key too',
+        }),
+        label: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'what a person sees it called',
+        }),
+        address: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'what an address of this channel looks like, as a person writes one',
+        }),
+        leavesSystem: Object.freeze({
+          shape: Object.freeze({ kind: 'boolean' }),
+          says: 'true when a delivery goes outside this deployment',
+        }),
+        defaultMinIntervalMs: Object.freeze({
+          shape: Object.freeze({ kind: 'integer' }),
+          says: 'the least time between two deliveries unless the tenant says otherwise',
+        }),
+        deliver: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'due', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'sends one notification and answers whether it went',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then add an address of this channel and let something notify you: the delivery is offered to it.',
   resolve: 'conflict',
   binding: 'run',
   onError:
@@ -268,7 +434,57 @@ const strategiesContract: Contract = Object.freeze({
       validate: 'function',
       plan: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one way of deciding which pending notifications to remind of now',
+      fields: Object.freeze({
+        title: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'what a person sees this strategy called',
+        }),
+        batches: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'params', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'the batches this strategy works in, from its parameters',
+        }),
+        batchOf: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'params', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'pending', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'which batch one pending notification falls in',
+        }),
+        validate: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'params', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'ceiling', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'whether these parameters are usable under the wake ceiling',
+        }),
+        plan: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'view', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'what to remind this recipient of now',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then set a recipient to this strategy: what it plans is what the reminders follow.',
   resolve: 'conflict',
   binding: 'run',
   onError:

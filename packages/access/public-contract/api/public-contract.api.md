@@ -54,6 +54,7 @@
 - `rejectionText` · `rule-codec.d.ts`
 - `revisionOf` · `revision.d.ts`
 - `ruleCodec` · `rule-codec.d.ts`
+- `shapeOfRule` · `rule-shape.d.ts`
 - `withheld` · `rule-codec.d.ts`
 
 ## 入口 `./snapshot` · `snapshot.d.ts`
@@ -476,6 +477,7 @@ export type { FieldRule, LeafKind, Rule } from './rule.ts';
 export { livesAt, projectRule, revisionOf } from './revision.ts';
 export { defineProtocol, isAddressName } from './protocol.ts';
 export { accessProtocol } from './access-protocol.ts';
+export { shapeOfRule } from './rule-shape.ts';
 export { guestContract, guestContractData, guestContractOfTree } from './guest-contract.ts';
 export type { GuestContractData, GuestContractRead, GuestOperationData } from './guest-contract.ts';
 export type { AccessProtocol, AvailabilityFrame } from './access-protocol.ts';
@@ -756,6 +758,14 @@ export declare const REJECTION_BODY: Codec<{
     };
 }>;
 export {};
+```
+
+## 声明文件 `rule-shape.d.ts`
+
+```ts
+import type { Shape } from '@omne-harness/shape';
+import type { Rule } from './rule.ts';
+export declare function shapeOfRule(rule: Rule): Shape;
 ```
 
 ## 声明文件 `rule.d.ts`

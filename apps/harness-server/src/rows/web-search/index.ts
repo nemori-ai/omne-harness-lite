@@ -25,6 +25,7 @@ import {
   releaseSearchConfigurations,
   WEB_SEARCH_CATEGORY,
   webSearchBodyContract,
+  webSearchCategoryDisplay,
   webSearchConfigurationsPoint,
   webSearchConfigurationSchema,
 } from './category.ts'
@@ -193,7 +194,7 @@ export class WebSearchConfigurationsService extends Service implements SearchCon
       if (!engine)
         return { kind: 'unavailable', reason: 'search implementation absent or conflicted' }
       try {
-        if (!engine.codec.acceptsConfiguration(configuration.options))
+        if (!(await Promise.resolve(engine.codec.acceptsConfiguration(configuration.options))))
           return { kind: 'unavailable', reason: 'unsupported search options' }
       } catch {
         return { kind: 'unavailable', reason: 'search implementation could not validate options' }
@@ -232,7 +233,7 @@ const category = categoryContributionPlugin(
   'web-search-category',
   {
     contract: webSearchBodyContract(),
-    display: { title: '搜索引擎', summary: 'Web 搜索使用的独立服务配置。' },
+    display: webSearchCategoryDisplay,
   },
   webSearchConfigurationsPoint,
 )

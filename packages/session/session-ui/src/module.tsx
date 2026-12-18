@@ -190,24 +190,60 @@ function replyDrawer(reads: BlockReads, scope: string | undefined) {
   )
 }
 
+const isPlainMap = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function forwardedArguments(command: unknown, forwarded: unknown): unknown {
+  return typeof command === 'string' && command !== ''
+    ? { command, params: forwarded ?? {} }
+    : (forwarded ?? null)
+}
+
+const FORWARDER = 'Tools'
+const forwardersOwnBlock = (block: string | undefined): boolean =>
+  block?.startsWith(`${FORWARDER}.`) === true
+
+function forwardedToolCall(args: unknown): Readonly<{ name: string; arguments: unknown }> | null {
+  if (!isPlainMap(args) || args['command'] !== 'execute' || !isPlainMap(args['params'])) return null
+  const inner = args['params']
+  const target = inner['name']
+  return typeof target === 'string' && target !== ''
+    ? { name: target, arguments: forwardedArguments(inner['command'], inner['arguments']) }
+    : null
+}
+
 // A call whose name has not come yet has no key to draw by: the transcript's own line, which draws nothing yet.
 function toolCallDrawer(shell: ShellService) {
-  return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode =>
-    part.name === null
-      ? generic()
+  return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode => {
+    if (part.name === null) return generic()
+    const base = {
+      session,
+      call: part.reference ?? null,
+      state: toolCallState(part),
+      result: toolResultText(part),
+    }
+    const own = () =>
+      sessionToolCall.draw(
+        shell,
+        part.name!,
+        { ...base, name: part.name!, arguments: part.arguments },
+        generic,
+      )
+    const target = part.name === FORWARDER ? forwardedToolCall(part.arguments) : null
+    return target === null
+      ? own()
       : sessionToolCall.draw(
           shell,
-          part.name,
+          target.name,
           {
-            session,
-            call: part.reference ?? null,
-            name: part.name,
-            arguments: part.arguments,
-            state: toolCallState(part),
-            result: toolResultText(part),
+            ...base,
+            name: target.name,
+            arguments: target.arguments,
+            result: toolResultText(part, forwardersOwnBlock),
           },
-          generic,
+          own,
         )
+  }
 }
 
 const fragments = (entries: readonly Readonly<{ id: string; node: ReactNode }>[]) =>

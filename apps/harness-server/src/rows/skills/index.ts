@@ -3,12 +3,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import type { CategoryAsker } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
-import { broughtDefinitionsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
-import { OFFICIAL_SKILLS as SKIN_SKILLS } from '@omne-harness/plugin-host-local'
 import { OFFICIAL_SKILLS as SKILL_SKILLS } from '@omne-harness/skill-host-local'
-import { OFFICIAL_SKILLS as DRB_SKILLS } from '@omne-harness/drb-tools'
-import { OFFICIAL_SKILLS as SOURCE_SKILLS } from '@omne-harness/notification-tools'
 import type { SkillAccess, SkillCatalog } from '@omne-harness/skill-contract'
 import { skillCategory } from '@omne-harness/skill-host-local/cordis'
 import { workspaceSourcesKey } from '@omne-harness/workspace-cordis-contract/cordis'
@@ -19,11 +15,10 @@ import {
   skillCatalogKey,
   skillEntrySourcesKey,
   skillEntrySourcesPlugin,
-  skillSkillsPoint,
 } from '@omne-harness/skill-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
-import { officialSkillPorts, officialSkills } from './official-skills.ts'
+import { bringOfficialSkills, officialSkillPorts } from './official-skills.ts'
 import { skillPortraitOf } from './portrait.ts'
 import { provideSessionSkills, sessionSkillsKey } from './session-skills.ts'
 import { routedSkills, sessionSkillsOf, tenantSkills, TenantSkillsHost } from './tenant-skills.ts'
@@ -81,15 +76,8 @@ export const skillsRow = defineRow({
     let late: TenantSkillsHost | undefined
     ctx.plugin(skillCategory(skillPortraitOf(ctx, () => late)))
     ctx.plugin(skillEntrySourcesPlugin)
-    const brought = await officialSkills([
-      ...SKIN_SKILLS,
-      ...SKILL_SKILLS,
-      ...DRB_SKILLS,
-      ...SOURCE_SKILLS,
-    ])
-    const held = brought.map(({ name, item, body, files }) => ({ name, item, body, files }))
-    ctx.plugin(broughtDefinitionsPlugin('skills-official', skillSkillsPoint.name, held))
-    const official = officialSkillPorts(brought, () => ctx.tenantAssets.official())
+    await bringOfficialSkills(ctx, 'skills-official', SKILL_SKILLS)
+    const official = officialSkillPorts([], () => ctx.tenantAssets.official())
     const workspace = {
       sources: () => ctx.get(workspaceSourcesKey),
       contractOf: (category: string, asker: CategoryAsker) =>

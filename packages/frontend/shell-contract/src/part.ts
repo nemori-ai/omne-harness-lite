@@ -10,8 +10,12 @@ import type { ReactNode } from 'react'
 
 export const PARTS_POINT = 'shell.parts'
 export const PART_ATTRIBUTE = 'data-omne-part'
+export const DRAWN_BY_ATTRIBUTE = 'data-omne-drawn-by'
 
-export type PartProps = Readonly<{ [PART_ATTRIBUTE]: string }>
+export type PartProps = Readonly<{
+  [PART_ATTRIBUTE]: string
+  [DRAWN_BY_ATTRIBUTE]?: string
+}>
 
 const DEPTHS = ['tokens', 'style', 'render'] as const
 
@@ -77,7 +81,27 @@ export const partsContract: Contract = {
   keyFrom: null,
   key: 'the name of the part: <host>.<area>, or with a part and one more under it',
   gives: 'nothing: a part is declared here, it is drawn by the module that declares it',
-  item: { kind: 'data', fields: { label: 'string', summary: 'string', depths: 'array' } },
+  item: {
+    kind: 'data',
+    fields: { label: 'string', summary: 'string', depths: 'array' },
+    shape: {
+      kind: 'object',
+      says: 'one part of the app a tenant may change',
+      fields: {
+        label: { shape: { kind: 'text' }, says: 'what a person sees this part called' },
+        summary: { shape: { kind: 'text' }, says: 'one line on what sits here' },
+        depths: {
+          shape: {
+            kind: 'array',
+            item: { kind: 'literal', values: ['tokens', 'style', 'render'] },
+          },
+          says: 'how deep it may be changed: its tokens, its style, or the whole drawing',
+        },
+      },
+    },
+  },
+  trial:
+    'It is declared by the module that draws it; OmneExtensionPoints show shell.parts lists what each takes.',
   resolve: 'conflict',
   binding: 'run',
   onError: 'a name declared two ways stands for no part, and nothing can be changed by it',

@@ -84,6 +84,19 @@ export function isToolSourcePrefix(prefix: string): boolean {
   return PREFIX.test(prefix)
 }
 
+/** Why this is no prefix, in the words the author needs: which character is not allowed, or what it lacks. */
+export function toolSourcePrefixProblem(prefix: string): string | null {
+  if (PREFIX.test(prefix)) return null
+  const named = JSON.stringify(prefix)
+  if (!prefix.endsWith('__')) return `${named} is no prefix: it has to end with __`
+  const body = prefix.slice(0, -2)
+  if (body === '') return `${named} is no prefix: __ alone names nothing`
+  const stray = [...body].find(each => !/[a-z0-9]/u.test(each))
+  if (stray !== undefined)
+    return `${named} is no prefix: ${JSON.stringify(stray)} is not allowed in it, only lower case letters and digits before the __`
+  return `${named} is no prefix: it has to begin with a lower case letter`
+}
+
 function entryBreach(prefix: string, entry: ToolSourceEntry): string | undefined {
   const { definition } = entry
   if (typeof definition?.name !== 'string' || !definition.name.startsWith(prefix))

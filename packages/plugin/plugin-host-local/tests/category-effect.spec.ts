@@ -197,6 +197,158 @@ describe('what a change of a plugin would do', () => {
     ).toContain('late: this point is fixed when the app is built')
   })
 
+  it('checks a client data member against the shape reported by the client, and checks client lent ports', async () => {
+    const shape = JSON.stringify({
+      kind: 'object',
+      fields: { label: { shape: { kind: 'text' } } },
+    })
+    const told = {
+      client: 'desktop-1',
+      plugins: [],
+      ports: [{ key: 'observe' }],
+      points: [
+        {
+          name: 'shell.say-phrase',
+          contract: { item: { kind: 'data', shape }, binding: 'run' },
+        },
+      ],
+    } as const
+    const { effect } = world({ clients: () => [told] })
+    const bad = directory({
+      'plugin.json': manifestText('tidy', [{ point: 'shell.say-phrase', key: 'hi', data: {} }]),
+    })
+    const res = await effect.impact.of(publish(bad))
+    expect(res.kind === 'changes' && res.lines[0]?.says).toContain(
+      'label: nothing; this place takes text',
+    )
+    const missingPort = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        client: {
+          needs: ['no-port'],
+          members: [{ point: 'shell.say-phrase', key: 'hi', data: { label: 'Hi' } }],
+        },
+      }),
+    })
+    const portRes = await effect.impact.of(publish(missingPort))
+    expect(portRes.kind === 'changes' && portRes.lines[0]?.says).toContain(
+      'port "no-port" is not lent on client',
+    )
+
+    const { effect: withProtocols } = world({
+      clients: () => [told],
+      server: () => new Map(),
+      serverProtocols: () => ['notification/v2'],
+      serverPoints: () => [
+        { name: 'access.protocols', side: 'server', takes: 'code', when: 'running' },
+      ],
+    })
+    const officialProto = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        client: {
+          needs: ['notification/v2'],
+          members: [{ point: 'shell.say-phrase', key: 'hi', data: { label: 'Hi' } }],
+        },
+      }),
+    })
+    const protoOk = await withProtocols.impact.of(publish(officialProto))
+    expect(protoOk.kind === 'changes' && protoOk.lines[0]?.mark).toBe('+')
+
+    const ownProto = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        client: {
+          needs: ['tidy-api/v1'],
+          members: [{ point: 'shell.say-phrase', key: 'hi', data: { label: 'Hi' } }],
+        },
+        server: {
+          members: [{ point: 'access.protocols', key: 'tidy-api/v1', module: 'p.js', export: 'p' }],
+        },
+      }),
+      'p.js': 'export const p = () => ({})',
+    })
+    const ownProtoOk = await withProtocols.impact.of(publish(ownProto))
+    expect(ownProtoOk.kind === 'changes' && ownProtoOk.lines.every(l => l.mark === '+')).toBe(true)
+
+    const missingProto = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        client: {
+          needs: ['unknown/v9'],
+          members: [{ point: 'shell.say-phrase', key: 'hi', data: { label: 'Hi' } }],
+        },
+      }),
+    })
+    const protoBad = await withProtocols.impact.of(publish(missingProto))
+    expect(protoBad.kind === 'changes' && protoBad.lines[0]?.mark).toBe('!')
+    expect(protoBad.kind === 'changes' && protoBad.lines[0]?.says).toContain(
+      'protocol "unknown/v9" is not served',
+    )
+
+    const { effect: withServerAndLocks } = world({
+      clients: () => [
+        {
+          ...told,
+          ports: [{ key: 'observe' }, { key: 'call' }],
+        },
+      ],
+      server: () => new Map(),
+      serverPorts: () => ['storage', 'outbound'],
+      serverPoints: () => [
+        { name: 'tool.tools', side: 'server', takes: 'directory', when: 'running' },
+      ],
+      lockedBy: (_tenant, point, key) =>
+        point === 'tool.tools' && key === 'Files' ? 'host' : undefined,
+    })
+    const serverNeedsAndLock = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        client: {
+          needs: ['observe', 'bad/v1/extra'],
+          members: [{ point: 'shell.say-phrase', key: 'hi', data: { label: 'Hi' } }],
+        },
+        server: {
+          needs: ['storage', 'notification/v2'],
+          members: [{ point: 'tool.tools', key: 'Files', directory: 'd' }],
+        },
+      }),
+      'd/tool.json': '{}',
+    })
+    const serverRes = await withServerAndLocks.impact.of(publish(serverNeedsAndLock))
+    expect(serverRes.kind === 'changes' && serverRes.lines.map(l => l.says).join('\n')).toContain(
+      'port "bad/v1/extra" is not lent on client (lent: observe, call)',
+    )
+    expect(serverRes.kind === 'changes' && serverRes.lines.map(l => l.says).join('\n')).toContain(
+      'port "notification/v2" is not lent on server (lent: storage, outbound)',
+    )
+
+    const lockOnly = directory({
+      'plugin.json': JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 's',
+        server: {
+          needs: ['storage'],
+          members: [{ point: 'tool.tools', key: 'Files', directory: 'd' }],
+        },
+      }),
+      'd/tool.json': '{}',
+    })
+    const lockRes = await withServerAndLocks.impact.of(publish(lockOnly))
+    expect(lockRes.kind === 'changes' && lockRes.lines[0]?.says).toContain('host')
+  })
+
   it('says which fields of the manifest are not read, and where members go', async () => {
     const text = JSON.stringify({
       schema: 1,
@@ -209,6 +361,54 @@ describe('what a change of a plugin would do', () => {
     expect(answer.kind === 'changes' && answer.advice).toBe(
       'plugin.json has fields that are not read: members, version. A manifest reads schema, name, summary, kind, client and server; members go under client or server.',
     )
+  })
+
+  it('marks secrets, custom permission gates and device ports that only a person can complete', async () => {
+    const told = {
+      client: 'desktop-1',
+      plugins: [],
+      ports: [{ key: 'observe' }],
+      points: [{ name: STYLE.name }],
+    } as const
+    const { effect } = world({
+      clients: () => [told],
+      serverPoints: () => [
+        {
+          name: 'governance.permission-declarations',
+          side: 'server',
+          takes: 'data',
+          when: 'running',
+        },
+      ],
+    })
+    const text = JSON.stringify({
+      schema: 1,
+      name: 'watcher',
+      summary: 's',
+      client: { needs: ['observe'], members: [SEND] },
+      server: {
+        outbound: {
+          hosts: ['api.example.test'],
+          credentials: [
+            { name: 'apiKey', title: 'API key', header: 'Authorization', format: 'Bearer {}' },
+          ],
+        },
+        members: [
+          {
+            point: 'governance.permission-declarations',
+            key: 'plugin/watcher',
+            data: {
+              asset: { category: 'plugin', name: 'watcher' },
+              gates: [{ id: 'pin', title: '贴公告' }],
+            },
+          },
+        ],
+      },
+    })
+    const answer = await effect.impact.of(publish(directory({ 'plugin.json': text })))
+    expect(answer.kind === 'changes' && answer.advice).toContain('apiKey')
+    expect(answer.kind === 'changes' && answer.advice).toContain('pin')
+    expect(answer.kind === 'changes' && answer.advice).toContain('observe')
   })
 
   it('says a client point is not known while no client is connected', async () => {
@@ -367,6 +567,52 @@ describe('where a held plugin is placed now', () => {
     ])
   })
 
+  it('carries what went wrong on a connected client (draw and event failures) into ClientLine.failed', async () => {
+    const version = 'a'.repeat(64)
+    const failures = [
+      {
+        point: 'shell.pages',
+        key: '',
+        id: 'weather',
+        moment: 'draw' as const,
+        when: '2026-12-16T19:00:00Z',
+        says: 'Error: page render exploded',
+      },
+      {
+        point: 'shell.actions',
+        key: '',
+        id: 'weather.refresh',
+        moment: 'event' as const,
+        when: '2026-12-16T19:00:01Z',
+        says: 'Error: button event exploded',
+      },
+    ]
+    const told = client([{ version, state: 'loaded' }])
+    const answer = await placed({
+      clients: () => [{ ...told, plugins: told.plugins.map(each => ({ ...each, failures })) }],
+    })
+    expect(answer.kind === 'placed' && answer.clients).toEqual([
+      {
+        label: 'desktop-1, connected',
+        says: 'loaded',
+        failed: [
+          {
+            at: 'shell.pages「weather」',
+            moment: 'draw',
+            when: '2026-12-16T19:00:00Z',
+            says: 'Error: page render exploded',
+          },
+          {
+            at: 'shell.actions「weather.refresh」',
+            moment: 'event',
+            when: '2026-12-16T19:00:01Z',
+            says: 'Error: button event exploded',
+          },
+        ],
+      },
+    ])
+  })
+
   it('counts nothing a client told of another version', async () => {
     const version = 'b'.repeat(64)
     const stale = await placed({ clients: () => [client([{ version, state: 'loaded' }])] })
@@ -513,5 +759,50 @@ describe('a skin among what the tenant holds', () => {
       kind: 'unavailable',
       reason: 'the tenant holds no plugin named sea',
     })
+  })
+})
+
+describe('最近失败原因只给持有这份 Plugin 的租户', () => {
+  const failure = {
+    member: { point: 'tool.entry-sources', key: 'faulty__', id: '' },
+    version: 'sha256:abc',
+    moment: 'call' as const,
+    when: '2026-12-15T22:00:00Z',
+    says: 'FAULT-7f3a: the tool refused to work',
+  }
+  const holding = {
+    listed: async (tenant: string) => ({
+      kind: 'read' as const,
+      plugins: tenant === 'alice' ? [listed('tidy', [SEND])] : [],
+    }),
+  }
+
+  it('持有它的租户读得回，每条带成员、哪一刻与那句话', async () => {
+    const asked: string[] = []
+    const placed = await world({
+      ...holding,
+      failures: (tenant, name) => (asked.push(`${tenant}/${name}`), [failure]),
+    }).effect.placement.of({ tenant: 'alice', capability: plugin('tidy') })
+    if (placed.kind !== 'placed') throw new Error(JSON.stringify(placed))
+    expect(asked, 'asked for this tenant and this plugin alone').toEqual(['alice/tidy'])
+    expect(placed.failures).toEqual([
+      {
+        at: 'tool.entry-sources「faulty__」',
+        moment: 'call',
+        when: '2026-12-15T22:00:00Z',
+        says: 'FAULT-7f3a: the tool refused to work',
+      },
+    ])
+  })
+
+  it('别的租户读到的和这一份不存在时一样，口根本不被问', async () => {
+    const asked: string[] = []
+    const placed = await world({
+      ...holding,
+      failures: (tenant, name) => (asked.push(`${tenant}/${name}`), [failure]),
+    }).effect.placement.of({ tenant: 'mallory', capability: plugin('tidy') })
+    expect(placed.kind).toBe('unavailable')
+    expect(JSON.stringify(placed)).not.toContain('FAULT-7f3a')
+    expect(asked, 'a tenant that does not hold it never reaches the book').toEqual([])
   })
 })

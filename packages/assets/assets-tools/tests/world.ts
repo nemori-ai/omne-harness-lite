@@ -68,6 +68,19 @@ const note: BodyContract = {
 const bundle: BodyContract = {
   category: 'bundle',
   schema: json({ type: 'object' }),
+  shape: {
+    kind: 'object',
+    fields: {
+      members: {
+        shape: {
+          kind: 'array',
+          item: { kind: 'object', fields: { point: { shape: { kind: 'text' } } } },
+        },
+        says: 'what this bundle puts, each on one point',
+      },
+      title: { shape: { kind: 'text' }, optional: true },
+    },
+  },
   judge: () => ({ ok: true }),
   deriveDeclarations: () => ({ entries: [] }),
   references: () => [],
@@ -94,7 +107,12 @@ const kit: BodyContract = { ...note, category: 'kit' }
 
 export const NOTE: CategoryContribution = {
   contract: note,
-  display: { title: '笔记', summary: '一段短文。', creation: 'a body with a text' },
+  display: {
+    title: '笔记',
+    summary: '一段短文。',
+    creation: 'a body with a text',
+    when: '你要记下一段话，过后还要读到它时，做这一类。',
+  },
   point: 'notes.items',
 }
 export const BUNDLE: CategoryContribution = {
@@ -437,6 +455,7 @@ export type World = ReturnType<typeof services> & {
   placeAsked: Readonly<{ dir: string; from: PackageReader }>[]
   settings: SettingsScript
   kept: KeptScript
+  exemplars?: Map<string, PackageReader>
 }
 
 /** The settings of the held assets as the tenant layer answers them; a write changes the item it names. */
@@ -602,6 +621,7 @@ export function bound(w: World) {
     place: (dir, from) => w.place(dir, from),
     settings: () => (w.settings.face === 'absent' ? undefined : settingsFace(w.settings)),
     pluginData: () => (w.kept.face === 'absent' ? undefined : keptFace(w.kept)),
+    exemplar: name => w.exemplars?.get(name),
     revision: () => w.revision,
   }
   const execution = attachExtensionsSource(scope(), source)

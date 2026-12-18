@@ -99,6 +99,17 @@ export const brokenKind: ResourceKind = {
   settle: () => Promise.reject(new Error('boom')),
 }
 
+export const unfitKind: ResourceKind = {
+  title: 'Unfit',
+  reference: 'anything: {"kind":"unfit","identity":"x"}',
+  resolve: async () => ({ state: 'found', title: 'unfit', describe: '' }),
+  availability: async () => 'ready' as never,
+  operations: async () => [{ name: 7 }] as never,
+  changes: async () => ({ state: 'maybe' }) as never,
+  contributes: async () => ({ roots: 'here' }) as never,
+  settle: async () => ({ state: 'done' }),
+}
+
 export function kindsOf(kinds: Readonly<Record<string, ResourceKind>>): ResourceKinds {
   return {
     lookup: name =>

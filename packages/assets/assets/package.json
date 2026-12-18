@@ -27,7 +27,8 @@
   "dependencies": {
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/operation-result": "workspace:*",
-    "@omne-harness/settings": "workspace:*"
+    "@omne-harness/settings": "workspace:*",
+    "@omne-harness/shape": "workspace:*"
   },
   "devDependencies": {
     "@omne-harness/dynamis": "workspace:*",

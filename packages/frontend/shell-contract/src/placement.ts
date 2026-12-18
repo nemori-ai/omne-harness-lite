@@ -14,7 +14,7 @@ import {
 import { NO_TENANT } from './closed.ts'
 import type { AttachedItem, ItemOf, SlotConflict, SlotName } from './slots.ts'
 
-const POINT = {
+export const slotPoints = {
   gate: 'shell.gate',
   pages: 'shell.pages',
   sidebar: 'shell.sidebar',
@@ -23,6 +23,8 @@ const POINT = {
   say: 'shell.say',
   actions: 'shell.actions',
 } as const
+
+const POINT = slotPoints
 
 const FIXED = 'Fixed when the app is built: a plugin cannot add to it while the app runs.'
 const OPEN =
@@ -38,6 +40,85 @@ const SHARED = {
   revision: 1,
   keys: 'private',
   conformance: null,
+} as const
+
+const text = { kind: 'text' } as const
+const whole = { kind: 'integer' } as const
+
+/** What an item put on a point of a view module looks like: the author writes this, and a misfit names the field. */
+const ATTACHED_SHAPE = {
+  kind: 'object',
+  says: 'one item attached to a place a view module shows',
+  fields: {
+    id: {
+      shape: text,
+      says: 'this item among the others here (also write id and rank on the member in plugin.json)',
+    },
+    order: { shape: whole, says: 'where it sits among them, smaller first' },
+    label: {
+      shape: text,
+      optional: true,
+      says: 'what a tab is called when the place shows tabs',
+    },
+    anchor: {
+      shape: text,
+      says: 'the place it attaches to: "<point>" when unkeyed, or "<point>:<key>" when keyed',
+    },
+    render: {
+      shape: {
+        kind: 'function',
+        takes: [
+          {
+            name: 'given',
+            shape: {
+              kind: 'object',
+              fields: {
+                scope: { shape: text, says: 'the tenant now shown' },
+                subject: { shape: { kind: 'json' }, says: 'what the host shows here' },
+              },
+            },
+          },
+        ],
+        gives: { kind: 'opaque', name: 'an element', says: 'what React draws' },
+      },
+      says: 'draws this item; what it throws is kept and the item alone shows as unreadable',
+    },
+  },
+} as const
+
+const DRAWING_SHAPE = {
+  kind: 'object',
+  says: 'one drawing put on a key of this point',
+  fields: {
+    render: {
+      shape: {
+        kind: 'function',
+        takes: [
+          {
+            name: 'given',
+            shape: {
+              kind: 'object',
+              fields: {
+                scope: { shape: text, says: 'the tenant now shown' },
+                subject: { shape: { kind: 'json' }, says: 'what the host shows here' },
+                generic: {
+                  shape: { kind: 'function', takes: [], gives: { kind: 'json' } },
+                  says: 'the drawing the host uses when nothing is put: call it to fall back',
+                },
+              },
+            },
+          },
+        ],
+        gives: { kind: 'opaque', name: 'an element', says: 'what React draws' },
+      },
+      says: 'draws this key; what it throws falls back to the generic drawing',
+    },
+    source: {
+      optional: true,
+      shape: { kind: 'json' },
+      says: 'which file of the plugin this drawing came from',
+    },
+  },
 } as const
 
 const copied = (member: string, file: string, code: readonly string[]): string =>
@@ -64,13 +145,14 @@ const EXAMPLE = {
     '{"point":"shell.float","key":"","id":"weather-chip","rank":50,"module":"weather-chip.js","export":"chip"}',
     'weather-chip.js',
     [
+      '// Store shared state in window.localStorage and notify via window events so actions and reloads see the same value:',
       "export const chip = ({ React }) => ({ id: 'weather-chip', order: 50,",
       "  render: ({ grip }) => React.createElement('div', grip, 'Sunny') })",
     ],
   ),
   back: copied('{"point":"shell.back","key":"","module":"back.js","export":"back"}', 'back.js', [
     "export const back = ({ React }) => ({ id: 'plain-back',",
-    "  render: ({ turn }) => React.createElement('button', { onClick: turn }, 'Turn back') })",
+    "  render: ({ turn }) => React.createElement('button', { type: 'button', onClick: turn }, 'Turn back') })",
   ]),
   say: copied('{"point":"shell.say","key":"","module":"say.js","export":"say"}', 'say.js', [
     "export const say = () => ({ id: 'nowhere', targets: () => [], current: () => undefined,",
@@ -88,16 +170,186 @@ const EXAMPLE = {
 } as const
 
 /** The six places of the shell itself. The login gate is fixed when the application is built; the others are open. */
+const element = { kind: 'opaque', name: 'an element', says: 'what React draws' } as const
+const scoped = {
+  kind: 'object',
+  fields: { scope: { shape: text, says: 'the tenant now shown' } },
+} as const
+const draws = (says: string) =>
+  ({
+    shape: { kind: 'function', takes: [{ name: 'given', shape: scoped }], gives: element },
+    says,
+  }) as const
+const named = (says: string) => ({ shape: text, says }) as const
+const ranked = (says: string) => ({ shape: whole, says }) as const
+
+const PLACE_SHAPES = {
+  gate: {
+    kind: 'object',
+    says: 'all the shell shows while nobody is signed in',
+    fields: {
+      id: named('this item among the others here'),
+      render: {
+        shape: {
+          kind: 'function',
+          takes: [{ name: 'given', shape: { kind: 'object', fields: {} } }],
+          gives: element,
+        },
+        says: 'draws the gate; it is handed nothing, since there is no tenant yet',
+      },
+    },
+  },
+  pages: {
+    kind: 'object',
+    says: 'one page of the shell',
+    fields: {
+      id: named('the page among the others; the sidebar and the address use it'),
+      title: named('what a person sees it called'),
+      order: ranked('where it sits in the sidebar, smaller first'),
+      icon: named('a name in the icon set; the rail keeps only this'),
+      render: draws('draws the page'),
+    },
+  },
+  sidebar: {
+    kind: 'object',
+    says: 'one item of the sidebar',
+    fields: {
+      id: named('this item among the others here'),
+      order: ranked('where it sits, smaller first'),
+      render: draws('draws the item while the sidebar is open'),
+    },
+  },
+  float: {
+    kind: 'object',
+    says: 'one thing that floats above the whole app',
+    fields: {
+      id: named('this item among the others here'),
+      order: ranked('where it sits among them, smaller first'),
+      render: draws('draws it; it is told where it sits and whether it is being dragged'),
+    },
+  },
+  back: {
+    kind: 'object',
+    says: 'the other face of the app',
+    fields: {
+      id: named('this item among the others here'),
+      render: {
+        shape: {
+          kind: 'function',
+          takes: [
+            {
+              name: 'given',
+              shape: {
+                kind: 'object',
+                fields: {
+                  scope: { shape: text, optional: true, says: 'the tenant now shown' },
+                  turn: {
+                    shape: { kind: 'function', takes: [], gives: { kind: 'null' } },
+                    says: 'turns the app back to its front face',
+                  },
+                  home: {
+                    shape: { kind: 'function', takes: [], gives: { kind: 'null' } },
+                    says: "goes to the front face's home page",
+                  },
+                  waitingTitle: {
+                    shape: text,
+                    optional: true,
+                    says: 'while something waits for an answer, the title of the page home goes to',
+                  },
+                },
+              },
+            },
+          ],
+          gives: element,
+        },
+        says: 'draws the back face; call turn() from your button onClick to flip back to the front face',
+      },
+    },
+  },
+  say: {
+    kind: 'object',
+    says: 'the one item that takes what a person says to the agent',
+    fields: {
+      id: named('this item among the others here'),
+      targets: {
+        shape: {
+          kind: 'function',
+          takes: [{ name: 'scope', shape: text }],
+          gives: { kind: 'json' },
+        },
+        says: 'whom a person may say it to now; undefined when it cannot be read',
+      },
+      current: {
+        shape: {
+          kind: 'function',
+          takes: [{ name: 'scope', shape: text }],
+          gives: { kind: 'json' },
+        },
+        says: 'whom it goes to unless the person picks another',
+      },
+      subscribe: {
+        shape: {
+          kind: 'function',
+          takes: [
+            { name: 'listener', shape: { kind: 'function', takes: [], gives: { kind: 'null' } } },
+          ],
+          gives: { kind: 'function', takes: [], gives: { kind: 'null' } },
+        },
+        says: 'calls the listener when any of those three may have changed',
+      },
+      say: {
+        shape: {
+          kind: 'function',
+          takes: [{ name: 'said', shape: { kind: 'json' } }],
+          gives: { kind: 'json' },
+        },
+        says: 'takes what the person said and answers sent, failed or unknown',
+      },
+      show: {
+        shape: {
+          kind: 'function',
+          takes: [{ name: 'at', shape: { kind: 'json' } }],
+          gives: { kind: 'null' },
+        },
+        says: 'opens what was said to and brings its page to the front',
+      },
+    },
+  },
+  actions: {
+    kind: 'object',
+    says: 'one action a key, the palette and a button all run',
+    fields: {
+      id: named('this action among the others'),
+      title: named('what a person sees it called'),
+      group: named('which group it is listed under'),
+      kind: named('control, ui or command'),
+      order: ranked('where it sits in its group, smaller first'),
+      available: {
+        shape: { kind: 'function', takes: [], gives: { kind: 'json' } },
+        says: 'true when it can run now, else the sentence saying why not',
+      },
+      run: {
+        shape: { kind: 'function', takes: [], gives: { kind: 'json' } },
+        says: 'does it; what it throws is told and the person sees why',
+      },
+    },
+  },
+} as const
+
 const places: readonly Contract[] = [
   {
     ...SHARED,
     name: POINT.gate,
+    item: { ...SHARED.item, shape: PLACE_SHAPES.gate },
     arity: 'one',
     gives: 'nothing',
     binding: 'build',
     onError: 'the gate shows that this item cannot be read',
     summary: `The login gate: all the shell shows while nobody is signed in. ${FIXED}`,
     title: '登录门',
+    trial: 'Sign out, then open the app: what it draws is all the shell shows.',
+    example:
+      'the application fixes this one when it is built; no member of a plugin is written here',
   },
   {
     ...SHARED,
@@ -113,6 +365,7 @@ const places: readonly Contract[] = [
         icon: 'string',
         render: 'function',
       },
+      shape: PLACE_SHAPES.pages,
     },
     gives: 'the tenant scope, and a subject when the page is brought up on one',
     binding: 'run',
@@ -121,13 +374,19 @@ const places: readonly Contract[] = [
     summary: `The pages of the shell, in the order of their order and id. ${OPEN}`,
     title: '一级页面',
     example: EXAMPLE.pages,
+    trial:
+      'Publish it, then look in the sidebar: your page is there, and opening it draws what you wrote.',
   },
   {
     ...SHARED,
     name: POINT.sidebar,
     arity: 'list',
     revision: 2,
-    item: { kind: 'pure', fields: { id: 'string', order: 'number', render: 'function' } },
+    item: {
+      kind: 'pure',
+      fields: { id: 'string', order: 'number', render: 'function' },
+      shape: PLACE_SHAPES.sidebar,
+    },
     gives: 'the tenant scope',
     binding: 'run',
     resolve: 'most-specific',
@@ -135,13 +394,18 @@ const places: readonly Contract[] = [
     summary: `The sections of the sidebar, in the order of their order and id. ${OPEN}`,
     title: '侧栏区',
     example: EXAMPLE.sidebar,
+    trial: 'Publish it, then open the sidebar: your item is drawn among the ones there.',
   },
   {
     ...SHARED,
     name: POINT.float,
     arity: 'list',
     revision: 2,
-    item: { kind: 'pure', fields: { id: 'string', order: 'number', render: 'function' } },
+    item: {
+      kind: 'pure',
+      fields: { id: 'string', order: 'number', render: 'function' },
+      shape: PLACE_SHAPES.float,
+    },
     gives:
       'the tenant scope; grip, the attributes that let a person drag it; corner; dragging; and note, where the shell writes a note beside it',
     binding: 'run',
@@ -150,21 +414,23 @@ const places: readonly Contract[] = [
     summary: `What floats over the whole application once somebody is signed in, in the order of their order and id. ${OPEN}`,
     title: '浮层',
     example: EXAMPLE.float,
+    trial: 'Publish it, then open the app: it floats above whatever page is shown.',
   },
   {
     ...SHARED,
     name: POINT.back,
     arity: 'one',
     revision: 3,
-    item: { kind: 'pure', fields: { id: 'string', render: 'function' } },
+    item: { kind: 'pure', fields: { id: 'string', render: 'function' }, shape: PLACE_SHAPES.back },
     gives:
       "the tenant scope; turn, which turns the application to its other face; home, which goes where the front's home goes; and, while something waits for an answer, the title of the page home goes to for it (from revision 3)",
     binding: 'run',
     resolve: 'most-specific',
     onError: 'only this item shows that it cannot be read; the shell still turns to the front',
-    summary: `The back of the application: its other face once somebody is signed in. ${OPEN}`,
+    summary: `The back of the application: its other face once somebody is signed in, receiving { scope, turn, home, waitingTitle } in render. When asked to replace the back face's return control with a labeled button (for example <button type="button" onClick={turn}>...</button>) that flips back to the front, publish an item on shell.back—it replaces the default back view cleanly, which is the intended way to customize the back face and its return button. ${OPEN}`,
     title: '反面',
     example: EXAMPLE.back,
+    trial: 'Publish it, then turn the app over: the other face is what you drew.',
   },
   {
     ...SHARED,
@@ -181,6 +447,7 @@ const places: readonly Contract[] = [
         say: 'function',
         show: 'function',
       },
+      shape: PLACE_SHAPES.say,
     },
     gives: 'nothing: the shell hands the tenant scope with each call',
     binding: 'run',
@@ -192,6 +459,7 @@ const places: readonly Contract[] = [
     summary: `Where the words a person says to the figure go, and what the agent says back: the item draws nothing, and the shell asks it afresh each time. ${OPEN}`,
     title: '说话位',
     example: EXAMPLE.say,
+    trial: 'Publish it, then say something to the agent: what you wrote takes it.',
   },
 ]
 
@@ -204,8 +472,10 @@ export const actionsContract: Contract = {
   name: POINT.actions,
   arity: 'list',
   revision: 2,
+  trial: 'Publish it, then open the palette or press its keys: your action is there and runs.',
   item: {
     kind: 'pure',
+    shape: PLACE_SHAPES.actions,
     fields: {
       id: 'string',
       title: 'string',
@@ -232,6 +502,7 @@ function attachedExample(name: string, keyed: boolean): string {
     `{"point":"${name}","key":"${keyed ? '<key>' : ''}","id":"mine","rank":50,"module":"item.js","export":"item"}`,
     'item.js',
     [
+      `// id and rank go on the member in plugin.json; anchor is "${anchor}", inside the item your code returns:`,
       `export const item = ({ React }) => ({ id: 'mine', order: 50, anchor: '${anchor}',`,
       "  render: ({ subject }) => React.createElement('div', null, subject) })",
     ],
@@ -253,7 +524,9 @@ export function pointContract(
     item: {
       kind: 'pure',
       fields: { id: 'string', order: 'number', anchor: 'string', render: 'function' },
+      shape: ATTACHED_SHAPE,
     },
+    trial: `Publish it, then open where ${name} is shown: your item is drawn among the ones there.`,
     gives: 'the tenant scope and the subject the host shows',
     resolve: 'most-specific',
     binding: 'run',
@@ -274,14 +547,22 @@ export type DrawingWords = Readonly<{
   scopes?: Scopes
 }>
 
+const drawingExample = (name: string): string =>
+  copied(`{"point":"${name}","key":"<key>","module":"drawn.js","export":"drawn"}`, 'drawn.js', [
+    'export const drawn = ({ React }) => ({ scope, subject, generic }) =>',
+    "  React.createElement('div', null, generic())",
+  ])
+
 export function drawingContract(words: DrawingWords): Contract {
   const { subject, example, ...said } = words
   const told = subject === undefined ? 'the subject the host shows' : `the subject (${subject})`
   return {
     ...SHARED,
     ...said,
-    ...(example === undefined ? {} : { example }),
+    example: example ?? drawingExample(words.name),
     arity: 'keyed-one',
+    item: { kind: 'pure', fields: { render: 'function' }, shape: DRAWING_SHAPE },
+    trial: `Publish it on a key of ${words.name}, then open the page: yours is drawn where the host would draw.`,
     gives: `the scope of the tenant, ${told}, and generic, the drawing the host uses when nothing is put`,
     resolve: 'most-specific',
     binding: 'run',
@@ -291,7 +572,6 @@ export function drawingContract(words: DrawingWords): Contract {
 
 type Spot = Readonly<{ point: string; key: string; id: string; rank: number }>
 
-/** An attached place is a point, or a point and a key after the first colon. */
 function anchored(anchor: string): Readonly<{ point: string; key: string }> {
   const at = anchor.indexOf(':')
   return at === -1

@@ -19,6 +19,7 @@ import {
   type Judgment,
 } from '@omne-harness/assets'
 import type { SettingDefinitions } from '@omne-harness/settings'
+import type { Shape } from '@omne-harness/shape'
 import { loopExtensionLayout } from './package.ts'
 
 export const LOOP_EXTENSION_CATEGORY = 'loop-extension'
@@ -27,6 +28,9 @@ export const RUN_SETTING = 'run'
 export const loopExtensionCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '拓展件',
   summary: '挂在 agent 循环某一处位置上的一段判断：观察、改写或否决这一步。',
+  when: '你只想在推进的某一处插一手——看一眼、改一改或者拦下来——而不是另写一整条推进方式时，做这一类。',
+  trial:
+    '发布之后先调 OmneExtensions configure（category: "loop-extension", item: "run", value: true）打开「运行」，再起一轮会话验它在挂的位置上生效。',
   creation:
     '一个目录，根下有 extension.json；命令型另带它运行的脚本。发布之后要打开「运行」才生效。',
   authoring: [
@@ -225,10 +229,77 @@ function runSettingContent(name: string): Omit<SettingDefinitions, 'version'> {
   }
 }
 
+const text = { kind: 'text' } as const
+
+/** What one extension looks like: the body keeps the declaration of extension.json, judged, under one field. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one loop extension',
+  fields: {
+    declaration: {
+      says: 'what extension.json wrote',
+      shape: {
+        kind: 'object',
+        fields: {
+          name: { shape: text, says: 'the name it is published under' },
+          position: {
+            shape: text,
+            says: "an Agent point, or a loop's point written <loop>.<point>",
+          },
+          power: { shape: { kind: 'literal', values: [...POWERS] } },
+          dimension: { shape: { kind: 'json' }, optional: true },
+          needs: {
+            shape: { kind: 'array', item: { kind: 'json' }, nonempty: true },
+            optional: true,
+          },
+          implementation: {
+            says: 'builtin with builtinName, or command with interpreter, entry and timeout',
+            shape: {
+              kind: 'one-of',
+              shapes: [
+                {
+                  kind: 'object',
+                  fields: {
+                    kind: { shape: { kind: 'literal', values: ['builtin'] } },
+                    builtinName: { shape: text },
+                  },
+                },
+                {
+                  kind: 'object',
+                  fields: {
+                    kind: { shape: { kind: 'literal', values: ['command'] } },
+                    interpreter: { shape: text },
+                    entry: { shape: text, says: 'a file of this directory' },
+                    timeout: { shape: text, says: 'an ISO 8601 duration, such as PT30S' },
+                  },
+                },
+              ],
+            },
+          },
+          onError: {
+            shape: { kind: 'literal', values: ['ignore', 'record', 'treat_as_veto'] },
+            optional: true,
+          },
+          unavailability: { shape: { kind: 'literal', values: ['skip', 'veto'] }, optional: true },
+        },
+      },
+    },
+    manifest: {
+      optional: true,
+      shape: {
+        kind: 'opaque',
+        name: 'file list',
+        says: 'the files of the directory it was read from',
+      },
+    },
+  },
+}
+
 export function loopExtensionBodyContract(): SyncBodyContract {
   return {
     category: LOOP_EXTENSION_CATEGORY,
     schema,
+    shape: bodyShape,
     layout: loopExtensionLayout,
     judge,
     deriveDeclarations(body, context) {

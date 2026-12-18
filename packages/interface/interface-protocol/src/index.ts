@@ -3,6 +3,8 @@ export {
   PART_ROLES,
   SIZE_TIERS,
   THEMES,
+  TRYOUT_REASONS,
+  TRYOUT_STEP_LIMIT,
   interfaceProtocol,
   type InspectionAsked,
   type InspectionMode,
@@ -14,6 +16,8 @@ export {
   type PartSeen,
   type SeenResult,
   type Structure,
+  type TryoutReason,
+  type TryoutStep,
   type Until,
 } from './interface-protocol.ts'
 export { DEFAULT_MODE, MODE_BOUNDS, modeOf } from './mode.ts'

@@ -1,4 +1,8 @@
-import { memberName, type PluginRefusal } from '@omne-harness/plugin-protocol'
+import {
+  memberName,
+  type PluginFailureLine,
+  type PluginRefusal,
+} from '@omne-harness/plugin-protocol'
 import { readTenantText, type Rejection } from '@omne-harness/public-contract'
 import type { Trouble } from '@omne-harness/shell-contract'
 
@@ -86,6 +90,45 @@ export function recording(
   })
 }
 
+function failureLineOf(
+  trouble: Trouble & { moment: NonNullable<Trouble['moment']> },
+  when: string,
+): PluginFailureLine {
+  const { point, key, id, moment, given } = trouble
+  return {
+    point,
+    key,
+    id: id || key || point,
+    moment,
+    when,
+    says: given.trim() || 'it threw',
+  }
+}
+
+/** What went wrong in an item a plugin put, as that plugin's failures: it was loaded, and then it threw. */
+export function failuresOf(
+  troubles: readonly Trouble[],
+  ownerOf: (trouble: Trouble) => string | undefined,
+  seen: Map<string, string>,
+  clock: Clock,
+): ReadonlyMap<string, readonly PluginFailureLine[]> {
+  const now = new Map<string, string>()
+  const owned = new Map<string, PluginFailureLine[]>()
+  for (const trouble of troubles) {
+    if (trouble.moment === undefined) continue
+    const plugin = ownerOf(trouble)
+    if (plugin === undefined) continue
+    const mark = JSON.stringify([plugin, trouble])
+    const at = seen.get(mark) ?? clock()
+    now.set(mark, at)
+    const line = failureLineOf(trouble as Trouble & { moment: NonNullable<Trouble['moment']> }, at)
+    owned.set(plugin, [...(owned.get(plugin) ?? []), line])
+  }
+  seen.clear()
+  for (const [mark, at] of now) seen.set(mark, at)
+  return owned
+}
+
 /** What the host could not read in an item a plugin put, as that plugin's refused, from when it was first seen. */
 export function troublesOf(
   troubles: readonly Trouble[],
@@ -96,7 +139,7 @@ export function troublesOf(
   const now = new Map<string, string>()
   const owned = new Map<string, PluginRefusal[]>()
   for (const trouble of troubles) {
-    const plugin = ownerOf(trouble)
+    const plugin = trouble.moment === undefined ? ownerOf(trouble) : undefined
     if (plugin === undefined) continue
     const key = JSON.stringify([plugin, trouble])
     const at = seen.get(key) ?? clock()

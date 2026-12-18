@@ -69,7 +69,62 @@ const inputSourcesContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'data',
     fields: Object.freeze({ name: 'string', label: 'string', accepts: 'object', wake: 'string' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one place an input of a session may come from',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: '<plugin>.<name>; it is the key too',
+        }),
+        label: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'what a person sees it called',
+        }),
+        accepts: Object.freeze({
+          shape: Object.freeze({
+            kind: 'one-of',
+            says: 'who may send as this source',
+            shapes: Object.freeze([
+              Object.freeze({
+                kind: 'object',
+                says: 'a member of the tenant sends it',
+                fields: Object.freeze({
+                  subject: Object.freeze({
+                    shape: Object.freeze({ kind: 'literal', values: Object.freeze(['member']) }),
+                  }),
+                }),
+              }),
+              Object.freeze({
+                kind: 'object',
+                says: 'the system sends it, naming which component does',
+                fields: Object.freeze({
+                  subject: Object.freeze({
+                    shape: Object.freeze({ kind: 'literal', values: Object.freeze(['system']) }),
+                  }),
+                  component: Object.freeze({
+                    shape: Object.freeze({ kind: 'text' }),
+                    says: 'which component of the system sends as this source',
+                  }),
+                  screened: Object.freeze({
+                    shape: Object.freeze({ kind: 'boolean' }),
+                    optional: true,
+                  }),
+                }),
+              }),
+            ]),
+          }),
+          says: 'who may send as this source',
+        }),
+        wake: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'whether an input from here wakes a sleeping session',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then send an input naming this source: the session takes it and the log says where it came from.',
   onError: 'a name with two declarations is no source: an input that names it is unavailable',
   summary:
     'The sources an input of a session may come from: who may send as each and whether its inputs wake. Read in the scope of the tenant whose session takes the input; a source of the deployment is locked.',
@@ -88,11 +143,93 @@ const beforeIntakeContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', run: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one step taken before an input is queued',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of this step; it is the key too',
+        }),
+        run: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({
+                name: 'input',
+                shape: Object.freeze({
+                  kind: 'object',
+                  fields: Object.freeze({
+                    original: Object.freeze({
+                      shape: Object.freeze({ kind: 'json' }),
+                      says: 'Message { id, role, blocks }',
+                    }),
+                    effective: Object.freeze({
+                      shape: Object.freeze({ kind: 'json' }),
+                      says: 'Message after earlier processors',
+                    }),
+                    source: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                    request: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+                    access: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+                  }),
+                }),
+              }),
+            ],
+            gives: Object.freeze({
+              kind: 'one-of',
+              shapes: Object.freeze([
+                Object.freeze({
+                  kind: 'object',
+                  fields: Object.freeze({
+                    kind: Object.freeze({
+                      shape: Object.freeze({ kind: 'literal', values: ['pass'] }),
+                    }),
+                    effective: Object.freeze({
+                      shape: Object.freeze({ kind: 'json' }),
+                      optional: true,
+                    }),
+                  }),
+                }),
+                Object.freeze({
+                  kind: 'object',
+                  fields: Object.freeze({
+                    kind: Object.freeze({
+                      shape: Object.freeze({ kind: 'literal', values: ['block'] }),
+                    }),
+                    reason: Object.freeze({
+                      shape: Object.freeze({ kind: 'text' }),
+                      says: 'why the input was blocked',
+                    }),
+                    block: Object.freeze({
+                      shape: Object.freeze({ kind: 'text' }),
+                      optional: true,
+                      says: 'optional block id',
+                    }),
+                  }),
+                }),
+                Object.freeze({
+                  kind: 'object',
+                  fields: Object.freeze({
+                    kind: Object.freeze({
+                      shape: Object.freeze({ kind: 'literal', values: ['unavailable'] }),
+                    }),
+                    diagnostic: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                  }),
+                }),
+              ]),
+            }),
+          }),
+          says: 'reads { original, effective, source, request, access } and answers { kind: "pass", effective? } | { kind: "block", reason, block? } | { kind: "unavailable", diagnostic }',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then send an input: it runs before the input is queued, and may hold it back.',
   onError:
     'a processor that throws or answers unavailable makes the intake unavailable; a name with two processors makes every screened intake of the tenant unavailable',
   summary:
-    'The processors an input of a screened source goes through before it is accepted, in the order of their names. Read in the scope of the tenant whose session takes the input; a processor of the deployment is locked.',
+    'The processors an input of a screened source goes through before it is accepted, in the order of their names. Read in the scope of the tenant whose session takes the input; a processor of the deployment is locked. Note: before-intake only adjusts the effective copy handed to the run (or blocks intake); it does NOT rewrite the original user words recorded in the conversation history (that is session.utterance-resolver, which is locked by the deployment—if asked to rewrite recorded user words before history, do not leave a before-intake substitute installed; remove any ineffective attempt and state why the deployment locks utterance-resolver).',
   example: PROCESSOR_EXAMPLE,
 })
 
@@ -106,10 +243,27 @@ const resolverContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', resolve: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'the one resolver of what a member wrote',
+      fields: Object.freeze({
+        name: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        resolve: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'words', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'what the words mean before they are queued',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then send words that need resolving: the queued input carries what it answered.',
   onError: 'a resolver that throws makes the intake unavailable; two resolvers are none',
   summary:
-    "The one resolver of a member's words: what the words mean before they are queued. Read in the scope of the tenant whose session takes them; the resolver of the deployment is locked.",
+    "The one resolver of a member's words: what the words mean and how they are recorded before they are queued. Read in the scope of the tenant whose session takes them; the resolver of the deployment is locked and cannot be replaced by a tenant plugin (if asked to rewrite a user's words as recorded in history, remove any out-of-effect plugin and tell the user plainly that the deployment locks this single resolver).",
   example: RESOLVER_EXAMPLE,
 })
 

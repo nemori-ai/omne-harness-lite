@@ -1,5 +1,7 @@
 import type { JsonValue } from '@omne-harness/json-text'
+import { misfitText } from '@omne-harness/shape'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { bodyMisfit } from './body-shape.ts'
 import type { BodyContract } from './identity.ts'
 import { packageBody } from './package-body.ts'
 import {
@@ -94,6 +96,8 @@ export async function judgePackageContent(
   if (!('ok' in inspected)) return inspected
   const body = packageBody(inspected.ok, manifest)
   if (!('ok' in body)) return body
+  const unfit = bodyMisfit(contract, body.ok)
+  if (unfit !== null) return fail({ kind: 'invalid-package', reason: misfitText(unfit) })
   const version = packageDigest(manifest.entries)
   const judged = await contract.judge(body.ok, { capabilityName, definition: version })
   if (!judged.ok) return fail({ kind: 'invalid-package', reason: judged.rejected })
