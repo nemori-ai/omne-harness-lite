@@ -334,3 +334,140 @@ it('an old registration release cannot remove the route of a later token', async
     await world.close()
   }
 })
+
+// observersPerCall is a held limit: an admitted observation takes one, and gives it back when it returns, aborts or ends.
+it('takes an observer for each subscription up to the limit, ends one more with capacity, and takes one again after a return and after an abort', async () => {
+  let finish: (value: string) => void = () => {}
+  const world = await fixture(
+    () =>
+      new Promise(resolve => {
+        finish = resolve
+      }),
+  )
+  const opened: AsyncIterator<unknown>[] = []
+  try {
+    const reference = accepted(await world.api.invoke(world.invocation('observers')))
+    await expect
+      .poll(
+        async () => unbox(await world.api.instances.current(world.streamQuery(reference))).current,
+      )
+      .not.toBeNull()
+    const current = unbox(await world.api.instances.current(world.streamQuery(reference))).current
+    if (current === null) throw new Error('Missing stream')
+    const observe = (signal = new AbortController().signal) => {
+      const iterator = world.api.observation
+        .observe({ access: world.streamQuery(reference).access, ref: current.ref, signal })
+        [Symbol.asyncIterator]()
+      opened.push(iterator)
+      return iterator
+    }
+    const first = async (iterator: AsyncIterator<unknown>) => (await iterator.next()).value
+    const full = { kind: 'ended', reason: 'capacity' }
+    const aborting = new AbortController()
+    // The fixture gives a call four observers.
+    const held = [observe(), observe(aborting.signal), observe(), observe()]
+    for (const iterator of held) expect(await first(iterator)).toMatchObject({ kind: 'snapshot' })
+    expect(await first(observe())).toEqual(full)
+    // The one refused took nothing: it is still full, and one return makes room for exactly one.
+    expect(await first(observe())).toEqual(full)
+    await held[0]?.return?.()
+    expect(await first(observe())).toMatchObject({ kind: 'snapshot' })
+    expect(await first(observe())).toEqual(full)
+    aborting.abort()
+    expect(await first(held[1]!)).toEqual({ kind: 'ended', reason: 'observer-closed' })
+    expect(await first(observe())).toMatchObject({ kind: 'snapshot' })
+    expect(await first(observe())).toEqual(full)
+  } finally {
+    for (const iterator of opened) await iterator.return?.()
+    finish('cleanup')
+    await world.close()
+  }
+})
+
+// observerQueueFrames is a held limit: frames an observer has not read wait in its queue, and the queue goes with the observation.
+it('ends an observation that leaves more frames unread than its queue holds with a gap, and the observer it held is free for another', async () => {
+  let finish: (value: string) => void = () => {}
+  let emit: (index: number) => Promise<void> = async () => {}
+  const world = await fixture(
+    (_value, _environment, context) =>
+      new Promise(resolve => {
+        finish = resolve
+        emit = async index => {
+          unbox(
+            await context.emit({
+              kind: 'append-text',
+              index: `line-${String(index)}`,
+              text: `line ${String(index)}`,
+              close: true,
+            }),
+          )
+        }
+      }),
+  )
+  const opened: AsyncIterator<unknown>[] = []
+  try {
+    const reference = accepted(await world.api.invoke(world.invocation('queue')))
+    await expect
+      .poll(
+        async () => unbox(await world.api.instances.current(world.streamQuery(reference))).current,
+      )
+      .not.toBeNull()
+    const current = unbox(await world.api.instances.current(world.streamQuery(reference))).current
+    if (current === null) throw new Error('Missing stream')
+    const observe = () => {
+      const iterator = world.api.observation
+        .observe({
+          access: world.streamQuery(reference).access,
+          ref: current.ref,
+          signal: new AbortController().signal,
+        })
+        [Symbol.asyncIterator]()
+      opened.push(iterator)
+      return iterator
+    }
+    type Seen = { kind: string; reason?: string }
+    const slow = observe()
+    expect((await slow.next()).value).toMatchObject({ kind: 'snapshot' })
+    type Snapshot = {
+      kind: string
+      value: { process: readonly { content: { kind: string; text?: string } }[] }
+    }
+    const published = async (text: string) => {
+      const probe = observe()
+      const frame = (await probe.next()).value as Snapshot
+      await probe.return?.()
+      return (
+        frame.kind === 'snapshot' &&
+        frame.value.process.some(
+          block => block.content.kind === 'text' && block.content.text === text,
+        )
+      )
+    }
+    // The fixture gives an observation a queue of eight frames. Twelve are published one by one, and the slow one reads none.
+    for (let index = 0; index < 12; index += 1) {
+      await emit(index)
+      await expect.poll(() => published(`line ${String(index)}`)).toBe(true)
+    }
+    const seen: Seen[] = []
+    for (let read = 0; read < 16; read += 1) {
+      const next = await slow.next()
+      if (next.done) break
+      seen.push(next.value as Seen)
+    }
+    expect(seen.at(-1)).toMatchObject({ kind: 'gap', reason: 'buffer' })
+    expect(seen.filter(frame => frame.kind === 'gap')).toHaveLength(1)
+    // The gap ended that observation and gave its observer back: a new one is taken and reads the whole state.
+    const again = observe()
+    const snapshot = (await again.next()).value as Snapshot
+    expect(snapshot.kind).toBe('snapshot')
+    expect(
+      snapshot.value.process.some(
+        block => block.content.kind === 'text' && block.content.text === 'line 11',
+      ),
+    ).toBe(true)
+  } finally {
+    for (const iterator of opened) await iterator.return?.()
+    finish('cleanup')
+    await world.close()
+  }
+})
