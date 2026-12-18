@@ -481,6 +481,11 @@ async function one(task) {
       result.calls = audited.calls
       result.audit = { reads: audited.reads, denied: audited.denied, told: audited.told }
       if (result.exchanges === 0) result.environment = 'no request reached the model'
+      const killed = /"kind":"child-exited","role":"(\w+)"[^}]*"signal":"(SIG\w+)"/u.exec(
+        existsSync(d.file('serve.out')) ? readFileSync(d.file('serve.out'), 'utf8') : '',
+      )
+      if (killed !== null)
+        result.environment = `the ${killed[1]} of the server was killed: ${killed[2]}`
       result.check = await judge(
         result.said,
         JSON.parse(readFileSync(d.file('task.history.json'), 'utf8')).body.entries,
