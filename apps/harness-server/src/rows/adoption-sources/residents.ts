@@ -146,7 +146,7 @@ function recordedTools(kept: KeptResidents): readonly RecordedTool[] {
 
 type Sorted = Readonly<{ definitions: Map<string, AdoptionDefinition>; claimed: string[] }>
 
-/** Each one as it stands now, so a newer version can win; a kept one not to be read now is judged without it. A name neither source has goes to the source of tool entries that claims it. */
+/** Each one as it stands now, so a newer version can win; a kept one not to be read now is judged without it. A name neither source has goes to the source of tool entries that claims it. A name no source has is not a wait: the definition asks for what is not here, and the answer says which. */
 async function definitionsOf<P>(
   ctx: Context,
   release: Trusted,
@@ -154,24 +154,28 @@ async function definitionsOf<P>(
   turn: Turn | null,
   capabilities: readonly string[],
   recorded: readonly RecordedTool[],
-): Promise<Sorted | string> {
+): Promise<Outcome<Sorted, SessionFailure>> {
   const load = async (capability: string) =>
     releaseDefinitionOf(release, capability) ?? heldDefinitionOf(ctx, access, capability, turn)
   const sources = sourcedEntriesOf(ctx)
   const sorted: Sorted = { definitions: new Map(), claimed: [] }
   for (const capability of capabilities) {
     const definition = await load(capability)
-    if (typeof definition === 'string') return definition
+    if (typeof definition === 'string') return unavailable(definition)
     if (definition !== undefined) sorted.definitions.set(capability, definition)
     else if (sources.owns(access, capability)) sorted.claimed.push(capability)
     else
-      return `${capability} is not a tool of the trusted release, nor one this tenant holds in force, nor under the prefix of a source of tool entries`
+      return fail({
+        kind: 'invalid',
+        field: 'definition',
+        reason: `the resident tool ${capability} is not a tool of the trusted release, nor one this tenant holds in force, nor under the prefix of a source of tool entries`,
+      })
   }
   for (const { capability } of recorded) {
     const definition = await load(capability)
     if (typeof definition === 'object') sorted.definitions.set(capability, definition)
   }
-  return sorted
+  return succeed(sorted)
 }
 
 type PlannedTools = Outcome<
@@ -191,8 +195,8 @@ async function plannedTools<P>(
   const release = releaseOf(ctx)
   if (release.kind !== 'trusted') return unavailable(`tool release: ${release.diagnostic}`)
   const sorted = await definitionsOf(ctx, release, access, turn, named, recorded)
-  if (typeof sorted === 'string') return unavailable(sorted)
-  const { definitions, claimed } = sorted
+  if ('failure' in sorted) return sorted
+  const { definitions, claimed } = sorted.ok
   const capabilities = named.filter(name => !claimed.includes(name))
   if (capabilities.length === 0 && recorded.length === 0)
     return succeed({ ...NO_RESIDENTS, claimed })

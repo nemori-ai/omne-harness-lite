@@ -475,6 +475,8 @@ export const sessionProtocol = defineProtocol({
               optional: true,
               since: 9,
             },
+            field: { rule: text, optional: true, since: 15 },
+            reason: { rule: anyText, optional: true, since: 15 },
           }),
         ),
         conflict: empty,
