@@ -21,6 +21,12 @@ export function upstreamDue(spanMs: string, sent: string | null, later: string):
     : new Date(from + span).toISOString()
 }
 
+/** A request stored before the deadline moved to the send carries the instant it must end by; it keeps it. */
+function storedDue(request: object): string | undefined {
+  const { deadline } = request as { readonly deadline?: unknown }
+  return typeof deadline === 'string' ? deadline : undefined
+}
+
 /** Whether a followed job is past its deadline, counted from when its request left. What cannot be read decides nothing. */
 export async function jobOverdue<P>(
   deps: Readonly<{
@@ -31,6 +37,8 @@ export async function jobOverdue<P>(
   request: FixedRequestHead,
 ): Promise<boolean> {
   if (request.kind !== 'generation') return false
+  const stored = entry.due === undefined ? storedDue(request) : undefined
+  if (stored !== undefined) entry.due = stored
   if (entry.due === undefined) {
     const records = await deps.commands.dispatches(entry.demand)
     if ('failure' in records) return false
