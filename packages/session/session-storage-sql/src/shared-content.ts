@@ -27,6 +27,8 @@ function piecesOf(root: unknown): Piece[] {
   }
   const write = (value: unknown, top: boolean): void => {
     if (!top && compaction(value)) pieces.push({ child: canonicalText(value) })
+    else if (!top && typeof value === 'string' && value.length > INLINE_BYTES)
+      pieces.push({ child: JSON.stringify(value) })
     else if (Array.isArray(value)) {
       text('[')
       for (const [index, item] of value.entries()) {

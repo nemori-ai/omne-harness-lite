@@ -25,6 +25,7 @@ export type PrefixRow =
       bytes: string
       digest: string
       message: string
+      shape: string
       provenance: string | null
     }>
   | Readonly<{
@@ -69,8 +70,7 @@ function blobRows(port: Executor, tenant: string, digest: string, seen: Set<stri
   return [{ t: 'blob', digest, media: blob.media, payload: blob.payload }]
 }
 
-function bodyOf(kind: string, encoded: string): string | null {
-  if (kind !== 'message.compaction') return null
+function bodyOf(encoded: string): string | null {
   const { payload } = readEntryText(encoded)
   const body =
     payload.kind === 'object' ? payload.entries.find(item => item.key === 'messageBody') : undefined
@@ -100,7 +100,7 @@ function behind(port: Executor, tenant: string, owner: string, view: Row, seen: 
     entry: encoded,
     bytes: String(entry['bytes']),
   })
-  const body = bodyOf(kind, encoded)
+  const body = bodyOf(encoded)
   if (body !== null) out.push(...blobRows(port, tenant, body, seen))
   const paired = oneRow(
     port,
@@ -136,7 +136,7 @@ function chainRow(port: Executor, scope: Scope): PrefixRow[] {
 function pieceRows(port: Executor, tenant: string, piece: Flat, from: bigint, wanted: number) {
   const rows = rowsOf(
     port,
-    `SELECT seq, entry, bytes, prefix_digest, message,
+    `SELECT seq, entry, bytes, prefix_digest, message, shape,
       (SELECT p.provenance FROM sl_model_provenance p WHERE p.tenant = sl_model_view.tenant
         AND p.session = sl_model_view.session AND p.epoch = sl_model_view.epoch
         AND p.entry = sl_model_view.entry LIMIT 1) AS provenance
@@ -183,6 +183,7 @@ export function prefixPage(
           bytes: String(view['bytes']),
           digest: text(view['prefix_digest']),
           message: text(view['message']),
+          shape: text(view['shape']),
           provenance: view['provenance'] === null ? null : text(view['provenance']),
         },
         ...behind(port, scope.tenant, ownerOf(text(view['entry'])), view, seen),
@@ -200,7 +201,7 @@ export function prefixPage(
 }
 
 const INSERTS: Readonly<Record<Exclude<PrefixRow['t'], 'blob'>, string>> = {
-  view: 'INSERT OR IGNORE INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  view: 'INSERT OR IGNORE INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   entry:
     'INSERT OR IGNORE INTO sl_entry (tenant, session, position, revision, kind, entry, bytes) VALUES (?, ?, ?, ?, ?, ?, ?)',
   pairing:
@@ -223,6 +224,7 @@ export function writePrefixRows(port: Executor, tenant: string, rows: readonly P
           BigInt(row.bytes),
           row.digest,
           row.message,
+          row.shape,
         ])
         if (row.provenance !== null)
           port.execute(

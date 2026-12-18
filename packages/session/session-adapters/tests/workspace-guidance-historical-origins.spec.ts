@@ -96,7 +96,7 @@ it('reads pre-015 inline summary epoch rows through real SQL and closes when the
     const oldEpoch = 'epoch:999'
     const message = JSON.stringify(summary.ok)
     db.prepare(
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).run(
       tenant,
       session,
@@ -106,6 +106,7 @@ it('reads pre-015 inline summary epoch rows through real SQL and closes when the
       Buffer.byteLength(message),
       'legacy-inline-prefix',
       message,
+      JSON.stringify({ answers: [], call: null, calls: [], id: null, role: 'compaction' }),
     )
     db.prepare('UPDATE sl_journal SET epoch = ? WHERE tenant = ? AND session = ?').run(
       oldEpoch,

@@ -1,13 +1,12 @@
 import {
   FORK_SETTLED_WINDOW,
-  forkRowOf,
   settledAt,
   type ForkFacts,
   type ForkPoint,
-  type ForkRow,
   type SessionCommand,
 } from '@omne-harness/session-contract'
 import { modelViewPrefix } from '../model-view-identity.ts'
+import { readViewShape } from './model-view-shape.ts'
 import { big, oneRow, rowsOf, text, type Executor, type Row, type Scope } from './support.ts'
 
 // The one place that knows a view may stand on rows of another session: a segment says the rows up
@@ -27,7 +26,7 @@ export const FORK_STATEMENTS: readonly string[] = [
 ]
 
 export const FIRST_EPOCH = 'epoch:0'
-const VIEW_COLUMNS = 'seq, entry, bytes, prefix_digest, message'
+const VIEW_COLUMNS = 'seq, entry, bytes, prefix_digest, message, shape'
 const PROVENANCE_COLUMN =
   '(SELECT p.provenance FROM sl_model_provenance p WHERE p.tenant = sl_model_view.tenant AND p.session = sl_model_view.session AND p.epoch = sl_model_view.epoch AND p.entry = sl_model_view.entry LIMIT 1) AS provenance'
 
@@ -192,11 +191,8 @@ const tailOf = (port: Executor, scope: Scope, fork: Fork | undefined): bigint =>
   return head === undefined || head['p'] === null ? (fork?.position ?? 0n) : big(head['p'])
 }
 
-export const roleOf = (message: string): ForkFacts['next'] =>
-  message.startsWith('{') ? (JSON.parse(message) as { role: ForkFacts['next'] }).role : 'compaction'
-
-export const forkRowText = (message: string): ForkRow =>
-  forkRowOf(message.startsWith('{') ? JSON.parse(message) : null)
+export const roleOf = (shape: string): ForkFacts['next'] =>
+  readViewShape(shape).role as ForkFacts['next']
 
 type Source = Readonly<{ session: string; epoch: string; running: boolean }>
 const COUNT = /^[1-9][0-9]*$/u
@@ -260,15 +256,15 @@ function factsOf(port: Executor, tenant: string, source: Source, point: ForkPoin
   const upper = BigInt(point.upper)
   const window = BigInt(FORK_SETTLED_WINDOW)
   const from = upper > window ? upper - window : 0n
-  const near = view.rows(from, upper + 1n, FORK_SETTLED_WINDOW + 1, 'seq, entry, message')
+  const near = view.rows(from, upper + 1n, FORK_SETTLED_WINDOW + 1, 'seq, entry, shape')
   const next = near.find(row => big(row['seq']) > upper)
   const upto = near.filter(row => big(row['seq']) <= upper)
   return {
     ...shown,
-    next: next === undefined ? null : roleOf(text(next['message'])),
+    next: next === undefined ? null : roleOf(text(next['shape'])),
     floor: String(floorOf(upto.at(-1), epoch, fork)),
     settled: settledAt(
-      upto.map(row => forkRowText(text(row['message']))),
+      upto.map(row => readViewShape(text(row['shape']))),
       point.upper,
     ),
   }

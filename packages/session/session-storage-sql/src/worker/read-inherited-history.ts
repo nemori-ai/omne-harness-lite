@@ -31,7 +31,7 @@ function pageOf(port: ReadPort, scope: Scope, input: Input, inherited: bigint): 
   const page: Page = { from: null, entries: [], last: after, interpreter: null }
   let bytes = 0
   const view = viewOf(port, scope, FIRST_EPOCH)
-  for (const row of view.rows(after, inherited, PAGE_ROWS, 'seq, entry, message')) {
+  for (const row of view.rows(after, inherited, PAGE_ROWS, 'seq, entry, shape')) {
     const position = BigInt(text(row['entry']))
     const owner = ownerOf(position)
     if (page.from !== null && owner !== page.from) break
@@ -47,7 +47,7 @@ function pageOf(port: ReadPort, scope: Scope, input: Input, inherited: bigint): 
     page.last = big(row['seq'])
     page.interpreter ??= readEntryText(packed(stored['entry'])).schema as unknown as JsonValue
     // A row is of the kind of its message: a delivered user input is a user message.
-    const kind = `message.${String(roleOf(text(row['message'])))}`
+    const kind = `message.${String(roleOf(text(row['shape'])))}`
     if (input.kinds.length > 0 && !input.kinds.includes(kind)) continue
     page.entries.push(writeEntryText(readSharedEntry(port, scope.tenant, packed(stored['entry']))))
     bytes += size

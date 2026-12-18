@@ -1,3 +1,4 @@
+import { MODEL_VIEW_SHAPE_MIGRATION } from './worker/model-view-shape.ts'
 import {
   MODEL_PROVENANCE_MIGRATION,
   MODEL_PROVENANCE_TABLE,
@@ -187,6 +188,7 @@ const factMigrations = [
   recordMigrationRef,
   factBlobMigrationRef,
   MODEL_PROVENANCE_MIGRATION,
+  MODEL_VIEW_SHAPE_MIGRATION,
 ]
 const itemMigrations = [...factMigrations, itemMigrationRef]
 
@@ -319,7 +321,8 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.binding',
     file: 'read-binding',
-    tables: ['sl_journal', 'sl_entry'],
+    tables: ['sl_journal', 'sl_entry', 'sl_blob'],
+    migrations: [migrationRef, factBlobMigrationRef, pendingContentMigrationRef],
   },
   { handler: 'session.input', file: 'read-input', tables: ['sl_journal', 'sl_input'] },
   {
@@ -343,14 +346,14 @@ export const HANDLERS: readonly Handler[] = [
     handler: 'session.fork-point',
     file: 'read-fork-point',
     tables: ['sl_journal', 'sl_model_view', MODEL_PROVENANCE_TABLE, 'sl_entry', ...FORK_TABLES],
-    migrations: [migrationRef, FORK_MIGRATION],
+    migrations: [migrationRef, FORK_MIGRATION, MODEL_VIEW_SHAPE_MIGRATION],
     maxRowsRead: 128,
   },
   {
     handler: 'session.fork-call',
     file: 'read-fork-call',
     tables: ['sl_model_view', ...FORK_TABLES],
-    migrations: [migrationRef, FORK_MIGRATION],
+    migrations: [migrationRef, FORK_MIGRATION, MODEL_VIEW_SHAPE_MIGRATION],
     maxRowsRead: 4,
   },
   {
@@ -691,6 +694,63 @@ function executionRecordParticipant(
   }
 }
 
+function storageMigrations(): MigrationDescriptor[] {
+  return [
+    migrationOf(migrationRef, 'migration', []),
+    migrationOf(MODEL_PROVENANCE_MIGRATION, 'model-provenance-migration', [migrationRef]),
+    migrationOf(recordMigrationRef, 'execution-record-migration', []),
+    migrationOf(indexMigrationRef, 'execution-index-migration', [migrationRef]),
+    migrationOf(evidenceMigrationRef, 'operation-evidence-migration', [indexMigrationRef]),
+    migrationOf(stateItemMigrationRef, 'state-item-migration', [evidenceMigrationRef]),
+    migrationOf(attemptGrantMigrationRef, 'attempt-grant-migration', [stateItemMigrationRef]),
+    migrationOf(PERMISSION_CURRENT_MIGRATION, 'permission-current-migration', [
+      attemptGrantMigrationRef,
+    ]),
+    migrationOf(scopeIndexMigrationRef, 'scope-index-migration', [migrationRef]),
+    migrationOf(sessionListMigrationRef, 'session-list-migration', [stateItemMigrationRef]),
+    migrationOf(DIRECTORY_CACHE_MIGRATION, 'directory-cache-migration', [migrationRef]),
+    migrationOf(DIRECTORY_SEQ_MIGRATION, 'directory-seq-migration', [directoryCacheMigrationRef]),
+    migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', [
+      sessionStandingMigrationRef,
+      scopeIndexMigrationRef,
+    ]),
+    migrationOf(COMPACTION_INDEX_MIGRATION, 'compaction-index-migration', [migrationRef]),
+    migrationOf(MODEL_VIEW_SHAPE_MIGRATION, 'model-view-shape-migration', [
+      migrationRef,
+      factBlobMigrationRef,
+      pendingContentMigrationRef,
+    ]),
+    migrationOf(sessionArchiveMigrationRef, 'session-archive-migration', [sessionListMigrationRef]),
+    migrationOf(AUTHORIZATION_CONTEXT_MIGRATION, 'authorization-context-migration', [
+      PERMISSION_CURRENT_MIGRATION,
+    ]),
+    migrationOf(CALL_LEFT_MIGRATION, 'call-left-migration', [migrationRef]),
+    migrationOf(CALL_LEFT_POSITION_MIGRATION, 'call-left-position-migration', [
+      CALL_LEFT_MIGRATION,
+    ]),
+    migrationOf(FORK_MIGRATION, 'fork-migration', [COMPACTION_INDEX_MIGRATION]),
+    migrationOf(sessionStandingMigrationRef, 'session-standing-migration', [
+      sessionArchiveMigrationRef,
+    ]),
+    migrationOf(PENDING_INPUTS_MIGRATION, 'pending-inputs-migration', [stateItemMigrationRef]),
+    migrationOf(preadmissionMigrationRef, 'preadmission-migration', [recordMigrationRef]),
+    migrationOf(admissionAttemptMigrationRef, 'admission-attempt-migration', [recordMigrationRef]),
+    migrationOf(statePartMigrationRef, 'state-part-migration', [recordMigrationRef]),
+    migrationOf(factBodyMigrationRef, 'fact-body-migration', [recordMigrationRef]),
+    migrationOf(factBlobMigrationRef, 'fact-blob-migration', [
+      recordMigrationRef,
+      statePartMigrationRef,
+      factBodyMigrationRef,
+    ]),
+    migrationOf(itemMigrationRef, 'item-migration', [factBlobMigrationRef]),
+    migrationOf(blockMigrationRef, 'block-migration', [itemMigrationRef]),
+    migrationOf(adoptionMigrationRef, 'adoption-migration', [blockMigrationRef]),
+    migrationOf(unsettledMigrationRef, 'unsettled-migration', [adoptionMigrationRef]),
+    migrationOf(choiceMigrationRef, 'request-choice-migration', [unsettledMigrationRef]),
+    migrationOf(pendingContentMigrationRef, 'pending-content-migration', [choiceMigrationRef]),
+  ]
+}
+
 export function sessionStorageMaterials(
   options: SessionStorageMaterialsOptions,
 ): SessionStorageMaterials {
@@ -772,59 +832,7 @@ export function sessionStorageMaterials(
         grouping: 'singleton',
       },
     ],
-    migrations: [
-      migrationOf(migrationRef, 'migration', []),
-      migrationOf(MODEL_PROVENANCE_MIGRATION, 'model-provenance-migration', [migrationRef]),
-      migrationOf(recordMigrationRef, 'execution-record-migration', []),
-      migrationOf(indexMigrationRef, 'execution-index-migration', [migrationRef]),
-      migrationOf(evidenceMigrationRef, 'operation-evidence-migration', [indexMigrationRef]),
-      migrationOf(stateItemMigrationRef, 'state-item-migration', [evidenceMigrationRef]),
-      migrationOf(attemptGrantMigrationRef, 'attempt-grant-migration', [stateItemMigrationRef]),
-      migrationOf(PERMISSION_CURRENT_MIGRATION, 'permission-current-migration', [
-        attemptGrantMigrationRef,
-      ]),
-      migrationOf(scopeIndexMigrationRef, 'scope-index-migration', [migrationRef]),
-      migrationOf(sessionListMigrationRef, 'session-list-migration', [stateItemMigrationRef]),
-      migrationOf(DIRECTORY_CACHE_MIGRATION, 'directory-cache-migration', [migrationRef]),
-      migrationOf(DIRECTORY_SEQ_MIGRATION, 'directory-seq-migration', [directoryCacheMigrationRef]),
-      migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', [
-        sessionStandingMigrationRef,
-        scopeIndexMigrationRef,
-      ]),
-      migrationOf(COMPACTION_INDEX_MIGRATION, 'compaction-index-migration', [migrationRef]),
-      migrationOf(sessionArchiveMigrationRef, 'session-archive-migration', [
-        sessionListMigrationRef,
-      ]),
-      migrationOf(AUTHORIZATION_CONTEXT_MIGRATION, 'authorization-context-migration', [
-        PERMISSION_CURRENT_MIGRATION,
-      ]),
-      migrationOf(CALL_LEFT_MIGRATION, 'call-left-migration', [migrationRef]),
-      migrationOf(CALL_LEFT_POSITION_MIGRATION, 'call-left-position-migration', [
-        CALL_LEFT_MIGRATION,
-      ]),
-      migrationOf(FORK_MIGRATION, 'fork-migration', [COMPACTION_INDEX_MIGRATION]),
-      migrationOf(sessionStandingMigrationRef, 'session-standing-migration', [
-        sessionArchiveMigrationRef,
-      ]),
-      migrationOf(PENDING_INPUTS_MIGRATION, 'pending-inputs-migration', [stateItemMigrationRef]),
-      migrationOf(preadmissionMigrationRef, 'preadmission-migration', [recordMigrationRef]),
-      migrationOf(admissionAttemptMigrationRef, 'admission-attempt-migration', [
-        recordMigrationRef,
-      ]),
-      migrationOf(statePartMigrationRef, 'state-part-migration', [recordMigrationRef]),
-      migrationOf(factBodyMigrationRef, 'fact-body-migration', [recordMigrationRef]),
-      migrationOf(factBlobMigrationRef, 'fact-blob-migration', [
-        recordMigrationRef,
-        statePartMigrationRef,
-        factBodyMigrationRef,
-      ]),
-      migrationOf(itemMigrationRef, 'item-migration', [factBlobMigrationRef]),
-      migrationOf(blockMigrationRef, 'block-migration', [itemMigrationRef]),
-      migrationOf(adoptionMigrationRef, 'adoption-migration', [blockMigrationRef]),
-      migrationOf(unsettledMigrationRef, 'unsettled-migration', [adoptionMigrationRef]),
-      migrationOf(choiceMigrationRef, 'request-choice-migration', [unsettledMigrationRef]),
-      migrationOf(pendingContentMigrationRef, 'pending-content-migration', [choiceMigrationRef]),
-    ],
+    migrations: storageMigrations(),
     readHandlers: HANDLERS.map(item => {
       const file = module(item.file)
       return {

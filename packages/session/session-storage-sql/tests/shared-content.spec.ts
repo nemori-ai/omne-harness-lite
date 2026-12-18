@@ -181,6 +181,22 @@ describe('any content at any budget', () => {
     )
   })
 
+  it('stores a long text two contents hold once, whatever each holds around it', () => {
+    const text = 'a line of the arguments of one call\n'.repeat(12_000)
+    const budget = 64 * 1024
+    const bytes = (store: ReadonlyMap<string, StoredContent>) =>
+      [...store.values()].reduce((sum, row) => sum + Buffer.byteLength(row.payload), 0)
+    const material = canonicalText({ parts: [{ kind: 'tool-arguments', index: 0, text }] })
+    const request = canonicalText({ effectiveArguments: text, original: { callId: 'call_1' } })
+    const store = storeOf(splitContent(material, 'application/json', budget))
+    const held = bytes(store)
+    const second = splitContent(request, 'application/json', budget)
+    storeOf(second, store)
+    expect(held).toBeGreaterThan(text.length)
+    expect(bytes(store) - held).toBeLessThan(1024)
+    expect(expandContent(rootOf(second), reader(store)).payload).toBe(request)
+  })
+
   it('stores a chunk that repeats once', () => {
     const rows = splitContent('ab'.repeat(4000), 'text/plain', 1002)
     expect(rows).toHaveLength(2)

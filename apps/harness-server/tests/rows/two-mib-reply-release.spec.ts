@@ -12,6 +12,7 @@ import {
   pollUntil,
   sqliteFiles,
   sse,
+  unsettledExecutions,
 } from '../support/release-tree.ts'
 
 const MODEL = 'minimax/minimax-m4'
@@ -19,6 +20,9 @@ const REPLY_BYTES = 2 * 1024 * 1024
 const PIECE = 4096
 
 const FILES = 3
+const main = (body: string): boolean => body.includes('"name":"Files"')
+const WARM: readonly Write[] = [{ path: 'note.md', text: 'a short note\n' }]
+const CONTENT_TABLES = new Set(['sl_blob', 'tl_body_chunk', 'md_chunk'])
 const FILE_BYTES = 720_000
 
 const reportText = (file: number): string => {
@@ -34,7 +38,11 @@ const reportText = (file: number): string => {
 
 type Write = Readonly<{ path: string; text: string }>
 
-function writeCallsStream(writes: readonly Write[]): string {
+function writeCallsStream(writes: readonly Write[], name = 'call_report_'): string {
+  const tokens = Math.min(
+    500_000,
+    writes.reduce((sum, { text }) => sum + text.length, 0),
+  )
   const chunk = (delta: object, finish: string | null = null) => ({
     model: MODEL,
     provider: 'Minimax',
@@ -49,7 +57,7 @@ function writeCallsStream(writes: readonly Write[]): string {
       tool_calls: [
         {
           index,
-          id: `call_report_${String(index)}`,
+          id: `${name}${String(index)}`,
           type: 'function',
           function: { name: 'Files', arguments: '' },
         },
@@ -67,7 +75,7 @@ function writeCallsStream(writes: readonly Write[]): string {
     ...calls,
     {
       ...chunk({}, 'tool_calls'),
-      usage: { prompt_tokens: 1000, completion_tokens: 500_000, total_tokens: 501_000 },
+      usage: { prompt_tokens: 1000, completion_tokens: tokens, total_tokens: 1000 + tokens },
     },
   ])
 }
@@ -130,7 +138,25 @@ function storedLog(storageRoot: string, session: string): readonly LogEntry[] {
       const rows = db
         .prepare('SELECT kind, entry FROM sl_entry WHERE session = ? ORDER BY position')
         .all(session) as { kind: string; entry: Uint8Array }[]
-      for (const row of rows) entries.push({ kind: row.kind, text: unpackText(row.entry) })
+      const body = (digest: string): string => {
+        const row = db
+          .prepare('SELECT media, payload FROM sl_blob WHERE digest = ? LIMIT 1')
+          .get(digest) as { media: string; payload: Uint8Array | string } | undefined
+        if (row === undefined) return ''
+        const text = typeof row.payload === 'string' ? row.payload : unpackText(row.payload)
+        if (row.media !== 'application/vnd.omne.shared-json') return text
+        const { segments } = JSON.parse(text) as {
+          segments: readonly ({ text: string } | { digest: string })[]
+        }
+        return segments.map(each => ('text' in each ? each.text : body(each.digest))).join('')
+      }
+      for (const row of rows) {
+        const text = unpackText(row.entry)
+        const named = /"messageBody":(?:\{"kind":"string","value":)?"(sha256:[0-9a-f]+)"/u.exec(
+          text,
+        )
+        entries.push({ kind: row.kind, text: named === null ? text : `${text}${body(named[1]!)}` })
+      }
     } finally {
       db.close()
     }
@@ -191,46 +217,68 @@ describe('a reply above 2 MiB on the release tree', () => {
                 status: 200,
                 contentType: 'text/event-stream',
                 body:
-                  bodies.length === 1
+                  main(body) &&
+                  body.includes('write the long report') &&
+                  !body.includes('call_report_0')
                     ? writeCallsStream(writes)
-                    : sse([
-                        {
-                          model: MODEL,
-                          provider: 'Minimax',
-                          choices: [{ delta: { content: 'done' } }],
-                        },
-                        { choices: [{ delta: {}, finish_reason: 'stop' }] },
-                      ]),
+                    : main(body) &&
+                        body.includes('write a short note') &&
+                        !body.includes('call_warm_0')
+                      ? writeCallsStream(WARM, 'call_warm_')
+                      : sse([
+                          {
+                            model: MODEL,
+                            provider: 'Minimax',
+                            choices: [{ delta: { content: 'done' } }],
+                          },
+                          { choices: [{ delta: {}, finish_reason: 'stop' }] },
+                        ]),
               }
             },
           },
           async tree => {
             const { workspace, instance } = (await cliOk(tree, ['workspace', 'register', project]))
               .body
-            const session = String(
-              (
-                await cliOk(tree, [
-                  'create-session',
-                  '--definition',
-                  'coding',
-                  '--workspace',
-                  String(workspace),
-                  '--instance',
-                  String(instance),
-                ])
-              ).body['session'],
+            const opened = async () =>
+              String(
+                (
+                  await cliOk(tree, [
+                    'create-session',
+                    '--definition',
+                    'coding',
+                    '--workspace',
+                    String(workspace),
+                    '--instance',
+                    String(instance),
+                  ])
+                ).body['session'],
+              )
+            const round = async (session: string, text: string) => {
+              await cliOk(tree, ['send-input', '--session', session, '--text', text])
+              return pollUntil(
+                'the round ends',
+                () => storedLog(tree.storageRoot, session),
+                entries => outcomes(entries).length >= 1,
+              )
+            }
+            // A small round in a session of its own makes the tree's one-time work happen (governance
+            // activation, the first tool use); the measured round starts after its session is created.
+            const warm = await opened()
+            await round(warm, 'write a short note')
+            await pollUntil(
+              'the small round settles',
+              () => unsettledExecutions(tree.storageRoot, warm),
+              left => left === 0,
             )
-            await cliOk(tree, [
-              'send-input',
-              '--session',
-              session,
-              '--text',
-              'write the long report',
-            ])
-            const log = await pollUntil(
-              'the round ends',
-              () => storedLog(tree.storageRoot, session),
-              entries => outcomes(entries).length >= 1,
+            const session = await opened()
+            const before = new Map(
+              storageReading(tree.storageRoot).map(item => [item.table, item.total]),
+            )
+            const log = await round(session, 'write the long report')
+            await pollUntil(
+              'the long round settles',
+              () => unsettledExecutions(tree.storageRoot, session),
+              left => left === 0,
             )
             expect(
               outcomes(log),
@@ -247,17 +295,19 @@ describe('a reply above 2 MiB on the release tree', () => {
             expect(results.toSorted()).toEqual(
               writes.map((_, index) => `call_report_${String(index)}`),
             )
-            const kept = storedArguments(tree.storageRoot)
+            const kept = storedArguments(tree.storageRoot).filter(item => item.bytes > FILE_BYTES)
             expect(kept).toHaveLength(FILES)
             for (const { chunks, bytes } of kept) {
               expect(bytes).toBeGreaterThan(FILE_BYTES)
               expect(chunks).toBeGreaterThan(1)
             }
-            expect(bodies).toHaveLength(2)
             const reply = Buffer.byteLength(writeCallsStream(writes))
             expect(reply).toBeGreaterThan(REPLY_BYTES)
-            expect(Buffer.byteLength(bodies[1] ?? '')).toBeGreaterThan(REPLY_BYTES)
-            for (const { text } of writes) expect(bodies[1]).toContain(text.split('\n').at(-2))
+            const next = bodies.find(
+              body => body.includes('call_report_2') && body.includes('done request='),
+            )
+            expect(Buffer.byteLength(next ?? '')).toBeGreaterThan(REPLY_BYTES)
+            for (const { text } of writes) expect(next).toContain(text.split('\n').at(-2))
             expect(executionFailures(tree.storageRoot)).toEqual([])
             const answered = log
               .filter(entry => entry.kind === 'message.tool')
@@ -267,16 +317,27 @@ describe('a reply above 2 MiB on the release tree', () => {
             expect(answered).toEqual(writes.map(() => 'done'))
             for (const { path, text } of writes)
               expect(readFileSync(join(project, path), 'utf8') === text, path).toBe(true)
-            const reading = storageReading(tree.storageRoot).slice(0, 12)
+            const grown = storageReading(tree.storageRoot)
+              .map(item => ({ ...item, added: item.total - (before.get(item.table) ?? 0) }))
+              .toSorted((left, right) => right.added - left.added)
             console.log(
               [
-                `two-mib-reply: reply stream ${String(reply)} bytes; per table, unpacked: total / largest / start of the largest`,
-                ...reading.map(
-                  item =>
-                    `  ${item.table} ${String(item.total)} / ${String(item.largest)} / ${JSON.stringify(item.sample)}`,
-                ),
+                `two-mib-reply: reply stream ${String(reply)} bytes; what the round added per table, unpacked: added / total / start of the largest`,
+                ...grown
+                  .slice(0, 12)
+                  .map(
+                    item =>
+                      `  ${item.table} ${String(item.added)} / ${String(item.total)} / ${JSON.stringify(item.sample)}`,
+                  ),
               ].join('\n'),
             )
+            // C15: once the round settles the reply is kept once by each domain that keeps it for good (the
+            // log's shared content, the Tool's arguments, the Model's body of the next request); what held it
+            // for a while (the Agent's execution, the Model's custody) holds nothing any more.
+            for (const item of grown)
+              expect(item.added, item.table).toBeLessThanOrEqual(
+                CONTENT_TABLES.has(item.table) ? reply + 256 * 1024 : reply / 4,
+              )
           },
         )
       } finally {

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import readForkPoint, { FORK_POINT_WINDOW } from '../src/worker/read-fork-point.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 const rowId = (seq: number) => `msg_row_${seq}`
 const text = (role: string, seq: number) =>
@@ -31,7 +32,7 @@ function scene(roles: readonly string[], epoch = 'epoch:0') {
       ['t', 's', position, 1n, `message.${role}`, new Uint8Array([0]), 1n],
     )
     port.execute(
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         't',
         's',
@@ -41,6 +42,7 @@ function scene(roles: readonly string[], epoch = 'epoch:0') {
         1n,
         'd',
         role === 'compaction' ? 'sha256:summary' : text(role, index + 1),
+        shapeOf(role === 'compaction' ? 'sha256:summary' : text(role, index + 1)),
       ],
     )
   }

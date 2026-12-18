@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { readCompactionWindow } from '../src/worker/compaction-window.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 const text = (role: string, content: string) => ({
   id: 'msg_abcdefghijklmnopqrstuv',
@@ -51,8 +52,18 @@ function scene() {
   ] as const
   for (const [seq, entry, message] of messages)
     port.execute(
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      ['t', 's', 'epoch:8', seq, entry, 1n, 'digest', JSON.stringify(message)],
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        't',
+        's',
+        'epoch:8',
+        seq,
+        entry,
+        1n,
+        'digest',
+        JSON.stringify(message),
+        shapeOf(JSON.stringify(message)),
+      ],
     )
   port.execute('INSERT INTO sl_message_pairing VALUES (?, ?, ?, ?)', ['t', 's', '10', '2'])
   return {

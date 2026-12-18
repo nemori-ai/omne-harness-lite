@@ -6,10 +6,11 @@ import {
   type ContentBlob,
   type StoredContent,
 } from '../shared-content.ts'
-import { readSharedBlob, readSharedRow } from './shared-blobs.ts'
+import { heldShared, readSharedBlob, readSharedRow } from './shared-blobs.ts'
 import { oneRow, packed, text, type Executor } from './support.ts'
 
 function storeRow(port: Executor, tenant: string, execution: string, row: StoredContent): void {
+  if (heldShared(port, tenant, row.digest)) return
   port.execute(
     'INSERT OR IGNORE INTO er_block (tenant, execution, digest, media, size, payload) VALUES (?, ?, ?, ?, ?, ?)',
     [tenant, execution, row.digest, row.media, BigInt(row.size), packText(row.payload)],

@@ -4,7 +4,8 @@ import {
   forkPointBefore,
   type ForkPoint,
 } from '@omne-harness/session-contract'
-import { forkOf, forkRowText, viewOf } from './fork.ts'
+import { forkOf, viewOf } from './fork.ts'
+import { readViewShape } from './model-view-shape.ts'
 import {
   big,
   handler,
@@ -25,9 +26,8 @@ function before({ scope, epoch, forked, tail }: Asked, port: Executor, asking: s
   // Only a row the session wrote itself can be its asking message: its entry lies above the fork.
   const newest = rowsOf(
     port,
-    `SELECT seq, CASE WHEN json_valid(message) THEN json_extract(message, '$.role')
-      ELSE 'compaction' END AS role, CASE WHEN json_valid(message)
-      THEN json_extract(message, '$.id') ELSE NULL END AS id FROM sl_model_view
+    `SELECT seq, json_extract(shape, '$.role') AS role, json_extract(shape, '$.id') AS id
+      FROM sl_model_view
       WHERE tenant = ? AND session = ? AND epoch = ? AND CAST(entry AS INTEGER) > ?
       ORDER BY seq DESC LIMIT ?`,
     [scope.tenant, scope.session, epoch, forked, BigInt(FORK_POINT_WINDOW)],
@@ -42,8 +42,8 @@ function atEnd({ scope, epoch, tail }: Asked, port: Executor): ForkPoint | null 
   const upper = view.upper()
   const window = BigInt(FORK_SETTLED_WINDOW)
   const from = upper > window ? upper - window : 0n
-  const rows = view.rows(from, upper, FORK_SETTLED_WINDOW, 'seq, message')
-  const newest = rows.map(row => forkRowText(text(row['message'])))
+  const rows = view.rows(from, upper, FORK_SETTLED_WINDOW, 'seq, shape')
+  const newest = rows.map(row => readViewShape(text(row['shape'])))
   return forkPointAtEnd(epoch, { upper: String(upper), rows: newest }, tail)
 }
 

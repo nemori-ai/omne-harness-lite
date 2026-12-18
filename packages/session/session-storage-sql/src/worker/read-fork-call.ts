@@ -27,9 +27,9 @@ export default handler('session.fork-call', (raw, port) => {
   const place = { kind: 'point', source: fork.source, epoch: fork.epoch, upper: String(fork.upper) }
   const [reply, previous] = rowsOf(
     port,
-    `SELECT seq, json_extract(message, '$.replay.call') AS call FROM sl_model_view
-      WHERE tenant = ? AND session = ? AND epoch = ? AND seq <= ? AND json_valid(message)
-      AND json_extract(message, '$.role') = 'assistant' ORDER BY seq DESC LIMIT 2`,
+    `SELECT seq, json_extract(shape, '$.call') AS call FROM sl_model_view
+      WHERE tenant = ? AND session = ? AND epoch = ? AND seq <= ?
+      AND json_extract(shape, '$.role') = 'assistant' ORDER BY seq DESC LIMIT 2`,
     [scope.tenant, fork.source, fork.epoch, fork.upper + 1n],
   )
   // The store of a fork may hold no reply of its source: it still tells where the fork was taken.

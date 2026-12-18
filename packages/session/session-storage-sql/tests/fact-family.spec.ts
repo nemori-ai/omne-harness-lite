@@ -558,7 +558,22 @@ describe('the stored form of facts and blocks (sql-contract §10.1)', () => {
 })
 
 describe('content blocks', () => {
-  it('an execution holds one row per digest: twice in one write and again later; the blocks intent without an execution writes the shared table', async () => {
+  it('an execution writes no row of a content the shared table already holds, and reads it from there', async () => {
+    const a = await session()
+    const one = block('{"content":"held before"}')
+    const shared = await a.provider.storage.commit({
+      identity: identity('aop_held_first'),
+      combinationVersion: 'c1',
+      manifestDigest: 'a'.repeat(64),
+      commands: [executionRecordBlobFacts({ tenant: TENANT_A, blobs: [one] })],
+    })
+    expect(shared.kind).toBe('committed')
+    expect((await commit(a, nth(1, { blobs: [one] }))).kind).toBe('committed')
+    expect(count(a, 'er_block')).toBe(0)
+    expect(count(a, 'sl_blob')).toBe(1)
+  })
+
+  it('an execution holds one row per digest: twice in one write and again later; the blocks intent without an execution writes the shared table, and the execution then keeps no copy of what it holds', async () => {
     const a = await session()
     const one = block('{"content":"same"}')
     expect((await commit(a, nth(1, { blobs: [one, one] }))).kind).toBe('committed')
@@ -604,13 +619,17 @@ describe('content blocks', () => {
       a.provider
         .select('dom_0', 'SELECT execution, digest FROM er_block ORDER BY digest')
         .rows.map(row => row.map(String)),
-    ).toEqual(
-      [
-        ['exe_1', one.digest],
-        ['exe_1', blobDigest('third')],
-      ].sort((left, right) => left[1]!.localeCompare(right[1]!)),
-    )
+    ).toEqual([['exe_1', blobDigest('third')]])
     expect(count(a, 'sl_blob')).toBe(3)
+    expect(
+      decodeExecutionRecordBlob(
+        await read(a, 'execution-record.blob', {
+          tenant: textOf(TENANT_A),
+          execution: 'exe_1',
+          digest: one.digest,
+        }),
+      ),
+    ).toMatchObject({ kind: 'blob', digest: one.digest, payload: one.payload })
   })
 
   it('blocks alone without a valid block are refused and write nothing', async () => {

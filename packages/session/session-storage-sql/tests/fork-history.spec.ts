@@ -7,6 +7,7 @@ import { app, TENANT_A, type App } from './fixtures/app.ts'
 import { childOf, DOMAIN, remind, rowsOf, T, wholeOf } from './fixtures/forked.ts'
 import { tree } from './fixtures/session-scenario.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 const ok = (answer: object, what: string): void => {
   if (!('ok' in answer)) throw new Error(`${what}: ${JSON.stringify(answer)}`)
@@ -256,8 +257,18 @@ describe('the entries behind a prefix, read where each was written', () => {
       } as unknown as HistoryEntry
       expect(writeEntries(port, 't', session, [entry])).toBeNull()
       port.execute(
-        'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        ['t', session, 'epoch:0', BigInt(seq), String(at), 1n, 'd', JSON.stringify(message(role))],
+        'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          't',
+          session,
+          'epoch:0',
+          BigInt(seq),
+          String(at),
+          1n,
+          'd',
+          JSON.stringify(message(role)),
+          shapeOf(JSON.stringify(message(role))),
+        ],
       )
     }
     for (const session of ['r', 'c'])

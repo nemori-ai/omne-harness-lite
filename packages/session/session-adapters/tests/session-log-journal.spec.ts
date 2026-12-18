@@ -903,7 +903,7 @@ describe('the publication report (SPEC 发布观测)', () => {
     expect(messageEntries(s)).toBe(before + 1)
     const rows = contentRows(s)
     expect(rows.filter(row => row.pending)).toEqual([])
-    expect(rows.filter(row => row.media === 'application/vnd.omne.shared-json')).toHaveLength(1)
+    expect(rows.filter(row => row.media === 'application/vnd.omne.shared-json')).toHaveLength(2)
     expect(rows.filter(row => row.media === 'text/plain').length).toBeGreaterThanOrEqual(8)
   })
 
@@ -927,7 +927,7 @@ describe('the publication report (SPEC 发布观测)', () => {
     expect(messageEntries(s)).toBe(before + 1)
     const rows = contentRows(s)
     expect(rows.filter(row => row.pending)).toEqual([])
-    expect(rows.filter(row => row.media === 'application/vnd.omne.shared-json')).toHaveLength(1)
+    expect(rows.filter(row => row.media === 'application/vnd.omne.shared-json')).toHaveLength(2)
   }
 
   it('writes the content again when a chunk of it is gone at the record that names it', async () => {

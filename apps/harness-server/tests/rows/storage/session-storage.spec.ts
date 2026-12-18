@@ -400,7 +400,7 @@ describe('the composite declaration (acceptance 6)', () => {
     expect(SLOT_DOMAIN_PARTICIPANTS).toContain(MODEL_PARTICIPANT)
     const catalog = storageCatalog()
     expect(catalog.migrations.map(item => item.owner)).toContain(MODEL_PARTICIPANT)
-    expect(COMBINATION_VERSION).toBe('session-composite/48')
+    expect(COMBINATION_VERSION).toBe('session-composite/49')
   })
 
   test('the version and the manifest digests move together: a new digest of any of the three domains needs a new version', () => {
@@ -420,9 +420,9 @@ describe('the composite declaration (acceptance 6)', () => {
       },
       'the participants of a domain changed: bump COMBINATION_VERSION and serve.distribution.json, then pin the new digests here',
     ).toEqual({
-      combinationVersion: 'session-composite/48',
-      session: '80887632d3e7f663fa14cf51ffaed99b57b5e1056566f84ef75ea3a82d08a475',
-      slot: '1b344f87cce496126a8827d7af19567f03490143858955817e7d114c6694afa5',
+      combinationVersion: 'session-composite/49',
+      session: 'aaedd31b45142730262cf0f31fa3f3f5d6d2831b3b038ec90b5cdc36aedb0107',
+      slot: 'ed29371e80c599db3d7beca4c2f6977b157ef9660e7e2516061583fb872922ee',
       tenant: '3310752b034ad5f8fec85f02226a4cfd9f9517c40854fb953a8f78fb77c02baa',
     })
   })

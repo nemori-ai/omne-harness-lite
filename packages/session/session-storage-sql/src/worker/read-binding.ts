@@ -1,6 +1,6 @@
 import { batchEvidence } from '@omne-harness/session-contract'
 import type { JsonValue } from '@omne-harness/sql-contract'
-import { readEntryText } from '../entry-codec.ts'
+import { readSharedEntry } from './shared-messages.ts'
 import { big, handler, oneRow, packed, PAGE_ROWS, rowsOf, scopeOf, text } from './support.ts'
 
 const CREATING_REVISION = 1n
@@ -36,7 +36,7 @@ export default handler('session.binding', (input, port) => {
     'SELECT entry FROM sl_entry WHERE tenant = ? AND session = ? AND position <= ? ORDER BY position LIMIT ?',
     [scope.tenant, scope.session, last, last],
   )
-  const entries = rows.map(row => readEntryText(packed(row['entry'])))
+  const entries = rows.map(row => readSharedEntry(port, scope.tenant, packed(row['entry'])))
   const source = batchEvidence(
     { revision: String(CREATING_REVISION), entries } as never,
     text(journal['session']),
