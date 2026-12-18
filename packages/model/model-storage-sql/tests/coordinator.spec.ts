@@ -343,7 +343,6 @@ function sqlAssembly(
   settings: Readonly<{
     provider?: Provider
     mirrorBytes?: number
-    maxClaims?: number
     callView?: CallViewBounds
   }> = {},
 ): Subject & Readonly<{ provider: Provider }> {
@@ -357,7 +356,6 @@ function sqlAssembly(
     ...(settings.callView === undefined ? {} : { callView: settings.callView }),
     send: {
       mirrorBytes: settings.mirrorBytes ?? 1 << 20,
-      ...(settings.maxClaims === undefined ? {} : { maxClaims: settings.maxClaims }),
       sources: [source],
     },
   })
@@ -702,30 +700,6 @@ describe('the start scan through the mirror', () => {
     expect(await subject.commands.scanPending({ ...access, after: null, limit: 2 })).toEqual({
       ok: { calls: [callId('waiting')], next: null },
     })
-  })
-})
-
-describe('claims', () => {
-  it('drops a claim once the send record is mirrored, so the bound frees', async () => {
-    const subject = sqlAssembly({ maxClaims: 1 })
-    const first = await drive(subject, callId('first'), 'window')
-    const second = await drive(subject, callId('second'), 'window')
-    expect(fenceOf(subject, first.demand).enter().kind).toBe('started')
-    expect(fenceOf(subject, second.demand).enter()).toEqual({
-      kind: 'refused',
-      failure: { kind: 'unavailable', dependency: 'model-send', diagnostic: 'send-claim-capacity' },
-    })
-    const { revision } = unbox(await subject.commands.loadRecovery(access(callId('first')))).state
-    unbox(
-      await subject.commands.recordSend({
-        ...first.demand.execution,
-        operation: op('send-first'),
-        expected: revision,
-        dispatch: dispatchId,
-        state: 'started',
-      }),
-    )
-    expect(fenceOf(subject, second.demand).enter().kind).toBe('started')
   })
 })
 

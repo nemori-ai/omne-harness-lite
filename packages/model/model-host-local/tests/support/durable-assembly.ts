@@ -1207,7 +1207,7 @@ export async function durableSubject(
       limits: records.limits,
       requestChunkBytes: records.requestChunkBytes,
       combinationVersion: records.combination.combinationVersion,
-      send: { mirrorBytes: records.send.mirrorBytes, maxClaims: 64 },
+      send: { mirrorBytes: records.send.mirrorBytes },
     })
     fibers.push(recordsFiber)
     await recordsFiber

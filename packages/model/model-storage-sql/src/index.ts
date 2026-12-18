@@ -108,12 +108,7 @@ export {
   REQUEST_MANIFEST,
   requestChunkMigration,
 } from './chunk-schema.ts'
-export {
-  DEFAULT_MAX_CLAIMS,
-  createSendMirror,
-  type SendMirror,
-  type SendMirrorOptions,
-} from './coordinator.ts'
+export { createSendMirror, type SendMirror, type SendMirrorOptions } from './coordinator.ts'
 export {
   PENDING_READ_MAX_OUTPUT_BYTES,
   modelStorageMaterials,

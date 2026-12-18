@@ -135,18 +135,6 @@
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
-      "field": "modelRecords.send.maxClaims",
-      "holds": "发送围栏的认领：一个派发从认领发送到发送记录落定占一个",
-      "taken": "认领时 `packages/model/model-storage-sql/src/coordinator.ts#claims.set(key, input.dispatch, 'claimed')`",
-      "returned": "下一次读到这个调用、调用已结清或派发不再是 prepared 时 `packages/model/model-storage-sql/src/coordinator.ts#claims.delete(dispatch)`；启动结果未确认时文档一直停在 prepared，不还；进程退出时随进程清空",
-      "whenFull": "答 unavailable（`packages/model/model-storage-sql/src/coordinator.ts#if (claims.full()) return refused(CLAIM_CAPACITY)`，send-claim-capacity）",
-      "guard": "`packages/model/model-storage-sql/tests/coordinator.spec.ts#drops a claim once the send record is mirrored, so the bound frees`",
-      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS；认领在发送开始段，数量不超过在途调用",
-      "card": "#2406",
-      "onClose": "#2406 删掉这个字段，合入时删掉这条登记"
-    },
-    {
-      "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "modelRecords.observation.maxQueuedFrames",
       "holds": "一个观察者队列里等着送出的帧",
       "taken": "入队时 `packages/model/model/src/stream-observation.ts#queue.push({ frame, bytes: measured.bytes, at: ports.timing.nowMs(), release })`",

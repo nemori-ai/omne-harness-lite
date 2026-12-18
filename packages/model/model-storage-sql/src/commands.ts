@@ -105,10 +105,7 @@ function createMirror<P>(
   confirmedStorage: MirrorSource,
 ): ReturnType<typeof createSendMirror> | null {
   if (send === undefined) return null
-  return createSendMirror(confirmedStorage, {
-    mirrorBytes: send.mirrorBytes,
-    ...(send.maxClaims === undefined ? {} : { maxClaims: send.maxClaims }),
-  })
+  return createSendMirror(confirmedStorage, { mirrorBytes: send.mirrorBytes })
 }
 
 export function createSqlModelCommands<P>(

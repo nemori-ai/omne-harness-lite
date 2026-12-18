@@ -256,7 +256,7 @@ function modelRecords(combinationVersion: string) {
     },
     requestChunkBytes: MAX_COMMAND_BYTES / 4,
     combinationVersion,
-    send: { mirrorBytes: 4_194_304, maxClaims: LOCAL_CONCURRENT_MODEL_CALLS },
+    send: { mirrorBytes: 4_194_304 },
     diagnostics: {
       diagnosticsRead: 'tenant-self',
       retention: { ...ADOPTION, name: 'local-single-user/model-diagnostics-retention' },

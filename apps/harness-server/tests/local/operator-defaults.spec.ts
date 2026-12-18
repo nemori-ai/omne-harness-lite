@@ -341,7 +341,6 @@ describe('localOperatorLayer over the bundled distribution', () => {
     const records = z
       .object({
         limits: z.object({ unacknowledgedResults: z.number() }),
-        send: z.object({ maxClaims: z.number() }),
         sendStage: z.object({
           warmFirst: z.object({ waitMs: z.number() }),
           materialization: z.object({ maxRecords: z.number() }),
@@ -350,7 +349,6 @@ describe('localOperatorLayer over the bundled distribution', () => {
       })
       .parse(configOf(layer, 'model-records'))
     expect(records.limits.unacknowledgedResults).toBe(calls)
-    expect(records.send.maxClaims).toBe(calls)
     expect(records.sendStage.materialization.maxRecords).toBe(calls)
     // A first request waits five seconds at most for another that writes the same beginning.
     expect(records.sendStage.warmFirst).toEqual({ waitMs: 5000 })

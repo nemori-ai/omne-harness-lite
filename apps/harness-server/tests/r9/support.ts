@@ -199,7 +199,7 @@ export function modelRowsOperatorConfig(options: {
     },
     requestChunkBytes: 65536,
     combinationVersion: COMBINATION_VERSION,
-    send: { mirrorBytes: 4_194_304, maxClaims: 8 },
+    send: { mirrorBytes: 4_194_304 },
     diagnostics: {
       diagnosticsRead: 'tenant-self',
       retention: { ...MODEL_TEST_ADOPTION, name: 'model-diagnostics-retention' },
