@@ -87,10 +87,12 @@ export { wantedOf, type Offered, type Wanted } from './wanted.ts'
 export {
   callerBound,
   genericItem,
+  itemFault,
   judgeMember,
   guestItem,
   reasonText,
   wayOf,
+  type Arity,
   type Caller,
   type GuestItem,
   type Judgment,

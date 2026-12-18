@@ -391,6 +391,50 @@ describe('what is near a name that is not there', () => {
     expect(impactOf('shell.page')).toContain('Nearest: shell.pages.')
   })
 
+  it('says what the catalog would say when the place of a member breaks the arity of its point', () => {
+    const ONE: KnownPoint = {
+      name: 'notes.one',
+      side: 'server',
+      takes: 'data',
+      when: 'running',
+      rules: { arity: 'one', binding: 'run', item: { kind: 'data', fields: { label: 'string' } } },
+    }
+    const KEYED: KnownPoint = {
+      name: 'notes.keyed',
+      side: 'server',
+      takes: 'data',
+      when: 'running',
+      rules: {
+        arity: 'keyed-one',
+        binding: 'run',
+        item: { kind: 'data', fields: { label: 'string' } },
+      },
+    }
+    const ans = pluginImpact({
+      name: 'notes',
+      change: 'publish',
+      manifest: manifest(
+        'notes',
+        [],
+        [
+          { point: 'notes.one', key: 'k', data: { label: 'x' } },
+          { point: 'notes.one', key: '', id: 'mine', data: { label: 'x' } },
+          { point: 'notes.keyed', key: 'k', rank: 2, data: { label: 'x' } },
+          { point: 'notes.keyed', key: 'k2', data: {} },
+        ],
+      ),
+      held: [],
+      points: [ONE, KEYED],
+      files: ['plugin.json'],
+    })
+    expect(lines(ans)).toEqual([
+      '! notes.one / k   → this point takes no key. OmneExtensionPoints show notes.one says what a member of it is. It would not be in effect.',
+      '! notes.one /    → the point holds one item, so a member writes no id and no rank. OmneExtensionPoints show notes.one says what a member of it is. It would not be in effect.',
+      '! notes.keyed / k   → the point holds one item for a key, so a member writes no id and no rank. OmneExtensionPoints show notes.keyed says what a member of it is. It would not be in effect.',
+      '! notes.keyed / k2   → the item lacks label (string). OmneExtensionPoints show notes.keyed says what a member of it is. It would not be in effect.',
+    ])
+  })
+
   it('catches data misfits, key misfits, missing files and missing ports in preview, and prints what code must give back', () => {
     const RICH: readonly KnownPoint[] = [
       {
@@ -399,6 +443,7 @@ describe('what is near a name that is not there', () => {
         takes: 'data',
         when: 'running',
         rules: {
+          arity: 'keyed-one',
           binding: 'run',
           keyShape: { kind: 'pattern', pattern: '^notes\\.', says: 'notes.<name>' },
           item: {
@@ -414,6 +459,7 @@ describe('what is near a name that is not there', () => {
         takes: 'code',
         when: 'running',
         rules: {
+          arity: 'keyed-one',
           binding: 'run',
           item: {
             kind: 'effect',

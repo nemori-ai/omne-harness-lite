@@ -2,6 +2,7 @@ import {
   fiberOf,
   genericItem,
   insidePackage,
+  itemFault,
   judgeMember,
   pluginOfFiber,
   reasonText,
@@ -68,8 +69,6 @@ export type InstallShell = Readonly<{
 
 type Put = (shell: InstallShell) => void
 type Fault = Readonly<{ reason: string; absent?: Absent }>
-
-const ONE_ITEM = 'the point holds one item for a key, so a member writes no id and no rank'
 
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -141,8 +140,6 @@ function stepOf({ shell, points, scope, code, files, skin, ports }: Asked, membe
     const absent = reason.kind === 'absent' ? { absent: reason.absent } : {}
     return { kind: 'fault', fault: { reason: reasonText(reason), ...absent } }
   }
-  if (rules?.arity.startsWith('keyed-one') === true || rules?.arity === 'one')
-    if (member.id !== undefined || member.rank !== undefined) return refused(ONE_ITEM)
   if (rules === undefined || judged.kind === 'held') return refused('this side holds no category')
   if (judged.kind === 'code')
     return code === undefined || !('module' in member)
@@ -159,8 +156,9 @@ function stepOf({ shell, points, scope, code, files, skin, ports }: Asked, membe
       form === undefined
         ? data
         : form.form(data, { key: member.key, ...(files !== undefined && { files }) })
-    if (typeof item !== 'object' || item === null)
-      return refused('the data is not an item of the point')
+    if (typeof item !== 'object' || item === null) return refused('the item is not an object')
+    const fault = itemFault(rules, item)
+    if (fault !== null) return refused(fault)
     return { kind: 'put', put: shell => void shell.putItem(spotOf(member), item, scope) }
   } catch (error) {
     return refused(reasonOf(error))
@@ -202,6 +200,8 @@ async function drawingOf(listed: Listed, pending: Pending, scope: Scope): Promis
         ? genericItem(rules, given, member)
         : { item: form.form(given, { key: member.key }) }
     if ('kind' in item) throw new Error(reasonText(item))
+    const fault = itemFault(rules, item.item)
+    if (fault !== null) throw new Error(fault)
     const titled = withMemberTitle(rules, member, item.item)
     shell.putItem(
       spotOf(member),

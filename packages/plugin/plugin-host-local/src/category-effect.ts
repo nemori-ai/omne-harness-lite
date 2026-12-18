@@ -23,7 +23,12 @@ export type ToldByClient = Readonly<{
   points: readonly Readonly<{
     name: string
     contract?: Readonly<{
-      item: Readonly<{ kind: string; shape?: string }>
+      arity?: string
+      item: Readonly<{
+        kind: string
+        fields?: readonly Readonly<{ name: string; kind: string }>[]
+        shape?: string
+      }>
       keyShape?: string
       binding: string
       scopes?: Readonly<{ why: string; note: string }>
@@ -205,17 +210,25 @@ function parsedShape(raw: string | undefined): Shape | undefined {
   }
 }
 
+const ARITIES: readonly string[] = ['one', 'list', 'keyed-one', 'keyed-list']
+
 function clientRulesOf(
   contract: NonNullable<ToldByClient['points'][number]['contract']>,
-): PointRules | undefined {
+): PointRules {
   const shape = parsedShape(contract.item.shape)
   const keyShape = parsedShape(contract.keyShape)
-  if (shape === undefined && keyShape === undefined) return undefined
+  const arity = ARITIES.includes(contract.arity ?? '')
+    ? (contract.arity as PointRules['arity'])
+    : 'keyed-one'
+  const fields = Object.fromEntries(
+    (contract.item.fields ?? []).map(field => [field.name, field.kind]),
+  ) as PointRules['item']['fields']
   return {
+    arity,
     binding: contract.binding === 'build' ? 'build' : 'run',
     item: {
       kind: contract.item.kind as PointRules['item']['kind'],
-      fields: {},
+      fields,
       ...(shape !== undefined && { shape }),
     },
     ...(keyShape !== undefined && { keyShape }),

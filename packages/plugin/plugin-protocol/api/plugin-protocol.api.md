@@ -7,6 +7,7 @@
 ## 入口 `.` · `index.d.ts`
 
 - `Absent` · `side-state.d.ts`
+- `Arity` · `judge-member.d.ts`
 - `BACK_IN_EFFECT` · `says.d.ts`
 - `Bound` · `ports.d.ts`
 - `Caller` · `judge-member.d.ts`
@@ -94,6 +95,7 @@
 - `imageFault` · `package.d.ts`
 - `insidePackage` · `manifest.d.ts`
 - `isBoundPorts` · `ports.d.ts`
+- `itemFault` · `judge-member.d.ts`
 - `judgeMember` · `judge-member.d.ts`
 - `judgePackage` · `package.d.ts`
 - `lacksText` · `side-state.d.ts`
@@ -199,7 +201,7 @@ export { STRIKES_START, stepStrikes, type StrikeEvent, type StrikeStep, type Str
 export { memberName, type Named } from './member-name.ts';
 export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
-export { callerBound, genericItem, judgeMember, guestItem, reasonText, wayOf, type Caller, type GuestItem, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
+export { callerBound, genericItem, itemFault, judgeMember, guestItem, reasonText, wayOf, type Arity, type Caller, type GuestItem, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
 export { bindPorts, isBoundPorts, type Bound, type Port, type PortAnswer, type PortCallGuard, type PortData, type PortFactory, } from './ports.ts';
 export { FAILURES_KEPT, FAILURE_SAYS_LIMIT, failureOf, portMisfit, failureSays, recentFailures, reportingTo, wrapGuest, type Failure, type FailureMoment, type PortGuard, type Reporting, } from './failure.ts';
 ```
@@ -212,7 +214,9 @@ import type { Member } from './manifest.ts';
 import type { Bound } from './ports.ts';
 import type { Absent } from './side-state.ts';
 type FieldKind = 'string' | 'number' | 'boolean' | 'function' | 'object' | 'array';
+export type Arity = 'one' | 'list' | 'keyed-one' | 'keyed-list';
 export type PointRules = Readonly<{
+    arity: Arity;
     binding: 'build' | 'run';
     item: Readonly<{
         kind: 'data' | 'pure' | 'effect';
@@ -282,6 +286,7 @@ export type Judgment = Readonly<{
     reason: Reason;
 }>;
 export declare const wayOf: (member: Member) => Way;
+export declare function itemFault(rules: PointRules, item: unknown): string | null;
 export declare function judgeMember(target: Target, member: Member): Judgment;
 export declare function reasonText(reason: Reason): string;
 export declare function genericItem(rules: PointRules, given: unknown, spot?: Readonly<{

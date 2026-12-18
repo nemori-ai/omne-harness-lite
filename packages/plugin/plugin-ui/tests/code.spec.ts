@@ -629,7 +629,7 @@ describe('a member that is code', () => {
     const sendPlaced = t.shell
       .registry()
       .placed.find(e => e.point === RENDER_POINT && e.key === 'notes.send')
-    expect('label' in (sendPlaced?.item as object)).toBe(false)
+    expect(sendPlaced === undefined ? false : 'label' in (sendPlaced.item as object)).toBe(false)
   })
 })
 

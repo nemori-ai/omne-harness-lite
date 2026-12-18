@@ -5,6 +5,7 @@ import {
   callerBound,
   genericItem,
   guestItem,
+  itemFault,
   reportingTo,
   wrapGuest,
   type Failure,
@@ -98,7 +99,7 @@ type Step =
       also?: readonly Alongside[] | Promise<readonly Alongside[]>
     }>
   | Readonly<{ kind: 'code'; pending: Pending }>
-  | Readonly<{ kind: 'formed'; data: unknown; form: GuestForm }>
+  | Readonly<{ kind: 'formed'; data: unknown; form: GuestForm; rules: PointRules }>
   | Readonly<{ kind: 'absent'; absent: Absent }>
   | Readonly<{ kind: 'refused'; reason: string }>
 
@@ -119,9 +120,11 @@ export const targetOf = (point: Extract<ServerPoint, { kind: 'category' }>): Tar
     ? { kind: 'category', takes: 'none', why: point.why }
     : { kind: 'category', takes: point.takes }
 
-function dataStep(member: Member, form: GuestForm | undefined): Step {
+function dataStep(member: Member, form: GuestForm | undefined, rules?: PointRules): Step {
   const data = 'data' in member ? member.data : undefined
-  return form === undefined ? { kind: 'item', item: data } : { kind: 'formed', data, form }
+  return form === undefined || rules === undefined
+    ? { kind: 'item', item: data }
+    : { kind: 'formed', data, form, rules }
 }
 
 function stepOf(
@@ -153,7 +156,8 @@ function stepOf(
       return refused(reasonOf(error))
     }
   }
-  if (point === undefined || !('module' in member)) return dataStep(member, form)
+  if (point === undefined || !('module' in member))
+    return dataStep(member, form, point?.kind === 'point' ? point.rules : undefined)
   const file = files.find(each => each.path === member.module)
   if (file === undefined) return refused(`the package has no file ${member.module}`)
   return { kind: 'code', pending: { member, file, form, rules: point.rules } }
@@ -277,8 +281,16 @@ async function madeOf(
   context: GuestContext,
 ): Promise<Readonly<{ item: unknown }> | string> {
   if (step.kind === 'item') return step
-  if (step.kind === 'formed') return formedBy(step, context)
-  return madeBy(ports, step.pending, context).then(item => ({ item }), reasonOf)
+  if (step.kind === 'formed') {
+    const made = formedBy(step, context)
+    if (typeof made === 'string') return made
+    const fault = itemFault(step.rules, made.item)
+    return fault === null ? made : `the point refused the data: ${fault}`
+  }
+  return madeBy(ports, step.pending, context).then(made => {
+    const fault = itemFault(step.pending.rules, made)
+    return fault === null ? { item: made } : fault
+  }, reasonOf)
 }
 
 const uniqueOf = (lacks: readonly Absent[]): readonly Absent[] =>

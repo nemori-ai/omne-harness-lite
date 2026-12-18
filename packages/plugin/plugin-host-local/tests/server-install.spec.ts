@@ -5,6 +5,7 @@ import {
   type ServerInstallPorts,
   type ServerPoint,
 } from '@omne-harness/plugin-host-local'
+import { catalogContract } from '@omne-harness/dynamis'
 import {
   memberDigest,
   type Member,
@@ -14,7 +15,12 @@ import {
 import { describe, expect, it } from 'vitest'
 
 const SCOPE = ['tenant', 'alice'] as const
-const rules = (kind: 'data' | 'pure', binding: 'run' | 'build' = 'run'): PointRules => ({
+const rules = (
+  kind: 'data' | 'pure',
+  binding: 'run' | 'build' = 'run',
+  arity: PointRules['arity'] = 'keyed-list',
+): PointRules => ({
+  arity,
   binding,
   item: { kind, fields: kind === 'data' ? { colour: 'string' } : { greet: 'function' } },
 })
@@ -25,6 +31,7 @@ const POINTS: Readonly<Record<string, ServerPoint>> = {
   'notes.greeters': CODE,
   'notes.renderers': CODE,
   'notes.pages': { kind: 'point', rules: rules('data', 'build') },
+  'notes.single': { kind: 'point', rules: rules('data', 'run', 'one') },
   'skill.skills': {
     kind: 'category',
     category: 'skill',
@@ -57,7 +64,12 @@ const wanted = (...members: Member[]): Wanted => ({
 const BOUND = { ports: {}, close: () => undefined }
 const DATA_OF_DECLARATIONS: ServerPoint = {
   kind: 'point',
-  rules: { binding: 'run', item: { kind: 'data', fields: { name: 'string', item: 'object' } } },
+  rules: {
+    ...catalogContract,
+    arity: 'keyed-one',
+    binding: 'run',
+    item: { kind: 'data', fields: catalogContract.item.fields as never },
+  },
 }
 
 function world(over: Partial<ServerInstallPorts> = {}) {
@@ -67,7 +79,8 @@ function world(over: Partial<ServerInstallPorts> = {}) {
   const ports: ServerInstallPorts = {
     scope: SCOPE,
     point: name => POINTS[name],
-    guestForm: point => (point === 'notes.greeters' ? made => ({ greet: made }) : undefined),
+    guestForm: point =>
+      point === 'notes.greeters' ? made => ({ greet: () => String(made) }) : undefined,
     needs: () => ({ kind: 'adopted', bind: () => BOUND }),
     load: async file => {
       loaded.push(`${file.path} ${file.digest}`)
@@ -91,7 +104,13 @@ const reasonOf = async (w: ReturnType<typeof world>, ...members: Member[]) => {
 describe('the members a plugin writes for the server, put by the loader', () => {
   it('puts a member of data as one entry in the scope of the tenant that holds the plugin, and takes it back', async () => {
     const w = world()
-    const ranked: Member = { point: 'notes.labels', key: 'later', id: 'b', rank: 3, data: 7 }
+    const ranked: Member = {
+      point: 'notes.labels',
+      key: 'later',
+      id: 'b',
+      rank: 3,
+      data: { colour: 'blue' },
+    }
     const outcome = await w.install(wanted(LABEL, ranked))
     expect(w.placed).toEqual([
       [
@@ -111,7 +130,7 @@ describe('the members a plugin writes for the server, put by the loader', () => 
           rank: 3,
           scope: SCOPE,
           digest: memberDigest(ranked, FILES),
-          item: 7,
+          item: { colour: 'blue' },
         },
       ],
     ])
@@ -137,7 +156,7 @@ describe('the members a plugin writes for the server, put by the loader', () => 
       point: 'notes.greeters',
       key: 'hello',
       scope: SCOPE,
-      item: { greet: 'made' },
+      item: { greet: expect.any(Function) },
     })
   })
 
@@ -177,6 +196,21 @@ describe('the members a plugin writes for the server, put by the loader', () => 
       'a file the package does not have',
       { point: 'notes.greeters', key: 'k', module: 'other.js', export: 'make' },
       'member 1 (notes.greeters k): the package has no file other.js',
+    ],
+    [
+      'a key on a point that takes none',
+      { point: 'notes.single', key: 'k', data: { colour: 'red' } },
+      'member 2 (notes.single k): this point takes no key',
+    ],
+    [
+      'an id on a point that holds one item for a key',
+      { point: 'notes.single', key: '', id: 'b', data: { colour: 'blue' } },
+      'member 2 (notes.single ): the point holds one item, so a member writes no id and no rank',
+    ],
+    [
+      'data that misses a field the point declares',
+      { point: 'notes.labels', key: 'later', data: {} },
+      'member 2 (notes.labels later): the item lacks colour (string)',
     ],
   ] as const)('refuses %s, and puts nothing', async (_name, member, reason) => {
     const w = world()
@@ -383,7 +417,7 @@ describe('the members a plugin writes for the server, put by the loader', () => 
       guestForm: () => (made, context) => {
         given.push(made, context.key)
         given.push(context.bind('p-alice'))
-        return 'item'
+        return { greet: () => 'item' }
       },
     })
     expect((await w.install(wanted(GREETER))).kind).toBe('installed')
@@ -397,7 +431,7 @@ describe('the members a plugin writes for the server, put by the loader', () => 
         point === 'notes.greeters'
           ? (made, context) => {
               seen.push(context.placed?.('notes.labels'), context.placed?.('notes.greeters'))
-              return { greet: made }
+              return { greet: () => String(made) }
             }
           : undefined,
     })
@@ -417,7 +451,7 @@ describe('the members a plugin writes for the server, put by the loader', () => 
     const w = world({
       guestForm: () => (made, context) => {
         given.push(made, context.key, context.plugin, context.bind('p-alice'))
-        return { greet: 'from data' }
+        return { greet: () => 'from data' }
       },
     })
     const member: Member = { point: 'notes.greeters', key: 'hi', data: { words: 'hello' } }
@@ -425,7 +459,8 @@ describe('the members a plugin writes for the server, put by the loader', () => 
     expect(given).toEqual([{ words: 'hello' }, 'hi', 'tidy', BOUND])
     expect(w.loaded).toEqual([])
     expect(w.placed[0]?.[0]).toMatchObject({ point: 'notes.greeters', key: 'hi', scope: SCOPE })
-    expect(w.placed[0]?.[0]?.item).toEqual({ greet: 'from data' })
+    const placedItem = w.placed[0]?.[0]?.item as { greet(): string }
+    expect(placedItem.greet()).toBe('from data')
   })
 
   it('a point that takes data and has a guest form hands it the data too', async () => {
@@ -508,13 +543,18 @@ describe('the two points of the server tree that the loading of plugins owns', (
 
 describe('a plugin that puts on a point it declares itself', () => {
   it('does not wait for itself: the point counts as there, and the declaration and the member go in one batch', async () => {
-    const own: PointRules = { binding: 'run', item: { kind: 'data', fields: { url: 'string' } } }
+    const own: PointRules = {
+      arity: 'keyed-list',
+      binding: 'run',
+      item: { kind: 'data', fields: { url: 'string' } },
+    }
+    const declared = { name: 'tidy.sources', ...own }
     const w = world({
       point: name => (name === 'dynamis.points' ? DATA_OF_DECLARATIONS : POINTS[name]),
     })
     const outcome = await w.install(
       wanted(
-        { point: 'dynamis.points', key: 'tidy.sources', data: own },
+        { point: 'dynamis.points', key: 'tidy.sources', data: declared },
         { point: 'tidy.sources', key: 'park', data: { url: 'https://park.example' } },
       ),
     )
@@ -590,7 +630,7 @@ describe('the code of a plugin runs traced to it', () => {
         order.push(`load ${String(depth)}`),
         { make: () => (order.push(`make ${String(depth)}`), 'hello') }
       ),
-      guestForm: () => (made, context) => ((given = context), { greet: made }),
+      guestForm: () => (made, context) => ((given = context), { greet: () => String(made) }),
     })
     expect((await w.install(wanted(GREETER))).kind).toBe('installed')
     expect(order).toEqual(['load 1', 'make 1'])
@@ -607,6 +647,7 @@ describe('the code of a plugin runs traced to it', () => {
 
 describe('点说了一项长什么样时，客人交回的东西在装载这一刻核到底', () => {
   const shaped: PointRules = {
+    arity: 'keyed-list',
     binding: 'run',
     item: {
       kind: 'pure',
@@ -651,6 +692,7 @@ describe('点说了一项长什么样时，客人交回的东西在装载这一�
 
 describe('客人的函数抛出来时，装载方留下一条原因', () => {
   const shaped: PointRules = {
+    arity: 'keyed-list',
     binding: 'run',
     item: {
       kind: 'pure',
@@ -726,7 +768,7 @@ describe('客人的函数抛出来时，装载方留下一条原因', () => {
     const untoldForm = world({
       guestForm: () => (made, ctx) => {
         seenUntold.push(ctx as unknown as Record<string, unknown>)
-        return { greet: made }
+        return { greet: () => String(made) }
       },
       load: async () => ({ make: () => 'ok' }),
     })
@@ -747,7 +789,7 @@ describe('客人的函数抛出来时，装载方留下一条原因', () => {
       told: failure => recorded.push(failure as unknown as Record<string, unknown>),
       guestForm: () => (made, ctx) => {
         ctx.reporting?.failed('return', 'form caught bad answer', ['op'])
-        return { greet: made }
+        return { greet: () => String(made) }
       },
       load: async () => ({ make: () => 'ok' }),
     })

@@ -12,7 +12,10 @@ import type { Absent } from './side-state.ts'
 
 type FieldKind = 'string' | 'number' | 'boolean' | 'function' | 'object' | 'array'
 
+export type Arity = 'one' | 'list' | 'keyed-one' | 'keyed-list'
+
 export type PointRules = Readonly<{
+  arity: Arity
   binding: 'build' | 'run'
   item: Readonly<{
     kind: 'data' | 'pure' | 'effect'
@@ -57,11 +60,50 @@ const not = (reason: Reason): Judgment => ({ kind: 'not', reason })
 const wrong = (takes: Way, member: Member): Judgment =>
   not({ kind: 'wrong-way', takes, gives: wayOf(member) })
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const HOLDS: Readonly<Record<FieldKind, (value: unknown) => boolean>> = {
+  string: value => typeof value === 'string',
+  number: value => typeof value === 'number',
+  boolean: value => typeof value === 'boolean',
+  function: value => typeof value === 'function',
+  object: isRecord,
+  array: Array.isArray,
+}
+
+export function itemFault(rules: PointRules, item: unknown): string | null {
+  if (!isRecord(item)) return 'the item is not an object'
+  const fields = rules.item.fields
+  const lacking = Object.keys(fields).find(name => !HOLDS[fields[name] as FieldKind](item[name]))
+  return lacking === undefined ? null : `the item lacks ${lacking} (${fields[lacking]})`
+}
+
+function placeJudgment(rules: PointRules, member: Member): Judgment | null {
+  const keyed = rules.arity === 'keyed-one' || rules.arity === 'keyed-list'
+  const single = rules.arity === 'one' || rules.arity === 'keyed-one'
+  if (!keyed && member.key !== '')
+    return not({ kind: 'refused', detail: 'this point takes no key' })
+  if (single && (member.id !== undefined || member.rank !== undefined))
+    return not({
+      kind: 'refused',
+      detail:
+        rules.arity === 'keyed-one'
+          ? 'the point holds one item for a key, so a member writes no id and no rank'
+          : 'the point holds one item, so a member writes no id and no rank',
+    })
+  return null
+}
+
 function dataJudgment(rules: PointRules, member: Member): Judgment {
+  const data = (member as { data?: unknown }).data
   const shape = rules.item.shape
-  if (shape === undefined) return { kind: 'data' }
-  const found = misfit(shape, (member as { data?: unknown }).data)
-  return found === null ? { kind: 'data' } : not({ kind: 'misfit', misfit: found })
+  if (shape !== undefined) {
+    const found = misfit(shape, data)
+    if (found !== null) return not({ kind: 'misfit', misfit: found })
+  }
+  const fault = itemFault(rules, data)
+  return fault === null ? { kind: 'data' } : not({ kind: 'refused', detail: fault })
 }
 
 function keyJudgment(rules: PointRules, member: Member): Judgment | null {
@@ -83,13 +125,14 @@ export function judgeMember(target: Target, member: Member): Judgment {
   if (rules.scopes !== undefined && rules.scopes !== 'all')
     return not({ kind: 'closed', why: rules.scopes.why, note: rules.scopes.note })
   if (rules.binding === 'build') return not({ kind: 'fixed' })
+  const place = placeJudgment(rules, member)
+  if (place !== null) return place
   if (rules.item.kind === 'data') {
     if (wayOf(member) !== 'data') return wrong('data', member)
     const key = keyJudgment(rules, member)
-    return key ?? dataJudgment(rules, member)
+    return key ?? (form ? { kind: 'data' } : dataJudgment(rules, member))
   }
-  if (form && wayOf(member) === 'data')
-    return keyJudgment(rules, member) ?? dataJudgment(rules, member)
+  if (form && wayOf(member) === 'data') return keyJudgment(rules, member) ?? { kind: 'data' }
   if (!('module' in member)) return wrong('code', member)
   return keyJudgment(rules, member) ?? { kind: 'code', form: form ? 'special' : 'generic' }
 }
@@ -112,18 +155,6 @@ export function reasonText(reason: Reason): string {
     case 'misfit':
       return misfitText(reason.misfit)
   }
-}
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const HOLDS: Readonly<Record<FieldKind, (value: unknown) => boolean>> = {
-  string: value => typeof value === 'string',
-  number: value => typeof value === 'number',
-  boolean: value => typeof value === 'boolean',
-  function: value => typeof value === 'function',
-  object: isRecord,
-  array: Array.isArray,
 }
 
 /** The generic way for code: a function fills the one field the rules ask for when it is a function; an object is the item. The member's id and rank go over the fields of those names, and each field is checked for its kind. */

@@ -221,6 +221,21 @@ describe('putting the members of one plugin on the points', () => {
       { point: 'skill.skills', key: 'notes', directory: 'skills/notes' },
       'member 2 (skill.skills notes): this side takes no directory',
     ],
+    [
+      'a key on a point that takes none',
+      { point: 'shell.back', key: 'notes.back', module: 'back.js', export: 'back' },
+      'member 2 (shell.back notes.back): this point takes no key',
+    ],
+    [
+      'an id on a point that holds one item',
+      { point: 'shell.back', key: '', id: 'mine', module: 'back.js', export: 'back' },
+      'member 2 (shell.back ): the point holds one item, so a member writes no id and no rank',
+    ],
+    [
+      'a rank on a point that holds one item',
+      { point: 'shell.back', key: '', rank: 3, module: 'back.js', export: 'back' },
+      'member 2 (shell.back ): the point holds one item, so a member writes no id and no rank',
+    ],
   ] as const)('puts nothing when a member is %s', async (_name, member, reason) => {
     expect(await failure(brand(accent, member))).toBe(reason)
   })

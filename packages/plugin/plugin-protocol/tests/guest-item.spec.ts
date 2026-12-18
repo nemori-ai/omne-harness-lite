@@ -15,7 +15,11 @@ const shape = {
   },
 } as const
 
-const rules: PointRules = { binding: 'run', item: { kind: 'pure', fields: {}, shape } }
+const rules: PointRules = {
+  arity: 'one',
+  binding: 'run',
+  item: { kind: 'pure', fields: {}, shape },
+}
 const wrapped: string[] = []
 const wrap = (path: readonly (string | number)[], _shape: unknown, fn: unknown) => {
   wrapped.push(path.join('/'))
@@ -47,7 +51,7 @@ it('a place that must hold a function and holds something else is refused', () =
 })
 
 it('a point that declares no shape takes what it is given, as it did before', () => {
-  const plain: PointRules = { binding: 'run', item: { kind: 'pure', fields: {} } }
+  const plain: PointRules = { arity: 'one', binding: 'run', item: { kind: 'pure', fields: {} } }
   const given = { anything: 1 }
   expect(guestItem(plain, given, wrap)).toEqual({ ok: given })
 })
@@ -64,12 +68,14 @@ it('refuses non-object returns, passes non-object shapes through, and skips abse
   })
 
   const recordRules: PointRules = {
+    arity: 'one',
     binding: 'run',
     item: { kind: 'pure', fields: {}, shape: { kind: 'record', value: { kind: 'text' } } },
   }
   expect(guestItem(recordRules, { a: 'one' }, wrap)).toEqual({ ok: { a: 'one' } })
 
   const mixedRules: PointRules = {
+    arity: 'one',
     binding: 'run',
     item: {
       kind: 'pure',

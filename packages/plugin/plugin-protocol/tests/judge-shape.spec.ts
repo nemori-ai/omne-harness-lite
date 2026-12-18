@@ -16,6 +16,7 @@ const shape = {
 } as const
 
 const rules = (over: Partial<PointRules> = {}): PointRules => ({
+  arity: 'keyed-one',
   binding: 'run',
   item: { kind: 'data', fields: { label: 'string', look: 'string' }, shape },
   ...over,
@@ -62,14 +63,25 @@ it('a data member that does not fit is refused, saying the field, what was given
   })
 })
 
-it('a point that declares no shape judges as it did before', () => {
+it('a point that declares no shape still checks the fields it declares, as the catalog does', () => {
   const plain: Target = {
     kind: 'point',
-    rules: { binding: 'run', item: { kind: 'data', fields: { label: 'string' } } },
+    rules: {
+      arity: 'keyed-one',
+      binding: 'run',
+      item: { kind: 'data', fields: { label: 'string' } },
+    },
     form: false,
   }
   expect(judgeMember(plain, member({ label: 'Pins' }))).toEqual({ kind: 'data' })
-  expect(judgeMember(plain, member({ label: 7 }))).toEqual({ kind: 'data' })
+  expect(judgeMember(plain, member({ label: 7 }))).toEqual({
+    kind: 'not',
+    reason: { kind: 'refused', detail: 'the item lacks label (string)' },
+  })
+  expect(judgeMember(plain, member('text'))).toEqual({
+    kind: 'not',
+    reason: { kind: 'refused', detail: 'the item is not an object' },
+  })
 })
 
 it('what a code member gives is not judged before it is loaded', () => {
@@ -81,7 +93,11 @@ it('what a code member gives is not judged before it is loaded', () => {
   } as Member
   const pure: Target = {
     kind: 'point',
-    rules: { binding: 'run', item: { kind: 'pure', fields: { render: 'function' }, shape } },
+    rules: {
+      arity: 'keyed-one',
+      binding: 'run',
+      item: { kind: 'pure', fields: { render: 'function' }, shape },
+    },
     form: false,
   }
   expect(judgeMember(pure, code)).toEqual({ kind: 'code', form: 'generic' })
@@ -90,10 +106,14 @@ it('what a code member gives is not judged before it is loaded', () => {
 it('whether a point is open is a question about the way, not about one item', () => {
   // The tool that previews the points probes with a stand-in item. The probe asks "does this point take data at
   // all", so it is judged by rules without the shape; were the shape passed, every shaped point would read closed.
-  const probe = member({})
+  const probe = member({ label: 'Pins' })
   const withoutShape: Target = {
     kind: 'point',
-    rules: { binding: 'run', item: { kind: 'data', fields: { label: 'string' } } },
+    rules: {
+      arity: 'keyed-one',
+      binding: 'run',
+      item: { kind: 'data', fields: { label: 'string' } },
+    },
     form: false,
   }
   expect(judgeMember(withoutShape, probe)).toEqual({ kind: 'data' })
@@ -104,6 +124,7 @@ it('a key that does not fit what the point says a key looks like is refused', ()
   const keyed: Target = {
     kind: 'point',
     rules: {
+      arity: 'keyed-one',
       binding: 'run',
       item: { kind: 'data', fields: { label: 'string' }, shape },
       keyShape: { kind: 'pattern', pattern: '^[a-z.]+$', says: 'lower case letters and dots' },

@@ -13,6 +13,7 @@ const directory: Member = { point: 'notes.board', key: 'pins', directory: 'skill
 const code: Member = { point: 'notes.board', key: 'pins', module: 'pins.js', export: 'pins' }
 
 const rules = (over: Partial<PointRules> = {}): PointRules => ({
+  arity: 'keyed-one',
   binding: 'run',
   item: { kind: 'data', fields: { label: 'string' } },
   ...over,

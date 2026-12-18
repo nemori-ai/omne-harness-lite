@@ -131,7 +131,8 @@ function memberMisfit(member: Member, point: KnownPoint): string | null {
     { kind: 'point', rules: point.rules, form: point.form === true },
     member,
   )
-  if (judged.kind !== 'not' || judged.reason.kind !== 'misfit') return null
+  if (judged.kind !== 'not') return null
+  if (judged.reason.kind !== 'misfit' && judged.reason.kind !== 'refused') return null
   return `→ ${reasonText(judged.reason)}. OmneExtensionPoints show ${point.name} says what a member of it is. It would not be in effect.`
 }
 
