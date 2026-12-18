@@ -168,7 +168,6 @@ export function registerPermissionDeclaration(
 
 export type DeclarationState =
   | Readonly<{ kind: 'registered' | 'not-held' | 'unreadable' | 'unsupported' }>
-  /** `settled` settles, in this process, once the capability is pending no longer or its tenant closes; it never rejects. */
   | Readonly<{ kind: 'pending'; settled?: Promise<void> }>
   | Readonly<{ kind: 'refused'; reason: 'lease-budget' | 'registration' }>
 export type DeclarationStateRead = (

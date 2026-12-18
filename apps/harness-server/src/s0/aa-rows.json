@@ -1474,6 +1474,12 @@
           "scenario": "—"
         },
         {
+          "name": "waking",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "watching",
           "kind": "进程自己的",
           "scope": "进程",
