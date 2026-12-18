@@ -138,7 +138,61 @@
         "toHuman": false,
         "toModel": true
       },
-      "payload": "{\"format\":\"unknown\",\"index\":0,\"text\":\"The user asks me to read the ticket. I'll invoke read_ticket.\",\"type\":\"reasoning.text\"}",
+      "payload": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "format",
+            "value": {
+              "kind": "string",
+              "value": "unknown"
+            }
+          },
+          {
+            "key": "index",
+            "value": {
+              "kind": "number",
+              "lexeme": "0"
+            }
+          },
+          {
+            "key": "text",
+            "value": {
+              "kind": "object",
+              "entries": [
+                {
+                  "key": "block",
+                  "value": {
+                    "kind": "string",
+                    "value": "b0"
+                  }
+                },
+                {
+                  "key": "start",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "0"
+                  }
+                },
+                {
+                  "key": "end",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "61"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "key": "type",
+            "value": {
+              "kind": "string",
+              "value": "reasoning.text"
+            }
+          }
+        ]
+      },
       "pairs": [
         "b0"
       ]

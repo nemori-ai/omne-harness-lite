@@ -1,5 +1,6 @@
 import { expectTypeOf, it } from 'vitest'
 import type { BlockId, Visibility } from '@omne-harness/content-block'
+import type { JsonValue } from '@omne-harness/json-text'
 import {
   judgeMessage,
   type AssistantMessage,
@@ -30,7 +31,7 @@ it('ReasoningStatePart is a closed readonly shape, and a message part', () => {
       kind: 'reasoning_state'
       id: BlockId
       visibility: Visibility
-      payload: string
+      payload: JsonValue
       pairs: readonly BlockId[]
     }>
   >()

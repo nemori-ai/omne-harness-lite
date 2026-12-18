@@ -169,7 +169,7 @@ describe('consumeModelResult keeps the reasoning state of a result that carries 
       kind: 'reasoning_state',
       id: 's1' as never,
       visibility: { toHuman: false, toModel: true },
-      payload: 'SEALED',
+      payload: { kind: 'string', value: 'SEALED' },
       pairs: ['k1' as never],
     },
   }

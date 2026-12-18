@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ModelInputMeter } from '@omne-harness/model-contract'
-import { sortedJsonText } from '@omne-harness/pi-ai-transport/testing'
+import { jsonTree, sortedJsonText } from '@omne-harness/pi-ai-transport/testing'
 import {
   assembledOf,
   bindingOf,
@@ -107,8 +107,9 @@ describe('measure', () => {
   })
 
   it('a reply whose reasoning is carried back is not estimated: without its recorded output it is uncountable', async () => {
-    const payload =
-      '{"format":"unknown","index":0,"text":"Oslo is at 59.9 N.","type":"reasoning.text"}'
+    const payload = jsonTree(
+      '{"format":"unknown","index":0,"text":{"block":"k1","start":0,"end":18},"type":"reasoning.text"}',
+    )
     const scope = 'openrouter/qwen/qwen3.8-omni-flash'
     const { measured } = await planAndMeasure({
       messages: [

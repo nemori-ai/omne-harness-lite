@@ -81,7 +81,61 @@
         "toHuman": false,
         "toModel": true
       },
-      "payload": "{\"format\":\"unknown\",\"index\":0,\"text\":\"Positive integers below 100 divisible by 3: floor(99/3)=33. Divisible by 7: floor(99/7)=14. Divisible by 21: floor(99/21)=4. Exactly one: 33+14-2*4 = 39. Odd → Lima.\",\"type\":\"reasoning.text\"}",
+      "payload": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "format",
+            "value": {
+              "kind": "string",
+              "value": "unknown"
+            }
+          },
+          {
+            "key": "index",
+            "value": {
+              "kind": "number",
+              "lexeme": "0"
+            }
+          },
+          {
+            "key": "text",
+            "value": {
+              "kind": "object",
+              "entries": [
+                {
+                  "key": "block",
+                  "value": {
+                    "kind": "string",
+                    "value": "b0"
+                  }
+                },
+                {
+                  "key": "start",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "0"
+                  }
+                },
+                {
+                  "key": "end",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "165"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "key": "type",
+            "value": {
+              "kind": "string",
+              "value": "reasoning.text"
+            }
+          }
+        ]
+      },
       "pairs": [
         "b0"
       ]

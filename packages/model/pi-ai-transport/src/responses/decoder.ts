@@ -41,6 +41,7 @@ import {
   type ResponsesEvent,
   type Usage,
 } from './events.ts'
+import type { PairedText } from '../reasoning-residue.ts'
 import { sealItems } from './reasoning.ts'
 import { callArguments, ITEM_TYPES, type VideoCommand } from './video.ts'
 import type { ItemEntry, ResponsesLimits, ResponsesRecord } from './vocabulary.ts'
@@ -484,7 +485,7 @@ function sealAll(
   truncated: boolean,
   reasoning: boolean,
 ): Refusal | StateTooLarge | null {
-  const thinkingIds: BlockId[] = []
+  const paired: PairedText[] = []
   const calls = new Set<string>()
   for (const block of work.phase.closed) {
     const sealed =
@@ -495,13 +496,13 @@ function sealAll(
           : toolCall(input, block)
     if (sealed === null) continue
     if ('fault' in sealed) return sealed
-    if (block.kind === 'thinking') thinkingIds.push(sealed.id)
+    if (block.kind === 'thinking') paired.push({ id: sealed.id, text: block.value })
     if (block.kind === 'tool') calls.add(block.id)
     work.facts.push({ kind: 'block-seal', index: block.index, block: sealed })
   }
   if (!reasoning) return null
   const entries = work.phase.entries.filter(entry => !isCall(entry) || calls.has(entry.callId))
-  return sealReasoning(input, work, entries, thinkingIds)
+  return sealReasoning(input, work, entries, paired)
 }
 
 function wholeCall(input: ResponsesDecoderInput, block: ToolUse): ModelBlock | null {
@@ -542,20 +543,26 @@ function sealReasoning(
   input: ResponsesDecoderInput,
   work: Work,
   entries: readonly ItemEntry[],
-  pairs: readonly BlockId[],
+  paired: readonly PairedText[],
 ): StateTooLarge | null {
   const carries = entries.some(
     entry => entry.type === 'reasoning' || (entry.type === 'message' && entry.phase !== null),
   )
   if (!carries) return null
-  const payload = sealItems(entries)
+  const payload = sealItems(entries, paired)
   if (!payloadFits(input.budget, payload)) return STATE_TOO_LARGE
   const index = String(work.phase.next)
   work.phase = { ...work.phase, next: work.phase.next + 1 }
   work.facts.push({
     kind: 'block-seal',
     index,
-    block: { kind: 'reasoning_state', id: blockId(index), visibility: HIDDEN, payload, pairs },
+    block: {
+      kind: 'reasoning_state',
+      id: blockId(index),
+      visibility: HIDDEN,
+      payload,
+      pairs: paired.map(item => item.id),
+    },
   })
   return null
 }

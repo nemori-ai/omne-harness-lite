@@ -40,6 +40,7 @@ import {
   stateBlock,
   supplierOf,
   textBlock,
+  tree,
   type RequestParts,
 } from './support/openai.ts'
 import { LAB_CHAT as LAB, LAB_OWNER, LAB_RESPONSES, LAB_SCOPE } from './support/lab.ts'
@@ -58,11 +59,13 @@ const access = { principal: subject.principal, tenant: subject.tenant }
 
 const X = unbox(decodeModelCallId('mcall_continued'))
 const Y = unbox(decodeModelCallId('mcall_source'))
-const PAYLOAD = JSON.stringify({
-  type: 'reasoning.encrypted',
-  format: 'openai-responses-v1',
-  data: 'fixture-only-ciphertext',
-})
+const PAYLOAD = tree(
+  JSON.stringify({
+    type: 'reasoning.encrypted',
+    format: 'openai-responses-v1',
+    data: 'fixture-only-ciphertext',
+  }),
+)
 
 const u1 = message('u1', 'user', [textBlock('b1', 'hello there')])
 const a1 = message('a1', 'assistant', [textBlock('t1', 'Visible answer.')])

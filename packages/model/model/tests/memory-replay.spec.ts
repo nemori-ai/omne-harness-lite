@@ -26,7 +26,7 @@ const state = part({
   kind: 'reasoning_state',
   id: 'rs',
   visibility: { toHuman: false, toModel: true },
-  payload: 'opaque',
+  payload: { kind: 'string', value: 'opaque' },
   pairs: [],
 })
 const text = part({

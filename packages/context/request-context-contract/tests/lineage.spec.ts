@@ -19,7 +19,7 @@ function assistant(id: string, replay?: object): Extract<Message, { role: 'assis
               kind: 'reasoning_state',
               id: 'r' + id,
               visibility: { toHuman: false, toModel: true },
-              payload: 'sealed',
+              payload: { kind: 'string', value: 'sealed' },
               pairs: [],
             },
           ]),

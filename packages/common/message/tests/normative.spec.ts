@@ -478,7 +478,7 @@ function shorthandBlock(item: unknown): unknown {
         kind: 'reasoning_state',
         id,
         visibility: { toHuman: false, toModel: true },
-        payload: 'p',
+        payload: { kind: 'string', value: 'p' },
         pairs: pairs === undefined ? [] : pairs.split('+'),
       }
     default:
@@ -513,7 +513,7 @@ const EXPECTED_REASONING_ROWS: Readonly<Record<string, number>> = {
   'state.identity/正': 1,
   'state.identity/反': 5,
   'state.payload/正': 1,
-  'state.payload/反': 4,
+  'state.payload/反': 6,
   'state.pairs/正': 1,
   'state.pairs/反': 5,
   'pairs.target/正': 2,

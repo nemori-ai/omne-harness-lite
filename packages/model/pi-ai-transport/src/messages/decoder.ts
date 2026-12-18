@@ -33,6 +33,7 @@ import {
 } from './events.ts'
 import { skippedEvent } from '../skipped-events.ts'
 import { withWords } from '../upstream-words.ts'
+import type { PairedText } from '../reasoning-residue.ts'
 import { sealThinking } from './reasoning.ts'
 import type { MessagesLimits, MessagesRecord, ThinkingBlock } from './vocabulary.ts'
 
@@ -473,7 +474,7 @@ function sealAll(
   truncated: boolean,
   reasoning: boolean,
 ): Refusal | StateTooLarge | null {
-  const thinkingIds: BlockId[] = []
+  const paired: PairedText[] = []
   for (const block of work.phase.closed) {
     const sealed =
       block.kind !== 'tool'
@@ -483,10 +484,10 @@ function sealAll(
           : toolCall(input, block)
     if (sealed === null) continue
     if ('fault' in sealed) return sealed
-    if (block.kind === 'thinking') thinkingIds.push(sealed.id)
+    if (block.kind === 'thinking') paired.push({ id: sealed.id, text: block.value })
     work.facts.push({ kind: 'block-seal', index: block.index, block: sealed })
   }
-  return reasoning ? sealReasoning(input, work, thinkingIds) : null
+  return reasoning ? sealReasoning(input, work, paired) : null
 }
 
 function wholeCall(input: MessagesDecoderInput, block: ToolUse): ModelBlock | null {
@@ -521,10 +522,10 @@ function decodeArguments(input: MessagesDecoderInput, text: string): JsonValue |
 function sealReasoning(
   input: MessagesDecoderInput,
   work: Work,
-  thinkingIds: readonly BlockId[],
+  paired: readonly PairedText[],
 ): StateTooLarge | null {
   if (work.phase.thinking.length === 0) return null
-  const payload = sealThinking(work.phase.thinking)
+  const payload = sealThinking(work.phase.thinking, paired)
   if (!payloadFits(input.budget, payload)) return STATE_TOO_LARGE
   const index = String(work.phase.next)
   work.phase = { ...work.phase, next: work.phase.next + 1 }
@@ -536,7 +537,7 @@ function sealReasoning(
       id: blockId(index),
       visibility: HIDDEN,
       payload,
-      pairs: thinkingIds,
+      pairs: paired.map(item => item.id),
     },
   })
   return null

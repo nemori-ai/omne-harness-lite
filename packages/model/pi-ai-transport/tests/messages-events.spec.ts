@@ -5,6 +5,7 @@ import type { PiProtocolFrame, PiResponseDecoder } from '../src/index.ts'
 import { bindMessages } from '../src/messages/index.ts'
 import { readThinking, sealThinking } from '../src/messages/reasoning.ts'
 import type { ReplyBudget } from '../src/reply-budget.ts'
+import { blockId, jsonTree } from './support/json-tree.ts'
 import {
   LIMITS,
   engineProbe,
@@ -119,7 +120,12 @@ describe('the facts of a stream, in order', () => {
     ])
     const state = seals[3]?.block
     if (state?.kind !== 'reasoning_state') throw new Error('state')
-    expect(readThinking(state.payload)).toEqual([
+    expect(state.payload).toEqual(
+      jsonTree(
+        '[{"data":"cipher","type":"redacted_thinking"},{"signature":"sig","thinking":{"block":"b0","start":0,"end":2},"type":"thinking"}]',
+      ),
+    )
+    expect(readThinking(state.payload, [{ id: blockId('b0'), text: 'ab' }])).toEqual([
       { type: 'redacted_thinking', data: 'cipher' },
       { type: 'thinking', thinking: 'ab', signature: 'sig' },
     ])
@@ -297,19 +303,19 @@ describe('what the decoder refuses', () => {
         delta(0, { type: 'signature_delta', signature: 's' }),
         stop(0),
         block(1, { type: 'text', text: '' }),
-        delta(1, { type: 'text_delta', text: 'hé' + 'x'.repeat(70) }),
+        delta(1, { type: 'text_delta', text: 'hé' + 'x'.repeat(150) }),
         delta(1, { type: 'text_delta', text: 'more' }),
         stop(1),
         finish('end_turn', { output_tokens: 9 }),
         frame({ type: 'message_stop' }),
       ],
-      { budget: { outputTokens: 1, bufferBytes: 64 } },
+      { budget: { outputTokens: 1, bufferBytes: 128 } },
     )
     expect(fault).toBeNull()
     const seals = facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
     expect(seals.map(block => [block.kind, 'text' in block ? block.text : null])).toEqual([
       ['thinking', 'ab'],
-      ['text', 'hé' + 'x'.repeat(58)],
+      ['text', 'hé' + 'x'.repeat(122)],
       ['reasoning_state', null],
     ])
     expect(facts.at(-2)).toMatchObject({
@@ -477,26 +483,54 @@ describe('what the decoder refuses', () => {
 })
 
 describe('the reasoning state payload', () => {
-  it('reads back what it sealed', () => {
-    const blocks = [
-      { type: 'thinking', thinking: 't', signature: 's' },
-      { type: 'redacted_thinking', data: 'd' },
-    ] as const
-    expect(readThinking(sealThinking(blocks))).toEqual(blocks)
+  const blocks = [
+    { type: 'thinking', thinking: 't', signature: 's' },
+    { type: 'redacted_thinking', data: 'd' },
+  ] as const
+
+  it('keeps the text the paired thinking holds as where it lies, and reads the blocks back', () => {
+    const paired = [{ id: blockId('k1'), text: 't' }]
+    const residue = sealThinking(blocks, paired)
+    expect(residue).toEqual(
+      jsonTree(
+        '[{"signature":"s","thinking":{"block":"k1","start":0,"end":1},"type":"thinking"},{"data":"d","type":"redacted_thinking"}]',
+      ),
+    )
+    expect(readThinking(residue, paired)).toEqual(blocks)
+  })
+
+  it('keeps a text no paired thinking holds as it came, and reads the blocks back', () => {
+    for (const paired of [[], [{ id: blockId('k1'), text: 'other' }]]) {
+      const residue = sealThinking(blocks, paired)
+      expect(residue).toEqual(
+        jsonTree(
+          '[{"signature":"s","thinking":"t","type":"thinking"},{"data":"d","type":"redacted_thinking"}]',
+        ),
+      )
+      expect(readThinking(residue, paired)).toEqual(blocks)
+    }
   })
 
   it.each([
-    ['text that is not JSON', 'not json'],
+    ['a string', '"not a list"'],
     ['a value that is not a list', '{"type":"thinking"}'],
     ['an empty list', '[]'],
     ['an item that is not an object', '["x"]'],
     ['thinking without a signature', '[{"thinking":"t","type":"thinking"}]'],
     ['thinking with an empty signature', '[{"signature":"","thinking":"t","type":"thinking"}]'],
     ['thinking without its text', '[{"signature":"s","type":"thinking"}]'],
+    [
+      'thinking placed in a block it does not pair with',
+      '[{"signature":"s","thinking":{"block":"k2","start":0,"end":1},"type":"thinking"}]',
+    ],
+    [
+      'thinking placed past the end of its paired text',
+      '[{"signature":"s","thinking":{"block":"k1","start":0,"end":2},"type":"thinking"}]',
+    ],
     ['redacted thinking without data', '[{"type":"redacted_thinking"}]'],
     ['redacted thinking with empty data', '[{"data":"","type":"redacted_thinking"}]'],
     ['a block of another type', '[{"text":"t","type":"text"}]'],
   ])('reads %s as not a payload of this engine', (_case, payload) => {
-    expect(readThinking(payload)).toBeNull()
+    expect(readThinking(jsonTree(payload), [{ id: blockId('k1'), text: 't' }])).toBeNull()
   })
 })

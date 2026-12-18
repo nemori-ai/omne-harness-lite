@@ -1,3 +1,4 @@
+import { writeJsonText } from '@omne-harness/json-text'
 import type { ModelFault } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
@@ -5,6 +6,7 @@ import type { PiProtocolFrame, PiResponseDecoder } from '../src/index.ts'
 import { bindResponses } from '../src/responses/index.ts'
 import { readItems, sealItems } from '../src/responses/reasoning.ts'
 import type { ReplyBudget } from '../src/reply-budget.ts'
+import { blockId, jsonTree } from './support/json-tree.ts'
 import {
   LIMITS,
   engineProbe,
@@ -121,7 +123,10 @@ describe('the facts of a stream, in order', () => {
     ])
     const state = seals[4]?.block
     if (state?.kind !== 'reasoning_state') throw new Error('state')
-    expect(readItems(state.payload)?.slice(1)).toEqual([
+    const paired = seals.flatMap(fact =>
+      fact.block.kind === 'thinking' ? [{ id: fact.block.id, text: fact.block.text }] : [],
+    )
+    expect(readItems(state.payload, paired)?.slice(1)).toEqual([
       { type: 'message', id: 'm1', parts: 2, phase: 'commentary' },
       { type: 'function_call', id: 'fc_1', callId: 'c1' },
     ])
@@ -558,18 +563,54 @@ describe('the reasoning state payload', () => {
       { type: 'message', id: 'm2', parts: 0, phase: null },
       { type: 'function_call', id: 'fc_1', callId: 'c1' },
     ] as const
-    const payload = sealItems(entries)
-    expect(payload).toBe(
+    const payload = sealItems(entries, [])
+    expect(writeJsonText(payload)).toBe(
       '[{"item":{"id":"rs_1","type":"reasoning"},"type":"reasoning"},' +
         '{"id":"m1","parts":12,"phase":"commentary","type":"message"},' +
         '{"id":"m2","parts":0,"phase":null,"type":"message"},' +
         '{"call_id":"c1","id":"fc_1","type":"function_call"}]',
     )
-    expect(readItems(payload)).toEqual(entries)
+    expect(readItems(payload, [])).toEqual(entries)
+  })
+
+  const summarized = jsonTree(
+    '{"encrypted_content":"e","id":"rs_1","summary":[{"text":"one","type":"summary_text"},{"text":"two","type":"summary_text"}],"type":"reasoning"}',
+  )
+
+  it('keeps each summary text the paired thinking holds as where it lies, and reads the item back as it came', () => {
+    const paired = [
+      { id: blockId('k1'), text: 'one' },
+      { id: blockId('k2'), text: 'two' },
+    ]
+    const payload = sealItems([{ type: 'reasoning', item: summarized }], paired)
+    expect(writeJsonText(payload)).toBe(
+      '[{"item":{"encrypted_content":"e","id":"rs_1","summary":[' +
+        '{"text":{"block":"k1","start":0,"end":3},"type":"summary_text"},' +
+        '{"text":{"block":"k2","start":0,"end":3},"type":"summary_text"}' +
+        '],"type":"reasoning"},"type":"reasoning"}]',
+    )
+    expect(readItems(payload, paired)).toEqual([{ type: 'reasoning', item: summarized }])
+  })
+
+  it('keeps a summary text no paired thinking holds as it came', () => {
+    const paired = [{ id: blockId('k1'), text: 'other' }]
+    const payload = sealItems([{ type: 'reasoning', item: summarized }], paired)
+    expect(writeJsonText(payload)).toContain('"text":"one"')
+    expect(writeJsonText(payload)).toContain('"text":"two"')
+    expect(readItems(payload, paired)).toEqual([{ type: 'reasoning', item: summarized }])
+  })
+
+  it('reads a summary placed in a block it does not pair with as not a payload of this engine', () => {
+    const paired = [{ id: blockId('k1'), text: 'one' }]
+    const payload = sealItems(
+      [{ type: 'reasoning', item: summarized }],
+      [...paired, { id: blockId('k2'), text: 'two' }],
+    )
+    expect(readItems(payload, paired)).toBeNull()
   })
 
   it.each([
-    ['text that is not JSON', 'not json'],
+    ['a string', '"not a list"'],
     ['a value that is not a list', '{"type":"message"}'],
     ['an empty list', '[]'],
     ['an item that is not an object', '["x"]'],
@@ -599,6 +640,6 @@ describe('the reasoning state payload', () => {
     ['a call without its call id', '[{"id":"f","type":"function_call"}]'],
     ['a call with an empty id', '[{"call_id":"c","id":"","type":"function_call"}]'],
   ])('reads %s as not a payload of this engine', (_case, payload) => {
-    expect(readItems(payload)).toBeNull()
+    expect(readItems(jsonTree(payload), [])).toBeNull()
   })
 })

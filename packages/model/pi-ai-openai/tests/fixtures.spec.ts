@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeJsonText } from '@omne-harness/json-text'
 import { describe, expect, it } from 'vitest'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { composeFamilies, defineFamily, RECORD_FACTS } from '@omne-harness/pi-ai-transport'
@@ -143,7 +144,7 @@ describe('a stream captured from the real gateway on the route of the lab chat r
     expect(states).toHaveLength(1)
     const [state] = states
     if (state?.kind !== 'reasoning_state') throw new Error('no reasoning state')
-    expect(JSON.parse(state.payload)).toEqual(encrypted[0])
+    expect(JSON.parse(writeJsonText(state.payload))).toEqual(encrypted[0])
     expect(state.pairs).toEqual(['b0'])
   })
 

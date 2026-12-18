@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ModelBlock } from '@omne-harness/model-contract'
 
-const TEXT_FIELDS = ['text', 'inline', 'payload'] as const
-export type ContentField = (typeof TEXT_FIELDS)[number] | 'arguments' | 'block'
+const TEXT_FIELDS = ['text', 'inline'] as const
+export type ContentField = (typeof TEXT_FIELDS)[number] | TreeField | 'block'
+type TreeField = 'arguments' | 'payload'
 export type SealContent = Readonly<{ field: ContentField; length: number; digest: string }>
 export type SealHead = Readonly<Record<string, unknown>>
 export type Sealed = Readonly<{ head: SealHead; content: SealContent | null }>
@@ -44,12 +45,20 @@ const valueOf = (block: ModelBlock, field: string): unknown =>
 const textField = (block: ModelBlock): (typeof TEXT_FIELDS)[number] | undefined =>
   TEXT_FIELDS.find(field => typeof valueOf(block, field) === 'string')
 
+// A value tree is kept as its JSON text, written once.
+function treeContent(block: ModelBlock): Readonly<{ field: TreeField; value: JsonValue }> | null {
+  if (block.kind === 'tool_call') return { field: 'arguments', value: block.arguments }
+  if (block.kind === 'reasoning_state') return { field: 'payload', value: block.payload }
+  return null
+}
+
 /** The seal of a block whose content is the text already stored for it, when that text is its content. */
 export function sealOver(block: ModelBlock, grown: string): Sealed | null {
-  if (block.kind === 'tool_call') {
+  const content = treeContent(block)
+  if (content !== null) {
     const tree = treeOf(grown)
-    return tree !== undefined && sameJson(tree, block.arguments)
-      ? { head: without(block, 'arguments'), content: marked('arguments', grown) }
+    return tree !== undefined && sameJson(tree, content.value)
+      ? { head: without(block, content.field), content: marked(content.field, grown) }
       : null
   }
   const field = textField(block)
@@ -63,8 +72,9 @@ export function sealWith(
   block: ModelBlock,
   whole: (block: ModelBlock) => string,
 ): Sealed & Readonly<{ text: string }> {
-  if (block.kind === 'tool_call') {
-    const text = writeJsonText(block.arguments)
+  const content = treeContent(block)
+  if (content !== null) {
+    const text = writeJsonText(content.value)
     const over = sealOver(block, text)
     if (over !== null) return { ...over, text }
     const all = whole(block)
@@ -76,7 +86,7 @@ export function sealWith(
   return { head: without(block, field), content: marked(field, text), text }
 }
 
-export type ContentDefect = 'length' | 'digest' | 'arguments' | 'block'
+export type ContentDefect = 'length' | 'digest' | TreeField | 'block'
 
 /** The block a seal and its stored content text make; the name of the defect when they do not agree. */
 export function unsealed(
@@ -94,11 +104,15 @@ export function unsealed(
       ? { block: block as ModelBlock }
       : { defect: 'block' }
   }
-  const value = content.field === 'arguments' ? treeOf(text) : text
-  if (value === undefined) return { defect: 'arguments' }
-  const filled = Object.entries(head).map(([key, kept]) => [
-    key,
-    key === content.field ? value : kept,
-  ])
-  return { block: Object.fromEntries(filled) as ModelBlock }
+  if (content.field !== 'arguments' && content.field !== 'payload')
+    return { block: filled(head, content.field, text) }
+  const tree = treeOf(text)
+  return tree === undefined
+    ? { defect: content.field }
+    : { block: filled(head, content.field, tree) }
+}
+
+function filled(head: SealHead, field: ContentField, value: unknown): ModelBlock {
+  const entries = Object.entries(head).map(([key, kept]) => [key, key === field ? value : kept])
+  return Object.fromEntries(entries) as ModelBlock
 }

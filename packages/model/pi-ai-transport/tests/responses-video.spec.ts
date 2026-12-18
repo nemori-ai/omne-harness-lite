@@ -483,7 +483,7 @@ describe('encode: a reply that carries its video call back', () => {
       message(
         'a1',
         'assistant',
-        [call('c1', 'call-1', READ), stateBlock('s1', sealItems(entries))],
+        [call('c1', 'call-1', READ), stateBlock('s1', sealItems(entries, []))],
         {
           replay: { scope: SCOPE, format: ITEMS_FORMAT, at: [1] },
         },
@@ -497,7 +497,7 @@ describe('encode: a reply that carries its video call back', () => {
   })
 
   it('keeps a video entry through sealing and reading the reasoning state', () => {
-    expect(readItems(sealItems(entries))).toEqual(entries)
+    expect(readItems(sealItems(entries, []), [])).toEqual(entries)
   })
 
   const carried = (made: VideoReading | null, answer: readonly unknown[]) =>
@@ -509,7 +509,7 @@ describe('encode: a reply that carries its video call back', () => {
           'assistant',
           [
             made === null ? callBlock('c1', 'call-1', 'Files') : call('c1', 'call-1', made),
-            stateBlock('s1', sealItems(entries)),
+            stateBlock('s1', sealItems(entries, [])),
           ],
           { replay: { scope: SCOPE, format: ITEMS_FORMAT, at: [1] } },
         ),
@@ -744,7 +744,7 @@ describe('decode: a call of the native reader', () => {
     ])
     const state = sealedOf(run).find(block => block.kind === 'reasoning_state')
     if (state?.kind !== 'reasoning_state') throw new Error('no reasoning state')
-    expect(readItems(state.payload)?.map(entry => entry.type)).toEqual([
+    expect(readItems(state.payload, [])?.map(entry => entry.type)).toEqual([
       'reasoning',
       'video_read_call',
     ])

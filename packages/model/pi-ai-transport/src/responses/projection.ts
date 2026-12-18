@@ -30,6 +30,7 @@ import type {
   ProjectedTurn,
 } from '../chat-completions/vocabulary.ts'
 import { freezeThrough } from '../frozen.ts'
+import { pairedTexts, type PairedText } from '../reasoning-residue.ts'
 import { readItems } from './reasoning.ts'
 import {
   commandOf,
@@ -451,8 +452,10 @@ type Call = Readonly<{
   read: VideoReading | null
 }>
 
+type Residue = Readonly<{ payload: JsonValue; paired: readonly PairedText[] }>
+
 type AssistantParts = {
-  payloads: string[]
+  residues: Residue[]
   thoughts: string[]
   content: JsonValue[]
   calls: Call[]
@@ -475,7 +478,11 @@ function nativeRead(
 }
 
 type AssistantContext = MessageContext &
-  Readonly<{ treatment: ReplayTreatment; carry: ReadonlySet<number> }>
+  Readonly<{
+    treatment: ReplayTreatment
+    carry: ReadonlySet<number>
+    message: readonly AssistantBlock[]
+  }>
 
 function thinkingPart(
   parts: AssistantParts,
@@ -499,7 +506,11 @@ function assistantPart(
 ): Outcome<void, TransportFailure> {
   switch (block.kind) {
     case 'reasoning_state':
-      if (context.carry.has(at.index)) parts.payloads.push(block.payload)
+      if (context.carry.has(at.index))
+        parts.residues.push({
+          payload: block.payload,
+          paired: pairedTexts(block.pairs, context.message),
+        })
       return { ok: undefined }
     case 'thinking':
       thinkingPart(parts, block, context.treatment.thinking)
@@ -538,7 +549,7 @@ function assistantOf(
   const parts = assistantParts(message, path, context)
   if (!('ok' in parts)) return parts
   const replied =
-    parts.ok.payloads.length === 0
+    parts.ok.residues.length === 0
       ? plainReply(parts.ok, context.treatment, path, context.input)
       : carriedReply(parts.ok)
   if (!('ok' in replied)) return replied
@@ -565,14 +576,14 @@ function assistantParts(
   const { treatment } = context
   const carry = new Set(treatment.continuable ? treatment.carry : [])
   const parts: AssistantParts = {
-    payloads: [],
+    residues: [],
     thoughts: [],
     content: [],
     calls: [],
     pending: [],
     blocks: [],
   }
-  const full: AssistantContext = { ...context, carry }
+  const full: AssistantContext = { ...context, carry, message: message.blocks }
   for (const [index, block] of message.blocks.entries()) {
     if (!block.visibility.toModel) continue
     const added = assistantPart(parts, block, { index, path: `${path}/blocks/${index}` }, full)
@@ -609,8 +620,8 @@ function callJson(call: Call): JsonValue {
 // A reply that carries its items back in their order, its text and calls taken from its blocks.
 function carriedReply(parts: AssistantParts): Outcome<Replied, TransportFailure> {
   const entries: ItemEntry[] = []
-  for (const payload of parts.payloads) {
-    const read = readItems(payload)
+  for (const { payload, paired } of parts.residues) {
+    const read = readItems(payload, paired)
     if (read === null) return NOT_REPLAYABLE
     entries.push(...read)
   }

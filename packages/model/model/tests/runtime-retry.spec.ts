@@ -723,7 +723,7 @@ describe('a refusal of the reasoning state the dispatch carried', () => {
         kind: 'reasoning_state',
         id: 'r',
         visibility: { toHuman: false, toModel: true },
-        payload: 'sealed',
+        payload: { kind: 'string', value: 'sealed' },
         pairs: [],
       },
     ],

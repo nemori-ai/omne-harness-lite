@@ -21,6 +21,9 @@ import type {
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { PiModelRecordHead } from '../family-table.ts'
+import type { PairedText } from '../reasoning-residue.ts'
+
+export type { PairedText }
 
 export type ChatMessage = LlmModelRequest['messages'][number]
 export type ChatMessageId = ChatMessage['id']
@@ -151,14 +154,19 @@ export type ReplayWire =
   | Readonly<{ kind: 'plain'; text: string }>
   | Readonly<{ kind: 'none' }>
 
-export type ReplayPart = Readonly<{ payload: string; format: string }>
+export type ReplayPart = Readonly<{
+  payload: JsonValue
+  format: string
+  paired: readonly PairedText[]
+}>
 
 export type ReplaySource = 'continuable' | 'foreign'
 
 export type ReasoningCodec = Readonly<{
   seal(
     details: readonly ReasoningDetail[],
-  ): Outcome<readonly Readonly<{ payload: string }>[], ModelFault>
+    paired: readonly PairedText[],
+  ): Outcome<readonly Readonly<{ payload: JsonValue }>[], ModelFault>
   replay(
     parts: readonly ReplayPart[],
     thinking: readonly string[],

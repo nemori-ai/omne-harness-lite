@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import type { JsonValue } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { GatewayUsage, ReasoningDetail } from '@omne-harness/pi-ai-transport/chat-completions'
 import { chatTextHooks } from '@omne-harness/pi-ai-transport/family-kit'
+import { jsonTree } from '@omne-harness/pi-ai-transport/testing'
 import { KIMI_OWNER } from '../src/owner.ts'
 import { KIMI_RECORDS } from '../src/records.ts'
 import { LAB_OWNER, LAB_RECORD } from './support/lab.ts'
@@ -12,6 +13,11 @@ import { LAB_OWNER, LAB_RECORD } from './support/lab.ts'
 const HOOKS = chatTextHooks(LAB_OWNER, LAB_RECORD)
 const str = (value: string): JsonValue => ({ kind: 'string', value })
 const num = (lexeme: string): JsonValue => ({ kind: 'number', lexeme })
+
+function okOf<T>(outcome: Readonly<{ ok: T }> | Readonly<{ failure: unknown }>): T {
+  if (!('ok' in outcome)) throw new Error(`failure: ${JSON.stringify(outcome.failure)}`)
+  return outcome.ok
+}
 
 function textDetail(text: string): ReasoningDetail {
   return {
@@ -32,22 +38,22 @@ describe('the reasoning rule kimi-reasoning-text/1', () => {
       raw: { type: str('reasoning.encrypted'), text: str('sealed upstream'), data: str('x') },
     }
     expect(
-      codec.seal([textDetail('first'), other, textDetail(''), textDetail('[REDACTED]')]),
-    ).toEqual({
-      ok: [{ payload: '{"format":"unknown","index":0,"text":"first","type":"reasoning.text"}' }],
-    })
+      okOf(
+        codec.seal([textDetail('first'), other, textDetail(''), textDetail('[REDACTED]')], []),
+      ).map(({ payload }) => writeJsonText(payload)),
+    ).toEqual(['{"format":"unknown","index":0,"text":"first","type":"reasoning.text"}'])
   })
 
   it('replays sealed items as they were, and thinking without a state as plain reasoning', () => {
     const [sealed] = (() => {
-      const outcome = codec.seal([textDetail('kept')])
+      const outcome = codec.seal([textDetail('kept')], [])
       if (!('ok' in outcome)) throw new Error('seal failed')
       return outcome.ok
     })()
     if (sealed === undefined) throw new Error('nothing sealed')
     expect(
       codec.replay(
-        [{ payload: sealed.payload, format: 'kimi-reasoning-text-v1' }],
+        [{ payload: sealed.payload, format: 'kimi-reasoning-text-v1', paired: [] }],
         [],
         'continuable',
       ),
@@ -69,9 +75,17 @@ describe('the reasoning rule kimi-reasoning-text/1', () => {
   })
 
   it('refuses a payload that is not a reasoning text item', () => {
-    for (const payload of ['not json', '[]', '{"type":"reasoning.text","text":""}'])
+    for (const payload of [
+      str('not a residue'),
+      jsonTree('[]'),
+      jsonTree('{"type":"reasoning.text","text":""}'),
+    ])
       expect(
-        codec.replay([{ payload, format: 'kimi-reasoning-text-v1' }], [], 'continuable'),
+        codec.replay(
+          [{ payload, format: 'kimi-reasoning-text-v1', paired: [] }],
+          [],
+          'continuable',
+        ),
       ).toEqual({
         failure: { kind: 'invalid', field: 'reasoning_state', reason: 'payload-not-replayable' },
       })
@@ -212,7 +226,7 @@ it('rejects redacted, wrong-type and malformed reasoning instead of replaying wi
   ])
     expect(
       HOOKS.reasoning.replay(
-        [{ payload, format: 'kimi-reasoning-text-v1' }],
+        [{ payload: jsonTree(payload), format: 'kimi-reasoning-text-v1', paired: [] }],
         ['visible fallback'],
         'continuable',
       ),

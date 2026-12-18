@@ -55,7 +55,7 @@ function body(outcome: ReturnType<typeof encode>): Record<string, unknown> {
   return JSON.parse(writeJsonText(outcome.ok.body)) as Record<string, unknown>
 }
 
-const SIGNED = sealThinking([{ type: 'thinking', thinking: 'plan', signature: 'sig' }])
+const SIGNED = sealThinking([{ type: 'thinking', thinking: 'plan', signature: 'sig' }], [])
 const hidden = (id: string, text: string) => textBlock(id, text, false)
 
 describe('the view the meter reads', () => {

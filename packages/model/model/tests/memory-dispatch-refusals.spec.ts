@@ -388,7 +388,7 @@ describe('the replay of a finish on a dispatch without a receipt', () => {
       kind: 'reasoning_state',
       id: 'rs',
       visibility: { toHuman: false, toModel: true },
-      payload: 'opaque',
+      payload: { kind: 'string', value: 'opaque' },
       pairs: [],
     })
     if (!('ok' in judged) || judged.ok.kind !== 'reasoning_state') throw new Error('fixture part')

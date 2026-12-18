@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { PiChatBinding } from '../src/index.ts'
 import { bindMessages, type MessagesRecord } from '../src/messages/index.ts'
 import { sealThinking } from '../src/messages/reasoning.ts'
+import { blockId } from './support/json-tree.ts'
 import {
   LIMITS,
   engineProbe,
@@ -121,18 +122,20 @@ function reply(world: World, model: Model): void {
   const thought = `thought ${world.serial}`
   const signature = `sig-${model}-${world.serial}`
   const record = RECORDS[model]
+  const reply = id(world, 'a')
+  const paired = { id: blockId(id(world, 'k')), text: thought }
   world.messages.push(
     message(
-      id(world, 'a'),
+      reply,
       'assistant',
       [
-        thinkingBlock(id(world, 'k'), thought),
+        thinkingBlock(paired.id, thought),
         {
           kind: 'reasoning_state',
           id: id(world, 'r'),
           visibility: { toHuman: false, toModel: true },
-          payload: sealThinking([{ type: 'thinking', thinking: thought, signature }]),
-          pairs: [],
+          payload: sealThinking([{ type: 'thinking', thinking: thought, signature }], [paired]),
+          pairs: [paired.id],
         },
         textBlock(id(world, 't'), `answer ${world.serial}`),
       ],

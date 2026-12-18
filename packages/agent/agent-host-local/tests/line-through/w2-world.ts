@@ -157,7 +157,12 @@ export function reasoningStateBlock(id: string, payload = 'opaque'): Original {
     visibility: { toHuman: false, toModel: true },
   })
   if ('rejected' in identity) throw new Error(identity.rejected)
-  return { ...identity.ok, kind: 'reasoning_state', payload, pairs: [] } as unknown as Original
+  return {
+    ...identity.ok,
+    kind: 'reasoning_state',
+    payload: { kind: 'string', value: payload },
+    pairs: [],
+  } as unknown as Original
 }
 
 const completedAs = (reason: 'stop' | 'tool-suggestions' | 'limit') =>

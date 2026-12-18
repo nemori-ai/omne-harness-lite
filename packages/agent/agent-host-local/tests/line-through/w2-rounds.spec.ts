@@ -162,7 +162,9 @@ describe('J1 replay block', () => {
     const reply = second.find(message => message.role === 'assistant')
     if (reply?.role !== 'assistant') throw new Error('round 2 carries the reply of round 1')
     expect(reply.blocks.map(block => block.kind)).toEqual(['reasoning_state', 'text'])
-    expect(reply.blocks[0]).toMatchObject({ payload: 'sealed-round-1' })
+    expect(reply.blocks[0]).toMatchObject({
+      payload: { kind: 'string', value: 'sealed-round-1' },
+    })
     expect(reply.replay).toMatchObject({ ...range, at: [0] })
   })
 })

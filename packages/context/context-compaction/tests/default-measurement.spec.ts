@@ -144,7 +144,7 @@ function carried(letter: string, call: string) {
         kind: 'reasoning_state',
         id: 's',
         visibility: { toHuman: false, toModel: true },
-        payload: 'p',
+        payload: { kind: 'string', value: 'p' },
         pairs: [],
       },
     ],

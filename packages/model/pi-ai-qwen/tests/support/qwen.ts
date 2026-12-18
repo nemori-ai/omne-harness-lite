@@ -1,5 +1,6 @@
 import { afterAll } from 'vitest'
 import { testExecutor } from './executor.ts'
+import type { JsonValue } from '@omne-harness/json-text'
 import {
   decodeRevision,
   type Adoption,
@@ -99,7 +100,7 @@ export function thinkingBlock(id: string, text: string): unknown {
   return { kind: 'thinking', id, visibility: SHOWN, text }
 }
 
-export function stateBlock(id: string, payload: string, pairs: readonly string[] = []): unknown {
+export function stateBlock(id: string, payload: JsonValue, pairs: readonly string[] = []): unknown {
   return {
     kind: 'reasoning_state',
     id,

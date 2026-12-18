@@ -173,7 +173,7 @@ export function testHooks(probe: EngineProbe, reasoning = true): VendorHooks {
                 kind: 'details',
                 details: parts.map(part => ({
                   type: str('reasoning.encrypted'),
-                  data: str(part.payload),
+                  data: part.payload,
                   format: str(part.format),
                 })),
               },
@@ -345,13 +345,17 @@ export function thinkingBlock(id: string, text: string): unknown {
   return { kind: 'thinking', id, visibility: SHOWN, text }
 }
 
-export function stateBlock(id: string, payload: string): unknown {
+export function stateBlock(
+  id: string,
+  payload: string | JsonValue,
+  pairs: readonly string[] = [],
+): unknown {
   return {
     kind: 'reasoning_state',
     id,
     visibility: { toHuman: false, toModel: true },
-    payload,
-    pairs: [],
+    payload: typeof payload === 'string' ? str(payload) : payload,
+    pairs,
   }
 }
 

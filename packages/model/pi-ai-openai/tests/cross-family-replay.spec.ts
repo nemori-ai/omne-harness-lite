@@ -10,6 +10,7 @@ import {
   textBlock,
   thinkingBlock,
   encodeInput,
+  tree,
 } from './support/openai.ts'
 import { LAB_CHAT as LAB, LAB_SCOPE } from './support/lab.ts'
 
@@ -19,9 +20,14 @@ const ANTHROPIC_SCOPE = 'openrouter/anthropic/claude-sonnet-5'
 
 const HISTORY = [
   message('u1', 'user', [textBlock('b1', 'first question')]),
-  message('a1', 'assistant', [textBlock('t1', 'openai answer'), stateBlock('s1', OPENAI_PAYLOAD)], {
-    replay: { scope: LAB_SCOPE, format: 'openai-responses-v1', at: [1] },
-  }),
+  message(
+    'a1',
+    'assistant',
+    [textBlock('t1', 'openai answer'), stateBlock('s1', tree(OPENAI_PAYLOAD))],
+    {
+      replay: { scope: LAB_SCOPE, format: 'openai-responses-v1', at: [1] },
+    },
+  ),
   message('u2', 'user', [textBlock('b2', 'second question')]),
   message(
     'a2',
@@ -29,7 +35,7 @@ const HISTORY = [
     [
       thinkingBlock('k1', 'claude private thinking'),
       textBlock('t2', 'claude answer'),
-      stateBlock('s2', 'claude-signed-group', ['k1']),
+      stateBlock('s2', { kind: 'string', value: 'claude-signed-group' }, ['k1']),
     ],
     { replay: { scope: ANTHROPIC_SCOPE, format: 'anthropic-claude-v1', at: [2] } },
   ),

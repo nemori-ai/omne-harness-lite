@@ -281,7 +281,7 @@ function stateReply(): readonly TransportFact[] {
     kind: 'reasoning_state',
     id: 'accounts-state',
     visibility: { toHuman: false, toModel: true },
-    payload: 'opaque',
+    payload: { kind: 'string', value: 'opaque' },
     pairs: [],
   })
   return [{ kind: 'block-seal', index: '0', block: state }, ...textPart('1')]

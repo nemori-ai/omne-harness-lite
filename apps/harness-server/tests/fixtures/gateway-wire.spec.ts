@@ -222,7 +222,7 @@ function decodedOf(facts: readonly SentFact[]): Decoded {
         ? [{ callId: block.callId, name: block.name, arguments: writeJsonText(block.arguments) }]
         : [],
     ),
-    state: state.map(payload => JSON.parse(payload) as unknown),
+    state: state.map(payload => JSON.parse(writeJsonText(payload)) as unknown),
     termination: facts.findLast(fact => fact.kind === 'ended'),
     usage: Object.fromEntries(
       account.flatMap(report =>

@@ -303,12 +303,13 @@ export declare function projectMessage(message: Message, side: 'toHuman' | 'toMo
 
 ```ts
 import { type BlockId, type BlockIdentityRejection, type Visibility } from '@omne-harness/content-block';
+import { type JsonValue } from '@omne-harness/json-text';
 export declare const REPLAY_TAG_MAX_LENGTH = 256;
 export type ReasoningStatePart = Readonly<{
     kind: 'reasoning_state';
     id: BlockId;
     visibility: Visibility;
-    payload: string;
+    payload: JsonValue;
     pairs: readonly BlockId[];
 }>;
 export declare const REPLAY_PREFIX_MAX_LENGTH = 1024;

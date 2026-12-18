@@ -1,4 +1,4 @@
-import type { JsonLimits } from '@omne-harness/json-text'
+import { writeJsonText, type JsonLimits, type JsonValue } from '@omne-harness/json-text'
 import { BYTES_PER_OUTPUT_TOKEN, type LlmModelRequest } from '@omne-harness/model-contract'
 import type { TransportTermination } from '@omne-harness/model-contract/provider'
 import type { FrameLimits } from './config.ts'
@@ -30,8 +30,8 @@ export type StateTooLarge = Readonly<{ tooLarge: true }>
 
 export const STATE_TOO_LARGE: StateTooLarge = Object.freeze({ tooLarge: true })
 
-export function payloadFits(budget: ReplyBudget, payload: string): boolean {
-  return Buffer.byteLength(payload, 'utf8') <= budget.bufferBytes
+export function payloadFits(budget: ReplyBudget, payload: JsonValue): boolean {
+  return Buffer.byteLength(writeJsonText(payload), 'utf8') <= budget.bufferBytes
 }
 
 export const FRAME_OVERHEAD_BYTES = 65_536

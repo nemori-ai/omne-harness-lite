@@ -911,7 +911,7 @@ it('seals a whole reasoning state part at an index that was never opened', async
     kind: 'reasoning_state',
     id: 'rs',
     visibility: { toHuman: false, toModel: true },
-    payload: 'opaque',
+    payload: { kind: 'string', value: 'opaque' },
     pairs: [],
   })
   if (!('ok' in judged) || judged.ok.kind !== 'reasoning_state') throw new Error('fixture part')

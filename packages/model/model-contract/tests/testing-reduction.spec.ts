@@ -218,7 +218,7 @@ describe('a scripted call that is fed upstream facts', () => {
       kind: 'reasoning_state',
       id: 'rs',
       visibility: { toHuman: false, toModel: true },
-      payload: 'opaque',
+      payload: { kind: 'string', value: 'opaque' },
       pairs: [],
     })
     if (!('ok' in judged) || judged.ok.kind !== 'reasoning_state') throw new Error('fixture part')

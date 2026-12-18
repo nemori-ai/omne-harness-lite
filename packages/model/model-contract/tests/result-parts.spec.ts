@@ -409,7 +409,7 @@ it('settles a sealed reasoning state as the real Model does, whole and without t
     kind: 'reasoning_state',
     id: 'rs',
     visibility: { toHuman: false, toModel: true },
-    payload: 'sealed',
+    payload: { kind: 'string', value: 'sealed' },
     pairs: [],
   })
   if ('rejected' in state || state.ok.kind !== 'reasoning_state')

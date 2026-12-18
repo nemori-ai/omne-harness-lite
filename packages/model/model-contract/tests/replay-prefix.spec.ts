@@ -34,7 +34,7 @@ function reply(letter: string, prefix?: string): Message {
         kind: 'reasoning_state',
         id: `s-${letter}`,
         visibility: hidden,
-        payload: SECRET,
+        payload: { kind: 'string', value: SECRET },
         pairs: [`k-${letter}`],
       },
       { kind: 'text', id: `t-${letter}`, visibility: seen, text: 'answer' },
@@ -142,7 +142,7 @@ describe('T1 rules 6 to 9: a receiver that binds the prefix', () => {
 describe('the prefix string', () => {
   it('is the same in every release for the same request', () => {
     expect(project([user('a'), reply('b'), user('c')]).prefix).toBe(
-      'h:e913533a661b0ce2b41c4bdbd01d78df.s:c274d35c8e9946e67f9866c2a197d7ab.t:2a7c20ebc43f473c4724d747326ecacd.p:7b4e41276f778d509234d9de4eb58bd9',
+      'h:830a3b02730abfba4d891ce858b42c1b.s:c274d35c8e9946e67f9866c2a197d7ab.t:2a7c20ebc43f473c4724d747326ecacd.p:7b4e41276f778d509234d9de4eb58bd9',
     )
   })
 

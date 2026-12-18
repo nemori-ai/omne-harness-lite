@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import type { JsonValue } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { GatewayUsage, ReasoningDetail } from '@omne-harness/pi-ai-transport/chat-completions'
 import { RECORD } from './support/qwen.ts'
 import { chatTextHooks } from '@omne-harness/pi-ai-transport/family-kit'
+import { jsonTree } from '@omne-harness/pi-ai-transport/testing'
 import { QWEN_OWNER } from '../src/owner.ts'
 
 const HOOKS = chatTextHooks(QWEN_OWNER, RECORD)
 const str = (value: string): JsonValue => ({ kind: 'string', value })
 const num = (lexeme: string): JsonValue => ({ kind: 'number', lexeme })
+
+function okOf<T>(outcome: Readonly<{ ok: T }> | Readonly<{ failure: unknown }>): T {
+  if (!('ok' in outcome)) throw new Error(`failure: ${JSON.stringify(outcome.failure)}`)
+  return outcome.ok
+}
 
 function textDetail(text: string): ReasoningDetail {
   return {
@@ -28,22 +34,22 @@ describe('the reasoning rule qwen-reasoning-text/1', () => {
       raw: { type: str('reasoning.encrypted'), text: str('sealed upstream'), data: str('x') },
     }
     expect(
-      codec.seal([textDetail('first'), other, textDetail(''), textDetail('[REDACTED]')]),
-    ).toEqual({
-      ok: [{ payload: '{"format":"unknown","index":0,"text":"first","type":"reasoning.text"}' }],
-    })
+      okOf(
+        codec.seal([textDetail('first'), other, textDetail(''), textDetail('[REDACTED]')], []),
+      ).map(({ payload }) => writeJsonText(payload)),
+    ).toEqual(['{"format":"unknown","index":0,"text":"first","type":"reasoning.text"}'])
   })
 
   it('replays sealed items as they were, and thinking without a state as plain reasoning', () => {
     const [sealed] = (() => {
-      const outcome = codec.seal([textDetail('kept')])
+      const outcome = codec.seal([textDetail('kept')], [])
       if (!('ok' in outcome)) throw new Error('seal failed')
       return outcome.ok
     })()
     if (sealed === undefined) throw new Error('nothing sealed')
     expect(
       codec.replay(
-        [{ payload: sealed.payload, format: 'qwen-reasoning-text-v1' }],
+        [{ payload: sealed.payload, format: 'qwen-reasoning-text-v1', paired: [] }],
         [],
         'continuable',
       ),
@@ -65,9 +71,17 @@ describe('the reasoning rule qwen-reasoning-text/1', () => {
   })
 
   it('refuses a payload that is not a reasoning text item', () => {
-    for (const payload of ['not json', '[]', '{"type":"reasoning.text","text":""}'])
+    for (const payload of [
+      str('not a residue'),
+      jsonTree('[]'),
+      jsonTree('{"type":"reasoning.text","text":""}'),
+    ])
       expect(
-        codec.replay([{ payload, format: 'qwen-reasoning-text-v1' }], [], 'continuable'),
+        codec.replay(
+          [{ payload, format: 'qwen-reasoning-text-v1', paired: [] }],
+          [],
+          'continuable',
+        ),
       ).toEqual({
         failure: { kind: 'invalid', field: 'reasoning_state', reason: 'payload-not-replayable' },
       })

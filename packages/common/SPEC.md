@@ -190,7 +190,7 @@
 | CM-05 | 只能保留覆盖范围内的模型可读消息，不重复，按原顺序                                     | 保留名单引入范围外或不给模型的内容       | `judgeCompaction` 的 `retained-*`；`normative` 用例                         |
 | CM-06 | 保留名单只决定模型视图，不影响对人的历史视图                                           | 压缩删掉了人能看到的历史                 | 只有文字                                                                    |
 | CM-21 | 压缩消息自身具有模型可读内容，采用不会成为无效的视图切换 | 摘要已提交而模型仍看到未压缩历史 | [CompactionLog](../../docs/architecture/verification/compaction/CompactionLog.tla) 的 `VisibleSummary`；实现另核 |
-| RS-01 | 可读推理文字只在思考块里；推理续接状态部件只装残余，载荷是 JSON 值，与思考块用 `pairs` 配对 | 把加密状态当文字展示，丢掉可读推理，或同一段推理文字存两份 | `message` 的 `reasoning`、`normative` 用例；待建：`message` 的 `reasoning` 里载荷是值树的一组；不重复配对的文字、组装后逐字节相同由 Model 的 [MD-87](../model/SPEC.md#不变式) 守 |
+| RS-01 | 可读推理文字只在思考块里；推理续接状态部件只装残余，载荷是 JSON 值，与思考块用 `pairs` 配对 | 把加密状态当文字展示，丢掉可读推理，或同一段推理文字存两份 | `message` 的 `reasoning`（载荷是值树，JSON 文本与非值树被拒）、`normative` 用例；不重复配对的文字、组装后逐字节相同由 Model 的 [MD-87](../model/SPEC.md#不变式) 守 |
 | RS-02 | 一条 assistant 消息的全部推理内容出自同一个模型                                        | 把一个模型的状态回放给另一个模型         | 只有文字；由产出消息的一方保证                                              |
 | RS-03 | 含推理续接状态的消息必须带 `replay`；没有任何推理内容的消息不带                        | 回放时找不到状态来源                     | `judgeMessage` 的 `replay`；`normative` 用例                                |
 | RS-04 | `replay.at` 恰好列出全部推理续接状态部件的下标；投影去块后重写                         | 消费者按错位的下标取到别的块             | `judgeMessage` 的位置索引检查；`normative` 用例                             |

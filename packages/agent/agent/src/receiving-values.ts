@@ -152,9 +152,7 @@ function block(value: unknown): ModelBlock | null {
     if (
       'rejected' in identity ||
       identity.ok.visibility.toHuman ||
-      typeof value.payload !== 'string' ||
-      value.payload.length === 0 ||
-      value.payload.length > 1048576 ||
+      !jsonTree(value.payload) ||
       !Array.isArray(value.pairs)
     )
       return null

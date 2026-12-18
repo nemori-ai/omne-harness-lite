@@ -37,7 +37,7 @@ it('the chat-completions entry exposes the shared binding, metering and reasonin
   ])
 })
 
-it('the subpath entry testing exports the fixture check, the adoption fingerprint helpers and the product name scan', async () => {
+it('the subpath entry testing exports the fixture check, the reasoning round trip, the adoption fingerprint helpers and the product name scan', async () => {
   const testing: object = await import('@omne-harness/pi-ai-transport/testing')
   expect(Object.keys(testing).toSorted()).toEqual([
     'FIXTURE_FILES',
@@ -47,12 +47,18 @@ it('the subpath entry testing exports the fixture check, the adoption fingerprin
     'TEST_EXECUTOR_LIMITS',
     'appendAdoptionFingerprints',
     'checkAdoptionFingerprints',
+    'checkReasoningRoundTrips',
     'checkRecordFixtures',
+    'dropResidueMember',
     'fingerprintConfig',
     'fixtureDirectory',
+    'jsonTree',
     'productNameUses',
+    'reasoningRoundTrip',
     'renderFingerprints',
     'replayStream',
+    'respaceThinking',
+    'roundTripProblems',
     'sortedJsonText',
     'writeFingerprints',
   ])

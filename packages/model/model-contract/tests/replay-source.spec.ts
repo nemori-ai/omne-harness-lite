@@ -13,7 +13,13 @@ function built(value: unknown): Message {
 
 function reply(replay: Record<string, unknown> | undefined): Message {
   const text = { kind: 'text', id: 't', visibility: seen, text: 'answer' }
-  const state = { kind: 'reasoning_state', id: 's', visibility: hidden, payload: 'p', pairs: [] }
+  const state = {
+    kind: 'reasoning_state',
+    id: 's',
+    visibility: hidden,
+    payload: { kind: 'string', value: 'p' },
+    pairs: [],
+  }
   return built({
     id: `msg_${'a'.repeat(22)}`,
     role: 'assistant',

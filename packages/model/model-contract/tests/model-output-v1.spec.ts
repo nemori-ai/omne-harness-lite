@@ -108,7 +108,7 @@ const parts: readonly Record<string, unknown>[] = [
     ...identity,
     visibility: { toHuman: false, toModel: true },
     kind: 'reasoning_state',
-    payload: 'opaque',
+    payload: { kind: 'string', value: 'opaque' },
     pairs: ['b2', 'b3'],
   },
 ]

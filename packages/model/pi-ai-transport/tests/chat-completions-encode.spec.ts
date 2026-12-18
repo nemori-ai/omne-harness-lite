@@ -933,7 +933,7 @@ describe('encode: replay', () => {
     expect('ok' in encoded && encoded.ok.carried.length > 0).toBe(true)
     expect(probe.replays).toEqual([
       {
-        parts: [{ payload: 'sealed-1', format: FORMAT }],
+        parts: [{ payload: { kind: 'string', value: 'sealed-1' }, format: FORMAT, paired: [] }],
         thinking: ['pondering'],
         source: 'continuable',
       },

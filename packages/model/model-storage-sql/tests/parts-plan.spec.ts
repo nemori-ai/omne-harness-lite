@@ -71,8 +71,13 @@ const call: fc.Arbitrary<Script> = fc
     }
   })
 
-const state: fc.Arbitrary<Script> = wellFormed.map(payload => ({
-  block: blockOf({ kind: 'reasoning_state', id: 'blk_state', payload, pairs: [] }),
+const state: fc.Arbitrary<Script> = wellFormed.map(value => ({
+  block: blockOf({
+    kind: 'reasoning_state',
+    id: 'blk_state',
+    payload: { kind: 'object', entries: [{ key: 'data', value: { kind: 'string', value } }] },
+    pairs: [],
+  }),
   pieces: null,
 }))
 
@@ -199,8 +204,8 @@ describe('the stored parts of the blocks of a dispatch', () => {
   })
 
   it('write the content of a block that arrives sealed in parts of the budget, then its seal', () => {
-    const text = 'x'.repeat(1000)
-    const block = blockOf({ kind: 'reasoning_state', id: 'blk_s', payload: text, pairs: [] })
+    const payload = { kind: 'number', lexeme: '1'.repeat(1000) }
+    const block = blockOf({ kind: 'reasoning_state', id: 'blk_s', payload, pairs: [] })
     const sealed: VisibleBlock = { kind: 'sealed', index: '0', block }
     const plan = planParts([], [], dispatchOf([sealed]), 102)
     expect(plan.insert.map(part => part.kind)).toEqual([...Array(10).fill('append'), 'seal'])

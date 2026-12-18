@@ -1,6 +1,7 @@
 import { OPENAI_RECORDS, type OpenAiRecord } from '@omne-harness/pi-ai-openai'
+import type { JsonValue } from '@omne-harness/json-text'
 import type { RequestParts } from './openai.ts'
-import { chatRecordNamed, message, stateBlock, textBlock } from './openai.ts'
+import { chatRecordNamed, message, stateBlock, textBlock, tree } from './openai.ts'
 import { LAB_CHAT } from './lab.ts'
 
 export type Slot = 'record' | 'case'
@@ -74,7 +75,7 @@ function sealCall(index: number, callId: string, name: string, args: object): ob
   }
 }
 
-function sealState(index: number, payload: string, pairs: readonly string[] = []): object {
+function sealState(index: number, payload: JsonValue, pairs: readonly string[] = []): object {
   return {
     kind: 'block-seal',
     index: String(index),
@@ -199,8 +200,9 @@ const ENCRYPTED_DETAIL = {
   id: 'rs-local',
   index: 0,
 }
-const ENCRYPTED_PAYLOAD =
-  '{"data":"ENCRYPTED_NEVER_TOKENIZE","format":"openai-responses-v1","id":"rs-local","index":0,"type":"reasoning.encrypted"}'
+const ENCRYPTED_PAYLOAD = tree(
+  '{"data":"ENCRYPTED_NEVER_TOKENIZE","format":"openai-responses-v1","id":"rs-local","index":0,"type":"reasoning.encrypted"}',
+)
 
 function encryptedReplay(record: string): FixtureCase {
   return {

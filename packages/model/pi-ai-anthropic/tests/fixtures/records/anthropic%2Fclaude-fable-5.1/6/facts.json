@@ -210,7 +210,59 @@
         "toHuman": false,
         "toModel": true
       },
-      "payload": "[{\"signature\":\"CAQSzAYKEAgUGAI4AUIIdGhpbmtpbmcSDGlYjvGqnoEes2eGVxoMxpOKjPMdcheTtabkIjBqrn9rJ+Pj07OIPWbXjPIIGV/cjQj2XhmAjjtCW7HRZeXKYxG5VwGYAEIMR1rhMEQq6QX2UMt+4TnOoKVyKLiumenR3/+Pu/SP299mo4CsWjpi3wD5PyyDm94M2fgksVCjiEqRUfq8/fudey2Ti+GnXbI2HMMPrH9vCLZo27Lnph0feKgh35Ujh4Rww4lrsOAIzpioIrJip/PBUXgUzvbbRfO+XJKSfDuuqgdELAOfkPCu7Ska7dyOh5eFWG5TwndKEI4gfH48HTfKQuVT+SZGQoqbCf/6QFwGIV5/Xx39Hp1dB/cZOFuGoRQOBPbd6PAu24npymzc9QhoU68T0dsF8qpu3jbNyYiG66aM22HCckhiLW3Hfl+nF+eNBZOsFFcF8CKG4Vn+4YMnGUguczOB1NSfNOZ5/fTbvq75VTAyZEVB5xaZyyC0WCk0Lwbdpu0hR/py20pqJmdIdDhLGA5JDW7Lj5fPDkIos2RH+ZK1v1/ZhNehsZDQE10/hUhEUnsq/SE/vHZXni4LHyusSs8q++mFqrLzR+LLbz/Suw8LtRl9TjVN/2v0AXiQcUzMjJFRQZMowy33qadh0R53JMifjnGcPtg7EqiZ5MOiyrybeQrWZ6R4vbevaMRbnIo0uH//a4h6eduwMb0jjfx61AT0tcnGAOj/m2rzRy8SPP4oOcpOzsnyTz1/L3/n1usyJhNwuwSBEVqu9MuDjBUUBTS2m+dKXrQNJXno8Fhzk1iPgZTTjQGm/Wv0wAaoZN9kpJmZ+M68OkCI0XtbRGOWwoeBiplQyIE3FOFHprtHSo1HbX/u/GoadCqoBcKfasJV399+PtPsA7Zcf/y2GZMFtz1Y5a6bhDiGBkTEMrhnnTkWNyquZ/J/O4i8BShuu/BTHxB6ol5a6tV8DL5iXJzEWc8BTuCGqHi0EFkfnk4k9On5inupPZ8m27eEKIWfLO3d++SaOEGgDHsPXKjjO70HllF43h2ukMtkjReDo8gc41p8Jvff7EdUff2LEzCG8v83wfIuhem01L+d4mq64dVYi6c6uef3Wq8SGaCe3knFGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1mYWJsZS01LjEtMjAyNjA4MzF8YW50aHJvcGljIn0\",\"thinking\":\"I'm counting the numbers below 100 divisible by 3 (33), by 7 (14), and by both, 21 (4). Taking 3 or 7 but not both gives 33 + 14 − 2×4 = 39, which is odd, so the answer is Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "payload": {
+        "kind": "array",
+        "items": [
+          {
+            "kind": "object",
+            "entries": [
+              {
+                "key": "signature",
+                "value": {
+                  "kind": "string",
+                  "value": "CAQSzAYKEAgUGAI4AUIIdGhpbmtpbmcSDGlYjvGqnoEes2eGVxoMxpOKjPMdcheTtabkIjBqrn9rJ+Pj07OIPWbXjPIIGV/cjQj2XhmAjjtCW7HRZeXKYxG5VwGYAEIMR1rhMEQq6QX2UMt+4TnOoKVyKLiumenR3/+Pu/SP299mo4CsWjpi3wD5PyyDm94M2fgksVCjiEqRUfq8/fudey2Ti+GnXbI2HMMPrH9vCLZo27Lnph0feKgh35Ujh4Rww4lrsOAIzpioIrJip/PBUXgUzvbbRfO+XJKSfDuuqgdELAOfkPCu7Ska7dyOh5eFWG5TwndKEI4gfH48HTfKQuVT+SZGQoqbCf/6QFwGIV5/Xx39Hp1dB/cZOFuGoRQOBPbd6PAu24npymzc9QhoU68T0dsF8qpu3jbNyYiG66aM22HCckhiLW3Hfl+nF+eNBZOsFFcF8CKG4Vn+4YMnGUguczOB1NSfNOZ5/fTbvq75VTAyZEVB5xaZyyC0WCk0Lwbdpu0hR/py20pqJmdIdDhLGA5JDW7Lj5fPDkIos2RH+ZK1v1/ZhNehsZDQE10/hUhEUnsq/SE/vHZXni4LHyusSs8q++mFqrLzR+LLbz/Suw8LtRl9TjVN/2v0AXiQcUzMjJFRQZMowy33qadh0R53JMifjnGcPtg7EqiZ5MOiyrybeQrWZ6R4vbevaMRbnIo0uH//a4h6eduwMb0jjfx61AT0tcnGAOj/m2rzRy8SPP4oOcpOzsnyTz1/L3/n1usyJhNwuwSBEVqu9MuDjBUUBTS2m+dKXrQNJXno8Fhzk1iPgZTTjQGm/Wv0wAaoZN9kpJmZ+M68OkCI0XtbRGOWwoeBiplQyIE3FOFHprtHSo1HbX/u/GoadCqoBcKfasJV399+PtPsA7Zcf/y2GZMFtz1Y5a6bhDiGBkTEMrhnnTkWNyquZ/J/O4i8BShuu/BTHxB6ol5a6tV8DL5iXJzEWc8BTuCGqHi0EFkfnk4k9On5inupPZ8m27eEKIWfLO3d++SaOEGgDHsPXKjjO70HllF43h2ukMtkjReDo8gc41p8Jvff7EdUff2LEzCG8v83wfIuhem01L+d4mq64dVYi6c6uef3Wq8SGaCe3knFGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1mYWJsZS01LjEtMjAyNjA4MzF8YW50aHJvcGljIn0"
+                }
+              },
+              {
+                "key": "thinking",
+                "value": {
+                  "kind": "object",
+                  "entries": [
+                    {
+                      "key": "block",
+                      "value": {
+                        "kind": "string",
+                        "value": "b0"
+                      }
+                    },
+                    {
+                      "key": "start",
+                      "value": {
+                        "kind": "number",
+                        "lexeme": "0"
+                      }
+                    },
+                    {
+                      "key": "end",
+                      "value": {
+                        "kind": "number",
+                        "lexeme": "179"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "type",
+                "value": {
+                  "kind": "string",
+                  "value": "thinking"
+                }
+              }
+            ]
+          }
+        ]
+      },
       "pairs": [
         "b0"
       ]

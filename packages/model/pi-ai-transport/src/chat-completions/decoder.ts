@@ -613,13 +613,14 @@ function sealReasoning(
   thinkingId: BlockId | null,
 ): Refusal | StateTooLarge | null {
   const codec = input.hooks.reasoning
-  const { details } = work.phase
+  const { details, thinking } = work.phase
   if (codec === null || details.length === 0) return null
-  const sealed = codec.seal(hookDetails(details))
+  const paired =
+    thinking === null || thinkingId === null ? [] : [{ id: thinkingId, text: thinking.value }]
+  const sealed = codec.seal(hookDetails(details), paired)
   if (!('ok' in sealed)) return { fault: sealed.failure }
   if (sealed.ok.some(({ payload }) => !payloadFits(input.budget, payload))) return STATE_TOO_LARGE
   for (const { payload } of sealed.ok) {
-    if (payload.length === 0) continue
     const index = String(work.phase.next)
     work.phase = { ...work.phase, next: work.phase.next + 1 }
     work.facts.push({

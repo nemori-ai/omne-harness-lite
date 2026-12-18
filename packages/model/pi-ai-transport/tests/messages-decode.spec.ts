@@ -116,7 +116,7 @@ describe('decode: recorded streams', () => {
     if (thinking?.kind !== 'thinking' || state?.kind !== 'reasoning_state') throw new Error('kinds')
     expect(state.visibility).toEqual({ toHuman: false, toModel: true })
     expect(state.pairs).toEqual([thinking.id])
-    const replayed = readThinking(state.payload)
+    const replayed = readThinking(state.payload, [{ id: thinking.id, text: thinking.text }])
     expect(replayed).toHaveLength(1)
     expect(replayed?.[0]).toMatchObject({ type: 'thinking', thinking: thinking.text })
     expect(replayed?.[0]?.type === 'thinking' && replayed[0].signature.length).toBeGreaterThan(100)
@@ -140,7 +140,7 @@ describe('decode: events written for the case', () => {
     expect(blocks.map(block => block.kind)).toEqual(['text', 'reasoning_state'])
     const state = blocks[1]
     if (state?.kind !== 'reasoning_state') throw new Error('kind')
-    expect(readThinking(state.payload)).toEqual([{ type: 'redacted_thinking', data: 'Zm9v' }])
+    expect(readThinking(state.payload, [])).toEqual([{ type: 'redacted_thinking', data: 'Zm9v' }])
     expect(state.pairs).toEqual([])
   })
 

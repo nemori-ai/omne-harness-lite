@@ -341,7 +341,61 @@
         "toHuman": false,
         "toModel": true
       },
-      "payload": "{\"format\":\"unknown\",\"index\":0,\"text\":\"The user wants me to compute: positive integers below 100 (i.e., 1 to 99) divisible by 3 or 7 but not both (XOR).\\n\\nCount divisible by 3: floor(99/3) = 33.\\nCount divisible by 7: floor(99/7) = 14.\\nCount divisible by both (21): floor(99/21) = 4.\\n\\nDivisible by 3 or 7 but not both = (33 - 4) + (14 - 4) = 29 + 10 = 39. Alternatively |A ∪ B| - |A ∩ B| = (33+14-4) - 4 = 43 - 4 = 39.\\n\\n39 is odd, so get weather of Lima.\",\"type\":\"reasoning.text\"}",
+      "payload": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "format",
+            "value": {
+              "kind": "string",
+              "value": "unknown"
+            }
+          },
+          {
+            "key": "index",
+            "value": {
+              "kind": "number",
+              "lexeme": "0"
+            }
+          },
+          {
+            "key": "text",
+            "value": {
+              "kind": "object",
+              "entries": [
+                {
+                  "key": "block",
+                  "value": {
+                    "kind": "string",
+                    "value": "b0"
+                  }
+                },
+                {
+                  "key": "start",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "0"
+                  }
+                },
+                {
+                  "key": "end",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "413"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "key": "type",
+            "value": {
+              "kind": "string",
+              "value": "reasoning.text"
+            }
+          }
+        ]
+      },
       "pairs": [
         "b0"
       ]

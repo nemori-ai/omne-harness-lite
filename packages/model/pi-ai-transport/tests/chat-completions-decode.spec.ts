@@ -9,6 +9,7 @@ import {
   type ChatCompletionsRecord,
   type ChatUsage,
   type GatewayUsage,
+  type PairedText,
   type ReasoningDetail,
   type UsageDiagnostic,
   type VendorHooks,
@@ -30,9 +31,7 @@ import {
   TEST_BUDGET,
 } from './support/chat-record.ts'
 
-type Seal = (
-  details: readonly ReasoningDetail[],
-) => ReturnType<NonNullable<VendorHooks['reasoning']>['seal']>
+type Seal = NonNullable<VendorHooks['reasoning']>['seal']
 
 type Options = Readonly<{
   record?: ChatCompletionsRecord
@@ -254,13 +253,20 @@ describe('visible reasoning', () => {
 })
 
 describe('reasoning details and sealing', () => {
-  function capture(payloads: readonly string[] = []): { seal: Seal; seen: ReasoningDetail[][] } {
+  function capture(payloads: readonly string[] = []): {
+    seal: Seal
+    seen: ReasoningDetail[][]
+    paired: (readonly PairedText[])[]
+  } {
     const seen: ReasoningDetail[][] = []
+    const paired: (readonly PairedText[])[] = []
     return {
       seen,
-      seal: details => {
+      paired,
+      seal: (details, thinking) => {
         seen.push([...details])
-        return { ok: payloads.map(payload => ({ payload })) }
+        paired.push(thinking)
+        return { ok: payloads.map(payload => ({ payload: { kind: 'string', value: payload } })) }
       },
     }
   }
@@ -329,7 +335,7 @@ describe('reasoning details and sealing', () => {
   })
 
   it('seals each payload as a reasoning state part at a new index, paired with the thinking block', async () => {
-    const { seal } = capture(['p1', 'p2'])
+    const { seal, paired } = capture(['p1', 'p2'])
     const facts = await replay(
       bind({ seal }),
       chunk({
@@ -348,33 +354,33 @@ describe('reasoning details and sealing', () => {
         kind: 'reasoning_state',
         id: `b${index}`,
         visibility: { toHuman: false, toModel: true },
-        payload,
+        payload: { kind: 'string', value: payload },
         pairs: ['b0'],
       },
     })
     expect(facts.slice(-4)).toEqual([state('2', 'p1'), state('3', 'p2'), ACCOUNT, STOP])
+    expect(paired).toEqual([[{ id: 'b0', text: 'why' }]])
   })
 
-  it('gives no part for an empty payload', async () => {
-    const { seal } = capture(['', 'kept'])
-    const facts = await replayWithin(
-      limitedTo(8),
+  it('gives the seal hook no paired thinking when the reply has none', async () => {
+    const { seal, paired } = capture(['kept'])
+    const facts = await replay(
       bind({ seal }),
       chunk({ delta: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] } }),
       chunk({ delta: { content: 'answer' } }),
       chunk({ finish: 'stop' }),
     )
+    expect(paired).toEqual([[]])
     expect(sealedOf(facts)).toEqual([
       expect.objectContaining({ kind: 'text', id: 'b0', text: 'answer' }),
       {
         kind: 'reasoning_state',
         id: 'b1',
         visibility: { toHuman: false, toModel: true },
-        payload: 'kept',
+        payload: { kind: 'string', value: 'kept' },
         pairs: [],
       },
     ])
-    expect(endedOf(facts)).toEqual(STOP)
   })
 
   it('truncates the reply when its reasoning state does not fit in the buffer budget, and seals no state', async () => {
@@ -914,7 +920,10 @@ describe('finish', () => {
     }
     for (const finish of ['stop', 'tool_calls']) {
       const facts = await replay(
-        bind({ usage: usageHook, seal: () => ({ ok: [{ payload: 'p' }] }) }),
+        bind({
+          usage: usageHook,
+          seal: () => ({ ok: [{ payload: { kind: 'string', value: 'p' } }] }),
+        }),
         chunk({ delta: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] } }),
         chunk({ delta: { content: '' }, finish }),
         { ...chunk(), choices: [], usage },
@@ -975,7 +984,7 @@ describe('finish', () => {
 
   it('after length seals text, thinking and reasoning, and keeps a tool-arguments block open', async () => {
     const facts = await replay(
-      bind({ seal: () => ({ ok: [{ payload: 'p' }] }) }),
+      bind({ seal: () => ({ ok: [{ payload: { kind: 'string', value: 'p' } }] }) }),
       chunk({
         delta: { reasoning: 'r', reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] },
       }),
@@ -1559,7 +1568,7 @@ describe('synthetic streams in the shape of real gateway streams', () => {
       bind({
         seal: details => {
           seen.push([...details])
-          return { ok: [{ payload: 'sealed' }] }
+          return { ok: [{ payload: { kind: 'string', value: 'sealed' } }] }
         },
       }),
       chunk({ delta: summary('**Plan**') }),
@@ -1594,7 +1603,7 @@ describe('synthetic streams in the shape of real gateway streams', () => {
         kind: 'reasoning_state',
         id: 'b2',
         visibility: { toHuman: false, toModel: true },
-        payload: 'sealed',
+        payload: { kind: 'string', value: 'sealed' },
         pairs: ['b0'],
       },
     ])
@@ -1613,7 +1622,7 @@ describe('synthetic streams in the shape of real gateway streams', () => {
       bind({
         seal: details => {
           seen.push([...details])
-          return { ok: [{ payload: 'group' }] }
+          return { ok: [{ payload: { kind: 'string', value: 'group' } }] }
         },
       }),
       chunk({ delta: text('17×20') }),
