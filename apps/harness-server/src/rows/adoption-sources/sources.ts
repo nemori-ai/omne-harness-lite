@@ -359,6 +359,9 @@ type Mappings = DefinitionMappings & DefinitionReading
 const unreadable = (diagnostic: string) =>
   fail({ kind: 'unavailable' as const, owner: OWNER, diagnostic })
 
+const waits = (failure: SessionFailure) =>
+  failure.kind === 'invalid' ? unreadable(failure.reason) : fail(failure)
+
 async function definitionEvidence<P>(
   runSources: RunSourcesPorts,
   mappings: Mappings,
@@ -499,9 +502,8 @@ async function runAdoption<P>(
   const unchanged = same(entry.candidate, pinned)
   const residents = await judgedResidents(ctx, work, entry, access, turn, runSources.leftOut)
   if ('failure' in residents) {
-    if (unchanged) return residents
-    const why =
-      'diagnostic' in residents.failure ? residents.failure.diagnostic : 'cannot be planned'
+    if (unchanged) return waits(residents.failure)
+    const why = reasonOf(residents.failure)
     const reason = `the new version of ${work.definition.name} cannot be adopted: ${why}`
     const asker = askerOf(access.tenant, turn)
     return succeed(await notAdopted(mappings, asker, pinned, { reason, held: true }))

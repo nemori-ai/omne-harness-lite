@@ -620,6 +620,19 @@ describe('a capability no declaration names yet is judged by the state governanc
     expect(w.reads()).toBe(2)
   })
 
+  it('pending with a wake: the unavailable answer carries it, so the Agent need not wait for its next check (#2419)', async () => {
+    const w = world()
+    const { input } = outside(w)
+    const settled = Promise.resolve()
+    const check = createCurrentToolPermission({
+      ...w.ports,
+      declarationState: async () => ({ kind: 'pending', settled }),
+    })
+    const decided = await check.check(input)
+    expect(decided).toMatchObject({ kind: 'unavailable' })
+    expect('wake' in decided && decided.wake).toBe(settled)
+  })
+
   it('registered between the listing and the asking: the listing is read again and the call is judged', async () => {
     const w = world()
     const { input, registered } = outside(w)

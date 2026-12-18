@@ -293,7 +293,11 @@ export type AdmissionDecision =
       notice?: string
     }>
   | Readonly<{ kind: 'need-decision'; card: DecisionCardDraft; evidence: DurableEvidence }>
-  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+  | Readonly<{
+      kind: 'unavailable'
+      diagnostic: string
+      wake?: Promise<void>
+    }>
   | Readonly<{ kind: 'undecidable'; diagnostic: string }>
 export interface ActionAdmission<P> {
   admit(
