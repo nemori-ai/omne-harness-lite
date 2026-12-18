@@ -711,7 +711,7 @@ describe('answers that register less than was asked', () => {
     expect(w.capabilities.refused()).toEqual([])
     w.calls.splice(0)
     // Asking for its state is what asks the registration again: no change event is needed.
-    expect(await w.stateOf('alpha')).toEqual({ kind: 'pending' })
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
     await w.capabilities.settled()
     expect(w.calls.filter(call => call.startsWith('contribute:'))).toEqual([asked])
     expect(w.calls.filter(call => call.startsWith('warn:'))).toEqual([])
@@ -953,10 +953,79 @@ describe('the state of the declaration of one capability', () => {
     const w = world()
     await w.opened()
     w.hold([held('alpha')])
-    expect(await w.stateOf('alpha')).toEqual({ kind: 'pending' })
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
     await w.capabilities.settled()
     expect(w.declaredNames()).toEqual(['probe.alpha'])
     expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  // #2419: whoever waits on a pending declaration is woken when it is pending no longer, not at its next check.
+  const settledOf = async (w: ReturnType<typeof world>, name: string) => {
+    const state = await w.stateOf(name)
+    if (state.kind !== 'pending' || state.settled === undefined)
+      throw new Error(`expected a pending state with a wake, got ${state.kind}`)
+    let done = false
+    void state.settled.then(() => (done = true))
+    return { settled: state.settled, done: () => done }
+  }
+
+  it('gives a wake with a pending state, settled once the reconciliation registered the capability', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    const wake = await settledOf(w, 'alpha')
+    expect(wake.done()).toBe(false)
+    await wake.settled
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  it('gives the same wake to every question about one pending capability', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    const [first, second] = await Promise.all([w.stateOf('alpha'), w.stateOf('alpha')])
+    if (first.kind !== 'pending' || second.kind !== 'pending') throw new Error('expected pending')
+    expect(first.settled).toBeInstanceOf(Promise)
+    expect(second.settled).toBe(first.settled)
+  })
+
+  it('keeps the wake while a reconciliation leaves the capability pending: its registration is still not known', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    w.answers.contribute.push('unknown')
+    const wake = await settledOf(w, 'alpha')
+    await w.capabilities.settled()
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
+    expect(wake.done()).toBe(false)
+    await w.capabilities.settled()
+    await wake.settled
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  it('settles the wake when the capability is refused or held no longer, and when the tenant closes', async () => {
+    const refusedWorld = world(scopeTools(MAX_SCOPE_LEASES - 1))
+    refusedWorld.hold([held('alpha'), held('beta')])
+    await refusedWorld.opened()
+    refusedWorld.hold([held('beta'), held('gamma')])
+    const refused = await settledOf(refusedWorld, 'gamma')
+    await refused.settled
+    expect((await refusedWorld.stateOf('gamma')).kind).not.toBe('pending')
+
+    const gone = world()
+    await gone.opened()
+    gone.hold([held('alpha')])
+    const left = await settledOf(gone, 'alpha')
+    gone.hold([])
+    await left.settled
+    expect(await gone.stateOf('alpha')).toEqual({ kind: 'not-held' })
+
+    const closing = world()
+    closing.hold([held('alpha')])
+    const waiting = await settledOf(closing, 'alpha')
+    expect(waiting.done()).toBe(false)
+    closing.capabilities.close()
+    await waiting.settled
   })
 
   it('is pending while the reconciliation that registers it runs', async () => {
@@ -964,7 +1033,7 @@ describe('the state of the declaration of one capability', () => {
     await w.opened()
     w.hold([held('alpha')])
     w.capabilities.changed()
-    expect(await w.stateOf('alpha')).toEqual({ kind: 'pending' })
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
     await w.capabilities.settled()
     expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
   })
@@ -994,7 +1063,7 @@ describe('the state of the declaration of one capability', () => {
     w.hold([held('alpha'), held('beta')])
     await w.opened()
     w.hold([held('beta')])
-    expect(await w.stateOf('beta')).toEqual({ kind: 'pending' })
+    expect(await w.stateOf('beta')).toMatchObject({ kind: 'pending' })
     await w.capabilities.settled()
     expect(await w.stateOf('beta')).toEqual({ kind: 'registered' })
   })
@@ -1012,7 +1081,7 @@ describe('the state of the declaration of one capability', () => {
     w.hold([held('alpha')])
     w.answers.adopt.push('conflict')
     expect(await w.opened()).toEqual({ kind: 'unavailable', phase: 'adopt' })
-    expect(await w.stateOf('alpha')).toEqual({ kind: 'pending' })
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
     await w.capabilities.settled()
     expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
   })
@@ -1043,7 +1112,7 @@ describe('the state of the declaration of one capability', () => {
     const w = world()
     await w.capabilities.follow()
     w.hold([held('alpha')])
-    expect(await w.stateOf('alpha')).toEqual({ kind: 'pending' })
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
     await w.capabilities.settled()
     expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
     expect(await w.stateOf('beta')).toEqual({ kind: 'not-held' })
