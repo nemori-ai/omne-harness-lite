@@ -16,6 +16,7 @@ import {
 } from '@omne-harness/model'
 import { createTestModelDependencies, testLiveHosting } from '@omne-harness/model/testing'
 import {
+  costLookupOf,
   decodeModelCallId,
   decodeDispatchId,
   decodeModelInstanceId,
@@ -1416,13 +1417,17 @@ it('cleans up after a restart that lost the ledger a result the last process aba
   expect(await w.tryAdmit('second')).toMatchObject({ ok: { call: callOf('second') } })
 })
 
-it('looks up the cost of a keep-alive too, and the call is let go only once it has one (C14, C24)', async () => {
+it('looks up the cost of a keep-alive too: asks again after a miss, and records it late once found (C14, C24)', async () => {
   const asked: string[] = []
+  const kept = unbox(decodeDispatchId('mdisp_kept'))
   const w = world({
     limits: { ...LIMITS, delaysMs: [5, 5, 5] },
-    answer: [{ kind: 'response', request: 'gen-push-1' }, ...ANSWER.slice(0, 2)],
+    // The upstream named no request for the real dispatch, so the keep-alive is the only one that owes a lookup.
     lookup: input => {
       asked.push(String(input.dispatch))
+      // The first question about the keep-alive finds nothing yet: the call stays owed and is asked again.
+      if (input.dispatch === kept && asked.filter(each => each === String(kept)).length === 1)
+        return Promise.resolve({ kind: 'missed' as const })
       return Promise.resolve({
         kind: 'found' as const,
         cost: [
@@ -1450,7 +1455,6 @@ it('looks up the cost of a keep-alive too, and the call is let go only once it h
   }, 'the call to settle')
   const recovery = unbox(await w.raw.loadRecovery(call))
   if (recovery.execution === null) throw new Error('the call has no execution')
-  const kept = unbox(decodeDispatchId('mdisp_kept'))
   unbox(
     await w.raw.prepareDispatch({
       ...recovery.execution,
@@ -1462,22 +1466,52 @@ it('looks up the cost of a keep-alive too, and the call is let go only once it h
       keepAlive: true,
     }),
   )
+  // The keep-alive went out, the upstream named the request, and its stream ended without a cost.
+  const write = async (name: string) => ({
+    ...recovery.execution!,
+    expected: unbox(await w.raw.loadRecovery(call)).state.revision,
+    operation: op(name),
+    dispatch: kept,
+  })
   unbox(
-    await w.raw.recordSend({
-      ...recovery.execution,
-      expected: unbox(await w.raw.loadRecovery(call)).state.revision,
-      operation: op('warm-send'),
-      dispatch: kept,
-      state: 'started',
+    await w.raw.recordMaterialization({
+      ...(await write('warm-material')),
+      receipt: {
+        supplier: request.suppliers[0]!.adoption,
+        representation: requestRepresentation(request),
+        payloadDigest: 'a'.repeat(64),
+      },
+      window: 'w-kept',
     }),
+  )
+  unbox(await w.raw.recordSend({ ...(await write('warm-send')), state: 'started' }))
+  unbox(
+    await w.raw.preserve({
+      ...(await write('warm-read')),
+      window: 'w-kept',
+      facts: [
+        { kind: 'response', request: 'gen-kept-1' },
+        { kind: 'ended', termination: ENDING },
+      ],
+    }),
+  )
+  expect(costLookupOf((await w.dispatches('one')).find(record => record.dispatch === kept)!)).toBe(
+    'pending',
   )
   made = true
 
   await until(
-    async () => (await w.dispatches('one')).every(record => record.account?.receipt === 'late'),
-    'the cost of every dispatch, the keep-alive among them',
+    async () =>
+      (await w.dispatches('one')).find(record => record.dispatch === kept)?.account?.receipt ===
+      'late',
+    'the cost of the keep-alive, found on the second question',
   )
-  expect(asked).toContain(String(kept))
+  expect(asked).toEqual([String(kept), String(kept)])
+  expect((await w.dispatches('one')).find(record => record.dispatch === kept)).toMatchObject({
+    keepAlive: true,
+    lookup: { misses: 1, exhausted: false },
+    account: { receipt: 'late', cost: [{ lexeme: '0.0000916' }] },
+  })
 })
 
 it('looks a cost the stream did not carry up again on later wakes, and records it late once found (C14)', async () => {
