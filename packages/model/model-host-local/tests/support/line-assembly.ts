@@ -119,7 +119,6 @@ const PUSH_LIMITS: ResultPushLimits = {
   maxRedeliveries: 2,
   maxCleanupSteps: 8,
   maxPendingAccountsPerTenant: 4,
-  maxPendingAccounts: 8,
   maxCostMisses: 3,
   delaysMs: [1000, 5000, 30000],
 }
@@ -674,7 +673,6 @@ export async function assembleLine(input: LineInput) {
     families: FAMILIES,
     coordinator: durable.coordinator,
     materialization: {
-      maxRecords: 4,
       execution: reference =>
         tenantEquals(reference.tenant, TENANT)
           ? { ok: { owner: HOST_OWNER, subject: 'local-channel', revision: '1' } }

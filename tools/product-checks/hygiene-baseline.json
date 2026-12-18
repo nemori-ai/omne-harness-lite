@@ -394,7 +394,7 @@
       },
       "packages/model/model-host-local/src/plugins/runtime.ts": {
         "count": 1,
-        "longest": 496
+        "longest": 493
       },
       "packages/model/model-storage-sql/src/commit.ts": {
         "count": 1,
@@ -618,7 +618,7 @@
       },
       "packages/tool/tool-host-local/src/runtime-executor.ts": {
         "count": 1,
-        "longest": 339
+        "longest": 337
       },
       "packages/tool/tool-host-local/src/runtime-publication.ts": {
         "count": 1,

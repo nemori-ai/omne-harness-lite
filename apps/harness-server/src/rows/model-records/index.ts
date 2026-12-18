@@ -238,10 +238,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
         coordinator,
         clock: given.modelClock,
         ...(sendStage.warmFirst === undefined ? {} : { warmFirst: sendStage.warmFirst }),
-        materialization: {
-          maxRecords: sendStage.materialization.maxRecords,
-          execution: qualification.authority.execution,
-        },
+        materialization: { execution: qualification.authority.execution },
         network: sendStage.network,
         routes: providerRoutes(sendStage.endpoints),
         transportLimits: {

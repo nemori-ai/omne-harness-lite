@@ -212,7 +212,6 @@ const MODEL_HOST = {
     maxRedeliveries: 2,
     maxCleanupSteps: 8,
     maxPendingAccountsPerTenant: LOCAL_CONCURRENT_MODEL_CALLS,
-    maxPendingAccounts: LOCAL_CONCURRENT_MODEL_CALLS,
     maxCostMisses: 5,
     delaysMs: [1000, 5000, 30_000],
   },
@@ -257,7 +256,7 @@ function modelRecords(combinationVersion: string) {
     },
     requestChunkBytes: MAX_COMMAND_BYTES / 4,
     combinationVersion,
-    send: { mirrorBytes: 4_194_304, maxClaims: LOCAL_CONCURRENT_MODEL_CALLS },
+    send: { mirrorBytes: 4_194_304 },
     diagnostics: {
       diagnosticsRead: 'tenant-self',
       retention: { ...ADOPTION, name: 'local-single-user/model-diagnostics-retention' },
@@ -281,7 +280,6 @@ function modelRecords(combinationVersion: string) {
     initial: { maxBindings: 4 },
     sendStage: {
       warmFirst: { waitMs: 5000 },
-      materialization: { maxRecords: LOCAL_CONCURRENT_MODEL_CALLS },
       profiles: {
         retryPolicy: PROFILES.retryPolicy,
         compactionTriggerPercent: PROFILES.compactionTriggerPercent,

@@ -37,7 +37,6 @@ const RESULT_BOUNDS = {
   maxRedeliveries: { minimum: 0, safe: true },
   maxCleanupSteps: { minimum: 1, safe: true },
   maxPendingAccountsPerTenant: { minimum: 1, safe: true },
-  maxPendingAccounts: { minimum: 1, safe: true },
   maxCostMisses: { minimum: 1, safe: true },
 } satisfies Record<Exclude<keyof ResultPushLimits, 'delaysMs'>, Bound>
 const LIVE_BOUNDS = { capacity: { minimum: 1, safe: true } } satisfies Record<'capacity', Bound>
