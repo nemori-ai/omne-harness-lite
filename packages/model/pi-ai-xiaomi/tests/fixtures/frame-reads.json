@@ -1,0 +1,570 @@
+{
+  "what": "The message shapes of a session history where the agent read frames of two videos in parallel (#2399): a reminder, the reply with two Files open calls, their two results with a header and four JPEG frames each, and the next reminder. Identifiers, texts and content references are made up; the shapes, sizes and order are the recorded ones.",
+  "messages": [
+    {
+      "id": "msg_framesAAAAAAAAAAAAAAAAAA",
+      "role": "system_reminder",
+      "blocks": [
+        {
+          "kind": "text",
+          "id": "reminder",
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          },
+          "text": "A reminder from the host that stands between the turns."
+        }
+      ]
+    },
+    {
+      "id": "msg_framesBBBBBBBBBBBBBBBBBB",
+      "role": "assistant",
+      "blocks": [
+        {
+          "id": "b0",
+          "kind": "thinking",
+          "text": "Read the two clips at the moments that matter.",
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "id": "b1",
+          "kind": "text",
+          "text": "Reading frames of two clips.",
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "arguments": {
+            "kind": "object",
+            "entries": [
+              {
+                "key": "command",
+                "value": {
+                  "kind": "string",
+                  "value": "open"
+                }
+              },
+              {
+                "key": "params",
+                "value": {
+                  "kind": "object",
+                  "entries": [
+                    {
+                      "key": "end_seconds",
+                      "value": {
+                        "kind": "number",
+                        "lexeme": "4"
+                      }
+                    },
+                    {
+                      "key": "ref",
+                      "value": {
+                        "kind": "object",
+                        "entries": [
+                          {
+                            "key": "bytes",
+                            "value": {
+                              "kind": "string",
+                              "value": "14662094"
+                            }
+                          },
+                          {
+                            "key": "digest",
+                            "value": {
+                              "kind": "string",
+                              "value": "sha256:019cb7a3601ce3e4855b1ad651a94f0460ad0b0dffab4480fdc907f3dccc235d"
+                            }
+                          },
+                          {
+                            "key": "key",
+                            "value": {
+                              "kind": "string",
+                              "value": "frames-00"
+                            }
+                          },
+                          {
+                            "key": "mediaType",
+                            "value": {
+                              "kind": "string",
+                              "value": "video/mp4"
+                            }
+                          },
+                          {
+                            "key": "storage",
+                            "value": {
+                              "kind": "string",
+                              "value": "local"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "key": "start_seconds",
+                      "value": {
+                        "kind": "number",
+                        "lexeme": "2"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "callId": "call_529e6ebab7c92e3ac3818632",
+          "id": "b2",
+          "kind": "tool_call",
+          "name": "Files",
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "arguments": {
+            "kind": "object",
+            "entries": [
+              {
+                "key": "command",
+                "value": {
+                  "kind": "string",
+                  "value": "open"
+                }
+              },
+              {
+                "key": "params",
+                "value": {
+                  "kind": "object",
+                  "entries": [
+                    {
+                      "key": "end_seconds",
+                      "value": {
+                        "kind": "number",
+                        "lexeme": "14"
+                      }
+                    },
+                    {
+                      "key": "ref",
+                      "value": {
+                        "kind": "object",
+                        "entries": [
+                          {
+                            "key": "bytes",
+                            "value": {
+                              "kind": "string",
+                              "value": "32772816"
+                            }
+                          },
+                          {
+                            "key": "digest",
+                            "value": {
+                              "kind": "string",
+                              "value": "sha256:9ebcefdf73b3c490cb2de115a02858be46f1d689c4f55ba64081e4aa3b09c030"
+                            }
+                          },
+                          {
+                            "key": "key",
+                            "value": {
+                              "kind": "string",
+                              "value": "frames-01"
+                            }
+                          },
+                          {
+                            "key": "mediaType",
+                            "value": {
+                              "kind": "string",
+                              "value": "video/mp4"
+                            }
+                          },
+                          {
+                            "key": "storage",
+                            "value": {
+                              "kind": "string",
+                              "value": "local"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "key": "start_seconds",
+                      "value": {
+                        "kind": "number",
+                        "lexeme": "12"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "callId": "call_5d7963c4f471e142f5a72214",
+          "id": "b3",
+          "kind": "tool_call",
+          "name": "Files",
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "id": "b4",
+          "kind": "reasoning_state",
+          "pairs": ["b0"],
+          "payload": "{\"format\":\"unknown\",\"index\":0,\"text\":\"Read the two clips at the moments that matter.\",\"type\":\"reasoning.text\"}",
+          "visibility": {
+            "toHuman": false,
+            "toModel": true
+          }
+        }
+      ],
+      "replay": {
+        "at": [4],
+        "call": "mcall_7edb360f06acaef2cc80dba16cf563f199d347db_22",
+        "format": "xiaomi-reasoning-text-v1",
+        "prefix": "h:e7a2e8b216e5aec3facf743962d3997f",
+        "scope": "openrouter/xiaomi/mimo-v2.6-pro"
+      }
+    },
+    {
+      "id": "msg_framesCCCCCCCCCCCCCCCCCC",
+      "role": "tool",
+      "blocks": [
+        {
+          "callId": "call_529e6ebab7c92e3ac3818632",
+          "id": "step-22/tool/0/result",
+          "kind": "tool_result",
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "id": "video.header",
+          "kind": "text",
+          "text": "{\"frames\":[{\"timestamp_seconds\":2},{\"timestamp_seconds\":2.5},{\"timestamp_seconds\":3},{\"timestamp_seconds\":3.5}],\"audio\":null}",
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "facts": {
+            "heightPixels": 1080,
+            "kind": "image",
+            "widthPixels": 1920
+          },
+          "id": "video.frame.0",
+          "kind": "image",
+          "ref": {
+            "storage": "local",
+            "key": "frames-02",
+            "mediaType": "image/jpeg",
+            "bytes": "115333",
+            "digest": "sha256:48f9cf3026c2c22b58e7211785cdb527a4f71cc4af1e9d68b1ce0ca3ddc15e28"
+          },
+          "slice": {
+            "at": {
+              "end": 2,
+              "start": 2
+            },
+            "of": {
+              "storage": "local",
+              "key": "frames-00",
+              "mediaType": "video/mp4",
+              "bytes": "14662094",
+              "digest": "sha256:019cb7a3601ce3e4855b1ad651a94f0460ad0b0dffab4480fdc907f3dccc235d"
+            }
+          },
+          "transcript": null,
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "facts": {
+            "heightPixels": 1080,
+            "kind": "image",
+            "widthPixels": 1920
+          },
+          "id": "video.frame.1",
+          "kind": "image",
+          "ref": {
+            "storage": "local",
+            "key": "frames-03",
+            "mediaType": "image/jpeg",
+            "bytes": "110756",
+            "digest": "sha256:5fb32984c3dc58762672c95ae16c74db9a45569c25a05072a1553bdef6287a9b"
+          },
+          "slice": {
+            "at": {
+              "end": 2.5,
+              "start": 2.5
+            },
+            "of": {
+              "storage": "local",
+              "key": "frames-00",
+              "mediaType": "video/mp4",
+              "bytes": "14662094",
+              "digest": "sha256:019cb7a3601ce3e4855b1ad651a94f0460ad0b0dffab4480fdc907f3dccc235d"
+            }
+          },
+          "transcript": null,
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "facts": {
+            "heightPixels": 1080,
+            "kind": "image",
+            "widthPixels": 1920
+          },
+          "id": "video.frame.2",
+          "kind": "image",
+          "ref": {
+            "storage": "local",
+            "key": "frames-04",
+            "mediaType": "image/jpeg",
+            "bytes": "105331",
+            "digest": "sha256:f1d2937b33d5acfbe6e5aaa0b3e40fa1c3483a3d4d40c0ecf4bb51956675179d"
+          },
+          "slice": {
+            "at": {
+              "end": 3,
+              "start": 3
+            },
+            "of": {
+              "storage": "local",
+              "key": "frames-00",
+              "mediaType": "video/mp4",
+              "bytes": "14662094",
+              "digest": "sha256:019cb7a3601ce3e4855b1ad651a94f0460ad0b0dffab4480fdc907f3dccc235d"
+            }
+          },
+          "transcript": null,
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "facts": {
+            "heightPixels": 1080,
+            "kind": "image",
+            "widthPixels": 1920
+          },
+          "id": "video.frame.3",
+          "kind": "image",
+          "ref": {
+            "storage": "local",
+            "key": "frames-05",
+            "mediaType": "image/jpeg",
+            "bytes": "103264",
+            "digest": "sha256:7ae755e2486d9f5d566f05610297bcce910002047f29451a00ad4de2da5f9a6c"
+          },
+          "slice": {
+            "at": {
+              "end": 3.5,
+              "start": 3.5
+            },
+            "of": {
+              "storage": "local",
+              "key": "frames-00",
+              "mediaType": "video/mp4",
+              "bytes": "14662094",
+              "digest": "sha256:019cb7a3601ce3e4855b1ad651a94f0460ad0b0dffab4480fdc907f3dccc235d"
+            }
+          },
+          "transcript": null,
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "msg_framesDDDDDDDDDDDDDDDDDD",
+      "role": "tool",
+      "blocks": [
+        {
+          "callId": "call_5d7963c4f471e142f5a72214",
+          "id": "step-22/tool/1/result",
+          "kind": "tool_result",
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "id": "video.header",
+          "kind": "text",
+          "text": "{\"frames\":[{\"timestamp_seconds\":12},{\"timestamp_seconds\":12.5},{\"timestamp_seconds\":13},{\"timestamp_seconds\":13.5}],\"audio\":null}",
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "facts": {
+            "heightPixels": 1080,
+            "kind": "image",
+            "widthPixels": 1920
+          },
+          "id": "video.frame.0",
+          "kind": "image",
+          "ref": {
+            "storage": "local",
+            "key": "frames-06",
+            "mediaType": "image/jpeg",
+            "bytes": "88315",
+            "digest": "sha256:d071e8e65e1f6aa113e4504dfeaa3eddee55b967288581acd665a72ca1bd0017"
+          },
+          "slice": {
+            "at": {
+              "end": 12,
+              "start": 12
+            },
+            "of": {
+              "storage": "local",
+              "key": "frames-01",
+              "mediaType": "video/mp4",
+              "bytes": "32772816",
+              "digest": "sha256:9ebcefdf73b3c490cb2de115a02858be46f1d689c4f55ba64081e4aa3b09c030"
+            }
+          },
+          "transcript": null,
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "facts": {
+            "heightPixels": 1080,
+            "kind": "image",
+            "widthPixels": 1920
+          },
+          "id": "video.frame.1",
+          "kind": "image",
+          "ref": {
+            "storage": "local",
+            "key": "frames-07",
+            "mediaType": "image/jpeg",
+            "bytes": "89405",
+            "digest": "sha256:8f8b5348f87f1d9f1b386e500fb3f2adf722f34a8c11b5dff605ca2b41d9695d"
+          },
+          "slice": {
+            "at": {
+              "end": 12.5,
+              "start": 12.5
+            },
+            "of": {
+              "storage": "local",
+              "key": "frames-01",
+              "mediaType": "video/mp4",
+              "bytes": "32772816",
+              "digest": "sha256:9ebcefdf73b3c490cb2de115a02858be46f1d689c4f55ba64081e4aa3b09c030"
+            }
+          },
+          "transcript": null,
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "facts": {
+            "heightPixels": 1080,
+            "kind": "image",
+            "widthPixels": 1920
+          },
+          "id": "video.frame.2",
+          "kind": "image",
+          "ref": {
+            "storage": "local",
+            "key": "frames-08",
+            "mediaType": "image/jpeg",
+            "bytes": "90473",
+            "digest": "sha256:ccc2988072470a18c0aa83826943eb3524311df0652784587aac7ebdcc9ec972"
+          },
+          "slice": {
+            "at": {
+              "end": 13,
+              "start": 13
+            },
+            "of": {
+              "storage": "local",
+              "key": "frames-01",
+              "mediaType": "video/mp4",
+              "bytes": "32772816",
+              "digest": "sha256:9ebcefdf73b3c490cb2de115a02858be46f1d689c4f55ba64081e4aa3b09c030"
+            }
+          },
+          "transcript": null,
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        },
+        {
+          "facts": {
+            "heightPixels": 1080,
+            "kind": "image",
+            "widthPixels": 1920
+          },
+          "id": "video.frame.3",
+          "kind": "image",
+          "ref": {
+            "storage": "local",
+            "key": "frames-09",
+            "mediaType": "image/jpeg",
+            "bytes": "91374",
+            "digest": "sha256:ff9dde69e1cfb5e0c13051551b88b4d41242eb1af5fd0f276df56d4730a93b8f"
+          },
+          "slice": {
+            "at": {
+              "end": 13.5,
+              "start": 13.5
+            },
+            "of": {
+              "storage": "local",
+              "key": "frames-01",
+              "mediaType": "video/mp4",
+              "bytes": "32772816",
+              "digest": "sha256:9ebcefdf73b3c490cb2de115a02858be46f1d689c4f55ba64081e4aa3b09c030"
+            }
+          },
+          "transcript": null,
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "msg_framesEEEEEEEEEEEEEEEEEE",
+      "role": "system_reminder",
+      "blocks": [
+        {
+          "kind": "text",
+          "id": "reminder",
+          "visibility": {
+            "toHuman": true,
+            "toModel": true
+          },
+          "text": "A reminder from the host that stands between the turns."
+        }
+      ]
+    }
+  ]
+}

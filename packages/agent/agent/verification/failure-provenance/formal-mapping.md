@@ -8,7 +8,7 @@
 
 引擎不给端口的 Failure 打来源标记：`packages/agent/agent/src/engine/drive.ts` 的 `LoopDrive.unless` 只按 `failure.kind` 处置，不读也不写对象的身份，不分是哪个端口答的。所以引擎里 H 恒为空，`SharedSourceUnchanged` 平凡成立，两个执行共用同一个 frozen Failure 对象也互不影响。
 
-引擎自己的节点故障由 `LoopDrive.halt` → `stop` → `stamped` 新建 `node-failed`：诊断取 `end-steps.ts` 的 `disclosedOf`（只读 `disclosed`），成因取 `causeRecord`，种类只存 `failure.kind`。引擎不复制端口的 Failure 对象，所以对 Failure 内容的复制与保持论证（V(n)=V(e)）在引擎里没有对应。
+引擎自己的节点故障由 `LoopDrive.halt` → `stop` → `stamped` 新建 `node-failed`：诊断取 `end-steps.ts` 的 `diagnosticOf`（按 Agent SPEC「终结」只读答复自己点出的几栏，拼成一行文字），成因取 `causeRecord`，种类只存 `failure.kind`。引擎不复制端口的 Failure 对象，所以对 Failure 内容的复制与保持论证（V(n)=V(e)）在引擎里没有对应。
 
 ## 模型及源码映射
 

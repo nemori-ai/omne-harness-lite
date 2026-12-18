@@ -1,5 +1,3 @@
-export const IMAGE_MEDIA_TYPES = ['image/png'] as const
-
 export type ImageRule = (input: Readonly<{ width: number; height: number }>) => number | null
 
 const TILE = 32
