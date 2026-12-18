@@ -193,7 +193,10 @@ it('answers unknown and names the staged file that stays when staging fails and 
         code: 'busy',
       },
     ])
-    expect(remaining[0]).toBe(`.omne-batch-${seen[0]?.batch}-0`)
+    const [remains] = seen
+    expect(remains?.kind === 'temporaryFileRemains' && remaining[0]).toBe(
+      `.omne-batch-${remains?.kind === 'temporaryFileRemains' ? remains.batch : ''}-0`,
+    )
   })
 }, 30_000)
 

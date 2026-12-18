@@ -42,13 +42,21 @@ export type FileBatchEnvironment = Readonly<{
   diagnose?: ((diagnostic: HostFileDiagnostic) => void) | undefined
 }>
 
-export type HostFileDiagnostic = Readonly<{
-  kind: 'temporaryFileRemains'
-  batch: string
-  path: string
-  temporary: string
-  code?: string
-}>
+export type HostFileDiagnostic =
+  | Readonly<{
+      kind: 'temporaryFileRemains'
+      batch: string
+      path: string
+      temporary: string
+      code?: string
+    }>
+  | Readonly<{
+      /** A request refused unavailable because of what the host lacks: which of it, for which request. */
+      kind: 'filesUnavailable'
+      source: 'prerequisite' | 'helper' | 'root' | 'state'
+      operation: string
+      requestId: string
+    }>
 
 export type FileBatch = Pick<FileSystemFacility<unknown>, 'commitBatch' | 'recoverBatch'>
 

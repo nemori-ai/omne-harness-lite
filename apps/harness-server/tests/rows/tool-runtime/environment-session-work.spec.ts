@@ -10,9 +10,10 @@ import { fixtureTenant } from '../../entry/support.ts'
 
 const TENANT = fixtureTenant('a')
 
-function environmentOver(verdict: ReleaseToolCaller) {
+function environmentOver(verdict: ReleaseToolCaller | (() => Promise<ReleaseToolCaller>)) {
   const warn = vi.fn()
-  const identity = { caller: async () => verdict } as unknown as ReleaseToolIdentity
+  const caller = typeof verdict === 'function' ? verdict : async () => verdict
+  const identity = { caller } as unknown as ReleaseToolIdentity
   const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
   const { input } = createReleaseEnvironment(holder, identity, {
     workspaces: () => undefined,
@@ -37,6 +38,7 @@ function environmentOver(verdict: ReleaseToolCaller) {
         operation: 'read',
         path: 'a',
         role: 'object',
+        requestId: 'r-2',
       } as never),
   }
 }
@@ -44,18 +46,33 @@ function environmentOver(verdict: ReleaseToolCaller) {
 describe('a session work principal that the verifier cannot answer for', () => {
   const unreadable: ReleaseToolCaller = { kind: 'unavailable', diagnostic: 'verifier down' }
 
-  it('is unavailable, not notAuthorized, for the facility guard, with a warning', async () => {
+  it('is unavailable, not notAuthorized, for the facility guard, with a warning that names the request', async () => {
     const world = environmentOver(unreadable)
     expect(await world.authorize()).toBe('unavailable')
     expect(world.warn).toHaveBeenCalledTimes(1)
     expect(world.warn.mock.calls[0]?.[0]).toContain('verifier down')
+    expect(world.warn.mock.calls[0]?.[0]).toContain('files.read request="r-1"')
   })
 
-  it('is unavailable, not denied, for the host object naming, with a warning', async () => {
+  it('is unavailable, not denied, for the host object naming, with a warning that names the request', async () => {
     const world = environmentOver(unreadable)
     expect(await world.name()).toMatchObject({ failure: { kind: 'unavailable' } })
     expect(world.warn).toHaveBeenCalledTimes(1)
     expect(world.warn.mock.calls[0]?.[0]).toContain('verifier down')
+    expect(world.warn.mock.calls[0]?.[0]).toContain('files.read request="r-2"')
+  })
+})
+
+describe('a facility guard that throws', () => {
+  it('is unavailable, with a warning that it threw and for which request', async () => {
+    const world = environmentOver(async () => {
+      throw new TypeError('verifier broke')
+    })
+    expect(await world.authorize()).toBe('unavailable')
+    expect(world.warn).toHaveBeenCalledTimes(1)
+    expect(world.warn.mock.calls[0]?.[0]).toBe(
+      'the facility guard of files.read request="r-1" threw (TypeError); answered unavailable',
+    )
   })
 
   it('stays a refusal, without a warning, when the principal was checked and is not a session work principal', async () => {

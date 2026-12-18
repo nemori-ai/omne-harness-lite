@@ -104,7 +104,6 @@ export function modelRowsOperatorConfig(options: {
   storageRoot: string
   modelRoute?: string
   unacknowledgedResults?: number
-  materializationRecords?: number
 }) {
   const profiles = {
     retryPolicy: { owner: 'r9', name: 'retry', revision: '1', digest: '0'.repeat(64) },
@@ -160,7 +159,6 @@ export function modelRowsOperatorConfig(options: {
       maxCleanupSteps: 8,
       delaysMs: [1000, 5000, 30000],
       maxPendingAccountsPerTenant: 4,
-      maxPendingAccounts: 16,
       maxCostMisses: 5,
     },
     live: {
@@ -200,7 +198,7 @@ export function modelRowsOperatorConfig(options: {
     },
     requestChunkBytes: 65536,
     combinationVersion: COMBINATION_VERSION,
-    send: { mirrorBytes: 4_194_304, maxClaims: 8 },
+    send: { mirrorBytes: 4_194_304 },
     diagnostics: {
       diagnosticsRead: 'tenant-self',
       retention: { ...MODEL_TEST_ADOPTION, name: 'model-diagnostics-retention' },
@@ -221,7 +219,6 @@ export function modelRowsOperatorConfig(options: {
     },
     initial: { maxBindings: 4 },
     sendStage: {
-      materialization: { maxRecords: options.materializationRecords ?? 16 },
       profiles: {
         retryPolicy: profiles.retryPolicy,
         compactionTriggerPercent: profiles.compactionTriggerPercent,
@@ -478,7 +475,6 @@ export function operatorLayer(options: {
   maxJsonDepth?: number
   exaEndpoint?: string
   unacknowledgedResults?: number
-  materializationRecords?: number
 }): unknown {
   const deadline = options.shutdownDeadlineMs ?? SHUTDOWN_DEADLINE_MS
   const model = modelRowsOperatorConfig(options)

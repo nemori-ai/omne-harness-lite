@@ -531,7 +531,7 @@ describe('locality constructs against Locality.tla properties and totalization t
     const seenDomains: DomainRef[] = []
     const handlers = new Map<string, PeerAnswerer>()
     let currentPeers: BodyPeers | undefined
-    let holderOwner = 'worker-2'
+    const holderOwner = 'worker-2'
     let customAsk: (() => Promise<AskAnswer>) | undefined
     let askMode:
       | 'normal'
@@ -569,7 +569,7 @@ describe('locality constructs against Locality.tla properties and totalization t
 
     let systemOwned = false
     let systemThrows = false
-    let unitOwned = true
+    const unitOwned = true
     let unitThrows = false
     let tenantsThrow = false
     const noticeSubs = new Set<(n: CommitNotice) => void>()

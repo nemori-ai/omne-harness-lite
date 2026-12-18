@@ -1,0 +1,620 @@
+{
+  "limits": [
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_HISTORY_SEARCH.policy.maxConcurrent",
+      "holds": "一个租户同时在跑的历史检索：一次检索从开始到答复占一个",
+      "taken": "开始时 `packages/session/session-search/src/service.ts#} else gate.running += 1`",
+      "returned": "检索答复后的 finally 里交给下一个等待者，没有等待者才 `packages/session/session-search/src/service.ts#else if ((gate.running -= 1) === 0) gates.delete(key)`；成功、失败与抛出都经 finally；进程退出时随进程清空",
+      "whenFull": "排进这个租户的等待队列（`packages/session/session-search/src/service.ts#await new Promise<void>(resume => gate.waiting.push(resume))`），前面的检索做完时被叫醒",
+      "guard": "`packages/session/session-search/tests/service.spec.ts#runs up to the bound, queues up to the bound, and says limited beyond`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_HISTORY_SEARCH.policy.maxQueued",
+      "holds": "一个租户在等的历史检索：从排队到轮到它占一个",
+      "taken": "排队时 `packages/session/session-search/src/service.ts#gate.waiting.push(resume)`",
+      "returned": "前面的检索做完时 `packages/session/session-search/src/service.ts#const resume = gate.waiting.shift()`；进程退出时随进程清空",
+      "whenFull": "答 limited（`packages/session/session-search/src/service.ts#return fail({ kind: 'limited' })`），调用方稍后再检索",
+      "guard": "`packages/session/session-search/tests/service.spec.ts#runs up to the bound, queues up to the bound, and says limited beyond`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_TOKENIZERS.workers",
+      "holds": "分词工作线程：一次计数从派给线程到线程答复占一个",
+      "taken": "派活时 `packages/model/tokenizer-tiktoken/src/executor.ts#const job = lease.jobs.shift()`",
+      "returned": "线程答复、取消或超时被停掉之后回到空闲 `packages/model/tokenizer-tiktoken/src/executor.ts#slot.phase = { kind: 'idle' }`；进程退出时线程池关闭",
+      "whenFull": "计数排在租约的队列里（`packages/model/tokenizer-tiktoken/src/executor.ts#if (!slot.ready.includes(lease)) slot.ready.push(lease)`），线程空出时轮转派下一个",
+      "guard": "`packages/model/tokenizer-tiktoken/tests/executor-lifecycle.spec.ts#holds capacity and release until count settlement and explicit cache-clear acknowledgement`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_TOKENIZERS.maxLeases",
+      "holds": "分词租约：一个租约从取得到释放完占一个",
+      "taken": "取得时 `packages/model/tokenizer-tiktoken/src/executor.ts#this.leases.set(lease.id, lease)`",
+      "returned": "显式释放或取消信号都走释放，清完这个租约的缓存之后 `packages/model/tokenizer-tiktoken/src/executor.ts#this.leases.delete(lease.id)`；进程退出时随进程清空",
+      "whenFull": "答 unavailable（`packages/model/tokenizer-tiktoken/src/executor.ts#tokenizer live lease limit exceeded`），调用方稍后再取",
+      "guard": "`packages/model/tokenizer-tiktoken/tests/executor.spec.ts#rejects input, per-lease queue, global queue and live-lease excess without synchronous fallback`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_TOKENIZERS.maxQueuedJobs",
+      "holds": "全进程在等的计数：从入队到派给线程占一个",
+      "taken": "入队时 `packages/model/tokenizer-tiktoken/src/executor.ts#this.queuedJobs++`",
+      "returned": "派给线程或取消、超时出队时 `packages/model/tokenizer-tiktoken/src/executor.ts#this.queuedJobs--`；进程退出时随进程清空",
+      "whenFull": "答失败（`packages/model/tokenizer-tiktoken/src/executor.ts#return reject('tokenizer queue limit exceeded')`），调用方稍后再数",
+      "guard": "`packages/model/tokenizer-tiktoken/tests/executor-lifecycle.spec.ts#holds capacity and release until count settlement and explicit cache-clear acknowledgement`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_TOKENIZERS.maxQueuedBytes",
+      "holds": "全进程在等的计数的输入字节",
+      "taken": "入队时 `packages/model/tokenizer-tiktoken/src/executor.ts#this.queuedBytes += bytes`",
+      "returned": "派给线程或出队时 `packages/model/tokenizer-tiktoken/src/executor.ts#this.queuedBytes -= job.bytes`；进程退出时随进程清空",
+      "whenFull": "与 maxQueuedJobs 同一处答失败：tokenizer queue limit exceeded",
+      "guard": "`packages/model/tokenizer-tiktoken/tests/executor-lifecycle.spec.ts#enforces queue byte accounting with retained UTF16 and segment overhead`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_TOKENIZERS.maxLeaseQueuedJobs",
+      "holds": "一个租约在等的计数",
+      "taken": "入队时 `packages/model/tokenizer-tiktoken/src/executor.ts#lease.jobs.push(job)`",
+      "returned": "派给线程或出队时 `packages/model/tokenizer-tiktoken/src/executor.ts#const job = lease.jobs.shift()`；租约释放时它的队列一并取消",
+      "whenFull": "与 maxQueuedJobs 同一处答失败：tokenizer queue limit exceeded",
+      "guard": "`packages/model/tokenizer-tiktoken/tests/executor.spec.ts#rejects input, per-lease queue, global queue and live-lease excess without synchronous fallback`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_TOKENIZERS.maxLeaseCacheBytes",
+      "notHeld": "一个租约的分词片段缓存：满了淘汰最旧的片段，淘汰的能重算，不挡任何计数；租约释放时整份清掉"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_TOKENIZERS.maxLeaseCacheEntries",
+      "notHeld": "同 maxLeaseCacheBytes：按条数界住同一份缓存，满了淘汰最旧的"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "MODEL_HOST.host.concurrencyLimit",
+      "holds": "模型调用的驱动位：一次驱动从开始到这一次驱动结束占一个",
+      "taken": "开始驱动时 `packages/model/model-host-local/src/plugins/host.ts#running.set(key, task)`",
+      "returned": "这一次驱动结束时 `packages/model/model-host-local/src/plugins/host.ts#running.delete(key)`：驱动的结果与抛出都被收成一个布尔，成功、失败、抛出都走这里；驱动答可再试时隔 scanIntervalMs 再唤醒；进程退出时内存表清空，启动扫描重新唤醒",
+      "whenFull": "唤醒留在队列里（`packages/model/model-host-local/src/plugins/host.ts#if (running.size >= settings.concurrencyLimit) return`），有驱动结束时出队",
+      "guard": "`packages/model/model-host-local/tests/plugins-host.spec.ts#runs at most the concurrency limit of drives and starts the next one when one hands back`",
+      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly-profiles.md「本机缺省的上限」）"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "MODEL_HOST.host.wakeCapacity",
+      "holds": "等驱动的唤醒：从受理或取消后的唤醒到被取去驱动占一个",
+      "taken": "唤醒时 `packages/model/model-host-local/src/plugins/host.ts#wakes.set(key, { tenant, call })`",
+      "returned": "取去驱动时 `packages/model/model-host-local/src/plugins/host.ts#wakes.delete(key)`；进程退出时清空，启动扫描重新唤醒",
+      "whenFull": "答 queue-full（`packages/model/model-host-local/src/plugins/host.ts#if (wakes.size >= settings.wakeCapacity) return unavailable('queue-full')`）；受理与取消之后的唤醒不看这个答复，被丢的调用等到重启才被驱动；延后的唤醒等到有空位",
+      "guard": "`packages/model/model-host-local/tests/plugins-host.spec.ts#refuses a wake when the wake capacity is full and does not drive the refused call later`",
+      "card": "#2404",
+      "onClose": "#2404 合入时照它定的答复改 whenFull（不丢唤醒，或删掉这个上限并删这条登记），再删 card 与 onClose"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "MODEL_HOST.results.maxConcurrentCalls",
+      "holds": "结果推送：一次推送从开始到做完占一个",
+      "taken": "开始推送时 `packages/model/model-host-local/src/plugins/runtime.ts#running.set(key, task)`",
+      "returned": "推送的 finally 里 `packages/model/model-host-local/src/plugins/runtime.ts#running.delete(key)`；成功、失败与抛出都走 finally；进程退出时随进程清空",
+      "whenFull": "留在待推的表里，有推送做完时出队；之后按 1、5、30 秒重推",
+      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/model/model-host-local/tests/runtime-push.spec.ts#pushes the frozen result to the registered receiver and then acknowledges it through the retained handoff`，它只用这个上限的缺省值",
+      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：每个在途调用至多一次推送在跑"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "MODEL_HOST.results.maxPendingAccountsPerTenant",
+      "holds": "一个租户的迟到账目预约：一笔还没交的账目占一个",
+      "taken": "收到迟到账目时 `packages/model/model-host-local/src/plugins/runtime.ts#reservations.set(reservation, tenantText.value)`；重启后再交付没交付的晚账时 `packages/model/model-host-local/src/plugins/late-accounts.ts#reservations.set(reservation, tenant)`",
+      "returned": "账目存下或关闭、确定失败、持有失败时 `packages/model/model-host-local/src/plugins/runtime.ts#reservations.delete(reservation)`；结果未知时留着等下一次推送；进程退出时清空，重启后由再交付重新占",
+      "whenFull": "只数这个租户的（`packages/model/model-host-local/src/plugins/late-accounts.ts#export function pendingOf(`），别的租户不受影响。收到时答 late-account-capacity（`packages/model/model-host-local/src/plugins/runtime.ts#return refuse('late-account-capacity')`），账目的来源稍后再交；重启后再交付时满了，这次调用记为欠着，按推送的间隔再叫醒（`packages/model/model-host-local/src/plugins/runtime.ts#if (!(await late.redeliver(target, access, ledger.read(target)))) owing.mark(target)`）",
+      "guard": "`packages/model/model-host-local/tests/late-accounts.spec.ts#bounds the accounts held again by tenant: one tenant at its bound leaves another tenant its places, and says an account is left over`",
+      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS；只按租户计，全进程不另设上限，一个租户占满不挡别的租户"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "MODEL_HOST.live.capacity",
+      "holds": "一路 live 里等着送出的事件",
+      "taken": "事件到时 `packages/model/model/src/live/body.ts#const frames = [...body.frames, { seq: body.next, at, event }]`",
+      "returned": "送达答 saved 时 `packages/model/model/src/live/body.ts#const frames = body.frames.filter(frame => firstOf(frame) > flying)`；答 unknown 或 waiting 时留着重送；答 refused 时停送；进程退出时这一路 live 结束",
+      "whenFull": "最旧的、不在途的事件折成缺口，接收方看得到缺口；live 增量的契约允许丢",
+      "guard": "`packages/model/model/tests/live-body.spec.ts#turns what the buffer cannot hold into a gap, and never drops the delivery in flight`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.limits.unacknowledgedResults",
+      "holds": "租户份额：一个已受理、结果还没被确认也没被放弃（custody 还是 producer）的模型调用占一个；读取、暖存与没交付完的迟到账目只让材料多留，不占",
+      "taken": "受理时核持有数（`packages/model/model/src/commands/commands.ts#shareRefusal(core.options.limits.unacknowledgedResults, core.storage)`）；持有数只数 custody 为 producer 的调用（`packages/model/model/src/commands/admitted.ts#return state.custody.kind === 'producer'`），SQL 存储随调用行写下这一列并按它计数（`packages/model/model-storage-sql/src/documents.ts#producer: holdsShare(call.state) ? 1 : 0`，`packages/model/model-storage-sql/src/reads.ts#FROM md_call WHERE tenant = ? AND producer = 1`）",
+      "returned": "custody 离开 producer 时还：消费者确认（`packages/model/model/src/commands/commands.ts#if (call.state.custody.kind === 'producer') {`）或确定拒收后放弃（`packages/model/model/src/commands/custody.ts#abandonment(input, bump(call))`）。确认与放弃都要调用已收场：成功、失败、取消照常收场；发送未知的，同一进程里发送边界放掉之后记 runtime-lost 收场（`packages/model/model/src/driver.ts#return lostSend(active, demand, await sentLost(commands, demand)) ?? blocked(sent.diagnostic)`），换进程接手时同样记 runtime-lost（`packages/model/model/src/driver.ts#ending ?? RUNTIME_LOST,`）；交给作业续收的照续收收场；进程退出时持有数在 SQL 里不丢，启动扫描接着推进。升级前按留着请求计、已被占掉的名额由迁移 006 结案（`packages/model/model-storage-sql/src/custody-schema.ts#UPDATE md_call SET producer = 1 WHERE tenant = ? AND call = ?`）",
+      "whenFull": "受理答 unavailable（`packages/model/model/src/commands/admitted.ts#the tenant share is full: unacknowledged results`），不排队；Agent 当作依赖不可用，按核对的间隔（1 到 30 秒）再来",
+      "guard": "`packages/model/model/tests/runtime-send-unknown.spec.ts#ends a call whose sending stayed unknown as runtime-lost in the same process, sends nothing again, and gives its place back once acknowledged`；`packages/model/model/tests/memory-admission.spec.ts#admits the next call while the acknowledged one before it is kept warm`；`packages/model/model-storage-sql/tests/tenant-share.spec.ts#counts a call whose sending stayed unknown no more once it ended as lost and its result was acknowledged`",
+      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly-profiles.md「本机缺省的上限」）；对话轮、生成作业与每个 run 的暖存共用这一份"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.observation.maxQueuedFrames",
+      "holds": "一个观察者队列里等着送出的帧",
+      "taken": "入队时 `packages/model/model/src/stream-observation.ts#queue.push({ frame, bytes: measured.bytes, at: ports.timing.nowMs(), release })`",
+      "returned": "送出时 `packages/model/model/src/stream-observation.ts#const entry = queue.shift()`；观察者结束时整个队列清掉；进程退出时随进程清空",
+      "whenFull": "增量折成缺口；快照以 capacity 结束这个观察者，客户端重新观察",
+      "guard": "`packages/model/model/tests/stream-observation.spec.ts#rechecks held gaps before disclosure and prefers revoked access to overflow`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.observation.maxQueuedBytes",
+      "holds": "一个观察者队列里等着送出的帧的字节",
+      "taken": "入队时 `packages/model/model/src/stream-observation.ts#queuedBytes += measured.bytes`",
+      "returned": "送出时 `packages/model/model/src/stream-observation.ts#queuedBytes -= entry.bytes`；观察者结束时清零",
+      "whenFull": "与 maxQueuedFrames 相同：增量折成缺口，快照以 capacity 结束",
+      "guard": "`packages/model/model/tests/stream-observation.spec.ts#accepts exact snapshot and queue byte bounds and turns a delta byte overflow into a gap`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.observation.maxObserversPerTenant",
+      "holds": "一个租户开着的观察者",
+      "taken": "观察者第一次取帧时 `packages/model/model/src/stream-source.ts#observerTenants.set(key, (observerTenants.get(key) ?? 0) + 1)`",
+      "returned": "观察者结束时 `packages/model/model/src/stream-source.ts#if (count === 0) observerTenants.delete(key)`；进程退出时随进程清空",
+      "whenFull": "拒绝这次观察，已开着的不受影响",
+      "guard": "`packages/model/model/tests/stream-observation.spec.ts#enforces per-tenant observer admission without evicting the existing iterator`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.observation.maxObservers",
+      "holds": "全进程开着的观察者",
+      "taken": "观察者第一次取帧时 `packages/model/model/src/stream-source.ts#observers += 1`",
+      "returned": "观察者结束时 `packages/model/model/src/stream-source.ts#observers -= 1`；进程退出时随进程清空",
+      "whenFull": "拒绝这次观察",
+      "guard": "`packages/model/model/tests/stream-observation.spec.ts#reserves global observer capacity only on first next and returns it after return`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.observation.maxPendingSourceOperations",
+      "holds": "观察源在途的冷读",
+      "taken": "开始读时 `packages/model/model/src/stream-source.ts#pendingReads += 1`",
+      "returned": "读的 finally 里 `packages/model/model/src/stream-source.ts#pendingReads -= 1`；成功、失败与抛出都经 finally",
+      "whenFull": "答 unavailable（`packages/model/model/src/stream-source.ts#return { failure: unavailable('read-capacity') }`），观察者以 capacity 结束",
+      "guard": "`packages/model/model/tests/stream-source.spec.ts#bounds cold read promises before invoking refresh`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.observation.maxRetainedCalls",
+      "holds": "观察留存的调用：读过的调用记录，与驱动发布的观察",
+      "taken": "记录在 `packages/model/model/src/stream-source.ts#records.set(key, entry)`，发布在 `packages/model/model/src/stream-source.ts#publications.set(key, publication)`",
+      "returned": "记录被淘汰时 `packages/model/model/src/stream-source.ts#records.delete(key)`；发布只在结果清理已释放时 `packages/model/model/src/stream-source.ts#publications.delete(key)`，清理受阻时不还；进程退出时清空，已结清的调用不再发布",
+      "whenFull": "记录：淘汰没有观察者、最久没读的；发布：抛 `packages/model/model/src/stream-source.ts#throw new RangeError('observation publication capacity')`，驱动记成 drive-threw，不再唤醒这个调用",
+      "guard": "`packages/model/model/tests/stream-source-refusals.spec.ts#bounds publications by the retained calls and still lets a held call change its publication`",
+      "derivedFrom": "两倍的 LOCAL_CONCURRENT_MODEL_CALLS：要容下在途调用加上未确认的结果",
+      "card": "#2404",
+      "onClose": "#2404 合入时照它改 whenFull（满了不挡驱动）与 returned，再删 card 与 onClose"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.observation.maxRetainedBytes",
+      "holds": "观察留存的调用记录的字节",
+      "taken": "记录时 `packages/model/model/src/stream-source.ts#retainedBytes += held.measured.bytes - (old?.bytes ?? 0)`",
+      "returned": "记录被淘汰时 `packages/model/model/src/stream-source.ts#retainedBytes -= entry.bytes`；进程退出时清空",
+      "whenFull": "淘汰没有观察者、最久没读的记录；腾不出就不留存这一份",
+      "guard": "`packages/model/model/tests/stream-source.spec.ts#accepts exact retained and total scratch byte budgets and rejects the next byte`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.observation.maxTotalBytes",
+      "holds": "观察源的总字节预算：留存、发布与冷读预留共用",
+      "taken": "预留时 `packages/model/model/src/stream-source.ts#const release = budget.reserve(256)`，发布时 `packages/model/model/src/stream-source.ts#const release = measured && budget.reserve(measured.bytes)`",
+      "returned": "冷读的 finally 与发布退役时调用预留交回的 `packages/model/model/src/stream-source.ts#release()`",
+      "whenFull": "冷读答 read-capacity；发布抛 observation publication capacity（同 maxRetainedCalls）",
+      "guard": "`packages/model/model/tests/stream-source.spec.ts#accepts exact retained and total scratch byte budgets and rejects the next byte`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.initial.maxBindings",
+      "holds": "首轮通道的绑定：一个实例从绑定到关通道占一个",
+      "taken": "绑定时 `packages/model/model/src/commands/initial.ts#this.#bindings.set(instance, binding)`",
+      "returned": "关通道时 `packages/model/model/src/commands/initial.ts#this.#bindings.delete(instance)`；按实例计，进程退出时清空",
+      "whenFull": "答 `packages/model/model/src/commands/initial.ts#return { failure: failure('binding-capacity') }`",
+      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/model/model/tests/confirmation-order.spec.ts#initial confirmation and a throwing diagnostic cannot replace the committed outcome`，它只用这个上限的缺省值"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "modelRecords.sendStage.network.maxConnections",
+      "holds": "上游连接席位：一次交换从拿到席位到物理结束占一个",
+      "taken": "授出席位时 `packages/model/pi-ai-transport/src/capacity.ts#granted += 1`",
+      "returned": "交换物理结束、预留释放时 `packages/model/pi-ai-transport/src/capacity.ts#granted -= 1`，并授给下一个等待者；重复释放只还一次",
+      "whenFull": "按先来后到排队等席位，等待可以取消；关闭时等待者都答没拿到",
+      "guard": "`packages/model/pi-ai-transport/tests/capacity.spec.ts#makes the waiter beyond the maximum wait, then grants waiters in FIFO order`",
+      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly-profiles.md「本机缺省的上限」）"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.admissionQueueLimit",
+      "holds": "一个域里在办加在等的写：一次提交从受理到收场占一个",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/admission.ts#const giveCount = writes.take(need)`",
+      "returned": "提交收场的 finish 里 `packages/storage/sqlite-provider/src/commit.ts#grant.release()`；没有逐条核每个出口都经 finish。计数在内存里，进程退出时随进程清空",
+      "whenFull": "在有界的等待名单里等到 admissionWaitMs；名单满了当场答 queue_full（`packages/storage/sqlite-provider/src/waiting.ts#if (!this.hasRoom(need)) return { kind: 'full' }`），等过时也答 queue_full，什么都没发出",
+      "guard": "`packages/storage/sqlite-provider/tests/admission-wait.spec.ts#waits, and commits once the holder ends`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.admissionPerShare",
+      "holds": "一个份额（租户）在一个域里在办的写",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/admission.ts#const giveCount = writes.take(need)`",
+      "returned": "提交收场的 finish 里 `packages/storage/sqlite-provider/src/commit.ts#grant.release()`；没有逐条核每个出口都经 finish。计数在内存里，进程退出时随进程清空",
+      "whenFull": "在有界的等待名单里等到 admissionWaitMs；名单满了当场答 queue_full（`packages/storage/sqlite-provider/src/waiting.ts#if (!this.hasRoom(need)) return { kind: 'full' }`），等过时也答 queue_full，什么都没发出",
+      "guard": "`packages/storage/sqlite-provider/tests/share-quota.spec.ts#a waiting list one share has filled makes room for another: its newest waiter is refused, nothing of it was sent`",
+      "derivedFrom": "设置里 storage 的 limits.admissionPerShare，没给时 8"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.globalAdmissionLimit",
+      "holds": "全进程在办加在等的写",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/admission.ts#const giveCount = writes.take(need)`",
+      "returned": "提交收场的 finish 里 `packages/storage/sqlite-provider/src/commit.ts#grant.release()`；没有逐条核每个出口都经 finish。计数在内存里，进程退出时随进程清空",
+      "whenFull": "在有界的等待名单里等到 admissionWaitMs；名单满了当场答 queue_full（`packages/storage/sqlite-provider/src/waiting.ts#if (!this.hasRoom(need)) return { kind: 'full' }`），等过时也答 queue_full，什么都没发出",
+      "guard": "`packages/storage/sqlite-provider/tests/admission.spec.ts#holds at most globalAdmissionLimit writes in all, across domains`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.globalInFlightWriteBytes",
+      "holds": "全进程在办的写的请求字节",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/admission.ts#this.inFlightBytes += need.requestBytes`",
+      "returned": "提交收场时 `packages/storage/sqlite-provider/src/admission.ts#this.inFlightBytes -= need.requestBytes`（经 `packages/storage/sqlite-provider/src/commit.ts#grant.release()`）",
+      "whenFull": "与写的名额同一个等待名单：等到 admissionWaitMs，满了或等过时答 queue_full",
+      "guard": "`packages/storage/sqlite-provider/tests/admission.spec.ts#holds the in-flight request bytes up to globalInFlightWriteBytes, and gives them back`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.globalWriteResponseBytes",
+      "holds": "全进程在办的写为答复预留的字节：每次写预留一份单次答复的上限",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/admission.ts#this.responseBytes += maxOperationResponseBytes`",
+      "returned": "提交收场时 `packages/storage/sqlite-provider/src/admission.ts#this.responseBytes -= maxOperationResponseBytes`",
+      "whenFull": "与写的名额同一个等待名单：等到 admissionWaitMs，满了或等过时答 queue_full",
+      "guard": "`packages/storage/sqlite-provider/tests/admission.spec.ts#holds one response allowance per write up to globalWriteResponseBytes, and gives it back`",
+      "derivedFrom": "不小于 32 MiB，也不小于 4 × workers × MAX_OPERATION_RESPONSE_BYTES：每个线程四笔写的答复"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.maxWorkers",
+      "holds": "Worker 线程名额：每个开着的域一个写者，加上读者",
+      "taken": "开域时 `packages/storage/sqlite-provider/src/domains.ts#if (await this.takeSlot(domain)) return null`，起读者时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount += 1`",
+      "returned": "闲置的写者退出时 `packages/storage/sqlite-provider/src/domains.ts#this.workers.delete(leaseName)`，读者退出时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount -= 1`；钉住的都在 finally 里放；进程退出时线程随进程结束",
+      "whenFull": "先腾出闲置的 Worker；全部被钉住时答 `packages/storage/sqlite-provider/src/domains.ts#diagnostic: 'no_worker_slot'`",
+      "guard": "`packages/storage/sqlite-provider/tests/domain-yield.spec.ts#reads and writes every domain, and never has more Workers than slots`",
+      "derivedFrom": "workers：设置里 storage 的 limits.maxWorkers，没给时 STORAGE_WORKERS（32）"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.reservedWriterSlots",
+      "holds": "Worker 名额里只给写者用的几个：读者占不到",
+      "taken": "读者起之前核 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount < limit - this.config.reservedWriterSlots &&`",
+      "returned": "与 maxWorkers 同：读者退出时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount -= 1`",
+      "whenFull": "读者在读队列里等，写者照常开域",
+      "guard": "`packages/storage/sqlite-provider/tests/worker-limit.spec.ts#keeps the Workers whose work is under way when the limit falls below them, keeps readers out of the slots kept for writers, and starts a waiting reader once the limit rises`",
+      "derivedFrom": "设置里 storage 的 limits.reservedWriterSlots，没给时 4"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.maxReadWorkersPerDomain",
+      "holds": "一个域的读者线程",
+      "taken": "起读者时 `packages/storage/sqlite-provider/src/reader-pool.ts#d.readers.push(reader)`",
+      "returned": "读者闲置退出或线程退出时 `packages/storage/sqlite-provider/src/reader-pool.ts#if (at >= 0) d.readers.splice(at, 1)`",
+      "whenFull": "读在读队列里等（`packages/storage/sqlite-provider/src/reader-pool.ts#if (d.readers.length >= this.config.maxReadWorkersPerDomain) return null`）",
+      "guard": "`packages/storage/sqlite-provider/tests/read-pool.spec.ts#does not hand the connection of a cancelled running read to the next request`",
+      "derivedFrom": "设置里 storage 的 limits.maxReadWorkersPerDomain，没给时 2"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.readQueuePerDomain",
+      "holds": "一个域在办加在等的读",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/reader-pool.ts#const giveCount = this.places.take(need)`",
+      "returned": "读收场时调用 `packages/storage/sqlite-provider/src/reader-pool.ts#giveCount()`；取消的读在 Worker 做完之后才还；进程退出时随进程清空",
+      "whenFull": "在有界的等待名单里等到 readQueueTimeoutMs，等过时答 queue_timeout；名单满了当场答 queue_full",
+      "guard": "`packages/storage/sqlite-provider/tests/admission-wait.spec.ts#waits, and reads once the holder ends`",
+      "derivedFrom": "不小于 32，也不小于 8 × workers：每个线程八笔读"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.readQueuePerShare",
+      "holds": "一个份额（租户）在一个域里在办的读",
+      "taken": "与每域的同一处 `packages/storage/sqlite-provider/src/reader-pool.ts#const giveCount = this.places.take(need)`",
+      "returned": "与每域的同一处 `packages/storage/sqlite-provider/src/reader-pool.ts#giveCount()`",
+      "whenFull": "这个份额的读等着，别的份额照读；名单满了先让最长的份额最新的等待者离开，答 queue_full",
+      "guard": "`packages/storage/sqlite-provider/tests/share-quota.spec.ts#a share at its quota waits while another share reads at once`",
+      "derivedFrom": "设置里 storage 的 limits.readQueuePerShare，没给时 4"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.readQueueGlobal",
+      "holds": "全进程在办加在等的读",
+      "taken": "与每域的同一处 `packages/storage/sqlite-provider/src/reader-pool.ts#const giveCount = this.places.take(need)`",
+      "returned": "与每域的同一处 `packages/storage/sqlite-provider/src/reader-pool.ts#giveCount()`",
+      "whenFull": "与每域的相同：等到 readQueueTimeoutMs，名单满了答 queue_full",
+      "guard": "`packages/storage/sqlite-provider/tests/read.spec.ts#returns queue_full when the read queue of the domain and its waiting list are full`",
+      "derivedFrom": "不小于 256，也不小于 32 × workers：每进程三十二笔读"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.globalReadResultBytes",
+      "holds": "全进程在办的读为结果预留的字节",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.reservedBytes += need.bytes`",
+      "returned": "读收场时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.reservedBytes -= need.bytes`",
+      "whenFull": "读等到有字节空出，等过 readQueueTimeoutMs 答 queue_timeout",
+      "guard": "`packages/storage/sqlite-provider/tests/read-pool.spec.ts#admits as many reads as the global budget holds; the next waits until one ends, then reads`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.queryQueuePerDomain",
+      "holds": "一个域里在办加在等的回执查询：从受理到收场占一个",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/admission.ts#{ fit: need => places.fit(need), take: need => places.take(need) },`",
+      "returned": "收场时 `packages/storage/sqlite-provider/src/query.ts#grant.release()`；进程退出时随进程清空",
+      "whenFull": "在有界的等待名单里等到 admissionWaitMs；名单满了或等过时答 queue_full",
+      "guard": "`packages/storage/sqlite-provider/tests/admission-wait.spec.ts#a query waits for a place behind a query the busy Worker holds`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.queryQueueGlobal",
+      "holds": "一个域里在办加在等的回执查询：从受理到收场占一个",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/admission.ts#{ fit: need => places.fit(need), take: need => places.take(need) },`",
+      "returned": "收场时 `packages/storage/sqlite-provider/src/query.ts#grant.release()`；进程退出时随进程清空",
+      "whenFull": "在有界的等待名单里等到 admissionWaitMs；名单满了或等过时答 queue_full",
+      "guard": "`packages/storage/sqlite-provider/tests/query.spec.ts#when the queue is full, without an answer about the receipt`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.controlQueuePerDomain",
+      "holds": "一个域里在办加在等的组合登记：从受理到收场占一个",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/admission.ts#{ fit: need => places.fit(need), take: need => places.take(need) },`",
+      "returned": "收场时 `packages/storage/sqlite-provider/src/register.ts#grant.release()`；进程退出时随进程清空",
+      "whenFull": "在有界的等待名单里等到 admissionWaitMs；名单满了或等过时答 queue_full",
+      "guard": "`packages/storage/sqlite-provider/tests/admission-wait.spec.ts#a registration waits for a place behind a registration the busy Worker holds`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.controlQueueGlobal",
+      "holds": "一个域里在办加在等的组合登记：从受理到收场占一个",
+      "taken": "受理时 `packages/storage/sqlite-provider/src/admission.ts#{ fit: need => places.fit(need), take: need => places.take(need) },`",
+      "returned": "收场时 `packages/storage/sqlite-provider/src/register.ts#grant.release()`；进程退出时随进程清空",
+      "whenFull": "在有界的等待名单里等到 admissionWaitMs；名单满了或等过时答 queue_full",
+      "guard": "`packages/storage/sqlite-provider/tests/register.spec.ts#step 7 manifest_mismatch before step 8 queue_full`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_IMAGE_BUDGET.imageConcurrency",
+      "holds": "一个工具（Files、AppView、Browser、Screen 各一份）同时在解的图：从预留到关句柄占一个",
+      "taken": "预留时 `packages/execution/image/src/index.ts#pool.count += 1`",
+      "returned": "关句柄或解码失败时 `packages/execution/image/src/index.ts#pool.count -= 1`；Files 的 open 当场关",
+      "whenFull": "不排队，答 concurrent（`packages/execution/image/src/index.ts#if (pool.count + 1 > pool.maxConcurrentDecodes) return 'concurrent'`）",
+      "guard": "`packages/execution/image/tests/public-entry.spec.ts#rejects a full reservation and releases a reservation when decode fails before the handle exists`",
+      "card": "#2404",
+      "onClose": "#2404 合入时照它改 whenFull（满了等前一张关掉），再删 card 与 onClose"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_PROGRAM_LIMITS.callsInFlight",
+      "holds": "一段 Code 程序同时在途的工具调用",
+      "taken": "发出调用时 `packages/tool/tool-definitions/src/code.ts#inFlight += 1`",
+      "returned": "调用答复到时 `packages/tool/tool-definitions/src/code.ts#inFlight -= 1`；工具调用被拒绝（reject）时没有归还的路径，没核它会不会 reject；程序结束时计数随它丢弃",
+      "whenFull": "这一次调用不发出，答 ToolError limit（`packages/tool/tool-definitions/src/code.ts#Await some before making more.`），程序 await 一些再发",
+      "guard": "`packages/tool/tool-definitions/tests/code.spec.ts#makes no more calls at once than its limit: the one beyond it gets ToolError limit and is not made`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "toolRecords.configuration.queueCapacity",
+      "holds": "一个 (owner, key) 范围里还没释放的工具调用",
+      "taken": "受理时 `packages/tool/tool/src/ledger-decider.ts#if (queue === null || queue.load < queue.capacity) return accept(command, mint)`",
+      "returned": "有释放依据时 `packages/tool/tool/src/ledger-ending.ts#export function releasedQueue(`：物理结束，或失联的连续性证据；后台调用占到物理结束；结果未知时留着；队列在账本里，进程退出后从账本读回",
+      "whenFull": "受理答 unavailable（tool-queue），不写账本；Agent 当作依赖不可用，按核对的间隔再来",
+      "guard": "`packages/tool/tool/tests/managed-start.spec.ts#20 capacity: an admission over the queue capacity is unavailable and not committed; a release makes room`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "toolRecords.capacity",
+      "holds": "工具执行器在内存里认识的调用",
+      "taken": "认下时 `packages/tool/tool-host-local/src/runtime-executor.ts#calls.set(key, {`",
+      "returned": "退役、外来执行或拒绝受理时 `packages/tool/tool-host-local/src/runtime-executor.ts#calls.delete(key)`；完成或休眠的调用退役时，观察清理的 dispose 抛出也照样退役，只记警告（`packages/tool/tool-host-local/src/runtime-executor.ts#'Instance observation cleanup is unconfirmed; the call leaves the local index.'`）；进程退出时清空",
+      "whenFull": "答 unavailable（`packages/tool/tool-host-local/src/runtime-executor.ts#calls.size >= settings.capacity) return false`）；启动扫描停在游标，有空位再接着扫",
+      "guard": "`packages/tool/tool-host-local/tests/executor-retirement.spec.ts#a full executor stops the scan at its cursor and goes on when room is made`",
+      "derivedFrom": "STORAGE_WORKERS × TOOL_CONCURRENCY：不小于热会话数乘一轮的工具并发（assembly-profiles「本机缺省的上限」）"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "toolRecords.observersPerCall",
+      "holds": "一个工具调用的观察订阅",
+      "taken": "订阅时 `packages/tool/tool-host-local/src/runtime-publication.ts#subscriptions.add(subscriber)`",
+      "returned": "订阅结束时 `packages/tool/tool-host-local/src/runtime-publication.ts#subscriptions.delete(subscriber)`；没有逐行核每条结束路径",
+      "whenFull": "新订阅以 capacity 结束（`packages/tool/tool-host-local/src/runtime-publication.ts#subscriber.end = { kind: 'ended', reason: 'capacity' }`），不挡执行",
+      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/tool/tool-host-local/tests/runtime-composition/lifecycle.spec.ts#refuses a runtime whose %s is no positive safe integer, and takes the least legal one`，它只用这个上限的缺省值"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "toolRecords.observerQueueFrames",
+      "holds": "一个观察订阅里等着送出的帧",
+      "taken": "入队时 `packages/tool/tool-host-local/src/runtime-publication.ts#subscriber.queue.push({`",
+      "returned": "送出时 `packages/tool/tool-host-local/src/runtime-publication.ts#const next = subscriber.queue.shift()`；订阅结束时整个丢掉",
+      "whenFull": "以缺口结束这个订阅（reason buffer），客户端从游标重新观察",
+      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/tool/tool-host-local/tests/runtime-composition/lifecycle.spec.ts#refuses a runtime whose %s is no positive safe integer, and takes the least legal one`，它只用这个上限的缺省值"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "AGENT_HOST.toolConcurrency",
+      "holds": "一轮 Run 的范围里同时执行的工具调用",
+      "taken": "Agent 把它作范围预算交出（`packages/agent/agent/src/engine/call-life.ts#scopeBudget: host.toolConcurrency`），工具队列开始执行时 `packages/tool/tool/src/ledger-start.ts#stage: 'held', operation: command.operation`",
+      "returned": "有释放依据时 `packages/tool/tool/src/ledger-ending.ts#export function releasedQueue(`：物理结束或失联的连续性证据；队列在账本里，进程退出后读回",
+      "whenFull": "超出的按次序等，不失败（`packages/tool/tool/src/ledger-start.ts#return reply(succeed({ kind: 'waiting', entry: existing, ahead, toolHeld, held }))`）",
+      "guard": "`packages/tool/tool/tests/managed-start.spec.ts#20 scope: with a scope budget of 1, a call of another tool in the scope waits until the first call releases its slot`",
+      "derivedFrom": "等于 TOOL_CONCURRENCY"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "DISPATCH_POLICY.maxOpen",
+      "holds": "一个派发方会话开着的派发",
+      "taken": "受理时写入 open 为 1 的行（`packages/dispatch/dispatch-local/src/storage/facts.ts#INSERT INTO dp_dispatches`）",
+      "returned": "每次更新按状态重算 open（`packages/dispatch/dispatch-local/src/storage/facts.ts#UPDATE dp_dispatches SET state = ?, open = ?`），只有 accepted 与 started 算开着（`packages/dispatch/dispatch-contract/src/values.ts#export const OPEN_STATES: readonly DispatchState[] = ['accepted', 'started']`）：报告、失败、交出或撤回成立就置 0，撤回已成立而停止没证实的也不再占，另列在待对账里；计数在存储里，进程退出也不清",
+      "whenFull": "答 too-many-open（`packages/dispatch/dispatch-contract/src/accept.ts#[facts => facts.open >= facts.maxOpen, 'too-many-open'],`），这次派发不受理",
+      "guard": "`packages/dispatch/dispatch/tests/dispatching.spec.ts#a withdrawn dispatch whose stop is not confirmed takes no place, and is reconciled until it is`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_GOVERNANCE_OPENING.installationConcurrency",
+      "holds": "一次租户安装里同时在装的工具",
+      "taken": "起这么多个装的协程（`apps/harness-server/src/rows/governance/tool-installation.ts#await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))`）",
+      "returned": "每一项成功或失败都结清（`apps/harness-server/src/rows/governance/tool-installation.ts#const [result] = await Promise.allSettled([run(item)])`）之后，协程取下一项；安装结束时都还",
+      "whenFull": "其余的项等一个协程空出，不失败",
+      "guard": "缺：没有用例把它设小、撞到它。最近的是 `apps/harness-server/tests/rows/governance/unmapped-installation.spec.ts#installs and adopts a real asset without inventing an organization Settings source`，它只用这个上限的缺省值"
+    },
+    {
+      "file": "apps/harness-server/src/rows/governance/index.ts",
+      "field": "configSchema.installationConcurrency",
+      "holds": "同 LOCAL_GOVERNANCE_OPENING.installationConcurrency：治理行配置没给时取它",
+      "taken": "同上 `apps/harness-server/src/rows/governance/tool-installation.ts#await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))`",
+      "returned": "同上 `apps/harness-server/src/rows/governance/tool-installation.ts#const [result] = await Promise.allSettled([run(item)])`",
+      "whenFull": "其余的项等一个协程空出，不失败",
+      "guard": "缺：没有用例把它设小、撞到它。最近的是 `apps/harness-server/tests/rows/governance/unmapped-installation.spec.ts#installs and adopts a real asset without inventing an organization Settings source`，它只用这个上限的缺省值",
+      "derivedFrom": "缺省取 LOCAL_GOVERNANCE_OPENING.installationConcurrency，与运维层给的是同一个数"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "TELEMETRY_BUDGETS.maxQueueItems",
+      "holds": "遥测导出队列里等着的记录",
+      "taken": "收下时 `packages/telemetry/telemetry-node/src/pipeline.ts#queue.push({ record, bytes })`",
+      "returned": "导出时整批取走（`packages/telemetry/telemetry-node/src/pipeline.ts#const batch = queue`）；关闭时排空；进程退出时随进程丢弃",
+      "whenFull": "丢弃并计数（`packages/telemetry/telemetry-node/src/pipeline.ts#return drop('capacity')`）；普通遥测的契约允许丢，丢了可辨认",
+      "guard": "`packages/telemetry/telemetry-node/tests/runtime.spec.ts#drops exactly the admissions above maxQueueItems while the outlet does not drain`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "TELEMETRY_BUDGETS.maxQueueBytes",
+      "holds": "遥测导出队列里等着的字节",
+      "taken": "收下时 `packages/telemetry/telemetry-node/src/pipeline.ts#queueBytes += bytes`",
+      "returned": "导出取走整批时 `packages/telemetry/telemetry-node/src/pipeline.ts#queueBytes = 0`",
+      "whenFull": "与 maxQueueItems 同一处丢弃并计数",
+      "guard": "`packages/telemetry/telemetry-node/tests/runtime.spec.ts#drops by bytes when the queue holds maxQueueBytes`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "TELEMETRY_BUDGETS.maxOpenSegments",
+      "holds": "开着的遥测段",
+      "taken": "开段时 `packages/telemetry/telemetry-node/src/pipeline.ts#places.add(place)`",
+      "returned": "段结束、过 maxSegmentLifetimeMs 过期或关闭时 `packages/telemetry/telemetry-node/src/pipeline.ts#if (!places.delete(place)) return false`",
+      "whenFull": "不开新段（`packages/telemetry/telemetry-node/src/pipeline.ts#if (places.size >= budgets.maxOpenSegments) return undefined`），调用方照常工作，只少这一段",
+      "guard": "`packages/telemetry/telemetry-node/tests/runtime.spec.ts#refuses a segment above maxOpenSegments and frees the place when one ends`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "VIDEO_BUDGET.maxConcurrent",
+      "holds": "同时在跑的视频解码（ffmpeg 与 ffprobe）",
+      "taken": "开始时 `packages/execution/video/src/index.ts#free -= 1`",
+      "returned": "解码的 finally 里交给下一个等待者，没有等待者才 `packages/execution/video/src/index.ts#if (next === undefined) free += 1`",
+      "whenFull": "排队等（`packages/execution/video/src/index.ts#} else waiting.push(() => resolve(release))`），等待者不能取消",
+      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/execution/video/tests/public-entry.spec.ts#refuses to build a reader without both paths or with a budget that is not positive`，它只用这个上限的缺省值"
+    },
+    {
+      "file": "apps/harness-server/src/rows/execution-host/index.ts",
+      "field": "rowConfig.browser.processes",
+      "holds": "整台机器上同时跑的浏览器进程席位，记在系统单元的持有者那里",
+      "taken": "起浏览器前 `apps/harness-server/src/rows/execution-host/browser-processes.ts#occupied.set(seat, tenant)`",
+      "returned": "浏览器停时让座 `apps/harness-server/src/rows/execution-host/browser-processes.ts#occupied.delete(seating.seat)`；让座丢了或工作进程死了，下一次满时核对还在不在跑，不在的收回",
+      "whenFull": "先收回已死的席位，仍满答 capacity，浏览器不起",
+      "guard": "`apps/harness-server/tests/rows/execution-host/browser-seat.spec.ts#a second tenant gets capacity while the first one’s browser runs, and starts once it stopped`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/media-image/index.ts",
+      "field": "mediaImageConfig.concurrency",
+      "holds": "媒体行同时在解的图",
+      "taken": "开始时 `packages/media/media-image/src/index.ts#if (running < most) running += 1`",
+      "returned": "解完的 finally 里交给下一个等待者，没有等待者才 `packages/media/media-image/src/index.ts#if (next === undefined) running -= 1`",
+      "whenFull": "排队等（`packages/media/media-image/src/index.ts#else await new Promise<void>(resolve => waiting.push(resolve))`）",
+      "guard": "`packages/media/media-image/tests/codec.spec.ts#makes every version when more are asked at once than it decodes at once`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/media/config.ts",
+      "field": "mediaConfig.conversion.queueLimit",
+      "holds": "每个转换引擎在等的轮次",
+      "taken": "排队时 `packages/media/media/src/lending.ts#gate.waiting.push(turn)`",
+      "returned": "轮到时 `packages/media/media/src/lending.ts#const next = gate.waiting.shift()`；取消时离开队列",
+      "whenFull": "答 full（`packages/media/media/src/lending.ts#if (gate.waiting.length >= queueLimit) return Promise.resolve('full')`），转换答不可用",
+      "guard": "`packages/media/media/tests/representations.spec.ts#step 4: an engine runs as many at a time as it declares, some more wait, and beyond that it is unavailable`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/plugin-access/index.ts",
+      "field": "pluginAccessConfig.reportsPerTenant",
+      "notHeld": "每个租户记下的客户端最后一份回报：多了去掉最久没报的，客户端下次读到表时再报，不挡任何调用（packages/plugin/SPEC.md 回报一节）"
+    },
+    {
+      "file": "apps/harness-server/src/rows/server-entry/config.ts",
+      "field": "observation.perLogin",
+      "holds": "一个登录开着的观察",
+      "taken": "开观察时 `packages/access/server-entry/src/observation-hub/records.ts#active.set(input.key, observation)`",
+      "returned": "观察结束、连接关闭或被拒时 `packages/access/server-entry/src/observation-hub/records.ts#count(observation.loginKey, -1)`",
+      "whenFull": "拒绝这次观察（`packages/access/server-entry/src/observation-hub/records.ts#if (!hasCapacity(input.loginKey, input.key)) return undefined`）",
+      "guard": "`packages/access/server-entry/tests/observation-login.spec.ts#checks each observation of the login on its own: one denied ends only that one, and gives its slot back`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/server-entry/config.ts",
+      "field": "observation.perInstance",
+      "holds": "一个入口实例开着的观察",
+      "taken": "开观察时 `packages/access/server-entry/src/observation-hub/records.ts#active.set(input.key, observation)`",
+      "returned": "观察结束时 `packages/access/server-entry/src/observation-hub/records.ts#if (active.get(observation.key) === observation) active.delete(observation.key)`",
+      "whenFull": "拒绝这次观察",
+      "guard": "`packages/access/server-entry/tests/observation-records.spec.ts#lets the instance limit fill exactly, and not one more`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/server-entry/config.ts",
+      "field": "serverEntryConfig.maxInFlightRequests",
+      "holds": "入口在途的 HTTP 请求",
+      "taken": "收到请求时 `packages/access/server-entry/src/http.ts#activeRequests += 1`",
+      "returned": "响应关闭时 `packages/access/server-entry/src/http.ts#activeRequests -= 1`，只还一次；断开的请求还名额，不取消它在办的工作",
+      "whenFull": "拒绝这个请求（`packages/access/server-entry/src/http.ts#if (activeRequests >= config.maxInFlightRequests) return undefined`）",
+      "guard": "`packages/access/server-entry/tests/entry.spec.ts#releases a disconnected request slot without cancelling its pending work`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/session-access/index.ts",
+      "field": "sessionAccessConfig.requestQueueLimit",
+      "holds": "一个会话的请求日志里排着的请求",
+      "taken": "排队时 `packages/session/session-access/src/request-queue.ts#return { kind: 'appended', request, queue: withLane(queue, tenant, session, [...lane, request]) }`",
+      "returned": "受理有了结论时 `packages/session/session-access/src/request-queue.ts#lane.filter(request => request.acceptId !== acceptId),`；队列记在日志文件里，重启后读回",
+      "whenFull": "答 limited（`packages/session/session-access/src/request-queue.ts#if (lane.length >= limit) return { kind: 'limited' }`，pending-inputs），调用方稍后再送",
+      "guard": "`packages/session/session-access/tests/request-drain.spec.ts#answers conflict to other content under a queued identity, and limited to a full queue`",
+      "derivedFrom": "缺省取 DEFAULT_SESSION_INTAKE_LIMITS.maxPendingInputs，与会话的待处理输入上限同一个数"
+    },
+    {
+      "file": "apps/harness-server/src/rows/session-storage/config.ts",
+      "field": "sessionStorageRowConfigSchema.intakeLimits.maxPendingInputs",
+      "holds": "一个会话里已受理、还没被一轮取走的输入",
+      "taken": "受理输入时按工作快照数（`packages/session/session-contract/src/intake.ts#if (pending >= limits.maxPendingInputs)`）",
+      "returned": "输入被一轮取走就不再计（`packages/session/session-contract/src/intake.ts#export function pendingIntakeCount(`）；计数取自会话日志，重启不变",
+      "whenFull": "答 limited（pending-inputs），调用方稍后再送",
+      "guard": "`packages/session/session-contract/tests/intake-budget.spec.ts#judges the next input on the value of now: a smaller budget refuses, a larger one admits`",
+      "derivedFrom": "缺省取 DEFAULT_SESSION_INTAKE_LIMITS.maxPendingInputs；租户可在设置里给自己的预算"
+    },
+    {
+      "file": "apps/harness-server/src/rows/tenant-assets/index.ts",
+      "field": "tenantAssetsRowConfig.uploads.maxOpen",
+      "holds": "开着的资产上传（暂存目录）",
+      "taken": "开上传时 `packages/assets/assets-local/src/uploads.ts#await make(staging, dir, declaration)`",
+      "returned": "提交或丢弃时删目录（`packages/assets/assets-local/src/uploads.ts#rm(join(staging.base, place), { recursive: true, force: true }),`），闲置过 idleSeconds 的被清扫；目录在盘上，重启后仍计",
+      "whenFull": "先清扫闲置的上传，仍满答 busy",
+      "guard": "`packages/assets/assets-local/tests/uploads.spec.ts#at the quota it first sweeps an idle upload, and answers busy when none is idle`"
+    },
+    {
+      "file": "apps/harness-server/config/serve.distribution.json",
+      "field": "mcp.core.maxLongRequests",
+      "holds": "一个 MCP 连接上开着的长请求（订阅监听）",
+      "taken": "开始时 `packages/mcp/mcp-host-local/src/session.ts#this.listening += 1`",
+      "returned": "长请求的 finally 里 `packages/mcp/mcp-host-local/src/session.ts#this.listening -= 1`；答复、断开与停止都经 finally",
+      "whenFull": "答 refused，没有发出（`packages/mcp/mcp-host-local/src/session.ts#return { kind: 'refused', failure: NOT_SENT_FAILURE }`）",
+      "guard": "`packages/mcp/mcp-host-local/tests/listen.spec.ts#keeps no more long requests open than its bound; one more is not sent`"
+    },
+    {
+      "file": "apps/harness-server/config/serve.distribution.json",
+      "field": "interface-access.perTenant",
+      "holds": "一个租户在途的界面询问",
+      "taken": "送出询问时 `packages/interface/interface-access/src/ledger.ts#const pending = withEntry(ledger.pending, asked.request, {`",
+      "returned": "结清或到期时 `packages/interface/interface-access/src/ledger.ts#pending: without(ledger.pending, request)`；客户端失联时一并结清",
+      "whenFull": "答 unavailable（`packages/interface/interface-access/src/ledger.ts#{ kind: 'unavailable', why: 'too-many' }`）",
+      "guard": "`packages/interface/interface-access/tests/ledger.spec.ts#a tenant has at most so many requests on their way; the next is answered unavailable`"
+    }
+  ]
+}

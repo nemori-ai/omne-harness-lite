@@ -7,7 +7,7 @@ export type SqlModelRecordsConfig = Readonly<
   Pick<SqlModelCommandsOptions<unknown>, 'owners' | 'limits' | 'requestChunkBytes'> & {
     observation?: ModelObservationLimits
     combinationVersion: string
-    send: Readonly<{ mirrorBytes: number; maxClaims: number }>
+    send: Readonly<{ mirrorBytes: number }>
   }
 >
 
@@ -98,10 +98,7 @@ function parse(value: unknown): SqlModelRecordsConfig {
     },
     requestChunkBytes: count(input['requestChunkBytes'], 'requestChunkBytes'),
     combinationVersion: text(input['combinationVersion'], 'combinationVersion'),
-    send: {
-      mirrorBytes: count(send['mirrorBytes'], 'send.mirrorBytes'),
-      maxClaims: count(send['maxClaims'], 'send.maxClaims'),
-    },
+    send: { mirrorBytes: count(send['mirrorBytes'], 'send.mirrorBytes') },
   }
 }
 

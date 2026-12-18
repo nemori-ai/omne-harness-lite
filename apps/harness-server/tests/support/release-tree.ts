@@ -887,8 +887,6 @@ export type ReleaseTreeOptions = Readonly<{
   publisherKeys?: readonly string[]
   /** How many Model results a tenant may hold unacknowledged at once; absent: 1. */
   unacknowledgedResults?: number
-  /** How many sends may hold their materials at once; absent: 16. */
-  materializationRecords?: number
   /** Addresses of providers the gateway does not stand in for, by provider name. */
   modelEndpoints?: Readonly<Record<string, string>>
   /** External rows the operator inserts after the last release row, in the order given. */
@@ -1086,9 +1084,6 @@ async function serveOnce(
                             ...(options.unacknowledgedResults === undefined
                               ? {}
                               : { unacknowledgedResults: options.unacknowledgedResults }),
-                            ...(options.materializationRecords === undefined
-                              ? {}
-                              : { materializationRecords: options.materializationRecords }),
                           }),
                           options.hostBrowser,
                         ),

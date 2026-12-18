@@ -91,6 +91,14 @@ export type HostFilesDiagnostic =
       issue: RetainedMarkerFact['issue']
     }>
   | Readonly<{
+      kind: 'filesUnavailable'
+      provider: string
+      generation: string
+      source: 'prerequisite' | 'helper' | 'root' | 'state'
+      operation: string
+      requestId: string
+    }>
+  | Readonly<{
       kind: 'temporaryFileRemains'
       provider: string
       generation: string
@@ -158,11 +166,12 @@ function merged(readings: readonly Prerequisite[]): Prerequisite {
   return readings.includes('unknown') ? 'unknown' : 'satisfied'
 }
 
-function temporaryFileRemains(
+function fileDiagnostic(
   provider: string,
   generation: string,
   fact: HostFileDiagnostic,
 ): HostFilesDiagnostic {
+  if (fact.kind === 'filesUnavailable') return { ...fact, provider, generation }
   return {
     kind: 'temporaryFileRemains',
     provider,
@@ -257,7 +266,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     } catch {}
   }
   const engines = enginesByScope(internals, options, fact =>
-    report(temporaryFileRemains(name, generation, fact)),
+    report(fileDiagnostic(name, generation, fact)),
   )
   internals.registerGeneration(generation)
   const device = devicePart(options.screen, options.browser)

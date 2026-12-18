@@ -109,7 +109,6 @@ function config(overrides: Partial<LocalModelConfig<Principal>> = {}): LocalMode
       },
     },
     materialization: {
-      maxRecords: 1,
       execution: () => ({ failure: { kind: 'denied', action: 'execution-channel' } }),
     },
     preparation: { maxCitedCalls: 4, supplierOf: factorySupplier() },
@@ -281,15 +280,14 @@ async function unhandledDuring(body: () => void): Promise<readonly unknown[]> {
 }
 
 describe('the resources of the assembly', () => {
-  it('rejects a materialization capacity that is not a positive integer before opening the network', () => {
+  it('rejects a materialization without execution authority before opening the network', () => {
     const { events, factories } = observedFactories()
-    for (const maxRecords of [0, 1.5])
-      expect(() =>
-        assembleOver({
-          config: config({ materialization: { ...config().materialization, maxRecords } }),
-          factories,
-        }),
-      ).toThrow(/materialization/u)
+    expect(() =>
+      assembleOver({
+        config: config({ materialization: { execution: undefined as never } }),
+        factories,
+      }),
+    ).toThrow(/materialization/u)
     expect(events).toEqual([])
   })
 

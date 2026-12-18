@@ -321,7 +321,6 @@ function optionsOf(scene: Scene, over: Partial<ModelSendStagePluginOptions> = {}
     transportLimits: TRANSPORT_LIMITS,
     preparation: { maxCitedCalls: 8, supplierOf: factorySupplier<unknown>() },
     materialization: {
-      maxRecords: 4,
       execution: () => ({ ok: { owner: 'host', subject: 'legacy-channel', revision: '1' } }),
     },
     ...over,

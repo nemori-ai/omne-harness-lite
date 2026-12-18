@@ -101,18 +101,14 @@ export {
   dispatchFactEffortMigration,
 } from './fact-effort-schema.ts'
 export { BINDING_RELEASE_MIGRATION, bindingReleaseMigration } from './binding-release-schema.ts'
+export { CUSTODY_MIGRATION, callCustodyMigration } from './custody-schema.ts'
 export {
   CHUNK_MIGRATION,
   REQUEST_CHUNK,
   REQUEST_MANIFEST,
   requestChunkMigration,
 } from './chunk-schema.ts'
-export {
-  DEFAULT_MAX_CLAIMS,
-  createSendMirror,
-  type SendMirror,
-  type SendMirrorOptions,
-} from './coordinator.ts'
+export { createSendMirror, type SendMirror, type SendMirrorOptions } from './coordinator.ts'
 export {
   PENDING_READ_MAX_OUTPUT_BYTES,
   modelStorageMaterials,

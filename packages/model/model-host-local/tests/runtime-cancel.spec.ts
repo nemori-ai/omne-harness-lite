@@ -256,7 +256,6 @@ function assembleHost(label: string) {
     clock: { now: () => new Date().toISOString() },
     credentials: credentials.port,
     materialization: {
-      maxRecords: 4,
       execution: reference =>
         tenantEquals(reference.tenant, scope)
           ? { ok: { owner: 'runtime-cancel-host', subject: 'local-channel', revision: '1' } }

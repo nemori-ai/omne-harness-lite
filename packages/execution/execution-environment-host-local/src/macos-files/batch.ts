@@ -19,6 +19,7 @@ import {
 } from '../host-file-batch.ts'
 import { failed, reject, unknown } from '../host-paths.ts'
 import type { RootAt } from '../scope-fences.ts'
+import { lacking } from './unavailable.ts'
 import { createMacosPaths, type MacosRootIdentity } from './paths.ts'
 import { invoke } from './transport.ts'
 import { runBatch, type NativeBatchEntry, type BatchEvent } from './batch-transport.ts'
@@ -63,6 +64,8 @@ async function commit(options: Options, request: Commit, tenant: string, directo
   const entries: NativeBatchEntry[] = []
   for (const [index, entry] of request.entries.entries()) {
     const path = await endpoint(entry.path)
+    if (!path.ok && path.failure === 'unavailable')
+      return lacking(options.diagnose, 'root', 'commitBatch', request.requestId)
     if (!path.ok) return failed(request.requestId, path.failure, 'notFound')
     entries.push({
       ...path.value,
@@ -73,7 +76,8 @@ async function commit(options: Options, request: Commit, tenant: string, directo
       temp: `.omne-batch-${batch.id}-${index}`,
     })
   }
-  if (!(await options.prerequisite())) return reject(request.requestId, 'unavailable')
+  if (!(await options.prerequisite()))
+    return lacking(options.diagnose, 'prerequisite', 'commitBatch', request.requestId)
   const manifest: Manifest = {
     version: 1,
     ...batch,
@@ -129,12 +133,14 @@ async function commit(options: Options, request: Commit, tenant: string, directo
       },
       request.observeDirectory && !options.rootIdentity,
     )
-    if (unavailable) return reject(request.requestId, 'unavailable')
+    if (unavailable) return lacking(options.diagnose, 'state', 'commitBatch', request.requestId)
     if (typeof result !== 'string' && result.kind === 'stageFailed') {
       if (!result.cleaned) return unknown(request.requestId)
       await unlink(file).catch(() => undefined)
       return failed(request.requestId, result.reason, 'notFound')
     }
+    if (result === 'unavailable')
+      return lacking(options.diagnose, 'helper', 'commitBatch', request.requestId)
     if (typeof result === 'string' && result !== 'unknown')
       return failed(request.requestId, result, 'notFound')
     const finish =
@@ -247,7 +253,8 @@ export function createMacosBatch(options: Options): FileBatch {
       if (request.binding.kind !== 'host_machine') return reject(request.requestId, 'unsupported')
       const refusal = entriesRefusal(request.entries)
       if (refusal !== undefined) return reject(request.requestId, refusal)
-      if (options.stateDirectory === undefined) return reject(request.requestId, 'unavailable')
+      if (options.stateDirectory === undefined)
+        return lacking(options.diagnose, 'state', 'commitBatch', request.requestId)
       const tenant = tenantCodec.encode(request.access.tenant)
       if (!tenant.ok) return reject(request.requestId, 'notAuthorized')
       return commit(options, request, tenant.value, options.stateDirectory)
@@ -258,7 +265,8 @@ export function createMacosBatch(options: Options): FileBatch {
       if (refusal !== undefined) return reject(request.requestId, refusal)
       const tenant = tenantCodec.encode(request.access.tenant)
       if (!tenant.ok) return reject(request.requestId, 'notAuthorized')
-      if (!(await options.prerequisite())) return reject(request.requestId, 'unavailable')
+      if (!(await options.prerequisite()))
+        return lacking(options.diagnose, 'prerequisite', 'recoverBatch', request.requestId)
       const manifest = await loadManifest(
         location(options.stateDirectory ?? '', tenant.value, request.batch.id),
       )

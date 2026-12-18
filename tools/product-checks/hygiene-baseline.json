@@ -70,7 +70,7 @@
       "packages/agent/agent-contract/src/testing-received-conformance.ts": 1055,
       "packages/agent/agent/src/testing/journal.ts": 1677,
       "packages/execution/execution-environment-contract/src/testing/environment-conformance.ts": 1055,
-      "packages/execution/execution-environment/src/registry.ts": 1034,
+      "packages/execution/execution-environment/src/registry.ts": 1030,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1011,
@@ -107,10 +107,6 @@
       "apps/harness-server/src/rows/tool-hitl/bridge.ts": {
         "count": 1,
         "longest": 289
-      },
-      "apps/harness-server/src/rows/tool-runtime/environment.ts": {
-        "count": 1,
-        "longest": 155
       },
       "packages/access/server-entry/src/pipeline/pipeline.ts": {
         "count": 1,
@@ -250,7 +246,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-files.ts": {
         "count": 2,
-        "longest": 614
+        "longest": 612
       },
       "packages/execution/execution-environment-host-local/src/host-paths.ts": {
         "count": 2,
@@ -306,7 +302,7 @@
       },
       "packages/execution/execution-environment/src/registry.ts": {
         "count": 1,
-        "longest": 795
+        "longest": 787
       },
       "packages/human-intervention/human-intervention-local/src/application.ts": {
         "count": 1,
@@ -398,7 +394,7 @@
       },
       "packages/model/model-host-local/src/plugins/runtime.ts": {
         "count": 1,
-        "longest": 496
+        "longest": 493
       },
       "packages/model/model-storage-sql/src/commit.ts": {
         "count": 1,
@@ -622,7 +618,7 @@
       },
       "packages/tool/tool-host-local/src/runtime-executor.ts": {
         "count": 1,
-        "longest": 339
+        "longest": 337
       },
       "packages/tool/tool-host-local/src/runtime-publication.ts": {
         "count": 1,

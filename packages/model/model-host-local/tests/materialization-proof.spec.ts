@@ -55,7 +55,7 @@ const unavailable = {
 }
 const binding = { failure: { kind: 'invalid', field: 'receipt', reason: 'binding' } }
 
-function harness(maxRecords = 2) {
+function harness() {
   const network = createNetworkResources({ maxConnections: 1, idleConnectionTimeoutMs: 1000 })
   let allowed = true
   let created = 0
@@ -84,7 +84,6 @@ function harness(maxRecords = 2) {
         },
       },
       materialization: {
-        maxRecords,
         execution: () =>
           allowed
             ? { ok: demand.initiator }
@@ -189,14 +188,10 @@ describe('real materialization provenance', () => {
     }
   })
 
-  it('reserves capacity and checks the acquired demand before creating or preparing a transport', async () => {
-    const h = harness(1)
+  it('checks the acquired demand before preparing a transport', async () => {
+    const h = harness()
     try {
       const first = await h.prepare()
-      expect(await h.resources.acquire(demand)).toHaveProperty(
-        'failure.diagnostic',
-        'record-capacity',
-      )
       expect(h.counts().created).toBe(2)
       expect(
         await first.resource.transport.prepare({ ...request, messages: [] }, demand.supplier, {

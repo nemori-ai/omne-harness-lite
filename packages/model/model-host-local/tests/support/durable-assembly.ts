@@ -71,6 +71,7 @@ import {
   ModelLiveHandshakeService,
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
+  callCustodyMigration,
   callHandler,
   createSqlModelCommands,
   dispatchFactEffortMigration,
@@ -199,13 +200,11 @@ const HOST_SETTINGS = {
   scanBatchSize: 10,
   scanIntervalMs: 25,
 }
-const STAGE_RECORDS = 64
 const PUSH_LIMITS: ResultPushLimits = {
   maxConcurrentCalls: 4,
   maxRedeliveries: 2,
   maxCleanupSteps: 8,
   maxPendingAccountsPerTenant: 4,
-  maxPendingAccounts: 8,
   maxCostMisses: 3,
   delaysMs: [1000, 5000, 30000],
 }
@@ -364,6 +363,7 @@ function sqliteStorage(): SqlStorage {
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     quotaMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    callCustodyMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, Receipt>() }
     domains.set(name, domain)
     return domain
@@ -1109,7 +1109,6 @@ export async function durableSubject(
         clock: { now: () => new Date().toISOString() },
         coordinator,
         materialization: {
-          maxRecords: STAGE_RECORDS,
           execution: () => ({ ok: { owner: 'host', subject: 'channel', revision: '1' } }),
         },
         families: FAMILIES,
@@ -1206,7 +1205,7 @@ export async function durableSubject(
       limits: records.limits,
       requestChunkBytes: records.requestChunkBytes,
       combinationVersion: records.combination.combinationVersion,
-      send: { mirrorBytes: records.send.mirrorBytes, maxClaims: 64 },
+      send: { mirrorBytes: records.send.mirrorBytes },
     })
     fibers.push(recordsFiber)
     await recordsFiber

@@ -474,6 +474,26 @@ describe('what is refused when it is asked for', () => {
     )
   })
 
+  it('a withdrawn dispatch whose stop is not confirmed takes no place, and is reconciled until it is', async () => {
+    const w = world(1)
+    const first = await started(w, 'call-1')
+    w.sessions.cancelAnswers('requested')
+    expect(valueOf(await w.registry.withdraw(w.ctx(), first.id))).toMatchObject({
+      state: 'withdrawn',
+      stop: 'requested',
+    })
+    expect(valueOf(await w.registry.dispatch(w.ctx(), { ...ASK, call: 'call-2' })).state).toBe(
+      'started',
+    )
+    expect(await w.store.unfinished(TENANT)).toMatchObject({
+      kind: 'read',
+      value: expect.arrayContaining([expect.objectContaining({ id: first.id, stop: 'requested' })]),
+    })
+    w.sessions.cancelAnswers('stopped')
+    await w.rebuilt().reconcile(TENANT)
+    expect(await read(w, first.id)).toMatchObject({ state: 'withdrawn', stop: 'confirmed' })
+  })
+
   it('a spawn whose session has no moment to fork at, while a delegate needs none', async () => {
     const w = world()
     w.copies.answer({ kind: 'none' })
