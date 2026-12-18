@@ -1,6 +1,6 @@
 import { withoutProducts } from '@omne-harness/model'
 import { requestRepresentation } from '@omne-harness/model-contract/provider'
-import { Context, type Fiber } from '@deepseek-ai/cordis'
+import { Context, symbols, type Fiber } from '@deepseek-ai/cordis'
 import {
   accountCodec,
   organizationCodec,
@@ -13,6 +13,7 @@ import {
   type ModelConfiguration,
   type SendResources,
 } from '@omne-harness/model'
+import type { ModelObservationLimits, ModelObservationTiming } from '@omne-harness/model/commands'
 import { createTestModelDependencies, testLiveHosting } from '@omne-harness/model/testing'
 import {
   decodeModelCallId,
@@ -209,6 +210,21 @@ type Hooks = {
   dispatches?(): Promise<void> | void
   resolve?(): Promise<'pass' | 'refuse'> | 'pass' | 'refuse'
   loadRecovery?(settled: boolean): 'fail' | 'deny' | 'pass'
+  /** Runs before the transport of a send is taken: a send waits here as long as it returns a pending promise. */
+  acquire?(call: ModelCallId): Promise<void> | void
+}
+
+/** Real time for the observation source of a world that has one. */
+const OBSERVATION_TIMING: ModelObservationTiming = {
+  nowMs: () => Date.now(),
+  waitUntil: (deadline, signal) =>
+    new Promise(resolve => {
+      const timer = setTimeout(() => resolve('elapsed'), Math.max(0, deadline - Date.now()))
+      signal.addEventListener('abort', () => {
+        clearTimeout(timer)
+        resolve('cancelled')
+      })
+    }),
 }
 
 export function world(
@@ -219,6 +235,8 @@ export function world(
     share?: number
     lostContact?: (instance: string) => DurableEvidence | null
     crossing?: ResultPushOptions['crossing']
+    /** The bounds of an observation source the host publishes to; absent: the host has none. */
+    observation?: ModelObservationLimits
   }> = {},
 ) {
   const ledger = input.ledger ?? createMemoryResultPushLedger()
@@ -226,6 +244,9 @@ export function world(
   const hooks: Hooks = {}
   const handoffs: Parameters<ModelCommands<unknown>['handoff']>[0][] = []
   const memory = createTestModelDependencies<unknown>({
+    ...(input.observation === undefined
+      ? {}
+      : { observation: { limits: input.observation, timing: OBSERVATION_TIMING } }),
     start: '2026-11-02T00:00:00.000Z',
     maxWaiters: 32,
     maxQueued: 32,
@@ -346,6 +367,7 @@ export function world(
   }
   const resources: SendResources<unknown> = {
     async acquire(demand) {
+      await hooks.acquire?.(demand.call)
       const script = createScriptedTransport({
         receipt: {
           supplier: demand.supplier.adoption,
@@ -457,6 +479,17 @@ export function world(
       )
     },
     qualifyObservation: async () => ({ ok: undefined }),
+    ...(memory.observations === null
+      ? {}
+      : {
+          observation: {
+            // The host checks these against the commands service it was given when it starts.
+            get commands() {
+              return Reflect.get(ctx.modelCommands, symbols.original)
+            },
+            source: memory.observations,
+          },
+        }),
     results: {
       ledger,
       limits: input.limits ?? LIMITS,
@@ -543,6 +576,18 @@ export function world(
         request,
         consumer: { owner: CONSUMER, work: 'work', position: 'answer', purpose: 'push-test' },
       })
+    },
+    /** Whether the call has settled, as the store says. */
+    async settled(name: string) {
+      const lookup = unbox(
+        await raw.recall({
+          principal: PRINCIPAL,
+          tenant: TENANT,
+          call: callOf(name),
+          admission: op(`admit-${name}`),
+        }),
+      )
+      return lookup.kind === 'found' && lookup.state.phase === 'settled'
     },
     async custody(name: string) {
       const lookup = unbox(

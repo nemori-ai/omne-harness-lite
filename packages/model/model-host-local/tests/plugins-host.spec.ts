@@ -47,7 +47,13 @@ const callOf = (name: string): ModelCallId => unbox(decodeModelCallId(`mcall_${n
 const instanceOf = (name: string) => unbox(decodeModelInstanceId(`minst_${name}`))
 const evidence = { owner: 'host', record: 'r', revision: '1', digest: '1'.repeat(64) }
 
-const SETTINGS = { concurrencyLimit: 2, wakeCapacity: 3, scanBatchSize: 10, scanIntervalMs: 250 }
+const SETTINGS = {
+  concurrencyLimit: 2,
+  wakeCapacity: 3,
+  scanBatchSize: 10,
+  scanIntervalMs: 250,
+  delaysMs: [250] as readonly number[],
+}
 
 async function until(check: () => boolean, label: string): Promise<void> {
   for (let tries = 0; tries < 400; tries += 1) {
@@ -1117,5 +1123,125 @@ describe('a drive that ended without ending the call', () => {
     pause.resolve('elapsed')
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(f.drives).toEqual([callOf('a')])
+  })
+})
+
+describe('a full answer has a waiter that comes back (#2404)', () => {
+  it('drives every call it took a wake for, however many wait behind a busy drive', async () => {
+    const f = fixture({ concurrencyLimit: 1, wakeCapacity: 1 })
+    await f.load()
+    const host = f.ctx.modelInstanceHost
+    await host.schedule(wake('busy'))
+    await until(() => f.driven.length === 1, 'the busy drive')
+    // An accepted call is woken the way the runtime wakes it: the reply is not looked at.
+    await host.schedule(wake('a'))
+    await host.schedule(wake('b'))
+    f.gateOf(callOf('busy')).open()
+    await until(() => f.driven.length === 2, 'the drive of a')
+    f.gateOf(callOf('a')).open()
+    await until(() => f.driven.length === 3, 'the drive of b')
+    f.gateOf(callOf('b')).open()
+    expect(f.driven).toEqual([callOf('busy'), callOf('a'), callOf('b')])
+  })
+
+  function scripted(outcomes: Awaited<ReturnType<ModelDriver<unknown>['drive']>>[]) {
+    const drives: string[] = []
+    const letGo: { tenant: TenantId; call: ModelCallId }[] = []
+    const driver = {
+      drive: async (input: ModelDriveInput<unknown>) => {
+        drives.push(input.call)
+        return outcomes.shift() ?? { ok: undefined }
+      },
+      letGo: (target: { tenant: TenantId; call: ModelCallId }) => {
+        letGo.push(target)
+      },
+    }
+    const f = fixture(
+      {},
+      {
+        provider: () => ({
+          driver,
+          quiesce: async () => ({ ok: { pending: '0', running: '0' } }),
+        }),
+      },
+    )
+    return { ...f, drives, letGo }
+  }
+  const busy = {
+    failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' },
+  } as const
+
+  it('waits the next pause of the table after each answer to wake again, and keeps the last', async () => {
+    const f = scripted([busy, busy, busy, busy, { ok: undefined }, busy])
+    await f.load({ scanIntervalMs: 100, delaysMs: [100, 200, 400] })
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => f.drives.length === 5, 'the drive that ends the run of answers')
+    expect(f.waits).toEqual([
+      '2026-11-02T00:00:00.100Z',
+      '2026-11-02T00:00:00.200Z',
+      '2026-11-02T00:00:00.400Z',
+      '2026-11-02T00:00:00.400Z',
+    ])
+    // An answer that ends the run starts the table again.
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => f.waits.length === 5, 'the pause after the next answer')
+    expect(f.waits.at(-1)).toBe('2026-11-02T00:00:00.100Z')
+  })
+
+  it('wakes a call again on the table when the authority cannot answer for it now', async () => {
+    const f = fixture()
+    await f.load()
+    const trusted = f.state.resolve
+    let refusals = 2
+    f.state.resolve = async input =>
+      refusals-- > 0
+        ? {
+            failure: {
+              kind: 'unavailable',
+              dependency: 'host-authority',
+              diagnostic: 'not-ready',
+            },
+          }
+        : trusted(input)
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => f.driven.length === 1, 'the drive once the authority answers')
+    expect(f.waits).toEqual(['2026-11-02T00:00:00.250Z', '2026-11-02T00:00:00.250Z'])
+    f.gateOf(callOf('a')).open()
+  })
+
+  it('tells the driver to let go of a call the authority refuses for good, and does not wake it again', async () => {
+    const f = scripted([])
+    await f.load()
+    f.state.resolve = async () => ({ failure: { kind: 'denied', action: 'execute' } })
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => f.letGo.length === 1, 'the driver to be told')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(f.drives).toEqual([])
+    expect(f.waits).toEqual([])
+    expect(f.letGo).toEqual([wake('a')])
+  })
+
+  it('wakes a call again on the table after its drive threw', async () => {
+    let throws = 1
+    const drives: string[] = []
+    const f = fixture(
+      {},
+      {
+        provider: () => ({
+          driver: {
+            drive: async input => {
+              drives.push(input.call)
+              if (throws-- > 0) throw new Error('synthetic')
+              return { ok: undefined }
+            },
+          },
+          quiesce: async () => ({ ok: { pending: '0', running: '0' } }),
+        }),
+      },
+    )
+    await f.load()
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => drives.length === 2, 'the drive after the throw')
+    expect(f.waits).toEqual(['2026-11-02T00:00:00.250Z'])
   })
 })
