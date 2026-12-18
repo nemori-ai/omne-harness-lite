@@ -15,21 +15,14 @@ import { fixtureDirectory, replayStream, type FixtureMedia } from './fixtures.ts
 
 /** What one real reply shows of its reasoning between the stream and the next request. */
 export type ReasoningRoundTrip = Readonly<{
-  /** The reasoning state parts the reply sealed. */
   states: number
-  /** Texts of the native items that the residues keep as a place in the paired thinking. */
   placed: number
-  /** Each native reasoning item the upstream sent, in its canonical JSON text, in order. */
   natives: readonly string[]
-  /** Each native reasoning item the next request carries back, in its canonical JSON text, in order. */
   replayed: readonly string[]
-  /** Texts of at least 16 code units a residue keeps that its paired thinking also holds. */
   repeated: readonly string[]
-  /** Why the next request could not be written, when it could not. */
   refused: string | null
 }>
 
-/** A change to the reply's blocks before they go into the next request. */
 export type BlockTamper = (blocks: readonly ModelBlock[]) => readonly ModelBlock[]
 
 const SHOWN = { toHuman: true, toModel: true }
@@ -48,7 +41,6 @@ function parsed(text: string): JsonValue | null {
   return read.kind === 'ok' ? read.value : null
 }
 
-/** The JSON value a test writes as JSON text. */
 export function jsonTree(text: string): JsonValue {
   const value = parsed(text)
   if (value === null) throw new Error(`not JSON: ${text}`)
@@ -85,8 +77,6 @@ const canonical = (value: JsonValue): string => writeJsonText(sorted(value))
 
 const string = (value: string): JsonValue => ({ kind: 'string', value })
 
-// A detail goes on over the fragments that follow it with its type and index; its text and summary
-// grow, and a member it lacks or holds as null is taken from the first fragment that has it.
 function chatNatives(frames: readonly JsonValue[]): readonly JsonValue[] {
   const items: JsonEntry[][] = []
   const heads: string[] = []
@@ -186,7 +176,6 @@ const TURNS: Readonly<Record<PiChatBinding['endpoint'], string>> = {
   responses: 'input',
 }
 
-// The native items a request carries back for the reply that follows the request it extends.
 function carriedBack(
   endpoint: PiChatBinding['endpoint'],
   before: JsonValue,
@@ -275,10 +264,7 @@ function following(blocks: readonly ModelBlock[]): readonly Plain[] {
   }))
 }
 
-/**
- * Decodes one real stream, writes its reply into the request that follows, and reads back the
- * native reasoning items that request carries, beside the ones the stream itself sent.
- */
+/** One real stream decoded, its reply written into the next request, and the native items both carry. */
 export async function reasoningRoundTrip(
   binding: PiChatBinding,
   plain: Plain,
@@ -377,7 +363,6 @@ function withoutFirstMember(value: JsonValue): JsonValue {
   return value
 }
 
-/** The reply with the first member of each residue's first object left out. */
 export const dropResidueMember: BlockTamper = blocks =>
   blocks.map(block =>
     block.kind === 'reasoning_state'
@@ -387,11 +372,7 @@ export const dropResidueMember: BlockTamper = blocks =>
 
 export type RecordRoundTrip = Readonly<{ label: string; trip: ReasoningRoundTrip }>
 
-/**
- * Takes every record of the family through its fixture stream, and through it again with the
- * thinking respaced and with a residue member left out; a tampered trip that still carries
- * every item back as it came is a problem, for then the check would not see the change.
- */
+/** Every record of the family, plain and tampered: a tampered trip that still passes is a problem too. */
 export async function checkReasoningRoundTrips(
   family: PiFamily,
   root: string,

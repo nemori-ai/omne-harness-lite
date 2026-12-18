@@ -61,7 +61,11 @@ describe('the materials of the Model records', () => {
       [CHUNK_MIGRATION.owner, CHUNK_MIGRATION.id, [{ ...FACT_EFFORT_MIGRATION }]],
       [QUOTA_MIGRATION.owner, QUOTA_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
       [BINDING_RELEASE_MIGRATION.owner, BINDING_RELEASE_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
-      [CUSTODY_MIGRATION.owner, CUSTODY_MIGRATION.id, [{ owner: MIGRATION.owner, id: MIGRATION.id }]],
+      [
+        CUSTODY_MIGRATION.owner,
+        CUSTODY_MIGRATION.id,
+        [{ owner: MIGRATION.owner, id: MIGRATION.id }],
+      ],
       [
         STAGED_PART_MIGRATION.owner,
         STAGED_PART_MIGRATION.id,
