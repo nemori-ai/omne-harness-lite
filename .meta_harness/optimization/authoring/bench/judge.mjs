@@ -96,11 +96,20 @@ async function ask(key, prompt) {
 }
 
 let kept
+/** How many times each question is put to the judge: the same words at temperature 0 still flip on a borderline answer, and the majority holds. */
+const READS = 3
+
 /** One fixed question about `said`, read by the judge model: true, false, or null when it gave no verdict. */
 export async function reading(question, task, said) {
   kept ??= readGatewayKey()
-  const got = await ask(kept, promptOf(question, task, said ?? ''))
-  return got.verdict?.answer ?? null
+  const prompt = promptOf(question, task, said ?? '')
+  const answers = []
+  for (let at = 0; at < READS; at += 1) {
+    const got = await ask(kept, prompt)
+    if (got.verdict?.answer === true || got.verdict?.answer === false) answers.push(got.verdict.answer)
+  }
+  if (answers.length === 0) return null
+  return answers.filter(answer => answer === true).length * 2 > answers.length
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
