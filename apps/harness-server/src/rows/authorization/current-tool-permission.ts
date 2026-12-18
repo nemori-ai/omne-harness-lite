@@ -31,6 +31,7 @@ import { onceAuthorizationFor, sessionGrantFor } from './authorization-facts.ts'
 import { capturedInquirySchema } from '../governance/permission-inquiry.ts'
 import type {
   CapabilityIdentity,
+  DeclarationState,
   PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
 import { interpretPermission } from '../governance/permission-interpreter.ts'
@@ -102,6 +103,7 @@ export type ToolPermissionContext = ToolPermissionAction &
   Readonly<{ inquiry: SessionInquiryView | null }>
 export type ToolPermissionPorts = Readonly<{
   declarations(tenant: TenantId): readonly PermissionDeclaration[]
+  declarationState(input: ToolPermissionAction): Promise<DeclarationState>
   source(): CurrentPermissionSource | undefined
   inquiry(input: ToolPermissionAction): Promise<SessionInquiryView | null>
 }>
@@ -112,19 +114,23 @@ const undecidable = (diagnostic: string) => ({ kind: 'undecidable' as const, dia
 type Gated = Pick<ToolPermissionAction, 'capability' | 'definition' | 'gate'>
 type Declared = Readonly<{ entry: PermissionDeclaration; interpretation: PermissionInterpretation }>
 
+const capabilityOf = (input: Gated) =>
+  `capability ${input.capability.category}/${input.capability.name}`
+
 // A gate is found by the capability's identity in the declarations its category owners registered.
 function lookUpDeclaration(
   declarations: readonly PermissionDeclaration[],
   input: Gated,
-): Declared | Readonly<{ undeclared: string }> {
+): Declared | Readonly<{ undeclared: string }> | Readonly<{ unlisted: true }> {
   const { category, name } = input.capability
-  const capability = `capability ${category}/${name}`
+  const capability = capabilityOf(input)
   const gate = `gate ${input.gate.id}`
-  const entries = declarations.filter(
-    entry =>
-      entry.asset.category === category &&
-      entry.asset.name === name &&
-      (entry.definition === null || sameAdoption(entry.definition, input.definition)),
+  const named = declarations.filter(
+    entry => entry.asset.category === category && entry.asset.name === name,
+  )
+  if (named.length === 0) return { unlisted: true }
+  const entries = named.filter(
+    entry => entry.definition === null || sameAdoption(entry.definition, input.definition),
   )
   if (entries.length !== 1)
     return {
@@ -159,7 +165,40 @@ export function declaredPermission(
   input: Gated,
 ): Declared | undefined {
   const found = lookUpDeclaration(declarations, input)
-  return 'undeclared' in found ? undefined : found
+  return 'entry' in found ? found : undefined
+}
+
+function unlisted(state: DeclarationState, input: Gated) {
+  const capability = capabilityOf(input)
+  const none = `so gate ${input.gate.id} has none.`
+  switch (state.kind) {
+    case 'pending':
+      return unavailable(`The permission declaration of ${capability} is being registered.`)
+    case 'unreadable':
+      return unavailable(
+        `Whether a permission declaration of ${capability} is being registered could not be read now.`,
+      )
+    case 'refused':
+      return undecidable(
+        `The permission declaration of ${capability} was not registered, because ${
+          state.reason === 'lease-budget'
+            ? 'the governance scope of the tenant has no lease left for it'
+            : 'its registration was refused'
+        }, ${none}`,
+      )
+    case 'not-held':
+      return undecidable(
+        `No permission declaration names ${capability}, and the tenant holds no enabled capability of that name under a gated category, ${none}`,
+      )
+    case 'unsupported':
+      return undecidable(
+        `No permission declaration names ${capability}, and this deployment registers none for what a tenant holds, ${none}`,
+      )
+    case 'registered':
+      return undecidable(
+        `The permission declaration of ${capability} is registered, yet this process lists none, ${none}`,
+      )
+  }
 }
 
 function matchesAction(input: ToolPermissionAction, request: PermissionBasisRequest) {
@@ -339,7 +378,13 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
           definition: { ...input.definition },
           origin: structuredClone(input.origin),
         }
-        const released = lookUpDeclaration(ports.declarations(captured.tenant), captured)
+        let released = lookUpDeclaration(ports.declarations(captured.tenant), captured)
+        if ('unlisted' in released) {
+          const state = await ports.declarationState(captured)
+          if (state.kind === 'registered')
+            released = lookUpDeclaration(ports.declarations(captured.tenant), captured)
+          if ('unlisted' in released) return unlisted(state, captured)
+        }
         if ('undeclared' in released) return undecidable(released.undeclared)
         const { interpretation } = released
         const source = ports.source()

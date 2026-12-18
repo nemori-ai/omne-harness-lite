@@ -658,9 +658,10 @@ describe('a Web search the tool cannot read', () => {
 // A gate no declaration releases is a fact of the deployment: asking again gives the same answer.
 describe('a call whose gate no permission declaration releases', () => {
   const NONE =
-    'No single permission declaration names capability tool/ToyEcho, so gate read has none.'
+    'No permission declaration names capability tool/ToyEcho, and the tenant holds no enabled capability of that name under a gated category, so gate read has none.'
   const undeclared = createCurrentToolPermission({
     declarations: () => [],
+    declarationState: async () => ({ kind: 'not-held' }),
     source: () => undefined,
     inquiry: async () => null,
   })

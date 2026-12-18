@@ -143,3 +143,47 @@ it(
     expect(exit).toBe(0)
   },
 )
+
+const NOT_HELD = `No permission declaration names capability plugin/${PLUGIN}, and the tenant holds no enabled capability of that name under a gated category, so gate read has none.`
+
+it(
+  'a tool of a plugin the tenant does not hold is refused as undecidable, and the reason says governance found no holding of it (#2409)',
+  { tags: ['slow'], timeout: 300_000 },
+  async () => {
+    const exit = await onReleaseTree(
+      {
+        script: planned,
+        permission: 'auto_permission',
+        addedRows: [UNDECLARED_ROW],
+        unacknowledgedResults: 2,
+      },
+      async tree => {
+        // Nothing is uploaded: no declaration names the plugin, and governance reads that the tenant holds none.
+        expect(await itemsOf(tree)).toEqual([])
+        const { step } = await plannedSession(tree)
+        const call = {
+          tool: 'Tools',
+          command: 'execute',
+          params: { name: `${PREFIX}lookup`, command: 'run', arguments: { topic: 'lighting' } },
+        }
+        let bound: NodeJS.Timeout | undefined
+        const ended = await Promise.race([
+          step(call),
+          new Promise<never>((_, reject) => {
+            bound = setTimeout(
+              () => reject(new Error(`the call had no result within ${String(WITHIN_MS)} ms`)),
+              WITHIN_MS,
+            )
+          }),
+        ]).finally(() => clearTimeout(bound))
+        expect(ended).toContain('its permission could not be decided in this deployment')
+        const logged = tree.records.map(record => JSON.stringify(record))
+        expect(logged.filter(line => line.includes('undecidable action'))).toEqual([
+          expect.stringContaining(`(Tools execute): ${NOT_HELD}`),
+        ])
+        expect(logged.filter(line => line.includes('waits for a dependency'))).toEqual([])
+      },
+    )
+    expect(exit).toBe(0)
+  },
+)

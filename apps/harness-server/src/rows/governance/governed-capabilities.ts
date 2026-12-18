@@ -22,7 +22,8 @@ export const governedCategoryCapabilitySchema = z.strictObject({
   declaration: GovernanceDefinitionBundleSchema,
   interpretations: z.array(permissionInterpretationSchema),
 })
-export const governedCategoryCapabilitiesSchema = z.array(governedCategoryCapabilitySchema).max(128)
+// How many of them are registered is the lease budget's to say, by name; a count here would make all of them unreadable.
+export const governedCategoryCapabilitiesSchema = z.array(governedCategoryCapabilitySchema)
 export type GovernedCategoryCapability = z.infer<typeof governedCategoryCapabilitySchema>
 
 export function governedPublicationCommands(
