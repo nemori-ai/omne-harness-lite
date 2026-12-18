@@ -322,7 +322,6 @@ export class Front {
     relay.outgoing.once('close', () => clearTimeout(again))
   }
 
-  /** A slot that has not run since the daemon started: cold, or on its way up for the first time. */
   #unstarted(slot: number): boolean {
     const at = this.#status(slot)
     return at === 'cold' || at === 'starting'
