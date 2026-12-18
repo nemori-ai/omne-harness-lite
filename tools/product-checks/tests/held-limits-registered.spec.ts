@@ -181,12 +181,22 @@ describe('held-limits-registered', () => {
     expect(run(entries)).toEqual([])
   })
 
-  it('reports a registry it cannot read and an entry registered twice', () => {
+  it('reports a registry or a distribution it cannot read, and an entry registered twice', () => {
     expect(
       checkHeldLimits([{ path: OPERATOR, text: operator }], '{ limits: ', distribution).map(
         v => v.message,
       ),
-    ).toEqual([expect.stringContaining('读不出')])
+    ).toEqual([expect.stringContaining('占用上限的登记读不出')])
+    const unread = checkHeldLimits(
+      [{ path: OPERATOR, text: operator }, { path: ROW, text: row }, ...code],
+      JSON.stringify({ limits: complete().slice(0, 3) }),
+      '{ rows: ',
+    )
+    expect(unread.map(v => `${v.path} ${v.message}`)).toEqual([
+      expect.stringMatching(
+        /^apps\/harness-server\/config\/serve\.distribution\.json 发行配置读不出/u,
+      ),
+    ])
     expect(messages([...complete(), held(ROW, 'uploadsConfig.uploads.maxOpen')])).toEqual([
       expect.stringContaining('uploadsConfig.uploads.maxOpen 登记了两次'),
     ])

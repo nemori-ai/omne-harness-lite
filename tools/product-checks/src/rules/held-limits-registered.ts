@@ -17,7 +17,6 @@ const ROW_SOURCE = /^apps\/harness-server\/src\/rows\/.+\.ts$/u
 const RULE = 'held-limits-registered'
 const RULE_TEXT = '规则见 docs/architecture/cross-cutting-concepts.md「上限与占用」'
 
-/** Words that name something held for a while: in flight, queued, leased, retained, open, pending. */
 const HELD_WORDS = new Set([
   'admission',
   'bindings',
@@ -143,7 +142,6 @@ function rootsOf(expr: ts.Expression): string[] {
   return [...roots]
 }
 
-/** The zod default of a property, as in `maxOpen: positive.default(8)`. */
 function zodDefault(expr: ts.Expression): ts.Expression | undefined {
   if (
     ts.isCallExpression(expr) &&
@@ -182,9 +180,15 @@ function sourceFields(file: SourceFile, zod: boolean): Field[] {
   return found
 }
 
-function distributionFields(text: string): Field[] {
+function distributionFields(text: string): Field[] | string {
+  let rows: unknown
+  try {
+    rows = (JSON.parse(text) as { rows?: unknown }).rows
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+  if (!Array.isArray(rows)) return '没有 rows 列表'
   const found: Field[] = []
-  const rows = (JSON.parse(text) as { rows?: { id?: unknown; config?: unknown }[] }).rows ?? []
   const visit = (value: unknown, path: string): void => {
     if (typeof value === 'number') {
       const at = text.indexOf(`"${path.slice(path.lastIndexOf('.') + 1)}"`)
@@ -198,7 +202,8 @@ function distributionFields(text: string): Field[] {
       for (const [key, inner] of Object.entries(value)) visit(inner, `${path}.${key}`)
     }
   }
-  for (const row of rows) if (typeof row.id === 'string') visit(row.config, row.id)
+  for (const row of rows as { id?: unknown; config?: unknown }[])
+    if (typeof row?.id === 'string') visit(row.config, row.id)
   return found
 }
 
@@ -217,7 +222,6 @@ function readEntries(registry: string | undefined): Entry[] | string {
   }
 }
 
-/** What a registered held cap is missing: one of the five things, a real place, or its derivation. */
 function entryFindings(
   entry: Entry,
   field: Field,
@@ -281,7 +285,12 @@ export function checkHeldLimits(
     else if (ROW_SOURCE.test(file.path) && !isTestPath(file.path))
       fields.push(...sourceFields(file, true))
   }
-  if (distribution !== undefined) fields.push(...distributionFields(distribution))
+  if (distribution !== undefined) {
+    const given = distributionFields(distribution)
+    if (typeof given === 'string')
+      report(DISTRIBUTION, 1, `发行配置读不出（${given}），其中的占用上限没有核。${RULE_TEXT}`)
+    else fields.push(...given)
+  }
   const key = (file: string, field: string): string => `${file} ${field}`
   const known = new Map(fields.map(field => [key(field.file, field.field), field]))
   const byPath = new Map(files.map(file => [file.path, file]))
