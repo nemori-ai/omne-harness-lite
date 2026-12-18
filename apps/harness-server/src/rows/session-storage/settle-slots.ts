@@ -35,10 +35,9 @@ export function settleOnSlots(ctx: Context, flush: () => Promise<void>): () => P
           drop: () => undefined,
         },
       )
-      const mine: Held = { body, locality }
-      held = mine
+      held = { body, locality }
       return () => {
-        if (held === mine) held = undefined
+        held = undefined
         body.withdraw()
       }
     }, 'session-storage.settle-slots')

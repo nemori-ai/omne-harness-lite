@@ -43,7 +43,7 @@ export function heldTenants(ctx: Context) {
       })
       held.locality = locality
       return () => {
-        if (held.locality === locality) held.locality = undefined
+        held.locality = undefined
         job.withdraw()
       }
     }, 'context-compaction.held')

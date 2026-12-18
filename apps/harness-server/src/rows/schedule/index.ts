@@ -356,7 +356,7 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
       job = mine
       return () => {
         mine.withdraw()
-        if (job === mine) job = undefined
+        job = undefined
       }
     }, 'schedule.tenant-job')
     child.effect(

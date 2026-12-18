@@ -43,7 +43,7 @@ export const scheduleNotificationRow = defineRow({
       const off = ctx.on('schedule-cordis-contract/managed', tenant => told(tenant))
       return () => {
         off()
-        if (changed === told) changed = undefined
+        changed = undefined
       }
     })
     // The holder of a tenant recomputes when a management command ran in another process.

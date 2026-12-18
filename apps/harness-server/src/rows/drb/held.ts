@@ -57,7 +57,7 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
       })
       held.calls = calls
       return () => {
-        if (held.calls === calls) held.calls = undefined
+        held.calls = undefined
         calls.withdraw()
       }
     }, 'drb.at-holder')

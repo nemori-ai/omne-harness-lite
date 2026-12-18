@@ -137,7 +137,7 @@ export const notificationRow = defineRow({
         held = job
         return () => {
           job.withdraw()
-          if (held === job) held = undefined
+          held = undefined
         }
       }, 'notification.tenant-job')
     })

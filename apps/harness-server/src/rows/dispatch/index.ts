@@ -141,7 +141,7 @@ export const dispatchRow = defineRow({
         held = job
         return () => {
           job.withdraw()
-          if (held === job) held = undefined
+          held = undefined
         }
       }, 'dispatch.tenant-job')
     })

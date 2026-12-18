@@ -48,7 +48,7 @@ export function searchAtHolder(
       })
       held.calls = calls
       return () => {
-        if (held.calls === calls) held.calls = undefined
+        held.calls = undefined
         calls.withdraw()
       }
     }, 'session-search.at-holder')

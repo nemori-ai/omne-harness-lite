@@ -136,7 +136,7 @@ function openedAtSystem(ctx: Context, receiver: CallbackReceiver, elsewhere: { u
       )
       held.opening = { locality, body }
       return () => {
-        if (held.opening?.body === body) held.opening = undefined
+        held.opening = undefined
         body.withdraw()
       }
     }, 'mcp.oauth.callback')
