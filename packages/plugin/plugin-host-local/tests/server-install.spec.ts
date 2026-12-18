@@ -65,7 +65,6 @@ const BOUND = { ports: {}, close: () => undefined }
 const DATA_OF_DECLARATIONS: ServerPoint = {
   kind: 'point',
   rules: {
-    ...catalogContract,
     arity: 'keyed-one',
     binding: 'run',
     item: { kind: 'data', fields: catalogContract.item.fields as never },
