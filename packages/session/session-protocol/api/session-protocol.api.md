@@ -287,6 +287,7 @@ export declare const sessionProtocol: {
                     readonly resource: "input-bytes" | "pending-inputs";
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly field?: string;
                     readonly loop?: {
                         readonly detail: string | null;
                         readonly reason: "disabled" | "not-allowed" | "unfit" | "unknown-name";
@@ -294,6 +295,7 @@ export declare const sessionProtocol: {
                     readonly model?: {
                         readonly reason: "effort-without-model" | "unsupported-effort";
                     };
+                    readonly reason?: string;
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;

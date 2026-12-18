@@ -263,28 +263,24 @@ describe('a definition that keeps a tool of a source of tool entries resident', 
 })
 
 const UNCLAIMED =
-  'resident tools: Fax is not a tool of the trusted release, nor one this tenant holds in force, nor under the prefix of a source of tool entries'
+  'the resident tool Fax is not a tool of the trusted release, nor one this tenant holds in force, nor under the prefix of a source of tool entries'
 
 describe('a resident tool no source claims', () => {
   it.each([
     ['no source of tool entries at all', null],
     ['a source under another prefix', { prefix: 'other__' }],
   ])(
-    'fails the creation as unavailable with a diagnostic that names it, with %s; nothing is left out in its place',
+    'fails the creation as invalid with a reason that names it, with %s; nothing is left out in its place',
     async (_case, given) => {
       const { source, reported } = await sourceWith(naming('Files', 'Fax'), given)
       expect(await source.prepare(createCommand('alpha'), access)).toEqual({
-        failure: {
-          kind: 'unavailable',
-          owner: '@omne-harness/harness-server',
-          diagnostic: UNCLAIMED,
-        },
+        failure: { kind: 'invalid', field: 'definition', reason: UNCLAIMED },
       })
       expect(reported).toEqual([])
     },
   )
 
-  it('a run of a definition that names it waits as before: the adoption is unavailable', async () => {
+  it('a run of a definition that names it waits: the session exists, so its adoption is unavailable, not invalid', async () => {
     const { source } = await sourceWith(naming('Fax'))
     const nothingKept = madeWith({ residents: [], keys: [] } as never)
     expect(await source.forRun(access, { work: nothingKept, run: RUN })).toMatchObject({

@@ -359,6 +359,47 @@ const ownersOf = (
       .flatMap(capability => capability.declaration.enforcementBindings),
   }))
 
+async function releaseLease(
+  options: CategoryCapabilitiesOptions,
+  counts: Readonly<{ released: Map<string, number>; unsettled: Set<string> }>,
+  { service }: Opened,
+  lease: Leased,
+): Promise<boolean> {
+  const command = { contribution: lease.contribution }
+  const result = await service.withdraw(whoOf(options), {
+    ...command,
+    operationId: canonicalDigest({ withdraw: command }),
+  })
+  if (result.kind !== 'released' && result.kind !== 'already-released') return false
+  const key = keyOf(lease.capability)
+  counts.released.set(key, (counts.released.get(key) ?? 0) + 1)
+  counts.unsettled.delete(key)
+  return true
+}
+
+function pendingWakes() {
+  const waking = new Map<string, Readonly<{ named: Named; wake: PromiseWithResolvers<void> }>>()
+  return {
+    none: () => waking.size === 0,
+    of(named: Named): Promise<void> {
+      const key = canonicalText([named.category, named.name])
+      const held = waking.get(key) ?? {
+        named: { category: named.category, name: named.name },
+        wake: Promise.withResolvers<void>(),
+      }
+      waking.set(key, held)
+      return held.wake.promise
+    },
+    settle(left: (named: Named) => boolean) {
+      for (const [key, { named, wake }] of waking) {
+        if (!left(named)) continue
+        waking.delete(key)
+        wake.resolve()
+      }
+    },
+  }
+}
+
 export function createCategoryCapabilities(options: CategoryCapabilitiesOptions) {
   const templates = new Map(options.templates.map(template => [template.category, template]))
   let desired: readonly GovernedCategoryCapability[] = []
@@ -374,45 +415,25 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   let again = false
   let following = false
   let closed = false
-  // One wake for each capability asked about while it is pending: taken at the question, given back
-  // when the capability is pending no longer or the tenant closes. At most one for each held capability.
-  const waking = new Map<string, Readonly<{ named: Named; wake: PromiseWithResolvers<void> }>>()
+  const wakes = pendingWakes()
   const judgement = (): Judgement => ({
     declared: key => (following ? desired.some(each => keyOf(each) === key) : adopted.has(key)),
     on: judged,
     refused,
   })
 
-  /** Settles the wake of each capability that left pending. One that cannot be read now waits on. */
   async function wake() {
-    if (waking.size === 0 || closed) return
-    const read = await heldBy(options)
+    const read = wakes.none() || closed ? undefined : await heldBy(options)
     if (read === undefined || closed) return
     const wanted = namedBy(templates, read)
-    for (const [key, { named, wake }] of waking) {
-      if (stateAmong(wanted, named, judgement()).kind === 'pending') continue
-      waking.delete(key)
-      wake.resolve()
-    }
+    wakes.settle(named => stateAmong(wanted, named, judgement()).kind !== 'pending')
   }
+  const followed = () => follow().then(wake)
 
   const registering = registrations(options, released, (capability, contribution) => {
     leased.set(keyOf(capability), { capability, contribution })
     unsettled.add(keyOf(capability))
   })
-
-  async function release({ service }: Opened, lease: Leased): Promise<boolean> {
-    const command = { contribution: lease.contribution }
-    const result = await service.withdraw(whoOf(options), {
-      ...command,
-      operationId: canonicalDigest({ withdraw: command }),
-    })
-    if (result.kind !== 'released' && result.kind !== 'already-released') return false
-    const key = keyOf(lease.capability)
-    released.set(key, (released.get(key) ?? 0) + 1)
-    unsettled.delete(key)
-    return true
-  }
 
   function declare(capabilities: readonly GovernedCategoryCapability[]) {
     for (const withdraw of declared) withdraw()
@@ -448,7 +469,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     for (const [key, lease] of leased) {
       if (keys.has(key)) continue
       adopted.delete(key)
-      if (await release(current, lease)) leased.delete(key)
+      if (await releaseLease(options, { released, unsettled }, current, lease)) leased.delete(key)
     }
     publish()
     const skip = (key: string) => leased.has(key) || retried.asked.has(key)
@@ -472,11 +493,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   }
 
   function schedule() {
-    if (following && !closed)
-      running = running
-        .then(follow)
-        .then(wake)
-        .catch(() => undefined)
+    if (following && !closed) running = running.then(followed).catch(() => undefined)
     if (opened === undefined || closed || again) return
     again = true
     running = running.then(async () => {
@@ -500,13 +517,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     const state = stateAmong(namedBy(templates, read), named, judgement())
     if (state.kind !== 'pending') return state
     schedule()
-    const key = canonicalText([named.category, named.name])
-    const held = waking.get(key) ?? {
-      named: { category: named.category, name: named.name },
-      wake: Promise.withResolvers<void>(),
-    }
-    waking.set(key, held)
-    return { kind: 'pending', settled: held.wake.promise }
+    return { kind: 'pending', settled: wakes.of(named) }
   }
 
   return {
@@ -522,10 +533,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     },
     follow(): Promise<void> {
       following = true
-      running = running
-        .then(follow)
-        .then(wake)
-        .catch(() => undefined)
+      running = running.then(followed).catch(() => undefined)
       return running
     },
     changed: schedule,
@@ -534,8 +542,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
       closed = true
       for (const withdraw of declared) withdraw()
       declared = []
-      for (const { wake } of waking.values()) wake.resolve()
-      waking.clear()
+      wakes.settle(() => true)
     },
   }
 }
