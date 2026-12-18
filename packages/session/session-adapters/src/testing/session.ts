@@ -2,7 +2,7 @@ import { admittedGuards, derivedTerms } from './intake.ts'
 import { resultOf, type Recall } from './results.ts'
 import { commandScope } from './frontier.ts'
 import { boundCall, compactionContextForView } from '@omne-harness/session-contract'
-import { entryIn, pendingReasonsOf } from '@omne-harness/session-contract/testing'
+import { pendingReasonsOf } from './pending-reasons.ts'
 import type { ToolRelease } from './result-release.ts'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
@@ -71,7 +71,7 @@ import {
 import type { SessionState } from './root.ts'
 import { admittedInputs, inputScope, withInputs } from './inputs.ts'
 import type { SessionDirectory } from './session-directory.ts'
-import { TESTING_OWNER, decodeCursor, historyPage, sinceCursor } from './session-pages.ts'
+import { TESTING_OWNER, decodeCursor, entryIn, historyPage, sinceCursor } from './session-pages.ts'
 
 type Store = SessionState
 

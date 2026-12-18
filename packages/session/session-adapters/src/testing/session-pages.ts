@@ -117,3 +117,11 @@ export function historyPage(store: SessionState, issued: Set<string>, cursor: Cu
     }),
   }
 }
+
+export function entryIn(
+  entries: readonly HistoryEntry[],
+  input: Readonly<{ entry: EntryId; kinds: readonly string[] }>,
+): HistoryEntry | null {
+  const shown = (kind: string) => input.kinds.length === 0 || input.kinds.includes(kind)
+  return entries.find(each => each.id === input.entry && shown(each.kind)) ?? null
+}
