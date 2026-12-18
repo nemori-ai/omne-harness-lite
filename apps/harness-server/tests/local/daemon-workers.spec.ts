@@ -193,6 +193,15 @@ function daemonDistribution(name: string, workers: number, more: object = {}): s
   return path
 }
 
+/** The pid that runs a slot now: the last child the daemon started for it, at startup or after. */
+function pidOf(served: Daemon, slot: number): number {
+  const started = served.all().flatMap(r => {
+    if (r['kind'] === 'startup-result') return (r['children'] as Record_[] | undefined) ?? []
+    return r['kind'] === 'child-started' || r['kind'] === 'child-restarted' ? [r] : []
+  })
+  return Number(started.filter(child => Number(child['slot']) === slot).at(-1)?.['pid'])
+}
+
 /** A daemon starts its first slot only; load starts the others. Puts as many units on each slot as a slot takes
  *  before the next one starts, until every slot runs, so later units are placed as on slots that hold alike. */
 async function loadedUp(port: number, served: Daemon, workers: number): Promise<void> {
@@ -704,9 +713,7 @@ describe('N workers under one daemon', () => {
     expect(await settle(() => routes().length >= 1, 30_000), served.stderr.join(' | ')).toBe(true)
     const held = routes().at(-1) ?? {}
     const slot = Number(held['slot'])
-    const pid = Number(
-      ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === slot)?.['pid'],
-    )
+    const pid = pidOf(served, slot)
     if (!(pid > 0)) throw new Error('no pid of the holder')
     process.kill(pid, 'SIGSTOP')
     // The daemon must stop sending work to it, kill it, and only then let the slot's next worker claim the session.
@@ -941,9 +948,7 @@ describe('N workers under one daemon', () => {
     }
     expect(beside).not.toBe('')
     await ask(session)
-    const pid = Number(
-      ((started?.['children'] as Record_[]) ?? []).find(c => Number(c['slot']) === slot)?.['pid'],
-    )
+    const pid = pidOf(served, slot)
     expect(pid).toBeGreaterThan(0)
     const from = served.all().length
     process.kill(pid, 'SIGKILL')
@@ -1141,8 +1146,7 @@ describe('N workers under one daemon', () => {
         owner: `worker-${String(holder)}`,
       })
 
-      const children = (started?.['children'] as Record_[] | undefined) ?? []
-      const pid = Number(children.find(child => child['slot'] === holder)?.['pid'])
+      const pid = pidOf(served, Number(holder))
       if (!(pid > 0)) throw new Error('no pid of the worker that holds the tenant')
       const from = served.all().length
       const jobsBefore = jobsStartedOn(other)
