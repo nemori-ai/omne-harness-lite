@@ -362,7 +362,6 @@ describe('localOperatorLayer over the bundled distribution', () => {
       results: {
         maxConcurrentCalls: calls,
         maxPendingAccountsPerTenant: calls,
-        maxPendingAccounts: calls,
         delaysMs: [1000, 5000, 30_000],
       },
     })

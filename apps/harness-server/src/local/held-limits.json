@@ -108,25 +108,11 @@
       "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "MODEL_HOST.results.maxPendingAccountsPerTenant",
       "holds": "一个租户的迟到账目预约：一笔还没交的账目占一个",
-      "taken": "收到迟到账目时 `packages/model/model-host-local/src/plugins/runtime.ts#reservations.set(reservation, tenantText.value)`",
-      "returned": "账目存下或关闭、确定失败、持有失败时 `packages/model/model-host-local/src/plugins/runtime.ts#reservations.delete(reservation)`；结果未知时留着等下一次推送；进程退出时清空，重启后由 `packages/model/model-host-local/src/plugins/late-accounts.ts#reservations.set(reservation, tenant)` 再持有",
-      "whenFull": "答 late-account-capacity（`packages/model/model-host-local/src/plugins/runtime.ts#return refuse('late-account-capacity')`），账目的来源稍后再交；重启后再持有时满了静默跳过，只靠下一次推送再来",
-      "guard": "`packages/model/model-host-local/tests/runtime-push.spec.ts#refuses a late account beyond the bound, says so, and accepts it from its source once there is room`",
-      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS，与全进程的 maxPendingAccounts 相等，所以每租户这一道从不先满",
-      "card": "#2406",
-      "onClose": "#2406 合入时照它的取舍改：只留一个就删另一条登记；两个都留就改 derivedFrom 写明两者的大小关系，再删 card 与 onClose"
-    },
-    {
-      "file": "apps/harness-server/src/local/operator-defaults.ts",
-      "field": "MODEL_HOST.results.maxPendingAccounts",
-      "holds": "全进程的迟到账目预约，跨租户共用",
-      "taken": "与每租户的同一处 `packages/model/model-host-local/src/plugins/runtime.ts#reservations.set(reservation, tenantText.value)`",
-      "returned": "与每租户的同一处 `packages/model/model-host-local/src/plugins/runtime.ts#reservations.delete(reservation)`；结果未知时留着",
-      "whenFull": "与每租户的同一处答 late-account-capacity；重启后再持有满了静默跳过（`packages/model/model-host-local/src/plugins/late-accounts.ts#if (reservations.has(reservation) || reservations.size >= input.maxPending) return`）",
-      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/model/model-host-local/tests/runtime-push.spec.ts#refuses a late account beyond the bound, says so, and accepts it from its source once there is room`，它只用这个上限的缺省值",
-      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS，与每租户的相等；一个租户能占满别的租户的位置",
-      "card": "#2406",
-      "onClose": "#2406 合入时照它的取舍改：只留一个就删另一条登记；两个都留就补一条把它设小的用例，再删 card 与 onClose"
+      "taken": "收到迟到账目时 `packages/model/model-host-local/src/plugins/runtime.ts#reservations.set(reservation, tenantText.value)`；重启后再交付没交付的晚账时 `packages/model/model-host-local/src/plugins/late-accounts.ts#reservations.set(reservation, tenant)`",
+      "returned": "账目存下或关闭、确定失败、持有失败时 `packages/model/model-host-local/src/plugins/runtime.ts#reservations.delete(reservation)`；结果未知时留着等下一次推送；进程退出时清空，重启后由再交付重新占",
+      "whenFull": "只数这个租户的（`packages/model/model-host-local/src/plugins/late-accounts.ts#export function pendingOf(`），别的租户不受影响。收到时答 late-account-capacity（`packages/model/model-host-local/src/plugins/runtime.ts#return refuse('late-account-capacity')`），账目的来源稍后再交；重启后再交付时满了，这次调用记为欠着，按推送的间隔再叫醒（`packages/model/model-host-local/src/plugins/runtime.ts#if (!(await late.redeliver(target, access, ledger.read(target)))) owing.mark(target)`）",
+      "guard": "`packages/model/model-host-local/tests/late-accounts.spec.ts#bounds the accounts held again by tenant: one tenant at its bound leaves another tenant its places, and says an account is left over`",
+      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS；只按租户计，全进程不另设上限，一个租户占满不挡别的租户"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",

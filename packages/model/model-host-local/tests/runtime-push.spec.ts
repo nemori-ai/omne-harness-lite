@@ -76,7 +76,6 @@ const LIMITS: ResultPushLimits = {
   maxRedeliveries: 2,
   maxCleanupSteps: 8,
   maxPendingAccountsPerTenant: 4,
-  maxPendingAccounts: 8,
   maxCostMisses: 3,
   delaysMs: [1000, 5000, 30000],
 }
