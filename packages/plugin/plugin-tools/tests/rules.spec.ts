@@ -137,6 +137,29 @@ describe('show a point: both trees in one form', () => {
     expect(lines.at(-2)).toBe('  and 3 more')
   })
 
+  it('a description longer than the first look still leaves what is placed now in view', async () => {
+    const long = Array.from(
+      { length: 160 },
+      (_, at) => `rule ${String(at)} of how a skill is written`,
+    )
+    const server = registryOf(
+      ['skill', [declare(contract(SKILLS, { arity: 'keyed-one', gives: long.join('\n') }))]],
+      ['pdf', [entry(SKILLS, 'pdf-tools', { scope: ['t1'] })]],
+    )
+    const text = await sighted(world({ server })).text('show', { name: SKILLS })
+    expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(4096)
+    expect(text).toContain('more lines. Ask for one place on its own')
+    expect(text.slice(text.indexOf('\nnow:\n'))).toContain('pdf-tools')
+  })
+
+  it('what the asker holds comes before what the deployment holds, so a cut drops the deployment first', async () => {
+    const server = registryOf(...serverParts(), ['base', [entry(SKILLS, 'base-tools')]])
+    const text = await sighted(world({ server })).text('show', { name: SKILLS })
+    const now = text.slice(text.indexOf('\nnow:\n'))
+    expect(now.indexOf('pdf-tools')).toBeGreaterThan(0)
+    expect(now.indexOf('pdf-tools')).toBeLessThan(now.indexOf('base-tools'))
+  })
+
   it('a point a category holds gives the member of the category to copy, not the item of the point', async () => {
     const server = registryOf(...serverParts(), [
       'weekly',

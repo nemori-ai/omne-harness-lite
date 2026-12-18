@@ -129,7 +129,10 @@ function placedLines(
     })),
   ]
   if (rows.length === 0) return ['  (nothing placed)']
-  return rows.map(({ entry, state }) => {
+  const nearestFirst = rows.toSorted(
+    (one, other) => other.entry.scope.length - one.entry.scope.length,
+  )
+  return nearestFirst.map(({ entry, state }) => {
     const { key, id, instance } = entry
     const title = titleOf(instance.fiber, name, key, id)
     const named = memberName({

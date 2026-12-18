@@ -341,23 +341,31 @@ const FIRST_LOOK_BYTES = 4096
 
 const sizeOf = (line: string): number => new TextEncoder().encode(line).length
 
-/** The first look at one entry, cut to one readable go; what is cut is asked for a place at a time. */
-export function firstLook(lines: readonly string[]): readonly string[] {
-  const room = FIRST_LOOK_BYTES - 160
+const PLACED_BYTES = 1024
+const MORE_FIELDS = (left: number) =>
+  `… ${String(left)} more lines. Ask for one place on its own: show the name of a field, or of a method, to read it whole.`
+const MORE_PLACED = (left: number) =>
+  `… ${String(left)} more placed now: tree with under set to this point lists every one.`
+
+function cutTo(lines: readonly string[], room: number, more: (left: number) => string): string[] {
   const kept: string[] = []
   let size = 0
   for (const [index, line] of lines.entries()) {
-    const next = size + sizeOf(line) + 1
-    if (next > room) {
-      kept.push(
-        `… ${String(lines.length - index)} more lines. Ask for one place on its own: show the name of a field, or of a method, to read it whole.`,
-      )
-      return kept
-    }
+    size += sizeOf(line) + 1
+    if (size > room) return [...kept, more(lines.length - index)]
     kept.push(line)
-    size = next
   }
   return kept
+}
+
+/** The first look at one entry, cut to one readable go: what is placed now keeps a share of its own, so a long description does not hide it. */
+export function firstLook(lines: readonly string[]): readonly string[] {
+  const room = FIRST_LOOK_BYTES - 160
+  const at = lines.indexOf('now:')
+  if (at < 0) return cutTo(lines, room, MORE_FIELDS)
+  const placed = cutTo(lines.slice(at), PLACED_BYTES, MORE_PLACED)
+  const used = placed.reduce((sum, line) => sum + sizeOf(line) + 1, 0)
+  return [...cutTo(lines.slice(0, at), room - used, MORE_FIELDS), ...placed]
 }
 
 /** The head of a tree answers for the tree itself: how code runs there. `tree` prints these heads. */
