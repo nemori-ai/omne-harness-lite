@@ -126,7 +126,7 @@ export type SessionAccessFaces = Readonly<{
     | 'readBackgroundCalls'
     | 'readModelSelection'
   >
-  history: Pick<SessionHistory<Principal>, 'begin' | 'next'>
+  history: Pick<SessionHistory<Principal>, 'begin' | 'next' | 'readEntry'>
 }>
 
 export type HeldWorkingDirectory =

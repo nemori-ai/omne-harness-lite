@@ -75,6 +75,7 @@ import readExecutionRunEnd from '../../src/worker/read-execution-run-end.ts'
 import readExecutionSession from '../../src/worker/read-execution-session.ts'
 import readHistoryRoot from '../../src/worker/read-history-root.ts'
 import readHistory from '../../src/worker/read-history.ts'
+import readHistoryEntry from '../../src/worker/read-history-entry.ts'
 import readInheritedHistory from '../../src/worker/read-inherited-history.ts'
 import readInput from '../../src/worker/read-input.ts'
 import readModelSelection from '../../src/worker/read-model-selection.ts'
@@ -124,6 +125,7 @@ const HANDLERS: readonly ReadHandlerModule[] = [
   readInput,
   readModelSelection,
   readHistory,
+  readHistoryEntry,
   readInheritedHistory,
   readForkPoint,
   readForkCall,

@@ -16,11 +16,280 @@
 - `userMessageId` · `user-message.d.ts`
 - `userTextMessage` · `user-message.d.ts`
 
+## 声明文件 `history-rules.d.ts`
+
+```ts
+export declare const readHistory: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly tenant: {
+                    readonly rule: {
+                        readonly kind: 'tenant';
+                    };
+                };
+                readonly session: {
+                    readonly rule: {
+                        readonly kind: 'session';
+                    };
+                };
+                readonly cursor: {
+                    rule: {
+                        readonly kind: 'null';
+                    };
+                };
+                readonly direction: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "forward",
+                            "backward"
+                        ];
+                    };
+                };
+                readonly pageBytes: {
+                    readonly rule: {
+                        readonly kind: "page-bytes";
+                    };
+                };
+                readonly inherited: {
+                    readonly rule: {
+                        readonly kind: 'boolean';
+                    };
+                    readonly optional: true;
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly tenant: {
+                    readonly rule: {
+                        readonly kind: 'tenant';
+                    };
+                };
+                readonly session: {
+                    readonly rule: {
+                        readonly kind: 'session';
+                    };
+                };
+                readonly cursor: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+            };
+        }
+    ];
+};
+export declare const historyPage: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly upper: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly entries: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly entryId: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly revision: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly kind: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly payload: {
+                            rule: {
+                                readonly kind: 'json';
+                            };
+                        };
+                        readonly withheld: {
+                            readonly rule: {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly bytes: {
+                                        rule: {
+                                            readonly kind: 'count';
+                                        };
+                                    };
+                                };
+                            };
+                            readonly optional: true;
+                            readonly since: 15;
+                        };
+                    };
+                };
+            };
+        };
+        readonly next: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly exhausted: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+        readonly scannedThrough: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly from: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+            readonly optional: true;
+        };
+    };
+};
+export declare const readHistoryEntry: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly tenant: {
+            readonly rule: {
+                readonly kind: 'tenant';
+            };
+        };
+        readonly session: {
+            readonly rule: {
+                readonly kind: 'session';
+            };
+        };
+        readonly entryId: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly offset: {
+            rule: {
+                readonly kind: 'count';
+            };
+        };
+        readonly partBytes: {
+            readonly rule: {
+                readonly kind: "page-bytes";
+            };
+        };
+    };
+};
+export declare const historyEntryPart: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly text: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly next: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'count';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+    };
+};
+```
+
 ## 声明文件 `index.d.ts`
 
 ```ts
 export { sessionProtocol, type ObserveSessionFrame, type ObserveSessionOpen, type SessionProtocol, } from './session-protocol.ts';
 export { userMessage, userMessageId, userTextMessage, type UserAttachment, type UserMessage, } from './user-message.ts';
+```
+
+## 声明文件 `rules.d.ts`
+
+```ts
+import type { Rule } from '@omne-harness/public-contract';
+export type Fields = Readonly<Record<string, {
+    readonly rule: Rule;
+    readonly optional?: true;
+}>>;
+export declare const text: {
+    readonly kind: 'text';
+};
+export declare const anyText: {
+    readonly kind: 'string';
+};
+export declare const tenant: {
+    readonly kind: 'tenant';
+};
+export declare const session: {
+    readonly kind: 'session';
+};
+export declare const boolean: {
+    readonly kind: 'boolean';
+};
+export declare const json: {
+    readonly kind: 'json';
+};
+export declare const nothing: {
+    readonly kind: 'null';
+};
+export declare const count: {
+    readonly kind: 'count';
+};
+export declare const object: <const F extends Fields>(fields: F) => {
+    readonly kind: 'object';
+    readonly fields: F;
+};
+export declare const literal: <const V extends readonly string[]>(...values: V) => {
+    readonly kind: 'literal';
+    readonly values: V;
+};
+export declare const nullable: <const R extends Rule>(rule: R) => {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        R,
+        {
+            readonly kind: 'null';
+        }
+    ];
+};
+export declare const target: {
+    readonly tenant: {
+        readonly rule: {
+            readonly kind: 'tenant';
+        };
+    };
+    readonly session: {
+        readonly rule: {
+            readonly kind: 'session';
+        };
+    };
+};
 ```
 
 ## 声明文件 `session-protocol.d.ts`
@@ -206,6 +475,25 @@ declare const observeSessionFrame: {
                     };
                     readonly optional: true;
                     readonly since: 14;
+                };
+                readonly part: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly text: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly last: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 15;
                 };
             };
         },
@@ -482,6 +770,9 @@ export declare const sessionProtocol: {
                         readonly kind: string;
                         readonly payload: import("@omne-harness/json-text").JsonValue;
                         readonly revision: string;
+                        readonly withheld?: {
+                            readonly bytes: number;
+                        };
                     }[];
                     readonly exhausted: boolean;
                     readonly from?: string;
@@ -1364,6 +1655,31 @@ export declare const sessionProtocol: {
             readonly countsAsAccess: true;
             readonly since: 11;
         };
+        readonly 'read-history-entry': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly next: number | null;
+                    readonly text: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly entryId: string;
+                readonly offset: number;
+                readonly partBytes: string;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly countsAsAccess: true;
+            readonly since: 15;
+        };
     };
     readonly name: "session";
     readonly major: 1;
@@ -1398,6 +1714,10 @@ export declare const sessionProtocol: {
             } | {
                 readonly anchor?: string;
                 readonly kind: "snapshot";
+                readonly part?: {
+                    readonly last: boolean;
+                    readonly text: string;
+                };
                 readonly projection: "model-output-v1";
                 readonly value: import("@omne-harness/json-text").JsonValue;
             } | {

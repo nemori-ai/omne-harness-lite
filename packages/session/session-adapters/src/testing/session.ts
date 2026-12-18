@@ -1,7 +1,8 @@
 import { admittedGuards, derivedTerms } from './intake.ts'
 import { resultOf, type Recall } from './results.ts'
 import { commandScope } from './frontier.ts'
-import { boundCall, compactionContextForView, judgeRunStart } from '@omne-harness/session-contract'
+import { boundCall, compactionContextForView } from '@omne-harness/session-contract'
+import { entryIn, pendingReasonsOf } from '@omne-harness/session-contract/testing'
 import type { ToolRelease } from './result-release.ts'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
@@ -35,7 +36,6 @@ import type {
   CommitReceipt,
   HistoryEntry,
   OperationResolution,
-  PendingReason,
   SessionFailure,
   SessionHistory,
   GuardCommand,
@@ -71,7 +71,7 @@ import {
 import type { SessionState } from './root.ts'
 import { admittedInputs, inputScope, withInputs } from './inputs.ts'
 import type { SessionDirectory } from './session-directory.ts'
-import { TESTING_OWNER, decodeCursor, historyPage } from './session-pages.ts'
+import { TESTING_OWNER, decodeCursor, historyPage, sinceCursor } from './session-pages.ts'
 
 type Store = SessionState
 
@@ -175,25 +175,6 @@ function keyOf(tenant: TenantId, session: SessionId): Outcome<string, SessionFai
       reason: 'not a tenant that legal-identity minted',
     })
   return succeed(`${text.value}\u0000${session}`)
-}
-
-function pendingReasonsOf(snapshot: WorkSnapshot): readonly PendingReason[] {
-  const reasons: PendingReason[] = []
-  if (snapshot.tasks.some(task => task.kind === 'initialization')) reasons.push('initialization')
-  if (snapshot.unresolved.length > 0) reasons.push('unresolved')
-  if (snapshot.controls.some(control => control.state === 'propagating')) reasons.push('controls')
-  if (snapshot.tasks.length > 0) reasons.push('tasks')
-  if (judgeRunStart(snapshot, 'interactive').kind === 'eligible') reasons.push('inputs')
-  if (snapshot.run.kind === 'active') reasons.push('run')
-  else if (
-    snapshot.lifecycle !== 'archived' &&
-    snapshot.autoArchive?.kind === 'enabled' &&
-    snapshot.resident !== true
-  )
-    reasons.push('idle-armed')
-  if (snapshot.consumptions.some(item => item.results.some(result => result.release === 'pending')))
-    reasons.push('release')
-  return reasons
 }
 
 function receiptOf(
@@ -659,23 +640,12 @@ export function createSessionTransactions<P>(
     since: async input => {
       const store = await storeOf(input, 'history.since')
       if ('failure' in store) return store
-      if (!Number.isInteger(input.pageBytes) || input.pageBytes < 1)
-        return fail({ kind: 'invalid', field: 'pageBytes', reason: 'not a positive integer' })
-      const at = store.ok.entries.findIndex(entry => entry.id === input.after)
-      if (at === -1)
-        return fail({ kind: 'invalid', field: 'after', reason: 'not an entry of this session' })
-      const tenant = (tenantCodec.encode(input.tenant) as { ok: true; value: string }).value
-      return succeed(
-        historyPage(store.ok, issuedCursors, {
-          tenant,
-          session: input.session,
-          kinds: input.kinds,
-          direction: 'forward',
-          upper: store.ok.entries.length,
-          scanned: at + 1,
-          pageBytes: input.pageBytes,
-        }),
-      )
+      const cursor = sinceCursor(store.ok, input)
+      return 'failure' in cursor ? cursor : succeed(historyPage(store.ok, issuedCursors, cursor.ok))
+    },
+    readEntry: async input => {
+      const store = await storeOf(input, 'history.readEntry')
+      return 'failure' in store ? store : succeed(entryIn(store.ok.entries, input))
     },
     readForkPoint: async input => {
       const store = await storeOf(input, 'history.readModelView')

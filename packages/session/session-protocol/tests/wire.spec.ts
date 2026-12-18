@@ -47,6 +47,10 @@ const validBodies: Samples = {
     { ...target, cursor: null, direction: 'forward', pageBytes: '65536', inherited: true },
     { ...target, cursor: 'opaque-cursor' },
   ],
+  'read-history-entry': [
+    { ...target, entryId: '12', offset: 0, partBytes: '65536' },
+    { ...target, entryId: '12', offset: 70000, partBytes: '1' },
+  ],
   'cancel-run': [{ ...target, controlId: 'control', run: 'run-1', urgency: 'graceful' }],
   'archive-session': [{ ...target, controlId: 'control' }],
   'unarchive-session': [{ ...target, controlId: 'control' }],
@@ -88,6 +92,12 @@ const invalidBodies: Samples = {
     { ...target, cursor: null, direction: 'sideways', pageBytes: '65536' },
     { ...target, cursor: null, direction: 'forward', pageBytes: '0' },
     { ...target, cursor: null, direction: 'forward', pageBytes: '65536', inherited: 'yes' },
+  ],
+  'read-history-entry': [
+    { ...target, entryId: '12', offset: -1, partBytes: '65536' },
+    { ...target, entryId: '12', offset: 0, partBytes: '0' },
+    { ...target, entryId: '', offset: 0, partBytes: '65536' },
+    { ...target, entryId: '12', partBytes: '65536' },
   ],
   'cancel-run': [{ ...target, controlId: 'control', run: 'run-1', urgency: 'soon' }],
   'archive-session': [{ ...target }, { ...target, controlId: 'control', run: 'run-1' }],
@@ -134,6 +144,25 @@ const successBodies: Samples = {
       upper: '7',
       from: 'another-session-0001',
     },
+    {
+      entries: [
+        {
+          entryId: '23',
+          revision: '4',
+          kind: 'message.assistant',
+          payload: null,
+          withheld: { bytes: 2097152 },
+        },
+      ],
+      next: null,
+      exhausted: true,
+      scannedThrough: '23',
+      upper: '7',
+    },
+  ],
+  'read-history-entry': [
+    { text: '{"role":"assist', next: 15 },
+    { text: 'ant"}', next: null },
   ],
   'archive-session': [
     { kind: 'archived', controlId: 'control', runs: 1, backgroundCalls: 0 },

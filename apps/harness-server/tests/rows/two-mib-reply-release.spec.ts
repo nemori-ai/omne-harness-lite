@@ -280,6 +280,14 @@ describe('a reply above 2 MiB on the release tree', () => {
               () => unsettledExecutions(tree.storageRoot, session),
               left => left === 0,
             )
+            // The Model lets go of the reply it kept for the Agent once the Agent took it, after the settle.
+            const held = (table: string) =>
+              storageReading(tree.storageRoot).find(item => item.table === table)?.total ?? 0
+            await pollUntil(
+              'the Model lets go of the reply',
+              () => held('md_part'),
+              total => total <= (before.get('md_part') ?? 0),
+            )
             expect(
               outcomes(log),
               log
@@ -343,6 +351,87 @@ describe('a reply above 2 MiB on the release tree', () => {
       } finally {
         rmSync(project, { recursive: true, force: true })
       }
+    },
+  )
+
+  it(
+    'reads back a reply of one 1.5 MiB text through the protocol in pages of 64 KiB, the text whole',
+    { tags: ['slow'], timeout: 600_000 },
+    async () => {
+      const report = Array.from(
+        { length: 30_000 },
+        (_, line) => `第 ${String(line).padStart(5, '0')} 行：a "long" report\tin one text\n`,
+      )
+        .join('')
+        .slice(0, 1_572_864)
+      const textStream = sse([
+        {
+          model: MODEL,
+          provider: 'Minimax',
+          choices: [{ index: 0, delta: { role: 'assistant' } }],
+        },
+        ...Array.from({ length: Math.ceil(report.length / PIECE) }, (_, at) => ({
+          model: MODEL,
+          provider: 'Minimax',
+          choices: [{ index: 0, delta: { content: report.slice(at * PIECE, (at + 1) * PIECE) } }],
+        })),
+        {
+          model: MODEL,
+          provider: 'Minimax',
+          choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 1000, completion_tokens: 400_000, total_tokens: 401_000 },
+        },
+      ])
+      await onReleaseTree(
+        {
+          permission: 'bypass-permissions',
+          model: MODEL,
+          script: ({ body }) => ({
+            status: 200,
+            contentType: 'text/event-stream',
+            body: main(body)
+              ? textStream
+              : sse([
+                  { model: MODEL, provider: 'Minimax', choices: [{ delta: { content: 'done' } }] },
+                  { choices: [{ delta: {}, finish_reason: 'stop' }] },
+                ]),
+          }),
+        },
+        async tree => {
+          const session = String(
+            (await cliOk(tree, ['create-session', '--definition', 'coding'])).body['session'],
+          )
+          await cliOk(tree, ['send-input', '--session', session, '--text', 'write it as text'])
+          const log = await pollUntil(
+            'the round ends',
+            () => storedLog(tree.storageRoot, session),
+            entries => outcomes(entries).length >= 1,
+          )
+          expect(outcomes(log)).toEqual(['completed'])
+          const read = await tree.cli([
+            'read-history',
+            '--session',
+            session,
+            '--page-bytes',
+            '65536',
+            '--json',
+          ])
+          expect(read.status, read.stderr).toBe(0)
+          const entries = (
+            JSON.parse(read.stdout) as { body: { entries: Record<string, unknown>[] } }
+          ).body.entries
+          const texts = entries
+            .filter(entry => entry['kind'] === 'message.assistant')
+            .flatMap(
+              entry =>
+                (entry['payload'] as { message: { blocks: { kind: string; text?: string }[] } })
+                  .message.blocks,
+            )
+            .filter(block => block.kind === 'text')
+            .map(block => block.text)
+          expect(texts.some(text => text === report)).toBe(true)
+        },
+      )
     },
   )
 })

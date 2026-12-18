@@ -75,6 +75,7 @@ const ADMITTED: Readonly<Record<FaceOperation, readonly SessionCallerClass[]>> =
   'history.begin': [R],
   'history.next': [R],
   'history.since': [R],
+  'history.readEntry': [R],
   'history.readModelView': [R],
   'history.readCompactionContext': [R],
   'history.readAdoptedRequest': [R],

@@ -112,6 +112,20 @@ describe('history pages give the payload of the full form', () => {
     expect(h.view.calls().map(call => call.method)).toEqual(['history.begin'])
   })
 
+  it('an entry read by its id is the entry the page gives, expanded the same way', async () => {
+    const h = await created()
+    const all = await page(h, [])
+    for (const entry of all.entries) {
+      const read = await h.faces('reader').history.readEntry({
+        ...h.access(),
+        entry: entry.id,
+        kinds: [],
+      })
+      expect(succeeded(read, 'history.readEntry')).toEqual(entry)
+    }
+    expect(all.entries.map(entry => entry.kind)).toContain('session.adoption')
+  })
+
   it('the session.created entry gets its resident shapes back; a page of messages reads no snapshot', async () => {
     const h = await created()
     h.view.reset()

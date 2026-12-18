@@ -1,6 +1,7 @@
 import type { LoginIdentity } from '@omne-harness/access-cordis-contract'
+import { writeJsonText } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { HistoryPage } from '@omne-harness/session-contract'
+import type { HistoryEntry, HistoryPage } from '@omne-harness/session-contract'
 import {
   readCall,
   refused,
@@ -17,7 +18,7 @@ export type ReadHistoryPorts = Readonly<{
   settings: Pick<SessionAccessSettings, 'maxPageBytes' | 'historyKinds'>
 }>
 
-function withinPageBound(pageBytes: string, bound: number): boolean {
+export function withinPageBound(pageBytes: string, bound: number): boolean {
   const boundText = String(bound)
   return (
     pageBytes.length < boundText.length ||
@@ -25,14 +26,20 @@ function withinPageBound(pageBytes: string, bound: number): boolean {
   )
 }
 
-function pageOf(page: HistoryPage) {
+const WITHHELD = Object.freeze({ kind: 'null' as const })
+
+/** An entry whose payload is over the page bound goes by its size; `read-history-entry` gives the payload in parts. */
+function entryOf(entry: HistoryEntry, bound: number) {
+  const shown = { entryId: entry.id, revision: entry.revision, kind: entry.kind }
+  const bytes = Buffer.byteLength(writeJsonText(entry.payload))
+  return bytes > bound
+    ? { ...shown, payload: WITHHELD, withheld: { bytes } }
+    : { ...shown, payload: entry.payload }
+}
+
+function pageOf(page: HistoryPage, bound: number) {
   return {
-    entries: page.entries.map(entry => ({
-      entryId: entry.id,
-      revision: entry.revision,
-      kind: entry.kind,
-      payload: entry.payload,
-    })),
+    entries: page.entries.map(entry => entryOf(entry, bound)),
     next: page.next,
     exhausted: page.exhausted,
     scannedThrough: page.scannedThrough,
@@ -65,5 +72,5 @@ export async function readHistory(
   )
   if (result === 'basis-unavailable') return UNAVAILABLE
   if ('failure' in result) return refused('read-history', result.failure)
-  return { outcome: 'succeeded', body: pageOf(result.ok) }
+  return { outcome: 'succeeded', body: pageOf(result.ok, ports.settings.maxPageBytes) }
 }

@@ -343,6 +343,12 @@ export const HANDLERS: readonly Handler[] = [
     migrations: factMigrations,
   },
   {
+    handler: 'session.history-entry',
+    file: 'read-history-entry',
+    tables: ['sl_journal', 'sl_entry', 'sl_blob', ...FORK_TABLES],
+    migrations: [...factMigrations, FORK_MIGRATION],
+  },
+  {
     handler: 'session.fork-point',
     file: 'read-fork-point',
     tables: ['sl_journal', 'sl_model_view', MODEL_PROVENANCE_TABLE, 'sl_entry', ...FORK_TABLES],

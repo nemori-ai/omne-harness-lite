@@ -567,6 +567,7 @@
 - `createScriptedSessionAccessCheck` · `testing-access.d.ts`
 - `createScriptedSessionIdentityBridge` · `testing-ports.d.ts`
 - `creation` · `testing-values.d.ts`
+- `entryIn` · `testing-history-cursor.d.ts`
 - `evidence` · `testing-values.d.ts`
 - `expectKind` · `testing-case.d.ts`
 - `guard` · `testing-values.d.ts`
@@ -583,7 +584,7 @@
 - `mintEvidence` · `testing-values.d.ts`
 - `operationId` · `testing-values.d.ts`
 - `ordinaryInput` · `testing-values.d.ts`
-- `pendingReasonsOf` · `testing-transactions.d.ts`
+- `pendingReasonsOf` · `testing-pending.d.ts`
 - `refused` · `testing-case.d.ts`
 - `runConformanceCase` · `testing-case.d.ts`
 - `scopeReleaseConformance` · `testing-provider-conformance.d.ts`
@@ -630,7 +631,7 @@ import type { Access, TenantId } from '@omne-harness/legal-identity';
 import type { DurableEvidence, ResidentKey, SessionAccess, SessionId } from './identity.ts';
 import type { MutationName, SessionCommand, SessionTransactionPort } from './ports.ts';
 import type { IntakeSubject } from './input-sources.ts';
-export type SessionReadAccessOperation = 'listTodos' | 'readWork' | 'readCurrentScope' | 'readWaiting' | 'readBackgroundCalls' | 'resolveBackgroundCall' | 'readInput' | 'readPending' | 'readWaitingCalls' | 'readInputFate' | 'queryOperation' | 'readModelSelection' | 'queryControlOperation' | 'loadRecovery' | 'inspectIdle' | 'history.begin' | 'history.next' | 'history.since' | 'history.readModelView' | 'history.readCompactionContext' | 'history.readAdoptedRequest';
+export type SessionReadAccessOperation = 'listTodos' | 'readWork' | 'readCurrentScope' | 'readWaiting' | 'readBackgroundCalls' | 'resolveBackgroundCall' | 'readInput' | 'readPending' | 'readWaitingCalls' | 'readInputFate' | 'queryOperation' | 'readModelSelection' | 'queryControlOperation' | 'loadRecovery' | 'inspectIdle' | 'history.begin' | 'history.next' | 'history.since' | 'history.readEntry' | 'history.readModelView' | 'history.readCompactionContext' | 'history.readAdoptedRequest';
 type SessionMutationAccess<P> = {
     readonly [K in MutationName]: Readonly<{
         access: Access<P>;
@@ -2659,6 +2660,10 @@ export interface SessionHistory<P> {
         kinds: readonly string[];
         pageBytes: number;
     }>): Reply<HistoryPage>;
+    readEntry(input: SessionAccess<P> & Readonly<{
+        entry: EntryId;
+        kinds: readonly string[];
+    }>): Reply<HistoryEntry | null>;
     readModelView(input: SessionAccess<P> & Readonly<{
         basis: ModelViewBasis | null;
         after: string | null;
@@ -4752,8 +4757,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:b1689bb91bc97be99652e13fc6177f82e4f26ec05f023cd506f223b908a78fc1";
-export declare const SESSION_RELEASE_DIGEST = "sha256:b1689bb91bc97be99652e13fc6177f82e4f26ec05f023cd506f223b908a78fc1";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:b929cfbfe9a7e1fc4c9aba345b61976e19fbab1b9a1987b0a4dc425dc7d9a175";
+export declare const SESSION_RELEASE_DIGEST = "sha256:b929cfbfe9a7e1fc4c9aba345b61976e19fbab1b9a1987b0a4dc425dc7d9a175";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5173,7 +5178,10 @@ export {};
 ## 声明文件 `testing-history-cursor.d.ts`
 
 ```ts
-import type { SessionId } from './identity.ts';
+import { type Outcome } from '@omne-harness/operation-result';
+import { type TenantId } from '@omne-harness/legal-identity';
+import type { HistoryEntry, SessionFailure } from './faces.ts';
+import type { EntryId, SessionId } from './identity.ts';
 export type Cursor = Readonly<{
     tenant: string;
     session: SessionId;
@@ -5186,6 +5194,19 @@ export type Cursor = Readonly<{
 }>;
 export declare function encodeCursor(cursor: Cursor): string;
 export declare function decodeCursor(text: string): Cursor | null;
+export declare function sinceCursor(store: Readonly<{
+    entries: readonly HistoryEntry[];
+}>, input: Readonly<{
+    tenant: TenantId;
+    session: SessionId;
+    after: EntryId;
+    kinds: readonly string[];
+    pageBytes: number;
+}>): Outcome<Cursor, SessionFailure>;
+export declare function entryIn(entries: readonly HistoryEntry[], input: Readonly<{
+    entry: EntryId;
+    kinds: readonly string[];
+}>): HistoryEntry | null;
 ```
 
 ## 声明文件 `testing-history-source.d.ts`
@@ -5295,6 +5316,14 @@ export declare function memoryCompactionContext<P>(store: Readonly<{
     inherited?: number;
 }>, key: Outcome<string, SessionFailure>, input: CompactionContextInput<P>): Answer<P, 'readCompactionContext'>;
 export {};
+```
+
+## 声明文件 `testing-pending.d.ts`
+
+```ts
+import type { PendingReason } from './faces.ts';
+import type { WorkSnapshot } from './values.ts';
+export declare function pendingReasonsOf(snapshot: WorkSnapshot): readonly PendingReason[];
 ```
 
 ## 声明文件 `testing-ports.d.ts`
@@ -5489,7 +5518,7 @@ import { type SessionAccessCheck, type SessionDelegatedTransactions } from './ac
 import type { DurableEvidence, EntryId, InputId, RunId, SessionAccess, SessionId, SessionOperationId, SessionRevision } from './identity.ts';
 import type { SessionCallTerminal } from './control-values.ts';
 import type { BoundedClose, RoutedInput, RunTerminal, SessionCreation, WorkSnapshot, Participation } from './values.ts';
-import type { CommitReceipt, AdmittedMessage, EntryClass, HistoryEntry, PendingReason, SessionFailure } from './faces.ts';
+import type { CommitReceipt, AdmittedMessage, EntryClass, HistoryEntry, SessionFailure } from './faces.ts';
 import type { GuardCommand, MutationName, Mutations, SessionCommand, SessionTransactionPort } from './ports.ts';
 import { type SessionLogObservation } from './projection.ts';
 import type { SessionCall } from './call-settlement.ts';
@@ -5519,7 +5548,6 @@ export interface MemoryInitializationTransactions<P> extends MemorySessionLogTra
         loseNextInitializationReply(): void;
     }>;
 }
-export declare function pendingReasonsOf(snapshot: WorkSnapshot): readonly PendingReason[];
 export type MemorySessionTransactionOptions<P> = TestingWriterOptions & Readonly<{
     intakeLimits?: SessionIntakeLimits;
     initialization?: MemoryInitializationSource;
@@ -5776,7 +5804,9 @@ export declare function guard(participant: string, owner: string, facts: unknown
 
 ```ts
 export { NotApplicable, assertIndistinguishable, conformanceCase, expectKind, handle, isNotApplicable, refused, runConformanceCase, shapeOf, succeeded, type CaseVerdict, type ConformanceCase, } from './testing-case.ts';
-export { createMemorySessionTransactionPair, createMemorySessionTransactions, memorySessionTransactionsFixture, pendingReasonsOf, sessionTransactionsConformance, type MemorySessionTransactionPair, type MemorySessionTransactions, type MemorySessionLogTransactions, type MemoryInitializationTransactions, type SessionTransactionsFixture, } from './testing-transactions.ts';
+export { createMemorySessionTransactionPair, createMemorySessionTransactions, memorySessionTransactionsFixture, sessionTransactionsConformance, type MemorySessionTransactionPair, type MemorySessionTransactions, type MemorySessionLogTransactions, type MemoryInitializationTransactions, type SessionTransactionsFixture, } from './testing-transactions.ts';
+export { pendingReasonsOf } from './testing-pending.ts';
+export { entryIn } from './testing-history-cursor.ts';
 export { sessionEntriesConformance } from './testing-entries.ts';
 export { memorySessionLogFixture, sessionLogConformance, type SessionLogFixture, } from './testing-log.ts';
 export { memorySessionDelegatedTransactionsFixture, sessionDelegatedTransactionsConformance, type SessionDelegatedTransactionsFixture, } from './testing-delegated.ts';

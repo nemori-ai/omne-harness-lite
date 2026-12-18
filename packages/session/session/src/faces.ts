@@ -24,7 +24,7 @@ import {
 import type { CommandHandler } from './command.ts'
 import type { Current, SessionDependencies } from './dependencies.ts'
 import { guarded, OWNERS, unavailable } from './failures.ts'
-import { createHistoryPages } from './history-pages.ts'
+import { createHistoryPages, type HistoryPages } from './history-pages.ts'
 import { readInputFateOf, readPendingOf, readWaitingCallsOf } from './intake-reads.ts'
 import { readSnapshot } from './qualify.ts'
 import type { Reads } from './reads.ts'
@@ -153,6 +153,22 @@ function snapshotReads<P>(
         view.readCurrentScope(accessOf(value)),
       ),
   }
+}
+
+function entryReader<P>(
+  reads: Reads<P>,
+  caller: SessionCallerClass,
+  pages: HistoryPages,
+): SessionFaces<P>['history']['readEntry'] {
+  return value =>
+    reads.session(caller, 'history.readEntry', value, view =>
+      pages.expandedEntry(
+        view,
+        accessOf(value),
+        'history.readEntry',
+        view.history.readEntry({ ...accessOf(value), entry: value.entry, kinds: value.kinds }),
+      ),
+    )
 }
 
 // The history reads of the model view: the current window and the context a compaction is judged in.
@@ -357,6 +373,7 @@ export function createFaces<P>(
           }),
         ),
       ),
+    readEntry: entryReader(reads, caller, pages),
     ...modelViewReads(reads, caller),
   }
 

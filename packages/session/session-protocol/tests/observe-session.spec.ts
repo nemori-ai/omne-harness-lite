@@ -32,6 +32,15 @@ const frames = [
     { ...running, attempts: { ...attempts, last: { cause: 'stream-lost', upstreamStatus: null } } },
   ],
   ['snapshot', { kind: 'snapshot', projection: 'model-output-v1', value: { text: 'He' } }],
+  [
+    'snapshot, a part of its text',
+    {
+      kind: 'snapshot',
+      projection: 'model-output-v1',
+      value: null,
+      part: { text: '{"text":"H', last: false },
+    },
+  ],
   ['delta', { kind: 'delta', projection: 'model-output-v1', value: ['llo', 1, true, null] }],
   ['gap, buffer', { kind: 'gap', reason: 'buffer' }],
   ['gap, source history', { kind: 'gap', reason: 'source-history' }],
@@ -52,6 +61,10 @@ const badFrames = [
     },
   ],
   ['other projection', { kind: 'snapshot', projection: 'model-output-v2', value: 1 }],
+  [
+    'snapshot part without last',
+    { kind: 'snapshot', projection: 'model-output-v1', value: null, part: { text: 'x' } },
+  ],
   ['gap, other reason', { kind: 'gap', reason: 'other' }],
   ['refreshing with a field', { kind: 'refreshing', at: 1 }],
 ] as const

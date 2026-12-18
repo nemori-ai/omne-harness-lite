@@ -508,6 +508,9 @@ export interface SessionHistory<P> {
     input: SessionAccess<P> &
       Readonly<{ after: EntryId; kinds: readonly string[]; pageBytes: number }>,
   ): Reply<HistoryPage>
+  readEntry(
+    input: SessionAccess<P> & Readonly<{ entry: EntryId; kinds: readonly string[] }>,
+  ): Reply<HistoryEntry | null>
   readModelView(
     input: SessionAccess<P> &
       Readonly<{

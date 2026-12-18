@@ -13,11 +13,12 @@
     "11": "sha256:fdac8588165c682209675849430b06c952516bfb0d0e4510b32270fba82476b9",
     "12": "sha256:bc099f8419c63d7135b3596df109e3c3b7812a07da6f052c93bef6a7834fc640",
     "13": "sha256:053dd477cc99393fd4ddf5370131e96653b60723fe87071eb04607b78a95d0bc",
-    "14": "sha256:d8dd2238f387fdff4a631caca1653609dff5230ce236f4aa6e04c220d7c98aa2"
+    "14": "sha256:d8dd2238f387fdff4a631caca1653609dff5230ce236f4aa6e04c220d7c98aa2",
+    "15": "sha256:a16d02c7af52f68b92b37db653b1ac6c1336dca42292634e129a75c46c13f1ff"
   },
   "major": 1,
   "name": "session",
-  "revision": 14,
+  "revision": 15,
   "rules": {
     "observations": {
       "observe-session": {
@@ -175,6 +176,25 @@
                       "snapshot"
                     ]
                   }
+                },
+                "part": {
+                  "optional": true,
+                  "rule": {
+                    "fields": {
+                      "last": {
+                        "rule": {
+                          "kind": "boolean"
+                        }
+                      },
+                      "text": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "since": 15
                 },
                 "projection": {
                   "rule": {
@@ -2313,6 +2333,20 @@
                         "rule": {
                           "kind": "string"
                         }
+                      },
+                      "withheld": {
+                        "optional": true,
+                        "rule": {
+                          "fields": {
+                            "bytes": {
+                              "rule": {
+                                "kind": "count"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "since": 15
                       }
                     },
                     "kind": "object"
@@ -2358,6 +2392,79 @@
             "kind": "object"
           }
         }
+      },
+      "read-history-entry": {
+        "body": {
+          "fields": {
+            "entryId": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "offset": {
+              "rule": {
+                "kind": "count"
+              }
+            },
+            "partBytes": {
+              "rule": {
+                "kind": "page-bytes"
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "next": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "count"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "text": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 15
       },
       "read-input-fate": {
         "body": {

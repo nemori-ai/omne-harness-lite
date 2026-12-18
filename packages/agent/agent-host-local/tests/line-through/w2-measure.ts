@@ -261,6 +261,7 @@ export function createRoundCounters() {
       return {
         readCompactionContext: input => history.readCompactionContext(input),
         readForkPoint: input => history.readForkPoint(input),
+        readEntry: input => history.readEntry(input),
         begin: async input => entries(await history.begin(input)) as never,
         next: async input => entries(await history.next(input)) as never,
         since: async input => entries(await history.since(input)) as never,

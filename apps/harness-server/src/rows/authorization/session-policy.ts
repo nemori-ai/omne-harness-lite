@@ -302,6 +302,11 @@ export const SESSION_POLICY = Object.freeze({
     member('SS:653，SCC reader，DA4 §4.1'),
     deny(NO_SYSTEM_READ),
   ),
+  'history.readEntry': row(
+    member('SS「读取与投影」按原条目的查询检查当前资格，PC「结果」表 `read-history-entry`'),
+    member('SS「读取与投影」按原条目的查询检查当前资格，SCC reader，DA4 §4.1'),
+    deny(NO_SYSTEM_READ),
+  ),
   'history.readModelView': row(
     deny(`模型视图不是用户的阅读面，${NO_SOURCE}`),
     member('SS:654，SCC reader「含 epoch 视图读取 readModelView」，DA4 §4.1'),

@@ -8,6 +8,7 @@ export type SessionProviderMethod =
   | 'work.stopCall'
   | 'history.begin'
   | 'history.next'
+  | 'history.readEntry'
 
 export type SessionProviderArrival = Readonly<{
   method: SessionProviderMethod

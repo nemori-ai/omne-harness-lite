@@ -20,6 +20,7 @@ const ALLOWED = new Set([
   '@omne-harness/public-contract',
   '@omne-harness/session-protocol',
   '@omne-harness/session-diagnostics-protocol',
+  '@omne-harness/json-text',
   '@omne-harness/utc-instant',
 ])
 

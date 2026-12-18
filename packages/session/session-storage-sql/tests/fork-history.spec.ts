@@ -78,6 +78,20 @@ describe('a history read can name the prefix of a forked session (C8)', () => {
     expect(own.at(-1)?.exhausted).toBe(true)
   })
 
+  it('reads an entry behind the prefix by its id from the session it was written in', async () => {
+    const a = await chain()
+    const [first] = await pages(a, 'grand-1', true)
+    for (const entry of first?.entries ?? []) {
+      const read = await a.port.history.readEntry({
+        ...a.access(TENANT_A, 'grand-1'),
+        entry: entry.id,
+        kinds: [],
+      })
+      expect(read).toEqual({ ok: entry })
+    }
+    expect(first?.entries.length).toBeGreaterThan(0)
+  })
+
   it('reads what it read before when the prefix is not asked for, and a session without a source the same', async () => {
     const a = await chain()
     const plain = await pages(a, 'child-1', false)

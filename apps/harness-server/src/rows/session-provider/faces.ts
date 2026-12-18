@@ -217,6 +217,78 @@ function pageOf(store: SessionStore, record: SessionRecord, state: CursorState):
   }
 }
 
+type Guarded = <T>(
+  method: SessionProviderMethod,
+  principal: unknown,
+  request: SessionAccessRequest<unknown>,
+  body: () => Result<T>,
+) => Reply<T>
+
+function historyFaces(
+  store: SessionStore,
+  guarded: Guarded,
+  lookup: (tenant: TenantId, session: CursorState['session']) => SessionRecord | undefined,
+): SessionFaces<unknown>['history'] {
+  return {
+    begin: input => {
+      const method = 'history.begin'
+      return guarded(method, input.principal, readAccessRequest(input, 'history.begin'), () => {
+        const record = lookup(input.tenant, input.session)
+        const key = tenantKeyOf(input.tenant)
+        if (record === undefined || key === undefined) return denied(method)
+        if (!Number.isSafeInteger(input.pageBytes) || input.pageBytes < 1)
+          return invalid('pageBytes', 'the page size is not a positive integer')
+        const upper = record.length
+        let position: number
+        if (input.from === null) {
+          position = input.direction === 'forward' ? 0 : upper - 1
+        } else {
+          const at = record.positionOf(input.from)
+          if (at < 0) return invalid('from', 'the entry is not in this session')
+          position = input.direction === 'forward' ? at + 1 : at - 1
+        }
+        return succeed(
+          pageOf(store, record, {
+            tenant: key,
+            session: input.session,
+            kinds: [...input.kinds],
+            direction: input.direction,
+            upper,
+            upperRevision: record.revision,
+            position,
+            pageBytes: input.pageBytes,
+          }),
+        )
+      })
+    },
+
+    next: input => {
+      const method = 'history.next'
+      return guarded(method, input.principal, readAccessRequest(input, 'history.next'), () => {
+        const record = lookup(input.tenant, input.session)
+        const key = tenantKeyOf(input.tenant)
+        if (record === undefined || key === undefined) return denied(method)
+        const state = store.cursor(input.cursor, key, input.session)
+        if (state === undefined)
+          return invalid('cursor', 'the cursor is not valid for this session')
+        return succeed(pageOf(store, record, state))
+      })
+    },
+
+    readEntry: input => {
+      const method = 'history.readEntry'
+      return guarded(method, input.principal, readAccessRequest(input, method), () => {
+        const record = lookup(input.tenant, input.session)
+        if (record === undefined) return denied(method)
+        const entry = record.at(record.positionOf(input.entry))
+        return succeed(entry !== undefined && input.kinds.includes(entry.kind) ? entry : null)
+      })
+    },
+
+    ...UNIMPLEMENTED_HISTORY,
+  }
+}
+
 export function createSessionProviderFaces(
   options: SessionProviderFacesOptions,
 ): SessionFaces<unknown> {
@@ -451,54 +523,7 @@ export function createSessionProviderFaces(
     ...UNIMPLEMENTED_MANAGEMENT,
   }
 
-  const history: SessionFaces<unknown>['history'] = {
-    begin: input => {
-      const method = 'history.begin'
-      return guarded(method, input.principal, readAccessRequest(input, 'history.begin'), () => {
-        const record = lookup(input.tenant, input.session)
-        const key = tenantKeyOf(input.tenant)
-        if (record === undefined || key === undefined) return denied(method)
-        if (!Number.isSafeInteger(input.pageBytes) || input.pageBytes < 1)
-          return invalid('pageBytes', 'the page size is not a positive integer')
-        const upper = record.length
-        let position: number
-        if (input.from === null) {
-          position = input.direction === 'forward' ? 0 : upper - 1
-        } else {
-          const at = record.positionOf(input.from)
-          if (at < 0) return invalid('from', 'the entry is not in this session')
-          position = input.direction === 'forward' ? at + 1 : at - 1
-        }
-        return succeed(
-          pageOf(store, record, {
-            tenant: key,
-            session: input.session,
-            kinds: [...input.kinds],
-            direction: input.direction,
-            upper,
-            upperRevision: record.revision,
-            position,
-            pageBytes: input.pageBytes,
-          }),
-        )
-      })
-    },
-
-    next: input => {
-      const method = 'history.next'
-      return guarded(method, input.principal, readAccessRequest(input, 'history.next'), () => {
-        const record = lookup(input.tenant, input.session)
-        const key = tenantKeyOf(input.tenant)
-        if (record === undefined || key === undefined) return denied(method)
-        const state = store.cursor(input.cursor, key, input.session)
-        if (state === undefined)
-          return invalid('cursor', 'the cursor is not valid for this session')
-        return succeed(pageOf(store, record, state))
-      })
-    },
-
-    ...UNIMPLEMENTED_HISTORY,
-  }
+  const history = historyFaces(store, guarded, lookup)
 
   return {
     work,

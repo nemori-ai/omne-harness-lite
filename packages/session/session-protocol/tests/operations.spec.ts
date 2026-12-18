@@ -9,6 +9,7 @@ const table = {
   'query-send-input': { identity: 'login', effect: 'read', limit: 'small' },
   'withdraw-input': { identity: 'login', effect: 'commit', limit: 'small' },
   'read-history': { identity: 'login', effect: 'read', limit: 'small' },
+  'read-history-entry': { identity: 'login', effect: 'read', limit: 'small' },
   'read-waiting': { identity: 'login', effect: 'read', limit: 'small' },
   'read-pending': { identity: 'login', effect: 'read', limit: 'small' },
   'list-delivered-files': { identity: 'login', effect: 'read', limit: 'small' },
@@ -45,6 +46,7 @@ const outcomes = {
   'query-send-input': ['not-committed', 'unknown'],
   'withdraw-input': ['unknown'],
   'read-history': ['invalid'],
+  'read-history-entry': ['not-found', 'invalid'],
   'read-waiting': ['invalid'],
   'read-pending': ['invalid'],
   'list-delivered-files': ['invalid'],
@@ -77,7 +79,7 @@ const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 const operations = sessionProtocol.operations
 
 describe('session/v1', () => {
-  it('is session major 1 with exactly the thirty-two operations and one observation', () => {
+  it('is session major 1 with exactly the thirty-three operations and one observation', () => {
     expect(sessionProtocol.name).toBe('session')
     expect(sessionProtocol.major).toBe(1)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
