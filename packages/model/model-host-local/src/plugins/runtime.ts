@@ -38,7 +38,7 @@ import { wakingCommands } from './delegated-commands.ts'
 import { createPushAgain } from './push-again.ts'
 import { closureOf, createCustodyEnd, savedResultOf } from './push-custody.ts'
 import { createCostLookups } from './cost-lookups.ts'
-import { createLateAccounts } from './late-accounts.ts'
+import { createLateAccounts, pendingOf } from './late-accounts.ts'
 import {
   answerOf,
   awaitsReceiver,
@@ -134,7 +134,6 @@ export type ResultPushLimits = Readonly<{
   maxRedeliveries: number
   maxCleanupSteps: number
   maxPendingAccountsPerTenant: number
-  maxPendingAccounts: number
   maxCostMisses: number
   /** The pauses before a call that still owes work is woken again; the last one repeats. */
   delaysMs: readonly number[]
@@ -192,7 +191,6 @@ const LIMIT_NAMES = [
   'maxRedeliveries',
   'maxCleanupSteps',
   'maxPendingAccountsPerTenant',
-  'maxPendingAccounts',
   'maxCostMisses',
 ] as const
 
@@ -206,12 +204,6 @@ function checkedLimits(limits: ResultPushLimits): ResultPushLimits {
   if (!isDelayTable(limits?.delaysMs))
     throw new RangeError('model result push: delaysMs must list integers of at least 1')
   return { ...limits, delaysMs: [...limits.delaysMs] }
-}
-
-function pendingOf(reservations: ReadonlyMap<string, string>, tenant: string): number {
-  let count = 0
-  for (const owner of reservations.values()) if (owner === tenant) count += 1
-  return count
 }
 
 async function originOf(
@@ -468,7 +460,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     ...input,
     operation: newOperation,
     reservations,
-    maxPending: limits.maxPendingAccounts,
+    maxPendingPerTenant: limits.maxPendingAccountsPerTenant,
     hold,
   })
 
@@ -510,7 +502,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
         return
       }
       const access = { principal: resolved.ok.principal, tenant: target.tenant }
-      await late.redeliver(target, access, ledger.read(target))
+      if (!(await late.redeliver(target, access, ledger.read(target)))) owing.mark(target)
       let record = receive(ledger.read(target) ?? fresh(target))
       if (record.origin === null || !custodyEnded(record.acknowledgement))
         record = await freeze(record, access)
@@ -767,10 +759,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     const reservation = JSON.stringify([tenantText.value, late.operation])
     if (!reservations.has(reservation)) {
       const pending = pendingOf(reservations, tenantText.value)
-      if (
-        pending >= limits.maxPendingAccountsPerTenant ||
-        reservations.size >= limits.maxPendingAccounts
-      ) {
+      if (pending >= limits.maxPendingAccountsPerTenant) {
         report({ kind: 'late-account-refused', pending })
         return refuse('late-account-capacity')
       }

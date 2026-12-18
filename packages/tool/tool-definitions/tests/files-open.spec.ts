@@ -184,11 +184,10 @@ describe('Files open decodes no more pictures at once than its construction says
     return { texts: results.map(textOf), puts: fixture.puts.length }
   }
 
-  it('one at a time: the second of two opens together is refused as busy, and may be asked again', async () => {
+  it('one at a time: the second of two opens together waits for the first, and both are stored (#2404)', async () => {
     const { texts, puts } = await together(1)
-    expect(texts.filter(text => text === 'rejected reason=busy path="/b.png"')).toHaveLength(1)
-    expect(texts.filter(text => text.endsWith('|<image>'))).toHaveLength(1)
-    expect(puts).toBe(1)
+    expect(texts.filter(text => text.endsWith('|<image>'))).toHaveLength(2)
+    expect(puts).toBe(2)
   })
 
   it('two at a time: both are stored, and each may be as large as the budget of one picture', async () => {

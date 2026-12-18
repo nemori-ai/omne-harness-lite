@@ -54,6 +54,8 @@ system
           DesktopShell#1  [effective]
         plugin.ports
           DesktopShell#1  [effective]
+        session.agent-side
+          session-ui#1  [effective]
         session.block-reads-source
           session-reads-ui#1  [effective]
         session.block-render
@@ -256,6 +258,8 @@ system
           schedule-ui#1  [effective]
     plugin
       plugin.guest-forms  [keyed-one, build, closed: grants-itself]
+        session.agent-side
+          session-ui#1  [effective]
         shell.keymap
           DesktopShell#1  [effective]
         shell.layout
@@ -275,6 +279,7 @@ system
       plugin-ui.wear  [one, closed: grants-itself]
         plugin-ui#1  [effective]
     session
+      session.agent-side  [keyed-list, v1.2]
       session.block-reads-source  [one, closed: grants-itself]
         session-reads-ui#1  [effective]
       session.block-render  [keyed-one]

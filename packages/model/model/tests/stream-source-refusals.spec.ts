@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   decodeDispatchId,
+  decodeResultVersion,
   encodeModelInvocationRef,
   type CallState,
 } from '@omne-harness/model-contract'
@@ -258,14 +259,42 @@ it('answers a reference that names no model call by the tenant-level observe ans
   f.source.close()
 })
 
-it('bounds publications by the retained calls and still lets a held call change its publication', async () => {
+it('publishes nothing for one more call while the held call is not settled, and still lets the held call change its publication (#2404)', async () => {
   const f = streamFixture({ maxRetainedCalls: 1 })
   await published(f)
   const other = { ...f.publication.execution, call: callId('two') }
-  expect(() => f.host.attach({ execution: other, registration: 'one' })).toThrow(
-    'observation publication capacity',
-  )
+  expect(() => f.host.attach({ execution: other, registration: 'one' })).not.toThrow()
+  expect(unbox(await f.current()).current).not.toBeNull()
   expect(() => f.host.attach({ ...f.publication, registration: 'two' })).not.toThrow()
   expect(unbox(await f.current()).current).not.toBeNull()
+  f.source.close()
+})
+
+it('gives the room of a settled call that nobody watches to the next call (#2404)', async () => {
+  const f = streamFixture({ maxRetainedCalls: 1 })
+  await published(f)
+  const running = f.facts('2')
+  if (running.material.kind !== 'retained') throw new Error('fixture material')
+  const state = {
+    ...running.state,
+    phase: 'settled',
+    settlement: {
+      version: unbox(decodeResultVersion('mrver_one')),
+      termination: { kind: 'completed', reason: 'stop' },
+      cursor: running.material.snapshot.cursor,
+      source: { owner: 'host', record: 'r', revision: '1', digest: '1'.repeat(64) },
+    },
+  } as unknown as CallState
+  f.confirm({
+    ...running,
+    state,
+    material: { ...running.material, snapshot: { ...running.material.snapshot, state } },
+  })
+  expect(unbox(await f.current()).current).not.toBeNull()
+  f.host.attach({
+    execution: { ...f.publication.execution, call: callId('two') },
+    registration: 'one',
+  })
+  expect(unbox(await f.current()).current).toBeNull()
   f.source.close()
 })

@@ -33,10 +33,11 @@ import {
   type ParticipantReply,
 } from '@omne-harness/sql-contract/worker'
 import {
-  encodeCallRow,
+  CALL_WRITTEN,
   encodeDispatchRow,
   encodeOperationRow,
   encodePartRow,
+  encodeWrittenCallRow,
   nextVersion,
   changedCells,
   sameStored,
@@ -60,7 +61,6 @@ import { CALL_VIEW_CALL_BYTES, callViewOf } from './call-view.ts'
 import { chunkDigest, discardBody, putChunk, writeBody } from './body-facts.ts'
 import { RequestBodies, type BodyLimits, type RequestPiece } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
-import { CALL_WRITTEN } from './call-kept-warm-schema.ts'
 import { DISPATCH_FACT_WRITTEN } from './fact-effort-schema.ts'
 import { insert, updateCells, upsertRows } from './rows.ts'
 import { MODEL_PARTICIPANT, PROTOCOL, TABLES } from './schema.ts'
@@ -242,10 +242,12 @@ function callRowOf(
   call: CallDocument,
   read: CallRead,
 ): Row {
-  const next = must(encodeCallRow(tenant, nextVersion(expected), call, hasRecoveryWork(call)))
+  const next = must(
+    encodeWrittenCallRow(tenant, nextVersion(expected), call, hasRecoveryWork(call)),
+  )
   const stored = read.record?.document
   if (expected === null || stored === undefined) return next
-  const prior = encodeCallRow(tenant, expected, stored, hasRecoveryWork(stored))
+  const prior = encodeWrittenCallRow(tenant, expected, stored, hasRecoveryWork(stored))
   return 'ok' in prior ? changedCells(CALL_WRITTEN, prior.ok, next) : next
 }
 

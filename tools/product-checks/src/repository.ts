@@ -17,6 +17,7 @@ import { assetCategoryNames } from './rules/asset-category-names.ts'
 import { evaluationNotProductSource } from './rules/evaluation-not-product-source.ts'
 import { outputLimitOwner } from './rules/output-limit-owner.ts'
 import { rowStateRegistered } from './rules/row-state-registered.ts'
+import { heldLimitsRegistered } from './rules/held-limits-registered.ts'
 
 export const REPOSITORY_RULES = [
   sessionSeedBoundary,
@@ -32,6 +33,7 @@ export const REPOSITORY_RULES = [
   evaluationNotProductSource,
   outputLimitOwner,
   rowStateRegistered,
+  heldLimitsRegistered,
 ] as const
 export function collectRepositorySources(root: string): SourceFile[] {
   root = resolve(root)

@@ -44,13 +44,12 @@ import {
   REQUEST_CHUNK,
   REQUEST_MANIFEST,
   TABLES,
+  callCustodyMigration,
   callHandler,
   createSqlModelStorage,
   dispatchFactEffortMigration,
   dispatchFactsMigration,
   modelMigration,
-  CALL_WRITTEN,
-  callKeptWarmMigration,
   quotaMigration,
   requestChunkMigration,
   pendingHandler,
@@ -62,6 +61,7 @@ import {
   type SqlModelStorageOptions,
 } from '@omne-harness/model-storage-sql'
 import participant from '../src/commit.ts'
+import { CALL_WRITTEN } from '../src/documents.ts'
 import { columnNames } from '../src/rows.ts'
 import { providerName } from './provider-name.ts'
 
@@ -118,7 +118,7 @@ function sqliteStorage() {
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     quotaMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
-    callKeptWarmMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    callCustodyMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, ReceiptV2>() }
     domains.set(name, domain)
     return domain
@@ -1077,7 +1077,7 @@ describe('tenant share', () => {
     expect(await store.readBody(A, callId('c1'))).toEqual({ ok: null })
   })
 
-  it('reports the held share and does not count a call whose request is released', async () => {
+  it('reports the held share and does not count a call whose result is acknowledged, while it still keeps its request', async () => {
     const sqlite = sqliteStorage()
     const store = createSqlModelStorage(options(sqlite.storage))
     const bodies = () => sqlite.rows('domain-a', 'SELECT count(*) FROM md_request')
@@ -1089,14 +1089,17 @@ describe('tenant share', () => {
       call: callId('c2'),
     })
     expect(held).toEqual({ ok: 1 })
-    await write(
-      store,
-      callId('c1'),
-      opId('rel'),
-      edit(doc => (doc.request = null)),
-    )
-    expect(bodies()).toEqual([[0n]])
-    expect(await store.readBody(A, callId('c1'))).toEqual({ ok: null })
+    // Acknowledged, and its material kept for warmth: the material stays, the place comes back.
+    const warm = edit(doc => {
+      const settled = atRest(doc)
+      if (settled?.state.custody.kind !== 'acknowledged') throw new Error('not acknowledged')
+      settled.state = {
+        ...settled.state,
+        custody: { ...settled.state.custody, cleanup: 'blocked', diagnostic: 'warmth-wanted' },
+      }
+    })
+    await write(store, callId('c1'), opId('ack'), warm)
+    expect(bodies()).toEqual([[1n]])
     expect(
       await write(store, callId('c2'), opId('a2'), () => admitted(callId('c2'), opId('a2'))),
     ).toEqual({
@@ -1216,12 +1219,16 @@ describe('attempt generations', () => {
     const store = open()
     const second = (on: SqlModelStorage = store) =>
       write(on, callId('c2'), opId('a2'), () => admitted(callId('c2'), opId('a2')))
+    // The consumer acknowledged the result of c1 and its cleanup released the material.
     const release = () =>
       write(
         store,
         callId('c1'),
         opId('release'),
-        edit(doc => (doc.request = null)),
+        edit(doc => {
+          atRest(doc)
+          doc.request = null
+        }),
       )
     return { sqlite, store, open, queried, committed, second, release }
   }

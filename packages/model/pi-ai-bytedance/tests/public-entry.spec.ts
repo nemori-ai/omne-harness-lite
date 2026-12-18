@@ -26,11 +26,14 @@ it('exports the families, their records and their official profiles, and nothing
 
 it('publishes one current profile per model through openrouter, each with its one output', () => {
   const profiles = officialBytedanceProfiles({ retryPolicy })
-  expect(profiles.map(profile => [profile.suppliers[0].model, profile.output])).toEqual([
-    ['bytedance-seed/seedream-5-5', ['image']],
-    ['bytedance/seedance-2.5', ['video']],
-    ['bytedance-seed/seed-tts-3-0', ['voice']],
-    ['bytedance-seed/seed-audio-1-5', ['voice']],
+  expect(
+    profiles.map(profile => [profile.suppliers[0].model, profile.input, profile.output]),
+  ).toEqual([
+    ['bytedance-seed/seedream-5-5', ['text', 'image'], ['image']],
+    ['bytedance/seedance-2.5', ['text', 'image'], ['video']],
+    ['bytedance/seedance-2.5-flash', ['text', 'image'], ['video']],
+    ['bytedance-seed/seed-tts-3-0', ['text'], ['voice']],
+    ['bytedance-seed/seed-audio-1-5', ['text', 'voice'], ['voice']],
   ])
   expect(profiles.every(profile => profile.suppliers[0].provider === 'openrouter')).toBe(true)
   expect(profiles.every(profile => profile.fallback === false)).toBe(true)
@@ -40,9 +43,26 @@ it('publishes one current profile per model through openrouter, each with its on
 
 it('asks the image model for a whole answer, and fixes what the speech models require', () => {
   expect(BYTEDANCE_IMAGES_RECORDS.map(record => record.generation.framing)).toEqual(['whole'])
-  expect(BYTEDANCE_VIDEOS_RECORDS.map(record => record.generation.framing)).toEqual([undefined])
+  expect(BYTEDANCE_VIDEOS_RECORDS.map(record => record.generation.framing)).toEqual([
+    undefined,
+    undefined,
+  ])
   expect(BYTEDANCE_SPEECH_RECORDS.map(record => record.generation.fixed)).toEqual([
     { voice: 'multi_female_skye_v3_uranus_bigtts', response_format: 'mp3' },
     { response_format: 'mp3' },
   ])
+})
+
+it('takes reference recordings for Seed Audio as audio parts of the request, at most three', () => {
+  const audio = BYTEDANCE_SPEECH_RECORDS.find(
+    record => record.name === 'bytedance-seed/seed-audio-1-5',
+  )
+  expect(audio?.revision).toBe('2')
+  expect(audio?.generation.parameters.find(each => each.name === 'audios')?.value).toEqual({
+    kind: 'media',
+    modality: 'voice',
+    max: '3',
+    maxBytes: '15728640',
+  })
+  expect(audio?.generation.wire.audios?.media?.entry).toBe('input_audio')
 })

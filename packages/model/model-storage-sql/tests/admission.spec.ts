@@ -74,21 +74,6 @@ describe('an admission in one commit', () => {
     expect(rowsOf('mcall_second')).toEqual({ call: [], operations: [] })
   })
 
-  it('counts no place of the share for a call kept only warm', async () => {
-    const { commands, sqlite, core, domain } = setup()
-    for (const name of ['first', 'second'])
-      expect('ok' in (await commands.admit(core.admitOf(A, callId(name), opId(name))))).toBe(true)
-    const third = core.admitOf(A, callId('third'), opId('third'))
-    expect(await commands.admit(third)).toMatchObject({
-      failure: { kind: 'unavailable', dependency: 'model-capacity' },
-    })
-    sqlite.seed(domain, 'UPDATE md_call SET kept_warm = 1 WHERE tenant = ? AND call = ?', [
-      textOf(A),
-      'mcall_first',
-    ])
-    expect(await commands.admit(third)).toMatchObject({ ok: { recovered: false } })
-  })
-
   it('keeps none of the admission when the storage rejects its commit', async () => {
     const { commands, sqlite, core, rowsOf } = setup()
     sqlite.hooks.rejectNext = 'queue_full'

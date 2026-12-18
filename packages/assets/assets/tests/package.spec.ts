@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  PACKAGE_PART_BYTES,
+  PackageReadFailure,
+  createDigester,
   digestBytes,
   isReadBody,
+  streamOf,
   packageBody,
   packageDigest,
   packageValue,
@@ -183,5 +187,54 @@ describe('packageValue', () => {
     ['no such key', 'plugin.json#/client'],
   ])('is undefined for %s', async (_case, valueAt) => {
     expect(await packageValue(reader, valueAt)).toBeUndefined()
+  })
+})
+
+describe('streamOf over a reader without a stream of its own', () => {
+  const bytes = new Uint8Array(2 * PACKAGE_PART_BYTES + 5).map((_, at) => at % 251)
+  const digest = digestBytes(bytes)
+  const whole: PackageReader = {
+    manifest: async () => ({
+      ok: { entries: [{ path: 'a.bin', bytes: bytes.byteLength, digest }] },
+    }),
+    open: async (path, expected) =>
+      path === 'a.bin' && expected === digest ? { ok: bytes } : { failure: 'entry-not-found' },
+  }
+  const sizes = async (parts: AsyncIterable<Uint8Array>) => {
+    const seen: number[] = []
+    for await (const part of parts) seen.push(part.byteLength)
+    return seen
+  }
+
+  it('reads it whole once and cuts it into parts of 4 MiB, the last one shorter', async () => {
+    expect(PACKAGE_PART_BYTES).toBe(4 * 1024 * 1024)
+    expect(await sizes(streamOf(whole, 'a.bin', digest))).toEqual([
+      PACKAGE_PART_BYTES,
+      PACKAGE_PART_BYTES,
+      5,
+    ])
+    expect(await sizes(streamOf(whole, 'a.bin', digest, { offset: 3, length: 10 }))).toEqual([10])
+    expect(
+      await sizes(streamOf(whole, 'a.bin', digest, { offset: bytes.byteLength, length: 9 })),
+    ).toEqual([])
+  })
+
+  it('ends with the failure the whole read answers, named as such', async () => {
+    const ending = await sizes(streamOf(whole, 'b.bin', digest)).catch((error: unknown) => error)
+    expect(ending).toBeInstanceOf(PackageReadFailure)
+    expect(ending).toMatchObject({
+      name: 'PackageReadFailure',
+      failure: 'entry-not-found',
+      message: 'package read failed: entry-not-found',
+    })
+  })
+})
+
+describe('createDigester', () => {
+  it('gives over parts what digestBytes gives over the whole', () => {
+    const digester = createDigester()
+    digester.update(encoder.encode('a'))
+    digester.update(encoder.encode('bc'))
+    expect(digester.digest()).toBe(digestBytes(encoder.encode('abc')))
   })
 })

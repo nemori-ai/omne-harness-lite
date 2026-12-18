@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Context } from '@deepseek-ai/cordis'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { moveRegion } from '@omne-harness/ui-kit'
 import { createPortal } from 'react-dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -17,6 +17,7 @@ import { iconButton } from './fixtures/icon-button.ts'
 import { stubRoom } from './fixtures/room.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 import { SidePanel } from '../src/view/side-panel.tsx'
+import { SideFrameContext, useSideFrame } from '../src/view/side-frame.tsx'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -591,4 +592,286 @@ it('没有选过时侧边区开在有东西在跑的那一项；换页签再换�
   expect(body().scrollTop).toBe(0)
   fireEvent.click(screen.getByRole('button', { name: /后台/u }))
   expect(body().scrollTop).toBe(120)
+})
+
+function keyed(ctx: Context, key: string, id = 'studio', order = 1) {
+  ctx.shell.contribute('attached', {
+    anchor: 'session.agent-side:' + key,
+    id,
+    label: id,
+    order,
+    render: ({ scope, subject }) => (
+      <p data-testid={id}>
+        {subject}|{scope}
+      </p>
+    ),
+  })
+}
+
+it('只给采用这个定义的会话展开专属页签，焦点留在原处，切换不串用', async () => {
+  stubRoom(1440)
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  ;(await fake.next('list-sessions')).answer(
+    listPage([listed('ses_a', '甲'), { ...listed('ses_b', 'coding'), definition: 'other' }]),
+  )
+  await settle()
+  await openFromList(fake, '甲', 'ses_a')
+  await contribute(root, 'general', ctx => sessionSide.contribute(ctx.shell, side('general', 0)))
+  control().focus()
+  const focus = document.activeElement
+  await contribute(root, 'keyed', ctx => {
+    keyed(ctx, 'other', 'another')
+    keyed(ctx, 'coding', 'second', 2)
+    keyed(ctx, 'coding')
+  })
+  expect(panel()?.dataset['open']).toBe('true')
+  expect(document.activeElement).toBe(focus)
+  expect(screen.getByTestId('studio').textContent).toBe('ses_a|' + TENANT)
+  expect(paneOf('studio')?.hidden).toBe(false)
+  expect(paneOf('second')?.hidden).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'second' }))
+  expect(paneOf('second')?.hidden).toBe(false)
+  expect(paneOf('studio')?.hidden).toBe(true)
+  expect(screen.queryByTestId('another')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'general' }))
+  await openFromList(fake, 'coding', 'ses_b')
+  expect(screen.queryByTestId('studio')).toBeNull()
+  expect(paneOf('another')?.hidden).toBe(false)
+  expect(screen.getByTestId('another').textContent).toBe('ses_b|' + TENANT)
+})
+
+it('窄屏等人打开，收起后变宽、卸下再装都不代人展开', async () => {
+  const room = stubRoom(700, boxes)
+  const { root } = await opened()
+  const feature = await contribute(root, 'scoped', ctx => keyed(ctx, 'coding'))
+  expect(control().getAttribute('aria-expanded')).toBe('false')
+  expect(panel()).toBeNull()
+  fireEvent.click(control())
+  expect(screen.getByTestId('studio').textContent).toContain('ses_a')
+  fireEvent.keyDown(control(), { key: 'Escape' })
+  act(() => room.resize(1440))
+  expect(folded()).toBe(true)
+  await act(async () => {
+    await feature.dispose()
+  })
+  expect(screen.queryByTestId('studio')).toBeNull()
+  await contribute(root, 'again', ctx => keyed(ctx, 'coding'))
+  expect(folded()).toBe(true)
+})
+
+it('宽屏专属页签晚到不覆盖手选；人收起后不因重新匹配展开', async () => {
+  const room = stubRoom(1440, boxes)
+  const { root } = await opened()
+  await contribute(root, 'ordinary', ctx => sessionSide.contribute(ctx.shell, side('general', 0)))
+  fireEvent.click(control())
+  const feature = await contribute(root, 'extra', ctx => keyed(ctx, 'coding'))
+  expect(paneOf('general')?.hidden).toBe(false)
+  expect(paneOf('studio')?.hidden).toBe(true)
+  fireEvent.click(iconButton(panel()!, '收起侧边区', 'fold'))
+  await act(async () => {
+    await feature.dispose()
+  })
+  await contribute(root, 'another', ctx => keyed(ctx, 'coding'))
+  act(() => room.resize(800))
+  act(() => room.resize(1440))
+  expect(folded()).toBe(true)
+  expect(paneOf('general')?.hidden).toBe(false)
+})
+
+it('专属项撤下仍保留人选的通用页签；无标签时展示贡献名', async () => {
+  stubRoom(1440)
+  const { root } = await opened()
+  await contribute(root, 'normal', ctx => sessionSide.contribute(ctx.shell, side('notes', 1)))
+  const feature = await contribute(root, 'workspace', ctx => {
+    ctx.shell.contribute('attached', {
+      id: 'workspace',
+      order: 1,
+      anchor: 'session.agent-side:coding',
+      render: () => '工作区',
+    })
+  })
+  expect(tabs()).toEqual(['workspace', 'notes'])
+  fireEvent.click(screen.getByRole('button', { name: 'notes' }))
+  await act(async () => {
+    await feature.dispose()
+  })
+  expect(panel()?.dataset['open']).toBe('true')
+  expect(paneOf('notes')?.hidden).toBe(false)
+})
+
+it('插件的专属位置从声明键得出，拒绝空键和矛盾的位置', async () => {
+  const { shell } = await opened([])
+  const form = shell.guestForm('session.agent-side')
+  const item = { id: 'mine', order: 1, render: () => '我' }
+  expect(form?.form(item, { key: 'coding' })).toMatchObject({
+    anchor: 'session.agent-side:coding',
+    id: 'mine',
+  })
+  if (!form) throw new Error('缺少专属页签的形状检查')
+  expect(form.gives).toContain('definition')
+  const [manifest, file, factory, render] = form.example.split('\n')
+  expect(JSON.parse(manifest!)).toMatchObject({
+    point: 'session.agent-side',
+    key: 'coding',
+    module: 'notes.js',
+    export: 'notes',
+  })
+  expect(file).toBe('notes.js:')
+  expect(factory).toContain('export const notes')
+  expect(render).toContain('subject')
+  for (const bad of [
+    null,
+    'tab',
+    Object.assign(() => null, item),
+    { ...item, id: '' },
+    { ...item, id: 5 },
+    { ...item, order: '1' },
+    { ...item, order: Infinity },
+    { ...item, label: null },
+    { ...item, label: 4 },
+    { ...item, render: 'render' },
+  ]) {
+    expect(() => form.form(bad, { key: 'coding' })).toThrow(/agent tab/)
+  }
+  for (const key of ['coding', 'story-board', 'domain.agent']) {
+    const anchor = 'session.agent-side:' + key
+    const tab = { ...item, label: '笔记', anchor }
+    expect(form.form(tab, { key })).toEqual(tab)
+    expect(() => form.form(tab, { key: key + '-other' })).toThrow(/definition/)
+  }
+  expect(() => form.form(item, { key: '' })).toThrow(/definition/)
+  expect(() =>
+    form?.form({ ...item, anchor: 'session.agent-side:other' }, { key: 'coding' }),
+  ).toThrow()
+})
+
+it('新建会话等定义到达再匹配，手选的普通页签保持挂载和焦点', async () => {
+  stubRoom(1440)
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  ;(await fake.next('list-sessions')).answer(listPage([]))
+  await settle()
+  await contribute(root, 'notebook', ctx => {
+    sessionSide.contribute(ctx.shell, {
+      id: 'general',
+      order: 1,
+      render: () => <input aria-label="笔记" />,
+    })
+    keyed(ctx, 'coding')
+  })
+  fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
+  ;(await fake.next('create-session')).answer({
+    outcome: 'succeeded',
+    body: { session: 'ses_a', recovered: false },
+  })
+  await settle()
+  const pageOfSessions = await fake.next('list-sessions')
+  expect(screen.queryByTestId('studio')).toBeNull()
+  fireEvent.click(control())
+  const note = screen.getByLabelText('笔记')
+  note.focus()
+  fireEvent.change(note, { target: { value: '草稿' } })
+  pageOfSessions.answer(listPage([listed('ses_a', '甲')]))
+  await settle()
+  expect(paneOf('studio')?.hidden).toBe(true)
+  expect(screen.getByLabelText('笔记')).toBe(note)
+  expect(document.activeElement).toBe(note)
+  expect((note as HTMLInputElement).value).toBe('草稿')
+})
+
+it('未报告时没有入口；窄屏二次点击收起后加宽不展开，上一会话的报告不串入', () => {
+  const room = stubRoom(700)
+  const page = document.createElement('div')
+  page.className = 'omne-session-page'
+  document.body.append(page)
+  const { result, rerender } = renderHook((subject: string) => useSideFrame(page, subject), {
+    container: page,
+    initialProps: 'first',
+  })
+  const frame = () => result.current
+  expect(frame()).toMatchObject({ present: false, shown: false })
+  act(() => frame().hold(true, true))
+  act(() => frame().toggle(true))
+  expect(frame()).toMatchObject({ present: true, shown: true, openedByKeyboard: true })
+  act(() => frame().toggle(true))
+  act(() => room.resize(1440))
+  expect(frame()).toMatchObject({ wide: true, shown: false })
+  rerender('second')
+  expect(frame()).toMatchObject({ present: false, shown: false, openedByKeyboard: false })
+  act(() => frame().hold(true))
+  expect(frame()).toMatchObject({ present: true, shown: false })
+  act(() => frame().hold(true, true))
+  expect(frame().shown).toBe(true)
+})
+
+it('对每种宽度和匹配变化的短序列，人的收起只在本会话有效', () => {
+  const room = stubRoom(1440)
+  const page = document.createElement('div')
+  page.className = 'omne-session-page'
+  document.body.append(page)
+  const actions = ['wide', 'narrow', 'add', 'remove', 'fold', 'switch'] as const
+  function Scene({ subject, match }: { subject: string; match: boolean }) {
+    const frame = useSideFrame(page, subject)
+    const general = { id: 'notes', label: '笔记', node: '普通' }
+    const studio = { id: 'scoped', label: '工作区', node: subject }
+    return (
+      <SideFrameContext.Provider value={frame}>
+        <button
+          type="button"
+          data-toggle=""
+          aria-expanded={frame.shown}
+          onClick={() => frame.toggle(false)}
+        />
+        <SidePanel
+          entries={match ? [studio, general] : [general]}
+          preferred={match ? studio.id : undefined}
+        />
+      </SideFrameContext.Provider>
+    )
+  }
+  const view = render(<Scene subject="start" match />)
+  const button = view.container.querySelector('button[data-toggle]')!
+  try {
+    for (const a of actions)
+      for (const b of actions)
+        for (const c of actions) {
+          const trace = [a, b, c]
+          let subject = trace.join('/')
+          let wide = true
+          let match = true
+          let closed = false
+          act(() => room.resize(1440))
+          view.rerender(<Scene subject={subject} match={match} />)
+          for (const action of trace) {
+            switch (action) {
+              case 'wide':
+              case 'narrow':
+                wide = action === 'wide'
+                act(() => room.resize(wide ? 1440 : 700))
+                break
+              case 'add':
+              case 'remove':
+                match = action === 'add'
+                break
+              case 'fold':
+                if (wide && match && !closed) {
+                  fireEvent.click(button)
+                  closed = true
+                }
+                break
+              case 'switch':
+                subject += '-next'
+                closed = false
+                break
+            }
+            view.rerender(<Scene subject={subject} match={match} />)
+            expect(button.getAttribute('aria-expanded'), subject + ' @ ' + action).toBe(
+              String(wide && match && !closed),
+            )
+          }
+        }
+  } finally {
+    page.remove()
+  }
 })

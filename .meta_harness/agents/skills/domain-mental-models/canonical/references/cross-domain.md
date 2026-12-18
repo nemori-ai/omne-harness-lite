@@ -6,6 +6,7 @@
 - [Run 是边界](#run-是边界)
 - [知道与决定](#知道与决定)
 - [存一次，寿命跟着用途](#存一次寿命跟着用途)
+- [上限与占用](#上限与占用)
 - [谁认识谁](#谁认识谁)
 - [一个领域怎样让别的领域拓展自己](#一个领域怎样让别的领域拓展自己)
 - [一类事实只有一个写入者](#一类事实只有一个写入者)
@@ -72,6 +73,10 @@ Runtime Context 只供数据，从不发指令。想经它传一个「去做某�
 ## 存一次，寿命跟着用途
 
 一份事实只有一个拥有者，只存一处，别的领域按引用找它；共用、不变的内容按内容引用存一次；为一个用途留的记录，在用途结束的那一次提交里释放；同一份数据只编码一次。规则在 `docs/architecture/cross-cutting-concepts.md`「存一次，寿命跟着用途」。拿它量：一次调用写进存储的字节数随被调用工具的定义变大，是把共用的定义按次存了；一份记录在它的用途结束之后还留着，又没有写明保留期限，是寿命没跟着用途。
+
+## 上限与占用
+
+上限有两种。输入上限约束一件工作的大小，超过就拒绝，不留占用；同一件工作沿路各层的大小上限由同一份预算推出。占用上限约束一段时间里被持有的东西：名额、在途的调用、队列位置、租约、留存的条目与字节。占用上限写明占什么、在哪里占、在哪里还、满了怎样答复；归还挂在占用者自己那一段工作的收尾上，六条收场路径都有归还点；满了只答有唤醒的等待或能退避的拒绝。规则在 `docs/architecture/cross-cutting-concepts.md`「上限与占用」，发行缺省的登记在 `apps/harness-server/src/local/held-limits.json`。拿它量：一个名额的归还挂在别的事的收尾上（事实流关闭、材料释放、清理放行），那件事有一条路径不收尾，名额就永远不还；满了抛异常、静默丢掉唤醒或固定间隔空转，等于没人负责等待；两个上限约束同一件事而数不一样，先满的那个才是真上限，另一个该删。
 
 ## 谁认识谁
 
@@ -326,7 +331,7 @@ Cordis 回答「接什么线、线什么时候在」。「线上跑的是什么�
 - `docs/domains/extending-the-system.md`
 - `docs/architecture/structure.md`「新增与扩展」
 - `docs/architecture/layers-and-dependencies.md`「依赖关系与禁止方向」「依赖方向与Cordis集成」
-- `docs/architecture/cross-cutting-concepts.md`「存一次，寿命跟着用途」「拓展点的共同契约」；`packages/dynamis/SPEC.md`「总体架构」「原则与约束」
+- `docs/architecture/cross-cutting-concepts.md`「存一次，寿命跟着用途」「上限与占用」「拓展点的共同契约」；`packages/dynamis/SPEC.md`「总体架构」「原则与约束」
 - `docs/requirements.md`「完全动态目标」「定义、装配与活体」
 - `docs/architecture/structure.md`「三条分解轴」「Cordis 集成与作用域」
 - `docs/architecture/cordis-integration-conventions.md`「IC-1」「IC-4」「IC-13」

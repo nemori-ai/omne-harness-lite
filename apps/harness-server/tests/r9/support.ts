@@ -24,6 +24,7 @@ import {
   LOCAL_TOKENIZERS,
   LOCAL_TOOL_RESULT_BYTES,
 } from '../../src/local/operator-defaults.ts'
+import { mediaConfig, publishMaxBytesOf } from '../../src/rows/media/config.ts'
 import { providerConfig } from '../rows/storage/fixtures/tree.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../../src/assembly/compaction-provider.ts'
 import { SEARCH_RANKING } from '../../src/entry/search-ranking.ts'
@@ -126,6 +127,7 @@ export function modelRowsOperatorConfig(options: {
   const preparation = {
     maxCitedCalls: 1_024,
     generationDeadlineMs: 900_000,
+    generationSendWithinMs: 900_000,
     openai: family,
     anthropic: structuredClone(family),
     qwen: structuredClone(family),
@@ -133,11 +135,12 @@ export function modelRowsOperatorConfig(options: {
     deepseek: structuredClone(family),
     glm: structuredClone(family),
     minimax: structuredClone(family),
+    xiaomi: structuredClone(family),
     google: structuredClone(family),
     xai: structuredClone(family),
   }
   const host = {
-    host: { concurrencyLimit: 4, wakeCapacity: 64, scanBatchSize: 10, scanIntervalMs: 1000 },
+    host: { concurrencyLimit: 4, scanBatchSize: 10, delaysMs: [1000] },
     runtime: {
       outputBatchBytes: 16_384,
       outputBatchDelayMs: 100,
@@ -157,7 +160,6 @@ export function modelRowsOperatorConfig(options: {
       maxCleanupSteps: 8,
       delaysMs: [1000, 5000, 30000],
       maxPendingAccountsPerTenant: 4,
-      maxPendingAccounts: 16,
       maxCostMisses: 5,
     },
     live: {
@@ -197,7 +199,7 @@ export function modelRowsOperatorConfig(options: {
     },
     requestChunkBytes: 65536,
     combinationVersion: COMBINATION_VERSION,
-    send: { mirrorBytes: 4_194_304, maxClaims: 8 },
+    send: { mirrorBytes: 4_194_304 },
     diagnostics: {
       diagnosticsRead: 'tenant-self',
       retention: { ...MODEL_TEST_ADOPTION, name: 'model-diagnostics-retention' },
@@ -218,8 +220,6 @@ export function modelRowsOperatorConfig(options: {
     },
     initial: { maxBindings: 4 },
     sendStage: {
-      maxRetainedAttempts: 16,
-      materialization: { maxRecords: 16 },
       profiles: {
         retryPolicy: profiles.retryPolicy,
         compactionTriggerPercent: profiles.compactionTriggerPercent,
@@ -337,7 +337,11 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
     filesRoot,
     construction: {
       Shell: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...shell, env },
-      Files: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_OPEN_LIMITS },
+      Files: {
+        resultMaxBytes: LOCAL_TOOL_RESULT_BYTES,
+        publishMaxBytes: publishMaxBytesOf(mediaConfig.parse({}).productMaxBytes),
+        ...LOCAL_OPEN_LIMITS,
+      },
       Tools: { resultMaxBytes: 65536, outputModalities: ['text'] },
       TodoItems: { resultMaxBytes: 1_048_576 },
       BkgToolCalls: { resultMaxBytes: 65_536 },

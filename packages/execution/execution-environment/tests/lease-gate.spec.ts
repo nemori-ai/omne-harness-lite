@@ -8,7 +8,10 @@ import {
   type LeaseRelease,
   type TerminalFacility,
 } from '@omne-harness/execution-environment-contract'
-import { createEnvironmentRegistry } from '@omne-harness/execution-environment'
+import {
+  createEnvironmentRegistry,
+  type RegistryDiagnostic,
+} from '@omne-harness/execution-environment'
 import {
   accessA,
   accessB,
@@ -44,9 +47,13 @@ function terminalStub(): TerminalFacility<unknown> {
   }
 }
 
-async function hostLease(script: Parameters<typeof scriptedProvider>[0] = {}, guard = allow) {
+async function hostLease(
+  script: Parameters<typeof scriptedProvider>[0] = {},
+  guard = allow,
+  diagnose?: (diagnostic: RegistryDiagnostic) => void,
+) {
   const provider = scriptedProvider(script)
-  const registry = registryWith([provider])
+  const registry = registryWith([provider], undefined, diagnose === undefined ? {} : { diagnose })
   const placement = await placed(registry, requirement([host]))
   const acquired = await leased(registry, placement, 'acq-1', guard)
   return { provider, registry, placement, acquired, command: commandOf(acquired.lease) }
@@ -166,19 +173,36 @@ it('lets an open operation through without asking the guard', async () => {
   expect(provider.calls.start).toBe(1)
 })
 
-it('answers unavailable when the guard throws, and does not call the facility', async () => {
+it('answers unavailable when the guard throws, tells the diagnostics which request, and does not call the facility', async () => {
   const throwing: FacilityGuard<string> = {
     async authorize() {
       throw new Error('policy store down')
     },
   }
-  const { provider, command } = await hostLease({}, throwing)
+  const told: RegistryDiagnostic[] = []
+  const { provider, command } = await hostLease({}, throwing, diagnostic => told.push(diagnostic))
   expect(await command.start(startRequest('start-1'))).toEqual({
     kind: 'rejected',
     requestId: 'start-1',
     reason: 'unavailable',
   })
+  expect(told).toEqual([
+    { event: 'guardThrew', acquisition: 'acq-1', detail: 'command.start request="start-1"' },
+  ])
   expect(provider.calls.start).toBe(0)
+})
+
+it('refuses an acquisition unavailable when the provider cannot read its quota, and tells the diagnostics', async () => {
+  const provider = scriptedProvider({ quota: async () => ({ kind: 'unavailable' }) })
+  const told: RegistryDiagnostic[] = []
+  const registry = registryWith([provider], undefined, { diagnose: d => told.push(d) })
+  const placement = await placed(registry, requirement([host]))
+  expect(await registry.acquire(accessA, acquireInput(placement))).toEqual({
+    kind: 'rejected',
+    reason: 'unavailable',
+  })
+  expect(told).toEqual([{ event: 'quotaUnavailable', acquisition: 'acq-1' }])
+  expect(provider.calls.acquire).toBe(0)
 })
 
 it('refuses as closed when the lease is invalidated while the guard is answering', async () => {

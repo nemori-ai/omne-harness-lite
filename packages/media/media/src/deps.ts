@@ -15,8 +15,9 @@ import type {
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 
 export type MediaConfig = Readonly<{
-  /** The largest medium taken in, by modality. */
+  /** The largest medium taken in, by modality: by upload, and as a product inside the server. */
   maxBytes: Readonly<Record<Modality, number>>
+  productMaxBytes: Readonly<Record<Modality, number>>
   partBytes: number
   uploadTtlMs: number
   stagingTtlMs: number
@@ -47,8 +48,12 @@ export type MediaDependencies = Readonly<{
   config: MediaConfig
 }>
 
-export const unavailable = (dependency: string) =>
-  fail<MediaUnavailable>({ kind: 'unavailable', dependency })
+export const unavailable = (dependency: string, reason?: string) =>
+  fail<MediaUnavailable>({
+    kind: 'unavailable',
+    dependency,
+    ...(reason === undefined ? {} : { reason }),
+  })
 export const unknownOutcome = fail<MediaUnknown>({ kind: 'outcome-unknown' })
 
 /** What a failed call of a port means to the caller of the core: only `unknown` may have taken effect. */

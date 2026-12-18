@@ -17,11 +17,8 @@ import type {
   TenantDocuments,
 } from '@omne-harness/model/commands'
 
-export const DEFAULT_MAX_CLAIMS = 1024
-
 export type SendMirrorOptions = Readonly<{
   mirrorBytes: number
-  maxClaims?: number
 }>
 
 export type SendMirror = Readonly<{
@@ -37,11 +34,6 @@ const QUALIFICATION_UNAVAILABLE: ModelFailure = {
   kind: 'unavailable',
   dependency: 'model-send',
   diagnostic: 'qualification-unavailable',
-}
-const CLAIM_CAPACITY: ModelFailure = {
-  kind: 'unavailable',
-  dependency: 'model-send',
-  diagnostic: 'send-claim-capacity',
 }
 
 function positive(value: number, name: string): void {
@@ -63,26 +55,17 @@ function documentBytes(document: CallDocument): number {
 
 type ClaimState = 'claimed' | SendStart['kind']
 
+// A claim lasts until the mirror shows its dispatch no longer prepared or its call settled.
+// It needs no bound of its own: a call that is not settled holds a place of its tenant's share.
 class Claims {
   private readonly calls = new Map<string, Map<string, ClaimState>>()
-  private count = 0
-  private readonly limit: number
-
-  constructor(limit: number) {
-    this.limit = limit
-  }
 
   has(key: string, dispatch: string): boolean {
     return this.calls.get(key)?.has(dispatch) === true
   }
 
-  full(): boolean {
-    return this.count >= this.limit
-  }
-
   set(key: string, dispatch: string, state: ClaimState): void {
     const claims = this.calls.get(key) ?? new Map<string, ClaimState>()
-    if (!claims.has(dispatch)) this.count += 1
     claims.set(dispatch, state)
     this.calls.set(key, claims)
   }
@@ -93,10 +76,8 @@ class Claims {
     const settled = document.state.phase === 'settled'
     for (const dispatch of claims.keys()) {
       const found = document.dispatches.find(d => d.record.dispatch === dispatch)
-      if (settled || found === undefined || found.record.send !== 'prepared') {
+      if (settled || found === undefined || found.record.send !== 'prepared')
         claims.delete(dispatch)
-        this.count -= 1
-      }
     }
     if (claims.size === 0) this.calls.delete(key)
   }
@@ -188,9 +169,7 @@ export function createSendMirror(
   options: SendMirrorOptions,
 ): SendMirror {
   positive(options.mirrorBytes, 'mirrorBytes')
-  const maxClaims = options.maxClaims ?? DEFAULT_MAX_CLAIMS
-  positive(maxClaims, 'maxClaims')
-  const claims = new Claims(maxClaims)
+  const claims = new Claims()
   const mirror = new Mirror(options.mirrorBytes, claims)
   let pass: Pass | null = null
   let fence: FenceView | null = null
@@ -316,7 +295,6 @@ export function createSendMirror(
             const key = callKey(tenant, input.call)
             if (claims.has(key, input.dispatch))
               return { kind: 'unknown', diagnostic: 'dispatch-already-claimed' }
-            if (claims.full()) return refused(CLAIM_CAPACITY)
             claims.set(key, input.dispatch, 'claimed')
             try {
               const result = start(checked.ok)

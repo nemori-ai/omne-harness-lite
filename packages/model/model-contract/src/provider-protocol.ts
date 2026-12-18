@@ -452,6 +452,8 @@ export interface ModelSendBoundary<P> {
     input: CallAccess<P> & Readonly<{ dispatch: DispatchId }>,
     signal: AbortSignal,
   ): Promise<JobCancelAnswer>
+  /** Model sends this dispatch no more: what the boundary still holds for it, sent with this same demand, is let go. */
+  letGo?(input: SendDemand<P>): Promise<void>
 }
 export interface ModelRetryPolicy<P> {
   decide(

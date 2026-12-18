@@ -1,0 +1,301 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "Count numbers"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " <100 divisible by 3 or"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 7 but"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " not both.\n\nDivisible by 3"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ": floor(9"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "9/3)="
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "33\n"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "Divisible by 7: floor("
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "99/7)=14 ("
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "7*1"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "4=98)\nDivisible by"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " both ("
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "21): floor(99/"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "21)=4 (2"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "1,"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "42,63,84"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ")\n\nUnion"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " ="
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 33+14-4"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "=43. Not both = "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "43-4=3"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "9. Alternatively"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "33-"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "4 +"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 14-4 = 2"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "9+10=39.\n\n"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "39 is odd → Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "."
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\": "
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "\""
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "L"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "ima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "\""
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "Count numbers <100 divisible by 3 or 7 but not both.\n\nDivisible by 3: floor(99/3)=33\nDivisible by 7: floor(99/7)=14 (7*14=98)\nDivisible by both (21): floor(99/21)=4 (21,42,63,84)\n\nUnion = 33+14-4=43. Not both = 43-4=39. Alternatively33-4 + 14-4 = 29+10=39.\n\n39 is odd → Lima."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "call_eb9daa2e3caf4d05af9f7b82",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "{\"format\":\"unknown\",\"index\":0,\"text\":\"Count numbers <100 divisible by 3 or 7 but not both.\\n\\nDivisible by 3: floor(99/3)=33\\nDivisible by 7: floor(99/7)=14 (7*14=98)\\nDivisible by both (21): floor(99/21)=4 (21,42,63,84)\\n\\nUnion = 33+14-4=43. Not both = 43-4=39. Alternatively33-4 + 14-4 = 29+10=39.\\n\\n39 is odd → Lima.\",\"type\":\"reasoning.text\"}",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "141",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "163",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "144",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.00006538",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Xiaomi",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

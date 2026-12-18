@@ -12,7 +12,7 @@
 | P2   | 保管链：确认只对 saved 的结果发；确认必须经 owner 的证据适配器；清理与份额释放只在确认或放弃之后；放弃只从接收方的确定拒绝来，不从结果未知来，接收方已保存的结果不被放弃，确认与放弃只成立一个；saved 只认原键原 owner 的回执；unknown 只被 saved 取代；saved 终态；已保存的接收方不会被遗忘；账目只在结果 saved 之后推 | 份额在确认前释放，唯一副本丢失；伪证据接管；接收方已保存的结果永远不再推                                    | `AckNeedsSaved`、`AckNeedsAdapter`、`ReleaseNeedsCustodyEnd`、`AckOrAbandon`、`AbandonNeedsRefusal`、`SavedNotAbandoned`、`SavedReceiptMatches`、`SavedReceiverNotLost`、`UnknownOnlyToSaved`、`SavedIsFinal`、`AccountsAfterResultSaved`；守卫 `runtime-push.spec.ts` 的场景用例 |
 | P3   | 每次唤醒的推送工作量有界：一个交付至多推 `1 + maxRedeliveries` 次；`unavailable`、`backpressured`、`cancelled-before-accept` 与无接收方只等下一次唤醒                                                               | 热循环，CPU 与日志被打满                                                                                    | `PushesPerWakeBounded`；守卫 `runtime-push-bounds.spec.ts`；[证明](../proofs/push-bounds.md#p3-每次唤醒的推送次数)                                                                                             |
 | P4   | 推送台账有界：接纳晚账前先占名额，待交付晚账不超过上限，saved 后归还；清理释放后只留键与回执                                                                                                                        | 名额不归还，租户晚账永远被拒；正文不丢，已确认调用无界累积                                                  | `PendingAccountsBounded`、`ReservationsMatch`、`BodyDroppedAfterRelease`、进展 `AccountsEventuallyAccepted`；守卫为 `runtime-push.spec.ts` 的超界用例；[证明](../proofs/push-bounds.md#p4-待交付晚账有界)      |
-| P5   | 份额按个数不超占：每个已受理、结果未被确认并释放的调用占一个名额，只为保温留着的不占；份额已满时受理答 unavailable 且不占名额                                                                                                           | 一个租户的未确认结果无界累积                                                                                | `ShareHonest`；守卫 `admission-guards.spec.ts`（份额部分）                                                                                                                                                     |
+| P5   | 份额按个数不超占：每个已受理、结果还没被确认也没被放弃的调用占一个名额；份额已满时受理答 unavailable 且不占名额                                                                                                           | 一个租户的未确认结果无界累积                                                                                | `ShareHonest`；守卫 `admission-guards.spec.ts`（份额部分）                                                                                                                                                     |
 | P6   | 别租户读调用不披露                                                                                                                                                                                                  | 跨租户泄漏                                                                                                  | `TenantIsolation`；守卫 `admission-guards.spec.ts`                                                                                                                                                             |
 | 进展 | 唤醒不断（进程崩溃有限次，每次启动的扫描再唤醒）、接收方与适配器回来后不再离开、接收方最终 saved 或确定拒绝、清理最终成功时：每个收场的调用最终释放份额；每个接纳的晚账最终 saved 或被接收方确定拒绝； 每个被提供的晚账最终被接纳                                                          | 份额永远被占                                                                                                | `EventuallyReleased`、`AccountsEventuallySaved`、`AccountsEventuallyAccepted`（`LiveSpec`；`push-live` 关掉拒绝并检三条，`push-live-abandon` 打开拒绝、没有晚账并检 `EventuallyReleased`）；前提「唤醒不断」由 `runtime-push-again.spec.ts` 守                                                                                          |
 
@@ -27,7 +27,7 @@
 | `AdmitUnknown`、`Resolve`                     | 存储提交答 `unknown`；未决写的绑定状态 `unknown`；`Resolve` 是排除旧写者后的权威读                   |
 | `Recall`                                      | `commands.ts` 的 `recall`：先查同身份的未决写，答 `commit-unknown`；再查记录                         |
 | `Fits`、`AdmitFull`                           | `admit` 的份额检查：存储报告的持有个数小于 `limits.unacknowledgedResults` 才受理，否则答 unavailable |
-| `ReleaseOther`                                | 确认与清理完成后请求材料释放，该调用不再计入持有个数                                                 |
+| `ReleaseOther`                                | 结果被确认或放弃后，该调用不再计入持有个数：持有个数只数 custody 为 producer 的调用（`admitted.ts` 的 `holdsShare`） |
 | `ForeignRecall`                               | 存储按租户键分区，加授权核对                                                                         |
 
 ## ResultPush 与源码
@@ -45,7 +45,7 @@
 | `AckConfirm`、`AckUnavailable`、`AckUnknown` | `handoff()` 与 model 的 handoff 证据：适配器答 unavailable 时保留站位              |
 | `CleanOk`、`CleanFail`                       | `clean`、`advanceCleanup`、`dropBody`                                              |
 | `AcceptAccount`、`reservations`              | `recordLateFact` 的名额检查（`late-account-capacity`）与 `reservations` 映射       |
-| `share`                                      | Commands 的已用份额；调用释放后不计                                                |
+| `share`                                      | Commands 的已用份额。实现在确认或放弃时就不再计，模型到 `CleanOk` 才放，比实现晚；`ReleaseNeedsCustodyEnd` 与 `EventuallyReleased` 对实现照样成立 |
 
 ## 机读守卫
 

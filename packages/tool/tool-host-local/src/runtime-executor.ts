@@ -284,16 +284,14 @@ export function createRuntimeExecutor(input: ExecutorInput) {
     if (!leaving || entry.running || entry.retiring || calls.get(key) !== entry) return
     entry.retiring = true
     entry.publication?.close('closed')
+    // A fiber is disposed once: asking again cannot redo its cleanup, so the call leaves anyway.
     try {
       await entry.fiber?.dispose()
     } catch {
-      entry.retiring = false
-      entry.complete = false
-      entry.dormant = false
-      input.ctx
-        .logger('tool-executor')
-        .warn('Instance observation cleanup is unconfirmed; the local index is retained.')
-      return
+      executorLog(
+        'warn',
+        'Instance observation cleanup is unconfirmed; the call leaves the local index.',
+      )
     }
     if (calls.get(key) === entry) {
       calls.delete(key)

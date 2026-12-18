@@ -52,7 +52,7 @@ function scene() {
     limits: core.options.limits,
     requestChunkBytes: 65536,
     combinationVersion: 'v1',
-    send: { mirrorBytes: 2 ** 22, maxClaims: 8 },
+    send: { mirrorBytes: 2 ** 22 },
   }
   const dependencies = {
     storage: sqlite.storage,
@@ -193,7 +193,7 @@ it('rejects every absent configuration group and numeric field without defaults'
     'unacknowledgedResults',
   ])
     invalid.push({ ...f.config, limits: { ...f.config.limits, [key]: undefined } })
-  for (const key of ['mirrorBytes', 'maxClaims'])
+  for (const key of ['mirrorBytes'])
     invalid.push({ ...f.config, send: { ...f.config.send, [key]: undefined } })
   for (const value of invalid) {
     const loaded = Reflect.apply(f.ctx.plugin, f.ctx, [f.Plugin, value])

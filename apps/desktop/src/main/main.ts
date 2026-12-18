@@ -1,4 +1,5 @@
 import { installPreviewHost } from './preview-host.ts'
+import { installSaveHost } from './save-host.ts'
 import { writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -273,6 +274,8 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     })
     const stopPreview = installPreviewHost(ipcMain, () => window)
     opened.once('closed', stopPreview)
+    const stopSave = installSaveHost(ipcMain, () => window)
+    opened.once('closed', stopSave)
     watchMainWindow(opened, figure)
     watchMainWindow(opened, { ...figure, pageGone: () => watching.observe.pageGone() })
     opened.on('closed', () => {

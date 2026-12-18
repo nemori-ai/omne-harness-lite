@@ -400,6 +400,7 @@ test('observe-session opens on a tenant and a session and has five frame kinds',
         readonly kind: 'snapshot'
         readonly projection: 'model-output-v1'
         readonly value: JsonValue
+        readonly anchor?: string
       }
     | { readonly kind: 'delta'; readonly projection: 'model-output-v1'; readonly value: JsonValue }
     | { readonly kind: 'gap'; readonly reason: 'buffer' | 'source-history' }

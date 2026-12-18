@@ -176,45 +176,6 @@ it('keeps the material of a call whose caller wants its cache entry warm, and le
   })
 })
 
-it('holds no place of the share for a call kept only warm once its result is acknowledged', async () => {
-  const f = await completed(undefined, 1)
-  const another = { ...f.admit, call: callId('another'), operation: op('admit-another') }
-  expect(await f.commands.admit(another)).toMatchObject({
-    failure: { kind: 'unavailable', dependency: 'model-capacity' },
-  })
-  unbox(await f.commands.handoff(f.handoff()))
-  unbox(
-    await f.commands.keepWarm({
-      ...f.admit,
-      operation: op('keep'),
-      until: '2026-10-19T01:00:00.000Z',
-    }),
-  )
-  expect(unbox(await f.commands.admit(another))).toMatchObject({ recovered: false })
-})
-
-it('holds a place again once the wish ended and an open read keeps the cleanup back', async () => {
-  const f = await completed(undefined, 1)
-  const another = { ...f.admit, call: callId('another'), operation: op('admit-another') }
-  const started = unbox(await f.commands.acquireRead(f.readInput))
-  unbox(await f.commands.handoff(f.handoff()))
-  unbox(
-    await f.commands.keepWarm({
-      ...f.admit,
-      operation: op('keep'),
-      until: '2026-10-19T00:00:00.100Z',
-    }),
-  )
-  f.advance('2026-10-19T00:00:00.200Z')
-  expect(
-    unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op('cleanup') })),
-  ).toMatchObject({ cleanup: 'blocked', diagnostic: 'active-read' })
-  expect(await f.commands.admit(another)).toMatchObject({
-    failure: { kind: 'unavailable', dependency: 'model-capacity' },
-  })
-  expect(started.kind).toBe('started')
-})
-
 it('lets the material go as soon as the caller takes its wish back', async () => {
   const f = await completed()
   unbox(await f.commands.handoff(f.handoff()))
@@ -401,6 +362,115 @@ it('holds the material no longer for a keep-alive whose sending stayed unknown, 
   expect(
     unbox(await f.commands.advanceCleanup({ ...next, operation: op('cleanup-next') })),
   ).toMatchObject({ cleanup: 'released' })
+})
+
+/** A call whose only dispatch went out with its sending unknown, left by an execution that died there. */
+async function sentUnknown() {
+  const f = fixture()
+  const { commands } = createMemoryModelCommands(f.options)
+  unbox(await commands.admit(f.admit))
+  const claim = (name: string) =>
+    commands.claim({
+      ...f.admit,
+      operation: op(`claim-${name}`),
+      instance: instance(name),
+      continuity: proof(f.admit.call),
+    })
+  const first = unbox(await claim('first'))
+  let serial = 0
+  const write = async (execution: typeof first) => ({
+    ...execution,
+    operation: op(`write-${++serial}`),
+    expected: unbox(await commands.loadRecovery(f.admit)).state.revision,
+  })
+  const dispatch = unbox(decodeDispatchId('mdisp_unknown'))
+  const supplier = f.admit.request.suppliers[0]
+  unbox(
+    await commands.prepareDispatch({
+      ...(await write(first)),
+      dispatch,
+      supplier,
+      policyDecision: null,
+    }),
+  )
+  unbox(
+    await commands.recordMaterialization({
+      ...(await write(first)),
+      dispatch,
+      receipt: {
+        supplier: supplier.adoption,
+        representation: f.admit.request.representation,
+        payloadDigest: 'a'.repeat(64),
+      },
+      window: 'w-1',
+    }),
+  )
+  unbox(await commands.recordSend({ ...(await write(first)), dispatch, state: 'unknown' }))
+  return { f, commands, claim, write }
+}
+
+it('lets the material of a call whose sending stayed unknown go once the next execution ended it as lost', async () => {
+  const { f, commands, claim, write } = await sentUnknown()
+  const next = unbox(await claim('next'))
+  // What the driver of the next process settles a call with whose transport is gone (SPEC: runtime-lost).
+  const termination = {
+    kind: 'failed',
+    fault: {
+      cause: 'runtime-lost',
+      diagnostic: 'transport-gone-with-its-process',
+      upstreamStatus: null,
+    },
+  } as const
+  const settlement = unbox(await commands.settle({ ...(await write(next)), termination }))
+  expect(unbox(await commands.dispatches(f.admit))).toMatchObject([
+    { send: 'unknown', terminal: termination },
+  ])
+  unbox(
+    await commands.handoff({
+      ...f.admit,
+      operation: op('ack'),
+      result: settlement.version,
+      evidence: {
+        kind: 'processed',
+        completion: proof(`${f.admit.call}/${settlement.version}`, 'consumer'),
+      },
+    }),
+  )
+  unbox(await commands.releaseWarmth({ ...f.admit, operation: op('cool') }))
+  expect(unbox(await commands.advanceCleanup({ ...next, operation: op('cleanup') }))).toMatchObject(
+    { kind: 'acknowledged', cleanup: 'released', diagnostic: null },
+  )
+  expect(await commands.loadRequest(f.admit)).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'recovery-material-released' },
+  })
+})
+
+it('still holds the material of a call whose unknown sending never ended, though its result is acknowledged', async () => {
+  const { f, commands, claim, write } = await sentUnknown()
+  const first = unbox(await claim('first'))
+  // An execution that cannot write any more settles without ending the dispatch it sent.
+  const termination = {
+    kind: 'failed',
+    fault: { cause: 'persistence', diagnostic: 'write-refused', upstreamStatus: null },
+  } as const
+  const settlement = unbox(await commands.settle({ ...(await write(first)), termination }))
+  expect(unbox(await commands.dispatches(f.admit))).toMatchObject([
+    { send: 'unknown', terminal: null },
+  ])
+  unbox(
+    await commands.handoff({
+      ...f.admit,
+      operation: op('ack'),
+      result: settlement.version,
+      evidence: {
+        kind: 'processed',
+        completion: proof(`${f.admit.call}/${settlement.version}`, 'consumer'),
+      },
+    }),
+  )
+  expect(
+    unbox(await commands.advanceCleanup({ ...first, operation: op('cleanup') })),
+  ).toMatchObject({ cleanup: 'blocked', diagnostic: 'unresolved-write-or-receive' })
 })
 
 it('leaves the dispatch of a call still running alone when another execution takes the call', async () => {

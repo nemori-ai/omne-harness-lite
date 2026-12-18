@@ -123,6 +123,35 @@ function falVideo() {
   return { script, submissions }
 }
 
+/** The videos interface for any number of submissions: each is its own job, done at its first look. */
+function videosEach() {
+  const submissions: string[] = []
+  const script: GatewayScript = request => {
+    if (submitsVideo(request)) {
+      submissions.push(request.rawBody)
+      const job = `gen-vid-each-${String(submissions.length)}`
+      const polling = `${request.origin}/api/v1/videos/${job}`
+      return json({ id: job, polling_url: polling, status: 'pending' }, 202)
+    }
+    const polled = /^\/api\/v1\/videos\/(gen-vid-each-\d+)$/u.exec(request.path)
+    if (polled !== null)
+      return json({
+        status: 'completed',
+        unsigned_urls: [`${request.origin}/api/v1/videos/${polled[1]}/content?index=0`],
+        urls: [`${request.origin}/api/v1/videos/media/token`],
+        usage: { cost: COST, is_byok: false },
+      })
+    if (/^\/api\/v1\/videos\/gen-vid-each-\d+\/content$/u.test(request.path))
+      return {
+        status: 200,
+        contentType: 'video/mp4',
+        body: Buffer.from(VIDEO) as unknown as string,
+      }
+    return plannedFollowing(request)
+  }
+  return { script, submissions }
+}
+
 describe('a video generation on the release tree (C3, C4, C5)', () => {
   it(
     'submits once, follows the job at its own address, stores one video and reports the cost it gave',
@@ -326,6 +355,76 @@ describe('a video generation on the release tree (C3, C4, C5)', () => {
       )
       expect(exitCodes).toEqual([0])
       expect(held['mediaType']).toBe('video/mp4')
+    },
+  )
+  it(
+    'three videos at once all come back, and the call after them goes out (#2398)',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const video = videosEach()
+      const generate = (prompt: string) =>
+        direct(
+          'generate',
+          {
+            model: MODEL,
+            parameters: { prompt, durationSeconds: '4', resolution: '720p', audio: false },
+          },
+          'make a short video',
+        )
+      const done = (entries: Awaited<ReturnType<typeof historyOf>>) =>
+        entries
+          .filter(entry => entry.kind === 'message.system_reminder')
+          .flatMap(entry => textsOf(entry))
+          .join('\n')
+          .split('done Models generate').length - 1
+      const exitCodes = await onReleaseTreeRuns(
+        {
+          script: video.script,
+          permission: 'bypass-permissions',
+          extraHistoryKinds: ['message.system_reminder'],
+          unacknowledgedResults: 8,
+        },
+        [
+          async tree => {
+            const created = await tree.cli(['create-session', '--definition', 'coding'])
+            expect(created.status, created.stderr).toBe(0)
+            const session = String(
+              (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
+            )
+            await turnOnFor(tree, tenantOf(savedTenant(tree.home)), 'openrouter', MODEL)
+            const sent = await tree.cli([
+              'send-input',
+              '--session',
+              session,
+              '--text',
+              plan([1, 2, 3].map(index => generate(`${PROMPT} (${String(index)})`))),
+            ])
+            expect(sent.status, sent.stderr).toBe(0)
+            await pollUntil(
+              'all three videos to come back',
+              () => historyOf(tree, session),
+              entries => done(entries) >= 3,
+            )
+            const after = 'one more turn after the videos'
+            const asked = await tree.cli(['send-input', '--session', session, '--text', after])
+            expect(asked.status, asked.stderr).toBe(0)
+            await pollUntil(
+              'the call after the videos to be answered',
+              () => historyOf(tree, session),
+              entries => {
+                const at = entries.findLastIndex(
+                  entry =>
+                    entry.kind === 'message.user' &&
+                    textsOf(entry).some(text => text.includes(after)),
+                )
+                return at >= 0 && entries.slice(at + 1).some(e => e.kind === 'message.assistant')
+              },
+            )
+            expect(video.submissions).toHaveLength(3)
+          },
+        ],
+      )
+      expect(exitCodes).toEqual([0])
     },
   )
 })

@@ -14,6 +14,7 @@ const CONSTRUCTION: Readonly<Record<string, unknown>> = {
   Shell: { resultMaxBytes: 1, executable: 'probe', argsPrefix: [], env: {} },
   Files: {
     resultMaxBytes: 1,
+    publishMaxBytes: 1,
     openMaxBytes: 1,
     openVideoMaxBytes: 1,
     imageMaxWidth: 1,

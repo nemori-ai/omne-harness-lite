@@ -76,13 +76,14 @@ function scene({ resolution, profilesFailure, now = NOW }: Scene = {}) {
     }),
     now: () => now,
     deadlineMs: 600_000,
+    sendWithinMs: 900_000,
   })
   return (parameters: Readonly<Record<string, unknown>>, model = 'lab/draw') =>
     preparation.prepare({ principal: 'alice', tenant, model, parameters, source: SOURCE })
 }
 
 describe('the fixed request of a generation call', () => {
-  it('holds the parameters given, sorted by name, sent once, with a deadline from the clock', async () => {
+  it('holds the parameters given, sorted by name, sent once, sent by a moment from the clock, with the upstream span as given', async () => {
     const prepared = await scene()({
       quality: 'low',
       prompt: 'a red square',
@@ -97,7 +98,8 @@ describe('the fixed request of a generation call', () => {
       { name: 'prompt', value: 'a red square' },
       { name: 'quality', value: 'low' },
     ])
-    expect(request.deadline).toBe('2026-12-03T03:10:00.000Z')
+    expect(request.sendBy).toBe('2026-12-03T03:15:00.000Z')
+    expect(request.deadlineMs).toBe('600000')
     expect(request.retryPolicy).toEqual(NO_RESEND_RETRY_POLICY)
     expect(request.profile).toEqual(PROFILE.adoption)
     expect(request.source).toEqual(SOURCE)

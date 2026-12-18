@@ -111,14 +111,13 @@ const ADOPTION = {
   digest: '0'.repeat(64),
 }
 const PRINCIPAL = Object.freeze({ subject: 'model-host' })
-const SETTINGS = { concurrencyLimit: 4, wakeCapacity: 16, scanBatchSize: 10, scanIntervalMs: 25 }
+const SETTINGS = { concurrencyLimit: 4, scanBatchSize: 10, delaysMs: [25] }
 const LIMITS = {
   maxConcurrentCalls: 4,
   maxRedeliveries: 2,
   maxCleanupSteps: 8,
   delaysMs: [50, 100, 200],
   maxPendingAccountsPerTenant: 4,
-  maxPendingAccounts: 8,
   maxCostMisses: 3,
 }
 const CONFIGURATION: ModelConfiguration = {
@@ -474,7 +473,6 @@ function modelRecords(custody: { open: boolean; view?: Context }) {
       unacknowledgedResults: SHARE,
     },
     sending: {
-      maxRetainedAttempts: 8,
       credentials: {
         layerOf: () => ({ failure: { kind: 'unavailable' } }),
         resolve: input =>

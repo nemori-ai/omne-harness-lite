@@ -29,24 +29,7 @@ const REJECTED: Record<ImageRejectReason, ProbeFailure> = {
   width: 'over-budget',
   height: 'over-budget',
   'decoded-bytes': 'over-budget',
-  concurrent: 'over-budget',
   'in-flight-bytes': 'over-budget',
-}
-
-function turns(most: number) {
-  let running = 0
-  const waiting: (() => void)[] = []
-  return async function take<T>(work: () => Promise<T>): Promise<T> {
-    if (running < most) running += 1
-    else await new Promise<void>(resolve => waiting.push(resolve))
-    try {
-      return await work()
-    } finally {
-      const next = waiting.shift()
-      if (next === undefined) running -= 1
-      else next()
-    }
-  }
 }
 
 function budgetOf(config: ImageCodecConfig): ImageBudget {
@@ -79,28 +62,25 @@ async function firstThatFits(handle: OpenImageHandle, source: Source, target: Va
 /** The image port of media over the bounded image member. A config the budget refuses throws here. */
 export function createImageCodec(config: ImageCodecConfig): ImageCodec {
   const budget = budgetOf(config)
-  const take = turns(config.concurrency)
 
   async function opened<T>(
     bytes: Uint8Array,
     use: (handle: OpenImageHandle, source: Source) => Promise<T>,
   ) {
-    return take(async () => {
-      const result = await open({ bytes, budget })
-      if (result.kind !== 'opened') return fail({ kind: REJECTED[result.reason] })
-      const { declaration, handle, opaque } = result
-      try {
-        const used = await use(handle, {
-          format: declaration.mediaType.slice('image/'.length) as ImageFormat,
-          width: declaration.orientedWidth,
-          height: declaration.orientedHeight,
-          opaque,
-        })
-        return succeed(used)
-      } finally {
-        await handle.close()
-      }
-    })
+    const result = await open({ bytes, budget })
+    if (result.kind !== 'opened') return fail({ kind: REJECTED[result.reason] })
+    const { declaration, handle, opaque } = result
+    try {
+      const used = await use(handle, {
+        format: declaration.mediaType.slice('image/'.length) as ImageFormat,
+        width: declaration.orientedWidth,
+        height: declaration.orientedHeight,
+        opaque,
+      })
+      return succeed(used)
+    } finally {
+      await handle.close()
+    }
   }
 
   return {

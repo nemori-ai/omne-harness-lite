@@ -3,6 +3,7 @@ import type { Outcome } from '@omne-harness/operation-result'
 import {
   encodeModelInvocationRef,
   type Admission,
+  type CallState,
   type ModelCallId,
   type ModelFailure,
   type ModelOperationId,
@@ -50,6 +51,11 @@ export function wishOf(
 ): Readonly<{ warmth?: Readonly<{ until: string }> }> | null {
   if (warmth === undefined) return {}
   return parseInstant(warmth.until).ok ? { warmth: { until: warmth.until } } : null
+}
+
+/** A call takes a place in the share while its result is neither acknowledged nor abandoned; its material is cleanup's. */
+export function holdsShare(state: CallState): boolean {
+  return state.custody.kind === 'producer'
 }
 
 /** The refusal of an admission past the tenant's share of results nobody acknowledged yet; null under it. */

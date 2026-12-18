@@ -1,6 +1,5 @@
 import type { JsonValue } from '@omne-harness/sql-contract'
-import { nextVersion, parseCells, parseRow, type Row } from './documents.ts'
-import { CALL_WRITTEN } from './call-kept-warm-schema.ts'
+import { CALL_WRITTEN, nextVersion, parseCells, parseRow, type Row } from './documents.ts'
 import { DISPATCH_FACT_WRITTEN } from './fact-effort-schema.ts'
 import { TABLES, type Table } from './schema.ts'
 

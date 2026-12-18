@@ -52,6 +52,7 @@ const family = {
 const config = {
   maxCitedCalls: 8,
   generationDeadlineMs: 60_000,
+  generationSendWithinMs: 60_000,
   openai: family,
   anthropic: family,
   qwen: family,
@@ -59,6 +60,7 @@ const config = {
   deepseek: family,
   glm: family,
   minimax: family,
+  xiaomi: family,
   google: family,
   xai: family,
 }

@@ -190,16 +190,12 @@ describe('a host object is named below the root of a side that admits its path',
     })
   })
 
-  it('answers unavailable when the object, or every ancestor up to the root, cannot be named', async () => {
+  it('names a missing object by its nearest ancestor, and answers unavailable only when not even the root can be named', async () => {
     const t = await tree()
     const both = { read: t.workspace, write: t.workspace }
-    const missing = (await nameUnder(both, {
-      path: join(t.workspace, 'none.txt'),
-      role: 'object',
-    })) as {
-      failure?: { kind: string }
-    }
-    expect(missing.failure?.kind).toBe('unavailable')
+    expect(await nameUnder(both, { path: join(t.workspace, 'none.txt'), role: 'object' })).toEqual({
+      ok: await hostObjectToken(t.workspace),
+    })
     const gone = join(t.base, 'gone')
     const under = (await nameUnder(
       { read: gone, write: gone },

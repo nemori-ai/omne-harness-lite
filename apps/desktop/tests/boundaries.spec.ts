@@ -131,6 +131,7 @@ describe('边界', () => {
       'preview-policy.ts',
       'preview-print.ts',
       'remote-debugging.ts',
+      'save-host.ts',
       'screen-overlay.ts',
       'utility-process.ts',
       'visual-ipc.ts',
@@ -140,11 +141,11 @@ describe('边界', () => {
     ])
   })
 
-  it('只有视觉镜像、网页预览、打印与连接是否已不再重试的窄桥经预加载脚本通信，不承载领域请求；桌面应用不启动独立转发进程', () => {
+  it('只有视觉镜像、网页预览、打印、取回写盘与连接是否已不再重试的窄桥经预加载脚本通信，不承载领域请求；桌面应用不启动独立转发进程', () => {
     for (const file of files(join(SRC, 'main'))) {
       const text = readFileSync(file, 'utf8')
       const name = relative(join(SRC, 'main'), file)
-      if (!['main.ts', 'visual-ipc.ts', 'preview-host.ts'].includes(name))
+      if (!['main.ts', 'visual-ipc.ts', 'preview-host.ts', 'save-host.ts'].includes(name))
         expect(text, name).not.toMatch(/ipcMain|ipcRenderer|contextBridge/)
       expect(text, name).not.toMatch(/createServer|\.listen\(/)
     }
@@ -157,11 +158,22 @@ describe('边界', () => {
       'PREVIEW_IPC.print',
     ])
     expect(preview.match(/isTrustedSender\(event, window\)/g)).toHaveLength(2)
+    const save = readFileSync(join(SRC, 'main', 'save-host.ts'), 'utf8')
+    const saveChannels = [...save.matchAll(/ipc\.handle\(([^,]+),/g)].map(match => match[1])
+    expect(saveChannels).toEqual([
+      'SAVE_IPC.begin',
+      'SAVE_IPC.write',
+      'SAVE_IPC.end',
+      'SAVE_IPC.keep',
+      'SAVE_IPC.discard',
+    ])
+    expect(save.match(/trusted\(event\)/g)).toHaveLength(saveChannels.length)
     const preloads = files(join(SRC, 'preload'))
     expect(preloads.map(file => relative(SRC, file))).toEqual(['preload/preload.ts'])
     expect(imports(preloads[0]!).toSorted()).toEqual([
       '../shared/desktop-bridge.ts',
       '../shared/preview-bridge.ts',
+      '../shared/save-bridge.ts',
       'electron',
     ])
     const preload = readFileSync(preloads[0]!, 'utf8')

@@ -87,6 +87,10 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
       await send.release()
       return { failure: { kind: 'unsupported', field: 'route.endpoint', adapter: send.adoption } }
     }
+    if (!isLiveSend(send) && send.uploads !== undefined && route.uploads === undefined) {
+      await send.release()
+      return { failure: { kind: 'unsupported', field: 'route.uploads', adapter: send.adoption } }
+    }
     const prepared = createPrepared({
       config: checked,
       route,

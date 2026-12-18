@@ -81,6 +81,24 @@ describe('the author hands a product over through the environment (TL-60)', () =
     expect(put.mock.calls[1]?.[0].holder.work).toBe('other-call')
   })
 
+  it('passes pages and their declared count to the provider as they are', async () => {
+    const put = vi.fn<Store['put']>(async () => succeed(product))
+    async function* pages() {
+      yield png.bytes
+    }
+    const bytes = pages()
+    await environment(() => storeOf({ put })).media.put({
+      mediaType: 'video/mp4',
+      bytes,
+      declaredBytes: png.bytes.byteLength,
+    })
+    expect(put.mock.calls[0]?.[0]).toMatchObject({
+      mediaType: 'video/mp4',
+      declaredBytes: png.bytes.byteLength,
+    })
+    expect(put.mock.calls[0]?.[0].bytes).toBe(bytes)
+  })
+
   it('takes the provider anew at each put: absent answers unavailable and stores nothing', async () => {
     const put = vi.fn<Store['put']>(async () => succeed(product))
     let current: Store | undefined

@@ -59,9 +59,10 @@ export function runtimeFixture(
   liveness?: ModelLiveness,
   retry?: ModelRetryPolicy<ReturnType<typeof fixture>['principal']>,
   fallbacks: readonly LlmModelRequest['suppliers'][number][] = [],
-  maxRetainedAttempts = 100,
+  share?: number,
 ) {
   const f = fixture()
+  if (share !== undefined) Object.assign(f.options.limits, { unacknowledgedResults: share })
   const assembly = createTestModelDependencies({
     ...f.options,
     evidence: f.options.evidence.map(adapter => (handoff ? { ...adapter, handoff } : adapter)),
@@ -70,7 +71,6 @@ export function runtimeFixture(
     maxQueued: 100,
     sends: [],
     sending: {
-      maxRetainedAttempts,
       credentials: {
         layerOf: () => fail({ kind: 'unavailable' }),
         resolve: () => succeed(new Map([['apiKey', 'synthetic']])),
@@ -95,6 +95,8 @@ export function runtimeFixture(
     closes: number
     suppliers: string[]
     releaseFails: boolean
+    /** A start that throws, so the send cannot tell whether the request left; off by default. */
+    startThrows: boolean
     /** A refusal every prepare of this call answers; none by default. */
     refusal: Refusal
     beforeRelease(): Promise<void>
@@ -123,6 +125,7 @@ export function runtimeFixture(
         closes: 0,
         suppliers: [],
         releaseFails: false,
+        startThrows: false,
         refusal: null,
         beforeRelease: async () => {},
         finish() {
@@ -232,6 +235,7 @@ export function runtimeFixture(
           startWithCredential() {
             stream.starts++
             stream.suppliers.push(demand.supplier.adoption.name)
+            if (stream.startThrows) throw new Error('synthetic-start-unknown')
             return stream.iterable
           },
           async release() {

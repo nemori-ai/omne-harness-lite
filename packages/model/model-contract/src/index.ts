@@ -41,7 +41,7 @@ export { REASONING_EFFORTS, isReasoningEffort } from './root.ts'
 export { KIND_TRAITS, MODEL_KINDS, isModelKind } from './model-kind.ts'
 export type { KindTraits, ModelKind } from './model-kind.ts'
 export type * from './result.ts'
-export { faultIsTransient, keptOnlyWarm, WARMTH_WANTED } from './result.ts'
+export { faultIsTransient } from './result.ts'
 export { faultProblem } from './fault-shape.ts'
 export { profileProblems } from './profile-problems.ts'
 export {
@@ -154,6 +154,7 @@ export type {
   LiveLimits,
   LiveMediaVia,
   LiveProfile,
+  GenerationMediaModality,
   GenerationOutput,
   GenerationParameterDeclaration,
   GenerationParameterName,
@@ -175,8 +176,10 @@ export type {
 } from './profile.ts'
 export {
   assembledContent,
+  GENERATION_MEDIA,
   GENERATION_OUTPUTS,
   GENERATION_PARAMETERS,
+  generationInputOf,
   isNativeFileType,
   LIMIT_METRICS,
   mediaLimitMetric,

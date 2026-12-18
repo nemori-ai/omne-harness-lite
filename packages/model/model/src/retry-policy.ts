@@ -41,6 +41,17 @@ function resendOrStop<P>(input: Decide<P>, bound: ReplayResend, stop: RetryDecis
   return { kind: 'resend-unaccepted', supplier: refused.supplier } satisfies RetryDecision
 }
 
+/** How long ago the call first failed: its earliest dispatch end; 0 when none is known. */
+function sinceFirstFailure(dispatches: Decide<unknown>['dispatches'], now: string): number {
+  let first = Infinity
+  for (const dispatch of dispatches) {
+    const at = Date.parse(dispatch.instants?.ended ?? '')
+    if (at < first) first = at
+  }
+  const elapsed = Date.parse(now) - first
+  return elapsed > 0 ? elapsed : 0
+}
+
 function decisionOf<P>(
   input: Decide<P>,
   options: Pick<DefaultRetryPolicyOptions, 'policy' | 'replayResend' | 'random'>,
@@ -57,7 +68,8 @@ function decisionOf<P>(
     (!request.fallback && sent >= 2)
   )
     return stop
-  const next = decideRetry(options.policy, { failures: sent, elapsedMs: 0 }, options.random)
+  const elapsedMs = sinceFirstFailure(dispatches, now)
+  const next = decideRetry(options.policy, { failures: sent, elapsedMs }, options.random)
   if (next.kind === 'exhausted') return stop
   const notBefore = new Date(Date.parse(now) + next.delayMs).toISOString()
   return { kind: 'retry', supplier, notBefore, basis: request.retryPolicy } satisfies RetryDecision

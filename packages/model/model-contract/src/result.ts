@@ -166,16 +166,6 @@ export type CallState = Readonly<{
     | Readonly<{ phase: 'retry-decision'; dispatch: DispatchId }>
     | Readonly<{ phase: 'settled'; settlement: Settlement }>
   )
-export const WARMTH_WANTED = 'warmth-wanted'
-
-export function keptOnlyWarm(state: Pick<CallState, 'custody' | 'warmth'>): boolean {
-  const { custody } = state
-  if (custody.kind === 'producer' || state.warmth === undefined) return false
-  return (
-    custody.cleanup === 'pending' ||
-    (custody.cleanup === 'blocked' && custody.diagnostic === WARMTH_WANTED)
-  )
-}
 export type ControlState =
   | Readonly<{ kind: 'none' }>
   | Readonly<{

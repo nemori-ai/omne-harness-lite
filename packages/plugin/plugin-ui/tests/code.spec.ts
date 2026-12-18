@@ -9,6 +9,7 @@ import {
   RENDER_POINT,
   TOKENS_POINT,
   createToastStore,
+  defineKeyedPoint,
   definePart,
   defineRenderPoint,
   tenantScope,
@@ -57,6 +58,12 @@ class Framed extends ReferenceShell {
   }
 }
 
+const tabs = defineKeyedPoint<string>({
+  name: 'notes.tabs',
+  title: '笔记侧栏',
+  subject: { encode: text => text, decode: text => text },
+})
+
 const send = definePart<{ label: string }>({
   name: 'notes.send',
   label: '发送按钮',
@@ -87,6 +94,15 @@ async function world(files: Readonly<Record<string, unknown>> = {}, more: Partia
     apply(ctx: Context) {
       send.declare(ctx.shell)
       card.declare(ctx.shell)
+      tabs.declare(ctx.shell)
+      ctx.shell.putItem(
+        { point: 'plugin.guest-forms', key: tabs.name },
+        {
+          gives: 'a tab',
+          example: 'a.js',
+          form: (item: unknown) => item,
+        },
+      )
     },
   })
   await started.root.plugin({
@@ -153,6 +169,27 @@ const cardCode: Member = {
   export: 'todo',
 }
 const brand = (...members: Member[]): Listed => ({ name: 'brand', version: 'v1', members })
+
+it('同一插件按标识占用带键列表里的两处，撤下一起消失；同一标识拒绝整份', async () => {
+  const put = (id: string) => () => ({ id, order: 1, anchor: 'notes.tabs:book', render: () => id })
+  const tab = (id: string): Member => ({
+    point: tabs.name,
+    key: 'book',
+    id,
+    rank: 1,
+    module: 'tabs.js',
+    export: id,
+  })
+  const t = await world({ 'tabs.js': { read: put('read'), edit: put('edit') } })
+  expect((await t.install(brand(tab('read'), tab('read')))).kind).toBe('failed')
+  expect(t.loaded).toHaveLength(0)
+  expect(t.placed()).toEqual([])
+  const result = await t.install(brand(tab('read'), tab('edit')))
+  expect(result.kind, JSON.stringify(result)).toBe('installed')
+  expect(t.placed()).toEqual(['notes.tabs book', 'notes.tabs book'])
+  if (result.kind === 'installed') await result.remove()
+  expect(t.placed()).toEqual([])
+})
 
 /** A drawing whose own component keeps state: it draws only with the React the host handed over. */
 const counting = ({ React: R, ui: kit }: Given) => {

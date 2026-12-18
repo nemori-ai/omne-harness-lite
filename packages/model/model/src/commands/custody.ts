@@ -1,10 +1,6 @@
 // The two ends of producer custody besides acknowledgement: abandoning a settled result that no
 // consumer will save, and cleaning up once custody ended either way (T4).
-import {
-  accountUndelivered,
-  decodeResultVersion,
-  WARMTH_WANTED,
-} from '@omne-harness/model-contract'
+import { accountUndelivered, decodeResultVersion } from '@omne-harness/model-contract'
 import type {
   AbandonBasis,
   AbandonInput,
@@ -70,9 +66,10 @@ function abandonment(input: AbandonInput<unknown>, revision: Revision): Abandone
 const held = (d: CallDocument['dispatches'][number]): boolean =>
   d.record.keepAlive === true
     ? d.record.terminal === null
-    : d.record.send === 'unknown' || [...d.windows.values()].includes('open')
+    : (d.record.send === 'unknown' && d.record.terminal === null) ||
+      [...d.windows.values()].includes('open')
 
-/** Custody ended: the material goes once no read, no write in doubt and no wish for warmth still needs it. */
+/** Custody ended: the material goes once no read, no write in doubt (on a dispatch not yet ended) and no wish for warmth needs it. */
 function cleanUp<P>(
   core: ModelCommandCore<P>,
   tenant: TenantDocuments,
@@ -95,7 +92,7 @@ function cleanUp<P>(
       : pending
         ? 'unresolved-write-or-receive'
         : wished
-          ? WARMTH_WANTED
+          ? 'warmth-wanted'
           : null)
   const cleanup = diagnostic === null ? 'released' : 'blocked'
   call.state = { ...call.state, custody: { ...call.state.custody, cleanup, diagnostic } }

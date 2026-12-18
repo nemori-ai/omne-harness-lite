@@ -282,6 +282,13 @@ describe('a state directory of the layout before', () => {
   )
 })
 
+// Columns a later migration of the slot's tables added: a row the move copies in takes their default.
+const ADDED: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  md_call: { producer: 0 },
+}
+const withAdded = (table: string, rows: readonly string[] | undefined) =>
+  rows?.map(row => JSON.stringify({ ...JSON.parse(row), ...ADDED[table] }))
+
 // The values the tables' own checks ask of a first row: a first chunk, an open item.
 const CHECKED: Readonly<Record<string, string | number>> = { ord: 0, seq: 0, kind: 'open' }
 
@@ -372,13 +379,8 @@ describe('every table the layout before kept in the tenant database', () => {
       ]),
     )
     const slot = rowsOf(domainFileOf(ws.storageRoot, slotDomainOf(a, 'local')))
-    // A call row moved into the slot domain carries the flag this release added to md_call, at its default.
-    const landed = (table: string, rows: readonly string[] | undefined) =>
-      table === 'md_call'
-        ? rows?.map(row => JSON.stringify({ ...JSON.parse(row), kept_warm: 0 })).toSorted()
-        : rows
     for (const table of slotTables)
-      expect(slot.get(table), table).toEqual(landed(table, before.get(table)))
+      expect(slot.get(table), table).toEqual(withAdded(table, before.get(table)))
     const content = ['sl_blob', 'sl_resident_shape']
     for (const table of sessionTables.filter(name => !content.includes(name))) {
       const moved = Object.values(sessions).flatMap(rows => rows.get(table) ?? [])

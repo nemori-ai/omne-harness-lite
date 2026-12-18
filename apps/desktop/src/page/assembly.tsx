@@ -1,6 +1,7 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { DesktopDocumentRun } from './document-run.tsx'
 import { DesktopWebPreview } from './web-preview.tsx'
+import { bridgeSaveFile } from './save-file.ts'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
 import '@omne-harness/agent-ui/agent-ui.css'
@@ -131,6 +132,13 @@ export const USAGE_REFRESH_MS = 60_000
 
 type SessionLister = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
 
+function printAndSave() {
+  const bridge = typeof window === 'undefined' ? undefined : window.omneDesktop
+  return {
+    ...(bridge?.printPreview ? { printDocument: bridge.printPreview } : {}),
+    ...(bridge?.save ? { saveFile: bridgeSaveFile(bridge.save) } : {}),
+  }
+}
 export function sessionTitlesOf(client: SessionLister): SessionTitles {
   return {
     read: async (tenant, sessions) => {
@@ -329,9 +337,7 @@ function pageModules(
       ...(typeof window === 'undefined' || !window.omneDesktop?.webPreview
         ? {}
         : { runDocument: props => <DesktopDocumentRun {...props} /> }),
-      ...(typeof window === 'undefined' || !window.omneDesktop?.printPreview
-        ? {}
-        : { printDocument: window.omneDesktop.printPreview }),
+      ...printAndSave(),
       composerAttachments: sessionComposerAttachments,
       block: sessionBlockRender,
       fileName: sessionFileName,

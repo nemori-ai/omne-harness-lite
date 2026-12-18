@@ -47,6 +47,8 @@ export type Content = Readonly<{
   liveStatus: LiveStatus
   readThrough: string | null
   kept: readonly Kept[]
+  /** The anchor of the reply this view last let go of: the log holds it, or its run ended. */
+  closed: string | null
 }>
 
 export const EMPTY_CONTENT: Content = {
@@ -55,6 +57,7 @@ export const EMPTY_CONTENT: Content = {
   liveStatus: null,
   readThrough: null,
   kept: [],
+  closed: null,
 }
 
 export type WireEntry = Readonly<{
@@ -89,20 +92,18 @@ export function mergeHistory(content: Content, page: readonly WireEntry[]): Cont
       kind: entry.kind,
       payload: toPlain(entry.payload),
     })
-  const entries = [...byId.values()].sort(byLogOrder)
-  const live = content.live
-  const committed =
-    live !== null &&
-    entries.some(
-      entry =>
-        entry.kind === 'message.assistant' && compareDecimal(entry.revision, live.anchor) > 0,
-    )
-  return {
-    ...content,
-    entries,
-    live: committed ? null : live,
-    liveStatus: committed ? null : content.liveStatus,
-  }
+  const merged = { ...content, entries: [...byId.values()].sort(byLogOrder) }
+  return content.live === null ? merged : withLive(merged, content.live, content.liveStatus)
+}
+
+/** A live reply is drawn until the log holds the reply after its anchor, and never again once the view let it go. */
+function withLive(content: Content, live: Live, liveStatus: LiveStatus): Content {
+  const replied = content.entries.some(
+    entry => entry.kind === 'message.assistant' && compareDecimal(entry.revision, live.anchor) > 0,
+  )
+  return replied || live.anchor === content.closed
+    ? { ...content, live: null, liveStatus: null, closed: live.anchor }
+    : { ...content, live, liveStatus }
 }
 
 export function readThroughTo(content: Content, upper: string): Content {
@@ -134,7 +135,7 @@ export function settleLive(content: Content, revision: string): Content {
     live.blocks.some(writes) && stoppedAfter(content.entries, live.anchor)
       ? [...content.kept, { anchor: live.anchor, blocks: live.blocks }]
       : content.kept
-  return { ...content, live: null, liveStatus: null, kept }
+  return { ...content, live: null, liveStatus: null, kept, closed: live.anchor }
 }
 
 function blockOf(value: Plain): LiveBlock | null {
@@ -188,19 +189,10 @@ export function applySnapshot(content: Content, tree: JsonTree, anchor: string):
   const projection = projectionOf(tree)
   if (projection === null || projection.phase === undefined || projection.base !== undefined)
     return { kind: 'unreadable' }
+  const { cursor, revision, phase, blocks } = projection
   return {
     kind: 'applied',
-    content: {
-      ...content,
-      live: {
-        cursor: projection.cursor,
-        revision: projection.revision,
-        phase: projection.phase,
-        blocks: projection.blocks,
-        anchor,
-      },
-      liveStatus: null,
-    },
+    content: withLive(content, { cursor, revision, phase, blocks, anchor }, null),
   }
 }
 
@@ -208,6 +200,7 @@ export function applyDelta(content: Content, tree: JsonTree): LiveApplied {
   const projection = projectionOf(tree)
   if (projection === null || projection.base === undefined) return { kind: 'unreadable' }
   const live = content.live
+  if (live === null && content.closed !== null) return { kind: 'applied', content }
   if (
     live === null ||
     live.cursor !== projection.base.cursor ||

@@ -84,6 +84,7 @@ export interface FileObjectNaming<P> {
         operation: keyof FileSystemFacility<P>
         path: string
         role: 'object' | 'parent' | 'ancestor'
+        requestId: string
       }>,
   ): Promise<Outcome<ObjectToken, ToolFailure>>
 }
@@ -159,8 +160,17 @@ function productSink<P>(input: AuthorEnvironmentInput<P>): ToolMediaSink {
     }
   }
   return Object.freeze({
-    put: ({ mediaType, bytes }) =>
-      through('media.put', store => store.put({ principal, tenant, holder, mediaType, bytes })),
+    put: ({ mediaType, bytes, declaredBytes }) =>
+      through('media.put', store =>
+        store.put({
+          principal,
+          tenant,
+          holder,
+          mediaType,
+          bytes,
+          ...(declaredBytes === undefined ? {} : { declaredBytes }),
+        }),
+      ),
     hold: ({ ref }) =>
       through('media.hold', store => store.hold({ principal, tenant, holder, ref })),
     read: async ({ ref }) => {

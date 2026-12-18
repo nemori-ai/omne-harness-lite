@@ -55,7 +55,7 @@ import {
   type Item,
 } from '../model/conversation.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
-import { sessionName, shownBy, type SessionList } from '../model/session-list.ts'
+import { sessionName, shownBy, type ListedSession } from '../model/session-list.ts'
 import type { Older } from '../model/older-pages.ts'
 import { underWay, type Open, type PendingInput, type State } from '../model/session-machine.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
@@ -95,7 +95,7 @@ export type ConversationPageProps = Readonly<{
   workspaces: SessionWorkspaces
   scope: string | undefined
   dock: (session: string) => ReactNode
-  side: (session: string, preview?: AttachedEntry) => ReactNode
+  side: (session: string, preview?: AttachedEntry, definition?: string) => ReactNode
   status?: (session: string) => ReactNode
   call?: Reader<SessionCallFace>
   decisions?: (session: string) => ReactNode
@@ -236,18 +236,19 @@ function Page({
   ...parts
 }: Parts & {
   readonly driver: SessionDriver
-  readonly side: (session: string, preview?: AttachedEntry) => ReactNode
+  readonly side: (session: string, preview?: AttachedEntry, definition?: string) => ReactNode
   readonly heading: (session: string) => ReactNode
   readonly more: (session: string, say: (text: string) => void) => ReactNode
 }) {
   const { session: state, list } = useSyncExternalStore(driver.subscribe, driver.getState)
   const made = useMade(state)
   const [page, setPage] = useState<HTMLDivElement | null>(null)
-  const frame = useSideFrame(page)
-  const title = useTitle(state, list)
-  const fold = useHeadingFold(frame.header, title)
   const known = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const open = state.kind === 'open' ? state.session : null
+  const listed = shownBy(list)?.sessions.find(item => item.session === known)
+  const frame = useSideFrame(page, JSON.stringify([parts.scope, open]))
+  const title = useTitle(state, listed)
+  const fold = useHeadingFold(frame.header, title)
   const drawer = useContext(PartDrawContext)
   const outOfTouch = useBackInTouch(driver)
   const point = useReadsPoint(state)
@@ -320,7 +321,7 @@ function Page({
                   <Body state={state} made={made} driver={driver} {...parts} />
                   {outOfTouch ? null : <ConnectionLine state={state} />}
                 </div>
-                {state.kind === 'open' ? side(state.session, preview) : null}
+                {state.kind === 'open' ? side(state.session, preview, listed?.definition) : null}
               </div>
             </div>
           </OpenHistoryContext.Provider>
@@ -353,11 +354,10 @@ function Backdrop({ empty }: { readonly empty: boolean }) {
 
 type Named = Readonly<{ session: string; title: string }>
 
-function useTitle(state: State, list: SessionList): string {
+function useTitle(state: State, listed: ListedSession | undefined): string {
   const [named, setNamed] = useState<Named | null>(null)
   if (state.kind === 'none') return ''
   if (state.kind === 'creating') return '正在建会话'
-  const listed = shownBy(list)?.sessions.find(item => item.session === state.session)
   const title = listed === undefined ? undefined : sessionName(listed)
   if (title !== undefined && (named?.session !== state.session || named.title !== title))
     setNamed({ session: state.session, title })

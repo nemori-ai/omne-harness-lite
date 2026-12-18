@@ -7,7 +7,6 @@ import {
   decodeOutputCursor,
   decodeRevision,
   faultProblem,
-  keptOnlyWarm,
   type CallState,
   type DispatchRecord,
   type DurableEvidence,
@@ -25,6 +24,7 @@ import {
 import type { ExecutionRef } from '@omne-harness/model-contract/provider'
 import {
   MODEL_WRITE_METHODS,
+  holdsShare,
   type BindingBase,
   type CallDocument,
   type DispatchDocument,
@@ -34,7 +34,6 @@ import {
 } from '@omne-harness/model/commands'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/sql-contract'
-import { CALL_WRITTEN } from './call-kept-warm-schema.ts'
 import { TABLES, type Table } from './schema.ts'
 
 export type PartBody =
@@ -251,7 +250,7 @@ type CallHead = Readonly<{
 }>
 
 function parseCallRow(raw: unknown, scope: CallRowScope): CallHead {
-  const row = cellsOf(CALL_WRITTEN, raw)
+  const row = cellsOf(TABLES.call, raw)
   if (str(row, 'tenant') !== scope.tenant) throw new RowError('md_call.tenant', 'scope')
   const call = identity(decodeModelCallId(str(row, 'call')), 'md_call.call')
   if (call !== scope.call) throw new RowError('md_call.call', 'scope')
@@ -658,8 +657,24 @@ export function encodeCallRow(
     reads: jsonText([...call.reads.values()]),
     cleanup_failure: call.cleanupFailure,
     pending: pending ? 1 : 0,
-    kept_warm: keptOnlyWarm(call.state) ? 1 : 0,
   }))
+}
+
+/** The call table as this release writes it: the record columns, and the custody flag of `006`. */
+export const CALL_WRITTEN: Table = {
+  ...TABLES.call,
+  columns: [...TABLES.call.columns, { name: 'producer', kind: 'int', nullable: false }],
+}
+
+/** The row this release writes for a call: whether its result is still in producer custody beside it. */
+export function encodeWrittenCallRow(
+  tenant: string,
+  version: number,
+  call: CallDocument,
+  pending: boolean,
+): Outcome<Row, RowFailure> {
+  const row = encodeCallRow(tenant, version, call, pending)
+  return 'ok' in row ? succeed({ ...row.ok, producer: holdsShare(call.state) ? 1 : 0 }) : row
 }
 
 export function encodeDispatchRow(

@@ -80,6 +80,7 @@ export const RELEASE_TOOLS = Object.freeze([
     construction: Object.freeze([
       'resultMaxBytes',
       'cwd',
+      'publishMaxBytes',
       'openMaxBytes',
       'openVideoMaxBytes',
       'imageMaxWidth',

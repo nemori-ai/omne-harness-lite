@@ -28,7 +28,7 @@
 > **EN**: An author's declaration on one command of a tool: the command changes nothing that another call can observe. It writes no file, changes no state and sends no outward request that has an effect. The declaration answers one question only: whether the command may run at the same time as other actions of the same batch. A command without the declaration is treated as a command that has effects.
 
 - **形态**：属性
-- **出处**：[工具执行：工具作者必须说明什么](../../product/tool-execution/design.md#工具作者必须说明什么)（rev 17）；[Agent 定义与工作推进：一次工作怎样推进](../../product/agent-progression/design.md#一次工作怎样推进)（rev 11）
+- **出处**：[工具执行：工具作者必须说明什么](../../product/tool-execution/design.md#工具作者必须说明什么)（rev 17）；[Agent 定义与工作推进：一次工作怎样推进](../../product/agent-progression/design.md#一次工作怎样推进)（rev 12）
 - **别混**：不是许可，放行判断照常；不是[工具可编程调用许可](#ul-tool-programmability--工具可编程调用许可--tool-programmability)，也不是后台许可。关口的缺省值是放行还是询问，与它无关。
 
 ### UL-tool-programmability · 工具可编程调用许可 · Tool Programmability
@@ -310,6 +310,59 @@
 - **注意 ①**：**数量随每份已确认的请求责任计，不据记录条数推断实际发送次数**——[首 token](#ul-first-token--首-token--first-token) 之后不再有第二次发出，所以带回复的至多一条、且是最后一条；停机后照常再发的那一次也是新的一条，两笔钱两条都照实记
 - **注意 ②**：**规格里的「上游原始响应留存」（响应头、原始字节）是它身上的一项属性，排查用，不进上下文、不进任何给人的呈现——不另立词条**；产品正文只要求[状态码原样带着](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#57-上交带什么原样带着状态码不翻译它)、[错误信息外泄之前脱敏](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#616-错误信息外泄之前要脱敏)
 - **注意 ③**：正文对失败那几次的叫法是「留痕」；成功那一次「实际用了哪条档案、带了什么参数」的留痕，正文放在「那次请求的可追溯组成」里（[PF-004 §6.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#66-模型在每次请求时确定)、[PF-013 §4 模型档案](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#模型档案)）——**两者是不是同一条记录，正文未述**
+
+### UL-output-token-budget · 输出 token 预算 · Output Token Budget
+
+> **中**：**一次模型请求允许上游为它产出的 token 数。**
+> 请求显式带了输出上限（`max-output-tokens`）时，取这个值。没带时，取这次所用[模型档案](capabilities-and-composition.md#ul-model-profile--模型档案--model-profile)的输出上限。
+> 它是这次请求的一项属性，由 Model 定下。它不按输入留下的窗口推算。
+>
+> **EN**: **The number of tokens the upstream may produce for one model request.** If the request
+> carries an explicit output limit (`max-output-tokens`), the budget is that value. Otherwise it is
+> the output limit of the model profile that the request uses. It is an attribute of the request,
+> and Model sets it. It is not derived from the window that the input leaves free.
+
+- **形态**：属性
+- **出处**：[模型调用：档案提供范围与上游能力](../../product/model-invocation/design.md#档案提供范围与上游能力) · [每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）；[Model 规格：档案、选择与参数](../../../../packages/model/SPEC.md#档案选择与参数)（PanQiWei 2026-12-17 认可设计）
+- **别混 ①**：**不是档案的输出上限本身**——档案的输出上限是型号的事实；输出 token 预算是一次请求实际用的数。请求显式带了更小的值时，两者不同
+- **别混 ②**：**不是[回复缓冲预算](#ul-reply-buffer-budget--回复缓冲预算--reply-buffer-budget)**——这一个数 token，约束上游；那一个数字节，约束本地解码
+- **注意**：别的领域要知道这个数时，读 Model 发布的 [runtime context 块](scope-and-resolution.md#ul-context-block--runtime-context-块--context-block)，块键是 `model.output-token-budget`；档案的输出上限仍只由 Model 读
+
+### UL-reply-buffer-budget · 回复缓冲预算 · Reply Buffer Budget
+
+> **中**：**解码一次模型回复时，本地最多为它缓冲的字节总数**：这次请求的[输出 token 预算](#ul-output-token-budget--输出-token-预算--output-token-budget)乘每个 token 的字节上界。
+> 推理文字、工具调用的参数、字符串与单个流帧都受这同一个数约束。
+> 它约束整次回复合起来的总量，回复分成几片到达都不改变计数。
+> 回复超出它时，本地停止读这条流，这次回复成为[截断的回复](#ul-truncated-reply--截断的回复--truncated-reply)。
+>
+> **EN**: **The total number of bytes kept locally while one model reply is decoded**: the request's
+> output token budget multiplied by the per-token byte bound. Reasoning text, tool-call arguments,
+> strings and any single stream frame are all held to this one number. It bounds the whole reply
+> taken together, and the count does not change with the number of pieces the reply arrives in.
+> When a reply goes past it, the local side stops reading the stream, and the reply becomes a
+> truncated reply.
+
+- **形态**：属性
+- **出处**：[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）；[Model 规格：传输与家族](../../../../packages/model/SPEC.md#传输与家族)（PanQiWei 2026-12-17 认可设计）
+- **别混**：**不是 JSON 的结构上限**——深度、项数、成员数与数字长度另由运维者给，不由它推出
+- **注意**：每个 token 的字节上界是传输一侧的常数，不是运维者给的配置；它的值归源码
+
+### UL-reply-capacity · 回复容量 · Reply Capacity
+
+> **中**：**一套装配从解码到下一次模型请求，沿途每一层都收得下的一次模型回复的最大字节数。**
+> 装配在装载之前算出它：取沿途与回复大小有关、又不由[回复缓冲预算](#ul-reply-buffer-budget--回复缓冲预算--reply-buffer-budget)推出的内存上限里最小的那个。
+> 一次请求的回复缓冲预算超过它时，Model 给这次请求显式带上由它折成的输出 token 数。
+>
+> **EN**: **The largest model reply, in bytes, that every layer of one assembly can take, from
+> decoding up to the next model request.** The assembly computes it before loading. It is the
+> smallest of the in-memory limits on the path that depend on reply size and are not derived from
+> the reply buffer budget. When the reply buffer budget of a request is larger than it, Model sends
+> that request an explicit output token count derived from it.
+
+- **形态**：属性
+- **出处**：[harness-server 规格：一次模型回复的上限](../../../../apps/harness-server/SPEC.md#一次模型回复的上限) · [Model 规格：档案、选择与参数](../../../../packages/model/SPEC.md#档案选择与参数)（PanQiWei 2026-12-17 认可设计）
+- **别混**：**不是[回复缓冲预算](#ul-reply-buffer-budget--回复缓冲预算--reply-buffer-budget)**——回复缓冲预算属于一次请求，由它的输出 token 预算推出；回复容量属于一套装配，与哪次请求无关
+- **别混 ②**：**不是存储命令或读的上限**——那些上限只与常数和[正文分片](record-and-context.md#ul-body-chunk--正文分片--body-chunk)的大小有关，与回复大小无关，不参与它的计算
 
 ## 跑的过程中，跟外面说的两种话
 
@@ -691,7 +744,7 @@
 > **EN**: **The release of a producer's duty to deliver a settled result, where the producer is one model call or one tool execution. It takes effect once the current legitimate consumer has finished processing the result, or has durably saved the content, original identity and processing position that later work needs.** There are two paths: finish processing and save the completion fact, or save the content first and process it later. Reading, displaying, receiving a reference and starting to process are not enough. On the model side the release is the ACK. It also requires the whole call to have truly settled, and it cannot happen while a retry or a retry decision is pending. On the tool side it releases the matching hand-over obligation. Material release follows each component's custody duties and retention period. After the release, continuation proceeds from the data the consumer saved.
 
 - **形态**：过程
-- **出处**：[产品页 模型调用 J-MD06](../../product/model-invocation/design.md#j-md06)（rev 15）；[产品页 工具执行 结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 17）；[产品页 Agent J-AG06](../../product/agent-progression/design.md#j-ag06)（rev 11）
+- **出处**：[产品页 模型调用 J-MD06](../../product/model-invocation/design.md#j-md06)（rev 16）；[产品页 工具执行 结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 17）；[产品页 Agent J-AG06](../../product/agent-progression/design.md#j-ag06)（rev 12）
 - **别混 ①**：**不是[执行收场](#ul-execution-outcome--执行收场--execution-outcome)**——收场是一次执行的终局，解除发生在收场之后，由消费侧的保管或处理触发
 - **别混 ②**：**不是读取方对事件流的确认**——Agent 契约的 `acknowledge` 只清理满足保留政策且责任已交清的事件，不证明任何结果已处理，也不证明业务终态，见 [Agent 契约的确认](../../../../packages/agent/SPEC.md#事件与读取)
 - **注意**：产品正文与 Model 契约用 ACK 指模型一侧的解除；本词表的正式名是「交付责任解除」，英文 Delivery Release，ACK 是它在模型一侧的通称。工具一侧的两条路径归 [Tool 契约](../../../../packages/tool/SPEC.md#交付与调用状态的寿命)
@@ -711,7 +764,7 @@
 > attempt, a rebuilt instance or a recovery does not change it.
 
 - **形态**：属性
-- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 17）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 17）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 15）
+- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 19）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 17）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）
 - **别混**：不是 [Loop 拓展点](agent-runtime-loop.md#ul-loop-extension-point--loop-拓展点--loop-extension-point)。拓展点是设计时穷举的固定位点；消费位置随每次调用产生，指那次调用的接收处
 - **注意**：[交付责任解除](#ul-delivery-release--交付责任解除--delivery-release)要求消费侧保存原身份与处理位置，那个处理位置就是消费位置
 
@@ -753,6 +806,24 @@
 - **注意 ⑤**：**「原因」是这几种收场上的取值，不是更多的收场**——
   [占位与提醒的原因](record-and-context.md#ul-placeholder-reason--占位原因--placeholder-reason)落在转后台、被中断、失败三格上，一格都没多
 
+### UL-truncated-reply · 截断的回复 · Truncated Reply
+
+> **中**：**以「完成、到上限」收尾的一次模型回复**：这次模型调用以完成收场，可回复停在一个上限处，不是停在模型自己写完的地方。
+> 它带截断来源，两个取值之一：上游的[输出 token 预算](#ul-output-token-budget--输出-token-预算--output-token-budget)（上游以长度上限收尾），或本地的[回复缓冲预算](#ul-reply-buffer-budget--回复缓冲预算--reply-buffer-budget)（解码时缓冲到了上限）。
+> 已封口的块照常成立。停在上限处没封口的块是半截的，半截的工具调用永远不执行。
+>
+> **EN**: **A model reply that ends as "completed, at limit"**: the model call completes, but the
+> reply stops at a limit, not at the point where the model finished writing. It carries a truncation
+> source, one of two: the upstream's output token budget (the upstream ended the reply for length),
+> or the local reply buffer budget (decoding filled the buffer). Sealed blocks stand as usual. A
+> block cut off at the limit is partial, and a partial tool call is never executed.
+
+- **形态**：状态
+- **出处**：[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）；[Model 规格：首内容、接收窗口与流](../../../../packages/model/SPEC.md#首内容接收窗口与流)（PanQiWei 2026-12-17 认可设计）
+- **别混 ①**：**不是被打断**——被打断来自人的控制；截断的回复是正常结果，不是故障，也不自动重发
+- **别混 ②**：**不是上游违反协议**——上游不以长度上限收尾却交出不合法的工具参数，才是违反协议
+- **注意**：它不是这一轮的结尾：agent 从[截断提醒](record-and-context.md#ul-truncation-reminder--截断提醒--truncation-reminder)知道哪些调用因为半截而没执行，再来一步
+
 ### UL-consecutive-veto-limit · 连续否决上限 · Consecutive Veto Limit
 
 > **中**：**已弃用：现行规则里没有这项上限。**它原指同一步里模型的回复被[消息准入](agent-runtime-loop.md#ul-message-admission--消息准入--message-admission)连续拒收的次数上限，到了上限运行落失败。
@@ -764,7 +835,7 @@
 > rejection ends that model call normally, and a new model call starts after back-off.
 
 - **形态**：属性
-- **出处**：[产品页 模型回复与工具结果](../../product/agent-progression/design.md#模型回复与工具结果)（rev 11）；
+- **出处**：[产品页 模型回复与工具结果](../../product/agent-progression/design.md#模型回复与工具结果)（rev 12）；
   原定义见封存 [PF-012 §5.8 否决按消息是谁产生的分三路](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#消息落盘之前的否决按消息是谁产生的分三路)（rev 25）
 - **别混**：**不是[试尽](#ul-retry-exhaustion--试尽--retry-exhaustion)**——试尽只管故障；被拒收的回复不是故障，不交给重试挂件，也不算试过一家
 - **弃用**：~~连续否决上限~~ ~~Consecutive Veto Limit~~——现行规则没有这项上限，不另起替代词；已接受系统页 [Agent runtime](../../../../docs/architecture/runtime/agent-runtime.md#回复准入与动作处理) 写法相同
@@ -783,7 +854,7 @@
 > outcome is unknown still counts as open.
 
 - **形态**：视图
-- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 17）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 14）
+- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 19）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 15）
 - **别混**：不是[运行等待态](interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state)。运行等待态说一次运行此刻停在哪里；未结工作说整个会话还欠着什么，运行终结后仍在执行的后台工具也算
 - **注意**：同一份未结工作供三处判断：运行能否完成、会话是否连续空闲、压缩时哪些历史条目必须留在[保留名单](record-and-context.md#ul-retained-set--保留名单--retained-set)里或覆盖范围之后
 
@@ -913,6 +984,69 @@
 - **别混 ②**：**不是[运行终态](agent-runtime-loop.md#ul-run-terminal-state--运行终态--run-terminal-state)**——
   一次 Run 早就落了终态，那件非常态**照样可能还在往外交**
 - **注意**：**只有走到根那一层才落得了**，因为只有在那里才谈得上「外面没有层了」
+
+### UL-unit-busy · 单元在办 · Unit Busy
+
+> **中**：**一个[会话单元](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)此刻有没有要办完的工作。**
+> 它有一轮开着，或持有它的工作进程正在处理交给它的一条请求，就是在办；否则是空闲。
+> 在办由持有它的工作进程在心跳里陈述。认领恢复时，它把上一个持有者留下在办工作的单元也算进去。
+> daemon 只拿它给持有者的倒下记账：工作进程意外退出（包括被判停后结束）时，它持有的在办单元各记一次「在办的工作被打断」。
+>
+> **EN**: **Whether a session unit has work to finish right now.** The unit is busy when it has a
+> turn open, or when the worker process that holds it is handling a request handed to it. Otherwise
+> it is idle. The holding worker process states this in its heartbeat. When it claims and recovers
+> units, it also reports the units that the previous holder left with work in progress. The daemon
+> uses it only to count crashes of holders: when a worker process exits unexpectedly (including
+> after it is judged stalled and stopped), each busy unit it held counts one interruption of its
+> busy work.
+
+- **形态**：状态
+- **出处**：[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
+- **别混 ①**：**不是[未结工作](#ul-open-work--未结工作--open-work)**——未结工作从会话日志算出，转了后台的与结局未知的执行都算；在办是持有它的进程此刻的陈述，只用来给倒下记账
+- **别混 ②**：**不是肇事的判断**——在办的单元被记一次，只说它的工作被打断了，不说是它让进程倒下的
+- **注意**：原因没查明的倒下（进程没留下指到某个单元的记录，例如被判停的卡死）也照在办记账；给人看的话写「原因没有查明」
+
+### UL-unit-pause · 单元暂停 · Unit Pause
+
+> **中**：**一个会话单元在办的工作连续到了上限次数被持有者的倒下打断、其间一次也没办完之后，系统不再自动重放这份工作的那次处置。**
+> daemon 下一次把这个单元交给持有者时，要它只写结局、不重放。持有者把在途的一轮以「单元被暂停」为原因写成失败，之后照失败的规则处置：有人值守的会话转为等人。
+> 暂停的事实只在会话日志里。读照常答。人发新的输入，或会话受理了重试，才重新推进。
+>
+> **EN**: **The handling that stops automatic replay of a session unit's work after the holder's
+> crashes interrupt that busy work the limit number of times in a row, with no completion in
+> between.** The next time the daemon hands the unit to a holder, it tells the holder to write the
+> outcome only and not to replay. The holder writes the in-flight turn as failed with the cause
+> "unit paused". The failure rules then apply: an attended session waits for a person. The pause exists only as facts in the
+> session log. Reads are answered as usual. Work moves on again only after a person sends new input
+> or the session accepts a retry.
+
+- **形态**：过程
+- **出处**：[会话与工作：故障后接续原工作，并保留真实结果与成本](../../product/sessions-and-work/design.md#故障后接续原工作并保留真实结果与成本)（rev 19）；[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
+- **别混 ①**：**不是[会话冻结](agent-runtime-loop.md#ul-session-freeze--会话冻结--session-freeze)**——冻结不可逆，不再开始新的运行；暂停之后人重试一次就能接着推进
+- **别混 ②**：**不是[目标判定](agent-runtime-loop.md#ul-goal-judgment--目标判定--goal-judgment)得出的暂停**——那是 agent 按目标决定先停下；单元暂停由工作进程的倒下引起
+- **别混 ③**：**不是[单元隔离](#ul-unit-isolation--单元隔离--unit-isolation)**——暂停挡推进，不挡读；隔离连读也挡
+- **注意**：只有会话单元会被暂停；次数只在 daemon 的内存里，办完一次就归零。次数上限与工作进程的重启上限放在一处，值归应用规格
+- **弃用**：~~毒单元~~、~~`unit-poisoned`~~——不再判定一个单元有毒，只记它在办的工作连续被打断几次
+
+### UL-unit-isolation · 单元隔离 · Unit Isolation
+
+> **中**：**一个会话单元在[单元暂停](#ul-unit-pause--单元暂停--unit-pause)要它只写结局时，持有者又倒下之后所处的状态。**
+> daemon 不再把它交给任何工作进程。daemon 的前门直接答它的每一个请求，包括读：这个单元现在不能由任何进程打开，这一轮的结局不知道。
+> 人重试时，放行一次只写结局的尝试：写成了，单元回到正常；持有者又倒下，单元留在隔离。
+> 它只在 daemon 的内存里，daemon 重启后回到正常。
+>
+> **EN**: **The state a session unit enters when its holder goes down again while it writes only the
+> outcome, as a unit pause asked.** The daemon no longer hands the unit to any worker process. The
+> daemon's front door answers every request for the unit by itself, reads included: no process can
+> open the unit now, and the outcome of the turn is unknown. When a person retries, one outcome-only
+> attempt is let through. If it writes the outcome, the unit returns to normal. If the holder goes
+> down again, the unit stays isolated. The state lives only in the daemon's memory, and a daemon
+> restart returns the unit to normal.
+
+- **形态**：状态
+- **出处**：[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
+- **别混 ①**：**不是[沙箱](grounding-and-isolation.md#ul-sandbox--沙箱--sandbox)那种隔离**，也不是[隔离断言](grounding-and-isolation.md#ul-isolation-claim--隔离断言--isolation-claim)——那两样讲动作落在哪个隔离的环境里；单元隔离讲一个会话单元此刻没有进程能打开
+- **别混 ②**：**不是[单元暂停](#ul-unit-pause--单元暂停--unit-pause)**——暂停之后会话照常能读；隔离挡下包括读在内的全部请求，是「暂停不挡读」唯一的例外
 
 
 ### UL-schedule · 日程 · Schedule

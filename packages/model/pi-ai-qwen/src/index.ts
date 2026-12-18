@@ -5,3 +5,11 @@ export { officialQwenProfiles } from './profiles.ts'
 export type { OfficialProfilesInput } from '@omne-harness/pi-ai-transport/family-kit'
 export type { QwenRecord } from './record.ts'
 export { QWEN_REASONING_FORMAT, QWEN_RECORDS } from './records.ts'
+export {
+  createQwenGenerationFamilies,
+  officialQwenGenerationProfiles,
+  QWEN_SPEECH_OWNER,
+  QWEN_SPEECH_RECORDS,
+  QWEN_VIDEOS_OWNER,
+  QWEN_VIDEOS_RECORDS,
+} from './generation.ts'

@@ -123,6 +123,48 @@ describe('the default retry policy', () => {
     expect((await decisionOf(made, ask())).decision).toEqual({ kind: 'stop', fault: fault503 })
   })
 
+  it('counts the total time from the first failure: once the next delay would pass it, stops though attempts and suppliers are left', async () => {
+    const fourth = { ...first, model: 'fourth-model' }
+    const fallback = {
+      ...request,
+      fallback: true,
+      suppliers: [first, second, third, fourth],
+    } as Decide['request']
+    let now = NOW
+    const made = policy({
+      policy: { maxAttempts: 5, maxElapsedMs: 1500, delaysMs: [1000], jitter: 0 },
+      clock: { now: () => now } as Parameters<typeof createDefaultRetryPolicy>[0]['clock'],
+    })
+    const ended = (index: number, at: string) =>
+      ({
+        dispatch: `mdisp_${index}`,
+        instants: {
+          prepared: null,
+          sent: null,
+          responseStarted: null,
+          firstContent: null,
+          ended: at,
+        },
+      }) as unknown as DispatchRecord
+    const once = [ended(0, NOW)]
+    expect((await decisionOf(made, ask({ request: fallback, dispatches: once }))).decision).toEqual(
+      {
+        kind: 'retry',
+        supplier: second,
+        notBefore: '2026-10-19T00:00:01.000Z',
+        basis: request.retryPolicy,
+      },
+    )
+    now = '2026-10-19T00:00:01.000Z'
+    const twice = [ended(0, NOW), ended(1, now)]
+    expect(
+      (await decisionOf(made, ask({ request: fallback, dispatches: twice }))).decision,
+    ).toEqual({
+      kind: 'stop',
+      fault: fault503,
+    })
+  })
+
   it.each(['stream-lost', 'runtime-lost'] as const)(
     'sends again for the transient cause %s',
     async cause => {

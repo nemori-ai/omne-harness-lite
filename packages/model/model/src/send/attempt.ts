@@ -27,6 +27,8 @@ import {
 import type { Outcome } from '@omne-harness/operation-result'
 import { continuedField, ownPrefixOf, prepareContinuing } from '../cache/continued.ts'
 import { verdictOf } from '../commands/execution-write.ts'
+import { readInstant } from '../commands/instants.ts'
+import { deadlinePassed } from '../job-deadline.ts'
 import { offerOf } from '../live/handshake.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
 import { passWarmFirst } from './warm-first-entry.ts'
@@ -103,15 +105,14 @@ function handed(
   decision: Extract<SendStart, { kind: 'started' | 'started-live' }>,
   window: string,
   lifetime: SendLifetime,
-  finished: () => void,
 ): SendResult {
   if (decision.kind === 'started')
-    return { kind: 'started', window, facts: ownedFacts(decision.facts, lifetime, finished) }
+    return { kind: 'started', window, facts: ownedFacts(decision.facts, lifetime) }
   const { facts, input } = decision.session
   return {
     kind: 'started-live',
     window,
-    session: { facts: ownedFacts(facts, lifetime, finished), input },
+    session: { facts: ownedFacts(facts, lifetime), input },
   }
 }
 const dispatchOf = (
@@ -183,6 +184,23 @@ function transportRefusal(failure: MaterializeFailure): RefusalReason {
   }
 }
 const RECORD_TRIES = 8
+const sendDeadline = (): SendStart => ({
+  kind: 'refused',
+  failure: unavailable('model-send', 'send-deadline'),
+  fault: { cause: 'upstream-unavailable', diagnostic: 'send-deadline', upstreamStatus: null },
+})
+/** Why a send about to begin does not: cancelled, or held past the instant it had to leave by. An unread clock decides nothing. */
+function heldBack<P>(
+  attempt: SendAttempt<P>,
+  clock: ModelSendBoundaryOptions<P>['clock'],
+): SendStart | null {
+  if (attempt.signal.aborted)
+    return { kind: 'refused', failure: unavailable('model-send', 'cancelled-before-start') }
+  const { request } = attempt.input
+  if (request.kind !== 'generation' || clock === undefined) return null
+  const now = readInstant(clock)
+  return now !== null && deadlinePassed(now, request.sendBy) ? sendDeadline() : null
+}
 
 const outdatedAfterStart = <T>(
   entry: Readonly<{ result: SendStart }>,
@@ -200,6 +218,18 @@ type WriteOf<P> = <A extends { operation: ModelOperationId }, T>(
   entry: Write<A, T>,
 ) => Promise<WriteResult<T>>
 
+/** A send record no later try can write: a request that may have left is let go, and stays unknown. */
+async function unrecordable<P, T>(
+  attempt: SendAttempt<P>,
+  entry: Extract<Stage, { kind: 'record' }>,
+  recorded: WriteResult<T>,
+): Promise<WriteResult<T>> {
+  if (entry.result.kind === 'refused') return recorded
+  await letGo(attempt)
+  attempt.stage = { kind: 'unknown', diagnostic: 'send-record-unconfirmed' }
+  return recorded
+}
+
 async function writeSendRecord<P>(
   write: WriteOf<P>,
   commands: Pick<ModelCommands<P>, 'loadRecovery'>,
@@ -209,8 +239,9 @@ async function writeSendRecord<P>(
   let recorded = await write(attempt, entry.write)
   for (let tries = 1; tries < RECORD_TRIES && outdatedAfterStart(entry, recorded); tries += 1) {
     const current = await commands.loadRecovery(attempt.input)
-    if ('failure' in current || !holds(current.ok.execution, attempt.input.execution))
-      return recorded
+    if ('failure' in current) return recorded
+    if (!holds(current.ok.execution, attempt.input.execution))
+      return unrecordable(attempt, entry, recorded)
     const { input } = entry.write
     entry.write = {
       ...entry.write,
@@ -219,16 +250,20 @@ async function writeSendRecord<P>(
     }
     recorded = await write(attempt, entry.write)
   }
-  return recorded
+  return recorded.kind === 'rejected' && verdictOf(recorded.failure) !== 'outdated'
+    ? unrecordable(attempt, entry, recorded)
+    : recorded
 }
+
+/** Done with: nothing of the attempt is left that only it can finish, so a send that comes again is answered from the records. */
+export const concluded = <P>(attempt: SendAttempt<P>): boolean =>
+  attempt.stage.kind === 'handed' || attempt.stage.kind === 'unknown'
 
 export async function letGo<P>(attempt: SendAttempt<P>): Promise<void> {
   const { stage, lifetime } = attempt
   try {
     if (stage.kind === 'record' && stage.result.kind === 'started')
-      await ownedFacts(stage.result.facts, lifetime, () => {})
-        [Symbol.asyncIterator]()
-        .return?.()
+      await ownedFacts(stage.result.facts, lifetime)[Symbol.asyncIterator]().return?.()
     else await lifetime.close()
   } catch {}
 }
@@ -380,8 +415,8 @@ export function createAttemptRunner<P>(
   }
   function start(attempt: SendAttempt<P>, selection: CredentialSelection): SendStart {
     try {
-      if (attempt.signal.aborted)
-        return { kind: 'refused', failure: unavailable('model-send', 'cancelled-before-start') }
+      const held = heldBack(attempt, options.clock)
+      if (held !== null) return held
       const { materialized, resource } = attempt.lifetime
       if (!materialized || !resource) throw new Error('missing send resource')
       if (!isDeepStrictEqual(attempt.receipt, materialized.receipt))
@@ -608,8 +643,7 @@ export function createAttemptRunner<P>(
       return { kind: 'complete', result: unknown(attempt, decision.diagnostic) }
     }
     attempt.stage = { kind: 'handed' }
-    const result = handed(decision, attempt.window, attempt.lifetime, () => attempts.delete(id))
-    return { kind: 'complete', result }
+    return { kind: 'complete', result: handed(decision, attempt.window, attempt.lifetime) }
   }
   function terminalStage(
     attempt: SendAttempt<P>,

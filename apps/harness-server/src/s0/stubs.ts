@@ -232,9 +232,18 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   dynamis: { provides: ['deploymentContributions', 'dynamis'] },
-  'asset-categories': { provides: ['assetCategories'], injects: ['dynamis'] },
+  'asset-categories': {
+    provides: ['assetCategories', 'assetCategoryContributions'],
+    injects: ['dynamis'],
+  },
   'tenant-assets': {
-    provides: ['tenantAssets', 'assetPublishing', 'assetManagement', 'assetChanges'],
+    provides: [
+      'tenantAssets',
+      'assetPublishing',
+      'assetManagement',
+      'assetChanges',
+      'heldAssetReads',
+    ],
     injects: [
       'storage',
       'tenantDomainLookup',
@@ -447,7 +456,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'session-ad15': {
     provides: ['sessionScopeRelease'],
-    injects: ['executionEnvironment', 'session'],
+    injects: [],
   },
   'session-handoff': {
     provides: ['agentMessageHandoff'],

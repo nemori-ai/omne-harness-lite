@@ -365,8 +365,8 @@ const describeAct: ToolReleaseDescriber<Arguments> = async input => {
 }
 
 type Limits = Readonly<{ longSide: number; budget: ImageBudget }>
-async function framed(frame: PageFrame, limits: Limits) {
-  const picture = await openImage({ bytes: frame.image.bytes, budget: limits.budget })
+async function framed(frame: PageFrame, limits: Limits, signal: AbortSignal) {
+  const picture = await openImage({ bytes: frame.image.bytes, budget: limits.budget, signal })
   if (picture.kind !== 'opened') return PICTURE_REFUSALS[picture.reason]
   try {
     const { orientedWidth: width, orientedHeight: height } = picture.declaration
@@ -395,7 +395,7 @@ async function shoot(
   if ('held' in got) return { text: got.held }
   const { answer, note } = got
   if (answer.kind !== 'done') return { text: refused(answer, subject) }
-  const image = await framed(answer.value, limits)
+  const image = await framed(answer.value, limits, execution.signal)
   if (typeof image === 'string') return { text: `rejected reason=${image} ${subject}` }
   const stored = await environment.media.put({ mediaType: 'image/png', bytes: image.bytes })
   if ('failure' in stored) return { text: unstored(stored.failure, subject) }

@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 import {
   CALL_HANDLER,
   BINDING_RELEASE_MIGRATION,
-  CALL_KEPT_WARM_MIGRATION,
   CHUNK_MIGRATION,
+  CUSTODY_MIGRATION,
   DIAGNOSTICS_HANDLER,
   DISPATCH_FACT,
   DISPATCH_FACTS_HANDLER,
@@ -59,9 +59,9 @@ describe('the materials of the Model records', () => {
       [QUOTA_MIGRATION.owner, QUOTA_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
       [BINDING_RELEASE_MIGRATION.owner, BINDING_RELEASE_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
       [
-        CALL_KEPT_WARM_MIGRATION.owner,
-        CALL_KEPT_WARM_MIGRATION.id,
-        [{ ...BINDING_RELEASE_MIGRATION }],
+        CUSTODY_MIGRATION.owner,
+        CUSTODY_MIGRATION.id,
+        [{ owner: MIGRATION.owner, id: MIGRATION.id }],
       ],
     ])
   })
@@ -79,8 +79,9 @@ describe('the materials of the Model records', () => {
     const facts = { owner: FACT_MIGRATION.owner, id: FACT_MIGRATION.id }
     const effort = { ...FACT_EFFORT_MIGRATION }
     const chunks = { ...CHUNK_MIGRATION }
+    const custody = { ...CUSTODY_MIGRATION }
     const required: Readonly<Record<string, readonly object[]>> = {
-      [CALL_HANDLER]: [record, { ...CALL_KEPT_WARM_MIGRATION }],
+      [CALL_HANDLER]: [record, custody],
       [DISPATCH_FACTS_HANDLER]: [record, facts, effort],
       'model.request': [record, chunks],
     }

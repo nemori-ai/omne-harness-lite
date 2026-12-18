@@ -1,49 +1,18 @@
 import { fail, succeed } from '@omne-harness/operation-result'
-import { acceptsMediaType, modalityOf, type Custody } from '@omne-harness/media-contract'
+import type { Custody } from '@omne-harness/media-contract'
 import { tenantText, unavailable, writeFailure, type MediaDependencies } from './deps.ts'
-import { UNTYPED, type Objects } from './objects.ts'
+import type { Objects } from './objects.ts'
+import { createProducts } from './products.ts'
 
 const invalidReference = fail({ kind: 'invalid-reference' } as const)
 
 export function createCustody(deps: MediaDependencies, objects: Objects): Custody {
-  const { index, config } = deps
+  const { index } = deps
 
-  /** The bytes of a product, read up to one byte past the limit of its modality. */
-  async function within(chunks: AsyncIterable<Uint8Array>, limit: number) {
-    const taken: Uint8Array[] = []
-    let size = 0
-    for await (const chunk of chunks) {
-      size += chunk.byteLength
-      if (size > limit) return null
-      taken.push(chunk)
-    }
-    return new Uint8Array(Buffer.concat(taken))
-  }
+  const products = createProducts(deps, objects)
 
   return {
-    async put(input) {
-      const tenant = tenantText(input.tenant)
-      if (!acceptsMediaType(input.mediaType)) return fail({ kind: 'unsupported-type' })
-      const limit = config.maxBytes[modalityOf(input.mediaType)]
-      const bytes = await within(input.bytes, limit)
-      if (bytes === null) return fail({ kind: 'too-large', limit })
-      if (input.mediaType === UNTYPED)
-        return objects.keep({
-          tenant,
-          bytes,
-          holder: input.holder,
-          ...(await objects.recognized(bytes)),
-        })
-      const measured = await objects.measure(input.mediaType, bytes)
-      if ('failure' in measured) return measured
-      return objects.keep({
-        tenant,
-        mediaType: input.mediaType,
-        bytes,
-        facts: measured.ok,
-        holder: input.holder,
-      })
-    },
+    put: products.put,
 
     async hold(input) {
       const tenant = tenantText(input.tenant)

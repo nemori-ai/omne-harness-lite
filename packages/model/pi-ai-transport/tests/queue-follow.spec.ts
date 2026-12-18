@@ -280,6 +280,97 @@ describe('following a queued job', () => {
   })
 })
 
+describe('the products of a result are the media of the output kind', () => {
+  const file = (name: string, type: string) => ({
+    url: local(`/files/${name}`),
+    content_type: type,
+  })
+  const kinds = async (answer: JobAnswer<SentFact>) =>
+    (await facts(answer)).flatMap(fact =>
+      (fact as { kind: string }).kind === 'product'
+        ? [(fact as { mediaType: string | null }).mediaType]
+        : [],
+    )
+
+  it('takes the video of a translation, not its audio track or its subtitles', async () => {
+    // The shape of probe P4 (2026-12-16), the addresses local.
+    completed({
+      status: 200,
+      body: JSON.stringify({
+        video: file('v.mp4', 'video/mp4'),
+        audio: file('a.mp3', 'audio/mpeg'),
+        subtitles: file('s.srt', 'application/x-subrip'),
+        source_subtitles: file('t.srt', 'application/x-subrip'),
+        // A medium of no stated type off the key named for the output is not a product.
+        poster: { url: local('/files/p.bin') },
+      }),
+    })
+    on('GET', '/files/v.mp4', {
+      status: 200,
+      body: BYTES,
+      headers: { 'content-type': 'video/mp4' },
+    })
+    expect(await kinds(await follow({ output: 'video' }))).toEqual(['video/mp4'])
+    expect(paths()).toEqual([`GET ${STATUS}`, `GET ${BASE}`, 'GET /files/v.mp4'])
+  })
+
+  it('takes each stem of a separation, nested as they are, in their order', async () => {
+    // The shape of probe F9 (2026-12-16), the addresses local.
+    const stem = (name: string, type: string) => ({
+      audio: { ...file(name, 'audio/mpeg'), duration: 45.16 },
+      type,
+      description: type,
+    })
+    completed({
+      status: 200,
+      body: JSON.stringify({
+        stems: [stem('1.mp3', 'speaker'), stem('2.mp3', 'sfx'), stem('3.mp3', 'bgm')],
+      }),
+    })
+    for (const name of ['1.mp3', '2.mp3', '3.mp3'])
+      on('GET', `/files/${name}`, {
+        status: 200,
+        body: BYTES,
+        headers: { 'content-type': 'audio/mpeg' },
+      })
+    expect(await kinds(await follow({ output: 'voice' }))).toEqual([
+      'audio/mpeg',
+      'audio/mpeg',
+      'audio/mpeg',
+    ])
+  })
+
+  it('takes a medium typed as the output under a key of any name', async () => {
+    completed({ status: 200, body: JSON.stringify({ outputs: [file('o.mp4', 'video/mp4')] }) })
+    on('GET', '/files/o.mp4', {
+      status: 200,
+      body: BYTES,
+      headers: { 'content-type': 'video/mp4' },
+    })
+    expect(await kinds(await follow({ output: 'video' }))).toEqual(['video/mp4'])
+  })
+
+  it('takes what the key named for the output holds whatever its type, and finds none for another kind', async () => {
+    completed({
+      status: 200,
+      body: JSON.stringify({
+        audio: { url: local('/files/a.bin') },
+        video: file('v.mp4', 'video/mp4'),
+      }),
+    })
+    on('GET', '/files/a.bin', {
+      status: 200,
+      body: BYTES,
+      headers: { 'content-type': 'audio/wav' },
+    })
+    expect(await kinds(await follow({ output: 'voice' }))).toEqual(['audio/wav'])
+    completed({ status: 200, body: JSON.stringify({ audio: file('a.mp3', 'audio/mpeg') }) })
+    expect(await facts(await follow({ output: 'image' }))).toEqual(
+      failure('upstream-protocol', 'job-no-product', null),
+    )
+  })
+})
+
 describe('stopping a queued job', () => {
   it('asks the cancel address with a PUT and the credential, and says the request went out', async () => {
     on('PUT', CANCEL, { status: 202, body: JSON.stringify({ status: 'CANCELLATION_REQUESTED' }) })

@@ -615,6 +615,32 @@ describe('chatRequestOf: a Responses request, read as the chat request equal to 
     )
   })
 
+  it('a recording of the user, as the audio part the chat wire writes', () => {
+    const recording = {
+      role: 'user',
+      content: [
+        { type: 'input_text', text: 'Hear this.' },
+        { type: 'input_audio', audio_url: 'data:audio/mpeg;base64,SUQz' },
+      ],
+    }
+    expect(chatOf(RESPONSES, { ...RESPONSES_TOP, input: [recording] })).toMatchObject({
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Hear this.' },
+            { type: 'input_audio', input_audio: { data: 'SUQz', format: 'mp3' } },
+          ],
+        },
+      ],
+    })
+    const unknown = {
+      ...recording,
+      content: [{ type: 'input_audio', audio_url: 'data:audio/flac;base64,AA' }],
+    }
+    expect(() => chatOf(RESPONSES, { ...RESPONSES_TOP, input: [unknown] })).toThrow(/audio\/flac/u)
+  })
+
   it('the system prompt, a reminder and the tools', () => {
     expect(chatOf(RESPONSES, { ...RESPONSES_TOP, input: OPENING, tools: [ASK_TOOL] })).toEqual({
       messages: CHAT_OPENING,
