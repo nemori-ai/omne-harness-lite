@@ -22,7 +22,7 @@ import { defineRow } from '../../row.ts'
 import { createSettingsGuard } from '../authorization/settings-access.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { actingAdmit } from '../governance/acting-settings.ts'
-import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts'
+import { tenantAssetSettingsKey, tenantSettingsKey } from '../governance/tenant-settings-service.ts'
 import { createSecretSettings } from './secret-settings.ts'
 import { tenantSecretItems } from './tenant-secrets.ts'
 
@@ -36,8 +36,6 @@ export abstract class SettingsSecretItemsService extends Service implements Secr
   abstract readonly set: SecretSettings['set']
   abstract readonly describe: SecretSettings['describe']
   abstract readonly clear: SecretSettings['clear']
-  /** Moves at each write of the tenant's secrets through this process; one whose outcome is not known counts. */
-  abstract readonly writes: (tenant: TenantId) => number
   /** Whether one secret is set, for whoever may act for the tenant: its state and nothing else. */
   abstract readonly presence: (input: SecretItemInput) => Promise<SecretView['own']>
 }
@@ -56,30 +54,23 @@ class SettingsSecretItemsImpl extends SettingsSecretItemsService {
   readonly set: SecretSettings['set']
   readonly describe: SecretSettings['describe']
   readonly clear: SecretSettings['clear']
-  readonly writes: SettingsSecretItemsService['writes']
   readonly presence: SettingsSecretItemsService['presence']
   constructor(ctx: Context, delegate: SecretSettings, acting: Pick<SecretSettings, 'describe'>) {
     super(ctx)
     this.presence = input => presenceOf(acting, input)
-    const counts = new Map<string, number>()
-    const counted = async <T extends Readonly<{ kind: string }>>(
+    const recorded = async <T extends Readonly<{ kind: string }>>(
       tenant: TenantId,
       write: Promise<T>,
     ) => {
       const outcome = await write
-      const key = tenantCodec.encode(tenant)
-      if (key.ok && (outcome.kind === 'written' || outcome.kind === 'unknown'))
-        counts.set(key.value, (counts.get(key.value) ?? 0) + 1)
+      if (outcome.kind === 'written' || outcome.kind === 'unknown')
+        await ctx.get(tenantSettingsKey, false)?.noteSecretWrite(tenant)
       return outcome
     }
     this.list = input => delegate.list(input)
-    this.set = input => counted(input.tenant, delegate.set(input))
+    this.set = input => recorded(input.tenant, delegate.set(input))
     this.describe = input => delegate.describe(input)
-    this.clear = input => counted(input.tenant, delegate.clear(input))
-    this.writes = tenant => {
-      const key = tenantCodec.encode(tenant)
-      return key.ok ? (counts.get(key.value) ?? 0) : 0
-    }
+    this.clear = input => recorded(input.tenant, delegate.clear(input))
   }
 }
 

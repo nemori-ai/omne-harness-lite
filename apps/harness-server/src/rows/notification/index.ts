@@ -46,9 +46,8 @@ import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { tenantScopePrincipalsKey } from '../../entry/tenant-scope-principals.ts'
 import { NOTIFICATION_PRINCIPAL_KEY } from '../../entry/notification-principal.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
+import { localityKey, type HeldJob, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
-import { heldTenants } from '../work-unit/held-tenants.ts'
-import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
 import {
   tenantDomainRegistrationKey,
   type TenantDomainRegistration,
@@ -109,7 +108,6 @@ export const notificationRow = defineRow({
       tenantDomainsKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
       NOTIFICATION_PRINCIPAL_KEY,
-      tenantJobsKey,
     ],
     sameProviderGroup: null,
   },
@@ -131,15 +129,26 @@ export const notificationRow = defineRow({
         logger.warn('no notification storage for tenant %s: %s', tenant, reason),
     })
     // Pulling and delivering for a tenant is its tenant-wide work: one process of the deployment does it.
-    const held = heldTenants(ctx.get(tenantJobsKey) as TenantJobsService, 'notification', tenant =>
-      ctx.get(notificationChannelsKey, false)?.placeChanged(tenantIdSchema.parse(textOf(tenant))),
-    )
-    ctx.effect(() => held.withdraw, 'notification.tenant-job')
+    let held: HeldJob | undefined
+    ctx.inject([localityKey], child => {
+      const locality = child.get(localityKey) as Locality
+      child.effect(() => {
+        const job = locality.job('notification', tenant => {
+          const parsed = tenantIdSchema.safeParse(tenant)
+          if (parsed.success) child.get(notificationChannelsKey, false)?.placeChanged(parsed.data)
+        })
+        held = job
+        return () => {
+          job.withdraw()
+          held = undefined
+        }
+      }, 'notification.tenant-job')
+    })
     const provider = ctx.plugin(createNotificationLocalPlugin(), {
       policy,
       sql: bindings,
       ports: {
-        owns: held.owns,
+        owns: tenant => held?.owns(tenant) ?? Promise.resolve(false),
         authority: createNotificationAuthority({
           sessionOfTenant: async (tenant, session) =>
             notificationSessionSide(ctx).sessionOfTenant?.(tenant, session),

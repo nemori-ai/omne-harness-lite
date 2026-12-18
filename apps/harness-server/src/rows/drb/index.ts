@@ -35,6 +35,7 @@ import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { bringOfficialSkills } from '../skills/official-skills.ts'
+import { usesAtHolder } from './held.ts'
 import { createDrbMaintenance } from './maintenance.ts'
 
 export const drbConfig = z.strictObject({
@@ -93,6 +94,7 @@ export const drbRow = defineRow({
       kindTimeoutMs,
       report: (error: unknown) => logger.warn('DRB work failed: %s', String(error)),
       scopeOf: (tenant: TenantId) => scopeOfLayer('tenant', tenant),
+      at: usesAtHolder,
     })
     await provider.await()
     await bringOfficialSkills(ctx, 'drb-official-skills', DRB_SKILLS)

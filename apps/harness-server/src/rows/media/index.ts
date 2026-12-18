@@ -18,7 +18,7 @@ import { defineRow } from '../../row.ts'
 import { mediaConfig } from './config.ts'
 import { ENGINES_EXAMPLE, ENGINES_GIVES, engineGuestForm } from './guest-engine.ts'
 import { pictureDropboxExemplar } from './exemplar.ts'
-import { representationsOnSlots } from './running.ts'
+import { representationsAtHolder } from './held.ts'
 
 export { mediaConfig } from './config.ts'
 
@@ -68,7 +68,7 @@ export const mediaRow = defineRow({
           writeTo,
           timer,
           clock,
-          representations: representationsOnSlots,
+          representations: representationsAtHolder,
         }),
       )
     },

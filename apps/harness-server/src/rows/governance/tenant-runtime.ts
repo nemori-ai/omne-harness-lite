@@ -314,6 +314,7 @@ export type TenantSettingsAccess = Readonly<{
   writer: TenantSettingsWriter
   /** One signal after each committed change of a tenant setting. */
   changes: ChangeSignal<SettingsTarget>
+  secretWritten(): Promise<void>
 }>
 
 export type TenantAssetsAccess = Pick<AssetsLocal, 'readHolding'>

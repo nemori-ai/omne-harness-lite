@@ -47,8 +47,7 @@ export function tenantWriter(ctx: Context): IndexWriter {
   let held: HeldJob | undefined
   const told = new Set<Parameters<IndexWriter['gained']>[0]>()
   ctx.inject([localityKey], child => {
-    const mine = (child.get(localityKey) as Locality).job('history-index', (tenant, reason) => {
-      if (reason !== 'gained') return
+    const mine = (child.get(localityKey) as Locality).job('history-index', tenant => {
       const parsed = tenantCodec.parse(tenant)
       if (!parsed.ok) return
       for (const tell of told) tell(parsed.value)

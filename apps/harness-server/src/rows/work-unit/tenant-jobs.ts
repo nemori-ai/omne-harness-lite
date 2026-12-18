@@ -151,7 +151,7 @@ type Running = Readonly<{ tenant: TenantId; stop: () => void | Promise<void> }>
 
 export type TenantJobPorts = Readonly<{
   jobs(): readonly TenantJob[]
-  tenants(): Promise<readonly TenantId[]>
+  tenants(): Promise<readonly TenantId[] | undefined>
   hold(tenant: TenantId): Promise<'held' | 'elsewhere' | 'unavailable'>
   /** The jobs this process runs now, by their mark; the beat keeps it up to date. */
   running: Map<string, Running>
@@ -176,16 +176,26 @@ const stopOf = async (running: Running, warn: (line: string) => void): Promise<b
   }
 }
 
-/** One beat: every job starts for each held tenant and stops when the hold ends or the tenant leaves the directory. */
+/** One beat: jobs start for held tenants and stop when the hold ends or the tenant leaves; an unread directory or hold changes none. */
 export async function beatTenantJobs(ports: TenantJobPorts): Promise<TenantJobBeat> {
-  const tenants = [...new Set(await ports.tenants())]
+  const listed = await ports.tenants()
+  if (listed === undefined) {
+    ports.warn('tenant jobs: the directory cannot be read now; every job stays as it is')
+    return { started: 0, stopped: 0, failed: 0, tenants: 0, held: 0 }
+  }
+  const tenants = [...new Set(listed)]
   const held: TenantId[] = []
-  for (const tenant of tenants) if ((await ports.hold(tenant)) === 'held') held.push(tenant)
+  const untold = new Set<string>()
+  for (const tenant of tenants) {
+    const hold = await ports.hold(tenant)
+    if (hold === 'held') held.push(tenant)
+    if (hold === 'unavailable') untold.add(textOf(tenant))
+  }
   const jobs = ports.jobs()
   const wanted = new Set(jobs.flatMap(job => held.map(tenant => markOf(job.key, tenant))))
   let stopped = 0
   for (const [mark, running] of ports.running) {
-    if (wanted.has(mark)) continue
+    if (wanted.has(mark) || untold.has(textOf(running.tenant))) continue
     if (!(await stopOf(running, ports.warn))) continue
     ports.running.delete(mark)
     stopped += 1

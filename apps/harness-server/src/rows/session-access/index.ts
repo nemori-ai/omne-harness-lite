@@ -3,6 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Principal } from '@omne-harness/access-cordis-contract'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import {
   definitionMappingsKey,
@@ -56,6 +57,7 @@ import { resourceSelections } from './resource-selections.ts'
 import { keptValues } from './kept-values.ts'
 import { loopSelections, loopTargets } from './loops.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
@@ -189,7 +191,12 @@ export function sessionListingOf(directory: SessionDirectory<Principal>): Sessio
 function definitionsOf(ctx: Context): DefinitionResolver | undefined {
   const mappings = ctx.get(definitionMappingsKey)
   if (mappings === undefined) return undefined
-  return (name, tenant) => mappedDefinitionFor(mappings, { tenant }, name)
+  return async (name, tenant) => {
+    const tenantRef = tenantCodec.encode(tenant)
+    if (tenantRef.ok)
+      await (ctx.get(localityKey, false) as Locality | undefined)?.caughtUp(tenantRef.value)
+    return mappedDefinitionFor(mappings, { tenant }, name)
+  }
 }
 
 function prepareCreation(input: SessionCreateInput): SessionCreateInput {

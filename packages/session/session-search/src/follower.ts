@@ -9,8 +9,7 @@ import { sameStamp } from './search-memo.ts'
 export type FollowLimits = Readonly<{
   pageBytes: number
   maxSteps: number
-  // After a read the follower stays off the log `ratio` times as long as the read took: the
-  // read threads of a tenant are few, and whoever accepts an input reads through them too.
+  // After a read the follower stays off the log `ratio` times as long: a tenant's read threads are few.
   rest?: Readonly<{ ratio: number; now(): number; sleep(ms: number): Promise<void> }>
 }>
 
@@ -35,6 +34,17 @@ async function targetOf(deps: Ports, tenant: TenantId, total: number) {
 type Behind = Readonly<{ session: SessionId; tail: SessionRevision }>
 type Read = Readonly<{ session: SessionId; page: LogPage<Extracted> }>
 
+// The log may stand ahead of the listed head while its projection is on the way: a page past it is cut back.
+function throughHead(page: LogPage<Extracted>, tail: SessionRevision): LogPage<Extracted> {
+  if (BigInt(page.through) <= BigInt(tail)) return page
+  return {
+    ...page,
+    entries: page.entries.filter(entry => BigInt(entry.revision) <= BigInt(tail)),
+    through: tail,
+    exhausted: true,
+  }
+}
+
 async function* pagesOf(
   log: HistoryLogReader,
   tenant: TenantId,
@@ -50,8 +60,9 @@ async function* pagesOf(
       const page = await log.extract({ tenant, session, after, maxBytes })
       owed = rest === undefined ? 0 : (rest.now() - began) * rest.ratio
       if ('failure' in page) return yield null
-      yield { session, page: page.ok }
-      after = page.ok.through
+      const kept = throughHead(page.ok, tail)
+      yield { session, page: kept }
+      after = kept.through
     }
   }
 }

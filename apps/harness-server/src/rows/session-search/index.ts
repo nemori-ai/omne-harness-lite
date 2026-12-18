@@ -8,6 +8,7 @@ import {
 import { createSessionSearchPlugin } from '@omne-harness/session-cordis/cordis'
 import { LOCAL_HISTORY_SEARCH } from '../../local/operator-defaults.ts'
 import { defineRow } from '../../row.ts'
+import { searchAtHolder } from './held.ts'
 
 /** The history search and the follower of the logs. Without this row nothing reads the index. */
 export const sessionSearchRow = defineRow({
@@ -25,5 +26,5 @@ export const sessionSearchRow = defineRow({
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
-  plugin: createSessionSearchPlugin(LOCAL_HISTORY_SEARCH),
+  plugin: createSessionSearchPlugin(LOCAL_HISTORY_SEARCH, { at: searchAtHolder }),
 })

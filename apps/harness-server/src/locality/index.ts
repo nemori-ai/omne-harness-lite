@@ -7,6 +7,7 @@ import { textOf, type TenantJob } from '../rows/work-unit/tenant-jobs.ts'
 import { TenantViews } from '../rows/work-unit/tenant-views.ts'
 import type { TenantStand, UnitHold } from '../unit-gate.ts'
 import { createBody, type BodyPeers } from './body.ts'
+import { createLimit } from './limit.ts'
 import type {
   BodyHandle,
   HeldJob,
@@ -14,6 +15,7 @@ import type {
   Here,
   JobReason,
   JobRun,
+  Limit,
   Locality,
   Signal,
   SystemJobRun,
@@ -24,6 +26,7 @@ import type {
 
 export * from './types.ts'
 export { createBody, type BodyPeers } from './body.ts'
+export { createLimit } from './limit.ts'
 export {
   isPackedPrincipal,
   packVerifiedPrincipal,
@@ -49,6 +52,7 @@ export {
   type SlotReadsOptions,
 } from './slot-reads.ts'
 export { createSessionCalls, type SessionCalls } from './session-calls.ts'
+export { createTenantCalls, type TenantCalls } from './tenant-calls.ts'
 export { createSlotStreams, type SlotStreams, type SlotStreamsOptions } from './slot-streams.ts'
 
 export type LocalityPorts = Readonly<{
@@ -116,6 +120,14 @@ function makeTenantJob(ports: LocalityPorts, key: string, run: JobRun): HeldJob 
       for (const tenant of held.tenants()) fire(tenant, 'resubscribed')
     },
   )
+  const systemUnnoticed = systemNoticed(
+    ports.notices,
+    ports.after,
+    () => {
+      for (const tenant of held.tenants()) fire(tenant, 'noticed')
+    },
+    () => undefined,
+  )
   const owns = async (tenant: TenantId | string): Promise<boolean> => {
     if (await held.owns(tenant)) return true
     const mark = markOf(tenant)
@@ -134,6 +146,7 @@ function makeTenantJob(ports: LocalityPorts, key: string, run: JobRun): HeldJob 
       if (await owns(mark)) fire(mark, 'woken')
     },
     withdraw(): void {
+      systemUnnoticed()
       unnoticed()
       held.withdraw()
     },
@@ -255,6 +268,7 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
     signal: () => makeSignal(ports),
     body: (topic, of, here) => createBody(ports.peers, drops, topic, of, here),
     dropUnit,
+    limit: (name, count) => createLimit(ports.peers, () => ports.slots ?? [], drops, name, count),
     slots: () => ports.slots ?? [],
     selfSlot: () => ports.peers()?.self,
     ownsTenant,
@@ -313,6 +327,10 @@ export class LocalityService extends Service implements Locality {
     this.runtime.dropUnit(unit)
   }
 
+  limit(name: string, count: (key: string) => number): Limit {
+    return this.runtime.limit(name, count)
+  }
+
   slots(): readonly string[] {
     return this.runtime.slots()
   }
@@ -355,6 +373,7 @@ export const localityUnavailable: Locality = Object.freeze({
     withdraw: () => undefined,
   }),
   dropUnit: () => undefined,
+  limit: () => ({ elsewhere: async () => 0, withdraw: () => undefined }),
   slots: () => [],
   selfSlot: () => undefined,
   ownsTenant: nowhere,
