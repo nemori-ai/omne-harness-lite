@@ -240,7 +240,7 @@ function observed(
       families: composeFamilies<PiFamilyBinding>([]),
       routes: ROUTES,
       limits: LIMITS,
-      materialization: { maxRecords: 8, execution: () => ({ ok: DEMAND.initiator }) },
+      materialization: { execution: () => ({ ok: DEMAND.initiator }) },
       ...(onConnectRetry === undefined ? {} : { onConnectRetry }),
       ...(requestDisclosure === undefined ? {} : { requestDisclosure }),
       ...(media === undefined ? {} : { media }),
@@ -582,7 +582,7 @@ describe('the ownership of a materialized transport', () => {
         },
       },
       limits: LIMITS,
-      materialization: { maxRecords: 8, execution: () => ({ ok: DEMAND.initiator }) },
+      materialization: { execution: () => ({ ok: DEMAND.initiator }) },
     })
     const first = await acquired(resources)
     const second = await acquired(resources)
@@ -826,7 +826,7 @@ describe('release and close', () => {
           },
         },
         limits: LIMITS,
-        materialization: { maxRecords: 8, execution: () => ({ ok: DEMAND.initiator }) },
+        materialization: { execution: () => ({ ok: DEMAND.initiator }) },
       }),
     ).toThrow(RangeError)
   })
@@ -842,7 +842,7 @@ describe('the connect retry limits', () => {
       families: composeFamilies([]),
       routes: ROUTES,
       limits,
-      materialization: { maxRecords: 8, execution: () => ({ ok: DEMAND.initiator }) },
+      materialization: { execution: () => ({ ok: DEMAND.initiator }) },
     })
   }
 

@@ -200,7 +200,6 @@ const HOST_SETTINGS = {
   scanBatchSize: 10,
   scanIntervalMs: 25,
 }
-const STAGE_RECORDS = 64
 const PUSH_LIMITS: ResultPushLimits = {
   maxConcurrentCalls: 4,
   maxRedeliveries: 2,
@@ -1110,7 +1109,6 @@ export async function durableSubject(
         clock: { now: () => new Date().toISOString() },
         coordinator,
         materialization: {
-          maxRecords: STAGE_RECORDS,
           execution: () => ({ ok: { owner: 'host', subject: 'channel', revision: '1' } }),
         },
         families: FAMILIES,

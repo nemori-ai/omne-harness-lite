@@ -280,7 +280,6 @@ function modelRecords(combinationVersion: string) {
     initial: { maxBindings: 4 },
     sendStage: {
       warmFirst: { waitMs: 5000 },
-      materialization: { maxRecords: LOCAL_CONCURRENT_MODEL_CALLS },
       profiles: {
         retryPolicy: PROFILES.retryPolicy,
         compactionTriggerPercent: PROFILES.compactionTriggerPercent,

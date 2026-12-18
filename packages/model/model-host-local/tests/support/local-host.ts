@@ -250,7 +250,6 @@ export function assembleLocalHost(input: LocalHostInput) {
       : { requestDisclosure: input.requestDisclosure }),
     credentials: credentials.port,
     materialization: {
-      maxRecords: 4,
       execution: reference =>
         tenantEquals(reference.tenant, scope) && reference.instance === instance
           ? { ok: { owner: 'local-model-host', subject: 'local-channel', revision: '1' } }

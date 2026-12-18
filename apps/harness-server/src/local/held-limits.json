@@ -219,18 +219,6 @@
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
-      "field": "modelRecords.sendStage.materialization.maxRecords",
-      "holds": "物化记录的预留：一次发送的发送资源在时占一个",
-      "taken": "取发送资源时 `packages/model/model-host-local/src/materialization-proof.ts#reservations.add(owner)`",
-      "returned": "发送资源释放时 `packages/model/model-host-local/src/materialization-proof.ts#reservations.delete(owner)`：发送做完、作业交给续收、获取时抛出都释放；进程退出时清空",
-      "whenFull": "答 unavailable（record-capacity）",
-      "guard": "`packages/model/model-host-local/tests/materialization-proof.spec.ts#reserves capacity and checks the acquired demand before creating or preparing a transport`",
-      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS；与发送资源同命，数量不超过在途调用",
-      "card": "#2406",
-      "onClose": "#2406 合入时：删掉就删这条登记；改由驱动并发推出就照新的写法改 derivedFrom，再删 card 与 onClose"
-    },
-    {
-      "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "modelRecords.sendStage.network.maxConnections",
       "holds": "上游连接席位：一次交换从拿到席位到物理结束占一个",
       "taken": "授出席位时 `packages/model/pi-ai-transport/src/capacity.ts#granted += 1`",

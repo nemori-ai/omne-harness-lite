@@ -26,7 +26,6 @@ export const modelRecordsAppConfig = z
     sendStage: z.strictObject({
       /** How long a first request waits for another that writes the same beginning. Absent: none waits. */
       warmFirst: z.strictObject({ waitMs: count }).optional(),
-      materialization: z.strictObject({ maxRecords: count }),
       profiles: z.strictObject({
         retryPolicy: adoption,
         compactionTriggerPercent: z.string().regex(/^(100|[1-9][0-9]?)$/),

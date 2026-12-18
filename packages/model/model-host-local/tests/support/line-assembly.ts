@@ -673,7 +673,6 @@ export async function assembleLine(input: LineInput) {
     families: FAMILIES,
     coordinator: durable.coordinator,
     materialization: {
-      maxRecords: 4,
       execution: reference =>
         tenantEquals(reference.tenant, TENANT)
           ? { ok: { owner: HOST_OWNER, subject: 'local-channel', revision: '1' } }

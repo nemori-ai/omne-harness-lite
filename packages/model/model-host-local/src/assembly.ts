@@ -118,13 +118,8 @@ async function failureOf(closing: Promise<void>): Promise<readonly unknown[]> {
 
 function checkMaterialization<P>(config: LocalModelConfig<P>): void {
   const { materialization } = config
-  if (
-    !materialization ||
-    !Number.isSafeInteger(materialization.maxRecords) ||
-    materialization.maxRecords <= 0 ||
-    typeof materialization.execution !== 'function'
-  )
-    throw new RangeError('materialization needs a positive maxRecords and execution authority')
+  if (!materialization || typeof materialization.execution !== 'function')
+    throw new RangeError('materialization needs execution authority')
 }
 
 const sendResourcesOf = <P, N extends ClosableNetwork>(

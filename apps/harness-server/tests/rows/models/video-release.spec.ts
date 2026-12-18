@@ -358,7 +358,7 @@ describe('a video generation on the release tree (C3, C4, C5)', () => {
     },
   )
   it(
-    'three videos at once with room for two sends all come back, and the call after them goes out (#2398)',
+    'three videos at once all come back, and the call after them goes out (#2398)',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const video = videosEach()
@@ -383,7 +383,6 @@ describe('a video generation on the release tree (C3, C4, C5)', () => {
           permission: 'bypass-permissions',
           extraHistoryKinds: ['message.system_reminder'],
           unacknowledgedResults: 8,
-          materializationRecords: 2,
         },
         [
           async tree => {
