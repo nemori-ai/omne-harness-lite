@@ -200,6 +200,17 @@ describe('consumeModelResult keeps the reasoning state of a result that carries 
     expect(result.reply.blocks.map(block => block.kind)).toEqual(['text'])
     expect('replay' in result.reply).toBe(false)
   })
+
+  it('reads a reasoning state whose payload is a JSON value, and refuses one that carries JSON text', () => {
+    const residue = {
+      kind: 'object',
+      entries: [{ key: 'signature', value: { kind: 'string', value: 'SIG' } }],
+    }
+    const withPayload = (payload: unknown) => [{ ...state, block: { ...state.block, payload } }]
+    expect(readParts(withPayload(residue))).toEqual(withPayload(residue))
+    expect(readParts(withPayload('{"signature":"SIG"}'))).toBeNull()
+    expect(readParts(withPayload({ kind: 'string' }))).toBeNull()
+  })
 })
 
 describe('how a settlement ended as Agent reads it back', () => {
