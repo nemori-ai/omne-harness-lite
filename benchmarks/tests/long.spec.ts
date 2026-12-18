@@ -40,13 +40,16 @@ function steps(cost: (stretch: number) => Partial<Step> = () => ({})): Step[] {
   return made
 }
 
-const trajectory = (of: readonly Step[]): Trajectory => ({
+const trajectory = (
+  of: readonly Step[],
+  kinds: Readonly<Record<string, number>> = {},
+): Trajectory => ({
   steps: of,
   openings: [],
   watchings: [],
   rounds: [],
   digests: [],
-  kinds: {},
+  kinds,
   entryKinds: [],
   wallMs: 1,
   processorMs: null,
@@ -177,15 +180,21 @@ describe('the gates of a long session', () => {
     const made = steps().map((one, at) =>
       at % 6 === 5 && at < 42 ? { ...one, otherRequests: 1 } : one,
     )
-    const names = longJudged(trajectory(made), TIER).readings.map(reading => reading.name)
-    expect(names).toContain('compactions of the trajectory')
-    expect(names).toContain('time of the scripted gateway of a step at stretch 8')
-    expect(names).toContain('wall time beyond the scripted gateway of a step at stretch 1')
+    const compacted = trajectory(made, { 'message.compaction': 7 })
+    expect(
+      longJudged(compacted, TIER).readings.find(
+        reading => reading.name === 'compactions of the trajectory',
+      )?.value,
+    ).toBe(7)
     expect(
       longJudged(trajectory(made), TIER).readings.find(
         reading => reading.name === 'compactions of the trajectory',
       )?.value,
-    ).toBe(7)
+    ).toBe(0)
+    const names = longJudged(compacted, TIER).readings.map(reading => reading.name)
+    expect(names).toContain('compactions of the trajectory')
+    expect(names).toContain('time of the scripted gateway of a step at stretch 8')
+    expect(names).toContain('wall time beyond the scripted gateway of a step at stretch 1')
     expect(new Set(names).size).toBe(names.length)
   })
 
