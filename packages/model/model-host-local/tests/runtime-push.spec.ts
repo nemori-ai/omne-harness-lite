@@ -70,13 +70,12 @@ const CONSUMER = 'agent-consumer'
 const callOf = (name: string): ModelCallId => unbox(decodeModelCallId(`mcall_${name}`))
 const op = (name: string) => unbox(decodeModelOperationId(`mop_${name}`))
 const ADOPTION = { owner: 'o', name: 'n', revision: '1', digest: '0'.repeat(64) }
-const SETTINGS = { concurrencyLimit: 4, wakeCapacity: 16, scanBatchSize: 10, scanIntervalMs: 25 }
+const SETTINGS = { concurrencyLimit: 4, scanBatchSize: 10, delaysMs: [25] as readonly number[] }
 const LIMITS: ResultPushLimits = {
   maxConcurrentCalls: 4,
   maxRedeliveries: 2,
   maxCleanupSteps: 8,
   maxPendingAccountsPerTenant: 4,
-  maxPendingAccounts: 8,
   maxCostMisses: 3,
   delaysMs: [1000, 5000, 30000],
 }
@@ -246,7 +245,8 @@ function world(
     lookup?: ResultPushOptions['lookup']
     /** Whether this process still holds the live body of a call. */
     holdsLiveBody?: (call: ModelCallId) => boolean
-    scanIntervalMs?: number
+    /** The host's pauses before driving a call again. */
+    hostDelaysMs?: readonly number[]
   }> = {},
 ) {
   let ledger = input.ledger ?? createMemoryResultPushLedger()
@@ -318,7 +318,6 @@ function world(
       unacknowledgedResults: input.share ?? 10,
     },
     sending: {
-      maxRetainedAttempts: 8,
       credentials: {
         layerOf: () => ({ failure: { kind: 'unavailable' } }),
         resolve: input => {
@@ -557,7 +556,7 @@ function world(
     load(): Fiber {
       return ctx.plugin(Plugin, {
         ...SETTINGS,
-        scanIntervalMs: input.scanIntervalMs ?? SETTINGS.scanIntervalMs,
+        delaysMs: input.hostDelaysMs ?? SETTINGS.delaysMs,
       })
     },
     register(receiver: ModelResultReceiver<unknown>, owner = CONSUMER): Fiber {
@@ -1009,7 +1008,7 @@ it('holds the result while this process holds the live body of the call, and pus
   // Neither a scan nor a pause ends within the test: only the exit of the body can wake the push.
   const w = world({
     holdsLiveBody: () => held,
-    scanIntervalMs: 600_000,
+    hostDelaysMs: [600_000],
     limits: { ...LIMITS, delaysMs: [600_000] },
   })
   await w.services()

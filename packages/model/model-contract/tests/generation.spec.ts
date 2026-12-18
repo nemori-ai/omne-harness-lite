@@ -130,7 +130,8 @@ describe('a generation request', () => {
       { name: 'count', value: '2' },
       { name: 'prompt', value: 'a red square' },
     ],
-    deadline: '2026-12-03T03:00:00.000Z',
+    sendBy: '2026-12-03T03:00:00.000Z',
+    deadlineMs: '900000',
   }
 
   it('keeps the references of a media parameter as written, in their order, and no bytes', () => {
@@ -200,11 +201,18 @@ describe('a generation request', () => {
       'parameters/0/value',
       'value',
     ],
-    ['no deadline', { deadline: '' }, 'deadline', 'value'],
-    ['a deadline that is no instant', { deadline: 'soon' }, 'deadline', 'value'],
+    ['no instant to be sent by', { sendBy: '' }, 'sendBy', 'value'],
+    ['an instant to be sent by that is no instant', { sendBy: 'soon' }, 'sendBy', 'value'],
+    ['an upstream span that is no decimal', { deadlineMs: 900000 }, 'deadlineMs', 'integer'],
+    ['an upstream span of nothing', { deadlineMs: '0' }, 'deadlineMs', 'integer'],
   ])('refuses %s', (_case, change, field, reason) => {
     const judged = judgeFixedModelRequest({ ...fixed, ...change })
     expect(judged).toEqual({ failure: { field: `/${field}`, reason } })
+  })
+
+  it('refuses a deadline fixed as an instant at preparation', () => {
+    const judged = judgeFixedModelRequest({ ...fixed, deadline: '2026-12-03T03:15:00.000Z' })
+    expect(judged).toEqual({ failure: { field: '', reason: 'unknown-field' } })
   })
 })
 

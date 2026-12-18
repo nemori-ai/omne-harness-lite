@@ -191,7 +191,9 @@ describe('Tools complete author', () => {
 
   it('shows lawful resident metadata and returns the exact next cursor', async () => {
     const files = value(
-      filesToolModule.createAuthor(tree({ resultMaxBytes: 4096, ...OPEN_LIMITS })),
+      filesToolModule.createAuthor(
+        tree({ resultMaxBytes: 4096, publishMaxBytes: 1_048_576, ...OPEN_LIMITS }),
+      ),
     )
     const definition = deriveDefinition(
       {
@@ -236,7 +238,9 @@ describe('Tools complete author', () => {
   })
 
   it('search with programmable: true asks only for what a program can call and shows the functions of each tool', async () => {
-    const files = value(createFilesAuthor(tree({ resultMaxBytes: 1024, ...OPEN_LIMITS })))
+    const files = value(
+      createFilesAuthor(tree({ resultMaxBytes: 1024, publishMaxBytes: 1_048_576, ...OPEN_LIMITS })),
+    )
     const definition = deriveDefinition(
       { asset: { name: 'Files', adoption }, requiredCapabilities: [], programmable: true },
       files.facts,
@@ -295,7 +299,9 @@ describe('Tools complete author', () => {
   })
 
   it('shrinks search limit when a page exceeds resultMaxBytes and advises inspect when one huge tool still overflows', async () => {
-    const files = value(createFilesAuthor(tree({ resultMaxBytes: 1024, ...OPEN_LIMITS })))
+    const files = value(
+      createFilesAuthor(tree({ resultMaxBytes: 1024, publishMaxBytes: 1_048_576, ...OPEN_LIMITS })),
+    )
     const definition = deriveDefinition(
       { asset: { name: 'Files', adoption }, requiredCapabilities: [] },
       files.facts,
@@ -434,7 +440,9 @@ describe('Tools complete author', () => {
   )
 
   it('inspect gives the functions of a programmable tool as a TypeScript declaration', async () => {
-    const files = value(createFilesAuthor(tree({ resultMaxBytes: 1024, ...OPEN_LIMITS })))
+    const files = value(
+      createFilesAuthor(tree({ resultMaxBytes: 1024, publishMaxBytes: 1_048_576, ...OPEN_LIMITS })),
+    )
     const definition = deriveDefinition(
       { asset: { name: 'Files', adoption }, requiredCapabilities: [], programmable: true },
       files.facts,

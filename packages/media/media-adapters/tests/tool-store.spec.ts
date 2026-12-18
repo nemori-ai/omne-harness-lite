@@ -199,3 +199,56 @@ describe('the store of products of Tool over media', () => {
     })
   })
 })
+
+describe('pages handed to the store of products (C4)', () => {
+  it('reach custody as they came, never joined into one piece, with the count declared', async () => {
+    const seen: { chunks: number[]; declared: number | undefined }[] = []
+    const store = storeOver({
+      async put(input) {
+        const chunks: number[] = []
+        for await (const chunk of input.bytes) chunks.push(chunk.byteLength)
+        seen.push({ chunks, declared: input.declaredBytes })
+        return { failure: { kind: 'unavailable', dependency: 'store', reason: 'ENOSPC' } }
+      },
+    })
+    async function* pages() {
+      yield new Uint8Array(3)
+      yield new Uint8Array(5)
+    }
+    const answer = await store.put({
+      principal: 'someone',
+      tenant: T1,
+      holder,
+      mediaType: 'video/mp4',
+      bytes: pages(),
+      declaredBytes: 8,
+    })
+    expect(seen).toEqual([{ chunks: [3, 5], declared: 8 }])
+    expect(answer).toEqual({
+      failure: {
+        kind: 'unavailable',
+        operation: 'media.put',
+        reason: 'media: store is unavailable: ENOSPC',
+      },
+    })
+  })
+
+  it('store pages over media and read back the same bytes', async () => {
+    const w = world()
+    async function* pages() {
+      yield PICTURE.subarray(0, 5)
+      yield PICTURE.subarray(5)
+    }
+    const stored = ok(
+      await storeOver(w.media.custody).put({
+        principal: 'someone',
+        tenant: T1,
+        holder,
+        mediaType: 'image/png',
+        bytes: pages(),
+        declaredBytes: PICTURE.byteLength,
+      }),
+    )
+    expect(stored.ref.bytes).toBe(String(PICTURE.byteLength))
+  })
+})

@@ -79,6 +79,7 @@ const plugin: Plugin.Object = {
         supplierOf,
         now: () => ctx.get(modelClockKey, false)?.now() ?? null,
         deadlineMs: config.generationDeadlineMs,
+        sendWithinMs: config.generationSendWithinMs,
       }),
     )
     const preparation = createModelRequestPreparationPlugin({

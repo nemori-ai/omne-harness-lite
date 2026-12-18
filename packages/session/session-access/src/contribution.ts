@@ -119,9 +119,12 @@ function frameOf(frame: SessionObservationFrame): FrameOf<ObserveSession> {
         ...progressOf(frame.attempts),
         target: frame.target === null ? null : { projection: frame.target.projection },
       }
-    case 'snapshot':
+    case 'snapshot': {
+      const { kind, projection, value, anchor } = frame
+      return { kind, projection, value, anchor }
+    }
     case 'delta':
-      return { kind: frame.kind, projection: frame.projection, value: frame.value }
+      return { kind: 'delta', projection: frame.projection, value: frame.value }
     case 'gap':
       return { kind: 'gap', reason: frame.reason }
     case 'refreshing':

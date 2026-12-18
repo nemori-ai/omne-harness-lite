@@ -1747,6 +1747,10 @@ export type ModelDriveInput<P> = CallAccess<P> & Readonly<{
 }>;
 export interface ModelDriver<P> {
     drive(input: ModelDriveInput<P>, signal: AbortSignal): Reply<void>;
+    letGo?(target: Readonly<{
+        tenant: TenantId;
+        call: ModelCallId;
+    }>): Promise<void>;
 }
 export interface ModelHostAuthority<P> {
     resolve(input: Readonly<{
@@ -3728,6 +3732,7 @@ export interface ModelSendBoundary<P> {
     cancelJob?(input: CallAccess<P> & Readonly<{
         dispatch: DispatchId;
     }>, signal: AbortSignal): Promise<JobCancelAnswer>;
+    letGo?(input: SendDemand<P>): Promise<void>;
 }
 export interface ModelRetryPolicy<P> {
     decide(input: CallAccess<P> & Readonly<{
@@ -4422,7 +4427,8 @@ export type LiveAsk = Readonly<{
 export type GenerationRequest = Readonly<{
     kind: 'generation';
     parameters: readonly GenerationParameter[];
-    deadline: string;
+    sendBy: string;
+    deadlineMs: string;
 }>;
 export type LlmModelRequest = RequestCommon & LlmRequest;
 export type DecisionsModelRequest = RequestCommon & DecisionsRequest;

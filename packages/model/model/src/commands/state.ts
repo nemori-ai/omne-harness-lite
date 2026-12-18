@@ -419,15 +419,16 @@ export function mergeReceiveWindow(
   if (call.state.phase === 'running')
     call.state = { ...call.state, firstContent: dispatch.record.firstContent }
 }
-// What a settlement closes: a lost transport ends the last dispatch with the loss; a lost
-// transport or a failed execution leaves the open windows unproven.
+// What a settlement closes: a lost transport ends the last dispatch with the loss (judged before, as
+// ended it no longer reads lost); a lost transport or a failed execution leaves the open windows unproven.
 export function closeForSettlement(call: CallDocument, termination: Termination): void {
   const latest = call.dispatches.at(-1)
-  if (latest !== undefined && runtimeLost(call, termination)) {
+  const lost = runtimeLost(call, termination)
+  if (latest !== undefined && lost) {
     latest.logicalTerminal = structuredClone(termination)
     latest.record = { ...latest.record, terminal: structuredClone(termination) }
   }
-  if (runtimeLost(call, termination) || executionFailed(termination)) abandonReceiveWindows(call)
+  if (lost || executionFailed(termination)) abandonReceiveWindows(call)
 }
 export function abandonReceiveWindows(call: CallDocument): void {
   for (const dispatch of call.dispatches)

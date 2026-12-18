@@ -10,6 +10,7 @@ import {
 import type { Outcome } from '@omne-harness/operation-result'
 import { SendLifetime } from './send/lifetime.ts'
 import {
+  concluded,
   createAttemptRunner,
   letGo,
   refused,
@@ -73,9 +74,7 @@ function sameDemand<P>(left: SendDemand<P>, right: SendDemand<P>): boolean {
 export function createModelSendBoundary<P>(
   options: ModelSendBoundaryOptions<P>,
 ): ModelSendBoundary<P> {
-  const { coordinator, maxRetainedAttempts } = options
-  if (!Number.isSafeInteger(maxRetainedAttempts) || maxRetainedAttempts <= 0)
-    throw new RangeError('maxRetainedAttempts must be a positive safe integer')
+  const { coordinator } = options
   const attempts = new Map<string, SendAttempt<P>>()
   const perform = createAttemptRunner(options, attempts)
   const unknown = (attempt: SendAttempt<P>, diagnostic: string) => ({
@@ -109,8 +108,6 @@ export function createModelSendBoundary<P>(
           return refused({ kind: 'invalid', field: 'dispatch', reason: 'send-input-conflict' })
         if (attempt.busy) return unknown(attempt, 'original-send-busy')
       } else {
-        if (attempts.size >= maxRetainedAttempts)
-          return refused(unavailable('model-send', 'retained-attempt-capacity'))
         attempt = {
           input,
           signal,
@@ -124,12 +121,22 @@ export function createModelSendBoundary<P>(
       }
       attempt.busy = true
       const result = await perform(id, attempt)
+      if (concluded(attempt) && attempts.get(id) === attempt) attempts.delete(id)
       if (result.kind === 'unknown' && input.keepAlive === true) {
         attempts.delete(id)
         await letGo(attempt)
       }
       if (result.kind === 'not-started') attempt.device?.notOpened('unreachable')
       return result
+    },
+    async letGo(demand) {
+      const tenant = tenantCodec.encode(demand.tenant)
+      if (!tenant.ok) return
+      const id = JSON.stringify([tenant.value, demand.call, demand.dispatch])
+      const attempt = attempts.get(id)
+      if (attempt === undefined || attempt.busy || !sameDemand(attempt.input, demand)) return
+      attempts.delete(id)
+      await letGo(attempt)
     },
   }
 }

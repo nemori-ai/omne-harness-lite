@@ -64,9 +64,9 @@ describe('Files publish', () => {
     expect(fixture.puts[0]?.mediaType).toBe(mediaType)
   })
 
-  it('fails the call, with its reason, for partial reads, oversized files, a missing path or a refused store', async () => {
-    const fixture = filesFixture({ '/large.txt': '123456', '/report.exe': 'x' })
-    const author = value(createFilesAuthor(filesConstruction({ openMaxBytes: 5 })))
+  it('fails the call, with its reason, for a file read in another version, oversized files, a missing path or a refused store', async () => {
+    const fixture = filesFixture({ '/large.txt': '123456', '/report.exe': 'x', '/partial': 'ab' })
+    const author = value(createFilesAuthor(filesConstruction({ publishMaxBytes: 5 })))
     const publish = (path: string, environment = fixture.environment) =>
       runRaw(author, 'publish', { path }, environment)
     await expect(publish('/large.txt')).rejects.toThrow(
@@ -98,7 +98,9 @@ describe('Files publish', () => {
         }),
       },
     }
-    await expect(publish('/partial', partial)).rejects.toThrow(/reason=over-budget/)
+    await expect(publish('/partial', partial)).rejects.toThrow(
+      'rejected reason=conflict path=\\"/partial\\" the file changed while it was published; publish it again',
+    )
     expect(fixture.puts).toHaveLength(1)
   })
 

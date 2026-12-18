@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   decodeDispatchId,
   decodeOutputCursor,
@@ -26,12 +25,16 @@ import {
 import { createObservation } from './observation.ts'
 import { executionFailure, verdictOf } from './commands/execution-write.ts'
 import { createReceiver, newOperation, type TerminalCompetition } from './receive.ts'
-import { deadlinePassed } from './job-deadline.ts'
+import { jobOverdue } from './job-deadline.ts'
 import { createRetryStage } from './retry-stage.ts'
 import { refreshing, type Refreshes } from './driver-refresh.ts'
 import { createWarmth, type KeepAlivePolicy } from './cache/warmth.ts'
 import { endLive } from './live/ending.ts'
 import { createStopAsk } from './stop-request.ts'
+import { createHeldSends } from './held-sends.ts'
+import { RUNTIME_LOST, sentLost } from './lost-sends.ts'
+import { letGoOf } from './let-go.ts'
+import { keyOf, onKeyOf } from './call-key.ts'
 import type { DriverLive } from './live/hosting.ts'
 import type { LiveEnd, LiveRunner } from './live/runner.ts'
 
@@ -77,6 +80,7 @@ type Stage<P> =
       execution: ExecutionRef
       job: JobHandle
       nextAt: string
+      due?: string
       cancelAsked?: boolean
       cancelPropagation?: 'sent' | 'unavailable'
     }
@@ -111,13 +115,13 @@ const JOB_DEADLINE: Ending = Object.freeze({
 async function* endedAt(termination: Ending): AsyncGenerator<TransportFact, void, undefined> {
   yield { kind: 'ended', termination }
 }
-const RUNTIME_LOST: Termination = {
-  kind: 'failed',
-  fault: {
-    cause: 'runtime-lost',
-    diagnostic: 'transport-gone-with-its-process',
-    upstreamStatus: null,
-  },
+function lostSend<P>(active: Activity<P>, demand: SendDemand<P>, termination: Termination | null) {
+  if (termination === null) return null
+  const live: LiveFinish | undefined =
+    demand.request.kind === 'live' ? { events: 'unknown', runner: null } : undefined
+  const more = live ? { resolved: true, live } : { resolved: true }
+  active.stage = finishing(demand.execution, termination, null, more)
+  return { ok: undefined }
 }
 const blocked = (diagnostic: string) => ({
   failure: { kind: 'unavailable', dependency: 'model-runtime', diagnostic } as const,
@@ -227,6 +231,18 @@ function receiverFor<P>(
     refresh,
   })
 }
+function countsOf(
+  open: ReadonlySet<string>,
+  running: ReadonlySet<string>,
+): Readonly<{ pending: number; running: number }> {
+  let pending = 0
+  for (const key of open) if (!running.has(key)) pending++
+  return { pending, running: running.size }
+}
+async function retire<P>(active: Activity<P>, receiver: Receiver<P>): Promise<void> {
+  active.spent.push(receiver)
+  await receiver.release()
+}
 function tellBody(runner: LiveRunner | null | undefined, result: Awaited<Reply<void>>): void {
   if (!runner) return
   if ('ok' in result) runner.feed({ kind: 'settled' })
@@ -249,9 +265,20 @@ function refusePrepare<P>(
       return { ok: undefined }
   }
 }
-function keyOf<P>(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
-  const tenant = tenantCodec.encode(input.tenant)
-  return tenant.ok ? JSON.stringify([tenant.value, input.call]) : null
+async function recoveryOf<P>(
+  commands: ModelCommands<P>,
+  open: Set<string>,
+  input: ModelDriveInput<P>,
+  key: string,
+) {
+  try {
+    const initial = await commands.loadRecovery(input)
+    if ('ok' in initial && initial.ok.state.phase === 'settled') open.delete(key)
+    else if ('ok' in initial) open.add(key)
+    return initial
+  } catch {
+    return blocked('drive-unconfirmed')
+  }
 }
 // A process that never drove the call takes it up from its last dispatch: one the store holds
 // ended is concluded; one that may have gone out lost its transport; one never materialized is sent.
@@ -474,19 +501,9 @@ export function createModelDriver<P>(
   const retryStep = createRetryStage({ commands, retry, clock, instances })
   const warm = { policy: configuration.keepAlive ?? null, ...batching(configuration) }
   const warmthStep = createWarmth({ commands, send, clock, instances, ...warm })
-  function admitted(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
-    const key = keyOf(input)
-    if (key) open.add(key)
-  }
-  function ended(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
-    const key = keyOf(input)
-    if (key) open.delete(key)
-  }
-  function counts(): Readonly<{ pending: number; running: number }> {
-    let pending = 0
-    for (const key of open) if (!running.has(key)) pending++
-    return { pending, running: running.size }
-  }
+  const admitted = onKeyOf(key => open.add(key))
+  const ended = onKeyOf(key => open.delete(key))
+  const counts = () => countsOf(open, running)
   async function refresh(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
     const key = keyOf(input)
     const active = key && activities.get(key)
@@ -495,11 +512,11 @@ export function createModelDriver<P>(
     const current = await commands.loadRecovery(active.claim)
     if ('ok' in current) active.view.refresh(current.ok.state, epoch)
   }
-  function refreshProjection(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
+  const refreshProjection = (input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) =>
     requestRefresh(input, 'receive')
-  }
   const requestRefresh = refreshing<P>(refreshes, refresh)
   const askStop = createStopAsk({ send, commands, refresh: requestRefresh })
+  const held = createHeldSends(send)
   const { settle } = createSettlement({ commands, refreshProjection, ended })
   async function finish(
     active: Activity<P>,
@@ -678,10 +695,10 @@ export function createModelDriver<P>(
     input: ModelDriveInput<P>,
     signal: AbortSignal,
   ): Reply<void> {
-    const sent = await send.send(demand, signal)
+    const sent = await held.send(demand, signal)
     if (sent.kind === 'unknown') {
       refreshProjection(input)
-      return blocked(sent.diagnostic)
+      return lostSend(active, demand, await sentLost(commands, demand)) ?? blocked(sent.diagnostic)
     }
     if (sent.kind === 'not-started') {
       active.stage = { kind: 'not-sent', demand, refusal: sent.failure }
@@ -723,8 +740,7 @@ export function createModelDriver<P>(
     if (waited === 'cancelled') return { ok: undefined }
     const current = await commands.loadRecovery(entry.demand)
     if ('failure' in current) return current
-    const sdue = current.ok.request.kind === 'generation' ? current.ok.request.deadline : null
-    const overdue = sdue !== null && deadlinePassed(clock.now(), sdue)
+    const overdue = await jobOverdue({ commands, clock }, entry, current.ok.request)
     const asked = await askStop(entry, current.ok.state, input, signal, false)
     if ('failure' in asked) return asked
     const follow = send.follow
@@ -786,6 +802,7 @@ export function createModelDriver<P>(
     const { receiver, live } = entry
     const { termination, failure, job } = received.ok
     if (job !== undefined && termination === null) {
+      await retire(active, receiver)
       active.stage = {
         kind: 'job',
         demand: entry.demand,
@@ -837,8 +854,7 @@ export function createModelDriver<P>(
     input: ModelDriveInput<P>,
     prepare: Prepare,
   ): Reply<boolean> {
-    if (entry.receiver !== null) active.spent.push(entry.receiver)
-    await entry.receiver?.release()
+    if (entry.receiver !== null) await retire(active, entry.receiver)
     active.stage = { kind: 'prepare', pending: false, input: prepare }
     refreshProjection(input)
     return { ok: true }
@@ -938,10 +954,7 @@ export function createModelDriver<P>(
       competition,
     )
   }
-  function released(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>): void {
-    const key = keyOf(input)
-    if (key) activities.delete(key)
-  }
+  const released = onKeyOf(key => activities.delete(key))
   const driver: ModelDriver<P> = {
     async drive(original, signal) {
       const { principal, tenant, call, instance, operation, continuity } = original
@@ -953,25 +966,30 @@ export function createModelDriver<P>(
       if (signal.aborted) return { ok: undefined }
       const key = keyOf(input)
       if (!key) return { failure: { kind: 'denied', action: 'tenant' } }
+      const initial = await recoveryOf(commands, open, input, key)
+      if ('ok' in initial && signal.aborted) return { ok: undefined }
+      if (running.has(key)) return 'failure' in initial ? initial : blocked('drive-already-running')
+      running.add(key)
+      let ran: Awaited<Reply<void>> = 'failure' in initial ? initial : blocked('drive-unconfirmed')
       try {
-        const initial = await commands.loadRecovery(input)
-        if ('failure' in initial) return initial
-        if (initial.ok.state.phase === 'settled') open.delete(key)
-        else open.add(key)
-        if (signal.aborted) return { ok: undefined }
-        if (running.has(key)) return blocked('drive-already-running')
-        running.add(key)
-        try {
-          const competition: TerminalCompetition = { replaced: false }
-          const ran = await resume(input, initial.ok, key, signal, competition)
-          return 'failure' in ran ? ran : await warmthStep(input, initial.ok.state.warmth, signal)
-        } finally {
-          running.delete(key)
-        }
+        if ('ok' in initial) ran = await driveOnce(input, key, initial.ok, signal)
       } catch {
-        return blocked('drive-unconfirmed')
+      } finally {
+        await held.settle(input, activities.get(key)?.stage, ran)
+        running.delete(key)
       }
+      return ran
     },
+    letGo: target => letGoOf({ held, activities, instances }, target),
+  }
+  async function driveOnce(
+    input: ModelDriveInput<P>,
+    key: string,
+    initial: Recovery<P>,
+    signal: AbortSignal,
+  ) {
+    const ran = await resume(input, initial, key, signal, { replaced: false })
+    return 'failure' in ran ? ran : await warmthStep(input, initial.state.warmth, signal)
   }
   return { driver, requestRefresh, admitted, counts, released }
 }

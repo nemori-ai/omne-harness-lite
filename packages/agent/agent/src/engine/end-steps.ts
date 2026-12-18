@@ -57,14 +57,31 @@ export const nodeFailure = (
   diagnostic,
 })
 
-const DISCLOSED = 200
+const DIAGNOSTIC = 200
 const REASON = 120
 
-export const disclosedOf = (failure: Failure): string =>
-  [...('disclosed' in failure ? (failure.disclosed ?? '') : '')]
+function namedBy(failure: Failure): string {
+  if ('disclosed' in failure && failure.disclosed) return failure.disclosed
+  switch (failure.kind) {
+    case 'invalid':
+      return `field ${failure.field}: ${failure.reason}`
+    case 'unavailable':
+      return failure.owner
+    case 'denied':
+      return `action ${failure.action}`
+    case 'conflict':
+    case 'commit-unknown':
+      return `operation ${failure.operation}`
+    default:
+      return failure.kind
+  }
+}
+
+export const diagnosticOf = (failure: Failure): string =>
+  [...namedBy(failure)]
     .map(char => (char < ' ' || char === '\u007f' ? ' ' : char))
     .join('')
-    .slice(0, DISCLOSED)
+    .slice(0, DIAGNOSTIC)
 
 function reasonOf(failure: FixedFailure): string | null {
   switch (failure.kind) {

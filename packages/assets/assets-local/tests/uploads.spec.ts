@@ -401,6 +401,30 @@ describe('the reader (the start of a commit, table one, third row)', () => {
     expect(await ready.from.open('README.md', 'sha256:00')).toEqual({ failure: 'entry-not-found' })
     expect(await ready.from.open('other.md', 'sha256:00')).toEqual({ failure: 'entry-not-found' })
   })
+
+  it('streams a received file and a range of it; changed bytes end the whole read with material-unavailable', async () => {
+    const w = world()
+    await w.begin()
+    await collect(w)
+    const ready = await w.uploads.reader('up-1')
+    if (ready.kind !== 'ready') throw new Error(ready.kind)
+    const hello = digestBytes(encoder.encode('hello'))
+    const text = async (parts: AsyncIterable<Uint8Array>) => {
+      let read = ''
+      for await (const part of parts) read += new TextDecoder().decode(part)
+      return read
+    }
+    expect(await text(ready.from.stream!('README.md', hello))).toBe('hello')
+    expect(await text(ready.from.stream!('README.md', hello, { offset: 1, length: 3 }))).toBe('ell')
+    await expect(text(ready.from.stream!('other.md', hello))).rejects.toMatchObject({
+      failure: 'entry-not-found',
+    })
+    const [place] = readdirSync(join(w.root, '.uploads'))
+    writeFileSync(join(w.root, '.uploads', place ?? '', 'files', 'README.md'), 'HELLO')
+    await expect(text(ready.from.stream!('README.md', hello))).rejects.toMatchObject({
+      failure: 'material-unavailable',
+    })
+  })
 })
 
 describe('discard and sweep (table one, last row)', () => {

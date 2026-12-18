@@ -6,6 +6,22 @@ export const assetPublishingKey = 'assetPublishing'
 export const assetManagementKey = 'assetManagement'
 export const assetChangesKey = 'assetChanges'
 export const independentSettingsKey = 'independentSettings'
+export const heldAssetReadsKey = 'heldAssetReads'
+export const assetCategoryContributionsKey = 'assetCategoryContributions'
+
+export {
+  PACKAGE_PART_BYTES,
+  PackageReadFailure,
+  heldPoint,
+  type AssetRow,
+  type ByteRange,
+  type CategoryContribution,
+  type HeldAssetReads,
+  type HeldOpen,
+  type HeldPoint,
+  type ManagedList,
+  type StreamingPackageReader,
+} from '@omne-harness/assets'
 
 /** The point on the server's tree whose keys are the category names; its keys are public. */
 export const ASSET_CATEGORIES_POINT = 'assets.categories'

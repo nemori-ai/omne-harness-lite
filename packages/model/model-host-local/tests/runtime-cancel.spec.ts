@@ -225,7 +225,6 @@ function assembleHost(label: string) {
       },
     ],
     sending: {
-      maxRetainedAttempts: 4,
       credentials: {
         layerOf: () => ({ failure: { kind: 'unavailable' } }),
         resolve: () => ({ failure: { kind: 'unavailable' } }),
@@ -257,7 +256,6 @@ function assembleHost(label: string) {
     clock: { now: () => new Date().toISOString() },
     credentials: credentials.port,
     materialization: {
-      maxRecords: 4,
       execution: reference =>
         tenantEquals(reference.tenant, scope)
           ? { ok: { owner: 'runtime-cancel-host', subject: 'local-channel', revision: '1' } }
@@ -285,7 +283,6 @@ function assembleHost(label: string) {
       },
     },
     transportLimits: TRANSPORT_LIMITS,
-    maxRetainedAttempts: 4,
     preparation: { maxCitedCalls: 8, supplierOf: factorySupplier() },
   })
   const provider = createModelRuntime(

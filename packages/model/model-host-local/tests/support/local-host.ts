@@ -220,7 +220,6 @@ export function assembleLocalHost(input: LocalHostInput) {
       },
     ],
     sending: {
-      maxRetainedAttempts: 1,
       credentials: {
         layerOf: () => ({ failure: { kind: 'unavailable' } }),
         resolve: () => ({ failure: { kind: 'unavailable' } }),
@@ -247,7 +246,6 @@ export function assembleLocalHost(input: LocalHostInput) {
       : { requestDisclosure: input.requestDisclosure }),
     credentials: credentials.port,
     materialization: {
-      maxRecords: 4,
       execution: reference =>
         tenantEquals(reference.tenant, scope) && reference.instance === instance
           ? { ok: { owner: 'local-model-host', subject: 'local-channel', revision: '1' } }
@@ -273,7 +271,6 @@ export function assembleLocalHost(input: LocalHostInput) {
       ...TRANSPORT_LIMITS,
       connectTimeoutMs: gateway.connectTimeoutMs ?? TRANSPORT_LIMITS.connectTimeoutMs,
     },
-    maxRetainedAttempts: 4,
     preparation: { maxCitedCalls: 8, supplierOf: factorySupplier() },
   })
   receive.reader = host.receive

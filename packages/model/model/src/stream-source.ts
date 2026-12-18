@@ -81,6 +81,35 @@ type Entry = {
   containers: number
   release(): void
 }
+function retireTarget(entry: Entry, reason: StreamEndReason = 'stale-stream'): void {
+  const stream = entry.stream
+  entry.stream = null
+  entry.record = Object.freeze({ ...entry.record, target: null })
+  if (stream) for (const watcher of stream.watchers) watcher.end(reason)
+}
+type Published = Readonly<{
+  publications: Map<string, Publication>
+  releases: Map<string, () => void>
+  records: ReadonlyMap<string, Entry>
+}>
+function dropPublication({ publications, releases, records }: Published, key: string): void {
+  const entry = records.get(key)
+  if (entry) retireTarget(entry)
+  publications.delete(key)
+  releases.get(key)?.()
+  releases.delete(key)
+}
+/** Room for one more call: a settled call that nobody watches gives way, the oldest first. */
+function roomForPublication(published: Published, most: number): boolean {
+  if (published.publications.size < most) return true
+  for (const key of published.publications.keys()) {
+    const entry = published.records.get(key)
+    if (entry?.record.state.phase !== 'settled' || entry.stream?.watchers.size) continue
+    dropPublication(published, key)
+    return true
+  }
+  return false
+}
 function identity(tenant: TenantId, call: ModelCallId): string {
   const encoded = tenantCodec.encode(tenant)
   if (!encoded.ok) throw new TypeError('unminted observation tenant')
@@ -284,6 +313,7 @@ export function createModelObservationSource<P>(
   const records = new Map<string, Entry>()
   const publications = new Map<string, Publication>()
   const publicationReleases = new Map<string, () => void>()
+  const published: Published = { publications, releases: publicationReleases, records }
   const observerTenants = new Map<string, number>()
   let retainedBytes = 0
   let pendingReads = 0
@@ -291,12 +321,6 @@ export function createModelObservationSource<P>(
   let closed = false
   let activeHost: ModelObservationHost<P> | null = null
 
-  function retireTarget(entry: Entry, reason: StreamEndReason = 'stale-stream'): void {
-    const stream = entry.stream
-    entry.stream = null
-    entry.record = Object.freeze({ ...entry.record, target: null })
-    if (stream) for (const watcher of stream.watchers) watcher.end(reason)
-  }
   function remove(key: string, entry: Entry): void {
     retireTarget(entry)
     entry.release()
@@ -582,13 +606,11 @@ export function createModelObservationSource<P>(
       ? confirmedCurrent(tenant, parts)
       : null
   }
-  function reservePublication(publication: Publication, replacing: boolean): () => void {
-    if (!replacing && publications.size >= limits.maxRetainedCalls)
-      throw new RangeError('observation publication capacity')
+  /** The budget a publication holds, or null when there is no room: the call is then not published. */
+  function reservePublication(publication: Publication, replacing: boolean): (() => void) | null {
+    if (!replacing && !roomForPublication(published, limits.maxRetainedCalls)) return null
     const measured = measureStreamValue(publication, limits.maxTotalBytes)
-    const release = measured && budget.reserve(measured.bytes)
-    if (!release) throw new RangeError('observation publication capacity')
-    return release
+    return (measured && budget.reserve(measured.bytes)) || null
   }
   const source: ModelObservationSource<P> = {
     openHost() {
@@ -691,9 +713,15 @@ export function createModelObservationSource<P>(
           const key = identity(publication.execution.tenant, publication.execution.call)
           const prior = publications.get(key)
           if (prior && samePublication(prior, publication)) return
+          const release = reservePublication(publication, prior !== undefined)
+          if (release === null) {
+            // Observation never holds up a drive: the call goes on without a live stream, and a
+            // publication it replaces is stale either way.
+            if (prior) dropPublication(published, key)
+            return
+          }
           const entry = records.get(key)
           if (entry) retireTarget(entry)
-          const release = reservePublication(publication, prior !== undefined)
           publicationReleases.get(key)?.()
           publicationReleases.set(key, release)
           publications.set(key, publication)
@@ -703,12 +731,7 @@ export function createModelObservationSource<P>(
           if (hostClosed || closed) return
           const key = identity(publication.execution.tenant, publication.execution.call)
           const current = publications.get(key)
-          if (!current || !samePublication(current, publication)) return
-          const entry = records.get(key)
-          if (entry) retireTarget(entry)
-          publications.delete(key)
-          publicationReleases.get(key)?.()
-          publicationReleases.delete(key)
+          if (current && samePublication(current, publication)) dropPublication(published, key)
         },
         close() {
           if (hostClosed) return

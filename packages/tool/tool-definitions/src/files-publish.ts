@@ -20,8 +20,15 @@ const TYPES: Readonly<Record<string, string>> = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   webp: 'image/webp',
+  gif: 'image/gif',
   wav: 'audio/wav',
+  mp3: 'audio/mpeg',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
 }
+/** How much one read of a publish asks for: the file goes to media a page at a time. */
+export const PUBLISH_PAGE_BYTES = 4 * 1024 * 1024
 const VISIBLE = { toHuman: true, toModel: true }
 
 const linkSegment = (value: string): string =>
@@ -61,17 +68,44 @@ export async function publishFile(
   const name = path.split(/[/\\]/u).at(-1) ?? ''
   if (!name || Array.from(name).some(character => character.charCodeAt(0) < 32))
     return { refused: `rejected reason=invalid ${header} the file name is not publishable` }
-  const read = await environment.files.read({ path, limitBytes: maxBytes + 1 })
-  if (read.kind !== 'done') return { refused: confirmation(read, () => '') }
-  if (!read.value.eof || read.value.bytes.byteLength > maxBytes)
+  const { files } = environment
+  const stat = await files.stat({ path })
+  if (stat.kind !== 'done') return { refused: confirmation(stat, () => '') }
+  const { sizeBytes: size, version } = stat.value
+  if (size > maxBytes)
     return {
       refused: `rejected reason=over-budget ${header} the file is larger than ${maxBytes} bytes`,
     }
+  // What stopped the pages, when they stopped: a read that failed, or a file that changed meanwhile.
+  const pagesStopped: { why: string | null } = { why: null }
+  const changed = `rejected reason=conflict ${header} the file changed while it was published; publish it again`
+  const stop = (why: string): never => {
+    pagesStopped.why = why
+    throw new Error(why)
+  }
+  async function* pages(): AsyncIterable<Uint8Array> {
+    for (let offset = 0; offset < size;) {
+      const limitBytes = Math.min(PUBLISH_PAGE_BYTES, size - offset)
+      const read = await files.read({ path, offsetBytes: offset, limitBytes })
+      if (read.kind !== 'done') stop(confirmation(read, () => ''))
+      else if (read.value.version !== version || read.value.bytes.byteLength === 0) stop(changed)
+      else {
+        offset += read.value.bytes.byteLength
+        if (offset > size) stop(changed)
+        yield read.value.bytes
+      }
+    }
+    const again = await files.stat({ path })
+    if (again.kind !== 'done') stop(confirmation(again, () => ''))
+    else if (again.value.version !== version || again.value.sizeBytes !== size) stop(changed)
+  }
   const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
   const stored = await environment.media.put({
     mediaType: TYPES[extension] ?? 'application/octet-stream',
-    bytes: read.value.bytes,
+    bytes: pages(),
+    declaredBytes: size,
   })
+  if (pagesStopped.why !== null) return { refused: pagesStopped.why }
   if ('failure' in stored) {
     const failure = stored.failure
     const said = `${header} the file was not confirmed stored: ${failure.reason}`
@@ -97,6 +131,6 @@ export async function publishFile(
   const label = name.replace(/[\\[\]]/gu, '\\$&')
   const requested = command === 'preview' ? '\nRequested preview in the current session.' : ''
   return result(
-    `done Files ${command} ${header} version=${JSON.stringify(read.value.version)} bytes=${ref.bytes}${requested}\n[${label}](${href})`,
+    `done Files ${command} ${header} version=${JSON.stringify(version)} bytes=${ref.bytes}${requested}\n[${label}](${href})`,
   )
 }

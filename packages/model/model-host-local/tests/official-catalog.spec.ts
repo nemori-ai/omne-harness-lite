@@ -15,6 +15,7 @@ import {
 import { JEV_RECORDS } from '@omne-harness/pi-ai-jev'
 import { KIMI_RECORDS } from '@omne-harness/pi-ai-kimi'
 import { MINIMAX_RECORDS } from '@omne-harness/pi-ai-minimax'
+import { XIAOMI_RECORDS } from '@omne-harness/pi-ai-xiaomi'
 import {
   OPENAI_DECISIONS_RECORDS,
   OPENAI_DIRECT_DECISIONS_RECORDS,
@@ -47,6 +48,7 @@ const RECORDS: readonly Readonly<{ status: string; route: { provider: string; mo
     ...DEEPSEEK_RECORDS,
     ...GLM_RECORDS,
     ...MINIMAX_RECORDS,
+    ...XIAOMI_RECORDS,
     ...GOOGLE_RECORDS,
     ...GOOGLE_SPEECH_RECORDS,
     ...GOOGLE_VIDEO_RECORDS,

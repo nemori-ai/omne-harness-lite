@@ -80,6 +80,7 @@ describe('the official send sources', () => {
         'deepseek',
         'z-ai',
         'minimax',
+        'xiaomi',
         'google',
         'x-ai',
         'typesafe',
@@ -95,7 +96,7 @@ describe('the official send sources', () => {
     )
     expect(
       routes
-        .filter(model => /^(deepseek|google|minimax|moonshotai|x-ai|z-ai)\//.test(model))
+        .filter(model => /^(deepseek|google|minimax|moonshotai|x-ai|xiaomi|z-ai)\//.test(model))
         .toSorted(),
     ).toEqual([
       'deepseek/deepseek-v4-flash',
@@ -118,6 +119,10 @@ describe('the official send sources', () => {
       'moonshotai/kimi-k3.1-pro',
       'x-ai/grok-4.6',
       'x-ai/grok-4.7',
+      'xiaomi/mimo-v2.6-flash',
+      'xiaomi/mimo-v2.6-flash-mopd',
+      'xiaomi/mimo-v2.6-pro',
+      'xiaomi/mimo-v2.6-pro-ultraspeed',
       'z-ai/glm-5.2',
       'z-ai/glm-5.3',
       'z-ai/glm-5.3-flash',

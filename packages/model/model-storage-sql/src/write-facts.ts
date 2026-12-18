@@ -1,5 +1,5 @@
 import type { JsonValue } from '@omne-harness/sql-contract'
-import { nextVersion, parseCells, parseRow, type Row } from './documents.ts'
+import { CALL_WRITTEN, nextVersion, parseCells, parseRow, type Row } from './documents.ts'
 import { DISPATCH_FACT_WRITTEN } from './fact-effort-schema.ts'
 import { TABLES, type Table } from './schema.ts'
 
@@ -159,8 +159,8 @@ function writtenCallRow(
   if (raw === null) return null
   const row =
     expected === null
-      ? checkedRow(TABLES.call, raw, tenant, call)
-      : checkedCells(TABLES.call, raw, tenant, call)
+      ? checkedRow(CALL_WRITTEN, raw, tenant, call)
+      : checkedCells(CALL_WRITTEN, raw, tenant, call)
   if (row['row_version'] !== nextVersion(expected)) throw new FactError('row_version')
   return row
 }

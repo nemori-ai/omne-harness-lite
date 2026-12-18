@@ -24,7 +24,6 @@ export async function sendFixture(
     tenant?: boolean
     credentials?: CredentialPort<Principal>
     registered?: boolean
-    max?: number
     facts?: Parameters<typeof createScriptedTransport>[0]['facts']
     wire?: WireRecord
     configureSource?(source: MemorySendSource<Principal>): void
@@ -65,7 +64,6 @@ export async function sendFixture(
     sending: {
       credentials,
       sources: options.registered === false ? [] : [source],
-      maxRetainedAttempts: options.max ?? 4,
     },
   })
   const provider = createModelRuntime(assembly.dependencies, {

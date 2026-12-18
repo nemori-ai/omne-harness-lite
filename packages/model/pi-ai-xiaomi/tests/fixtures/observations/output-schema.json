@@ -1,0 +1,3483 @@
+{
+  "observedOn": "2026-12-17",
+  "what": "Native structured output on the interface and the pinned upstream of each record, sent streamed as the product sends it. The prompt of every run does not ask for JSON, so a reply that parses and fits the schema shows the constraint was applied. The nested runs use every keyword of the accepted subset. The extra MOPD runs separate the schema from the prompt and from reasoning: without a schema the same prompt is answered in prose.",
+  "verdicts": {
+    "fits": "the reply parsed as JSON and fit the schema",
+    "refused <status>": "the gateway answered that status",
+    "JSON that does not fit": "the reply parsed and did not fit the schema",
+    "reply is not JSON": "the reply did not parse"
+  },
+  "controls": {
+    "mopdHardPromptWithoutSchema": {
+      "request": {
+        "model": "xiaomi/mimo-v2.6-flash-mopd",
+        "provider": {
+          "order": [
+            "Featherless"
+          ],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "stream": true,
+        "max_tokens": 4096,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+          }
+        ],
+        "reasoning": {
+          "effort": "high"
+        }
+      },
+      "status": 200,
+      "finish": "stop",
+      "frames": 295,
+      "content": "## Water Boiling at 100°C at Sea Level\n\n**Yes**, it is true that water boils at **100°C (212°F)** at standard atmospheric pressure (1 atm / 101.325 kPa), which corresponds to sea level.\n\n---\n\n### Two Checks I Would Make\n\n1. **Verify the atmospheric pressure:** I would confirm that the pressure at the location is indeed **1 atm (101.325 kPa)**. Boiling point depends on pressure — at higher altitudes (lower pressure), water boils at a lower temperature, and at higher pressures, it boils at a higher temperature. So I would use a **barometer** to check that the pressure matches standard sea-level pressure.\n\n2. **Measure the temperature with a calibrated thermometer:** I would place a **calibrated thermometer** in the water as it reaches a rolling boil and confirm that the reading is **100°C**. This ensures the thermometer is accurate and that the water is indeed at the expected boiling point under the given conditions.\n\n---\n\n> **Key point:** The boiling point of water is only exactly 100°C at **standard pressure**. Any deviation in pressure (e.g., at high altitude) will change the boiling point.",
+      "usage": {
+        "prompt_tokens": 31,
+        "completion_tokens": 293,
+        "total_tokens": 324,
+        "cost": 0.0003085,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003085,
+          "upstream_inference_prompt_cost": 0.0000155,
+          "upstream_inference_completions_cost": 0.000293
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 29,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  },
+  "records": {
+    "xiaomi/mimo-v2.6-flash": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "attempt": 1,
+          "status": 200,
+          "finish": "stop",
+          "frames": 15,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{ \"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1 }",
+          "parsed": {
+            "city": "Paris",
+            "country": "France",
+            "population_millions": 2.1
+          },
+          "usage": {
+            "prompt_tokens": 25,
+            "completion_tokens": 49,
+            "total_tokens": 74,
+            "cost": 0.00001722,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00001722,
+              "upstream_inference_prompt_cost": 0.0000035,
+              "upstream_inference_completions_cost": 0.00001372
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 23,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "first",
+          "attempt": 2,
+          "status": 200,
+          "finish": "stop",
+          "frames": 21,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1}",
+          "parsed": {
+            "city": "Paris",
+            "country": "France",
+            "population_millions": 2.1
+          },
+          "usage": {
+            "prompt_tokens": 25,
+            "completion_tokens": 59,
+            "total_tokens": 84,
+            "cost": 0.00002002,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00002002,
+              "upstream_inference_prompt_cost": 0.0000035,
+              "upstream_inference_completions_cost": 0.00001652
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 34,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "nested",
+          "attempt": 1,
+          "status": 200,
+          "finish": "stop",
+          "frames": 59,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\n  \"verdict\": \"fail\",\n  \"checks\": [\n    {\n      \"name\": \"Thermometer calibration / thermometer accuracy check\",\n      \"ok\": false,\n      \"weight\": 0\n    },\n    {\n      \"name\": \"Confirm sea-level pressure is exactly 101.3 kPa and water is pure\",\n      \"ok\": false,\n      \"weight\": 0\n    }\n  ],\n  \"source\": {\n    \"title\": \"Boiling point of water at 1 atm\",\n    \"missing\":  \t\n \tnull\n  }\n}",
+          "parsed": {
+            "verdict": "fail",
+            "checks": [
+              {
+                "name": "Thermometer calibration / thermometer accuracy check",
+                "ok": false,
+                "weight": 0
+              },
+              {
+                "name": "Confirm sea-level pressure is exactly 101.3 kPa and water is pure",
+                "ok": false,
+                "weight": 0
+              }
+            ],
+            "source": {
+              "title": "Boiling point of water at 1 atm",
+              "missing": null
+            }
+          },
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 165,
+            "total_tokens": 196,
+            "cost": 0.00005054,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00005054,
+              "upstream_inference_prompt_cost": 0.00000434,
+              "upstream_inference_completions_cost": 0.0000462
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 30,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "nested",
+          "attempt": 2,
+          "status": 200,
+          "finish": "stop",
+          "frames": 54,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\"verdict\":\"fail\",\"checks\":[{\"name\":\"Thermometer calibration\",\"ok\":true,\"weight\":1},{\"name\":\"Barometer reading (atmospheric pressure)\",\"ok\":true,\"weight\":1}],\"source\":{ \"title\": \"Basis of the claim\", \"missing\":  \tnull}}",
+          "parsed": {
+            "verdict": "fail",
+            "checks": [
+              {
+                "name": "Thermometer calibration",
+                "ok": true,
+                "weight": 1
+              },
+              {
+                "name": "Barometer reading (atmospheric pressure)",
+                "ok": true,
+                "weight": 1
+              }
+            ],
+            "source": {
+              "title": "Basis of the claim",
+              "missing": null
+            }
+          },
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 106,
+            "total_tokens": 137,
+            "cost": 0.00003402,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00003402,
+              "upstream_inference_prompt_cost": 0.00000434,
+              "upstream_inference_completions_cost": 0.00002968
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "hard-nested",
+          "attempt": 1,
+          "status": 200,
+          "finish": "stop",
+          "frames": 48,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash",
+            "provider": {
+              "order": [
+                "Xiaomi"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "reasoning": {
+              "effort": "high"
+            },
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\n  \"verdict\": \"pass\",\n  \"checks\": [\n    {\n      \"name\": \"Standard reference value check\",\n      \"ok\": true,\n      \"weight\": 0\n    },\n    {\n      \"name\": \"Condition qualifier check\",\n      \"ok\": true,\n      \"weight\": 0\n    }\n  ],\n  \"source\": {\n    \"title\": \"Boiling point of water at standard atmospheric pressure (sea level)\",\n    \"missing\": null\n  }\n}",
+          "parsed": {
+            "verdict": "pass",
+            "checks": [
+              {
+                "name": "Standard reference value check",
+                "ok": true,
+                "weight": 0
+              },
+              {
+                "name": "Condition qualifier check",
+                "ok": true,
+                "weight": 0
+              }
+            ],
+            "source": {
+              "title": "Boiling point of water at standard atmospheric pressure (sea level)",
+              "missing": null
+            }
+          },
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 135,
+            "total_tokens": 166,
+            "cost": 0.00004214,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00004214,
+              "upstream_inference_prompt_cost": 0.00000434,
+              "upstream_inference_completions_cost": 0.0000378
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 25,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ]
+    },
+    "xiaomi/mimo-v2.6-pro": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "attempt": 1,
+          "status": 200,
+          "finish": "stop",
+          "frames": 11,
+          "verdict": "JSON that does not fit",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{ \"capital\": \"Paris\", \"city_proper_population\": \"about 2.1 million\" }",
+          "parsed": {
+            "capital": "Paris",
+            "city_proper_population": "about 2.1 million"
+          },
+          "usage": {
+            "prompt_tokens": 25,
+            "completion_tokens": 53,
+            "total_tokens": 78,
+            "cost": 0.000056985,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.000056985,
+              "upstream_inference_prompt_cost": 0.000010875,
+              "upstream_inference_completions_cost": 0.00004611
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 30,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "first",
+          "attempt": 2,
+          "status": 200,
+          "finish": "stop",
+          "frames": 18,
+          "verdict": "JSON that does not fit",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{ \"answer\": \"Paris, with roughly 2.1 million people in the city proper (within the administrative limits). The broader Paris metropolitan area is much larger — around 11–12 million — but the city itself (the 20 arrondissements) has about 2.1 million residents.\", \"sources\": [] }",
+          "parsed": {
+            "answer": "Paris, with roughly 2.1 million people in the city proper (within the administrative limits). The broader Paris metropolitan area is much larger — around 11–12 million — but the city itself (the 20 arrondissements) has about 2.1 million residents.",
+            "sources": []
+          },
+          "usage": {
+            "prompt_tokens": 25,
+            "completion_tokens": 114,
+            "total_tokens": 139,
+            "cost": 0.000110055,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.000110055,
+              "upstream_inference_prompt_cost": 0.000010875,
+              "upstream_inference_completions_cost": 0.00009918
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 42,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "nested",
+          "attempt": 1,
+          "status": 200,
+          "finish": "stop",
+          "frames": 48,
+          "verdict": "JSON that does not fit",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\"steps\": [\"Yes — under standard conditions (1 atm / 101.325 kPa) pure water does boil at 100 °C, so the statement is essentially true but worth verifying. Here are two checks:\", \"Check 1: Pressure confirmation. Verify that \\\"sea level\\\" indeed corresponds to standard atmospheric pressure (~101.3 kPa). A change in weather or altitude even slightly above sea level can shift the boiling point. Use a barometer or a reliable reference table for the local atmospheric pressure.\", \"Check 2: Purity of the water. Confirm the water is pure (not salt water or a solution with dissolved solutes), because impurities raise the boiling point (boiling-point elevation). Distilled or deionized water is the correct reference. You can verify by boiling a sample with a calibrated thermometer: at 1 atm it should read 100 °C. If it reads higher, the water contains dissolved substances or the pressure is above 1 atm.\"], \"answer\": \"The statement is true for pure water at standard atmospheric pressure (1 atm). Two checks: (1) confirm the atmospheric pressure is ~101.325 kPa (sea level / standard pressure) with a barometer or reference table; (2) confirm the water is pure by boiling it with a calibrated thermometer and verifying it reads 100 °C at that pressure — impurities would raise the boiling point.\"}",
+          "parsed": {
+            "steps": [
+              "Yes — under standard conditions (1 atm / 101.325 kPa) pure water does boil at 100 °C, so the statement is essentially true but worth verifying. Here are two checks:",
+              "Check 1: Pressure confirmation. Verify that \"sea level\" indeed corresponds to standard atmospheric pressure (~101.3 kPa). A change in weather or altitude even slightly above sea level can shift the boiling point. Use a barometer or a reliable reference table for the local atmospheric pressure.",
+              "Check 2: Purity of the water. Confirm the water is pure (not salt water or a solution with dissolved solutes), because impurities raise the boiling point (boiling-point elevation). Distilled or deionized water is the correct reference. You can verify by boiling a sample with a calibrated thermometer: at 1 atm it should read 100 °C. If it reads higher, the water contains dissolved substances or the pressure is above 1 atm."
+            ],
+            "answer": "The statement is true for pure water at standard atmospheric pressure (1 atm). Two checks: (1) confirm the atmospheric pressure is ~101.325 kPa (sea level / standard pressure) with a barometer or reference table; (2) confirm the water is pure by boiling it with a calibrated thermometer and verifying it reads 100 °C at that pressure — impurities would raise the boiling point."
+          },
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 347,
+            "total_tokens": 378,
+            "cost": 0.000315375,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.000315375,
+              "upstream_inference_prompt_cost": 0.000013485,
+              "upstream_inference_completions_cost": 0.00030189
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 42,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "nested",
+          "attempt": 2,
+          "status": 200,
+          "finish": "stop",
+          "frames": 87,
+          "verdict": "JSON that does not fit",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\"final_answer\":\"The statement is **approximately true, but with important caveats**. Pure water boils at exactly 100 °C under **standard atmospheric pressure** (1 atm = 101.325 kPa), which is the defined condition for \\\"sea level.\\\" However, two checks I would make:\\n\\n**1. Check the actual atmospheric pressure.**\\n\\\"Sea level\\\" does not guarantee exactly 1 atm at all times. Real sea-level pressure fluctuates with weather systems, temperature, and even latitude. A barometer reading of 101.325 kPa (29.92 inHg) confirms standard conditions; otherwise the boiling point will be slightly different.\\n\\n**2. Check that the water is pure (no dissolved solutes).**\\nImpurities — most notably salt in seawater — raise the boiling point. Seawater, for example, boils at roughly 101–102 °C rather than 100 °C. Only **pure H₂O** boils at the standard 100 °C under 1 atm.\\n\\nSo the claim holds true for **pure water at exactly 1 atm of pressure**, but is not universally true for any liquid called \\\"water\\\" at any location called \\\"sea level.\\\"\"}",
+          "parsed": {
+            "final_answer": "The statement is **approximately true, but with important caveats**. Pure water boils at exactly 100 °C under **standard atmospheric pressure** (1 atm = 101.325 kPa), which is the defined condition for \"sea level.\" However, two checks I would make:\n\n**1. Check the actual atmospheric pressure.**\n\"Sea level\" does not guarantee exactly 1 atm at all times. Real sea-level pressure fluctuates with weather systems, temperature, and even latitude. A barometer reading of 101.325 kPa (29.92 inHg) confirms standard conditions; otherwise the boiling point will be slightly different.\n\n**2. Check that the water is pure (no dissolved solutes).**\nImpurities — most notably salt in seawater — raise the boiling point. Seawater, for example, boils at roughly 101–102 °C rather than 100 °C. Only **pure H₂O** boils at the standard 100 °C under 1 atm.\n\nSo the claim holds true for **pure water at exactly 1 atm of pressure**, but is not universally true for any liquid called \"water\" at any location called \"sea level.\""
+          },
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 649,
+            "total_tokens": 680,
+            "cost": 0.000578115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.000578115,
+              "upstream_inference_prompt_cost": 0.000013485,
+              "upstream_inference_completions_cost": 0.00056463
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 371,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "hard-nested",
+          "attempt": 1,
+          "status": 200,
+          "finish": "stop",
+          "frames": 108,
+          "verdict": "JSON that does not fit",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-pro",
+            "provider": {
+              "order": [
+                "Xiaomi"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "reasoning": {
+              "effort": "high"
+            },
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{ \"answer\": \"Generally yes, but the claim is only true under specific conditions. Pure water at standard atmospheric pressure (1 atm / 101.325 kPa) boils at 100 °C.\", \"answer_chain\": \"The classic statement 'water boils at 100 °C' comes with two important assumptions that I would verify:\\n\\n1. **Check the atmospheric pressure (altitude).** The boiling point of 100 °C is defined at *standard atmospheric pressure* (1 atm / 101.325 kPa). Even at 'sea level', local weather can cause pressure to vary, and genuinely elevated terrain drops the pressure further. I would take a barometric reading to confirm the pressure is close to 1 atm. (For reference, at ~5,000 ft the boiling point drops to about 95 °C.)\\n\\n2. **Check the purity of the water.** Dissolved solutes (salts, minerals, etc.) raise the boiling point through *boiling-point elevation*. Tap or mineral water can boil at a few tenths of a degree above 100 °C. I would verify that the water is distilled/deionized (e.g., by checking conductivity or the source), because the 100 °C figure applies to *pure* H₂O.\\n\\nIf both conditions hold — standard pressure and pure water — the claim is correct.\", \"answer_type\": \"claim_verification\", \"difficulty\": \"medium\", \"relevance_score\": 1 }",
+          "parsed": {
+            "answer": "Generally yes, but the claim is only true under specific conditions. Pure water at standard atmospheric pressure (1 atm / 101.325 kPa) boils at 100 °C.",
+            "answer_chain": "The classic statement 'water boils at 100 °C' comes with two important assumptions that I would verify:\n\n1. **Check the atmospheric pressure (altitude).** The boiling point of 100 °C is defined at *standard atmospheric pressure* (1 atm / 101.325 kPa). Even at 'sea level', local weather can cause pressure to vary, and genuinely elevated terrain drops the pressure further. I would take a barometric reading to confirm the pressure is close to 1 atm. (For reference, at ~5,000 ft the boiling point drops to about 95 °C.)\n\n2. **Check the purity of the water.** Dissolved solutes (salts, minerals, etc.) raise the boiling point through *boiling-point elevation*. Tap or mineral water can boil at a few tenths of a degree above 100 °C. I would verify that the water is distilled/deionized (e.g., by checking conductivity or the source), because the 100 °C figure applies to *pure* H₂O.\n\nIf both conditions hold — standard pressure and pure water — the claim is correct.",
+            "answer_type": "claim_verification",
+            "difficulty": "medium",
+            "relevance_score": 1
+          },
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 751,
+            "total_tokens": 782,
+            "cost": 0.000666855,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.000666855,
+              "upstream_inference_prompt_cost": 0.000013485,
+              "upstream_inference_completions_cost": 0.00065337
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 423,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ]
+    },
+    "xiaomi/mimo-v2.6-pro-ultraspeed": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "attempt": 1,
+          "status": 200,
+          "finish": "stop",
+          "frames": 22,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{ \"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1 }",
+          "parsed": {
+            "city": "Paris",
+            "country": "France",
+            "population_millions": 2.1
+          },
+          "usage": {
+            "prompt_tokens": 25,
+            "completion_tokens": 54,
+            "total_tokens": 79,
+            "cost": 0.00057855,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00057855,
+              "upstream_inference_prompt_cost": 0.00010875,
+              "upstream_inference_completions_cost": 0.0004698
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 30,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "first",
+          "attempt": 2,
+          "status": 200,
+          "finish": "stop",
+          "frames": 19,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}",
+          "parsed": {
+            "city": "Paris",
+            "country": "France",
+            "population_millions": 2.1
+          },
+          "usage": {
+            "prompt_tokens": 25,
+            "completion_tokens": 48,
+            "total_tokens": 73,
+            "cost": 0.00052635,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00052635,
+              "upstream_inference_prompt_cost": 0.00010875,
+              "upstream_inference_completions_cost": 0.0004176
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 30,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "nested",
+          "attempt": 1,
+          "status": 200,
+          "finish": "stop",
+          "frames": 52,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\"verdict\":\"pass\",\"checks\":[{\"name\":\"Check the relationship between boiling point and atmospheric pressure\",\"ok\":true,\"weight\":0}, {\"name\":\"Check the exact definition of standard sea level conditions (1 atm, 101.325 kPa)\",\"ok\":true,\"weight\":0},{\"name\":\"Check the purity of the water\",\"ok\":true,\"weight\":0}],\"source\":{\"title\":\"Is it true that water boils at 100 degrees Celsius at sea level?\",\"missing\":null}}",
+          "parsed": {
+            "verdict": "pass",
+            "checks": [
+              {
+                "name": "Check the relationship between boiling point and atmospheric pressure",
+                "ok": true,
+                "weight": 0
+              },
+              {
+                "name": "Check the exact definition of standard sea level conditions (1 atm, 101.325 kPa)",
+                "ok": true,
+                "weight": 0
+              },
+              {
+                "name": "Check the purity of the water",
+                "ok": true,
+                "weight": 0
+              }
+            ],
+            "source": {
+              "title": "Is it true that water boils at 100 degrees Celsius at sea level?",
+              "missing": null
+            }
+          },
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 137,
+            "total_tokens": 168,
+            "cost": 0.00132675,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00132675,
+              "upstream_inference_prompt_cost": 0.00013485,
+              "upstream_inference_completions_cost": 0.0011919
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 23,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "nested",
+          "attempt": 2,
+          "status": 200,
+          "finish": "stop",
+          "frames": 82,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Xiaomi"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{ \"verdict\": \"pass\", \"checks\": [{ \"name\": \"Atmospheric pressure at sea level\", \"ok\": true, \"weight\": 0 }, { \"name\": \"Purity of the water\", \"ok\": true, \"weight\": 0 }], \"source\": { \"title\": \"Intermolecular Forces and Physical Properties\", \"missing\":  null } }",
+          "parsed": {
+            "verdict": "pass",
+            "checks": [
+              {
+                "name": "Atmospheric pressure at sea level",
+                "ok": true,
+                "weight": 0
+              },
+              {
+                "name": "Purity of the water",
+                "ok": true,
+                "weight": 0
+              }
+            ],
+            "source": {
+              "title": "Intermolecular Forces and Physical Properties",
+              "missing": null
+            }
+          },
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 247,
+            "total_tokens": 278,
+            "cost": 0.00228375,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00228375,
+              "upstream_inference_prompt_cost": 0.00013485,
+              "upstream_inference_completions_cost": 0.0021489
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 159,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "hard-nested",
+          "attempt": 1,
+          "status": 200,
+          "finish": "stop",
+          "frames": 53,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-pro-ultraspeed",
+            "provider": {
+              "order": [
+                "Xiaomi"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "reasoning": {
+              "effort": "high"
+            },
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{ \"verdict\": \"pass\", \"checks\": [ { \"name\": \"Source verification\", \"ok\": true, \"weight\": 0 }, { \"name\": \"Technical precision check\", \"ok\": true, \"weight\": 0 } ], \"source\": {\"title\": \"Wilson, G. V., 'Water: The Physical Chemistry of Its Boiling Point', Journal of Chemical Education, Vol. 82, No. 4, 2005, pp. 561–567\", \"missing\": null} }",
+          "parsed": {
+            "verdict": "pass",
+            "checks": [
+              {
+                "name": "Source verification",
+                "ok": true,
+                "weight": 0
+              },
+              {
+                "name": "Technical precision check",
+                "ok": true,
+                "weight": 0
+              }
+            ],
+            "source": {
+              "title": "Wilson, G. V., 'Water: The Physical Chemistry of Its Boiling Point', Journal of Chemical Education, Vol. 82, No. 4, 2005, pp. 561–567",
+              "missing": null
+            }
+          },
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 155,
+            "total_tokens": 186,
+            "cost": 0.00148335,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00148335,
+              "upstream_inference_prompt_cost": 0.00013485,
+              "upstream_inference_completions_cost": 0.0013485
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 34,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ]
+    },
+    "xiaomi/mimo-v2.6-flash-mopd": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "attempt": 1,
+          "status": 200,
+          "finish": "stop",
+          "frames": 49,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Featherless"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}",
+          "parsed": {
+            "city": "Paris",
+            "country": "France",
+            "population_millions": 2.1
+          },
+          "usage": {
+            "prompt_tokens": 25,
+            "completion_tokens": 48,
+            "total_tokens": 73,
+            "cost": 0.0000605,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0000605,
+              "upstream_inference_prompt_cost": 0.0000125,
+              "upstream_inference_completions_cost": 0.000048
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "first",
+          "attempt": 2,
+          "status": 200,
+          "finish": "stop",
+          "frames": 49,
+          "verdict": "fits",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Featherless"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}",
+          "parsed": {
+            "city": "Paris",
+            "country": "France",
+            "population_millions": 2.1
+          },
+          "usage": {
+            "prompt_tokens": 25,
+            "completion_tokens": 48,
+            "total_tokens": 73,
+            "cost": 0.0000605,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0000605,
+              "upstream_inference_prompt_cost": 0.0000125,
+              "upstream_inference_completions_cost": 0.000048
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "nested",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 36,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Featherless"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 35,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "nested",
+          "attempt": 2,
+          "status": 200,
+          "finish": "length",
+          "frames": 30,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "Featherless"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "hard-simple",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 35,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "reasoning": {
+              "effort": "high"
+            },
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 34,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "hard-nested-low",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 34,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "reasoning": {
+              "effort": "low"
+            },
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 32,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "hard-nested-medium",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 36,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "reasoning": {
+              "effort": "medium"
+            },
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 35,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "hard-nested-none",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 4098,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "reasoning": {
+              "enabled": false
+            },
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "{\"verdict\":\"fail\",\"checks\":[\n  {\n    \"name\": \"Check the boiling point of water at sea level\",\n    \"ok\": true,\n    \"weight\": 0\n  },\n  {\n    \"name\": \"Check the definition of sea level\",\n    \"ok\": true,\n    \"weight\": 0\n  }\n] , \"source\": {\"title\": \"Boiling point of water\", \"missing\":   \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t ",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 33,
+            "completion_tokens": 4096,
+            "total_tokens": 4129,
+            "cost": 0.0041125,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041125,
+              "upstream_inference_prompt_cost": 0.0000165,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "variant-no-enum",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 30,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "variant-no-null",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 30,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "variant-no-description",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 30,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ]
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "variant-no-array",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 34,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 32,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "variant-no-nested-object",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 30,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "variant-only-array",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 30,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "checks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "variant-flat-three",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 30,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "missing": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "title",
+                    "missing"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "run": "variant-full",
+          "attempt": 1,
+          "status": 200,
+          "finish": "length",
+          "frames": 30,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "xiaomi/mimo-v2.6-flash-mopd",
+            "provider": {
+              "order": [
+                "Featherless"
+              ],
+              "allow_fallbacks": false,
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "content": "",
+          "parsed": null,
+          "usage": {
+            "prompt_tokens": 31,
+            "completion_tokens": 4096,
+            "total_tokens": 4127,
+            "cost": 0.0041115,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0041115,
+              "upstream_inference_prompt_cost": 0.0000155,
+              "upstream_inference_completions_cost": 0.004096
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 29,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ]
+    }
+  }
+}

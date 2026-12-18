@@ -20,6 +20,7 @@ import {
 import { officialGlmProfiles } from '@omne-harness/pi-ai-glm'
 import { officialJevProfiles } from '@omne-harness/pi-ai-jev'
 import { officialKimiProfiles } from '@omne-harness/pi-ai-kimi'
+import { officialXiaomiProfiles } from '@omne-harness/pi-ai-xiaomi'
 import { officialMiniMaxProfiles } from '@omne-harness/pi-ai-minimax'
 import { officialQwenGenerationProfiles, officialQwenProfiles } from '@omne-harness/pi-ai-qwen'
 import { officialStudiosProfiles } from '@omne-harness/pi-ai-studios'
@@ -36,6 +37,7 @@ export function officialProfiles(input: OfficialProfilesInput): readonly ModelPr
     ...officialDeepSeekProfiles(input),
     ...officialGlmProfiles(input),
     ...officialMiniMaxProfiles(input),
+    ...officialXiaomiProfiles(input),
     ...officialGoogleProfiles(input),
     ...officialXaiProfiles(input),
     ...officialOpenAiDecisionsProfiles(once),

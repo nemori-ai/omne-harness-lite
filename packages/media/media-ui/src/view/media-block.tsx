@@ -9,6 +9,8 @@ import {
   LoadingState,
   Picture as ZoomPicture,
   PlayIcon,
+  RetryIcon,
+  StateWord,
   ViewIcon,
   type PictureSize,
 } from '@omne-harness/ui-kit'
@@ -24,6 +26,13 @@ import { UNREADABLE, unreadableOf, type Unreadable } from '../model/prepare.ts'
 import { kindName, videoTypeOf } from '../model/document-types.ts'
 import { saveName } from '../model/save-name.ts'
 import { readWhole, type DisplayTarget, type MediaClient, type Reference } from '../model/upload.ts'
+import {
+  PREVIEW_MAX_BYTES,
+  overPreview,
+  retrieveMedium,
+  type Retrieved,
+  type SaveFile,
+} from '../model/retrieve.ts'
 
 /** The kinds of block that are not words, as both ends name them. */
 export type MediaBlockKind = Exclude<ContentBlockKind, 'text' | 'thinking'>
@@ -40,6 +49,9 @@ export type MediaBlockProps = Readonly<{
   openWeb?: ((url: string) => void) | undefined
   printDocument?: PrintDocument | undefined
   pdfData?: PdfData | undefined
+  /** The host's way to write a retrieved file page by page; absent, small files are read whole. */
+  saveFile?: SaveFile | undefined
+  previewMaxBytes?: number | undefined
 }>
 
 const THUMBNAIL: DisplayTarget = {
@@ -87,6 +99,7 @@ type Shown =
   | Readonly<{ kind: 'reading' }>
   | Readonly<{ kind: 'shown'; url: string }>
   | Readonly<{ kind: 'unreadable'; reason: string }>
+  | Readonly<{ kind: 'over'; said: string }>
 
 const READING: Shown = { kind: 'reading' }
 
@@ -100,9 +113,11 @@ function useAddress(
 ): Shown {
   const { client, tenant } = props
   const of = `${ref.storage} ${ref.key} ${ref.digest}`
+  const limit = props.previewMaxBytes ?? PREVIEW_MAX_BYTES
+  const over = whole && Number(ref.bytes) > limit
   const [read, setRead] = useState<{ of: string; shown: Shown }>({ of, shown: READING })
   useEffect(() => {
-    if (asks === 0) return undefined
+    if (asks === 0 || over) return undefined
     let live = true
     setRead(was => (was.shown.kind === 'unreadable' ? { of, shown: READING } : was))
     void readWhole({ client, tenant, ref, target: whole ? null : THUMBNAIL }).then(answer => {
@@ -116,7 +131,7 @@ function useAddress(
     return () => {
       live = false
     }
-  }, [client, tenant, of, whole, asks, playsAs])
+  }, [client, tenant, of, whole, asks, playsAs, over])
   const url = read.shown.kind === 'shown' ? read.shown.url : null
   useEffect(
     () => () => {
@@ -124,6 +139,7 @@ function useAddress(
     },
     [url],
   )
+  if (over) return { kind: 'over', said: overPreview(Number(ref.bytes), limit) }
   return read.of === of ? read.shown : READING
 }
 
@@ -132,6 +148,7 @@ const altOf = (read: Read): string =>
 
 function Unshown({ shown }: Readonly<{ shown: Exclude<Shown, { kind: 'shown' }> }>) {
   if (shown.kind === 'reading') return <LoadingState label="正在读图片…" />
+  if (shown.kind === 'over') return <p className="omne-media-line">{shown.said}</p>
   return <p className="omne-media-line">图片读不出来：{shown.reason}</p>
 }
 
@@ -146,7 +163,13 @@ function Picture(props: MediaBlockProps & { readonly read: Read }) {
       <ZoomPicture
         src={thumbnail.url}
         alt={altOf(read)}
-        original={asked === 0 ? undefined : original}
+        original={
+          asked === 0
+            ? undefined
+            : original.kind === 'over'
+              ? { kind: 'unreadable', reason: original.said }
+              : original
+        }
         size={read.size ?? undefined}
         onOpen={() => {
           if (asked === 0 || original.kind === 'unreadable') setAsked(asked + 1)
@@ -157,6 +180,8 @@ function Picture(props: MediaBlockProps & { readonly read: Read }) {
           tenant={props.tenant}
           medium={read.ref}
           name={nameOf(props.content, null)}
+          saveFile={props.saveFile}
+          previewMaxBytes={props.previewMaxBytes}
         />
       </ZoomPicture>
     </span>
@@ -262,17 +287,36 @@ function ImageBlock(props: MediaBlockProps) {
 
 type Retrieving =
   | Readonly<{ kind: 'idle' }>
-  | Readonly<{ kind: 'reading' }>
-  | Readonly<{ kind: 'failed'; reason: string }>
+  | Readonly<{ kind: 'reading'; written: number }>
+  | Exclude<Retrieved, { kind: 'downloaded' | 'cancelled' }>
 
 type RetrieveProps = Readonly<{
   client: MediaClient
   tenant: TenantId
   medium: Reference
   name: string | undefined
+  saveFile?: SaveFile | undefined
+  previewMaxBytes?: number | undefined
 }>
 
-function Retrieve({ client, tenant, medium, name }: RetrieveProps) {
+const percentOf = (written: number, bytes: string) =>
+  Number(bytes) === 0 ? 100 : Math.floor((written * 100) / Number(bytes))
+
+function RetrieveStatus({ state, bytes }: Readonly<{ state: Retrieving; bytes: string }>) {
+  if (state.kind === 'reading')
+    return <span role="status">正在取回 {percentOf(state.written, bytes)}%</span>
+  if (state.kind === 'saved')
+    return (
+      <span role="status">
+        <StateWord state="saved" />
+        ，摘要与交付的版本一致
+      </span>
+    )
+  if (state.kind === 'failed') return <span role="status">取回失败：{state.reason}</span>
+  return null
+}
+
+function Retrieve({ client, tenant, medium, name, saveFile, previewMaxBytes }: RetrieveProps) {
   const [state, setState] = useState<Retrieving>({ kind: 'idle' })
   const live = useRef(true)
   const kept = useRef<string | null>(null)
@@ -284,33 +328,48 @@ function Retrieve({ client, tenant, medium, name }: RetrieveProps) {
     }
   }, [])
   const retrieve = async () => {
-    setState({ kind: 'reading' })
-    const read = await readWhole({ client, tenant, ref: medium, target: null })
+    setState({ kind: 'reading', written: 0 })
+    const answer = await retrieveMedium({
+      client,
+      tenant,
+      ref: medium,
+      name: saveName(name, medium.mediaType),
+      save: saveFile,
+      wholeMaxBytes: previewMaxBytes ?? PREVIEW_MAX_BYTES,
+      progress: written => {
+        if (live.current) setState({ kind: 'reading', written })
+      },
+    })
     if (!live.current) return
-    if (read.kind === 'unreadable') return setState({ kind: 'failed', reason: read.reason })
+    if (answer.kind !== 'downloaded')
+      return setState(answer.kind === 'cancelled' ? { kind: 'idle' } : answer)
     if (kept.current !== null) URL.revokeObjectURL(kept.current)
-    kept.current = URL.createObjectURL(
-      new Blob([new Uint8Array(read.bytes)], { type: read.mediaType }),
-    )
+    kept.current = answer.url
     const link = document.createElement('a')
-    link.href = kept.current
-    link.download = saveName(name, medium.mediaType)
+    link.href = answer.url
+    link.download = answer.name
     link.click()
     setState({ kind: 'idle' })
   }
+  const busy = state.kind === 'reading'
   return (
     <>
       <IconButton
         type="button"
         size="icon-compact"
         label="取回"
-        aria-busy={state.kind === 'reading' || undefined}
-        disabled={state.kind === 'reading'}
+        aria-busy={busy || undefined}
+        disabled={busy}
         onClick={() => void retrieve()}
       >
         <DownloadIcon />
       </IconButton>
-      {state.kind === 'failed' ? <span role="status">取回失败：{state.reason}</span> : null}
+      <RetrieveStatus state={state} bytes={medium.bytes} />
+      {state.kind === 'failed' && state.again ? (
+        <IconButton type="button" size="icon-compact" label="重试" onClick={() => void retrieve()}>
+          <RetryIcon />
+        </IconButton>
+      ) : null}
     </>
   )
 }
@@ -323,7 +382,16 @@ function FileLine(
 ) {
   const { ref } = props.read
   const name = nameOf(props.content, props.described)
-  const retrieve = <Retrieve client={props.client} tenant={props.tenant} medium={ref} name={name} />
+  const retrieve = (
+    <Retrieve
+      client={props.client}
+      tenant={props.tenant}
+      medium={ref}
+      name={name}
+      saveFile={props.saveFile}
+      previewMaxBytes={props.previewMaxBytes}
+    />
+  )
   if (props.preview)
     return (
       <FilePreview
@@ -337,6 +405,7 @@ function FileLine(
         pdfData={props.pdfData}
         delivered={props.delivered === true}
         runDocument={props.runDocument}
+        previewMaxBytes={props.previewMaxBytes}
         actions={retrieve}
       />
     )
@@ -407,6 +476,7 @@ function durationText(content: unknown): string | null {
 function Player(props: MediaBlockProps & { readonly medium: Reference }) {
   const shown = useAddress(props, props.medium, true)
   if (shown.kind === 'reading') return <LoadingState label="正在读语音…" />
+  if (shown.kind === 'over') return <p className="omne-media-line">{shown.said}</p>
   if (shown.kind === 'unreadable')
     return <p className="omne-media-line">语音读不出来：{shown.reason}</p>
   return <audio className="omne-media-player" controls autoPlay src={shown.url} />
@@ -415,6 +485,7 @@ function Player(props: MediaBlockProps & { readonly medium: Reference }) {
 function Video(props: MediaBlockProps & { readonly medium: Reference; readonly playsAs: string }) {
   const shown = useAddress(props, props.medium, true, 1, props.playsAs)
   if (shown.kind === 'reading') return <LoadingState label="正在读视频…" />
+  if (shown.kind === 'over') return <p className="omne-media-line">{shown.said}</p>
   if (shown.kind === 'unreadable')
     return <p className="omne-media-line">视频读不出来：{shown.reason}</p>
   return <video className="omne-media-player" controls preload="metadata" src={shown.url} />

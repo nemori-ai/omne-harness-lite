@@ -44,13 +44,12 @@ export type LocalModelConfig<P> = Readonly<{
   credentials: CredentialPort<P>
   commands: ModelCommands<P>
   coordinator: SendCoordinator<P>
-  /** The clock of Model: the marks of a continued request are aged by it, as the moment of a send is taken from it. */
+  /** The clock of Model: the marks of a continued request are aged by it, the moment of a send is taken from it, and a request past its send-by instant is not sent. */
   clock: Pick<ModelClock, 'now'>
   families: PiFamilyContributions
   network: NetworkConfig
   routes: Readonly<Record<string, PiRoute>>
   transportLimits: PiTransportLimits
-  maxRetainedAttempts: number
   materialization: PiMaterializationOptions
   requestDisclosure?: PiSendResourcesConfig['requestDisclosure']
   onConnectRetry?: (retry: ConnectRetryReport) => void
@@ -119,14 +118,8 @@ async function failureOf(closing: Promise<void>): Promise<readonly unknown[]> {
 
 function checkMaterialization<P>(config: LocalModelConfig<P>): void {
   const { materialization } = config
-  if (
-    !materialization ||
-    !Number.isSafeInteger(materialization.maxRecords) ||
-    materialization.maxRecords <= 0 ||
-    materialization.maxRecords < config.maxRetainedAttempts ||
-    typeof materialization.execution !== 'function'
-  )
-    throw new RangeError('materialization.maxRecords must cover maxRetainedAttempts')
+  if (!materialization || typeof materialization.execution !== 'function')
+    throw new RangeError('materialization needs execution authority')
 }
 
 const sendResourcesOf = <P, N extends ClosableNetwork>(
@@ -173,7 +166,7 @@ const sendBoundaryOf = <P>(config: LocalModelConfig<P>, resources: PiSendResourc
     coordinator: config.coordinator,
     credentials: config.credentials,
     resources,
-    maxRetainedAttempts: config.maxRetainedAttempts,
+    clock: config.clock,
     ...(config.beforeStart === undefined ? {} : { beforeStart: config.beforeStart }),
     ...(config.warmFirst === undefined ? {} : { warmFirst: warmFirstOf(config, config.warmFirst) }),
     ...(config.handshake === undefined ? {} : { handshake: config.handshake }),

@@ -88,7 +88,7 @@ const PARAMETERS: GenerationModelRequest['parameters'] = [
   { name: 'audios', value: [SONG, SONG] },
 ]
 const NOW = Date.parse('2026-12-16T10:00:00.000Z')
-const DEADLINE = '2026-12-16T10:30:00.400Z'
+const DEADLINE_MS = '1800400'
 
 let certificate: Certificate
 beforeAll(() => {
@@ -153,7 +153,9 @@ type RunOptions = Readonly<{
   storeOn?: string
   /** The credential is there only while the send starts, as the layer chosen for it is. */
   credentialAtStart?: true
-  deadline?: string
+  deadlineMs?: string
+  /** The clock of the transport; absent, it stays at the start. */
+  now?: () => number
   /** Runs once the materialized send exists, with its stop, before its facts are read. */
   during?: (stop: AbortController, close: () => Promise<void>) => void
   /** How long a quiet connection is waited on: long, so that only a stop ends an upload the store does not answer. */
@@ -179,7 +181,7 @@ async function run(store: Store, options: RunOptions = {}) {
     ...options.uploads,
   }
   const built = createPiTransport({
-    now: () => NOW,
+    now: options.now ?? (() => NOW),
     network: resources.handle,
     families,
     routes: {
@@ -217,7 +219,8 @@ async function run(store: Store, options: RunOptions = {}) {
     fallback: false,
     retryPolicy: REQUEST.retryPolicy,
     parameters: options.parameters ?? PARAMETERS,
-    deadline: options.deadline ?? DEADLINE,
+    sendBy: '2026-12-16T10:15:00.000Z',
+    deadlineMs: options.deadlineMs ?? DEADLINE_MS,
     source: REQUEST.source,
   }
   try {
@@ -390,9 +393,16 @@ describe('a generation whose record uploads its media first', () => {
     expect(lost.free).toBe(true)
   })
 
-  it('ends upstream-unavailable with job-deadline, asking nothing, when the deadline has passed', async () => {
-    const { facts, requests } = await run(storeOf(), { deadline: '2026-12-16T10:00:00.000Z' })
-    expect(requests).toEqual([])
+  it('ends upstream-unavailable with job-deadline, submitting nothing, when the deadline from the send passes between two uploads', async () => {
+    let at = NOW
+    const { facts, requests } = await run(storeOf(), {
+      deadlineMs: '1000',
+      now: () => at,
+      during: () => {
+        at = NOW + 1001
+      },
+    })
+    expect(paths(requests)).toEqual(['POST /storage/upload/initiate', 'PUT /put/f1'])
     expect(facts).toEqual(failedWith('upstream-unavailable', 'job-deadline'))
   })
 

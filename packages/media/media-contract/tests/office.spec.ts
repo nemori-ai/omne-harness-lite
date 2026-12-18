@@ -1,6 +1,6 @@
 import { crc32 } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { matchesMediaType } from '@omne-harness/media-contract'
+import { matchesMediaType, officePackageMatchesAt } from '@omne-harness/media-contract'
 
 function archive(names: readonly string[], flags = 0): Uint8Array {
   const local: Buffer[] = []
@@ -71,5 +71,42 @@ describe('Office publication verifies the package without extracting it', () => 
       archive([...base, main]).slice(0, -1),
     ])
       expect(matchesMediaType(type, bytes, null)).toBe(false)
+  })
+})
+
+describe('the check of a package kept elsewhere reads ranges, not the whole', () => {
+  it('answers as the check of the bytes in hand, and reads only the ends, the directory and the headers', async () => {
+    const [type, main] = types[0]
+    const padding = 'p'.repeat(200_000)
+    const cases = [
+      archive([...base, main]),
+      archive([...base, main, padding.slice(0, 50)]),
+      archive([...base, 'other.xml']),
+      archive([...base, main], 1),
+      archive([...base, main, 'word/vbaProject.bin']),
+      archive([...base, main, main]),
+      archive([...base, main]).slice(0, -1),
+      new Uint8Array([0x50, 0x4b, 3, 4]),
+      new Uint8Array(0),
+    ]
+    for (const bytes of cases) {
+      const reads: number[] = []
+      const read = async (offset: number, length: number) => {
+        reads.push(length)
+        return bytes.slice(offset, offset + length)
+      }
+      expect(await officePackageMatchesAt(type, bytes.byteLength, read)).toBe(
+        matchesMediaType(type, bytes, null),
+      )
+    }
+    const big = new Uint8Array(4_000_000)
+    const small = archive([...base, main])
+    big.set(small.subarray(0, 30 + 19 + 7 + 30 + 11 + 7 + 30 + 17 + 7))
+    const lengths: number[] = []
+    await officePackageMatchesAt(type, big.byteLength, async (offset, length) => {
+      lengths.push(length)
+      return big.slice(offset, offset + length)
+    })
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(22 + 65_535)
   })
 })

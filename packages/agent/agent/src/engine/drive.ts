@@ -78,7 +78,7 @@ import {
   type PassAt,
 } from './passes.ts'
 import { ControlSteps } from './control-steps.ts'
-import { causeRecord, disclosedOf, EndSteps, nodeFailure } from './end-steps.ts'
+import { causeRecord, diagnosticOf, EndSteps, nodeFailure } from './end-steps.ts'
 import { NamedSteps } from './named-steps.ts'
 import { NestedSteps } from './nested-steps.ts'
 import type { NestedRequest } from '../nested.ts'
@@ -926,12 +926,12 @@ export class LoopDrive<P, B extends ContentBlock> {
         return { kind: 'lost', failure }
       case 'reclaimed':
         if (this.stopped !== null) return { kind: 'lost', failure }
-        return this.halt('invariant', disclosedOf(failure), failure.kind)
+        return this.halt('invariant', diagnosticOf(failure), failure.kind)
       case 'invalid':
       case 'conflict':
       case 'unsupported':
         if (this.stopped !== null) return { kind: 'lost', failure }
-        return this.halt('rejected', disclosedOf(failure), failure.kind)
+        return this.halt('rejected', diagnosticOf(failure), failure.kind)
     }
   }
 

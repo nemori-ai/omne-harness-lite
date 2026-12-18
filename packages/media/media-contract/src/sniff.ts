@@ -1,7 +1,6 @@
 import { OFFICE_MEDIA_TYPES, officePackageMatches } from './office.ts'
+import { TEXT_TYPES } from './text-check.ts'
 import type { Modality } from './values.ts'
-
-const TEXT_TYPES = ['text/plain', 'text/markdown', 'text/html', 'text/csv', 'application/json']
 
 /** The media types this group takes in: a name, or every subtype of a family. A type outside it is refused before any byte. */
 export const ACCEPTED_MEDIA_TYPES: readonly string[] = [

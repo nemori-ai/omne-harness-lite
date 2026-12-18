@@ -44,6 +44,7 @@ import {
 import {
   createEnvironmentRegistry,
   type EnvironmentRegistry,
+  type RegistryDependencies,
 } from '@omne-harness/execution-environment'
 
 export function tenantFrom(organization: string, account: string): TenantId {
@@ -358,13 +359,18 @@ export function requirement(
 export function registryWith(
   providers: readonly EnvironmentProvider[],
   authority: RecoveryAuthority = recovery,
-  ports: Readonly<{ authority?: EnvironmentAuthority<string>; bindings?: ScopeBindingSource }> = {},
+  ports: Readonly<{
+    authority?: EnvironmentAuthority<string>
+    bindings?: ScopeBindingSource
+    diagnose?: RegistryDependencies<string>['diagnose']
+  }> = {},
 ): EnvironmentRegistry<string> {
   const open = openPorts()
   const registry = createEnvironmentRegistry<string>({
     recovery: authority,
     authority: ports.authority ?? open.authority,
     bindings: ports.bindings ?? open.bindings,
+    ...(ports.diagnose === undefined ? {} : { diagnose: ports.diagnose }),
   })
   registry.registerFacility(commandFacility)
   for (const provider of providers) registry.registerProvider(provider)

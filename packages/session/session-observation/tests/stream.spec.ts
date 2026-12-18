@@ -179,6 +179,28 @@ describe('the result table with the Model', () => {
     stop()
   })
 
+  it('a snapshot names where the log registered its main call, however late it comes', async () => {
+    const log = new FakeLog(started('run_1'), mainCall('m-1'))
+    const w = world(log)
+    w.model.answer('m-1', stream('s1'))
+    const frames = await open(w)
+    await take(frames)
+    await settle()
+    w.model.stream('s1').push(snapshot('s1', 1))
+    expect(await take(frames)).toMatchObject({ value: { kind: 'snapshot', anchor: '2' } })
+    log.append(message('the reply of m-1 and what came after it'), mainCall('m-1'))
+    w.notices.commit('call.bound')
+    expect(await take(frames)).toMatchObject({ value: { kind: 'state', revision: '4' } })
+    w.model.stream('s1').stop()
+    expect(kinds(await drain(frames, 2))).toEqual(['refreshing'])
+    const again = take(frames)
+    w.clock.elapse()
+    await settle()
+    w.model.stream('s1').push(snapshot('s1', 2))
+    expect(await again).toMatchObject({ value: { kind: 'snapshot', anchor: '2' } })
+    stop()
+  })
+
   it('result, same main call, new stream, no target: subscribes', async () => {
     const log = new FakeLog(started('run_1'), mainCall('m-1'))
     const w = world(log)
@@ -730,6 +752,7 @@ describe('the frames of the Model stream', () => {
       kind: 'snapshot',
       projection: 'model-output-v1',
       value: expect.objectContaining({ kind: 'object' }),
+      anchor: '2',
     })
     expect(text(step)).toContain('"phase":"running"')
     stop()

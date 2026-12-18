@@ -161,7 +161,6 @@ export function createExampleAssembly(script: {
       },
     ],
     sending: {
-      maxRetainedAttempts: 8,
       credentials: {
         layerOf: () => fail({ kind: 'unavailable' }),
         resolve: () => succeed(new Map([['apiKey', 'synthetic-example-only']])),

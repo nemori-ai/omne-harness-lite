@@ -44,7 +44,6 @@ export type ImageRejectReason =
   | 'width'
   | 'height'
   | 'decoded-bytes'
-  | 'concurrent'
   | 'in-flight-bytes'
   | 'decode'
 
@@ -90,6 +89,9 @@ export type EncodeResult =
     }
   | { readonly kind: 'rejected'; readonly reason: 'closed' | 'encode' }
 
+/** A caller that gave a signal stopped waiting for room before its picture was taken. */
+export type OpenCancelled = { readonly kind: 'rejected'; readonly reason: 'cancelled' }
+
 export type OpenResult =
   | { readonly kind: 'rejected'; readonly reason: ImageRejectReason }
   | {
@@ -107,6 +109,8 @@ const mediaTypeByFormat = {
   webp: 'image/webp',
 } as const satisfies Record<ImageFormat, ImageMediaType>
 
+type Waiter = { readonly estimate: number; readonly admit: () => void }
+
 type Pool = {
   readonly formats: readonly ImageMediaType[]
   readonly maxWidth: number
@@ -116,6 +120,7 @@ type Pool = {
   readonly maxInFlightBytes: number
   count: number
   bytes: number
+  readonly waiting: Waiter[]
 }
 
 const pools = new WeakMap<ImageBudget, Pool>()
@@ -156,6 +161,7 @@ export function imageBudget(input: BudgetInput): BudgetResult {
     maxInFlightBytes: input.maxInFlightBytes,
     count: 0,
     bytes: 0,
+    waiting: [],
   }
   const budget = {
     heldReservation() {
@@ -193,9 +199,57 @@ function overLimit(
   if (height > pool.maxHeight) return 'height'
   if (estimate === undefined) return 'decoded-bytes'
   if (estimate > pool.maxDecodedBytes) return 'decoded-bytes'
-  if (pool.count + 1 > pool.maxConcurrentDecodes) return 'concurrent'
-  if (pool.bytes + estimate > pool.maxInFlightBytes) return 'in-flight-bytes'
+  if (estimate > pool.maxInFlightBytes) return 'in-flight-bytes'
   return undefined
+}
+
+const fits = (pool: Pool, estimate: number): boolean =>
+  pool.count < pool.maxConcurrentDecodes && pool.bytes + estimate <= pool.maxInFlightBytes
+
+function take(pool: Pool, estimate: number): void {
+  pool.count += 1
+  pool.bytes += estimate
+}
+
+/** Lets in the callers at the head of the line that fit now, in the order they came. */
+function admitWaiting(pool: Pool): void {
+  for (let head = pool.waiting[0]; head !== undefined && fits(pool, head.estimate);) {
+    pool.waiting.shift()
+    take(pool, head.estimate)
+    head.admit()
+    head = pool.waiting[0]
+  }
+}
+
+/** Takes the room of the picture now, or once it fits; false when the caller stopped first. */
+function room(
+  pool: Pool,
+  estimate: number,
+  signal: AbortSignal | undefined,
+): true | Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false)
+  if (pool.waiting.length === 0 && fits(pool, estimate)) {
+    take(pool, estimate)
+    return true
+  }
+  return new Promise(resolve => {
+    const stop = () => {
+      const at = pool.waiting.indexOf(waiter)
+      if (at < 0) return
+      pool.waiting.splice(at, 1)
+      admitWaiting(pool)
+      resolve(false)
+    }
+    const waiter: Waiter = {
+      estimate,
+      admit: () => {
+        signal?.removeEventListener('abort', stop)
+        resolve(true)
+      },
+    }
+    pool.waiting.push(waiter)
+    signal?.addEventListener('abort', stop, { once: true })
+  })
 }
 
 const within = (value: number, most: number): boolean =>
@@ -219,10 +273,16 @@ function reject(reason: ImageRejectReason): OpenResult {
   return { kind: 'rejected', reason }
 }
 
-export function open(input: {
-  readonly bytes: Uint8Array
-  readonly budget: ImageBudget
-}): Promise<OpenResult> {
+type OpenInput = { readonly bytes: Uint8Array; readonly budget: ImageBudget }
+
+/** Opens a picture within its budget; with every decode taken it waits its turn, as long as the signal lets it. */
+export function open(input: OpenInput): Promise<OpenResult>
+export function open(
+  input: OpenInput & { readonly signal: AbortSignal },
+): Promise<OpenResult | OpenCancelled>
+export function open(
+  input: OpenInput & { readonly signal?: AbortSignal },
+): Promise<OpenResult | OpenCancelled> {
   const pool = pools.get(input.budget)
   if (pool === undefined) return Promise.resolve(reject('decode'))
   const bytes = new Uint8Array(input.bytes)
@@ -235,10 +295,15 @@ export function open(input: {
   const reason = overLimit(pool, oriented.width, oriented.height, estimate)
   if (reason !== undefined || estimate === undefined)
     return Promise.resolve(reject(reason ?? 'decoded-bytes'))
-  pool.count += 1
-  pool.bytes += estimate
-  return finishOpen(bytes, pool, mediaType, oriented.width, oriented.height, estimate)
+  const decode = () => finishOpen(bytes, pool, mediaType, oriented.width, oriented.height, estimate)
+  const taken = room(pool, estimate, input.signal)
+  if (taken === true) return decode()
+  return taken.then((admitted): Promise<OpenResult | OpenCancelled> | OpenCancelled =>
+    admitted ? decode() : CANCELLED,
+  )
 }
+
+const CANCELLED: OpenCancelled = Object.freeze({ kind: 'rejected', reason: 'cancelled' })
 
 async function finishOpen(
   bytes: Uint8Array,
@@ -263,6 +328,7 @@ async function finishOpen(
 function release(pool: Pool, estimate: number): void {
   pool.count -= 1
   pool.bytes -= estimate
+  admitWaiting(pool)
 }
 
 function createHandle(

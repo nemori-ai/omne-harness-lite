@@ -20,6 +20,7 @@ import { createPictureIntake, type PictureIntake } from './model/picture-intake.
 import type { Microphone } from './model/recorder.ts'
 import type { ScreenSource } from './model/snapper.ts'
 import type { MediaClient } from './model/upload.ts'
+import type { SaveFile } from './model/retrieve.ts'
 import { mediaParts } from './parts.ts'
 import type { AssetPort } from './view/asset-body.ts'
 import { AttachmentTrayView } from './view/attachment-tray.tsx'
@@ -29,6 +30,7 @@ import { FileName, MEDIA_BLOCKS } from './view/media-block.tsx'
 import { browserMicrophone } from './view/microphone.ts'
 
 export { mediaParts } from './parts.ts'
+export type { SaveFile, SaveSink } from './model/retrieve.ts'
 export type { DraftOffer, Drafts } from './model/attachment-tray.ts'
 export type { ScreenAnswer, ScreenSource } from './model/snapper.ts'
 export type {
@@ -64,6 +66,8 @@ export type MediaCanvasIntakeSubject = Readonly<{
 }>
 
 export type MediaUiOptions = Readonly<{
+  saveFile?: SaveFile
+  previewMaxBytes?: number
   printDocument?: PrintDocument
   pdfData?: PdfData
   runDocument?: RunDocument
@@ -152,6 +156,8 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
                 openWeb={subject.openWeb}
                 printDocument={options.printDocument}
                 pdfData={options.pdfData}
+                saveFile={options.saveFile}
+                previewMaxBytes={options.previewMaxBytes}
               />
             )}
           </Scoped>

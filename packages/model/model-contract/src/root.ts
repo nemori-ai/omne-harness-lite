@@ -135,11 +135,12 @@ export type LiveAsk = Readonly<{
   instructions: string
   from: number
 }>
-/** One generation: the parameters given, sorted by name, each once; and the time by which it must have ended. */
+/** One generation: the parameters given, sorted by name, each once; when it must have left the host, and how long the upstream may then take. */
 export type GenerationRequest = Readonly<{
   kind: 'generation'
   parameters: readonly GenerationParameter[]
-  deadline: string
+  sendBy: string
+  deadlineMs: string
 }>
 export type LlmModelRequest = RequestCommon & LlmRequest
 export type DecisionsModelRequest = RequestCommon & DecisionsRequest

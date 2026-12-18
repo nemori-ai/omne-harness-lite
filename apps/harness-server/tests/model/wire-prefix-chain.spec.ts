@@ -67,6 +67,7 @@ const families = releaseFamilies(
     deepseek: FAMILY,
     glm: FAMILY,
     minimax: FAMILY,
+    xiaomi: FAMILY,
     google: FAMILY,
     xai: FAMILY,
   },

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   MAX_VERSION_PART,
+  PackageReadFailure,
   capabilityId,
   createCategoryPoint,
   createTenantManagement,
@@ -832,6 +833,72 @@ describe('a version read back (AS-39)', () => {
     ['does not match its digest', 'unavailable', 'material-unavailable'],
   ] as const)('a file that %s answers %s', async (_, kind, failure) => {
     const store = directory({ open: async () => fail(failure) })
+    expect(await setup({ store }).management.readVersion({ ...asking, path: 'a.txt' })).toEqual({
+      kind,
+    })
+  })
+
+  it('a page reads only the stretch it answers: the file is streamed over that range, never read whole', async () => {
+    const ranges: unknown[] = []
+    const store = directory({
+      open: async () => {
+        throw new Error('read whole')
+      },
+      async *stream(path, _expected, range) {
+        ranges.push(range)
+        const bytes = encoder.encode(FILES[path] ?? '')
+        const from = range?.offset ?? 0
+        yield bytes.subarray(from, from + (range?.length ?? bytes.byteLength))
+      },
+    })
+    const read = (offset: number, limit?: number) =>
+      setup({ store }).management.readVersion({
+        ...asking,
+        path: 'big.bin',
+        offset,
+        ...(limit === undefined ? {} : { limit }),
+      })
+    const middle = await read(5, 7)
+    expect(middle).toMatchObject({ kind: 'part', next: 12, bytes: LONG.length })
+    expect(text(middle)).toBe('x'.repeat(7))
+    const last = await read(MAX_VERSION_PART)
+    expect(last).toMatchObject({ kind: 'part', next: null, bytes: LONG.length })
+    expect(text(last)).toBe('x'.repeat(10))
+    expect(ranges).toEqual([
+      { offset: 5, length: 7 },
+      { offset: MAX_VERSION_PART, length: 10 },
+    ])
+  })
+
+  it('a stream that gives more than the stretch is cut to the stretch, and the next page starts after it', async () => {
+    const store = directory({
+      async *stream() {
+        yield encoder.encode('y'.repeat(4))
+        yield encoder.encode('y'.repeat(20))
+      },
+    })
+    const page = await setup({ store }).management.readVersion({
+      ...asking,
+      path: 'big.bin',
+      offset: 5,
+      limit: 7,
+    })
+    expect(page).toMatchObject({ kind: 'part', next: 12, bytes: LONG.length })
+    expect(text(page)).toBe('y'.repeat(7))
+  })
+
+  it.each([
+    ['entry-not-found', 'absent'],
+    ['material-unavailable', 'unavailable'],
+    ['unavailable', 'unavailable'],
+  ] as const)('a stream that ends with %s answers %s', async (failure, kind) => {
+    const store = directory({
+      stream: () => ({
+        [Symbol.asyncIterator]: () => ({
+          next: () => Promise.reject(new PackageReadFailure(failure)),
+        }),
+      }),
+    })
     expect(await setup({ store }).management.readVersion({ ...asking, path: 'a.txt' })).toEqual({
       kind,
     })

@@ -233,24 +233,28 @@ it('a complete call retires when the run in progress ends, and is not reschedule
   }
 })
 
-it('a failed cleanup keeps the call, the interval wakes it, and it retires once', async () => {
+it('a call whose cleanup fails still leaves the table: the warning says so, and the next call takes its place', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   try {
-    const dispose = vi.fn(async () => undefined)
-    dispose.mockRejectedValueOnce(new Error('cleanup failed'))
-    const w = await world({ execution: true, fiber: { dispose } })
-    const { call } = w.f.access
+    const dispose = vi.fn(async () => {
+      throw new Error('cleanup failed')
+    })
+    const w = await world({ execution: true, fiber: { dispose }, capacity: 1 })
+    const next = { tenant: w.f.access.tenant, call: 'c-next' as never }
     expect(w.executor.remember(w.f.access)).toBe(true)
+    expect(w.executor.remember(next)).toBe(false)
     await w.controlled.run(w.step)
-    await vi.waitFor(() => expect(dispose).toHaveBeenCalledTimes(1))
-    expect(w.executor.diagnostics().completed).toBe(0)
-    expect(w.executor.knows(w.f.access)).toBe(true)
+    await vi.waitFor(() => expect(w.executor.knows(w.f.access)).toBe(false))
+    expect(dispose).toHaveBeenCalledTimes(1)
+    expect(w.executor.diagnostics().completed).toBe(1)
+    expect(w.logs).toContainEqual([
+      'tool-executor',
+      'warn',
+      'Instance observation cleanup is unconfirmed; the call leaves the local index.',
+    ])
+    expect(w.executor.remember(next)).toBe(true)
     vi.advanceTimersByTime(RETRY_MS)
-    expect(w.controlled.scheduled).toEqual([call])
-    await w.controlled.run(w.step)
-    await vi.waitFor(() => expect(w.executor.diagnostics().completed).toBe(1))
-    expect(dispose).toHaveBeenCalledTimes(2)
-    expect(w.executor.knows(w.f.access)).toBe(false)
+    expect(w.controlled.scheduled).toEqual(['c-next'])
     await w.executor.close()
   } finally {
     vi.useRealTimers()

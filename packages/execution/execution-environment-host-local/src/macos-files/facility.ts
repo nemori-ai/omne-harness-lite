@@ -16,6 +16,7 @@ import type { RootAt } from '../scope-fences.ts'
 import { createMacosPaths, requestRefusal, type MacosRootIdentity } from './paths.ts'
 import type { Metadata, NativeInput, NativeReply } from './protocol.ts'
 import { filesHelper, invoke } from './transport.ts'
+import { lacking, type Diagnose } from './unavailable.ts'
 
 type Files = Pick<
   FileSystemFacility<unknown>,
@@ -44,6 +45,7 @@ type NativeScope = Readonly<{
   endpoints: Readonly<Record<FileEffect, ReturnType<typeof createMacosPaths>>>
   rooted(effect: FileEffect): boolean
   prerequisite(): Promise<boolean>
+  diagnose: Diagnose
 }>
 
 /** The native call of one request: its path by the root of its effect, a target by the root of the target's. */
@@ -75,17 +77,22 @@ function nativeRunner(at: NativeScope) {
       operation === 'list' || operation === 'search',
       fallback !== undefined,
     )
+    const lacks = (source: 'prerequisite' | 'helper' | 'root') =>
+      lacking(at.diagnose, source, operation, request.requestId)
     if (!source.ok && fallback) return fallback()
+    if (!source.ok && source.failure === 'unavailable') return lacks('root')
     if (!source.ok) return failed(request.requestId, source.failure, missing)
     const destination =
       target === undefined ? undefined : await at.endpoints[target.effect](target.path)
+    if (destination !== undefined && !destination.ok && destination.failure === 'unavailable')
+      return lacks('root')
     if (destination !== undefined && !destination.ok)
       return failed(request.requestId, destination.failure, 'notFound')
     if (
       (at.rooted(effect) || !['read', 'stat', 'write'].includes(operation)) &&
       !(await at.prerequisite())
     )
-      return reject(request.requestId, 'unavailable')
+      return lacks('prerequisite')
     const result = await invoke({
       ...source.value,
       ...(request.observeDirectory && (!at.rooted(effect) || (target && !at.rooted(target.effect)))
@@ -106,6 +113,7 @@ function nativeRunner(at: NativeScope) {
           }
         : {}),
     })
+    if (result === 'unavailable') return lacks('helper')
     if (typeof result === 'string') return failed(request.requestId, result, missing)
     const directories = [
       at.rooted(effect) ? undefined : result.directory,
@@ -121,6 +129,7 @@ type MacosFilesOptions = Readonly<{
   unbounded: Pick<Files, 'read' | 'write' | 'stat'>
   prerequisite(): Promise<boolean>
   issue(object: ObjectToken): HandleGeneration
+  diagnose?: Diagnose
 }>
 
 export function createMacosFiles(options: MacosFilesOptions): Files {
@@ -139,6 +148,7 @@ export function createMacosFiles(options: MacosFilesOptions): Files {
     endpoints: { read: createMacosPaths(roots.read), write: createMacosPaths(roots.write) },
     rooted: effect => roots[effect] !== undefined,
     prerequisite: options.prerequisite,
+    diagnose: options.diagnose,
   })
   const changed = async (
     original: Parameters<Files['move']>[0] | Parameters<Files['copy']>[0],

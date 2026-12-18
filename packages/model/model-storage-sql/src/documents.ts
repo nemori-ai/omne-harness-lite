@@ -25,6 +25,7 @@ import {
 import type { ExecutionRef } from '@omne-harness/model-contract/provider'
 import {
   MODEL_WRITE_METHODS,
+  holdsShare,
   type BindingBase,
   type CallDocument,
   type DispatchDocument,
@@ -708,6 +709,23 @@ export function encodeCallRow(
     cleanup_failure: call.cleanupFailure,
     pending: pending ? 1 : 0,
   }))
+}
+
+/** The call table as this release writes it: the record columns, and the custody flag of `006`. */
+export const CALL_WRITTEN: Table = {
+  ...TABLES.call,
+  columns: [...TABLES.call.columns, { name: 'producer', kind: 'int', nullable: false }],
+}
+
+/** The row this release writes for a call: whether its result is still in producer custody beside it. */
+export function encodeWrittenCallRow(
+  tenant: string,
+  version: number,
+  call: CallDocument,
+  pending: boolean,
+): Outcome<Row, RowFailure> {
+  const row = encodeCallRow(tenant, version, call, pending)
+  return 'ok' in row ? succeed({ ...row.ok, producer: holdsShare(call.state) ? 1 : 0 }) : row
 }
 
 export function encodeDispatchRow(

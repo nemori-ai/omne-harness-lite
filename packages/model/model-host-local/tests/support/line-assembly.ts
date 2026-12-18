@@ -50,6 +50,7 @@ import {
   modelRuntimeKey,
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
+  callCustodyMigration,
   callHandler,
   createSqlModelCommands,
   dispatchFactEffortMigration,
@@ -110,16 +111,14 @@ const CONFIGURATION: ModelConfiguration = {
 }
 const HOST_SETTINGS = {
   concurrencyLimit: 4,
-  wakeCapacity: 16,
   scanBatchSize: 10,
-  scanIntervalMs: 25,
+  delaysMs: [25],
 }
 const PUSH_LIMITS: ResultPushLimits = {
   maxConcurrentCalls: 4,
   maxRedeliveries: 2,
   maxCleanupSteps: 8,
   maxPendingAccountsPerTenant: 4,
-  maxPendingAccounts: 8,
   maxCostMisses: 3,
   delaysMs: [1000, 5000, 30000],
 }
@@ -234,6 +233,7 @@ function openDatabase(file: string): DatabaseSync {
     dispatchFactEffortMigration.up(port)
   if (requestChunkMigration.verify(port).kind !== 'verified') requestChunkMigration.up(port)
   if (quotaMigration.verify(port).kind !== 'verified') quotaMigration.up(port)
+  if (callCustodyMigration.verify(port).kind !== 'verified') callCustodyMigration.up(port)
   if (stagedPartMigration.verify(port).kind !== 'verified') stagedPartMigration.up(port)
   db.exec('CREATE TABLE IF NOT EXISTS e2e_receipt (key TEXT PRIMARY KEY, receipt TEXT NOT NULL)')
   return db
@@ -674,7 +674,6 @@ export async function assembleLine(input: LineInput) {
     families: FAMILIES,
     coordinator: durable.coordinator,
     materialization: {
-      maxRecords: 4,
       execution: reference =>
         tenantEquals(reference.tenant, TENANT)
           ? { ok: { owner: HOST_OWNER, subject: 'local-channel', revision: '1' } }
@@ -701,7 +700,7 @@ export async function assembleLine(input: LineInput) {
     transportLimits: TRANSPORT_LIMITS,
     preparation: { maxCitedCalls: 8, supplierOf: factorySupplier<unknown>() },
   })
-  await load(Stage, { maxRetainedAttempts: 4 })
+  await load(Stage)
 
   const ledger = createMemoryResultPushLedger()
   const facts: TransportFact[] = []

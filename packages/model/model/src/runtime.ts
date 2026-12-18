@@ -144,7 +144,7 @@ const reserved = (operation: string) =>
         failure: { kind: 'invalid', field: 'operation', reason: 'reserved' },
       } as const)
     : null
-/** Asks the host to drive the call; a host that cannot answer now finds it in its next scan. */
+/** Asks the host to drive the call. A bound host takes every wake; a closed one leaves the call to the start scan of the next. */
 async function wake<P>(instances: ModelInstanceHost<P>, target: Mutation<P>): Promise<void> {
   try {
     await instances.schedule({ tenant: target.tenant, call: target.call })

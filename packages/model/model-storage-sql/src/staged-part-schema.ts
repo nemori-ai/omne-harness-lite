@@ -1,7 +1,7 @@
 import type { MigrationModule } from '@omne-harness/sql-contract/worker'
 import type { Table } from './schema.ts'
 
-export const STAGED_PART_MIGRATION = Object.freeze({ owner: 'model', id: '006-staged-reply-parts' })
+export const STAGED_PART_MIGRATION = Object.freeze({ owner: 'model', id: '007-staged-reply-parts' })
 
 export const STAGED_PART: Table = {
   name: 'md_part_staged',

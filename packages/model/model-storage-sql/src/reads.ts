@@ -40,8 +40,9 @@ export const PENDING_PAGE_MAX = 1000
 
 const DEPENDENCY = 'model-records'
 
+/** The tenant's share in use: its calls whose result is still in producer custody. */
 export const HELD_CALLS_SQL = `SELECT COUNT(*) AS held
-  FROM md_call WHERE tenant = ? AND request IS NOT NULL`
+  FROM md_call WHERE tenant = ? AND producer = 1`
 
 export const unavailable = (diagnostic: string): ModelFailure => ({
   kind: 'unavailable',

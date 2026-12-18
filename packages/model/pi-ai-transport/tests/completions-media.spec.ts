@@ -58,7 +58,8 @@ function sendFor(parameters: GenerationModelRequest['parameters'], maxProductByt
     fallback: false,
     retryPolicy: REQUEST.retryPolicy,
     parameters,
-    deadline: '2026-12-16T06:00:00.000Z',
+    sendBy: '2026-12-16T06:00:00.000Z',
+    deadlineMs: '900000',
     source: REQUEST.source,
   }
   const binding = bindGeneration('test-songs', RECORD, supplier, 'completions-media')
@@ -241,7 +242,8 @@ describe('the completions-media interface', () => {
         fallback: false,
         retryPolicy: REQUEST.retryPolicy,
         parameters: SAID,
-        deadline: '2026-12-16T06:00:00.000Z',
+        sendBy: '2026-12-16T06:00:00.000Z',
+        deadlineMs: '900000',
         source: REQUEST.source,
       },
       0,

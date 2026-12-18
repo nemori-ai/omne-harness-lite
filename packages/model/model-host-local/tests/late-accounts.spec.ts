@@ -20,6 +20,12 @@ const TENANT_TEXT = (() => {
   if (!text.ok) throw new Error('fixture tenant text')
   return text.value
 })()
+const OTHER = (() => {
+  const account = accountCodec.parse('acc_bcdefghjkmnpqrstvwxyz23456')
+  const organization = organizationCodec.parse('org_bcdefghjkmnpqrstvwxyz23456')
+  if (!account.ok || !organization.ok) throw new Error('fixture tenant')
+  return tenant(organization.value, account.value)
+})()
 const CALL = 'mcall_one' as ModelCallId
 const ACCESS = { principal: 'host', tenant: TENANT }
 const TARGET = { tenant: TENANT, call: CALL }
@@ -41,7 +47,7 @@ function dispatch(name: string, revision: string, over: Partial<DispatchRecord> 
 /** The late accounts over scripted dispatch records; `seen` keeps what reached the commands. */
 function lateOver(
   records: readonly DispatchRecord[] | 'unavailable',
-  given: Readonly<{ refuse?: boolean; maxPending?: number; hold?: boolean }> = {},
+  given: Readonly<{ refuse?: boolean; maxPendingPerTenant?: number; hold?: boolean }> = {},
 ) {
   const seen = {
     confirmed: [] as unknown[],
@@ -70,7 +76,7 @@ function lateOver(
     report: event => seen.reports.push(event),
     operation,
     reservations,
-    maxPending: given.maxPending ?? 4,
+    maxPendingPerTenant: given.maxPendingPerTenant ?? 4,
     hold: (target, held, revision, reservation) => {
       seen.held.push({ target, dispatch: held, revision, reservation })
       return Promise.resolve(given.hold ?? true)
@@ -183,12 +189,32 @@ describe('redelivering the late accounts of a call after a restart', () => {
     await twice.late.redeliver(TARGET, ACCESS, undefined)
     await twice.late.redeliver(TARGET, ACCESS, undefined)
     expect(twice.seen.held).toHaveLength(1)
-    const full = lateOver([dispatch('mdisp_a', '1'), dispatch('mdisp_b', '1')], { maxPending: 1 })
+    const full = lateOver([dispatch('mdisp_a', '1'), dispatch('mdisp_b', '1')], {
+      maxPendingPerTenant: 1,
+    })
     await full.late.redeliver(TARGET, ACCESS, undefined)
     expect(full.seen.held).toMatchObject([{ dispatch: 'mdisp_a' }])
     const refused = lateOver([dispatch('mdisp_one', '1')], { hold: false })
     await refused.late.redeliver(TARGET, ACCESS, undefined)
     expect(refused.seen.held).toHaveLength(1)
     expect(refused.reservations.size).toBe(0)
+  })
+
+  it('bounds the accounts held again by tenant: one tenant at its bound leaves another tenant its places, and says an account is left over', async () => {
+    const s = lateOver([dispatch('mdisp_a', '1'), dispatch('mdisp_b', '1')], {
+      maxPendingPerTenant: 1,
+    })
+    const first = await s.late.redeliver(TARGET, ACCESS, undefined)
+    expect(s.seen.held).toMatchObject([{ target: TARGET, dispatch: 'mdisp_a' }])
+    const other = { tenant: OTHER, call: CALL }
+    const second = await s.late.redeliver(other, { principal: 'host', tenant: OTHER }, undefined)
+    expect(s.seen.held).toMatchObject([
+      { target: TARGET, dispatch: 'mdisp_a' },
+      { target: other, dispatch: 'mdisp_a' },
+    ])
+    expect([first, second]).toEqual([false, false])
+    expect(
+      await lateOver([dispatch('mdisp_a', '1')]).late.redeliver(TARGET, ACCESS, undefined),
+    ).toBe(true)
   })
 })
