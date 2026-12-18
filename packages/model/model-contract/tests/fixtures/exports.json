@@ -1693,7 +1693,17 @@
           "title": "运行数据块：输出 token 预算",
           "names": [
             {
+              "name": "BYTES_PER_OUTPUT_TOKEN",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "OUTPUT_TOKEN_BUDGET_KEY",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputCapOf",
               "kind": "value",
               "pending": false
             },
@@ -2917,9 +2927,7 @@
     {
       "module": "@omne-harness/runtime-context-contract",
       "interface": "ContextBlocks",
-      "members": [
-        "model.output-token-budget"
-      ],
+      "members": ["model.output-token-budget"],
       "pending": false
     }
   ]

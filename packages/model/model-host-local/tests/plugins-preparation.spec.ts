@@ -5,6 +5,7 @@ import {
   type MemoryModelCommandsOptions,
 } from '@omne-harness/model/testing'
 import {
+  BYTES_PER_OUTPUT_TOKEN,
   decodeDispatchId,
   decodeModelCallId,
   decodeModelInstanceId,
@@ -392,11 +393,15 @@ function commandsServiceOver(commands: ModelCommands<unknown>) {
 
 const CONFIG = { maxCitedCalls: 4 }
 
-async function loaded(commands: ModelCommands<unknown> = memoryCommands()) {
+async function loaded(
+  commands: ModelCommands<unknown> = memoryCommands(),
+  replyCapacityBytes?: number,
+) {
   const family = stubFamily()
   const { plugin, resources } = createModelRequestPreparationPlugin({
     bindings: family.bindings,
     supplierOf,
+    ...(replyCapacityBytes === undefined ? {} : { replyCapacityBytes }),
   })
   const ctx = new Context()
   const commandsFiber = await ctx.plugin(commandsServiceOver(commands))
@@ -452,6 +457,40 @@ it('forms the request from the parameters of the rules, without projecting the m
   })
   expect(prepared).toEqual({ ok: { ...fixed, chain: { followUp: 'expected', change: 'none' } } })
   expect(family.counts.plan).toBe(0)
+})
+
+describe('a request that carries no output limit', () => {
+  const parametersWith = async (
+    capacity: number | undefined,
+    given: LlmModelRequest['parameters'],
+  ) => {
+    const { ctx } = await loaded(memoryCommands(), capacity)
+    const fixed = requestWith(TWO)
+    const prepared = await ctx.modelRequestPreparation.prepare({
+      ...access,
+      profile: PROFILE,
+      required: REQUIRED,
+      assembled: { ...assembledOf(fixed), parameters: given },
+    })
+    if (!('ok' in prepared)) throw new Error(`prepare: ${JSON.stringify(prepared)}`)
+    return prepared.ok.parameters
+  }
+  const limit = (value: string) => ({ kind: 'max-output-tokens', value }) as const
+
+  it('is sent without one while the reply its profile allows fits the reply capacity of the assembly', async () => {
+    expect(PROFILE.definition.context.output.provided).toBe('100')
+    expect(await parametersWith(undefined, [])).toEqual([])
+    expect(await parametersWith(100 * BYTES_PER_OUTPUT_TOKEN, [])).toEqual([])
+  })
+
+  it('is given the capacity as a number of tokens when the reply its profile allows is above it', async () => {
+    expect(await parametersWith(100 * BYTES_PER_OUTPUT_TOKEN - 1, [])).toEqual([limit('99')])
+    expect(await parametersWith(50 * BYTES_PER_OUTPUT_TOKEN, [])).toEqual([limit('50')])
+  })
+
+  it('keeps the output limit it was given', async () => {
+    expect(await parametersWith(50 * BYTES_PER_OUTPUT_TOKEN, [limit('80')])).toEqual([limit('80')])
+  })
 })
 
 it('refuses a profile that cannot serve the input before it takes a lease', async () => {

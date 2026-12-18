@@ -5,7 +5,7 @@ import { carriedStates } from '../src/engine-request.ts'
 import { factsOfSend } from '../src/fact-stream.ts'
 import type { CarriedState, PiResponseDecoder } from '../src/family.ts'
 import type { ExchangeResult, HttpExchange } from '../src/http.ts'
-import { LIMITS } from './support/test-family.ts'
+import { FRAMES } from './support/test-family.ts'
 
 const A = 'msg_aaaaaaaaaaaaaaaaaaaaaa'
 const B = 'msg_bbbbbbbbbbbbbbbbbbbbbb'
@@ -67,7 +67,7 @@ function sendOf(
       accounting: OPENROUTER_ACCOUNTING,
       auth: null,
     },
-    limits: LIMITS,
+    limits: FRAMES,
     diagnostics: [],
     carried: carried as readonly CarriedState[],
   })

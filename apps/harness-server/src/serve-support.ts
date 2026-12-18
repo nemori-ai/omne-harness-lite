@@ -14,6 +14,7 @@ import { PLACEHOLDER_SWAP, STUB_EXPORT, type Profile } from './profile.ts'
 import { declaredParts, S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { createExecutionHostBinding, hostFactoryBindings } from './rows/execution-host/index.ts'
 import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
+import { checkReplyLimits } from './reply-limits.ts'
 import { telemetryFactoryBindings, type TelemetryBinding } from './rows/telemetry/index.ts'
 import { rowsOfRole } from './roles.ts'
 import type { RunServeOptions } from './run.ts'
@@ -208,6 +209,7 @@ export function assembledTree(
     const disclosure = compileToolResultDisclosure(official)
     checkToolsReplyBudget(official)
     checkSuspensionCommandBound(official)
+    checkReplyLimits(official)
     parseFactoryConfigs(official, bindings)
     const selected =
       options.role === undefined

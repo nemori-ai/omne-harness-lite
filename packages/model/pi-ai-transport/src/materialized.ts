@@ -403,10 +403,10 @@ function exchangeOf(
     exchange,
     decoder,
     route,
-    limits:
-      input.send.frameLimits === undefined
-        ? config.limits
-        : { ...config.limits, ...input.send.frameLimits },
+    limits: input.send.frameLimits ?? {
+      maxEventBytes: config.limits.json.maxBytes,
+      json: config.limits.json,
+    },
     diagnostics: input.diagnostics,
     carried: input.carried,
     onResponseBody: config.onResponseBody,

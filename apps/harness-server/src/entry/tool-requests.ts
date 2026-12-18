@@ -31,6 +31,7 @@ import {
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
+  COMMAND_CALL_MAX_BYTES,
   callLabel,
   decodeCommandCallText,
   describeCommandCallRejection,
@@ -100,11 +101,11 @@ type Trusted = Extract<ToolRelease, { kind: 'trusted' }>
 type JsonObject = Extract<JsonValue, { kind: 'object' }>
 const EMPTY_PARAMS: JsonObject = { kind: 'object', entries: [] }
 const ARGUMENT_LIMITS = {
-  maxBytes: 4194304,
+  maxBytes: COMMAND_CALL_MAX_BYTES,
   maxDepth: 64,
   maxItems: 65536,
   maxMembers: 8192,
-  maxStringLength: 4194304,
+  maxStringLength: COMMAND_CALL_MAX_BYTES,
   maxNumberLength: 64,
 }
 

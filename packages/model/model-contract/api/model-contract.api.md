@@ -19,6 +19,7 @@
 - `AnchorMiss` · `profile.d.ts`
 - `AssembledContent` · `profile.d.ts`
 - `AssembledModelInput` · `profile.d.ts`
+- `BYTES_PER_OUTPUT_TOKEN` · `output-token-budget.d.ts`
 - `BudgetCheck` · `profile.d.ts`
 - `CACHE_LOSSES` · `cache-account.d.ts`
 - `CacheAccount` · `cache-account.d.ts`
@@ -312,6 +313,7 @@
 - `namedCallEnd` · `named-call.d.ts`
 - `namedCallProducts` · `named-call.d.ts`
 - `namedCallReply` · `named-call.d.ts`
+- `outputCapOf` · `output-token-budget.d.ts`
 - `outputMisfit` · `output-schema.d.ts`
 - `outputSchemaDefect` · `output-schema.d.ts`
 - `outputTokenBudgetBindings` · `output-token-budget.d.ts`
@@ -1894,7 +1896,7 @@ export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judg
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
 export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
-export { OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetBindings, outputTokenBudgetDescriptor, outputTokenBudgetOf, outputTokenBudgetSchema, type OutputTokenBudget, } from './output-token-budget.ts';
+export { OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetBindings, outputTokenBudgetDescriptor, BYTES_PER_OUTPUT_TOKEN, outputCapOf, outputTokenBudgetOf, outputTokenBudgetSchema, type OutputTokenBudget, } from './output-token-budget.ts';
 declare module '@omne-harness/runtime-context-contract' {
     interface ContextBlocks {
         'model.output-token-budget': import('./output-token-budget.ts').OutputTokenBudget;
@@ -2486,7 +2488,9 @@ export declare const outputTokenBudgetBindings: readonly Readonly<{
         necessity: "optional";
     }>;
 }>[];
-export declare function outputTokenBudgetOf(context: Pick<ContextLimits, 'output'>): OutputTokenBudget;
+export declare const BYTES_PER_OUTPUT_TOKEN = 8;
+export declare function outputCapOf(context: Pick<ContextLimits, 'output'>, replyCapacityBytes: number | undefined): number | null;
+export declare function outputTokenBudgetOf(context: Pick<ContextLimits, 'output'>, replyCapacityBytes?: number): OutputTokenBudget;
 ```
 
 ## 声明文件 `profile-codec.d.ts`

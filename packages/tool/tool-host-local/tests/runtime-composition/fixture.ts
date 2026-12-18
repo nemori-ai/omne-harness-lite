@@ -139,6 +139,7 @@ export async function fixture(
   }>,
   backgroundAllowed = false,
   crossing?: LocalToolRuntimeInput['crossing'],
+  argumentBytes?: number,
 ) {
   const root = new Context()
   const memory = createMemoryToolLedgerStore()
@@ -458,6 +459,7 @@ export async function fixture(
   }
   const input: LocalToolRuntimeInput = {
     ...(crossing === undefined ? {} : { crossing }),
+    ...(argumentBytes === undefined ? {} : { argumentBytes }),
     store,
     bodies: createMemoryToolBodies(),
     content: null,

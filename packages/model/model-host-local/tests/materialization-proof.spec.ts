@@ -73,7 +73,6 @@ function harness(maxRecords = 2) {
       limits: {
         connectTimeoutMs: null,
         maxErrorBodyBytes: 1024,
-        maxEventBytes: 1024,
         json: {
           maxBytes: 1024,
           maxDepth: 8,

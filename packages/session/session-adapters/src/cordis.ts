@@ -45,6 +45,7 @@ export {
   type SessionLogJournalOptions,
   type SessionLogJournalProvider,
 } from './cordis/agent-journal.ts'
+export { DEFAULT_CONTENT_CHUNK_BYTES } from './cordis/blocks-ahead.ts'
 export {
   SessionLogAgentJournalProvider,
   createSessionAgentJournalPlugin,

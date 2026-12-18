@@ -293,7 +293,6 @@ function modelRecords(combinationVersion: string) {
         maxDownloadBytes: 268_435_456,
         maxRequestBytes: 33_554_432,
         maxErrorBodyBytes: 4096,
-        maxEventBytes: 1_048_576,
         json: {
           maxBytes: 1_048_576,
           maxDepth: 64,

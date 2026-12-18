@@ -194,6 +194,8 @@ export {
   OUTPUT_TOKEN_BUDGET_KEY,
   outputTokenBudgetBindings,
   outputTokenBudgetDescriptor,
+  BYTES_PER_OUTPUT_TOKEN,
+  outputCapOf,
   outputTokenBudgetOf,
   outputTokenBudgetSchema,
   type OutputTokenBudget,

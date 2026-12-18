@@ -11,6 +11,7 @@
 - `Adoption` · 包 `@omne-harness/exchange-refs`
 - `Attachment` · `results.d.ts`
 - `BackgroundSource` · `operations.d.ts`
+- `COMMAND_CALL_MAX_BYTES` · `command-call.d.ts`
 - `CallOutput` · `body-reads.d.ts`
 - `ClockSegment` · `records.d.ts`
 - `CommandCall` · `command-call.d.ts`
@@ -1669,6 +1670,7 @@ export type CommandCallRejection = Readonly<{
     command: string;
     fault: IntentFault;
 }>;
+export declare const COMMAND_CALL_MAX_BYTES = 4194304;
 export declare function intentFault(value: unknown): IntentFault | null;
 export declare function needsIntent(shape: CommandShape, command: string | null): boolean;
 export declare function decodeCommandCall(shape: CommandShape, value: JsonValue): Outcome<CommandCall, CommandCallRejection>;
@@ -2781,7 +2783,7 @@ export { backgroundCallsBlock, backgroundCallsSchema } from './background-calls.
 export type { ToolBackgroundCallsValue } from './background-calls.ts';
 export { decodeResidentKey, encodeResidentKey, projectResidentReferences, residentToolFacts, } from './resident-key.ts';
 export type { ResidentHolderPage, ResidentKeyFailure, ResidentReferencesPage, } from './resident-key.ts';
-export { commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, selectCommandText, } from './command-call.ts';
+export { COMMAND_CALL_MAX_BYTES, commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, selectCommandText, } from './command-call.ts';
 export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandShape, CommandTable, IntentFault, } from './command-call.ts';
 export { callLabel } from './call-label.ts';
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';

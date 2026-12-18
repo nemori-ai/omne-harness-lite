@@ -30,6 +30,7 @@ import { releaseFamilies } from '../../model/families.ts'
 import { qualifyingReads } from '../../model/commands-qualifying.ts'
 import { modelReadersPortOf, modelSlotReadsOf } from '../../model/ports.ts'
 import { dispatchesOnSlots } from '../../model/slot-reads.ts'
+import { REPLY_CAPACITY_BYTES } from '../../reply-limits.ts'
 
 const PROFILES_AWAY = Object.freeze({
   failure: Object.freeze({
@@ -91,6 +92,7 @@ const plugin: Plugin.Object = {
         }
       },
       now: () => millisOf(ctx.get(modelClockKey, false)),
+      replyCapacityBytes: REPLY_CAPACITY_BYTES,
     })
     await ctx.plugin(preparation.plugin, { maxCitedCalls: config.maxCitedCalls })
   },

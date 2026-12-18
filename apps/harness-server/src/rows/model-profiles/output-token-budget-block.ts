@@ -14,6 +14,7 @@ import {
 } from '@omne-harness/session-adapters/cordis'
 import type { Adoption, SessionAccess } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
+import { REPLY_CAPACITY_BYTES } from '../../reply-limits.ts'
 import { z } from 'zod'
 import { contentDigest } from '../agent-adoptions/definition-mappings.ts'
 import type { SessionScopeBlock } from '../session-ad03/modes.ts'
@@ -47,7 +48,7 @@ export async function outputTokenBudgetFor(
   })
   if (resolved === undefined || !('ok' in resolved) || resolved.ok.kind !== 'resolved')
     return undefined
-  return outputTokenBudgetOf(resolved.ok.profile.definition.context)
+  return outputTokenBudgetOf(resolved.ok.profile.definition.context, REPLY_CAPACITY_BYTES)
 }
 
 type Coordinator = SessionBlockPluginInput<

@@ -6,7 +6,7 @@ import type { RouteAccounting } from '../src/config.ts'
 import { factsOfSend } from '../src/fact-stream.ts'
 import type { PiResponseDecoder } from '../src/family.ts'
 import type { ExchangeResult, HttpExchange, ResponseHeaders } from '../src/http.ts'
-import { LIMITS } from './support/test-family.ts'
+import { FRAMES } from './support/test-family.ts'
 
 const COMPLETED: TransportFact = {
   kind: 'ended',
@@ -55,7 +55,7 @@ async function factsOf(
       accounting: options.accounting ?? OPENROUTER_ACCOUNTING,
       auth: null,
     },
-    limits: LIMITS,
+    limits: FRAMES,
     diagnostics: [],
     carried: [],
     ...(options.retries === undefined ? {} : { connectRetries: () => options.retries ?? [] }),

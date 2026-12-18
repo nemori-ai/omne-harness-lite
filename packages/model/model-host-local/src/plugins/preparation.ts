@@ -16,6 +16,7 @@ import {
   chatNeedOf,
   type ChainBasis,
   meetsNeed,
+  outputCapOf,
   type LlmModelRequest,
   type ModelFailure,
   type ModelPreparationLease,
@@ -108,10 +109,23 @@ async function basisOf(reads: Reads | null, input: PrepareInput): Promise<ChainB
   return basisFor(await chainBasisOf(reads, input, continues), input.assembled.messages)
 }
 
+function withOutputCap(
+  parameters: LlmModelRequest['parameters'],
+  context: Parameters<typeof outputCapOf>[0],
+  replyCapacityBytes: number | undefined,
+): LlmModelRequest['parameters'] {
+  if (parameters.some(parameter => parameter.kind === 'max-output-tokens')) return parameters
+  const cap = outputCapOf(context, replyCapacityBytes)
+  return cap === null
+    ? parameters
+    : [...parameters, { kind: 'max-output-tokens', value: String(cap) }]
+}
+
 function requestOf(
   input: PrepareInput,
   lease: ModelPreparationLease,
   basis: ChainBasis | undefined,
+  replyCapacityBytes: number | undefined,
 ): { ok: LlmModelRequest } | Failed {
   const { profile, assembled } = input
   const adoptions: ParameterAdoption[] = []
@@ -133,7 +147,7 @@ function requestOf(
     suppliers: lease.bindings.map(binding => binding.supplier),
     fallback: profile.definition.fallback,
     retryPolicy: profile.definition.retryPolicy,
-    parameters: assembled.parameters,
+    parameters: withOutputCap(assembled.parameters, profile.definition.context, replyCapacityBytes),
     system: assembled.system,
     messages: assembled.messages,
     tools: assembled.tools,
@@ -154,6 +168,7 @@ function requestOf(
 export type ModelPreparationPluginOptions = Readonly<{
   bindings: PreparationBindingSource
   supplierOf: SupplierPort<unknown>
+  replyCapacityBytes?: number
   /** How the assembly reads the facts of earlier calls, for one that qualifies every reader. */
   readFacts?: (commands: ModelCommands<unknown>) => Pick<ModelCommands<unknown>, 'dispatches'>
   /** The present moment in milliseconds, read at each ask; absent or not a number: no entry is told alive or expired. */
@@ -210,7 +225,12 @@ function createPluginClass(
     if (!('ok' in leased)) return leased
     let formed: { ok: LlmModelRequest } | Failed
     try {
-      formed = requestOf(input, leased.ok, await basisOf(live.reads ?? null, input))
+      formed = requestOf(
+        input,
+        leased.ok,
+        await basisOf(live.reads ?? null, input),
+        options.replyCapacityBytes,
+      )
     } catch (error) {
       await leased.ok.release()
       throw error

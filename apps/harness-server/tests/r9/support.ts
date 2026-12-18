@@ -232,7 +232,6 @@ export function modelRowsOperatorConfig(options: {
         connectTimeoutMs: 5000,
         connectRetry: { backoffMs: [500, 1000] },
         maxErrorBodyBytes: 4096,
-        maxEventBytes: 1_048_576,
         maxDecisionBytes: 524_288,
         maxProductBytes: 20_971_520,
         maxRequestBytes: 10_485_760,

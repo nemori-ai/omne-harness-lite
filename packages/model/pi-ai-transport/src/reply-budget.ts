@@ -1,10 +1,9 @@
 import type { JsonLimits } from '@omne-harness/json-text'
-import type { LlmModelRequest } from '@omne-harness/model-contract'
+import { BYTES_PER_OUTPUT_TOKEN, type LlmModelRequest } from '@omne-harness/model-contract'
 import type { TransportTermination } from '@omne-harness/model-contract/provider'
+import type { FrameLimits } from './config.ts'
 
-// Measured, reasoning that came twice counted once: 5.31 at most over every family's recorded
-// streams, 4.89 over eleven real replies of 15,000 to 33,000 tokens; the rest holds untokened summaries.
-export const BYTES_PER_OUTPUT_TOKEN = 8
+export { BYTES_PER_OUTPUT_TOKEN }
 
 export type ReplyBudget = Readonly<{ outputTokens: number; bufferBytes: number }>
 
@@ -37,10 +36,7 @@ export function payloadFits(budget: ReplyBudget, payload: string): boolean {
 
 export const FRAME_OVERHEAD_BYTES = 65_536
 
-export function frameLimitsOf(
-  budget: ReplyBudget,
-  json: JsonLimits,
-): Readonly<{ maxEventBytes: number; json: JsonLimits }> {
+export function frameLimitsOf(budget: ReplyBudget, json: JsonLimits): FrameLimits {
   const maxEventBytes = budget.bufferBytes + FRAME_OVERHEAD_BYTES
   return {
     maxEventBytes,

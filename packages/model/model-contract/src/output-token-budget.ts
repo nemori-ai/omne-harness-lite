@@ -32,6 +32,24 @@ export const outputTokenBudgetBindings = Object.freeze([
   } satisfies NeedBinding<typeof OUTPUT_TOKEN_BUDGET_KEY, OutputTokenBudget>),
 ])
 
-export function outputTokenBudgetOf(context: Pick<ContextLimits, 'output'>): OutputTokenBudget {
-  return { tokens: Number(context.output.provided) }
+// Measured, reasoning that came twice counted once: 5.31 at most over every family's recorded
+// streams, 4.89 over eleven real replies of 15,000 to 33,000 tokens; the rest holds untokened summaries.
+export const BYTES_PER_OUTPUT_TOKEN = 8
+
+export function outputCapOf(
+  context: Pick<ContextLimits, 'output'>,
+  replyCapacityBytes: number | undefined,
+): number | null {
+  if (replyCapacityBytes === undefined) return null
+  const allowed = Number(context.output.provided)
+  return allowed * BYTES_PER_OUTPUT_TOKEN > replyCapacityBytes
+    ? Math.max(1, Math.floor(replyCapacityBytes / BYTES_PER_OUTPUT_TOKEN))
+    : null
+}
+
+export function outputTokenBudgetOf(
+  context: Pick<ContextLimits, 'output'>,
+  replyCapacityBytes?: number,
+): OutputTokenBudget {
+  return { tokens: outputCapOf(context, replyCapacityBytes) ?? Number(context.output.provided) }
 }

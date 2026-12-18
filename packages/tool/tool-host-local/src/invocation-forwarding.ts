@@ -10,6 +10,7 @@ import {
   type ToolSourceGuard,
 } from '@omne-harness/tool'
 import {
+  COMMAND_CALL_MAX_BYTES,
   decodeToolCallId,
   decodeToolOperationId,
   resolveToolInvocationRef,
@@ -34,7 +35,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import type { ResolveDefinition } from './definition-resolution.ts'
 import type { LocalInvocationSourceInput, PrincipalJson } from './invocation-source.ts'
-import { localArgumentLimits } from './ledger-guards.ts'
+import { argumentLimitsOf } from './ledger-guards.ts'
 import { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey } from './source-identities.ts'
 import { createParentChecks } from './source-parent.ts'
 
@@ -144,12 +145,13 @@ const partsOf = (request: TargetCall): CallParts => ({
   command: request.command,
   arguments: request.arguments,
 })
+const FORWARDED_ARGUMENT_LIMITS = argumentLimitsOf(COMMAND_CALL_MAX_BYTES)
 function parsedArguments(call: CallParts) {
   const cut = commandArguments(call.definition, call.command, call.arguments)
   return 'failure' in cut
     ? null
     : (() => {
-        const parsed = judgeToolArguments(cut.ok, localArgumentLimits)
+        const parsed = judgeToolArguments(cut.ok, FORWARDED_ARGUMENT_LIMITS)
         return 'failure' in parsed ? null : parsed.ok.effective
       })()
 }

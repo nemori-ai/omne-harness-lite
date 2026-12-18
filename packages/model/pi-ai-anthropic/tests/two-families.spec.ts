@@ -92,7 +92,6 @@ const PATHS = {
 const LIMITS = {
   connectTimeoutMs: 5_000,
   maxErrorBodyBytes: 4_096,
-  maxEventBytes: 1_048_576,
   json: {
     maxBytes: 1_048_576,
     maxDepth: 64,

@@ -42,6 +42,7 @@ export function createLocalToolReceiver<P>(
   return createAgentToolReceiver(dependencies, state)
 }
 export { createLoopNamedCalls, type LoopNamedCallsInput } from './named-calls.ts'
+export { RECEPTION_BUFFER_BYTES } from './reception-bound.ts'
 export {
   cacheWarmthItems,
   cacheWarmthSettings,

@@ -183,6 +183,7 @@ export type {
   ResidentReferencesPage,
 } from './resident-key.ts'
 export {
+  COMMAND_CALL_MAX_BYTES,
   commandCallSchema,
   commandMenu,
   decodeCommandCallText,

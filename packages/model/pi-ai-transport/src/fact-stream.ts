@@ -6,7 +6,7 @@ import type {
   TransportFact,
   TransportTermination,
 } from '@omne-harness/model-contract/provider'
-import type { CheckedRoute, PiTransportLimits } from './config.ts'
+import type { CheckedRoute, FrameLimits } from './config.ts'
 import type { ExchangeResources } from './http.ts'
 import { openProductFiles } from './product-files.ts'
 import type { CarriedState, PiResponseDecoder, Refusal } from './family.ts'
@@ -30,7 +30,7 @@ export type SendInput = Readonly<{
   decoder: PiResponseDecoder<SentFact>
   route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' | 'job' | 'media' }>
   resources?: ExchangeResources
-  limits: PiTransportLimits
+  limits: FrameLimits
   diagnostics: readonly ProviderDiagnostic[]
   carried: readonly CarriedState[]
   onResponseBody?: (() => void) | undefined
@@ -294,7 +294,7 @@ export type BodyInput = Readonly<{
   framing?: 'events' | 'whole' | 'job' | 'media'
   resources?: ExchangeResources
   mediaType?: string | null
-  limits: Pick<PiTransportLimits, 'maxEventBytes' | 'json'>
+  limits: FrameLimits
   received(): boolean
   progress: Progress
 }>

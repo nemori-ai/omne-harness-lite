@@ -12,6 +12,7 @@ import {
 
 it('exports on the root only the names members outside the Tool group import, and their closure', () => {
   expect(Object.keys(tool).sort()).toEqual([
+    'COMMAND_CALL_MAX_BYTES',
     'IMPLICIT_TOOL_GATE',
     'backgroundCallsBlock',
     'backgroundCallsSchema',

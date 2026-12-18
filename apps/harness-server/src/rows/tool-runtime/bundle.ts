@@ -28,6 +28,7 @@ import {
 } from './target-policy.ts'
 import { createReleaseToolIdentity, releasePrincipalCodec } from './access.ts'
 import { toolCrossing } from './crossing.ts'
+import { REPLY_CAPACITY_BYTES } from '../../reply-limits.ts'
 import { slotStandings } from '../../slot-standing.ts'
 import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
@@ -184,6 +185,7 @@ function inputFor(
     decisions: () => decisions,
     environment: withReader(environment.input, releaseVideoReader(config.video)),
     capacity: config.capacity,
+    argumentBytes: REPLY_CAPACITY_BYTES,
     observersPerCall: config.observersPerCall,
     observerQueueFrames: config.observerQueueFrames,
     observerResidenceMs: config.observerResidenceMs,

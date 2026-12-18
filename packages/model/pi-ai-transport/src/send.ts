@@ -18,9 +18,9 @@ import type {
 import type { JsonLimits, JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
+  FrameLimits,
   LiveDirectEndpoint,
   LiveEndpoint,
-  PiTransportLimits,
   ProviderEndpoint,
   RouteAccounting,
 } from './config.ts'
@@ -92,7 +92,7 @@ export type PiRequestSend = Readonly<{
   >
   createDecoder(accounting: RouteAccounting): PiResponseDecoder<SentFact>
   /** Frames of a size the transport's own limits do not take: a generation's products. */
-  frameLimits?: Pick<PiTransportLimits, 'maxEventBytes' | 'json'>
+  frameLimits?: FrameLimits
   /** How this send's answer is framed when it is not as its interface frames it. */
   framing?: 'whole'
   uploads?: PiUploads
