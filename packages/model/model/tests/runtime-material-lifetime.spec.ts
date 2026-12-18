@@ -181,3 +181,18 @@ it('keeps a held send when the next drive cannot read the call for now, and the 
     await f.dispose()
   }
 })
+
+it('lets go of a held send, its activity and its route when the host will not drive the call again until a new wake (#2404)', async () => {
+  const { f } = await heldOnUnknownRecord()
+  try {
+    const access = { principal: f.principal, tenant: f.tenant, reference: f.reference }
+    expect(unbox(await f.provider.runtime.instances.connect(access)).kind).toBe('live')
+    await f.provider.driver.letGo?.({ tenant: f.tenant, call: f.admit.call })
+    expect(f.channel(f.admit.call)).toMatchObject({ starts: 1, returns: 1, closes: 1 })
+    expect(unbox(await f.provider.runtime.instances.connect(access))).toEqual({
+      kind: 'no-live-route',
+    })
+  } finally {
+    await f.dispose()
+  }
+})

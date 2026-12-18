@@ -17,6 +17,7 @@ import type {
   JobHandle,
   LiveSession,
   MaterializedLiveTransport,
+  ModelClock,
   MaterializedTransport,
   ModelCommands,
   ModelTransport,
@@ -92,4 +93,5 @@ export type ModelSendBoundaryOptions<P> = Readonly<{
   /** Awaited after the materialization is confirmed and before the request starts; a rejection means the request must not start. */
   beforeStart?: (input: Readonly<{ tenant: SendDemand<P>['tenant'] }>) => Promise<void>
   warmFirst?: WarmFirstGate
+  clock?: Pick<ModelClock, 'now'>
 }>

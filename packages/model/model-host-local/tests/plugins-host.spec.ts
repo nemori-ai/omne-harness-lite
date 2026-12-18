@@ -47,7 +47,11 @@ const callOf = (name: string): ModelCallId => unbox(decodeModelCallId(`mcall_${n
 const instanceOf = (name: string) => unbox(decodeModelInstanceId(`minst_${name}`))
 const evidence = { owner: 'host', record: 'r', revision: '1', digest: '1'.repeat(64) }
 
-const SETTINGS = { concurrencyLimit: 2, wakeCapacity: 3, scanBatchSize: 10, scanIntervalMs: 250 }
+const SETTINGS = {
+  concurrencyLimit: 2,
+  scanBatchSize: 10,
+  delaysMs: [250] as readonly number[],
+}
 
 async function until(check: () => boolean, label: string): Promise<void> {
   for (let tries = 0; tries < 400; tries += 1) {
@@ -533,12 +537,12 @@ it('fails to load when a bound is missing or out of range, and gives no number a
     ['no configuration', undefined],
     ['no concurrencyLimit', { ...SETTINGS, concurrencyLimit: undefined }],
     ['a zero concurrencyLimit', { ...SETTINGS, concurrencyLimit: 0 }],
-    ['a fractional wakeCapacity', { ...SETTINGS, wakeCapacity: 1.5 }],
-    ['no wakeCapacity', { ...SETTINGS, wakeCapacity: undefined }],
+    ['a fractional concurrencyLimit', { ...SETTINGS, concurrencyLimit: 1.5 }],
     ['a negative scanBatchSize', { ...SETTINGS, scanBatchSize: -1 }],
-    ['no scanIntervalMs', { ...SETTINGS, scanIntervalMs: undefined }],
-    ['a negative scanIntervalMs', { ...SETTINGS, scanIntervalMs: -5 }],
-    ['an infinite scanIntervalMs', { ...SETTINGS, scanIntervalMs: Infinity }],
+    ['no delaysMs', { ...SETTINGS, delaysMs: undefined }],
+    ['an empty delaysMs', { ...SETTINGS, delaysMs: [] }],
+    ['a zero pause in delaysMs', { ...SETTINGS, delaysMs: [100, 0] }],
+    ['an infinite pause in delaysMs', { ...SETTINGS, delaysMs: [Infinity] }],
   ]
   for (const [name, config] of bad) {
     const f = fixture()
@@ -552,7 +556,7 @@ it('fails to load when a bound is missing or out of range, and gives no number a
 })
 
 it('runs at most the concurrency limit of drives and starts the next one when one hands back', async () => {
-  const f = fixture({ concurrencyLimit: 2, wakeCapacity: 5 })
+  const f = fixture({ concurrencyLimit: 2 })
   await f.load()
   const host = f.ctx.modelInstanceHost
   for (const name of ['a', 'b', 'c'])
@@ -568,25 +572,8 @@ it('runs at most the concurrency limit of drives and starts the next one when on
   f.gateOf(callOf('c')).open()
 })
 
-it('refuses a wake when the wake capacity is full and does not drive the refused call later', async () => {
-  const f = fixture({ concurrencyLimit: 1, wakeCapacity: 1 })
-  await f.load()
-  const host = f.ctx.modelInstanceHost
-  expect(await host.schedule(wake('a'))).toEqual({ ok: { queued: true } })
-  await until(() => f.driven.length === 1, 'the first drive')
-  expect(await host.schedule(wake('b'))).toEqual({ ok: { queued: true } })
-  const refused = await host.schedule(wake('c'))
-  expect(refused).toMatchObject({ failure: { kind: 'unavailable', diagnostic: 'queue-full' } })
-
-  f.gateOf(callOf('a')).open()
-  await until(() => f.driven.length === 2, 'the second drive')
-  f.gateOf(callOf('b')).open()
-  await new Promise(resolve => setTimeout(resolve, 20))
-  expect(f.driven).toEqual([callOf('a'), callOf('b')])
-})
-
 it('merges repeated wakes of one call into one bit, also while the call is running', async () => {
-  const f = fixture({ concurrencyLimit: 2, wakeCapacity: 2 })
+  const f = fixture({ concurrencyLimit: 2 })
   await f.load()
   const host = f.ctx.modelInstanceHost
   await host.schedule(wake('a'))
@@ -653,11 +640,14 @@ it('does not drive a call without trusted input, and the durable pending work st
       diagnostic: 'no-termination-evidence',
     },
   })
+  // The pause before the next look never ends here: the call stays owed a wake.
+  f.state.wait = () => new Promise(() => {})
   expect(await f.ctx.modelInstanceHost.schedule({ tenant: TENANT, call })).toEqual({
     ok: { queued: true },
   })
   await until(() => f.messages.some(line => line.includes('no trusted input')), 'the report')
   expect(f.driven).toEqual([])
+  expect(f.waits).toEqual(['2026-11-02T00:00:00.250Z'])
 
   const scanned = await f.ctx.modelCommands.scanPending({
     principal: PRINCIPAL,
@@ -675,7 +665,7 @@ it('does not drive a call without trusted input, and the durable pending work st
 })
 
 it('shuts down in order: quiesce, then stop dispatching and wait for the drives, then withdraw the services', async () => {
-  const f = fixture({ concurrencyLimit: 1, wakeCapacity: 2 })
+  const f = fixture({ concurrencyLimit: 1 })
   const fiber = await f.load()
   const host = f.ctx.modelInstanceHost
   await host.schedule(wake('running'))
@@ -732,7 +722,7 @@ describe('drain: the first half of a planned stop, while the callers are still a
 
   it('closes the admission first, then lets the drive in flight and the woken call run to their end without a stop signal', async () => {
     const f = fixture()
-    const instance = await loadInstance(f, { concurrencyLimit: 1, wakeCapacity: 2 })
+    const instance = await loadInstance(f, { concurrencyLimit: 1 })
     const host = f.ctx.modelInstanceHost
     await host.schedule(wake('running'))
     await host.schedule(wake('queued'))
@@ -805,7 +795,7 @@ describe('drain: the first half of a planned stop, while the callers are still a
 })
 
 it('keeps the host that a consumer holds from reaching a successor, and the drive in flight on its own driver', async () => {
-  const f = fixture({ concurrencyLimit: 1, wakeCapacity: 2 })
+  const f = fixture({ concurrencyLimit: 1 })
   const first = await f.load()
   const old = f.ctx.modelInstanceHost
   await old.schedule(wake('a'))
@@ -913,7 +903,7 @@ describe('what the host keeps apart, and what it refuses to share', () => {
   const OTHER = tenant(organization.value, otherAccount.value)
 
   it('keeps the wakes of two tenants for one call id apart: each is driven for its own tenant', async () => {
-    const f = fixture({ concurrencyLimit: 2, wakeCapacity: 3 })
+    const f = fixture({ concurrencyLimit: 2 })
     await f.load()
     const resolvedFor: TenantId[] = []
     const resolve = f.state.resolve
@@ -933,27 +923,8 @@ describe('what the host keeps apart, and what it refuses to share', () => {
     f.gateOf(call).open()
   })
 
-  it('takes a repeated wake of a call that already waits when the queue is full, and refuses a new call', async () => {
-    const f = fixture({ concurrencyLimit: 1, wakeCapacity: 1 })
-    await f.load()
-    const host = f.ctx.modelInstanceHost
-    await host.schedule(wake('a'))
-    await until(() => f.driven.length === 1, 'the first drive')
-    expect(await host.schedule(wake('b'))).toEqual({ ok: { queued: true } })
-    expect(await host.schedule(wake('b'))).toEqual({ ok: { queued: true } })
-    expect(await host.schedule(wake('c'))).toMatchObject({
-      failure: { kind: 'unavailable', diagnostic: 'queue-full' },
-    })
-
-    f.gateOf(callOf('a')).open()
-    await until(() => f.driven.length === 2, 'the drive of b')
-    f.gateOf(callOf('b')).open()
-    await new Promise(resolve => setTimeout(resolve, 20))
-    expect(f.driven).toEqual([callOf('a'), callOf('b')])
-  })
-
   it('fails a successor that loads while the old host still drains, and leaves no host after the old unload (known limit: one provider per service key)', async () => {
-    const f = fixture({ concurrencyLimit: 1, wakeCapacity: 2 })
+    const f = fixture({ concurrencyLimit: 1 })
     const first = await f.load()
     await f.ctx.modelInstanceHost.schedule(wake('a'))
     await until(() => f.driven.length === 1, 'the drive')
@@ -1117,5 +1088,125 @@ describe('a drive that ended without ending the call', () => {
     pause.resolve('elapsed')
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(f.drives).toEqual([callOf('a')])
+  })
+})
+
+describe('a full answer has a waiter that comes back (#2404)', () => {
+  it('drives every call it took a wake for, however many wait behind a busy drive', async () => {
+    const f = fixture({ concurrencyLimit: 1 })
+    await f.load()
+    const host = f.ctx.modelInstanceHost
+    await host.schedule(wake('busy'))
+    await until(() => f.driven.length === 1, 'the busy drive')
+    // An accepted call is woken the way the runtime wakes it: the reply is not looked at.
+    await host.schedule(wake('a'))
+    await host.schedule(wake('b'))
+    f.gateOf(callOf('busy')).open()
+    await until(() => f.driven.length === 2, 'the drive of a')
+    f.gateOf(callOf('a')).open()
+    await until(() => f.driven.length === 3, 'the drive of b')
+    f.gateOf(callOf('b')).open()
+    expect(f.driven).toEqual([callOf('busy'), callOf('a'), callOf('b')])
+  })
+
+  function scripted(outcomes: Awaited<ReturnType<ModelDriver<unknown>['drive']>>[]) {
+    const drives: string[] = []
+    const letGo: { tenant: TenantId; call: ModelCallId }[] = []
+    const driver = {
+      drive: async (input: ModelDriveInput<unknown>) => {
+        drives.push(input.call)
+        return outcomes.shift() ?? { ok: undefined }
+      },
+      letGo: async (target: { tenant: TenantId; call: ModelCallId }) => {
+        letGo.push(target)
+      },
+    }
+    const f = fixture(
+      {},
+      {
+        provider: () => ({
+          driver,
+          quiesce: async () => ({ ok: { pending: '0', running: '0' } }),
+        }),
+      },
+    )
+    return { ...f, drives, letGo }
+  }
+  const busy = {
+    failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' },
+  } as const
+
+  it('waits the next pause of the table after each answer to wake again, and keeps the last', async () => {
+    const f = scripted([busy, busy, busy, busy, { ok: undefined }, busy])
+    await f.load({ delaysMs: [100, 200, 400] })
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => f.drives.length === 5, 'the drive that ends the run of answers')
+    expect(f.waits).toEqual([
+      '2026-11-02T00:00:00.100Z',
+      '2026-11-02T00:00:00.200Z',
+      '2026-11-02T00:00:00.400Z',
+      '2026-11-02T00:00:00.400Z',
+    ])
+    // An answer that ends the run starts the table again.
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => f.waits.length === 5, 'the pause after the next answer')
+    expect(f.waits.at(-1)).toBe('2026-11-02T00:00:00.100Z')
+  })
+
+  it('wakes a call again on the table when the authority cannot answer for it now', async () => {
+    const f = fixture()
+    await f.load()
+    const trusted = f.state.resolve
+    let refusals = 2
+    f.state.resolve = async input =>
+      refusals-- > 0
+        ? {
+            failure: {
+              kind: 'unavailable',
+              dependency: 'host-authority',
+              diagnostic: 'not-ready',
+            },
+          }
+        : trusted(input)
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => f.driven.length === 1, 'the drive once the authority answers')
+    expect(f.waits).toEqual(['2026-11-02T00:00:00.250Z', '2026-11-02T00:00:00.250Z'])
+    f.gateOf(callOf('a')).open()
+  })
+
+  it('tells the driver to let go of a call the authority refuses for good, and does not wake it again', async () => {
+    const f = scripted([])
+    await f.load()
+    f.state.resolve = async () => ({ failure: { kind: 'denied', action: 'execute' } })
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => f.letGo.length === 1, 'the driver to be told')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(f.drives).toEqual([])
+    expect(f.waits).toEqual([])
+    expect(f.letGo).toEqual([wake('a')])
+  })
+
+  it('wakes a call again on the table after its drive threw', async () => {
+    let throws = 1
+    const drives: string[] = []
+    const f = fixture(
+      {},
+      {
+        provider: () => ({
+          driver: {
+            drive: async input => {
+              drives.push(input.call)
+              if (throws-- > 0) throw new Error('synthetic')
+              return { ok: undefined }
+            },
+          },
+          quiesce: async () => ({ ok: { pending: '0', running: '0' } }),
+        }),
+      },
+    )
+    await f.load()
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => drives.length === 2, 'the drive after the throw')
+    expect(f.waits).toEqual(['2026-11-02T00:00:00.250Z'])
   })
 })

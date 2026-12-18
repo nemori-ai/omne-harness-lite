@@ -1735,6 +1735,10 @@ export type ModelDriveInput<P> = CallAccess<P> & Readonly<{
 }>;
 export interface ModelDriver<P> {
     drive(input: ModelDriveInput<P>, signal: AbortSignal): Reply<void>;
+    letGo?(target: Readonly<{
+        tenant: TenantId;
+        call: ModelCallId;
+    }>): Promise<void>;
 }
 export interface ModelHostAuthority<P> {
     resolve(input: Readonly<{
@@ -4362,7 +4366,8 @@ export type LiveAsk = Readonly<{
 export type GenerationRequest = Readonly<{
     kind: 'generation';
     parameters: readonly GenerationParameter[];
-    deadline: string;
+    sendBy: string;
+    deadlineMs: string;
 }>;
 export type LlmModelRequest = RequestCommon & LlmRequest;
 export type DecisionsModelRequest = RequestCommon & DecisionsRequest;

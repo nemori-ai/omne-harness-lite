@@ -93,7 +93,8 @@ function sendFor(parameters: GenerationModelRequest['parameters']) {
     fallback: false,
     retryPolicy: REQUEST.retryPolicy,
     parameters,
-    deadline: '2026-12-08T06:00:00.000Z',
+    sendBy: '2026-12-08T06:00:00.000Z',
+    deadlineMs: '900000',
     source: REQUEST.source,
   }
   const paired = sendOf(bindGeneration('test-media', RECORD, SUPPLIER, 'videos'), request, 0, {

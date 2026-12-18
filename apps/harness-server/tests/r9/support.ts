@@ -127,6 +127,7 @@ export function modelRowsOperatorConfig(options: {
   const preparation = {
     maxCitedCalls: 1_024,
     generationDeadlineMs: 900_000,
+    generationSendWithinMs: 900_000,
     openai: family,
     anthropic: structuredClone(family),
     qwen: structuredClone(family),
@@ -139,7 +140,7 @@ export function modelRowsOperatorConfig(options: {
     xai: structuredClone(family),
   }
   const host = {
-    host: { concurrencyLimit: 4, wakeCapacity: 64, scanBatchSize: 10, scanIntervalMs: 1000 },
+    host: { concurrencyLimit: 4, scanBatchSize: 10, delaysMs: [1000] },
     runtime: {
       outputBatchBytes: 16_384,
       outputBatchDelayMs: 100,

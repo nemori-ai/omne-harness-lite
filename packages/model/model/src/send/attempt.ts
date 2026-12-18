@@ -27,6 +27,8 @@ import {
 import type { Outcome } from '@omne-harness/operation-result'
 import { continuedField, ownPrefixOf, prepareContinuing } from '../cache/continued.ts'
 import { verdictOf } from '../commands/execution-write.ts'
+import { readInstant } from '../commands/instants.ts'
+import { deadlinePassed } from '../job-deadline.ts'
 import { offerOf } from '../live/handshake.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
 import { passWarmFirst } from './warm-first-entry.ts'
@@ -182,6 +184,23 @@ function transportRefusal(failure: MaterializeFailure): RefusalReason {
   }
 }
 const RECORD_TRIES = 8
+const sendDeadline = (): SendStart => ({
+  kind: 'refused',
+  failure: unavailable('model-send', 'send-deadline'),
+  fault: { cause: 'upstream-unavailable', diagnostic: 'send-deadline', upstreamStatus: null },
+})
+/** Why a send about to begin does not: cancelled, or held past the instant it had to leave by. An unread clock decides nothing. */
+function heldBack<P>(
+  attempt: SendAttempt<P>,
+  clock: ModelSendBoundaryOptions<P>['clock'],
+): SendStart | null {
+  if (attempt.signal.aborted)
+    return { kind: 'refused', failure: unavailable('model-send', 'cancelled-before-start') }
+  const { request } = attempt.input
+  if (request.kind !== 'generation' || clock === undefined) return null
+  const now = readInstant(clock)
+  return now !== null && deadlinePassed(now, request.sendBy) ? sendDeadline() : null
+}
 
 const outdatedAfterStart = <T>(
   entry: Readonly<{ result: SendStart }>,
@@ -396,8 +415,8 @@ export function createAttemptRunner<P>(
   }
   function start(attempt: SendAttempt<P>, selection: CredentialSelection): SendStart {
     try {
-      if (attempt.signal.aborted)
-        return { kind: 'refused', failure: unavailable('model-send', 'cancelled-before-start') }
+      const held = heldBack(attempt, options.clock)
+      if (held !== null) return held
       const { materialized, resource } = attempt.lifetime
       if (!materialized || !resource) throw new Error('missing send resource')
       if (!isDeepStrictEqual(attempt.receipt, materialized.receipt))

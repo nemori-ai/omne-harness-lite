@@ -35,7 +35,7 @@ const PRINCIPAL = Object.freeze({ subject: 'configured-host-test' })
 const CALL = unbox(decodeModelCallId('mcall_configured'))
 const ADOPTION = { owner: 'test', name: 'test', revision: '1', digest: '0'.repeat(64) }
 const CONFIG = {
-  host: { concurrencyLimit: 4, wakeCapacity: 16, scanBatchSize: 10, scanIntervalMs: 25 },
+  host: { concurrencyLimit: 4, scanBatchSize: 10, delaysMs: [25] },
   runtime: {
     outputBatchBytes: 1,
     outputBatchDelayMs: 0,
@@ -219,20 +219,21 @@ function fixture() {
   }
 }
 
-it('rejects a result push interval table that is empty or lists anything but integers of at least 1 (C9)', async () => {
+it('rejects a result push or drive interval table that is empty or lists anything but integers of at least 1 (C9)', async () => {
   const f = fixture()
   await f.services()
   try {
-    for (const delaysMs of [[], [0], [1.5], ['1'], [1, -1]] as unknown as number[][]) {
-      const fiber = f.ctx.plugin(f.Plugin, { ...CONFIG, results: { ...CONFIG.results, delaysMs } })
-      await expect(
-        (async () => {
-          await fiber
-        })(),
-        `results.delaysMs=${JSON.stringify(delaysMs)}`,
-      ).rejects.toThrow()
-      expect(f.ctx.modelRuntime).toBeUndefined()
-    }
+    for (const group of ['results', 'host'] as const)
+      for (const delaysMs of [[], [0], [1.5], ['1'], [1, -1]] as unknown as number[][]) {
+        const fiber = f.ctx.plugin(f.Plugin, { ...CONFIG, [group]: { ...CONFIG[group], delaysMs } })
+        await expect(
+          (async () => {
+            await fiber
+          })(),
+          `${group}.delaysMs=${JSON.stringify(delaysMs)}`,
+        ).rejects.toThrow()
+        expect(f.ctx.modelRuntime).toBeUndefined()
+      }
   } finally {
     await f.ctx.fiber.dispose()
   }
@@ -253,9 +254,7 @@ it('rejects every missing or invalid numeric setting through the Cordis configur
         ).rejects.toThrow()
       }
       for (const field of Object.keys(values)) {
-        const lower = ['scanIntervalMs', 'outputBatchDelayMs', 'maxRedeliveries'].includes(field)
-          ? 0
-          : 1
+        const lower = ['outputBatchDelayMs', 'maxRedeliveries'].includes(field) ? 0 : 1
         for (const value of [
           undefined,
           null,

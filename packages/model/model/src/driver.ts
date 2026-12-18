@@ -25,7 +25,7 @@ import {
 import { createObservation } from './observation.ts'
 import { executionFailure, verdictOf } from './commands/execution-write.ts'
 import { createReceiver, newOperation, type TerminalCompetition } from './receive.ts'
-import { deadlinePassed } from './job-deadline.ts'
+import { jobOverdue } from './job-deadline.ts'
 import { createRetryStage } from './retry-stage.ts'
 import { refreshing, type Refreshes } from './driver-refresh.ts'
 import { createWarmth, type KeepAlivePolicy } from './cache/warmth.ts'
@@ -33,6 +33,7 @@ import { endLive } from './live/ending.ts'
 import { createStopAsk } from './stop-request.ts'
 import { createHeldSends } from './held-sends.ts'
 import { RUNTIME_LOST, sentLost } from './lost-sends.ts'
+import { letGoOf } from './let-go.ts'
 import { keyOf, onKeyOf } from './call-key.ts'
 import type { DriverLive } from './live/hosting.ts'
 import type { LiveEnd, LiveRunner } from './live/runner.ts'
@@ -79,6 +80,7 @@ type Stage<P> =
       execution: ExecutionRef
       job: JobHandle
       nextAt: string
+      due?: string
       cancelAsked?: boolean
       cancelPropagation?: 'sent' | 'unavailable'
     }
@@ -510,9 +512,8 @@ export function createModelDriver<P>(
     const current = await commands.loadRecovery(active.claim)
     if ('ok' in current) active.view.refresh(current.ok.state, epoch)
   }
-  function refreshProjection(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
+  const refreshProjection = (input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) =>
     requestRefresh(input, 'receive')
-  }
   const requestRefresh = refreshing<P>(refreshes, refresh)
   const askStop = createStopAsk({ send, commands, refresh: requestRefresh })
   const held = createHeldSends(send)
@@ -739,8 +740,7 @@ export function createModelDriver<P>(
     if (waited === 'cancelled') return { ok: undefined }
     const current = await commands.loadRecovery(entry.demand)
     if ('failure' in current) return current
-    const sdue = current.ok.request.kind === 'generation' ? current.ok.request.deadline : null
-    const overdue = sdue !== null && deadlinePassed(clock.now(), sdue)
+    const overdue = await jobOverdue({ commands, clock }, entry, current.ok.request)
     const asked = await askStop(entry, current.ok.state, input, signal, false)
     if ('failure' in asked) return asked
     const follow = send.follow
@@ -980,6 +980,7 @@ export function createModelDriver<P>(
       }
       return ran
     },
+    letGo: target => letGoOf({ held, activities, instances }, target),
   }
   async function driveOnce(
     input: ModelDriveInput<P>,

@@ -53,7 +53,7 @@ import {
 import type { ContinuedMarks } from './wire-prefix.ts'
 
 /** A binding paired with the request it sends: where it goes, how it is written, how the answer is read. */
-export type PiUploads = Readonly<{ media: readonly ContentReference[]; deadline: string }>
+export type PiUploads = Readonly<{ media: readonly ContentReference[]; deadlineMs: number }>
 export type PiRequestSend = Readonly<{
   adoption: Adoption
   endpoint: ProviderEndpoint
@@ -248,7 +248,12 @@ function generationSend(
       images: [],
       media: (read, signal) => gatherGenerationMedia(inputs, read, signal),
       readImage: async () => ({ failure: NOT_IN_REQUEST }),
-      ...generationCodec(binding, request.parameters, { maxProductBytes, json }, request.deadline),
+      ...generationCodec(
+        binding,
+        request.parameters,
+        { maxProductBytes, json },
+        Number(request.deadlineMs),
+      ),
       release: binding.release,
     },
   }

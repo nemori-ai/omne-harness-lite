@@ -85,17 +85,6 @@
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
-      "field": "MODEL_HOST.host.wakeCapacity",
-      "holds": "等驱动的唤醒：从受理或取消后的唤醒到被取去驱动占一个",
-      "taken": "唤醒时 `packages/model/model-host-local/src/plugins/host.ts#wakes.set(key, { tenant, call })`",
-      "returned": "取去驱动时 `packages/model/model-host-local/src/plugins/host.ts#wakes.delete(key)`；进程退出时清空，启动扫描重新唤醒",
-      "whenFull": "答 queue-full（`packages/model/model-host-local/src/plugins/host.ts#if (wakes.size >= settings.wakeCapacity) return unavailable('queue-full')`）；受理与取消之后的唤醒不看这个答复，被丢的调用等到重启才被驱动；延后的唤醒等到有空位",
-      "guard": "`packages/model/model-host-local/tests/plugins-host.spec.ts#refuses a wake when the wake capacity is full and does not drive the refused call later`",
-      "card": "#2404",
-      "onClose": "#2404 合入时照它定的答复改 whenFull（不丢唤醒，或删掉这个上限并删这条登记），再删 card 与 onClose"
-    },
-    {
-      "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "MODEL_HOST.results.maxConcurrentCalls",
       "holds": "结果推送：一次推送从开始到做完占一个",
       "taken": "开始推送时 `packages/model/model-host-local/src/plugins/runtime.ts#running.set(key, task)`",
@@ -183,12 +172,10 @@
       "field": "modelRecords.observation.maxRetainedCalls",
       "holds": "观察留存的调用：读过的调用记录，与驱动发布的观察",
       "taken": "记录在 `packages/model/model/src/stream-source.ts#records.set(key, entry)`，发布在 `packages/model/model/src/stream-source.ts#publications.set(key, publication)`",
-      "returned": "记录被淘汰时 `packages/model/model/src/stream-source.ts#records.delete(key)`；发布只在结果清理已释放时 `packages/model/model/src/stream-source.ts#publications.delete(key)`，清理受阻时不还；进程退出时清空，已结清的调用不再发布",
-      "whenFull": "记录：淘汰没有观察者、最久没读的；发布：抛 `packages/model/model/src/stream-source.ts#throw new RangeError('observation publication capacity')`，驱动记成 drive-threw，不再唤醒这个调用",
-      "guard": "`packages/model/model/tests/stream-source-refusals.spec.ts#bounds publications by the retained calls and still lets a held call change its publication`",
-      "derivedFrom": "两倍的 LOCAL_CONCURRENT_MODEL_CALLS：要容下在途调用加上未确认的结果",
-      "card": "#2404",
-      "onClose": "#2404 合入时照它改 whenFull（满了不挡驱动）与 returned，再删 card 与 onClose"
+      "returned": "记录被淘汰时 `packages/model/model/src/stream-source.ts#records.delete(key)`；发布在结果清理已释放、换代放不下或给别的调用让位时 `packages/model/model/src/stream-source.ts#publications.delete(key)`，宿主不再驱动、驱动放手时经 `packages/model/model/src/let-go.ts#if (active) await holdings.instances.withdraw(active.publication)` 撤回；进程退出时清空，已结清的调用不再发布",
+      "whenFull": "记录：淘汰没有观察者、最久没读的；发布：已收场而没有观察者的调用让出，先让最早的（`packages/model/model/src/stream-source.ts#if (entry?.record.state.phase !== 'settled' || entry.stream?.watchers.size) continue`），让不出就不发布这一个，调用照常驱动，current 的观察目标为空（`packages/model/model/src/stream-source.ts#if (release === null) {`）",
+      "guard": "`packages/model/model-host-local/tests/observation-room.spec.ts#drives a call to its end while the call before it holds the only observation room`",
+      "derivedFrom": "两倍的 LOCAL_CONCURRENT_MODEL_CALLS：要容下在途调用加上未确认的结果"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
@@ -203,9 +190,9 @@
       "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "modelRecords.observation.maxTotalBytes",
       "holds": "观察源的总字节预算：留存、发布与冷读预留共用",
-      "taken": "预留时 `packages/model/model/src/stream-source.ts#const release = budget.reserve(256)`，发布时 `packages/model/model/src/stream-source.ts#const release = measured && budget.reserve(measured.bytes)`",
+      "taken": "预留时 `packages/model/model/src/stream-source.ts#const release = budget.reserve(256)`，发布时 `packages/model/model/src/stream-source.ts#return (measured && budget.reserve(measured.bytes)) || null`",
       "returned": "冷读的 finally 与发布退役时调用预留交回的 `packages/model/model/src/stream-source.ts#release()`",
-      "whenFull": "冷读答 read-capacity；发布抛 observation publication capacity（同 maxRetainedCalls）",
+      "whenFull": "冷读答 read-capacity；发布放不下就不发布这一个，调用照常驱动（同 maxRetainedCalls）",
       "guard": "`packages/model/model/tests/stream-source.spec.ts#accepts exact retained and total scratch byte budgets and rejects the next byte`"
     },
     {
@@ -383,12 +370,10 @@
       "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "LOCAL_IMAGE_BUDGET.imageConcurrency",
       "holds": "一个工具（Files、AppView、Browser、Screen 各一份）同时在解的图：从预留到关句柄占一个",
-      "taken": "预留时 `packages/execution/image/src/index.ts#pool.count += 1`",
-      "returned": "关句柄或解码失败时 `packages/execution/image/src/index.ts#pool.count -= 1`；Files 的 open 当场关",
-      "whenFull": "不排队，答 concurrent（`packages/execution/image/src/index.ts#if (pool.count + 1 > pool.maxConcurrentDecodes) return 'concurrent'`）",
-      "guard": "`packages/execution/image/tests/public-entry.spec.ts#rejects a full reservation and releases a reservation when decode fails before the handle exists`",
-      "card": "#2404",
-      "onClose": "#2404 合入时照它改 whenFull（满了等前一张关掉），再删 card 与 onClose"
+      "taken": "轮到时 `packages/execution/image/src/index.ts#pool.count += 1`",
+      "returned": "关句柄或解码失败时 `packages/execution/image/src/index.ts#pool.count -= 1`，随即叫醒排在队首的（`packages/execution/image/src/index.ts#admitWaiting(pool)`）；Files 的 open 当场关",
+      "whenFull": "按到达先后排队等待（`packages/execution/image/src/index.ts#pool.waiting.push(waiter)`），有份关闭就叫醒队首；调用方给了信号的，等待中中止答 cancelled、不占预留（`packages/execution/image/src/index.ts#signal?.addEventListener('abort', stop, { once: true })`）",
+      "guard": "`packages/execution/image/tests/waiting.spec.ts#opens a picture that found every decode taken once one of them closes`"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
@@ -522,10 +507,10 @@
     {
       "file": "apps/harness-server/src/rows/media-image/index.ts",
       "field": "mediaImageConfig.concurrency",
-      "holds": "媒体行同时在解的图",
-      "taken": "开始时 `packages/media/media-image/src/index.ts#if (running < most) running += 1`",
-      "returned": "解完的 finally 里交给下一个等待者，没有等待者才 `packages/media/media-image/src/index.ts#if (next === undefined) running -= 1`",
-      "whenFull": "排队等（`packages/media/media-image/src/index.ts#else await new Promise<void>(resolve => waiting.push(resolve))`）",
+      "holds": "媒体行同时在解的图：从轮到到关句柄占一个，经图像预算的同时解码份数",
+      "taken": "轮到时 `packages/execution/image/src/index.ts#pool.count += 1`",
+      "returned": "解完的 finally 里关句柄，`packages/execution/image/src/index.ts#pool.count -= 1` 之后叫醒队首（`packages/execution/image/src/index.ts#admitWaiting(pool)`）",
+      "whenFull": "排队等（`packages/execution/image/src/index.ts#pool.waiting.push(waiter)`）",
       "guard": "`packages/media/media-image/tests/codec.spec.ts#makes every version when more are asked at once than it decodes at once`"
     },
     {
