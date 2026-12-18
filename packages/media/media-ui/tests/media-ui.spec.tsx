@@ -757,6 +757,26 @@ describe('消息里一块非文字内容', () => {
     expect(screen.getByText('视频 · 3 B')).not.toBeNull()
   })
 
+  it('文件块的视频超过预览预算时不放播放器、不读字节，写明大小并指向「取回」（C9）', async () => {
+    const media = fakeMedia(4)
+    media.stored.set('key-film', { mediaType: 'video/mp4', bytes: new Uint8Array([1, 2, 3]) })
+    const { shell } = await mounted(media)
+    const film = {
+      ...picture,
+      kind: 'file',
+      id: 'blk_film',
+      ref: { ...ref, key: 'key-film', mediaType: 'video/mp4', bytes: String(1024 ** 3) },
+      facts: { kind: 'file' },
+    }
+    render(<>{drawn(shell, film)}</>)
+    await settle()
+    expect(document.querySelector('video')).toBeNull()
+    expect(
+      screen.getByText('这个文件有 1.0 GB，超过预览的上限 64.0 MB，可以用「取回」保存原件。'),
+    ).not.toBeNull()
+    expect(reads(media)).toEqual([])
+  })
+
   it('没有类型的文件名字是视频的也放播放器，交给播放器的类型照名字', async () => {
     const media = fakeMedia(4)
     media.stored.set('key-untyped', {

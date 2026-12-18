@@ -225,7 +225,6 @@ function assembleHost(label: string) {
       },
     ],
     sending: {
-      maxRetainedAttempts: 4,
       credentials: {
         layerOf: () => ({ failure: { kind: 'unavailable' } }),
         resolve: () => ({ failure: { kind: 'unavailable' } }),
@@ -285,7 +284,6 @@ function assembleHost(label: string) {
       },
     },
     transportLimits: TRANSPORT_LIMITS,
-    maxRetainedAttempts: 4,
     preparation: { maxCitedCalls: 8, supplierOf: factorySupplier() },
   })
   const provider = createModelRuntime(

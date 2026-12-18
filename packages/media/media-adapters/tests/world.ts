@@ -135,6 +135,7 @@ export function world(
     newKey: () => (keys++).toString(16).padStart(32, '0'),
     config: {
       maxBytes: { image: 64, voice: 64, file: 64, video: 64 },
+      productMaxBytes: { image: 64, voice: 64, file: 64, video: 64 },
       partBytes: 64,
       uploadTtlMs: 60_000,
       stagingTtlMs: 600_000,

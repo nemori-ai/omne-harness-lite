@@ -17,7 +17,13 @@ async function load(): Promise<OmneDesktopBridge['visual']> {
   expect(wire.expose).toHaveBeenCalledOnce()
   const [key, bridge] = wire.expose.mock.calls[0]!
   expect(key).toBe('omneDesktop')
-  expect(Object.keys(bridge).sort()).toEqual(['connection', 'printPreview', 'visual', 'webPreview'])
+  expect(Object.keys(bridge).sort()).toEqual([
+    'connection',
+    'printPreview',
+    'save',
+    'visual',
+    'webPreview',
+  ])
   return bridge.visual
 }
 

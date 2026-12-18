@@ -6,6 +6,7 @@ import type { Outcome } from '@omne-harness/operation-result'
 import type {
   ToolDecision,
   ToolMediaOriginal,
+  ToolMediaBytes,
   ToolMediaProduct,
   ToolPrimitiveFailure,
 } from './author-context.ts'
@@ -60,7 +61,13 @@ export type DecisionValue = ToolDecision<JsonValue>
 /** Stores a product and holds it for the given holder in one step, or holds one media already keeps. */
 export interface ToolMediaStore<P> {
   put(
-    input: Access<P> & Readonly<{ holder: ConsumerRef; mediaType: string; bytes: Uint8Array }>,
+    input: Access<P> &
+      Readonly<{
+        holder: ConsumerRef
+        mediaType: string
+        bytes: ToolMediaBytes
+        declaredBytes?: number
+      }>,
   ): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>
   /** Another tenant's reference, one being deleted and none are refused alike. */
   hold(

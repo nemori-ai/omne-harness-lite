@@ -77,6 +77,10 @@ export function lateBoundSendBoundary(ctx: Context): ModelSendBoundary<unknown> 
       if (service === null || port === undefined) return 'unavailable'
       return port.call(service, demand, signal)
     },
+    async letGo(demand) {
+      const service = served()
+      await service?.letGo?.call(service, demand)
+    },
   }
   return Object.freeze(boundary)
 }

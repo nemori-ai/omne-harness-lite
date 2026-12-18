@@ -134,7 +134,9 @@ describe('a store that answers a failure after it did the work', () => {
       bytes: bytes(),
       holder: { owner: 'tool', work: 'call-1', position: '0', purpose: 'product' },
     })
-    expect(put).toEqual({ failure: { kind: 'unavailable', dependency: 'store' } })
+    expect(put).toEqual({
+      failure: { kind: 'unavailable', dependency: 'store', reason: 'the answer was lost' },
+    })
     expect([w.medium.sealed.size, w.medium.writes.size]).toEqual([0, 0])
   })
 })

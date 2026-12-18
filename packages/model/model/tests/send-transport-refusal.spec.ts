@@ -76,7 +76,6 @@ async function refusal(phase: Phase, kind: Kind) {
       resources,
       coordinator: f.controls.send.coordinator,
       credentials: f.credentials,
-      maxRetainedAttempts: 4,
     })
   return { ...f, resources, failure, sender, attempts: () => ({ prepares, materializes }) }
 }
@@ -95,7 +94,7 @@ for (const phase of ['prepare', 'materialize'] as const)
         maxWaiters: 2,
         maxQueued: 10,
         sends: [],
-        sending: { credentials: f.credentials, sources: [f.source], maxRetainedAttempts: 4 },
+        sending: { credentials: f.credentials, sources: [f.source] },
       })
       const send = assembly.controls.send.createSender({ resources: f.resources })
       const provider = createModelRuntime({ ...assembly.dependencies, send }, configuration)
@@ -160,7 +159,7 @@ it.each([
       maxWaiters: 2,
       maxQueued: 10,
       sends: [],
-      sending: { credentials: f.credentials, sources: [f.source], maxRetainedAttempts: 4 },
+      sending: { credentials: f.credentials, sources: [f.source] },
     })
     const send = assembly.controls.send.createSender({ resources: f.resources })
     const provider = createModelRuntime({ ...assembly.dependencies, send }, configuration)
@@ -271,7 +270,7 @@ it('does not write a terminal with revoked execution authority', async () => {
   expect(f.events).toEqual(['resource'])
 })
 
-it('keeps the final refusal and retained attempt when resource release fails', async () => {
+it('keeps the final refusal when resource release fails, and answers again from the records', async () => {
   const f = await refusal('materialize', 'invalid')
   f.releaseFailures.add('prepared')
   const send = f.sender()
@@ -285,7 +284,30 @@ it('keeps the final refusal and retained attempt when resource release fails', a
   })
   expect(await send.send(f.demand, signal())).toMatchObject({
     kind: 'unknown',
-    diagnostic: 'resource-release-failed',
+    diagnostic: 'original-send-already-attempted',
+  })
+  expect(f.attempts()).toEqual({ prepares: 1, materializes: 1 })
+  expect(f.counts()).toMatchObject({ starts: 0, acquired: 1 })
+})
+
+it('keeps a refusal whose revision could not be read for the send that comes again, which ends it without acquiring again', async () => {
+  const f = await refusal('materialize', 'invalid')
+  let unreadable = 1
+  const send = f.sender({
+    ...f.dependencies.commands,
+    async loadRecovery(input) {
+      if (unreadable-- > 0)
+        return { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' } }
+      return f.dependencies.commands.loadRecovery(input)
+    },
+  })
+  expect(await send.send(f.demand, signal())).toMatchObject({
+    kind: 'unknown',
+    diagnostic: 'refusal-revision-unconfirmed',
+  })
+  expect(await send.send(f.demand, signal())).toMatchObject({
+    kind: 'not-started',
+    failure: f.failure,
   })
   expect(f.attempts()).toEqual({ prepares: 1, materializes: 1 })
   expect(f.counts()).toMatchObject({ starts: 0, acquired: 1 })

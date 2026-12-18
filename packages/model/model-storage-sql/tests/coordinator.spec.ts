@@ -376,7 +376,6 @@ function memoryAssembly(): Subject {
         resolve: () => ({ failure: { kind: 'unavailable' } }),
       },
       sources: [source],
-      maxRetainedAttempts: 1,
     },
   })
   return { commands: memory.dependencies.commands, coordinator: memory.controls.send.coordinator }

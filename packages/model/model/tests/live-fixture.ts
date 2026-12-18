@@ -195,7 +195,6 @@ export function liveFixture(
     maxQueued: 100,
     sends: [],
     sending: {
-      maxRetainedAttempts: 100,
       credentials: {
         layerOf: () => fail({ kind: 'unavailable' }),
         resolve: () =>

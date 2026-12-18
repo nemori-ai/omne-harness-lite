@@ -55,11 +55,7 @@ export class SendLifetime {
   }
 }
 
-export function ownedFacts<F>(
-  source: AsyncIterable<F>,
-  lifetime: SendLifetime,
-  finished: () => void,
-): AsyncIterable<F> {
+export function ownedFacts<F>(source: AsyncIterable<F>, lifetime: SendLifetime): AsyncIterable<F> {
   let handed = false
   return {
     [Symbol.asyncIterator]() {
@@ -72,7 +68,6 @@ export function ownedFacts<F>(
       const finish = async () => {
         ended = true
         await lifetime.close()
-        finished()
       }
       function serial<T>(action: () => Promise<T>): Promise<T> {
         const result = queue.then(action)

@@ -35,10 +35,11 @@ export type ToolPrimitiveFailure = Readonly<{ reason: string }> &
   )
 export type ToolMediaProduct = Readonly<{ ref: ContentReference; facts: MediaFacts }>
 export type ToolMediaOriginal = Readonly<{ mediaType: string; bytes: Uint8Array }>
+export type ToolMediaBytes = Uint8Array | AsyncIterable<Uint8Array>
 /** Where an author hands over a product for the model to perceive; the host names the holder. */
 export interface ToolMediaSink {
   put(
-    input: Readonly<{ mediaType: string; bytes: Uint8Array }>,
+    input: Readonly<{ mediaType: string; bytes: ToolMediaBytes; declaredBytes?: number }>,
   ): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>
   /** Makes this call hold a product another owner already stored, instead of handing its bytes again. */
   hold(

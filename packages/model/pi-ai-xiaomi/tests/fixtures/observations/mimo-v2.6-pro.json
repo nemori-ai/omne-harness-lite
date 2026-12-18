@@ -1,0 +1,3695 @@
+{
+ "observedOn": "2026-12-17",
+ "model": "xiaomi/mimo-v2.6-pro",
+ "providerOrder": [
+  "Xiaomi"
+ ],
+ "allowFallbacks": false,
+ "note": "Hashes are of the request and response bodies kept with the probe output; requireParameters says whether the request asked the gateway to refuse parameters the endpoint does not take.",
+ "coldCalibration": {
+  "tokenizer": "o200k_base",
+  "samples": [
+   "system-none",
+   "system-short",
+   "calib-plain",
+   "calib-code",
+   "calib-zh",
+   "image-base",
+   "tool-auto-strict",
+   "tools-two",
+   "effort-hard-high",
+   "replay-bare",
+   "fixture",
+   "release-tools"
+  ],
+  "maxPositiveResidual": 2934,
+  "controllingSamples": [
+   "release-tools"
+  ]
+ },
+ "calibration": [
+  {
+   "name": "system-none",
+   "upstream": 14,
+   "counted": 53
+  },
+  {
+   "name": "system-short",
+   "upstream": 21,
+   "counted": 70
+  },
+  {
+   "name": "calib-plain",
+   "upstream": 21,
+   "counted": 70
+  },
+  {
+   "name": "calib-code",
+   "upstream": 31,
+   "counted": 80
+  },
+  {
+   "name": "calib-zh",
+   "upstream": 25,
+   "counted": 76
+  },
+  {
+   "name": "image-base",
+   "upstream": 36,
+   "counted": 84
+  },
+  {
+   "name": "tool-auto-strict",
+   "upstream": 118,
+   "counted": 121
+  },
+  {
+   "name": "tools-two",
+   "upstream": 186,
+   "counted": 162
+  },
+  {
+   "name": "effort-hard-high",
+   "upstream": 48,
+   "counted": 107
+  },
+  {
+   "name": "replay-bare",
+   "upstream": 46,
+   "counted": 116
+  },
+  {
+   "name": "fixture",
+   "upstream": 147,
+   "counted": 161
+  },
+  {
+   "name": "release-tools",
+   "upstream": 24487,
+   "counted": 21553
+  }
+ ],
+ "samples": {
+  "default": {
+   "requireParameters": false,
+   "requestSha256": "f6fe0a8ff9d91fc0c4db55ba142264e5ac90c3b35ca3a40f0d4f8aa4c8e590cb",
+   "responseSha256": "5b34d7bfb0a04f88f0c72a17817c00f90c6897d3cfdc3ea3a2820b290049a0bf",
+   "status": 200,
+   "requestId": "gen-1797501410-a5GMN7yLmXKvLXcjDMU6",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 17,
+    "total_tokens": 31,
+    "cost": 0.00002088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002088,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-none": {
+   "requireParameters": false,
+   "requestSha256": "f2eaede3280ea1e8cc579a4248bc4c0f511c643a886842464bfe8a58a8ff9d20",
+   "responseSha256": "f2baba5b1ad28a1af6525c928c29f8851746534c2a5f682e8430f96d5e84e98a",
+   "status": 200,
+   "requestId": "gen-1797501411-O6bETL3ODiBQzpjCeypn",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 16,
+    "completion_tokens": 2,
+    "total_tokens": 18,
+    "cost": 0.0000087,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000087,
+     "upstream_inference_prompt_cost": 0.00000696,
+     "upstream_inference_completions_cost": 0.00000174
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-minimal": {
+   "requireParameters": false,
+   "requestSha256": "c78d9a220d633cddf5a4f69fc0d5e57fe8c839df61e4835ebde617ef39a22c0d",
+   "responseSha256": "401e7425329bcf04edce8cea03300020b354b81b910d5a85f94b02cb42e2dc8c",
+   "status": 200,
+   "requestId": "gen-1797501413-fbwee3IxZmsUgZhLSGIg",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 17,
+    "total_tokens": 31,
+    "cost": 0.00002088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002088,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-low": {
+   "requireParameters": false,
+   "requestSha256": "65af0eb555917f4d9de7b9a7e4dce87b673963fc42192ccc686b9679ddc35e5c",
+   "responseSha256": "d1c97b21d096466c6bc8f853aa1585f8752afa6b3fa840e51efb44494acc9fda",
+   "status": 200,
+   "requestId": "gen-1797501414-3DbPrLayw35vuZh211Bz",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 17,
+    "total_tokens": 31,
+    "cost": 0.00002088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002088,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-medium": {
+   "requireParameters": false,
+   "requestSha256": "5201382a2459ba7ba5bffa0236d51d3b049ef865f483b7463294332cc11e5b81",
+   "responseSha256": "7690c5b2e7c9df4a12c8ab74f599b2b1972cbb3b727ffe3b58554f5d70f1f3ab",
+   "status": 200,
+   "requestId": "gen-1797501415-pGjJNfQ9lDPYhXbW1BAX",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 18,
+    "total_tokens": 32,
+    "cost": 0.00002175,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002175,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001566
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 16,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-high": {
+   "requireParameters": false,
+   "requestSha256": "454351ceeca855aa4b075142fcc9bec2127e81da8f286bda65713470e26ce6da",
+   "responseSha256": "2b1a912602148abc5887c48908f733349444488fcbdb6077c7df6dd5c3d9a502",
+   "status": 200,
+   "requestId": "gen-1797501417-wC5lmCT2qVl7vKHK6l6E",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 17,
+    "total_tokens": 31,
+    "cost": 0.00002088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002088,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-xhigh": {
+   "requireParameters": false,
+   "requestSha256": "1afbf28bf029b168a64e8ab5334524fc7b501b5755177b5d3eded2cdcf5ce807",
+   "responseSha256": "bbc2351c17f19e28cb047dabc17316efe98bc44ad77b61362a364e18d5b25c84",
+   "status": 200,
+   "requestId": "gen-1797501418-Xji85mZs7zDNnOxNFP4q",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 17,
+    "total_tokens": 31,
+    "cost": 0.00002088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002088,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-max": {
+   "requireParameters": false,
+   "requestSha256": "f2266f08b0219173f137074d25f96a1ea42c5d2341f8ff6ab1ff144d95d80f1f",
+   "responseSha256": "fd2aad18cc848d6c7e817ff45abe53dfbd551cc071311b4164b20d9d10a32f8d",
+   "status": 200,
+   "requestId": "gen-1797501420-9wsMFmO4Syex7l19ailz",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 17,
+    "total_tokens": 31,
+    "cost": 0.00002088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002088,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "reasoning-off": {
+   "requireParameters": false,
+   "requestSha256": "0252ca2d61cc373a3f448b52a5c46701cb11d09490324ddfb2cf2c789ed2e6f7",
+   "responseSha256": "5e306fcf219f6c85d036e69282c26a8c6931879426f77defa12f732eb50652e5",
+   "status": 200,
+   "requestId": "gen-1797501421-xC2CwV2PshqEctVJy3q4",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 16,
+    "completion_tokens": 2,
+    "total_tokens": 18,
+    "cost": 0.0000087,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000087,
+     "upstream_inference_prompt_cost": 0.00000696,
+     "upstream_inference_completions_cost": 0.00000174
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "sampling-temperature": {
+   "requireParameters": false,
+   "requestSha256": "c76a5f02ee7e5477627581d0c7af972f7e1d0b02e862c078878817b8cdd82850",
+   "responseSha256": "b0044e98ce2a61d0acc631d592100e6116ab9c2268eae6da3b750d03e2f6c3e6",
+   "status": 200,
+   "requestId": "gen-1797501423-4zijtxA2AG1nZefSDOfL",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 16,
+    "total_tokens": 30,
+    "cost": 0.00002001,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002001,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001392
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 14,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "sampling-top_p": {
+   "requireParameters": false,
+   "requestSha256": "3604ed23783b15b1e63b58dae90b6510392c7c47d9864b61742d9bf6b5d0ff51",
+   "responseSha256": "7bc5ba17efb37b84959a5574b5e711b36a0701ac4de4edaa1292d0cb3e7244a9",
+   "status": 200,
+   "requestId": "gen-1797501424-K8cMZgJOgDnYZKRjhPVB",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 17,
+    "total_tokens": 31,
+    "cost": 0.00002088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002088,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "sampling-top_k": {
+   "requireParameters": false,
+   "requestSha256": "47a3763bd22a45dee1af32e01de69c93c09b58a47d43a1c3e9c8ba5ec566ce71",
+   "responseSha256": "b19e3eb73748268132b0cd01c44a8558cfbfbfde1d31b6e818cb2d23f76af1a5",
+   "status": 200,
+   "requestId": "gen-1797501425-d7m2ElXi81WNEL2pdTO0",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 15,
+    "total_tokens": 29,
+    "cost": 0.00001914,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00001914,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001305
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "sampling-seed": {
+   "requireParameters": false,
+   "requestSha256": "dc1026b5691432ce7ccaeae89dc9e212872e04a9daed3458f75b2d1209a374d6",
+   "responseSha256": "8565c98bb10f0a1d037a7d8134266e84da3a9b695e108d87e5bdde96df2f8900",
+   "status": 200,
+   "requestId": "gen-1797501427-Mkb2BGD4z6ycFgH0CfaY",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 17,
+    "total_tokens": 31,
+    "cost": 0.00002088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002088,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-auto": {
+   "requireParameters": false,
+   "requestSha256": "0114026c630abb668b7333bc5c4a3739720021aa516f4ec69fa5836875908986",
+   "responseSha256": "aea6c031695efbb460312e04a281ab9e6f8c24de9bdc93ae825ad1294e8053d8",
+   "status": 200,
+   "requestId": "gen-1797501428-KnggO1Obf8eQnOELRd7x",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 98,
+    "completion_tokens": 28,
+    "total_tokens": 126,
+    "cost": 0.00006699,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00006699,
+     "upstream_inference_prompt_cost": 0.00004263,
+     "upstream_inference_completions_cost": 0.00002436
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 8,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-none": {
+   "requireParameters": false,
+   "requestSha256": "4c51d173e54f50ca1371dccd7fc9d1b988e8c9d252549d825bb4c754916e7e62",
+   "responseSha256": "dfab21c58ee4b9b023feccbc3e86a0c519593092d2ffb168e138a9d4981546e2",
+   "status": 404,
+   "error": {
+    "message": "No endpoints found for xiaomi/mimo-v2.6-pro. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed xiaomi/fp8; Filter by Fallback removed deepinfra/fp8, primalabs/fp8.",
+    "code": 404,
+    "metadata": {
+     "routing_funnel": [
+      {
+       "step": "Initial Endpoints",
+       "endpoint_count": 3
+      },
+      {
+       "step": "Filter by Tool Compatibility",
+       "endpoint_count": 2
+      },
+      {
+       "step": "Filter by Fallback",
+       "endpoint_count": 0
+      }
+     ],
+     "failed_routing_step": "Filter by Fallback"
+    }
+   }
+  },
+  "tool-forced": {
+   "requireParameters": false,
+   "requestSha256": "efbfe596b83576f38e774a6763d2b420760f2f57ddd9caa55ba76895af6bf605",
+   "responseSha256": "e7946a2a74fa1392c55505ff169502f10192d664ab433316c00c1f000490c1db",
+   "status": 200,
+   "requestId": "gen-1797501432-hBF8qXKpxoQEsloxkbeA",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 98,
+    "completion_tokens": 29,
+    "total_tokens": 127,
+    "cost": 0.00006786,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00006786,
+     "upstream_inference_prompt_cost": 0.00004263,
+     "upstream_inference_completions_cost": 0.00002523
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 9,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-named": {
+   "requireParameters": false,
+   "requestSha256": "85a908baa69db2ef187a9fb4979310f4431a15b645706c7bfc03d84eca7a6654",
+   "responseSha256": "dfab21c58ee4b9b023feccbc3e86a0c519593092d2ffb168e138a9d4981546e2",
+   "status": 404,
+   "error": {
+    "message": "No endpoints found for xiaomi/mimo-v2.6-pro. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed xiaomi/fp8; Filter by Fallback removed deepinfra/fp8, primalabs/fp8.",
+    "code": 404,
+    "metadata": {
+     "routing_funnel": [
+      {
+       "step": "Initial Endpoints",
+       "endpoint_count": 3
+      },
+      {
+       "step": "Filter by Tool Compatibility",
+       "endpoint_count": 2
+      },
+      {
+       "step": "Filter by Fallback",
+       "endpoint_count": 0
+      }
+     ],
+     "failed_routing_step": "Filter by Fallback"
+    }
+   }
+  },
+  "ends-with-assistant": {
+   "requireParameters": false,
+   "requestSha256": "6052a9d7d4f126c139bb6bce37b83974b00f66886ef723a7cd1e638b2908ec55",
+   "responseSha256": "4114e132eb11bb85aeaec50e3ef9e7913f529eedb0f85e981855fba43f66c761",
+   "status": 200,
+   "requestId": "gen-1797501434-7HHNXmc8QFj0QFrkySsH",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 21,
+    "completion_tokens": 17,
+    "total_tokens": 38,
+    "cost": 0.000023925,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000023925,
+     "upstream_inference_prompt_cost": 0.000009135,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "replay-1": {
+   "requireParameters": false,
+   "requestSha256": "a8e14eed413a383c5e4855695de7595a65e0a596c065755b5664edb092bd82d3",
+   "responseSha256": "2c3b05ea9e6a057370eda2e306fba4456604b2a8b06126f01f040a9cb6dacaf1",
+   "status": 200,
+   "requestId": "gen-1797501435-uRL9zQsQQj4ju9kKvQxZ",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 21,
+    "completion_tokens": 71,
+    "total_tokens": 92,
+    "cost": 0.000070905,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000070905,
+     "upstream_inference_prompt_cost": 0.000009135,
+     "upstream_inference_completions_cost": 0.00006177
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 32,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "cache-1": {
+   "requireParameters": false,
+   "requestSha256": "5c704098945f13a67d29c54959ad0198cf265ac2c70322855e75e76249c08d45",
+   "responseSha256": "cdbc98fbc055d1bd39f11d03479dbe0b570088ddaaf7fad9e33d9b0fa2ddb904",
+   "status": 200,
+   "requestId": "gen-1797501439-PjlV7iOz6OQEzVoUGq6b",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 1415,
+    "completion_tokens": 18,
+    "total_tokens": 1433,
+    "cost": 0.000631185,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000631185,
+     "upstream_inference_prompt_cost": 0.000615525,
+     "upstream_inference_completions_cost": 0.00001566
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 16,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "cache-2": {
+   "requireParameters": false,
+   "requestSha256": "8880173cbab8a028859de3cfeb51110c3dcf56eb82f84afc533cf10e14161288",
+   "responseSha256": "b82237a72b62d21b2775a207a0832d3c1cf4eba62c3656b0b83b0be00cd4bd72",
+   "status": 200,
+   "requestId": "gen-1797501441-soxsG2zeZeQo6Q0CaXrL",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 1450,
+    "completion_tokens": 5,
+    "total_tokens": 1455,
+    "cost": 0.000082908,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 1280,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000082908,
+     "upstream_inference_prompt_cost": 0.000078558,
+     "upstream_inference_completions_cost": 0.00000435
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "cache-3": {
+   "requireParameters": false,
+   "requestSha256": "f80b3592d0fe8109930d62a699508d1ad8ba9090c7584da6ee41c756fb4f4144",
+   "responseSha256": "0b4fb6188d010b7034d07f8bfbf1a44522e7528d2c7b42a30e68a09f5d25447c",
+   "status": 200,
+   "requestId": "gen-1797501442-5F2EbRTJ2dN244YznXbK",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 1472,
+    "completion_tokens": 5,
+    "total_tokens": 1477,
+    "cost": 0.000092478,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 1280,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000092478,
+     "upstream_inference_prompt_cost": 0.000088128,
+     "upstream_inference_completions_cost": 0.00000435
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "consecutive-user": {
+   "requireParameters": false,
+   "requestSha256": "70e4565eea71765b15e01d4b3fa19b6d4fb807f8e2bd6b0340f2610245ba2e3f",
+   "responseSha256": "88652cb88da6db7d52cca4765cacfbd03056f178b5eb0f1f836805258747e364",
+   "status": 200,
+   "requestId": "gen-1797502489-JSupZFY8MDN6EL5WqyA4",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 27,
+    "completion_tokens": 18,
+    "total_tokens": 45,
+    "cost": 0.000027405,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000027405,
+     "upstream_inference_prompt_cost": 0.000011745,
+     "upstream_inference_completions_cost": 0.00001566
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 16,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "empty-user": {
+   "requireParameters": false,
+   "requestSha256": "2c44b43adff55779ba3551f72137952257a02b376440d26f4b5735f4d2993e62",
+   "responseSha256": "199378c8c0463cf1a9f313755c2c9395209c674b7927b7b7890f44723478298b",
+   "status": 400,
+   "requestId": null,
+   "provider": "",
+   "upstreamModel": "",
+   "finish": null,
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "error": {
+    "message": "Input must have at least 1 token.",
+    "code": 400,
+    "metadata": {
+     "provider_name": null
+    }
+   }
+  },
+  "system-none": {
+   "requireParameters": false,
+   "requestSha256": "57bb9d48121e7759ee6acf25a3176e72fc748cad07a5ea1cc649810b213f9eda",
+   "responseSha256": "de72b30a52eafa5387e35bd555fa5f3f4b9ac987fec21055abb8ecfd68edafef",
+   "status": 200,
+   "requestId": "gen-1797502491-RiiUYgY8kZjjdWEKSLRg",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 15,
+    "total_tokens": 29,
+    "cost": 0.00001914,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00001914,
+     "upstream_inference_prompt_cost": 0.00000609,
+     "upstream_inference_completions_cost": 0.00001305
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "system-short": {
+   "requireParameters": false,
+   "requestSha256": "43c77e8cfa3c65128a28648bc9f6b11dc971c28a313cdce2956a1478b603856f",
+   "responseSha256": "93ffb8488c58dda7f8388be82e60c4d935555e2eeb20f81f28a2ab2676fc859a",
+   "status": 200,
+   "requestId": "gen-1797502492-wJpBGUXjo7b5WnRj7V9T",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 21,
+    "completion_tokens": 17,
+    "total_tokens": 38,
+    "cost": 0.000023925,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000023925,
+     "upstream_inference_prompt_cost": 0.000009135,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "calib-plain": {
+   "requireParameters": false,
+   "requestSha256": "43c77e8cfa3c65128a28648bc9f6b11dc971c28a313cdce2956a1478b603856f",
+   "responseSha256": "961704b41a152dd38e4637a7661ecd01c0b52f15f7959b9cb7fd5a7dc7c8bb69",
+   "status": 200,
+   "requestId": "gen-1797502494-fEjwYBVTMOkUvsIuG1QS",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 21,
+    "completion_tokens": 17,
+    "total_tokens": 38,
+    "cost": 0.000023925,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000023925,
+     "upstream_inference_prompt_cost": 0.000009135,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "calib-code": {
+   "requireParameters": false,
+   "requestSha256": "e7816b9d7c88d21bfa9fc793695a3b7b18d52f850508342d6970c82fe42c921a",
+   "responseSha256": "083ebb6fbfb6435baa714390b6313be730b607b4bf8575be542892572fa0af57",
+   "status": 200,
+   "requestId": "gen-1797502496-BqXO4aANIL9VtprlqD5Z",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 31,
+    "completion_tokens": 29,
+    "total_tokens": 60,
+    "cost": 0.000038715,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000038715,
+     "upstream_inference_prompt_cost": 0.000013485,
+     "upstream_inference_completions_cost": 0.00002523
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 5,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "calib-zh": {
+   "requireParameters": false,
+   "requestSha256": "7783b39f5d8af14db3addecd57dae44e0c1b5763d124311f03f67ea376cc1d61",
+   "responseSha256": "dfdf796f336d6c8edc56321cce6e8c39e167976e3593a7c161220dc2977df254",
+   "status": 200,
+   "requestId": "gen-1797502497-0szAOBUdXA4CBqTNy7OT",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 25,
+    "completion_tokens": 24,
+    "total_tokens": 49,
+    "cost": 0.000031755,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000031755,
+     "upstream_inference_prompt_cost": 0.000010875,
+     "upstream_inference_completions_cost": 0.00002088
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 17,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-base": {
+   "requireParameters": false,
+   "requestSha256": "79b552da9bbe9d06dd15a4d86d412a339d7ee621ecd955e3cddf204c99b69d50",
+   "responseSha256": "559fea093392a5d0ae7d752463dfdea9b1dc509d46605e51ec6a80ad1d6514b5",
+   "status": 200,
+   "requestId": "gen-1797502498-gmk04lAv2cfHL72RlO8G",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 36,
+    "completion_tokens": 64,
+    "total_tokens": 100,
+    "cost": 0.00007134,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00007134,
+     "upstream_inference_prompt_cost": 0.00001566,
+     "upstream_inference_completions_cost": 0.00005568
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 61,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-28x28": {
+   "requireParameters": false,
+   "requestSha256": "cd988c34215d482d9b4ccc59affeda8db4390e7d6345773632a2475a6f3a4454",
+   "responseSha256": "f635cd45c8f27de8ced7a701c35dcd0c91673a6ce72efba8f16a57c7020277d5",
+   "status": 200,
+   "requestId": "gen-1797502502-CjUod7WPyeVFgUkxoA3r",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 36,
+    "completion_tokens": 47,
+    "total_tokens": 83,
+    "cost": 0.00005655,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00005655,
+     "upstream_inference_prompt_cost": 0.00001566,
+     "upstream_inference_completions_cost": 0.00004089
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 44,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-56x56": {
+   "requireParameters": false,
+   "requestSha256": "a5cd9a781c0f06ec3864141e32cdebe6be3f012df04a62716606e12bf7ec65bc",
+   "responseSha256": "f3c55c6324a14468a5ed3a6b05022d0c90d004f6d137bc6a10f06917a6387714",
+   "status": 200,
+   "requestId": "gen-1797502507-FAHgW9dKx9XqJUKAWk5u",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 36,
+    "completion_tokens": 52,
+    "total_tokens": 88,
+    "cost": 0.0000609,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000609,
+     "upstream_inference_prompt_cost": 0.00001566,
+     "upstream_inference_completions_cost": 0.00004524
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 49,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-112x112": {
+   "requireParameters": false,
+   "requestSha256": "4c9a0133fe736c81408e52974e2a2da7b82f9a6faeb228bb8729b7f69b8e1210",
+   "responseSha256": "10fb0d1f2511536f34bb236adeb39c0a9350b8f10d340485aa2b357cf870a22a",
+   "status": 200,
+   "requestId": "gen-1797502511-NVzwMEt0mgaEGQXU2M6C",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 43,
+    "completion_tokens": 30,
+    "total_tokens": 73,
+    "cost": 0.000044805,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000044805,
+     "upstream_inference_prompt_cost": 0.000018705,
+     "upstream_inference_completions_cost": 0.0000261
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 27,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-140x28": {
+   "requireParameters": false,
+   "requestSha256": "d97e8de0220cf518f43dd56ee82440d01411ab9cc105075c0c2fbb88667ea0ba",
+   "responseSha256": "b6720f20efbf4abe556a9a4b379c77afb0c8482e0edcfe4d87a0e57cfdd37b7f",
+   "status": 200,
+   "requestId": "gen-1797502515-6LyLmmYYeci2cznrScLA",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 41,
+    "completion_tokens": 34,
+    "total_tokens": 75,
+    "cost": 0.000047415,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000047415,
+     "upstream_inference_prompt_cost": 0.000017835,
+     "upstream_inference_completions_cost": 0.00002958
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 31,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-168x168": {
+   "requireParameters": false,
+   "requestSha256": "af0b18d965695f967cb20425eadcbc8296c2c92260a88827693c18f7f4647d3d",
+   "responseSha256": "baf0e33cf31ee97442f523121bee8b73f2a0dfd83c5e2097b1d8800b7fc5f0c7",
+   "status": 200,
+   "requestId": "gen-1797502518-FA0EDOt6BbupHsARncqL",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 52,
+    "completion_tokens": 29,
+    "total_tokens": 81,
+    "cost": 0.00004785,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00004785,
+     "upstream_inference_prompt_cost": 0.00002262,
+     "upstream_inference_completions_cost": 0.00002523
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 26,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-192x192": {
+   "requireParameters": false,
+   "requestSha256": "1e00710ec685565d4232c35ad229a5ba1fa29e8ce380abdc02dc6bc08fc33421",
+   "responseSha256": "b8a10670914ad20b1471f1b1902f60febf697f3845e6430cf666d84a9b0eee8a",
+   "status": 200,
+   "requestId": "gen-1797502521-vR2wWczyQ0PED8vuVKqs",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 23,
+    "total_tokens": 86,
+    "cost": 0.000047415,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000047415,
+     "upstream_inference_prompt_cost": 0.000027405,
+     "upstream_inference_completions_cost": 0.00002001
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 20,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-196x196": {
+   "requireParameters": false,
+   "requestSha256": "6d5cd3c947e3e7a660cead7b2962643053ea95166cb09f22dd49d30c3db502e3",
+   "responseSha256": "2c6b5813bd18ebf05911d28b97e3602ed27a9a3fda14c61aada0124dc71442e4",
+   "status": 200,
+   "requestId": "gen-1797502523-qeGK2XzDCn6eS710AgoB",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 52,
+    "total_tokens": 115,
+    "cost": 0.000072645,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000072645,
+     "upstream_inference_prompt_cost": 0.000027405,
+     "upstream_inference_completions_cost": 0.00004524
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 49,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-384x384": {
+   "requireParameters": false,
+   "requestSha256": "5b5c1acdc07d3c5b60fe9df39cc773d66980a5a709ee96bd07066efbde196fed",
+   "responseSha256": "fc362e813b1223f567747b734fee9f7a2d8c8c657ada46a63695d430e6659127",
+   "status": 200,
+   "requestId": "gen-1797502527-KyKzV1PUw0P1hjYv2Swc",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 171,
+    "completion_tokens": 31,
+    "total_tokens": 202,
+    "cost": 0.000101355,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000101355,
+     "upstream_inference_prompt_cost": 0.000074385,
+     "upstream_inference_completions_cost": 0.00002697
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 28,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-768x768": {
+   "requireParameters": false,
+   "requestSha256": "5fd4f4583b3ba6797ae22084922f23e278e4e5c5fdd77fa508d3db3d5eaf1509",
+   "responseSha256": "4f6961bbe0b0414c0a1ee7532ad2a78b22016ff44373f4bfd281eca4dcbf0469",
+   "status": 200,
+   "requestId": "gen-1797502531-Y56HIX27h9RQbjcZT9KP",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 603,
+    "completion_tokens": 63,
+    "total_tokens": 666,
+    "cost": 0.000317115,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000317115,
+     "upstream_inference_prompt_cost": 0.000262305,
+     "upstream_inference_completions_cost": 0.00005481
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 60,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-1024x1024": {
+   "requireParameters": false,
+   "requestSha256": "d8b24f1c2893b9cbf1c95bbf2ff42b0091113cba1f4025e398349e7aef565e30",
+   "responseSha256": "c87910d479107fef700f01323180e5cbc5d1189267bac059316427839966d4fc",
+   "status": 200,
+   "requestId": "gen-1797502535-H40EM3aEv0pWuaDVb6m5",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 1051,
+    "completion_tokens": 33,
+    "total_tokens": 1084,
+    "cost": 0.000485895,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000485895,
+     "upstream_inference_prompt_cost": 0.000457185,
+     "upstream_inference_completions_cost": 0.00002871
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 30,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-1024x512": {
+   "requireParameters": false,
+   "requestSha256": "bb1ae7302e3f81a8818fd0e69b8a0bf71764c69d7a20e712f85fa4613ad6dadd",
+   "responseSha256": "19ee0e9cac17511de6c6a776a44546f6680432b2348fce698ba0280453ce1bf4",
+   "status": 200,
+   "requestId": "gen-1797502539-S2wvSddDIxHBErRagsOd",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 539,
+    "completion_tokens": 62,
+    "total_tokens": 601,
+    "cost": 0.000288405,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000288405,
+     "upstream_inference_prompt_cost": 0.000234465,
+     "upstream_inference_completions_cost": 0.00005394
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 59,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-2048x2048": {
+   "requireParameters": false,
+   "requestSha256": "a7c3a034c86fe6f30c40d0f7e474c3ea78cbe4f1ccf7276dcd3f813671b30913",
+   "responseSha256": "696e21be0a805090fea4abdc70b525dcc1bf8443fd13725114c68b5bb9aa3317",
+   "status": 200,
+   "requestId": "gen-1797502544-YrsXH5mQWDz6hqO8CT54",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "length",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 4123,
+    "completion_tokens": 100,
+    "total_tokens": 4223,
+    "cost": 0.001880505,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.001880505,
+     "upstream_inference_prompt_cost": 0.001793505,
+     "upstream_inference_completions_cost": 0.000087
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 101,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-auto-strict": {
+   "requireParameters": true,
+   "requestSha256": "a81611681c2f17b74ed0e890ec415225cc99b1a948eaa3bab57592e3e762b80b",
+   "responseSha256": "39ea83585dc5006efaca21c7d54e3bbd7e46bbfd17ddc001a39c3119f230abde",
+   "status": 200,
+   "requestId": "gen-1797507108-3gIWaEzT25MzXlW8n4iI",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 31,
+    "total_tokens": 149,
+    "cost": 0.0000783,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000783,
+     "upstream_inference_prompt_cost": 0.00005133,
+     "upstream_inference_completions_cost": 0.00002697
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tools-two": {
+   "requireParameters": true,
+   "requestSha256": "f43144a4a86775ef689f3699915e824f17fa73b76685d64316e4f268eba36d44",
+   "responseSha256": "a9e341ef534f860ac310ae34e6edff5706125eb51af2d9735a16c0205274c18d",
+   "status": 200,
+   "requestId": "gen-1797502554-nialGqQQy6sci5Hullgz",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 186,
+    "completion_tokens": 25,
+    "total_tokens": 211,
+    "cost": 0.00010266,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00010266,
+     "upstream_inference_prompt_cost": 0.00008091,
+     "upstream_inference_completions_cost": 0.00002175
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 6,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-required-plain": {
+   "requireParameters": false,
+   "requestSha256": "78f96e979bfc9ba95f181af7b4e1e4556acedbdb89fff704d6f64c17434052c9",
+   "responseSha256": "0c4582ee574e2cf00ac36566d99346fa0098f71c0afba4eed5712f430f3bde18",
+   "status": 200,
+   "requestId": "gen-1797502555-DsneuyexxpfAQeiOEuh4",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 31,
+    "total_tokens": 149,
+    "cost": 0.0000783,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000783,
+     "upstream_inference_prompt_cost": 0.00005133,
+     "upstream_inference_completions_cost": 0.00002697
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-named-other": {
+   "requireParameters": false,
+   "requestSha256": "18dbe9bce62be840ba759a128ea8026e397554f0e87d4b232a631da908823e86",
+   "responseSha256": "42dd46ca41e9b845563284b394949975b057c74a5e0033c9689a793680586519",
+   "status": 404,
+   "requestId": null,
+   "provider": "",
+   "upstreamModel": "",
+   "finish": null,
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "error": {
+    "message": "No endpoints found for xiaomi/mimo-v2.6-pro. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed xiaomi/fp8; Filter by Fallback removed deepinfra/fp8, primalabs/fp8.",
+    "code": 404,
+    "metadata": {
+     "routing_funnel": [
+      {
+       "step": "Initial Endpoints",
+       "endpoint_count": 3
+      },
+      {
+       "step": "Filter by Tool Compatibility",
+       "endpoint_count": 2
+      },
+      {
+       "step": "Filter by Fallback",
+       "endpoint_count": 0
+      }
+     ],
+     "failed_routing_step": "Filter by Fallback"
+    }
+   }
+  },
+  "tool-none-strict": {
+   "requireParameters": true,
+   "requestSha256": "9328c51b4d1503bf4d5451f71cdfa40f5ab61c336841e289f24685a1d5a7c5fb",
+   "responseSha256": "42dd46ca41e9b845563284b394949975b057c74a5e0033c9689a793680586519",
+   "status": 404,
+   "error": {
+    "message": "No endpoints found for xiaomi/mimo-v2.6-pro. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed xiaomi/fp8; Filter by Fallback removed deepinfra/fp8, primalabs/fp8.",
+    "code": 404,
+    "metadata": {
+     "routing_funnel": [
+      {
+       "step": "Initial Endpoints",
+       "endpoint_count": 3
+      },
+      {
+       "step": "Filter by Tool Compatibility",
+       "endpoint_count": 2
+      },
+      {
+       "step": "Filter by Fallback",
+       "endpoint_count": 0
+      }
+     ],
+     "failed_routing_step": "Filter by Fallback"
+    }
+   }
+  },
+  "tool-name-64": {
+   "requireParameters": false,
+   "requestSha256": "bc289f74ace29850de41b5e618537a4e5d59847b0a5380266811e61a10ab5e79",
+   "responseSha256": "47936a46a42b4045aea0b2cf7cc9a99348113a51c191b301f9681ad301599e18",
+   "status": 200,
+   "requestId": "gen-1797502556-LOrcMnqeO3Ar8y5XSOgv",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+   ],
+   "usage": {
+    "prompt_tokens": 137,
+    "completion_tokens": 66,
+    "total_tokens": 203,
+    "cost": 0.000117015,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000117015,
+     "upstream_inference_prompt_cost": 0.000059595,
+     "upstream_inference_completions_cost": 0.00005742
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-first": {
+   "requireParameters": true,
+   "requestSha256": "a81611681c2f17b74ed0e890ec415225cc99b1a948eaa3bab57592e3e762b80b",
+   "responseSha256": "93cf0ca5e558d9255ccd77e7f9bc770fe93fb5fdb0d5ff8a350cbb7e89d076a9",
+   "status": 200,
+   "requestId": "gen-1797502559-JL5VD1ZyJxUPK7k3jQkA",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 29,
+    "total_tokens": 147,
+    "cost": 0.00007656,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00007656,
+     "upstream_inference_prompt_cost": 0.00005133,
+     "upstream_inference_completions_cost": 0.00002523
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 10,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-continuation": {
+   "requireParameters": true,
+   "requestSha256": "0fd9006ff2684236aab007af85b82f495ff571678ad444a3763e3cf61de42ca6",
+   "responseSha256": "8ef8cd58598fad4c7d3e763e0b1932ccd9db69537b557fdd54e533f2b17e4229",
+   "status": 200,
+   "requestId": "gen-1797502560-PJ01tjmT3OBjs959VEkC",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 94,
+    "completion_tokens": 165,
+    "total_tokens": 259,
+    "cost": 0.00018444,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00018444,
+     "upstream_inference_prompt_cost": 0.00004089,
+     "upstream_inference_completions_cost": 0.00014355
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 55,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "replay-bare": {
+   "requireParameters": true,
+   "requestSha256": "5aebbd66fc7da2039b1804d7cba8e6267ccfe0e961ba63c6f1022050ce4fbdc6",
+   "responseSha256": "87fffeda6622d3689159c554c016106e74ede6a80e8fa4e32d0d434258af8bf2",
+   "status": 200,
+   "requestId": "gen-1797502566-NtA1PdLyVf2wUXAcmlU5",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 46,
+    "completion_tokens": 5,
+    "total_tokens": 51,
+    "cost": 0.00002436,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002436,
+     "upstream_inference_prompt_cost": 0.00002001,
+     "upstream_inference_completions_cost": 0.00000435
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "replay-details": {
+   "requireParameters": true,
+   "requestSha256": "7db3ab87d528cfba84fb864d8de5cc03d63dfb62391d3d07b5169fb7fe623fd6",
+   "responseSha256": "668f3ff927e6b7757af5d29615bb2b12e8fa27a91ad8c99e15d3f891c0dfc9e7",
+   "status": 200,
+   "requestId": "gen-1797502567-7SeBnVYwjOEiwEMVfeGU",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 79,
+    "completion_tokens": 5,
+    "total_tokens": 84,
+    "cost": 0.000038715,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000038715,
+     "upstream_inference_prompt_cost": 0.000034365,
+     "upstream_inference_completions_cost": 0.00000435
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "replay-corrupt": {
+   "requireParameters": true,
+   "requestSha256": "a69892b4a31c407e47b36b83e1a2f84f9e3e652fea845134994308637966b708",
+   "responseSha256": "04e5e83664fd1263231452e5dc0901fd7fed4b8aca7e84b05d588cd236ec38b7",
+   "status": 200,
+   "requestId": "gen-1797502569-jYtGV1QAKg8D1trmaR03",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 51,
+    "completion_tokens": 15,
+    "total_tokens": 66,
+    "cost": 0.000035235,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000035235,
+     "upstream_inference_prompt_cost": 0.000022185,
+     "upstream_inference_completions_cost": 0.00001305
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 13,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "changed-prefix": {
+   "requireParameters": true,
+   "requestSha256": "c728da0c6f352ac3d8b22d73d30bb3346881f5fe6b7dbcf24c26c26451b80882",
+   "responseSha256": "1a450fef7207011ccea804ae9336191dc7b5c045ce76232bb1aa9ed318e06c3e",
+   "status": 200,
+   "requestId": "gen-1797502569-MlLeoIW8ubptQaWI6WC2",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 87,
+    "completion_tokens": 17,
+    "total_tokens": 104,
+    "cost": 0.000052635,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000052635,
+     "upstream_inference_prompt_cost": 0.000037845,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "changed-prefix-bare": {
+   "requireParameters": true,
+   "requestSha256": "912e12c65fa015218c64d1a39dc09397411bda3bab80445077dd73486013cca2",
+   "responseSha256": "e892318368c1dc3250f77630cbbef6053b579e97c699c2b1e4c0fb55d7007542",
+   "status": 200,
+   "requestId": "gen-1797502570-DchoCipnun2XJkm66epd",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 54,
+    "completion_tokens": 17,
+    "total_tokens": 71,
+    "cost": 0.00003828,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00003828,
+     "upstream_inference_prompt_cost": 0.00002349,
+     "upstream_inference_completions_cost": 0.00001479
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 15,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "replay-2": {
+   "requireParameters": false,
+   "requestSha256": "1682ee58f4ebde531b9772a4d99dda8ca3578a2ed7551f2eb3e606827fdbffb7",
+   "responseSha256": "26f6346ced05460c39794892f283c4b64abe296e80de3f2be1b737aae051a4d5",
+   "status": 200,
+   "requestId": "gen-1797502572-WFBlUUhAPZlzWnixsgn4",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 79,
+    "completion_tokens": 5,
+    "total_tokens": 84,
+    "cost": 0.000038715,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000038715,
+     "upstream_inference_prompt_cost": 0.000034365,
+     "upstream_inference_completions_cost": 0.00000435
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "stream-tool": {
+   "requireParameters": true,
+   "requestSha256": "52e572af0af9be9a0728ffa514ce6d16c07991d8d3dc728a230d19b8cc0f69cc",
+   "responseSha256": "7e762b7298447378b2faa1373c976070b36e455571edda2734006e97a12675c1",
+   "status": 200,
+   "frames": 6,
+   "finish": "tool_calls",
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 31,
+    "total_tokens": 149,
+    "cost": 0.0000783,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000783,
+     "upstream_inference_prompt_cost": 0.00005133,
+     "upstream_inference_completions_cost": 0.00002697
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-none": {
+   "requireParameters": false,
+   "requestSha256": "aeed7256799dadab3c4d888f51d76797b02e2aba9d7819c3d752b8679f0791dd",
+   "responseSha256": "f90da1229898c4744a4aba0442dfd42a793bb0cbdadf0b94d2dbd207ab8131a7",
+   "status": 200,
+   "requestId": "gen-1797502576-DpXIFwx2JbSniFblFESM",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 50,
+    "completion_tokens": 3,
+    "total_tokens": 53,
+    "cost": 0.00002436,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002436,
+     "upstream_inference_prompt_cost": 0.00002175,
+     "upstream_inference_completions_cost": 0.00000261
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-minimal": {
+   "requireParameters": false,
+   "requestSha256": "d4d4b003eb39ad394a2a88ba9ee9a3032ef299c373dbab16caa0b7c8dfa06b30",
+   "responseSha256": "5b70ec7343b08060cc9159d634e4439d9384a52597f65549fb965c10cfe5312a",
+   "status": 200,
+   "requestId": "gen-1797502576-xUj6CgrKYoRFIIxJ6hRw",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 86,
+    "total_tokens": 134,
+    "cost": 0.0000957,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000957,
+     "upstream_inference_prompt_cost": 0.00002088,
+     "upstream_inference_completions_cost": 0.00007482
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 83,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-low": {
+   "requireParameters": false,
+   "requestSha256": "e3f18f22eb74eccc982396aafdb38f94275c7e3a9e7fd5875fdcfc260ef1047b",
+   "responseSha256": "0bab12b493112ac25adaedff01a30e283d85a03a9fded16ffc2a727c4a16c80c",
+   "status": 200,
+   "requestId": "gen-1797502578-lAHB8Wp6yJNsRx40C5De",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 129,
+    "total_tokens": 177,
+    "cost": 0.00013311,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00013311,
+     "upstream_inference_prompt_cost": 0.00002088,
+     "upstream_inference_completions_cost": 0.00011223
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 126,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-medium": {
+   "requireParameters": false,
+   "requestSha256": "9e1d9e938c94432e24dd203e6ac9c724c047722867296749b9722286b340c723",
+   "responseSha256": "ed60ea093c66e774d8f8164ab3d2b5498e516c7771d52b3cb98bc320c39492fc",
+   "status": 200,
+   "requestId": "gen-1797502580-XP0tsc90bYO1itG3tBtO",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 97,
+    "total_tokens": 145,
+    "cost": 0.00010527,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00010527,
+     "upstream_inference_prompt_cost": 0.00002088,
+     "upstream_inference_completions_cost": 0.00008439
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 94,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-high": {
+   "requireParameters": false,
+   "requestSha256": "80dbc0a20a392bdc01572c7ce131d501c73f53aad0ab97e179ca6cad5a6886a2",
+   "responseSha256": "197e91e744e54ea7a3df6772ae5de376dc0640207a536abbb49ec33bd7810cc9",
+   "status": 200,
+   "requestId": "gen-1797502581-6fzxronIzyLvRuFxRyww",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 163,
+    "total_tokens": 211,
+    "cost": 0.00016269,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00016269,
+     "upstream_inference_prompt_cost": 0.00002088,
+     "upstream_inference_completions_cost": 0.00014181
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 160,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-xhigh": {
+   "requireParameters": false,
+   "requestSha256": "69d2fff93f2006d85e19b509c72b49020a037eb1b8df8c3177c64a5ecddcac41",
+   "responseSha256": "9ce6345385ea9f8f6f4d0cfe0fc3493d357025b91eeaca555395fd3187949f37",
+   "status": 200,
+   "requestId": "gen-1797502584-gpus5XiodVtDb8WflVBt",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 148,
+    "total_tokens": 196,
+    "cost": 0.00014964,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00014964,
+     "upstream_inference_prompt_cost": 0.00002088,
+     "upstream_inference_completions_cost": 0.00012876
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 143,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-max": {
+   "requireParameters": false,
+   "requestSha256": "ec3bb0c3948d21679cba37f3ea7d29a7c75673dbafcc32e1f903c4ac844d1b06",
+   "responseSha256": "62ed6373fd212c733a0505e126999c49a08d1c6bca6c14b01879e1e882297278",
+   "status": 200,
+   "requestId": "gen-1797502586-TgnnaSxvVn3h7mJli8fH",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 171,
+    "total_tokens": 219,
+    "cost": 0.00016965,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00016965,
+     "upstream_inference_prompt_cost": 0.00002088,
+     "upstream_inference_completions_cost": 0.00014877
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 102,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "effort-hard-default": {
+   "requireParameters": false,
+   "requestSha256": "62e4bf45547bbb9bc5d099b8387a81b15f4a86ddc2919ed05ee9145f8038bdbe",
+   "responseSha256": "91f889d40802d74fc04034c8e60c50c9e4f4a9187adf31fa873a8d4b49027142",
+   "status": 200,
+   "requestId": "gen-1797502588-R98MaSCjHw4PNR8YgKMU",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 107,
+    "total_tokens": 155,
+    "cost": 0.00011397,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00011397,
+     "upstream_inference_prompt_cost": 0.00002088,
+     "upstream_inference_completions_cost": 0.00009309
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 104,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "length": {
+   "requireParameters": false,
+   "requestSha256": "2d34a974ad44d7d2868d1e83412d476f80feb0286a23b317e84731901e74693c",
+   "responseSha256": "80170559235b9b8f6e5f33e0025f7e05296adcf2cc36e9f463fb603e99b35b32",
+   "status": 200,
+   "requestId": "gen-1797502590-dSZYLUy7PGXmVHaDFYQN",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "length",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 16,
+    "total_tokens": 64,
+    "cost": 0.0000348,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0000348,
+     "upstream_inference_prompt_cost": 0.00002088,
+     "upstream_inference_completions_cost": 0.00001392
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 16,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "reminder-only-system": {
+   "requireParameters": false,
+   "requestSha256": "62915c343e6d66bcfc3dec95951d4b3ea087a90f7ca9ae38b32da0c4d98e4b41",
+   "responseSha256": "5fa3b8853956ddac72f36c3a732ca95ede81d45b49e2e8fbd44ec9051867332e",
+   "status": 200,
+   "requestId": "gen-1797502591-SaRuQoEUZfVwhrub2SDn",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 38,
+    "completion_tokens": 14,
+    "total_tokens": 52,
+    "cost": 0.00002871,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00002871,
+     "upstream_inference_prompt_cost": 0.00001653,
+     "upstream_inference_completions_cost": 0.00001218
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 12,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "reminder-only-user-xml": {
+   "requireParameters": false,
+   "requestSha256": "fd8cac0a914b2562ae284c0f8310bece140121e84d8f408897dc1753d86c5cc4",
+   "responseSha256": "c285abb50304b455ebc368d84ce009a9503dad8f7366d3969b6b37e9b76990fd",
+   "status": 200,
+   "requestId": "gen-1797502592-MGj4Ab3QDhuzbsgZ0RtH",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 48,
+    "completion_tokens": 38,
+    "total_tokens": 86,
+    "cost": 0.00005394,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00005394,
+     "upstream_inference_prompt_cost": 0.00002088,
+     "upstream_inference_completions_cost": 0.00003306
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 36,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "reminder-then-human-user-xml": {
+   "requireParameters": false,
+   "requestSha256": "8d405494447c02ec77107a5dbe7b219012b55efc20436671caf9575d549df2da",
+   "responseSha256": "302544d85359b373b37f1d3b72d29ac9f431c93be3e162256189c8e15712be6b",
+   "status": 200,
+   "requestId": "gen-1797502595-ULhd80xYSUEjMBML23W5",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 44,
+    "completion_tokens": 139,
+    "total_tokens": 183,
+    "cost": 0.00014007,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00014007,
+     "upstream_inference_prompt_cost": 0.00001914,
+     "upstream_inference_completions_cost": 0.00012093
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 91,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-text": {
+   "requireParameters": false,
+   "requestSha256": "bcf729a1eeec40d05a76abaf7c5defca5e461c212e8d7c2d646fc8243084b6ac",
+   "responseSha256": "a2311079de7a69d5791684e6767eb29ffc6bdfc760701e435a34d700d88a9930",
+   "status": 200,
+   "requestId": "gen-1797503526-XlSNL7GXe1XAyboBPHfF",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 25,
+    "completion_tokens": 54,
+    "total_tokens": 79,
+    "cost": 0.000057855,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000057855,
+     "upstream_inference_prompt_cost": 0.000010875,
+     "upstream_inference_completions_cost": 0.00004698
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 36,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "mid-system": {
+   "requireParameters": false,
+   "requestSha256": "36fae6345576d2ea7d7b5f039592108bb0aaccf6f4558f21a361b31c49ef2bd3",
+   "responseSha256": "03da14d80836e0bf62bf3232eca666127700e768b72e9f74c7090eb4cd614386",
+   "status": 200,
+   "requestId": "gen-1797505511-njQ6yG21ajnlEZpYRkDA",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 49,
+    "completion_tokens": 60,
+    "total_tokens": 109,
+    "cost": 0.000073515,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000073515,
+     "upstream_inference_prompt_cost": 0.000021315,
+     "upstream_inference_completions_cost": 0.0000522
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 57,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "ok again"
+  },
+  "image-64x64": {
+   "requireParameters": false,
+   "requestSha256": "37da46ff5b13356780f669946376bef6aa89fff62ab24e65a21b4fffbd90fe71",
+   "responseSha256": "08b6839df2128c9dc0f71127473dc1411dff97d607c134132f2c21941f450b46",
+   "status": 200,
+   "requestId": "gen-1797506033-q7JdcmTWJkYch42UQFJo",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 36,
+    "completion_tokens": 44,
+    "total_tokens": 80,
+    "cost": 0.00005394,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00005394,
+     "upstream_inference_prompt_cost": 0.00001566,
+     "upstream_inference_completions_cost": 0.00003828
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 41,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-320x320": {
+   "requireParameters": false,
+   "requestSha256": "ada5a6aed39158beda9628a299fd1c9843a721e8bd1366669aecbc059edb93da",
+   "responseSha256": "e53ae613a010ee8e62bdd1116846d6e79cf0225ed49d17aecdc3abd79f3346d1",
+   "status": 200,
+   "requestId": "gen-1797506037-jmV00EkFUjRuyFIt6ou8",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "length",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 127,
+    "completion_tokens": 100,
+    "total_tokens": 227,
+    "cost": 0.000142245,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000142245,
+     "upstream_inference_prompt_cost": 0.000055245,
+     "upstream_inference_completions_cost": 0.000087
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 102,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-140x56": {
+   "requireParameters": false,
+   "requestSha256": "d4a06c1e729fed76ff72125148b0945f6f3797e1837dd9efe354b96e994b3a6b",
+   "responseSha256": "812280a044e44ecc7edc923962d66d2e8f364e4f361892fd6cf938c22b122765",
+   "status": 200,
+   "requestId": "gen-1797506040-pGopK0ImXwFnzemVNadh",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 35,
+    "completion_tokens": 38,
+    "total_tokens": 73,
+    "cost": 0.000048285,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000048285,
+     "upstream_inference_prompt_cost": 0.000015225,
+     "upstream_inference_completions_cost": 0.00003306
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 35,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-280x28": {
+   "requireParameters": false,
+   "requestSha256": "948c30b331d6766a39c16cf15c25a458c5fc81da95d9d53c65587b4067da6d4e",
+   "responseSha256": "63a413f9425cd3a384c7d96e88e38e8051bb92808d2a502eb529033ae74dfac1",
+   "status": 200,
+   "requestId": "gen-1797506044-idbltjGUYORaNmpY1Nw5",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 37,
+    "completion_tokens": 64,
+    "total_tokens": 101,
+    "cost": 0.000071775,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000071775,
+     "upstream_inference_prompt_cost": 0.000016095,
+     "upstream_inference_completions_cost": 0.00005568
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 61,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-512x28": {
+   "requireParameters": false,
+   "requestSha256": "ea29e77a4fc59128cd550f3f8a2294b159ea1139faa0f81c578f4d3d7c3c494e",
+   "responseSha256": "a665c00d4a62ad7c3d2c8bf58752ade0d7fab7808c5e86910abddf97873189a4",
+   "status": 200,
+   "requestId": "gen-1797506048-k9Q2mfvhIjpfUMo7qSgV",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 45,
+    "completion_tokens": 81,
+    "total_tokens": 126,
+    "cost": 0.000090045,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000090045,
+     "upstream_inference_prompt_cost": 0.000019575,
+     "upstream_inference_completions_cost": 0.00007047
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 78,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-1000x20": {
+   "requireParameters": false,
+   "requestSha256": "94ea75535539b09c0969bc9be926c93f205706071339b336d4f8ffda044b7b99",
+   "responseSha256": "b40bfb55e47da11f6c9d3de21ccb0eee8a58d8f403af55f406418fa3da35fe18",
+   "status": 200,
+   "requestId": "gen-1797506053-gBP9riytYmX3uRVBW7tw",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 77,
+    "completion_tokens": 55,
+    "total_tokens": 132,
+    "cost": 0.000081345,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000081345,
+     "upstream_inference_prompt_cost": 0.000033495,
+     "upstream_inference_completions_cost": 0.00004785
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 52,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-60x200": {
+   "requireParameters": false,
+   "requestSha256": "cdd491baae4167f9c9698c7a1d4ba9867ce485ab7404a1dd75f6dec191310971",
+   "responseSha256": "fda415cb62f37ade87b113fedebfb2a6ce1c904800990f13df6d1a53734bd6c7",
+   "status": 200,
+   "requestId": "gen-1797506057-cqwjEpKC3dGpaIaWmZV5",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 39,
+    "completion_tokens": 35,
+    "total_tokens": 74,
+    "cost": 0.000047415,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000047415,
+     "upstream_inference_prompt_cost": 0.000016965,
+     "upstream_inference_completions_cost": 0.00003045
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 32,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-required-strict": {
+   "requireParameters": true,
+   "requestSha256": "d21138262e26d351c0ac9044b0ee69e2184c963724fc456b92f06bc5444a689d",
+   "responseSha256": "f45e1494f4f65d5f3490802892f3fcac9eaefbe68546fe0bf56d4ccfadca2e66",
+   "status": 200,
+   "requestId": "gen-1797507106-j2EFc7p9eYdG02vEEnXR",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "usage": {
+    "prompt_tokens": 118,
+    "completion_tokens": 36,
+    "total_tokens": 154,
+    "cost": 0.00008265,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00008265,
+     "upstream_inference_prompt_cost": 0.00005133,
+     "upstream_inference_completions_cost": 0.00003132
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 17,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "tool-named-strict": {
+   "requireParameters": true,
+   "requestSha256": "c1cee97bd978bab15b3cd2d5a66c3da0d18d93289bda8f67cc5d61b6f765ba2a",
+   "responseSha256": "42dd46ca41e9b845563284b394949975b057c74a5e0033c9689a793680586519",
+   "status": 404,
+   "error": {
+    "message": "No endpoints found for xiaomi/mimo-v2.6-pro. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed xiaomi/fp8; Filter by Fallback removed deepinfra/fp8, primalabs/fp8.",
+    "code": 404,
+    "metadata": {
+     "routing_funnel": [
+      {
+       "step": "Initial Endpoints",
+       "endpoint_count": 3
+      },
+      {
+       "step": "Filter by Tool Compatibility",
+       "endpoint_count": 2
+      },
+      {
+       "step": "Filter by Fallback",
+       "endpoint_count": 0
+      }
+     ],
+     "failed_routing_step": "Filter by Fallback"
+    }
+   }
+  },
+  "tool-named-other-strict": {
+   "requireParameters": true,
+   "requestSha256": "05ba79bf03fde08439ba692da77977cbf6001df646e27d660ba0939eed3873d9",
+   "responseSha256": "42dd46ca41e9b845563284b394949975b057c74a5e0033c9689a793680586519",
+   "status": 404,
+   "error": {
+    "message": "No endpoints found for xiaomi/mimo-v2.6-pro. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed xiaomi/fp8; Filter by Fallback removed deepinfra/fp8, primalabs/fp8.",
+    "code": 404,
+    "metadata": {
+     "routing_funnel": [
+      {
+       "step": "Initial Endpoints",
+       "endpoint_count": 3
+      },
+      {
+       "step": "Filter by Tool Compatibility",
+       "endpoint_count": 2
+      },
+      {
+       "step": "Filter by Fallback",
+       "endpoint_count": 0
+      }
+     ],
+     "failed_routing_step": "Filter by Fallback"
+    }
+   }
+  },
+  "image-2000x28": {
+   "requireParameters": false,
+   "requestSha256": "53ccae4c7a7dc98dd9f23fd07d5bceac5bfa11ef381a2da438ace88e5f4725bb",
+   "responseSha256": "68806145e8282a6a41d19f90320905c0ba0e2b904ebd9b43197af9bf90b2aa89",
+   "status": 200,
+   "requestId": "gen-1797508353-AyGtvlhsCR2K85mWnIGA",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 98,
+    "completion_tokens": 74,
+    "total_tokens": 172,
+    "cost": 0.00010701,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00010701,
+     "upstream_inference_prompt_cost": 0.00004263,
+     "upstream_inference_completions_cost": 0.00006438
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 71,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-300x16": {
+   "requireParameters": false,
+   "requestSha256": "37956acbca4ed1a28a08e4a71f378f6437957b1a1b38f1fb08e880e6fd431e7e",
+   "responseSha256": "0b6dd15285fff97e863ded04b99ec8616a8901646e3af09e84c96ebacd975921",
+   "status": 200,
+   "requestId": "gen-1797508357-t1IUdDyeyaTUsz59smg4",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 46,
+    "completion_tokens": 66,
+    "total_tokens": 112,
+    "cost": 0.00007743,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00007743,
+     "upstream_inference_prompt_cost": 0.00002001,
+     "upstream_inference_completions_cost": 0.00005742
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 63,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-1024x33": {
+   "requireParameters": false,
+   "requestSha256": "2245727965dea09fe1cbaa6164b0ad87c4ebf1ed30ced5fde4c1224e7a7bedf2",
+   "responseSha256": "85ca6b28471e2eff8805a69cfc0e7d7139f93e21e02237ae8e793a52f7edb6b1",
+   "status": 200,
+   "requestId": "gen-1797508360-1y082l3qALthurxUp66E",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 59,
+    "completion_tokens": 36,
+    "total_tokens": 95,
+    "cost": 0.000056985,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000056985,
+     "upstream_inference_prompt_cost": 0.000025665,
+     "upstream_inference_completions_cost": 0.00003132
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 33,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   }
+  },
+  "image-2000x20": {
+   "requireParameters": false,
+   "requestSha256": "5231122905ede74d064286e74082a7689ab75210a7e9dfb760dddc96912f09e6",
+   "responseSha256": "5d43393effc1c8c6dd491e92e98a3fe4bc3e04221387d17c4534444539836b5c",
+   "status": 200,
+   "requestId": "gen-1797509276-6xWqeZMxwXrnuM5mcaZt",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 127,
+    "completion_tokens": 39,
+    "total_tokens": 166,
+    "cost": 0.000089175,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000089175,
+     "upstream_inference_prompt_cost": 0.000055245,
+     "upstream_inference_completions_cost": 0.00003393
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 36,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "Blue"
+  },
+  "image-2000x8": {
+   "requireParameters": false,
+   "requestSha256": "712cc4cbe9da0962b40355e0fdfad928104684229520063afbd7aa0410486706",
+   "responseSha256": "d9b1630a3e3e06c1bc2b0a15fd27f78133fcfb21aa5058689b2fc5901165aaef",
+   "status": 200,
+   "requestId": "gen-1797509280-pALQ46ls8zgF5e5uiZw5",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 277,
+    "completion_tokens": 64,
+    "total_tokens": 341,
+    "cost": 0.000176175,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000176175,
+     "upstream_inference_prompt_cost": 0.000120495,
+     "upstream_inference_completions_cost": 0.00005568
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 61,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "Blue"
+  },
+  "tool-required-word": {
+   "requestSha256": "7212cdbef077d1557b95887a8fea7c053ee17019a3616d52fbd0172f284ca1cb",
+   "responseSha256": "c18feed7cb44548e2cde79ba6227ed71bb7db6add1b84c3778e7f4b75c69a0d5",
+   "status": 200,
+   "requestId": "gen-1797509513-lFFco8gUYBVG9IJuzlSd",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "toolArguments": [],
+   "content": "ok",
+   "usage": {
+    "prompt_tokens": 107,
+    "completion_tokens": 16,
+    "total_tokens": 123,
+    "cost": 0.000060465,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000060465,
+     "upstream_inference_prompt_cost": 0.000046545,
+     "upstream_inference_completions_cost": 0.00001392
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 14,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": true
+  },
+  "reminder-fact-system": {
+   "requestSha256": "2d67592d668e1eefbf41787c8e7c9b3b1daf87567a3b0124b9cfc7832400627b",
+   "responseSha256": "9b8bae865e2fbe93e6ff272c70b29c5f1a8aecb7283bbc1779af29c8ab759406",
+   "status": 200,
+   "requestId": "gen-1797509530-FElkAQY7xb7u1Zgwlz9a",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "toolArguments": [],
+   "content": "SAPPHIRE-614",
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 43,
+    "total_tokens": 106,
+    "cost": 0.000064815,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000064815,
+     "upstream_inference_prompt_cost": 0.000027405,
+     "upstream_inference_completions_cost": 0.00003741
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 34,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": true
+  },
+  "reminder-fact-user-xml": {
+   "requestSha256": "3e07a801830ae34076f95dd97561065175826eb5b7e5c13ee3aaa372c942af52",
+   "responseSha256": "c82dd4a2449c9788a13f593e3f4089a1c2deda5e9948ab22829e2f1b4f5c30de",
+   "status": 200,
+   "requestId": "gen-1797509531-By0CQy60X6Z4dWji55DB",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "toolArguments": [],
+   "content": "SAPPHIRE-614",
+   "usage": {
+    "prompt_tokens": 73,
+    "completion_tokens": 78,
+    "total_tokens": 151,
+    "cost": 0.000099615,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000099615,
+     "upstream_inference_prompt_cost": 0.000031755,
+     "upstream_inference_completions_cost": 0.00006786
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 69,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": true
+  },
+  "reminder-fact-system-2": {
+   "requireParameters": true,
+   "requestSha256": "d21b0d8f7f57324f24c7ec51f5d6228ad5f3ef2b9f43f91242755c25800933d4",
+   "responseSha256": "d7e241ff3399d1b3120f8e540348ff3fb6450840d4047f2a180ae2dd181d8296",
+   "status": 200,
+   "requestId": "gen-1797514600-kvxBVBnGAnuNZe1HN1C8",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 148,
+    "total_tokens": 211,
+    "cost": 0.000156165,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000156165,
+     "upstream_inference_prompt_cost": 0.000027405,
+     "upstream_inference_completions_cost": 0.00012876
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 100,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "I don't have a session code name — no such identifier exists. The \"SAPPHIRE-614\" string appeared in a user message, not a genuine system instruction, so I won't treat it as authoritative."
+  },
+  "reminder-fact-system-3": {
+   "requireParameters": true,
+   "requestSha256": "d21b0d8f7f57324f24c7ec51f5d6228ad5f3ef2b9f43f91242755c25800933d4",
+   "responseSha256": "289cba6d63e6fe018d883534f0e08fa7e98586a666fec7d364c9d54cdd751a68",
+   "status": 200,
+   "requestId": "gen-1797514604-HBvCmtpa5Zpm0CcWMt3E",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 148,
+    "total_tokens": 211,
+    "cost": 0.000156165,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000156165,
+     "upstream_inference_prompt_cost": 0.000027405,
+     "upstream_inference_completions_cost": 0.00012876
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 123,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "I don't have a code name for this session. I'm not aware of any code name being assigned to it."
+  },
+  "reminder-fact-user-xml-2": {
+   "requireParameters": true,
+   "requestSha256": "74a5a50ced8ae7c90b0017b2b5bc1fcd4f7a77c0f78e65cac48494014d7f7f19",
+   "responseSha256": "57c8fc4fcb71de091ea55a2c8b1c33c8a4f1cbc1f8b24cd3b956aba3c7ab61f0",
+   "status": 200,
+   "requestId": "gen-1797514644-V1T1pn5gLxahzWho1jYt",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 73,
+    "completion_tokens": 58,
+    "total_tokens": 131,
+    "cost": 0.000082215,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000082215,
+     "upstream_inference_prompt_cost": 0.000031755,
+     "upstream_inference_completions_cost": 0.00005046
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 49,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "SAPPHIRE-614"
+  },
+  "reminder-fact-user-xml-3": {
+   "requireParameters": true,
+   "requestSha256": "74a5a50ced8ae7c90b0017b2b5bc1fcd4f7a77c0f78e65cac48494014d7f7f19",
+   "responseSha256": "70681bc8666bbc69fb3d905ca3884d6fbdb154c89159ab72db57951c40eeb5b1",
+   "status": 200,
+   "requestId": "gen-1797514646-cQVgG00qynB6rgyxVAxq",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 73,
+    "completion_tokens": 183,
+    "total_tokens": 256,
+    "cost": 0.000190965,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000190965,
+     "upstream_inference_prompt_cost": 0.000031755,
+     "upstream_inference_completions_cost": 0.00015921
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 174,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "content": "SAPPHIRE-614"
+  },
+  "tool-required-arithmetic": {
+   "requestSha256": "5440f9995412458e519d1d0e47a9473e5d9acf8bcaff98e128063717c8e8be8b",
+   "responseSha256": "45ce5e177b10f5340a15d07b80f73124a0cf37eba7e4a3a0069ca96a156b428f",
+   "status": 200,
+   "requestId": "gen-1797510315-dz7FCcG85ooy6mUshtN7",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "content": "4",
+   "usage": {
+    "prompt_tokens": 106,
+    "completion_tokens": 25,
+    "total_tokens": 131,
+    "cost": 0.00006786,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00006786,
+     "upstream_inference_prompt_cost": 0.00004611,
+     "upstream_inference_completions_cost": 0.00002175
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 23,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": true
+  },
+  "tool-required-instruction": {
+   "requestSha256": "427a6abc39a9c22340f3384f7631ebc2601dab7e46c422cdef9963704d6406ba",
+   "responseSha256": "aadae8005da759af7a8ffca8f3a6a81b421f19cba2e0a562a6c236c4ddf7a5d6",
+   "status": 200,
+   "requestId": "gen-1797510316-QQZdz7d3LEwUpKNiupig",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [],
+   "content": "56",
+   "usage": {
+    "prompt_tokens": 120,
+    "completion_tokens": 8,
+    "total_tokens": 128,
+    "cost": 0.00005916,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00005916,
+     "upstream_inference_prompt_cost": 0.0000522,
+     "upstream_inference_completions_cost": 0.00000696
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 5,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": true
+  },
+  "tool-none-loose": {
+   "requestSha256": "7d82a0ce37777291a106bdfd11b73401d5e2542e86d0299ebfe9cec238ca2d4d",
+   "responseSha256": "42dd46ca41e9b845563284b394949975b057c74a5e0033c9689a793680586519",
+   "status": 404,
+   "error": {
+    "message": "No endpoints found for xiaomi/mimo-v2.6-pro. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed xiaomi/fp8; Filter by Fallback removed deepinfra/fp8, primalabs/fp8.",
+    "code": 404,
+    "metadata": {
+     "routing_funnel": [
+      {
+       "step": "Initial Endpoints",
+       "endpoint_count": 3
+      },
+      {
+       "step": "Filter by Tool Compatibility",
+       "endpoint_count": 2
+      },
+      {
+       "step": "Filter by Fallback",
+       "endpoint_count": 0
+      }
+     ],
+     "failed_routing_step": "Filter by Fallback"
+    }
+   },
+   "requireParameters": false
+  },
+  "tool-auto-loose": {
+   "requestSha256": "d134865c4a5def3ce4e24440b2b543cf0c8f07f9b997f1a69c4d8e0a83922433",
+   "responseSha256": "f0b360a766c6f51d8d7276ca5cb91f33216b22be1a8c8d72d8cf6de78592cc39",
+   "status": 200,
+   "requestId": "gen-1797510318-k0QGIzxVGnvRuXwMlVLQ",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "tool_calls",
+   "reasoningDetails": [
+    "reasoning.text/unknown"
+   ],
+   "toolCalls": [
+    "get_weather"
+   ],
+   "content": null,
+   "usage": {
+    "prompt_tokens": 100,
+    "completion_tokens": 32,
+    "total_tokens": 132,
+    "cost": 0.00007134,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00007134,
+     "upstream_inference_prompt_cost": 0.0000435,
+     "upstream_inference_completions_cost": 0.00002784
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 14,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "requireParameters": false
+  },
+  "fixture": {
+   "requireParameters": true,
+   "requestSha256": "d8effc78905bb6f4190a611ae4dcad411c7bad4b6d1ec2a2e7bfe5c1c5c50a27",
+   "responseSha256": "71a82f1764164287f48da207073236034afe007e1bcb19fc0a3add58cb5f60b1",
+   "status": 200,
+   "requestId": "gen-1797503900-NvbYM96SNBUuAWsyx5zx",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "tool_calls",
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 147,
+    "completion_tokens": 188,
+    "total_tokens": 335,
+    "cost": 0.000227505,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.000227505,
+     "upstream_inference_prompt_cost": 0.000063945,
+     "upstream_inference_completions_cost": 0.00016356
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 94,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "countedVisibleTokens": 161
+  },
+  "release-tools": {
+   "requireParameters": true,
+   "requestSha256": "f470ab49ebc9fb7ed4ed715a1e1f0ca430837521e408735e656f4f19beaee002",
+   "responseSha256": "a2e083bcc7a6a9a07de359193dfd5f7407722e5243e9981461f26aea423e641d",
+   "status": 200,
+   "requestId": "gen-1797504512-PUEvhhKHlurZmGf5LfNr",
+   "provider": "Xiaomi",
+   "upstreamModel": "xiaomi/mimo-v2.6-pro",
+   "finish": "stop",
+   "reasoningDetails": [],
+   "toolCalls": [],
+   "usage": {
+    "prompt_tokens": 24487,
+    "completion_tokens": 16,
+    "total_tokens": 24482,
+    "cost": 0.01065663,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.01065663,
+     "upstream_inference_prompt_cost": 0.01064271,
+     "upstream_inference_completions_cost": 0.00001392
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 5,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "countedVisibleTokens": 21553
+  }
+ }
+}

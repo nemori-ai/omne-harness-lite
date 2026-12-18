@@ -120,6 +120,7 @@ export function createAuthors(
   const construction = {
     Files: tree({
       resultMaxBytes: maximum,
+      publishMaxBytes: 1_048_576,
       openMaxBytes: 1_048_576,
       openVideoMaxBytes: 1_048_576,
       imageMaxWidth: 4096,

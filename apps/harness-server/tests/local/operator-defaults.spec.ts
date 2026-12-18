@@ -619,6 +619,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(Object.keys(construction['Shell']!)).not.toContain('cwd')
     expect(construction['Files']).toEqual({
       resultMaxBytes: 1_048_576,
+      publishMaxBytes: 16 * 1024 ** 3,
       openMaxBytes: 20_971_520,
       openVideoMaxBytes: 268_435_456,
       imageMaxWidth: 16384,
@@ -803,5 +804,36 @@ describe('external rows of the local settings', () => {
     )
     expect(externalRowInserts({ rows: [] }, [])).toEqual([])
     expect(externalRowInserts({ rows: [] })).toEqual([])
+  })
+})
+
+describe('the publish limit of Files comes from the product limits of media (C2)', () => {
+  const withMedia = (config: unknown) => ({
+    ...input('linux'),
+    distribution: {
+      rows: distribution.rows.map(row => (row.id === 'media' ? { ...row, config } : row)),
+    },
+  })
+  const files = (layer: ReturnType<typeof localOperatorLayer>) =>
+    (configOf(layer, 'tool-host') as { construction: Record<string, Record<string, number>> })
+      .construction['Files']!
+
+  it('is the largest product limit, follows the media row, and leaves the limit of open alone', () => {
+    const MIB = 1024 * 1024
+    const shipped = files(localOperatorLayer(input('linux')))
+    expect(shipped['publishMaxBytes']).toBe(16 * 1024 * MIB)
+    const smaller = files(
+      localOperatorLayer(withMedia({ productMaxBytes: { video: 64 * MIB, file: 48 * MIB } })),
+    )
+    expect(smaller['publishMaxBytes']).toBe(64 * MIB)
+    expect(smaller['openMaxBytes']).toBe(shipped['openMaxBytes'])
+    const uploads = files(localOperatorLayer(withMedia({ maxBytes: { file: MIB } })))
+    expect(uploads['publishMaxBytes']).toBe(shipped['publishMaxBytes'])
+  })
+
+  it('refuses to start over a media row it cannot read, and says where', () => {
+    expect(() => localOperatorLayer(withMedia({ productMaxBytes: { video: 0 } }))).toThrow(
+      /media row of the distribution is not valid at productMaxBytes\.video/,
+    )
   })
 })

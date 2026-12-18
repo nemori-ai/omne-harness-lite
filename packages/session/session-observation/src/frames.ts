@@ -19,7 +19,12 @@ export type StateFrame = Readonly<{
 
 export type SessionObservationFrame =
   | StateFrame
-  | Readonly<{ kind: 'snapshot'; projection: 'model-output-v1'; value: JsonValue }>
+  | Readonly<{
+      kind: 'snapshot'
+      projection: 'model-output-v1'
+      value: JsonValue
+      anchor: SessionRevision
+    }>
   | Readonly<{ kind: 'delta'; projection: 'model-output-v1'; value: JsonValue }>
   | Readonly<{ kind: 'gap'; reason: 'buffer' | 'source-history' }>
   | Readonly<{ kind: 'refreshing' }>
@@ -58,7 +63,7 @@ function sameProgress(a: DispatchProgress | null, b: DispatchProgress | null): b
   )
 }
 
-type Content = Extract<SessionObservationFrame, { kind: 'snapshot' | 'delta' }> | null
+type Frame<K extends 'snapshot' | 'delta'> = Extract<SessionObservationFrame, { kind: K }> | null
 
 export class FrameTranslator {
   #last: StateFields | undefined
@@ -78,14 +83,14 @@ export class FrameTranslator {
     return { kind: 'state', ...fields }
   }
 
-  snapshot(value: ModelStreamSnapshot): Content {
+  snapshot(value: ModelStreamSnapshot, anchor: SessionRevision): Frame<'snapshot'> {
     const projected = projectModelOutputV1(value)
     return 'ok' in projected
-      ? { kind: 'snapshot', projection: 'model-output-v1', value: projected.ok }
+      ? { kind: 'snapshot', projection: 'model-output-v1', value: projected.ok, anchor }
       : null
   }
 
-  delta(value: ModelStreamDelta, basePhase: CallState['phase']): Content {
+  delta(value: ModelStreamDelta, basePhase: CallState['phase']): Frame<'delta'> {
     const projected = projectModelOutputV1(value, basePhase)
     return 'ok' in projected
       ? { kind: 'delta', projection: 'model-output-v1', value: projected.ok }

@@ -205,6 +205,7 @@ export declare abstract class ModelSendBoundaryService<P> extends Service implem
     abstract readonly send: ModelSendBoundary<P>['send'];
     readonly follow?: NonNullable<ModelSendBoundary<P>['follow']>;
     readonly cancelJob?: NonNullable<ModelSendBoundary<P>['cancelJob']>;
+    readonly letGo?: NonNullable<ModelSendBoundary<P>['letGo']>;
 }
 export declare const modelSendBoundaryKey = "modelSendBoundary";
 export declare abstract class ModelInstanceHostService<P> extends Service implements ModelInstanceHost<P> {

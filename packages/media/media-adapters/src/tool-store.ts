@@ -29,7 +29,7 @@ function refusalOf(failure: Refusal): ToolPrimitiveFailure {
     return {
       kind: 'unavailable',
       operation: PUT,
-      reason: `media: ${failure.dependency} is unavailable`,
+      reason: `media: ${failure.dependency} is unavailable${failure.reason === undefined ? '' : `: ${failure.reason}`}`,
     }
   if (failure.kind === 'outcome-unknown')
     return {
@@ -76,6 +76,10 @@ function readRefusalOf(
   }
 }
 
+async function* once(bytes: Uint8Array): AsyncIterable<Uint8Array> {
+  yield bytes
+}
+
 const ABSENT = (operation: string) =>
   ({ failure: { kind: 'unavailable', operation, reason: 'media is not there' } }) as const
 
@@ -86,13 +90,16 @@ export function createToolMediaStore<P>(
   variants: () => Pick<Variants, 'open'> | undefined,
 ): ToolMediaStore<P> {
   return {
-    async put({ tenant, holder, mediaType, bytes }) {
+    async put({ tenant, holder, mediaType, bytes, declaredBytes }) {
       const media = custody()
       if (media === undefined) return ABSENT(PUT)
-      async function* whole() {
-        yield bytes
-      }
-      const stored = await media.put({ tenant, mediaType, bytes: whole(), holder })
+      const stored = await media.put({
+        tenant,
+        mediaType,
+        bytes: bytes instanceof Uint8Array ? once(bytes) : bytes,
+        ...(declaredBytes === undefined ? {} : { declaredBytes }),
+        holder,
+      })
       return 'ok' in stored ? stored : { failure: refusalOf(stored.failure) }
     },
     async hold({ tenant, holder, ref }) {

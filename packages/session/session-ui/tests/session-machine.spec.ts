@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { conversationItems } from '../src/model/conversation.ts'
 import {
   INITIAL,
   reconnectDelay,
@@ -1015,6 +1016,52 @@ describe('读历史', () => {
     expect(asOpen(committed).content.entries.map(entry => entry.kind)).toEqual([
       'message.assistant',
     ])
+  })
+  it('助手消息提交之后同一次调用的快照再到：画面上仍只有历史里的那一条', () => {
+    const reply = snapshotTree('1', '1', [['0', '你好！']])
+    const snapshot = (generation: number, anchor: string): Event => ({
+      kind: 'frame',
+      session: S,
+      generation,
+      frame: { kind: 'snapshot', projection: 'model-output-v1', value: reply, anchor },
+    })
+    const committed = run(
+      running(),
+      snapshot(1, '4'),
+      {
+        kind: 'history-read',
+        session: S,
+        token: 1,
+        answer: { outcome: 'succeeded', body: page([], '5') },
+      },
+      { kind: 'frame', session: S, generation: 1, frame: stateFrame('run_1', '6') },
+      {
+        kind: 'history-read',
+        session: S,
+        token: 2,
+        answer: { outcome: 'succeeded', body: page([assistantEntry('2', '6', '你好！')], '6') },
+      },
+    ).state
+    const late = step(committed, {
+      kind: 'frame',
+      session: S,
+      generation: 1,
+      frame: {
+        kind: 'delta',
+        projection: 'model-output-v1',
+        value: deltaTree({ cursor: '1', revision: '1' }, '2', '2', []),
+      },
+    })
+    expect(late).toEqual({ state: committed, effects: [] })
+    const again = run(
+      committed,
+      { kind: 'frame', session: S, generation: 1, frame: stateFrame('run_1', '7') },
+      snapshot(1, '4'),
+    ).state
+    const shown = conversationItems(asOpen(again).content, true)
+    expect(shown.filter(item => item.kind === 'message' && item.role === 'assistant')).toHaveLength(
+      1,
+    )
   })
   it('denied：会话不可用', () => {
     const next = step(open(), {

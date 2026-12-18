@@ -28,6 +28,8 @@ const ENABLED = [
   'z-ai/glm-5.3-flashx',
   'z-ai/glm-5.3-flashx-legal',
   'minimax/minimax-m4',
+  'xiaomi/mimo-v2.6-flash',
+  'xiaomi/mimo-v2.6-flash-mopd',
   'google/gemini-4-argon',
   'google/gemini-4-carbon',
   'google/gemini-4-hydrogen',

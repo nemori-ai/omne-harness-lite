@@ -19,6 +19,7 @@ Model 回答一个问题：一次模型调用怎样被可靠地执行、保管�
 | `pi-ai-deepseek` | DeepSeek 家族在 OpenRouter Chat Completions 上的型号记录与官方档案。每个型号固定上游，声明工具选择、推理回放、输入模态与计量规则 |
 | `pi-ai-glm` | GLM 家族在 OpenRouter Chat Completions 上的型号记录与官方档案。每条记录指定上游、输入模态、工具选择、推理回放和计量规则 |
 | `pi-ai-minimax` | MiniMax 家族在 OpenRouter Chat Completions 上的型号记录、工具选择、推理回放、图文计量与官方档案 |
+| `pi-ai-xiaomi` | 小米家族在 OpenRouter Chat Completions 上的 MiMo 型号记录、工具选择、推理回放、图文计量与官方档案 |
 | `pi-ai-jev` | Jev 家族经 OpenRouter 决策接口的型号记录与官方档案 |
 | `pi-ai-google` | Google 家族经 OpenRouter 的型号记录与官方档案：Gemini 的 `llm` 型号经 Chat Completions，带回思考签名；生成型号：视频、语音，以及经 `completions-media` 写歌的 Lyria 4 |
 | `pi-ai-xai` | xAI 家族在 OpenRouter Chat Completions 上的 Grok 型号记录、工具选择、带回加密推理、图文计量与官方档案 |
@@ -115,7 +116,9 @@ Model 声明、由别人实现的端口：
 - 一次 `start` 对应原接收方的一次物理发出。传输禁用隐式 HTTP 重试与自动重定向。只有确定没有请求字节离开本机的连接失败，才可以在同一次发出里有界重试。
 - 由唯一协调进程持有围栏。替换协调进程之前必须确认旧发送进程已终止或已失去全部发送能力；存储代次与租约超时只阻止旧写，不阻止旧发送。
 - 发送边界在确定拒绝（凭据缺失、读不出、传输准备明确拒绝）时先记下未发出，再在原接收窗口里写一条失败终止，由驱动沿它收场；终止写未确认时按原 operation 认回，不生成第二个终止。
-- 发送点之后，「请求可能已经离开」是一条事实，别的写改不了它的真假。所以这一笔发送记录被同一次调用上别的写抢先（`conflict`）时，执行仍归自己就读当前修订、换一个 operation 按当前修订重写，至多八次；执行已经换了就不再写，答未知。发送点之前被挡下的仍交驱动按当前修订重新决定，不重写。
+- 发送点之后，「请求可能已经离开」是一条事实，别的写改不了它的真假。所以这一笔发送记录被同一次调用上别的写抢先（`conflict`）时，执行仍归自己就读当前修订、换一个 operation 按当前修订重写，至多八次；执行已经换了就不再写，答未知。发送点之前被挡下的仍交驱动按当前修订重新决定，不重写。这一笔发送记录确定写不成时（执行已经换了，或存储确定拒绝），这次发出答未知，并当场放下它的事实流与发送资源：之后的写归接手的执行。
+- 发送边界为一次发出留在进程里的状态，只活到它手里没有只有它能做完的一步为止。这一步是：正在做的这一次发送，或者提交未知、要按原操作认回的那笔写。事实流交出去了，或者这次发出已经记成未知或确定失败，这份状态就放掉；同一 dispatch 再来的发送由耐久记录作答。调用收场时这一步也就不存在了：驱动不再为这个 dispatch 发送时（调用已收场、执行已不归它，或这次驱动之后宿主不会再唤醒它），经发送边界的 `letGo` 告诉它，它当场放掉这份状态与它的发送资源；`letGo` 只认发出这次发送的那份请求。交出的事实流由消费方读完或关闭，发送资源随它归还；生成调用读到作业句柄就关闭提交那一段，见[生成调用](docs/specs/generation-call.md#生成调用)。
+- 这份状态不设条数上限。它按 dispatch 记，每一份都属于一个已受理而没释放的调用，已由租户份额限住；占实物的发送资源由持有它们的一方限额（本机宿主的物化记录与连接）。再加一道条数上限，只会把份额之内的合法发送变成「暂时不可用」，并把任何一处没归还的状态变成整台宿主发不出去。
 
 ### 首内容、接收窗口与流
 
@@ -445,12 +448,13 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 | GLM 5.3、5.3 Prime、5.3 Flash、5.3 FlashX | low | high | max | 禁用 | [5.3 的三档](https://openrouter.ai/z-ai/glm-5.3)、[Prime](https://openrouter.ai/z-ai/glm-5.3-prime)、[Flash 家族](https://huggingface.co/zai-org/GLM-5.3-Flash) |
 | Qwen3.8 Omni Flash | low | medium | 禁用 | xhigh | [Alibaba 对此型号列出的三档](https://www.alibabacloud.com/blog/603580) |
 | MiniMax M4 | low | medium | high | xhigh | [MiniMax 列出的五档](https://platform.minimax.io/docs/api-reference/text-openai-api)，不带时取 max |
+| MiMo V2.6 Flash、Pro、Pro UltraSpeed、Flash-MOPD | low | medium | high | xhigh | 固定上游实测四档各答 200，不带时模型自行推理 |
 | Gemini 4 Neon、Hydrogen | low | medium | high | xhigh | [Vertex 列出的 Gemini 4 思考档位](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thinking)：LOW 到 XHIGH，缺省 HIGH |
 | Gemini 4 Argon、Carbon | low | medium | high | 禁用 | [同一页](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thinking)：LOW 到 HIGH，缺省 MEDIUM |
 | Grok 4.6、4.7 | low | medium | high | xhigh | [xAI 列出的四档](https://docs.grok.com/developers/model-capabilities/text/reasoning.md)，缺省 high，xhigh 自 4.6 起 |
 | Kimi K2.7 Code、DeepSeek V3.2 与 V3.2 Exp、GLM 5.1 与 5.3 FlashX Legal | 禁用 | 禁用 | 禁用 | 禁用 | 现有探针没有给出实际档位，保留型号默认行为 |
 
-Kimi、DeepSeek、GLM、MiniMax、Gemini、Grok 的固定上游请求回执按型号和档位归档在各家族的 `tests/fixtures/observations/`。推理档能力随家族维护；新增档位时须同时给出路由依据和该档的编码、拒绝用例。
+Kimi、DeepSeek、GLM、MiniMax、Xiaomi、Gemini、Grok 的固定上游请求回执按型号和档位归档在各家族的 `tests/fixtures/observations/`。推理档能力随家族维护；新增档位时须同时给出路由依据和该档的编码、拒绝用例。
 
 ### 对客户端开放
 
