@@ -1,7 +1,7 @@
 import type { SessionId } from '@omne-harness/session-contract'
 import type { FactCommandV2, JsonValue, RecordedReply } from '@omne-harness/sql-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { encodeValue } from './codec.ts'
+import { blobFacts, encodeValue, type BlobFact } from './codec.ts'
 import { EXECUTION_RECORD_PARTICIPANT, recordOf } from './session-reply.ts'
 
 export type PreadmissionIntent = Readonly<{
@@ -11,6 +11,7 @@ export type PreadmissionIntent = Readonly<{
   qualification: JsonValue
   adoption: JsonValue
   materials: JsonValue
+  candidateBody?: string
 }>
 
 export type PreadmissionIntentWrite = Readonly<{
@@ -21,6 +22,7 @@ export type PreadmissionIntentWrite = Readonly<{
   session: SessionId | null
   execution: string | null
   intent: PreadmissionIntent
+  contents?: Readonly<{ blobs: readonly BlobFact[]; claims: readonly string[] }>
 }>
 
 export type PreadmissionOutcome = Readonly<{ kind: 'prepared' | 'rejected' }> &
@@ -37,12 +39,21 @@ export function preadmissionFacts(
   write: PreadmissionIntentWrite | PreadmissionOutcomeWrite,
 ): FactCommandV2 {
   const { phase, tenant, ...rest } = write
+  const { contents, ...kept } = rest as Readonly<Record<string, JsonValue>> & {
+    contents?: PreadmissionIntentWrite['contents']
+  }
   return {
     participant: EXECUTION_RECORD_PARTICIPANT,
     facts: {
       intent: 'preadmission',
       phase,
-      write: { ...(rest as Readonly<Record<string, JsonValue>>), tenant: encodeValue(tenant) },
+      write: {
+        ...kept,
+        tenant: encodeValue(tenant),
+        ...(contents === undefined
+          ? {}
+          : { blobs: blobFacts(contents.blobs), claims: [...contents.claims] }),
+      },
     },
   }
 }
@@ -95,6 +106,7 @@ export type PreadmissionParticipation =
   | Readonly<{ kind: 'saved'; created: boolean; record: PreadmissionRecord }>
   | Readonly<{ kind: 'conflict'; record: PreadmissionRecord }>
   | Readonly<{ kind: 'invalid'; reason: string }>
+  | Readonly<{ kind: 'content-missing'; missing: readonly string[] }>
   | Readonly<{ kind: 'failed'; diagnostic: string }>
   | Readonly<{ kind: 'unsupported'; reason: string }>
 
@@ -115,6 +127,13 @@ function decodeRefusal(basis: JsonValue | undefined): PreadmissionParticipation 
   const reason = value?.['reason']
   if (value?.['kind'] === 'invalid' && typeof reason === 'string')
     return { kind: 'invalid', reason }
+  const missing = value?.['missing']
+  if (
+    value?.['kind'] === 'content' &&
+    Array.isArray(missing) &&
+    missing.every(item => typeof item === 'string')
+  )
+    return { kind: 'content-missing', missing: missing as string[] }
   const record = decodePreadmissionRecord(value?.['record'] ?? null)
   return value?.['kind'] === 'preadmission' && record !== null && record !== 'malformed'
     ? { kind: 'conflict', record }

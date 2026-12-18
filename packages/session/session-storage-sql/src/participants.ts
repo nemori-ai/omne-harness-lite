@@ -34,7 +34,7 @@ import type {
 } from '@omne-harness/session-contract'
 import type { FactCommandV2, JsonValue, RecordedReply } from '@omne-harness/sql-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { decodeValue, encodeValue, itemContent } from './codec.ts'
+import { blobFacts, decodeValue, encodeValue, itemContent } from './codec.ts'
 import type { ExecutionItemContentRecord, ExecutionItemKeyRecord } from './codec.ts'
 import { readCachedSessionWork } from './work-cache.ts'
 import { SHARED_MEDIA, splitContent } from './shared-content.ts'
@@ -182,15 +182,6 @@ export function blobRows(
       : { digest: row.digest, media: row.media, payload: row.payload, ...where },
   )
 }
-
-const blobFacts = (blobs: readonly ExecutionBlobRecord[]): JsonValue[] =>
-  blobs.map(({ digest, media, payload, shared, size }) => ({
-    digest,
-    media,
-    payload,
-    ...(shared === true ? { shared } : {}),
-    ...(size === undefined ? {} : { size }),
-  }))
 
 // One item of an execution view a publication opens or changes; `open` is its state after it.
 export type ExecutionItemRecord = Readonly<{

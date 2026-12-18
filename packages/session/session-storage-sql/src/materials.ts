@@ -570,9 +570,9 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'execution-record.open-items',
     file: 'read-execution-open-items',
-    tables: ['sl_journal', 'er_root', 'er_fact', 'er_execution', ...ITEM_TABLES],
+    tables: ['sl_journal', 'er_root', 'er_fact', 'er_execution', ...ITEM_TABLES, ...BLOCK_TABLES],
     protocol: EXECUTION_RECORD_PROTOCOL,
-    migrations: itemMigrations,
+    migrations: [...itemMigrations, blockMigrationRef, pendingContentMigrationRef],
   },
   {
     handler: 'execution-record.request-keys',
@@ -584,9 +584,9 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'execution-record.items',
     file: 'read-execution-items',
-    tables: ['sl_journal', 'er_root', 'er_fact', 'er_execution', ...ITEM_TABLES],
+    tables: ['sl_journal', 'er_root', 'er_fact', 'er_execution', ...ITEM_TABLES, ...BLOCK_TABLES],
     protocol: EXECUTION_RECORD_PROTOCOL,
-    migrations: itemMigrations,
+    migrations: [...itemMigrations, blockMigrationRef, pendingContentMigrationRef],
   },
   {
     handler: 'execution-record.retired',
@@ -598,9 +598,9 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'execution-record.preadmission',
     file: 'read-preadmission',
-    tables: PREADMISSION_TABLES,
+    tables: [...PREADMISSION_TABLES, 'sl_blob'],
     protocol: EXECUTION_RECORD_PROTOCOL,
-    migrations: [preadmissionMigrationRef],
+    migrations: [preadmissionMigrationRef, factBlobMigrationRef, pendingContentMigrationRef],
   },
   {
     handler: 'execution-record.session-adoption',

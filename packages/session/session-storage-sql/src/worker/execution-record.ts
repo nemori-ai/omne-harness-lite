@@ -18,6 +18,8 @@ import { parsedSnapshots } from './parsed-snapshots.ts'
 import { indexAfter } from './work-carried.ts'
 import type { CarriedAfter, PublicationCarried } from '../work-cache.ts'
 import { claimSharedContents, sweepPendingContents } from './shared-blobs.ts'
+import { readBlock } from './execution-blocks.ts'
+import { CONTENT_REFERENCE } from './item-rows.ts'
 import {
   contentMissing,
   discardBlobs,
@@ -369,6 +371,13 @@ function writeItems(port: Executor, write: Write, pub: bigint): void {
   }
 }
 
+const contentReferences = (write: Write): readonly (readonly [string, string])[] =>
+  write.contents.flatMap(content =>
+    content.payload.startsWith(CONTENT_REFERENCE)
+      ? [[content.execution, content.payload] as const]
+      : [],
+  )
+
 function writeContents(port: Executor, write: Write): void {
   for (const content of write.contents)
     port.execute(
@@ -475,6 +484,9 @@ function publish(port: ParticipantPort, write: Write): ParticipantReply {
   const missing = [
     ...storeBlobs(port, tenant, execution, write.blobs),
     ...claimSharedContents(port, tenant, write.claims),
+    ...contentReferences(write)
+      .filter(([owner, digest]) => readBlock(port, tenant, owner, digest) === null)
+      .map(([, digest]) => digest),
   ]
   if (missing.length > 0) return contentMissing(missing)
   port.execute(
@@ -617,18 +629,24 @@ type IntentWrite = Readonly<{
   session: string | null
   execution: string | null
   intent: Json
+  blobs: readonly Blob[]
+  claims: readonly string[]
 }>
 type OutcomeWrite = Readonly<{ tenant: string; handoff: string; outcome: Json }>
 
 function parseIntent(raw: Json, tenant: string): IntentWrite | null {
   const { handoff, entry, session, execution, intent } = raw
+  const blobs = listOf(raw['blobs'] ?? [], parseBlob)
+  const claims = textsOf(raw['claims'] ?? [])
   return isText(handoff) &&
     optionalText(entry) &&
     optionalText(session) &&
     optionalText(execution) &&
     isJson(intent) &&
-    INTENT_MEMBERS.every(member => member in intent)
-    ? { tenant, handoff, entry, session, execution, intent }
+    INTENT_MEMBERS.every(member => member in intent) &&
+    blobs !== null &&
+    claims !== null
+    ? { tenant, handoff, entry, session, execution, intent, blobs, claims }
     : null
 }
 
@@ -652,6 +670,11 @@ const preadmissionConflict = (row: Row): ParticipantReply => ({
 
 function saveIntent(port: Executor, write: IntentWrite): ParticipantReply {
   const { tenant, handoff, entry } = write
+  const missing = [
+    ...storeBlobs(port, tenant, null, write.blobs),
+    ...claimSharedContents(port, tenant, write.claims),
+  ]
+  if (missing.length > 0) return contentMissing(missing)
   const sameEntry = entry === null ? undefined : findPreadmission(port, tenant, { entry })
   if (sameEntry !== undefined) return saved(false, sameEntry)
   const digest = digestOf(write.intent)

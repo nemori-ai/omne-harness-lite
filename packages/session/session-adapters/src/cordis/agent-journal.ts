@@ -51,7 +51,7 @@ import type {
   SessionDomainLookup,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
-import { createBlocksAhead } from './blocks-ahead.ts'
+import { createBlocksAhead, DEFAULT_CONTENT_CHUNK_BYTES } from './blocks-ahead.ts'
 import { reportPublication } from './unstored-blocks.ts'
 import {
   commitJournal,
@@ -136,7 +136,8 @@ import {
   JOURNAL_PROVIDER,
   publicationRetries,
   type Settled,
-  handedMessageBody,
+  messageBodyOf,
+  withMessages,
   preparePublication,
   unavailable,
   type Prepared,
@@ -175,6 +176,7 @@ export type SessionLogJournalOptions<P> = Readonly<{
   published?: (tenant: TenantId, session: SessionId, execution: AgentExecutionId) => void
   derived?: SessionDerivedInputs
   contentChunkBytes?: number
+  writerGeneration?: string
 }> &
   StepOpening<P>
 
@@ -383,10 +385,10 @@ function publicationOf<P>(
     written: Written
     scratch: Scratch
   }>,
-  fault: Fault | undefined,
+  options: Readonly<{ fault?: Fault | undefined; contentChunkBytes?: number | undefined }>,
 ) {
   const { before, after, own, appended, written, scratch } = write
-  return preparePublication({
+  const prepared = preparePublication({
     closedBefore: before.agent.closed,
     view: book.view,
     published: book.published ?? 0,
@@ -396,8 +398,12 @@ function publicationOf<P>(
     appended,
     method: written.method,
     kinds: kindsOf(scratch),
-    project: (owner, event) => projectionOf(after, owner, event, fault),
+    project: (owner, event) => projectionOf(after, owner, event, options.fault),
+    contentChunkBytes: options.contentChunkBytes ?? DEFAULT_CONTENT_CHUNK_BYTES,
   })
+  return 'ok' in prepared
+    ? succeed({ ...prepared.ok, blobs: withMessages(prepared.ok.blobs, scratch.commands) })
+    : prepared
 }
 
 function kindsOf(scratch: Scratch): ParticipationKind[] {
@@ -458,11 +464,6 @@ function conflicting<P, T>(job: Settling<P, T>, digest: string): Settled<T> {
     ? nameless('a conflict')
     : { kind: 'answer', value: fail({ kind: 'conflict', operation: job.agentOperation }) }
 }
-
-const handedBody = (command: SessionCommand, prepared: Prepared): string | null =>
-  command.kind === 'recordMessage' && 'message' in command.input.value
-    ? handedMessageBody(prepared, command.input.value.message)
-    : null
 
 const refusedFor = <T>(settled: Settled<T>): boolean =>
   settled.kind === 'answer' &&
@@ -1038,11 +1039,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     )
     let prepared: Prepared
     try {
-      const made = publicationOf(
-        book,
-        { before, after, own, appended, written, scratch },
-        options.fault,
-      )
+      const made = publicationOf(book, { before, after, own, appended, written, scratch }, options)
       if ('failure' in made) return { kind: 'answer', value: made }
       prepared = made.ok
     } catch (error) {
@@ -1083,7 +1080,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       }),
       ...scratch.checks.map(check => sessionCheckFacts(check)),
       ...scratch.commands.map(command =>
-        sessionCommandFacts(command, [], undefined, null, handedBody(command, prepared)),
+        sessionCommandFacts(command, [], undefined, null, messageBodyOf(command)),
       ),
     ])
     let settled: Settled<T> | undefined

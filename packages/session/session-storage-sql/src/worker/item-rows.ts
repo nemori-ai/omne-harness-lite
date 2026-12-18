@@ -1,4 +1,5 @@
 import type { JsonValue } from '@omne-harness/sql-contract'
+import { readBlock } from './execution-blocks.ts'
 import { sessionHead } from './fact-rows.ts'
 import {
   PAGE_BYTES,
@@ -43,8 +44,14 @@ export function pageLength(rows: readonly Row[], limit: number): number {
   return count
 }
 
-export function itemOutput(row: Row): JsonValue {
-  const content = contentOf(row)
+export const CONTENT_REFERENCE = 'sha256:'
+
+export function itemOutput(row: Row, port: Executor, tenant: string, execution: string): JsonValue {
+  const stored = contentOf(row)
+  const content =
+    stored === null || !stored.startsWith(CONTENT_REFERENCE)
+      ? stored
+      : contentBehind(port, tenant, execution, stored)
   return {
     family: text(row['family']),
     item: text(row['item']),
@@ -53,6 +60,12 @@ export function itemOutput(row: Row): JsonValue {
     body: JSON.parse(packed(row['body'])) as JsonValue,
     ...(content === null ? {} : { content }),
   }
+}
+
+function contentBehind(port: Executor, tenant: string, execution: string, digest: string): string {
+  const block = readBlock(port, tenant, execution, digest)
+  if (block === null) throw new Error('the content of an item is missing')
+  return block.payload
 }
 
 // The scope and execution an item read names, after the session head is held and the execution, when

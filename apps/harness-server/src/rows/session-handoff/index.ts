@@ -13,6 +13,7 @@ import {
   tenantDomainLookupKey,
 } from '@omne-harness/sql-contract/cordis'
 import { defineRow } from '../../row.ts'
+import { writerGenerationOf } from '../session-storage/writer-generation.ts'
 import {
   agentJournalCombination,
   combinationConfig,
@@ -59,6 +60,7 @@ const plugin: Plugin.Object = {
         coordinator: coordinatorPrincipalsOf(ctx),
         principalIdentity: principalIdentityOf,
         provider: MESSAGE_HANDOFF_PROVIDER,
+        writerGeneration: writerGenerationOf(ctx),
       }),
       agentJournalCombination(config.combinationVersion),
     )

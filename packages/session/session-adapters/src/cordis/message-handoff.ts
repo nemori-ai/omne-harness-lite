@@ -67,6 +67,12 @@ import { readExecutionRecords } from './execution-records.ts'
 import { attemptOfAuthority, type GrantedAttachment } from './attempt-grant.ts'
 import { resolveSessionDomain } from './journal-state.ts'
 import { decodeState, encodeState } from './durable-codec.ts'
+import {
+  candidateIn,
+  createHandoffCandidates,
+  requestOf,
+  withCandidate,
+} from './handoff-candidate.ts'
 
 const OWNER = 'session-adapters/message-handoff'
 const LOGGER = 'session-adapters/message-handoff'
@@ -77,6 +83,7 @@ export type SessionMessageHandoffInput<P> = Readonly<{
   ): Promise<Outcome<P, SessionCoordinatorPrincipalFailure>>
   principalIdentity(principal: P): string
   provider: Adoption
+  writerGeneration?: string
 }>
 
 export type MessageHandoffConfig = JournalCombination
@@ -153,7 +160,7 @@ function candidateOf(request: HandoffRequest): Message {
 function decodeIntent(record: PreadmissionRecord) {
   const intent = record.intent as Readonly<Record<string, JsonValue>>
   return {
-    request: decodeState(intent['request'] ?? null) as HandoffRequest,
+    request: requestOf(intent),
     origin: decodeState(intent['origin'] ?? null) as InputOrigin | null,
     qualification: decodeState(intent['qualification'] ?? null) as DurableEvidence,
   }
@@ -302,6 +309,31 @@ async function readOnce(
   return result.kind === 'read' ? { output: result.output } : null
 }
 
+function decide(request: HandoffRequest, basis: DurableEvidence): HandoffDecision {
+  const judged = judgeMessage(candidateOf(request))
+  return 'ok' in judged
+    ? { kind: 'prepared', message: candidateOf(request), admission: basis }
+    : {
+        kind: 'rejected',
+        reason: `the candidate message is not valid: ${judged.rejected}`,
+        evidence: basis,
+      }
+}
+
+function candidatesOf<P>(
+  given: SessionMessageHandoffInput<P>,
+  ports: Ports<P>,
+  generations: GenerationMemory,
+) {
+  return createHandoffCandidates({
+    storage: ports.storage,
+    combination: ports.combination,
+    generations,
+    generation: given.writerGeneration ?? randomUUID(),
+    domainOf: book => recordsDomain(ports, book.tenantText, book.session),
+  })
+}
+
 function createMessageHandoff<P>(
   given: SessionMessageHandoffInput<P>,
   ports: Ports<P>,
@@ -311,6 +343,7 @@ function createMessageHandoff<P>(
   const domainOf = (tenantText: string) => tenantDomainOf(ports, tenantText)
   const recordsDomainOf = (tenantText: string, session: SessionId) =>
     recordsDomain(ports, tenantText, session)
+  const candidates = candidatesOf(given, ports, generations)
   const read: ReadOnce = (domain, handler, protocol, input) =>
     readOnce(ports, domain, handler, protocol, input)
 
@@ -532,17 +565,6 @@ function createMessageHandoff<P>(
     }
   }
 
-  function decide(request: HandoffRequest, basis: DurableEvidence): HandoffDecision {
-    const judged = judgeMessage(candidateOf(request))
-    return 'ok' in judged
-      ? { kind: 'prepared', message: candidateOf(request), admission: basis }
-      : {
-          kind: 'rejected',
-          reason: `the candidate message is not valid: ${judged.rejected}`,
-          evidence: basis,
-        }
-  }
-
   function recall(
     record: PreadmissionRecord,
     request: HandoffRequest,
@@ -558,19 +580,21 @@ function createMessageHandoff<P>(
     return succeed(decodeOutcome(record))
   }
 
-  function saveIntent(
+  async function saveIntent(
     access: Access<P>,
     binding: Binding,
     value: HandoffPrepare,
   ): Promise<Outcome<PreadmissionRecord, Failure>> {
     const { bound } = binding
+    const stored = await candidates.store(bound, value.request)
+    if ('failure' in stored) return stored
     const basis: DurableEvidence = binding.basis ?? {
       owner: OWNER,
       record: `${bound.tenantText}/${bound.handoff}/advance`,
       revision: '1',
       digest: sha256(canonical(value)),
     }
-    return write(bound, {
+    const saved = await write(bound, {
       phase: 'intent',
       tenant: access.tenant,
       handoff: bound.handoff,
@@ -578,14 +602,18 @@ function createMessageHandoff<P>(
       session: bound.session,
       execution: bound.execution,
       intent: {
-        request: encodeState(value.request),
+        ...stored.ok.named,
         origin: encodeState(binding.origin),
         principal: given.principalIdentity(access.principal),
         qualification: encodeState(basis),
         adoption: encodeState(given.provider),
         materials: null,
       },
+      ...stored.ok.carried,
     })
+    if ('ok' in saved) return succeed(withCandidate(saved.ok, stored.ok.candidate))
+    if (saved.failure.kind !== 'unavailable') await candidates.discard(bound, stored.ok.sent)
+    return saved
   }
 
   async function fixOutcome(bound: Bound, record: PreadmissionRecord): Reply<HandoffOutcome> {
@@ -605,7 +633,7 @@ function createMessageHandoff<P>(
       },
     })
     if ('failure' in fixed) return fixed
-    const outcome = decodeOutcome(fixed.ok)
+    const outcome = decodeOutcome(withCandidate(fixed.ok, candidateIn(record)))
     return outcome === null
       ? fail(unavailable('the preadmission write did not fix an outcome'))
       : succeed(outcome)

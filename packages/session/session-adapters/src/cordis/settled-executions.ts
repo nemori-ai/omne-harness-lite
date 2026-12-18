@@ -31,6 +31,7 @@ export type TenantSweepOptions = Readonly<{
   storage: SqlStorage
   combination: JournalCombination
   generations: GenerationMemory
+  writerGeneration?: string
   // With a session-domain lookup, one domain holds one session: the sweep follows each session.
   // Without it, one domain holds the whole tenant: the sweep reads the tenant once.
   sessionDomainLookup?: SessionDomainLookup | undefined
@@ -52,7 +53,7 @@ const SWEEP_PAGE = 500
 const keyOf = (tenantText: string, session: string): string => JSON.stringify([tenantText, session])
 
 export function createTenantSweep(options: TenantSweepOptions): TenantSweep {
-  const generation = randomUUID()
+  const generation = options.writerGeneration ?? randomUUID()
   const opened = new Map<string, Promise<void>>()
 
   async function sweep(tenant: TenantId, tenantText: string, domain: DomainRef): Promise<boolean> {
