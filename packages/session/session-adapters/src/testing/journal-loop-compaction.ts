@@ -103,7 +103,7 @@ function adopted<P>(
 }
 
 /** The answer a processed compaction result is fed with when it does not go on: a handoff, or a failure. */
-const endingAnswerOf = (caller: Extract<Caller, { kind: 'processed' }>) =>
+export const endingAnswerOf = (caller: Readonly<{ compaction?: Readonly<{ ending: string }> }>) =>
   caller.compaction?.ending === 'handoff-advised' ? 'handed-off' : 'failed'
 
 function failed<P>(

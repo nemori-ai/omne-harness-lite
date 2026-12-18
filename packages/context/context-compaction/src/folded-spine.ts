@@ -120,8 +120,8 @@ function seedDecileReceipts(
 ): void {
   let decileUsed = 0
   for (const { item, index } of decileReceiptCandidates(ordered, take.kept, decile, maxPosition)) {
-    if (decileUsed + item.tokens > perDecileReceipt) continue
-    if (!canTakeSpine(take, budget, ordered, index, budget.avail)) continue
+    const fits = decileUsed + item.tokens <= perDecileReceipt
+    if (!fits || !canTakeSpine(take, budget, ordered, index, budget.avail)) continue
     takeSpine(take, ordered, index)
     decileUsed += item.tokens
   }

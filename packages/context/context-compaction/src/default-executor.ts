@@ -110,13 +110,19 @@ async function runFolded<P>(
   return execute(options, request, generation, acquired.ok, configuration)
 }
 
-async function checkpointOf<P>(options: DefaultCompactionOptions<P>, request: CompactionRequest) {
+async function recordOf<P>(options: DefaultCompactionOptions<P>, request: CompactionRequest) {
   const found = await options.store.read(request.ref)
   if ('failure' in found) return found
   if (found.ok === null) return fail({ kind: 'not-found' as const })
-  const record = found.ok
-  if (canonical(record.state.ref) !== canonical(request.ref))
+  if (canonical(found.ok.state.ref) !== canonical(request.ref))
     return fail({ kind: 'conflict' as const, ref: request.ref })
+  return succeed(found.ok)
+}
+
+async function checkpointOf<P>(options: DefaultCompactionOptions<P>, request: CompactionRequest) {
+  const read = await recordOf(options, request)
+  if ('failure' in read) return read
+  const record = read.ok
   if (record.execution === null)
     return fail({
       kind: 'invalid' as const,
@@ -415,6 +421,9 @@ function batonTextOf<P>(
   return encode(batonMetaOf(estimateTokens(encode({ epoch: 0, inv: 0, mut: 0, dup: 0 }))))
 }
 
+const ancestorOf = (archive: string | null): readonly string[] =>
+  archive === null ? [] : [archive]
+
 async function handoff<P>(
   context: ExecutionContext<P>,
   prepared: PreparedFold | { kind: 'handoff' },
@@ -423,7 +432,7 @@ async function handoff<P>(
 ): Promise<Reply> {
   const input = context.request.input
   const archive = input.history.archive ?? null
-  const chain = [...(input.history.originChain ?? []), ...(archive === null ? [] : [archive])]
+  const chain = [...(input.history.originChain ?? []), ...ancestorOf(archive)]
   const diagnostic = handoffDiagnosticOf(reading, progress)
   const entries = batonEntriesOf(context)
   const genre = prepared.kind === 'compact' ? prepared.plan.genre : 'trajectory'

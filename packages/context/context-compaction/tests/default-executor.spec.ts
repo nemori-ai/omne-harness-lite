@@ -377,6 +377,45 @@ describe('state-folded-wz default executor', () => {
     expect(result.outcome).toMatchObject({ kind: 'completed' })
   })
 
+  it('ends cannot-fit when the advised handoff baton never fits the frozen target', async () => {
+    const origin = 'ref_origin_0'
+    const priorText = [
+      '[OMNE_WZ_SPINE_V3]',
+      '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
+      '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+      '### session="ses_0"',
+      'e1: Never touch /etc/hosts and keep sk-alpha intact.',
+    ].join('\n')
+    const prior = compactionEntryMessage(priorText, { from: origin as never, to: origin as never })
+    const entries = [
+      entry('cmp_prev', 20, prior),
+      entry(
+        'new_user_1',
+        21,
+        userMessage('Continue the migration; keep the red line about sk-alpha.'),
+      ),
+      entry(
+        'new_asst_1',
+        22,
+        assistantMessage('The migration step finished: tests passed 12 items.'),
+      ),
+    ]
+    const base = { kind: 'previous' as const, record: 'cmp_prev' as never, pairings: [] }
+    const { request } = makeInput({
+      entries,
+      origin: origin as never,
+      canHandoff: true,
+      base,
+      window: 200_000,
+    })
+    const result = await runCompaction(request, { inflation: 50 })
+    expect(result.outcome).toEqual({
+      kind: 'cannot-fit',
+      reason: 'after-compaction',
+      diagnostic: 'the continuity handoff baton exceeds the frozen target',
+    })
+  })
+
   it('never advises handoff on the first compaction even when canHandoff is declared', async () => {
     const entries = [
       entry(

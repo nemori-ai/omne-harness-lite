@@ -5,9 +5,12 @@ import type { Context } from '@deepseek-ai/cordis'
 import {
   asReminder,
   chainOf,
+  createContinuityHandoffPort,
   graphOf,
   handedExecution,
   loopOf,
+  placeOf,
+  successorCreation,
 } from '../../../src/rows/session-provider/continuity-handoff.ts'
 
 const ORIGIN = 'a'.repeat(64)
@@ -110,5 +113,93 @@ describe('the loop graph a successor reads by its digest', () => {
     expect(
       await graphOf(ctxWith(throwing), 'actor', 'tenant' as never, snapshot({}), 'g1'),
     ).toBeUndefined()
+  })
+})
+
+describe('where and as what the successor starts', () => {
+  const workspace = { workspace: 'w1', workspaceAttachment: { kind: 'attached' } }
+  it("works in the origin's workspace with its attachment, in its DRB, or nowhere", () => {
+    expect(placeOf(snapshot({ creation: { workspace: null } }))).toEqual({
+      workspace: null,
+      workspaceAttachment: null,
+    })
+    expect(placeOf(snapshot({ creation: workspace }))).toEqual(workspace)
+    const drb = { drb: 'd1', basis }
+    expect(placeOf(snapshot({ creation: { workspace: null, drb } }))).toEqual({
+      workspace: null,
+      workspaceAttachment: null,
+      drb,
+    })
+  })
+
+  it('takes the definition, modes, model, loop and attendance, related to the origin by its chain', () => {
+    const initial = {
+      kind: 'ordinary',
+      input: 'in_1',
+      message: message('system_reminder'),
+    } as never
+    const mapped = { candidate: 'cand' } as never
+    const origin = snapshot({
+      creation: workspace,
+      definition: { name: 'coder' },
+      attendance: 'unattended',
+    })
+    const taken = { modes: [] as never, model: undefined, initial, loop: {}, basis }
+    const created = successorCreation(origin, mapped, taken)
+    expect(created).toMatchObject({
+      definition: { name: 'coder', candidate: 'cand' },
+      purpose: 'continuity-handoff',
+      workspace: 'w1',
+      modes: { kind: 'explicit', value: [] },
+      initial,
+      attendance: 'unattended',
+      relation: { kind: 'handoff', origin: ORIGIN, basis, chain: [ORIGIN] },
+    })
+    expect(created).not.toHaveProperty('initialModelSelection')
+    const model = { name: 'm', basis }
+    const loop = { initialLoop: { name: 'review', basis } }
+    const plain = snapshot({ creation: workspace, definition: { name: 'coder' } })
+    expect(successorCreation(plain, mapped, { ...taken, model, loop })).toMatchObject({
+      initialModelSelection: model,
+      initialLoop: loop.initialLoop,
+    })
+    expect(successorCreation(plain, mapped, taken)).not.toHaveProperty('attendance')
+  })
+})
+
+describe('an input the successor is handed that no person spoke', () => {
+  const accepted: unknown[] = []
+  const service = {
+    work: {
+      accept: async (input: unknown) => {
+        accepted.push(input)
+        return { ok: {} }
+      },
+    },
+  }
+  const ctx = { intercept: () => ({ get: () => service }) } as unknown as Context
+  const value = {
+    kind: 'ordinary',
+    input: 'in_2',
+    message: message('user'),
+    origin: { ...basis, owner: 'system' },
+    source: 'elsewhere',
+  } as never
+  const input = { tenant: 'tenant', successor: FIRST, operation: 'op', value } as never
+
+  it('goes on from the system as a reminder from the handoff source', async () => {
+    const port = createContinuityHandoffPort(ctx, { system: 'system-principal' })
+    expect(await port.forward(input)).toBe('done')
+    expect(accepted).toMatchObject([
+      {
+        principal: 'system-principal',
+        session: FIRST,
+        value: { message: { role: 'system_reminder' }, source: 'session.continuity-handoff' },
+      },
+    ])
+  })
+
+  it('waits while there is no system to send it as', async () => {
+    expect(await createContinuityHandoffPort(ctx).forward(input)).toBe('later')
   })
 })

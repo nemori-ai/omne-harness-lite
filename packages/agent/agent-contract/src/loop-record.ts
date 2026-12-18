@@ -715,15 +715,20 @@ export function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTar
   return AT_ONCE.has(target.kind)
 }
 
+function outsideTarget(found: Exclude<LoopCall, Readonly<{ kind: 'withdrawal' }>>): string | null {
+  if (found.kind === 'pass' || found.kind === 'taken') return null
+  return found.target.kind === 'act' ? null : found.target.kind
+}
+
 function endsOutside(
   answer: LoopAnswer,
   found: Exclude<LoopCall, Readonly<{ kind: 'withdrawal' }>>,
   batched: boolean,
 ): boolean {
   if (answer.kind !== 'failed' && answer.kind !== 'handed-off') return false
-  const outside = found.kind !== 'pass' && found.kind !== 'taken' && found.target.kind !== 'act'
-  if (answer.kind === 'handed-off') return !(outside && found.target.kind === 'compact')
-  return !batched && !(outside && ['model', 'compact'].includes(found.target.kind))
+  const target = outsideTarget(found)
+  if (answer.kind === 'handed-off') return target !== 'compact'
+  return !batched && target !== 'model' && target !== 'compact'
 }
 
 function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {

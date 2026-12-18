@@ -218,11 +218,14 @@ function isGeneratedId(word: string): boolean {
   return upperCount(word) >= 3 && countWhere(word, isLower) >= 3 && countWhere(word, isDigit) >= 2
 }
 
+const isNoise = (word: string): boolean =>
+  word.length < 3 ||
+  word.length > 38 ||
+  STOP_TERMS.has(word.toLowerCase()) ||
+  /^[_./:-]+$/u.test(word)
+
 export function isAnchorTerm(word: string): boolean {
-  if (word.length < 3 || word.length > 38 || STOP_TERMS.has(word.toLowerCase())) return false
-  if (/^[_./:-]+$/u.test(word)) return false
-  if (word.startsWith('toolu_') || word.startsWith('call_')) return false
-  if (isGeneratedId(word)) return false
+  if (isNoise(word) || /^(?:toolu|call)_/u.test(word) || isGeneratedId(word)) return false
   const first = word[0] ?? ''
   if (first !== first.toLowerCase() && first === first.toUpperCase()) return true
   if (/[_/.\-:]/u.test(word)) return true
