@@ -145,6 +145,15 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 报出：类字段、模块顶层、`body`/`apply` 行体作用域或被嵌套闭包捕获的 `new Map(...)`、`new Set(...)` 可变集合，其标识符未登记在 `apps/harness-server/src/s0/aa-rows.json`（由 `docs/architecture/runtime/application-assembly.md`「内存状态登记」生成）对应行的状态列表里，或登记的种类不在许可的七种（`视图`、`活体`、`作业`、`信号`、`上限`、`进程自己的`、`固定的`）之内。
 - 不覆盖：单次请求函数局部且未被嵌套闭包捕获的集合、`WeakMap`/`WeakSet`、数组或普通对象字面量、动态导入与深度超过 3 层的间接模块。
 
+### 占用上限的登记
+
+`held-limits-registered` 登记在 `REPOSITORY_RULES`，守横切概念[上限与占用](../../docs/architecture/cross-cutting-concepts.md#上限与占用)。登记文件 `apps/harness-server/src/local/held-limits.json` 归 harness-server，本成员只读它。
+
+- 扫描发行缺省的三处：`apps/harness-server/src/local/operator-defaults.ts` 里对象字面量的数值属性（字面量、常量与算式都算），`apps/harness-server/src/rows/` 下 zod 的 `.default(...)`，`apps/harness-server/config/serve.distribution.json` 各行配置里的数。字段按所在的声明与属性路径命名，例如 `MODEL_HOST.host.concurrencyLimit`；`['行', {...}]` 这样的一对取行名。
+- 名字像占用上限的字段要有一条登记：名字里有 admission、bindings、capacity、claims、concurrency、concurrent、connections、global、lease、leases、observers、pending、processes、queue、queued、records、requests、retained、slots、total、unacknowledged、workers 之一，或有 in flight、max open、per tenant、per login、per instance 这样连着的两个词。以 Ms、Seconds、Minutes 结尾的是时长，不算。
+- 报出：这样的字段没有登记；登记缺 `holds`、`taken`、`returned`、`whenFull`、`guard` 中的一项；`taken`、`returned`、`guard` 里没有写成 `` `<路径>#<文件里的原文>` `` 的位置，或点名的文件不在扫描到的执行模块里、文件里没有那段原文；`guard` 点名的不是用例文件；字段由别的名字算出，而 `derivedFrom` 空着或没提到那些名字；登记的字段已不存在，而登记没写卡号；`card` 不是 `#<卡号>`，或写了卡号没写 `onClose`；同一个字段登记两次；登记文件读不出。写了 `notHeld` 的登记只核理由不空。
+- 不覆盖：名字不像占用上限的占用上限；成员代码里没有进发行配置的常数；点名的位置是不是每条路径都归还、点名的用例是不是真的占满又归还，由那条用例自己证明；带卡号的登记在字段删掉之后照样放过，规则不读卡的状态，卡关闭时按 `onClose` 处理那条登记。
+
 ### 验收的覆盖声明
 
 `lint:rules` 找出 `acceptanceLock` 配置的成员根下每个 `acceptance/**/*.acceptance.ts`（不进 `node_modules`、`dist`），以规则 `acceptance-covers` 报出：
