@@ -472,6 +472,7 @@ export type StorageWriterCount = Readonly<{
   opened: number
   yielded: number
   idled: number
+  marked: number
 }>
 
 /** What a provider counted at its port since it was created. The counts only grow; a reader takes two and subtracts. */

@@ -7,6 +7,7 @@ import { domainFileOf } from '../src/domain-file.ts'
 import { Domains } from '../src/domains.ts'
 import { syncLog } from '../src/durability.ts'
 import { createSqliteStorage } from '../src/index.ts'
+import { advance, until } from './gate.ts'
 import type { OwnerDomains } from '../src/provider.ts'
 import {
   buildMaterials,
@@ -26,6 +27,7 @@ import {
 const LINGERS = { writeSetLingerMs: 600_000 }
 const ONE = 'session/tenant-a/one'
 const TWO = 'session/tenant-a/two'
+const THREE = 'session/tenant-a/three'
 
 let workspace: Workspace
 let built: Built
@@ -79,7 +81,7 @@ const note = (key: string, domain: string) =>
   })
 
 async function withDomains(provider: Provider): Promise<void> {
-  for (const transactionDomain of [ONE, TWO])
+  for (const transactionDomain of [ONE, TWO, THREE])
     expect(
       kindOf(
         await provider.storage.registerCombination(registration(built, { transactionDomain })),
@@ -103,12 +105,18 @@ describe('a writer asked to leave while its write set is open', () => {
 })
 
 describe('the writer that gives its slot to another domain', () => {
-  /** The table of a provider of its own, over files another provider made and closed. */
-  async function table(): Promise<Domains> {
+  /** The table of a provider of its own, over files another provider made and closed. Two seats, shared domains keep theirs. */
+  async function table(gapMs = 0): Promise<Domains> {
     const provider = await start()
     await withDomains(provider)
     await provider.control.close({ initiator: 'disposal' })
-    const judged = validateConfig({ ...defaultConfig(workspace.storageRoot), ...LINGERS })
+    const judged = validateConfig({
+      ...defaultConfig(workspace.storageRoot),
+      ...LINGERS,
+      maxWorkers: 2,
+      reservedWriterSlots: 1,
+      maxReadWorkersPerDomain: 1,
+    })
     if (judged.kind !== 'valid') throw new Error('config')
     const made = new Domains(
       judged.config,
@@ -130,7 +138,10 @@ describe('the writer that gives its slot to another domain', () => {
       },
     )
     tables.push(made)
-    for (const domain of [ONE, TWO]) expect((await made.ensure(domain, null)).kind).toBe('ready')
+    for (const domain of [TWO, ONE]) {
+      expect((await made.ensure(domain, null)).kind).toBe('ready')
+      if (domain === TWO) advance(gapMs)
+    }
     return made
   }
 
@@ -155,46 +166,49 @@ describe('the writer that gives its slot to another domain', () => {
 
   it('is one whose write set is closed, however long ago the other was used', async () => {
     const made = await table()
-    made.hold(ONE)()
-    made.hold(TWO)()
     opened(made, ONE).open = true
     const asked = { one: askedOf(made, ONE), two: askedOf(made, TWO) }
-    await made.yieldIdle(null)
+    expect((await made.ensure(THREE, null)).kind).toBe('ready')
     expect(asked).toEqual({ one: [], two: ['close'] })
     expect([made.peekReady(ONE) !== null, made.peekReady(TWO) !== null]).toEqual([true, false])
   })
 
   it('has its write set committed first when every candidate has one open, and only then leaves', async () => {
     const made = await table()
-    made.hold(ONE)()
-    made.hold(TWO)()
     opened(made, ONE).open = true
     opened(made, TWO).open = true
     const asked = { one: askedOf(made, ONE), two: askedOf(made, TWO) }
-    await made.yieldIdle(null)
-    expect(asked).toEqual({ one: ['settle'], two: [] })
-    expect([made.peekReady(ONE) !== null, opened(made, ONE).open]).toEqual([true, false])
-    await made.yieldIdle(null)
-    expect(asked).toEqual({ one: ['settle', 'close'], two: [] })
-    expect([made.peekReady(ONE) !== null, made.peekReady(TWO) !== null]).toEqual([false, true])
+    expect((await made.ensure(THREE, null)).kind).toBe('ready')
+    expect([asked.one, asked.two]).toEqual([[], ['settle', 'close']])
+    expect([made.peekReady(ONE) !== null, made.peekReady(TWO) !== null]).toEqual([true, false])
   })
 
-  it('is not one whose write set is being committed right now', async () => {
-    const made = await table()
-    made.hold(ONE)()
-    made.hold(TWO)()
+  it('marks a held domain leaving and takes it back once its work ends; the other keeps its seat for now', async () => {
+    const made = await table(100)
     opened(made, ONE).open = true
     const asked = askedOf(made, ONE)
+    const holding = made.hold(TWO)
     const settling = made.settleWriteSet(ONE)
-    await made.yieldIdle(TWO)
-    await settling
     expect(asked).toEqual(['settle'])
+    const waiting = made.ensure(THREE, null)
+    await settling
+    await until(() => made.peekReady(TWO) === null)
     expect(made.peekReady(ONE)).not.toBeNull()
+    expect(made.seatState().leaving).toEqual([TWO])
+    holding()
+    expect((await waiting).kind).toBe('ready')
+    expect([made.peekReady(ONE) !== null, made.peekReady(TWO) !== null]).toEqual([true, false])
   })
 
-  it('answers that nothing gives way when the only other writer is held', async () => {
-    const made = await table()
-    made.hold(ONE)
-    expect(made.yieldIdle(TWO)).toBeNull()
+  it('marks a held domain leaving when another writer needs the slot, and resolves once its work ends', async () => {
+    const made = await table(100)
+    const holding = made.hold(TWO)
+    const freeing = made.yieldIdle(TWO)
+    expect(made.seatState().leaving).toEqual([TWO])
+    expect(made.peekReady(TWO)).toBeNull()
+    holding()
+    await freeing
+    await until(() => made.seatState().seated.length === 1)
+    expect(made.seatState().seated).toEqual([ONE])
   })
 })

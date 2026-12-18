@@ -1040,6 +1040,12 @@
           "scenario": "—"
         },
         {
+          "name": "parked",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "resting",
           "kind": "进程自己的",
           "scope": "进程",

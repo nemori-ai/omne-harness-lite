@@ -1,0 +1,360 @@
+/**
+ * @module-tag slow
+ * Real Workers, fake clock. Random ask/hold/release/tick sequences against the real Domains, read back as
+ * SlotSeats (docs/architecture/verification/slot-seats): Within, RateBound, Served and first-come order; three
+ * bad rules turn it red.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ReportLatch } from '../src/close.ts'
+import { validateConfig } from '../src/config.ts'
+import { Domains } from '../src/domains.ts'
+import { advance, tick } from './gate.ts'
+import {
+  buildMaterials,
+  defaultConfig,
+  leases,
+  makeWorkspace,
+  registration,
+  type Built,
+  type Workspace,
+} from './support.ts'
+
+const Q = 200
+const SLOTS = 2
+const WAIT = 60_000
+
+let workspace: Workspace
+let built: Built
+const tables: Domains[] = []
+
+beforeEach(async () => {
+  workspace = await makeWorkspace()
+  built = await buildMaterials(workspace)
+})
+
+afterEach(async () => {
+  for (const made of tables.splice(0)) await made.closeAll()
+  await workspace.remove()
+})
+
+const names = ['session/tenant-a/a', 'session/tenant-a/b', 'session/tenant-a/c']
+
+type Over = Partial<{ minStayMs: number; yieldRule: 'mark' | 'idle'; order: 'fifo' | 'any' }>
+
+function hooksOf() {
+  return {
+    latch: new ReportLatch(),
+    readGate: { pause: () => undefined, resume: () => undefined },
+    readers: { count: () => 0, retireIdle: () => null, slotFreed: () => undefined },
+    durability: {
+      sent: () => undefined,
+      scoped: () => undefined,
+      brokenOf: () => null,
+      broke: () => undefined,
+    },
+    statements: () => undefined,
+    settled: () => undefined,
+  }
+}
+
+async function table(over: Over = {}): Promise<Domains> {
+  const judged = validateConfig({
+    ...defaultConfig(workspace.storageRoot),
+    maxWorkers: SLOTS,
+    reservedWriterSlots: 1,
+    maxReadWorkersPerDomain: 1,
+    writerMinStayMs: over.minStayMs ?? Q,
+    slotWaitMs: WAIT,
+    writerIdleMs: 0,
+  })
+  if (judged.kind !== 'valid') throw new Error('config')
+  const made = new Domains(judged.config, built.catalog, leases, { closing: false }, hooksOf(), {
+    yieldRule: over.yieldRule ?? 'mark',
+    order: over.order ?? 'fifo',
+  })
+  tables.push(made)
+  return made
+}
+
+/** Makes the files of the three domains with a provider of their own, then closes it. */
+async function registered(): Promise<void> {
+  const judged = validateConfig({
+    ...defaultConfig(workspace.storageRoot),
+    maxWorkers: 8,
+    writerMinStayMs: 0,
+  })
+  if (judged.kind !== 'valid') throw new Error('config')
+  const provider = new Domains(judged.config, built.catalog, leases, { closing: false }, hooksOf())
+  for (const domain of names) {
+    const spec = registration(built, { transactionDomain: domain })
+    const outcome = await provider.ensure(domain, {
+      scope: spec.scope,
+      combinationVersion: spec.combinationVersion,
+      manifestDigest: spec.manifestDigest,
+      participants: [...spec.participants].sort(),
+    })
+    expect(outcome.kind).toBe('ready')
+  }
+  await provider.closeAll()
+}
+
+function random(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (Math.imul(state, 1103515245) + 12345) >>> 0
+    return state / 2 ** 32
+  }
+}
+
+type Step = Readonly<{ kind: 'ask' | 'hold' | 'release' | 'tick'; at: number; ms: number }>
+
+/** Steps: ask 0..2, hold a, release b, tick by Q/2 (c 0), Q (c 1) or 2Q (c 2); weighted by value. */
+function planOf(seed: number): readonly Step[] {
+  const next = random(seed)
+  const steps: Step[] = []
+  for (let index = 0; index < 12; index += 1) {
+    const pick = next()
+    const at = Math.floor(next() * 3)
+    const ms = [Q / 2, Q, 2 * Q][Math.floor(next() * 3)] ?? Q
+    if (pick < 0.3) steps.push({ kind: 'ask', at, ms })
+    else if (pick < 0.55) steps.push({ kind: 'hold', at, ms })
+    else if (pick < 0.75) steps.push({ kind: 'release', at, ms })
+    else steps.push({ kind: 'tick', at, ms })
+  }
+  return steps
+}
+
+type Verdict = Readonly<{
+  within: boolean
+  rate: boolean
+  served: boolean
+  order: boolean
+  violations: readonly string[]
+}>
+
+async function runPlan(seed: number, over: Over = {}): Promise<Verdict> {
+  await registered()
+  const made = await table(over)
+  const violations: string[] = []
+  const askQueue: string[] = []
+  const pending = new Map<number, Promise<string>>()
+  const holds = new Map<number, () => void>()
+  const seatedBefore = new Set<string>()
+  const start = performance.now()
+
+  const observe = (label: string): void => {
+    const state = made.seatState()
+    if (made.writerSlots() > SLOTS)
+      violations.push(`${label}: within ${String(made.writerSlots())} > ${String(SLOTS)}`)
+    const elapsed = performance.now() - start
+    if (state.taken * Q > SLOTS * elapsed)
+      violations.push(
+        `${label}: rate taken ${String(state.taken)} > ${String((SLOTS * elapsed) / Q)}`,
+      )
+    const seatedNow = new Set(state.seated)
+    for (const domain of askQueue.toReversed()) {
+      if (!seatedNow.has(domain)) continue
+      if (!seatedBefore.has(domain) && askQueue[0] !== domain)
+        violations.push(`${label}: order ${domain} seated before ${askQueue[0] ?? ''}`)
+      askQueue.splice(askQueue.indexOf(domain), 1)
+    }
+    for (const domain of Array.from(seatedBefore))
+      if (!seatedNow.has(domain)) seatedBefore.delete(domain)
+    for (const domain of seatedNow) seatedBefore.add(domain)
+  }
+
+  for (const [index, step] of planOf(seed).entries()) {
+    if (step.kind === 'ask') {
+      if (!pending.has(step.at)) {
+        const domain = names[step.at]!
+        if (!made.seatState().seated.includes(domain) && !askQueue.includes(domain))
+          askQueue.push(domain)
+        const asked = made.ensure(domain, null).then(outcome => outcome.kind)
+        pending.set(step.at, asked)
+        void asked.then(() => pending.delete(step.at))
+      }
+    } else if (step.kind === 'hold') {
+      const domain = names[step.at]!
+      if (!holds.has(step.at) && made.seatState().seated.includes(domain))
+        holds.set(step.at, made.hold(domain))
+    } else if (step.kind === 'release') {
+      holds.get(step.at)?.()
+      holds.delete(step.at)
+    } else {
+      advance(step.ms)
+    }
+    await tick(5)
+    observe(`step ${String(index)} ${step.kind} ${names[step.at] ?? ''}`)
+  }
+  for (const release of holds.values()) release()
+  holds.clear()
+  advance(Q * 4)
+  await tick(20)
+  observe('end')
+  for (const [at, asked] of Array.from(pending)) {
+    const outcome = await Promise.race([asked, tick(60).then(() => 'pending')])
+    if (outcome === 'pending') violations.push(`served ${names[at] ?? ''} waiting`)
+    else if (outcome !== 'ready') violations.push(`served ${names[at] ?? ''} answered ${outcome}`)
+  }
+  tables.splice(tables.indexOf(made), 1)
+  await made.closeAll()
+  return {
+    within: !violations.some(item => item.includes('within')),
+    rate: !violations.some(item => item.includes('rate')),
+    served: !violations.some(item => item.includes('served')),
+    order: !violations.some(item => item.includes('order')),
+    violations,
+  }
+}
+
+/** A fixed plan: the seated domains hold or are free as the script says; the clock advances past the stay. */
+async function fixed(
+  script: (
+    made: Domains,
+    ask: (at: number) => Promise<string>,
+    hold: (at: number) => () => void,
+  ) => void | Promise<void>,
+  over: Over,
+  fourth = false,
+): Promise<Verdict> {
+  await registered()
+  const pool = fourth ? [...names, 'session/tenant-a/d'] : names
+  if (fourth) {
+    const judged = validateConfig({
+      ...defaultConfig(workspace.storageRoot),
+      maxWorkers: 8,
+      writerMinStayMs: 0,
+    })
+    if (judged.kind !== 'valid') throw new Error('config')
+    const provider = new Domains(
+      judged.config,
+      built.catalog,
+      leases,
+      { closing: false },
+      hooksOf(),
+    )
+    const spec = registration(built, { transactionDomain: pool[3]! })
+    await provider.ensure(pool[3]!, {
+      scope: spec.scope,
+      combinationVersion: spec.combinationVersion,
+      manifestDigest: spec.manifestDigest,
+      participants: [...spec.participants].sort(),
+    })
+    await provider.closeAll()
+  }
+  const made = await table(over)
+  const violations: string[] = []
+  const pending: { domain: string; asked: Promise<string> }[] = []
+  const holds: (() => void)[] = []
+  const start = performance.now()
+  const observe = (label: string): void => {
+    const state = made.seatState()
+    if (made.writerSlots() > SLOTS)
+      violations.push(`${label}: within ${String(made.writerSlots())} > ${String(SLOTS)}`)
+    const elapsed = performance.now() - start
+    if (state.taken * Q > SLOTS * elapsed)
+      violations.push(
+        `${label}: rate taken ${String(state.taken)} > ${String((SLOTS * elapsed) / Q)}`,
+      )
+    const now = new Set(state.seated)
+    for (const domain of Array.from(line)) {
+      if (!now.has(domain)) continue
+      if (line[0] !== domain)
+        violations.push(`${label}: order ${domain} seated before ${line[0] ?? ''}`)
+      line.splice(line.indexOf(domain), 1)
+    }
+  }
+  const line: string[] = []
+  const ask = (at: number): Promise<string> => {
+    const domain = pool[at]!
+    const asked = made.ensure(domain, null).then(outcome => outcome.kind)
+    pending.push({ domain, asked })
+    if (!made.seatState().seated.includes(domain)) line.push(domain)
+    return asked
+  }
+  const hold = (at: number): (() => void) => {
+    const domain = pool[at]!
+    if (!made.seatState().seated.includes(domain)) throw new Error(`${domain} has no seat to hold`)
+    const release = made.hold(domain)
+    holds.push(release)
+    return release
+  }
+  await script(made, ask, hold)
+  await tick(5)
+  observe('settled')
+  for (let step = 0; step < 3; step += 1) {
+    advance(Q)
+    await tick(5)
+    observe(`after ${String(step + 1)} stays`)
+  }
+  for (const release of holds) release()
+  advance(Q)
+  await tick(20)
+  observe('end')
+  for (const { domain, asked } of pending) {
+    const outcome = await Promise.race([asked, tick(60).then(() => 'pending')])
+    if (outcome === 'pending') violations.push(`served ${domain} waiting`)
+  }
+  tables.splice(tables.indexOf(made), 1)
+  await made.closeAll()
+  return {
+    within: !violations.some(item => item.includes('within')),
+    rate: !violations.some(item => item.includes('rate')),
+    served: !violations.some(item => item.includes('served')),
+    order: !violations.some(item => item.includes('order')),
+    violations,
+  }
+}
+
+describe('the seats of Domains under SlotSeats', () => {
+  it('keeps Within, RateBound and first-come order over random plans, and serves every waiting domain', async () => {
+    for (const seed of [7, 19, 41, 73, 101]) {
+      const result = await runPlan(seed)
+      expect(result.violations).toEqual([])
+    }
+  }, 180_000)
+
+  it('negative control: with no minimum stay, seats are taken back faster than RateBound allows', async () => {
+    const result = await fixed(
+      async (made, ask) => {
+        await Promise.all([ask(0), ask(1)])
+        await tick(5)
+        ask(2)
+      },
+      { minStayMs: 0 },
+    )
+    expect(result.rate).toBe(false)
+    expect(result.violations).toContainEqual(expect.stringContaining('rate'))
+  }, 60_000)
+
+  it('negative control: taking back only idle seats leaves a waiter without one (Served)', async () => {
+    const result = await fixed(
+      async (made, ask, hold) => {
+        await Promise.all([ask(0), ask(1)])
+        await tick(5)
+        hold(0)
+        hold(1)
+        ask(2)
+      },
+      { yieldRule: 'idle' },
+    )
+    expect(result.served).toBe(false)
+    expect(result.violations).toContainEqual(expect.stringContaining('served session/tenant-a/c'))
+  }, 60_000)
+
+  it('negative control: handing a freed seat to anyone waiting breaks first-come order', async () => {
+    const result = await fixed(
+      async (made, ask) => {
+        await Promise.all([ask(0), ask(1)])
+        await tick(5)
+        ask(2)
+        await tick(5)
+        ask(3)
+      },
+      { order: 'any' },
+      true,
+    )
+    expect(result.order).toBe(false)
+    expect(result.violations).toContainEqual(expect.stringContaining('order session/tenant-a/d'))
+  }, 60_000)
+})

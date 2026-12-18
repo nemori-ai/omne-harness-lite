@@ -189,7 +189,9 @@ describe('slots kept for readers', () => {
   it.each([
     ['as many as leave writers none', { reservedReaderSlots: 3 }, 'reservedReaderSlots'],
     ['a count below none', { reservedReaderSlots: -1 }, 'reservedReaderSlots'],
-    ['a pin that is no whole number', { writerPinMs: 1.5 }, 'writerPinMs'],
+    ['a minimum stay that is no whole number', { writerMinStayMs: 1.5 }, 'writerMinStayMs'],
+    ['a slot wait that is no whole number', { slotWaitMs: 1.5 }, 'slotWaitMs'],
+    ['a slot wait shorter than the lock wait', { slotWaitMs: 100, lockWaitMs: 5000 }, 'slotWaitMs'],
   ])('are refused in a config that states %s', (_name, stated, field) => {
     const judged = validateConfig({
       ...defaultConfig(workspace.storageRoot),
@@ -238,28 +240,64 @@ describe('the rule between the slots kept for readers, those kept for writers an
   })
 })
 
-describe('a writer held a moment ago', () => {
-  it('is not given away for a slot while it is pinned; what asked for the slot is counted as waiting once; the slot is given once the pin has passed', async () => {
-    const pinned = { ...roomy, maxWorkers: 2, writerPinMs: 600 }
-    const provider = await limited(pinned)
-    advance(650)
-    const first = await register(provider, 0)
-    advance(650)
-    const second = await register(provider, 1)
-    expect(kindOf(await provider.storage.commit(commit(first, 'pins')))).toBe('committed')
-    expect(kindOf(await provider.storage.commit(commit(second, 'pins')))).toBe('committed')
+describe('a domain waiting for the seat of another', () => {
+  const owner = (name: string): string => `session/tenant-a/${name}`
+  const registerOwner = (provider: Provider, name: string) =>
+    provider.storage.registerCombination(registration(built, { transactionDomain: owner(name) }))
+
+  it('waits while the seated domains have not stayed the least time, and gets a seat once one has', async () => {
+    const staying = { ...roomy, maxWorkers: 3, writerMinStayMs: 600 }
+    const provider = await limited(staying)
+    expect((await registerOwner(provider, 'one')).kind).toBe('registered')
+    expect((await registerOwner(provider, 'two')).kind).toBe('registered')
+    expect(provider.workers.state().waiting).toBe(0)
+    const waiting = registerOwner(provider, 'three')
+    await stillPending(waiting)
     expect(provider.workers.state().waiting).toBe(1)
-    const refused = await provider.storage.registerCombination(
-      registration(built, { transactionDomain: domainOf(2) }),
-    )
-    expect(refused).toEqual({
+    advance(600)
+    expect((await waiting).kind).toBe('registered')
+    expect(liveWorkers()).toBeLessThanOrEqual(3)
+  })
+
+  it('answers domain_unavailable once the wait limit passes with no seat given', async () => {
+    const staying = {
+      ...roomy,
+      maxWorkers: 3,
+      writerMinStayMs: 600_000,
+      lockWaitMs: 100,
+      slotWaitMs: 200,
+    }
+    const provider = await limited(staying)
+    await registerOwner(provider, 'one')
+    await registerOwner(provider, 'two')
+    const waiting = registerOwner(provider, 'three')
+    await stillPending(waiting)
+    advance(199)
+    await stillPending(waiting)
+    advance(1)
+    expect(await waiting).toEqual({
       kind: 'rejected_before_accept',
       reason: 'domain_unavailable',
       diagnostic: 'domain_unavailable',
     })
+  })
+
+  it('takes the seat from a seated domain that has stayed long enough and lets it back in later', async () => {
+    const staying = { ...roomy, maxWorkers: 3, writerMinStayMs: 600 }
+    const provider = await limited(staying)
+    await registerOwner(provider, 'one')
+    await registerOwner(provider, 'two')
+    const waiting = registerOwner(provider, 'three')
+    await stillPending(waiting)
+    expect(provider.workers.state().waiting).toBe(1)
+    expect(provider.control.readings().writers?.reduce((sum, item) => sum + item.marked, 0)).toBe(0)
+    advance(600)
+    expect((await waiting).kind).toBe('registered')
     expect(provider.workers.state().waiting).toBe(1)
     expect(provider.workers.state().waiting).toBe(0)
-    advance(600)
-    await register(provider, 2)
+    expect(provider.control.readings().writers?.reduce((sum, item) => sum + item.marked, 0)).toBe(1)
+    expect(provider.control.readings().writers?.reduce((sum, item) => sum + item.yielded, 0)).toBe(
+      1,
+    )
   })
 })

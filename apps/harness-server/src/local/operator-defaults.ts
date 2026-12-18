@@ -179,6 +179,7 @@ export const LOCAL_CONCURRENT_MODEL_CALLS = 20
 export const LIVE_OPEN_MS = 15_000
 
 const STORAGE_LOCK_WAIT_MS = 5000
+export const STORAGE_WRITER_MIN_STAY_MS = 10_000
 const STORAGE_WORKERS = 32
 const TOOL_CONCURRENCY = 8
 const MAX_OPERATION_RESPONSE_BYTES = 1_048_576
@@ -339,6 +340,8 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     readObservationMs: 2000,
     readerIdleMs: 30_000,
     writerIdleMs: 30_000,
+    writerMinStayMs: STORAGE_WRITER_MIN_STAY_MS,
+    slotWaitMs: Math.max(STORAGE_LOCK_WAIT_MS, 2 * STORAGE_WRITER_MIN_STAY_MS),
     queryQueuePerDomain: 16,
     queryQueueGlobal: 64,
     controlQueuePerDomain: 8,

@@ -62,7 +62,12 @@ export type Readings = Readonly<{
   writers?: readonly Readonly<{ domain: string } & WriterStarts>[]
 }>
 
-export type WriterStarts = Readonly<{ opened: number; yielded: number; idled: number }>
+export type WriterStarts = Readonly<{
+  opened: number
+  yielded: number
+  idled: number
+  marked: number
+}>
 
 export type StepLine = Readonly<{
   request: number

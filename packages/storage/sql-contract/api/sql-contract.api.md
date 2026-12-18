@@ -936,6 +936,7 @@ export type StorageWriterCount = Readonly<{
     opened: number;
     yielded: number;
     idled: number;
+    marked: number;
 }>;
 export type StorageReadings = Readonly<{
     reads: readonly StorageReadCount[];
