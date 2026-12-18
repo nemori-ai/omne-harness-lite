@@ -199,6 +199,10 @@ function forwardedArguments(command: unknown, forwarded: unknown): unknown {
     : (forwarded ?? null)
 }
 
+const FORWARDER = 'Tools'
+const forwardersOwnBlock = (block: string | undefined): boolean =>
+  block?.startsWith(`${FORWARDER}.`) === true
+
 function forwardedToolCall(args: unknown): Readonly<{ name: string; arguments: unknown }> | null {
   if (!isPlainMap(args) || args['command'] !== 'execute' || !isPlainMap(args['params'])) return null
   const inner = args['params']
@@ -225,13 +229,18 @@ function toolCallDrawer(shell: ShellService) {
         { ...base, name: part.name!, arguments: part.arguments },
         generic,
       )
-    const target = part.name === 'Tools' ? forwardedToolCall(part.arguments) : null
+    const target = part.name === FORWARDER ? forwardedToolCall(part.arguments) : null
     return target === null
       ? own()
       : sessionToolCall.draw(
           shell,
           target.name,
-          { ...base, name: target.name, arguments: target.arguments },
+          {
+            ...base,
+            name: target.name,
+            arguments: target.arguments,
+            result: toolResultText(part, forwardersOwnBlock),
+          },
           own,
         )
   }
