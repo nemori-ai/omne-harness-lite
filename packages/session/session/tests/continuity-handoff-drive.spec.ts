@@ -20,7 +20,11 @@ import {
   ordinaryInput,
   sessionId,
 } from '@omne-harness/session-contract/testing'
-import { createContinuityHandoffDrive, type ContinuityHandoffPort, type HandoffAnswer } from '../src/continuity-handoff.ts'
+import {
+  createContinuityHandoffDrive,
+  type ContinuityHandoffPort,
+  type HandoffAnswer,
+} from '../src/continuity-handoff.ts'
 import { Lifecycle } from '../src/lifecycle.ts'
 import { defaultSchedulingPolicy } from '../src/policy.ts'
 import type { Scheduling, SessionRef, WaitResult } from '../src/scheduling.ts'
@@ -598,8 +602,7 @@ describe('the continuity handoff drive', () => {
     const second = taskOf('session-second', 'second')
     const f = fixture({
       tasks: [first, second],
-      readWork: access =>
-        access.session === first.successor ? succeed(snapshot([])) : undefined,
+      readWork: access => (access.session === first.successor ? succeed(snapshot([])) : undefined),
       waits: ['cancelled'],
     })
     f.drive.trigger(origin)

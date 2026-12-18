@@ -59,7 +59,12 @@ function completed(): CompactionOutcome {
     id: base.outputMessageId,
     role: 'compaction',
     blocks: [
-      { kind: 'text', id: 'summary', visibility: { toHuman: true, toModel: true }, text: 'summary' },
+      {
+        kind: 'text',
+        id: 'summary',
+        visibility: { toHuman: true, toModel: true },
+        text: 'summary',
+      },
     ],
     covers: { from: base.history.origin, to: base.history.upper },
     retained: [],
@@ -352,9 +357,7 @@ describe('a compaction call that settles', () => {
   it('keeps retrying when a budget compaction provider is away', async () => {
     const f = fixture({ query: 'unknown', inspect: 'away', calledFor: 'budget' })
     expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
-    expect(f.refused).toEqual([
-      { kind: 'unavailable', owner: 'compaction', diagnostic: 'down' },
-    ])
+    expect(f.refused).toEqual([{ kind: 'unavailable', owner: 'compaction', diagnostic: 'down' }])
   })
 
   it('cancels the task and goes on when a requested compaction provider is away', async () => {
@@ -453,9 +456,7 @@ describe('a compaction call that settles', () => {
       assess: fail({ kind: 'unavailable', owner: 'requests', diagnostic: 'down' }),
     })
     expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
-    expect(f.refused).toEqual([
-      { kind: 'unavailable', owner: 'requests', diagnostic: 'down' },
-    ])
+    expect(f.refused).toEqual([{ kind: 'unavailable', owner: 'requests', diagnostic: 'down' }])
   })
 
   it('refuses adoption when the journal cannot join the context transition', async () => {

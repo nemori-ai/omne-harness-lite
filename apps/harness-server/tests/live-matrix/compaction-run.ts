@@ -4,7 +4,7 @@
 // It exits 0 when the session reached the compactions asked for with no summary call and a handoff to a successor,
 // 1 when it did not reach one of them or stopped at the budget, 2 when it could not run.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createProtocolDriver, type UsageRecord } from '../support/matrix/protocol-driver.ts'

@@ -112,7 +112,10 @@ async function handedOff(crash: Crash) {
   if (snapshot.run.kind !== 'active') throw new Error('expected an active Run')
   let receives = 0
   h.view.onCommit((input, next) => {
-    if (input.command.kind === 'receive' && input.command.input.fact.kind === 'continuity-handoff') {
+    if (
+      input.command.kind === 'receive' &&
+      input.command.input.fact.kind === 'continuity-handoff'
+    ) {
       receives += 1
       if (crash === 'before-settle' && receives === 1)
         return Promise.resolve(fail({ kind: 'commit-unknown', operation: operationId('lost') }))
@@ -162,7 +165,11 @@ describe('the continuity handoff drive', () => {
         kinds: ['session.handed-off'],
       })
       await settle()
-      for (let period = 0; period < 3 && handoffs(await read(h, 'session-1')).length > 0; period += 1) {
+      for (
+        let period = 0;
+        period < 3 && handoffs(await read(h, 'session-1')).length > 0;
+        period += 1
+      ) {
         h.clock.controls.advance(INTERVAL)
         await settle()
       }
