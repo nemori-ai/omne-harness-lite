@@ -18,7 +18,6 @@ import {
   type RecordEntryRef,
 } from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
-import type { ModelRequestPreparation } from '@omne-harness/model-contract/provider'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonical } from './evidence.ts'
 import type { CompactionExecution, CompactionExecutor, CompactionStore } from './provider.ts'
@@ -54,8 +53,6 @@ export type DefaultCompactionOptions<P> = Readonly<{
   store: CompactionStore
   resources: M.ModelPreparationResources<P>
   access(request: CompactionRequest): CompactionReply<Access<P>>
-  model?: M.ModelRuntime<P>
-  requests?: ModelRequestPreparation<P>
 }>
 
 type SummaryOutcome = Exclude<CompactionOutcome, { kind: 'cancelled' }>

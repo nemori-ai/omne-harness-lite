@@ -54,6 +54,7 @@ export const LOCAL_CLIENT_HISTORY_KINDS = [
   'call.bound',
   'run.call-recorded',
   'intake.routed',
+  'session.handed-off',
 ] as const
 
 export const LOCAL_HISTORY_SEARCH = {

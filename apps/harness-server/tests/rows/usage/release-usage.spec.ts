@@ -70,17 +70,20 @@ function unitsByGroup(answer: Awaited<ReturnType<typeof query>>) {
 
 describe('usage over the release tree', () => {
   it(
-    'counts the summary call of a compacted session in the session, with the main and the tool calls (C20)',
+    'counts the main and the tool calls of a compacted session with no summary call (C20)',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const main: string[] = []
       const summaries: string[] = []
+      let compacted = false
       let tools = 0
+      // One result may be unacknowledged while the next turn asks for the model.
       await onReleaseTree(
         {
           permission: 'bypass-permissions',
           collaboration: 'co-work',
           compactionTriggerPercent: '20',
+          unacknowledgedResults: 8,
           script: ({ body }) => {
             const request = JSON.parse(body) as { model: string }
             const serving = { model: request.model, provider: 'OpenAI' }
@@ -90,7 +93,7 @@ describe('usage over the release tree', () => {
                 status: 200,
                 contentType: 'text/event-stream',
                 body: sse([
-                  { ...serving, choices: [{ delta: { content: 'summary: finish the task.' } }] },
+                  { ...serving, choices: [{ delta: { content: 'unexpected model summary' } }] },
                   { choices: [{ delta: {}, finish_reason: 'stop' }] },
                 ]),
               }
@@ -98,7 +101,7 @@ describe('usage over the release tree', () => {
             main.push(body)
             if (main.length > 25)
               throw new Error('the long conversation did not trigger compaction')
-            const continuing = summaries.length === 0
+            const continuing = !compacted
             const content = continuing ? `STEP ${main.length}: ` + 'memo '.repeat(12_000) : 'done'
             const events: unknown[] = []
             for (let start = 0; start < content.length; start += 50_000)
@@ -137,16 +140,24 @@ describe('usage over the release tree', () => {
         },
         async tree => {
           const session = await tree.startSession('Investigate and finish the original task.')
-          const history = await ended(tree, session)
+          const history = await pollUntil(
+            'the Run to end with a folded compaction',
+            async () => {
+              const found = await historyOf(tree, session)
+              if (found.some(entry => entry.kind === 'message.compaction')) compacted = true
+              return found
+            },
+            entries => entries.some(entry => entry.kind === 'run.terminal'),
+          )
           expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
-          expect(summaries).toHaveLength(1)
+          expect(summaries).toHaveLength(0)
           const units = await pollUntil(
             'the usage of the ended Run',
             async () =>
               unitsByGroup(
                 await query(tree, { kind: 'session', session }, workerOf(tree, session)),
               ),
-            seen => seen['model/summary'] === 1 && seen['model/main'] === main.length,
+            seen => (seen['model/summary'] ?? 0) === 0 && seen['model/main'] === main.length,
           )
           const worker = workerOf(tree, session)
           const accounts = tree.scope.get(toolAccountsKey) as ToolAccounts<unknown>
@@ -164,13 +175,12 @@ describe('usage over the release tree', () => {
           const dated = listed.ok.entries.length
           expect(units, JSON.stringify({ tools, dated, undated: listed.ok.undated })).toEqual({
             'model/main': main.length,
-            'model/summary': 1,
             ...(dated === 0 ? {} : { 'tool/action': dated }),
           })
           const tenant = unitsByGroup(
             await query(tree, { kind: 'tenant' }, workerOf(tree, session)),
           )
-          expect(tenant['model/summary']).toBe(1)
+          expect(tenant['model/summary'] ?? 0).toBe(0)
         },
       )
     },

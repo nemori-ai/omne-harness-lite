@@ -71,7 +71,7 @@ describe('a compaction that advises a continuity handoff', () => {
       s.access.session,
       operationId('handoff-1'),
     )
-    expect(successor).toMatch(/^ses_[0-9a-f]{32}$/)
+    expect(successor).toMatch(/^[0-9a-f]{64}$/)
     const createOperation = deriveSessionOperation({
       kind: 'continuity-handoff',
       session: s.access.session,

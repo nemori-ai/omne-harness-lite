@@ -22,7 +22,6 @@ import type {
   AssembledModelInput,
   ModelInputMeter,
   ModelPreparationResources,
-  ModelRuntime,
 } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { createContextCompaction } from '../src/provider.ts'
@@ -451,7 +450,6 @@ export async function runCompaction(
   outcome: CompactionOutcome | null
   failure: CompactionFailure | null
   measurements: number
-  modelAdmissions: number
 }> {
   const records = options.existing ?? new Map<string, CompactionRecord>()
   const store: CompactionStore = {
@@ -471,20 +469,10 @@ export async function runCompaction(
     ...(options.meterFailure === undefined ? {} : { failure: options.meterFailure }),
     ...(options.onMeasure === undefined ? {} : { onMeasure: options.onMeasure }),
   })
-  let modelAdmissions = 0
-  const model = {
-    calls: {
-      admit: async () => {
-        modelAdmissions += 1
-        return fail({ kind: 'denied', action: 'admit' })
-      },
-    },
-  } as unknown as ModelRuntime<string>
   const executor = createDefaultCompactionExecutor({
     store,
     resources: meter.resources,
     access: async () => succeed(access),
-    model,
     ...(options.configuration === undefined ? {} : { configuration: options.configuration }),
   })
   const provider = createContextCompaction({
@@ -503,14 +491,12 @@ export async function runCompaction(
         outcome: null,
         failure: result.failure,
         measurements: meter.measurements(),
-        modelAdmissions,
       }
     if (result.ok.phase === 'terminal')
       return {
         outcome: result.ok.outcome,
         failure: null,
         measurements: meter.measurements(),
-        modelAdmissions,
       }
   }
   throw new Error('compaction did not settle')

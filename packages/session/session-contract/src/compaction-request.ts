@@ -97,7 +97,7 @@ export function deriveHandoffSessionId(
   session: SessionId,
   operation: SessionOperationId,
 ): SessionId {
-  return `ses_${digestOf(['continuity-handoff', tenant, session, operation]).slice(0, 32)}` as SessionId
+  return digestOf(['continuity-handoff', tenant, session, operation]) as SessionId
 }
 
 function untakenInputs(snapshot: WorkSnapshot): readonly InputId[] {

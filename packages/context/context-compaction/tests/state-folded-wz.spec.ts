@@ -434,7 +434,6 @@ describe('state-folded-wz chained compactions', () => {
         inflation: 1.17,
       })
       expect(outcome.failure).toBeNull()
-      expect(outcome.modelAdmissions).toBe(0)
       expect(outcome.outcome).toMatchObject({ kind: 'completed' })
       if (outcome.outcome?.kind !== 'completed') throw new Error('expected completed')
       const message = outcome.outcome.message
@@ -617,7 +616,6 @@ describe('state-folded-wz randomized property', () => {
           inflation: 1.17,
         })
         expect(outcome.failure).toBeNull()
-        expect(outcome.modelAdmissions).toBe(0)
         expect(outcome.outcome).toMatchObject({ kind: 'completed' })
         if (outcome.outcome?.kind !== 'completed') throw new Error('expected completed')
         const message = outcome.outcome.message
@@ -671,7 +669,6 @@ describe('state-folded-wz adaptive handoff', () => {
         inflation: 1.17,
       })
       expect(outcome.failure).toBeNull()
-      expect(outcome.modelAdmissions).toBe(0)
       if (outcome.outcome?.kind === 'handoff-advised') {
         handoffRound = round
         batonText = outcome.outcome.baton.text

@@ -67,6 +67,7 @@ describe('the release grant table', () => {
       'model-tools',
       'notification',
       'schedule',
+      'session-continuity-handoff',
       'sessionPrincipals.maintainer',
       'tenant-domain-scanner',
       'toolResidencyPrincipal',
@@ -90,6 +91,13 @@ describe('the release grant table', () => {
 
   it('gives schedule the one purpose of creating the session of a Job, and nothing else', () => {
     expect(MAINTENANCE_GRANTS.schedule.purposes).toEqual(['session-create'])
+  })
+
+  it('gives the continuity handoff the two purposes of creating a successor and handing it inputs, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS['session-continuity-handoff'].purposes).toEqual([
+      'session-create',
+      'session-input',
+    ])
   })
 
   it('gives dispatch the three purposes of a part of another domain, and nothing else', () => {

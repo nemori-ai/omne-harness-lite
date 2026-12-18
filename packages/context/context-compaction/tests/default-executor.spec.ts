@@ -160,7 +160,6 @@ describe('state-folded-wz default executor', () => {
     })
     const result = await runCompaction(request, { inflation: 1.17 })
     expect(result.failure).toBeNull()
-    expect(result.modelAdmissions).toBe(0)
     expect(result.outcome).toMatchObject({ kind: 'completed' })
     if (result.outcome?.kind !== 'completed') throw new Error('expected completed')
     const message = result.outcome.message
@@ -546,7 +545,6 @@ describe('state-folded-wz default executor', () => {
     })
     const result = await runCompaction(request, { inflation: 1.17 })
     expect(result.failure).toBeNull()
-    expect(result.modelAdmissions).toBe(0)
     expect(result.outcome).toMatchObject({ kind: 'completed' })
     if (result.outcome?.kind !== 'completed') throw new Error('expected completed')
     const tokens = await measuredFinal(request, result.outcome.message, 1.17)

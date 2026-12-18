@@ -68,7 +68,6 @@ it('records micro receipts for failing, erroring, clean, empty and zero-exit too
     configuration: { ...DEFAULT_COMPACTION_CONFIGURATION, receiptMaxShare: 1 },
   })
   expect(result.failure).toBeNull()
-  expect(result.modelAdmissions).toBe(0)
   if (result.outcome?.kind !== 'completed') throw new Error('expected completed')
   const text = textOf(result.outcome.message)
   expect(text).toContain('ACT')

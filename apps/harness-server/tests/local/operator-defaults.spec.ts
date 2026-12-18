@@ -510,10 +510,12 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'call.bound',
       'run.call-recorded',
       'intake.routed',
+      'session.handed-off',
     ])
     expect(LOCAL_HISTORY_KINDS).not.toContain('call.bound')
     expect(LOCAL_HISTORY_KINDS).not.toContain('run.call-recorded')
     expect(LOCAL_HISTORY_KINDS).not.toContain('intake.routed')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('session.handed-off')
   })
 
   const resultBounds = z.record(z.string(), z.object({ resultMaxBytes: z.number() }))
