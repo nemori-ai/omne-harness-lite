@@ -161,11 +161,9 @@ function admissionLines(
 ): string[] {
   if (admission?.open === false) return [`plugins: closed. ${admission.reason}`]
   const example =
-    form?.example ??
-    rules.example ??
-    (admission?.category === undefined
-      ? null
-      : categoryExample(name, admission.way, admission.category))
+    admission?.category === undefined
+      ? (form?.example ?? rules.example ?? null)
+      : categoryExample(name, admission.way, admission.category)
   return [
     ...(admission === undefined
       ? []

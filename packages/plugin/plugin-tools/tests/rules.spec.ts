@@ -137,6 +137,21 @@ describe('show a point: both trees in one form', () => {
     expect(lines.at(-2)).toBe('  and 3 more')
   })
 
+  it('a point a category holds gives the member of the category to copy, not the item of the point', async () => {
+    const server = registryOf(...serverParts(), [
+      'weekly',
+      [declare(contract('reports.sections', { example: '{"asset":"held/sales"}' }))],
+    ])
+    const admission = () => ({ open: true, way: 'directory', category: 'report' }) as const
+    const text = await sighted(world({ server }), '7c1f', { admission }).text('show', {
+      name: 'reports.sections',
+    })
+    expect(text).toContain(
+      'a member, to copy:\n  {"point":"reports.sections","key":"<name>","directory":"<name>"}\n  <name> is the name it is published under. What one report holds: OmneExtensions help with name publish and category report.\n',
+    )
+    expect(text).not.toContain('held/sales')
+  })
+
   it('a server point with an example shows it to copy, before now', async () => {
     const server = registryOf(...serverParts(), [
       'weekly',
@@ -559,7 +574,7 @@ describe('tree', () => {
     expect(text.split('\n').slice(1, -1)).toEqual([
       'server',
       '  skill',
-      '    skill.skills   point   The skills each layer holds.   [keyed-one, v1.2]',
+      '    skill.skills   point   The skills each layer holds.  [keyed-one, v1.2]',
       '      pdf-tools',
       '        pdf#1  [effective, this tenant]',
     ])

@@ -24,17 +24,17 @@ const world = (over: Partial<World> = {}): World => ({
 const SERVER_T1 = [
   'server',
   '  dynamis',
-  '    dynamis.points   point   The catalog: one item declares one extension point and carries its contract.   [keyed-one]',
+  '    dynamis.points   point   The catalog: one item declares one extension point and carries its contract.  [keyed-one]',
   '      skill.skills',
   '        skill#1  [effective, deployment]',
   '      tool.tools',
   '        tool#1  [effective, deployment]',
   '  skill',
-  '    skill.skills     point   The skills each layer holds.                                                   [keyed-one, v1.2]',
+  '    skill.skills     point   The skills each layer holds.  [keyed-one, v1.2]',
   '      pdf-tools',
   '        pdf#1  [effective, this tenant]',
   '  tool',
-  '    tool.tools       point   The tools an agent can call.                                                   [list]',
+  '    tool.tools       point   The tools an agent can call.  [list]',
   '      Shell  [effective, shell#1, deployment]',
 ]
 const CLIENT = [
@@ -80,7 +80,7 @@ describe('tree', () => {
     const server = await sighted(world()).text('tree', { side: 'server', under: 'skill.skills' })
     expect(server.split('\n').slice(1, -1)).toEqual([
       'server',
-      '  skill.skills   point   The skills each layer holds.   [keyed-one, v1.2]',
+      '  skill.skills   point   The skills each layer holds.  [keyed-one, v1.2]',
       '    pdf-tools',
       '      pdf#1  [effective, this tenant]',
     ])
@@ -305,7 +305,7 @@ describe('a point declared while the system runs', () => {
       ['sales', [entry('reports.sections', 'sales', { id: 'q1', item: { render: () => '' } })]],
     )
     expect(await s.text('tree', { side: 'server', under: 'reports' })).toContain(
-      '  reports.sections   point   The sections of a weekly report.   [keyed-list, build]',
+      '  reports.sections   point   The sections of a weekly report.  [keyed-list, build]',
     )
     const shown = await s.text('show', { name: 'reports.sections' })
     expect(shown.split('\n').slice(1, 15)).toEqual([

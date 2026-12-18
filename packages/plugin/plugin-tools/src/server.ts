@@ -69,11 +69,12 @@ function namedNote(note: string, asker: Scope): string {
 
 function rowsOf(node: Cut, indent: string, summaries: ReadonlyMap<string, string>, asker: Scope) {
   const note = node.kind === 'entry' ? namedNote(node.note, asker) : node.note
-  const bracket = note === '' ? '' : `[${note}]`
+  const tagged = (text: string) =>
+    [text, note === '' ? '' : `[${note}]`].filter(part => part !== '').join('  ')
   const cells =
     node.kind === 'point'
-      ? [`${indent}${node.label}`, 'point', summaries.get(node.label) ?? '', bracket]
-      : [`${indent}${node.label}${bracket === '' ? '' : `  ${bracket}`}`]
+      ? [`${indent}${node.label}`, 'point', tagged(summaries.get(node.label) ?? '')]
+      : [tagged(`${indent}${node.label}`)]
   const last = cells.length - 1
   cells[last] = `${cells[last]}${insideText(node.inside ?? 0)}`
   const rows: string[][] = [cells]
