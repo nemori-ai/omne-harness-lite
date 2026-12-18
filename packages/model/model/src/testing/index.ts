@@ -39,7 +39,6 @@ export type TestModelDependenciesOptions<P> = Omit<MemoryModelCommandsOptions<P>
     sending?: Readonly<{
       credentials: CredentialPort<P>
       sources: readonly MemorySendSource<P>[]
-      maxRetainedAttempts: number
     }>
   }>
 export function createTestModelDependencies<P>(options: TestModelDependenciesOptions<P>) {
@@ -63,7 +62,7 @@ export function createTestModelDependencies<P>(options: TestModelDependenciesOpt
         resolve: () => fail({ kind: 'unavailable' }),
       },
       resources: scripted.resources,
-      maxRetainedAttempts: options.sending?.maxRetainedAttempts ?? 1,
+      clock: clock.clock,
       ...overrides,
     })
   const send = createSender()
@@ -79,6 +78,8 @@ export function createTestModelDependencies<P>(options: TestModelDependenciesOpt
   } satisfies ModelDependencies<P>
   return {
     dependencies,
+    /** The observation source over these commands, when the options asked for one. */
+    observations: memory.observations,
     controls: {
       commands: memory.control,
       send: { ...scripted.control, createSender, coordinator },

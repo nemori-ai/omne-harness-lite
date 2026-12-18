@@ -40,6 +40,7 @@ export type {
   ConfirmationSeen,
   ConfirmationStage,
 } from './types.ts'
+export { holdsShare } from './admitted.ts'
 export { hasRecoveryWork } from './judge.ts'
 export { dispatchFactOf, dispatchOutcome } from './dispatch-fact.ts'
 export { judgeCache } from '../cache/judge.ts'

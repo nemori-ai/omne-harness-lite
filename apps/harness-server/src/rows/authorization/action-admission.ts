@@ -420,6 +420,21 @@ function actionDecision(
     : { kind: 'allow', evidence }
 }
 
+const COMMAND_NAME = /^[A-Za-z][\w-]{0,63}$/u
+
+function calledOf(input: Request): string {
+  let call: unknown
+  try {
+    call = JSON.parse(input.effectiveArguments)
+  } catch {
+    return input.original.name
+  }
+  const command = (call as Readonly<Record<string, unknown>> | null)?.['command']
+  return typeof command === 'string' && COMMAND_NAME.test(command)
+    ? `${input.original.name} ${command}`
+    : input.original.name
+}
+
 export function createActionAdmission(
   options: Readonly<{ actionRules?: unknown }> & Readers,
 ): ActionAdmission<unknown> {
@@ -437,7 +452,7 @@ export function createActionAdmission(
       }
       if (decision.kind === 'undecidable')
         options.warn?.(
-          `undecidable action ${input.action} (${input.original.name}): ${decision.diagnostic}`,
+          `undecidable action ${input.action} (${calledOf(input)}): ${decision.diagnostic}`,
         )
       return succeed(decision)
     },

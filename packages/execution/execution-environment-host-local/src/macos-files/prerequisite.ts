@@ -4,12 +4,18 @@ import { join } from 'node:path'
 import type { ProviderFacts } from '@omne-harness/execution-environment-contract'
 import { filesHelper, runHelper } from './transport.ts'
 
-export function macosFilesPrerequisite(directory?: string): () => Promise<boolean> {
+/** Only a satisfied probe is kept: one that failed is probed again, so the facility comes back with what it needs. */
+export function macosFilesPrerequisite(
+  directory?: string,
+  probe: (
+    directory?: string,
+  ) => Promise<ProviderFacts['prerequisites']> = probeMacosFilesPrerequisite,
+): () => Promise<boolean> {
   let pending: Promise<ProviderFacts['prerequisites']> | undefined
   return async () => {
-    const current = (pending ??= probeMacosFilesPrerequisite(directory))
+    const current = (pending ??= probe(directory))
     const result = await current
-    if (result === 'unknown' && pending === current) pending = undefined
+    if (result !== 'satisfied' && pending === current) pending = undefined
     return result === 'satisfied'
   }
 }

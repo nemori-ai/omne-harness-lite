@@ -42,6 +42,7 @@ import {
   type ScopeFences,
 } from './scope-fences.ts'
 import { macosFilesPrerequisite } from './macos-files/prerequisite.ts'
+import { lacking } from './macos-files/unavailable.ts'
 import {
   createCodes,
   createHostPathsCore,
@@ -177,6 +178,7 @@ type CloseCheck = Readonly<{
   fences: ScopeFences<RootRecord>
   macosRoots: Readonly<Record<FileEffect, RootAt<MacosRootIdentity> | undefined>>
   macosPrerequisite(): Promise<boolean>
+  diagnose: ((diagnostic: HostFileDiagnostic) => void) | undefined
 }>
 
 type Below = (
@@ -188,8 +190,12 @@ type Below = (
 
 const macosBelow: Below = async (check, requestId, path, effect) => {
   const located = await createMacosPaths(check.macosRoots[effect])(path)
+  if (!located.ok && located.failure === 'unavailable')
+    return lacking(check.diagnose, 'root', 'close', requestId)
   if (!located.ok) return failed(requestId, located.failure, 'unresolved')
-  return (await check.macosPrerequisite()) ? undefined : reject(requestId, 'unavailable')
+  return (await check.macosPrerequisite())
+    ? undefined
+    : lacking(check.diagnose, 'prerequisite', 'close', requestId)
 }
 
 const windowsBelow: Below = async (check, requestId, path, effect) => {
@@ -328,6 +334,7 @@ export function createHostFilesEngine(
   const { scope, fences, unrooted, macosRoots } = scopedRoots(options)
   const bounds = hostFilesLimits(limits)
   const macosPrerequisite = macosFilesPrerequisite(options.stateDirectory)
+  const { diagnose } = options
   const generation = randomUUID()
   const running = new Set<string>()
   const sealed = new Set<string>()
@@ -398,16 +405,12 @@ export function createHostFilesEngine(
     }
 
     const paths = bindScoped(fences, unrooted, closeOrTrack)
-    const closeCheck = createCloseCheck({ paths, fences, macosRoots, macosPrerequisite })
+    const closeCheck = createCloseCheck({ paths, fences, macosRoots, macosPrerequisite, diagnose })
     const tree = createHostFileTree({
       paths,
       limits: bounds,
       close: closeOrTrack,
-      issue: object => {
-        const handle = { object, generation: String(nextGeneration++) }
-        handles.set(issuedKey(handle), { owner, live: undefined })
-        return handle
-      },
+      issue,
       drain: drainPendingClose,
     })
     const batch = createHostFileBatch({
@@ -893,6 +896,7 @@ export function createHostFilesEngine(
         limits: bounds,
         prerequisite: macosPrerequisite,
         issue,
+        diagnose,
       })
       operations.list = macos.list
       operations.search = macos.search

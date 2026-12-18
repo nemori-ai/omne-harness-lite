@@ -9,15 +9,11 @@ import {
   componentAdoption,
   createGatewayMeter,
 } from '@omne-harness/pi-ai-transport/family-kit'
-import { IMAGE_MEDIA_TYPES, IMAGE_RULES } from './images.ts'
+import { IMAGE_RULES } from './images.ts'
 import { XIAOMI_OWNER } from './owner.ts'
 import type { XiaomiRecord } from './record.ts'
 
 const OUTPUT_GROUP_METHOD = 'xiaomi-complete-output-group-workload-estimated/1'
-
-function isImageMediaType(mediaType: string): boolean {
-  return IMAGE_MEDIA_TYPES.some(item => item === mediaType)
-}
 
 function imageTokens(
   owner: string,
@@ -42,7 +38,7 @@ function imageTokens(
   for (const [position, fact] of facts.entries()) {
     const holder = holders[position]
     const tokens =
-      holder !== undefined && fact.kind === 'image' && isImageMediaType(fact.mediaType)
+      holder !== undefined && fact.kind === 'image'
         ? rule({ width: Number(fact.widthPixels), height: Number(fact.heightPixels) })
         : null
     if (tokens === null || holder === undefined)

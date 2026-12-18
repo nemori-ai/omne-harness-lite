@@ -4,8 +4,11 @@ import {
   createAgentCustodyEvidence,
   type AgentCustodyEvidence,
 } from '@omne-harness/agent'
-import type { AgentReceivedRecords } from '@omne-harness/agent-contract'
-import { agentReceivedRecordsKey } from '@omne-harness/agent-cordis-contract/cordis'
+import type { AgentReceivedRecords, ModelReceptionTargets } from '@omne-harness/agent-contract'
+import {
+  agentModelReceptionTargetsKey,
+  agentReceivedRecordsKey,
+} from '@omne-harness/agent-cordis-contract/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Adoption, ModelFailure } from '@omne-harness/model-contract'
 import type {
@@ -33,7 +36,17 @@ export type EvidenceSources = Readonly<{
 
 export function agentCustodyOf(ctx: Context): AgentCustodyEvidence<unknown> | undefined {
   const records = ctx.get(agentReceivedRecordsKey) as AgentReceivedRecords<unknown> | undefined
-  return records === undefined ? undefined : createAgentCustodyEvidence(records)
+  if (records === undefined) return undefined
+  const targets = ctx.get(agentModelReceptionTargetsKey) as
+    | ModelReceptionTargets<unknown>
+    | undefined
+  return createAgentCustodyEvidence(records, {
+    resolve: input =>
+      targets?.resolve(input) ??
+      Promise.resolve({
+        failure: { kind: 'unavailable', owner: 'agent', diagnostic: 'reception targets absent' },
+      }),
+  })
 }
 
 const unavailable = (dependency: string, diagnostic: string) =>

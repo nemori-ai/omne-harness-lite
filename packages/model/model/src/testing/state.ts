@@ -9,6 +9,7 @@ import type {
   ModelOperationId,
 } from '@omne-harness/model-contract'
 import type { ExecutionRef } from '@omne-harness/model-contract/provider'
+import { holdsShare } from '../commands/admitted.ts'
 import { createModelCommandsCore } from '../commands/index.ts'
 import { encodedBytes, hasRecoveryWork, unresolved } from '../commands/judge.ts'
 import { copyCall, type CallAccessInput, type ModelCommandCore } from '../commands/state.ts'
@@ -143,7 +144,7 @@ export class MemoryState<P> implements ModelCommandStorage {
   held(): number {
     let held = 0
     for (const state of this.roots.values())
-      for (const call of state.calls.values()) if (call.request !== null) held += 1
+      for (const call of state.calls.values()) if (holdsShare(call.state)) held += 1
     return held
   }
   readBody(tenant: string, call: ModelCallId) {

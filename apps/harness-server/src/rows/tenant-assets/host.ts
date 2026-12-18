@@ -75,6 +75,7 @@ export type TenantAssetsHostOptions = Readonly<{
   open(domain: DomainRef): Promise<AssetsLocal>
   /** Registers the domain of a tenant; true when it is ready. Without it a write of a tenant never registered finds nothing. */
   register?(tenantRef: string): Promise<boolean>
+  warn?(text: string): void
 }>
 
 /** Opens the local assets of a tenant once and recovers it once: the publish order assumes no second one. */
@@ -88,7 +89,10 @@ export class TenantAssetsHost {
   }
 
   open(tenantRef: string): Promise<AssetsLocal | undefined> {
-    if (this.closed) return Promise.resolve(undefined)
+    if (this.closed) {
+      this.options.warn?.(`the assets of tenant ${tenantRef} were not opened: the host is closed`)
+      return Promise.resolve(undefined)
+    }
     const known = this.opening.get(tenantRef)
     if (known !== undefined) return known
     const made = this.make(tenantRef)
@@ -124,17 +128,23 @@ export class TenantAssetsHost {
   }
 
   private async make(tenantRef: string): Promise<AssetsLocal | undefined> {
+    const unopened = (why: string) => {
+      this.options.warn?.(`the assets of tenant ${tenantRef} were not opened: ${why}`)
+      return undefined
+    }
     try {
       const found = await this.options.domains.lookup({ tenant: tenantRef })
-      if (found.kind !== 'ready') return undefined
+      if (found.kind === 'unregistered') return undefined
+      if (found.kind !== 'ready') return unopened(`its domain lookup: ${found.diagnostic}`)
       const { domain } = found
-      if (domain.scope.kind !== 'tenant' || domain.scope.tenant !== tenantRef) return undefined
+      if (domain.scope.kind !== 'tenant' || domain.scope.tenant !== tenantRef)
+        return unopened('its domain belongs to another scope')
       const assets = await this.options.open(domain)
       if (!this.closed) return assets
       await assets.close()
       return undefined
-    } catch {
-      return undefined
+    } catch (error) {
+      return unopened(`opening threw (${error instanceof Error ? error.name : typeof error})`)
     }
   }
 

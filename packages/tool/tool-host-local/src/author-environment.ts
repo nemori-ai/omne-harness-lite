@@ -84,6 +84,7 @@ export interface FileObjectNaming<P> {
         operation: keyof FileSystemFacility<P>
         path: string
         role: 'object' | 'parent' | 'ancestor'
+        requestId: string
       }>,
   ): Promise<Outcome<ObjectToken, ToolFailure>>
 }

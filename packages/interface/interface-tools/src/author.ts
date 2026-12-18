@@ -146,12 +146,19 @@ async function answered(
   asked: LookAsked,
   budget: ImageBudget,
   media: NonNullable<ReturnType<typeof appViewOf>>['media'],
+  signal: AbortSignal,
 ): Promise<ToolResult<ToolMessageContentBlock>> {
   const subject = subjectOf(asked)
   if (looked.kind !== 'image') return offscreenRefusal(command, looked, subject)
-  const picture = await open({ bytes: looked.image.bytes, budget })
+  const picture = await open({ bytes: looked.image.bytes, budget, signal })
   if (picture.kind !== 'opened')
-    return resultOf(`rejected reason=over-budget ${subject} ${picture.reason}`, undefined, command)
+    return resultOf(
+      picture.reason === 'cancelled'
+        ? `cancelled ${subject}`
+        : `rejected reason=over-budget ${subject} ${picture.reason}`,
+      undefined,
+      command,
+    )
   try {
     const stored = await media.put({ mediaType: 'image/png', bytes: picture.verifiedBytes })
     if ('failure' in stored)
@@ -197,7 +204,14 @@ async function offscreen(
   const source = appViewOf(execution)
   if (source === undefined)
     return resultOf(`unavailable reason=unbound ${subjectOf(asked)}`, undefined, command)
-  return answered(command, await source.look(asked, execution.signal), asked, budget, source.media)
+  return answered(
+    command,
+    await source.look(asked, execution.signal),
+    asked,
+    budget,
+    source.media,
+    execution.signal,
+  )
 }
 
 const nowSubjectOf = (asked: NowAsked): string =>
@@ -257,9 +271,15 @@ async function now(
   }
   if (nowed.image === undefined)
     return resultOf(`rejected reason=not-settled ${subject}`.trim(), undefined, command)
-  const picture = await open({ bytes: nowed.image.bytes, budget })
+  const picture = await open({ bytes: nowed.image.bytes, budget, signal: execution.signal })
   if (picture.kind !== 'opened')
-    return resultOf(`rejected reason=over-budget ${subject} ${picture.reason}`, undefined, command)
+    return resultOf(
+      picture.reason === 'cancelled'
+        ? `cancelled ${subject}`.trim()
+        : `rejected reason=over-budget ${subject} ${picture.reason}`,
+      undefined,
+      command,
+    )
   try {
     const stored = await source.media.put({ mediaType: 'image/png', bytes: picture.verifiedBytes })
     if ('failure' in stored)

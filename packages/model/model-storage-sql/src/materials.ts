@@ -28,6 +28,7 @@ import {
 } from './dispatch-facts.ts'
 import { BINDING_RELEASE_MIGRATION } from './binding-release-schema.ts'
 import { CHUNK_MIGRATION, REQUEST_CHUNK } from './chunk-schema.ts'
+import { CUSTODY_MIGRATION } from './custody-schema.ts'
 import { FACT_EFFORT_MIGRATION } from './fact-effort-schema.ts'
 import { DISPATCH_FACT, FACT_MIGRATION } from './fact-schema.ts'
 import { MIGRATION, MODEL_PARTICIPANT, MODEL_TABLES, PROTOCOL, TABLES } from './schema.ts'
@@ -53,6 +54,7 @@ const effortMigrationRef = Object.freeze({
 })
 const chunkMigrationRef = Object.freeze({ owner: CHUNK_MIGRATION.owner, id: CHUNK_MIGRATION.id })
 const bindingReleaseRef = Object.freeze({ ...BINDING_RELEASE_MIGRATION })
+const custodyRef = Object.freeze({ ...CUSTODY_MIGRATION })
 
 type Handler = Readonly<{
   handler: string
@@ -70,6 +72,8 @@ const HANDLERS: readonly Handler[] = [
     tables: MODEL_TABLES,
     rows: CALL_READ_MAX_ROWS,
     bytes: CALL_READ_MAX_OUTPUT_BYTES,
+    // The read counts the tenant's share by `md_call.producer`, which `006` adds.
+    migrations: [migrationRef, custodyRef],
   },
   {
     handler: REQUEST_HANDLER,
@@ -117,6 +121,7 @@ export function modelStorageMaterials(): ModelStorageMaterials {
   const chunkMigration = module('chunk-schema')
   const quotaMigration = module('quota-schema')
   const bindingRelease = module('binding-release-schema')
+  const custody = module('custody-schema')
   return {
     participants: [
       {
@@ -163,6 +168,12 @@ export function modelStorageMaterials(): ModelStorageMaterials {
         moduleUrl: bindingRelease.moduleUrl,
         checksum: bindingRelease.digest,
         requires: [chunkMigrationRef],
+      },
+      {
+        ...custodyRef,
+        moduleUrl: custody.moduleUrl,
+        checksum: custody.digest,
+        requires: [migrationRef],
       },
     ],
     readHandlers: HANDLERS.map(item => {

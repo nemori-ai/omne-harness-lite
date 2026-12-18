@@ -252,7 +252,17 @@ export class ExecutionEnvironmentRegistry<P> extends ExecutionEnvironmentService
       providers: on(EXECUTION_PROVIDERS_POINT),
       facilities: on(EXECUTION_FACILITIES_POINT),
     }
-    const registry = createEnvironmentRegistry<P>({ recovery, authority, bindings, holding })
+    const logger = ctx.logger('executionEnvironment')
+    const registry = createEnvironmentRegistry<P>({
+      recovery,
+      authority,
+      bindings,
+      holding,
+      diagnose: ({ event, acquisition, detail }) =>
+        logger.warn(
+          `${event} acquisition=${JSON.stringify(acquisition)}${detail === undefined ? '' : ` ${detail}`}`,
+        ),
+    })
     this.registry = registry
     ctx.effect(
       () => async () => {

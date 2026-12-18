@@ -1,4 +1,5 @@
 import { fieldOf, isIntegerAtLeast, rejected, type Parsed } from '../fields.ts'
+import { isDelayTable } from './push-values.ts'
 
 function schemaOf<T>(validate: (value: unknown) => Parsed<T>) {
   return { '~standard': { version: 1 as const, vendor: 'model-host-local', validate } }
@@ -6,25 +7,21 @@ function schemaOf<T>(validate: (value: unknown) => Parsed<T>) {
 
 export type ModelHostSettings = Readonly<{
   concurrencyLimit: number
-  wakeCapacity: number
   scanBatchSize: number
-  scanIntervalMs: number
+  /** The pauses before each next drive of a call whose drives keep asking to be woken again. */
+  delaysMs: readonly number[]
 }>
 
 function parseHostSettings(value: unknown): Parsed<ModelHostSettings> {
   const concurrencyLimit = fieldOf(value, 'concurrencyLimit')
   if (!isIntegerAtLeast(concurrencyLimit, 1))
     return rejected('concurrencyLimit must be a positive safe integer')
-  const wakeCapacity = fieldOf(value, 'wakeCapacity')
-  if (!isIntegerAtLeast(wakeCapacity, 1))
-    return rejected('wakeCapacity must be a positive safe integer')
   const scanBatchSize = fieldOf(value, 'scanBatchSize')
   if (!isIntegerAtLeast(scanBatchSize, 1))
     return rejected('scanBatchSize must be a positive safe integer')
-  const scanIntervalMs = fieldOf(value, 'scanIntervalMs')
-  if (!isIntegerAtLeast(scanIntervalMs, 1))
-    return rejected('scanIntervalMs must be a positive safe integer')
-  return { value: { concurrencyLimit, wakeCapacity, scanBatchSize, scanIntervalMs } }
+  const delaysMs = fieldOf(value, 'delaysMs')
+  if (!isDelayTable(delaysMs)) return rejected('delaysMs must list integers of at least 1')
+  return { value: { concurrencyLimit, scanBatchSize, delaysMs: [...delaysMs] } }
 }
 
 export const modelHostConfigSchema = schemaOf(parseHostSettings)

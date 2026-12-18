@@ -100,7 +100,8 @@ function sendFor(
     fallback: false,
     retryPolicy: REQUEST.retryPolicy,
     parameters,
-    deadline: '2026-12-16T06:00:00.000Z',
+    sendBy: '2026-12-16T06:00:00.000Z',
+    deadlineMs: '900000',
     source: REQUEST.source,
   }
   const endpoint = record.generation.output === 'voice' ? 'speech' : 'videos'
@@ -223,7 +224,7 @@ const UPLOADED: PiModelRecordHead & GenerationRecordData = {
   },
 }
 
-it('names the media to upload once each, in the order given, with the deadline; a record that uploads none names nothing', async () => {
+it('names the media to upload once each, in the order given, with the upstream span; a record that uploads none names nothing', async () => {
   const video = ref('v1', 'video/mp4')
   const song = ref('a1', 'audio/mpeg')
   const send = sendFor(UPLOADED, [
@@ -234,11 +235,11 @@ it('names the media to upload once each, in the order given, with the deadline; 
   ])
   expect(send.uploads).toEqual({
     media: [video, song, ref('a2', 'audio/mpeg')],
-    deadline: '2026-12-16T06:00:00.000Z',
+    deadlineMs: 900000,
   })
   expect(sendFor(UPLOADED, [{ name: 'prompt', value: 'remix' }]).uploads).toEqual({
     media: [],
-    deadline: '2026-12-16T06:00:00.000Z',
+    deadlineMs: 900000,
   })
   expect(
     sendFor(RECORD, [

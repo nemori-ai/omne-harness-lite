@@ -13,7 +13,7 @@
           "owner": "@omne-harness/pi-ai-xiaomi",
           "name": "xiaomi/mimo-v2.6-pro",
           "revision": "1",
-          "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+          "digest": "f30884d0f7d3b751f0c12fb8c2c5a71222743efd5094b87b13032051e5a18423"
         },
         "provider": "openrouter",
         "model": "xiaomi/mimo-v2.6-pro",
@@ -134,7 +134,7 @@
       "owner": "@omne-harness/pi-ai-xiaomi",
       "name": "xiaomi/mimo-v2.6-pro#representation",
       "revision": "1",
-      "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+      "digest": "f30884d0f7d3b751f0c12fb8c2c5a71222743efd5094b87b13032051e5a18423"
     },
     "parameterAdoptions": [
       {
@@ -142,7 +142,7 @@
           "owner": "@omne-harness/pi-ai-xiaomi",
           "name": "xiaomi/mimo-v2.6-pro",
           "revision": "1",
-          "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+          "digest": "f30884d0f7d3b751f0c12fb8c2c5a71222743efd5094b87b13032051e5a18423"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -167,7 +167,7 @@
           "owner": "@omne-harness/pi-ai-xiaomi",
           "name": "xiaomi/mimo-v2.6-pro",
           "revision": "1",
-          "digest": "01cca38aa458f33be2abfbd64adc639c34e03db22a5b2ba06e9195ff72f4c12a"
+          "digest": "f30884d0f7d3b751f0c12fb8c2c5a71222743efd5094b87b13032051e5a18423"
         },
         "applied": {
           "kind": "reasoning-effort",

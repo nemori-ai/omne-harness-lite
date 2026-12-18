@@ -12,7 +12,6 @@ export interface ModelMaterializationEvidenceReader {
   prove(input: MaterializationProofInput): ReturnType<ModelCommandsEvidence['materialization']>
 }
 export type PiMaterializationOptions = Readonly<{
-  maxRecords: number
   execution(input: ExecutionRef): { ok: ActorRef } | { failure: ModelFailure }
 }>
 
@@ -56,13 +55,8 @@ export function dispatchKey(
 }
 
 export function materializationRecords(options: PiMaterializationOptions) {
-  if (
-    !options ||
-    !Number.isSafeInteger(options.maxRecords) ||
-    options.maxRecords <= 0 ||
-    typeof options.execution !== 'function'
-  )
-    throw new RangeError('materialization requires a positive maxRecords and execution authority')
+  if (!options || typeof options.execution !== 'function')
+    throw new RangeError('materialization requires execution authority')
   const records = new Map<string, ProvenMaterialization>()
   const reservations = new Set<object>()
   const reader: ModelMaterializationEvidenceReader = Object.freeze({
@@ -91,12 +85,6 @@ export function materializationRecords(options: PiMaterializationOptions) {
     reader,
     reserve(owner: object, demand: SendDemand<unknown>): ModelFailure | null {
       if (dispatchKey(demand) === null) return BINDING
-      if (reservations.size >= options.maxRecords)
-        return {
-          kind: 'unavailable',
-          dependency: 'model-materialization',
-          diagnostic: 'record-capacity',
-        }
       reservations.add(owner)
       return null
     },

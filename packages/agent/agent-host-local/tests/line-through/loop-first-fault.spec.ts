@@ -70,6 +70,46 @@ describe('a node fault of the new loop (Agent SPEC 182)', () => {
   })
 })
 
+describe('the reason a node fault leaves (Agent SPEC 215, #2399)', () => {
+  it('names the field and the reason of an answer that disclosed nothing in the end and the host log', async () => {
+    const w = await openLoop(worlds, talker, {
+      model: () => ({ parts: [replyText('said', 'said')], reason: 'stop' }),
+      tool: () => ({ content: [] }),
+    })
+    const conditions = hostService(w, 'conditions')
+    const read = conditions.read.bind(conditions)
+    let faulted = false
+    conditions.read = input => {
+      if (faulted) return read(input)
+      faulted = true
+      return Promise.resolve({
+        failure: { kind: 'invalid', field: 'meter.image 0', reason: 'unsupported-format' },
+      })
+    }
+    const landed = appendedTo(w)
+    await w.createSession('loop-fault-reason')
+    await w.accept('in-1', 'say something')
+    await w.until(async () => (await w.lastOutcome()) === 'failed', 30_000)
+    const said = 'field meter.image 0: unsupported-format'
+    expect(landed.filter(entry => entry.kind === 'finished')).toMatchObject([
+      { outcome: { kind: 'fail', failure: { kind: 'node-failed', diagnostic: said } } },
+    ])
+    await w.until(() => w.endedRuns().length > 0, 15_000)
+    const [run] = w.endedRuns()
+    if (run === undefined) throw new Error('the Run did not end')
+    expect((await w.runEnd(run.run))?.failure).toMatchObject({
+      kind: 'node-failed',
+      category: 'rejected',
+      failureKind: 'invalid',
+      diagnostic: said,
+    })
+    const ended = w.warnings.filter(line => line.startsWith('agent run ended with a failure'))
+    expect(ended).toHaveLength(1)
+    expect(ended[0]).toContain('failure=node-failed category=rejected kind=invalid')
+    expect(ended[0]).toContain(`diagnostic=${said}`)
+  })
+})
+
 describe('a cancel that takes effect after a node fault (Agent SPEC 169, 178)', () => {
   it('ends the execution cancelled, not failed: an effective cancel comes before the fault', async () => {
     let faulted = false

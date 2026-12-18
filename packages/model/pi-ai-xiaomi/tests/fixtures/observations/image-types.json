@@ -1,0 +1,10 @@
+{
+  "observedOn": "2026-12-17",
+  "what": "Which image media types the pinned Xiaomi upstream reads through the OpenRouter chat-completions interface. One non-streamed request per type to xiaomi/mimo-v2.6-pro with provider.only Xiaomi: a 256x256 single-colour image made with ffmpeg, sent as a data address in an image_url part, with the text 'What single color fills this image? Answer with one English word.' and max_tokens 400. A reply naming the colour shows the bytes were decoded.",
+  "runs": [
+    { "mediaType": "image/png", "bytes": 872, "colour": "green", "status": 200, "provider": "Xiaomi", "answer": "Green", "cost": 0.00010875 },
+    { "mediaType": "image/jpeg", "bytes": 608, "colour": "red", "status": 200, "provider": "Xiaomi", "answer": "Red", "cost": 0.00012354 },
+    { "mediaType": "image/webp", "bytes": 202, "colour": "blue", "status": 200, "provider": "Xiaomi", "answer": "Blue", "cost": 0.00012702 }
+  ],
+  "why": "With image/png alone declared, the host's image variants can only re-encode a large opaque PNG as PNG; a detailed 2000-pixel PNG stays above the 4 MiB limit and the call ends with input-over-limit (seen in a live session: a Seedream frame delivered back to the conversation). JPEG and WebP let the variant ladder fit it."
+}

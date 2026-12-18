@@ -24,8 +24,10 @@ const family = z.strictObject({
 
 export const modelRequestPreparationConfig = z.strictObject({
   maxCitedCalls: count,
-  /** How long a generation call may take from its preparation: its deadline. */
+  /** How long the upstream of a generation call may take, from the moment its request leaves. */
   generationDeadlineMs: count,
+  /** How long a prepared generation request may wait in the host; past that it is not sent. */
+  generationSendWithinMs: count,
   openai: family,
   anthropic: family,
   qwen: family,

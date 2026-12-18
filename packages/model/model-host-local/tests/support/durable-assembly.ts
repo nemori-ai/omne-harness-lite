@@ -71,6 +71,7 @@ import {
   ModelLiveHandshakeService,
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
+  callCustodyMigration,
   callHandler,
   createSqlModelCommands,
   dispatchFactEffortMigration,
@@ -195,17 +196,14 @@ const RETRY_SETTINGS = {
 }
 const HOST_SETTINGS = {
   concurrencyLimit: 8,
-  wakeCapacity: 64,
   scanBatchSize: 10,
-  scanIntervalMs: 25,
+  delaysMs: [25],
 }
-const STAGE_SETTINGS = { maxRetainedAttempts: 64 }
 const PUSH_LIMITS: ResultPushLimits = {
   maxConcurrentCalls: 4,
   maxRedeliveries: 2,
   maxCleanupSteps: 8,
   maxPendingAccountsPerTenant: 4,
-  maxPendingAccounts: 8,
   maxCostMisses: 3,
   delaysMs: [1000, 5000, 30000],
 }
@@ -364,6 +362,7 @@ function sqliteStorage(): SqlStorage {
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     quotaMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    callCustodyMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, Receipt>() }
     domains.set(name, domain)
     return domain
@@ -644,7 +643,6 @@ function memoryBackend(
     maxQueued: 64,
     sends: [],
     sending: {
-      maxRetainedAttempts: STAGE_SETTINGS.maxRetainedAttempts,
       credentials: {
         layerOf: () => ({ failure: { kind: 'unavailable' } }),
         resolve: () => ({ failure: { kind: 'unavailable' } }),
@@ -1110,7 +1108,6 @@ export async function durableSubject(
         clock: { now: () => new Date().toISOString() },
         coordinator,
         materialization: {
-          maxRecords: STAGE_SETTINGS.maxRetainedAttempts,
           execution: () => ({ ok: { owner: 'host', subject: 'channel', revision: '1' } }),
         },
         families: FAMILIES,
@@ -1194,7 +1191,7 @@ export async function durableSubject(
           plugin: {
             name: 'fixture-capture-send-child',
             apply(child: Context) {
-              stage = child.plugin(stageOver(coordinator), STAGE_SETTINGS)
+              stage = child.plugin(stageOver(coordinator))
               stageReady.resolve(stage)
             },
           },
@@ -1207,7 +1204,7 @@ export async function durableSubject(
       limits: records.limits,
       requestChunkBytes: records.requestChunkBytes,
       combinationVersion: records.combination.combinationVersion,
-      send: { mirrorBytes: records.send.mirrorBytes, maxClaims: 64 },
+      send: { mirrorBytes: records.send.mirrorBytes },
     })
     fibers.push(recordsFiber)
     await recordsFiber
@@ -1247,7 +1244,7 @@ export async function durableSubject(
     const commandsFiber = root.plugin(commandsServiceOver(commands))
     fibers.push(commandsFiber)
     await commandsFiber
-    stage = root.plugin(stageOver(backend.coordinator), STAGE_SETTINGS)
+    stage = root.plugin(stageOver(backend.coordinator))
   }
   if (stage === undefined) throw new Error('durable assembly: no send child')
   const sendChild = stage

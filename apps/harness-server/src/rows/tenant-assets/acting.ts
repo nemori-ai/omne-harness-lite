@@ -23,12 +23,18 @@ function publishAdmission(principal: unknown, tenant: string): AdmissionInput | 
   }
 }
 
-/** Whoever may act for the tenant may publish to it; asked on every call. */
+/** Whoever may act for the tenant may publish to it; asked on every call. An admission it cannot read is warned of. */
 export function publishActing(identity: {
   verifier: PrincipalVerifier
   standing: TenantStandingSource
+  warn?: (text: string) => void
 }): TenantActing<unknown> {
-  const admission = referenceAdmissionCheck({ ...identity, permits: null })
+  const { warn, ...ports } = identity
+  const admission = referenceAdmissionCheck({ ...ports, permits: null })
+  const unavailable = (why: string) => {
+    warn?.(`the admission of an asset access answered unavailable: ${why}`)
+    return 'unavailable' as const
+  }
   return Object.freeze({
     async admit({ principal, tenant }) {
       const request = publishAdmission(principal, tenant)
@@ -39,9 +45,11 @@ export function publishActing(identity: {
           ? 'admitted'
           : answer.kind === 'denied'
             ? 'denied'
-            : 'unavailable'
-      } catch {
-        return 'unavailable'
+            : unavailable(answer.diagnostic)
+      } catch (error) {
+        return unavailable(
+          `the check threw (${error instanceof Error ? error.name : typeof error})`,
+        )
       }
     },
   })

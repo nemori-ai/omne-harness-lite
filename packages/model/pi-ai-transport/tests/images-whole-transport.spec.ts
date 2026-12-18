@@ -137,7 +137,8 @@ async function run(
     fallback: false,
     retryPolicy: REQUEST.retryPolicy,
     parameters: options.parameters ?? [{ name: 'prompt', value: 'a red bicycle' }],
-    deadline: '2026-12-06T04:00:00.000Z',
+    sendBy: '2026-12-06T04:00:00.000Z',
+    deadlineMs: '900000',
     source: REQUEST.source,
   }
   try {

@@ -33,10 +33,11 @@ import {
   type ParticipantReply,
 } from '@omne-harness/sql-contract/worker'
 import {
-  encodeCallRow,
+  CALL_WRITTEN,
   encodeDispatchRow,
   encodeOperationRow,
   encodePartRow,
+  encodeWrittenCallRow,
   nextVersion,
   changedCells,
   sameStored,
@@ -241,11 +242,13 @@ function callRowOf(
   call: CallDocument,
   read: CallRead,
 ): Row {
-  const next = must(encodeCallRow(tenant, nextVersion(expected), call, hasRecoveryWork(call)))
+  const next = must(
+    encodeWrittenCallRow(tenant, nextVersion(expected), call, hasRecoveryWork(call)),
+  )
   const stored = read.record?.document
   if (expected === null || stored === undefined) return next
-  const prior = encodeCallRow(tenant, expected, stored, hasRecoveryWork(stored))
-  return 'ok' in prior ? changedCells(TABLES.call, prior.ok, next) : next
+  const prior = encodeWrittenCallRow(tenant, expected, stored, hasRecoveryWork(stored))
+  return 'ok' in prior ? changedCells(CALL_WRITTEN, prior.ok, next) : next
 }
 
 function factsOf(
@@ -763,10 +766,10 @@ function writeCall(port: ParticipantPort, facts: WriteFacts): string | null {
   const { expected, row } = facts
   if (row === null) return null
   if (expected === null)
-    return insert(port, TABLES.call, row, 'ON CONFLICT (tenant, call) DO NOTHING') === 1n
+    return insert(port, CALL_WRITTEN, row, 'ON CONFLICT (tenant, call) DO NOTHING') === 1n
       ? null
       : 'call-exists'
-  return updateCells(port, TABLES.call, row, ' AND row_version = ?', [BigInt(expected)]) === 1n
+  return updateCells(port, CALL_WRITTEN, row, ' AND row_version = ?', [BigInt(expected)]) === 1n
     ? null
     : 'version'
 }

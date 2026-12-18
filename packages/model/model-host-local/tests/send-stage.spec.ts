@@ -145,7 +145,6 @@ function sceneOf(request: LlmModelRequest, label: string) {
       },
     ],
     sending: {
-      maxRetainedAttempts: 1,
       credentials: {
         layerOf: () => ({ failure: { kind: 'unavailable' } }),
         resolve: () => ({ failure: { kind: 'unavailable' } }),
@@ -322,7 +321,6 @@ function optionsOf(scene: Scene, over: Partial<ModelSendStagePluginOptions> = {}
     transportLimits: TRANSPORT_LIMITS,
     preparation: { maxCitedCalls: 8, supplierOf: factorySupplier<unknown>() },
     materialization: {
-      maxRecords: 4,
       execution: () => ({ ok: { owner: 'host', subject: 'legacy-channel', revision: '1' } }),
     },
     ...over,
@@ -409,8 +407,6 @@ async function treeOf(
   return { ctx, scene, watch, Stage }
 }
 
-const SETTINGS = { maxRetainedAttempts: 4 }
-
 function stageOver(
   options: ModelSendStagePluginOptions,
   factories: AssemblyFactories<unknown, NetworkResources>,
@@ -475,7 +471,7 @@ it('captures the private channel and installs its materialization and receive re
       }
     },
   })
-  const fiber = await ctx.plugin(Stage, SETTINGS)
+  const fiber = await ctx.plugin(Stage)
   expect(executionChannel).toHaveBeenCalledTimes(1)
   expect(installMaterialization).toHaveBeenCalledTimes(1)
   await fiber.dispose()
@@ -517,7 +513,7 @@ it('withdraws the materialization reader and closes the send path when the recei
       throw new Error('no place for the receive reader')
     },
   })
-  const fiber = ctx.plugin(Stage, SETTINGS)
+  const fiber = ctx.plugin(Stage)
   await expect(
     (async () => {
       await fiber
@@ -537,7 +533,7 @@ it('a reader withdrawal that throws does not keep the other reader installed or 
       withdrawn.push('receive')
     },
   })
-  const fiber = await ctx.plugin(Stage, SETTINGS)
+  const fiber = await ctx.plugin(Stage)
   await fiber.dispose()
   expect(withdrawn).toEqual(['receive'])
   expect(events).toEqual(['close'])
@@ -564,7 +560,7 @@ describe('the plugin and its dependencies', () => {
         return assembleOver({ config, factories: watch.factories })
       },
     })
-    const fiber = await ctx.plugin(Stage, SETTINGS)
+    const fiber = await ctx.plugin(Stage)
     const access = { tenant: tenantOf('5'), principal: null }
     const provider = REQUEST.suppliers[0].provider
     const query = { provider, official: true, access }
@@ -592,11 +588,11 @@ describe('the plugin and its dependencies', () => {
 
   it('serves modelSendBoundary while it lives and withdraws it with the fiber', async () => {
     const { ctx, Stage, watch } = await treeOf('serve')
-    const fiber = await ctx.plugin(Stage, SETTINGS)
+    const fiber = await ctx.plugin(Stage)
     expect(ctx.modelSendBoundary).toBeInstanceOf(ModelSendBoundaryService)
     expect(
       Object.keys(ctx.modelSendBoundary).filter(key => key !== 'ctx' && key !== 'name'),
-    ).toEqual(['send', 'lookupCost', 'follow', 'cancelJob'])
+    ).toEqual(['send', 'lookupCost', 'follow', 'cancelJob', 'letGo'])
     expect(watch.events).toEqual(['network', 'resources'])
 
     await fiber.dispose()
@@ -632,7 +628,7 @@ describe('the plugin and its dependencies', () => {
         close: async () => {},
       }),
     })
-    await ctx.plugin(Stage, SETTINGS)
+    await ctx.plugin(Stage)
     const boundary = ctx.modelSendBoundary
     if (boundary === undefined) throw new Error('no send boundary')
     const signal = new AbortController().signal
@@ -670,7 +666,7 @@ describe('the plugin and its dependencies', () => {
     const ctx = new Context()
     await ctx.plugin(commandsServiceOver(scene.memory.dependencies.commands))
     const Stage = stageOver(optionsOf(scene), watch.factories)
-    const waiting = ctx.plugin(Stage, SETTINGS)
+    const waiting = ctx.plugin(Stage)
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(ctx.modelSendBoundary).toBeUndefined()
     expect(watch.events).toEqual([])
@@ -691,7 +687,7 @@ describe('the plugin and its dependencies', () => {
     const ctx = new Context()
     await ctx.plugin(SpyCredential)
     const Stage = stageOver(optionsOf(scene), watch.factories)
-    const waiting = ctx.plugin(Stage, SETTINGS)
+    const waiting = ctx.plugin(Stage)
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(ctx.modelSendBoundary).toBeUndefined()
     expect(watch.events).toEqual([])
@@ -726,7 +722,7 @@ describe('the plugin and its dependencies', () => {
         return assembleOver({ config, factories: watch.factories })
       },
     })
-    await ctx.plugin(Stage, SETTINGS)
+    await ctx.plugin(Stage)
     expect(ctx.modelSendBoundary).toBeInstanceOf(ModelSendBoundaryService)
     expect(current?.()).toBeNull()
     const pictures = await ctx.plugin(Pictures)
@@ -736,16 +732,6 @@ describe('the plugin and its dependencies', () => {
     expect(current?.()).toBeNull()
     expect(ctx.modelSendBoundary).toBeInstanceOf(ModelSendBoundaryService)
     await watch.dispose()
-  })
-
-  it('fails to load for a retained-attempt bound that is not a positive integer, and builds nothing', async () => {
-    const { ctx, Stage, watch } = await treeOf('settings')
-    for (const bad of [undefined, 0, 1.5, -1, '4', Number.NaN]) {
-      const invalid = { maxRetainedAttempts: bad } as unknown as typeof SETTINGS
-      expect(await loadError(ctx.plugin(Stage, invalid)), String(bad)).toBeInstanceOf(Error)
-      expect(ctx.modelSendBoundary, String(bad)).toBeUndefined()
-    }
-    expect(watch.events).toEqual([])
   })
 
   it('loads no send path when the assembly refuses its configuration, and leaves nothing open', async () => {
@@ -758,7 +744,7 @@ describe('the plugin and its dependencies', () => {
       preparation: { maxCitedCalls: 0, supplierOf: factorySupplier<unknown>() },
     })
     const Stage = stageOver(refused, watch.factories)
-    expect(await loadError(ctx.plugin(Stage, SETTINGS))).toBeInstanceOf(RangeError)
+    expect(await loadError(ctx.plugin(Stage))).toBeInstanceOf(RangeError)
     expect(ctx.modelSendBoundary).toBeUndefined()
     expect(watch.events).toEqual([])
   })
@@ -767,7 +753,7 @@ describe('the plugin and its dependencies', () => {
 describe('a send through the plugin', () => {
   it('fills the credential slot only while start runs, and the slot is empty after the plugin is gone', async () => {
     const { ctx, scene, watch, Stage } = await treeOf('slot')
-    const fiber = await ctx.plugin(Stage, SETTINGS)
+    const fiber = await ctx.plugin(Stage)
     const run = runtimeOver(scene, {
       send: (input, signal) => ctx.modelSendBoundary.send(input, signal),
     })
@@ -786,7 +772,7 @@ describe('a send through the plugin', () => {
 
   it('after the plugin is gone, a held reference sends nothing: the new dispatch is not started', async () => {
     const { ctx, scene, watch, Stage } = await treeOf('after-exit')
-    const fiber = await ctx.plugin(Stage, SETTINGS)
+    const fiber = await ctx.plugin(Stage)
     const held = ctx.modelSendBoundary
     await fiber.dispose()
     const run = runtimeOver(scene, { send: (input, signal) => held.send(input, signal) })
@@ -817,7 +803,7 @@ describe('a send through the plugin', () => {
         return commands.recordMaterialization(input)
       },
     }))
-    const fiber = await ctx.plugin(Stage, SETTINGS)
+    const fiber = await ctx.plugin(Stage)
     const run = runtimeOver(scene, {
       send: (input, signal) => ctx.modelSendBoundary.send(input, signal),
     })
@@ -852,7 +838,7 @@ describe('a send through the plugin', () => {
         return commands.recordMaterialization(input)
       },
     }))
-    const fiber = await ctx.plugin(Stage, SETTINGS)
+    const fiber = await ctx.plugin(Stage)
     const run = runtimeOver(scene, {
       send: (input, signal) => ctx.modelSendBoundary.send(input, signal),
     })
@@ -900,7 +886,7 @@ describe('a send through the plugin', () => {
       },
     }
     const Stage = stageOver(optionsOf(scene), failing)
-    const fiber = await ctx.plugin(Stage, SETTINGS)
+    const fiber = await ctx.plugin(Stage)
     await fiber.dispose()
     expect(ctx.modelSendBoundary).toBeUndefined()
     expect(errors).toEqual([])
@@ -914,7 +900,7 @@ describe('a send through the plugin', () => {
 
   it('makes the unload wait until the send path is closed', async () => {
     const { ctx, Stage, watch } = await treeOf('unload-wait')
-    const fiber = await ctx.plugin(Stage, SETTINGS)
+    const fiber = await ctx.plugin(Stage)
     const release = watch.hold()
     let disposed = false
     const disposing = fiber.dispose().then(() => {
@@ -1054,7 +1040,7 @@ describe('a connect failure that the send retries, through the plugin', () => {
             transportLimits: { ...TRANSPORT_LIMITS, connectRetry: { backoffMs: [20, 40] } },
           }),
         )
-        const fiber = await ctx.plugin(Stage, { maxRetainedAttempts: 4 })
+        const fiber = await ctx.plugin(Stage)
         closers.push(() => fiber.dispose())
         const run = runtimeOver(scene, {
           send: (input, signal) => ctx.modelSendBoundary.send(input, signal),
@@ -1135,7 +1121,7 @@ async function replayThroughPlugin(
         },
       }),
     )
-    const fiber = await ctx.plugin(Stage, { maxRetainedAttempts: 4 })
+    const fiber = await ctx.plugin(Stage)
     closers.push(() => fiber.dispose())
     const run = runtimeOver(scene, {
       send: (input, signal) => ctx.modelSendBoundary.send(input, signal),

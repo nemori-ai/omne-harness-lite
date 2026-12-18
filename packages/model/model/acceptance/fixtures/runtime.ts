@@ -173,7 +173,6 @@ export function createAcceptanceAssembly(script: {
       },
     ],
     sending: {
-      maxRetainedAttempts: 8,
       credentials: script.credentials ?? {
         layerOf: () => fail({ kind: 'unavailable' }),
         resolve: () => succeed(new Map([['apiKey', 'synthetic-acceptance-only']])),

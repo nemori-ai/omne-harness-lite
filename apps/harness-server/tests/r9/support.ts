@@ -127,6 +127,7 @@ export function modelRowsOperatorConfig(options: {
   const preparation = {
     maxCitedCalls: 1_024,
     generationDeadlineMs: 900_000,
+    generationSendWithinMs: 900_000,
     openai: family,
     anthropic: structuredClone(family),
     qwen: structuredClone(family),
@@ -139,7 +140,7 @@ export function modelRowsOperatorConfig(options: {
     xai: structuredClone(family),
   }
   const host = {
-    host: { concurrencyLimit: 4, wakeCapacity: 64, scanBatchSize: 10, scanIntervalMs: 1000 },
+    host: { concurrencyLimit: 4, scanBatchSize: 10, delaysMs: [1000] },
     runtime: {
       outputBatchBytes: 16_384,
       outputBatchDelayMs: 100,
@@ -159,7 +160,6 @@ export function modelRowsOperatorConfig(options: {
       maxCleanupSteps: 8,
       delaysMs: [1000, 5000, 30000],
       maxPendingAccountsPerTenant: 4,
-      maxPendingAccounts: 16,
       maxCostMisses: 5,
     },
     live: {
@@ -199,7 +199,7 @@ export function modelRowsOperatorConfig(options: {
     },
     requestChunkBytes: 65536,
     combinationVersion: COMBINATION_VERSION,
-    send: { mirrorBytes: 4_194_304, maxClaims: 8 },
+    send: { mirrorBytes: 4_194_304 },
     diagnostics: {
       diagnosticsRead: 'tenant-self',
       retention: { ...MODEL_TEST_ADOPTION, name: 'model-diagnostics-retention' },
@@ -220,8 +220,6 @@ export function modelRowsOperatorConfig(options: {
     },
     initial: { maxBindings: 4 },
     sendStage: {
-      maxRetainedAttempts: 16,
-      materialization: { maxRecords: 16 },
       profiles: {
         retryPolicy: profiles.retryPolicy,
         compactionTriggerPercent: profiles.compactionTriggerPercent,

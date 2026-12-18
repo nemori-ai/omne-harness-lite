@@ -141,6 +141,5 @@ export { createModelSendStagePlugin } from './plugins/send-stage.ts'
 export type {
   ModelSendStagePluginClass,
   ModelSendStagePluginOptions,
-  ModelSendStageSettings,
 } from './plugins/send-stage.ts'
 export { modelProviderCategoryPlugin } from './category.ts'

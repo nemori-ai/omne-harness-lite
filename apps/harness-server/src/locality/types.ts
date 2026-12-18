@@ -85,22 +85,6 @@ export type Signal = Readonly<{
   withdraw(): void
 }>
 
-export type LimitScope = 'process' | 'tenant' | 'login' | 'instance'
-
-export type LimitLease = Readonly<{
-  release(): Promise<void>
-}>
-
-export type LimitAcquireResult =
-  | Readonly<{ kind: 'acquired'; lease: LimitLease }>
-  | Readonly<{ kind: 'full' }>
-
-export type Limit = Readonly<{
-  acquire(key: string): Promise<Asked<LimitAcquireResult>>
-  active(key?: string): Promise<Asked<number>>
-  withdraw(): void
-}>
-
 export interface Locality {
   view(name: string, source: ViewSource): TenantViewHandle
   caughtUp(tenant: string): Promise<void>
@@ -109,7 +93,6 @@ export interface Locality {
   signal(name: string): Signal
   body<A, R>(topic: string, of: (asking: A) => UnitRef, here: Here<A, R>): BodyHandle<A, R>
   dropUnit(unit: UnitRef): void
-  limit(name: string, scope: LimitScope, max: number): Limit
   slots(): readonly string[]
   selfSlot(): string | undefined
   ownsTenant(tenant: string): Promise<boolean>
