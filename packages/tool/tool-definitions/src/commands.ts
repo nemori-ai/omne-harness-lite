@@ -13,6 +13,7 @@ const value = (required: readonly string[], properties: object): Data => ({
   schema: { type: 'object', required, properties },
 })
 const WRITTEN = value(['version', 'effect'], { version: text, effect: text })
+const WROTE = value(['version', 'effect'], { version: text, effect: text, bytes: integer })
 const SAVED = value(['version', 'effect', 'media_type', 'bytes'], {
   version: text,
   effect: text,
@@ -33,6 +34,12 @@ const mode: Field = {
   choices: ['create', 'replace'],
   default: 'create',
   description: 'Create a new file or replace an existing file. create fails when the file exists.',
+}
+const writeMode: Field = {
+  ...mode,
+  choices: ['create', 'replace', 'append'],
+  description:
+    'Create a new file, replace an existing file, or append to the end of a file. create fails when the file exists; append creates a missing file and writes nothing when the file changed under it.',
 }
 const old: Field = {
   name: 'old_text',
@@ -176,17 +183,18 @@ export const filesCommands: readonly Command[] = withHelp([
   {
     name: 'write',
     summary:
-      'Create or replace complete UTF-8 file bytes (mode defaults to "create"; parents=true creates missing parent directories).',
-    program: WRITTEN,
+      'Create, replace or append to UTF-8 file bytes (mode defaults to "create"; parents=true creates missing parent directories). Write a long text in parts: create with the first part, then append the rest.',
+    program: WROTE,
     fields: [
       path,
       {
         name: 'text',
         kind: 'text',
         required: true,
-        description: 'Complete UTF-8 text. No newline conversion occurs.',
+        description:
+          'UTF-8 text: the whole file, or the part to append. No newline conversion occurs.',
       },
-      mode,
+      writeMode,
       {
         name: 'parents',
         kind: 'boolean',
