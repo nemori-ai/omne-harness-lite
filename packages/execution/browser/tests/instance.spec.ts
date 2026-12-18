@@ -649,3 +649,72 @@ describe('an action lands only on the site it was released for (table three)', (
     expect(fake.performed()).toHaveLength(1)
   })
 })
+
+/** The backend with each page's opening held until resumed, failing it when asked. */
+function heldOpens(backend: BrowserBackend) {
+  const held: { resume: () => void }[] = []
+  let failing = false
+  const wrapped: BrowserBackend = {
+    async start(input) {
+      const driver = await backend.start(input)
+      if (!('open' in driver)) return driver
+      return new Proxy(driver, {
+        get(of, key) {
+          if (key !== 'open') {
+            const value = Reflect.get(of, key) as unknown
+            return typeof value === 'function' ? value.bind(of) : value
+          }
+          return async (identity: Parameters<typeof driver.open>[0]) => {
+            await new Promise<void>(resume => held.push({ resume }))
+            if (failing) throw new Error('the process is gone')
+            return of.open(identity)
+          }
+        },
+      })
+    },
+  }
+  return {
+    backend: wrapped,
+    resume: () => held.shift()?.resume(),
+    fail: () => {
+      failing = true
+    },
+    succeed: () => {
+      failing = false
+    },
+  }
+}
+
+describe('a page that could not be kept once it opened', () => {
+  it('answers closed when the browser process ends while a page opens, and keeps no room for it', async () => {
+    const fake = createFakeBrowserBackend()
+    const opens = heldOpens(fake.backend)
+    const { instance } = world({ tabsPerTenant: 1 }, 'first', {
+      backend: opens.backend,
+      lease: fake.lease,
+    })
+    opens.fail()
+    const pending = instance.open('a', FORM)
+    await settle()
+    opens.resume()
+    expect(await pending).toMatchObject({ kind: 'rejected', reason: 'closed' })
+    expect(fake.observe().openPages).toEqual([])
+    opens.succeed()
+    const next = instance.open('a', FORM)
+    await settle()
+    opens.resume()
+    expect(await next).toMatchObject({ kind: 'done' })
+  })
+
+  it('closes the page it opened for a scope released while it opened', async () => {
+    const fake = createFakeBrowserBackend()
+    const opens = heldOpens(fake.backend)
+    const { instance } = world({}, 'first', { backend: opens.backend, lease: fake.lease })
+    const pending = instance.open('a', FORM)
+    await settle()
+    await instance.release('a')
+    opens.resume()
+    expect(await pending).toMatchObject({ kind: 'rejected', reason: 'closed' })
+    expect(fake.observe().openPages).toEqual([])
+  })
+})

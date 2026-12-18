@@ -405,6 +405,11 @@
               "pending": false
             },
             {
+              "name": "BrowserIdentity",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "BrowserStep",
               "kind": "type",
               "pending": false
