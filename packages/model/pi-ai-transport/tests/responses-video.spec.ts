@@ -596,7 +596,7 @@ describe('encode: whether a call of the reader goes natively', () => {
         request,
         media: [],
         declaration: request.declarations[0],
-        resent: [],
+        unaccepted: [],
       })
     }
     expect(bodyOf(choose('Files')).tool_choice).toEqual({ type: 'function', name: 'Files' })
