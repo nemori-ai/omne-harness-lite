@@ -2,6 +2,9 @@ import type { AnswerOf, Principal } from '@omne-harness/access-cordis-contract'
 import {
   createBrowserContribution,
   type BrowserPeople,
+  type BrowserRemembered,
+  type KeptWrite,
+  type RememberedEntry,
   type Knowing,
   type Reach,
   type SessionScope,
@@ -34,6 +37,10 @@ export const SAMPLES: Record<Name, Record<string, unknown>> = {
   'hide-tab': { tab: 't1' },
   'return-tab': { tab: 't1' },
   'read-tab-picture': { tab: 't1' },
+  'list-remembered': {},
+  'replace-remembered': { site: 'https://site.test', name: 'password', value: 'new' },
+  'delete-remembered': { site: 'https://site.test', name: 'password' },
+  'clear-identity': {},
 }
 
 function tree(value: unknown) {
@@ -83,8 +90,19 @@ export function world() {
     asked: [] as Asked[],
     listeners: [] as { tenant: TenantId; changed(): void; closed(): void }[],
     feed: true,
+    kept: true,
+    entries: [] as readonly RememberedEntry[] | 'unavailable' | 'throws',
+    writes: [] as (KeptWrite | 'throws')[],
+    written: [] as unknown[][],
   }
-  const script: Scripted = { tabs: [], show: [], hide: [], giveBack: [], picture: [] }
+  const script: Scripted = {
+    tabs: [],
+    show: [],
+    hide: [],
+    giveBack: [],
+    picture: [],
+    clearIdentity: [],
+  }
   const next = <K extends keyof BrowserPeople>(op: K, args: Parameters<BrowserPeople[K]>) => {
     state.asked.push({ op, args } as Asked)
     const answer = script[op].shift()
@@ -97,6 +115,23 @@ export function world() {
     hide: (...args) => next('hide', args),
     giveBack: (...args) => next('giveBack', args),
     picture: (...args) => next('picture', args),
+    clearIdentity: (...args) => next('clearIdentity', args),
+  }
+  const writeNext = (args: unknown[]) => {
+    state.written.push(args)
+    const answer = state.writes.shift()
+    if (answer === undefined) throw new Error('the custody was not told what a write answers')
+    return answer === 'throws'
+      ? Promise.reject(new Error('the custody broke'))
+      : Promise.resolve(answer)
+  }
+  const remembered: BrowserRemembered = {
+    async list() {
+      if (state.entries === 'throws') throw new Error('the custody broke')
+      return state.entries
+    },
+    replace: (...args) => writeNext(args),
+    remove: (...args) => writeNext(args),
   }
   const contribution = createBrowserContribution({
     principals: {
@@ -118,6 +153,7 @@ export function world() {
             },
           },
     people: () => (state.reachable ? people : undefined),
+    remembered: () => (state.kept ? remembered : undefined),
     surroundings: () =>
       state.present === undefined
         ? undefined

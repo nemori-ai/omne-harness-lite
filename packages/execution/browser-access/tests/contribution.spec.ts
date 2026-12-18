@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { parseInstant } from '@omne-harness/utc-instant'
 import { NAMES, OTHER, SAMPLES, SESSION, THROWS, reach, world } from './fixtures/world.ts'
+
+const parsed = parseInstant('2026-12-18T00:00:00Z')
+if (!parsed.ok) throw new Error('the instant of the case')
+const AT = parsed.value
 
 const agentTab = { tab: 't1', url: 'http://site.test/', title: 'Site', hold: { holder: 'agent' } }
 const cardTab = {
@@ -16,6 +21,8 @@ const frame = {
 const NOT_FOUND = { outcome: 'not-found', body: {} }
 const DONE = { outcome: 'succeeded', body: {} }
 const conflict = (reason: string) => ({ outcome: 'conflict', body: { reason } })
+const KEPT = ['list-remembered', 'replace-remembered', 'delete-remembered'] as const
+const ON_BROWSER = NAMES.filter(name => !(KEPT as readonly string[]).includes(name))
 
 describe('the first three steps', () => {
   it.each([
@@ -34,12 +41,12 @@ describe('the first three steps', () => {
   it('answers an unavailable basis while the browser is not reached, after the login is checked', async () => {
     const w = world()
     w.state.reachable = false
-    for (const name of NAMES)
+    for (const name of ON_BROWSER)
       expect([name, await w.call(name, SAMPLES[name])]).toEqual([
         name,
         { outcome: 'basis-unavailable' },
       ])
-    expect(w.state.logins).toHaveLength(NAMES.length)
+    expect(w.state.logins).toHaveLength(ON_BROWSER.length)
   })
 
   it('refuses another tenant with the same bytes as any other refusal', async () => {
@@ -255,5 +262,86 @@ describe('a call of the browser that throws', () => {
     const w = world()
     w.answers('giveBack', reach({ ask: 'k' }), THROWS)
     expect(await w.call('return-tab', SAMPLES['return-tab'])).toEqual({ outcome: 'unknown' })
+  })
+})
+
+describe('what the browser remembers for the tenant', () => {
+  it('lists each site and name with when it was remembered, and leaves the time out where none was kept', async () => {
+    const w = world()
+    w.state.entries = [
+      {
+        site: 'https://a.test',
+        name: 'password',
+        rememberedAt: AT,
+      },
+      { site: 'https://a.test', name: 'user', rememberedAt: null },
+    ]
+    expect(await w.call('list-remembered', {})).toEqual({
+      outcome: 'succeeded',
+      body: {
+        entries: [
+          { site: 'https://a.test', name: 'password', rememberedAt: '2026-12-18T00:00:00Z' },
+          { site: 'https://a.test', name: 'user' },
+        ],
+      },
+    })
+  })
+
+  it.each(['unavailable', 'throws'] as const)(
+    'answers an unavailable basis when the custody %s',
+    async how => {
+      const w = world()
+      w.state.entries = how
+      expect(await w.call('list-remembered', {})).toEqual({ outcome: 'basis-unavailable' })
+    },
+  )
+
+  it('answers an unavailable basis for every kept operation while the custody is not served', async () => {
+    const w = world()
+    w.state.kept = false
+    for (const name of KEPT)
+      expect([name, await w.call(name, SAMPLES[name])]).toEqual([
+        name,
+        { outcome: 'basis-unavailable' },
+      ])
+    expect(w.state.written).toEqual([])
+  })
+
+  it.each([
+    ['done', DONE],
+    ['not-found', NOT_FOUND],
+    ['not-written', { outcome: 'not-committed', body: {} }],
+    ['invalid', { outcome: 'invalid', body: {} }],
+    ['denied', { outcome: 'denied' }],
+    ['unconfirmed', { outcome: 'unknown' }],
+    ['throws', { outcome: 'unknown' }],
+  ] as const)(
+    'answers a replace and a delete the custody answered %s with %o',
+    async (answer, outcome) => {
+      const w = world()
+      w.state.writes = [answer, answer]
+      expect(await w.call('replace-remembered', SAMPLES['replace-remembered'])).toEqual(outcome)
+      expect(await w.call('delete-remembered', SAMPLES['delete-remembered'])).toEqual(outcome)
+      expect(w.state.written).toEqual([
+        [expect.anything(), 'https://site.test', 'password', 'new'],
+        [expect.anything(), 'https://site.test', 'password'],
+      ])
+    },
+  )
+})
+
+describe('clearing the login state the tenant’s sessions share', () => {
+  it.each([
+    [reach('cleared' as const), DONE],
+    [reach('unavailable' as const), { outcome: 'unknown' }],
+    [{ kind: 'unavailable' } as const, { outcome: 'basis-unavailable' }],
+    [{ kind: 'unknown' } as const, { outcome: 'unknown' }],
+    [{ kind: 'absent' } as const, { outcome: 'unknown' }],
+    [THROWS, { outcome: 'unknown' }],
+  ] as const)('answers %o as %o, asked where the browser is', async (answer, outcome) => {
+    const w = world()
+    w.answers('clearIdentity', answer)
+    expect(await w.call('clear-identity', {})).toEqual(outcome)
+    expect(w.state.asked.map(each => each.op)).toEqual(['clearIdentity'])
   })
 })

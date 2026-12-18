@@ -44,6 +44,9 @@ function world(
       return options.written ?? 'written'
     },
     take: async () => ({ kind: 'refused', reason: 'no-secret' }),
+    entries: async () => [],
+    replace: async () => 'not-found',
+    remove: async () => 'not-found',
   }
   const port = browserKeeping({
     tenant,

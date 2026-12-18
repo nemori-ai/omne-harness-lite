@@ -10,9 +10,20 @@ const BODIES: Record<keyof typeof operations, Record<string, unknown>> = {
   'hide-tab': { tenant, tab: 'a1b2.3.4' },
   'return-tab': { tenant, tab: 'a1b2.3.4' },
   'read-tab-picture': { tenant, tab: 'a1b2.3.4' },
+  'list-remembered': { tenant },
+  'replace-remembered': { tenant, site: 'https://site.test', name: 'password', value: 'new one' },
+  'delete-remembered': { tenant, site: 'https://site.test', name: 'password' },
+  'clear-identity': { tenant },
 }
-const READS = ['list-tabs', 'read-tab-picture']
-const COMMITS = ['hide-tab', 'return-tab', 'show-tab']
+const READS = ['list-remembered', 'list-tabs', 'read-tab-picture']
+const COMMITS = [
+  'clear-identity',
+  'delete-remembered',
+  'hide-tab',
+  'replace-remembered',
+  'return-tab',
+  'show-tab',
+]
 const FIXED_READ = ['basis-unavailable', 'denied', 'protocol-rejected']
 const FIXED_COMMIT = [...FIXED_READ, 'unknown']
 const agentTab = { tab: 'a1b2.3.4', url: 'http://site.test/form', title: 'Form', holder: 'agent' }
@@ -26,7 +37,7 @@ const personTab = {
 }
 
 describe('browser/v1', () => {
-  it('is browser major 1: two reads, three commits, all by login and counted as access, and one observation', () => {
+  it('is browser major 1: three reads, six commits, all by login and counted as access, and one observation', () => {
     expect([browserProtocol.name, browserProtocol.major]).toEqual(['browser', 1])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['observe-browser'])
@@ -47,6 +58,10 @@ describe('browser/v1', () => {
       'show-tab': ['succeeded', 'not-found', 'conflict'],
       'hide-tab': ['succeeded', 'not-found'],
       'return-tab': ['succeeded', 'not-found', 'conflict'],
+      'list-remembered': ['succeeded'],
+      'replace-remembered': ['succeeded', 'not-found', 'not-committed', 'invalid'],
+      'delete-remembered': ['succeeded', 'not-found', 'not-committed', 'invalid'],
+      'clear-identity': ['succeeded'],
     }
     for (const [name, operation] of Object.entries(operations)) {
       const fixed = READS.includes(name) ? FIXED_READ : FIXED_COMMIT
@@ -96,8 +111,8 @@ describe('the person on one tab', () => {
     expect(readSample(operations['return-tab'].outcomes.conflict, { reason: 'failed' }).ok).toBe(
       false,
     )
-    for (const name of COMMITS) {
-      const outcomes = operations[name as 'hide-tab'].outcomes
+    for (const name of ['show-tab', 'hide-tab', 'return-tab'] as const) {
+      const outcomes = operations[name].outcomes
       expectRoundTrip(outcomes.succeeded, {})
       expectRoundTrip(outcomes['not-found'], {})
     }
@@ -126,5 +141,21 @@ describe('observe-browser', () => {
     expect(readSample(observation.open, { tenant, session }).ok).toBe(false)
     expectRoundTrip(observation.frame, { kind: 'changed' })
     expect(readSample(observation.frame, { kind: 'changed', tab: 'a1b2.3.4' }).ok).toBe(false)
+  })
+})
+
+describe('what the browser remembers for the tenant', () => {
+  it('lists each site and field name with when it was remembered, and never a value', () => {
+    const listed = operations['list-remembered'].outcomes.succeeded
+    expectRoundTrip(listed, {
+      entries: [
+        { site: 'https://site.test', name: 'password', rememberedAt: '2026-12-18T00:00:00.000Z' },
+        { site: 'https://site.test', name: 'user' },
+      ],
+    })
+    expect(
+      readSample(listed, { entries: [{ site: 'https://site.test', name: 'password', value: 'x' }] })
+        .ok,
+    ).toBe(false)
   })
 })

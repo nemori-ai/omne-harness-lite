@@ -18,4 +18,44 @@ export const browserSessionTabs = definePart({
   when: '打开一段会话时',
 })
 
-export const browserParts = [browserTabCard, browserSessionTabs] as const
+export const browserPage = definePart({
+  name: 'browser.page',
+  label: '浏览器页',
+  summary: '浏览器为这个账户记住的账号，和各网站的登录状态',
+  within: 'shell.workspace.page',
+  depths: ['tokens', 'style'],
+})
+
+export const browserRemembered = definePart({
+  name: 'browser.page.remembered',
+  label: '记住的账号',
+  summary: '每个网站记住的账号：网站、名字、记住的时刻，换密码与删除',
+  within: 'browser.page',
+  depths: ['tokens', 'style'],
+})
+
+export const browserRememberedRow = definePart({
+  name: 'browser.page.remembered.row',
+  label: '一个记住的账号',
+  summary: '一个网站的账号：网站、名字与时刻，换一个密码、删除',
+  within: 'browser.page.remembered',
+  depths: ['tokens', 'style'],
+  when: '有记住的账号时',
+})
+
+export const browserLoginState = definePart({
+  name: 'browser.page.login-state',
+  label: '登录状态',
+  summary: '这个账户的会话共用的网站登录状态，清除它',
+  within: 'browser.page',
+  depths: ['tokens', 'style'],
+})
+
+export const browserParts = [
+  browserTabCard,
+  browserSessionTabs,
+  browserPage,
+  browserRemembered,
+  browserRememberedRow,
+  browserLoginState,
+] as const

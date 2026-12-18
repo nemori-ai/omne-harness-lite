@@ -8,6 +8,7 @@
 
 - `BrowserPicture` · `browser-protocol.d.ts`
 - `BrowserProtocol` · `browser-protocol.d.ts`
+- `BrowserRememberedView` · `browser-protocol.d.ts`
 - `BrowserTabView` · `browser-protocol.d.ts`
 - `browserProtocol` · `browser-protocol.d.ts`
 
@@ -116,6 +117,27 @@ declare const picture: {
             rule: {
                 readonly kind: 'instant';
             };
+        };
+    };
+};
+declare const remembered: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly site: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly name: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly rememberedAt: {
+            readonly rule: {
+                readonly kind: 'instant';
+            };
+            readonly optional: true;
         };
     };
 };
@@ -248,6 +270,86 @@ export declare const browserProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'list-remembered': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly entries: readonly {
+                        readonly name: string;
+                        readonly rememberedAt?: import("@omne-harness/utc-instant").Instant;
+                        readonly site: string;
+                    }[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'replace-remembered': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-committed': import("@omne-harness/public-contract").Codec<{}>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly name: string;
+                readonly site: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly value: string;
+            }>;
+        };
+        readonly 'delete-remembered': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-committed': import("@omne-harness/public-contract").Codec<{}>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly name: string;
+                readonly site: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'clear-identity': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
     };
     readonly name: "browser";
     readonly major: 1;
@@ -268,11 +370,12 @@ export declare const browserProtocol: {
 export type BrowserProtocol = typeof browserProtocol;
 export type BrowserTabView = RuleValue<typeof tabView>;
 export type BrowserPicture = RuleValue<typeof picture>;
+export type BrowserRememberedView = RuleValue<typeof remembered>;
 export {};
 ```
 
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { browserProtocol, type BrowserPicture, type BrowserProtocol, type BrowserTabView, } from './browser-protocol.ts';
+export { browserProtocol, type BrowserPicture, type BrowserProtocol, type BrowserRememberedView, type BrowserTabView, } from './browser-protocol.ts';
 ```

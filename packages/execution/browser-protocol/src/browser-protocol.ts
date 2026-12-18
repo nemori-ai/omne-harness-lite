@@ -39,9 +39,17 @@ const picture = object({
 })
 const refused = <const V extends readonly string[]>(...reasons: V) =>
   ruleCodec(object({ reason: { rule: literal(...reasons) } }))
+const ofTenant = ruleCodec(object({ tenant: { rule: tenant } }))
+const place = { tenant: { rule: tenant }, site: { rule: string }, name: { rule: string } } as const
+const remembered = object({
+  site: { rule: string },
+  name: { rule: string },
+  rememberedAt: { rule: instant, optional: true },
+})
+const kept = { succeeded: none, 'not-found': none, 'not-committed': none, invalid: none } as const
 
-/** What the person does to the tabs of the browser of their tenant. A tab is named by its number alone, so a call on
- *  one is answered where the browser is; showing, hiding and giving back come to the same state when sent again. */
+/** What the person does to the tabs of the browser of their tenant and to what it keeps for them. A tab is named by its
+ *  number alone, so a call on one is answered where the browser is; every commit comes to the same state when sent again. */
 export const browserProtocol = defineProtocol({
   name: 'browser',
   major: 1,
@@ -70,6 +78,18 @@ export const browserProtocol = defineProtocol({
         'not-found': none,
       },
     },
+    'list-remembered': {
+      ...read,
+      body: ofTenant,
+      outcomes: { succeeded: ruleCodec(object({ entries: { rule: array(remembered) } })) },
+    },
+    'replace-remembered': {
+      ...commit,
+      body: ruleCodec(object({ ...place, value: { rule: text } })),
+      outcomes: kept,
+    },
+    'delete-remembered': { ...commit, body: ruleCodec(object(place)), outcomes: kept },
+    'clear-identity': { ...commit, body: ofTenant, outcomes: { succeeded: none } },
   },
   observations: {
     'observe-browser': {
@@ -84,3 +104,4 @@ export const browserProtocol = defineProtocol({
 export type BrowserProtocol = typeof browserProtocol
 export type BrowserTabView = RuleValue<typeof tabView>
 export type BrowserPicture = RuleValue<typeof picture>
+export type BrowserRememberedView = RuleValue<typeof remembered>

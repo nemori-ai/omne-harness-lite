@@ -31,6 +31,12 @@
     "packages/drb/drb-ui/src/view/hand-to-session.tsx | 交给它": {
       "commit": 1
     },
+    "packages/execution/browser-ui/src/view/browser-page.tsx | 替换": {
+      "commit": 1
+    },
+    "packages/execution/browser-ui/src/view/browser-page.tsx | 清除登录状态": {
+      "primary": 1
+    },
     "packages/execution/browser-ui/src/view/tab-card.tsx | 打开这一页": {
       "choice": 1
     },

@@ -414,6 +414,16 @@ describe("what the person asks of a tenant's browser", () => {
     ).toBe(0)
   })
 
+  it('clears the login state a tenant keeps without starting a browser, and says so when the custody is not there', async () => {
+    const world = await cluster()
+    const person = personBrowser(world.at('worker-2').host.seat)
+    expect(await person.clearIdentity(A)).toEqual({ kind: 'answered', value: 'unavailable' })
+    expect(world.holders.has(textOf(A))).toBe(false)
+    expect(
+      world.at('worker-1').fake.observe().live + world.at('worker-2').fake.observe().live,
+    ).toBe(0)
+  })
+
   it('is answered at the holder from a worker that is not the holder, as at the holder', async () => {
     const world = await cluster()
     const page = await opened(world.facility('worker-1', A, 'scope-1'))

@@ -1,6 +1,7 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import type { PageFrame, TabInfo } from '@omne-harness/execution-environment-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { Instant } from '@omne-harness/utc-instant'
 
 /** The application decides whether this login acts for the tenant; the plugin cannot read a login. */
 export interface BrowserPrincipals {
@@ -44,6 +45,17 @@ export interface BrowserPeople {
     tenant: TenantId,
     tab: string,
   ): Promise<Reach<Readonly<{ info: TabInfo; frame: PageFrame }> | 'not-found'>>
+  clearIdentity(tenant: TenantId): Promise<Reach<'cleared' | 'unavailable'>>
+}
+
+export type RememberedEntry = Readonly<{ site: string; name: string; rememberedAt: Instant | null }>
+export type KeptWrite = 'done' | 'not-found' | 'not-written' | 'unconfirmed' | 'denied' | 'invalid'
+
+/** What the browser remembers for a tenant, kept in the secret custody; a value never comes out. */
+export interface BrowserRemembered {
+  list(tenant: TenantId): Promise<readonly RememberedEntry[] | 'unavailable'>
+  replace(tenant: TenantId, site: string, name: string, value: string): Promise<KeptWrite>
+  remove(tenant: TenantId, site: string, name: string): Promise<KeptWrite>
 }
 
 /** Whether the person who asks is at the machine of the browser, and whether the card a tab is held for waits. */

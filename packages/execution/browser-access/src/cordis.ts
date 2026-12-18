@@ -6,6 +6,7 @@ import type {
   BrowserChanges,
   BrowserPeople,
   BrowserPrincipals,
+  BrowserRemembered,
   BrowserSurroundings,
   SessionScopes,
 } from './ports.ts'
@@ -14,6 +15,7 @@ export type BrowserAccessPluginInput = Readonly<{
   principals: (ctx: Context) => BrowserPrincipals
   scopes: (ctx: Context) => SessionScopes | undefined
   people: (ctx: Context) => BrowserPeople | undefined
+  remembered: (ctx: Context) => BrowserRemembered | undefined
   surroundings: (ctx: Context) => BrowserSurroundings | undefined
   changes: (ctx: Context) => BrowserChanges | undefined
 }>
@@ -35,6 +37,7 @@ export function createBrowserAccessPlugin(input: BrowserAccessPluginInput): Plug
               principals: input.principals(ctx),
               scopes: () => input.scopes(ctx),
               people: () => input.people(ctx),
+              remembered: () => input.remembered(ctx),
               surroundings: () => input.surroundings(ctx),
               changes: () => input.changes(ctx),
             }),

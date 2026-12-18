@@ -30,6 +30,11 @@ const answers: Readonly<Record<string, Answer>> = {
   'show-tab': { outcome: 'conflict', body: { reason: 'not-present' } },
   'hide-tab': { outcome: 'succeeded', body: {} },
   'return-tab': { outcome: 'conflict', body: { reason: 'card-waits' } },
+  'list-remembered': {
+    outcome: 'succeeded',
+    body: { entries: [{ site: 'site.test', name: 'ada' }] },
+  },
+  'delete-remembered': { outcome: 'not-found', body: {} },
 }
 
 async function serve() {
@@ -44,7 +49,14 @@ async function serve() {
   expect(login.code).toBe(0)
   return service
 }
-const BROWSER = ['list-tabs', 'show-tab', 'hide-tab', 'return-tab']
+const BROWSER = [
+  'list-tabs',
+  'show-tab',
+  'hide-tab',
+  'return-tab',
+  'list-remembered',
+  'delete-remembered',
+]
 const browsed = (service: FakeService) =>
   service.seen
     .filter(seen => BROWSER.includes(seen.operation))
@@ -83,6 +95,43 @@ describe('omne list-browser-tabs, show-browser-tab, hide-browser-tab and return-
   it('sends nothing without the tab or the session it needs', async () => {
     const service = await serve()
     for (const argv of [['show-browser-tab'], ['list-browser-tabs', '--tab', 't1']])
+      expect((await cli(argv)).code).toBe(2)
+    expect(browsed(service)).toEqual([])
+  })
+})
+
+describe('omne list-browser-accounts and delete-browser-account', () => {
+  it('lists the accounts the browser remembers for the tenant and deletes one by its site and name', async () => {
+    const service = await serve()
+    const listed = await cli(['list-browser-accounts'])
+    expect(listed.code).toBe(0)
+    expect(JSON.parse(listed.stdout)).toMatchObject({
+      outcome: 'succeeded',
+      body: { entries: [{ site: 'site.test', name: 'ada' }] },
+    })
+    const deleted = await cli([
+      'delete-browser-account',
+      '--site',
+      'site.test',
+      '--name',
+      'ada',
+      '--tenant',
+      otherTenantText,
+    ])
+    expect(deleted.code).toBe(3)
+    expect(deleted.stdout).toContain('not-found')
+    expect(browsed(service)).toEqual([
+      ['list-remembered', { tenant: tenantText }],
+      ['delete-remembered', { tenant: otherTenantText, site: 'site.test', name: 'ada' }],
+    ])
+  })
+
+  it('sends no delete without both the site and the name', async () => {
+    const service = await serve()
+    for (const argv of [
+      ['delete-browser-account', '--site', 'site.test'],
+      ['delete-browser-account', '--name', 'ada'],
+    ])
       expect((await cli(argv)).code).toBe(2)
     expect(browsed(service)).toEqual([])
   })

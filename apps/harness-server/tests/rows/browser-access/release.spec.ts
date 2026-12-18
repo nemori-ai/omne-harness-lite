@@ -71,7 +71,7 @@ async function firstFrame(port: number, home: string): Promise<unknown> {
 
 describe('browser/v1 on the release tree', () => {
   it(
-    'has no tab and finds none where the host offers no browser, and its watch opens without a change',
+    'has no tab and finds none where the host offers no browser, its watch opens without a change, and what the browser keeps is there to list, delete and clear',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const options = { script: toolCallsThenText(() => []), permission: 'bypass-permissions' }
@@ -88,6 +88,14 @@ describe('browser/v1 on the release tree', () => {
             outcome: 'not-found',
           })
         expect(await opens(tree.port, tree.home)).toBe('text/event-stream; charset=utf-8')
+        expect(await ask('list-remembered', {})).toMatchObject({
+          outcome: 'succeeded',
+          body: { entries: [] },
+        })
+        expect(await ask('delete-remembered', { site: 'site.test', name: 'ada' })).toMatchObject({
+          outcome: 'not-found',
+        })
+        expect(await ask('clear-identity', {})).toMatchObject({ outcome: 'succeeded' })
       })
       expect(exitCode).toBe(0)
     },

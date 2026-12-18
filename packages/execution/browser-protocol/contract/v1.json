@@ -1,6 +1,6 @@
 {
   "digests": {
-    "1": "sha256:08f6e381e5c19408f9615aa5078bb6206ac66ea281ea296528dcd8d196323e55"
+    "1": "sha256:88364b9771f54a3c267b95b924158e4ee45f2d776276e2c4e0e8bfad8ab07f30"
   },
   "major": 1,
   "name": "browser",
@@ -36,6 +36,80 @@
       }
     },
     "operations": {
+      "clear-identity": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {},
+            "kind": "object"
+          },
+          "unknown": true
+        }
+      },
+      "delete-remembered": {
+        "body": {
+          "fields": {
+            "name": {
+              "rule": {
+                "kind": "string"
+              }
+            },
+            "site": {
+              "rule": {
+                "kind": "string"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "not-committed": {
+            "fields": {},
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {},
+            "kind": "object"
+          },
+          "unknown": true
+        }
+      },
       "hide-tab": {
         "body": {
           "fields": {
@@ -69,6 +143,58 @@
             "kind": "object"
           },
           "unknown": true
+        }
+      },
+      "list-remembered": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "entries": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "name": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "rememberedAt": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "site": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
         }
       },
       "list-tabs": {
@@ -327,6 +453,59 @@
             },
             "kind": "object"
           }
+        }
+      },
+      "replace-remembered": {
+        "body": {
+          "fields": {
+            "name": {
+              "rule": {
+                "kind": "string"
+              }
+            },
+            "site": {
+              "rule": {
+                "kind": "string"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "value": {
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "not-committed": {
+            "fields": {},
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {},
+            "kind": "object"
+          },
+          "unknown": true
         }
       },
       "return-tab": {

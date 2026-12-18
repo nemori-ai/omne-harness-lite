@@ -10,7 +10,15 @@ import {
 } from '@omne-harness/shell-contract'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { createBrowserUiModule } from '../src/cordis.ts'
-import { agentTab, cardTab, fakeClient, picture, SESSION, TENANT } from './fixtures/client.ts'
+import {
+  account,
+  agentTab,
+  cardTab,
+  fakeClient,
+  picture,
+  SESSION,
+  TENANT,
+} from './fixtures/client.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { startShell as startBare } from './fixtures/reference-shell.ts'
 
@@ -56,13 +64,20 @@ async function mounted() {
   return { root, shell, fake, served }
 }
 
-it('puts one tab named 浏览器 beside the open session and a drawing for the browser-tab kind, and declares its parts', async () => {
+it('puts one tab named 浏览器 beside the open session, a page among the utility ones and a drawing for the browser-tab kind, and declares its parts', async () => {
   const { shell } = await mounted()
   expect(
     shell.items('attached').map(item => [item.anchor, item.id, item.label, item.order]),
   ).toEqual([['session.side', 'browser', '浏览器', 20]])
+  expect(
+    shell.items('pages').map(item => [item.id, item.title, item.group, item.icon, item.order]),
+  ).toEqual([['browser', '浏览器', 'utility', 'reading', 25]])
   const read = partsOn(shell.registry())
   expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within]).sort()).toEqual([
+    ['browser.page', 'shell.workspace.page'],
+    ['browser.page.login-state', 'browser.page'],
+    ['browser.page.remembered', 'browser.page'],
+    ['browser.page.remembered.row', 'browser.page.remembered'],
     ['browser.session-tabs', 'session.side'],
     ['browser.tab-card', 'human-intervention.paper.card.detail'],
   ])
@@ -179,14 +194,92 @@ it('says a session with no tabs has opened no page, and draws nothing without a 
   expect(view.container.textContent).toContain('这个会话还没有打开网页')
 })
 
-it('takes its tab away with the protocol, and puts it back when the protocol is served again', async () => {
+it('takes its tab away with the protocol and leaves its page for the shell to say what is missing, and puts the tab back when the protocol is served again', async () => {
   const { root, shell, fake, served } = await mounted()
   await served.dispose()
   await new Promise(resolve => setTimeout(resolve, 0))
   expect(shell.adoption('browser-ui')).toMatchObject({ kind: 'unavailable' })
   expect(shell.items('attached')).toEqual([])
+  expect(shell.items('pages').map(item => item.id)).toEqual(['browser'])
   await serveProtocol(root, browserProtocol, fake.client)
   await new Promise(resolve => setTimeout(resolve, 0))
   expect(shell.adoption('browser-ui')).toMatchObject({ kind: 'adopted' })
   expect(shell.items('attached').map(item => item.id)).toEqual(['browser'])
+})
+
+async function onPage() {
+  const mount = await mounted()
+  const page = mount.shell.items('pages').find(item => item.id === 'browser')
+  const view = render(<>{page!.render({ scope })}</>)
+  await settle()
+  return { ...mount, page: page!, view }
+}
+const place = { tenant: expect.anything(), site: account.site, name: account.name }
+
+it('lists the remembered accounts by site and name, says where they will be when there is none, and draws nothing without a tenant', async () => {
+  const { fake, page, view } = await onPage()
+  expect(fake.calls).toContainEqual(['list-remembered', { tenant: expect.anything() }])
+  expect(view.container.textContent).toContain(account.site)
+  expect(view.container.textContent).toContain(account.name)
+  cleanup()
+  fake.script['list-remembered'] = { outcome: 'succeeded', body: { entries: [] } }
+  const empty = render(<>{page.render({ scope })}</>)
+  await settle()
+  expect(empty.container.textContent).toContain('你让它记住的账号会出现在这里')
+  cleanup()
+  fake.script['list-remembered'] = { outcome: 'basis-unavailable' }
+  const away = render(<>{page.render({ scope })}</>)
+  await settle()
+  expect(away.container.textContent).toContain('浏览器现在不可用')
+  cleanup()
+  expect(render(<>{page.render({ scope: undefined })}</>).container.textContent).toBe('')
+})
+
+it('deletes an account only once the person confirms, reads again, and says an account already gone', async () => {
+  const { fake, view } = await onPage()
+  fireEvent.click(view.getByRole('button', { name: '删除这个账号' }))
+  expect(fake.calls.filter(call => call[0] === 'delete-remembered')).toEqual([])
+  fake.script['delete-remembered'] = { outcome: 'not-found', body: {} }
+  fireEvent.click(view.getByRole('button', { name: '删除' }))
+  await settle()
+  expect(fake.calls.filter(call => call[0] === 'delete-remembered')).toEqual([
+    ['delete-remembered', place],
+  ])
+  expect(fake.calls.filter(call => call[0] === 'list-remembered')).toHaveLength(2)
+  expect(view.container.textContent).toContain('这个账号已经不在了')
+})
+
+it('replaces the password of an account with what the person typed, and says when it is not known whether it was', async () => {
+  const { fake, view } = await onPage()
+  fireEvent.click(view.getByRole('button', { name: '换一个密码' }))
+  const typed = view.getByLabelText(`${account.site} 上 ${account.name} 的新密码`)
+  fireEvent.change(typed, { target: { value: 'pw-for-test' } })
+  fake.script['replace-remembered'] = new Error('dropped')
+  fireEvent.click(view.getByRole('button', { name: '替换' }))
+  await settle()
+  expect(fake.calls).toContainEqual(['replace-remembered', { ...place, value: 'pw-for-test' }])
+  expect((typed as HTMLInputElement).value).toBe('')
+  expect(view.container.textContent).toContain('不知道成没成')
+  fake.script['replace-remembered'] = { outcome: 'not-committed', body: {} }
+  fireEvent.change(typed, { target: { value: 'pw-again' } })
+  fireEvent.click(view.getByRole('button', { name: '替换' }))
+  await settle()
+  expect(view.container.textContent).toContain('没有写成，什么也没变')
+})
+
+it('clears the shared login state after the impact is shown, and says when it could not', async () => {
+  const { fake, view } = await onPage()
+  fireEvent.click(view.getByRole('button', { name: '清除登录状态' }))
+  expect(view.baseElement.textContent).toContain('记住的账号还在')
+  expect(fake.calls.filter(call => call[0] === 'clear-identity')).toEqual([])
+  fake.script['clear-identity'] = { outcome: 'basis-unavailable' }
+  fireEvent.click(view.getByRole('button', { name: '清除' }))
+  await settle()
+  expect(fake.calls).toContainEqual(['clear-identity', { tenant: expect.anything() }])
+  expect(view.container.textContent).toContain('登录状态现在清不了')
+  fake.script['clear-identity'] = { outcome: 'unknown' }
+  fireEvent.click(view.getByRole('button', { name: '清除登录状态' }))
+  fireEvent.click(view.getByRole('button', { name: '清除' }))
+  await settle()
+  expect(view.container.textContent).toContain('可以再清一次')
 })

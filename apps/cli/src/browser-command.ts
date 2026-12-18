@@ -16,29 +16,43 @@ import { readOptions } from './options.ts'
 import { report } from './report.ts'
 
 type Operations = BrowserProtocol['operations']
-type Name = Exclude<keyof Operations, 'read-tab-picture'>
+type Name = Exclude<keyof Operations, 'read-tab-picture' | 'replace-remembered' | 'clear-identity'>
 
 type Asked = Readonly<{
   operation: Name
-  option: '--session' | '--tab'
+  options: readonly ('--session' | '--tab' | '--site' | '--name')[]
   body: (values: Option, tenant: TenantId) => BodyOf<Operations[Name]>
 }>
 
-const ofTab = (operation: Exclude<Name, 'list-tabs'>): Asked => ({
+const ofTab = (operation: 'show-tab' | 'hide-tab' | 'return-tab'): Asked => ({
   operation,
-  option: '--tab',
+  options: ['--tab'],
   body: (values, tenant) => ({ tenant, tab: values.get('--tab') ?? '' }),
 })
 
 const ASKED: Readonly<Record<string, Asked>> = {
   'list-browser-tabs': {
     operation: 'list-tabs',
-    option: '--session',
+    options: ['--session'],
     body: (values, tenant) => ({ tenant, session: values.get('--session') ?? '' }),
   },
   'show-browser-tab': ofTab('show-tab'),
   'hide-browser-tab': ofTab('hide-tab'),
   'return-browser-tab': ofTab('return-tab'),
+  'list-browser-accounts': {
+    operation: 'list-remembered',
+    options: [],
+    body: (_, tenant) => ({ tenant }),
+  },
+  'delete-browser-account': {
+    operation: 'delete-remembered',
+    options: ['--site', '--name'],
+    body: (values, tenant) => ({
+      tenant,
+      site: values.get('--site') ?? '',
+      name: values.get('--name') ?? '',
+    }),
+  },
 }
 
 async function runBrowser(
@@ -49,8 +63,8 @@ async function runBrowser(
   environment: CommandEnvironment,
 ): Promise<ExitCode> {
   const read = readOptions(args, {
-    accepted: [asked.option, '--tenant', serverOption],
-    required: [asked.option],
+    accepted: [...asked.options, '--tenant', serverOption],
+    required: asked.options,
   })
   if (read.kind === 'unrecognized') return usageError(output, unrecognized(name))
   if (read.kind === 'missing') return usageError(output, missingOption(name, read.option))
@@ -97,5 +111,15 @@ export const browserCommands: readonly CommandSpec[] = [
     'return-browser-tab',
     '--tab <tab> [--tenant <tenant>]',
     'Give a tab back to the agent; refused while the card it was handed over with still waits.',
+  ),
+  command(
+    'list-browser-accounts',
+    '[--tenant <tenant>]',
+    'List the accounts the browser remembers for the tenant: the site, the name and when it was remembered, never the password.',
+  ),
+  command(
+    'delete-browser-account',
+    '--site <site> --name <name> [--tenant <tenant>]',
+    'Delete an account the browser remembers; the next sign-in on that site asks the person again.',
   ),
 ]

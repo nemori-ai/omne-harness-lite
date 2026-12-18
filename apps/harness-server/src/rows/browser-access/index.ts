@@ -4,6 +4,7 @@ import type {
   BrowserChanges,
   BrowserPeople,
   BrowserPrincipals,
+  BrowserRemembered,
   BrowserSurroundings,
   SessionScopes,
 } from '@omne-harness/browser-access'
@@ -15,6 +16,9 @@ import type { SessionId } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { defineRow } from '../../row.ts'
 import { hostBrowserOffer } from '../execution-host/browser.ts'
+import { rememberedAtOf, rememberedSecrets } from '../execution-host/remembered-secrets.ts'
+import { keptTenantIdentity } from '../execution-host/tenant-identity.ts'
+import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { cardWaitsOf } from '../tool-bindings/browser.ts'
 
@@ -54,21 +58,39 @@ function surroundingsOf(ctx: Context): BrowserSurroundings {
 }
 
 const absent = () => Promise.resolve({ kind: 'absent' } as const)
+const custodyOf = (ctx: Context) => () => ctx.get(settingsSecretCustodyKey, false) ?? undefined
 
-/** A tree whose host offers no browser has no tab, and its tabs never change. */
-const NO_BROWSER: BrowserPeople = {
-  tabs: absent,
-  show: absent,
-  hide: absent,
-  giveBack: absent,
-  picture: absent,
+/** A tree whose host offers no browser has no tab and its tabs never change; a login state it once kept can still go. */
+function noBrowser(ctx: Context): BrowserPeople {
+  const logger = ctx.logger('browser-access')
+  return {
+    tabs: absent,
+    show: absent,
+    hide: absent,
+    giveBack: absent,
+    picture: absent,
+    async clearIdentity(tenant) {
+      const kept = keptTenantIdentity(custodyOf(ctx), tenant, line => logger.info('%s', line))
+      return { kind: 'answered', value: await kept.clear() }
+    },
+  }
 }
 const NO_CHANGES: BrowserChanges = { subscribe: () => () => undefined }
 
 function peopleOf(ctx: Context): BrowserPeople | undefined {
   const offer = hostBrowserOffer(ctx)
   if (offer === undefined) return undefined
-  return offer === 'none' ? NO_BROWSER : personBrowser(offer.seat)
+  return offer === 'none' ? noBrowser(ctx) : personBrowser(offer.seat)
+}
+
+function rememberedOf(ctx: Context): BrowserRemembered {
+  const of = (tenant: Parameters<BrowserRemembered['list']>[0]) =>
+    rememberedSecrets(custodyOf(ctx), tenant, rememberedAtOf(ctx))
+  return {
+    list: tenant => of(tenant).entries(),
+    replace: (tenant, site, name, value) => of(tenant).replace(site, name, value),
+    remove: (tenant, site, name) => of(tenant).remove(site, name),
+  }
 }
 
 function changesOf(ctx: Context): BrowserChanges | undefined {
@@ -89,6 +111,7 @@ const plugin = createBrowserAccessPlugin({
   principals: principalsOf,
   scopes: scopesOf,
   people: peopleOf,
+  remembered: rememberedOf,
   surroundings: surroundingsOf,
   changes: changesOf,
 })

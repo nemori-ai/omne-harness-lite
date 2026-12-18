@@ -4,12 +4,15 @@ import { needProtocol, type PointSink, type RenderPointSink } from '@omne-harnes
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { BrowserWatch, type BrowserClient } from './model/watch.ts'
 import { browserParts } from './parts.ts'
+import { BrowserPage } from './view/browser-page.tsx'
 import { SessionTabs } from './view/session-tabs.tsx'
 import { TabCard } from './view/tab-card.tsx'
 
 export const BROWSER_TAB_KIND = 'browser-tab'
 export const BROWSER_IN_SESSION = 'browser'
 export const BROWSER_TAB_ORDER = 20
+const BROWSER_PAGE = 'browser'
+const BROWSER_PAGE_ORDER = 25
 
 export type BrowserUiOptions = Readonly<{
   /** Where a card draws the typed value of its detail, by its kind. */
@@ -28,7 +31,7 @@ function tabOf(subject: string): string | undefined {
   }
 }
 
-/** The page of a hand-off card, and the tabs of a session beside it; where they go, the assembly says. */
+/** The page of a hand-off card, the tabs of a session beside it, and the page of what the browser keeps; where the first two go, the assembly says. */
 export function createBrowserUiModule(options: BrowserUiOptions = {}): UiModule {
   return defineUiModule({
     name: 'browser-ui',
@@ -51,6 +54,17 @@ export function createBrowserUiModule(options: BrowserUiOptions = {}): UiModule 
         ) : (
           <TabCard {...reach} tab={tab} />
         )
+      })
+      shell.contribute('pages', {
+        id: BROWSER_PAGE,
+        title: '浏览器',
+        order: BROWSER_PAGE_ORDER,
+        icon: 'reading',
+        group: 'utility',
+        render: ({ scope }) => {
+          const reach = reachOf(scope)
+          return reach === undefined ? null : <BrowserPage {...reach} />
+        },
       })
       options.sessionSide?.contribute(shell, {
         id: BROWSER_IN_SESSION,

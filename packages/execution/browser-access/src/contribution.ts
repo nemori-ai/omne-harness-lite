@@ -13,7 +13,9 @@ import type {
   BrowserChanges,
   BrowserPeople,
   BrowserPrincipals,
+  BrowserRemembered,
   BrowserSurroundings,
+  KeptWrite,
   Knowing,
   Reach,
   SessionScope,
@@ -24,6 +26,7 @@ export type BrowserContributionInput = Readonly<{
   principals: BrowserPrincipals
   scopes: () => SessionScopes | undefined
   people: () => BrowserPeople | undefined
+  remembered: () => BrowserRemembered | undefined
   surroundings: () => BrowserSurroundings | undefined
   changes: () => BrowserChanges | undefined
 }>
@@ -36,6 +39,8 @@ const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
 const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
 const DONE = Object.freeze({ outcome: 'succeeded' as const, body: Object.freeze({}) })
 const NOT_FOUND = Object.freeze({ outcome: 'not-found' as const, body: Object.freeze({}) })
+const NOT_COMMITTED = Object.freeze({ outcome: 'not-committed' as const, body: Object.freeze({}) })
+const INVALID = Object.freeze({ outcome: 'invalid' as const, body: Object.freeze({}) })
 const CARD_WAITS = Object.freeze({
   outcome: 'conflict' as const,
   body: Object.freeze({ reason: 'card-waits' as const }),
@@ -68,14 +73,91 @@ function unreached(reach: Readonly<{ kind: 'absent' | 'unavailable' | 'unknown' 
   return reach.kind === 'unknown' ? UNKNOWN : UNAVAILABLE
 }
 
+function kept(write: KeptWrite) {
+  if (write === 'done') return DONE
+  if (write === 'not-found') return NOT_FOUND
+  if (write === 'not-written') return NOT_COMMITTED
+  if (write === 'invalid') return INVALID
+  return write === 'denied' ? DENIED : UNKNOWN
+}
+
 function returned(value: Extract<Given, { kind: 'answered' }>['value']) {
   if (value === 'returned') return DONE
   return value === 'not-found' ? NOT_FOUND : CARD_WAITS
 }
 
+type Steps = Readonly<{
+  acting: (
+    login: LoginIdentity,
+    tenant: TenantId,
+  ) => Promise<Readonly<{ principal: Principal }> | Refusal>
+  prepare: (
+    login: LoginIdentity,
+    tenant: TenantId,
+  ) => Promise<Readonly<{ principal: Principal; people: BrowserPeople }> | Refusal>
+}>
+type Refusal = typeof DENIED | typeof UNAVAILABLE
+
+async function write(ask: () => Promise<KeptWrite>) {
+  try {
+    return kept(await ask())
+  } catch {
+    return UNKNOWN
+  }
+}
+
+/** What the browser remembers for the tenant, and the login state the tenant's sessions share. */
+function keptOperations(
+  input: BrowserContributionInput,
+  { acting, prepare }: Steps,
+): Pick<
+  Contribution['operations'],
+  'list-remembered' | 'replace-remembered' | 'delete-remembered' | 'clear-identity'
+> {
+  async function keeping(login: LoginIdentity, tenant: TenantId) {
+    const issued = await acting(login, tenant)
+    if ('outcome' in issued) return issued
+    const remembered = input.remembered()
+    return remembered === undefined ? UNAVAILABLE : { remembered }
+  }
+
+  return {
+    async 'list-remembered'(call, body) {
+      const ready = await keeping(call.principal, body.tenant)
+      if ('outcome' in ready) return ready
+      const entries = await ready.remembered.list(body.tenant).catch(() => 'unavailable' as const)
+      if (entries === 'unavailable') return UNAVAILABLE
+      return {
+        outcome: 'succeeded',
+        body: {
+          entries: entries.map(({ site, name, rememberedAt }) =>
+            rememberedAt === null ? { site, name } : { site, name, rememberedAt },
+          ),
+        },
+      }
+    },
+    async 'replace-remembered'(call, body) {
+      const ready = await keeping(call.principal, body.tenant)
+      if ('outcome' in ready) return ready
+      return write(() => ready.remembered.replace(body.tenant, body.site, body.name, body.value))
+    },
+    async 'delete-remembered'(call, body) {
+      const ready = await keeping(call.principal, body.tenant)
+      if ('outcome' in ready) return ready
+      return write(() => ready.remembered.remove(body.tenant, body.site, body.name))
+    },
+    async 'clear-identity'(call, body) {
+      const ready = await prepare(call.principal, body.tenant)
+      if ('outcome' in ready) return ready
+      const reach = await reached(() => ready.people.clearIdentity(body.tenant))
+      if (reach.kind === 'answered' && reach.value === 'cleared') return DONE
+      return reach.kind === 'unavailable' ? UNAVAILABLE : UNKNOWN
+    },
+  }
+}
+
 export function createBrowserContribution(input: BrowserContributionInput): Contribution {
-  /** Steps one to three: the login acts for the tenant, the principal is issued now, the browser is here. */
-  async function prepare(login: LoginIdentity, tenant: TenantId) {
+  async function acting(login: LoginIdentity, tenant: TenantId) {
     let issued: Awaited<ReturnType<BrowserPrincipals['actingFor']>>
     try {
       issued = await input.principals.actingFor(login, tenant)
@@ -83,8 +165,15 @@ export function createBrowserContribution(input: BrowserContributionInput): Cont
       return UNAVAILABLE
     }
     if ('refused' in issued) return issued.refused === 'denied' ? DENIED : UNAVAILABLE
+    return { principal: issued.ok }
+  }
+
+  /** Steps one to three: the login acts for the tenant, the principal is issued now, the browser is here. */
+  async function prepare(login: LoginIdentity, tenant: TenantId) {
+    const issued = await acting(login, tenant)
+    if ('outcome' in issued) return issued
     const people = input.people()
-    return people === undefined ? UNAVAILABLE : { principal: issued.ok, people }
+    return people === undefined ? UNAVAILABLE : { principal: issued.principal, people }
   }
 
   async function cardWaits(principal: Principal, tenant: TenantId, token: string) {
@@ -97,6 +186,7 @@ export function createBrowserContribution(input: BrowserContributionInput): Cont
 
   return {
     operations: {
+      ...keptOperations(input, { acting, prepare }),
       async 'list-tabs'(call, body) {
         const ready = await prepare(call.principal, body.tenant)
         if ('outcome' in ready) return ready

@@ -133,7 +133,7 @@
 
 ### 浏览器命令
 
-- 列出、显示、收起、还回四个命令走协议 `browser/v1`，租户取 `--tenant`，没有时取登录状态里的租户。`list-browser-tabs --session <id>` 列出这个会话在浏览器里开着的标签：标签号、地址、标题，以及在 agent 手里还是在人手里；`show-browser-tab`、`hide-browser-tab`、`return-browser-tab` 都按 `--tab <标签号>` 点名一个标签。都输出原始答复。
+- 浏览器的六个命令走协议 `browser/v1`，租户取 `--tenant`，没有时取登录状态里的租户。`list-browser-tabs --session <id>` 列出这个会话在浏览器里开着的标签：标签号、地址、标题，以及在 agent 手里还是在人手里；`show-browser-tab`、`hide-browser-tab`、`return-browser-tab` 都按 `--tab <标签号>` 点名一个标签。`list-browser-accounts` 列出浏览器为租户记住的账号，不带值；`delete-browser-account --site <网站> --name <名字>` 删掉一个。都输出原始答复。
 - 显示、收起、还回做两次得到同一个状态，所以结果不知道时（退出 `5`）原样再跑一次即可，不配认回的命令。人不在浏览器所在的机器前时显示被拒（`conflict`，`not-present`）；标签因卡交给人、卡还在等时还回被拒（`conflict`，`card-waits`）：答卡即可，卡答了标签就回到 agent 手里。
 
 ### 调用命令

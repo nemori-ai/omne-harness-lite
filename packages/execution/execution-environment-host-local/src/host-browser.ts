@@ -47,6 +47,7 @@ export type PersonCall =
   | { readonly kind: 'hide'; readonly tab: string }
   | { readonly kind: 'giveBack'; readonly tab: string; readonly card: CardAnswer | null }
   | { readonly kind: 'picture'; readonly tab: string }
+  | { readonly kind: 'clearIdentity' }
 
 export type SeatAnswer =
   | { readonly kind: 'answered'; readonly answer: unknown }
@@ -222,6 +223,8 @@ export function personBrowser(seat: BrowserSeat) {
     giveBack: (tenant: TenantId, tab: string, card: CardAnswer | null) =>
       ask(tenant, { kind: 'giveBack', tab, card }, givenBackOf),
     picture: (tenant: TenantId, tab: string) => ask(tenant, { kind: 'picture', tab }, pictureOf),
+    clearIdentity: (tenant: TenantId) =>
+      ask(tenant, { kind: 'clearIdentity' }, oneOf('cleared', 'unavailable')),
   }
 }
 

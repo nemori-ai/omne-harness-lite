@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/public-contract'
+import { parseInstant } from '@omne-harness/utc-instant'
 import type { BrowserClient } from '../../src/model/watch.ts'
 
 export const TENANT =
@@ -21,6 +22,10 @@ export const picture = {
   takenAt: '2026-12-18T00:00:00Z',
 }
 
+const remembered = parseInstant('2026-12-18T00:00:00Z')
+if (!remembered.ok) throw new Error('the instant of the fixture')
+export const account = { site: 'site.test', name: 'ada', rememberedAt: remembered.value }
+
 type Answer = Readonly<{ outcome: string; body?: unknown }> | Error
 const played = async (answer: Answer) => {
   if (answer instanceof Error) throw answer
@@ -36,6 +41,10 @@ export function fakeClient() {
     'show-tab': { outcome: 'succeeded', body: {} },
     'hide-tab': { outcome: 'succeeded', body: {} },
     'return-tab': { outcome: 'succeeded', body: {} },
+    'list-remembered': { outcome: 'succeeded', body: { entries: [account] } },
+    'replace-remembered': { outcome: 'succeeded', body: {} },
+    'delete-remembered': { outcome: 'succeeded', body: {} },
+    'clear-identity': { outcome: 'succeeded', body: {} },
   }
   const streams: { push(): void; signal: AbortSignal }[] = []
   const operation = (name: string) => (body: unknown) => (
@@ -48,6 +57,10 @@ export function fakeClient() {
     'show-tab': operation('show-tab'),
     'hide-tab': operation('hide-tab'),
     'return-tab': operation('return-tab'),
+    'list-remembered': operation('list-remembered'),
+    'replace-remembered': operation('replace-remembered'),
+    'delete-remembered': operation('delete-remembered'),
+    'clear-identity': operation('clear-identity'),
     observe: {
       'observe-browser'(_open: unknown, options: { signal: AbortSignal }) {
         let pending = 0

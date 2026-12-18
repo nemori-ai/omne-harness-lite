@@ -374,6 +374,7 @@ system
         assets  [effective, assets-ui#1]
         drbs  [effective, drb-ui#1]
         settings  [effective, assets-ui#1]
+        browser  [effective, browser-ui#1]
         commands-and-keys  [effective, slash-command-ui#1]
         usage  [effective, usage-ui#1]
       shell.parts  [keyed-one, v1.3]
@@ -423,6 +424,14 @@ system
           assets-ui#1  [effective]
         assets.tabs.tab
           assets-ui#1  [effective]
+        browser.page
+          browser-ui#1  [effective]
+        browser.page.login-state
+          browser-ui#1  [effective]
+        browser.page.remembered
+          browser-ui#1  [effective]
+        browser.page.remembered.row
+          browser-ui#1  [effective]
         browser.session-tabs
           browser-ui#1  [effective]
         browser.tab-card

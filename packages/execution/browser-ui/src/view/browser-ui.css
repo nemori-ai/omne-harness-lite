@@ -2,7 +2,8 @@
 
 @layer omne-builtin {
 .browser-tab-card,
-.browser-session-tabs {
+.browser-session-tabs,
+.browser-page-block {
   display: flex;
   flex-direction: column;
   gap: var(--omne-space-block);
@@ -46,5 +47,21 @@
 }
 .browser-tab-card > button {
   align-self: flex-start;
+}
+.browser-page-title {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  font-weight: var(--omne-weight-strong);
+}
+.browser-page-hint {
+  margin: 0;
+  color: var(--omne-ink-faint);
+  font-size: var(--omne-text-caption);
+}
+.browser-page-replace {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
 }
 }

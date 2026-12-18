@@ -27,7 +27,11 @@ import { heldConditions, type SessionInteractionRead } from '../../entry/meta-ca
 import { sessionInteractionOf } from '../../entry/session-interaction.ts'
 import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
 import { hostBrowserSeat } from '../execution-host/browser.ts'
-import { rememberedSecrets, type RememberedSecrets } from '../execution-host/remembered-secrets.ts'
+import {
+  rememberedAtOf,
+  rememberedSecrets,
+  type RememberedSecrets,
+} from '../execution-host/remembered-secrets.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
 import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
@@ -129,6 +133,7 @@ function keepingOf(ctx: Context, call: ReleaseCall): BrowserKeepingPort {
       remembered: rememberedSecrets(
         () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
         call.tenant,
+        rememberedAtOf(ctx),
       ),
       forms: formSecretOf(toolHitlHolder(ctx), call.tenant),
       owners: toolHitlHolder(ctx).scopeOwners(),

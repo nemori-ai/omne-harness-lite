@@ -21,6 +21,10 @@ assets.settings-page | 设置页 | 这个租户的全部设置 | shell.workspace
 assets.settings-page.group | 设置的分组 | 带标题的一组设置 | assets.settings-page | tokens style | 有设置时 | assets-ui
 assets.tabs | 类别栏 | 一列资产的类别，窄时是一条横条 | assets.page | tokens style | 有类别时 | assets-ui
 assets.tabs.tab | 栏里的一行 | 一类资产在栏里的一行 | assets.tabs | tokens style | 有类别时 | assets-ui
+browser.page | 浏览器页 | 浏览器为这个账户记住的账号，和各网站的登录状态 | shell.workspace.page | tokens style | 一直在 | browser-ui
+browser.page.login-state | 登录状态 | 这个账户的会话共用的网站登录状态，清除它 | browser.page | tokens style | 一直在 | browser-ui
+browser.page.remembered | 记住的账号 | 每个网站记住的账号：网站、名字、记住的时刻，换密码与删除 | browser.page | tokens style | 一直在 | browser-ui
+browser.page.remembered.row | 一个记住的账号 | 一个网站的账号：网站、名字与时刻，换一个密码、删除 | browser.page.remembered | tokens style | 有记住的账号时 | browser-ui
 browser.session-tabs | 会话的浏览器标签 | 这个会话开着的网页：谁拿着，窗口开没开，打开、收起与还回 | session.side | tokens style | 打开一段会话时 | browser-ui
 browser.tab-card | 交给你的那一页 | 卡片上那一页现在的样子、标题与网站，打开或收起它的窗口 | human-intervention.paper.card.detail | tokens style | agent 把一页交给人时，那张卡打开着 | browser-ui
 calendar.environment | 生效的日历 | 现在用哪份日历与时区 | calendar.page | tokens style | 一直在 | calendar-ui

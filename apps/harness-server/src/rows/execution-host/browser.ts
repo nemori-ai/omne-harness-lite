@@ -47,7 +47,7 @@ import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
 import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
-import { REMEMBERED_KEEPER, rememberedSecrets } from './remembered-secrets.ts'
+import { REMEMBERED_KEEPER, rememberedAtOf, rememberedSecrets } from './remembered-secrets.ts'
 import { keptTenantIdentity } from './tenant-identity.ts'
 
 export const BROWSER_TOPIC = 'execution.browser'
@@ -119,6 +119,8 @@ async function personal(instance: BrowserInstance, call: PersonCall): Promise<un
       return instance.giveBack(call.tab, call.card)
     case 'picture':
       return instance.picture(call.tab)
+    case 'clearIdentity':
+      return instance.clearTenantIdentity()
   }
 }
 
@@ -141,6 +143,7 @@ function holderHere(
   browsers: Map<string, BrowserInstance>,
   seated: ReadonlySet<string>,
   made: (tenant: string) => BrowserInstance,
+  kept: (tenant: string) => TenantIdentityKeep,
 ): Here<Asking, unknown> {
   const letGo = async (tenant: string): Promise<void> => {
     const held = browsers.get(tenant)
@@ -151,6 +154,8 @@ function holderHere(
     async answer(asking) {
       if ('running' in asking) return seated.has(asking.running) ? true : ABSENT
       const { tenant, call } = asking
+      if (!browsers.has(tenant) && call.op === 'person' && call.call.kind === 'clearIdentity')
+        return kept(tenant).clear()
       if (!browsers.has(tenant) && unstarted(call.op)) return ABSENT
       if (!(await locality.ownsTenant(tenant))) {
         await letGo(tenant)
@@ -274,6 +279,7 @@ function secretsOf(ctx: Context, tenant: string): SecretResolver {
   const remembered = rememberedSecrets(
     () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
     decoded.value,
+    rememberedAtOf(ctx),
   )
   return resolverOf(
     new Map<string, SecretKeeper>([
@@ -343,7 +349,7 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
       const handle = locality.body<Asking, unknown>(
         BROWSER_TOPIC,
         ({ tenant }) => ({ kind: 'tenant', tenant }),
-        holderHere(locality, browsers, seated, made),
+        holderHere(locality, browsers, seated, made, tenant => identityOf(ctx, tenant)),
       )
       const counted = machineProcesses(locality, offered.processes, (tenant, seat) =>
         within(handle.ask({ tenant, running: seat }), RUNNING_ASK_MS),

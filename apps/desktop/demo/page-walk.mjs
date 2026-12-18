@@ -995,6 +995,20 @@ async function walk(browser, origin, proofs, elsewhere) {
     return { state: settled, cards: page.querySelectorAll('.hitl-section').length }`,
   )
   await step(
+    '「浏览器」页读得出：还没有记住的账号，登录状态可以清除',
+    `
+    await press('.shell-nav-link', '浏览器')
+    const page = await wait('the browser page', () => document.querySelector('[data-omne-part="browser.page"]'))
+    await wait('the remembered accounts to settle', () => {
+      if ([...page.querySelectorAll('button')].some(button => button.textContent.trim() === '重试'))
+        throw new Error('the remembered accounts did not read: ' + page.innerText)
+      return page.textContent.includes('你让它记住的账号会出现在这里') ? true : undefined
+    })
+    const clear = [...page.querySelectorAll('button')].find(button => button.textContent.trim() === '清除登录状态')
+    if (clear === undefined) throw new Error('no way to clear the login state: ' + page.innerText)
+    return page.innerText.slice(0, 120)`,
+  )
+  await step(
     '切回对话，退出登录',
     `
     await goHome()

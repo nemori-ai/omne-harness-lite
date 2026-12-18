@@ -822,7 +822,8 @@
       "row": "browser-access",
       "names": [
         "principalIssuer",
-        "tenantStanding"
+        "tenantStanding",
+        "settingsSecretCustody"
       ]
     },
     {
