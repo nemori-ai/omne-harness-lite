@@ -32,6 +32,7 @@ import { createWarmth, type KeepAlivePolicy } from './cache/warmth.ts'
 import { endLive } from './live/ending.ts'
 import { createStopAsk } from './stop-request.ts'
 import { createHeldSends } from './held-sends.ts'
+import { RUNTIME_LOST, sentLost } from './lost-sends.ts'
 import { keyOf, onKeyOf } from './call-key.ts'
 import type { DriverLive } from './live/hosting.ts'
 import type { LiveEnd, LiveRunner } from './live/runner.ts'
@@ -112,13 +113,13 @@ const JOB_DEADLINE: Ending = Object.freeze({
 async function* endedAt(termination: Ending): AsyncGenerator<TransportFact, void, undefined> {
   yield { kind: 'ended', termination }
 }
-const RUNTIME_LOST: Termination = {
-  kind: 'failed',
-  fault: {
-    cause: 'runtime-lost',
-    diagnostic: 'transport-gone-with-its-process',
-    upstreamStatus: null,
-  },
+function lostSend<P>(active: Activity<P>, demand: SendDemand<P>, termination: Termination | null) {
+  if (termination === null) return null
+  const live: LiveFinish | undefined =
+    demand.request.kind === 'live' ? { events: 'unknown', runner: null } : undefined
+  const more = live ? { resolved: true, live } : { resolved: true }
+  active.stage = finishing(demand.execution, termination, null, more)
+  return { ok: undefined }
 }
 const blocked = (diagnostic: string) => ({
   failure: { kind: 'unavailable', dependency: 'model-runtime', diagnostic } as const,
@@ -696,7 +697,7 @@ export function createModelDriver<P>(
     const sent = await held.send(demand, signal)
     if (sent.kind === 'unknown') {
       refreshProjection(input)
-      return blocked(sent.diagnostic)
+      return lostSend(active, demand, await sentLost(commands, demand)) ?? blocked(sent.diagnostic)
     }
     if (sent.kind === 'not-started') {
       active.stage = { kind: 'not-sent', demand, refusal: sent.failure }
