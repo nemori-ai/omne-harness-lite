@@ -42,7 +42,7 @@ const sessionOf = (created: CliRun): string => {
   return session
 }
 
-const ENDED = /run\.terminal: .* ended: /u
+const ENDED = /run\.terminal: .* ended: /gu
 
 describe('the slots of a daemon, started as they are needed', () => {
   let lab: LabDaemon
@@ -71,14 +71,16 @@ describe('the slots of a daemon, started as they are needed', () => {
       ledger.close()
     }
   }
+  const endedOf = (history: string): number => history.match(ENDED)?.length ?? 0
   const roundOf = async (session: string, words: string, origin?: string) => {
+    const before = endedOf((await omne(['read-history', '--session', session], origin)).stdout)
     expect((await omne(['send-input', '--session', session, '--text', words], origin)).status).toBe(
       0,
     )
     let history = ''
     await until(async () => {
       history = (await omne(['read-history', '--session', session], origin)).stdout
-      return ENDED.test(history)
+      return endedOf(history) > before
     }, `the run of ${session} to end`)
     return history
   }

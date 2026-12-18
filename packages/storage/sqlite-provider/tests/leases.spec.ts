@@ -221,6 +221,8 @@ describe('the leases of transaction domains', () => {
         },
       },
     })
+    leases.open('elsewhere', 'worker-2', a)
+    written.length = 0
     expect(leases.open(session, 'worker-3', b, true)).toMatchObject({ kind: 'opened', epoch: 5 })
     expect(written).toEqual([[session, { epoch: 5, owner: 'worker-3' }]])
     leases.drop(b)
@@ -327,6 +329,29 @@ describe('the leases of transaction domains', () => {
     })
     expect(leases.admits(session, b, 2)).toBe(true)
     expect(leases.admits(session, back, 1)).toBe(false)
+  })
+})
+
+describe('a domain moved from an owner that left', () => {
+  const kept = {
+    read: () => new Map([[session, { epoch: 2, owner: 'worker-2' }]]),
+    write: () => undefined,
+  }
+
+  it('stays with an owner that has not come to this service since it started, and moves once it came and went', () => {
+    const leases = new Leases({ book: kept })
+    expect(leases.open(session, 'worker-3', b, true)).toEqual({
+      kind: 'held',
+      epoch: 2,
+      owner: 'worker-2',
+    })
+    leases.open('elsewhere', 'worker-2', a)
+    leases.drop(a)
+    expect(leases.open(session, 'worker-3', b, true)).toEqual({
+      kind: 'opened',
+      epoch: 3,
+      took: 'worker-2',
+    })
   })
 })
 

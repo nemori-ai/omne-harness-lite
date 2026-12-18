@@ -61,7 +61,8 @@ export class Leases {
     if (held !== undefined) return { kind: 'held', epoch: held.epoch, owner: held.owner }
     const kept = this.#kept.get(domain)
     const theirs = this.#keptByAnother(domain, kept, owner)
-    if (theirs !== undefined && !moving) return { kind: 'held', ...theirs }
+    if (theirs !== undefined && (!moving || !this.#came.has(theirs.owner)))
+      return { kind: 'held', ...theirs }
     const next = { epoch: (kept?.epoch ?? 0) + 1, owner }
     const failed = this.#write(domain, next)
     if (failed !== undefined) return { kind: 'unavailable', diagnostic: failed }
