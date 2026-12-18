@@ -475,11 +475,9 @@
       "field": "DISPATCH_POLICY.maxOpen",
       "holds": "一个派发方会话开着的派发",
       "taken": "受理时写入 open 为 1 的行（`packages/dispatch/dispatch-local/src/storage/facts.ts#INSERT INTO dp_dispatches`）",
-      "returned": "每次更新按状态重算 open（`packages/dispatch/dispatch-local/src/storage/facts.ts#UPDATE dp_dispatches SET state = ?, open = ?`），到终局时置 0；撤回已成立而停止没证实的派发按规格一直开着，不还；计数在存储里，进程退出也不清",
+      "returned": "每次更新按状态重算 open（`packages/dispatch/dispatch-local/src/storage/facts.ts#UPDATE dp_dispatches SET state = ?, open = ?`），只有 accepted 与 started 算开着（`packages/dispatch/dispatch-contract/src/values.ts#export const OPEN_STATES: readonly DispatchState[] = ['accepted', 'started']`）：报告、失败、交出或撤回成立就置 0，撤回已成立而停止没证实的也不再占，另列在待对账里；计数在存储里，进程退出也不清",
       "whenFull": "答 too-many-open（`packages/dispatch/dispatch-contract/src/accept.ts#[facts => facts.open >= facts.maxOpen, 'too-many-open'],`），这次派发不受理",
-      "guard": "`packages/dispatch/dispatch-local/tests/application.spec.ts#takes the limit of open dispatches from its policy`",
-      "card": "#2406",
-      "onClose": "#2406 合入时照它改 returned（停止没证实的派发不计入），再删 card 与 onClose"
+      "guard": "`packages/dispatch/dispatch/tests/dispatching.spec.ts#a withdrawn dispatch whose stop is not confirmed takes no place, and is reconciled until it is`"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
