@@ -72,6 +72,7 @@ function world(given: World = {}) {
       return given.remember ?? 'remembered'
     },
     personAnswers: async () => true,
+    identity: async () => 'session',
   }
   const context = () =>
     segmentContextOf(

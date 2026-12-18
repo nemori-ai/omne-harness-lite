@@ -75,6 +75,7 @@ export {
 } from './browser-handoff.ts'
 export {
   attachBrowserKeeping,
+  BROWSER_IDENTITY,
   browserKeepingOf,
   type BrowserKeepingPort,
   type RememberedField,

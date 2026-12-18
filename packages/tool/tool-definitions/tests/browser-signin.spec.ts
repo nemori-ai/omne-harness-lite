@@ -125,6 +125,7 @@ async function world(
       return keeping?.kept ?? 'remembered'
     },
     personAnswers: async () => keeping?.person ?? true,
+    identity: async () => 'session',
   }
   const attached = (target?: string) => {
     const kept = keeping === null ? scope() : attachBrowserKeeping(scope(), port)

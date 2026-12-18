@@ -5,6 +5,7 @@ import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
   secretsFrom,
+  NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
 
 const KEPT = 'secret-ref:browser:a2VwdA'
@@ -13,6 +14,7 @@ const ONCE = 'secret-ref:human-intervention:b25jZQ'
 async function world(path = '/login') {
   const fake = createFakeBrowserBackend()
   const instance = createBrowserInstance({
+    tenantIdentity: NO_TENANT_IDENTITY,
     backend: fake.backend,
     lease: fake.lease,
     policy: DEFAULT_BROWSER_POLICY,

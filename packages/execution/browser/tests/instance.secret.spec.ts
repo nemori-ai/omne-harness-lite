@@ -12,6 +12,7 @@ import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
   secretsFrom,
+  NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
 
 const REF = 'secret-ref:human-intervention:Zm9ybQ'
@@ -53,6 +54,7 @@ function world(
   const fake = createFakeBrowserBackend()
   const asked: Parameters<SecretResolver>[0][] = []
   const instance = createBrowserInstance({
+    tenantIdentity: NO_TENANT_IDENTITY,
     backend: wrap(fake.backend),
     lease: fake.lease,
     policy: DEFAULT_BROWSER_POLICY,
@@ -91,7 +93,7 @@ describe('a secret in a fill', () => {
     const report = await w.fill(page.tab, 'Name', secret())
     expect(outcomeOf(report)).toEqual({ kind: 'done' })
     expect(w.asked).toEqual([{ scope: 'a', reference: REF, destination: FAKE_SITE_ORIGIN }])
-    expect(w.fake.typed()).toEqual([{ scope: 'a', text: VALUE, secret: true }])
+    expect(w.fake.typed()).toEqual([{ scope: 'session:a', text: VALUE, secret: true }])
     const structure = await w.structure(page.tab)
     const found = await w.instance.find('a', { tab: page.tab, query: 'Name', role: null })
     for (const each of [JSON.stringify(report), structure, JSON.stringify(found)])
@@ -215,7 +217,7 @@ describe('a secret in a fill', () => {
     const page = await w.open('/form')
     expect(outcomeOf(await w.fill(page.tab, 'Name', text('Ada')))).toEqual({ kind: 'done' })
     expect(w.asked).toEqual([])
-    expect(w.fake.typed()).toEqual([{ scope: 'a', text: 'Ada', secret: false }])
+    expect(w.fake.typed()).toEqual([{ scope: 'session:a', text: 'Ada', secret: false }])
   })
 })
 

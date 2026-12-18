@@ -13,6 +13,7 @@ import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
   secretsFrom,
+  NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
 
 const SECRET = { reference: 'secret-ref:test:aW5zdGFuY2U', text: 'hunter2-instance' }
@@ -23,6 +24,7 @@ const cases = browserFacilityConformance({
   subject() {
     const fake = createFakeBrowserBackend()
     const instance = createBrowserInstance({
+      tenantIdentity: NO_TENANT_IDENTITY,
       backend: fake.backend,
       lease: fake.lease,
       policy: { ...DEFAULT_BROWSER_POLICY, waitMs: 10 },

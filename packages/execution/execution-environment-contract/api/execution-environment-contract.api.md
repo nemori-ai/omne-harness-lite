@@ -22,6 +22,7 @@
 - `BindingKind` · `binding.d.ts`
 - `BrowserDestination` · `facilities/browser.d.ts`
 - `BrowserFacility` · `facilities/browser.d.ts`
+- `BrowserIdentity` · `facilities/browser.d.ts`
 - `BrowserStep` · `facilities/browser.d.ts`
 - `BrowserTabId` · `facilities/browser.d.ts`
 - `BrowserTarget` · `facilities/browser.d.ts`
@@ -839,11 +840,13 @@ export type BrowserDestination = {
 } | {
     readonly go: 'back' | 'forward' | 'reload';
 };
+export type BrowserIdentity = 'session' | 'tenant';
 export declare const PASSWORD_MASK = "[password]";
 export interface BrowserFacility<P> {
     open(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId | null;
         readonly destination: BrowserDestination;
+        readonly identity?: BrowserIdentity;
     }): Promise<FacilityResult<PageBrief>>;
     find(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;
@@ -1622,7 +1625,7 @@ export type { TerminalFacility, TerminalInformation, TerminalRef, TerminalRetent
 export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './facilities/screen.ts';
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
 export { browserFacility, isSignInSubmit, PASSWORD_MASK, signInFieldOf, } from './facilities/browser.ts';
-export type { ActReport, BrowserDestination, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, ReadPage, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facilities/browser.ts';
+export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, ReadPage, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facilities/browser.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
 export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
 export { GuestCallEnded, GuestFunction } from './facilities/guest-modules.ts';

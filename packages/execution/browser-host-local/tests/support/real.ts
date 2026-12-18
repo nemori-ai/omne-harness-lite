@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -12,8 +20,9 @@ import {
   type BrowserInstance,
   type ProcessLease,
   type SecretResolver,
+  type TenantIdentityKeep,
 } from '@omne-harness/browser'
-import { NO_SECRETS } from '@omne-harness/browser/testing'
+import { NO_SECRETS, NO_TENANT_IDENTITY } from '@omne-harness/browser/testing'
 import { browserTestPage } from '@omne-harness/execution-environment-contract/testing'
 import type { SeatProbe } from '../../src/macos-seat.ts'
 import { browserBackendFor } from '../../src/platforms.ts'
@@ -72,6 +81,13 @@ const SEAT_PAGES: Readonly<Record<string, string>> = {
 }
 
 export type Site = { readonly origin: string; close(): Promise<void> }
+
+/** The files under a directory whose bytes hold a text. */
+export function filesHolding(directory: string, text: string): string[] {
+  return readdirSync(directory, { recursive: true, encoding: 'utf8' })
+    .map(entry => join(directory, entry))
+    .filter(path => statSync(path).isFile() && readFileSync(path).includes(text))
+}
 
 export async function serveSite(): Promise<Site> {
   const server = createServer((request, response) => {
@@ -209,6 +225,7 @@ export async function realWorld(
   stateDirectory?: string,
   probe?: SeatProbe,
   secrets: SecretResolver = NO_SECRETS,
+  tenantIdentity: TenantIdentityKeep = NO_TENANT_IDENTITY,
 ): Promise<RealWorld> {
   const state = stateDirectory ?? realpathSync(mkdtempSync(join(tmpdir(), 'omne-browser-real-')))
   const log: string[] = []
@@ -230,6 +247,7 @@ export async function realWorld(
     },
   }
   const instance = createBrowserInstance({
+    tenantIdentity,
     backend: watched,
     lease: heldLease,
     policy: { ...DEFAULT_BROWSER_POLICY, waitMs: 3_000 },

@@ -7,6 +7,7 @@ import {
   type BrowserInstance,
   type SecretAnswer,
   type SecretResolver,
+  type TenantIdentityKeep,
 } from '@omne-harness/browser'
 import {
   browserBackendFor,
@@ -47,6 +48,7 @@ import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { REMEMBERED_KEEPER, rememberedSecrets } from './remembered-secrets.ts'
+import { keptTenantIdentity } from './tenant-identity.ts'
 
 export const BROWSER_TOPIC = 'execution.browser'
 
@@ -281,6 +283,25 @@ function secretsOf(ctx: Context, tenant: string): SecretResolver {
   )
 }
 
+const UNKEPT: TenantIdentityKeep = {
+  load: async () => 'unavailable',
+  put: () => Promise.reject(new Error('the tenant cannot be read')),
+  remove: () => Promise.reject(new Error('the tenant cannot be read')),
+  clear: async () => 'unavailable',
+  lost: () => undefined,
+}
+
+function identityOf(ctx: Context, tenant: string): TenantIdentityKeep {
+  const decoded = tenantCodec.parse(tenant)
+  const logger = ctx.logger('execution-host')
+  if (!decoded.ok) return UNKEPT
+  return keptTenantIdentity(
+    () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
+    decoded.value,
+    line => logger.info('%s', line),
+  )
+}
+
 export type OfferedBrowser = Readonly<{
   parts: BrowserParts
   processes: number
@@ -303,6 +324,7 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
       clock: offered.clock,
       incarnation,
       secrets: secretsOf(ctx, tenant),
+      tenantIdentity: identityOf(ctx, tenant),
     })
     instance.onChange(() => feed.tell(tenant))
     return instance

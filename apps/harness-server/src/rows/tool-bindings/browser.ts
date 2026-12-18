@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { BrowserIdentity } from '@omne-harness/execution-environment-contract'
 import { browserTabWhere } from '@omne-harness/execution-environment-host-local'
 import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
@@ -17,6 +18,7 @@ import {
   attachBrowserHandoff,
   attachBrowserKeeping,
   attachBrowserReleaseSource,
+  BROWSER_IDENTITY,
   type BrowserKeepingPort,
   type CardWaits,
 } from '@omne-harness/tool-definitions'
@@ -27,6 +29,7 @@ import type { SessionScopeOwnershipSource } from '../../entry/session-scope-sour
 import { hostBrowserSeat } from '../execution-host/browser.ts'
 import { rememberedSecrets, type RememberedSecrets } from '../execution-host/remembered-secrets.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
+import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
 import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
 import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
 import { answered } from './answered.ts'
@@ -63,7 +66,7 @@ export type BrowserKeepingInput = Readonly<{
 }>
 
 /** What a Browser call keeps for sign-ins: remembered for the tenant, taken for the session its scope belongs to. */
-export function browserKeeping(input: BrowserKeepingInput): BrowserKeepingPort {
+export function browserKeeping(input: BrowserKeepingInput): Omit<BrowserKeepingPort, 'identity'> {
   const oneTime = async (reference: string, origin: string) => {
     const parts = readSecretReference(reference)
     if (parts?.keeper !== FORM_SECRET_KEEPER) return undefined
@@ -98,6 +101,25 @@ export function browserKeeping(input: BrowserKeepingInput): BrowserKeepingPort {
 }
 
 // The services of the tree are taken at each call.
+const BROWSER = { category: 'tool', name: 'Browser' } as const
+
+async function identityOf(ctx: Context, call: ReleaseCall): Promise<BrowserIdentity> {
+  const acting = ctx.get(tenantActingSettingsKey, false) ?? undefined
+  if (acting === undefined) return 'session'
+  const views = await acting.list({
+    principal: call.principal,
+    tenant: call.tenant,
+    asset: BROWSER,
+  })
+  const view =
+    typeof views === 'string' ? undefined : views.find(each => each.item === BROWSER_IDENTITY)
+  const value =
+    view?.kind === 'ordinary' && view.effective.value.kind === 'set'
+      ? view.effective.value.value
+      : undefined
+  return value === 'tenant' ? 'tenant' : 'session'
+}
+
 function keepingOf(ctx: Context, call: ReleaseCall): BrowserKeepingPort {
   const now = () =>
     browserKeeping({
@@ -117,6 +139,7 @@ function keepingOf(ctx: Context, call: ReleaseCall): BrowserKeepingPort {
     remember: (origin, values) =>
       answered(() => now().remember(origin, values), 'not-remembered' as const),
     personAnswers: () => answered(() => now().personAnswers(), false),
+    identity: () => answered(() => identityOf(ctx, call), 'session' as const),
   }
 }
 

@@ -159,6 +159,8 @@ export type BrowserDestination =
   | { readonly url: string }
   | { readonly go: 'back' | 'forward' | 'reload' }
 
+export type BrowserIdentity = 'session' | 'tenant'
+
 /** What every observation shows in place of the value of a password field. */
 export const PASSWORD_MASK = '[password]'
 
@@ -167,6 +169,7 @@ export interface BrowserFacility<P> {
     request: FacilityRequest<P> & {
       readonly tab: BrowserTabId | null
       readonly destination: BrowserDestination
+      readonly identity?: BrowserIdentity
     },
   ): Promise<FacilityResult<PageBrief>>
   find(

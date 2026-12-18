@@ -1,6 +1,7 @@
 import type {
   ActReport,
   BrowserDestination,
+  BrowserIdentity,
   BrowserStep,
   BrowserTabId,
   ElementRef,
@@ -42,6 +43,12 @@ import {
 } from './outline.ts'
 import { BrowserProcess, quietly } from './process.ts'
 import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
+import {
+  sessionIdentity,
+  TENANT_IDENTITY,
+  TenantIdentity,
+  type TenantIdentityKeep,
+} from './tenant-identity.ts'
 
 export type InstanceRefusal =
   | 'notFound'
@@ -67,7 +74,11 @@ export type TabWhere = Readonly<{ site: string; elements: readonly (ElementName 
 export interface BrowserInstance {
   open(
     scope: ScopeKey,
-    input: { readonly tab: BrowserTabId | null; readonly destination: BrowserDestination },
+    input: {
+      readonly tab: BrowserTabId | null
+      readonly destination: BrowserDestination
+      readonly identity?: BrowserIdentity
+    },
   ): Promise<InstanceAnswer<PageBrief>>
   find(
     scope: ScopeKey,
@@ -109,6 +120,7 @@ export interface BrowserInstance {
   picture(tab: BrowserTabId): Promise<TabPicture | 'not-found'>
   onChange(listener: () => void): () => void
   release(scope: ScopeKey): Promise<void>
+  clearTenantIdentity(): Promise<'cleared' | 'unavailable'>
   /** The holder lets go of the tenant: the process stops and the instance answers no more. */
   stop(): Promise<void>
   /** Where a tab is now and what each reference names there, null if gone; undefined if unknown. */
@@ -206,6 +218,7 @@ class TabbedInstance implements BrowserInstance {
   private readonly process: BrowserProcess
   private readonly incarnation: string
   private readonly secrets: SecretResolver
+  private readonly tenant: TenantIdentity
   private readonly listeners = new Set<() => void>()
   private opened = 0
 
@@ -214,22 +227,26 @@ class TabbedInstance implements BrowserInstance {
     this.clock = options.clock
     this.incarnation = options.incarnation
     this.secrets = options.secrets
+    const timers = options.timers ?? {
+      after(ms, run) {
+        const timer = setTimeout(run, ms)
+        return () => clearTimeout(timer)
+      },
+    }
+    this.tenant = new TenantIdentity(options.tenantIdentity, timers)
     this.process = new BrowserProcess({
       backend: options.backend,
       lease: options.lease,
       policy: options.policy,
-      timers: options.timers ?? {
-        after(ms, run) {
-          const timer = setTimeout(run, ms)
-          return () => clearTimeout(timer)
-        },
-      },
+      timers,
       quiet: () => this.open_.size === 0 && this.pending.size === 0,
       ended: () => {
         this.open_.clear()
         this.pending.clear()
+        this.tenant.ended()
         this.changed()
       },
+      settle: () => this.tenant.keep(),
     })
   }
 
@@ -461,9 +478,15 @@ class TabbedInstance implements BrowserInstance {
     return outcome
   }
 
-  private async openNew(scope: ScopeKey, url: string): Promise<InstanceAnswer<PageBrief>> {
+  private async openNew(
+    scope: ScopeKey,
+    url: string,
+    identity: BrowserIdentity,
+  ): Promise<InstanceAnswer<PageBrief>> {
     const up = await this.process.ensureUp()
     if (typeof up === 'string') return this.refusalFor(scope) ?? rejected(up)
+    if (identity === 'tenant' && (await this.tenant.ready(up.driver)) === 'unavailable')
+      return rejected('unavailable', 'the login state of the tenant cannot be read')
     const refused = this.refusalFor(scope)
     if (refused !== undefined) return refused
     if (this.process.current() !== up)
@@ -474,7 +497,8 @@ class TabbedInstance implements BrowserInstance {
     const id = tabIdOf(this.incarnation, up.generation, this.opened)
     this.pending.set(id, scope)
     this.process.considerIdle()
-    const page = await up.driver.open(scope).catch(() => undefined)
+    const named = identity === 'tenant' ? TENANT_IDENTITY : sessionIdentity(scope)
+    const page = await up.driver.open(named).catch(() => undefined)
     this.pending.delete(id)
     const late =
       page === undefined || this.process.current() !== up
@@ -504,13 +528,17 @@ class TabbedInstance implements BrowserInstance {
     return this.onTab(scope, id, 'unknown', tab => this.navigate(tab, { url }))
   }
 
-  async open(scope: ScopeKey, { tab, destination }: Parameters<BrowserInstance['open']>[1]) {
+  async open(
+    scope: ScopeKey,
+    { tab, destination, identity = 'session' }: Parameters<BrowserInstance['open']>[1],
+  ) {
     if ('url' in destination ? !webAddress(destination.url) : tab === null)
       return rejected('invalidInput')
     if (tab !== null)
       return this.onTab(scope, tab, 'unknown', each => this.navigate(each, destination))
     return (
-      this.refusalFor(scope) ?? this.openNew(scope, (destination as { readonly url: string }).url)
+      this.refusalFor(scope) ??
+      this.openNew(scope, (destination as { readonly url: string }).url, identity)
     )
   }
 
@@ -767,8 +795,12 @@ class TabbedInstance implements BrowserInstance {
       }
     this.changed()
     const up = this.process.current()
-    if (up !== undefined) await quietly(up.driver.forget(scope))
+    if (up !== undefined) await quietly(up.driver.forget(sessionIdentity(scope)))
     this.process.considerIdle()
+  }
+
+  clearTenantIdentity() {
+    return this.tenant.clear()
   }
 
   stop() {
@@ -814,6 +846,7 @@ export function createBrowserInstance(options: {
   readonly clock: () => string
   readonly incarnation: string
   readonly secrets: SecretResolver
+  readonly tenantIdentity: TenantIdentityKeep
 }): BrowserInstance {
   return new TabbedInstance(options)
 }

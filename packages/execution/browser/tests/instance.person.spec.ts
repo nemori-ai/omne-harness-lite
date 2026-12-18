@@ -5,11 +5,13 @@ import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
   NO_SECRETS,
+  NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
 
 async function world(path = '/form') {
   const fake = createFakeBrowserBackend()
   const instance = createBrowserInstance({
+    tenantIdentity: NO_TENANT_IDENTITY,
     backend: fake.backend,
     lease: fake.lease,
     policy: DEFAULT_BROWSER_POLICY,

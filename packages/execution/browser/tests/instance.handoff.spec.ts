@@ -6,6 +6,7 @@ import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
   NO_SECRETS,
+  NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
 
 // The judge is docs/architecture/verification/browser-handoff: the card and the call that waits on it are a
@@ -64,6 +65,7 @@ const command: fc.Arbitrary<Command> = fc.oneof(
 async function world(agent: Agent) {
   const fake = createFakeBrowserBackend()
   const instance = createBrowserInstance({
+    tenantIdentity: NO_TENANT_IDENTITY,
     backend: fake.backend,
     lease: fake.lease,
     policy: DEFAULT_BROWSER_POLICY,
@@ -271,6 +273,7 @@ describe('giving a tab to the person and taking it back', () => {
   async function opened() {
     const fake = createFakeBrowserBackend()
     const instance = createBrowserInstance({
+      tenantIdentity: NO_TENANT_IDENTITY,
       backend: fake.backend,
       lease: fake.lease,
       policy: DEFAULT_BROWSER_POLICY,

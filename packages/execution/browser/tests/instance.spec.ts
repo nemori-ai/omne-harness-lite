@@ -11,6 +11,7 @@ import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
   NO_SECRETS,
+  NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
 
 type Parts = {
@@ -22,6 +23,7 @@ type Parts = {
 function world(policy: Partial<BrowserPolicy> = {}, incarnation = 'first', parts: Parts = {}) {
   const fake = createFakeBrowserBackend()
   const instance = createBrowserInstance({
+    tenantIdentity: NO_TENANT_IDENTITY,
     backend: parts.backend ?? fake.backend,
     lease: parts.lease ?? fake.lease,
     policy: { ...DEFAULT_BROWSER_POLICY, ...policy },
@@ -174,7 +176,7 @@ it('closes the tabs of a released scope and refuses that scope from then on', as
   const a = await open('a')
   const b = await open('b')
   await instance.release('a')
-  expect(fake.observe().openPages).toEqual(['b'])
+  expect(fake.observe().openPages).toEqual(['session:b'])
   expect(await instance.find('a', { tab: a.tab, query: 'Save', role: null })).toMatchObject({
     kind: 'rejected',
     reason: 'closed',

@@ -356,7 +356,7 @@ describe('releasing a scope from a worker that is not the holder', () => {
     const first = await opened(world.facility('worker-1', A, 'scope-1'))
     const second = await opened(world.facility('worker-1', A, 'scope-2'))
     expect(await releaseBrowserScope(world.at('worker-2').host.seat, A, 'scope-1')).toBeUndefined()
-    expect(world.at('worker-1').fake.observe().openPages).toEqual(['scope-2'])
+    expect(world.at('worker-1').fake.observe().openPages).toEqual(['session:scope-2'])
     expect(await readTab(world.facility('worker-1', A, 'scope-1'), first.tab)).toMatchObject({
       kind: 'rejected',
       reason: 'closed',

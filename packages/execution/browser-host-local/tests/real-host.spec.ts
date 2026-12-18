@@ -7,9 +7,10 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { instanceFacility } from '@omne-harness/browser'
-import { secretsFrom } from '@omne-harness/browser/testing'
+import { memoryTenantIdentity, NO_SECRETS, secretsFrom } from '@omne-harness/browser/testing'
 import {
   originRef,
+  type BrowserIdentity,
   type BrowserTarget,
   type PageEvent,
 } from '@omne-harness/execution-environment-contract'
@@ -25,6 +26,7 @@ import {
   SEAT_PATHS,
   alive,
   appType,
+  filesHolding,
   hostProcesses,
   listeningPorts,
   packagedHost,
@@ -360,10 +362,58 @@ describe('a scope released at the instance', () => {
       expect(
         await world.instance.find('a', { tab: kept.tab, query: 'cookie', role: null }),
       ).toMatchObject({ kind: 'rejected', reason: 'closed' })
-      expect(await cookieOf('a')).toBe('cookie:')
+      expect(await cookieOf('session:a')).toBe('cookie:')
+      expect(await cookieOf('session:b')).toBe('cookie:mark=2')
       expect((await visit('b')).shown).toContain('cookie:mark=2')
     } finally {
       await world.dispose()
+    }
+  })
+})
+
+describe('the login state the sessions of a tenant share', () => {
+  it('is there in another session and after the browser stopped, and none of it is on the disk', async () => {
+    const kept = memoryTenantIdentity()
+    const state = realpathSync(mkdtempSync(join(tmpdir(), 'omne-browser-identity-')))
+    const visit = async (
+      world: RealWorld,
+      scope: string,
+      identity: BrowserIdentity,
+      query = '',
+    ) => {
+      const opened = await world.instance.open(scope, {
+        tab: null,
+        destination: { url: `${site.origin}/seat/cookie${query}` },
+        identity,
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const read = await world.instance.read(scope, {
+        tab: opened.value.tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+      if (read.kind !== 'done') throw new Error(JSON.stringify(read))
+      return read.value.content
+    }
+    try {
+      const first = await realWorld('run-identity', state, undefined, NO_SECRETS, kept.keep)
+      await visit(first, 'a', 'tenant', '?set=identity-41')
+      expect(await visit(first, 'b', 'tenant')).toContain('cookie:mark=identity-41')
+      expect(await visit(first, 'c', 'session')).not.toContain('identity-41')
+      await first.instance.stop()
+      expect([...kept.entries.keys()]).toHaveLength(1)
+      expect(filesHolding(state, 'identity-41')).toEqual([])
+      const second = await realWorld('run-identity', state, undefined, NO_SECRETS, kept.keep)
+      try {
+        expect(await visit(second, 'd', 'tenant')).toContain('cookie:mark=identity-41')
+        expect(await second.instance.clearTenantIdentity()).toBe('cleared')
+        expect(await visit(second, 'e', 'tenant')).not.toContain('identity-41')
+      } finally {
+        await second.instance.stop()
+      }
+    } finally {
+      rmSync(state, { recursive: true, force: true })
     }
   })
 })

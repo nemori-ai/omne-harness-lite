@@ -1,5 +1,6 @@
 import type {
   ActReport,
+  BrowserIdentity,
   BrowserStep,
   BrowserTarget,
   FacilityResult,
@@ -52,6 +53,7 @@ import {
   TAKEN_BACK,
   takenBackIfDead,
 } from './browser-handoff.ts'
+import { browserKeepingOf, browserSettings } from './browser-keeping.ts'
 import { signinExecutor, signinWaits } from './browser-signin.ts'
 
 const BROWSER_GATES: CommandGates = {
@@ -445,6 +447,13 @@ async function onTabText<T>(
   return [`${head}${got.note}`, ...rest].join('\n')
 }
 
+async function identityOf(execution: ToolExecutionContext): Promise<BrowserIdentity> {
+  const chosen = await browserKeepingOf(execution)
+    ?.identity()
+    .catch(() => 'session' as const)
+  return chosen ?? 'session'
+}
+
 async function run(
   command: string,
   args: Arguments,
@@ -465,7 +474,12 @@ async function run(
         execution,
         tab,
         tab === null ? `url=${url ?? ''}` : `tab=${tab}`,
-        () => browser.open({ tab, destination }),
+        async () =>
+          browser.open({
+            tab,
+            destination,
+            ...(tab === null ? { identity: await identityOf(execution) } : {}),
+          }),
         page => pageText(page, `done Browser open tab=${page.tab}`),
       )
     }
@@ -553,6 +567,7 @@ export function createBrowserAuthor(
       GUIDE,
       (command, args, environment, execution) => run(command, args, environment, execution),
       {
+        settings: browserSettings,
         gates: BROWSER_GATES,
         describe: { open: describeOpen, act: describeAct, signin: describeSignin },
         target: { act: actTarget, signin: actTarget },

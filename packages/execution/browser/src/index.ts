@@ -33,6 +33,7 @@ export {
   type TabWhere,
 } from './instance.ts'
 export { facilityResultOf, instanceFacility } from './facility.ts'
+export { QUIET_MS, type TenantIdentityKeep } from './tenant-identity.ts'
 export {
   changesBetween,
   matchesFor,

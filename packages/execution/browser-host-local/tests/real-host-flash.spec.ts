@@ -190,11 +190,11 @@ describe('a window the person asked for', () => {
       const tab = opened.value.tab
       const hosts = hostProcesses()
       const main = hosts[0]!
-      expect(await world.instance.show('a', tab, 'yes')).toBe('shown')
+      expect(await world.instance.show(tab, 'yes')).toBe('shown')
       await until(() => readSeat(hosts).front === main, 'the shown window in front')
       expect(appType(main)).toBe('UIElement')
       expect(readSeat(hosts).windows).toBe(1)
-      expect(await world.instance.hide('a', tab)).toBe('hidden')
+      expect(await world.instance.hide(tab)).toBe('hidden')
       await until(() => readSeat(hosts).front === before, 'the front back to where it was')
       expect(readSeat(hosts).windows).toBe(0)
       expect(world.log.filter(line => line.includes('the seat was touched'))).toEqual([])

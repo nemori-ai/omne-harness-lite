@@ -6,6 +6,7 @@ import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
   NO_SECRETS,
+  NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
 
 const SCOPE = 'a'
@@ -14,6 +15,7 @@ const SIDE = 800
 function world() {
   const fake = createFakeBrowserBackend()
   const instance = createBrowserInstance({
+    tenantIdentity: NO_TENANT_IDENTITY,
     backend: fake.backend,
     lease: fake.lease,
     policy: DEFAULT_BROWSER_POLICY,
@@ -53,7 +55,7 @@ describe('a step by position stands on the last whole-page shot of the tab (tabl
     })
     const report = await act(page.tab, [at(16, 30)])
     expect(report.outcomes).toEqual([{ kind: 'done' }])
-    expect(fake.points()).toEqual([{ scope: SCOPE, fx: 16 / 64, fy: 30 / 40 }])
+    expect(fake.points()).toEqual([{ scope: `session:${SCOPE}`, fx: 16 / 64, fy: 30 / 40 }])
   })
 
   it('refuses a step by position with no shot, and does nothing', async () => {
@@ -116,7 +118,7 @@ describe('a step by position stands on the last whole-page shot of the tab (tabl
     const page = await open('/board')
     await shot(page.tab)
     expect((await act(page.tab, [at(0, 0)])).outcomes).toEqual([{ kind: 'done' }])
-    expect(fake.points()).toEqual([{ scope: SCOPE, fx: 0, fy: 0 }])
+    expect(fake.points()).toEqual([{ scope: `session:${SCOPE}`, fx: 0, fy: 0 }])
   })
 
   it('acts on the element the pixel falls on as on that element, with its checks', async () => {

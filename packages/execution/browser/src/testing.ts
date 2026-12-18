@@ -7,6 +7,7 @@ import {
   type SitePage,
 } from '@omne-harness/execution-environment-contract/testing'
 import type { SecretResolver } from './instance.ts'
+import type { TenantIdentityKeep } from './tenant-identity.ts'
 import type {
   BrowserBackend,
   BrowserCookie,
@@ -25,6 +26,42 @@ import type {
 export const FAKE_SITE_ORIGIN = 'http://fake.test'
 
 export const NO_SECRETS: SecretResolver = async () => ({ kind: 'refused', reason: 'no-secret' })
+
+export const NO_TENANT_IDENTITY: TenantIdentityKeep = {
+  load: async () => 'unavailable',
+  put: async () => Promise.reject(new Error('nothing is kept')),
+  remove: async () => Promise.reject(new Error('nothing is kept')),
+  clear: async () => 'unavailable',
+  lost: () => undefined,
+}
+
+export function memoryTenantIdentity() {
+  const entries = new Map<string, readonly BrowserCookie[]>()
+  const state = { reachable: true, writesLeft: Infinity, writes: 0, lost: [] as string[] }
+  const write = () => {
+    if (!state.reachable || state.writesLeft <= 0) throw new Error('the keep cannot be written')
+    state.writesLeft -= 1
+    state.writes += 1
+  }
+  const keep: TenantIdentityKeep = {
+    load: async () => (state.reachable ? new Map(entries) : 'unavailable'),
+    async put(domain, cookies) {
+      write()
+      entries.set(domain, [...cookies])
+    },
+    async remove(domain) {
+      write()
+      entries.delete(domain)
+    },
+    async clear() {
+      if (!state.reachable) return 'unavailable'
+      entries.clear()
+      return 'cleared'
+    },
+    lost: reason => void state.lost.push(reason),
+  }
+  return { keep, entries, state }
+}
 
 export function secretsFrom(table: ScriptedSecrets): SecretResolver {
   return async ({ reference, destination }) => {
@@ -58,6 +95,9 @@ export type FakeBrowserBackend = Readonly<{
   performed(): readonly ScopeKey[]
   nextLease(answer: 'held' | 'full' | 'unreachable'): void
   crash(): void
+  setCookies(identity: ScopeKey, cookies: readonly BrowserCookie[]): void
+  cookiesOf(identity: ScopeKey): readonly BrowserCookie[]
+  failExports(on: boolean): void
   trip(which: SeatTrip): void
   replace(): void
   /** Every page starts a new document that numbers its nodes as the old one did, as a new renderer process may. */
@@ -121,7 +161,7 @@ class FakeMachine {
   showFails: boolean | 'refused' = false
   shows: Promise<void> | undefined
   performs: Promise<void> | undefined
-  readonly cookies = new Map<ScopeKey, readonly BrowserCookie[]>()
+  failExports = false
   typed: { scope: ScopeKey; text: string; secret: boolean }[] = []
   points: ({ scope: ScopeKey } & Point)[] = []
   readonly frames = new Map<string, string>()
@@ -414,14 +454,25 @@ class FakeDriver implements BrowserDriver {
     this.machine.pages.add(page)
     return page
   }
-  async forget() {}
+  readonly cookies = new Map<ScopeKey, readonly BrowserCookie[]>()
+  private readonly heard: ((identity: ScopeKey) => void)[] = []
+  async forget(identity: ScopeKey) {
+    this.cookies.delete(identity)
+  }
   async export(identity: ScopeKey) {
-    return this.machine.cookies.get(identity) ?? []
+    if (this.machine.failExports) throw new Error('the export failed')
+    return this.cookies.get(identity) ?? []
   }
   async import(identity: ScopeKey, cookies: readonly BrowserCookie[]) {
-    this.machine.cookies.set(identity, [...cookies])
+    this.cookies.set(identity, [...cookies])
   }
-  onCookies() {}
+  onCookies(listener: (identity: ScopeKey) => void) {
+    this.heard.push(listener)
+  }
+  setCookies(identity: ScopeKey, cookies: readonly BrowserCookie[]) {
+    this.cookies.set(identity, [...cookies])
+    for (const listener of this.heard) listener(identity)
+  }
   async stop() {
     if (this.machine.inIdle && this.machine.opening > 0) this.machine.bad.add('idle-cut')
     this.die()
@@ -483,6 +534,13 @@ export function createFakeBrowserBackend(): FakeBrowserBackend {
     },
     crash() {
       machine.current?.die()
+    },
+    setCookies(identity, cookies) {
+      machine.current?.setCookies(identity, cookies)
+    },
+    cookiesOf: identity => machine.current?.cookies.get(identity) ?? [],
+    failExports(on) {
+      machine.failExports = on
     },
     trip(which) {
       machine.tripped ??= which

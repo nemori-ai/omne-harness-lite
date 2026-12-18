@@ -102,6 +102,7 @@ export {
 export type {
   ActReport,
   BrowserDestination,
+  BrowserIdentity,
   BrowserFacility,
   BrowserStep,
   BrowserTabId,
