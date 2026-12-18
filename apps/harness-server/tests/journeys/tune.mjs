@@ -14,6 +14,8 @@ const SETS = {
     runner: 'tune-run.mjs',
     minutes: 25,
   },
+  // C20 of #2381: a long report, a small program and an edit across two files.
+  files: { all: ['long', 'code', 'edit'], runner: 'tune-run.mjs', minutes: 40 },
   lv: {
     all: ['model', 'effort', 'fork', 'media', 'unfit', 'back', 'two'],
     runner: 'lv-tune-run.mjs',
