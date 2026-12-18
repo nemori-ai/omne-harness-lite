@@ -501,27 +501,8 @@ it('encodes png, jpeg, and webp without moving the reservation or the verified b
   })
 })
 
-it('rejects a full reservation and releases a reservation when decode fails before the handle exists', async () => {
+it('releases a reservation when decode fails before the handle exists', async () => {
   const bytes = await pixels('png', 8, 4)
-  const gate = budget({ maxConcurrentDecodes: 1, maxInFlightBytes: 8 * 4 * 4 })
-  const first = await open({ bytes, budget: gate })
-  if (first.kind !== 'opened') throw new Error(first.reason)
-  const pending = open({ bytes, budget: gate })
-  expect(gate.heldReservation()).toEqual({ count: 1, bytes: 8 * 4 * 4 })
-  expect(await pending).toEqual({ kind: 'rejected', reason: 'concurrent' })
-  expect(gate.heldReservation()).toEqual({ count: 1, bytes: 8 * 4 * 4 })
-  await first.handle.close()
-
-  const roomy = budget({ maxConcurrentDecodes: 2, maxInFlightBytes: 8 * 4 * 4 })
-  const held = await open({ bytes, budget: roomy })
-  if (held.kind !== 'opened') throw new Error(held.reason)
-  expect(await open({ bytes, budget: roomy })).toEqual({
-    kind: 'rejected',
-    reason: 'in-flight-bytes',
-  })
-  expect(roomy.heldReservation()).toEqual({ count: 1, bytes: 8 * 4 * 4 })
-  await held.handle.close()
-
   const broken = budget()
   const corrupt = corruptIdat(bytes)
   const failing = open({ bytes: corrupt, budget: broken })

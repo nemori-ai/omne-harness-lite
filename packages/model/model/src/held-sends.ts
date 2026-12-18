@@ -41,5 +41,10 @@ export function createHeldSends<P>(boundary: ModelSendBoundary<P>) {
       if (staying && !('failure' in ran && !drivable(ran.failure))) return
       await letGo(key)
     },
+    /** The host will not drive the call again until a new wake: its send is let go. */
+    async release(input: Call<P>): Promise<void> {
+      const key = keyOf(input)
+      if (key !== null) await letGo(key)
+    },
   }
 }

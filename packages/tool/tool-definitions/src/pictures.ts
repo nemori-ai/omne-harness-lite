@@ -1,5 +1,10 @@
 import { judgeContentBlock } from '@omne-harness/content-block'
-import { imageBudget, type ImageBudget, type ImageRejectReason } from '@omne-harness/image'
+import {
+  imageBudget,
+  type ImageBudget,
+  type ImageRejectReason,
+  type OpenCancelled,
+} from '@omne-harness/image'
 import type { ToolResult } from '@omne-harness/tool-contract'
 import type {
   ToolMediaProduct,
@@ -41,7 +46,9 @@ export function imageBudgetOf(number: (name: string, minimum: number) => number)
 }
 
 /** Why a picture was not taken, as the model reads it. */
-export const PICTURE_REFUSALS: Readonly<Record<ImageRejectReason, string>> = {
+export const PICTURE_REFUSALS: Readonly<
+  Record<ImageRejectReason | OpenCancelled['reason'], string>
+> = {
   empty: 'not-image',
   'not-image': 'not-image',
   truncated: 'damaged',
@@ -51,8 +58,8 @@ export const PICTURE_REFUSALS: Readonly<Record<ImageRejectReason, string>> = {
   width: 'over-budget',
   height: 'over-budget',
   'decoded-bytes': 'over-budget',
-  concurrent: 'busy',
-  'in-flight-bytes': 'busy',
+  'in-flight-bytes': 'over-budget',
+  cancelled: 'cancelled',
 }
 
 /** What the store of products answered when it did not store, about the thing `subject` names. */

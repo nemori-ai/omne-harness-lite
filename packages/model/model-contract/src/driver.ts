@@ -12,6 +12,8 @@ export type ModelDriveInput<P> = CallAccess<P> &
   }>
 export interface ModelDriver<P> {
   drive(input: ModelDriveInput<P>, signal: AbortSignal): Reply<void>
+  /** The host will not drive the call again until a new wake: let go of what is held for it here. */
+  letGo?(target: Readonly<{ tenant: TenantId; call: ModelCallId }>): Promise<void>
 }
 export interface ModelHostAuthority<P> {
   resolve(input: Readonly<{ tenant: TenantId; call: ModelCallId }>): Reply<ModelDriveInput<P>>

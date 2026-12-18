@@ -189,9 +189,8 @@ const TOOL_ORPHAN_GRACE_MS = 60_000
 const MODEL_HOST = {
   host: {
     concurrencyLimit: LOCAL_CONCURRENT_MODEL_CALLS,
-    wakeCapacity: 64,
     scanBatchSize: 10,
-    scanIntervalMs: 1000,
+    delaysMs: [1000, 5000, 30_000],
   },
   runtime: {
     outputBatchBytes: 16_384,
@@ -261,8 +260,8 @@ function modelRecords(combinationVersion: string) {
       diagnosticsRead: 'tenant-self',
       retention: { ...ADOPTION, name: 'local-single-user/model-diagnostics-retention' },
     },
-    // A call keeps its publication until its result body is released, so `maxRetainedCalls` must be
-    // at least the calls in flight plus the unacknowledged results; a publication beyond it fails.
+    // A call keeps its publication until its result body is released; when all are taken, a settled
+    // call nobody watches gives way, and with none to give way a new call goes without a live stream.
     observation: {
       maxSnapshotBytes: 4_194_304,
       maxDeltaBytes: 1_048_576,

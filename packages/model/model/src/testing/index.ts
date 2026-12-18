@@ -77,6 +77,8 @@ export function createTestModelDependencies<P>(options: TestModelDependenciesOpt
   } satisfies ModelDependencies<P>
   return {
     dependencies,
+    /** The observation source over these commands, when the options asked for one. */
+    observations: memory.observations,
     controls: {
       commands: memory.control,
       send: { ...scripted.control, createSender, coordinator },

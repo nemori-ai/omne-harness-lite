@@ -84,8 +84,8 @@ function fitted(width: number, height: number, longSide: number) {
 }
 
 /** A frame within the image budget and the size limit, as PNG bytes; or why it is not. */
-async function prepared(frame: ScreenFrame, limits: Limits) {
-  const picture = await open({ bytes: frame.image.bytes, budget: limits.budget })
+async function prepared(frame: ScreenFrame, limits: Limits, signal: AbortSignal) {
+  const picture = await open({ bytes: frame.image.bytes, budget: limits.budget, signal })
   if (picture.kind !== 'opened') return PICTURE_REFUSALS[picture.reason]
   try {
     const { orientedWidth, orientedHeight } = picture.declaration
@@ -102,6 +102,7 @@ async function captureScreen(
   args: Arguments,
   environment: ScreenAuthorEnvironment,
   limits: Limits,
+  signal: AbortSignal,
 ): Promise<PictureAnswer> {
   const named = args.optionalText('screen') ?? null
   const asked = args.region()
@@ -109,7 +110,7 @@ async function captureScreen(
   if (answer.kind !== 'done') return { text: refused(answer, named, asked) }
   const { screen, region, takenAt } = answer.value
   const subject = `screen=${JSON.stringify(screen.id)}`
-  const image = await prepared(answer.value, limits)
+  const image = await prepared(answer.value, limits, signal)
   if (typeof image === 'string') return { text: `rejected reason=${image} ${subject}` }
   const stored = await environment.media.put({ mediaType: 'image/png', bytes: image.bytes })
   if ('failure' in stored) return { text: unstored(stored.failure, subject) }
@@ -156,10 +157,10 @@ export function createScreenAuthor(
         structured: {
           capture: {
             modalities: ['image'],
-            execute: async (args, environment) =>
+            execute: async (args, environment, execution) =>
               pictureResult(
                 'Screen.capture',
-                await captureScreen(args, environment, limits),
+                await captureScreen(args, environment, limits, execution.signal),
                 'image',
               ),
           },

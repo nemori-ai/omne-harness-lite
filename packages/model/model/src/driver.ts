@@ -33,6 +33,7 @@ import { endLive } from './live/ending.ts'
 import { createStopAsk } from './stop-request.ts'
 import { createHeldSends } from './held-sends.ts'
 import { RUNTIME_LOST, sentLost } from './lost-sends.ts'
+import { letGoOf } from './let-go.ts'
 import { keyOf, onKeyOf } from './call-key.ts'
 import type { DriverLive } from './live/hosting.ts'
 import type { LiveEnd, LiveRunner } from './live/runner.ts'
@@ -510,9 +511,8 @@ export function createModelDriver<P>(
     const current = await commands.loadRecovery(active.claim)
     if ('ok' in current) active.view.refresh(current.ok.state, epoch)
   }
-  function refreshProjection(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
+  const refreshProjection = (input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) =>
     requestRefresh(input, 'receive')
-  }
   const requestRefresh = refreshing<P>(refreshes, refresh)
   const askStop = createStopAsk({ send, commands, refresh: requestRefresh })
   const held = createHeldSends(send)
@@ -980,6 +980,7 @@ export function createModelDriver<P>(
       }
       return ran
     },
+    letGo: target => letGoOf({ held, activities, instances }, target),
   }
   async function driveOnce(
     input: ModelDriveInput<P>,
