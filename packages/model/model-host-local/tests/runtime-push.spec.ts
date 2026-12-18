@@ -752,7 +752,20 @@ it.each(['foreign-key', 'foreign-owner'] as const)(
     expect(scripted.pushes[1]).toEqual(scripted.pushes[0])
     expect(w.handoffs).toHaveLength(1)
     expect(await w.custody('one')).toMatchObject({ kind: 'acknowledged' })
-    expect(w.messages.some(text => text.includes('receipt-mismatch'))).toBe(true)
+    // The warning names what differed and who gave the receipt, so the receiver at fault can be found from the log.
+    const differs = kind === 'foreign-key' ? 'another key' : 'another owner'
+    expect(
+      w.messages
+        .filter(text => text.includes('receipt-mismatch'))
+        .map(text => text.split('): ')[1]),
+    ).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^the result for \\S+ was answered with a receipt of ${differs}, given by \\S+$`,
+          'u',
+        ),
+      ),
+    ])
     expect(await w.tryAdmit('second')).toMatchObject({ ok: { call: callOf('second') } })
   },
 )

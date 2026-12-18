@@ -138,7 +138,7 @@
       },
       "packages/agent/agent/src/receiving.ts": {
         "count": 1,
-        "longest": 285
+        "longest": 284
       },
       "packages/agent/agent/src/testing/journal-receiving.ts": {
         "count": 1,
@@ -150,7 +150,7 @@
       },
       "packages/agent/agent/src/tool-receiving.ts": {
         "count": 1,
-        "longest": 369
+        "longest": 368
       },
       "packages/assets/settings-local/src/catalog.ts": {
         "count": 1,
@@ -378,7 +378,7 @@
       },
       "packages/model/model-contract/src/testing/pusher.ts": {
         "count": 1,
-        "longest": 343
+        "longest": 341
       },
       "packages/model/model-contract/src/testing/stream-observation.ts": {
         "count": 1,

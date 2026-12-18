@@ -24,6 +24,7 @@ import {
 import { canonical } from './canonical.ts'
 import { actionPositionExecution } from './identities.ts'
 import { tenantKey } from './receiving-state.ts'
+import { settledSaved } from './settled-receipt.ts'
 import {
   toolDeliveryMaterial,
   toolReceivedDraft,
@@ -371,8 +372,7 @@ export function createAgentToolReceiver<P>(
       value = structuredClone(input.delivery)
     const admitted = await admitPush(access, value)
     if ('failure' in admitted) return admitted
-    if ('kind' in admitted.ok)
-      return succeed(structuredClone({ key: value.key, evidence: admitted.ok.evidence }))
+    if ('kind' in admitted.ok) return settledSaved(value, admitted.ok.evidence)
     const key = keyOf(access, value),
       tenant = tenantKey(access)
     let current = state.receptions.get(key)
