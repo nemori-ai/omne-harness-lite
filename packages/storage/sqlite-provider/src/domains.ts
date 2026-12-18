@@ -443,26 +443,17 @@ export class Domains {
   }
 
   private async takeSeat(domain: string): Promise<boolean> {
-    let pressed = false
+    if (this.lifecycle.closing) return false
+    const taken = this.seats.take(domain, this.heldNow())
+    if (taken === true) return true
+    this.pressed += 1
+    this.pressedNow += 1
     try {
-      for (;;) {
-        if (this.lifecycle.closing) return false
-        const taken = this.seats.take(domain, this.heldNow())
-        if (taken === true) return true
-        if (!pressed) {
-          pressed = true
-          this.pressed += 1
-          this.pressedNow += 1
-        }
-        const retiring = this.hooks.readers.retireIdle()
-        if (retiring !== null) void retiring.then(() => this.seats.wake(this.heldNow()))
-        const got = await taken
-        if (got) return true
-        if (this.lifecycle.closing) return false
-        return false
-      }
+      const retiring = this.hooks.readers.retireIdle()
+      if (retiring !== null) void retiring.then(() => this.seats.wake(this.heldNow()))
+      return await taken
     } finally {
-      if (pressed) this.pressedNow -= 1
+      this.pressedNow -= 1
     }
   }
 
