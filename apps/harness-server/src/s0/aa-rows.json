@@ -1217,6 +1217,12 @@
           "scenario": "—"
         },
         {
+          "name": "sessions",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "slots",
           "kind": "进程自己的",
           "scope": "进程",

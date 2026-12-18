@@ -692,7 +692,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
   const sessionDomains = new SessionDomainLookupImpl(ctx, directory, owners)
   await bindUnitEvidence(ctx, { storage, slot: config.slot, tenantDomains: directory.lookup })
-  bindUnitLetGo(ctx, storage)
+  bindUnitLetGo(ctx, storage, owners.sessionOf)
   const reconciler = directoryReconcilerOf(ctx, {
     storage,
     directory,

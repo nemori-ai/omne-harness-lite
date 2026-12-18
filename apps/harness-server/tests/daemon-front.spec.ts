@@ -1223,6 +1223,24 @@ describe('slots that start as the door needs them', () => {
     expect(started).toEqual([3, 2])
   })
 
+  it('sends a pending unit whose ledger owner has not started again back to that slot, which it starts', async () => {
+    const { front, started } = await cold(Infinity)
+    front.announced(
+      { role: 'worker', slot: 1 },
+      { announce: 'unheld', units: ['/ses_h'], owners: { '/ses_h': 'worker-3' } },
+    )
+    await new Promise(done => setTimeout(done, 80))
+    expect(started).toEqual([3])
+  })
+
+  it('starts the cold slot a worker says holds a unit, instead of handing it there unstarted', async () => {
+    const { front, send, started } = await cold(Infinity)
+    expect(await send('ses_x')).toBe('served by 1')
+    front.heldBy('/ses_x', 'worker-2')
+    await new Promise(done => setTimeout(done, 80))
+    expect(started).toEqual([2])
+  })
+
   it('places a unit its worker let go by the load of that moment', async () => {
     const { front, send, started } = await cold(1)
     expect(await send('ses_a')).toBe('served by 1')

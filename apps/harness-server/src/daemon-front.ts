@@ -80,7 +80,7 @@ export class Front {
 
   announced(from: ChildName, message: Readonly<Record<string, unknown>>): void {
     if (from.role !== 'worker' || from.slot === undefined) return
-    if (message['announce'] === 'unheld') return this.#unheld(message['units'])
+    if (message['announce'] === 'unheld') return this.#unheld(message['units'], message['owners'])
     if (message['announce'] === 'released') return this.#released(from.slot, message['units'])
     if (message['announce'] === 'wanted') return this.#wanted(message['owners'])
     if (message['announce'] !== 'routes' || !Array.isArray(message['routes'])) return
@@ -128,10 +128,19 @@ export class Front {
   }
 
   /** A worker saw pending work of units it does not hold: one the table does not know gets a holder. */
-  #unheld(units: unknown): void {
+  #unheld(units: unknown, owners?: unknown): void {
     if (!Array.isArray(units)) return
-    for (const unit of units)
-      if (typeof unit === 'string' && this.#table.of(unit) === undefined) this.#orphans.add(unit)
+    const kept = (typeof owners === 'object' && owners !== null ? owners : {}) as Record<
+      string,
+      unknown
+    >
+    for (const unit of units) {
+      if (typeof unit !== 'string' || this.#table.of(unit) !== undefined) continue
+      const owner = kept[unit]
+      const home = typeof owner === 'string' ? this.#slotOfOwner(owner) : undefined
+      if (home !== undefined && this.#status(home) === 'cold') this.#table.belongs(unit, home)
+      this.#orphans.add(unit)
+    }
     this.reassign()
   }
 
@@ -151,6 +160,11 @@ export class Front {
   heldBy(unit: string, owner: string): void {
     const slot = this.#slotOfOwner(owner)
     if (slot === undefined) return this.#askAgain(unit)
+    if (this.#status(slot) === 'cold') {
+      this.#table.belongs(unit, slot)
+      this.#orphans.add(unit)
+      return this.reassign()
+    }
     const moved = this.#table.redirect(unit, slot)
     if (moved === undefined) return
     this.#options.write({ kind: 'route', unit, ...moved })

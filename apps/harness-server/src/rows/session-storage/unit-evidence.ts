@@ -15,6 +15,7 @@ import {
   type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import { unitEvidenceOf } from '../../contact-evidence.ts'
+import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
 import { announceToParent } from '../../parent-channel.ts'
 
 /** The unit of one execution slot: a worker holds it for as long as it reaches the storage service. */
@@ -81,8 +82,8 @@ export async function bindUnitEvidence(
 
 type Pending<I, T> = (input: I) => Promise<T>
 
-/** In a worker: the pending sessions of a tenant that this process does not hold are told to the daemon,
- *  which finds each a holder. A session another worker holds is told too: the daemon knows, or learns it. */
+/** In a worker: the pending sessions of a tenant that this process does not hold are told to the daemon, with the
+ *  owner the ledger keeps for each, so a session whose owner has not started again goes back to it. */
 export function tellingUnheld<
   I extends Readonly<{ tenant: TenantId }>,
   T extends
@@ -91,9 +92,11 @@ export function tellingUnheld<
 >(
   storage: SqlStorage,
   pending: Pending<I, T>,
-  tell: ((units: readonly string[]) => void) | null = process.send === undefined
+  tell:
+    | ((units: readonly string[], owners: Readonly<Record<string, string>>) => void)
+    | null = process.send === undefined
     ? null
-    : units => announceToParent({ announce: 'unheld', units }),
+    : (units, owners) => announceToParent({ announce: 'unheld', units, owners }),
 ): Pending<I, T> {
   const { holding } = storage as { holding?: HeldEpoch }
   if (holding === undefined || tell === null) return pending
@@ -102,14 +105,17 @@ export function tellingUnheld<
     const tenant = tenantCodec.encode(input.tenant)
     if (!('ok' in answer) || !tenant.ok) return answer
     const scope = { kind: 'tenant', tenant: tenant.value } as const
-    const units = answer.ok.sessions
-      .filter(
-        session =>
-          holding({ scope, transactionDomain: sessionDomainOf(tenant.value, session) }) ===
-          undefined,
-      )
-      .map(session => `${tenant.value.toLowerCase()}/${session}`)
-    if (units.length > 0) tell(units)
+    const units: string[] = []
+    const owners: Record<string, string> = {}
+    for (const session of answer.ok.sessions) {
+      const domain = { scope, transactionDomain: sessionDomainOf(tenant.value, session) }
+      if (holding(domain) !== undefined) continue
+      const unit = `${tenant.value.toLowerCase()}/${session}`
+      units.push(unit)
+      const kept = await unitPeersOf(storage)?.holderOf(domain)
+      if (typeof kept?.owner === 'string') owners[unit] = kept.owner
+    }
+    if (units.length > 0) tell(units, owners)
     return answer
   }
 }
