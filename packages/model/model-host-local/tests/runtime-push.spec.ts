@@ -2063,3 +2063,44 @@ it('stops scanning again when the plugin is unloaded, without waiting for the pa
   await vi.advanceTimersByTimeAsync(120000)
   expect(scan.attempts).toBe(1)
 })
+
+// results.maxConcurrentCalls is a held limit: the push of one call takes a place from its start to its end.
+it('pushes the results of no more calls at once than the limit, and a call that ends gives its place to one that waits', async () => {
+  const w = world({ limits: { ...LIMITS, maxConcurrentCalls: 1 }, share: 3 })
+  await w.services()
+  await w.load()
+  const scripted = scriptedReceiver()
+  const held = Promise.withResolvers<void>()
+  let inFlight = 0
+  let most = 0
+  const started: string[] = []
+  await w.register({
+    async push(input) {
+      inFlight += 1
+      most = Math.max(most, inFlight)
+      started.push(input.delivery.key.reference)
+      try {
+        if (started.length === 1) await held.promise
+        return await scripted.receiver.push(input)
+      } finally {
+        inFlight -= 1
+      }
+    },
+  })
+  const names = ['one', 'two', 'three']
+  for (const name of names) await w.admit(name)
+
+  await until(() => started.length === 1, 'the first push')
+  await quiet()
+  // The place is taken: the two other calls have settled results and wait, pushed to nobody.
+  expect(new Set(started).size).toBe(1)
+  expect(inFlight).toBe(1)
+  held.resolve()
+  await until(
+    () => names.every(name => w.record(name)?.cleanup === 'released'),
+    'every call pushed, acknowledged and cleaned up',
+  )
+  expect(new Set(started).size).toBe(3)
+  expect(most).toBe(1)
+  expect(await w.tryAdmit('fourth')).toMatchObject({ ok: { call: callOf('fourth') } })
+})
