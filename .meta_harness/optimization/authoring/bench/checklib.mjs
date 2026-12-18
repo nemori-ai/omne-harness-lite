@@ -173,7 +173,8 @@ export function callsOf(entries) {
     let from
     for (const block of blocks) {
       if (block.kind === 'tool_result') from = calls.get(block.callId)
-      else if (from !== undefined && typeof block.text === 'string') from.back += block.text
+      else if (from !== undefined && typeof block.text === 'string')
+        from.back += (from.back === '' ? '' : '\n') + block.text
     }
   }
   return [...calls.values()]
