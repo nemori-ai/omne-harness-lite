@@ -1,5 +1,5 @@
 import { judgePart } from '@omne-harness/message'
-import type { GrowingContent, VisibleBlock } from './call-surface.ts'
+import { readGrowingContent, type VisibleBlock } from './call-surface.ts'
 import { checkStreamBlocks } from './model-stream-values-blocks.ts'
 import type { ModelBlock } from './result.ts'
 
@@ -39,16 +39,8 @@ function publicBlock(value: Record<string, unknown>): Record<string, unknown> | 
   return select(value, ['kind', 'id', 'visibility', ...fields])
 }
 
-function growingContent(value: Record<string, unknown>): GrowingContent | null {
-  const { content, tool } = value
-  if (content === 'tool-arguments')
-    return typeof tool === 'string' && tool !== '' ? { content, tool } : null
-  if (tool !== undefined) return null
-  return content === 'text' || content === 'thinking' || content === 'voice' ? { content } : null
-}
-
 function growing(value: Record<string, unknown>): VisibleBlock | null {
-  const content = growingContent(value)
+  const content = readGrowingContent(value)
   if (
     content === null ||
     typeof value.index !== 'string' ||

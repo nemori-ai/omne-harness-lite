@@ -10,9 +10,9 @@ import {
   decodeModelOperationId,
   decodeResultVersion,
   faultProblem,
+  readGrowingContent,
   type ModelBlock,
   type ModelFault,
-  type GrowingContent,
   type ResultPart,
   type Settlement,
   type Termination,
@@ -185,13 +185,6 @@ function block(value: unknown): ModelBlock | null {
       }
     : null
 }
-function growing(part: Record<string, unknown>): GrowingContent | null {
-  const { content, tool } = part
-  if (content === 'tool-arguments')
-    return typeof tool === 'string' && tool !== '' ? { content, tool } : null
-  if (tool !== undefined) return null
-  return content === 'text' || content === 'thinking' || content === 'voice' ? { content } : null
-}
 export function parts(value: unknown): readonly ResultPart[] | null {
   if (!Array.isArray(value)) return null
   const result: ResultPart[] = []
@@ -208,7 +201,7 @@ export function parts(value: unknown): readonly ResultPart[] | null {
       if (!b) return null
       result.push({ kind: 'sealed', block: b, trims })
     } else if (p.kind === 'partial' && typeof p.value === 'string') {
-      const content = growing(p)
+      const content = readGrowingContent(p)
       if (content === null) return null
       result.push({ kind: 'partial', ...content, value: p.value, trims })
     } else return null

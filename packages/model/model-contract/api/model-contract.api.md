@@ -324,6 +324,7 @@
 - `profileProblems` · `profile-problems.d.ts`
 - `profileResolutionValue` · `profile-codec.d.ts`
 - `projectModelOutputV1` · `model-output-v1.d.ts`
+- `readGrowingContent` · `call-surface.d.ts`
 - `readOutputSchema` · `output-schema.d.ts`
 - `readProfileResolution` · `profile-codec.d.ts`
 - `readVideoReadBlocks` · `video-read.d.ts`
@@ -716,6 +717,7 @@ export type GrowingContent = Readonly<{
     tool: string;
 }>;
 export declare function growingContentOf(value: GrowingContent): GrowingContent;
+export declare function readGrowingContent(value: Readonly<Record<string, unknown>>): GrowingContent | null;
 export type VisibleBlock = Readonly<{
     kind: 'sealed';
     index: string;
@@ -1886,7 +1888,7 @@ export { diffModelStream, applyModelStreamDelta } from './model-stream-values.ts
 export { encodeModelOutputV1, decodeModelOutputV1, projectModelOutputV1, } from './model-output-v1.ts';
 export type { ModelOutputV1, ModelOutputV1Snapshot, ModelOutputV1Delta, ModelOutputV1Failure, } from './model-output-v1.ts';
 export type * from './call-surface.ts';
-export { growingContentOf } from './call-surface.ts';
+export { growingContentOf, readGrowingContent } from './call-surface.ts';
 export type * from './decision-call.ts';
 export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judgeDecisionAsk, } from './decision-call.ts';
 export type * from './named-call.ts';
@@ -2207,7 +2209,7 @@ export declare const KIND_TRAITS: {
 ## 声明文件 `model-output-v1-blocks.d.ts`
 
 ```ts
-import type { VisibleBlock } from './call-surface.ts';
+import { type VisibleBlock } from './call-surface.ts';
 export declare function outputRecord(value: unknown): value is Record<string, unknown>;
 export declare function outputFields(value: Record<string, unknown>, keys: readonly string[]): boolean;
 export declare function outputBlocks(value: unknown, encoding: boolean): readonly VisibleBlock[] | null;

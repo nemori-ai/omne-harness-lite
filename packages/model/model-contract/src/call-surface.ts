@@ -43,6 +43,15 @@ export function growingContentOf(value: GrowingContent): GrowingContent {
     ? { content: value.content, tool: value.tool }
     : { content: value.content }
 }
+export function readGrowingContent(
+  value: Readonly<Record<string, unknown>>,
+): GrowingContent | null {
+  const { content, tool } = value
+  if (content === 'tool-arguments')
+    return typeof tool === 'string' && tool !== '' ? { content, tool } : null
+  if (tool !== undefined) return null
+  return content === 'text' || content === 'thinking' || content === 'voice' ? { content } : null
+}
 export type VisibleBlock =
   | Readonly<{ kind: 'sealed'; index: string; block: ModelBlock }>
   | (Readonly<{ kind: 'growing'; index: string; mode: 'append' | 'replace'; value: string }> &

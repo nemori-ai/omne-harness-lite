@@ -6,12 +6,12 @@ import {
   type JsonEntry,
   type JsonValue,
 } from '@omne-harness/json-text'
-import type { LlmModelRequest, ModelBlock, Supplier } from '@omne-harness/model-contract'
+import type { LlmModelRequest, ModelBlock } from '@omne-harness/model-contract'
 import { judgeFixedModelRequest } from '@omne-harness/model-contract/provider'
 import { sorted } from '../chat-completions/json.ts'
-import { composeFamilies, familyRecords, recordProvider, type PiFamily } from '../family-table.ts'
-import { chatBindingsOf, type PiChatBinding } from '../family.ts'
-import { fixtureDirectory, replayStream, type FixtureMedia } from './fixtures.ts'
+import { composeFamilies, familyRecords, type PiFamily } from '../family-table.ts'
+import type { PiChatBinding } from '../family.ts'
+import { acquireRecorded, fixtureDirectory, replayStream, type FixtureMedia } from './fixtures.ts'
 
 /** What one real reply shows of its reasoning between the stream and the next request. */
 export type ReasoningRoundTrip = Readonly<{
@@ -388,18 +388,9 @@ export async function checkReasoningRoundTrips(
       request: Plain
     }
     const stream = await readFile(join(directory, 'stream.sse'))
-    const supplier: Supplier = {
-      adoption,
-      provider: recordProvider(record),
-      model: record.route.model,
-      credential: { layer: 'official' },
-    }
-    const acquired = await chatBindingsOf(contributions).acquire(
-      supplier,
-      new AbortController().signal,
-    )
+    const acquired = await acquireRecorded(contributions, { adoption, record })
     if (!('ok' in acquired)) {
-      problems.push(`${label}: acquire failed: ${JSON.stringify(acquired.failure)}`)
+      problems.push(`${label}: ${acquired.failed}`)
       continue
     }
     try {

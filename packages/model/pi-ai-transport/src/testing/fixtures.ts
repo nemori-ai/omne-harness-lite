@@ -8,7 +8,12 @@ import { judgeFixedModelRequest, type SentFact } from '@omne-harness/model-contr
 import { sorted } from '../chat-completions/json.ts'
 import { decodeBody, type Progress } from '../fact-stream.ts'
 import { composeFamilies, familyRecords, recordProvider, type PiFamily } from '../family-table.ts'
-import { chatBindingsOf, type PiChatBinding, type PiMaterializedMedia } from '../family.ts'
+import {
+  chatBindingsOf,
+  type PiChatBinding,
+  type PiFamilyContributions,
+  type PiMaterializedMedia,
+} from '../family.ts'
 import { terminationOf } from '../termination.ts'
 import { frameLimitsOf, replyBudgetOf, type ReplyBudget } from '../reply-budget.ts'
 
@@ -35,6 +40,26 @@ export const FIXTURE_FILES = ['request.json', 'stream.sse', 'facts.json'] as con
 
 export type FixtureReport = Readonly<{ problems: readonly string[] }>
 
+/** The binding a recording's route acquires from the composed families, or why it does not. */
+export async function acquireRecorded(
+  contributions: PiFamilyContributions,
+  { adoption, record }: ReturnType<typeof familyRecords>[number],
+): Promise<Readonly<{ ok: PiChatBinding }> | Readonly<{ failed: string }>> {
+  const supplier: Supplier = {
+    adoption,
+    provider: recordProvider(record),
+    model: record.route.model,
+    credential: { layer: 'official' },
+  }
+  const acquired = await chatBindingsOf(contributions).acquire(
+    supplier,
+    new AbortController().signal,
+  )
+  return 'ok' in acquired
+    ? { ok: acquired.ok }
+    : { failed: `acquire failed: ${JSON.stringify(acquired.failure)}` }
+}
+
 export function fixtureDirectory(record: Readonly<{ name: string; revision: string }>): string {
   return join(encodeURIComponent(record.name), encodeURIComponent(record.revision))
 }
@@ -59,18 +84,9 @@ export async function checkRecordFixtures(
       problems.push(...files.missing.map(file => `${label}: missing ${file}`))
       continue
     }
-    const supplier: Supplier = {
-      adoption,
-      provider: recordProvider(record),
-      model: record.route.model,
-      credential: { layer: 'official' },
-    }
-    const acquired = await chatBindingsOf(contributions).acquire(
-      supplier,
-      new AbortController().signal,
-    )
+    const acquired = await acquireRecorded(contributions, { adoption, record })
     if (!('ok' in acquired)) {
-      problems.push(`${label}: acquire failed: ${JSON.stringify(acquired.failure)}`)
+      problems.push(`${label}: ${acquired.failed}`)
       continue
     }
     try {
