@@ -198,6 +198,18 @@ describe('the governance port: one write, by the table of one submission', () =>
     expect(clear.body).toMatchObject({ tenant: TENANT, item: MCP_VIEW.item, operation: 'op-1' })
   })
 
+  it('withdrawing one target goes out as a clear of that target only', async () => {
+    const { fake, mcp, permissionKey } = await opened()
+    mcp.clear(permissionKey, 'http://a.test')
+    const clear = await fake.next('clear-setting')
+    expect(clear.body).toMatchObject({
+      tenant: TENANT,
+      item: MCP_VIEW.item,
+      operation: 'op-1',
+      target: 'http://a.test',
+    })
+  })
+
   it('a secret goes out in the write only; its value is never in a snapshot', async () => {
     const { fake, mcp, secretKey } = await opened()
     mcp.setSecret(secretKey, 'sk-very-secret')
