@@ -188,6 +188,11 @@ describe('the commands a session is given do not follow the conditions they decl
             reason: 'this session was not dispatched by another agent',
           },
           { tool: 'Goal', command: 'propose', reason: 'no person attends this session' },
+          {
+            tool: 'Browser',
+            command: 'handoff',
+            reason: 'no person can be asked for an answer in this session now',
+          },
         ])
         // What the goal domain answers comes in the block of its own: neither session examines for a goal.
         const notExamining = 'this session does not examine for a goal'
