@@ -2,6 +2,8 @@ system
   server
     dynamis
       dynamis.points  [keyed-one]
+        agent.definition-choices
+          agent-ui#1  [effective]
         agent.session-loop
           agent-ui#1  [effective]
         assets.category
@@ -130,6 +132,8 @@ system
           workspace-ui#1  [effective]
   client
     agent
+      agent.definition-choices  [one, closed: grants-itself]
+        agent-ui#1  [effective]
       agent.session-loop  [one, closed: grants-itself]
         agent-ui#1  [effective]
     assets

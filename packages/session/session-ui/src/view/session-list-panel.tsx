@@ -37,8 +37,10 @@ import {
   type SessionList,
 } from '../model/session-list.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
+import type { DefinitionChoiceStore } from '../model/definition-choice.ts'
 import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
+import { useNewSessionDefinition } from './definition-choice.tsx'
 import { useNewSessionWorkspace } from './workspace-selection.tsx'
 import { useSession } from './use-session.ts'
 import { sessionList, sessionListItem, sessionListNew } from '../parts.ts'
@@ -48,6 +50,7 @@ import { ComposerKeysContext } from './composer.tsx'
 export type SessionListPanelProps = Readonly<{
   workspaces: SessionWorkspaces
   places: WorkspaceSelectionStore
+  definitions: DefinitionChoiceStore
   scope: string | undefined
   onShow: () => void
   /** Whether the conversation page is on show; without it, it always is. */
@@ -61,6 +64,7 @@ const ALWAYS_SHOWN: ConversationShown = { get: () => true, subscribe: () => () =
 export function SessionListPanel({
   workspaces,
   places,
+  definitions,
   scope,
   onShow,
   conversationShown = ALWAYS_SHOWN,
@@ -72,6 +76,7 @@ export function SessionListPanel({
     <Panel
       driver={handle.driver}
       places={places}
+      definitions={definitions}
       tenant={scope}
       onShow={onShow}
       shown={conversationShown}
@@ -110,12 +115,14 @@ export function SessionListRail({
 function Panel({
   driver,
   places,
+  definitions,
   tenant,
   onShow,
   shown,
 }: {
   readonly driver: SessionDriver
   readonly places: WorkspaceSelectionStore
+  readonly definitions: DefinitionChoiceStore
   readonly tenant: string
   readonly onShow: () => void
   readonly shown: ConversationShown
@@ -129,6 +136,7 @@ function Panel({
   const open = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const current = conversation ? open : null
   const place = useNewSessionWorkspace(places, tenant)
+  const agent = useNewSessionDefinition(definitions, tenant)
   return (
     <div className="omne-session-sidebar" {...sessionList.props}>
       <div className="omne-sessions-new-row">
@@ -138,18 +146,27 @@ function Panel({
           {...sessionListNew.props}
           disabled={state.kind === 'creating'}
           onClick={() => {
-            driver.createSession(place.resource === undefined ? {} : { resource: place.resource })
+            driver.createSession({
+              ...(agent.definition === undefined ? {} : { definition: agent.definition }),
+              ...(place.resource === undefined ? {} : { resource: place.resource }),
+            })
             onShow()
           }}
         >
           <AddIcon aria-hidden="true" />
           <span>新建会话</span>
+          {agent.name === null ? null : (
+            <span className="omne-sessions-new-agent" aria-hidden="true">
+              {agent.name}
+            </span>
+          )}
           {place.place === null ? null : (
             <span className="omne-sessions-new-place" aria-hidden="true">
               {place.place}
             </span>
           )}
         </Button>
+        {agent.picker}
         {place.picker}
       </div>
       <SessionListView

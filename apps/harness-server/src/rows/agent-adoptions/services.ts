@@ -74,10 +74,13 @@ export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
     turn?: DefinitionAsker['turn'],
   ): Promise<readonly AgentDefinitionListing[] | undefined> {
     const encoded = tenantCodec.encode(tenant)
-    const sources = encoded.ok
-      ? this.ctx.get(tenantAssetsKey)?.layerSources(encoded.value)
-      : undefined
-    if (sources === undefined) return undefined
+    const assets = this.ctx.get(tenantAssetsKey)
+    if (!encoded.ok || assets === undefined) return undefined
+    // A tenant whose domain was never registered has no assets, and that is known: nothing of its own
+    // stands before a definition of the release. Its tenant layer cannot be read, which is not the same.
+    if ((await assets.open(encoded.value)) === undefined)
+      return (await assets.standing(encoded.value)) === 'unregistered' ? this.listings : undefined
+    const sources = assets.layerSources(encoded.value)
     const seen: AgentDefinitionListing[] = []
     for (const listing of this.listings) {
       const capability = capabilityId(DEFINITION_CATEGORY, listing.name)

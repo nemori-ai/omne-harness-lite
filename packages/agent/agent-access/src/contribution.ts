@@ -62,6 +62,20 @@ export function createAgentContribution(
           return UNAVAILABLE
         }
       },
+      async 'list-agent-definitions'(call, body) {
+        const admitted = await acting(call.principal, body.tenant)
+        if ('outcome' in admitted) return admitted
+        const definitions = input.definitions()
+        if (definitions === undefined) return UNAVAILABLE
+        try {
+          const listed = await definitions.visible(body.tenant)
+          return listed.kind === 'listed'
+            ? { outcome: 'succeeded', body: { definitions: listed.definitions } }
+            : UNAVAILABLE
+        } catch {
+          return UNAVAILABLE
+        }
+      },
       async 'read-session-loop'(call, { tenant, session }) {
         const admitted = await acting(call.principal, tenant)
         if ('outcome' in admitted) return admitted

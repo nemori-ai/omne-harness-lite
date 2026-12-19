@@ -14,11 +14,12 @@
     "12": "sha256:bc099f8419c63d7135b3596df109e3c3b7812a07da6f052c93bef6a7834fc640",
     "13": "sha256:053dd477cc99393fd4ddf5370131e96653b60723fe87071eb04607b78a95d0bc",
     "14": "sha256:d8dd2238f387fdff4a631caca1653609dff5230ce236f4aa6e04c220d7c98aa2",
-    "15": "sha256:51c28e519028324aaa15a225441af0f66d9099108147e51de15a3d51dd27864e"
+    "15": "sha256:51c28e519028324aaa15a225441af0f66d9099108147e51de15a3d51dd27864e",
+    "16": "sha256:6cd03188e26021f678af30487b341f5e695db0d79846455550cefe35b1981e88"
   },
   "major": 1,
   "name": "session",
-  "revision": 15,
+  "revision": 16,
   "rules": {
     "observations": {
       "observe-session": {
@@ -2996,6 +2997,46 @@
             "kind": "object"
           }
         }
+      },
+      "read-session-defaults": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "definition": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "text"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 16
       },
       "read-waiting": {
         "body": {

@@ -265,7 +265,7 @@ function Page({
       <h2 className="omne-session-title" ref={fold.title} {...sessionHeaderTitle.props}>
         {title}
       </h2>
-      <FigureControl frame={frame} />
+      <FigureControl frame={frame} definition={listed?.definition} />
       <div className="omne-session-bar-end" ref={fold.end}>
         {known === null ? null : <OpenPreview />}
         <HeadingFoldContext.Provider value={fold.bar}>

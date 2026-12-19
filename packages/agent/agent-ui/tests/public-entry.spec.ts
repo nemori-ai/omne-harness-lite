@@ -5,6 +5,7 @@ it('the root entry exports the driver and the drawing, and the Cordis entry the 
   expect(Object.keys(root).sort()).toEqual(['LoopDriver', 'SessionLoop'])
   const cordis = (await import('@omne-harness/agent-ui/cordis')) as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
+    'agentDefinitionChoicesKey',
     'agentParts',
     'createAgentUiModule',
     'sessionLoopViewKey',
