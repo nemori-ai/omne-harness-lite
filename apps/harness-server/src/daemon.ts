@@ -24,13 +24,13 @@ import { poisonOf, settledWorkers, type ChildName } from './workers.ts'
 
 type Line = Readonly<Record<string, unknown>>
 
-/** Asks the storage service, or one worker by its slot (the first when none is named). */
+/** Asks the storage service, or one worker by its slot (the first when none is named); null: that process is not running. */
 export type AskChild = (
   role: 'storage' | 'worker',
   topic: string,
   asking: unknown,
   slot?: number,
-) => Promise<Line[]>
+) => Promise<Line[] | null>
 
 export type DaemonOptions = RunServeOptions &
   Readonly<{
@@ -310,8 +310,9 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
   const door = await listenDoor(cast.front, port)
   const ask: AskChild = async (role, topic, asking, slot) => {
     const child = children.of(role === 'storage' ? storage : { role, slot: slot ?? 1 })
+    if (child === undefined) return null
     const lines: Line[] = []
-    if (child !== undefined) await askChild(child, topic)(asking, line => lines.push(line))
+    await askChild(child, topic)(asking, line => lines.push(line))
     return lines
   }
   const control = await openControl(
@@ -323,7 +324,7 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
           asking !== null &&
           (asking as { op?: unknown }).op === 'swap'
         if (!swap) {
-          for (const line of await ask('worker', 'control', asking)) tell(line)
+          for (const line of (await ask('worker', 'control', asking)) ?? []) tell(line)
           return
         }
         const answers = await Promise.all(
@@ -331,7 +332,7 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
             .filter(slot => children.of(slot) !== undefined)
             .map(slot => ask('worker', 'control', asking, slot.slot as number)),
         )
-        const lines = answers.flat()
+        const lines = answers.flatMap(each => each ?? [])
         const refused = lines.filter(
           line => line['kind'] === 'result' && line['outcome'] !== 'swapped',
         )

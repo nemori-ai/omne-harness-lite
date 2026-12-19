@@ -9,6 +9,7 @@ import { toolProtocol } from '@omne-harness/tool-protocol'
 import { savedLoginProof } from '../../r9/support.ts'
 import {
   PLACES,
+  startSlots,
   until,
   type LabDaemon,
   type Placed,
@@ -278,6 +279,8 @@ export async function crashSlot1(
 ): Promise<Readonly<{ restartedPid: number; holderAfter: string | undefined }>> {
   const { lab, tenant } = world
   if (moveSession) {
+    // Only a slot that runs scans the sessions owed work and tells of one whose holder fell.
+    await startSlots(lab.origin, lab.slots)
     await touchUnitOnSlot(world, 1, `-beside-${randomUUID().slice(0, 8)}`)
     await touchUnitOnSlot(world, 1, session)
   }

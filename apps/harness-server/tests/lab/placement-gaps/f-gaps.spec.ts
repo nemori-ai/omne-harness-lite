@@ -17,6 +17,7 @@ import {
   type Placed,
   PLACES,
   roundOf,
+  startSlots,
   underBoth,
   until,
 } from '../../support/lab-placement.ts'
@@ -254,6 +255,7 @@ describe('group f placement gaps', () => {
         return { status: res.status, limit: res.headers.get('x-omne-limit') }
       }
       try {
+        await startSlots(activeLab.origin, [1, 2])
         held.push(
           ...holdWorkerSlotRequests(socketOf(activeLab.stateRoot, { role: 'worker', slot: 1 }), 64),
           ...holdWorkerSlotRequests(socketOf(activeLab.stateRoot, { role: 'worker', slot: 2 }), 64),

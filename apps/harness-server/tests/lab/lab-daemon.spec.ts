@@ -31,6 +31,7 @@ import {
   serverBin,
 } from '../r9/support.ts'
 import { protocolTransport, savedCredentials, tenantOf } from '../support/protocol-clients.ts'
+import { startSlots } from '../support/lab-placement.ts'
 import { doorTo } from '../support/worker-door.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
@@ -810,6 +811,7 @@ describe('the lab assembly under the daemon profile', () => {
         'the lab daemon to accept',
         120_000,
       )
+      await startSlots(`http://127.0.0.1:${String(port)}`, [1, 2])
       const sockets = socketDirectory(join(home, 'state'))
       type Standing = Readonly<{
         own: { slot: string; queued: number } | null
@@ -923,6 +925,7 @@ describe('the lab assembly under the daemon profile', () => {
         120_000,
       )
       const server = `http://127.0.0.1:${String(port)}`
+      await startSlots(server, [1, 2])
       const cli = join(root, 'omne-look')
       const credential = `pw-${randomBytes(8).toString('hex')}`
       const omne = (args: readonly string[], at = server) =>
@@ -1172,6 +1175,7 @@ describe('the Worker slots of the machine, under the daemon profile', () => {
         'the lab daemon to accept',
         120_000,
       )
+      await startSlots(`http://127.0.0.1:${String(port)}`, [1, 2])
       const sockets = socketDirectory(join(home, 'state'))
       type Told = Readonly<{ seq: number; limit: number; used: number; wants: number }>
       const toldBy = async (worker: string): Promise<Told | null> => {

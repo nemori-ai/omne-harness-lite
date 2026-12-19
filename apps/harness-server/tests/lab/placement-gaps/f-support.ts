@@ -342,6 +342,7 @@ export async function startGroupFLabDaemon(script: unknown): Promise<GroupFLabDa
     root,
     stateRoot,
     origin: `http://127.0.0.1:${String(port)}`,
+    slots: [...doors.keys()],
     unmountedUsageDir,
     shippedUsageDir,
     retiredStagingFile,

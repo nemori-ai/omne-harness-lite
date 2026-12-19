@@ -77,12 +77,25 @@ export async function until(
 
 type Storage = Awaited<ReturnType<typeof connectStorage>>
 
+/** Starts these slots as a request that names a slot does, and returns once each of them answered one. */
+export async function startSlots(origin: string, slots: readonly number[]): Promise<void> {
+  for (const slot of slots) {
+    const answer = await fetch(`${origin}/api/lab/v1/start-slot`, {
+      headers: { [LAB_SLOT_HEADER]: String(slot) },
+    })
+    await answer.text()
+    if (answer.status === 503) throw new Error(`slot ${String(slot)} did not start`)
+  }
+}
+
 export type LabDaemon = Readonly<{
   root: string
   stateRoot: string
   origin: string
   /** An origin whose every request names the slot it goes to. */
   at(slot: number): string
+  /** The slots of this daemon, from one. */
+  slots: readonly number[]
   /** The worker the ledger says holds a tenant's domain now, such as `worker-2`. */
   holderOf(tenant: string, domain: string): Promise<string | undefined>
   out(): string
@@ -244,6 +257,7 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
     root,
     stateRoot,
     origin: `http://127.0.0.1:${String(port)}`,
+    slots: [...doors.keys()],
     at: slot => {
       const door = doors.get(slot)
       if (door === undefined) throw new Error(`no slot ${String(slot)} in this lab daemon`)
