@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ARGUMENTS_CHUNK_BYTES,
   ARGUMENTS_READ_CHUNKS,
+  discardArguments,
   readArguments,
   stageArguments,
 } from '../src/arguments-store.ts'
@@ -82,11 +83,68 @@ describe('the arguments of a request above one chunk', () => {
       diagnostic: 'the arguments of a request differ from their digest',
     })
     s.chunks.set(0, first!)
+    const second = s.chunks.get(1)
     s.chunks.delete(1)
-    expect(await readArguments(s.options, at, address, stored)).toHaveProperty('diagnostic')
+    expect(await readArguments(s.options, at, address, stored)).toEqual({
+      diagnostic: 'the arguments of a request miss a chunk',
+    })
+    s.chunks.set(1, second!)
+    s.chunks.delete(Math.max(...s.chunks.keys()))
+    expect(await readArguments(s.options, at, address, stored)).toEqual({
+      diagnostic: 'the arguments of a request miss a chunk',
+    })
     s.forget()
     expect(await readArguments(s.options, at, address, stored)).toEqual({
       diagnostic: 'the arguments of a request are not stored',
+    })
+  })
+
+  it('are not staged when storage refuses a chunk: nothing after it is sent, and the staging says why', async () => {
+    const sent: string[] = []
+    const options = {
+      combination: { combinationVersion: 'c1', manifestDigest: 'a'.repeat(64) },
+      storage: {
+        commit(request: { commands: readonly { facts: Record<string, unknown> }[] }) {
+          sent.push(String(request.commands[0]?.facts['intent']))
+          return Promise.resolve({ kind: 'failed' })
+        },
+      },
+    } as never
+    expect(
+      await stageArguments(options, at, domain, [
+        { key: 'call', ...stored, text },
+        { key: 'other', ...stored, text },
+      ]),
+    ).toEqual({ kind: 'failed', diagnostic: 'the arguments were not stored: failed' })
+    expect(sent).toEqual(['body-put'])
+  })
+
+  it('are deleted when the request is discarded; arguments that went with the fact need nothing', async () => {
+    const s = store()
+    const small = argumentsRefOf('{}')
+    await discardArguments(s.options, at, domain, [
+      { key: 'call', ...stored, text },
+      { key: 'small', ...small, text: '{}' },
+    ])
+    expect(s.commits.map(commit => commit.intent)).toEqual(['body-delete'])
+  })
+
+  it('read as unavailable, with the reason, when storage does not answer the read', async () => {
+    const answering = (answer: unknown) =>
+      ({
+        combination: { combinationVersion: 'c1', manifestDigest: 'a'.repeat(64) },
+        storage: { read: () => Promise.resolve(answer) },
+      }) as never
+    expect(
+      await readArguments(
+        answering({ kind: 'failed', reason: 'read_failed' }),
+        at,
+        address,
+        stored,
+      ),
+    ).toEqual({ diagnostic: 'read_failed' })
+    expect(await readArguments(answering({ kind: 'cancelled' }), at, address, stored)).toEqual({
+      diagnostic: 'cancelled',
     })
   })
 

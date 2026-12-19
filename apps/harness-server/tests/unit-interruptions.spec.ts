@@ -66,6 +66,14 @@ describe('the count of a unit whose work in hand was cut off', () => {
     expect(units.countOf(UNIT)).toBe(1)
   })
 
+  it('does not start over on a beat after the fall, before anyone said again it was at work on the unit', () => {
+    const { units } = kept()
+    units.heard([UNIT])
+    units.fell([UNIT], fall())
+    units.heard([])
+    expect(units.countOf(UNIT)).toBe(1)
+  })
+
   it('does not start over on a beat that comes before the new holder said it took the unit up', () => {
     const { units } = kept()
     units.fell([UNIT], fall())
@@ -96,6 +104,32 @@ describe('pause and isolation', () => {
     expect(lines).toHaveLength(1)
   })
 
+  it('is not paused below the limit: its holder is told nothing and the door sends it on as before', () => {
+    const { units } = kept()
+    units.fell([UNIT], fall())
+    expect(units.pauseOf(UNIT)).toBeUndefined()
+    expect(units.answer(UNIT, 'read')).toEqual({ kind: 'forward' })
+    expect(units.isolated(UNIT)).toBe(false)
+  })
+
+  it('names the last fall and the error it was traced to, of all the falls it counted', () => {
+    const { units, lines } = kept()
+    for (const error of ['Error: one', 'Error: two', 'Error: three', 'Error: four'])
+      units.fell([UNIT], fall({ traced: { unit: UNIT, error } }))
+    expect(units.answer(UNIT, 'read')).toMatchObject({
+      kind: 'isolated',
+      last: { error: 'Error: four' },
+    })
+    expect(units.answer(UNIT, 'retry')).toEqual({
+      kind: 'forward',
+      pause: { interruptions: 4, traced: 'Error: four' },
+    })
+    expect(lines).toEqual([
+      `daemon: the work of ${UNIT} was cut off 3 times in a row; its holder writes only the outcome`,
+      `daemon: the holder of ${UNIT} fell while it wrote the outcome; no process opens it until a retry`,
+    ])
+  })
+
   it('is normal again, from zero, once the holder wrote the outcome', () => {
     const { units } = kept()
     for (let at = 0; at < 3; at += 1) units.fell([UNIT], fall())
@@ -109,6 +143,8 @@ describe('pause and isolation', () => {
     const { units, records } = kept()
     for (let at = 0; at < 4; at += 1) units.fell([UNIT], fall({ pid: 100 + at }))
     expect(records.map(record => record['kind'])).toEqual(['unit-paused', 'unit-isolated'])
+    expect(units.isolated(UNIT)).toBe(true)
+    expect(units.isolated(OTHER)).toBe(false)
     expect(units.answer(UNIT, 'read')).toMatchObject({ kind: 'isolated', interruptions: 4 })
     expect(units.answer(UNIT, 'advance')).toMatchObject({ kind: 'isolated' })
   })

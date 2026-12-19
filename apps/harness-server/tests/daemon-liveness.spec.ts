@@ -264,6 +264,15 @@ describe('what the daemon knows of a worker by its messages', () => {
     expect(counted(2 * RULE.everyMs + 1)).toBeUndefined()
   })
 
+  it('forgets that a worker was judged once it fell: the one that takes its slot serves', () => {
+    const { liveness, at } = clocked()
+    liveness.ready(SLOT)
+    expect(ticked(liveness, at, 1_000_000, RULE.unanswered + 1)).toEqual([SLOT])
+    liveness.fell(SLOT)
+    liveness.ready(SLOT)
+    expect(liveness.serves(SLOT)).toBe(true)
+  })
+
   it('forgets a worker that fell: the one that takes its slot starts over', () => {
     const { liveness, at } = clocked()
     liveness.ready(SLOT)

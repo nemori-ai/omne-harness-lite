@@ -215,6 +215,39 @@ describe('shared content written ahead of its record', () => {
   })
 })
 
+describe('the copy an execution keeps of a content it also writes ahead as shared', () => {
+  const own = (payload: string): ExecutionBlobRecord => ({ ...whole(payload), shared: false })
+  const kept = (s: ReturnType<typeof store>) =>
+    s.port.execute('SELECT digest FROM er_block ORDER BY digest').rows.map(row => String(row[0]))
+
+  it('keeps its own copy while the shared one only awaits a record', () => {
+    const s = store()
+    s.ahead([whole('body')], 'g1')
+    expect(s.publish({ blobs: [own('body')] })).toMatchObject({ kind: 'published' })
+    expect(kept(s)).toEqual([blobDigest('body')])
+  })
+
+  it('keeps its own copy when the same content is written ahead, and still has it once that is discarded', () => {
+    const s = store()
+    s.publish({ blobs: [own('body')] })
+    s.ahead([whole('body')], 'g1')
+    expect(kept(s)).toEqual([blobDigest('body')])
+    s.discard([blobDigest('body')])
+    expect(s.has(blobDigest('body'))).toBe(false)
+    expect(kept(s)).toEqual([blobDigest('body')])
+  })
+
+  it('drops its own copy once a record claims the shared one: the content is kept once', () => {
+    const s = store()
+    s.publish({ blobs: [own('body')] })
+    s.ahead([whole('body')], 'g1')
+    expect(s.publish({ claims: [blobDigest('body')] })).toMatchObject({ kind: 'published' })
+    expect(kept(s)).toEqual([])
+    expect(s.pending()).toEqual([])
+    expect(s.read(blobDigest('body'))?.payload).toBe('body')
+  })
+})
+
 type Attempt = Readonly<{ content: string; sent: number }>
 type Step =
   | Readonly<{ kind: 'begin'; writer: number; content: 0 | 1 }>

@@ -34,7 +34,7 @@ async function stageOne(
   address: BodyAddress,
   given: ArgumentsText,
 ): Promise<string | null> {
-  const data = Buffer.from(given.text, 'utf8')
+  const data = Buffer.from(given.text)
   const chunks = Math.ceil(data.length / ARGUMENTS_CHUNK_BYTES)
   for (let seq = 0; seq < chunks; seq += 1) {
     const piece = data.subarray(seq * ARGUMENTS_CHUNK_BYTES, (seq + 1) * ARGUMENTS_CHUNK_BYTES)
@@ -107,10 +107,10 @@ export async function readArguments(
     })
     if (answer.kind !== 'read')
       return { diagnostic: answer.kind === 'cancelled' ? 'cancelled' : answer.reason }
-    const output = isObject(answer.output) ? answer.output : null
-    const manifest = output !== null && isObject(output['manifest']) ? output['manifest'] : null
-    const chunks = output === null ? null : output['chunks']
-    if (manifest === null || typeof manifest['chunks'] !== 'number' || !Array.isArray(chunks))
+    const output = isObject(answer.output) ? answer.output : {}
+    const manifest = output['manifest']
+    const chunks = output['chunks']
+    if (!isObject(manifest) || typeof manifest['chunks'] !== 'number' || !Array.isArray(chunks))
       return { diagnostic: 'the arguments of a request are not stored' }
     total = manifest['chunks']
     if (chunks.length === 0 && pieces.length < total)
@@ -122,8 +122,7 @@ export async function readArguments(
     }
   }
   const data = Buffer.concat(pieces)
-  return data.length === stored.bytes &&
-    createHash('sha256').update(data).digest('hex') === stored.digest
+  return createHash('sha256').update(data).digest('hex') === stored.digest
     ? { text: data.toString('utf8') }
     : { diagnostic: 'the arguments of a request differ from their digest' }
 }

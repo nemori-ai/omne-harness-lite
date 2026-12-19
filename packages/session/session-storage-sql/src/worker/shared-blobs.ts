@@ -1,9 +1,7 @@
 import { packText } from '@omne-harness/sql-contract/worker'
-import { blobDigest } from '../codec.ts'
 import {
   childrenOf,
   expandContent,
-  SHARED_MEDIA,
   splitContent,
   type ContentBlob,
   type StoredContent,
@@ -55,7 +53,6 @@ export function storeSharedBlob(
   blob: ContentBlob,
   ahead: string | null = null,
 ): void {
-  if (blobDigest(blob.payload) !== blob.digest) throw new TypeError('content digest differs')
   for (const row of splitContent(blob.payload, blob.media, WHOLE))
     storeSharedRow(port, tenant, row, ahead)
 }
@@ -99,7 +96,6 @@ export function storeSharedEnvelope(
   row: StoredContent,
   ahead: string | null,
 ): readonly string[] {
-  if (row.media !== SHARED_MEDIA) throw new TypeError('the row is not an envelope')
   const missing = childrenOf(row)
     .map(child => child.digest)
     .filter(digest => readSharedRow(port, tenant, digest) === null)

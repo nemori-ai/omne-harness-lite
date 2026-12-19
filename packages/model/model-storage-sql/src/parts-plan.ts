@@ -99,7 +99,6 @@ function bound(stored: readonly StoredPart[], plan: PartPlan, bytes: number): Pa
   let insert = [...plan.insert]
   const remove = [...plan.remove]
   for (const key of new Set(insert.filter(isContent).map(keyOf))) {
-    if (insert.some(part => part.kind === 'seal' && keyOf(part) === key)) continue
     const growth = [...stored.filter(part => !removed.has(part)), ...insert]
       .filter(isContent)
       .filter(part => keyOf(part) === key)

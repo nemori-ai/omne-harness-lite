@@ -452,7 +452,9 @@ describe('the front door, case by case', () => {
       interruptions: 4,
       run: 'unknown',
       last: { slot: 1, basis: 'busy' },
+      reason: expect.stringContaining('no process can open this unit now'),
     })
+    expect(made.said).toContain('daemon: the unit is isolated; no worker is given it')
     expect((await send(made.url, 'ses_idle')).status).toBe(200)
     made.pauses.length = 0
     expect((await post(made.url, 'session/v1/retry-run', { session: 'ses_p' })).status).toBe(200)
@@ -502,12 +504,15 @@ describe('the front door, case by case', () => {
     for (let fall = 0; fall < 3; fall += 1) {
       front.beat(1, pong('/ses_p'))
       live.delete(1)
+      const reached = made.seen.length
       const held = send(url, 'ses_idle')
       await new Promise(resolve => setTimeout(resolve, 20))
+      expect(made.seen).toHaveLength(reached)
       front.fell(1, ENDED)
       live.add(1)
       back(front)
       expect((await held).status).toBe(200)
+      expect(made.seen.at(-1)).toBe('worker-1')
       if (fall < 2) await returned(made)
     }
     expect(paused(made.written)).toEqual(['/ses_p'])
@@ -515,7 +520,7 @@ describe('the front door, case by case', () => {
 
   it('counts no unit when the worker said only that it was at work on more than it can tell', async () => {
     const made = await settled(1)
-    made.front.beat(1, { control: 'pong', working: [], more: true })
+    made.front.beat(1, { control: 'pong', working: ['/ses_p'], more: true })
     made.front.fell(1, ENDED)
     expect(paused(made.written)).toEqual([])
   })
@@ -541,6 +546,63 @@ describe('the front door, case by case', () => {
     made.front.beat(1, pong())
     await cutOff(made, 1)
     expect(paused(made.written)).toEqual(['/ses_p'])
+  })
+
+  it('starts over for a unit whose holder finished its work, also when a request of it came between', async () => {
+    const made = await settled(2)
+    await cutOff(made, 1)
+    made.front.beat(1, pong('/ses_p'))
+    expect((await send(made.url, 'ses_p')).status).toBe(200)
+    made.front.beat(1, pong())
+    await cutOff(made, 1)
+    expect(paused(made.written)).toEqual([])
+  })
+
+  it('starts over only on a beat of the holder: another worker at work on nothing does not end the count', async () => {
+    const made = await settled(2)
+    await cutOff(made, 1)
+    made.front.beat(1, pong('/ses_p'))
+    made.front.beat(2, pong())
+    await cutOff(made, 1)
+    expect(paused(made.written)).toEqual(['/ses_p'])
+  })
+
+  it('counts a unit on the fall after the beat that named it, and not again on a later fall with no beat between', async () => {
+    const made = await settled(2)
+    made.front.beat(1, pong('/ses_p'))
+    made.front.fell(1, ENDED)
+    back(made.front)
+    made.front.fell(1, ENDED)
+    expect(paused(made.written)).toEqual([])
+  })
+
+  it('keeps the count of a unit adopted after a fall it was not counted on, until its holder says it took it up', async () => {
+    const made = await settled(2)
+    await cutOff(made, 1)
+    made.front.beat(1, pong('/ses_p', '/ses_idle'))
+    made.front.fell(1, ENDED, { unit: '/ses_idle', error: 'Error: elsewhere' })
+    back(made.front)
+    made.front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: ['/ses_p'] })
+    made.front.reassign()
+    made.front.beat(1, pong())
+    await cutOff(made, 1)
+    expect(paused(made.written)).toEqual(['/ses_p'])
+  })
+
+  it('says only the fall the heartbeat judged was judged: the next fall is not', async () => {
+    const made = await settled(2)
+    made.front.beat(1, pong('/ses_p'))
+    made.front.judged(1)
+    made.front.fell(1, { pid: 7, code: null, signal: 'SIGKILL' })
+    back(made.front)
+    made.front.beat(1, pong('/ses_p'))
+    made.front.fell(1, { pid: 8, code: 1, signal: null })
+    expect(made.written.find(record => record['kind'] === 'unit-paused')).toMatchObject({
+      falls: [
+        { pid: 7, judged: true },
+        { pid: 8, judged: false },
+      ],
+    })
   })
 
   it('says a fall was the one the heartbeat judged', async () => {

@@ -229,6 +229,63 @@ describe('the stored parts of the blocks of a dispatch', () => {
     expect(written).toBeLessThanOrEqual(value.length * 3)
   })
 
+  it('merges the small parts of each growing block on its own, and seals one over its small parts', () => {
+    const states: VisibleBlock[][] = []
+    let first = ''
+    let second = ''
+    for (let step = 0; step < PART_MERGE_THRESHOLD * 3; step += 1) {
+      first += 'ab'
+      second += 'cd'
+      states.push([
+        { kind: 'growing', index: '0', mode: 'append', content: 'text', value: first },
+        { kind: 'growing', index: '1', mode: 'append', content: 'text', value: second },
+      ])
+    }
+    for (let step = 0; step < PART_MERGE_THRESHOLD - 1; step += 1) {
+      first += 'ab'
+      states.push([
+        { kind: 'growing', index: '0', mode: 'append', content: 'text', value: first },
+        { kind: 'growing', index: '1', mode: 'append', content: 'text', value: second },
+      ])
+    }
+    states.push([
+      { kind: 'sealed', index: '0', block: blockOf({ kind: 'text', id: 'blk_0', text: first }) },
+      { kind: 'growing', index: '1', mode: 'append', content: 'text', value: `${second}cd` },
+    ])
+    expect(walk(states, 64).sealedOver).toBe(1)
+  })
+
+  it('never writes again a part of at least half the budget', () => {
+    const bytes = 64
+    let half = 'x'
+    while (commandTextBytes(`${half}x`) * 2 <= bytes) half += 'x'
+    expect(commandTextBytes(half) * 2).toBe(bytes)
+    const states: VisibleBlock[][] = []
+    let value = half
+    const steps = PART_MERGE_THRESHOLD * 3
+    states.push([{ kind: 'growing', index: '0', mode: 'append', content: 'text', value }])
+    for (let step = 0; step < steps; step += 1) {
+      value += 'ab'
+      states.push([{ kind: 'growing', index: '0', mode: 'append', content: 'text', value }])
+    }
+    expect(walk(states, bytes).rewritten).toBeLessThanOrEqual(steps * 2)
+  })
+
+  it('keeps one replace row for a block whose value is replaced', () => {
+    let stored: StoredPart[] = []
+    let before: VisibleBlock[] = []
+    for (const value of ['one', 'two', 'three']) {
+      const next: VisibleBlock[] = [
+        { kind: 'growing', index: '0', mode: 'replace', content: 'text', value },
+      ]
+      const plan = planParts(stored, dispatchOf(before), dispatchOf(next), 64)
+      stored = [...stored.filter(part => !plan.remove.includes(part)), ...plan.insert.map(through)]
+      before = next
+    }
+    expect(stored.filter(part => part.kind === 'replace')).toHaveLength(1)
+    expect(foldDispatch(ordered(stored))).toEqual(before)
+  })
+
   it('refuses a seal whose stored content is not the content it names', () => {
     const block = blockOf({ kind: 'text', id: 'blk_t', text: 'the content' })
     const sealed: VisibleBlock = { kind: 'sealed', index: '0', block }

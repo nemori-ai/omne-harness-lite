@@ -57,7 +57,10 @@ function consumed(termination: Termination, parts: readonly ResultPart[]) {
 
 describe('consumeModelResult sorts a settled main call into reply, interrupted or unusable', () => {
   it('a completed call with a sealed block and no partial part is a reply', () => {
-    expect(consumed(completed, [text])).toMatchObject({ kind: 'reply' })
+    expect(consumed(completed, [text])).toMatchObject({
+      kind: 'reply',
+      reply: { role: 'assistant' },
+    })
   })
 
   it.each([
@@ -84,7 +87,15 @@ describe('consumeModelResult sorts a settled main call into reply, interrupted o
       settlement: settlement(completed),
       parts: [text, half],
     })
-    expect(broken).toMatchObject({ failure: { kind: 'invalid', field: 'result' } })
+    expect(broken).toMatchObject({
+      failure: {
+        kind: 'invalid',
+        field: 'result',
+        reason: 'partial-without-limit',
+        disclosed:
+          'the model result holds a half-written block though the call was not cut at a limit',
+      },
+    })
   })
 
   it('a completed call without content is unusable', () => {

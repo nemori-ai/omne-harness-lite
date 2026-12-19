@@ -54,14 +54,37 @@ describe('what one model reply meets on its way is of one origin', () => {
     expect(() => checkReplyLimits(tree(ROOMY))).not.toThrow()
   })
 
-  it('refuses a command bound below a body chunk and its skeleton, naming both numbers', () => {
-    const need = COMMAND_SKELETON_BYTES + 262_144
-    expect(() => checkReplyLimits(tree({ ...ROOMY, maxCommandBytes: need }))).not.toThrow()
-    const refused = () => checkReplyLimits(tree({ ...ROOMY, maxCommandBytes: need - 1 }))
+  it('refuses a command bound below the body chunk of the Model and its skeleton, naming both numbers and why', () => {
+    const chunk = DEFAULT_CONTENT_CHUNK_BYTES + 4096
+    const need = COMMAND_SKELETON_BYTES + chunk
+    expect(() => checkReplyLimits(tree({ ...ROOMY, maxCommandBytes: need }, chunk))).not.toThrow()
+    const refused = () => checkReplyLimits(tree({ ...ROOMY, maxCommandBytes: need - 1 }, chunk))
     expect(refused).toThrow(ConfigError)
     expect(refused).toThrow(
-      `storage.maxCommandBytes (${String(need - 1)}) must be at least ${String(need)}`,
+      `storage.maxCommandBytes (${String(need - 1)}) must be at least ${String(need)}: one command carries model-records.requestChunkBytes (${String(chunk)}) and its skeleton`,
     )
+    expect(() =>
+      checkReplyLimits(
+        tree({ ...ROOMY, maxCommandBytes: need - 1 }, chunk).filter(row => row.id === 'storage'),
+      ),
+    ).not.toThrow()
+  })
+
+  it('refuses a command bound below the body chunk of a session, as an invalid configuration', () => {
+    const need = COMMAND_SKELETON_BYTES + DEFAULT_CONTENT_CHUNK_BYTES
+    let thrown: unknown
+    try {
+      checkReplyLimits(tree({ ...ROOMY, maxCommandBytes: need - 1 }, 1024))
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBeInstanceOf(ConfigError)
+    expect(thrown).toMatchObject({
+      code: 'invalid-config',
+      message: expect.stringContaining(
+        'one command carries a body chunk of a session and its skeleton',
+      ),
+    })
   })
 
   it('counts the chunks of the session and of the tool ledger as well as the one the operator gives', () => {
@@ -84,7 +107,7 @@ describe('what one model reply meets on its way is of one origin', () => {
     const refused = () => checkReplyLimits(tree({ ...ROOMY, maxReadResultBytes: need - 1 }))
     expect(refused).toThrow(ConfigError)
     expect(refused).toThrow(
-      `storage.maxReadResultBytes (${String(need - 1)}) must be at least ${String(need)}`,
+      `storage.maxReadResultBytes (${String(need - 1)}) must be at least ${String(need)}: one read of`,
     )
   })
 
@@ -94,6 +117,10 @@ describe('what one model reply meets on its way is of one origin', () => {
       row.id === 'storage' ? { ...row, plugin: 'otherRow' } : row,
     )
     expect(() => checkReplyLimits(other)).not.toThrow()
+    const elsewhere = tree({ maxCommandBytes: 1, maxReadResultBytes: 1 }).map(row =>
+      row.id === 'storage' ? { ...row, id: 'archive' as RowId } : row,
+    )
+    expect(() => checkReplyLimits(elsewhere)).not.toThrow()
   })
 
   it('accepts the operator layer this release ships', () => {

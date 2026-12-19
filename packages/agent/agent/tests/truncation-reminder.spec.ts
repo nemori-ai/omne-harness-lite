@@ -109,6 +109,18 @@ describe('the truncation reminder a cut reply leaves owed', () => {
     expect(local).toContain('These tool calls arrived only in part and were not run: Files, Shell.')
   })
 
+  it('is one text block of a system reminder that the model and the person both read', () => {
+    const message = owed(...cut(1), asked(2))?.message
+    expect(message).toMatchObject({
+      role: 'system_reminder',
+      blocks: [{ kind: 'text', visibility: { toHuman: true, toModel: true } }],
+    })
+    expect(message?.blocks).toHaveLength(1)
+    expect(textOf(owed(...cut(1), asked(2)))).toBe(
+      'Your previous reply stopped at the output limit of the model before it was complete. The complete parts of it were kept. Do not repeat what was kept. Write long content in several steps: write a long file in parts, one call for each part.',
+    )
+  })
+
   it('names its message by the execution and the call: the same again for the same cut, another for another', () => {
     const first = owed(...cut(1), asked(2))?.message.id
     expect(owed(...cut(1), asked(2))?.message.id).toBe(first)

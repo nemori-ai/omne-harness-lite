@@ -38,7 +38,6 @@ function atLeast(key: string, given: number | undefined, needs: readonly Bound[]
 
 export function checkReplyLimits(rows: readonly PluginRow[]): void {
   const storage = rows.find(row => row.id === 'storage' && row.plugin === 'storageRow')
-  if (storage === undefined) return
   const records = rows.find(row => row.id === 'model-records' && row.plugin === 'modelRecordsRow')
   const modelChunk = numberAt(records, 'requestChunkBytes')
   const chunks: Bound[] = [

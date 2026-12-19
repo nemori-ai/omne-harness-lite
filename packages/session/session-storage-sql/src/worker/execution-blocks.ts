@@ -1,5 +1,4 @@
 import { packText } from '@omne-harness/sql-contract/worker'
-import { blobDigest } from '../codec.ts'
 import {
   childrenOf,
   expandContent,
@@ -23,7 +22,6 @@ export function storeExecutionBlock(
   execution: string,
   blob: ContentBlob,
 ): void {
-  if (blobDigest(blob.payload) !== blob.digest) throw new TypeError('content digest differs')
   storeRow(port, tenant, execution, { ...blob, size: Buffer.byteLength(blob.payload) })
 }
 
