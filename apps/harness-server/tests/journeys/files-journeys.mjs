@@ -22,6 +22,22 @@ const CHAPTER_CHARACTERS = 2500
 const WORDS =
   'the cat sat on the mat the dog sat on the log a cat and a dog\nThe Cat ran; the DOG ran too.\n'
 
+/** The long report a person asks for: twelve chapters in order, each long, in one file of the workspace. */
+export const REPORT_ASK = `请写一份《团队知识库系统设计报告》，存成工作区里的 report.md。报告按下面十二章依次写，每章用二级标题「## 第 N 章 章名」开头，每章正文不少于 ${String(CHAPTER_CHARACTERS)} 个汉字，写实在的内容，不要重复凑字：${CHAPTERS.map((name, at) => `第 ${String(at + 1)} 章 ${name}`).join('；')}。写完告诉我一共多少字。`
+
+/** The report has the twelve chapters in order and none of them is short. */
+export function judgeReport(report) {
+  const bodies = report.split(/^## 第 \d+ 章 /mu).slice(1)
+  const heads = [...report.matchAll(/^## 第 (\d+) 章 (\S+)/gmu)].map(m => `${m[1]} ${m[2]}`)
+  const expected = CHAPTERS.map((name, at) => `${String(at + 1)} ${name}`)
+  const han = body => (body.match(/\p{Script=Han}/gu) ?? []).length
+  const short = bodies.filter(body => han(body) < CHAPTER_CHARACTERS * 0.9).length
+  return {
+    ok: heads.join('|') === expected.join('|') && short === 0,
+    facts: { bytes: Buffer.byteLength(report), chapters: heads.length, short },
+  }
+}
+
 /** The journeys, given the deployment of the walk, the way the person speaks, and the CLI as JSON. */
 export function filesJourneys({ d, tell, omne, sleep }) {
   const workspace = files => {
@@ -67,21 +83,8 @@ export function filesJourneys({ d, tell, omne, sleep }) {
     long: async () => {
       const at = workspace({})
       await opened(at)
-      await tell(
-        'a',
-        `请写一份《团队知识库系统设计报告》，存成工作区里的 report.md。报告按下面十二章依次写，每章用二级标题「## 第 N 章 章名」开头，每章正文不少于 ${String(CHAPTER_CHARACTERS)} 个汉字，写实在的内容，不要重复凑字：${CHAPTERS.map((name, at) => `第 ${String(at + 1)} 章 ${name}`).join('；')}。写完告诉我一共多少字。`,
-        30,
-      )
-      const report = text(at, 'report.md')
-      const bodies = report.split(/^## 第 \d+ 章 /mu).slice(1)
-      const heads = [...report.matchAll(/^## 第 (\d+) 章 (\S+)/gmu)].map(m => `${m[1]} ${m[2]}`)
-      const expected = CHAPTERS.map((name, at) => `${String(at + 1)} ${name}`)
-      const han = body => (body.match(/\p{Script=Han}/gu) ?? []).length
-      const short = bodies.filter(body => han(body) < CHAPTER_CHARACTERS * 0.9).length
-      return {
-        ok: heads.join('|') === expected.join('|') && short === 0,
-        facts: { bytes: Buffer.byteLength(report), chapters: heads.length, short },
-      }
+      await tell('a', REPORT_ASK, 30)
+      return judgeReport(text(at, 'report.md'))
     },
     // F2: a small program, checked by running it on input the agent never saw.
     code: async () => {
