@@ -1,25 +1,14 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
-import { BROWSER_HOST, browsable, inOneRound, serveTestSite } from '../../support/lab-browser.ts'
+import {
+  BROWSER_HOST,
+  browsable,
+  browserApi,
+  inOneRound,
+  serveTestSite,
+} from '../../support/lab-browser.ts'
 import { onReleaseTree, toolCallsThenText, toolResults } from '../../support/release-tree.ts'
-
-type Reply = Readonly<{ status: number; outcome: string; body: Record<string, any> }>
-
-/** One call of `browser/v1/<operation>` as the tenant the client state of `home` logged in for. */
-async function call(port: number, home: string, operation: string, body: Record<string, unknown>) {
-  const response = await fetch(`http://127.0.0.1:${String(port)}/api/browser/v1/${operation}`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${savedLoginProof(home)}`,
-      'omne-message-id': `m-${operation}`,
-    },
-    body: JSON.stringify({ tenant: savedTenant(home), ...body }),
-  })
-  const json = JSON.parse(await response.text()) as { outcome: string; body?: Record<string, any> }
-  return { status: response.status, outcome: json.outcome, body: json.body ?? {} } as Reply
-}
 
 /** What observe-browser answers with when it is opened: an event stream once admitted; the stream is closed at once. */
 async function opens(port: number, home: string): Promise<string | null> {
@@ -78,7 +67,7 @@ describe('browser/v1 on the release tree', () => {
       const exitCode = await onReleaseTree(options, async tree => {
         const { session } = await inOneRound(tree, 'say hello')
         const ask = (operation: string, body: Record<string, unknown>) =>
-          call(tree.port, tree.home, operation, body)
+          browserApi(tree, operation, body)
         expect(await ask('list-tabs', { session })).toMatchObject({
           outcome: 'succeeded',
           body: { tabs: [] },
@@ -119,7 +108,7 @@ describe('browser/v1 on the release tree', () => {
           const tab = /tab=(\S+)/u.exec(toolResults(entries)[0] ?? '')?.[1] ?? ''
           expect(tab).not.toBe('')
           const ask = (operation: string, body: Record<string, unknown>) =>
-            call(tree.port, tree.home, operation, body)
+            browserApi(tree, operation, body)
 
           expect(await ask('list-tabs', { session })).toMatchObject({
             outcome: 'succeeded',

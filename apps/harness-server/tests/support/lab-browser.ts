@@ -6,6 +6,7 @@ import { browserTestPage } from '@omne-harness/execution-environment-contract/te
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { GatewayScript } from '../../src/lab/model-gateway/gateway.ts'
 import { parseModelScript, scriptedAnswer } from '../../src/lab/model-gateway/script.ts'
+import { savedLoginProof, savedTenant } from '../r9/support.ts'
 import { stableOf } from './lab-placement.ts'
 import {
   historyOf,
@@ -26,11 +27,23 @@ export const BROWSER_HOST = fileURLToPath(
 
 export const browsable = process.platform === 'darwin' && existsSync(BROWSER_HOST)
 
-/** The pages of the browser test site, served on this machine only. */
+/** The pages of the browser test site, served on this machine only. `/cookie` shows the cookie it was sent and sets `mark` to its `set`. */
 export async function serveTestSite() {
   const server = createServer((request, response) => {
+    const url = new URL(request.url ?? '/', 'http://site')
+    if (url.pathname === '/cookie') {
+      const mark = url.searchParams.get('set')
+      response.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        ...(mark === null ? {} : { 'set-cookie': `mark=${mark}; Max-Age=3600` }),
+      })
+      response.end(
+        `<!doctype html><title>Cookie</title><p>cookie:${request.headers.cookie ?? ''}</p>`,
+      )
+      return
+    }
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-    response.end(browserTestPage(new URL(request.url ?? '/', 'http://site').pathname))
+    response.end(browserTestPage(url.pathname))
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address() as AddressInfo
@@ -38,6 +51,30 @@ export async function serveTestSite() {
     origin: `http://127.0.0.1:${String(port)}`,
     close: () => new Promise<void>(resolve => server.close(() => resolve())),
   }
+}
+
+export type BrowserReply = Readonly<{ status: number; outcome: string; body: Record<string, any> }>
+
+/** One call of `browser/v1/<operation>` as the tenant the release tree logged in for. */
+export async function browserApi(
+  tree: Pick<ReleaseTree, 'port' | 'home'>,
+  operation: string,
+  body: Record<string, unknown>,
+): Promise<BrowserReply> {
+  const response = await fetch(
+    `http://127.0.0.1:${String(tree.port)}/api/browser/v1/${operation}`,
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${savedLoginProof(tree.home)}`,
+        'omne-message-id': `m-${operation}-${String(Date.now())}`,
+      },
+      body: JSON.stringify({ tenant: savedTenant(tree.home), ...body }),
+    },
+  )
+  const json = JSON.parse(await response.text()) as { outcome: string; body?: Record<string, any> }
+  return { status: response.status, outcome: json.outcome, body: json.body ?? {} }
 }
 
 export const BROWSE = '去测试站填资料 diff'
@@ -72,6 +109,31 @@ export const browseScript = (site: string) => ({
     { when: { has: [BROWSE, 'call_lab_shot'] }, say: '填好了。' },
   ],
 })
+
+export const HAND_OFF = '把人机校验交给人 handoff'
+const handOffCall = (id: string, command: string, params: object) => [
+  { id, tool: 'Browser', arguments: { command, params } },
+]
+
+/** The agent opens the check page, hands its tab to the person and reads the page once it is back. A request carries the
+ *  rounds before it, so these steps go before the ones of other rounds, and a tab is the last one the history names. */
+export const handOffSteps = (site: string) => [
+  {
+    when: { has: [HAND_OFF], lacks: ['call_hand_open'] },
+    call: handOffCall('call_hand_open', 'open', { url: `${site}/check` }),
+  },
+  {
+    when: { has: [HAND_OFF, 'call_hand_open'], lacks: ['call_hand_off'] },
+    captures: { tab: TAB },
+    call: handOffCall('call_hand_off', 'handoff', { tab: '{{tab}}', reason: 'a check for humans' }),
+  },
+  {
+    when: { has: [HAND_OFF, 'call_hand_off'], lacks: ['call_hand_read'] },
+    captures: { tab: TAB },
+    call: handOffCall('call_hand_read', 'read', { tab: '{{tab}}', what: 'text' }),
+  },
+  { when: { has: [HAND_OFF, 'call_hand_read'] }, say: '接着做完了。' },
+]
 
 /** The calls of Browser and their receipts the model was given, as a client reads them: without where they stand in the history, the instance a tab names, the numbers a browser gives its nodes, the size of a picture or how a later call read it. */
 export const browsedEntries = (history: string): string[] =>

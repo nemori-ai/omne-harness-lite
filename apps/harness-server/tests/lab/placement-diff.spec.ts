@@ -13,6 +13,8 @@ import {
   browsedEntries,
   browsedOnTheReleaseTree,
   browseScript,
+  HAND_OFF,
+  handOffSteps,
   serveTestSite,
 } from '../support/lab-browser.ts'
 import {
@@ -358,10 +360,62 @@ async function personHandlesTheTabs(world: Placed): Promise<unknown> {
   }
 }
 
-/** The person handles the tabs the agent left open in the browser it just used: the machine runs two browser processes at
- *  most, and each placement's tenant already holds one. */
+type PendingCard = Readonly<{
+  ref: Readonly<{ request: Readonly<{ requestId: string }>; cardId: string }>
+  revision: string
+  question: unknown
+}>
+
+/** The agent hands the check page to the person, who gives it back from the card; what the person was shown and what the
+ *  agent was told then are compared, without the tab's own number. */
+async function handsOffTheCheck(world: Placed): Promise<unknown> {
+  const before = (await world.omne(['read-history', '--session', world.first])).stdout
+  const ended = (text: string) =>
+    text.split('\n').filter(line => /run\.terminal: .* ended: /u.test(line)).length
+  const sent = await world.omne(['send-input', '--session', world.first, '--text', HAND_OFF])
+  if (sent.status !== 0) throw new Error(`send-input failed: ${sent.stdout}${sent.stderr}`)
+  let card: PendingCard | undefined
+  await until(async () => {
+    const listed = await world.omne(['list-cards', '--session', world.first])
+    const page = JSON.parse(listed.stdout) as { body?: { items?: { card: PendingCard }[] } }
+    card = page.body?.items?.[0]?.card
+    return card !== undefined
+  }, 'the hand-off card')
+  if (card === undefined) throw new Error('no hand-off card')
+  const reply = await world.omne([
+    'submit-reply',
+    '--request',
+    card.ref.request.requestId,
+    '--card',
+    card.ref.cardId,
+    '--revision',
+    card.revision,
+    '--option',
+    'o1',
+    '--reply-id',
+    'reply-hand-off',
+  ])
+  if (reply.status !== 0) throw new Error(`submit-reply failed: ${reply.stdout}${reply.stderr}`)
+  let history = ''
+  await until(async () => {
+    history = (await world.omne(['read-history', '--session', world.first])).stdout
+    return ended(history) > ended(before)
+  }, 'the hand-off round to end')
+  const shown = JSON.stringify(card.question).replace(/[0-9a-f]{16}[.][0-9]+[.][0-9]+/gu, '<tab>')
+  return {
+    shown: JSON.parse(shown) as unknown,
+    told: browsedEntries(history).slice(browsedEntries(before).length),
+  }
+}
+
+/** The person handles the tabs the agent left open in the browser it just used, then the agent hands a page to the person:
+ *  the machine runs two browser processes at most, and each placement's tenant already holds one. */
 async function browsesThenThePersonHandles(world: Placed) {
-  return { browsed: await browsesTheSite(world), person: await personHandlesTheTabs(world) }
+  return {
+    browsed: await browsesTheSite(world),
+    person: await personHandlesTheTabs(world),
+    handedOff: await handsOffTheCheck(world),
+  }
 }
 
 describe('what a client sees of the agent using its browser, whichever workers hold the units', () => {
@@ -374,7 +428,7 @@ describe('what a client sees of the agent using its browser, whichever workers h
     const { rows } = releaseDistribution({ permission: 'bypass-permissions' }) as { rows: unknown }
     lab = await startLabDaemon({
       prefix: 'lab-placement-browser',
-      script: browseScript(site.origin),
+      script: { steps: [...handOffSteps(site.origin), ...browseScript(site.origin).steps] },
       distribution: { rows },
       settings: { browserHost: BROWSER_HOST },
     })
@@ -385,12 +439,33 @@ describe('what a client sees of the agent using its browser, whichever workers h
   }, 60_000)
 
   it(
-    'is the same when the agent opens a page, fills and saves it, reads it back and takes a picture, and on the release tree; and when the person then lists the tabs of the session, hides one and gives it back',
+    'is the same when the agent opens a page, fills and saves it, reads it back and takes a picture, and on the release tree; when the person then lists the tabs of the session, hides one and gives it back; and when the agent hands a page to the person, who gives it back from the card',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       if (lab === undefined || site === undefined) throw new Error('the lab did not start')
       const seen = await underBoth(lab, 'browse', browsesThenThePersonHandles)
-      const together = seen.together as { browsed: unknown; person: unknown }
+      const together = seen.together as { browsed: unknown; person: unknown; handedOff: unknown }
+      const handed = together.handedOff as { shown: unknown; told: readonly string[] }
+      expect(handed.shown).toMatchObject({
+        kind: 'question',
+        title: 'a check for humans',
+        detail: {
+          state: 'given',
+          rows: [
+            { label: '页面', value: 'Check' },
+            { label: '网站', value: site.origin },
+          ],
+        },
+        options: [
+          { id: 'o1', label: '交回' },
+          { id: 'o2', label: '做不了' },
+        ],
+      })
+      const told = handed.told.join('\n')
+      expect(told).toMatch(
+        /done Browser handoff tab=<browser>[.][0-9]+[.][0-9]+: the person gave the page back/u,
+      )
+      expect(told).toContain('- a person had this page; read it again before acting on it')
       expect(JSON.stringify(together.browsed)).toContain('Your profile was saved.')
       expect(JSON.stringify(together.browsed)).toContain('[image image/png]')
       expect(together.person).toMatchObject({
