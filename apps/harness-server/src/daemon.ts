@@ -156,6 +156,7 @@ class SlotStarts {
   readonly #children: () => Children
   readonly #live: (slot: number) => boolean
   readonly #cameUp: (slot: number) => Promise<void>
+  #stopped = false
 
   constructor(
     children: () => Children,
@@ -167,6 +168,14 @@ class SlotStarts {
     this.#cameUp = cameUp
   }
 
+  stop(): void {
+    this.#stopped = true
+  }
+
+  inFlight(slot: number): boolean {
+    return this.#starting.has(slot)
+  }
+
   status(slot: number): SlotStatus {
     if (this.#starting.has(slot)) return 'starting'
     if (this.#children().of({ role: 'worker', slot }) === undefined) return 'cold'
@@ -174,13 +183,14 @@ class SlotStarts {
   }
 
   start(slot: number): Promise<boolean> {
+    if (this.#stopped) return Promise.resolve(false)
     const at = this.status(slot)
     if (at !== 'cold') return this.#starting.get(slot) ?? Promise.resolve(at === 'up')
     const name: ChildName = { role: 'worker', slot }
     const up = this.#children()
       .start(name)
       .then(async child => {
-        if (child === undefined) {
+        if (child === undefined || this.#stopped) {
           this.#children().of(name)?.process.kill('SIGKILL')
           return false
         }
@@ -382,8 +392,9 @@ async function wound(
   served: Served,
   ended: Readonly<{ loop: Awaited<ReturnType<typeof supervise>>; lock: Prepared['lock'] }>,
 ): Promise<boolean> {
-  const { children, names, files } = cast
+  const { children, names, files, starts } = cast
   const { loop, lock } = ended
+  starts.stop()
   clearInterval(served.heartbeat)
   await served.control?.close()
   await new Promise<void>(resolve => {
@@ -391,12 +402,20 @@ async function wound(
   })
   if (loop !== undefined) options.write(loop)
   const started = names.filter(name => children.of(name) !== undefined)
-  const left = await stopAll(children, started, options.shutdownDeadlineMs)
+  const starting = new Set(
+    started
+      .filter(name => name.slot !== undefined && starts.inFlight(name.slot))
+      .map(name => name.slot),
+  )
+  const stopped = await stopAll(children, started, options.shutdownDeadlineMs)
+  const left = stopped.filter(
+    each => each.overall === 'settled' || each.slot === undefined || !starting.has(each.slot),
+  )
+  const settled = left.every(each => each.overall === 'settled')
   rmSync(files.distribution, { force: true })
   if (files.operator !== undefined) rmSync(files.operator, { force: true })
   for (const name of names) rmSync(socketOf(options.stateRoot, name), { force: true })
   lock.release()
-  const settled = left.every(each => each.overall === 'settled')
   options.write({
     kind: 'shutdown-result',
     overall: settled ? 'settled' : 'incomplete',
