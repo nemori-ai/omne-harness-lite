@@ -280,6 +280,7 @@
     "@omne-harness/usage-contract": "workspace:*",
     "@omne-harness/usage-cordis-contract": "workspace:*",
     "@omne-harness/usage-protocol": "workspace:*",
+    "@omne-harness/usage-tools": "workspace:*",
     "@omne-harness/utc-instant": "workspace:*",
     "@omne-harness/video": "workspace:*",
     "@omne-harness/workspace": "workspace:*",

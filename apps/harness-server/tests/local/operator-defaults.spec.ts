@@ -560,6 +560,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'SwitchWorkspace',
       'TodoItems',
       'Tools',
+      'Usage',
       'Web',
     ])
     for (const tool of [
@@ -573,6 +574,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Agents',
       'DynamicWorkflow',
       'Models',
+      'Usage',
       'Goal',
       'OmneExtensionPoints',
       'OmneExtensions',

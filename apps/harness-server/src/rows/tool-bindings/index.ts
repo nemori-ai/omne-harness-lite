@@ -51,6 +51,7 @@ import { bindReleaseCanvas } from './canvas.ts'
 import { bindReleaseSessions } from './sessions.ts'
 import { bindReleaseAgents } from './agents.ts'
 import { bindReleaseModels } from './models.ts'
+import { bindReleaseUsage } from './usage.ts'
 import { bindReleaseGoal } from './goal.ts'
 import { bindReleaseSwitchWorkspace } from './switch-workspace.ts'
 import { bindReleaseLoops } from './loops.ts'
@@ -87,6 +88,7 @@ const DOMAIN_TOOLS = [
   ['Agents', bindReleaseAgents],
   ['DynamicWorkflow', bindReleaseAgents],
   ['Models', bindReleaseModels],
+  ['Usage', bindReleaseUsage],
   ['Goal', bindReleaseGoal],
   ['SwitchWorkspace', bindReleaseSwitchWorkspace],
   ['Loops', bindReleaseLoops],

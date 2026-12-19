@@ -62,6 +62,7 @@ const EXPECTED: Readonly<
     ['lock', 'deny', ['lock', 'unlock']],
   ],
   Sessions: [['invoke', 'auto', ['help', 'list', 'search', 'show', 'read']]],
+  Usage: [['invoke', 'auto', ['help', 'query', 'records']]],
   Agents: [
     ['read', 'auto', ['help', 'targets', 'show', 'list']],
     ['dispatch', 'auto', ['dispatch', 'withdraw']],

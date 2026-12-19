@@ -1586,6 +1586,9 @@ importers:
       '@omne-harness/usage-protocol':
         specifier: workspace:*
         version: link:../../packages/usage/usage-protocol
+      '@omne-harness/usage-tools':
+        specifier: workspace:*
+        version: link:../../packages/usage/usage-tools
       '@omne-harness/utc-instant':
         specifier: workspace:*
         version: link:../../packages/common/utc-instant
@@ -10502,6 +10505,37 @@ importers:
       '@omne-harness/utc-instant':
         specifier: workspace:*
         version: link:../../common/utc-instant
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/usage/usage-tools:
+    dependencies:
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/operation-result':
+        specifier: workspace:*
+        version: link:../../common/operation-result
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
+      '@omne-harness/usage-contract':
+        specifier: workspace:*
+        version: link:../usage-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+    devDependencies:
+      '@omne-harness/tool':
+        specifier: workspace:*
+        version: link:../../tool/tool
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
