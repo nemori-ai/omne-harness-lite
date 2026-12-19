@@ -108,6 +108,7 @@ async function assemble({
           return 'ok' in answered ? { ok: answered.ok as never } : { refused: 'basis-unavailable' }
         },
         listArchived: async () => ({ refused: 'basis-unavailable' }),
+        place: async () => ({ refused: 'basis-unavailable' }),
       }),
       prepareCreation: input => {
         prepared.push(input.creation.purpose)
@@ -340,6 +341,7 @@ describe('the session access plugin on real Cordis', () => {
         listing: () => ({
           list: async () => ({ refused: 'basis-unavailable' }),
           listArchived: async () => ({ refused: 'basis-unavailable' }),
+          place: async () => ({ refused: 'basis-unavailable' }),
         }),
       }),
       {

@@ -6,6 +6,7 @@ import {
   type Adoption,
   type ToolActionGate,
   type ReleaseDetailAnswer,
+  type ReleaseTargetReading,
   type ToolActionResolution,
   type ToolAvailability,
   type ToolCallLabel,
@@ -36,52 +37,88 @@ export type ToolCallLabeling = Readonly<{
     (Omit<ToolCallLabel, 'intent'> & Readonly<{ detail: ReleaseDetailAnswer }>) | undefined
   >
 }>
+export type ToolCallTargets = Readonly<{
+  target(
+    input: Omit<Input, 'name'> & Readonly<{ definition: Adoption }>,
+  ): Promise<ReleaseTargetReading>
+}>
 
-const NO_DETAILS: ReleaseDetailAnswer = { kind: 'unavailable', reason: 'no-provider' }
-const DETAILS_THREW: ReleaseDetailAnswer = { kind: 'unavailable', reason: 'threw' }
+const NO_DETAILS = { kind: 'unavailable', reason: 'no-provider' } as const
+const DETAILS_THREW = { kind: 'unavailable', reason: 'threw' } as const
+const UNREAD = {
+  kind: 'unavailable',
+  reason: 'the definition of the call could not be read now',
+} as const
+
+type Labeled = Readonly<{
+  availability: Extract<ToolAvailability, { kind: 'available' }>
+  called: Extract<ReturnType<typeof callOf>, { label: unknown }>
+}>
 
 export function createToolCallLabeling(
   ports: ForwardRequestPorts &
     Readonly<{ details?: () => ToolReleaseDetails<unknown> | undefined }>,
-): ToolCallLabeling {
+): ToolCallLabeling & ToolCallTargets {
+  const definitionOf = async (
+    input: Parameters<ToolCallLabeling['label']>[0],
+  ): Promise<Labeled | ReturnType<typeof callOf> | undefined> => {
+    const release = ports.release()
+    const catalog = ports.catalog()
+    if (release.kind !== 'trusted' || catalog === undefined) return undefined
+    const inspected = await catalog.inspect({
+      principal: input.principal,
+      tenant: input.tenant,
+      name: input.definition.name,
+      command: null,
+      consumer: releaseToolConsumer(release),
+    })
+    if ('failure' in inspected || inspected.ok.kind !== 'available') return undefined
+    const { definition } = inspected.ok
+    if (canonicalDigest(definition.adoption) !== canonicalDigest(input.definition)) return undefined
+    const called = callOf(definition, input.effectiveArguments)
+    return 'answer' in called ? called : { availability: inspected.ok, called }
+  }
+  const asked = (input: Parameters<ToolCallLabeling['label']>[0], labeled: Labeled) => ({
+    principal: input.principal,
+    tenant: input.tenant,
+    availability: labeled.availability,
+    command: labeled.called.label.command,
+    effectiveArguments: input.effectiveArguments,
+  })
   return {
     async label(input) {
-      const release = ports.release()
-      const catalog = ports.catalog()
-      if (release.kind !== 'trusted' || catalog === undefined) return undefined
-      const inspected = await catalog.inspect({
-        principal: input.principal,
-        tenant: input.tenant,
-        name: input.definition.name,
-        command: null,
-        consumer: releaseToolConsumer(release),
-      })
-      if ('failure' in inspected || inspected.ok.kind !== 'available') return undefined
-      const { definition } = inspected.ok
-      if (canonicalDigest(definition.adoption) !== canonicalDigest(input.definition))
-        return undefined
-      const called = callOf(definition, input.effectiveArguments)
-      if ('answer' in called) return undefined
-      const { tool, command, preview } = called.label
+      const labeled = await definitionOf(input)
+      if (labeled === undefined || !('availability' in labeled)) return undefined
+      const { tool, command, preview } = labeled.called.label
       const details = ports.details?.()
       const detail =
         details === undefined
           ? NO_DETAILS
-          : await details
-              .describe({
-                principal: input.principal,
-                tenant: input.tenant,
-                availability: inspected.ok,
-                command,
-                effectiveArguments: input.effectiveArguments,
-              })
-              .catch(() => DETAILS_THREW)
+          : await details.describe(asked(input, labeled)).catch(() => DETAILS_THREW)
       return { tool, command, preview, detail }
+    },
+    async target(input) {
+      const labeled = await definitionOf(input)
+      if (labeled === undefined) return UNREAD
+      // A call its tool answers as an argument error performs no action, so it lands nowhere.
+      if (!('availability' in labeled)) return { kind: 'none' }
+      const target = ports.details?.()?.target
+      return target === undefined
+        ? NO_DETAILS
+        : target(asked(input, labeled)).catch(() => DETAILS_THREW)
     },
   }
 }
 
 type Definition = Extract<ToolAvailability, { kind: 'available' }>['definition']
+
+function landsOnTarget(definition: Definition, command: string | null): { target?: true } {
+  const declared =
+    definition.kind === 'commands'
+      ? definition.commands.find(entry => entry.name === command)
+      : undefined
+  return declared?.release?.target === true ? { target: true } : {}
+}
 
 async function judgedDefinition(ports: ForwardRequestPorts, input: Input) {
   const release = ports.release()
@@ -146,6 +183,7 @@ export function createToolActionResolution(
           kind: 'own',
           gate: own,
           ...(capability === undefined ? {} : { capability }),
+          ...landsOnTarget(definition, called.command),
         })
       }
       if (!released) return unavailable('Tools is not available as released')
@@ -195,6 +233,7 @@ async function carriedAction(
       command: intent.command,
       effectiveArguments: resolved.ok.effective,
       gate: gateOf(target, targetCall.command, resolved.ok.effective),
+      ...landsOnTarget(target, targetCall.command),
     },
   })
 }

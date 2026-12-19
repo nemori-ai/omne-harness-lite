@@ -63,7 +63,7 @@ function tool(construction: object = { resultMaxBytes: 65_536, ...BUDGET }) {
 async function call(
   params: unknown,
   answer: Looked,
-  command: 'look' | 'inspect' | 'shot' = 'look',
+  command: 'look' | 'inspect' | 'shot' | 'act' = 'look',
   nowAnswer: Nowed = { kind: 'client-absent' },
 ) {
   const { read, definition } = tool()
@@ -278,5 +278,156 @@ describe('AppView inspect and shot: what the person sees now', () => {
       'rejected reason=bad-wait wait_text and wait need wait_for',
     ])
     expect(bad.asked).toEqual([])
+  })
+})
+
+describe('AppView act: interface tryout (C209, IV-8, IV-9)', () => {
+  const steps = [
+    { do: 'type', part: 'reading.input', text: '沙丘' },
+    { do: 'click', part: 'reading.add' },
+  ]
+
+  it('1. runs steps in the tenant plugin part and returns the post-action picture and structure', async () => {
+    const image = { bytes: ONE_PIXEL, width: 1, height: 1, structure: STRUCTURE }
+    const { result, asked, kept } = await call(
+      { page: 'reading', steps },
+      { kind: 'image', image },
+      'act',
+    )
+    expect(asked).toEqual([
+      {
+        page: 'reading',
+        mode: {
+          theme: 'light',
+          size: 'medium',
+          look: { kind: 'built-in' },
+          width: 1280,
+          height: 800,
+        },
+        steps,
+      },
+    ])
+    expect(kept).toEqual(['image/png'])
+    expect(textOf(result)[0]).toContain(
+      'done AppView act page="reading" theme=light size=medium viewport=1280x800 steps=2 image_pixels=1x1',
+    )
+    expect(textOf(result)[0]).toContain('weather.page   0,0 1280x800   "天气 晴"')
+  })
+
+  it('2. reports what an event handler threw while still returning the resulting picture and structure', async () => {
+    const image = {
+      bytes: ONE_PIXEL,
+      width: 1,
+      height: 1,
+      structure: STRUCTURE,
+      threw: 'Error: save blew up',
+    }
+    const { result, kept } = await call(
+      { page: 'reading', steps: [{ do: 'click', part: 'reading.boom' }] },
+      { kind: 'image', image },
+      'act',
+    )
+    expect(kept).toEqual(['image/png'])
+    const lines = textOf(result)[0]!.split('\n')
+    expect(lines[0]).toContain('done AppView act page="reading"')
+    expect(lines[1]).toBe('handler threw: Error: save blew up')
+  })
+
+  it('3. refuses with reason=not-yours when a step targets built-in or restyled UI', async () => {
+    const { result, kept } = await call(
+      { page: 'reading', steps: [{ do: 'click', part: 'shell.sidebar.new' }] },
+      { kind: 'cannot', reason: 'unsupported', tryout: 'not-yours' },
+      'act',
+    )
+    expect(kept).toEqual([])
+    expect(textOf(result)[0]).toMatch(
+      /^rejected reason=not-yours page="reading".*plugin this tenant holds/u,
+    )
+  })
+
+  it('4. refuses with reason=not-drawn and lists the drawn parts when the named part is absent', async () => {
+    const { result, kept } = await call(
+      { page: 'reading', steps: [{ do: 'click', part: 'reading.missing' }] },
+      {
+        kind: 'cannot',
+        reason: 'unsupported',
+        tryout: 'not-drawn',
+        parts: ['reading.page', 'reading.input'],
+      },
+      'act',
+    )
+    expect(kept).toEqual([])
+    expect(textOf(result)[0]).toContain(
+      'rejected reason=not-drawn page="reading" theme=light size=medium viewport=1280x800 steps=1 that part is not drawn on this page now (drawn parts: reading.page, reading.input)',
+    )
+  })
+
+  it('5. answers client-absent when no client of this tenant is connected, and warns not to repeat blindly on unknown', async () => {
+    const absent = await call({ page: 'reading', steps }, { kind: 'client-absent' }, 'act')
+    expect(absent.kept).toEqual([])
+    expect(textOf(absent.result)[0]).toMatch(/^unavailable reason=client-absent page="reading"/u)
+
+    const expired = await call(
+      { page: 'reading', steps },
+      { kind: 'unavailable', why: 'expired' },
+      'act',
+    )
+    expect(textOf(expired.result)[0]).toContain(
+      'whether the actions ran is unknown; inspect with look before repeating',
+    )
+
+    const lookExpired = await call(
+      { page: 'reading' },
+      { kind: 'unavailable', why: 'expired' },
+      'look',
+    )
+    expect(textOf(lookExpired.result)[0]).toContain('the app gave no picture; asking again is safe')
+
+    const emptyDrawn = await call(
+      { page: 'reading', steps: [{ do: 'click', part: 'reading.missing' }] },
+      { kind: 'cannot', reason: 'unsupported', tryout: 'not-drawn', parts: [] },
+      'act',
+    )
+    expect(textOf(emptyDrawn.result)[0]).toContain('(drawn parts: none)')
+
+    const noPartsField = await call(
+      { page: 'reading', steps: [{ do: 'click', part: 'reading.missing' }] },
+      { kind: 'cannot', reason: 'unsupported', tryout: 'not-drawn' },
+      'act',
+    )
+    expect(textOf(noPartsField.result)[0]).toContain('(drawn parts: none)')
+
+    const { definition } = tool()
+    expect(
+      definition.kind === 'commands' && definition.commands.find(c => c.name === 'act')?.readOnly,
+    ).toBe(false)
+  })
+
+  it('rejects an empty or over-20 step list before sending anything', async () => {
+    expect(
+      await call({ page: 'reading', steps: [] }, { kind: 'client-absent' }, 'act'),
+    ).toHaveProperty('failure')
+    const twentyOne = Array.from({ length: 21 }, () => ({ do: 'click', part: 'a.b' }))
+    expect(
+      await call({ page: 'reading', steps: twentyOne }, { kind: 'client-absent' }, 'act'),
+    ).toHaveProperty('failure')
+
+    const badWait = await call(
+      { page: 'reading', wait: 2, steps: [{ do: 'click', part: 'a.b' }] },
+      { kind: 'client-absent' },
+      'act',
+    )
+    expect(textOf(badWait.result)).toEqual([
+      'rejected reason=bad-wait wait_text and wait need wait_for',
+    ])
+
+    const cancelled = await call(
+      { page: 'reading', steps: [{ do: 'click', part: 'a.b' }] },
+      { kind: 'cancelled' },
+      'act',
+    )
+    expect(textOf(cancelled.result)[0]).toMatch(/^cancelled page="reading"/u)
+
+    expect('failure' in createAppViewAuthor(json({}))).toBe(true)
   })
 })

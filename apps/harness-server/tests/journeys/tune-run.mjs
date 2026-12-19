@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { lastSaid, pendingCards, reply } from './cards.mjs'
 import { deployment, sleep } from './lib.mjs'
 import { trajectory } from './tune-trajectory.mjs'
+import { filesJourneys } from './files-journeys.mjs'
 
 const [dir, id] = process.argv.slice(2)
 const d = deployment(dir)
@@ -445,8 +446,12 @@ function usage(sessions) {
 let result
 const started = Date.now()
 try {
-  await d.up()
-  const outcome = await { ...JOURNEYS, ...COMPARED }[id]()
+  // A key in the environment of the walk (`node --env-file`) goes to setup; else the key file does.
+  const key = process.env.OPENROUTER_API_KEY
+  await d.up(key === undefined || key === '' ? {} : { key })
+  const outcome = await { ...JOURNEYS, ...COMPARED, ...filesJourneys({ d, tell, omne, sleep }) }[
+    id
+  ]()
   const history = d.history('a')
   const calls = trajectory(history)
   const count = kind => calls.filter(call => call.class === kind).length

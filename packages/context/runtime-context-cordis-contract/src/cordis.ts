@@ -137,7 +137,22 @@ const tenantBlocksContract: Contract = Object.freeze({
   keyFrom: null,
   key: 'the key of the block; a need binding is a second id under it, need:<name>',
   gives: 'when a block is read: the scope, the tenant and the principal that reads',
-  item: Object.freeze({ kind: 'pure', fields: Object.freeze({ kind: 'string' }) }),
+  item: Object.freeze({
+    kind: 'pure',
+    fields: Object.freeze({ kind: 'string' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one block of what a tenant knows, for whoever reads the runtime context',
+      fields: Object.freeze({
+        kind: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'which block this is; it is the key too',
+        }),
+      }),
+    } as const),
+  }),
+  trial:
+    'Publish it, then start a run: the block is in the context the request is built from, under this name.',
   resolve: 'conflict',
   binding: 'run',
   onError:

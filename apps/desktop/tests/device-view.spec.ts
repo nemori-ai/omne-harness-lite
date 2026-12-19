@@ -19,7 +19,13 @@ type Listener = (...args: never[]) => void
 function standIn(
   log: string[],
   name: string,
-  page: { mounts: boolean; marks: (string | null)[]; structure?: string },
+  page: {
+    mounts: boolean
+    marks: (string | null)[]
+    structure?: string
+    parts?: string
+    threw?: string
+  },
 ) {
   const listeners = new Map<string, Set<Listener>>()
   let destroyed = false
@@ -39,6 +45,8 @@ function standIn(
       executeJavaScript: async code => {
         if (code.includes('booting')) return page.mounts
         if (code.includes('data-view-structure')) return page.structure ?? null
+        if (code.includes('data-view-parts')) return page.parts ?? null
+        if (code.includes('data-view-threw')) return page.threw ?? null
         return page.marks.length > 1 ? page.marks.shift() : page.marks[0]
       },
     },
@@ -184,6 +192,43 @@ describe('what the drawing page drew, with its picture', () => {
       width: 400,
       height: 300,
       structure,
+    })
+  })
+
+  it('passes tryout refusal reasons (not-yours, not-drawn with drawn parts) and thrown handler text through', async () => {
+    const log: string[] = []
+    const actAsked = { ...ASKED, steps: [{ do: 'click' as const, part: 'notes.add' }] }
+    const refusedRoute = deviceViewRoute({
+      open: () =>
+        standIn(log, 'w', {
+          mounts: true,
+          marks: ['not-drawn'],
+          parts: JSON.stringify(['notes.page']),
+        }),
+      deadlineMs: 1000,
+      sleep: async () => undefined,
+    })
+    expect(await (await refusedRoute(post(actAsked)))?.json()).toEqual({
+      reason: 'unsupported',
+      tryout: 'not-drawn',
+      parts: ['notes.page'],
+    })
+
+    const threwRoute = deviceViewRoute({
+      open: () =>
+        standIn(log, 'w2', {
+          mounts: true,
+          marks: ['ready'],
+          threw: 'Error: boom',
+        }),
+      deadlineMs: 1000,
+      sleep: async () => undefined,
+    })
+    expect(await (await threwRoute(post(actAsked)))?.json()).toEqual({
+      png: Buffer.from([137, 80, 78, 71]).toString('base64'),
+      width: 400,
+      height: 300,
+      threw: 'Error: boom',
     })
   })
 })

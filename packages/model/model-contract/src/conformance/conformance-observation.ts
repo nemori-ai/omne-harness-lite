@@ -13,6 +13,7 @@ import {
   mutationOf,
   observing,
   openFact,
+  openToolFact,
   operationId,
   placed,
   replaceFact,
@@ -213,7 +214,7 @@ export function observationChecks<P>(): readonly Check<P>[] {
           'showFacts',
         )({
           ...targetOf(scene, growing.call),
-          facts: [openFact('0', 'tool-arguments'), deltaFact('0', '{"city":"Pa')],
+          facts: [openToolFact('0', 'lookup'), deltaFact('0', '{"city":"Pa')],
         })
         const shown = await firstSnapshot(
           scene,
@@ -231,7 +232,7 @@ export function observationChecks<P>(): readonly Check<P>[] {
         )({
           ...targetOf(scene, cut.call),
           facts: [
-            openFact('0', 'tool-arguments'),
+            openToolFact('0', 'lookup'),
             deltaFact('0', '{"a":1}'),
             { kind: 'trim', index: '0', removed: '', reason: 'length' },
             sealFact('0', toolCallBlock('t1', ARGUMENTS)),

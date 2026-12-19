@@ -202,7 +202,6 @@ export function openTransport(families: readonly PiFamily[]): OpenTransport {
     limits: {
       connectTimeoutMs: 30_000,
       maxErrorBodyBytes: 4_096,
-      maxEventBytes: 1_048_576,
       json: {
         maxBytes: 1_048_576,
         maxDepth: 64,

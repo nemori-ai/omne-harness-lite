@@ -25,6 +25,7 @@ type Ending = Extract<LoopRecordEntry, { kind: 'finished' }>['outcome']
 export type Candidate =
   | Readonly<{ kind: 'asked'; call: number; outcome: Ending; vetoable?: true }>
   | Readonly<{ kind: 'fault'; outcome: Ending }>
+  | Readonly<{ kind: 'handoff'; call: number; outcome: Ending }>
   | Readonly<{ kind: 'cancel'; control: AgentOperationId }>
 
 type Fate = 'handed' | 'waiting' | 'unknown' | Step
@@ -86,7 +87,7 @@ export const diagnosticOf = (failure: Failure): string =>
 function reasonOf(failure: FixedFailure): string | null {
   switch (failure.kind) {
     case 'no-reply': {
-      if (failure.fault === null) return failure.truncated ? 'model-truncated' : 'no-reply'
+      if (failure.fault === null) return 'no-reply'
       const words = encodeURIComponent(failure.fault.diagnostic.slice(0, REASON))
       return `model-failed/${failure.fault.cause}/${words === '' ? '-' : words}`
     }
@@ -160,14 +161,15 @@ export class EndSteps<P, B extends ContentBlock> {
     if (candidate.kind === 'cancel') return this.cancelled(read, view, candidate.control)
     const { execution } = this.host
     const { outcome } = candidate
-    const asked = candidate.kind === 'asked'
+    const asked = candidate.kind !== 'fault'
+    const vetoable = candidate.kind === 'asked'
     const call = asked ? candidate.call : 0
     const invalidated = await this.invalidated(read, view, call)
     if (invalidated !== null) return invalidated
     const live = await this.liveOpen(view, 'end')
     if (live !== null) return live
     if (owes(view)) return 'idle'
-    if (asked && outcome.kind === 'complete') {
+    if (vetoable && outcome.kind === 'complete') {
       const waiting = await this.inputWaits(read)
       if (typeof waiting !== 'boolean') return waiting
       if (waiting) return this.vetoed(read, call, NOT_TAKEN)
@@ -182,7 +184,7 @@ export class EndSteps<P, B extends ContentBlock> {
     const proposed = loopConclusion(outcome, basis)
     const passed = await this.host.pass(read, call, null, place, { proposed, basis })
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
-    const vetoed = asked && passed.effect.route === 'vetoed'
+    const vetoed = vetoable && passed.effect.route === 'vetoed'
     if (vetoed && (outcome.kind === 'complete' || candidate.vetoable))
       return this.vetoed(read, call, vetoReason(passed.effect))
     const ending = vetoed ? untaken(outcome, vetoReason(passed.effect)) : outcome
@@ -193,7 +195,7 @@ export class EndSteps<P, B extends ContentBlock> {
     const at = { call, phase: asked ? 'finish' : 'stopped' }
     const step = await this.written(read, view, at, observers.ok, ending)
     if (step !== 'changed') return step
-    return asked ? this.refused(read) : 'progress'
+    return vetoable ? this.refused(read) : 'progress'
   }
 
   async inputWaits(read: LoopRecordRead): Promise<boolean | Step> {

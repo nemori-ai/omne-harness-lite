@@ -3,7 +3,15 @@ import { describe, expect, it, vi } from 'vitest'
 import type { FloorPort } from '@omne-harness/plugin-ui'
 import { createPluginUiModule } from '@omne-harness/plugin-ui/cordis'
 import { pluginProtocol } from '@omne-harness/plugin-protocol'
-import { STYLE_POINT, definePart, type Trouble } from '@omne-harness/shell-contract'
+import * as React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import {
+  HANDED_POINT,
+  STYLE_POINT,
+  definePart,
+  defineRenderPoint,
+  type Trouble,
+} from '@omne-harness/shell-contract'
 import { ReferenceShell, serveProtocol, startShellOf } from '@omne-harness/shell-contract/testing'
 import { fakeSource, given } from './support/fake-source.ts'
 
@@ -259,5 +267,137 @@ describe("what the host could not read of a plugin, told as that plugin's refuse
         },
       ]),
     )
+  })
+})
+
+describe('a late client module bringing a render point and a handed piece at runtime', () => {
+  it('reports both to the server on arrival, loads a plugin standing on them, and withdraws both on dispose leaving the plugin waiting (C501, C503)', async () => {
+    const banner = defineRenderPoint<{ headline: string }>({
+      name: 'late.banner',
+      title: '晚到的横幅',
+      key: 'the banner slot key',
+      summary: 'How a banner of the late fixture domain is drawn.',
+      subject: 'the headline shown in the banner',
+      example: [
+        '{"point":"late.banner","key":"top","module":"banner.js","export":"banner"}',
+        'banner.js:',
+        'export const banner = ({ React }) => ({ subject }) => React.createElement("aside", null, subject.headline)',
+      ].join('\n'),
+    })
+
+    const started = await startShellOf(Signed)
+    const source = fakeSource()
+    await serveProtocol(started.root, pluginProtocol, source.client)
+    await started.root.plugin(
+      createPluginUiModule({
+        backoff: { delayMs: () => 1 },
+        clientId: () => 'late-client-1',
+        code: {
+          given: {
+            React,
+            ui: { Badge: ({ text }: { text: string }) => React.createElement('span', null, text) },
+          },
+          entries: [
+            { name: 'ui.Badge', kind: 'part', says: 'function Badge({ text }): ReactElement' },
+          ],
+          load: async () => ({
+            banner:
+              ({
+                React: R,
+                ui,
+              }: {
+                React: typeof React
+                ui: { LateMeter: React.ComponentType<{ reading: number }> }
+              }) =>
+              ({ subject }: { subject: { headline: string } }) =>
+                R.createElement(ui.LateMeter, { reading: subject.headline.length }),
+          }),
+        },
+      }),
+    )
+
+    source.set(ALICE, [
+      given('late-consumer', 'v1', {
+        point: 'late.banner',
+        key: 'top',
+        module: 'banner.js',
+        export: 'banner',
+      }),
+    ])
+    await vi.waitFor(() =>
+      expect(
+        (source.reports.at(-1)?.['plugins'] as readonly { reason: string | null }[])?.[0]?.reason,
+      ).toBe('waits for point late.banner'),
+    )
+
+    const LateMeter = ({ reading }: { reading: number }) =>
+      React.createElement('meter', { value: reading }, String(reading))
+    const lateFiber = started.root.plugin({
+      name: 'late-fixture-client',
+      inject: ['shell'],
+      apply(ctx: Context) {
+        banner.declare(ctx.shell)
+        ctx.shell.putItem(
+          { point: HANDED_POINT, key: 'ui.LateMeter' },
+          {
+            value: LateMeter,
+            kind: 'part',
+            says: 'function LateMeter({ reading }: { reading: number }): ReactElement',
+          },
+        )
+      },
+    })
+    await lateFiber
+
+    await vi.waitFor(() => {
+      const latest = source.reports.at(-1) as {
+        handed?: readonly string[]
+        entries?: readonly { name: string }[]
+        points: readonly { name: string }[]
+        plugins: readonly { name: string; state: string }[]
+      }
+      expect(latest.handed).toContain('ui.LateMeter')
+      expect(latest.entries?.map(e => e.name)).toContain('ui.LateMeter')
+      expect(latest.points.map(p => p.name)).toContain('late.banner')
+      expect(latest.plugins).toEqual([
+        { name: 'late-consumer', version: 'v1', state: 'loaded', reason: null },
+      ])
+    })
+
+    expect(
+      renderToStaticMarkup(
+        banner.draw(started.shell, 'top', { headline: 'hello' }, () =>
+          React.createElement('i', null, 'fallback'),
+        ),
+      ),
+    ).toBe('<meter value="5">5</meter>')
+
+    await lateFiber.dispose()
+
+    await vi.waitFor(() => {
+      const latest = source.reports.at(-1) as {
+        handed?: readonly string[]
+        entries?: readonly { name: string }[]
+        points: readonly { name: string }[]
+        plugins: readonly {
+          name: string
+          state: string
+          reason: string | null
+          waiting?: readonly string[]
+        }[]
+      }
+      expect(latest.handed).not.toContain('ui.LateMeter')
+      expect(latest.entries?.map(e => e.name)).not.toContain('ui.LateMeter')
+      expect(latest.points.map(p => p.name)).not.toContain('late.banner')
+      expect(latest.plugins).toEqual([
+        {
+          name: 'late-consumer',
+          version: 'v1',
+          state: 'failed',
+          reason: 'waits for point late.banner',
+          waiting: ['late.banner'],
+        },
+      ])
+    })
   })
 })

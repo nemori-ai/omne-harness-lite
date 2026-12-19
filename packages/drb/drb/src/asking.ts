@@ -37,6 +37,29 @@ const absent = (name: string) => `no resource kind "${name}" is there now`
 const failed = (name: string, error: unknown) =>
   `the resource kind "${name}" did not answer: ${error instanceof Error ? error.message : 'it threw'}`
 
+const unfit = (name: string) =>
+  `the resource kind "${name}" answered with something the resource protocol does not take; only this member is affected`
+
+const stated = (value: unknown, states: readonly string[]): boolean =>
+  typeof value === 'object' &&
+  value !== null &&
+  states.includes((value as { state?: unknown }).state as string)
+
+const listed = (value: unknown, key: string): boolean =>
+  Array.isArray((value as Record<string, unknown>)[key])
+
+/** What each question of the resource protocol takes back. A kind that answers otherwise is read as not answering. */
+const FITS = {
+  availability: (value: unknown) =>
+    stated(value, ['ready', 'missing', 'unavailable', 'basis-unavailable']),
+  supported: (value: unknown) =>
+    stated(value, ['unsupported']) || (stated(value, ['supported']) && listed(value, 'value')),
+  changes: (value: unknown) => stated(value, ['observable', 'query-only', 'unsupported']),
+  contributes: (value: unknown) =>
+    value === null ||
+    (typeof value === 'object' && listed(value, 'roots') && listed(value, 'layer')),
+} as const
+
 const slow = (name: string, ms: number) =>
   `the resource kind "${name}" did not answer within ${String(ms / 1000)} s, the time one answer may take; only this member is affected, ask again`
 
@@ -46,6 +69,7 @@ async function within<T>(
   name: string,
   ask: () => Promise<T>,
   fallback: (reason: string) => T,
+  fits?: (value: unknown) => boolean,
 ) {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<T>(resolve => {
@@ -53,7 +77,10 @@ async function within<T>(
   })
   try {
     return await Promise.race([
-      ask().catch((error: unknown) => fallback(failed(name, error))),
+      ask().then(
+        value => (fits === undefined || fits(value) ? value : fallback(unfit(name))),
+        (error: unknown) => fallback(failed(name, error)),
+      ),
       late,
     ])
   } finally {
@@ -92,10 +119,11 @@ export function askingOf(
     run: (kind: ResourceKind) => Promise<T>,
     failing: (reason: string) => T,
     gone: (reason: string) => T = failing,
+    fits?: (value: unknown) => boolean,
   ) => {
     const found = kind(ref)
     if (found === null) return Promise.resolve(gone(absent(ref.kind)))
-    return within(timeoutMs, ref.kind, () => run(found), failing)
+    return within(timeoutMs, ref.kind, () => run(found), failing, fits)
   }
   const basis = (reason: string) => ({ state: 'basis-unavailable', reason }) as const
   const kindViews = () => {
@@ -123,6 +151,7 @@ export function askingOf(
             each => each.availability(ref, asker),
             basis,
             reason => ({ state: 'unavailable', reason }),
+            FITS.availability,
           ),
     operations: member =>
       member.ref.kind === DRB_KIND
@@ -131,6 +160,8 @@ export function askingOf(
             member.ref,
             each => each.operations(member.ref, member.role, asker),
             reason => ({ state: 'unsupported', reason }),
+            undefined,
+            FITS.supported,
           ),
     changes: ref =>
       ref.kind === DRB_KIND
@@ -139,12 +170,16 @@ export function askingOf(
             ref,
             each => each.changes(ref, asker),
             reason => ({ state: 'unsupported', reason }),
+            undefined,
+            FITS.changes,
           ),
     changesTold: ref =>
       ask<ChangesAnswer | null>(
         ref,
         each => each.changes(ref, asker),
         () => null,
+        undefined,
+        value => value === null || FITS.changes(value),
       ),
     contributes: ref =>
       ref.kind === DRB_KIND
@@ -153,6 +188,8 @@ export function askingOf(
             ref,
             each => each.contributes(ref, asker),
             () => null,
+            undefined,
+            FITS.contributes,
           ),
   }
 }

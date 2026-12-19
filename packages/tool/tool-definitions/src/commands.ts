@@ -13,6 +13,7 @@ const value = (required: readonly string[], properties: object): Data => ({
   schema: { type: 'object', required, properties },
 })
 const WRITTEN = value(['version', 'effect'], { version: text, effect: text })
+const WROTE = value(['version', 'effect'], { version: text, effect: text, bytes: integer })
 const SAVED = value(['version', 'effect', 'media_type', 'bytes'], {
   version: text,
   effect: text,
@@ -33,6 +34,12 @@ const mode: Field = {
   choices: ['create', 'replace'],
   default: 'create',
   description: 'Create a new file or replace an existing file. create fails when the file exists.',
+}
+const writeMode: Field = {
+  ...mode,
+  choices: ['create', 'replace', 'append'],
+  description:
+    'Create a new file, replace an existing file, or append to the end of a file. create fails when the file exists; append creates a missing file and writes nothing when the file changed under it.',
 }
 const old: Field = {
   name: 'old_text',
@@ -176,17 +183,18 @@ export const filesCommands: readonly Command[] = withHelp([
   {
     name: 'write',
     summary:
-      'Create or replace complete UTF-8 file bytes (mode defaults to "create"; parents=true creates missing parent directories).',
-    program: WRITTEN,
+      'Create, replace or append to UTF-8 file bytes (mode defaults to "create"; parents=true creates missing parent directories). Write a long text in parts: create with the first part, then append the rest.',
+    program: WROTE,
     fields: [
       path,
       {
         name: 'text',
         kind: 'text',
         required: true,
-        description: 'Complete UTF-8 text. No newline conversion occurs.',
+        description:
+          'UTF-8 text: the whole file, or the part to append. No newline conversion occurs.',
       },
-      mode,
+      writeMode,
       {
         name: 'parents',
         kind: 'boolean',
@@ -550,10 +558,10 @@ export const browserCommands: readonly Command[] = withHelp([
       TAB_FIELD,
       {
         name: 'steps',
-        kind: 'json',
+        kind: 'steps',
         required: true,
         description:
-          'A list of steps. A step is {do:"click",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key} or {do:"wait",text}; on is {ref} with a reference from open, find or act, or {role,name} with the exact role and name.',
+          'A list of steps. A step is {do:"click",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key} or {do:"wait",text}; on is {ref} with a reference from open, find or act, {role,name} with the exact role and name, or {x,y}: a pixel of the last whole-page shot of the tab, as the first step of an act only, while nothing has acted on, scrolled or changed the page since that shot.',
       },
     ],
   },
@@ -570,5 +578,27 @@ export const browserCommands: readonly Command[] = withHelp([
     name: 'tabs',
     summary: 'List the tabs of this session, after closing one when close names it.',
     fields: [{ name: 'close', kind: 'string', description: 'A tab to close first.' }],
+  },
+  {
+    name: 'handoff',
+    summary:
+      'Give a tab to the person when you cannot go on, such as at a check for humans, and wait until they answer. Returns their answer and the page as it is then.',
+    fields: [
+      { name: 'tab', kind: 'string', required: true, description: 'The tab to give.' },
+      {
+        name: 'reason',
+        kind: 'string',
+        required: true,
+        description: 'What the person should do on the page, in one sentence.',
+      },
+    ],
+  },
+  {
+    name: 'signin',
+    summary:
+      'Sign in on the page of a tab: with the account remembered for its site, or else by asking the person on a form card.',
+    fields: [
+      { name: 'tab', kind: 'string', required: true, description: 'The tab to sign in on.' },
+    ],
   },
 ])

@@ -34,18 +34,9 @@ const ADOPTION = {
   revision: '1',
   digest: '0'.repeat(64),
 }
-const count = 65_536
 const family = {
   limits: {
-    toolArguments: {
-      maxBytes: count,
-      maxDepth: 32,
-      maxItems: 1_024,
-      maxMembers: 256,
-      maxStringLength: count,
-      maxNumberLength: 64,
-    },
-    maxReasoningText: count,
+    toolArguments: { maxDepth: 32, maxItems: 1_024, maxMembers: 256, maxNumberLength: 64 },
   },
   margin: { percent: '10', source: ADOPTION },
 }

@@ -16,6 +16,7 @@ export type LoopRecordRule =
   | 'not-a-pass'
   | 'member-out-of-order'
   | 'settled'
+  | 'not-truncated'
   | 'not-external'
   | 'custody-reason'
   | 'already-cancelled'

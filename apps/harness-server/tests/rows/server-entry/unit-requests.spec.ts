@@ -1,12 +1,16 @@
 // A worker asks its unit gate before it serves a routed request, and when the daemon names a unit to claim.
 import { encodeTenantText, readTenantText } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
-import type { RouteDeclaration } from '../../../src/route-request.ts'
+import {
+  pauseHeaderOf,
+  UNIT_PAUSED_HEADER,
+  type RouteDeclaration,
+} from '../../../src/route-request.ts'
 import type { Declarations } from '../../../src/rows/server-entry/daemon-routes.ts'
 import { adoptWhenAsked, holdForRequest } from '../../../src/rows/server-entry/unit-requests.ts'
 import { UnitActivity } from '../../../src/unit-activity.ts'
 import { unitNow } from '../../../src/unit-context.ts'
-import type { TenantGate, UnitGate, UnitHold } from '../../../src/unit-gate.ts'
+import type { EndPausedRun, TenantGate, UnitGate, UnitHold } from '../../../src/unit-gate.ts'
 
 const TENANT =
   '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_znvan1y6t8hz4rr91pmkan1cx4"}'
@@ -206,6 +210,82 @@ describe('what a worker notes of the units it serves, for the daemon to hear at 
         () => undefined,
       )
     expect(activity.beat()).toEqual({ working: [] })
+  })
+})
+
+describe('a unit the daemon hands on paused, or with a Run open', () => {
+  const KEY = `${TENANT}/s-1`
+  const PAUSE = { interruptions: 3, traced: null }
+  /** A gate whose hold is seen in order with the readying and the start of the end of a paused Run. */
+  function ordered() {
+    const steps: string[] = []
+    const gate: UnitGate = {
+      hold: async () => {
+        steps.push('hold')
+        await new Promise(resolve => setTimeout(resolve, 1))
+        steps.push('held')
+        return { kind: 'held' }
+      },
+    }
+    const end: EndPausedRun = async (unit, pause) => {
+      steps.push(`ready ${unit.session} ${String(pause.interruptions)}`)
+      return async () => {
+        steps.push(`end ${String(unitNow())}`)
+        return { kind: 'ended' }
+      }
+    }
+    return { steps, gate, end }
+  }
+
+  it('readies the end before it holds the unit, and starts it as soon as it holds it, as work of that unit', async () => {
+    const { steps, gate, end } = ordered()
+    const opened: unknown[] = []
+    await adoptWhenAsked(
+      () => gate,
+      new UnitActivity(),
+      () => end,
+      () => async unit => {
+        opened.push(unit)
+        return true
+      },
+    )({ adopt: KEY, pause: PAUSE }, () => undefined)
+    expect(steps).toEqual(['ready s-1 3', 'hold', 'held', `end ${KEY}`])
+    expect(opened).toEqual([])
+  })
+
+  it('ends a paused Run before it serves a request that says the unit is paused', async () => {
+    const { steps, gate, end } = ordered()
+    const hold = holdForRequest(
+      { unit: () => gate, tenant: () => undefined, pause: () => end },
+      () => declared,
+    )
+    const header = { ...HEADERS, [UNIT_PAUSED_HEADER]: pauseHeaderOf(PAUSE) }
+    const answer = await hold({
+      path: '/api/session/v1/send-input',
+      headers: header,
+      body: { session: 's-1' },
+    })
+    expect(answer.kind).toBe('held')
+    expect(steps).toEqual(['ready s-1 3', 'hold', 'held', `end ${KEY}`])
+  })
+
+  it('says a unit it took up with a Run open is at work on until the Run ends, and one with none is not', async () => {
+    for (const [open, working] of [
+      [true, [KEY]],
+      [false, []],
+    ] as const) {
+      const activity = new UnitActivity()
+      const { gate } = ordered()
+      await adoptWhenAsked(
+        () => gate,
+        activity,
+        () => undefined,
+        () => async () => open,
+      )({ adopt: KEY }, () => undefined)
+      activity.beat()
+      activity.beat()
+      expect(activity.beat()).toEqual({ working })
+    }
   })
 })
 

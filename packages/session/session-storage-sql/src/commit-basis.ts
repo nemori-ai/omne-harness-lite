@@ -3,6 +3,7 @@ import { PermissionDefinitionSchema } from '@omne-harness/permissions'
 import type { DeclarationChange, MutationName } from '@omne-harness/session-contract'
 import type { FactCommandV2 } from '@omne-harness/sql-contract'
 import { canonicalText, sha256 } from './codec.ts'
+import { SESSION_PARTICIPANT } from './session-reply.ts'
 
 export const SESSION_COMMIT_PROTOCOL = '2'
 export const SESSION_COMMIT_BASIS = { key: 'session.commit-basis', protocol: '1' } as const
@@ -99,6 +100,7 @@ const declarationKinds = {
   workspace: true,
   model: true,
   loop: true,
+  title: true,
   declaration: true,
   'context-registration': true,
   'context-step-commit': true,
@@ -147,3 +149,13 @@ export function permissionAssignmentFacts(facts: FactCommandV2['facts']): boolea
     .object({ kind: z.literal('permission-assignment') })
     .safeParse(parsed.data.command.input['declaration']).success
 }
+
+/** A commit that only asks whether the Session's own table holds an operation: it moves no version. */
+export const sessionLookupCommands = (
+  tenant: string,
+  session: string,
+  operation: string,
+): readonly FactCommandV2[] =>
+  sessionCommitCommands([
+    { participant: SESSION_PARTICIPANT, facts: { intent: 'query', tenant, session, operation } },
+  ])

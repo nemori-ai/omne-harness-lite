@@ -109,25 +109,6 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(configOf(layer, 'tool-records')).not.toHaveProperty('video')
   })
 
-  it('bounds the arguments of a tool call so that an admission fits one storage command', () => {
-    const limits = z.object({
-      preparation: z.object({
-        openai: z.object({
-          limits: z.object({ toolArguments: z.object({ maxBytes: z.number() }) }),
-        }),
-      }),
-      storage: z.object({ maxCommandBytes: z.number() }),
-    })
-    const configOf = (id: string) => layer.ops.find(item => item.id === id)?.config
-    const { preparation, storage } = limits.parse({
-      preparation: configOf('model-request-preparation'),
-      storage: configOf('storage'),
-    })
-    const argumentBytes = preparation.openai.limits.toolArguments.maxBytes
-    const commandBytes = storage.maxCommandBytes
-    expect(argumentBytes * 12).toBeLessThan(commandBytes)
-  })
-
   it('bounds the suspension content of a tool call so that each of its commits fits one storage command', () => {
     const config = layer.ops.find(item => item.id === 'storage')?.config
     const commandBytes = z.object({ maxCommandBytes: z.number() }).parse(config).maxCommandBytes
@@ -522,10 +503,14 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'call.bound',
       'run.call-recorded',
       'intake.routed',
+      'session.handed-off',
+      'message.compaction',
     ])
     expect(LOCAL_HISTORY_KINDS).not.toContain('call.bound')
     expect(LOCAL_HISTORY_KINDS).not.toContain('run.call-recorded')
     expect(LOCAL_HISTORY_KINDS).not.toContain('intake.routed')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('session.handed-off')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('message.compaction')
   })
 
   const resultBounds = z.record(z.string(), z.object({ resultMaxBytes: z.number() }))
@@ -568,6 +553,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'SwitchWorkspace',
       'TodoItems',
       'Tools',
+      'Usage',
       'Web',
     ])
     for (const tool of [
@@ -581,6 +567,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Agents',
       'DynamicWorkflow',
       'Models',
+      'Usage',
       'Goal',
       'OmneExtensionPoints',
       'OmneExtensions',

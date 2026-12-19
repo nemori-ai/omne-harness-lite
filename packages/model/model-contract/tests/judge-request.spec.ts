@@ -1211,9 +1211,9 @@ describe('the replay switch and the replay declarations of a fixed request', () 
 })
 
 describe('the context window the request was prepared with', () => {
-  const window = { tokens: '200000', compactionTriggerPercent: '80' }
+  const window = { tokens: '200000', output: '32768', compactionTriggerPercent: '80' }
 
-  it('keeps the window and the compaction percent of the profile as they were', () => {
+  it('keeps the window, the output limit and the compaction percent of the profile as they were', () => {
     const judged = must(judgeModelRequest('llm', { ...request, contextWindow: window }))
     expect(judged.contextWindow).toEqual(window)
     expect(must(judgeModelRequest('llm', request))).not.toHaveProperty('contextWindow')
@@ -1227,24 +1227,27 @@ describe('the context window the request was prepared with', () => {
   })
 
   it.each([
-    [{ tokens: '0', compactionTriggerPercent: '80' }, '/contextWindow/tokens', 'integer'],
-    [{ tokens: 200000, compactionTriggerPercent: '80' }, '/contextWindow/tokens', 'integer'],
+    [{ ...window, tokens: '0' }, '/contextWindow/tokens', 'integer'],
+    [{ ...window, tokens: 200000 }, '/contextWindow/tokens', 'integer'],
+    [{ ...window, output: '0' }, '/contextWindow/output', 'integer'],
+    [{ ...window, output: 32768 }, '/contextWindow/output', 'integer'],
+    [{ tokens: '200000', compactionTriggerPercent: '80' }, '/contextWindow/output', 'missing'],
     [
-      { tokens: '200000', compactionTriggerPercent: '101' },
+      { ...window, compactionTriggerPercent: '101' },
       '/contextWindow/compactionTriggerPercent',
       'value',
     ],
     [
-      { tokens: '200000', compactionTriggerPercent: '0' },
+      { ...window, compactionTriggerPercent: '0' },
       '/contextWindow/compactionTriggerPercent',
       'value',
     ],
     [
-      { tokens: '200000', compactionTriggerPercent: 80 },
+      { ...window, compactionTriggerPercent: 80 },
       '/contextWindow/compactionTriggerPercent',
       'value',
     ],
-    [{ tokens: '200000' }, '/contextWindow/compactionTriggerPercent', 'missing'],
+    [{ tokens: '200000', output: '32768' }, '/contextWindow/compactionTriggerPercent', 'missing'],
     [{ ...window, input: '1' }, '/contextWindow', 'unknown-field'],
   ])('refuses the window %j', (contextWindow, field, reason) => {
     expect(judgeModelRequest('llm', { ...request, contextWindow })).toMatchObject({

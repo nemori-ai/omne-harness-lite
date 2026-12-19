@@ -96,7 +96,13 @@ export const pluginAccessRow = defineRow({
           scope: [],
           rank: 0,
           digest: `${PROTOCOLS}@plugin-access`,
-          item: { form: protocolGuestForm, gives: PROTOCOL_GIVES, example: PROTOCOL_EXAMPLE },
+          item: {
+            form: protocolGuestForm,
+            gives: PROTOCOL_GIVES,
+            example: PROTOCOL_EXAMPLE,
+            trial:
+              'Publish it, then call /api/<name>/v<major>/<operation> with the login of this tenant.',
+          },
         }
         ;(child.get(dynamisKey) as DynamisService).put([guestForm])
       })

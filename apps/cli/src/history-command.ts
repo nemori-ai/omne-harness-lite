@@ -58,6 +58,28 @@ interface HistoryRequest {
   readonly newId: () => string
 }
 
+const partBytes = '1048576'
+
+/** The payload of an entry a page gave only by its size, read in parts, or the call that failed. */
+async function payloadOf(
+  link: Link,
+  request: HistoryRequest,
+  entryId: string,
+): Promise<{ readonly payload: unknown } | { readonly failed: CallResult }> {
+  const { tenant, session } = request
+  let text = ''
+  let offset: number | null = 0
+  while (offset !== null) {
+    const body = { tenant, session, entryId, offset, partBytes }
+    const result = await link.call(sessionProtocol, 'read-history-entry', body, request.newId())
+    if (result.kind !== 'response' || result.outcome !== 'succeeded') return { failed: result }
+    const part = result.body as { readonly text: string; readonly next: number | null }
+    text += part.text
+    offset = part.next
+  }
+  return { payload: JSON.parse(text) as unknown }
+}
+
 async function readAll(
   link: Link,
   request: HistoryRequest,
@@ -83,7 +105,18 @@ async function readAll(
     const read = pageOf(result.body)
     if (read === undefined)
       return { kind: 'broken', entries, reason: `page ${page} is not a history page` }
-    entries.push(...read.entries)
+    for (const { withheld, ...entry } of read.entries) {
+      if (withheld === undefined) {
+        entries.push(entry)
+        continue
+      }
+      const whole = await payloadOf(link, request, String(entry['entryId']))
+      if ('failed' in whole) {
+        if (whole.failed.kind === 'rejected') return { kind: 'refused' }
+        return { kind: 'stopped', entries, result: whole.failed, page }
+      }
+      entries.push({ ...entry, payload: whole.payload })
+    }
     if (read.exhausted) return { kind: 'complete', entries }
     if (read.next === null)
       return { kind: 'broken', entries, reason: `page ${page} has no cursor but is not the last` }

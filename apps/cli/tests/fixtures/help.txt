@@ -69,6 +69,12 @@ Commands
   omne query-usage --since <instant> --before <instant> --zone <tz> [--session <id>] [--bucket <b>] [--group-by <d,d>]    Sum the usage and cost of a tenant or one session from --since up to --before: buckets none, hour, day, week or month in the IANA zone, split by up to two of source, model, provider, purpose and tool. --tenant names another tenant.
   omne list-usage-records --since <instant> --before <instant> [--session <id>] [--after <cursor>] [--limit <n>]          List the usage records one by one, at most --limit (default 100) a page; each carries only numbers and names. --tenant names another tenant.
   omne read-context-occupancy --session <id> [--tenant <tenant>]                                                          Read how much of the context window the latest main request of a session used, with its moment and model.
+  omne list-browser-tabs --session <id> [--tenant <tenant>]                                                               List the tabs a session has open in the browser of the tenant: each with its address, its title, and whether the agent or the person holds it.
+  omne show-browser-tab --tab <tab> [--tenant <tenant>]                                                                   Show the window of a tab on this machine and take the tab from the agent; refused when nobody is at the machine of the browser.
+  omne hide-browser-tab --tab <tab> [--tenant <tenant>]                                                                   Put the window of a tab away; the tab stays with whoever holds it.
+  omne return-browser-tab --tab <tab> [--tenant <tenant>]                                                                 Give a tab back to the agent; refused while the card it was handed over with still waits.
+  omne list-browser-accounts [--tenant <tenant>]                                                                          List the accounts the browser remembers for the tenant: the site, the name and when it was remembered, never the password.
+  omne delete-browser-account --site <site> --name <name> [--tenant <tenant>]                                             Delete an account the browser remembers; the next sign-in on that site asks the person again.
 
   --home <directory>    State directory. Overrides OMNE_HOME.
   OMNE_HOME             State directory when --home is absent.

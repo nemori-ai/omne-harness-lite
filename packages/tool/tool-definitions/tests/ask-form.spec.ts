@@ -106,6 +106,7 @@ describe('form', () => {
       form: {
         cardId: 'f1',
         title: 'Sign in to the shop',
+        destination: SITE,
         fields: [
           { name: 'account', label: 'Account', values: [] },
           { name: 'password', label: 'Password', values: [] },
@@ -273,7 +274,7 @@ describe('form', () => {
       }),
       'options',
     ],
-    ['an extra member', one(plain, { remember: true }), 'remember'],
+    ['an extra member', one(plain, { remembered: { a: 'x' } }), 'remembered'],
   ])('refuses %s', (_name, args, path) => {
     expect(parse(args)).toEqual({ failure: { kind: 'invalid', reason: `invalid-field:${path}` } })
   })
@@ -288,6 +289,7 @@ describe('form', () => {
           fields: [],
           destination: null,
           options: [],
+          remember: false,
         },
         null,
         context,

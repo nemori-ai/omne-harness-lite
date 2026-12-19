@@ -11,7 +11,7 @@ import { instantTextOf } from '../../entry/time.ts'
 import type { HostFilesRuntime } from '../../host-files.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
-import { offerBrowser, systemBrowser, type BrowserSource } from './browser.ts'
+import { offerBrowser, offerNoBrowser, systemBrowser, type BrowserSource } from './browser.ts'
 import { recordHostOffers } from './offers.ts'
 
 export const hostFactoryBindings: Readonly<Record<string, string>> = {
@@ -89,6 +89,7 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
     const logger = ctx.logger('execution-host')
     if (config.browser === undefined) {
       logger.info('the browser facility is not offered: no host program is configured')
+      offerNoBrowser(ctx)
       return {}
     }
     const clock = () => instantTextOf(ctx, 'execution-host')
@@ -100,6 +101,7 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
     })
     if (parts === undefined) {
       logger.info('the browser facility is not offered')
+      offerNoBrowser(ctx)
       return {}
     }
     return { browser: offerBrowser(ctx, { parts, processes: config.browser.processes, clock }) }

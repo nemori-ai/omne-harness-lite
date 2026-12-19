@@ -52,6 +52,7 @@ const request: LlmModelRequest = {
   representation: adoption('representation'),
   parameterAdoptions: [],
   source: adoption('source'),
+  contextWindow: { tokens: '200000', output: '32768', compactionTriggerPercent: '80' },
 }
 
 function createDecoder(): PiResponseDecoder {
@@ -207,7 +208,6 @@ const pi = createPiTransport({
   limits: {
     connectTimeoutMs: 2_000,
     maxErrorBodyBytes: 4_096,
-    maxEventBytes: 4_096,
     json: {
       maxBytes: 4_096,
       maxDepth: 16,

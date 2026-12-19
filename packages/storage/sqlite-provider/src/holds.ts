@@ -12,7 +12,7 @@ export type { HoldAnswer }
 /** Who a connection holds domains as, and which domains it claims at their first commit. */
 export type StorageHolder = Readonly<{ owner: string; claims(domain: DomainRef): boolean }>
 
-type Open = (domain: string, owner: string, moving?: boolean) => Promise<OpenAnswer>
+type Open = (domain: string, owner: string) => Promise<OpenAnswer>
 
 /** The holds of one connection to the storage service: they end with it, and a commit goes out under them. */
 export class Holds {
@@ -26,8 +26,8 @@ export class Holds {
     this.#ask = ask
   }
 
-  async open(domain: string, owner: string, moving?: boolean): Promise<OpenAnswer> {
-    const answer = await this.#ask(domain, owner, moving)
+  async open(domain: string, owner: string): Promise<OpenAnswer> {
+    const answer = await this.#ask(domain, owner)
     if (answer.kind === 'opened') this.#epochs.set(domain, answer.epoch)
     return answer
   }
@@ -52,16 +52,14 @@ export class Holds {
   }
 
   /** The domain is held by this connection once it is opened or already its own; opened again is its own. */
-  hold(domain: string, moving?: boolean): Promise<HoldAnswer> {
+  hold(domain: string): Promise<HoldAnswer> {
     const epoch = this.#epochs.get(domain)
     if (epoch !== undefined) return Promise.resolve({ kind: 'opened', epoch })
     if (this.#holder === undefined)
       return Promise.resolve({ kind: 'unavailable', diagnostic: 'this connection holds as nobody' })
     const claiming = this.#claiming.get(domain)
     if (claiming !== undefined) return claiming
-    const asked = this.open(domain, this.#holder.owner, moving).finally(() =>
-      this.#claiming.delete(domain),
-    )
+    const asked = this.open(domain, this.#holder.owner).finally(() => this.#claiming.delete(domain))
     this.#claiming.set(domain, asked)
     return asked
   }

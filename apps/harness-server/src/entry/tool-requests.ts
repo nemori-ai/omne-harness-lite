@@ -24,13 +24,11 @@ import type {
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { WorkingDirectory } from '@omne-harness/session-adapters'
-import {
-  sessionInteractionBinding,
-  workingDirectoryCallBinding,
-} from '@omne-harness/session-adapters/cordis'
+import { workingDirectoryCallBinding } from '@omne-harness/session-adapters/cordis'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
+  COMMAND_CALL_MAX_BYTES,
   callLabel,
   decodeCommandCallText,
   describeCommandCallRejection,
@@ -56,13 +54,9 @@ import { HELD_TOOL_SETTINGS, ownLayer } from '../rows/tool-host/held-tools.ts'
 import { toolRuntimeHolder } from '../rows/tool-runtime/holder.ts'
 import { RELEASE_REQUEST_CONTEXT, runToolScope } from '../rows/tool-runtime/scope.ts'
 import { verifySessionWork } from '../rows/tool-runtime/session-work.ts'
-import {
-  publishedViewPortsOf,
-  readHeldNeed,
-  readPublishedView,
-} from '../rows/session-ad03/published-view.ts'
+import { publishedViewPortsOf, readHeldNeed } from '../rows/session-ad03/published-view.ts'
 import { judgeCallConditions, type SessionInteractionRead } from './meta-capabilities.ts'
-import { goalStandingOf } from '../rows/goal/examines.ts'
+import { sessionInteractionOf } from './session-interaction.ts'
 import { toolOperatorSettingsKey } from '../rows/tool-host/operator-settings.ts'
 import { toolLimitsOf } from './tool-limits.ts'
 import { releaseOf, type ToolRelease } from './tool-release.ts'
@@ -100,17 +94,17 @@ type Trusted = Extract<ToolRelease, { kind: 'trusted' }>
 type JsonObject = Extract<JsonValue, { kind: 'object' }>
 const EMPTY_PARAMS: JsonObject = { kind: 'object', entries: [] }
 const ARGUMENT_LIMITS = {
-  maxBytes: 4194304,
+  maxBytes: COMMAND_CALL_MAX_BYTES,
   maxDepth: 64,
   maxItems: 65536,
   maxMembers: 8192,
-  maxStringLength: 4194304,
+  maxStringLength: COMMAND_CALL_MAX_BYTES,
   maxNumberLength: 64,
 }
 
-function objectOf(text: string): JsonObject {
+function objectOf(text: string): JsonObject | null {
   const read = readJsonText(text, ARGUMENT_LIMITS)
-  return read.kind === 'ok' && read.value.kind === 'object' ? read.value : EMPTY_PARAMS
+  return read.kind === 'ok' && read.value.kind === 'object' ? read.value : null
 }
 
 // A call naming no known command, or lacking a needed intent, is answered here and never runs;
@@ -120,12 +114,12 @@ export function callOf(
   effectiveArguments: string,
 ): Readonly<{ command: string | null; label: ToolCallLabel }> | Readonly<{ answer: string }> {
   if (definition.kind === 'function') {
-    const label = callLabel(definition, {
-      command: null,
-      intent: null,
-      params: objectOf(effectiveArguments),
-    })
-    return { command: null, label }
+    const params = objectOf(effectiveArguments)
+    if (params === null)
+      return {
+        answer: `${definition.name}: the arguments are not one JSON object. Give one JSON object that follows the parameters of the tool.`,
+      }
+    return { command: null, label: callLabel(definition, { command: null, intent: null, params }) }
   }
   const selected = selectCommandText(
     definition.commands.map(command => command.name),
@@ -139,7 +133,7 @@ export function callOf(
   const rejection = call.failure
   if (rejection.kind === 'intent-missing' || rejection.kind === 'intent-invalid')
     return { answer: describeCommandCallRejection(definition, rejection) }
-  const given = objectOf(effectiveArguments).entries.find(entry => entry.key === 'intent')?.value
+  const given = objectOf(effectiveArguments)?.entries.find(entry => entry.key === 'intent')?.value
   const intent = given?.kind === 'string' ? given.value : null
   return { command, label: callLabel(definition, { command, intent, params: EMPTY_PARAMS }) }
 }
@@ -575,15 +569,7 @@ export function releaseToolRequestsOf(ctx: Context): ReleaseToolRequests {
     scopeBinding: () => ctx.get(executionScopeBindingKey),
     release: () => releaseOf(ctx),
     operatorSettings: tool => ctx.get(toolOperatorSettingsKey)?.read(tool),
-    interaction: async access => {
-      const ports = publishedViewPortsOf(ctx)
-      if (ports === null) return fail('the Session or Runtime Context services are absent')
-      const view = await readPublishedView(ports, access, sessionInteractionBinding)
-      if ('failure' in view) return view
-      const standing = await goalStandingOf(ctx, access, access.session)
-      if ('failure' in standing) return standing
-      return succeed({ ...view.ok.interaction, ...standing.ok })
-    },
+    interaction: sessionInteractionOf(ctx),
     workingDirectory: async access => {
       const ports = publishedViewPortsOf(ctx)
       if (ports === null) return fail('the Session or Runtime Context services are absent')

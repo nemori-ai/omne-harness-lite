@@ -3,14 +3,18 @@ import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { fiberOf, type Member } from '@omne-harness/plugin-protocol'
-import { installOn, type Code, type Listed } from '@omne-harness/plugin-ui'
+import { handedEntries, installOn, type Code, type Listed } from '@omne-harness/plugin-ui'
+import { elsewhereOf, handedNames } from '../src/install.ts'
 import {
+  GUEST_FORMS_POINT,
+  HANDED_POINT,
   PORTS_POINT,
   RENDER_POINT,
   TOKENS_POINT,
   createToastStore,
   defineKeyedPoint,
   definePart,
+  definePoint,
   defineRenderPoint,
   tenantScope,
   type ToastBoard,
@@ -141,13 +145,20 @@ async function world(files: Readonly<Record<string, unknown>> = {}, more: Partia
   const lend = (
     name: string,
     make: () => unknown,
-    tells: Readonly<Record<string, string>> = {},
+    answers: Readonly<Record<string, string>> = {},
     unmake?: (made: unknown) => void,
-  ) =>
-    shell.putItem(
-      { point: PORTS_POINT, key: name },
-      { make, tells, ...(unmake !== undefined && { unmake }) },
+  ) => {
+    const methods = Object.fromEntries(
+      Object.entries(answers).map(([method, said]) => [
+        method,
+        { takes: { kind: 'object', fields: {} }, answers: said },
+      ]),
     )
+    return shell.putItem(
+      { point: PORTS_POINT, key: name },
+      { make, methods, ...(unmake !== undefined && { unmake }) },
+    )
+  }
   const placed = (): string[] =>
     started.shell
       .registry()
@@ -422,6 +433,204 @@ describe('a member that is code', () => {
       'member 1 (shell.part-render notes.send): this application loads no code',
     )
   })
+
+  it('installs plain data points without a guest form, and checks data points with a guest form against takes', async () => {
+    const t = await world({})
+    await t.root.plugin({
+      name: 'more-ui',
+      inject: ['shell'],
+      apply(ctx: Context) {
+        ctx.shell.declare({
+          name: 'more.plain-data',
+          title: '纯数据点',
+          tree: 'client',
+          arity: 'keyed-one',
+          keyFrom: null,
+          key: 'name',
+          gives: 'nothing',
+          item: {
+            kind: 'data',
+            fields: { text: 'string' },
+            shape: { kind: 'object', fields: { text: { shape: { kind: 'text' } } } },
+          },
+          trial: 'put data',
+          example: '{"point":"more.plain-data","key":"a","data":{"text":"hi"}}',
+          resolve: 'most-specific',
+          binding: 'run',
+          onError: 'refused',
+          version: 1,
+          revision: 1,
+          keys: 'private',
+          conformance: null,
+          summary: 'plain data point',
+        })
+        definePart<{ label: string }>({
+          name: 'more.themed',
+          label: '主题块',
+          summary: '允许换令牌的部位',
+          depths: ['tokens'],
+        }).declare(ctx.shell)
+        ctx.shell.declare({
+          name: 'more.form-data',
+          title: '带写法的数据点',
+          tree: 'client',
+          arity: 'keyed-one',
+          keyFrom: null,
+          key: 'name',
+          gives: 'nothing',
+          item: {
+            kind: 'data',
+            fields: { text: 'string' },
+            shape: { kind: 'json' },
+          },
+          trial: 'put data',
+          example: '{"point":"more.form-data","key":"a","data":{"text":"hi"}}',
+          resolve: 'most-specific',
+          binding: 'run',
+          onError: 'refused',
+          version: 1,
+          revision: 1,
+          keys: 'private',
+          conformance: null,
+          summary: 'form data point',
+        })
+        ctx.shell.putItem(
+          { point: GUEST_FORMS_POINT, key: 'more.form-data' },
+          {
+            form: (given: unknown) => ({ text: String((given as { text: string }).text) }),
+            takes: { kind: 'object', fields: { text: { shape: { kind: 'text' } } } },
+            example: '{"text":"hi"}',
+            trial: 'put data',
+          },
+        )
+      },
+    })
+    const okPlain = await t.install(
+      brand({ point: 'more.plain-data', key: 'a', data: { text: 'hello' } }),
+    )
+    expect(okPlain.kind).toBe('installed')
+    const badForm = await t.install(brand({ point: 'more.form-data', key: 'a', data: { text: 7 } }))
+    expect(badForm).toEqual({
+      kind: 'failed',
+      reason: 'member 1 (more.form-data a): text: the number 7; this place takes text',
+    })
+    const okForm = await t.install(
+      brand({ point: 'more.form-data', key: 'a', data: { text: 'good' } }),
+    )
+    expect(okForm.kind).toBe('installed')
+    const badTokens = await t.install(
+      brand({ point: TOKENS_POINT, key: 'shell.sidebar', data: ['bad'] }),
+    )
+    expect(badTokens).toEqual({
+      kind: 'failed',
+      reason: `member 1 (${TOKENS_POINT} shell.sidebar): the value: a list; this place takes an object of any names`,
+    })
+    const okTokens = await t.install(brand({ point: TOKENS_POINT, key: 'more.themed', data: {} }))
+    expect(okTokens.kind).toBe('installed')
+    expect(
+      elsewhereOf({ carries: point => !point.startsWith('desk.') }, [
+        { point: 'desk.widget', key: 'clock', data: {} },
+        { point: 'desk.tray', key: '', id: '', data: {} },
+        { point: 'desk.panel', key: 'p', id: 'main', data: {} },
+      ]),
+    ).toStrictEqual([
+      { point: 'desk.widget', key: 'clock' },
+      { point: 'desk.tray', key: '' },
+      { point: 'desk.panel', key: 'p', id: 'main' },
+    ])
+  })
+
+  it('fills an omitted or empty attached tab label from manifest title, while keeping an explicit label or plain point untouched', async () => {
+    const sidePoint = definePoint<string>({
+      name: 'more.tabs',
+      title: '测试页签',
+      summary: '页签附着点',
+      subject: { encode: s => s, decode: s => s },
+    })
+    const t = await world({
+      'tabs.js': {
+        omitted: () => ({ id: 't1', order: 1, anchor: 'more.tabs', render: () => null }),
+        empty: () => ({ id: 't2', order: 2, label: '', anchor: 'more.tabs', render: () => null }),
+        explicit: () => ({
+          id: 't3',
+          order: 3,
+          label: '自定名',
+          anchor: 'more.tabs',
+          render: () => null,
+        }),
+        plain: () => () => null,
+      },
+    })
+    await t.root.plugin({
+      name: 'more-tabs-ui',
+      inject: ['shell'],
+      apply(ctx: Context) {
+        sidePoint.declare(ctx.shell)
+      },
+    })
+    const installed = await t.install(
+      brand(
+        {
+          point: 'more.tabs',
+          key: '',
+          id: 't1',
+          rank: 1,
+          title: '看屏幕',
+          module: 'tabs.js',
+          export: 'omitted',
+        },
+        {
+          point: 'more.tabs',
+          key: '',
+          id: 't2',
+          rank: 2,
+          title: '空标签回退',
+          module: 'tabs.js',
+          export: 'empty',
+        },
+        {
+          point: 'more.tabs',
+          key: '',
+          id: 't3',
+          rank: 3,
+          title: '不覆盖',
+          module: 'tabs.js',
+          export: 'explicit',
+        },
+        {
+          point: 'more.tabs',
+          key: '',
+          id: 't4',
+          rank: 4,
+          title: '',
+          module: 'tabs.js',
+          export: 'omitted',
+        },
+        {
+          point: RENDER_POINT,
+          key: 'notes.send',
+          title: '发送别名',
+          module: 'tabs.js',
+          export: 'plain',
+        },
+      ),
+    )
+    expect(installed.kind).toBe('installed')
+    const items = t.shell
+      .registry()
+      .placed.filter(e => e.point === 'more.tabs')
+      .map(e => [e.id, (e.item as { label?: string }).label])
+    expect(items).toEqual([
+      ['t1', '看屏幕'],
+      ['t2', '空标签回退'],
+      ['t3', '自定名'],
+      ['t4', undefined],
+    ])
+    const sendPlaced = t.shell
+      .registry()
+      .placed.find(e => e.point === RENDER_POINT && e.key === 'notes.send')
+    expect(sendPlaced === undefined ? false : 'label' in (sendPlaced.item as object)).toBe(false)
+  })
 })
 
 describe('the source a member of code is put with', () => {
@@ -692,9 +901,15 @@ describe('the ports the code of a plugin is handed on the client', () => {
       release: 'release({ lend }) ends one lend of this page',
     })
     expect(t.shell.lentPortNames()).toEqual(['observe'])
-    expect(t.shell.lentPort('observe')?.tells).toEqual({
-      watch: 'watch({ why }) asks the person for a target and answers a lend, or why not',
-      release: 'release({ lend }) ends one lend of this page',
+    expect(t.shell.lentPort('observe')?.methods).toEqual({
+      watch: {
+        takes: { kind: 'object', fields: {} },
+        answers: 'watch({ why }) asks the person for a target and answers a lend, or why not',
+      },
+      release: {
+        takes: { kind: 'object', fields: {} },
+        answers: 'release({ lend }) ends one lend of this page',
+      },
     })
     expect(t.shell.lentPort('nowhere')).toBeUndefined()
     expect(t.shell.described().points.map(point => point.name)).toContain(PORTS_POINT)
@@ -799,5 +1014,144 @@ describe('the ports the code of a plugin is handed on the client', () => {
       reason: 'needs observe: make threw: the screen is not ours to lend',
     })
     expect(t.loaded).toEqual([])
+  })
+})
+
+describe('pieces handed dynamically on plugin.handed', () => {
+  it('merges ui.* and top-level pieces into handed and entries while their module lives, keeps reserved slots, and withdraws them on dispose', async () => {
+    const seen: Record<string, unknown>[] = []
+    const LateMeter = ({ reading }: { reading: number }) =>
+      React.createElement('meter', { value: reading }, String(reading))
+    const t = await world(
+      {
+        'send.js': {
+          send: (given: Record<string, unknown>) => {
+            seen.push(given)
+            const pieces = given['ui'] as { LateMeter: typeof LateMeter }
+            return () => React.createElement(pieces.LateMeter, { reading: 42 })
+          },
+        },
+      },
+      {
+        entries: [{ name: 'ui.Badge', kind: 'part', says: 'draws a badge' }],
+      },
+    )
+    const codeFor = {
+      given: { React, ui },
+      entries: [{ name: 'ui.Badge', kind: 'part' as const, says: 'draws a badge' }],
+      load: async () => ({}),
+    }
+
+    const late = t.root.plugin({
+      name: 'late-kit-ui',
+      inject: ['shell'],
+      apply(ctx: Context) {
+        ctx.shell.putItem(
+          { point: HANDED_POINT, key: 'ui.LateMeter' },
+          { value: LateMeter, kind: 'part', says: 'function LateMeter({ reading }): ReactElement' },
+        )
+        ctx.shell.putItem(
+          { point: HANDED_POINT, key: 'lateKit' },
+          { value: Object.freeze({ tag: 'v1' }), kind: 'object', says: 'late helper object' },
+        )
+        ctx.shell.putItem(
+          { point: HANDED_POINT, key: 'shell' },
+          { value: 'hijack', kind: 'value', says: 'must not override shell' },
+        )
+        for (const ignored of ['ui.', 'ui.Deep.Piece', 'top.nested', 'ports', 'files', 'ui']) {
+          ctx.shell.putItem(
+            { point: HANDED_POINT, key: ignored },
+            { value: 'ignored', kind: 'value', says: 'ignored' },
+          )
+        }
+      },
+    })
+    await late.await()
+
+    expect(handedNames(codeFor, t.shell)).toContain('ui.LateMeter')
+    expect(handedNames(codeFor, t.shell)).toContain('lateKit')
+    expect(handedNames(codeFor, t.shell)).toContain('lateKit.tag')
+    for (const ignored of ['ui.', 'ui.Deep.Piece', 'top.nested']) {
+      expect(handedNames(codeFor, t.shell)).not.toContain(ignored)
+      expect(handedEntries(codeFor, t.shell).find(e => e.name === ignored)).toBeUndefined()
+    }
+    const noUiCode = { given: { React }, load: async () => ({}) }
+    expect(handedNames(noUiCode, t.shell)).not.toContain('ui.LateMeter')
+    expect(handedNames(noUiCode, t.shell)).not.toContain('ui')
+    expect(handedNames(noUiCode, t.shell)).toContain('lateKit')
+    expect(handedEntries(noUiCode, t.shell).map(e => e.name)).not.toContain('ui')
+    const nullUiCode = { given: { React, ui: null }, load: async () => ({}) }
+    expect(handedNames(nullUiCode, t.shell)).not.toContain('ui.LateMeter')
+    const arrayUiCode = { given: { React, ui: [1] }, load: async () => ({}) }
+    expect(handedNames(arrayUiCode, t.shell)).not.toContain('ui.LateMeter')
+    expect(Object.isFrozen((seen[0]?.['ui'] ?? ui) as object)).toBe(false)
+    const entries = handedEntries(codeFor, t.shell)
+    expect(entries.find(e => e.name === 'ui.LateMeter')).toEqual({
+      name: 'ui.LateMeter',
+      kind: 'part',
+      says: 'function LateMeter({ reading }): ReactElement',
+    })
+    expect(entries.find(e => e.name === 'lateKit')?.kind).toBe('object')
+    expect(entries.find(e => e.name === 'shell')?.kind).toBe('object')
+
+    const outcome = await t.install(brand(sendCode))
+    expect(outcome.kind).toBe('installed')
+    expect(t.sendDrawn()).toBe('<meter value="42">42</meter>')
+    expect(Object.isFrozen(seen[0]?.['ui'])).toBe(true)
+    expect('files' in (seen[0] ?? {})).toBe(false)
+    expect((seen[0]?.['lateKit'] as { tag: string } | undefined)?.tag).toBe('v1')
+    expect(typeof (seen[0]?.['shell'] as { navigate?: unknown } | undefined)?.navigate).toBe(
+      'function',
+    )
+
+    if (outcome.kind === 'installed') await outcome.remove()
+    await late.dispose()
+
+    expect(handedNames(codeFor, t.shell)).not.toContain('ui.LateMeter')
+    expect(handedNames(codeFor, t.shell)).not.toContain('lateKit')
+    expect(handedEntries(codeFor, t.shell).find(e => e.name === 'ui.LateMeter')).toBeUndefined()
+    expect(handedEntries(codeFor, t.shell).find(e => e.name === 'lateKit')).toBeUndefined()
+    expect(handedEntries(undefined, t.shell)).toEqual([])
+    expect(handedNames(undefined, t.shell)).toEqual([])
+    expect(handedEntries({ given: {}, load: async () => ({}) }, {}).map(e => e.name)).toEqual([
+      'files',
+      'ports',
+      'shell',
+      'shell.navigate',
+      'shell.scope',
+      'shell.toast',
+    ])
+    expect(
+      handedEntries({
+        given: {},
+        entries: [
+          { name: 'zebra', kind: 'value', says: 'z' },
+          { name: 'alpha', kind: 'value', says: 'a' },
+        ],
+        load: async () => ({}),
+      }).map(e => e.name),
+    ).toEqual([
+      'alpha',
+      'files',
+      'ports',
+      'shell',
+      'shell.navigate',
+      'shell.scope',
+      'shell.toast',
+      'zebra',
+    ])
+    const emptyKeyEntries = handedEntries(codeFor, {
+      handedPieces: () => [{ name: '', piece: { value: 1, kind: 'value', says: 'empty' } }],
+    })
+    expect(emptyKeyEntries.find(e => e.name === '')).toBeUndefined()
+    expect(
+      elsewhereOf({ carries: p => p !== 'desk.widget' }, [
+        { point: 'desk.widget', key: 'w1', id: '', data: {} },
+        { point: 'desk.widget', key: 'w2', id: 'item-2', data: {} },
+      ]),
+    ).toEqual([
+      { point: 'desk.widget', key: 'w1' },
+      { point: 'desk.widget', key: 'w2', id: 'item-2' },
+    ])
   })
 })

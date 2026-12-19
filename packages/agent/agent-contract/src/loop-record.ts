@@ -23,6 +23,7 @@ import type {
   LoopRecordState,
   AgentPass,
   LoopCompaction,
+  LoopCut,
   LoopRecordView,
   LoopObligation,
   LoopHumanWait,
@@ -36,6 +37,7 @@ type Draft = {
   cards: LoopCard[]
   compactions: LoopCompaction[]
   nested: LoopNested[]
+  cuts: LoopCut[]
   fed: CallNo[]
   openLive: CallNo[]
   voided: LoopRecordView['voided'][number][]
@@ -59,6 +61,7 @@ export function foldLoopRecord(
     cards: [],
     compactions: [],
     nested: [],
+    cuts: [],
     fed: [],
     openLive: [],
     voided: [],
@@ -81,6 +84,7 @@ export function extendLoopRecord(
     cards: [...view.cards],
     compactions: [...view.compactions],
     nested: [...view.nested],
+    cuts: [...view.cuts],
     fed: [...view.fed],
     openLive: [...view.openLive],
     voided: [...view.voided],
@@ -100,6 +104,7 @@ export function extendLoopRecord(
       cards: [...draft.cards],
       compactions: [...draft.compactions],
       nested: [...draft.nested],
+      cuts: [...draft.cuts],
       fed: [...draft.fed],
       openLive: [...draft.openLive],
       voided: [...draft.voided],
@@ -206,6 +211,14 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
   'agent-member': (draft, entry) => agentSettled(draft, entry),
   'agent-passed': (draft, entry) => agentSettled(draft, entry),
   reminded: (draft, entry) => reminded(draft, entry),
+  'truncation-reminded': (draft, { call }) => {
+    const at = draft.cuts.findIndex(cut => cut.call === call)
+    const cut = draft.cuts[at]
+    if (cut === undefined) return 'not-truncated'
+    if (cut.reminded) return 'settled'
+    draft.cuts[at] = { ...cut, reminded: true }
+    return null
+  },
   judged: (draft, entry) => judged(draft, entry),
   'nested-asked': (draft, entry) => nestedAsked(draft, entry),
   'nested-judged': (draft, entry) => nestedJudged(draft, entry),
@@ -715,6 +728,22 @@ export function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTar
   return AT_ONCE.has(target.kind)
 }
 
+function outsideTarget(found: Exclude<LoopCall, Readonly<{ kind: 'withdrawal' }>>): string | null {
+  if (found.kind === 'pass' || found.kind === 'taken') return null
+  return found.target.kind === 'act' ? null : found.target.kind
+}
+
+function endsOutside(
+  answer: LoopAnswer,
+  found: Exclude<LoopCall, Readonly<{ kind: 'withdrawal' }>>,
+  batched: boolean,
+): boolean {
+  if (answer.kind !== 'failed' && answer.kind !== 'handed-off') return false
+  const target = outsideTarget(found)
+  if (answer.kind === 'handed-off') return target !== 'compact'
+  return !batched && target !== 'model' && target !== 'compact'
+}
+
 function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
   return settle(draft, call, found => {
     if (found.fed) return 'settled'
@@ -727,18 +756,16 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (!batched && answer.kind === 'slots') return 'answer-shape'
     if (batched && answer.kind !== 'slots' && answer.kind !== 'failed') return 'answer-shape'
     const model = found.kind === 'issued' && found.target.kind === 'model'
-    if (answer.kind === 'rejected' && !model) return 'answer-shape'
-    const outside = found.kind !== 'pass' && found.kind !== 'taken' && found.target.kind !== 'act'
-    if (
-      answer.kind === 'failed' &&
-      !batched &&
-      !(outside && ['model', 'compact'].includes(found.target.kind))
-    )
-      return 'answer-shape'
+    if ((answer.kind === 'rejected' || answer.kind === 'truncated') && !model) return 'answer-shape'
+    if (endsOutside(answer, found, batched)) return 'answer-shape'
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
     if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
     if (isLive(found) && answer.kind === 'inline') draft.openLive.push(call)
+    if (answer.kind === 'truncated') {
+      const { source, dropped } = answer
+      draft.cuts.push({ call, source, dropped, reminded: false })
+    }
     draft.fed.push(call)
     return { ...found, fed: true }
   })

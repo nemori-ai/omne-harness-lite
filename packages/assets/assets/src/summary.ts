@@ -48,14 +48,14 @@ export function admitSummary(value: unknown): AssetSummary | null {
 }
 
 /** The summary a version gets when it is published; a failing `summarize` never blocks the publish. */
-export function summarizeVersion(
+export async function summarizeVersion(
   categories: CategoryContracts,
   pinned: PinnedBody,
-): AssetSummary | null {
+): Promise<AssetSummary | null> {
   const contract = categories.lookup(pinned.identity.category)
   try {
     const context = { capabilityName: pinned.identity.name, definition: pinned.version }
-    return admitSummary(contract?.summarize?.(pinned.body, context))
+    return admitSummary(await contract?.summarize?.(pinned.body, context))
   } catch {
     return null
   }

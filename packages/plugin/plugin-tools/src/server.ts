@@ -14,8 +14,9 @@ import {
   type Scope,
   type TreeNode,
 } from '@omne-harness/dynamis'
-import { memberName } from '@omne-harness/plugin-protocol'
+import { memberName, pluginOfFiber } from '@omne-harness/plugin-protocol'
 import type { Admission } from './port.ts'
+import { lentPortLines, type ShownPort } from './ports-shown.ts'
 import { pointLines, rulesOf, type Form } from './rules.ts'
 import { columns, cut, insideText, moreLine, scopeText, stateText } from './text.ts'
 
@@ -68,11 +69,11 @@ function namedNote(note: string, asker: Scope): string {
 
 function rowsOf(node: Cut, indent: string, summaries: ReadonlyMap<string, string>, asker: Scope) {
   const note = node.kind === 'entry' ? namedNote(node.note, asker) : node.note
-  const bracket = note === '' ? '' : `[${note}]`
+  const tagged = (text: string) => (note === '' ? text : `${text}  [${note}]`)
   const cells =
     node.kind === 'point'
-      ? [`${indent}${node.label}`, 'point', summaries.get(node.label) ?? '', bracket]
-      : [`${indent}${node.label}${bracket === '' ? '' : `  ${bracket}`}`]
+      ? [`${indent}${node.label}`, 'point', tagged(summaries.get(node.label) ?? '')]
+      : [tagged(`${indent}${node.label}`)]
   const last = cells.length - 1
   cells[last] = `${cells[last]}${insideText(node.inside ?? 0)}`
   const rows: string[][] = [cells]
@@ -128,7 +129,13 @@ function placedLines(
     })),
   ]
   if (rows.length === 0) return ['  (nothing placed)']
-  return rows.map(({ entry, state }) => {
+  const nearestFirst = rows.toSorted(
+    (one, other) =>
+      other.entry.scope.length - one.entry.scope.length ||
+      Number(pluginOfFiber(other.entry.instance.fiber) !== undefined) -
+        Number(pluginOfFiber(one.entry.instance.fiber) !== undefined),
+  )
+  return nearestFirst.map(({ entry, state }) => {
     const { key, id, instance } = entry
     const title = titleOf(instance.fiber, name, key, id)
     const named = memberName({
@@ -159,22 +166,43 @@ function formOf(registry: Registry, name: string): Form | undefined {
   return typeof gives === 'string' && typeof example === 'string' ? { gives, example } : undefined
 }
 
-type Method = Readonly<{ takes: string; answers: string }>
+type RawMethod = Readonly<{ takes: unknown; answers: string; says?: string }>
+
+export function serverLentPorts(registry: Registry, scope: Scope): readonly ShownPort[] | string {
+  const read = list<{ methods?: Readonly<Record<string, RawMethod>>; example?: string }>(
+    registry,
+    PORTS,
+    null,
+    scope,
+  )
+  if (read.kind !== 'read') return `ports: cannot be read now: ${read.reason} ${read.detail}`
+  return read.items.map(({ entry }) => ({
+    side: 'server' as const,
+    key: entry.key,
+    ...(typeof entry.item.example === 'string' && { example: entry.item.example }),
+    methods: Object.entries(entry.item.methods ?? {}).map(([name, told]) => ({
+      name,
+      takes: told.takes,
+      answers: told.answers,
+      ...(told.says !== undefined && { says: told.says }),
+    })),
+  }))
+}
 
 function portLines(registry: Registry, scope: Scope): string[] {
-  const read = list<{ methods?: Readonly<Record<string, Method>> }>(registry, PORTS, null, scope)
-  if (read.kind !== 'read') return [`ports: cannot be read now: ${read.reason} ${read.detail}`]
+  const ports = serverLentPorts(registry, scope)
+  return typeof ports === 'string' ? [ports] : lentPortLines('server', ports)
+}
+
+function protocolClientLines(
+  registry: Registry,
+  scope: Scope,
+  protocols?: readonly string[],
+): string[] {
+  if (protocols === undefined || protocols.length === 0) return []
   return [
-    'a plugin asks for a port by its key, under needs on its server side: "server": { "needs": ["<key>"], "members": [...] }',
-    'its code then calls await ports["<key>"].<method>(input); a port it did not ask for is not there',
-    'ports lent now, with what each method takes and answers:',
-    ...read.items.flatMap(({ entry }) => [
-      `  ${entry.key}`,
-      ...Object.entries(entry.item.methods ?? {}).flatMap(([method, told]) => [
-        `    ${method}   takes: ${told.takes}`,
-        `    ${' '.repeat(method.length)}   answers: ${told.answers}`,
-      ]),
-    ]),
+    'protocols served now, also borrowable in client.needs (await ports["<name>/v<major>"].<op>(body) -> { outcome, body }; show <name>/v<major> for operations):',
+    `  ${protocols.join(', ')}`,
   ]
 }
 
@@ -185,13 +213,21 @@ export function serverPointLines(
   scope: Scope,
   admission?: Admission,
   titleOf: MemberTitle = () => undefined,
+  exemplarLines: readonly string[] = [],
+  protocols?: readonly string[],
 ): string[] {
   const rules = rulesOf(contract)
   const form = formOf(registry, contract.name)
   const head = { name: contract.name, side: contract.tree, summary: contract.summary }
   return [
-    ...pointLines(head, rules, admission, form, portsText(contract, form)),
-    ...(contract.name === PORTS ? portLines(registry, scope) : []),
+    ...pointLines(head, rules, admission, form, portsText(contract, form), exemplarLines),
+    ...(contract.name === PORTS
+      ? [
+          ...portLines(registry, scope),
+          ...protocolClientLines(registry, scope, protocols),
+          ...exemplarLines,
+        ]
+      : []),
     'now:',
     ...placedLines(registry, contract, scope, titleOf),
   ]

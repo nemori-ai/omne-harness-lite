@@ -80,13 +80,6 @@ export function distributionSchema(allowlist: readonly string[]) {
       profile: z.enum(['single', 'daemon']).optional(),
       /** How many worker processes a daemon runs; the slots are numbered from one. */
       workers: z.number().int().min(1).max(64).optional(),
-      /** A unit whose worker fell this often within this long is paused until a person retries it. */
-      unitPause: z
-        .strictObject({
-          falls: z.number().int().min(1).max(1000),
-          withinSeconds: z.number().int().min(1).max(86_400),
-        })
-        .optional(),
       /** Whether a worker may place a tool call on another slot, and how long its own queue must be first; absent, it may not. */
       callPlacement: z
         .strictObject({

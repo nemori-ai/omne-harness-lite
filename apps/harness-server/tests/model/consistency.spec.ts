@@ -73,7 +73,7 @@ describe('the cross-row equalities of the model rows', () => {
     records.sendStage.preparation.openai.margin.percent = '11'
     violating(rows({ 'model-records': records }), 'sendStage.preparation')
     const claude = structuredClone(base.records)
-    claude.sendStage.preparation.anthropic.limits.maxReasoningText += 1
+    claude.sendStage.preparation.anthropic.limits.toolArguments.maxDepth += 1
     violating(rows({ 'model-records': claude }), 'sendStage.preparation')
     const cited = structuredClone(base.records)
     cited.sendStage.preparation.maxCitedCalls += 1

@@ -3,7 +3,7 @@ import { distributionSchema } from '../src/config-schema.ts'
 import {
   defaultWorkers,
   labelOf,
-  poisonOf,
+  layersUnfit,
   RestartLog,
   settledWorkers,
   workersOf,
@@ -144,25 +144,15 @@ describe('what counts as a worker count the distribution said', () => {
   })
 })
 
-describe('after how many falls a unit is paused', () => {
-  it('is three within ten minutes when the distribution says nothing, and what it says otherwise', () => {
-    expect(poisonOf({ rows: [] })).toEqual({ max: 3, withinMs: 600_000 })
-    for (const unsaid of [
-      null,
-      undefined,
-      { unitPause: { falls: 2 } },
-      { unitPause: { withinSeconds: 90 } },
-    ])
-      expect(poisonOf(unsaid)).toEqual({ max: 3, withinMs: 600_000 })
-    expect(poisonOf({ unitPause: { falls: 2, withinSeconds: 90 } })).toEqual({
-      max: 2,
-      withinMs: 90_000,
-    })
+describe('after how many interruptions a unit is paused', () => {
+  it('pauses inside the restart limit of its slot: one more fall writing the outcome still lets the slot come back', () => {
+    expect(layersUnfit()).toBeUndefined()
+    expect(layersUnfit({ after: 4 }, { max: 5 })).toBeUndefined()
+    expect(layersUnfit({ after: 5 }, { max: 5 })).toContain('restart limit of 5')
   })
 
-  it('is a setting of the distribution: whole numbers of at least one, both of them, and nothing else beside them', () => {
+  it('is not a setting of the distribution any more, while the other settings beside it still are', () => {
     const schema = distributionSchema([])
-    const said = (unitPause: unknown) => schema.safeParse({ rows: [], unitPause }).success
     const placing = (callPlacement: unknown) =>
       schema.safeParse({ rows: [], callPlacement }).success
     expect([
@@ -180,16 +170,9 @@ describe('after how many falls a unit is paused', () => {
       slots({}),
       slots({ total: 40, floor: 5 }),
     ]).toEqual([true, false, false, false, false])
-    expect(said({ falls: 1, withinSeconds: 1 })).toBe(true)
     expect(schema.safeParse({ rows: [] }).success).toBe(true)
-    for (const refused of [
-      { falls: 0, withinSeconds: 60 },
-      { falls: 3, withinSeconds: 0 },
-      { falls: 1.5, withinSeconds: 60 },
-      { falls: 3 },
-      { withinSeconds: 60 },
-      { falls: 3, withinSeconds: 60, other: 1 },
-    ])
-      expect(said(refused)).toBe(false)
+    expect(schema.safeParse({ rows: [], unitPause: { falls: 3, withinSeconds: 60 } }).success).toBe(
+      false,
+    )
   })
 })

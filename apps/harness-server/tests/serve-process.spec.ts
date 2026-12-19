@@ -127,7 +127,7 @@ describe('serve process', () => {
       scope: 'serving',
       accepting: true,
       outcome: 'ready',
-      implementations: { real: 149, 'contract-double': 0, 's0-double': 2 },
+      implementations: { real: 151, 'contract-double': 0, 's0-double': 1 },
     })
     expect(of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
     expect(out.stderr).toContain('serve: stop requested: stdin closed')

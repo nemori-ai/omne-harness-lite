@@ -75,7 +75,34 @@ export const intakeSourcesContract: Contract = Object.freeze({
       enabled: 'boolean',
       start: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one source the intake of a call may read from',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of the source; it is the key too',
+        }),
+        label: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'what a person sees it called',
+        }),
+        enabled: Object.freeze({
+          shape: Object.freeze({ kind: 'boolean' }),
+          says: 'whether it is on in a call unless the tenant turns it off',
+        }),
+        start: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'call', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'opens it for one call and answers what stops it',
+        }),
+      }),
+    } as const),
   }),
+  trial: 'Publish it, then start a call: this source is one the intake reads from while it is on.',
   resolve: 'conflict',
   binding: 'run',
   onError:

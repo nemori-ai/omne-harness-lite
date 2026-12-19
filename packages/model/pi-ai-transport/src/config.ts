@@ -96,9 +96,10 @@ export type PiTransportLimits = Readonly<{
   maxDownloadBytes?: number
   maxRequestBytes?: number
   maxErrorBodyBytes: number
-  maxEventBytes: number
   json: JsonLimits
 }>
+
+export type FrameLimits = Readonly<{ maxEventBytes: number; json: JsonLimits }>
 
 export type PiTransportConfig = Readonly<{
   network: NetworkResources
@@ -353,7 +354,6 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     maxDownloadBytes,
     maxRequestBytes,
     maxErrorBodyBytes,
-    maxEventBytes,
     json,
   } = limits
   if (connectTimeoutMs !== null && !isTimerDuration(connectTimeoutMs))
@@ -375,8 +375,6 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     throw new RangeError('limits.maxRequestBytes must be absent or a positive integer')
   if (!isPositiveInteger(maxErrorBodyBytes))
     throw new RangeError('limits.maxErrorBodyBytes must be a positive integer')
-  if (!isPositiveInteger(maxEventBytes))
-    throw new RangeError('limits.maxEventBytes must be a positive integer')
   return Object.freeze({
     connectTimeoutMs,
     ...(streamStallTimeoutMs === undefined ? {} : { streamStallTimeoutMs }),
@@ -386,7 +384,6 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     ...(maxDownloadBytes === undefined ? {} : { maxDownloadBytes }),
     ...(maxRequestBytes === undefined ? {} : { maxRequestBytes }),
     maxErrorBodyBytes,
-    maxEventBytes,
     json: checkJsonLimits(json),
   })
 }

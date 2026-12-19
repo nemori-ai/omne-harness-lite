@@ -158,6 +158,31 @@ describe('the settings of a held asset, for one call of OmneExtensions', () => {
     expect(await world().settings.list({ category: '', name: '' })).toBe('not-held')
   })
 
+  it('lists and writes independent settings without checking asset management when category is "independent"', async () => {
+    const { asked, settings } = world({
+      describe: async () => {
+        throw new Error('must not query asset management for independent settings')
+      },
+    })
+    const target = { category: 'independent', name: 'plugin:brief/mode' }
+    const rows = await settings.list(target)
+    expect(Array.isArray(rows)).toBe(true)
+    expect(asked[0]).toEqual(['list', { principal: PRINCIPAL, tenant: TENANT, asset: target }])
+    expect(await settings.list({ category: 'independent', name: 'bad-format' })).toBe('not-held')
+    expect(await settings.list({ category: 'independent', name: '/leading' })).toBe('not-held')
+    expect(await settings.list({ category: 'independent', name: 'trailing/' })).toBe('not-held')
+    const absentActing = {
+      list: async () => 'not-visible' as const,
+      write: async () => ({ kind: 'unknown' }) as never,
+    }
+    expect(
+      await world({ acting: absentActing }).settings.list({
+        category: 'independent',
+        name: 'plugin:brief/missing',
+      }),
+    ).toBe('not-held')
+  })
+
   it.each([
     ['not-visible', []],
     ['denied', 'denied'],

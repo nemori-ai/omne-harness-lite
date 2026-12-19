@@ -2,6 +2,7 @@ import {
   fiberOf,
   genericItem,
   insidePackage,
+  itemFault,
   judgeMember,
   pluginOfFiber,
   reasonText,
@@ -9,14 +10,17 @@ import {
   type Listed,
   type Member,
   type ModuleMember,
+  type HandedEntry,
   type Outcome,
   type PointRules,
 } from '@omne-harness/plugin-protocol'
 import {
+  LENT_ENTRIES,
   needProtocol,
   protocolClientOf,
   type Changes,
   type ClientGuestForm,
+  type ClientHandedPiece,
   type ClientPort,
   type Described,
   type Hosted,
@@ -24,12 +28,14 @@ import {
   type Toast,
 } from '@omne-harness/shell-contract'
 import type { Rejection } from '@omne-harness/public-contract'
+import { misfit, misfitText, type Shape } from '@omne-harness/shape'
 import { recording } from './refusals.ts'
 
 /** How the application loads the code of a plugin, and what it hands that code beside the shell. */
 export type Code = Readonly<{
   load: (name: string, version: string, path: string) => Promise<unknown>
   given: Readonly<Record<string, unknown>>
+  entries?: readonly HandedEntry[]
   files?: (name: string, version: string) => string
 }>
 
@@ -41,6 +47,7 @@ export type InstallShell = Readonly<{
   guestForm(point: string): ClientGuestForm | undefined
   lentPort(name: string): ClientPort | undefined
   lentPortNames(): readonly string[]
+  handedPieces?(): readonly Readonly<{ name: string; piece: ClientHandedPiece }>[]
   changesFor(asker: Scope): Changes
   host(
     name: string,
@@ -62,8 +69,6 @@ export type InstallShell = Readonly<{
 
 type Put = (shell: InstallShell) => void
 type Fault = Readonly<{ reason: string; absent?: Absent }>
-
-const ONE_ITEM = 'the point holds one item for a key, so a member writes no id and no rank'
 
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -135,8 +140,6 @@ function stepOf({ shell, points, scope, code, files, skin, ports }: Asked, membe
     const absent = reason.kind === 'absent' ? { absent: reason.absent } : {}
     return { kind: 'fault', fault: { reason: reasonText(reason), ...absent } }
   }
-  if (rules?.arity.startsWith('keyed-one') === true || rules?.arity === 'one')
-    if (member.id !== undefined || member.rank !== undefined) return refused(ONE_ITEM)
   if (rules === undefined || judged.kind === 'held') return refused('this side holds no category')
   if (judged.kind === 'code')
     return code === undefined || !('module' in member)
@@ -146,13 +149,16 @@ function stepOf({ shell, points, scope, code, files, skin, ports }: Asked, membe
           pending: { member, code, rules, ports, ...(form !== undefined && { form }) },
         }
   const data = 'data' in member ? member.data : undefined
+  const unfit = form === undefined ? null : misfit(form.takes as Shape, data)
+  if (unfit !== null) return refused(misfitText(unfit))
   try {
     const item =
       form === undefined
         ? data
         : form.form(data, { key: member.key, ...(files !== undefined && { files }) })
-    if (typeof item !== 'object' || item === null)
-      return refused('the data is not an item of the point')
+    if (typeof item !== 'object' || item === null) return refused('the item is not an object')
+    const fault = itemFault(rules, item)
+    if (fault !== null) return refused(fault)
     return { kind: 'put', put: shell => void shell.putItem(spotOf(member), item, scope) }
   } catch (error) {
     return refused(reasonOf(error))
@@ -164,6 +170,14 @@ const filesAt = (place: string): object =>
     url: (path: string): string | undefined =>
       insidePackage(path) ? `${place}${path}` : undefined,
   })
+
+function withMemberTitle(rules: PointRules, member: Member, item: object): object {
+  const shape = rules.item.shape
+  const hasLabel = shape?.kind === 'object' && 'label' in shape.fields
+  if (!hasLabel || typeof member.title !== 'string' || member.title === '') return item
+  const current = (item as Record<string, unknown>)['label']
+  return typeof current === 'string' && current !== '' ? item : { ...item, label: member.title }
+}
 
 /** Loads the file of a member of code and takes its export: how to put its drawing, or why it cannot be. */
 async function drawingOf(listed: Listed, pending: Pending, scope: Scope): Promise<Put | string> {
@@ -186,13 +200,52 @@ async function drawingOf(listed: Listed, pending: Pending, scope: Scope): Promis
         ? genericItem(rules, given, member)
         : { item: form.form(given, { key: member.key }) }
     if ('kind' in item) throw new Error(reasonText(item))
+    const fault = itemFault(rules, item.item)
+    if (fault !== null) throw new Error(fault)
+    const titled = withMemberTitle(rules, member, item.item)
     shell.putItem(
       spotOf(member),
-      { ...item.item, ...(source !== undefined && { source }) },
+      { ...titled, ...(source !== undefined && { source }) },
       scope,
       true,
     )
   }
+}
+
+const RESERVED_HANDED = new Set(['files', 'ui'])
+
+const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const validSubName = (sub: string): boolean => sub.length > 0 && !sub.includes('.')
+
+function acceptedPieceName(name: string, hasUi: boolean): boolean {
+  if (name.startsWith('ui.')) return hasUi && validSubName(name.slice(3))
+  return validSubName(name) && !RESERVED_HANDED.has(name)
+}
+
+function resolvedHandedPieces(
+  code: Code,
+  shell: Pick<InstallShell, 'handedPieces'> | undefined,
+): Readonly<{
+  topExtra: Readonly<Record<string, unknown>>
+  mergedUi: unknown
+  dynamicEntries: readonly HandedEntry[]
+}> {
+  const baseUi = code.given['ui']
+  const hasUi = isPlainObject(baseUi)
+  const uiExtra: Record<string, unknown> = {}
+  const topExtra: Record<string, unknown> = {}
+  const dynamicEntries: HandedEntry[] = []
+  for (const { name, piece } of shell?.handedPieces?.() ?? []) {
+    if (!acceptedPieceName(name, hasUi)) continue
+    dynamicEntries.push({ name, kind: piece.kind, says: piece.says })
+    if (name.startsWith('ui.')) uiExtra[name.slice(3)] = piece.value
+    else topExtra[name] = piece.value
+  }
+  const mergedUi =
+    hasUi && Object.keys(uiExtra).length > 0 ? Object.freeze({ ...baseUi, ...uiExtra }) : baseUi
+  return { topExtra, mergedUi, dynamicEntries }
 }
 
 /** What the code of a plugin is called with: what the application gives, the shell a guest may use, and its files. */
@@ -202,8 +255,11 @@ function handedTo(
   files: string | undefined,
   ports: object,
 ): object {
+  const { topExtra, mergedUi } = resolvedHandedPieces(code, shell)
   return Object.freeze({
     ...code.given,
+    ...topExtra,
+    ...(mergedUi !== undefined && { ui: mergedUi }),
     shell: guestOf(shell),
     ports,
     ...(files !== undefined && { files: filesAt(files) }),
@@ -261,6 +317,33 @@ function portsOf(shell: InstallShell, needs: readonly string[], note: NoteRefuse
   return { ports: Object.freeze(ports), unmake: unmaking(ended) }
 }
 
+export function runtimeText(code: Code | undefined): string {
+  if (code === undefined)
+    return 'this tree runs no code of a plugin: data members alone are put here.'
+  return [
+    'A module member is loaded as an ES module in the page, once, when the plugin it belongs to is loaded,',
+    'and its named export is called once with one object: the names show gives for each of them.',
+    'What it gives back is the item, judged against the rules of the point before it is put.',
+    'It is not isolated from the page: it runs with the same rights as the application, so it may reach only',
+    'what it is handed and what its own files hold. It gets no network of its own; a server side does.',
+    'A package carries .js, .css, .json, .wasm and images (.png, .jpg, .webp, .avif, .svg); no file of',
+    'another kind is carried. It is held to no most: not in the number of its files, nor in the size of one.',
+    'Drawing throws, or an event handler throws: that one place falls back to what was shipped and the',
+    'plugin is told; nothing else of the interface stops.',
+  ].join(' ')
+}
+
+export function handedEntries(
+  code: Code | undefined,
+  shell?: Pick<InstallShell, 'handedPieces'>,
+): readonly HandedEntry[] {
+  if (code === undefined) return []
+  const { dynamicEntries } = resolvedHandedPieces(code, shell)
+  const all = [...(code.entries ?? []), ...dynamicEntries, ...LENT_ENTRIES]
+  const byName = new Map(all.map(entry => [entry.name, entry] as const))
+  return [...byName.values()].sort((left, right) => left.name.localeCompare(right.name))
+}
+
 export function handedNames(code: Code | undefined, shell: InstallShell): readonly string[] {
   if (code === undefined) return []
   const handed = handedTo(code, shell, code.files === undefined ? undefined : '/', {})
@@ -310,7 +393,11 @@ export function elsewhereOf(
 ): readonly Readonly<{ point: string; key: string; id?: string }>[] {
   return members
     .filter(member => !carried(shell, member))
-    .map(({ point, key, id }) => ({ point, key, ...(id !== undefined && { id }) }))
+    .map(({ point, key, id }) => ({
+      point,
+      key,
+      ...(id ? { id } : {}),
+    }))
 }
 
 function stepsOf(
@@ -321,7 +408,15 @@ function stepsOf(
   code?: Code,
 ): readonly Ready[] | Outcome {
   const points = new Map(
-    shell.described().points.map(point => [point.name, point.contract] as const),
+    shell
+      .described()
+      .points.map(
+        point =>
+          [
+            point.name,
+            point.contract as unknown as PointRules & Readonly<{ arity: string; resolve: string }>,
+          ] as const,
+      ),
   )
   const files = code?.files?.(name, version)
   const asked: Asked = { shell, points, scope, code, files, ports, skin: kind === 'skin' }
@@ -441,7 +536,7 @@ async function installedWith(
   const ready = await loadedOf(listed, steps, scope)
   if (typeof ready === 'string') return failed(ready)
   const hosted = await shell
-    .host(fiberOf(listed.name), inside => putAll(inside, ready), [], serving.now())
+    .host(fiberOf(listed.name), inside => putAll(inside, ready), scope, serving.now())
     .catch((error: unknown) => reasonOf(error))
   if (typeof hosted === 'string') return failed(hosted)
   serving.took(hosted)

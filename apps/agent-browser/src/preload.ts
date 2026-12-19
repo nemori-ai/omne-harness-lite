@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { HOST_LIMITS, clip } from '@omne-harness/browser-host-local/host-protocol'
-import { PAGE_CHANNEL } from './page-report.ts'
+import { PAGE_CHANNEL, SEAL_CHANNEL } from './page-report.ts'
 
 type Held = 'dialog-closed' | 'chooser-refused' | 'copy-refused'
 
@@ -13,11 +13,18 @@ function hold(kind: Held, message?: unknown): void {
   )
 }
 
-// The person's pasteboard is neither written nor read: the page's own listeners never see these events.
+// Sealed unless the host says the person has this window: each frame asks once as it starts, then hears each change.
+let sealed = ipcRenderer.sendSync(SEAL_CHANNEL) !== false
+ipcRenderer.on(SEAL_CHANNEL, (_event, value) => {
+  sealed = value !== false
+})
+
+// While sealed, the person's pasteboard is neither written nor read: the page's own listeners never see these events.
 for (const type of ['copy', 'cut', 'paste'] as const)
   window.addEventListener(
     type,
     event => {
+      if (!sealed) return
       event.preventDefault()
       event.stopImmediatePropagation()
       if (type !== 'paste') hold('copy-refused')
@@ -34,6 +41,7 @@ function inPage(held: (kind: Held, message?: unknown) => void): void {
   page.confirm = (message?: unknown) => (held('dialog-closed', message), false)
   page.prompt = (message?: unknown) => (held('dialog-closed', message), null)
   page.print = () => {}
+  page.close = () => {}
   for (const name of ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker'])
     if (name in page) page[name] = () => (held('chooser-refused'), aborted())
   if ('speechSynthesis' in page) window.speechSynthesis.speak = () => {}

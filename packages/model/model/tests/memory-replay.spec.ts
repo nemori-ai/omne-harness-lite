@@ -26,7 +26,7 @@ const state = part({
   kind: 'reasoning_state',
   id: 'rs',
   visibility: { toHuman: false, toModel: true },
-  payload: 'opaque',
+  payload: { kind: 'string', value: 'opaque' },
   pairs: [],
 })
 const text = part({
@@ -276,6 +276,36 @@ describe('the replay range a settlement records', () => {
       ended,
     ])
     expect(Object.hasOwn(f.settled, 'replay')).toBe(false)
+  })
+
+  it('records one for a truncated reply whose reasoning sealed whole, and none when a thinking block was cut', async () => {
+    const truncated: TransportFact = {
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'limit', truncation: 'buffer-budget' },
+    }
+    const whole = await settledWith({ replayFormat: FORMAT }, [
+      { kind: 'block-open', index: '0', mode: 'append', content: 'thinking' },
+      { kind: 'block-delta', index: '0', delta: 'pondering' },
+      { kind: 'block-seal', index: '0', block: thinking },
+      { kind: 'block-open', index: '1', mode: 'append', content: 'text' },
+      { kind: 'block-delta', index: '1', delta: 'hel' },
+      truncated,
+    ])
+    expect(whole.settled.replay).toEqual({
+      scope: whole.admit.request.declarations[0].produces,
+      format: FORMAT,
+      call: String(whole.admit.call),
+    })
+    const cut = await settledWith({ replayFormat: FORMAT }, [
+      { kind: 'block-open', index: '0', mode: 'append', content: 'thinking' },
+      { kind: 'block-delta', index: '0', delta: 'pondering' },
+      { kind: 'block-seal', index: '0', block: thinking },
+      { kind: 'block-open', index: '1', mode: 'append', content: 'thinking' },
+      { kind: 'block-delta', index: '1', delta: 'more' },
+      truncated,
+    ])
+    expect(cut.settled.termination).toEqual(truncated.termination)
+    expect(Object.hasOwn(cut.settled, 'replay')).toBe(false)
   })
 
   it('records none when the call failed after the reasoning arrived', async () => {

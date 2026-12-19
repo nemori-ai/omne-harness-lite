@@ -10,14 +10,13 @@ import { createContext, useContext, useState, type JSX, type ReactNode } from 'r
 import { humanInterventionPaperCardDetail } from '../parts.ts'
 
 type Question = HumanInterventionCardItem['card']['question']
-type Detail = NonNullable<Extract<Question, { kind: 'release' }>['detail']>
-export type GivenDetail = Extract<Detail, { state: 'given' }>
+export type CardDetail = NonNullable<Extract<Question, { kind: 'question' }>['detail']>
 
 const point = defineRenderPoint<string>({
   name: 'human-intervention.release-detail',
-  title: '放行卡的详情',
+  title: '卡片的详情',
   summary:
-    'How the typed value in the detail of a release card is drawn, by the domain that owns its kind.',
+    'How the typed value in the detail of a release card or an inquiry card is drawn, by the domain that owns its kind.',
   key: 'the kind of the typed value, with its major version',
   scopes: SPEAKS_AS_SYSTEM,
 })
@@ -29,7 +28,7 @@ export const releaseDetail: RenderPointSink<string> = { name: point.name, put: p
 
 export const DetailHost = createContext<RenderDrawer | undefined>(undefined)
 
-function Rows({ rows }: Readonly<{ rows: GivenDetail['rows'] }>): JSX.Element {
+function Rows({ rows }: Readonly<{ rows: CardDetail['rows'] }>): JSX.Element {
   return (
     <FactList className="hitl-detail-rows">
       {rows.map((row, index) => (
@@ -66,7 +65,7 @@ function Switchable({ view, rows }: Readonly<{ view: ReactNode; rows: ReactNode 
   )
 }
 
-export function ReleaseDetailView({ detail }: Readonly<{ detail: GivenDetail }>): ReactNode {
+export function CardDetailView({ detail }: Readonly<{ detail: CardDetail }>): ReactNode {
   const host = useContext(DetailHost)
   const rows = <Rows rows={detail.rows} />
   const plain = (

@@ -11,14 +11,15 @@ import {
   type DecisionEvidence,
   type ReleaseCard,
   type ReleaseCardDetail,
+  type ReleaseCardLanding,
   type ReleaseOffer,
 } from '@omne-harness/authorization'
 import { ReleaseDetailSchema } from '@omne-harness/human-intervention'
-import type { JsonValue } from '@omne-harness/json-text'
-import type { ReleaseDetailAnswer } from '@omne-harness/tool-contract'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import type { ReleaseDetailAnswer, ReleaseTarget } from '@omne-harness/tool-contract'
+import { z } from 'zod'
 import type { ToolCallLabeling } from '../../entry/tool-action-resolution.ts'
 import type { AskedGate, ToolPermissionAction } from './current-tool-permission.ts'
-import type { SearchDestination } from '../web-search/target.ts'
 import type { LastingEffect } from './tenant-picks.ts'
 
 type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
@@ -66,11 +67,30 @@ export function cardDetailOf(answer: ReleaseDetailAnswer): ReleaseCardDetail | u
   return ReleaseDetailSchema.safeParse(given).success ? given : UNAVAILABLE
 }
 
+const rowKey = (row: ReleaseTarget['rows'][number]) => JSON.stringify([row.label, row.value])
+
+function withTarget(answer: ReleaseDetailAnswer, target: ReleaseTarget): ReleaseDetailAnswer {
+  if (answer.kind !== 'detail') return { kind: 'detail', rows: target.rows }
+  const shown = (row: ReleaseTarget['rows'][number]) =>
+    answer.rows.some(given => rowKey(given) === rowKey(row))
+  return { ...answer, rows: [...answer.rows, ...target.rows.filter(row => !shown(row))] }
+}
+
+const boundSchema = z.object({ boundTarget: z.string() })
+
+export function boundTargetOf(input: Request): string | undefined {
+  const detail = input.decision?.questionDetail
+  if (detail === undefined) return undefined
+  const card = boundSchema.safeParse(JSON.parse(writeJsonText(detail)))
+  return card.success ? card.data.boundTarget : undefined
+}
+
 // The detail is the body of a human-intervention release question, filled as that card contract reads.
 function draftOf(
   card: ReleaseCard,
   action: Request['action'],
   gate: AskedGate | undefined,
+  boundTarget: string | undefined,
 ): DecisionCardDraft {
   const [first, ...rest] = card.options
   const option = (entry: typeof first) => ({ id: entry.id, label: entry.label })
@@ -88,6 +108,7 @@ function draftOf(
       arguments: card.arguments,
       origin: card.origin,
       ...(gate === undefined ? {} : { gate }),
+      ...(boundTarget === undefined ? {} : { boundTarget }),
       ...(card.detail === undefined ? {} : { detail: card.detail }),
       options: card.options.map(entry => ({
         id: entry.id,
@@ -101,6 +122,9 @@ function draftOf(
   }
 }
 
+const landingOf = (target: ReleaseTarget | undefined): ReleaseCardLanding =>
+  target === undefined ? { kind: 'unread' } : { kind: 'target', key: target.key }
+
 /** The card for an action a person must release; its words come from the action, not the model. */
 export async function askedDecision(
   labeling: ToolCallLabeling | undefined,
@@ -110,7 +134,8 @@ export async function askedDecision(
     session: string
     definition: ToolPermissionAction['definition']
     effectiveArguments: string
-    destination?: SearchDestination
+    target?: ReleaseTarget
+    targeted?: boolean
     gateTitle: string
     evidence: DecisionEvidence
     gate?: AskedGate | undefined
@@ -130,17 +155,9 @@ export async function askedDecision(
   if (label === undefined)
     return { kind: 'unavailable', diagnostic: 'the label of the call could not be read now' }
   const { detail, ...named } = label
-  const shown =
-    asking.destination === undefined
-      ? cardDetailOf(detail)
-      : cardDetailOf({
-          kind: 'detail',
-          rows: asking.destination.rows,
-          typed: {
-            kind: 'web-search-target',
-            value: JSON.stringify(asking.destination.fingerprint),
-          },
-        })
+  const shown = cardDetailOf(
+    asking.target === undefined ? detail : withTarget(detail, asking.target),
+  )
   const card = releaseCard(
     {
       ...named,
@@ -150,10 +167,11 @@ export async function askedDecision(
       session: asking.session,
       agent: input.execution,
       ...(input.nested === undefined ? {} : { program: true as const }),
+      ...(asking.targeted === true ? { landing: landingOf(asking.target) } : {}),
     },
     offerOf(asking.lasting, asking.alwaysAsks),
   )
-  const draft = draftOf(card, input.action, asking.gate)
+  const draft = draftOf(card, input.action, asking.gate, asking.target?.key)
   return { kind: 'need-decision', card: draft, evidence: asking.evidence }
 }
 

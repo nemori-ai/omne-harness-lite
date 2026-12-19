@@ -155,7 +155,7 @@
 | [UL-prompt-command](terms/capabilities-and-composition.md#ul-prompt-command--提示词命令--prompt-command) | 提示词命令 | Prompt Command | 资产的一个类别：名字、一句话、提示词、参数；`/名字 参数` 展开成人的一条消息 |
 | [UL-plugin](terms/capabilities-and-composition.md#ul-plugin--插件--plugin) | 插件 | Plugin | 列出若干拓展点上的成员的一份定义，成员一起装上、一起退场 |
 | [UL-skin](terms/capabilities-and-composition.md#ul-skin--皮肤--skin) | 皮肤 | Skin | 清单写明自己是皮肤、只改界面样子的一份 plugin；资产里自成一类，界面同一时刻至多用一套 |
-| [UL-plugin-exemplar](terms/capabilities-and-composition.md#ul-plugin-exemplar--plugin-范例--plugin-exemplar) | Plugin 范例 | Plugin Exemplar | 一份整份装得上、只供作者照着改的 plugin；登记进官方层并标成范例，**不被求值成候选，也不被装载** |
+| [UL-plugin-exemplar](terms/capabilities-and-composition.md#ul-plugin-exemplar--plugin-范例--plugin-exemplar) | Plugin 范例 | Plugin Exemplar | 点 `plugin.exemplars` 上的一项：一整份装得上的 plugin 的文件，只供作者照着改；**是数据，不是在持的资产，不被装载** |
 | [UL-canvas-app](terms/capabilities-and-composition.md#ul-canvas-app--画布小应用--canvas-app) | 画布小应用 | Canvas App | agent 做的、只管画的一段界面，是一份 plugin 的一个成员，按名字摆上画布；**不能自己取数据** |
 | [UL-agent-definition](terms/capabilities-and-composition.md#ul-agent-definition--agent-定义--agent-definition) | Agent 定义 | Agent Definition | 一个 agent 的静态定义，不是会话也不是实例 |
 | [UL-capability-auto-inheritance](terms/capabilities-and-composition.md#ul-capability-auto-inheritance--能力自动继承--capability-auto-inheritance) | 能力自动继承 | Capability Auto-Inheritance | Agent Definition 声明是否继承额外 Skill、Tool、MCP，来源范围与排除项 |

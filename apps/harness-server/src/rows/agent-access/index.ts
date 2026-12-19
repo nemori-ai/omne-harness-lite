@@ -26,6 +26,10 @@ import {
   type DefinitionLookup,
   type DefinitionReading,
 } from '../agent-adoptions/definition-mappings.ts'
+import {
+  agentDefinitionCatalogKey,
+  type AgentDefinitionCatalog,
+} from '../agent-adoptions/definition-catalog.ts'
 import { HELD_DEFINITION_OWNER } from '../agent-adoptions/held-definitions.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { goalStandingOf } from '../goal/examines.ts'
@@ -79,9 +83,24 @@ function readOf(lookup: DefinitionLookup): AgentDefinitionRead {
   }
 }
 
-/** The definitions port over the reading of the definition table, for the tenant the plugin hands it. */
-export function agentDefinitionsOf(reading: Pick<DefinitionReading, 'named'>): AgentDefinitions {
-  return { named: async (tenant, name) => readOf(await reading.named({ tenant }, name)) }
+/** The definitions port over the reading of the definition table and the catalog, for the tenant the plugin hands it.
+ * The list is asked without a turn, as the read by name is: neither reads the workspace layer. */
+export function agentDefinitionsOf(
+  reading: Pick<DefinitionReading, 'named'>,
+  catalog: () => Pick<AgentDefinitionCatalog, 'visibleTo'> | undefined,
+): AgentDefinitions {
+  return {
+    named: async (tenant, name) => readOf(await reading.named({ tenant }, name)),
+    async visible(tenant) {
+      const definitions = await catalog()?.visibleTo(tenant)
+      return definitions === undefined
+        ? { kind: 'unavailable' }
+        : {
+            kind: 'listed',
+            definitions: definitions.map(({ name, type, summary }) => ({ name, type, summary })),
+          }
+    },
+  }
 }
 
 const STANDING_KINDS = ['run.terminal', 'history.annotated']
@@ -157,7 +176,9 @@ const plugin = createAgentAccessPlugin({
   principals: principalsOf,
   definitions: ctx => {
     const mappings = ctx.get(definitionMappingsKey)
-    return mappings === undefined ? undefined : agentDefinitionsOf(mappings)
+    return mappings === undefined
+      ? undefined
+      : agentDefinitionsOf(mappings, () => ctx.get(agentDefinitionCatalogKey))
   },
   loops: sessionLoopsOf,
 })

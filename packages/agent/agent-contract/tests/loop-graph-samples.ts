@@ -25,6 +25,10 @@ export const conversing = (): Raw => ({
           { when: "progression == 'continue'", to: 'take', back: 'budget' },
           { to: 'finish' },
         ],
+        truncated: [
+          { when: 'size(answer.actions) > 0', set: { reply: 'answer' }, to: 'act' },
+          { to: 'take', back: 'budget' },
+        ],
         interrupted: { to: 'finish' },
         no_reply: { to: 'finish' },
         not_taken: { to: 'finish' },

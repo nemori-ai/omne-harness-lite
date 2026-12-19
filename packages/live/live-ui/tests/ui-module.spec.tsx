@@ -437,7 +437,7 @@ describe('the port the module lends to plugins', () => {
     const at = await mounted({ metered: true })
     expect(at.shell.lentPortNames()).toEqual(['call'])
     const lent = at.shell.lentPort('call')!
-    expect(Object.keys(lent.tells).toSorted()).toEqual(['now', 'read', 'subscribe'])
+    expect(Object.keys(lent.methods).toSorted()).toEqual(['now', 'read', 'subscribe'])
     const port = lent.make() as CallPort
     port.subscribe(() => {})
     const beat = async () => {

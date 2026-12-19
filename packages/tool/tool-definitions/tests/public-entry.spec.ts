@@ -59,7 +59,7 @@ it('publishes declared commands and the same complete help table', async () => {
   expect(author.facts.declarations.outputModalities).toEqual(['text'])
   const write = await run(author, 'help', { name: 'write' }, filesFixture().environment)
   expect(write).toContain(
-    'Usage: Files {"command": "write", "params": {path, text, mode?=create|replace, parents?, expected_version?}}',
+    'Usage: Files {"command": "write", "params": {path, text, mode?=create|replace|append, parents?, expected_version?}}',
   )
   expect(write.startsWith('done Files help write\nUsage: ')).toBe(true)
   expect(write).toContain('\nparents: Create missing parent directories first. Omit for false.\n')

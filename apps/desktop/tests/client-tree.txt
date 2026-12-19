@@ -2,6 +2,8 @@ system
   server
     dynamis
       dynamis.points  [keyed-one]
+        agent.definition-choices
+          agent-ui#1  [effective]
         agent.session-loop
           agent-ui#1  [effective]
         assets.category
@@ -51,6 +53,8 @@ system
         plugin-ui.wear
           plugin-ui#1  [effective]
         plugin.guest-forms
+          DesktopShell#1  [effective]
+        plugin.handed
           DesktopShell#1  [effective]
         plugin.ports
           DesktopShell#1  [effective]
@@ -130,6 +134,8 @@ system
           workspace-ui#1  [effective]
   client
     agent
+      agent.definition-choices  [one, closed: grants-itself]
+        agent-ui#1  [effective]
       agent.session-loop  [one, closed: grants-itself]
         agent-ui#1  [effective]
     assets
@@ -173,6 +179,8 @@ system
           served:agent/v1#1  [effective]
         assets/v1
           served:assets/v1#1  [effective]
+        browser/v1
+          served:browser/v1#1  [effective]
         calendar/v1
           served:calendar/v1#1  [effective]
         canvas/v1
@@ -181,8 +189,8 @@ system
           served:drbs/v2#1  [effective]
         goal/v1
           served:goal/v1#1  [effective]
-        human-intervention/v2
-          served:human-intervention/v2#1  [effective]
+        human-intervention/v3
+          served:human-intervention/v3#1  [effective]
         identity/v1
           served:identity/v1#1  [effective]
         interface/v1
@@ -223,6 +231,8 @@ system
         drb-ui#1  [effective]
     human-intervention
       human-intervention.release-detail  [keyed-one, closed: speaks-as-system]
+        browser-tab
+          browser-ui#1  [effective]
         schedule.activation@1
           schedule-ui#1  [effective]
     identity
@@ -266,6 +276,7 @@ system
           DesktopShell#1  [effective]
         shell.tokens
           DesktopShell#1  [effective]
+      plugin.handed  [keyed-one, build, closed: grants-itself]
       plugin.ports  [keyed-one, build, closed: grants-itself]
         call
           live-ui#1  [effective]
@@ -310,6 +321,7 @@ system
         session-ui#1  [effective]
       session.side  [list, v1.2]
         goal  [effective, goal-ui#1]
+        browser  [effective, browser-ui#1]
         usage  [effective, usage-ui#1]
       session.status  [list, v1.2]
         usage.occupancy  [effective, usage-ui#1]
@@ -374,6 +386,7 @@ system
         assets  [effective, assets-ui#1]
         drbs  [effective, drb-ui#1]
         settings  [effective, assets-ui#1]
+        browser  [effective, browser-ui#1]
         commands-and-keys  [effective, slash-command-ui#1]
         usage  [effective, usage-ui#1]
       shell.parts  [keyed-one, v1.3]
@@ -423,6 +436,18 @@ system
           assets-ui#1  [effective]
         assets.tabs.tab
           assets-ui#1  [effective]
+        browser.page
+          browser-ui#1  [effective]
+        browser.page.login-state
+          browser-ui#1  [effective]
+        browser.page.remembered
+          browser-ui#1  [effective]
+        browser.page.remembered.row
+          browser-ui#1  [effective]
+        browser.session-tabs
+          browser-ui#1  [effective]
+        browser.tab-card
+          browser-ui#1  [effective]
         calendar.environment
           calendar-ui#1  [effective]
         calendar.lookup

@@ -1,5 +1,5 @@
 /** @module-tag slow */
-// Slow, and shown on the screen for a moment: these three are run once, after the person was told, with
+// Slow, and shown on the screen for a moment: these are run once, after the person was told, with
 // OMNE_BROWSER_FLASH=1. Without it every case here says why it did not run.
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SEAT_MARK_FILE } from '../src/seat-mark.ts'
 import {
   alive,
@@ -130,13 +130,19 @@ describe('the seat check can see a browser that does take the seat', () => {
       { stdio: 'ignore' },
     )
     spawned.push(chrome)
-    await sleep(3_000)
     const pid = chrome.pid!
-    const seat = readSeat([pid])
-    const type = appType(pid)
+    // A Chrome just updated takes longer than three seconds to be in the app list on this machine.
+    const { type, windows } = await vi.waitFor(
+      () => {
+        const read = { type: appType(pid), windows: readSeat([pid]).windows }
+        if (read.type === undefined || read.windows === 0) throw new Error('not up yet')
+        return read
+      },
+      { timeout: 20_000, interval: 250 },
+    )
     chrome.kill('SIGKILL')
     expect(type).toBe('Foreground')
-    expect(seat.windows).toBeGreaterThan(0)
+    expect(windows).toBeGreaterThan(0)
   })
 })
 
@@ -166,6 +172,63 @@ describe('a page that asks to choose a file', () => {
       expect(hosts).not.toContain(now.front)
       expect(now.windows).toBe(0)
       expect(now.front).toBe(before.front)
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('a window the person asked for', () => {
+  const until = async (done: () => boolean, what: string) => {
+    for (const end = Date.now() + 5_000; Date.now() < end; await sleep(20)) if (done()) return
+    throw new Error(`${what} did not happen within five seconds`)
+  }
+
+  it("shows in front as the person's, stays out of the app list, and gives the front back when hidden", async () => {
+    const world = await realWorld()
+    try {
+      const before = readSeat([]).front
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/plain` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const tab = opened.value.tab
+      const hosts = hostProcesses()
+      const main = hosts[0]!
+      expect(await world.instance.show(tab, 'yes')).toBe('shown')
+      await until(() => readSeat(hosts).front === main, 'the shown window in front')
+      expect(appType(main)).toBe('UIElement')
+      expect(readSeat(hosts).windows).toBe(1)
+      expect(await world.instance.hide(tab)).toBe('hidden')
+      await until(() => readSeat(hosts).front === before, 'the front back to where it was')
+      expect(readSeat(hosts).windows).toBe(0)
+      expect(world.log.filter(line => line.includes('the seat was touched'))).toEqual([])
+    } finally {
+      await world.dispose()
+    }
+  })
+
+  it('hidden before it came to the front, gives the front back and touches no seat', async () => {
+    const world = await realWorld()
+    try {
+      const before = readSeat([]).front
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/plain` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const tab = opened.value.tab
+      const hosts = hostProcesses()
+      expect(await world.instance.show(tab, 'yes')).toBe('shown')
+      expect(await world.instance.hide(tab)).toBe('hidden')
+      // The activation the show asked for may land after the hide; a second is long past it.
+      await sleep(1_000)
+      expect(readSeat(hosts)).toMatchObject({ front: before, windows: 0 })
+      expect(world.log.filter(line => line.includes('the seat was touched'))).toEqual([])
+      expect(await world.instance.giveBack(tab, null)).toBe('returned')
+      const read = await world.instance.read('a', { tab, what: 'text', scope: null, cursor: null })
+      expect(read.kind).toBe('done')
     } finally {
       await world.dispose()
     }

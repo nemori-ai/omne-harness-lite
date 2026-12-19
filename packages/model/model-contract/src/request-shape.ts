@@ -671,14 +671,18 @@ function contextWindowOf(
 ): Checked<Pick<LlmModelRequest, 'contextWindow'>> {
   if (!Object.hasOwn(input, 'contextWindow')) return succeed({})
   const at = `${field}/contextWindow`
-  const record = closed(input.contextWindow, ['tokens', 'compactionTriggerPercent'], at)
+  const record = closed(input.contextWindow, ['tokens', 'output', 'compactionTriggerPercent'], at)
   if ('failure' in record) return record
   const tokens = integer(record.ok.tokens, `${at}/tokens`, true)
   if ('failure' in tokens) return tokens
+  const output = integer(record.ok.output, `${at}/output`, true)
+  if ('failure' in output) return output
   const percent = record.ok.compactionTriggerPercent
   if (typeof percent !== 'string' || !/^(?:[1-9][0-9]?|100)$/u.test(percent))
     return rejected(`${at}/compactionTriggerPercent`, 'value')
-  return succeed({ contextWindow: { tokens: tokens.ok, compactionTriggerPercent: percent } })
+  return succeed({
+    contextWindow: { tokens: tokens.ok, output: output.ok, compactionTriggerPercent: percent },
+  })
 }
 export function consumerShape(value: unknown): Checked<ConsumerRef> {
   const record = closed(value, ['owner', 'work', 'position', 'purpose'], '/consumer')

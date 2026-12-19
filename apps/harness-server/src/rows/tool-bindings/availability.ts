@@ -23,6 +23,7 @@ import { canonicalDigest } from '@omne-harness/tool'
 import type { ToolConsumerProfile, ToolDefinition } from '@omne-harness/tool-contract'
 import { commandAddedModalities } from '@omne-harness/tool-contract/provider'
 import { toolEnvironmentsKey, toolMediaStoreKey } from '@omne-harness/tool-cordis-contract/cordis'
+import { usageKey } from '@omne-harness/usage-cordis-contract/cordis'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import type { LocalToolAvailabilitySource } from '@omne-harness/tool-host-local'
 import { sourcedEntriesOf, sourceListsName } from '../../entry/tool-entry-sources.ts'
@@ -150,6 +151,7 @@ const CAPABILITY_SERVICES: Readonly<Record<string, string | ((ctx: Context) => b
   'session.loop': sessionKey,
   'workspace.switch': workspaceInstancesKey,
   'drb.services': drbKey,
+  'usage.read': usageKey,
 }
 
 function capabilityFacts(ctx: Context, definition: ToolDefinition) {

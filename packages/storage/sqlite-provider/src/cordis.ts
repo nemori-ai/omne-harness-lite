@@ -260,7 +260,7 @@ async function openUnitPort(
   service: ServiceStorage,
   created: Created,
 ) {
-  const made = unitPeers(port, holder, domain => service.ownerOf(domain), service)
+  const made = unitPeers(port, holder, domain => service.ownerOf(domain))
   const served = await serveStorage({
     socket: `${port.prefix}${holder}${port.suffix}`,
     storage: heldReads(created.storage, created.owned.locked),

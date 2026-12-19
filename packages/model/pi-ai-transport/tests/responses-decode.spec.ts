@@ -1,3 +1,4 @@
+import { writeJsonText } from '@omne-harness/json-text'
 import type { ModelFault } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
@@ -11,6 +12,7 @@ import {
   supplierOf,
   testMeter,
   tool,
+  TEST_BUDGET,
 } from './support/chat-record.ts'
 import {
   callItem,
@@ -44,7 +46,7 @@ function decoderOf(
     release: async () => {},
   })
   const request = fixedRequest(record, { tools: [tool('get_weather'), tool('lookup')] })
-  return binding.createDecoder({ request, accounting })
+  return binding.createDecoder({ request, accounting, budget: TEST_BUDGET })
 }
 
 type Run = Readonly<{ facts: readonly TransportFact[]; fault: ModelFault | null }>
@@ -67,7 +69,10 @@ const sealed = (facts: readonly TransportFact[]) =>
 function payloadOf(facts: readonly TransportFact[]) {
   const state = sealed(facts).find(block => block.kind === 'reasoning_state')
   if (state?.kind !== 'reasoning_state') throw new Error('no reasoning state')
-  return { state, entries: readItems(state.payload) }
+  const paired = sealed(facts).flatMap(block =>
+    block.kind === 'thinking' ? [{ id: block.id, text: block.text }] : [],
+  )
+  return { state, entries: readItems(state.payload, paired) }
 }
 
 const OSLO = {
@@ -250,7 +255,28 @@ describe('decode: events written for the case', () => {
     expect(second).toMatchObject({ kind: 'thinking', text: 'second' })
     if (state?.kind !== 'reasoning_state') throw new Error('state')
     expect(state.pairs).toEqual([first?.id, second?.id])
-    const entries = readItems(state.payload)
+    if (first?.kind !== 'thinking' || second?.kind !== 'thinking') throw new Error('thinking')
+    const item = (texts: readonly unknown[]) => ({
+      encrypted_content: 'cipher-rs_1',
+      format: 'lab-v1',
+      id: 'rs_1',
+      summary: texts.map(text => ({ text, type: 'summary_text' })),
+      type: 'reasoning',
+    })
+    expect(JSON.parse(writeJsonText(state.payload))[0]).toEqual({
+      item: item([
+        { block: first.id, start: 0, end: 5 },
+        { block: second.id, start: 0, end: 6 },
+      ]),
+      type: 'reasoning',
+    })
+    const paired = [first, second].map(block => ({ id: block.id, text: block.text }))
+    const entries = readItems(state.payload, paired)
+    expect(
+      JSON.parse(
+        writeJsonText(entries?.[0]?.type === 'reasoning' ? entries[0].item : { kind: 'null' }),
+      ),
+    ).toEqual(item(['first', 'second']))
     expect(entries?.[1]).toEqual({ type: 'message', id: 'm1', parts: 1, phase: 'final_answer' })
   })
 
@@ -281,7 +307,7 @@ describe('decode: events written for the case', () => {
     expect(payloadOf(facts).entries?.map(entry => entry.type)).toEqual(['reasoning', 'message'])
     expect(facts.at(-1)).toEqual({
       kind: 'ended',
-      termination: { kind: 'completed', reason: 'limit' },
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
     })
   })
 

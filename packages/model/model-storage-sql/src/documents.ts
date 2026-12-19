@@ -10,8 +10,9 @@ import {
   type CallState,
   type DispatchRecord,
   type DurableEvidence,
+  growingContentOf,
+  type GrowingContent,
   type GrowingContentKind,
-  type ModelBlock,
   type ModelCallId,
   type ModelOperationId,
   type OutputCursor,
@@ -35,17 +36,13 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { TABLES, type Table } from './schema.ts'
+import { unsealed, type Sealed, type SealContent } from './sealed-content.ts'
 
 export type PartBody =
-  | Readonly<{
-      kind: 'open'
-      index: string
-      mode: 'append' | 'replace'
-      content: GrowingContentKind
-    }>
+  | (Readonly<{ kind: 'open'; index: string; mode: 'append' | 'replace' }> & GrowingContent)
   | Readonly<{ kind: 'append'; delta: string }>
   | Readonly<{ kind: 'replace'; value: string }>
-  | Readonly<{ kind: 'seal'; index: string; block: ModelBlock }>
+  | (Readonly<{ kind: 'seal'; index: string }> & Sealed)
 export type PartKey = Readonly<{ seq: number; position: number; part: number }>
 export type StoredPart = PartKey & PartBody
 
@@ -184,6 +181,7 @@ function stored<T>(text: string, field: string): T {
 }
 
 const jsonText = (value: unknown): string => JSON.stringify(encodeValue(value))
+export const storedText = jsonText
 
 export type Row = Readonly<Record<string, string | number | null>>
 
@@ -357,20 +355,39 @@ function indexOf(value: unknown, field: string): string {
   return value
 }
 
+const CONTENT_FIELDS: readonly SealContent['field'][] = [
+  'text',
+  'inline',
+  'payload',
+  'arguments',
+  'block',
+]
+
+function sealContent(raw: unknown, field: string): SealContent | null {
+  if (raw === null) return null
+  const value = exactKeys(raw, ['field', 'length', 'digest'], field)
+  const { length, digest } = value
+  const named = CONTENT_FIELDS.find(item => item === value['field'])
+  if (named === undefined || typeof digest !== 'string') throw new RowError(field, 'seal')
+  if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0)
+    throw new RowError(field, 'seal')
+  return { field: named, length, digest }
+}
+
 function partBody(kind: string, payload: unknown): PartBody {
   const field = 'md_part.payload'
   switch (kind) {
     case 'open': {
-      const value = exactKeys(payload, ['index', 'mode', 'content'], field)
-      const { mode, content } = value
+      const named = isRecord(payload) && payload['content'] === 'tool-arguments'
+      const keys = named ? ['index', 'mode', 'content', 'tool'] : ['index', 'mode', 'content']
+      const value = exactKeys(payload, keys, field)
+      const { mode, content, tool } = value
       if ((mode !== 'append' && mode !== 'replace') || !isGrowing(content))
         throw new RowError(field, 'open')
-      return { kind, index: indexOf(value['index'], field), mode, content }
-    }
-    case 'append': {
-      const value = exactKeys(payload, ['delta'], field)
-      if (typeof value['delta'] !== 'string') throw new RowError(field, 'append')
-      return { kind, delta: value['delta'] }
+      const index = indexOf(value['index'], field)
+      if (content !== 'tool-arguments') return { kind, index, mode, content }
+      if (typeof tool !== 'string' || tool === '') throw new RowError(field, 'open')
+      return { kind, index, mode, content, tool }
     }
     case 'replace': {
       const value = exactKeys(payload, ['value'], field)
@@ -378,20 +395,26 @@ function partBody(kind: string, payload: unknown): PartBody {
       return { kind, value: value['value'] }
     }
     case 'seal': {
-      const value = exactKeys(payload, ['index', 'block'], field)
+      const value = exactKeys(payload, ['index', 'block', 'content'], field)
       if (!isRecord(value['block'])) throw new RowError(field, 'seal')
-      return { kind, index: indexOf(value['index'], field), block: value['block'] as ModelBlock }
+      const content = sealContent(value['content'], field)
+      return { kind, index: indexOf(value['index'], field), head: value['block'], content }
     }
     default:
       throw new RowError('md_part.kind', 'kind')
   }
 }
 
-function parsePartRow(raw: unknown, scope: CallRowScope): StoredPart {
+export function parsePartRow(raw: unknown, scope: CallRowScope): StoredPart {
   const row = cellsOf(TABLES.part, raw)
   if (str(row, 'tenant') !== scope.tenant || str(row, 'call') !== scope.call)
     throw new RowError('md_part.tenant', 'scope')
-  const body = partBody(str(row, 'kind'), stored(str(row, 'payload'), 'md_part.payload'))
+  const kind = str(row, 'kind')
+  const payload = str(row, 'payload')
+  const body: PartBody =
+    kind === 'append'
+      ? { kind, delta: payload }
+      : partBody(kind, stored(payload, 'md_part.payload'))
   return { seq: int(row, 'seq'), position: int(row, 'block'), part: int(row, 'part'), ...body }
 }
 
@@ -429,7 +452,13 @@ export const comparePartKeys = (left: PartKey, right: PartKey): number =>
   left.seq - right.seq || left.position - right.position || left.part - right.part
 
 function growing(part: Extract<PartBody, { kind: 'open' }>): VisibleBlock {
-  return { kind: 'growing', index: part.index, mode: part.mode, content: part.content, value: '' }
+  return {
+    kind: 'growing',
+    index: part.index,
+    mode: part.mode,
+    ...growingContentOf(part),
+    value: '',
+  }
 }
 
 type Growing = Extract<VisibleBlock, { kind: 'growing' }>
@@ -445,9 +474,16 @@ function applyOpen(block: VisibleBlock | null, part: Extract<PartBody, { kind: '
   return growing(part)
 }
 
-function applySeal(block: VisibleBlock | null, part: Extract<PartBody, { kind: 'seal' }>) {
+function applySeal(
+  block: VisibleBlock | null,
+  loose: string,
+  part: Extract<PartBody, { kind: 'seal' }>,
+): VisibleBlock {
   if (block !== null && block.index !== part.index) throw new RowError('md_part.kind', 'seal')
-  return { kind: 'sealed' as const, index: part.index, block: part.block }
+  const grown = block?.kind === 'growing' ? block.value : loose
+  const made = unsealed(part, grown, text => stored(text, 'md_part.payload'))
+  if ('defect' in made) throw new RowError('md_part.payload', `content-${made.defect}`)
+  return { kind: 'sealed', index: part.index, block: made.block }
 }
 
 function applyPart(block: VisibleBlock | null, part: StoredPart): VisibleBlock {
@@ -456,7 +492,7 @@ function applyPart(block: VisibleBlock | null, part: StoredPart): VisibleBlock {
     case 'open':
       return applyOpen(block, part)
     case 'seal':
-      return applySeal(block, part)
+      return applySeal(block, '', part)
     case 'append': {
       const prior = growingIn(block, 'append')
       return { ...prior, value: prior.value + part.delta }
@@ -470,13 +506,28 @@ function applyPart(block: VisibleBlock | null, part: StoredPart): VisibleBlock {
   }
 }
 
+// A block that arrived sealed has no open row: its content rows come first, its seal last.
+function foldLoose(parts: readonly StoredPart[]): VisibleBlock {
+  const at = parts.findIndex(part => part.kind === 'seal')
+  const seal = parts[at]
+  if (seal?.kind !== 'seal') throw new RowError('md_part.kind', 'unsealed')
+  if (at !== parts.length - 1) throw new RowError('md_part.kind', 'after-seal')
+  let text = ''
+  for (const part of parts.slice(0, at)) {
+    if (part.kind !== 'append') throw new RowError('md_part.kind', 'loose')
+    text += part.delta
+  }
+  return applySeal(null, text, seal)
+}
+
 function foldBlock(parts: readonly StoredPart[]): VisibleBlock {
+  if (parts[0]?.kind === 'append') return foldLoose(parts)
   const block = parts.reduce<VisibleBlock | null>(applyPart, null)
   if (block === null) throw new RowError('md_part.block', 'empty')
   return block
 }
 
-function foldDispatch(parts: readonly StoredPart[]): VisibleBlock[] {
+export function foldDispatch(parts: readonly StoredPart[]): VisibleBlock[] {
   const blocks: VisibleBlock[] = []
   let start = 0
   while (start < parts.length) {
@@ -705,13 +756,13 @@ export function encodeDispatchRow(
 function partPayload(part: StoredPart): unknown {
   switch (part.kind) {
     case 'open':
-      return { index: part.index, mode: part.mode, content: part.content }
+      return { index: part.index, mode: part.mode, ...growingContentOf(part) }
     case 'append':
-      return { delta: part.delta }
+      return part.delta
     case 'replace':
       return { value: part.value }
     case 'seal':
-      return { index: part.index, block: part.block }
+      return { index: part.index, block: part.head, content: part.content }
     default: {
       const exhaustive: never = part
       return exhaustive
@@ -731,7 +782,7 @@ export function encodePartRow(
     block: part.position,
     part: part.part,
     kind: part.kind,
-    payload: jsonText(partPayload(part)),
+    payload: part.kind === 'append' ? part.delta : jsonText(partPayload(part)),
   }))
 }
 

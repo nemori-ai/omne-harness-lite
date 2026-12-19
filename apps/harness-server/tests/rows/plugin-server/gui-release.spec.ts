@@ -36,7 +36,17 @@ const rules = (name: string, summary: string, kind = 'data') => ({
   keyFrom: null,
   key: 'the name of a source',
   gives: 'nothing: an item is data',
-  item: { kind, fields: { url: 'string' } },
+  item: {
+    kind,
+    fields: { url: 'string' },
+    shape: { kind: 'object', fields: { url: { shape: { kind: 'text' } } } },
+  },
+  trial: 'Publish a member on this point, then read it through the port points.',
+  example: JSON.stringify({
+    point: name,
+    key: 'theme-park',
+    data: { url: 'https://dream.example/park' },
+  }),
   resolve: 'conflict',
   binding: 'run',
   onError: 'a source that cannot be read is skipped',

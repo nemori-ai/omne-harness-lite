@@ -27,6 +27,8 @@ export type Answered = Readonly<{
   session: string
   consumer: AuthorizationConsumer
   gate: Pick<ToolPermissionAction, 'capability' | 'definition' | 'effectiveArguments' | 'gate'>
+  /** Where the action lands, at a gate declared targeted: what a lasting answer covers. */
+  target?: string
 }>
 export type EffectPorts = Readonly<{
   authorizations: AuthorizationWriter | undefined
@@ -57,6 +59,8 @@ async function express(
     ? { kind: 'undecidable', diagnostic: 'the session refused the authorization' }
     : unavailable('the authorization could not be written now')
 }
+
+const aimedAt = ({ target }: Answered) => (target === undefined ? {} : { target })
 
 function onceScope(answered: Answered): Scope {
   return {
@@ -92,6 +96,7 @@ async function lasting(
     option: effect.option,
     card: effect.card,
     source: effect.source,
+    ...aimedAt(answered),
   })
   if (written === 'unavailable') return unavailable('the tenant setting could not be written now')
   if (effect.effect === 'allow') {
@@ -102,7 +107,10 @@ async function lasting(
   }
   if (written !== 'written')
     return refusal(effect, 'not-released', 'deny-always-not-written', ALWAYS_DENY_NOT_SAVED)
-  const revoke = { scope: { kind: 'session', ...effect.gate }, direction: 'revoke' } as const
+  const revoke = {
+    scope: { kind: 'session', ...effect.gate, ...aimedAt(answered) },
+    direction: 'revoke',
+  } as const
   const revoked = await express(answered, effect, ports.authorizations, revoke)
   return revoked ?? refusal(effect, 'prohibited', 'deny-always')
 }
@@ -115,6 +123,8 @@ export function applyAnswer(
 ): Promise<Applied> {
   if (effect.kind === 'lasting') return lasting(answered, effect, ports)
   const scope: Scope =
-    effect.scope === 'session' ? { kind: 'session', ...effect.gate } : onceScope(answered)
+    effect.scope === 'session'
+      ? { kind: 'session', ...effect.gate, ...aimedAt(answered) }
+      : onceScope(answered)
   return express(answered, effect, ports.authorizations, { scope, direction: 'grant' })
 }

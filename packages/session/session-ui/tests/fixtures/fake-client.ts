@@ -89,6 +89,7 @@ export function createFakeClient(): FakeClient {
     'interrupt-input',
     'query-send-input',
     'read-history',
+    'read-history-entry',
     'read-input-fate',
     'read-waiting',
     'read-pending',
@@ -109,6 +110,8 @@ export function createFakeClient(): FakeClient {
     'change-permission-mode',
     'read-resource-selection',
     'select-resource',
+    'read-session-place',
+    'rename-session',
   ]
   const client = Object.fromEntries(names.map(name => [name, operation(name)])) as Record<
     string,

@@ -1,3 +1,4 @@
+import type { ClientPortMethod } from '@omne-harness/shell-contract'
 import type { Levels } from './level.ts'
 import { heard, NO_SPANS, type SpeechSpan, type Spans } from './speech.ts'
 
@@ -16,10 +17,27 @@ export type CallPort = Readonly<{
   subscribe(listener: () => void): () => void
 }>
 
-export const CALL_TELLS: Readonly<Record<string, string>> = {
-  read: 'read() answers { kind: "idle" } or { kind: "in-call", session, since, spans }; a span is { side: "person" | "agent", from, to }, newest first, to null while it is still going',
-  now: 'now() reads this page monotonic clock, the one since and the spans are on',
-  subscribe: 'subscribe(listener) calls back when what read() answers changes; answers how to stop',
+const NOTHING = { kind: 'object', fields: {} } as const
+
+export const CALL_METHODS: Readonly<Record<string, ClientPortMethod>> = {
+  read: {
+    takes: NOTHING,
+    answers:
+      '{ kind: "idle" }, or { kind: "in-call", session, since, spans }; a span is { side: "person" | "agent", from, to }, newest first, to null while it is still going',
+  },
+  now: {
+    takes: NOTHING,
+    answers: 'this page monotonic clock, the one since and the spans are on',
+  },
+  subscribe: {
+    takes: {
+      kind: 'object',
+      fields: {
+        listener: { shape: { kind: 'function', takes: [], gives: { kind: 'null' } } },
+      },
+    },
+    answers: 'how to stop; the listener is called back when what read() answers changes',
+  },
 }
 
 export type WatchedCall = Readonly<{

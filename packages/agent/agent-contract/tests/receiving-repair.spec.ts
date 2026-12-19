@@ -251,6 +251,18 @@ describe('producer material page validation', () => {
       'invented',
       'material.pages.0.settlement.termination.reason',
     ],
+    [
+      'model',
+      'settlement.termination.reason',
+      'limit',
+      'material.pages.0.settlement.termination.truncation',
+    ],
+    [
+      'model',
+      'settlement.termination.truncation',
+      'output-budget',
+      'material.pages.0.settlement.termination.truncation',
+    ],
     ['tool', 'value.content.0', null, 'material.pages.0.value.content.0'],
     [
       'tool',

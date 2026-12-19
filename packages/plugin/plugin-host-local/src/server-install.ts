@@ -1,6 +1,15 @@
+import { misfit, misfitText, type FunctionShape } from '@omne-harness/shape'
+
+type GuestFn = (...args: never[]) => unknown
 import {
   callerBound,
   genericItem,
+  guestItem,
+  itemFault,
+  reportingTo,
+  wrapGuest,
+  type Failure,
+  type Reporting,
   judgeMember,
   MANIFEST_FILE,
   memberDigest,
@@ -47,6 +56,7 @@ export type GuestContext = Readonly<{
   bind: (principal: unknown) => Bound
   placed?: (point: string) => readonly PlacedData[]
   within?: <T>(run: () => T) => T
+  reporting?: Reporting
 }>
 
 /** What the owner of a point makes of what the code of a plugin gave: the item the point holds. It throws on what it cannot take. */
@@ -67,6 +77,8 @@ export type ServerInstallPorts = Readonly<{
   put(entries: readonly ServerEntry[]): Promise<() => unknown>
   lockedBy?(point: string, key: string, id: string): string | undefined
   within?<T>(run: () => T): T
+  told?(failure: Failure): void
+  now?(): string
 }>
 
 const reasonOf = (error: unknown): string =>
@@ -87,7 +99,7 @@ type Step =
       also?: readonly Alongside[] | Promise<readonly Alongside[]>
     }>
   | Readonly<{ kind: 'code'; pending: Pending }>
-  | Readonly<{ kind: 'formed'; data: unknown; form: GuestForm }>
+  | Readonly<{ kind: 'formed'; data: unknown; form: GuestForm; rules: PointRules }>
   | Readonly<{ kind: 'absent'; absent: Absent }>
   | Readonly<{ kind: 'refused'; reason: string }>
 
@@ -108,9 +120,11 @@ export const targetOf = (point: Extract<ServerPoint, { kind: 'category' }>): Tar
     ? { kind: 'category', takes: 'none', why: point.why }
     : { kind: 'category', takes: point.takes }
 
-function dataStep(member: Member, form: GuestForm | undefined): Step {
+function dataStep(member: Member, form: GuestForm | undefined, rules?: PointRules): Step {
   const data = 'data' in member ? member.data : undefined
-  return form === undefined ? { kind: 'item', item: data } : { kind: 'formed', data, form }
+  return form === undefined || rules === undefined
+    ? { kind: 'item', item: data }
+    : { kind: 'formed', data, form, rules }
 }
 
 function stepOf(
@@ -142,7 +156,8 @@ function stepOf(
       return refused(reasonOf(error))
     }
   }
-  if (point === undefined || !('module' in member)) return dataStep(member, form)
+  if (point === undefined || !('module' in member))
+    return dataStep(member, form, point?.kind === 'point' ? point.rules : undefined)
   const file = files.find(each => each.path === member.module)
   if (file === undefined) return refused(`the package has no file ${member.module}`)
   return { kind: 'code', pending: { member, file, form, rules: point.rules } }
@@ -156,16 +171,38 @@ const lockedStep = (lock: string): Step =>
 /** The code of a plugin is handed the ports alone: no context, no service, nothing of the host. */
 const HOST = Object.freeze({ ports: Object.freeze({}) })
 
+const nowOf = (ports: ServerInstallPorts): (() => string) =>
+  ports.now ??
+  (() =>
+    /* wall-clock: observation-time -- when a guest call went wrong, by the clock of the host */ new Date().toISOString())
+
 function guestContext(
   ports: ServerInstallPorts,
-  key: string,
+  member: Member,
+  version: string,
   plugin: string,
   bind: GuestContext['bind'],
   members: readonly Member[],
 ): GuestContext {
   const within = ports.within === undefined ? undefined : ports.within.bind(ports)
   const placed = (point: string) => placedAt(members, point)
-  return { key, plugin, bind, placed, ...(within !== undefined && { within }) }
+  const reporting =
+    ports.told === undefined
+      ? undefined
+      : reportingTo(
+          { point: member.point, key: member.key, id: member.id ?? '' },
+          version,
+          nowOf(ports),
+          ports.told,
+        )
+  return {
+    key: member.key,
+    plugin,
+    bind,
+    placed,
+    ...(within !== undefined && { within }),
+    ...(reporting !== undefined && { reporting }),
+  }
 }
 
 function formedBy(
@@ -177,6 +214,24 @@ function formedBy(
   } catch (error) {
     return `the point refused the data: ${reasonOf(error)}`
   }
+}
+
+function guestWrapperOf(ports: ServerInstallPorts, member: ModuleMember, version: string) {
+  const { told } = ports
+  if (told === undefined)
+    return (_at: readonly (string | number)[], _shape: FunctionShape, fn: GuestFn) => fn
+  const spot = { point: member.point, key: member.key, id: member.id ?? '' }
+  const now = nowOf(ports)
+  return (at: readonly (string | number)[], fnShape: FunctionShape, fn: GuestFn) =>
+    wrapGuest(
+      { member: spot, version, now, record: told },
+      at,
+      answered => {
+        const bad = misfit(fnShape.gives, answered)
+        return bad === null ? null : misfitText(bad)
+      },
+      fn as (...args: never[]) => unknown,
+    ) as GuestFn
 }
 
 async function madeBy(
@@ -200,6 +255,11 @@ async function madeBy(
     throw new Error(`${member.export} threw: ${reasonOf(error)}`)
   }
   if (form === undefined) {
+    if (rules.item.shape !== undefined) {
+      const read = guestItem(rules, given, guestWrapperOf(ports, member, file.digest))
+      if ('failure' in read) throw new Error(misfitText(read.failure))
+      return callerBound(read.ok, rules.caller, bind)
+    }
     const made = genericItem(rules, given, member)
     if ('kind' in made) throw new Error(reasonText(made))
     return callerBound(made.item, rules.caller, bind)
@@ -221,8 +281,16 @@ async function madeOf(
   context: GuestContext,
 ): Promise<Readonly<{ item: unknown }> | string> {
   if (step.kind === 'item') return step
-  if (step.kind === 'formed') return formedBy(step, context)
-  return madeBy(ports, step.pending, context).then(item => ({ item }), reasonOf)
+  if (step.kind === 'formed') {
+    const made = formedBy(step, context)
+    if (typeof made === 'string') return made
+    const fault = itemFault(step.rules, made.item)
+    return fault === null ? made : `the point refused the data: ${fault}`
+  }
+  return madeBy(ports, step.pending, context).then(made => {
+    const fault = itemFault(step.pending.rules, made)
+    return fault === null ? { item: made } : fault
+  }, reasonOf)
 }
 
 const uniqueOf = (lacks: readonly Absent[]): readonly Absent[] =>
@@ -253,6 +321,18 @@ function withOwnPoints(ports: ServerInstallPorts, members: readonly Member[]): S
 }
 
 /** Puts what one plugin writes for the server, in the scope of the tenant that holds it: all of its members, or none. */
+export const SERVER_RUNTIME = [
+  'A module member is loaded on the server when the plugin it belongs to is loaded, from the directory of',
+  'the version this tenant holds, and only once its bytes match the digest the package lists.',
+  'Its named export is called once with the ports the plugin named in needs; what it gives back is the item,',
+  'judged against the rules of the point before it is put. A port that is not there answers unavailable, and',
+  'the plugin that needs it is not loaded at all.',
+  'It reaches the network only through the hosts its manifest lists under server.outbound, with the',
+  'credentials a person sets for it there; it opens nothing else and reads no file of another plugin.',
+  'A call that throws, answers the wrong shape or never answers leaves the point answering as its rules say,',
+  'and the plugin is told; what it already put stays put until it is unloaded as a whole.',
+].join(' ')
+
 export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Promise<Outcome> {
   return async ({ name, members, needs, files }) => {
     const needed = ports.needs(needs)
@@ -282,10 +362,10 @@ export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Pr
       const label = labelOf(index)
       const step = steps[index]
       if (!isReady(step)) continue
-      const context = guestContext(ports, member.key, name, needed.bind, members)
+      const digest = memberDigest(member, files)
+      const context = guestContext(ports, member, digest, name, needed.bind, members)
       const made = await madeOf(ports, step, context)
       if (typeof made === 'string') return failed(`${label}: ${made}`)
-      const digest = memberDigest(member, files)
       entries.push({
         point: member.point,
         key: member.key,

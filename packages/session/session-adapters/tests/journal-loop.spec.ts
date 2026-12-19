@@ -424,16 +424,14 @@ describe('a loop execution that a call ended as failed', () => {
     ])
   })
 
-  it('ends the Run as no-reply with the fault Model gave, and with no fault when the reply was cut off', async () => {
+  it('ends the Run as no-reply with the fault Model gave, and with no fault when Model gave none', async () => {
     const fault = {
       cause: 'upstream-unavailable',
       diagnostic: 'connect-timeout',
       upstreamStatus: null,
     }
     const call = 'mcall_loop_failed'
-    expect(
-      await endedOn('loop-no-reply', { kind: 'no-reply', call, fault, truncated: false }),
-    ).toEqual([
+    expect(await endedOn('loop-no-reply', { kind: 'no-reply', call, fault })).toEqual([
       {
         conclusion: 'fail',
         standing: NO_STANDING,
@@ -445,9 +443,7 @@ describe('a loop execution that a call ended as failed', () => {
         },
       },
     ])
-    expect(
-      await endedOn('loop-cut-off', { kind: 'no-reply', call, fault: null, truncated: true }),
-    ).toEqual([
+    expect(await endedOn('loop-empty-reply', { kind: 'no-reply', call, fault: null })).toEqual([
       {
         conclusion: 'fail',
         standing: NO_STANDING,

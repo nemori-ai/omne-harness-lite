@@ -35,14 +35,29 @@ export type FormArguments = Readonly<{
   fields: readonly FormFieldInput[]
   destination: string | null
   options: readonly WayOutInput[]
+  remember: boolean
 }>
 
+/** A value remembered before: a secret one stands as its reference, which is the only text the agent gets. */
+export type RememberedValue = Readonly<{ value: string; secret: boolean }>
 export type FormState = Readonly<{
   cardId: string
   title: string
-  fields: readonly Readonly<{ name: string; label: string; values: readonly Choice[] }>[]
+  destination: string | null
+  fields: readonly Readonly<{
+    name: string
+    label: string
+    values: readonly Choice[]
+    remembered?: RememberedValue
+  }>[]
   options: readonly Choice[]
 }>
+/** What was remembered before, by field name: plain answers of the tenant, and secret ones for the destination. */
+export type Remembered = Readonly<{
+  plain: ReadonlyMap<string, string>
+  secret: ReadonlyMap<string, string>
+}>
+export const NOTHING_REMEMBERED: Remembered = { plain: new Map(), secret: new Map() }
 
 const FIELD_LIMIT = 32
 const VALUE_LIMIT = 64
@@ -99,9 +114,10 @@ export function shapeOfForm(value: unknown): Shape<FormArguments> {
     fields: ['required', 'list'],
     destination: ['optional', 'text'],
     options: ['optional', 'list'],
+    remember: ['optional', 'flag'],
   })
   if ('failure' in members) return members
-  const { title, description, destination } = members.ok
+  const { title, description, destination, remember } = members.ok
   const fields = eachOf(members.ok['fields'] as readonly unknown[], (item, index) =>
     shapeOfField(item, `fields[${index}]`),
   )
@@ -117,6 +133,7 @@ export function shapeOfForm(value: unknown): Shape<FormArguments> {
     fields: fields.ok,
     destination: (destination ?? null) as string | null,
     options: options.ok,
+    remember: remember === true,
   })
 }
 
@@ -205,18 +222,38 @@ export function formCard(args: FormArguments): Outcome<FormCard, string> {
     description: args.description,
     fields: fields.ok,
     destination: destination.ok,
-    remember: false,
+    remember: args.remember,
     options: options.ok,
     declineConsequence: FORM_DECLINE,
   })
 }
 
-export function formState(card: FormCard): FormState {
+/** A secret value remembered for the site comes first; a field the agent keeps secret takes no plain value. */
+function rememberedOf(field: Field, known: Remembered): RememberedValue | undefined {
+  const reference = known.secret.get(field.name)
+  if (reference !== undefined) return { value: reference, secret: true }
+  const text = field.secret ? undefined : known.plain.get(field.name)
+  return text === undefined ? undefined : { value: text, secret: false }
+}
+
+/** The card asks only for what was not remembered, and no card is left when everything was. */
+export function formBatchOf(
+  card: FormCard,
+  known: Remembered,
+): Readonly<{ cards: readonly FormCard[]; state: FormState }> {
+  const fields = card.fields.map(field => ({ field, remembered: rememberedOf(field, known) }))
+  const asked = fields.filter(each => each.remembered === undefined).map(each => each.field)
   return {
-    cardId: card.cardId,
-    title: card.title,
-    fields: card.fields.map(({ name, label, values }) => ({ name, label, values })),
-    options: card.options.map(({ id, label }) => ({ id, label })),
+    cards: asked.length === 0 ? [] : [{ ...card, fields: asked }],
+    state: {
+      cardId: card.cardId,
+      title: card.title,
+      destination: card.destination?.origin ?? null,
+      fields: fields.map(({ field: { name, label, values }, remembered }) =>
+        remembered === undefined ? { name, label, values } : { name, label, values, remembered },
+      ),
+      options: card.options.map(({ id, label }) => ({ id, label })),
+    },
   }
 }
 
@@ -227,6 +264,8 @@ const closed = (required: readonly string[], properties: object) => ({
   properties,
 })
 const fieldName = { type: 'string', pattern: FIELD_NAME }
+/** The tenant setting of remembered plain answers: text by field name. Settings take no pattern, so a name that no field can have is kept and never used. */
+export const rememberedAnswersSchema = { type: 'object', additionalProperties: { type: 'string' } }
 
 export const formParameterSchema = closed(['title', 'description', 'fields'], {
   title: textSchema(TITLE_MAX),
@@ -254,6 +293,7 @@ export const formParameterSchema = closed(['title', 'description', 'fields'], {
       description: textSchema(TEXT_MAX),
     }),
   },
+  remember: { type: 'boolean' },
 })
 
 export const formParameterDescriptions: ParameterContract['descriptions'] = [
@@ -305,6 +345,10 @@ export const formParameterDescriptions: ParameterContract['descriptions'] = [
     path: 'options',
     text: 'Optional. At most 4 other ways out that the person can take in place of the form. Each has a short label and one sentence about its effect.',
   },
+  {
+    path: 'remember',
+    text: 'true to let the person remember what they fill in, for values asked again and again such as an address. The fields remembered before are then filled without asking, and no card is shown when all are known. Default false: every field is asked.',
+  },
 ]
 
 export const formSummary =
@@ -316,9 +360,10 @@ const choices = (max: number) => ({
   items: closed(['id', 'label'], { id: textSchema(TITLE_MAX), label: textSchema(TITLE_MAX) }),
 })
 export const formStateDocument = closed(['form'], {
-  form: closed(['cardId', 'title', 'fields', 'options'], {
+  form: closed(['cardId', 'title', 'destination', 'fields', 'options'], {
     cardId: textSchema(TITLE_MAX),
     title: textSchema(TITLE_MAX),
+    destination: { anyOf: [textSchema(SITE_MAX), { type: 'null' }] },
     fields: {
       type: 'array',
       minItems: 1,
@@ -327,6 +372,10 @@ export const formStateDocument = closed(['form'], {
         name: fieldName,
         label: textSchema(TITLE_MAX),
         values: choices(VALUE_LIMIT),
+        remembered: closed(['value', 'secret'], {
+          value: { type: 'string' },
+          secret: { type: 'boolean' },
+        }),
       }),
     },
     options: choices(OPTION_LIMIT),

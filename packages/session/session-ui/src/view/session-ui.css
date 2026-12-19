@@ -43,9 +43,22 @@
     font-size: var(--omne-text-caption);
     text-overflow: ellipsis;
   }
-  .omne-sessions-new-place-choice {
+  .omne-sessions-new-place-choice,
+  .omne-sessions-new-agent-choice {
     flex: none;
     color: var(--omne-ink-muted);
+  }
+  /* The picked Agent is said on the row as the picked workspace is. */
+  .omne-sessions-new-agent {
+    flex: none;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+  }
+  /* Which one a new session is of when none is picked: said at the end of its row. */
+  .omne-sessions-new-agent-usual {
+    margin-left: auto;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
   }
   /* On the rail it is one circle of the rail's column, as the account's is. */
   .omne-sessions-new-rail {
@@ -76,12 +89,12 @@
     padding: 0;
     list-style: none;
   }
-  /* A row of the list: the title, then the age of its last activity (directory.css in the source). The glide menu
+  /* A row of the list is one line: the title, and at its end a word only when there is one to say. The glide menu
    draws the hover and the selected ground behind it. */
   .omne-session-item {
     display: flex;
-    flex-direction: column;
-    align-items: stretch;
+    align-items: baseline;
+    gap: var(--omne-space-block);
     width: 100%;
     min-width: 0;
     padding: var(--omne-row-padding);
@@ -101,6 +114,26 @@
     line-height: var(--omne-leading-wrapped);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .omne-session-item > .omne-session-item-title {
+    flex: 1;
+  }
+  .omne-session-item-tail {
+    flex: none;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+    white-space: nowrap;
+  }
+  .omne-session-item-tail:empty {
+    display: none;
+  }
+  /* When the rows under it were last active: a caption on the rows' own left edge. */
+  .omne-sessions-when {
+    padding: var(--omne-row-padding);
+    padding-block: var(--omne-space-inline);
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
   }
   .omne-session-item-meta,
   .omne-archived-meta {
@@ -130,12 +163,6 @@
     margin: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
-  }
-  /* A kind with no sessions says so on the rows' own left edge, a block below the tabs. */
-  .omne-sessions > .omne-sessions-note {
-    margin-top: var(--omne-space-block);
-    padding: var(--omne-row-padding);
-    padding-block: 0;
   }
   /* The archived sessions open in place under their row; a row cannot be opened, so it has no pointer and no hover. */
   .omne-archived {
@@ -241,6 +268,21 @@
     line-height: var(--omne-leading-ui);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* The field a rename puts in the title's place: the title's own size and the full ink of a value being
+     written. It takes the column of the title, and no less than the rename field of the canvas does. */
+  .omne-session-title-field {
+    width: 100%;
+    min-width: calc(var(--spacing) * 40);
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+  }
+  .omne-session-title:has(.omne-session-title-field) {
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    width: 100%;
+    overflow: visible;
   }
   /* 12 between the end's controls (conversation.css `.conversation-header-controls`). */
   .omne-session-bar-end {

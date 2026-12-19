@@ -195,13 +195,14 @@
 
 > **中**：**一次模型回复成为[截断的回复](execution-and-outcome.md#ul-truncated-reply--截断的回复--truncated-reply)之后，Agent 写进会话历史、给模型看的那条 `SystemReminderMessage`。**
 > 它说清上一次回复停在了上限处、哪些工具调用因为半截而没有执行，并建议把长内容分几次写进文件。
-> Agent 在记下「被截断」这件事的同一次提交里写它，位置在这次回复封好的块之后、下一次模型调用之前。
+> Agent 在记下「被截断」这件事之后、这一轮的下一次主模型调用之前写它，位置在这次回复封好的块与这一批工具调用的结果之后。
 >
 > **EN**: **The `SystemReminderMessage` that Agent writes into the session history for the model
 > after a model reply becomes a truncated reply.** It states that the previous reply stopped at a
 > limit and which tool calls were not executed because they were partial, and it suggests writing
-> long content to a file in parts. Agent writes it in the same commit in which it records the
-> truncation, after the sealed blocks of that reply and before the next model call.
+> long content to a file in parts. Agent writes it after it records the truncation and before the
+> next main model call of the Run. Its position is after the sealed blocks of that reply and after
+> the results of the tool calls of that reply.
 
 - **形态**：变体（父：[消息](#ul-message--消息--message)）
 - **出处**：[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败) · [J-MD04](../../product/model-invocation/design.md#j-md04)（rev 16）；[Agent 规格：一次主模型调用怎样收场](../../../../packages/agent/SPEC.md#一次主模型调用怎样收场)（PanQiWei 2026-12-17 认可设计）

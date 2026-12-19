@@ -143,7 +143,10 @@ it('saves the same batch at the new revision after another writer advanced the c
     expect(f.preserveInputs[1]?.facts).toEqual(f.preserveInputs[0]?.facts)
     expect(f.preserveInputs[1]?.operation).not.toBe(f.preserveInputs[0]?.operation)
     f.channel(f.admit.call).push([
-      { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } },
+      {
+        kind: 'ended',
+        termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+      },
     ])
     expect(await second).toEqual({ ok: undefined })
   } finally {
@@ -222,9 +225,12 @@ it('asks the send boundary again after it could not start the send', async () =>
   const second = m.drive()
   try {
     await m.f.start(m.f.admit.call)
-    m.f
-      .channel(m.f.admit.call)
-      .push([{ kind: 'ended', termination: { kind: 'completed', reason: 'limit' } }])
+    m.f.channel(m.f.admit.call).push([
+      {
+        kind: 'ended',
+        termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+      },
+    ])
     expect(await second).toEqual({ ok: undefined })
     const state = unbox(await m.f.dependencies.commands.loadRecovery(m.f.admit)).state
     expect(state).toMatchObject({

@@ -6,9 +6,15 @@ import type {
   SessionId,
   SessionRevision,
   DurableEvidence,
+  SessionFaces,
 } from '@omne-harness/session-contract'
 import { createAdvance, type Advance } from './advance.ts'
-import { createCascadeDrive, type CascadeDrive, type CascadeRelay } from './cascade.ts'
+import { cascadeTasks, type CascadeRelay } from './cascade.ts'
+import {
+  createContinuityHandoffDrive,
+  type ContinuityHandoffDrive,
+  type ContinuityHandoffPort,
+} from './continuity-handoff.ts'
 import { ADVANCE_KINDS, createCommandHandler } from './command.ts'
 import { createControlPropagation, type ControlPropagation } from './control.ts'
 import { checkStartConditions, type SessionDependencies } from './dependencies.ts'
@@ -17,16 +23,23 @@ import { createFaces, type SessionFacesWithDirectory } from './faces.ts'
 import { createKnownHandovers } from './known-handovers.ts'
 import { Lifecycle } from './lifecycle.ts'
 import { createSessionMeasurer, type SessionMeasure } from './measure.ts'
-import { checkSessionConfiguration, type SessionConfiguration } from './policy.ts'
+import {
+  checkSessionConfiguration,
+  type SchedulingPolicy,
+  type SessionConfiguration,
+} from './policy.ts'
 import { createReads } from './reads.ts'
 import { createReload } from './reload.ts'
 import { createCompacting } from './compacting.ts'
 import { OWNERS, unavailable } from './failures.ts'
 import { fail } from '@omne-harness/operation-result'
+import { createPausing, type Pausing } from './pause.ts'
 import { createResolution } from './resolution.ts'
 import { createRecovery } from './recover.ts'
 import { createScan, type MaintenanceHandle } from './scan.ts'
-import { createScheduling, type TenantId } from './scheduling.ts'
+import { createScheduling, type Scheduling, type SessionRef, type TenantId } from './scheduling.ts'
+import { scopeReleaseTasks } from './scope-release.ts'
+import { createTaskDrive, type TaskDrive } from './task-drive.ts'
 
 export type { MaintenanceHandle } from './scan.ts'
 
@@ -34,6 +47,7 @@ export type SessionInstanceOptions = Readonly<{
   measure?: SessionMeasure
   diagnose?: SessionDiagnose
   relay?: CascadeRelay<unknown>
+  continuityHandoff?: ContinuityHandoffPort
 }>
 
 export type SessionInstance<P> = Readonly<{
@@ -71,10 +85,84 @@ const WAKES_ADVANCE: ReadonlySet<MutationName> = new Set([
   'completeInitialization',
 ])
 
-/** The commands whose commit can archive a session and so save cascade tasks. */
-const ARCHIVES: ReadonlySet<MutationName> = new Set(['control', 'considerAutoArchive'])
+/** The drives a commit can wake: an interrupt of the advance, or a trigger of one of the drives. */
+type Wake = 'interrupt' | 'controls' | 'tasks' | 'handoffs' | 'advance'
+
+/** Which commands wake which drive, in the order they are woken: the advance is interrupted first, triggered last. */
+const COMMAND_WAKES: readonly (readonly [ReadonlySet<MutationName>, Wake])[] = [
+  [new Set(['cancelRun', 'control', 'interrupt', 'finishRun']), 'interrupt'],
+  [new Set(['cancelRun', 'stopCall', 'control', 'interrupt']), 'controls'],
+  [new Set(['control', 'considerAutoArchive']), 'tasks'],
+  [new Set(['endCompaction']), 'handoffs'],
+  [WAKES_ADVANCE, 'advance'],
+]
+
+/** Which committed entries wake which drive; whether the advance goes on is judged apart, by what it interrupted.
+ *  A scope release waits for its archive to reach every producer, which a control progress commits. */
+const ENTRY_WAKES: readonly (readonly [
+  ReadonlySet<string>,
+  Exclude<Wake, 'interrupt' | 'advance'>,
+])[] = [
+  [new Set(['control.requested', 'control.progress']), 'controls'],
+  [new Set(['control.requested', 'control.progress', 'session.archived']), 'tasks'],
+  [new Set(['session.handed-off']), 'handoffs'],
+]
 
 const CALLERS: readonly SessionCallerClass[] = ['intake', 'coordinator', 'maintainer', 'reader']
+
+function cachedFaces<P>(
+  made: (caller: SessionCallerClass) => SessionFacesWithDirectory<P>,
+): (caller: SessionCallerClass) => SessionFacesWithDirectory<P> {
+  const facesOf = new Map(CALLERS.map(caller => [caller, made(caller)] as const))
+  return caller => facesOf.get(caller) ?? made(caller)
+}
+
+type CallerWork<P> = Pick<SessionWork<P>, 'reloadSession' | 'compactSession' | 'pauseRun'>
+
+function withCallerWork<P>(
+  faces: SessionFacesWithDirectory<P>,
+  caller: SessionCallerClass,
+  { reloadSession, compactSession, pauseRun }: CallerWork<P>,
+): SessionFacesWithDirectory<P> {
+  if (caller === 'intake')
+    return { ...faces, work: Object.freeze({ ...faces.work, reloadSession, compactSession }) }
+  if (caller === 'coordinator')
+    return { ...faces, work: Object.freeze({ ...faces.work, pauseRun }) }
+  return faces
+}
+
+/** The drive of the tasks an archive saves: the cascade to its children and the release of its scope. */
+function createArchiveTasks<P>(
+  input: Readonly<{
+    dependencies: SessionDependencies<P>
+    lifecycle: Lifecycle
+    policy: SchedulingPolicy
+    scheduling: Scheduling<P>
+    maintainer: SessionFaces<P>
+    relay: CascadeRelay<P> | undefined
+  }>,
+): TaskDrive {
+  const { dependencies, lifecycle, scheduling, maintainer, relay } = input
+  return createTaskDrive({
+    ...input,
+    kinds: [
+      cascadeTasks({ scheduling, maintainer, relay }),
+      scopeReleaseTasks({
+        release: dependencies.scopeRelease,
+        notAuthorized: (ref, task) =>
+          lifecycle.diagnose({
+            owner: 'C2',
+            step: 'release',
+            tenant: ref.tenant,
+            session: ref.session,
+            run: null,
+            reason: 'not-authorized',
+            detail: task.scope,
+          }),
+      }),
+    ],
+  })
+}
 
 export function createSessionInstance<P>(
   dependencies: SessionDependencies<P>,
@@ -89,21 +177,23 @@ export function createSessionInstance<P>(
   // Bound below; the handler calls it only after a commit, never during construction.
   let advance: Advance | null = null
   let controls: ControlPropagation | null = null
-  let cascade: CascadeDrive | null = null
+  let tasks: TaskDrive | null = null
+  let handoffs: ContinuityHandoffDrive | null = null
+  const wakes: Readonly<Record<Wake, (ref: SessionRef) => void>> = {
+    interrupt: ref => void advance?.interrupt(ref),
+    controls: ref => controls?.trigger(ref),
+    tasks: ref => tasks?.trigger(ref),
+    handoffs: ref => handoffs?.trigger(ref),
+    advance: ref => advance?.trigger(ref),
+  }
   const handle = createCommandHandler({
     dependencies,
     policy,
     lifecycle,
     measurer,
     committed: command => {
-      if (['cancelRun', 'control', 'interrupt', 'finishRun'].includes(command.kind))
-        advance?.interrupt({ tenant: command.input.tenant, session: command.input.session })
-      if (['cancelRun', 'stopCall', 'control', 'interrupt'].includes(command.kind))
-        controls?.trigger({ tenant: command.input.tenant, session: command.input.session })
-      if (ARCHIVES.has(command.kind))
-        cascade?.trigger({ tenant: command.input.tenant, session: command.input.session })
-      if (WAKES_ADVANCE.has(command.kind))
-        advance?.trigger({ tenant: command.input.tenant, session: command.input.session })
+      const ref = { tenant: command.input.tenant, session: command.input.session }
+      for (const [kinds, wake] of COMMAND_WAKES) if (kinds.has(command.kind)) wakes[wake](ref)
     },
   })
   let reloading: ReturnType<typeof createReload<P>> | undefined
@@ -112,17 +202,16 @@ export function createSessionInstance<P>(
       ? Promise.resolve(fail(unavailable(OWNERS.session, 'the session is not wired yet')))
       : reloading(value)
   const compactSession = createCompacting({ reads, handle })
-  const withReload = (faces: SessionFacesWithDirectory<P>, caller: SessionCallerClass) =>
-    caller === 'intake'
-      ? { ...faces, work: Object.freeze({ ...faces.work, reloadSession: reload, compactSession }) }
-      : faces
+  let paused: Pausing<P> | undefined
+  const pauseRun: SessionWork<P>['pauseRun'] = value =>
+    paused?.pauseRun(value) ?? Promise.resolve(fail(unavailable(OWNERS.session, 'not wired yet')))
   const made = (caller: SessionCallerClass): SessionFacesWithDirectory<P> =>
-    withReload(createFaces({ caller, handle, reads, dependencies }), caller)
-  const facesOf = new Map<SessionCallerClass, SessionFacesWithDirectory<P>>(
-    CALLERS.map(caller => [caller, made(caller)]),
-  )
-  const facesFor = (caller: SessionCallerClass): SessionFacesWithDirectory<P> =>
-    facesOf.get(caller) ?? made(caller)
+    withCallerWork(createFaces({ caller, handle, reads, dependencies }), caller, {
+      reloadSession: reload,
+      compactSession,
+      pauseRun,
+    })
+  const facesFor = cachedFaces(made)
   const faces = { coordinator: facesFor('coordinator'), maintainer: facesFor('maintainer') }
   const scheduling = createScheduling(dependencies, lifecycle)
   const resolution = createResolution({
@@ -132,6 +221,11 @@ export function createSessionInstance<P>(
     maintainer: faces.maintainer,
   })
   const known = createKnownHandovers()
+  paused = createPausing({
+    scheduling,
+    coordinator: faces.coordinator,
+    ended: ref => advance?.trigger(ref),
+  })
   const recovery = createRecovery({
     dependencies,
     lifecycle,
@@ -167,14 +261,23 @@ export function createSessionInstance<P>(
     coordinator: faces.coordinator,
   })
   const controlPropagation = controls
-  const cascading = createCascadeDrive({
+  const taskDrive = createArchiveTasks({
+    dependencies,
     lifecycle,
     policy,
     scheduling,
     maintainer: faces.maintainer,
     relay: options.relay as CascadeRelay<P> | undefined,
   })
-  cascade = cascading
+  tasks = taskDrive
+  const handingOff = createContinuityHandoffDrive({
+    lifecycle,
+    policy,
+    scheduling,
+    maintainer: faces.maintainer,
+    port: options.continuityHandoff,
+  })
+  handoffs = handingOff
   const scan = createScan({
     lifecycle,
     policy,
@@ -185,24 +288,22 @@ export function createSessionInstance<P>(
     resolution,
     controls: controlPropagation,
     recovery,
-    cascade: cascading,
+    tasks: taskDrive,
+    handoffs: handingOff,
   })
 
   return Object.freeze({
     facesFor,
     committed: notice => {
       if (lifecycle.closed) return
+      const ref = { tenant: notice.tenant, session: notice.session }
       const control = notice.kinds.some(
         kind => kind === 'control.requested' || kind === 'control.progress',
       )
-      const interrupted =
-        (control || notice.kinds.includes('run.terminal')) &&
-        wired.interrupt({ tenant: notice.tenant, session: notice.session })
-      if (control) controlPropagation.trigger({ tenant: notice.tenant, session: notice.session })
-      if (notice.kinds.includes('session.archived'))
-        cascading.trigger({ tenant: notice.tenant, session: notice.session })
-      if (interrupted || notice.kinds.some(kind => ADVANCE_KINDS.has(kind)))
-        wired.trigger({ tenant: notice.tenant, session: notice.session })
+      const interrupted = (control || notice.kinds.includes('run.terminal')) && wired.interrupt(ref)
+      for (const [kinds, wake] of ENTRY_WAKES)
+        if (notice.kinds.some(kind => kinds.has(kind))) wakes[wake](ref)
+      if (interrupted || notice.kinds.some(kind => ADVANCE_KINDS.has(kind))) wired.trigger(ref)
     },
     changed: () => undefined,
     maintain: tenant => scan.maintain(tenant),

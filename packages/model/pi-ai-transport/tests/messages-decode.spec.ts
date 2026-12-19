@@ -11,6 +11,7 @@ import {
   supplierOf,
   testMeter,
   tool,
+  TEST_BUDGET,
 } from './support/chat-record.ts'
 import { frame, framesOf, messagesRecord } from './support/messages-record.ts'
 import { factsOfSend } from '../src/fact-stream.ts'
@@ -30,7 +31,7 @@ function decoderOf(record: MessagesRecord = UPSTREAM): PiResponseDecoder {
     release: async () => {},
   })
   const request = fixedRequest(record, { tools: [tool('get_weather')] })
-  return binding.createDecoder({ request, accounting: ACCOUNTING })
+  return binding.createDecoder({ request, accounting: ACCOUNTING, budget: TEST_BUDGET })
 }
 
 type Run = Readonly<{ facts: readonly SentFact[]; fault: ModelFault | null }>
@@ -115,7 +116,7 @@ describe('decode: recorded streams', () => {
     if (thinking?.kind !== 'thinking' || state?.kind !== 'reasoning_state') throw new Error('kinds')
     expect(state.visibility).toEqual({ toHuman: false, toModel: true })
     expect(state.pairs).toEqual([thinking.id])
-    const replayed = readThinking(state.payload)
+    const replayed = readThinking(state.payload, [{ id: thinking.id, text: thinking.text }])
     expect(replayed).toHaveLength(1)
     expect(replayed?.[0]).toMatchObject({ type: 'thinking', thinking: thinking.text })
     expect(replayed?.[0]?.type === 'thinking' && replayed[0].signature.length).toBeGreaterThan(100)
@@ -139,7 +140,7 @@ describe('decode: events written for the case', () => {
     expect(blocks.map(block => block.kind)).toEqual(['text', 'reasoning_state'])
     const state = blocks[1]
     if (state?.kind !== 'reasoning_state') throw new Error('kind')
-    expect(readThinking(state.payload)).toEqual([{ type: 'redacted_thinking', data: 'Zm9v' }])
+    expect(readThinking(state.payload, [])).toEqual([{ type: 'redacted_thinking', data: 'Zm9v' }])
     expect(state.pairs).toEqual([])
   })
 
@@ -183,7 +184,7 @@ describe('decode: events written for the case', () => {
   it.each([
     ['end_turn', { kind: 'completed', reason: 'stop' }],
     ['stop_sequence', { kind: 'completed', reason: 'stop' }],
-    ['max_tokens', { kind: 'completed', reason: 'limit' }],
+    ['max_tokens', { kind: 'completed', reason: 'limit', truncation: 'output-budget' }],
     [
       'refusal',
       {
@@ -219,7 +220,7 @@ describe('decode: events written for the case', () => {
     expect(sealed(facts)).toEqual([])
     expect(facts.at(-1)).toEqual({
       kind: 'ended',
-      termination: { kind: 'completed', reason: 'limit' },
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
     })
   })
 

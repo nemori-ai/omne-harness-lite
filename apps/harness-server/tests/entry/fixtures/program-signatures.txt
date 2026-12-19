@@ -6,8 +6,8 @@ declare const Shell: {
 declare const Files: {
   /** Read a UTF-8 text page with version and byte offsets. */
   read(params: { path: string; offset_bytes?: number; limit_bytes?: number }): Promise<{ text: string; offset_bytes: number; next_offset_bytes: number; eof: boolean; version: string }>
-  /** Create or replace complete UTF-8 file bytes (mode defaults to "create"; parents=true creates missing parent directories). */
-  write(params: { path: string; text: string; mode?: "create" | "replace"; parents?: boolean; expected_version?: string }): Promise<{ version: string; effect: string }>
+  /** Create, replace or append to UTF-8 file bytes (mode defaults to "create"; parents=true creates missing parent directories). Write a long text in parts: create with the first part, then append the rest. */
+  write(params: { path: string; text: string; mode?: "create" | "replace" | "append"; parents?: boolean; expected_version?: string }): Promise<{ version: string; effect: string; bytes?: number }>
   /** Create or replace a file with the original bytes of a content reference (mode defaults to "create"; parents=true creates missing parent directories). */
   save(params: { path: string; ref: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; mode?: "create" | "replace"; parents?: boolean }): Promise<{ version: string; effect: string; media_type: string; bytes: number }>
   /** Replace exactly one original match and return a diff. */

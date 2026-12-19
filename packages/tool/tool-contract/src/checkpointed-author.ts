@@ -3,6 +3,7 @@ import type { Outcome } from '@omne-harness/operation-result'
 import type {
   ToolAskRequest,
   ToolDecision,
+  ToolExecutionContext,
   ToolPrimitiveFailure,
   ToolProcessEmitter,
 } from './author-context.ts'
@@ -11,6 +12,21 @@ import type { Adoption } from './identity.ts'
 
 export interface ToolSegmentContext extends ToolProcessEmitter {
   readonly signal: AbortSignal
+}
+
+const origins = new WeakMap<object, ToolExecutionContext>()
+
+/** A segment emits and stops with its call, cannot wait, and reads what was attached to the call. */
+export function segmentContextOf(call: ToolExecutionContext): ToolSegmentContext {
+  const segment: ToolSegmentContext = { emit: update => call.emit(update), signal: call.signal }
+  origins.set(segment, call)
+  return segment
+}
+
+export function callContextOf(
+  context: ToolExecutionContext | ToolSegmentContext,
+): ToolExecutionContext | ToolSegmentContext {
+  return origins.get(context) ?? context
 }
 
 export type AuthorWait = ToolAskRequest<unknown>

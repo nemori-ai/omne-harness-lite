@@ -22,7 +22,7 @@ import {
   type SessionEntry,
 } from './entries.ts'
 import type { CommittedBatch, ReduceResult } from './judgments.ts'
-import { advanceEntriesProgress, applyExtended } from './reduce-extended.ts'
+import { advanceEntriesProgress, applyExtended, forwardStillHeld } from './reduce-extended.ts'
 import { pruneInputLists } from './background-outcome.ts'
 import { foldsInto } from './live-fold.ts'
 import { hasUnansweredCalls, trackCalls } from './run-closure.ts'
@@ -302,6 +302,8 @@ function applyRunTerminal(
   )
   const carried = [...draft.run.initial, ...draft.handed]
   draft.run = { kind: 'terminal', terminal: entry.terminal }
+  forwardStillHeld(draft)
+  delete draft.handedOffRun
   if (consumesRequest(draft, carried, entry.terminal.outcome)) delete draft.compactionRequest
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal

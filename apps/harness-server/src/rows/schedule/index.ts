@@ -4,7 +4,8 @@ import type { CalendarQueries } from '@omne-harness/calendar-contract'
 import type { Schedules } from '@omne-harness/drb-contract'
 import { drbPortsKey, type DrbPortsService } from '@omne-harness/drb-cordis-contract/cordis'
 import { calendarQueryKey } from '@omne-harness/calendar-cordis-contract/cordis'
-import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { scheduledDigestExemplar } from './exemplar.ts'
 import {
   ScheduleIdSchema,
   ScheduleInstantSchema,
@@ -575,6 +576,7 @@ export const scheduleRow = defineRow({
     const carriers = createCarriers(ctx)
     carriers.executors.register('program', programExecutorOf(carriers))
     declareScheduleFeatures(ctx)
+    ;(ctx.get(dynamisKey) as DynamisService).put([scheduledDigestExemplar])
     const host = createHost(ctx, scheduleRowConfig.parse(raw ?? {}), carriers)
     new Commands(ctx, host)
     new Queries(ctx, host)

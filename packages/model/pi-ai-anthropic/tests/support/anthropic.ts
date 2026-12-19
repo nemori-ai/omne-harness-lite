@@ -1,6 +1,7 @@
 import { afterAll } from 'vitest'
 import { testExecutor } from './executor.ts'
 import type { JsonValue } from '@omne-harness/json-text'
+import { jsonTree } from '@omne-harness/pi-ai-transport/testing'
 import {
   decodeRevision,
   type Adoption,
@@ -56,14 +57,11 @@ export const CONFIG: AnthropicFamilyConfig = {
   executor: EXECUTOR,
   limits: {
     toolArguments: {
-      maxBytes: 65_536,
       maxDepth: 32,
       maxItems: 1_024,
       maxMembers: 256,
-      maxStringLength: 65_536,
       maxNumberLength: 64,
     },
-    maxReasoningText: 65_536,
   },
   margin: { percent: '10', source: MARGIN_SOURCE },
 }
@@ -110,20 +108,18 @@ export function imageBlock(id: string, mediaType = 'image/png'): unknown {
   return { kind: 'image', id, visibility: SHOWN, mediaType, inline: 'iVBORw0KGgo=' }
 }
 
+/** A reasoning state whose residue is the native items written as JSON text, each text kept as it came. */
 export function stateBlock(id: string, payload: string, pairs: readonly string[] = []): unknown {
   return {
     kind: 'reasoning_state',
     id,
     visibility: { toHuman: false, toModel: true },
-    payload,
+    payload: jsonTree(payload),
     pairs,
   }
 }
 
-/**
- * The payload of a reasoning state on the Messages interface: the signed thinking blocks of one
- * reply, each written with its members in key order, as the engine seals them.
- */
+/** The signed thinking blocks of one reply on the Messages interface, each with its members in key order. */
 export function thinkingPayload(
   blocks: readonly Readonly<{ thinking: string; signature: string }>[],
 ): string {

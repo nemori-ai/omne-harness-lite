@@ -333,14 +333,14 @@
 > **中**：**解码一次模型回复时，本地最多为它缓冲的字节总数**：这次请求的[输出 token 预算](#ul-output-token-budget--输出-token-预算--output-token-budget)乘每个 token 的字节上界。
 > 推理文字、工具调用的参数、字符串与单个流帧都受这同一个数约束。
 > 它约束整次回复合起来的总量，回复分成几片到达都不改变计数。
-> 回复超出它时，本地停止读这条流，这次回复成为[截断的回复](#ul-truncated-reply--截断的回复--truncated-reply)。
+> 回复超出它时，本地不再收这次回复的内容，这次回复成为[截断的回复](#ul-truncated-reply--截断的回复--truncated-reply)；流照常读完，以记下用量。
 >
 > **EN**: **The total number of bytes kept locally while one model reply is decoded**: the request's
 > output token budget multiplied by the per-token byte bound. Reasoning text, tool-call arguments,
 > strings and any single stream frame are all held to this one number. It bounds the whole reply
 > taken together, and the count does not change with the number of pieces the reply arrives in.
-> When a reply goes past it, the local side stops reading the stream, and the reply becomes a
-> truncated reply.
+> When a reply goes past it, the local side stops taking in the reply's content, and the reply
+> becomes a truncated reply. The stream is still read to its end so that the usage is recorded.
 
 - **形态**：属性
 - **出处**：[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）；[Model 规格：传输与家族](../../../../packages/model/SPEC.md#传输与家族)（PanQiWei 2026-12-17 认可设计）

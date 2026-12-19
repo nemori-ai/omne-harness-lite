@@ -146,6 +146,12 @@ const PROBES: Readonly<
     } as never),
   'history.next': (tree, tenant) =>
     faces(tree, 'reader').history.next({ ...asTenant(tenant), cursor: 'any-cursor' } as never),
+  'history.readEntry': (tree, tenant) =>
+    faces(tree, 'reader').history.readEntry({
+      ...asTenant(tenant),
+      entry: '1',
+      kinds: ['message.user'],
+    } as never),
   queryOperation: (tree, tenant) =>
     faces(tree, 'intake').work.queryOperation({
       ...asTenant(tenant),

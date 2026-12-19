@@ -515,7 +515,7 @@ export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
           continue
         }
         try {
-          const value = binding.translate ? binding.translate(item.value) : item.value
+          const value = binding.translate ? await binding.translate(item.value) : item.value
           if (validate(binding.need.shape, value).length) throw new Error('translation shape')
           values.push({ kind: 'value', need: ref.need, value, evidence: item.evidence })
         } catch {

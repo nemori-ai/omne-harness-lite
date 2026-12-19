@@ -45,11 +45,22 @@ export type ResidentSegment = Readonly<{
 }>
 export type ResidentSegmentSource = Readonly<{ category: string; name: string; digest: string }>
 export type AdoptionNote = Readonly<{ kind: 'kept' | 'waiting'; reason: string }>
+export type HandoffBaton = Readonly<{
+  text: string
+  archive: string | null
+  originChain: readonly string[]
+  diagnostic: string
+}>
 export type CompactionEnded = Readonly<{
-  ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit'
   calledFor: 'budget' | 'requested' | 'before-prefix-change'
   reason: string
-}>
+}> &
+  (
+    | Readonly<{
+        ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit'
+      }>
+    | Readonly<{ ending: 'handoff-advised'; baton: HandoffBaton }>
+  )
 export type SessionFrozen = Readonly<{
   cause: 'tool-shape-lost'
   capability: string
@@ -126,6 +137,7 @@ export type RunFailure =
       throttled?: true
     }>
   | Readonly<{ kind: 'cannot-fit'; reason: string }>
+  | Readonly<{ kind: 'unit-paused'; interruptions: number; traced: string | null }>
   | Readonly<{
       kind:
         | 'request-rejected'
@@ -288,6 +300,17 @@ export type RecoveryTask =
       state: 'pending' | 'unknown'
       last: readonly ScopeReleaseDisposition[]
     }>
+  | Readonly<{
+      kind: 'continuity-handoff'
+      successor: SessionId
+      createOperation: SessionOperationId
+      baton: HandoffBaton
+      forwarded: readonly InputId[]
+      /** Handed to the Run that handed off: forwarded if it still holds them when it ends. */
+      held: readonly InputId[]
+      basis: DurableEvidence
+      state: 'pending'
+    }>
 export type BoundedClose =
   | Readonly<{ kind: 'uninterpretable'; evidence: DurableEvidence }>
   | Readonly<{ kind: 'admission-rejected'; input: InputId; rejection: DurableEvidence }>
@@ -298,6 +321,7 @@ export type BoundedClose =
       reason: string | null
       inputs: readonly InputId[]
     }>
+  | Readonly<{ kind: 'unit-paused'; interruptions: number; traced: string | null }>
 export type ModelProvenance = Readonly<{ owner: string; key: string; blocks: readonly string[] }>
 
 export type DerivedMessage =
@@ -344,6 +368,7 @@ export type SessionCreation = Readonly<{
   attendance?: Attendance
   closing?: ClosingDisposition
   once?: true
+  title?: string
   fork?: import('./fork.ts').SessionFork
 }>
 export type InitializationSource = Readonly<{
@@ -415,6 +440,7 @@ export type DeclarationChange =
     }>
   | (Readonly<{ kind: 'model' }> & SavedModelSelection)
   | Readonly<{ kind: 'loop'; name: string | null; authorization: DurableEvidence }>
+  | Readonly<{ kind: 'title'; value: string | null; authorization: DurableEvidence }>
   | Readonly<{ kind: 'declaration'; item: string; value: JsonValue | null; basis: DurableEvidence }>
   | Readonly<{
       kind: 'context-registration'
@@ -437,7 +463,12 @@ export type DeclarationChange =
 export type Relation =
   | Readonly<{ kind: 'main' }>
   | Readonly<{ kind: 'child'; parent: SessionId; basis: DurableEvidence }>
-  | Readonly<{ kind: 'handoff'; origin: SessionId; basis: DurableEvidence }>
+  | Readonly<{
+      kind: 'handoff'
+      origin: SessionId
+      basis: DurableEvidence
+      chain?: readonly SessionId[]
+    }>
 export type Attendance = 'attended' | 'unattended'
 
 export type ClosingDisposition = 'custody' | 'withdraw'
@@ -516,6 +547,7 @@ export type WorkSnapshot = Readonly<{
   unanswered?: readonly InputId[]
   awaitingPerson?: true
   compactionRequest?: SessionOperationId
+  handedOffRun?: RunId
   backgroundPlaceholders?: readonly ConsumptionId[]
   /** The calls in the background, with their short numbers; the last number given so far. */
   backgroundCalls?: readonly BackgroundCallRecord[]

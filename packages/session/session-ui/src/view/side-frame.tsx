@@ -146,11 +146,24 @@ export function useSideFrame(page: HTMLElement | null, subject: string): SideFra
   )
 }
 
-/** The header's seat (priority 2) and the agent's name: one control for the side content, if any. */
-export function FigureControl({ frame }: { readonly frame: SideFrame | null }) {
+/** The header's seat (priority 2) and the agent's name, hinting its definition: one control for the side content, if any. */
+export function FigureControl({
+  frame,
+  definition,
+}: {
+  readonly frame: SideFrame | null
+  readonly definition?: string | undefined
+}) {
   const keyed = useRef(false)
   const seat = <FigureSeat name="header" priority={2} className="omne-session-figure-seat" />
-  const name = <span className="omne-session-figure-name">{AGENT_NAME}</span>
+  const name = (
+    <span
+      className="omne-session-figure-name"
+      {...(definition === undefined ? {} : { title: `Agent 定义：${definition}` })}
+    >
+      {AGENT_NAME}
+    </span>
+  )
   if (frame === null || !frame.present)
     return (
       <span className="omne-session-figure">

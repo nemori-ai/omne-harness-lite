@@ -29,7 +29,6 @@
 - `MessageRejection` · `message.d.ts`
 - `MessageRoleMap` · `message.d.ts`
 - `PairingWitness` · `compaction.d.ts`
-- `REASONING_STATE_PAYLOAD_MAX_LENGTH` · `reasoning.d.ts`
 - `REPLAY_PREFIX_MAX_LENGTH` · `reasoning.d.ts`
 - `REPLAY_TAG_MAX_LENGTH` · `reasoning.d.ts`
 - `ReasoningReplay` · `reasoning.d.ts`
@@ -139,7 +138,7 @@ export type { CompactedRange, CompactionDerivation, RecordEntryRef } from './com
 export { judgeCompaction } from './compaction.ts';
 export type { CompactionBase, CompactionContext, CompactionJudgment, CompactionRejection, CoveredEntry, PairingWitness, } from './compaction.ts';
 export { judgePart } from './parts.ts';
-export { REASONING_STATE_PAYLOAD_MAX_LENGTH, REPLAY_TAG_MAX_LENGTH, REPLAY_PREFIX_MAX_LENGTH, isReplayTag, } from './reasoning.ts';
+export { REPLAY_TAG_MAX_LENGTH, REPLAY_PREFIX_MAX_LENGTH, isReplayTag } from './reasoning.ts';
 export type { ReasoningReplay, ReasoningStatePart } from './reasoning.ts';
 export type { CallPart, IncompleteToolCallPart, MessageContentBlock, MessagePart, ToolCallPart, ToolPart, ToolResultPart, UnparsedToolCallPart, } from './parts.ts';
 export { originHeader, projectMessage } from './projection.ts';
@@ -304,13 +303,13 @@ export declare function projectMessage(message: Message, side: 'toHuman' | 'toMo
 
 ```ts
 import { type BlockId, type BlockIdentityRejection, type Visibility } from '@omne-harness/content-block';
-export declare const REASONING_STATE_PAYLOAD_MAX_LENGTH = 1048576;
+import { type JsonValue } from '@omne-harness/json-text';
 export declare const REPLAY_TAG_MAX_LENGTH = 256;
 export type ReasoningStatePart = Readonly<{
     kind: 'reasoning_state';
     id: BlockId;
     visibility: Visibility;
-    payload: string;
+    payload: JsonValue;
     pairs: readonly BlockId[];
 }>;
 export declare const REPLAY_PREFIX_MAX_LENGTH = 1024;

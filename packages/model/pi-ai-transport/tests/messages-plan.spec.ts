@@ -20,6 +20,7 @@ import {
   tool,
   type RequestParts,
 } from './support/chat-record.ts'
+import { jsonTree } from './support/json-tree.ts'
 import { messagesRecord } from './support/messages-record.ts'
 
 function bind(record: MessagesRecord = messagesRecord()): PiChatBinding {
@@ -326,7 +327,7 @@ describe('encode: the body around the conversation', () => {
       kind: 'reasoning_state',
       id: 's1',
       visibility: { toHuman: false, toModel: true },
-      payload: '[{"signature":"sig","thinking":"t","type":"thinking"}]',
+      payload: jsonTree('[{"signature":"sig","thinking":"t","type":"thinking"}]'),
       pairs: [],
     }
     const messages = [

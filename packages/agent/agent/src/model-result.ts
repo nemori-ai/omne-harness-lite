@@ -1,15 +1,23 @@
-import type { Failure, ProducedResult } from '@omne-harness/agent-contract'
+import type { Failure, LoopDroppedBlock, ProducedResult } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { replyMessageId } from './identities.ts'
+
+type Reply = Extract<Message, { role: 'assistant' }>
 
 type ModelOutcome = Readonly<{
   produced: ProducedResult
   settlement: Pick<M.Settlement, 'termination' | 'source' | 'replay'>
 }> &
   (
-    | Readonly<{ kind: 'reply'; reply: Extract<Message, { role: 'assistant' }> }>
+    | Readonly<{ kind: 'reply'; reply: Reply }>
+    | Readonly<{
+        kind: 'truncated'
+        reply: Reply | null
+        source: M.TruncationSource
+        dropped: readonly LoopDroppedBlock[]
+      }>
     | Readonly<{ kind: 'interrupted' }>
     | Readonly<{ kind: 'unusable' }>
   )
@@ -25,8 +33,19 @@ function sealedReasoning(part: M.ResultPart): boolean {
   )
 }
 
-function truncated(parts: readonly M.ResultPart[]): boolean {
-  return parts.some(part => part.kind === 'partial')
+type Partial = Extract<M.ResultPart, { kind: 'partial' }>
+
+function droppedOf(part: Partial): LoopDroppedBlock {
+  return part.content === 'tool-arguments'
+    ? { kind: 'tool-call', name: part.tool }
+    : { kind: part.content }
+}
+
+const BROKEN: Failure = {
+  kind: 'invalid',
+  field: 'result',
+  reason: 'partial-without-limit',
+  disclosed: 'the model result holds a half-written block though the call was not cut at a limit',
 }
 
 // A result that carries a replay range keeps its reasoning state, so the next request can carry it
@@ -41,31 +60,44 @@ export function consumeModelResult(
   const terminal = value.settlement.termination
   if (terminal.kind === 'interrupted') return succeed({ ...value, kind: 'interrupted' })
   if (terminal.kind === 'failed') return succeed({ ...value, kind: 'unusable' })
-  const blocks: M.ModelBlock[] = []
-  for (const part of content) {
-    if (part.kind === 'sealed') blocks.push(part.block)
-  }
+  const blocks = content.flatMap(part => (part.kind === 'sealed' ? [part.block] : []))
+  const halves = value.parts.flatMap(part => (part.kind === 'partial' ? [part] : []))
   const [first, ...rest] = blocks
-  if (first === undefined || truncated(content)) return succeed({ ...value, kind: 'unusable' })
-  const all = [first, ...rest]
-  const at = all.flatMap((block, index) => (block.kind === 'reasoning_state' ? [index] : []))
-  return succeed({
-    ...value,
-    kind: 'reply',
-    reply: {
-      id: replyMessageId(...input),
-      role: 'assistant',
-      blocks: [first, ...rest],
-      ...(range === undefined ? {} : { replay: { ...range, at } }),
-    },
-  })
+  const reply: Reply | null =
+    first === undefined
+      ? null
+      : {
+          id: replyMessageId(...input),
+          role: 'assistant',
+          blocks: [first, ...rest],
+          ...(range === undefined
+            ? {}
+            : {
+                replay: {
+                  ...range,
+                  at: blocks.flatMap((block, at) => (block.kind === 'reasoning_state' ? [at] : [])),
+                },
+              }),
+        }
+  if (terminal.reason === 'limit')
+    return succeed({
+      ...value,
+      kind: 'truncated',
+      reply,
+      source: terminal.truncation,
+      dropped: halves.map(droppedOf),
+    })
+  if (halves.length > 0) return fail(BROKEN)
+  return succeed(
+    reply === null ? { ...value, kind: 'unusable' } : { ...value, kind: 'reply', reply },
+  )
 }
 
 const DIAGNOSTIC_LIMIT = 120
 
-export function noReplyReason(result: Pick<ModelResult, 'settlement' | 'parts'>): string {
+export function noReplyReason(result: Pick<ModelResult, 'settlement'>): string {
   const terminal = result.settlement.termination
-  if (terminal.kind !== 'failed') return truncated(result.parts) ? 'model-truncated' : 'no-reply'
+  if (terminal.kind !== 'failed') return 'no-reply'
   const diagnostic = encodeURIComponent(terminal.fault.diagnostic.slice(0, DIAGNOSTIC_LIMIT))
   return `model-failed/${terminal.fault.cause}/${diagnostic === '' ? '-' : diagnostic}`
 }

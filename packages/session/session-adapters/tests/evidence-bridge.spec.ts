@@ -21,8 +21,6 @@ import {
 } from '@omne-harness/session-contract/testing'
 import {
   SessionAdoptionSourceService,
-  SessionCustodySourceService,
-  SessionProductionSourceService,
   sessionEvidenceKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { SessionEvidenceBridgeProvider } from '../src/cordis/evidence-bridge.ts'
@@ -30,7 +28,7 @@ import { SessionEvidenceBridgeProvider } from '../src/cordis/evidence-bridge.ts'
 const A = memoryAccess<unknown>('caller')
 const B = memoryOtherAccess<unknown>('caller')
 
-type SourceName = 'adoption' | 'production' | 'custody'
+type SourceName = 'adoption'
 type Answer = (
   command: SessionCommand,
   access?: SessionAccess<unknown>,
@@ -84,27 +82,13 @@ function sources(scripts: Partial<Record<SourceName, Answer>> = {}) {
   class Adoption extends SessionAdoptionSourceService {
     readonly prepare = answer('adoption') as SessionAdoptionSourceService['prepare']
   }
-  class Production extends SessionProductionSourceService {
-    readonly prepare = answer('production') as SessionProductionSourceService['prepare']
-  }
-  class Custody extends SessionCustodySourceService {
-    readonly prepare = answer('custody') as SessionCustodySourceService['prepare']
-  }
-  return {
-    asked,
-    received,
-    services: { adoption: Adoption, production: Production, custody: Custody },
-  }
+  return { asked, received, services: { adoption: Adoption } }
 }
 
 async function assembled(scripts: Partial<Record<SourceName, Answer>> = {}) {
   const ctx = new Context()
   const { asked, received, services } = sources(scripts)
-  const fibers = {
-    adoption: await mount(ctx, services.adoption),
-    production: await mount(ctx, services.production),
-    custody: await mount(ctx, services.custody),
-  }
+  const fibers = { adoption: await mount(ctx, services.adoption) }
   const bridge = await mount(ctx, SessionEvidenceBridgeProvider)
   const prepare = (given: SessionCommand, access?: SessionAccess<unknown>) =>
     ctx.get(sessionEvidenceKey)!.prepare(given, access)
@@ -121,28 +105,23 @@ describe('loading and stopping on real Cordis', () => {
     expect(provides(ctx)).toBe(false)
   })
 
-  it.each(['adoption', 'production', 'custody'] as const)(
-    'stays absent while the %s source is absent and appears when it arrives',
-    async missing => {
-      const ctx = new Context()
-      const { services } = sources()
-      for (const name of ['adoption', 'production', 'custody'] as const)
-        if (name !== missing) await mount(ctx, services[name])
-      await mount(ctx, SessionEvidenceBridgeProvider)
-      expect(provides(ctx)).toBe(false)
-      await mount(ctx, services[missing])
-      expect(provides(ctx)).toBe(true)
-    },
-  )
-
-  it('goes away with a source and prepares through the source that replaces it', async () => {
-    const { ctx, fibers } = await assembled()
-    await fibers.custody.dispose()
+  it('stays absent while the adoption source is absent and appears when it arrives', async () => {
+    const ctx = new Context()
+    const { services } = sources()
+    await mount(ctx, SessionEvidenceBridgeProvider)
     expect(provides(ctx)).toBe(false)
-    const next = sources({ custody: async () => succeed([guard('next', 'custody-next', 'x')]) })
-    await mount(ctx, next.services.custody)
-    const answer = await ctx.get(sessionEvidenceKey)!.prepare(command('completeConsumption'))
-    expect(answer).toEqual(succeed([guard('next', 'custody-next', 'x')]))
+    await mount(ctx, services.adoption)
+    expect(provides(ctx)).toBe(true)
+  })
+
+  it('goes away with its source and prepares through the source that replaces it', async () => {
+    const { ctx, fibers } = await assembled()
+    await fibers.adoption.dispose()
+    expect(provides(ctx)).toBe(false)
+    const next = sources({ adoption: async () => succeed([guard('next', 'adoption-next', 'x')]) })
+    await mount(ctx, next.services.adoption)
+    const answer = await ctx.get(sessionEvidenceKey)!.prepare(command('startRun'))
+    expect(answer).toEqual(succeed([guard('next', 'adoption-next', 'x')]))
   })
 
   it('answers unavailable through a handle held after the plugin stopped', async () => {
@@ -163,11 +142,7 @@ describe('the material table, split by command', () => {
     ['reload', ['adoption']],
     ['change', ['adoption']],
     ['freeze', ['adoption']],
-    ['completeInitialization', ['adoption', 'production']],
-    ['receive', ['production']],
-    ['preserveResult', ['production', 'custody']],
-    ['completeConsumption', ['custody']],
-    ['completeExternalConsumption', ['custody']],
+    ['completeInitialization', ['adoption']],
   ] as const)('%s asks %j and hands over their material in that order', async (kind, names) => {
     const { asked, prepare } = await assembled()
     const answer = await prepare(command(kind))
@@ -236,6 +211,10 @@ describe('the material table, split by command', () => {
       'a loop selection to the caller that checked the name with Agent',
       { kind: 'loop', name: 'careful', authorization: evidence('login-entry') },
     ],
+    [
+      'the name a person gives the session to the session, which judges it at the commit',
+      { kind: 'title', value: '发布前的检查', authorization: evidence('login-entry') },
+    ],
   ] as const)('leaves %s without adoption material', async (_, declaration) => {
     const { asked, prepare } = await assembled({ adoption: async () => succeed([]) })
     const change: SessionCommand = {
@@ -251,23 +230,22 @@ describe('the material table, split by command', () => {
     expect(asked).toEqual([])
   })
 
-  it('asks no source and hands no material for a command outside the table', async () => {
-    const { asked, prepare } = await assembled()
-    expect(await prepare(command('claim'))).toEqual(succeed([]))
-    expect(asked).toEqual([])
-  })
+  it.each(['claim', 'receive', 'preserveResult', 'completeConsumption'] as const)(
+    'asks no source and hands no material for %s, a command outside the table',
+    async kind => {
+      const { asked, prepare } = await assembled()
+      expect(await prepare(command(kind))).toEqual(succeed([]))
+      expect(asked).toEqual([])
+    },
+  )
 })
 
 describe('the access of the original call', () => {
-  it('gives the adoption source the access object of the call as it came, and no other source', async () => {
+  it('gives the adoption source the access object of the call as it came', async () => {
     const { received, prepare } = await assembled()
     expect(await prepare(command('startRun'), A)).toHaveProperty('ok')
-    expect(await prepare(command('preserveResult'), A)).toHaveProperty('ok')
-    const adoption = received.filter(item => item.source === 'adoption')
-    expect(adoption).toHaveLength(1)
-    expect(adoption[0]?.given[1]).toBe(A)
-    for (const item of received.filter(item => item.source !== 'adoption'))
-      expect(item.given, `${item.source} keeps its signature`).toHaveLength(1)
+    expect(received).toHaveLength(1)
+    expect(received[0]?.given[1]).toBe(A)
   })
 
   it('keeps an absent access absent, and authorizes nothing by it', async () => {
@@ -300,14 +278,13 @@ describe('the access of the original call', () => {
 })
 
 describe('failures of the sources', () => {
-  it('hands a source failure back as the source gave it, and asks no further source', async () => {
-    const refusal = fail({ kind: 'denied' as const, action: 'preserveResult' })
-    const down = fail({ kind: 'unavailable' as const, owner: 'custody-store', diagnostic: 'down' })
-    const refused = await assembled({ production: async () => refusal })
-    expect(await refused.prepare(command('preserveResult'))).toEqual(refusal)
-    expect(refused.asked.map(item => item.source)).toEqual(['production'])
-    const unreachable = await assembled({ custody: async () => down })
-    expect(await unreachable.prepare(command('preserveResult'))).toEqual(down)
+  it('hands a source failure back as the source gave it', async () => {
+    const refusal = fail({ kind: 'denied' as const, action: 'startRun' })
+    const down = fail({ kind: 'unavailable' as const, owner: 'adoption-store', diagnostic: 'down' })
+    const refused = await assembled({ adoption: async () => refusal })
+    expect(await refused.prepare(command('startRun'))).toEqual(refusal)
+    const unreachable = await assembled({ adoption: async () => down })
+    expect(await unreachable.prepare(command('startRun'))).toEqual(down)
   })
 
   it('answers unavailable with the source key when a source throws or answers malformed', async () => {
@@ -320,25 +297,16 @@ describe('failures of the sources', () => {
       failure: { kind: 'unavailable', owner: 'sessionAdoptionSource' },
     })
     const malformed = await assembled({
-      custody: async () => succeed([{ owner: 'custody' } as unknown as GuardCommand]),
+      adoption: async () => succeed([{ owner: 'adoption' } as unknown as GuardCommand]),
     })
-    expect(await malformed.prepare(command('completeConsumption'))).toMatchObject({
-      failure: { kind: 'unavailable', owner: 'sessionCustodySource' },
+    expect(await malformed.prepare(command('startRun'))).toMatchObject({
+      failure: { kind: 'unavailable', owner: 'sessionAdoptionSource' },
     })
   })
 
-  it('answers unavailable, not an empty success, when no source gives material', async () => {
-    const { prepare } = await assembled({
-      production: async () => succeed([]),
-      custody: async () => succeed([]),
-    })
-    expect(await prepare(command('preserveResult'))).toMatchObject({
-      failure: { kind: 'unavailable' },
-    })
-    const { prepare: partly } = await assembled({ production: async () => succeed([]) })
-    expect(await partly(command('preserveResult'))).toEqual(
-      succeed([guard('custody-source', 'custody', 'preserveResult')]),
-    )
+  it('answers unavailable, not an empty success, when the source gives no material', async () => {
+    const { prepare } = await assembled({ adoption: async () => succeed([]) })
+    expect(await prepare(command('startRun'))).toMatchObject({ failure: { kind: 'unavailable' } })
   })
 })
 

@@ -1,6 +1,6 @@
 import {
   STORAGE_RESTART_LIMIT,
-  UNIT_POISON,
+  UNIT_PAUSE,
   WORKER_COUNT_RULE,
   WORKER_RESTART_LIMIT,
 } from './local/operator-defaults.ts'
@@ -20,15 +20,14 @@ export function workersOf(distribution: unknown): number {
   return askedWorkers(distribution) ?? 1
 }
 
-export type Poison = Readonly<{ max: number; withinMs: number }>
-
-export function poisonOf(distribution: unknown): Poison {
-  const said: unknown = Reflect.get(Object(distribution), 'unitPause')
-  const falls: unknown = Reflect.get(Object(said), 'falls')
-  const within: unknown = Reflect.get(Object(said), 'withinSeconds')
-  return typeof falls === 'number' && typeof within === 'number'
-    ? { max: falls, withinMs: within * 1000 }
-    : UNIT_POISON
+/** A paused unit's holder may fall once more writing the outcome before the slot reaches its restart limit. */
+export function layersUnfit(
+  pause: Readonly<{ after: number }> = UNIT_PAUSE,
+  restart: Readonly<{ max: number }> = WORKER_RESTART_LIMIT,
+): string | undefined {
+  return pause.after + 1 <= restart.max
+    ? undefined
+    : `a unit is paused after ${String(pause.after)} interruptions, and one more fall writing its outcome must stay within the worker restart limit of ${String(restart.max)}`
 }
 
 /** Decided once by the daemon: the distribution its children read carries the count, so none decides it again. */

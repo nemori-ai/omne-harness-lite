@@ -518,32 +518,57 @@ function ledgerRows(storageRoot: string): readonly LedgerRow[] {
       const definitions = new Map<string, unknown>()
       for (const row of db.prepare(`SELECT tenant, digest, body FROM tl_definition`).all())
         definitions.set(`${String(row['tenant'])} ${String(row['digest'])}`, unpacked(row['body']))
-      const joined = (tenant: string, request: unknown): unknown => {
-        const fixed = request as { availability: { definition: unknown } }
+      const chunks = db.prepare(
+        'SELECT data FROM tl_body_chunk WHERE tenant = ? AND call = ? AND body = ? ORDER BY seq',
+      )
+      const argumentsText = (row: Record<string, unknown>): string => {
+        const kind = String(row['kind'])
+        const name = String(row['name'])
+        const held = chunks.all(
+          String(row['tenant']),
+          kind === 'call' ? name : `#${kind}/${name}`,
+          `#arguments/${String(row['key'])}`,
+        )
+        return Buffer.concat(held.map(chunk => chunk['data'] as Uint8Array)).toString('utf8')
+      }
+      const joined = (row: Record<string, unknown>): unknown => {
+        const fixed = unpacked(row['fixed']) as {
+          availability: { definition: unknown }
+          arguments: { original: unknown; effective: unknown }
+        }
         const digest = fixed.availability.definition
-        return typeof digest !== 'string'
-          ? fixed
-          : {
-              ...fixed,
-              availability: {
-                ...fixed.availability,
-                definition: definitions.get(`${tenant} ${digest}`),
-              },
-            }
+        const text = argumentsText(row)
+        const sameText = (ref: unknown) =>
+          (ref as { digest?: unknown }).digest ===
+          (fixed.arguments.effective as { digest?: unknown }).digest
+        return {
+          ...fixed,
+          arguments: {
+            ...fixed.arguments,
+            original: sameText(fixed.arguments.original) ? text : fixed.arguments.original,
+            effective: text,
+          },
+          availability:
+            typeof digest !== 'string'
+              ? fixed.availability
+              : {
+                  ...fixed.availability,
+                  definition: definitions.get(`${row['tenant']} ${digest}`),
+                },
+        }
       }
       for (const row of db
-        .prepare(`SELECT tenant, kind, name, record, fixed FROM tl_record`)
+        .prepare(`SELECT tenant, kind, name, key, record, fixed FROM tl_record`)
         .all()) {
         const record = unpacked(row['record']) as Record<string, unknown>
         const call = record['call']
-        const tenant = String(row['tenant'])
         rows.push({
           kind: String(row['kind']),
           name: String(row['name']),
           record:
             row['fixed'] === null || typeof call !== 'object' || call === null
               ? record
-              : { ...record, call: { ...call, request: joined(tenant, unpacked(row['fixed'])) } },
+              : { ...record, call: { ...call, request: joined(row) } },
         })
       }
     } finally {
@@ -839,6 +864,7 @@ export type ReleaseTree = Readonly<{
     filter?: Readonly<{ sessionRef?: string; states?: readonly string[] }>,
   ): Promise<readonly PoolItem[]>
   archive(session: string): ReturnType<SessionService['work']['control']>
+  work(session: string): ReturnType<SessionService['work']['readWork']>
 }>
 
 export type ReleaseTreeOptions = Readonly<{
@@ -1205,21 +1231,27 @@ async function serveOnce(
       return page.kind === 'page' ? page.items : []
     }
     const issueWork = sessionWorkIssuerOf(env)
-    const archive: ReleaseTree['archive'] = async session => {
+    const workAccess = (session: string, caller: 'intake' | 'coordinator') => {
       const { tenant } = registrar()
       const principal = issueWork({ tenant, session })
       if ('failure' in principal) throw new Error('no session work principal')
-      const service = scope.intercept(sessionKey, { caller: 'intake' }).get(sessionKey) as
+      const service = scope.intercept(sessionKey, { caller }).get(sessionKey) as
         | SessionService
         | undefined
       if (service === undefined) throw new Error('no Session service')
+      return { service, access: { principal: principal.ok, tenant, session: session as SessionId } }
+    }
+    const archive: ReleaseTree['archive'] = async session => {
+      const { service, access } = workAccess(session, 'intake')
       return service.work.control({
-        principal: principal.ok,
-        tenant,
-        session: session as SessionId,
+        ...access,
         operation: `sop_release-tree-archive-${session}` as SessionOperationId,
         intent: { kind: 'archive' },
       })
+    }
+    const work: ReleaseTree['work'] = async session => {
+      const { service, access } = workAccess(session, 'coordinator')
+      return service.work.readWork(access)
     }
     await body({
       port,
@@ -1239,6 +1271,7 @@ async function serveOnce(
       registrar,
       cards,
       archive,
+      work,
     })
   } catch (error) {
     if (serverErrors.length > 0)

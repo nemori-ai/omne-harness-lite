@@ -1,11 +1,18 @@
 import { randomBytes } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { scopeOfLayer } from '@omne-harness/assets'
+import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import type { Registry } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { targetOf } from '@omne-harness/plugin-host-local'
-import { judgeMember, reasonText, type Member, type Target } from '@omne-harness/plugin-protocol'
+import { SERVER_RUNTIME, targetOf } from '@omne-harness/plugin-host-local'
+import {
+  judgeMember,
+  reasonText,
+  type Member,
+  type PointRules as JudgedRules,
+  type Target,
+} from '@omne-harness/plugin-protocol'
 import {
   attachExtensionSight,
   createRevisions,
@@ -33,6 +40,7 @@ export type ExtensionSightPorts = Readonly<{
   process: string
   admission?: (tenant: string) => NonNullable<ExtensionSight['admission']>
   membersOf?: (tenant: string, fiber: string) => readonly Member[] | undefined
+  categoriesOf?: (tenant: string) => ReturnType<NonNullable<ExtensionSight['categories']>>
 }>
 
 const titleFrom =
@@ -68,8 +76,12 @@ export function createExtensionSights(ports: ExtensionSightPorts): ExtensionSigh
         ...(ports.admission !== undefined && { admission: ports.admission(tenant) }),
         protocol: (name, major) => protocolOf(ports.registry(), name, major, scope),
         protocols: () => protocolKeys(ports.registry(), scope),
+        serverRuntime: () => SERVER_RUNTIME,
         ...(ports.membersOf !== undefined && {
           memberTitle: titleFrom(ports.membersOf, tenant),
+        }),
+        ...(ports.categoriesOf !== undefined && {
+          categories: () => ports.categoriesOf!(tenant),
         }),
       }
     },
@@ -78,18 +90,49 @@ export function createExtensionSights(ports: ExtensionSightPorts): ExtensionSigh
   }
 }
 
-const PROBES: Readonly<Record<'data' | 'directory' | 'code', Omit<Member, 'point'>>> = {
-  data: { key: 'k', data: {} },
-  directory: { key: 'k', directory: 'd' },
-  code: { key: 'k', module: 'm.js', export: 'm' },
-} as unknown as Readonly<Record<'data' | 'directory' | 'code', Omit<Member, 'point'>>>
+const FIELD_SAMPLE: Readonly<Record<string, unknown>> = {
+  string: 'x',
+  number: 1,
+  boolean: true,
+  function: () => undefined,
+  object: {},
+  array: [],
+}
 
-const judgedRules = (rules: PointRules) => ({
+type FieldEntry = Readonly<{ name: string; kind: string }>
+
+const fieldEntries = (
+  fields: JudgedRules['item']['fields'] | readonly FieldEntry[],
+): readonly FieldEntry[] =>
+  Array.isArray(fields)
+    ? (fields as readonly FieldEntry[])
+    : Object.entries(fields as Readonly<Record<string, string>>).map(([name, kind]) => ({
+        name,
+        kind,
+      }))
+
+const probeOf = (way: 'data' | 'directory' | 'code', rules: JudgedRules): Omit<Member, 'point'> => {
+  const keyed = rules.arity === 'keyed-one' || rules.arity === 'keyed-list'
+  const key = keyed ? 'k' : ''
+  if (way === 'directory') return { key, directory: 'd' } as Omit<Member, 'point'>
+  if (way === 'code') return { key, module: 'm.js', export: 'm' } as Omit<Member, 'point'>
+  const sample = Object.fromEntries(
+    fieldEntries(rules.item.fields).map(field => [field.name, FIELD_SAMPLE[field.kind] ?? 'x']),
+  )
+  return { key, data: sample } as Omit<Member, 'point'>
+}
+
+const judgedRules = (rules: PointRules): JudgedRules => ({
+  arity: rules.arity,
   binding: rules.binding,
   item: {
     kind: rules.item.kind,
-    fields: Object.fromEntries(rules.item.fields.map(field => [field.name, field.kind])),
+    fields: Object.fromEntries(
+      rules.item.fields.map(field => [field.name, field.kind]),
+    ) as JudgedRules['item']['fields'],
+    ...(typeof rules.item.shape === 'object' && { shape: rules.item.shape }),
   },
+  ...(typeof rules.keyShape === 'object' && { keyShape: rules.keyShape }),
   ...(rules.scopes !== undefined && { scopes: rules.scopes }),
 })
 
@@ -102,7 +145,7 @@ function admissionOf(ctx: Context): NonNullable<ExtensionSightPorts['admission']
       const target: Target =
         point?.kind === 'category'
           ? targetOf(point)
-          : { kind: 'point', rules: point?.rules ?? (judgedRules(rules) as never), form }
+          : { kind: 'point', rules: point?.rules ?? judgedRules(rules), form }
       const way =
         target.kind === 'category'
           ? target.takes === 'none'
@@ -111,8 +154,14 @@ function admissionOf(ctx: Context): NonNullable<ExtensionSightPorts['admission']
           : rules.item.kind === 'data'
             ? 'data'
             : 'code'
-      const judged = judgeMember(target, { point: name, ...PROBES[way] } as Member)
-      if (judged.kind === 'not') return { open: false, reason: reasonText(judged.reason) }
+      const probeRules: JudgedRules =
+        target.kind === 'point' ? (target.rules as JudgedRules) : judgedRules(rules)
+      const judged = judgeMember(target, {
+        point: name,
+        ...probeOf(way, probeRules),
+      } as Member)
+      if (judged.kind === 'not' && judged.reason.kind !== 'misfit')
+        return { open: false, reason: reasonText(judged.reason) }
       return point?.kind === 'category'
         ? { open: true, way, category: point.category }
         : { open: true, way }
@@ -138,6 +187,14 @@ function sightsOf(ctx: Context): ExtensionSights {
     admission: admissionOf(ctx),
     membersOf: (tenant, fiber) =>
       (ctx.get(pluginServerKey) as PluginServerService | undefined)?.members(tenant, fiber),
+    categoriesOf: tenant =>
+      (ctx.get(assetCategoriesKey)?.view.list(tenant) ?? []).map(each => ({
+        category: each.category,
+        creation: each.creation,
+        title: each.display.title,
+        summary: each.display.summary,
+        ...(each.display.when !== undefined && { when: each.display.when }),
+      })),
   })
   sights.set(ctx, made)
   ctx.effect(() => () => made.close(), 'tool-bindings.extension-points.close')

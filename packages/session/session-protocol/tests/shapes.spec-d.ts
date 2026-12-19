@@ -83,6 +83,7 @@ type SessionSuccessBodies = {
       readonly revision: string
       readonly kind: string
       readonly payload: JsonValue
+      readonly withheld?: { readonly bytes: number }
     }[]
     readonly next: string | null
     readonly exhausted: boolean
@@ -155,7 +156,7 @@ type SessionOutcomes = {
     | 'unsupported'
 }
 
-test('the operations are exactly the thirty-two of session/v1', () => {
+test('the operations are exactly the thirty-seven of session/v1', () => {
   expectTypeOf<Name>().toEqualTypeOf<
     | 'create-session'
     | 'query-create-session'
@@ -164,6 +165,7 @@ test('the operations are exactly the thirty-two of session/v1', () => {
     | 'query-send-input'
     | 'withdraw-input'
     | 'read-history'
+    | 'read-history-entry'
     | 'read-waiting'
     | 'read-pending'
     | 'list-delivered-files'
@@ -190,6 +192,9 @@ test('the operations are exactly the thirty-two of session/v1', () => {
     | 'select-loop'
     | 'read-loop-selection'
     | 'read-call-record'
+    | 'read-session-defaults'
+    | 'read-session-place'
+    | 'rename-session'
   >()
   expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<'observe-session'>()
   expectTypeOf(sessionProtocol.name).toEqualTypeOf<'session'>()
@@ -218,6 +223,7 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
     readonly parent?: string | null
     readonly attendance?: 'attended' | 'unattended' | null
     readonly definition?: string | null
+    readonly conversations?: boolean
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'succeeded'>>().toEqualTypeOf<{
     readonly sessions: readonly {
@@ -357,6 +363,7 @@ test('read-waiting names a session and answers the waiting Run, the pending coun
           readonly upstreamStatus: string | null
           readonly throttled: boolean
         } | null
+        readonly interruptions?: number
       } | null
     } | null
   }>()
@@ -403,6 +410,7 @@ test('observe-session opens on a tenant and a session and has five frame kinds',
         readonly projection: 'model-output-v1'
         readonly value: JsonValue
         readonly anchor?: string
+        readonly part?: { readonly text: string; readonly last: boolean }
       }
     | { readonly kind: 'delta'; readonly projection: 'model-output-v1'; readonly value: JsonValue }
     | { readonly kind: 'gap'; readonly reason: 'buffer' | 'source-history' }

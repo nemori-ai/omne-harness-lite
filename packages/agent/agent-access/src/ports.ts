@@ -1,6 +1,7 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import type {
   AgentDefinitionBody,
+  AgentDefinitionListingBody,
   SessionLoopBody,
   SessionLoopFrame,
 } from '@omne-harness/agent-protocol'
@@ -18,9 +19,15 @@ export type AgentDefinitionRead =
   | Readonly<{ kind: 'found'; definition: AgentDefinitionBody }>
   | Readonly<{ kind: 'absent' | 'unavailable' }>
 
+/** The definitions a tenant sees now, each with its name, type and summary; unavailable while that cannot be known. */
+export type AgentDefinitionsListed =
+  | Readonly<{ kind: 'listed'; definitions: readonly AgentDefinitionListingBody[] }>
+  | Readonly<{ kind: 'unavailable' }>
+
 /** Taken at each call; asked only for a tenant the login was let act for. */
 export interface AgentDefinitions {
   named(tenant: TenantId, name: string): Promise<AgentDefinitionRead>
+  visible(tenant: TenantId): Promise<AgentDefinitionsListed>
 }
 
 export type SessionLoopAt = Readonly<{ principal: Principal; tenant: TenantId; session: string }>

@@ -199,14 +199,56 @@ describe('the title', () => {
     expect(rowOf(a).title).toBe('book the hotel')
   })
 
-  it('keeps at most 80 characters, counted in code points', async () => {
+  it('keeps at most 32 characters, counted in code points', async () => {
     const a = await app({ clock: clockOf([T(1), T(2)]) })
     expect(await a.create(TENANT_A)).toHaveProperty('ok')
-    const long = `${'字'.repeat(79)}😀tail`
+    const long = `${'字'.repeat(31)}😀tail`
     expect(
       await a.accept(TENANT_A, 'session-1', 'long', inputOf('long', [text(long)])),
     ).toHaveProperty('ok')
-    expect(rowOf(a).title).toBe(`${'字'.repeat(79)}😀`)
+    expect(rowOf(a).title).toBe(`${'字'.repeat(31)}😀`)
+  })
+
+  const rename = (a: App, name: string, title: string | null) =>
+    a.port.commit({
+      access: a.access(TENANT_A),
+      command: {
+        kind: 'change',
+        input: {
+          tenant: TENANT_A,
+          session: sessionId('session-1'),
+          operation: operationId(`rename-${name}`),
+          declaration: { kind: 'title', value: title, authorization: evidence('login') },
+        },
+      },
+      guards: [],
+    })
+
+  it('shows the name a person gives the session, and the default again once the name is taken away', async () => {
+    const a = await app({ clock: clockOf([T(1), T(2), T(3), T(4), T(5)]) })
+    expect(await a.create(TENANT_A)).toHaveProperty('ok')
+    expect(await rename(a, 'early', '先起的名字')).toHaveProperty('ok')
+    expect(rowOf(a).title).toBe('先起的名字')
+    expect(
+      await a.accept(TENANT_A, 'session-1', 'first', inputOf('first', [text('plan the trip')])),
+    ).toHaveProperty('ok')
+    expect(rowOf(a).title).toBe('先起的名字')
+    expect(await rename(a, 'again', '出行计划')).toHaveProperty('ok')
+    expect(rowOf(a)).toMatchObject({ title: '出行计划', lastActivityAt: T(3) })
+    expect(await rename(a, 'clear', null)).toHaveProperty('ok')
+    expect(rowOf(a).title).toBe('plan the trip')
+  })
+
+  it('starts with the title its creation carries', async () => {
+    const a = await app({ clock: clockOf([T(1), T(2)]) })
+    expect(await a.create(TENANT_A, 'session-1', { title: '查清构建为什么慢' })).toHaveProperty(
+      'ok',
+    )
+    expect(rowOf(a).title).toBe('查清构建为什么慢')
+    expect(
+      await a.accept(TENANT_A, 'session-1', 'first', inputOf('first', [text('plan the trip')])),
+    ).toHaveProperty('ok')
+    expect(rowOf(a).title).toBe('查清构建为什么慢')
   })
 })
 

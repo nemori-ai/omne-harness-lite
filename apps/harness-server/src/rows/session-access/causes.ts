@@ -37,9 +37,22 @@ function faultOf(failure: JsonValue): RunFailureFault | null {
   }
 }
 
+function pausedOf(failure: JsonValue): RunFailureCause {
+  const counted = member(failure, 'interruptions')
+  const interruptions = counted?.kind === 'number' ? Number(counted.lexeme) : NaN
+  const traced = textAt(failure, 'traced') ?? ''
+  return {
+    kind: 'unit-paused',
+    detail: traced === '' ? null : traced,
+    fault: null,
+    ...(Number.isSafeInteger(interruptions) && interruptions > 0 ? { interruptions } : {}),
+  }
+}
+
 export function failureCauseOf(failure: JsonValue): RunFailureCause | null {
   const kind = textAt(failure, 'kind')
   if (kind === undefined || kind === '') return null
+  if (kind === 'unit-paused') return pausedOf(failure)
   const detail = DIAGNOSED.has(kind) ? (textAt(failure, 'diagnostic') ?? '') : ''
   return { kind, detail: detail === '' ? null : detail, fault: faultOf(failure) }
 }

@@ -34,7 +34,7 @@ const reply = (n: number, scope: string, format: string, prefix: string | undefi
         kind: 'reasoning_state',
         id: `s-${n}`,
         visibility: hidden,
-        payload: `state ${n}`,
+        payload: { kind: 'string', value: `state ${n}` },
         pairs: [`k-${n}`],
       },
       { kind: 'text', id: `t-${n}`, visibility: seen, text: 'answer' },

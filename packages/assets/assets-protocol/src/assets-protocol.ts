@@ -300,6 +300,11 @@ const settingView = {
       },
       default: { rule: text },
       own: { rule: nullable(text) },
+      targets: {
+        rule: { kind: 'array', item: object({ target: { rule: text }, pick: { rule: text } }) },
+        optional: true,
+        since: 13,
+      },
       effective: {
         rule: {
           kind: 'one-of',
@@ -334,7 +339,11 @@ const settingInput = {
   kind: 'one-of',
   rules: [
     object({ kind: { rule: literal('ordinary') }, value: { rule: json } }),
-    object({ kind: { rule: literal('permission') }, pick: { rule: text } }),
+    object({
+      kind: { rule: literal('permission') },
+      pick: { rule: text },
+      target: { rule: text, optional: true, since: 13 },
+    }),
     object({ kind: { rule: literal('secret') }, secret: { rule: text } }),
   ],
 } as const
@@ -514,7 +523,9 @@ export const assetsProtocol = defineProtocol({
       identity: 'login',
       effect: 'commit',
       limit: 'small',
-      body: ruleCodec(object(writeTarget)),
+      body: ruleCodec(
+        object({ ...writeTarget, target: { rule: text, optional: true, since: 13 } }),
+      ),
       outcomes: {
         succeeded: written,
         'no-change': empty,

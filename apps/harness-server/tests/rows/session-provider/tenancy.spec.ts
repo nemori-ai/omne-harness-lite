@@ -61,6 +61,13 @@ const METHODS: Readonly<Record<string, Call>> = {
     } as never),
   'history.next': (t, who, session) =>
     t.reader.history.next({ ...who, session: sessionId(session), cursor: 'any-cursor' } as never),
+  'history.readEntry': (t, who, session) =>
+    t.reader.history.readEntry({
+      ...who,
+      session: sessionId(session),
+      entry: '1',
+      kinds: ['message.user'],
+    } as never),
 }
 
 async function withSessionOfA(): Promise<ProviderTree> {

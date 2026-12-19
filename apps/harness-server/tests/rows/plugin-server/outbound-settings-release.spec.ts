@@ -90,7 +90,7 @@ it(
         lines: [],
         loads: 'nothing to load: the manifest writes no member. Reaches out to: 127.0.0.1:1.',
         code: [],
-        advice: null,
+        advice: 'Steps only a person can do: secrets to set on the settings page (token).',
       })
     })
     expect(exitCode).toBe(0)

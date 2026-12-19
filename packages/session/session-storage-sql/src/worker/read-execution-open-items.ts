@@ -62,7 +62,7 @@ export default handler('execution-record.open-items', (input, port) => {
   return {
     kind: 'open',
     published: String(published),
-    items: page.map(itemOutput),
+    items: page.map(row => itemOutput(row, port, scope.tenant, execution)),
     next:
       rows.length > page.length && last !== undefined
         ? { family: String(last['family']), item: String(last['item']) }

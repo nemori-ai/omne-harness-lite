@@ -46,18 +46,29 @@ function ordinary(view: Extract<ActingSettingView, { kind: 'ordinary' }>): HeldS
   }
 }
 
+function isIndependentName(name: string): boolean {
+  const slash = name.indexOf('/')
+  return slash > 0 && slash < name.length - 1
+}
+
+function standingOfDescribed(
+  described: ManagedAsset | undefined,
+): 'held' | 'not-held' | 'denied' | 'unavailable' {
+  if (described?.kind === 'asset') return 'held'
+  if (described?.kind === 'absent') return 'not-held'
+  if (described?.kind === 'denied') return 'denied'
+  return 'unavailable'
+}
+
 /** The settings port of OmneExtensions over the row face: for the tenant and the principal of one call. */
 export function heldSettingsOf(input: HeldSettingsInput): HeldSettings {
   const { acting, principal, tenant } = input
 
   async function held(asset: Asset): Promise<'held' | 'not-held' | 'denied' | 'unavailable'> {
+    if (asset.category === 'independent') return isIndependentName(asset.name) ? 'held' : 'not-held'
     const capability = capabilityId(asset.category, asset.name)
     if (!capability.ok) return 'not-held'
-    const described = await input.describe(capability.id).catch(() => undefined)
-    if (described?.kind === 'asset') return 'held'
-    if (described?.kind === 'absent' || described?.kind === 'denied')
-      return described.kind === 'absent' ? 'not-held' : 'denied'
-    return 'unavailable'
+    return standingOfDescribed(await input.describe(capability.id).catch(() => undefined))
   }
 
   async function configured(asset: Asset, item: string): Promise<Configured> {
@@ -82,7 +93,7 @@ export function heldSettingsOf(input: HeldSettingsInput): HeldSettings {
       const standing = await held(asset)
       if (standing !== 'held') return standing
       const read = await acting.list({ principal, tenant, asset })
-      if (read === 'not-visible') return []
+      if (read === 'not-visible') return asset.category === 'independent' ? 'not-held' : []
       if (read === 'denied' || read === 'unavailable') return read
       return Promise.all(read.map(view => rowOf(asset, view)))
     },

@@ -278,6 +278,25 @@ it('writes no line when the refusal names no declaration', async () => {
   expect(given.warn).not.toHaveBeenCalled()
 })
 
+/** The release with its first tool declaring no settings and no permission settings: every tool of the release has some now. */
+function withOneUnconfigured(given: typeof release): typeof release {
+  const [first, ...rest] = given.manifest.entries
+  if (first === undefined) throw new Error('fixture: the release has no tool')
+  const declaration = first.governance.declaration
+  const bare = {
+    ...first,
+    governance: {
+      ...first.governance,
+      declaration: {
+        ...declaration,
+        settings: [],
+        permissions: declaration.permissions.map(permission => ({ ...permission, settings: null })),
+      },
+    },
+  }
+  return { ...given, manifest: { ...given.manifest, entries: [bare, ...rest] } }
+}
+
 it('reconciles the settings of every tool that has a settings definition, once each, after the registration', async () => {
   const events: string[] = []
   const contributions = service(async command => {
@@ -289,12 +308,16 @@ it('reconciles the settings of every tool that has a settings definition, once e
     events.push('observe')
     return { kind: 'current' as const }
   })
-  const configured = entries.filter(entry => entry.governance.declaration.settings.length === 1)
+  const mixed = withOneUnconfigured(release)
+  const configured = mixed.manifest.entries.filter(
+    entry => entry.governance.declaration.settings.length === 1,
+  )
   expect(configured.length).toBeGreaterThan(0)
-  expect(configured.length).toBeLessThan(entries.length)
+  expect(configured.length).toBeLessThan(mixed.manifest.entries.length)
   expect(
     await installToolGovernance({
       ...given,
+      release: mixed,
       releaseSettings: { ...given.releaseSettings, observe },
     }),
   ).toEqual({ kind: 'installed' })

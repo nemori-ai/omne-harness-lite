@@ -75,6 +75,8 @@ export const NOT_COVERED: Readonly<Record<string, string>> = {
   'control.requested': LIFECYCLE,
   'control.progress': LIFECYCLE,
   'session.child-recorded': 'a child session; no workload hands work over or delegates',
+  'session.handed-off':
+    'a compaction whose work goes on in a successor session; every workload that compacts keeps one session',
   'message.tool_internal': 'a call that waits for a person; every workload runs without asking',
   'hitl.decision': 'a call that waits for a person; every workload runs without asking',
   'call.result-preserved':

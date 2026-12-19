@@ -1,7 +1,7 @@
 import { ingressOperations } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
-import { readJsonText, type JsonValue } from '@omne-harness/json-text'
+import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { SessionCreation, SessionFailure, SessionId } from '@omne-harness/session-contract'
 import { sessionProtocol } from '@omne-harness/session-protocol'
 import type { SessionListEntry } from '../src/ports.ts'
@@ -683,6 +683,114 @@ describe('read-history', () => {
   })
 })
 
+describe('an entry larger than the page bound, in a page and in parts', () => {
+  const BOUND = 1000
+  const long = `"line"\n${'中'.repeat(400)}${'x'.repeat(900)}😀\u0001`
+  const payload = { kind: 'string', value: long } as const
+  const text = writeJsonText(payload)
+  const first = (session: string) => ({
+    tenant: ALICE.tenant,
+    session,
+    cursor: null,
+    direction: 'forward' as const,
+    pageBytes: String(BOUND),
+  })
+  const opened = async () => {
+    const world = createWorld({ maxPageBytes: BOUND })
+    const session = await created(world)
+    world.session.controls.addEntry(session as SessionId, {
+      id: 'e1',
+      kind: 'message.user',
+      payload: 'short',
+    })
+    world.session.controls.addEntry(session as SessionId, {
+      id: 'e2',
+      kind: 'message.assistant',
+      payload: long,
+    })
+    return { world, session }
+  }
+
+  it('gives the page the entry with its size and no payload, and the small one as it is', async () => {
+    const { world, session } = await opened()
+    const page = await ops(world)['read-history'](as(login()), first(session))
+    if (page.outcome !== 'succeeded') throw new Error(page.outcome)
+    expect(page.body.entries[0]).toMatchObject({
+      entryId: 'e1',
+      payload: { kind: 'string', value: 'short' },
+    })
+    expect(page.body.entries[1]).toEqual({
+      entryId: 'e2',
+      revision: '1',
+      kind: 'message.assistant',
+      payload: { kind: 'null' },
+      withheld: { bytes: Buffer.byteLength(text) },
+    })
+  })
+
+  it('reads the entry back in parts that each fit the bound once written, and join to its text', async () => {
+    const { world, session } = await opened()
+    const parts: string[] = []
+    let offset: number | null = 0
+    while (offset !== null) {
+      const answer = await ops(world)['read-history-entry'](as(login()), {
+        tenant: ALICE.tenant,
+        session,
+        entryId: 'e2',
+        offset,
+        partBytes: String(BOUND),
+      })
+      if (answer.outcome !== 'succeeded') throw new Error(answer.outcome)
+      expect(Buffer.byteLength(JSON.stringify(answer.body.text))).toBeLessThanOrEqual(BOUND + 2)
+      parts.push(answer.body.text)
+      offset = answer.body.next
+    }
+    expect(parts.length).toBeGreaterThan(1)
+    expect(parts.join('')).toBe(text)
+  })
+
+  it('answers not-found to an entry the history does not show, and invalid to an offset past the end', async () => {
+    const { world, session } = await opened()
+    const read = (entryId: string, offset: number, partBytes = String(BOUND)) =>
+      ops(world)['read-history-entry'](as(login()), {
+        tenant: ALICE.tenant,
+        session,
+        entryId,
+        offset,
+        partBytes,
+      })
+    expect(await read('e9', 0)).toEqual({ outcome: 'not-found', body: {} })
+    expect(await read('e2', text.length + 1)).toEqual({ outcome: 'invalid', body: {} })
+  })
+
+  it('gives no more than the page bound when a reader asks for a larger part', async () => {
+    const { world, session } = await opened()
+    const answer = await ops(world)['read-history-entry'](as(login()), {
+      tenant: ALICE.tenant,
+      session,
+      entryId: 'e2',
+      offset: 0,
+      partBytes: String(BOUND * 8),
+    })
+    if (answer.outcome !== 'succeeded') throw new Error(answer.outcome)
+    expect(Buffer.byteLength(JSON.stringify(answer.body.text)) - 2).toBeLessThanOrEqual(BOUND)
+    expect(answer.body.next).not.toBeNull()
+  })
+
+  it('answers denied to a target tenant of another account', async () => {
+    const { world, session } = await opened()
+    expect(
+      await ops(world)['read-history-entry'](as(login(BOB)), {
+        tenant: ALICE.tenant,
+        session,
+        entryId: 'e2',
+        offset: 0,
+        partBytes: String(BOUND),
+      }),
+    ).toEqual({ outcome: 'denied' })
+  })
+})
+
 describe('cancel-run', () => {
   const bodyOf = (session: string) => ({
     tenant: ALICE.tenant,
@@ -922,7 +1030,13 @@ describe('list-sessions', () => {
       tenant: ALICE.tenant,
       after: null,
       limit: 20,
-      filter: { relation: null, parent: null, attendance: null, definition: null },
+      filter: {
+        relation: null,
+        parent: null,
+        attendance: null,
+        definition: null,
+        conversations: false,
+      },
     })
   })
 

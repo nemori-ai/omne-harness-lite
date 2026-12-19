@@ -4,6 +4,7 @@ import { modelViewPrefix } from '../src/model-view-identity.ts'
 import checkCompactionInput from '../src/worker/check-compaction-input.ts'
 import { readCompactionWindow } from '../src/worker/compaction-window.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 // The compaction hot path reads only the current model view and the open work. Rows of
 // generations that earlier compactions already covered must not change what it reads.
@@ -57,14 +58,24 @@ function scene(old: number) {
   ] as const
   for (const [seq, entry, message] of current)
     port.execute(
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      ['t', 's', 'epoch:8', seq, entry, 1n, 'digest', JSON.stringify(message)],
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        't',
+        's',
+        'epoch:8',
+        seq,
+        entry,
+        1n,
+        'digest',
+        JSON.stringify(message),
+        shapeOf(JSON.stringify(message)),
+      ],
     )
   port.execute('INSERT INTO sl_message_pairing VALUES (?, ?, ?, ?)', ['t', 's', '10', '2'])
   if (old > 0) {
     const series = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < ${old})`
     db.exec(`${series} INSERT INTO sl_model_view
-      SELECT 't', 's', 'epoch:' || (1 + i % 7), i, 'old-' || i, 1, 'digest', '${JSON.stringify(result)}' FROM n`)
+      SELECT 't', 's', 'epoch:' || (1 + i % 7), i, 'old-' || i, 1, 'digest', '${JSON.stringify(result)}', '${shapeOf(JSON.stringify(result))}' FROM n`)
     db.exec(
       `${series} INSERT INTO sl_message_pairing SELECT 't', 's', 'old-' || i, 'call-' || i FROM n`,
     )

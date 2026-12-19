@@ -13,6 +13,7 @@ import type { PiChatBinding } from '../family.ts'
 import { recordAdoption } from '../family-table.ts'
 import { sameAdoption } from '../engine-request.ts'
 import { isPositiveInteger } from '../limits.ts'
+import type { ReplyBudget } from '../reply-budget.ts'
 import { declarationName, TOOL_NAME_RULES, toolNamesOf } from '../chat-completions/tool-names.ts'
 import {
   defaultParameter,
@@ -111,21 +112,15 @@ function checkInput(input: ResponsesBindingInput, adoption: Adoption): void {
   if (!sameAdoption(meter.instance.basis.supplier.adoption, adoption))
     throw new RangeError(`the meter of record ${record.name} counts for another supplier`)
   checkRecord(record, adoption)
-  if (
-    !isPositiveInteger(limits.maxReasoningText) ||
-    !isPositiveInteger(limits.toolArguments.maxBytes)
-  )
-    throw new RangeError('limits must bound reasoning text and tool arguments')
+  if (!isPositiveInteger(limits.toolArguments.maxDepth))
+    throw new RangeError('limits must bound the shape of tool arguments')
 }
 
 export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
   const { record, supplier, meter } = input
   const adoption = recordAdoption(supplier.adoption.owner, record)
   checkInput(input, adoption)
-  const limits = Object.freeze({
-    toolArguments: Object.freeze({ ...input.limits.toolArguments }),
-    maxReasoningText: input.limits.maxReasoningText,
-  })
+  const limits = Object.freeze({ toolArguments: Object.freeze({ ...input.limits.toolArguments }) })
   const mediaLimits = wireLimits(record.wire, { image: input.imageBytes, voice: input.voiceBytes })
   const reader = input.reader ?? null
   const nativeReader = record.wire.video === undefined ? null : reader
@@ -164,7 +159,12 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     createDecoder: ({
       request,
       accounting,
-    }: Readonly<{ request: LlmModelRequest; accounting: RouteAccounting }>) => {
+      budget,
+    }: Readonly<{
+      request: LlmModelRequest
+      accounting: RouteAccounting
+      budget: ReplyBudget
+    }>) => {
       const names = toolNamesOf({
         profile: record.wire.toolNames,
         tools: request.tools,
@@ -183,7 +183,7 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
               reader: nativeReader,
               table: videoTable(request),
             }
-      return createResponsesDecoder({ record, accounting, limits, names: names.ok, video })
+      return createResponsesDecoder({ record, accounting, limits, budget, names: names.ok, video })
     },
     release(): Promise<void> {
       released ??= input.release()

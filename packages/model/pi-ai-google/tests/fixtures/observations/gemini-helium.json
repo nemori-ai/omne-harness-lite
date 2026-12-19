@@ -1,0 +1,4069 @@
+{
+  "observedOn": "2026-12-19",
+  "model": "google/gemini-helium",
+  "providerOrder": [
+    "google-vertex/global"
+  ],
+  "allowFallbacks": false,
+  "note": "Hashes are of the request and response bodies kept with the probe output; requireParameters says whether the request asked the gateway to refuse parameters the endpoint does not take. effort-hard-<level>[-n] are four runs of each level; effort-hard-max-3 is left out: the local forwarder lost the connection before any answer. meter-* were written by the engine of the record (tests/live/calibrate.ts); counted is what its meter counts before the cold allowance.",
+  "calibration": [
+    {
+      "name": "meter-plain",
+      "upstream": 41,
+      "counted": 52
+    },
+    {
+      "name": "meter-system",
+      "upstream": 56,
+      "counted": 76
+    },
+    {
+      "name": "meter-code",
+      "upstream": 61,
+      "counted": 72
+    },
+    {
+      "name": "meter-zh",
+      "upstream": 50,
+      "counted": 65
+    },
+    {
+      "name": "meter-tool",
+      "upstream": 99,
+      "counted": 91
+    },
+    {
+      "name": "meter-tools-two",
+      "upstream": 149,
+      "counted": 128
+    },
+    {
+      "name": "meter-effort-high",
+      "upstream": 122,
+      "counted": 140
+    }
+  ],
+  "samples": {
+    "body-31.3mb": {
+      "requireParameters": true,
+      "requestSha256": "9e7270976635adbd9b835de24317805d65ec0fe13324cd346e25d2c38cee3d6c",
+      "responseSha256": "929deee366b57271096ccee52bb85abc068f2ce44b9b5f31346af1b50cf7c5da",
+      "status": 200,
+      "requestId": "gen-1797667469-yee1bvGFizj4j6WxkJpi",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "9",
+      "usage": {
+        "prompt_tokens": 9828,
+        "completion_tokens": 224,
+        "total_tokens": 10052,
+        "cost": 0.016422,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.016422,
+          "upstream_inference_prompt_cost": 0.014742,
+          "upstream_inference_completions_cost": 0.00168
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 222,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "requestBytes": 31444867,
+      "images": 9,
+      "imageBase64Bytes": 31444210
+    },
+    "body-31.6mb": {
+      "requireParameters": true,
+      "requestSha256": "f8e128ce837136982687cdba4dadd62f2e6858f2511e4024c73cb3d510947771",
+      "responseSha256": "10f761aa143f2fc61d60ec83611406beea10f688bca876f64ad3a039c06d0e53",
+      "status": 413,
+      "error": "Downloaded image content cannot exceed 30MB",
+      "metadata": {
+        "provider_name": null
+      },
+      "requestBytes": 31732999,
+      "images": 9,
+      "imageBase64Bytes": 31732342
+    },
+    "cache-1": {
+      "requireParameters": true,
+      "requestSha256": "104976a4c8387d5ad3a4872e417e0d3a9095c31565d7b3af9e5eb47b2346d93a",
+      "responseSha256": "001933e4d143293f86fd5533f16646d005bc601901f65d68821dd12b9a6f3ebf",
+      "status": 200,
+      "requestId": "gen-1797667410-l3tLTQgSnWP9bfb3bihx",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 1443,
+        "completion_tokens": 17,
+        "total_tokens": 1460,
+        "cost": 0.002292,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002292,
+          "upstream_inference_prompt_cost": 0.0021645,
+          "upstream_inference_completions_cost": 0.0001275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 15,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cache-2": {
+      "requireParameters": true,
+      "requestSha256": "d2c601b38a86799f115873994cb0727c542b8437b7b0952e73827b97ea2b4b67",
+      "responseSha256": "5709f2062a0be2335d45cf095df3758ee076085b073964c63e1924493b39d2de",
+      "status": 200,
+      "requestId": "gen-1797667411-rSNEtYgtLcRIaLyUnuYP",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 1483,
+        "completion_tokens": 15,
+        "total_tokens": 1498,
+        "cost": 0.002337,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002337,
+          "upstream_inference_prompt_cost": 0.0022245,
+          "upstream_inference_completions_cost": 0.0001125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cache-3": {
+      "requireParameters": true,
+      "requestSha256": "54f61b5535ba12d24b6be9fa7e1a11f2b3ba5105a4eb87e28899a2f3c799343f",
+      "responseSha256": "7c76626994983ca711ce0ef1e54b8d02c6f3d9d28c49368c4f6434de03af8bfb",
+      "status": 200,
+      "requestId": "gen-1797667412-dLx88DfwEGTuV6MmtGqt",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 1521,
+        "completion_tokens": 15,
+        "total_tokens": 1536,
+        "cost": 0.002394,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002394,
+          "upstream_inference_prompt_cost": 0.0022815,
+          "upstream_inference_completions_cost": 0.0001125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cachebp-1": {
+      "requireParameters": true,
+      "requestSha256": "a8de38595d58feb106b272391c167fa4bd0c3b0bb459e425987c7f34e3bd664e",
+      "responseSha256": "9cf96e8da22c88dd22b8cf9d748084921a0e8535535acbfeb5640ef00a95e6d7",
+      "status": 200,
+      "requestId": "gen-1797667415-Yhi8YDi5eZddRNc4tea8",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 4162,
+        "completion_tokens": 15,
+        "total_tokens": 4177,
+        "cost": 0.0063555,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0063555,
+          "upstream_inference_prompt_cost": 0.006243,
+          "upstream_inference_completions_cost": 0.0001125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cachebp-2": {
+      "requireParameters": true,
+      "requestSha256": "add61ab6341da8d6904797e6843b67323c7341f85b6d2b168ab94846c7101c36",
+      "responseSha256": "370279844ec7f88ab23329c83f41b5c4faaa380414d554d8be25923c8cc7c1c9",
+      "status": 200,
+      "requestId": "gen-1797667416-gGlaKszpoCCp9IASBWfa",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 4200,
+        "completion_tokens": 26,
+        "total_tokens": 4226,
+        "cost": 0.003492525,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 2107,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003492525,
+          "upstream_inference_prompt_cost": 0.003297525,
+          "upstream_inference_completions_cost": 0.000195
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 24,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cachebp-3": {
+      "requireParameters": true,
+      "requestSha256": "85cddb97067f1687679cf5cdeca40b12aa740cd81246ae6ca288792a2aafa6fc",
+      "responseSha256": "96ef454261c58a145e4fbed365f62291f815aeeedb9b54ae8cfad36bfcf632c2",
+      "status": 200,
+      "requestId": "gen-1797667417-c03hhxkTuasz2nrDibRU",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 4249,
+        "completion_tokens": 11,
+        "total_tokens": 4260,
+        "cost": 0.003387975,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 2153,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003387975,
+          "upstream_inference_prompt_cost": 0.003305475,
+          "upstream_inference_completions_cost": 8.25e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cachenobp-1": {
+      "requireParameters": true,
+      "requestSha256": "fc56b794336c813507f2e23a6468787fb5e03bef0b7ed4c06373a809d9809406",
+      "responseSha256": "cfbf34a6631c850ec8aeddc33b3aa7af9844a50a17dc18c3b44a0795f527feff",
+      "status": 200,
+      "requestId": "gen-1797667413-99q8GeJ2rSpS8MoKlvcv",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 4162,
+        "completion_tokens": 16,
+        "total_tokens": 4178,
+        "cost": 0.006363,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006363,
+          "upstream_inference_prompt_cost": 0.006243,
+          "upstream_inference_completions_cost": 0.00012
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cachenobp-2": {
+      "requireParameters": true,
+      "requestSha256": "49258d41128943f736338fc81270cdcb4c9ce5d868b87b364f8431979eb0c128",
+      "responseSha256": "8e8657284b4fecdcab05f6ae8cbc5beab35123bb8c1777ae9ca69e18ded9a625",
+      "status": 200,
+      "requestId": "gen-1797667413-aHDYSJKbvBrQjkPeehZm",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 4201,
+        "completion_tokens": 15,
+        "total_tokens": 4216,
+        "cost": 0.006414,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006414,
+          "upstream_inference_prompt_cost": 0.0063015,
+          "upstream_inference_completions_cost": 0.0001125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cachenobp-3": {
+      "requireParameters": true,
+      "requestSha256": "d1f6e7eaafddd61ed92d2a3dcfa4a924344bb549753ae3cf5b1b380855afae2b",
+      "responseSha256": "04a1e2f33884daf8adea728286480630433c247035036effabaa0c3af232a70b",
+      "status": 200,
+      "requestId": "gen-1797667414-33FG8XALAnvwOAimD9Cn",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 4239,
+        "completion_tokens": 28,
+        "total_tokens": 4267,
+        "cost": 0.00349905,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 2154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00349905,
+          "upstream_inference_prompt_cost": 0.00328905,
+          "upstream_inference_completions_cost": 0.00021
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 26,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "calib-code": {
+      "requireParameters": true,
+      "requestSha256": "8b5e3d0b37790b08fb52c6933de8e8c1d3c2f865c19ef4072cae2936abcd7731",
+      "responseSha256": "6f9d58b0768cd197045b04a611dc31e02a9218d0b2c01f48cf81eda63758ebb9",
+      "status": 200,
+      "requestId": "gen-1797667400-d8B9QeHnCYiaPDQZnLMg",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "This is a **TypeScript** arrow function that adds two numbers together and makes the function available to other files.\n\n### Part-by-part breakdown\n\n```ts\nexport const add = (a: number, b: number) => a + b\n```\n\n* **`export`**: Exposes the function so it can be imported and used in other modules/files.\n* **`const add =`**: Declares a constant variable named `add` that stores the function (so it can",
+      "usage": {
+        "prompt_tokens": 61,
+        "completion_tokens": 503,
+        "total_tokens": 564,
+        "cost": 0.003864,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003864,
+          "upstream_inference_prompt_cost": 9.15e-05,
+          "upstream_inference_completions_cost": 0.0037725
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 174,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "calib-plain": {
+      "requireParameters": true,
+      "requestSha256": "46ca04a5533fd8f0af30063a2c9a083eeccad361ce10aa10d3196f1eb4cae4a1",
+      "responseSha256": "c00f90701af630876bf9f279905ff102628ca6bd288e1317a09dd5f9352eb2be",
+      "status": 200,
+      "requestId": "gen-1797667398-4eVHu28PQb2vCseuDlH3",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "You repeated that sentence 6 times (96 words total). How can I help you with it—are you testing something, or would you like me to edit, analyze, or transform the text?",
+      "usage": {
+        "prompt_tokens": 136,
+        "completion_tokens": 437,
+        "total_tokens": 573,
+        "cost": 0.0034815,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0034815,
+          "upstream_inference_prompt_cost": 0.000204,
+          "upstream_inference_completions_cost": 0.0032775
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 395,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "calib-zh": {
+      "requireParameters": true,
+      "requestSha256": "57b0404208d1b6d61919153b61386caad3a77c1bd40807670fabd61cbef8138e",
+      "responseSha256": "234b8eb6aa310966a66c59cb67220eebe2db176618746b03ea326d891e6ba988",
+      "status": 200,
+      "requestId": "gen-1797667403-gX2tMYcjxmjXBVb5xlJK",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "天空呈蓝色是因为太阳光中波长较短的蓝光最容易被大气层中的空气分子向四周散射，就像日常生活中傍晚的夕阳因为光线穿过更厚的大气层、蓝光被提前散射殆尽，最终只剩下不易散射的红橙光传到我们眼里一样。",
+      "usage": {
+        "prompt_tokens": 50,
+        "completion_tokens": 1295,
+        "total_tokens": 1345,
+        "cost": 0.0097875,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0097875,
+          "upstream_inference_prompt_cost": 7.5e-05,
+          "upstream_inference_completions_cost": 0.0097125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1227,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "changed-prefix": {
+      "requireParameters": true,
+      "requestSha256": "109f0b6c13483fa3739d0eebde8599470da7f3606382b7d6e848c9f075616b71",
+      "responseSha256": "02221b5637a3380e4b548da86dca1cdeb76b333a22df1f4e0aefb25ff88728ef",
+      "status": 200,
+      "requestId": "gen-1797667395-M1QHVJtwmyoAW4yowJ3s",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 269,
+        "completion_tokens": 45,
+        "total_tokens": 314,
+        "cost": 0.000741,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000741,
+          "upstream_inference_prompt_cost": 0.0004035,
+          "upstream_inference_completions_cost": 0.0003375
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 43,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "changed-prefix-bare": {
+      "requireParameters": true,
+      "requestSha256": "33404abfd5debe90ee4d69047e6efc2a5fcdeaaa71e688af02df9f83762134a1",
+      "responseSha256": "e139fab82141359d7e1ff24e4cbd052678d37045c7575c185bbed440f90dd8d5",
+      "status": 200,
+      "requestId": "gen-1797667396-EoYWr2w4tuizQLKcQzGt",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 104,
+        "completion_tokens": 19,
+        "total_tokens": 123,
+        "cost": 0.0002985,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002985,
+          "upstream_inference_prompt_cost": 0.000156,
+          "upstream_inference_completions_cost": 0.0001425
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 17,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "consecutive-user": {
+      "requireParameters": false,
+      "requestSha256": "3a2857acdeff144c5190356834274717a226075e47d7d6c18c4b983300ae1927",
+      "responseSha256": "7f425dc62e3109e301b1a5379d09a46a32568c4a692cbedc0615c5d341962603",
+      "status": 200,
+      "requestId": "gen-1797667388-pTTuQ3IGNpAPJgCPYfSg",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 44,
+        "completion_tokens": 18,
+        "total_tokens": 62,
+        "cost": 0.000201,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000201,
+          "upstream_inference_prompt_cost": 6.6e-05,
+          "upstream_inference_completions_cost": 0.000135
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "default": {
+      "requireParameters": false,
+      "requestSha256": "5baa1a3cf6421bf7d0a8feea04e1cb941ec1f20bf00fc2fcd84bb59c9c4e8e1b",
+      "responseSha256": "79f2f87d37864015f82fd8c8b853d8eca4f9c88fc19e068fd7357798ee29c7b2",
+      "status": 200,
+      "requestId": "gen-1797667339-95eWyfSzlcBOWrV0Tcgl",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 23,
+        "total_tokens": 64,
+        "cost": 0.000234,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000234,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.0001725
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 21,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-default": {
+      "requireParameters": true,
+      "requestSha256": "b47f7cc13302197eb8d3c2092581d3308a2c21c18b062d5bf578b47bac38c92d",
+      "responseSha256": "4017afdbed8c9b6fd23da8ef7d9ad2a6996d809ad280aea30d5803a61c8c9a8d",
+      "status": 200,
+      "requestId": "gen-1797667407-x8wxXJchCgVZaE4Rl1FL",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 769,
+        "total_tokens": 833,
+        "cost": 0.0058635,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0058635,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0057675
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 765,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-default-2": {
+      "requireParameters": true,
+      "requestSha256": "b47f7cc13302197eb8d3c2092581d3308a2c21c18b062d5bf578b47bac38c92d",
+      "responseSha256": "82926adb7537b666da1da206d1fdb400105e04d4e956ff9701fb7c413b15ffd8",
+      "status": 200,
+      "requestId": "gen-1797667429-lME6gfQaoQZ8cmoBonyx",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 656,
+        "total_tokens": 720,
+        "cost": 0.005016,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005016,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.00492
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 652,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-default-3": {
+      "requireParameters": true,
+      "requestSha256": "b47f7cc13302197eb8d3c2092581d3308a2c21c18b062d5bf578b47bac38c92d",
+      "responseSha256": "eb6db8cb99a3cf85632310952822d002f3424a140f87b037f9c28f016307ca39",
+      "status": 200,
+      "requestId": "gen-1797667451-1V58VceS829AwalZZ4gm",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 379,
+        "total_tokens": 443,
+        "cost": 0.0029385,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0029385,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0028425
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 375,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-default-4": {
+      "requireParameters": true,
+      "requestSha256": "b47f7cc13302197eb8d3c2092581d3308a2c21c18b062d5bf578b47bac38c92d",
+      "responseSha256": "7c776da407c54b7d6038a193586261a00f44e3abaebd214384a2c8eeca763af6",
+      "status": 200,
+      "requestId": "gen-1797667468-axVZQWfgjFjXDATvCLiR",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 827,
+        "total_tokens": 891,
+        "cost": 0.0062985,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0062985,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0062025
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 823,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-high": {
+      "requireParameters": true,
+      "requestSha256": "ccff44807564bd49063c5c05d0167f2c27495606d7e7e01022c56dbd596c1109",
+      "responseSha256": "c29595e49c27b66d37a6dd24531607fb9e61a8c7c0ce7aaf9f27eed7d13ab317",
+      "status": 200,
+      "requestId": "gen-1797667416-rMAsldOGLygcl7EhAqon",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 351,
+        "total_tokens": 415,
+        "cost": 0.0027285,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0027285,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0026325
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 347,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-high-2": {
+      "requireParameters": true,
+      "requestSha256": "ccff44807564bd49063c5c05d0167f2c27495606d7e7e01022c56dbd596c1109",
+      "responseSha256": "9e0674cb962c944273657120a3df56ffa64c285f5be2b27d55f2e143562a5e1b",
+      "status": 200,
+      "requestId": "gen-1797667437-3MxQfGKq9oGThy30rW5I",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 653,
+        "total_tokens": 717,
+        "cost": 0.0049935,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0049935,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0048975
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 649,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-high-3": {
+      "requireParameters": true,
+      "requestSha256": "ccff44807564bd49063c5c05d0167f2c27495606d7e7e01022c56dbd596c1109",
+      "responseSha256": "373922bb95207e092726c771623bae8674c82ff0f6c94163249aafd4221e9686",
+      "status": 200,
+      "requestId": "gen-1797667457-5N10yw2HbOLQGLvIsvzi",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 415,
+        "total_tokens": 479,
+        "cost": 0.0032085,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0032085,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0031125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 411,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-high-4": {
+      "requireParameters": true,
+      "requestSha256": "ccff44807564bd49063c5c05d0167f2c27495606d7e7e01022c56dbd596c1109",
+      "responseSha256": "9f507e6d5a5e66d9c9bef9d1c7214f0fe6ba529fe8c303288c4b05a4600806c9",
+      "status": 200,
+      "requestId": "gen-1797667477-a2giKJhngzCfW2RXuVFy",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 692,
+        "total_tokens": 756,
+        "cost": 0.005286,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005286,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.00519
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 688,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-low": {
+      "requireParameters": true,
+      "requestSha256": "7bca15c2ff025b7d33df21d8b8119eb8fd5078c317d8759daed54c3a4b14ff60",
+      "responseSha256": "d8c369c1ab3b5d857548da80365c27144aa48110eb54699931adf779fbd7f8b0",
+      "status": 200,
+      "requestId": "gen-1797667411-m4opUIU3G31HMagydLYH",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 220,
+        "total_tokens": 284,
+        "cost": 0.001746,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001746,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.00165
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 216,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-low-2": {
+      "requireParameters": true,
+      "requestSha256": "7bca15c2ff025b7d33df21d8b8119eb8fd5078c317d8759daed54c3a4b14ff60",
+      "responseSha256": "196ad4cd3fa80d45028df56d09662384fedb40d7d5b7a02ac7f5de437205494f",
+      "status": 200,
+      "requestId": "gen-1797667433-TQLW0zYCb5FToIPOOpdr",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 344,
+        "total_tokens": 408,
+        "cost": 0.002676,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002676,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.00258
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 340,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-low-3": {
+      "requireParameters": true,
+      "requestSha256": "7bca15c2ff025b7d33df21d8b8119eb8fd5078c317d8759daed54c3a4b14ff60",
+      "responseSha256": "1566c6f44c1cca1b68334c085aa30272184eb5e04093382a3c05aae5a34621b0",
+      "status": 200,
+      "requestId": "gen-1797667453-htF4GkG1cu9xeKgC0CUT",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 309,
+        "total_tokens": 373,
+        "cost": 0.0024135,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0024135,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0023175
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 305,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-low-4": {
+      "requireParameters": true,
+      "requestSha256": "7bca15c2ff025b7d33df21d8b8119eb8fd5078c317d8759daed54c3a4b14ff60",
+      "responseSha256": "7a6d3517c28e4dc27f4269132c459c75a5812b3b2fefd445d96681b912f15a61",
+      "status": 200,
+      "requestId": "gen-1797667472-6doLubhAz89CM43bU5qi",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 348,
+        "total_tokens": 412,
+        "cost": 0.002706,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002706,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.00261
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 344,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-max": {
+      "requireParameters": true,
+      "requestSha256": "29935c409e8f722134ae4a03bf7ef96e1cef9e65d51ad0d43154e25df7c305d0",
+      "responseSha256": "054a8a35fd1857b236e2347b6ad6ac3bfa5746e5867b8b3c401ff45f4d5a2675",
+      "status": 200,
+      "requestId": "gen-1797667424-pBlRpMluXmM04Af2OUFB",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 953,
+        "total_tokens": 1017,
+        "cost": 0.0072435,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0072435,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0071475
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 949,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-max-2": {
+      "requireParameters": true,
+      "requestSha256": "29935c409e8f722134ae4a03bf7ef96e1cef9e65d51ad0d43154e25df7c305d0",
+      "responseSha256": "62b850cb6b2083db0bef35fdb235e2786aa46d6c2955f7597ef8ea0354d4f5e9",
+      "status": 200,
+      "requestId": "gen-1797667446-5sd8Yhyz6GMwuCZ1KMNO",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 945,
+        "total_tokens": 1009,
+        "cost": 0.0071835,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0071835,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0070875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 941,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-max-4": {
+      "requireParameters": true,
+      "requestSha256": "29935c409e8f722134ae4a03bf7ef96e1cef9e65d51ad0d43154e25df7c305d0",
+      "responseSha256": "2440d3ce1678395f1aaf95b8eb0b44c6b0eda77091bb3e04b150bfb4df2f8192",
+      "status": 200,
+      "requestId": "gen-1797667485-6RhX0fxs6vY8ScU6voy8",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 665,
+        "total_tokens": 729,
+        "cost": 0.0050835,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0050835,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0049875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 661,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-medium": {
+      "requireParameters": true,
+      "requestSha256": "8e225f32d3cc314e6ed9a1fb5a9982d23421d68814ae8097a1767c620e1ea0a3",
+      "responseSha256": "7688001fc084795a6a27fc440ba0794ba56e746f9e9ae24cabe97ed190238923",
+      "status": 200,
+      "requestId": "gen-1797667413-yPOyXAzX1KCpagc6brfQ",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 605,
+        "total_tokens": 669,
+        "cost": 0.0046335,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0046335,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0045375
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 601,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-medium-2": {
+      "requireParameters": true,
+      "requestSha256": "8e225f32d3cc314e6ed9a1fb5a9982d23421d68814ae8097a1767c620e1ea0a3",
+      "responseSha256": "3ef13d94a11fff8b4026ce9eb962aa2b3c2b01ad7ca13ec5a471496359f2c4e8",
+      "status": 200,
+      "requestId": "gen-1797667435-ugHUjrL2glWUCrIarGoy",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 354,
+        "total_tokens": 418,
+        "cost": 0.002751,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002751,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.002655
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 350,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-medium-3": {
+      "requireParameters": true,
+      "requestSha256": "8e225f32d3cc314e6ed9a1fb5a9982d23421d68814ae8097a1767c620e1ea0a3",
+      "responseSha256": "13363e0d9fd84c38f3562cf194137c262f16772fb8cd775583ab9a392f9569d4",
+      "status": 200,
+      "requestId": "gen-1797667455-qaBNOAmNgpa6n0itdwJA",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 373,
+        "total_tokens": 437,
+        "cost": 0.0028935,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0028935,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0027975
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 369,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-medium-4": {
+      "requireParameters": true,
+      "requestSha256": "8e225f32d3cc314e6ed9a1fb5a9982d23421d68814ae8097a1767c620e1ea0a3",
+      "responseSha256": "410054767029ed010888b19cf2b5adf276c53d52292af2aaa54da0a244384f6e",
+      "status": 200,
+      "requestId": "gen-1797667474-2T4CEnj0zXxuOirDrw5q",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 438,
+        "total_tokens": 502,
+        "cost": 0.003381,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003381,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.003285
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 434,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-xhigh": {
+      "requireParameters": true,
+      "requestSha256": "e7c6f84e98738266992dcd5047b41c9c6a23920a66b985ac23e4f17fc634597f",
+      "responseSha256": "2289938ade4377833467e5886dd0427bf77de44f1ab302851c0f59666bd1d951",
+      "status": 200,
+      "requestId": "gen-1797667418-NkJi17jpc3pMFt2FXG3T",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 1045,
+        "total_tokens": 1109,
+        "cost": 0.0079335,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0079335,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.0078375
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1041,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-xhigh-2": {
+      "requireParameters": true,
+      "requestSha256": "e7c6f84e98738266992dcd5047b41c9c6a23920a66b985ac23e4f17fc634597f",
+      "responseSha256": "dfedab6813cbd4b331115ffc7a9edbba5bb8cab8d044c710ee98b655016e030d",
+      "status": 200,
+      "requestId": "gen-1797667441-nU9zJguX0o1RtyGCw6Cr",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 898,
+        "total_tokens": 962,
+        "cost": 0.006831,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006831,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.006735
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 894,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-xhigh-3": {
+      "requireParameters": true,
+      "requestSha256": "e7c6f84e98738266992dcd5047b41c9c6a23920a66b985ac23e4f17fc634597f",
+      "responseSha256": "538c5f9874025d3543ef9369b48f30cf264107824d39fb2dd2c8a642124d40a4",
+      "status": 200,
+      "requestId": "gen-1797667460-Sn83GVAJ3bMUn1qmN2Ge",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 856,
+        "total_tokens": 920,
+        "cost": 0.006516,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006516,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.00642
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 852,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-hard-xhigh-4": {
+      "requireParameters": true,
+      "requestSha256": "e7c6f84e98738266992dcd5047b41c9c6a23920a66b985ac23e4f17fc634597f",
+      "responseSha256": "fbb7d218fc8586063f2141c1d3d7b50c24f3e013c18e65108b99482296590ae9",
+      "status": 200,
+      "requestId": "gen-1797667481-GVnFY3xYwTeCquUMyanx",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "381",
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 824,
+        "total_tokens": 888,
+        "cost": 0.006276,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006276,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.00618
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 820,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-high": {
+      "requireParameters": false,
+      "requestSha256": "916092a7e635b5b10b572582a1a352f20938588125935eff0d271a6d3c19f510",
+      "responseSha256": "12226cf6cc0ee1ea41ade11ce5bbeb623f15f5c91ebcac7d34ef12522dbf217f",
+      "status": 200,
+      "requestId": "gen-1797667341-DkBw7jnOII6D2jFsjt0n",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 19,
+        "total_tokens": 60,
+        "cost": 0.000204,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000204,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.0001425
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 17,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-low": {
+      "requireParameters": false,
+      "requestSha256": "47f655f51aa7ce8ee26db707b7c64a0d35f0e3457fc3332feb64014c7aa9a963",
+      "responseSha256": "e5d2a4279b91be77ba10ad326e3d426af25fab992c0f39677bd59361c8c06847",
+      "status": 200,
+      "requestId": "gen-1797667340-xpc0pvXdboygXEEfjDPG",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 41,
+        "total_tokens": 82,
+        "cost": 0.000369,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000369,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.0003075
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 39,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-max": {
+      "requireParameters": false,
+      "requestSha256": "5c09ead60b9d66840c1e3823c26b2ae06d68dd158bbb172db3adaa4399b0ba59",
+      "responseSha256": "740887d702d1e4316b21fb556bd0d79f10ed3a986eef0fd21b71a5b2448056ae",
+      "status": 200,
+      "requestId": "gen-1797667343-ouApKr1qa4mzBliDbNuS",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 57,
+        "total_tokens": 98,
+        "cost": 0.000489,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000489,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.0004275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 55,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-medium": {
+      "requireParameters": false,
+      "requestSha256": "509a4ae002fada890bdbbd5d55d611531ee9fb1b800354fcf610ad532d0e9c42",
+      "responseSha256": "e01b5039b86102d2c6b8d3b171fb6db712c3b43bdc73da96f6689f659b22e658",
+      "status": 200,
+      "requestId": "gen-1797667341-pJV8lgg8LWQuqodrxYww",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 59,
+        "total_tokens": 100,
+        "cost": 0.000504,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000504,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.0004425
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 57,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-minimal": {
+      "requireParameters": false,
+      "requestSha256": "fe66753e89a1696e2b4cc18db3b09cf037d43288079009731f0af7fe3fc21534",
+      "responseSha256": "8740ac203b511ff33bb930c3760e37fc91f7ec0631f7f1351700468527be80d1",
+      "status": 200,
+      "requestId": "gen-1797667339-nhZVqcRnk8ZvGwY5B4x8",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 2,
+        "total_tokens": 43,
+        "cost": 7.65e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 7.65e-05,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 1.5e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-none": {
+      "requireParameters": false,
+      "requestSha256": "9fb63e17127c93f5afb4f131f86bf1a9eb395faac96a62a1fc70f45c4f23cdcf",
+      "responseSha256": "6918ec00244329f642fc3ac49a6459464da8edc25230197118a77307879fe882",
+      "status": 400,
+      "error": "Reasoning is mandatory for this endpoint and cannot be disabled.",
+      "metadata": {
+        "provider_name": null
+      }
+    },
+    "effort-xhigh": {
+      "requireParameters": false,
+      "requestSha256": "4f4f4b476d084ade0fd85ecb02988f28d63dfa8998ae787d8565a2a04cc31cb6",
+      "responseSha256": "33ef8f18457a407ccccf9d2e92d63e7fc23e26389c70a5c887a3a57c87fc521c",
+      "status": 200,
+      "requestId": "gen-1797667342-LEy1kDWK9wxEe5FSiUd2",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 27,
+        "total_tokens": 68,
+        "cost": 0.000264,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000264,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.0002025
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 25,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "empty-user": {
+      "requireParameters": false,
+      "requestSha256": "406fcbcbc2a4c2341a5b4d49222cbbd50cc8c688bb967baa3aed20418c32b456",
+      "responseSha256": "199378c8c0463cf1a9f313755c2c9395209c674b7927b7b7890f44723478298b",
+      "status": 400,
+      "error": "Input must have at least 1 token.",
+      "metadata": {
+        "provider_name": null
+      }
+    },
+    "ends-with-assistant": {
+      "requireParameters": false,
+      "requestSha256": "d55ef4b5b0ebcdfe68bc834d99804ff4c04a46305f9dcabea8e824acf9525a3e",
+      "responseSha256": "72dc2c4e8d7f397cb1ce8c78853b1733f71eaabae958c069f76a931f4fa91766",
+      "status": 400,
+      "error": "Provider returned error",
+      "metadata": {
+        "raw": "This Gemini model does not support assistant prefill: the last message must be a user or tool message, not an assistant message. Upstream error: {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Requests ending with a model turn are not supported.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n",
+        "provider_name": "Google",
+        "is_byok": false,
+        "provider_error_code": "400"
+      }
+    },
+    "image-1024x1024": {
+      "requireParameters": true,
+      "requestSha256": "20ae1c26374c3335c42ad1495657579812d87d3faab2ee0e16852b133fcb73bc",
+      "responseSha256": "d19d15658e883a2307342a7ded6c97cfa57a5c6c344b821fe2504261bc74c8fb",
+      "status": 200,
+      "requestId": "gen-1797667457-JtBSmFiDxFLvZ0aMWKM2",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 202,
+        "total_tokens": 1338,
+        "cost": 0.003219,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003219,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.001515
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 200,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-1024x512": {
+      "requireParameters": true,
+      "requestSha256": "5b1fe5b8eb2f4d217f35fec18ae55420c43d31da2137d75331cd9601a7bdd2ba",
+      "responseSha256": "8065edb2d5bfe565e6361a5edbe5d516f4ba358813053ddb7977925859177f91",
+      "status": 200,
+      "requestId": "gen-1797667455-1GGBnLZrwn2s2azeU70g",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1128,
+        "completion_tokens": 133,
+        "total_tokens": 1261,
+        "cost": 0.0026895,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0026895,
+          "upstream_inference_prompt_cost": 0.001692,
+          "upstream_inference_completions_cost": 0.0009975
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 131,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-112x112": {
+      "requireParameters": true,
+      "requestSha256": "e9642eaedec6cec18d872ba1093d3d0cac419375bc2e21fd505739f4f2ec81c3",
+      "responseSha256": "c2a34ff17c0f4cc517036868813f1f32f52d30d3efb0a731202508286dfe0cea",
+      "status": 200,
+      "requestId": "gen-1797667433-cZPbSWfYwMCDR2Nyad9S",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 212,
+        "total_tokens": 1348,
+        "cost": 0.003294,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003294,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.00159
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 210,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-140x28": {
+      "requireParameters": true,
+      "requestSha256": "5d49477b2acf6c92057556d877ae5eabae41be0d3970b21cc7c83d1d76c31708",
+      "responseSha256": "3fe1244e93728d34dbb06c31b4ac7e9d56f9595ac9e36b8c7fef5c827972076e",
+      "status": 200,
+      "requestId": "gen-1797667435-kkPcG2UHwUJg7J8MPKTd",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1083,
+        "completion_tokens": 315,
+        "total_tokens": 1398,
+        "cost": 0.003987,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003987,
+          "upstream_inference_prompt_cost": 0.0016245,
+          "upstream_inference_completions_cost": 0.0023625
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 313,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-168x168": {
+      "requireParameters": true,
+      "requestSha256": "7a52cd5f5cad64d5012294d8e2788b7919fd79f5fa6e642321dc858831fbb537",
+      "responseSha256": "5989009599375a322b5fc8369f32f2c8aaf80e77005f037f25830c0f09756dba",
+      "status": 200,
+      "requestId": "gen-1797667438-3YEndcf7y5T22JnI6twW",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "length",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 1500,
+        "total_tokens": 2636,
+        "cost": 0.012954,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.012954,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.01125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1500,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-192x192": {
+      "requireParameters": true,
+      "requestSha256": "28c7603bdee493197e1b33aac87ac24e10086c6d743f1752900bf3927e2bf227",
+      "responseSha256": "b96179ff0f08441795539648437c42fa819df92537c06b9c73b69b4952fae43a",
+      "status": 200,
+      "requestId": "gen-1797667447-yNuryzG1zrseCuftEtEH",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 403,
+        "total_tokens": 1539,
+        "cost": 0.0047265,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0047265,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.0030225
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 401,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-196x196": {
+      "requireParameters": true,
+      "requestSha256": "0b614b9ed8b9d1037766f39448ff3920797d78ac1747bb63fb26c501584c334a",
+      "responseSha256": "180d20f10bfec9587030f66bf8acf691d71fb58a6215ab0fc94501a5b7af4f82",
+      "status": 200,
+      "requestId": "gen-1797667450-IvGeuvdxNrxnNkd83yZR",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 257,
+        "total_tokens": 1393,
+        "cost": 0.0036315,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0036315,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.0019275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 255,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-2048x2048": {
+      "requireParameters": true,
+      "requestSha256": "ff30a26b0910f23e23032545de01066bdf58856643627184e8d70a0adff6e541",
+      "responseSha256": "7b9a7be6b75e4d96a51559fb0f0cc72a440e7731cb0d0c72ab3317bc7d0abef5",
+      "status": 200,
+      "requestId": "gen-1797667459-8Y8yZ0kIG19QubmRb5Q1",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 212,
+        "total_tokens": 1348,
+        "cost": 0.003294,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003294,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.00159
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 210,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-28x28": {
+      "requireParameters": true,
+      "requestSha256": "926b487e0af651e37ec14321742ab206cba1bf13140b837d53c18d415e4a8c5a",
+      "responseSha256": "4aaca592522c3beec6fc31aa1d8e31839f6123b822bb0781ada8e6f9463f8cb1",
+      "status": 200,
+      "requestId": "gen-1797667419-eqLRwwIMU20MhSMsk6UN",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 832,
+        "total_tokens": 1968,
+        "cost": 0.007944,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007944,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.00624
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 830,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-384x384": {
+      "requireParameters": true,
+      "requestSha256": "10187cbcbd76ad0d1b6b4049e6c99e68c5d96b49261bea5e6d37356f9f05efc7",
+      "responseSha256": "863874ce638f704690889bb96ffb839ea2973af3d53621744ba1c9453554a187",
+      "status": 200,
+      "requestId": "gen-1797667452-1dyGXHg8LnUN9RRr8KrH",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 178,
+        "total_tokens": 1314,
+        "cost": 0.003039,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003039,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.001335
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 176,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-56x56": {
+      "requireParameters": true,
+      "requestSha256": "1138e44eeafe52a5542cf0fd40a3a9d85b93c20533f899b085bb28055d0c3a9f",
+      "responseSha256": "b90fcc9b4599bc9ac826117d62e8fd68100dc590d7d8bea0dd1834e803c9dbeb",
+      "status": 200,
+      "requestId": "gen-1797667424-y0pK1E6M4XoXzlwr69ZM",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 1481,
+        "total_tokens": 2617,
+        "cost": 0.0128115,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0128115,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.0111075
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1479,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-768x768": {
+      "requireParameters": true,
+      "requestSha256": "3f8157360437c08f7aebb98f8d208bdcef5cd6db6a276141d66b71afb22e8a80",
+      "responseSha256": "b1dcfce1322b2a415c0efd523d6798995118ba363de3bbffdd162dc7e1a297b7",
+      "status": 200,
+      "requestId": "gen-1797667454-zV5omVVtbidmewNtFAua",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 157,
+        "total_tokens": 1293,
+        "cost": 0.0028815,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0028815,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.0011775
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 155,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-base": {
+      "requireParameters": true,
+      "requestSha256": "e90bf3b6a1bbd30dabde98c61624d0b9c252a2794f0d2fe2cdfba055b8a11da5",
+      "responseSha256": "751603a110cfc0e14b63de5a7ff97fae9cdd6b7a9133d31172c276b28f7d21e5",
+      "status": 200,
+      "requestId": "gen-1797667418-ZgRK2UL5IqGACLx6uKqk",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "It looks like you forgot to attach an image! Please upload the image and I will be happy to name its main color.",
+      "usage": {
+        "prompt_tokens": 45,
+        "completion_tokens": 145,
+        "total_tokens": 190,
+        "cost": 0.001155,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001155,
+          "upstream_inference_prompt_cost": 6.75e-05,
+          "upstream_inference_completions_cost": 0.0010875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 119,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-detail-auto-1024x1024": {
+      "requireParameters": true,
+      "requestSha256": "23813877776b0c8e4dbece638ca5cd306c3924c185de9aa1bb2251abdb21e9a8",
+      "responseSha256": "6161e4a54f4a377bca6cfad023fe52d97686e85ac9bd716ee8f09f71ccc6aadd",
+      "status": 200,
+      "requestId": "gen-1797667461-adQsq2XEBGC4zD1k1Zqp",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Grey",
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 178,
+        "total_tokens": 1314,
+        "cost": 0.003039,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003039,
+          "upstream_inference_prompt_cost": 0.001704,
+          "upstream_inference_completions_cost": 0.001335
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 176,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "length": {
+      "requireParameters": true,
+      "requestSha256": "55e5a64934eacf9e0e77531367fd6293babe6b3760329ee3c0af38e90d7ff859",
+      "responseSha256": "37d847f6d3e9bf7f764e2263a65985b2ecae878d5c86fadb1ef464cc74f3d6b2",
+      "status": 200,
+      "requestId": "gen-1797667397-il0r7XJveDqw6r9P7S38",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "length",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 64,
+        "completion_tokens": 16,
+        "total_tokens": 80,
+        "cost": 0.000216,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000216,
+          "upstream_inference_prompt_cost": 9.6e-05,
+          "upstream_inference_completions_cost": 0.00012
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "meter-code": {
+      "requireParameters": false,
+      "requestSha256": "de76b7fb91c4aef620fac6d8a16ee74b14a260d4c5d6e3939b8123778b7c75f2",
+      "responseSha256": "7b1c33a7b864b959eb107752c80bf95d355206c58e1f3238fcfc875ecf1cce94",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 61,
+        "completion_tokens": 256,
+        "total_tokens": 317,
+        "cost": 0.0020115,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0020115,
+          "upstream_inference_prompt_cost": 9.15e-05,
+          "upstream_inference_completions_cost": 0.00192
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 65,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "meter-effort-high": {
+      "requireParameters": false,
+      "requestSha256": "f8f2e82444514dd559e7fa73faba45530e5396a2f1a19aa1fac15e27dec57b7f",
+      "responseSha256": "626483489af2e0caa61ff95a32ba7311464cb6304125564b0635304de75a9ec0",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 122,
+        "completion_tokens": 256,
+        "total_tokens": 378,
+        "cost": 0.002103,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002103,
+          "upstream_inference_prompt_cost": 0.000183,
+          "upstream_inference_completions_cost": 0.00192
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 256,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "meter-plain": {
+      "requireParameters": false,
+      "requestSha256": "dbe7603017ca0799d65eef4803872b78acf6fe16933e55b3cffcb53691e3d5fa",
+      "responseSha256": "87ed9e9f03f9bbd5832ef58dc61ce412ae1b7897c3cbfbd11311b2795a19ca87",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 15,
+        "total_tokens": 56,
+        "cost": 0.000174,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000174,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.0001125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "meter-system": {
+      "requireParameters": false,
+      "requestSha256": "70389cb2372de08da48cd2e3bfb55ec59b0b8ec1bf2c2392500f0642576a4b63",
+      "responseSha256": "d9ef155799ee2471c4169cce76b71fda4dc4aff824d92d3c790b3094d8dc49d7",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 56,
+        "completion_tokens": 19,
+        "total_tokens": 75,
+        "cost": 0.0002265,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002265,
+          "upstream_inference_prompt_cost": 8.4e-05,
+          "upstream_inference_completions_cost": 0.0001425
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 17,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "meter-tool": {
+      "requireParameters": false,
+      "requestSha256": "82459c84e88abc7ae58f6accac1c2222f6b4bcd292d4cb383d85bd8a5aadb685",
+      "responseSha256": "eac2672b72998b1202025624a155f76fbb041d59362f3bf6d15ba96f1452a08f",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 99,
+        "completion_tokens": 55,
+        "total_tokens": 154,
+        "cost": 0.000561,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000561,
+          "upstream_inference_prompt_cost": 0.0001485,
+          "upstream_inference_completions_cost": 0.0004125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 35,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "meter-tools-two": {
+      "requireParameters": false,
+      "requestSha256": "2721dc3eb432c46a0159b0393f472b073a7badf3cb19c032246696ec2c9f9786",
+      "responseSha256": "0a3d00ecf063e18ed92ca305be78617d71785dce74d6c5672801f3e854cda77d",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 149,
+        "completion_tokens": 73,
+        "total_tokens": 222,
+        "cost": 0.000771,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000771,
+          "upstream_inference_prompt_cost": 0.0002235,
+          "upstream_inference_completions_cost": 0.0005475
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 53,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "meter-zh": {
+      "requireParameters": false,
+      "requestSha256": "38b90e703901cb14174b7ccccb4e9577e0178957a599b210bec4c5e717fd816b",
+      "responseSha256": "921bd5c6e6ca1a8e73a44bd59868b7b62488177d34f41ebd873ab9be356056f1",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 50,
+        "completion_tokens": 256,
+        "total_tokens": 306,
+        "cost": 0.001995,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001995,
+          "upstream_inference_prompt_cost": 7.5e-05,
+          "upstream_inference_completions_cost": 0.00192
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 256,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "output-schema": {
+      "requireParameters": true,
+      "requestSha256": "66e87e06fed0dbb787fd0046bb2a62b77e4fd9aa99718e7c8aaafea211bcfa2c",
+      "responseSha256": "fb35160873a934d27a6ca1e7e004321deb2b5c3d93c99bf3caa6197f4dcb28c0",
+      "status": 200,
+      "requestId": "gen-1797667561-LJnefnhv51yTE5BOmAfp",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "{\"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1}",
+      "usage": {
+        "prompt_tokens": 246,
+        "completion_tokens": 197,
+        "total_tokens": 443,
+        "cost": 0.0018465,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0018465,
+          "upstream_inference_prompt_cost": 0.000369,
+          "upstream_inference_completions_cost": 0.0014775
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 160,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "output-schema-nested": {
+      "requireParameters": true,
+      "requestSha256": "94d5c3c6563d88c1b3ca9b028ace4eb828d0520d10c336bfb6061528a9b51ddb",
+      "responseSha256": "8677ea20391ab1019b75df9e47e49616297363c28d5742013463e72dcfab1997",
+      "status": 200,
+      "requestId": "gen-1797667562-D14VRRZ6pDQrZgWr6Bap",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "{\"verdict\": \"pass\", \"checks\": [{\"name\": \"Verify standard atmospheric pressure at sea level (1 atm or 101.325 kPa)\", \"ok\": true, \"weight\": 1}, {\"name\": \"Verify water is pure without dissolved impurities\", \"ok\": true, \"weight\": 1}], \"source\": {\"title\": \"NIST Chemistry WebBook\", \"missing\": null}}",
+      "usage": {
+        "prompt_tokens": 425,
+        "completion_tokens": 623,
+        "total_tokens": 1048,
+        "cost": 0.00531,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00531,
+          "upstream_inference_prompt_cost": 0.0006375,
+          "upstream_inference_completions_cost": 0.0046725
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 522,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "reasoning-off": {
+      "requireParameters": false,
+      "requestSha256": "6471b8ecc3cf25f98aa552d1f3c616b201b7d3a71e9ce4d5c7ea42030074519e",
+      "responseSha256": "6918ec00244329f642fc3ac49a6459464da8edc25230197118a77307879fe882",
+      "status": 400,
+      "error": "Reasoning is mandatory for this endpoint and cannot be disabled.",
+      "metadata": {
+        "provider_name": null
+      }
+    },
+    "reminder-developer": {
+      "requireParameters": true,
+      "requestSha256": "7b50a53b3a7ce3d7bbc5f41b532f70e7c0b8c4c28d588937f0d3ffe252bb39db",
+      "responseSha256": "52f778fe04af38a46416fc849755b5251a68d446a959526be25fd75336fb6eda",
+      "status": 200,
+      "requestId": "gen-1797667389-7csRVl6NJmGLmGZjVRmV",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "OK",
+      "usage": {
+        "prompt_tokens": 73,
+        "completion_tokens": 151,
+        "total_tokens": 224,
+        "cost": 0.001242,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001242,
+          "upstream_inference_prompt_cost": 0.0001095,
+          "upstream_inference_completions_cost": 0.0011325
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 149,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "reminder-system": {
+      "requireParameters": true,
+      "requestSha256": "0b14f85caa5d33166369131141bb9076e8b13fdec4b32cb7ad7c1210d658865f",
+      "responseSha256": "e1be3b05a03ac65c4c43c102133589b74ff971b1f6ca396d97393dffcb6db2f4",
+      "status": 200,
+      "requestId": "gen-1797667388-JXGjRnz1Zwi2K12Bc69E",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "OK",
+      "usage": {
+        "prompt_tokens": 73,
+        "completion_tokens": 105,
+        "total_tokens": 178,
+        "cost": 0.000897,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000897,
+          "upstream_inference_prompt_cost": 0.0001095,
+          "upstream_inference_completions_cost": 0.0007875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 103,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "replay-1": {
+      "requireParameters": true,
+      "requestSha256": "0472173c66b46498eeb4b2e97837a5492fb1ab9921b8d59b8ddf3834f2e7fe0f",
+      "responseSha256": "9ca6ab6413bb78a5aabd15f00494b80b6fe6c72ef1855d766f8cd9c0ea29fd3b",
+      "status": 200,
+      "requestId": "gen-1797667391-wZ7lQPcYbd2SMQtGHoJ3",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "Oslo is further north than Lima, as Oslo is located in the Northern Hemisphere in Norway while Lima is in the Southern Hemisphere in Peru.",
+      "usage": {
+        "prompt_tokens": 48,
+        "completion_tokens": 190,
+        "total_tokens": 238,
+        "cost": 0.001497,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001497,
+          "upstream_inference_prompt_cost": 7.2e-05,
+          "upstream_inference_completions_cost": 0.001425
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 161,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "replay-2": {
+      "requireParameters": true,
+      "requestSha256": "71ee5bf4e6d92b48103b2605fcb3baee22d6e37a0bc1d1f7b05ebf6110f25da7",
+      "responseSha256": "190d70566b15c84fe410ac7d1688e6a58e70ba6a1ef5e58c2e4fd908e398e6b2",
+      "status": 200,
+      "requestId": "gen-1797667393-PW4tSXty0k6ayLxsuGDH",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 258,
+        "completion_tokens": 20,
+        "total_tokens": 278,
+        "cost": 0.000537,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000537,
+          "upstream_inference_prompt_cost": 0.000387,
+          "upstream_inference_completions_cost": 0.00015
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 18,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "replay-bare": {
+      "requireParameters": true,
+      "requestSha256": "6ece63f2daebfb0f4ad4a4219e5043806b84dee28380e1192755801d3d50de51",
+      "responseSha256": "fa0ce2b9248949e48e69e3a6ff04d83416f20bd868142a653776aaceb0ffe667",
+      "status": 200,
+      "requestId": "gen-1797667394-Kwwfo17m4BEnigb4Vlxs",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 93,
+        "completion_tokens": 56,
+        "total_tokens": 149,
+        "cost": 0.0005595,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0005595,
+          "upstream_inference_prompt_cost": 0.0001395,
+          "upstream_inference_completions_cost": 0.00042
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 54,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "replay-corrupt": {
+      "requireParameters": true,
+      "requestSha256": "a004a5e7a534f683cf016fa2a048a8905144df656a25f173f32f1fec6f5ed97c",
+      "responseSha256": "613305d7bf78a4d7e1829ba96fc17b42d46ce1093d91e377417104cbe6e649df",
+      "status": 400,
+      "error": "Provider returned error",
+      "metadata": {
+        "raw": "Gemini models require OpenRouter reasoning details to be preserved in each request. Please refer to our docs: https://openrouter.ai/docs/guides/best-practices/reasoning-tokens#preserving-reasoning-blocks. Upstream error: {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Invalid thought signature.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n",
+        "provider_name": "Google",
+        "is_byok": false,
+        "provider_error_code": "400"
+      }
+    },
+    "replay-details": {
+      "requireParameters": true,
+      "requestSha256": "e1ce23f7afbf7b25d5051756d32dff66ec230cb68bcf0ea1d65af68c4d5f4a1a",
+      "responseSha256": "d970a0a262b4faccdd5a5f1cedc66e8e935edb3555a6898549c9ceb1c863f796",
+      "status": 200,
+      "requestId": "gen-1797667393-3vxzYvq216aRGiYTD0gS",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 258,
+        "completion_tokens": 38,
+        "total_tokens": 296,
+        "cost": 0.000672,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000672,
+          "upstream_inference_prompt_cost": 0.000387,
+          "upstream_inference_completions_cost": 0.000285
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 36,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "replay-encrypted": {
+      "requireParameters": true,
+      "requestSha256": "e1ce23f7afbf7b25d5051756d32dff66ec230cb68bcf0ea1d65af68c4d5f4a1a",
+      "responseSha256": "b3cc413c6d5ca3d15a1286844346f765e58653f6a51486d061c3f67a37d9be00",
+      "status": 200,
+      "requestId": "gen-1797667394-lu1b3hwdh66jDtAUOpAb",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 258,
+        "completion_tokens": 15,
+        "total_tokens": 273,
+        "cost": 0.0004995,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0004995,
+          "upstream_inference_prompt_cost": 0.000387,
+          "upstream_inference_completions_cost": 0.0001125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-seed": {
+      "requireParameters": false,
+      "requestSha256": "e10ace2dedb7391e7b3da7ef0777b7e0df49dbe3244fd7cbdbf4fb5a84c4098d",
+      "responseSha256": "187eb467961fe20e7f080be7014cd4a82e672dbcda1ee6a9c19a4e857731a30d",
+      "status": 200,
+      "requestId": "gen-1797667365-eHjDP0V1TcLWmEnB8NSL",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 24,
+        "total_tokens": 65,
+        "cost": 0.0002415,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002415,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.00018
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 22,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-temperature": {
+      "requireParameters": false,
+      "requestSha256": "dd6b01242ffe5c287704aae72239ee12bc841ba959ccd53ccc5d91823598da81",
+      "responseSha256": "42bbe8be89ae0d8dfcf2235b95de45ba35e860a46389c1df8521b4defbf0e70e",
+      "status": 200,
+      "requestId": "gen-1797667363-8Bbk6r0Y2TbZatMVzI4g",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 32,
+        "total_tokens": 73,
+        "cost": 0.0003015,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003015,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.00024
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 30,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-top_k": {
+      "requireParameters": false,
+      "requestSha256": "0ce653a462184501965798ddc702b32d4e3b3b7cf1f891e9af16160b67f0d031",
+      "responseSha256": "ee4426e47a5394adf607b14e13b53d421cd2fb99ea4452b7424ce9ceb7e37a1b",
+      "status": 200,
+      "requestId": "gen-1797667364-nuTIIDbx6fs9I0VLSlkY",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 28,
+        "total_tokens": 69,
+        "cost": 0.0002715,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002715,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.00021
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 26,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-top_p": {
+      "requireParameters": false,
+      "requestSha256": "8daf002fb2d181c7de58a36893d8186d3fcbfa47b3f012f6e5cddb963cb2f7ee",
+      "responseSha256": "909edb8bc0adcc380bd17b580240f73b91584fccd69edf421fb8519e243e2eb0",
+      "status": 200,
+      "requestId": "gen-1797667363-1KGPEucToKGPIVJyhOO7",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 16,
+        "total_tokens": 57,
+        "cost": 0.0001815,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001815,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.00012
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "stream-tool": {
+      "requireParameters": true,
+      "requestSha256": "1744da811f1b342760069ff18f30fd81b673866cb979a5ab073226ede839eaf0",
+      "responseSha256": "b594e03232ce7e80a6295cad41c12c0355bad804969d48c5431a5c13a8221771",
+      "status": 200,
+      "frames": [
+        "reasoning",
+        "tool",
+        "tool",
+        "finish:tool_calls",
+        "finish:tool_calls+usage"
+      ],
+      "usage": {
+        "prompt_tokens": 109,
+        "completion_tokens": 57,
+        "total_tokens": 166,
+        "cost": 0.000591,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000591,
+          "upstream_inference_prompt_cost": 0.0001635,
+          "upstream_inference_completions_cost": 0.0004275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 37,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "strict-frequency_penalty": {
+      "requireParameters": true,
+      "requestSha256": "5b53e9fb2b3090e1280198b6886d4fb8bce5a90027c72deddcb8879ec5148dd0",
+      "responseSha256": "5991270dfc38696788c657be9a318f75579e1b1349abae680255774f3bb45d5b",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection",
+      "metadata": {
+        "routing_funnel": [
+          {
+            "step": "Initial Endpoints",
+            "endpoint_count": 6
+          },
+          {
+            "step": "Filter by Regional Surcharge",
+            "endpoint_count": 5
+          },
+          {
+            "step": "Filter by Tier Endpoint Rows",
+            "endpoint_count": 2,
+            "reason": "Excluded tier endpoint rows the request did not opt into"
+          }
+        ],
+        "failed_routing_step": "Filter by Parameters"
+      }
+    },
+    "strict-presence_penalty": {
+      "requireParameters": true,
+      "requestSha256": "320c16aef783c77c3d9873152d9df0740a03003795c715290698fff2284e64d7",
+      "responseSha256": "5991270dfc38696788c657be9a318f75579e1b1349abae680255774f3bb45d5b",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection",
+      "metadata": {
+        "routing_funnel": [
+          {
+            "step": "Initial Endpoints",
+            "endpoint_count": 6
+          },
+          {
+            "step": "Filter by Regional Surcharge",
+            "endpoint_count": 5
+          },
+          {
+            "step": "Filter by Tier Endpoint Rows",
+            "endpoint_count": 2,
+            "reason": "Excluded tier endpoint rows the request did not opt into"
+          }
+        ],
+        "failed_routing_step": "Filter by Parameters"
+      }
+    },
+    "strict-seed": {
+      "requireParameters": true,
+      "requestSha256": "676ea163f44ff1e1a9ef1b3f2de7ad363fb10295936b895d6379130fd1c010b0",
+      "responseSha256": "ab8e0643fe54c70996611b446c25655c7a1d8111fbc88c56a993d4c0f46e1997",
+      "status": 200,
+      "requestId": "gen-1797667368-04XO1xYgWWfJe7kR1w5C",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 24,
+        "total_tokens": 65,
+        "cost": 0.0002415,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002415,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.00018
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 22,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "strict-stop": {
+      "requireParameters": true,
+      "requestSha256": "dba57883270cc270e7fe20f6a9ab9c4f0c3f4753247a9b5bf8baf03b7eb3cc22",
+      "responseSha256": "76cb1c5552cad30978577cc0dc7520551b419232d1b2f4ea8ac27e2bd5c6a3c2",
+      "status": 200,
+      "requestId": "gen-1797667367-yVBZMkYpd9uQgJRXyaaI",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 57,
+        "total_tokens": 98,
+        "cost": 0.000489,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000489,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.0004275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 55,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "strict-temperature": {
+      "requireParameters": true,
+      "requestSha256": "dbc0528080c104a27a0f24ac51b3be688b7f867eaa88bbc84401bda170ccce3a",
+      "responseSha256": "303a18a92369ddc8061d747252262777b1a451c2b6ebd2c880aa4af4d538dc09",
+      "status": 200,
+      "requestId": "gen-1797667366-9OjPe5jtkPLrwC940cyl",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 15,
+        "total_tokens": 56,
+        "cost": 0.000174,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000174,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.0001125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "strict-top_p": {
+      "requireParameters": true,
+      "requestSha256": "5615988a2620472236d62cca66a14d81d5d92e2c6dcbe7cebe65671be0cbec42",
+      "responseSha256": "3b838953934572f25609f5083041d646d27fc0cfeb74ca417b4552ec3c9e6062",
+      "status": 200,
+      "requestId": "gen-1797667366-pZsZWqgHMTgZksvPpJd3",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 26,
+        "total_tokens": 67,
+        "cost": 0.0002565,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002565,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.000195
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 24,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "system-none": {
+      "requireParameters": true,
+      "requestSha256": "b1b152a93ae586de376ca8cf87b3ec777730152d9c1560d95d210207df3d71d1",
+      "responseSha256": "2a035b595b61e50817ee185c10d68839eae858fc4eb539732558cb0bb1a05ffe",
+      "status": 200,
+      "requestId": "gen-1797667390-wjdafDFSmCtx8lD77u3B",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 16,
+        "total_tokens": 57,
+        "cost": 0.0001815,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001815,
+          "upstream_inference_prompt_cost": 6.15e-05,
+          "upstream_inference_completions_cost": 0.00012
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "system-short": {
+      "requireParameters": true,
+      "requestSha256": "b7bffbde27e9a441184c489d40f37fd49893ad5f892725795233a23b0c8d2c0b",
+      "responseSha256": "fe2db984a2be2c65037a62f2b362bb1189fcb714078bae93461cb0aeac96a932",
+      "status": 200,
+      "requestId": "gen-1797667391-x8bMuFW3Ha5XvvCnA8uk",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 56,
+        "completion_tokens": 14,
+        "total_tokens": 70,
+        "cost": 0.000189,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000189,
+          "upstream_inference_prompt_cost": 8.4e-05,
+          "upstream_inference_completions_cost": 0.000105
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 12,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-auto": {
+      "requireParameters": false,
+      "requestSha256": "5ffb036386a12a4a4c42f6ebaeca7cc6851411ee297b1952264568e633fe0cfc",
+      "responseSha256": "b9ee80b71fabadf28dcefbd667a240d01bce3ede56baeed9e26ac7fc9753afcf",
+      "status": 200,
+      "requestId": "gen-1797667368-IWSxQxB8k1quFKn7tiv4",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 99,
+        "completion_tokens": 76,
+        "total_tokens": 175,
+        "cost": 0.0007185,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0007185,
+          "upstream_inference_prompt_cost": 0.0001485,
+          "upstream_inference_completions_cost": 0.00057
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 56,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-auto-strict": {
+      "requireParameters": true,
+      "requestSha256": "3c5f2b45dc6ce6809b5488525d3cdff3c927cacbb26267bcd0b28b47e3a0635f",
+      "responseSha256": "bb7406ce45ceea5bd5b425ca6f2ed3bbf25f3209088f50541cda2c143642f185",
+      "status": 200,
+      "requestId": "gen-1797667370-5A5UDFb3uueJWOjSO9Bz",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 99,
+        "completion_tokens": 55,
+        "total_tokens": 154,
+        "cost": 0.000561,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000561,
+          "upstream_inference_prompt_cost": 0.0001485,
+          "upstream_inference_completions_cost": 0.0004125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 35,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-continuation": {
+      "requireParameters": true,
+      "requestSha256": "e28fd6362835c8580366f8748dc4215562d8e3f7ef9b43b00507c192a8b3bf3e",
+      "responseSha256": "8f18c361e7991eb0c32c1bf7404c69c840b450fe653c1a4856cecda1f4e0f03d",
+      "status": 200,
+      "requestId": "gen-1797667385-b0nK7EKLyj6gCMS4i1Gb",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "It is currently 4°C and cloudy in Oslo.",
+      "usage": {
+        "prompt_tokens": 204,
+        "completion_tokens": 32,
+        "total_tokens": 236,
+        "cost": 0.000546,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000546,
+          "upstream_inference_prompt_cost": 0.000306,
+          "upstream_inference_completions_cost": 0.00024
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 19,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-continuation-bare": {
+      "requireParameters": true,
+      "requestSha256": "1d002ebbdceec5d7926b03022d7687c7a5ff3b7e60cf46a39cb98cd81a6ba9d2",
+      "responseSha256": "63438709d88981c1e45a752363e75b2569885e44b46381e35e48894d6ab0e882",
+      "status": 200,
+      "requestId": "gen-1797667387-dmFiu3FDmJ3g5NZJvhZm",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "It is cloudy and 4°C in Oslo.",
+      "usage": {
+        "prompt_tokens": 156,
+        "completion_tokens": 12,
+        "total_tokens": 168,
+        "cost": 0.000324,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000324,
+          "upstream_inference_prompt_cost": 0.000234,
+          "upstream_inference_completions_cost": 9e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-continuation-encrypted": {
+      "requireParameters": true,
+      "requestSha256": "e28fd6362835c8580366f8748dc4215562d8e3f7ef9b43b00507c192a8b3bf3e",
+      "responseSha256": "1a18d114696c349d726d09efa04dc27fff930622667a93eee1921b808bbe9d97",
+      "status": 200,
+      "requestId": "gen-1797667386-pYflYZV1DaaDnHjalgU1",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "The weather in Oslo is cloudy and 4°C.",
+      "usage": {
+        "prompt_tokens": 204,
+        "completion_tokens": 30,
+        "total_tokens": 234,
+        "cost": 0.000531,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000531,
+          "upstream_inference_prompt_cost": 0.000306,
+          "upstream_inference_completions_cost": 0.000225
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 17,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-continuation-textonly": {
+      "requireParameters": true,
+      "requestSha256": "1d002ebbdceec5d7926b03022d7687c7a5ff3b7e60cf46a39cb98cd81a6ba9d2",
+      "responseSha256": "38694025855d561924a97458f29e02d021d5153c29b1062ae0b5b5daf5199bb3",
+      "status": 200,
+      "requestId": "gen-1797667386-Pekk3Tzv27FoYwb8cI39",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "It is cloudy and 4°C in Oslo.",
+      "usage": {
+        "prompt_tokens": 156,
+        "completion_tokens": 12,
+        "total_tokens": 168,
+        "cost": 0.000324,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000324,
+          "upstream_inference_prompt_cost": 0.000234,
+          "upstream_inference_completions_cost": 9e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-first": {
+      "requireParameters": true,
+      "requestSha256": "a2cb25a0cd4c3569a5222b88617bc20afb0ff551e94fca9e38a16d09c70e5e09",
+      "responseSha256": "c3f52b9a048853c1d2eac79cd4c486b18a78b24266184fa51bcdad71ae540512",
+      "status": 200,
+      "requestId": "gen-1797667383-caR0K8yNccafaBCjER3w",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 109,
+        "completion_tokens": 68,
+        "total_tokens": 177,
+        "cost": 0.0006735,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0006735,
+          "upstream_inference_prompt_cost": 0.0001635,
+          "upstream_inference_completions_cost": 0.00051
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 48,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-forced": {
+      "requireParameters": false,
+      "requestSha256": "872bf7529fd4bbba75df38f9b4290f47ea60fa374081c4be5851238a1f9ddadc",
+      "responseSha256": "bac2a6ccab14ccb2a7f3291c443ccce87a5ca89abb2be29ecdfa35facc07fcb4",
+      "status": 200,
+      "requestId": "gen-1797667373-wgKVwuzceomdzXRvFIvy",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 99,
+        "completion_tokens": 76,
+        "total_tokens": 175,
+        "cost": 0.0007185,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0007185,
+          "upstream_inference_prompt_cost": 0.0001485,
+          "upstream_inference_completions_cost": 0.00057
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 56,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-name-64": {
+      "requireParameters": true,
+      "requestSha256": "ffef2f667480ae7040cc9af6615dce2a9b5251108466ab600c9614edde7d306a",
+      "responseSha256": "6174f64cc5d24185420a2e82326c972a124107405e5bb2f61aa7d58471f77c7d",
+      "status": 200,
+      "requestId": "gen-1797667382-1i4k8XuFVCYQE94vxcQx",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 104,
+        "completion_tokens": 84,
+        "total_tokens": 188,
+        "cost": 0.000786,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000786,
+          "upstream_inference_prompt_cost": 0.000156,
+          "upstream_inference_completions_cost": 0.00063
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 59,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-named": {
+      "requireParameters": false,
+      "requestSha256": "bb59ed902bde3d45eadf7f2c082e56a1f710560f4ffcd1a37ef7b88a7d5c8367",
+      "responseSha256": "d261440a9db0c4e3b9d879983541386fd48fe4c071d6101d640a4a1b2313e255",
+      "status": 200,
+      "requestId": "gen-1797667374-h5EejXLX7P0fEBm3m7Dm",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 99,
+        "completion_tokens": 76,
+        "total_tokens": 175,
+        "cost": 0.0007185,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0007185,
+          "upstream_inference_prompt_cost": 0.0001485,
+          "upstream_inference_completions_cost": 0.00057
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 56,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-named-other": {
+      "requireParameters": true,
+      "requestSha256": "aeb0cc0e396a59896c5a155e4a6587639892a7d958aabd87db92ddb012138387",
+      "responseSha256": "73bd2195b39565f84366f07879be6849d3141471506b6c306e18e9dc1e8e1f23",
+      "status": 200,
+      "requestId": "gen-1797667380-OdnfecO2gfmjuiMPPlSm",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_time"
+      ],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 100,
+        "completion_tokens": 224,
+        "total_tokens": 324,
+        "cost": 0.00183,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00183,
+          "upstream_inference_prompt_cost": 0.00015,
+          "upstream_inference_completions_cost": 0.00168
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 204,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-none": {
+      "requireParameters": false,
+      "requestSha256": "e73e5187f9146a4283b97daaf2c81a46732c57e6cbb02c000a4f4943479b397a",
+      "responseSha256": "08ff8737c5ec27a5ebc42d2e6b75d042ec7193355d61f86473608c5053aac4c8",
+      "status": 200,
+      "requestId": "gen-1797667371-c4F3kKl6LZBMQKAtjLzr",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "I don't have access to a weather tool or real-time internet data in this conversation, so I can't check the current weather in Oslo. \n\nIf you meant to provide a tool or integration, please enable or attach it and ask again—otherwise, you can check a live service like Yr (yr.no), which is widely used for weather in Norway.",
+      "usage": {
+        "prompt_tokens": 45,
+        "completion_tokens": 195,
+        "total_tokens": 240,
+        "cost": 0.00153,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00153,
+          "upstream_inference_prompt_cost": 6.75e-05,
+          "upstream_inference_completions_cost": 0.0014625
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 117,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-none-strict": {
+      "requireParameters": true,
+      "requestSha256": "05a61976522f4c1b7775068550dbde45ecb08b7cb352868d820736026030da9f",
+      "responseSha256": "f6c5ca7913c299c3c1145b1169a60d394639adb0457dea8890c4d0f52b6f8be2",
+      "status": 200,
+      "requestId": "gen-1797667372-TeowRuS2z237coTMpUrb",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "content": "I don't have access to any tools or real-time weather data, so I can't check the current weather in Oslo for you. You can check a weather service like Yr.no (run by the Norwegian Meteorological Institute) for up-to-date forecasts.",
+      "usage": {
+        "prompt_tokens": 45,
+        "completion_tokens": 163,
+        "total_tokens": 208,
+        "cost": 0.00129,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00129,
+          "upstream_inference_prompt_cost": 6.75e-05,
+          "upstream_inference_completions_cost": 0.0012225
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 106,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-required-plain": {
+      "requireParameters": true,
+      "requestSha256": "d1873a4caa3cdcc4561061f7153fb56abd35f2b4652ff2d158a9485339d5e33c",
+      "responseSha256": "ac610a84f359307f7798b88d85c8dd3433648a7be8419320656ce7690ef8553c",
+      "status": 200,
+      "requestId": "gen-1797667376-SOdk62dtDw3JWSCM3zb4",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 95,
+        "completion_tokens": 35,
+        "total_tokens": 130,
+        "cost": 0.000405,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000405,
+          "upstream_inference_prompt_cost": 0.0001425,
+          "upstream_inference_completions_cost": 0.0002625
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tools-two": {
+      "requireParameters": true,
+      "requestSha256": "88bbad76281ec600098c8fd2af3321c2e97fc1f298f91e7c0dea156511ccc711",
+      "responseSha256": "42014ddd5d713f1466daedf23a6cc5719e8a64b066555da5364376fdec9d72b6",
+      "status": 200,
+      "requestId": "gen-1797667379-45ou5QJMpIhYJVvKCS1h",
+      "provider": "Google",
+      "upstreamModel": "google/gemini-helium",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 149,
+        "completion_tokens": 77,
+        "total_tokens": 226,
+        "cost": 0.000801,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000801,
+          "upstream_inference_prompt_cost": 0.0002235,
+          "upstream_inference_completions_cost": 0.0005775
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 57,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  }
+}

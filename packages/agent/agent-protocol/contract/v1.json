@@ -1,11 +1,12 @@
 {
   "digests": {
     "1": "sha256:5d83d5c77e8de4cc07c9dbe78a8f828bfa80dbd9d51d53df1608a31b9f06d4bb",
-    "2": "sha256:07da4e36f3cc901bc24da382d398042e57e5fe033f19dc63c3ec935f033ed0a2"
+    "2": "sha256:07da4e36f3cc901bc24da382d398042e57e5fe033f19dc63c3ec935f033ed0a2",
+    "3": "sha256:5c003f56ebbd02544ae48fb2cb2438d821f140c2f2253b64da7b6c8f4bbdab79"
   },
   "major": 1,
   "name": "agent",
-  "revision": 2,
+  "revision": 3,
   "rules": {
     "observations": {
       "observe-session-loop": {
@@ -222,6 +223,61 @@
       }
     },
     "operations": {
+      "list-agent-definitions": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "definitions": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "summary": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "type": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "master",
+                            "non-master"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 3
+      },
       "read-agent-definition": {
         "body": {
           "fields": {

@@ -157,7 +157,7 @@ const ANSWER: readonly Exclude<TransportFact, { kind: 'ended' }>[] = [
   { kind: 'block-open', index: '0', content: 'text', mode: 'append' },
   { kind: 'block-delta', index: '0', delta: 'kept' },
 ]
-const ENDING = { kind: 'completed', reason: 'limit' } as const
+const ENDING = { kind: 'completed', reason: 'limit', truncation: 'output-budget' } as const
 
 const callOf = (name: string): ModelCallId => must(decodeModelCallId(`mcall_${name}`))
 const modelOp = (name: string) => must(decodeModelOperationId(`mop_${name}`))

@@ -45,6 +45,7 @@ export {
   type SessionLogJournalOptions,
   type SessionLogJournalProvider,
 } from './cordis/agent-journal.ts'
+export { DEFAULT_CONTENT_CHUNK_BYTES } from './cordis/blocks-ahead.ts'
 export {
   SessionLogAgentJournalProvider,
   createSessionAgentJournalPlugin,
@@ -113,6 +114,7 @@ export {
   createToolCallControl,
   type ToolCallControlInput,
 } from './cordis/tool-call-control.ts'
+export { createSessionScopeReleasePlugin } from './cordis/scope-release.ts'
 export {
   createSessionToolLogConsumptionPlugin,
   type SessionToolLogConsumptionConfig,

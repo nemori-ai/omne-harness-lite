@@ -128,27 +128,27 @@ const bounded = (maxCodePoints: number) =>
 export const HITL_RELEASE_DETAIL_MAX_BYTES = 32_768
 const utf8 = (value: string) => new TextEncoder().encode(value).byteLength
 const bytesOf = (value: unknown) => utf8(JSON.stringify(value))
-const releaseRow = z.strictObject({
+const detailRow = z.strictObject({
   label: text(40),
   value: z.union([text(500), z.array(text(200)).min(1).max(12).readonly()]),
 })
-// What the tool said this one call would do; the card keeps it as given and knows no kind.
+// What the issuer shows with a card, kept as given with no kind known; a release detail may say it could not be given.
+const givenDetail = z.strictObject({
+  state: z.literal('given'),
+  rows: z.array(detailRow.readonly()).min(1).max(24).readonly(),
+  typed: z
+    .strictObject({
+      kind: text(128),
+      value: z.string().refine(value => value.isWellFormed() && utf8(value) <= 16_384),
+    })
+    .readonly()
+    .optional(),
+})
+const withinDetailBytes = (detail: unknown) => bytesOf(detail) <= HITL_RELEASE_DETAIL_MAX_BYTES
+export const CardDetailSchema = givenDetail.refine(withinDetailBytes).readonly()
 export const ReleaseDetailSchema = z
-  .discriminatedUnion('state', [
-    z.strictObject({
-      state: z.literal('given'),
-      rows: z.array(releaseRow.readonly()).min(1).max(24).readonly(),
-      typed: z
-        .strictObject({
-          kind: text(128),
-          value: z.string().refine(value => value.isWellFormed() && utf8(value) <= 16_384),
-        })
-        .readonly()
-        .optional(),
-    }),
-    z.strictObject({ state: z.literal('unavailable') }),
-  ])
-  .refine(detail => bytesOf(detail) <= HITL_RELEASE_DETAIL_MAX_BYTES)
+  .discriminatedUnion('state', [givenDetail, z.strictObject({ state: z.literal('unavailable') })])
+  .refine(withinDetailBytes)
   .readonly()
 const questionFields = {
   cardId: CardIdSchema,
@@ -204,6 +204,7 @@ export const QuestionSchema = z
     z.strictObject({
       ...questionFields,
       kind: z.literal('question'),
+      detail: CardDetailSchema.optional(),
       options: z.array(cardOption.readonly()).min(1).max(64).readonly(),
     }),
     z.strictObject({
@@ -233,6 +234,7 @@ export const QuestionSchema = z
         .readonly(),
       gateTitle: text(256),
       gate: releaseGate.readonly().optional(),
+      boundTarget: text(2048).optional(),
       detail: ReleaseDetailSchema.optional(),
       options: z.array(releaseOption.readonly()).min(1).max(64).readonly(),
     }),
@@ -254,6 +256,7 @@ export const DecisionQuestionSchema = z
     z.strictObject({
       ...decisionFields,
       kind: z.literal('question'),
+      detail: CardDetailSchema.optional(),
       options: z.array(option.readonly()).min(1).max(64).readonly(),
     }),
     z
@@ -261,7 +264,7 @@ export const DecisionQuestionSchema = z
         ...decisionFields,
         ...formParts,
         kind: z.literal('form'),
-        remember: z.literal(false),
+        remember: z.boolean(),
         options: z.array(option.readonly()).max(64).readonly(),
       })
       .refine(formShape, { message: FORM_SHAPE }),
@@ -325,6 +328,7 @@ export type DecisionRef = z.infer<typeof DecisionRefSchema>
 export type Reply = z.infer<typeof ReplySchema>
 export type Question = z.infer<typeof QuestionSchema>
 export type FormQuestion = Extract<Question, { kind: 'form' }>
+export type CardDetail = z.infer<typeof CardDetailSchema>
 export type FormReply = Extract<Reply, { kind: 'form' }>
 export type FormInput = z.infer<typeof FormInputSchema>
 export type FormAnswer = z.infer<typeof FormAnswerSchema>

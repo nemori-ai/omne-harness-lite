@@ -49,6 +49,7 @@ it('mounts agent/v1 and takes the definitions and the loops at each call, so the
   expect(contribution.protocol).toBe(agentProtocol)
   expect(Object.keys(contribution.operations)).toEqual([
     'read-agent-definition',
+    'list-agent-definitions',
     'read-session-loop',
   ])
   expect(Object.keys(contribution.observations)).toEqual(['observe-session-loop'])

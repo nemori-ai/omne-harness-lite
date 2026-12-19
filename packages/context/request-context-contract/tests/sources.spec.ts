@@ -228,7 +228,3 @@ describe('decimal history sequence', () => {
     expect(result.layers.history).toEqual([])
   })
 })
-
-describe('J15: the incremental window of a later compaction', () => {})
-
-describe('a policy draft the policy should not have given', () => {})

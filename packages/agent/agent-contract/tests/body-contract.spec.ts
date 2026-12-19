@@ -1,3 +1,4 @@
+import { misfit, shapeProblem, type Shape } from '@omne-harness/shape'
 import { describe, expect, it } from 'vitest'
 import {
   createCategoryPoint,
@@ -631,5 +632,35 @@ describe('deriveDeclarations', () => {
     })
     expect(() => agentBodyContract().deriveDeclarations(body)).toThrow(TypeError)
     expect(() => agentBodyContract().deriveDeclarations(body)).toThrow(/duplicate-attribute/)
+  })
+})
+
+describe('Agent 定义这一类声明自己的正文长什么样', () => {
+  const shape = agentBodyContract().shape
+
+  it('带了形状，而且这份形状自己是合格的', () => {
+    expect(shape).toBeDefined()
+    expect(shapeProblem(shape as Shape)).toBeNull()
+  })
+
+  it('一份写得对的定义合这份形状', () => {
+    expect(misfit(shape as Shape, { ...STANDING, ...legal })).toBeNull()
+  })
+
+  it('权限上界写错时，指到 permissionBounds 下的那一栏', () => {
+    const wrong = {
+      ...STANDING,
+      ...legal,
+      permissionBounds: [{ capabilityId: 'tool.Files', enforcementKey: 'run', allowedSet: 'read' }],
+    }
+    expect(misfit(shape as Shape, wrong)).toEqual({
+      at: ['permissionBounds', 0, 'allowedSet'],
+      given: 'the text "read"',
+      allows: 'a list',
+    })
+  })
+
+  it('多写一栏不合：形状说得出这一类收哪些名字', () => {
+    expect(misfit(shape as Shape, { ...STANDING, ...legal, mystery: 1 })?.at).toEqual(['mystery'])
   })
 })

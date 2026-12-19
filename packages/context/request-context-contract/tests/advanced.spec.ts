@@ -200,7 +200,7 @@ it('projection preserves reasoning payload, rewrites at indices and removes dang
       {
         kind: 'reasoning_state',
         ...stateIdentity.ok,
-        payload: 'opaque-state',
+        payload: { kind: 'string', value: 'opaque-state' },
         pairs: ['private', 'public'],
       },
     ],
@@ -214,7 +214,7 @@ it('projection preserves reasoning payload, rewrites at indices and removes dang
     expect(result.blocks[1]).toMatchObject({
       kind: 'reasoning_state',
       pairs: ['public'],
-      payload: 'opaque-state',
+      payload: { kind: 'string', value: 'opaque-state' },
     })
   }
 })

@@ -1117,6 +1117,28 @@ declare const settingView: {
                         ];
                     };
                 };
+                readonly targets: {
+                    readonly rule: {
+                        readonly kind: "array";
+                        readonly item: {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly target: {
+                                    rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                                readonly pick: {
+                                    rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 13;
+                };
                 readonly effective: {
                     readonly rule: {
                         readonly kind: "one-of";
@@ -1476,6 +1498,13 @@ declare const settingInput: {
                     rule: {
                         readonly kind: 'text';
                     };
+                };
+                readonly target: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 13;
                 };
             };
         },
@@ -3626,6 +3655,10 @@ export declare const assetsProtocol: {
                             readonly name: string;
                         };
                         readonly revision: string;
+                        readonly targets?: readonly {
+                            readonly pick: string;
+                            readonly target: string;
+                        }[];
                     } | {
                         readonly declaration: {
                             readonly appliesAt: string;
@@ -3796,6 +3829,10 @@ export declare const assetsProtocol: {
                             readonly name: string;
                         };
                         readonly revision: string;
+                        readonly targets?: readonly {
+                            readonly pick: string;
+                            readonly target: string;
+                        }[];
                     } | {
                         readonly declaration: {
                             readonly appliesAt: string;
@@ -3893,6 +3930,7 @@ export declare const assetsProtocol: {
                 } | {
                     readonly kind: "permission";
                     readonly pick: string;
+                    readonly target?: string;
                 } | {
                     readonly kind: "secret";
                     readonly secret: string;
@@ -3932,6 +3970,7 @@ export declare const assetsProtocol: {
                     readonly kind: "asset";
                     readonly name: string;
                 };
+                readonly target?: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };

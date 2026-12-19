@@ -52,6 +52,7 @@
     "@omne-harness/runtime-context-contract": "workspace:*",
     "@omne-harness/schema-provider": "workspace:*",
     "@omne-harness/settings": "workspace:*",
+    "@omne-harness/shape": "workspace:*",
     "@omne-harness/stream-arrival": "workspace:*"
   },
   "devDependencies": {

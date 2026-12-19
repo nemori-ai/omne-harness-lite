@@ -92,7 +92,60 @@ const entrySourcesContract: Contract = Object.freeze({
       readFile: 'function',
       listFiles: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one source of the skills an agent can find and read',
+      fields: Object.freeze({
+        prefix: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name prefix this source owns; it is the key too',
+        }),
+        list: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'asking', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'the skills it has for this asker now',
+        }),
+        read: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'asking', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'name', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'the text of one skill',
+        }),
+        readFile: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'asking', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'at', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'one file that belongs to a skill',
+        }),
+        listFiles: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'asking', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'name', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'the files of one skill',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then Skills list finds its skills under your prefix and Skills read reads one.',
   resolve: 'conflict',
   binding: 'run',
   onError:

@@ -6,7 +6,7 @@ import { createFakeClient } from './fixtures/fake-client.ts'
 import { iconButton } from './fixtures/icon-button.ts'
 import { stubInView } from './fixtures/in-view.ts'
 import { mountModule } from './fixtures/shell.tsx'
-import { formatInstant, formatRelative } from '@omne-harness/ui-kit'
+import { formatInstant } from '@omne-harness/ui-kit'
 import {
   assistantEntry,
   deltaTree,
@@ -262,7 +262,7 @@ it('回复增长时，已提交的那几条在 DOM 里一点不变', async () =>
   expect(mutations).toEqual([])
 })
 
-it('列表项有最近活动时刻时写成相对时间，机读的值是那个 UTC 时刻，精确的时刻在提示里', async () => {
+it('列表项有最近活动时刻时归在它那一段的段名下，行上不写时间，精确的时刻在这一行的提示里', async () => {
   const fake = createFakeClient()
   await mountModule(fake.client, TENANT)
   const at = parseInstant('2026-11-13T07:00:00Z')
@@ -271,10 +271,12 @@ it('列表项有最近活动时刻时写成相对时间，机读的值是那个 
     listPage([{ ...listed('ses_t', '有时刻的'), lastActivityAt: at.value }]),
   )
   await settle()
-  const time = screen.getByRole('navigation', { name: '会话列表' }).querySelector('time')
-  expect(time?.getAttribute('datetime')).toBe('2026-11-13T07:00:00Z')
-  expect(time?.textContent).toBe(formatRelative('2026-11-13T07:00:00Z', Date.now()))
-  expect(time?.getAttribute('title')).toBe(formatInstant('2026-11-13T07:00:00Z'))
+  const nav = screen.getByRole('navigation', { name: '会话列表' })
+  expect(nav.querySelector('time')).toBeNull()
+  expect(nav.querySelector('.omne-sessions-when')?.textContent).toBe('更早')
+  expect(screen.getByRole('button', { name: '有时刻的' }).getAttribute('title')).toBe(
+    formatInstant('2026-11-13T07:00:00Z'),
+  )
 })
 
 it('列表项：无标题写「新会话」，标识不在表面，无时刻不显示，已冻结标出；末尾进了视野就接着读', async () => {
@@ -282,7 +284,11 @@ it('列表项：无标题写「新会话」，标识不在表面，无时刻不�
   const fake = createFakeClient()
   await mountModule(fake.client, TENANT)
   const first = await fake.next('list-sessions')
-  expect(first.body).toEqual({ tenant: expect.anything(), cursor: null })
+  expect(first.body).toEqual({
+    tenant: expect.anything(),
+    cursor: null,
+    conversations: true,
+  })
   first.answer(
     listPage(
       [
@@ -307,7 +313,11 @@ it('列表项：无标题写「新会话」，标识不在表面，无时刻不�
   expect(screen.queryByRole('button', { name: '更多' })).toBeNull()
   act(() => view.enter())
   const more = await fake.next('list-sessions')
-  expect(more.body).toEqual({ tenant: expect.anything(), cursor: 'cur-2' })
+  expect(more.body).toEqual({
+    tenant: expect.anything(),
+    cursor: 'cur-2',
+    conversations: true,
+  })
   more.answer(listPage([listed('ses_c', '平常的'), listed('ses_d', '更早的')]))
   await settle()
   expect(

@@ -1,5 +1,5 @@
 import type { ContentBlock } from '@omne-harness/content-block'
-import { readJsonText, writeJsonText } from '@omne-harness/json-text'
+import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
 import type { PiChatBinding } from '../src/index.ts'
@@ -111,7 +111,7 @@ const ENTRIES: readonly ItemEntry[] = [
   { type: 'function_call', id: 'fc_1', callId: 'call-1' },
 ]
 
-function answered(payload: string, format = ITEMS_FORMAT): readonly unknown[] {
+function answered(payload: string | JsonValue, format = ITEMS_FORMAT): readonly unknown[] {
   return [
     message('u1', 'user', [textBlock('b1', 'weather in Oslo?')]),
     message(
@@ -196,7 +196,7 @@ describe('encode: what the projection leaves out or moves', () => {
 
   it('carries nothing back when the request turns replay off', () => {
     const outcome = encode(responsesRecord(), {
-      messages: answered(sealItems(ENTRIES)),
+      messages: answered(sealItems(ENTRIES, [])),
       tools: [tool('get_weather')],
       replay: 'off',
     })
@@ -462,7 +462,7 @@ describe('encode: the conversation', () => {
   it('rebuilds a continuable reply in the order of its items, with their ids and phase; results and reminders follow', () => {
     const sent = body(
       encode(responsesRecord(), {
-        messages: answered(sealItems(ENTRIES)),
+        messages: answered(sealItems(ENTRIES, [])),
         tools: [tool('get_weather')],
       }),
     )
@@ -501,7 +501,7 @@ describe('encode: the conversation', () => {
 
   it('sends a reply that is not continuable as its text and calls only, and says why', () => {
     const outcome = encode(responsesRecord(), {
-      messages: answered(sealItems(ENTRIES), 'other-v1'),
+      messages: answered(sealItems(ENTRIES, []), 'other-v1'),
       tools: [tool('get_weather')],
     })
     expect(body(outcome).input).toEqual([
@@ -522,7 +522,7 @@ describe('encode: the conversation', () => {
 
   it('says it carries reasoning state when a continuable reply goes back', () => {
     const outcome = encode(responsesRecord(), {
-      messages: answered(sealItems(ENTRIES)),
+      messages: answered(sealItems(ENTRIES, [])),
       tools: [tool('get_weather')],
     })
     expect('ok' in outcome && outcome.ok.carried.length > 0).toBe(true)
@@ -532,32 +532,41 @@ describe('encode: the conversation', () => {
     ['a payload this engine did not seal', 'not a payload'],
     [
       'a payload with more text than the reply has',
-      sealItems([{ type: 'message', id: 'm', parts: 2, phase: null }]),
+      sealItems([{ type: 'message', id: 'm', parts: 2, phase: null }], []),
     ],
     [
       'a payload with fewer items than the reply has',
-      sealItems([{ type: 'reasoning', item: REASONING_ITEM }]),
+      sealItems([{ type: 'reasoning', item: REASONING_ITEM }], []),
     ],
     [
       'a payload that covers the call but not the text',
-      sealItems([
-        { type: 'reasoning', item: REASONING_ITEM },
-        { type: 'function_call', id: 'fc_1', callId: 'call-1' },
-      ]),
+      sealItems(
+        [
+          { type: 'reasoning', item: REASONING_ITEM },
+          { type: 'function_call', id: 'fc_1', callId: 'call-1' },
+        ],
+        [],
+      ),
     ],
     [
       'a payload that covers the text but not the call',
-      sealItems([
-        { type: 'reasoning', item: REASONING_ITEM },
-        { type: 'message', id: 'msg_1', parts: 1, phase: 'commentary' },
-      ]),
+      sealItems(
+        [
+          { type: 'reasoning', item: REASONING_ITEM },
+          { type: 'message', id: 'msg_1', parts: 1, phase: 'commentary' },
+        ],
+        [],
+      ),
     ],
     [
       'a payload whose call is another call',
-      sealItems([
-        { type: 'message', id: 'm', parts: 1, phase: null },
-        { type: 'function_call', id: 'f', callId: 'call-9' },
-      ]),
+      sealItems(
+        [
+          { type: 'message', id: 'm', parts: 1, phase: null },
+          { type: 'function_call', id: 'f', callId: 'call-9' },
+        ],
+        [],
+      ),
     ],
   ])('refuses %s as not replayable', (_case, payload) => {
     expect(

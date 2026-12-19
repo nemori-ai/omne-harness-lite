@@ -20,10 +20,15 @@ const oneOf = <const R extends readonly Rule[]>(...rules: R) => ({ kind: 'one-of
 const kind = <const K extends string>(value: K) => ({ rule: literal(value) })
 const optional = <const R extends Rule>(rule: R) => ({ rule, optional: true }) as const
 const array = <const R extends Rule>(item: R) => ({ kind: 'array', item }) as const
+const boundedArray = <const R extends Rule>(item: R, max: number) =>
+  ({ kind: 'array', item, nonempty: true, max }) as const
 const later = <const R extends Rule>(rule: R) => ({ rule, optional: true, since: 2 }) as const
+const since3 = <const R extends Rule>(rule: R) => ({ rule, optional: true, since: 3 }) as const
 
 export const THEMES = ['light', 'dark'] as const
 export const SIZE_TIERS = ['small', 'medium', 'large', 'reading'] as const
+export const TRYOUT_STEP_LIMIT = 20
+export const TRYOUT_REASONS = ['not-yours', 'not-drawn'] as const
 /** Why a client cannot draw what was asked: a closed set. */
 export const INSPECTION_REASONS = [
   'no-page',
@@ -76,6 +81,12 @@ const structure = object({
 })
 /** What to wait for before answering: a part drawn, with this text in it when one is given, for at most so many seconds. */
 const until = object({ part: { rule: text }, text: optional(text), seconds: { rule: positive } })
+const stepTarget = { part: { rule: text }, nth: optional(positive) } as const
+const tryoutStep = oneOf(
+  object({ do: kind('click'), ...stepTarget }),
+  object({ do: kind('type'), ...stepTarget, text: { rule: string } }),
+  object({ do: kind('key'), ...stepTarget, key: { rule: text } }),
+)
 const asked = object({
   request: { rule: text },
   page: { rule: text },
@@ -83,6 +94,7 @@ const asked = object({
   mode: { rule: mode },
   part: later(text),
   until: later(until),
+  steps: since3(boundedArray(tryoutStep, TRYOUT_STEP_LIMIT)),
 })
 /** A question of what the person sees right now, in the window they use. */
 const now = object({
@@ -97,8 +109,14 @@ const image = object({
   width: { rule: positive },
   height: { rule: positive },
   structure: later(structure),
+  threw: since3(text),
 })
-const cannot = object({ kind: kind('cannot'), reason: { rule: literal(...INSPECTION_REASONS) } })
+const cannot = object({
+  kind: kind('cannot'),
+  reason: { rule: literal(...INSPECTION_REASONS) },
+  tryout: since3(literal(...TRYOUT_REASONS)),
+  parts: since3(array(text)),
+})
 const result = oneOf(image, cannot)
 const seen = oneOf(
   object({ kind: kind('structure'), structure: { rule: structure } }),
@@ -162,4 +180,6 @@ export type Structure = RuleValue<typeof structure>
 export type PartSeen = RuleValue<typeof partSeen>
 export type LayerSeen = RuleValue<typeof layerSeen>
 export type Until = RuleValue<typeof until>
+export type TryoutStep = RuleValue<typeof tryoutStep>
+export type TryoutReason = (typeof TRYOUT_REASONS)[number]
 export type InspectionReason = (typeof INSPECTION_REASONS)[number]

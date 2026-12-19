@@ -7,7 +7,8 @@ import { createSqlModelCommands } from '@omne-harness/model-storage-sql'
 import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { chunkDigest } from '../src/body-facts.ts'
-import { chunksOf, RequestBodies, requestChunks } from '../src/request-body.ts'
+import { textChunks as chunksOf } from '@omne-harness/sql-contract'
+import { RequestBodies, requestChunks } from '../src/request-body.ts'
 import {
   DIGEST,
   REQUEST,
@@ -318,13 +319,17 @@ describe('cutting a request at its messages', () => {
 })
 
 describe('the chunk size of the assembly', () => {
-  it('must be positive and leave room in one read of a chunk', () => {
+  it('must be positive and leave room in one read of a chunk and in one page of a call', () => {
     const sqlite = sqliteStorage()
     expect(() => process(sqlite, undefined, 0)).toThrow(/requestChunkBytes/)
     expect(() => process(sqlite, undefined, 4 * 1024 * 1024)).toThrow(
       'requestChunkBytes exceeds what one model.request read can carry',
     )
-    expect(() => process(sqlite, undefined, 4 * 1024 * 1024 - 64 * 1024)).not.toThrow()
+    expect(() => process(sqlite, undefined, 4 * 1024 * 1024 - 64 * 1024)).toThrow(
+      'requestChunkBytes exceeds what one model.call read can carry',
+    )
+    expect(() => process(sqlite, undefined, 3 * 1024 * 1024 + 1)).toThrow(/model\.call/)
+    expect(() => process(sqlite, undefined, 3 * 1024 * 1024)).not.toThrow()
   })
 })
 

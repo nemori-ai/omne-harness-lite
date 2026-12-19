@@ -43,7 +43,7 @@ function readPage(
     )
     if (row === undefined) continue
     bytes += itemBytes(row)
-    items.push(itemOutput(row))
+    items.push(itemOutput(row, port, tenant, execution))
   }
   return { items, index }
 }

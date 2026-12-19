@@ -7,7 +7,7 @@ type Call = Parameters<typeof dispatchFactOf>[0]
 type Dispatch = Parameters<typeof dispatchFactOf>[1]
 
 const f = fixture()
-const WINDOW = { tokens: '128000', compactionTriggerPercent: '85' }
+const WINDOW = { tokens: '128000', output: '16384', compactionTriggerPercent: '85' }
 const consumer = { owner: 'agent', work: 'run/execution/step-1', position: 'p', purpose: 'main' }
 
 function callOf(request: unknown): Call {
@@ -131,8 +131,16 @@ describe('the outcome of a terminal', () => {
   it.each([
     [null, { kind: 'pending' }],
     [
-      { kind: 'completed', reason: 'limit' },
-      { kind: 'completed', reason: 'limit' },
+      { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+      { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+    ],
+    [
+      { kind: 'completed', reason: 'limit', truncation: 'buffer-budget', note: 'SECRET' },
+      { kind: 'completed', reason: 'limit', truncation: 'buffer-budget' },
+    ],
+    [
+      { kind: 'completed', reason: 'stop', note: 'SECRET' },
+      { kind: 'completed', reason: 'stop' },
     ],
     [{ kind: 'interrupted', control: 'mop_x' }, { kind: 'interrupted' }],
     [

@@ -95,7 +95,7 @@ function assistantRow(index: number): HistoryRow {
       {
         kind: 'reasoning_state',
         ...state.ok,
-        payload: 'opaque-state',
+        payload: { kind: 'string', value: 'opaque-state' },
         pairs: [`private${index}`, `public${index}`],
       },
     ],

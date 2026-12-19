@@ -30,7 +30,7 @@ const dispatch = (changes: Partial<ModelDispatchFact> = {}): ModelDispatchFact =
     consumer,
     profile: { owner: 'model', name: 'default', revision: '1', digest: 'd' },
     supplier: { adoption: {}, provider: 'openrouter', model: 'openai/gpt-6.1-sol', credential: {} },
-    contextWindow: { tokens: '200000', compactionTriggerPercent: '80' },
+    contextWindow: { tokens: '200000', output: '32768', compactionTriggerPercent: '80' },
     instants: {
       prepared: '2026-11-19T14:01:06.297Z',
       sent: '2026-11-19T14:01:06.374Z',

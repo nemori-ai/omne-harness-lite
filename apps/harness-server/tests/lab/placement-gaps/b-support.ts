@@ -4,12 +4,9 @@ import { join } from 'node:path'
 import type { JsonValue } from '@omne-harness/json-text'
 import { mcpProtocol } from '@omne-harness/mcp-protocol'
 import { createClient } from '@omne-harness/sdk/core'
-import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { toolProtocol } from '@omne-harness/tool-protocol'
-import { savedLoginProof } from '../../r9/support.ts'
 import {
   PLACES,
-  startSlots,
   until,
   type LabDaemon,
   type Placed,
@@ -254,49 +251,10 @@ export function workerPid(lab: LabDaemon, slot: number): number {
   return pid
 }
 
-export async function touchUnitOnSlot(
-  world: Placed,
-  slot: number,
-  sessionName: string,
-): Promise<number> {
-  const response = await fetch(`${world.lab.at(slot)}/api/session/v1/send-input`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'omne-message-id': randomUUID(),
-      authorization: `Bearer ${savedLoginProof(world.cli)}`,
-      'omne-acting-tenant': world.tenant,
-    },
-    body: JSON.stringify({ session: sessionName, text: 'x' }),
-  })
-  return response.status
-}
-
-export async function crashSlot1(
-  world: Placed,
-  session: string,
-  moveSession: boolean,
-): Promise<Readonly<{ restartedPid: number; holderAfter: string | undefined }>> {
-  const { lab, tenant } = world
-  if (moveSession) {
-    // Only a slot that runs scans the sessions owed work and tells of one whose holder fell.
-    await startSlots(lab.origin, lab.slots)
-    await touchUnitOnSlot(world, 1, `-beside-${randomUUID().slice(0, 8)}`)
-    await touchUnitOnSlot(world, 1, session)
-  }
+export async function crashSlot1(world: Placed): Promise<void> {
+  const { lab } = world
   const beforeRecords = outRecords(lab).length
-  const pid = workerPid(lab, 1)
-  process.kill(pid, 'SIGKILL')
-  if (moveSession) {
-    await until(
-      async () => {
-        const owner = await lab.holderOf(tenant, sessionDomainOf(tenant, session))
-        return owner !== undefined && owner !== 'worker-1'
-      },
-      `session ${session} to move off worker-1`,
-      120_000,
-    )
-  }
+  process.kill(workerPid(lab, 1), 'SIGKILL')
   await until(
     () =>
       outRecords(lab)
@@ -305,8 +263,6 @@ export async function crashSlot1(
     'worker-1 to restart',
     180_000,
   )
-  const holderAfter = await lab.holderOf(tenant, sessionDomainOf(tenant, session))
-  return { restartedPid: workerPid(lab, 1), holderAfter }
 }
 
 export async function createSessionOnSlot(world: Placed, slot: number): Promise<string> {

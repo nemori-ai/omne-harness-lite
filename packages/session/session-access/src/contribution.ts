@@ -5,6 +5,7 @@ import type {
   LoginIdentity,
   Principal,
 } from '@omne-harness/access-cordis-contract'
+import { writeJsonText } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
 import type {
@@ -15,6 +16,7 @@ import type {
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import type { HistorySearch } from '@omne-harness/session-search'
 import { tenantTextOf } from './derivation.ts'
+import { entryPart } from './entry-part.ts'
 import { describedBy, UNAVAILABLE, type Admitted, type Refusal, type Target } from './answers.ts'
 import { cancelRun } from './cancel-run.ts'
 import { createSession, queryCreateSession } from './create-session.ts'
@@ -46,7 +48,9 @@ import type {
   TargetTenantPrincipals,
 } from './ports.ts'
 import { changePermissionMode, readPermissionMode } from './permission-mode.ts'
+import { renameSession } from './rename-session.ts'
 import { readCallRecord } from './read-call-record.ts'
+import { readHistoryEntry } from './read-history-entry.ts'
 import { listDeliveredFiles } from './list-delivered-files.ts'
 import { readHistory } from './read-history.ts'
 import { sessionReadOperations } from './intake-reads.ts'
@@ -79,14 +83,36 @@ type ObserveSession = SessionProtocol['observations']['observe-session']
 
 type TenantPrincipal = Readonly<{ principal: Principal; tenantText: string }>
 
+type Frame = FrameOf<ObserveSession>
+type SnapshotFrame = Extract<Frame, { kind: 'snapshot' }>
+const NO_VALUE = Object.freeze({ kind: 'null' as const })
+
+/** A snapshot whose JSON text is over the bound goes as consecutive parts of that text; the last carries the anchor. */
+function* partsOf(frame: Frame, bound: number): Generator<Frame> {
+  if (frame.kind !== 'snapshot') return yield frame
+  const text = writeJsonText(frame.value)
+  if (Buffer.byteLength(text) <= bound) return yield frame
+  const { anchor, ...head } = frame
+  let offset: number | null = 0
+  while (offset !== null) {
+    const read = entryPart(text, offset, bound)
+    if (read === null) throw new Error('a snapshot part did not move')
+    const part = { text: read.part, last: read.next === null }
+    const shown: SnapshotFrame = { ...head, value: NO_VALUE, part }
+    yield read.next === null && anchor !== undefined ? { ...shown, anchor } : shown
+    offset = read.next
+  }
+}
+
 async function* framesOf(
   frames: AsyncGenerator<SessionObservationFrame, SessionObservationEnd | undefined>,
+  bound: number,
 ): AsyncGenerator<FrameOf<ObserveSession>, EndOf<ObserveSession>> {
   try {
     for (;;) {
       const step = await frames.next()
       if (step.done !== true) {
-        yield frameOf(step.value)
+        yield* partsOf(frameOf(step.value), bound)
         continue
       }
       return step.value ?? 'unavailable'
@@ -201,6 +227,8 @@ export function createSessionContribution(
       'query-send-input': (call, body) => querySendInput(sending, call.principal, body),
       'withdraw-input': (call, body) => withdrawInput(held, call.principal, body),
       'read-history': (call, body) => readHistory({ admit, settings }, call.principal, body),
+      'read-history-entry': (call, body) =>
+        readHistoryEntry({ admit, settings }, call.principal, body),
       'list-delivered-files': (call, body) =>
         listDeliveredFiles({ admit, settings }, call.principal, body, call.signal),
       'read-call-record': (call, body) =>
@@ -213,6 +241,7 @@ export function createSessionContribution(
       'select-resource': (call, body) => selectResource(held, call.principal, body),
       'read-resource-selection': (call, body) => readResourceSelection(held, call.principal, body),
       'select-loop': (call, body) => selectLoop(held, call.principal, body),
+      'rename-session': (call, body) => renameSession(held, call.principal, body),
       'read-loop-selection': (call, body) => readLoopSelection(held, call.principal, body),
       'retry-run': (call, body) => retryRun(held, call.principal, body),
       'reload-session': (call, body) => reloadSession(held, call.principal, body),
@@ -239,7 +268,10 @@ export function createSessionContribution(
         }
         switch (opened.kind) {
           case 'opened':
-            return { outcome: 'succeeded', frames: framesOf(opened.frames) }
+            return {
+              outcome: 'succeeded',
+              frames: framesOf(opened.frames, settings.maxPageBytes),
+            }
           case 'denied':
             return { outcome: 'denied' }
           case 'unavailable':

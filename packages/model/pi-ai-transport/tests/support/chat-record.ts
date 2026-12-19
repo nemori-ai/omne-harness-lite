@@ -28,6 +28,7 @@ import type {
   VendorHooks,
 } from '../../src/chat-completions/index.ts'
 import { recordAdoption, recordProvider, type PiModelRecordHead } from '../../src/index.ts'
+import { argumentLimits, type ReplyBudget } from '../../src/reply-budget.ts'
 
 export const OWNER = '@omne-harness/pi-ai-engine-test'
 export const ROUTE: ChatCompletionsRecord['route'] = { provider: 'gateway', model: 'lab/model-a' }
@@ -40,14 +41,11 @@ export function adoption(name: string): Adoption {
 
 export const LIMITS: ChatCompletionsLimits = {
   toolArguments: {
-    maxBytes: 4_096,
     maxDepth: 16,
     maxItems: 256,
     maxMembers: 64,
-    maxStringLength: 4_096,
     maxNumberLength: 32,
   },
-  maxReasoningText: 4_096,
 }
 
 export const REPRESENTATION = adoption('representation')
@@ -175,7 +173,7 @@ export function testHooks(probe: EngineProbe, reasoning = true): VendorHooks {
                 kind: 'details',
                 details: parts.map(part => ({
                   type: str('reasoning.encrypted'),
-                  data: str(part.payload),
+                  data: part.payload,
                   format: str(part.format),
                 })),
               },
@@ -347,13 +345,17 @@ export function thinkingBlock(id: string, text: string): unknown {
   return { kind: 'thinking', id, visibility: SHOWN, text }
 }
 
-export function stateBlock(id: string, payload: string): unknown {
+export function stateBlock(
+  id: string,
+  payload: string | JsonValue,
+  pairs: readonly string[] = [],
+): unknown {
   return {
     kind: 'reasoning_state',
     id,
     visibility: { toHuman: false, toModel: true },
-    payload,
-    pairs: [],
+    payload: typeof payload === 'string' ? str(payload) : payload,
+    pairs,
   }
 }
 
@@ -397,7 +399,20 @@ export type RequestParts = Readonly<{
   parameterAdoptions?: readonly unknown[]
   replay?: 'off'
   declaration?: ReplayDeclaration
+  /** The window the request was prepared with; null leaves it out. */
+  contextWindow?: Readonly<{
+    tokens: string
+    output: string
+    compactionTriggerPercent: string
+  }> | null
 }>
+
+/** The window a test request is prepared with unless it says otherwise: an output limit of 32768 tokens. */
+export const TEST_WINDOW = {
+  tokens: '200000',
+  output: '32768',
+  compactionTriggerPercent: '80',
+} as const
 
 export function declarationOf(record: AnyRecord): ReplayDeclaration {
   const judged = judgeReplayDeclaration(
@@ -416,6 +431,7 @@ export function fixedRequest(record: AnyRecord, parts: RequestParts = {}): LlmMo
   const judged = judgeModelRequest('llm', {
     kind: 'llm',
     profile: adoption('profile'),
+    ...(parts.contextWindow === null ? {} : { contextWindow: parts.contextWindow ?? TEST_WINDOW }),
     suppliers: [supplierOf(record)],
     fallback: false,
     retryPolicy: adoption('retry'),
@@ -491,3 +507,12 @@ export function profileOf(
     },
   }
 }
+
+/** The reply budget of a request with the test window: its output limit, eight bytes a token. */
+export const TEST_BUDGET: ReplyBudget = Object.freeze({
+  outputTokens: 32_768,
+  bufferBytes: 262_144,
+})
+
+/** The limits tool arguments are read with under the test budget. */
+export const TEST_ARGUMENT_LIMITS = argumentLimits(LIMITS.toolArguments, TEST_BUDGET)

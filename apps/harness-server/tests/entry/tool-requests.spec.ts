@@ -37,6 +37,7 @@ import { sessionWorkIssuerOf } from '../../src/entry/principals.ts'
 import { releaseOf } from '../../src/entry/tool-release.ts'
 import { governanceOf } from '../../src/entry/tool-release-manifest.ts'
 import {
+  callOf,
   createReleaseToolRequests,
   releaseToolRequestsOf,
   TOOL_REQUESTS_OWNER,
@@ -975,5 +976,20 @@ describe('the release composition releaseToolRequestsOf on a real Cordis root (N
     expect(looked).toEqual([SCOPE.ref])
     expect(callers.length).toBeGreaterThan(0)
     expect(new Set(callers)).toEqual(new Set(['coordinator']))
+  })
+})
+
+describe('a call of a tool that is one function', () => {
+  const definition = { kind: 'function', name: 'ToyFn' } as never
+
+  it('is labelled from its arguments when they are a JSON object', () => {
+    expect(callOf(definition, '{"text":"hello"}')).toMatchObject({ command: null })
+  })
+
+  it('is answered with the reason, and not labelled from empty arguments, when they are not a JSON object', () => {
+    for (const text of ['{"text":', '[1,2]', '"text"', ''])
+      expect(callOf(definition, text)).toEqual({
+        answer: expect.stringMatching(/^ToyFn: the arguments are not one JSON object/),
+      })
   })
 })

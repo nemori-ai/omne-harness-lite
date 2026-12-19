@@ -7,6 +7,7 @@ import type {
   InputBatchId,
   PassageId,
 } from './identity.ts'
+import type { TruncationSource } from '@omne-harness/model-contract'
 import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { Preparation } from './request.ts'
 import type { CompactionTaskIdentity } from './compaction.ts'
@@ -56,8 +57,18 @@ export type LoopFinishTarget = Readonly<{
   vetoable?: true
 }>
 
+export type LoopDroppedBlock =
+  | Readonly<{ kind: 'text' | 'thinking' | 'voice' }>
+  | Readonly<{ kind: 'tool-call'; name: string }>
+
 export type LoopAnswer =
   | Readonly<{ kind: 'received'; consumption: ConsumptionId }>
+  | Readonly<{
+      kind: 'truncated'
+      consumption: ConsumptionId
+      source: TruncationSource
+      dropped: readonly LoopDroppedBlock[]
+    }>
   /** A model reply received whose admission rejected it: the result stays, the reply is not in the history. */
   | Readonly<{ kind: 'rejected'; consumption: ConsumptionId; reason: string }>
   | Readonly<{ kind: 'inline'; value: LoopData }>
@@ -69,6 +80,7 @@ export type LoopAnswer =
       cause: LoopFailureCause
       diagnostic: string
     }>
+  | Readonly<{ kind: 'handed-off'; consumption: ConsumptionId; diagnostic: string }>
 
 export type NeededCompaction = Extract<Preparation, { kind: 'needs-compaction' }>
 
@@ -154,6 +166,7 @@ export type LoopRecordEntry =
       action: ActionId | null
       index: number
     }>
+  | Readonly<{ kind: 'truncation-reminded'; call: CallNo }>
   | Readonly<{ kind: 'judged'; call: CallNo; action: ActionId; verdict: LoopVerdict }>
   | Readonly<{
       kind: 'nested-asked'
@@ -290,6 +303,13 @@ export type AgentPass = Readonly<{
   reminded: readonly number[]
 }>
 
+export type LoopCut = Readonly<{
+  call: CallNo
+  source: TruncationSource
+  dropped: readonly LoopDroppedBlock[]
+  reminded: boolean
+}>
+
 export type LoopCompaction = Readonly<{
   call: CallNo
   preparation: NeededCompaction
@@ -306,6 +326,7 @@ export type LoopRecordView = Readonly<{
   cards: readonly LoopCard[]
   compactions: readonly LoopCompaction[]
   nested: readonly LoopNested[]
+  cuts: readonly LoopCut[]
   fed: readonly CallNo[]
   openLive: readonly CallNo[]
   voided: readonly Pick<Extract<LoopRecordEntry, { kind: 'voided' }>, 'call' | 'action' | 'cause'>[]

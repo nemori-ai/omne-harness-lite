@@ -225,3 +225,16 @@ export const CHOICE_MIGRATION = Object.freeze({
   owner: 'execution-record',
   id: '011-request-choices-with-a-medium',
 })
+
+export const PENDING_CONTENT_MIGRATION = Object.freeze({
+  owner: 'execution-record',
+  id: '012-shared-content-awaiting-a-record',
+})
+
+export const PENDING_CONTENT_INDEX = 'sl_blob_pending'
+
+export const PENDING_CONTENT_SCHEMA: readonly string[] = [
+  'ALTER TABLE sl_blob ADD COLUMN pending INTEGER NOT NULL DEFAULT 0 CHECK (pending IN (0, 1))',
+  'ALTER TABLE sl_blob ADD COLUMN generation TEXT',
+  `CREATE INDEX ${PENDING_CONTENT_INDEX} ON sl_blob (tenant, generation) WHERE pending = 1`,
+]

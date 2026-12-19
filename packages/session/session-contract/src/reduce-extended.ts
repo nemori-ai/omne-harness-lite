@@ -2,7 +2,8 @@ import { applyPermissionEvent } from './permission-state.ts'
 import { reduceAuthorizations } from './authorizations.ts'
 import type { SessionEntry } from './entries.ts'
 import type { RecoveryTask, WorkSnapshot } from './values.ts'
-import type { DurableEvidence } from './identity.ts'
+import type { DurableEvidence, InputId, SessionId, SessionOperationId } from './identity.ts'
+import { keptFromHandoff } from './intake.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
 import { applyResult, applyProducerFact } from './reduce-results.ts'
 import { requestControl, validateControlProgress } from './control-state.ts'
@@ -278,6 +279,60 @@ function applyExtensionPassage(
   return null
 }
 
+function applyHandedOff(
+  draft: Draft,
+  entry: Extract<SessionEntry, { kind: 'session.handed-off' }>,
+  source: DurableEvidence,
+): string | null {
+  delete draft.compactionRequest
+  if (draft.run.kind === 'active') draft.handedOffRun = draft.run.run
+  const forwarded = new Set(entry.forwarded)
+  const kept = keptFromHandoff(draft)
+  const held = draft.pending.filter(input => draft.handed.includes(input) && !kept.has(input))
+  const order = draft.pending.filter(input => forwarded.has(input) || held.includes(input))
+  if (order.length !== forwarded.size + held.length) return 'a forwarded input is not pending'
+  draft.pending = draft.pending.filter(input => !forwarded.has(input))
+  draft.tasks = [
+    ...draft.tasks,
+    {
+      kind: 'continuity-handoff',
+      successor: entry.successor,
+      createOperation: entry.createOperation,
+      baton: entry.baton,
+      forwarded: order,
+      held,
+      basis: source,
+      state: 'pending',
+    },
+  ]
+  return null
+}
+
+/** The Run that handed off ends: of the inputs handed to it, the ones it still holds go with the handoff. */
+export function forwardStillHeld(draft: Draft): void {
+  const still = new Set(draft.handed)
+  const going = new Set<InputId>()
+  draft.tasks = draft.tasks.map(task => {
+    if (task.kind !== 'continuity-handoff' || task.held.length === 0) return task
+    const gone = new Set(task.held.filter(input => !still.has(input)))
+    for (const input of task.held) if (still.has(input)) going.add(input)
+    return { ...task, forwarded: task.forwarded.filter(input => !gone.has(input)), held: [] }
+  })
+  draft.pending = draft.pending.filter(input => !going.has(input))
+}
+
+/** The handoff task a fact of its successor settles: the same successor, created by the same operation. */
+export function isHandoffTaskOf(
+  task: RecoveryTask,
+  fact: Readonly<{ successor: SessionId; createOperation: SessionOperationId }>,
+): task is Extract<RecoveryTask, { kind: 'continuity-handoff' }> {
+  return (
+    task.kind === 'continuity-handoff' &&
+    task.successor === fact.successor &&
+    task.createOperation === fact.createOperation
+  )
+}
+
 function applyControlRequested(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'control.requested' }>,
@@ -310,6 +365,8 @@ function applyControlProgress(
         ? draft.tasks.filter(task => !answered(task))
         : draft.tasks.map(task => (answered(task) ? { ...task, state: 'denied' } : task))
   }
+  if (fact.kind === 'continuity-handoff')
+    draft.tasks = draft.tasks.filter(task => !isHandoffTaskOf(task, fact))
   if (fact.kind === 'routed-input')
     draft.tasks = draft.tasks.filter(
       task => task.kind !== 'routed-input' || task.originalOperation !== fact.originalOperation,
@@ -402,6 +459,8 @@ export function applyExtended(
     case 'session.compaction-ended':
       delete draft.compactionRequest
       return null
+    case 'session.handed-off':
+      return applyHandedOff(draft, entry, source)
     case 'session.child-recorded':
       return applyChildRecorded(draft, entry)
     case 'session.idle-evidence':

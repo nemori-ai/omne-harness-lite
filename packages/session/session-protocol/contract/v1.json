@@ -14,11 +14,16 @@
     "12": "sha256:bc099f8419c63d7135b3596df109e3c3b7812a07da6f052c93bef6a7834fc640",
     "13": "sha256:053dd477cc99393fd4ddf5370131e96653b60723fe87071eb04607b78a95d0bc",
     "14": "sha256:d8dd2238f387fdff4a631caca1653609dff5230ce236f4aa6e04c220d7c98aa2",
-    "15": "sha256:51c28e519028324aaa15a225441af0f66d9099108147e51de15a3d51dd27864e"
+    "15": "sha256:51c28e519028324aaa15a225441af0f66d9099108147e51de15a3d51dd27864e",
+    "16": "sha256:6cd03188e26021f678af30487b341f5e695db0d79846455550cefe35b1981e88",
+    "17": "sha256:4c7cb9e25e9e6757c2bd91d37dd09d3dc540f6c658e552998be6f3898504ae50",
+    "18": "sha256:7cfe6d2e828c81e4567aa979411cf4b5b287eb8df99841d56840c70fd20a7f39",
+    "19": "sha256:c9f9c4909e0292777a0a8691120f5f14a15c2f664345f631038d8d7824aa0d95",
+    "20": "sha256:b89ab6a3f7eb53c9699eca9668fd53379ee658de878409cd589033f01f366777"
   },
   "major": 1,
   "name": "session",
-  "revision": 15,
+  "revision": 20,
   "rules": {
     "observations": {
       "observe-session": {
@@ -176,6 +181,25 @@
                       "snapshot"
                     ]
                   }
+                },
+                "part": {
+                  "optional": true,
+                  "rule": {
+                    "fields": {
+                      "last": {
+                        "rule": {
+                          "kind": "boolean"
+                        }
+                      },
+                      "text": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "since": 18
                 },
                 "projection": {
                   "rule": {
@@ -1239,6 +1263,13 @@
                 ]
               }
             },
+            "conversations": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 17
+            },
             "cursor": {
               "rule": {
                 "kind": "one-of",
@@ -1849,6 +1880,13 @@
                 ]
               }
             },
+            "conversations": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 17
+            },
             "cursor": {
               "rule": {
                 "kind": "one-of",
@@ -2328,6 +2366,20 @@
                         "rule": {
                           "kind": "string"
                         }
+                      },
+                      "withheld": {
+                        "optional": true,
+                        "rule": {
+                          "fields": {
+                            "bytes": {
+                              "rule": {
+                                "kind": "count"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "since": 18
                       }
                     },
                     "kind": "object"
@@ -2373,6 +2425,79 @@
             "kind": "object"
           }
         }
+      },
+      "read-history-entry": {
+        "body": {
+          "fields": {
+            "entryId": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "offset": {
+              "rule": {
+                "kind": "count"
+              }
+            },
+            "partBytes": {
+              "rule": {
+                "kind": "page-bytes"
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "next": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "count"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "text": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 18
       },
       "read-input-fate": {
         "body": {
@@ -2997,6 +3122,124 @@
           }
         }
       },
+      "read-session-defaults": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "definition": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "text"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 16
+      },
+      "read-session-place": {
+        "body": {
+          "fields": {
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "conversation": {
+                "rule": {
+                  "kind": "session"
+                }
+              },
+              "earlier": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "session"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "parent": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "session"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "title": {
+                "optional": true,
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "string"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                },
+                "since": 20
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 17
+      },
       "read-waiting": {
         "body": {
           "fields": {
@@ -3091,6 +3334,13 @@
                                       ]
                                     },
                                     "since": 5
+                                  },
+                                  "interruptions": {
+                                    "optional": true,
+                                    "rule": {
+                                      "kind": "count"
+                                    },
+                                    "since": 19
                                   },
                                   "kind": {
                                     "rule": {
@@ -3332,6 +3582,87 @@
           "unknown": true
         },
         "since": 4
+      },
+      "rename-session": {
+        "body": {
+          "fields": {
+            "controlId": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "title": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "kind": "string"
+                  },
+                  {
+                    "kind": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {},
+            "kind": "object"
+          },
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "controlId": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "title": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "text"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 20
       },
       "retry-run": {
         "body": {

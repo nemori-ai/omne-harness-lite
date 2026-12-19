@@ -113,14 +113,11 @@ export function modelRowsOperatorConfig(options: {
   const family = {
     limits: {
       toolArguments: {
-        maxBytes: 65_536,
         maxDepth: 32,
         maxItems: 1_024,
         maxMembers: 256,
-        maxStringLength: 65_536,
         maxNumberLength: 64,
       },
-      maxReasoningText: 65_536,
     },
     margin: { percent: '10', source: MODEL_TEST_ADOPTION },
   }
@@ -235,7 +232,6 @@ export function modelRowsOperatorConfig(options: {
         connectTimeoutMs: 5000,
         connectRetry: { backoffMs: [500, 1000] },
         maxErrorBodyBytes: 4096,
-        maxEventBytes: 1_048_576,
         maxDecisionBytes: 524_288,
         maxProductBytes: 20_971_520,
         maxRequestBytes: 10_485_760,
@@ -359,6 +355,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       Agents: { resultMaxBytes: 1_048_576 },
       DynamicWorkflow: { resultMaxBytes: 1_048_576 },
       Models: { resultMaxBytes: 131_072 },
+      Usage: { resultMaxBytes: 131_072 },
       Goal: { resultMaxBytes: 1_048_576 },
       SwitchWorkspace: { resultMaxBytes: 65_536 },
       Loops: { resultMaxBytes: 65_536 },

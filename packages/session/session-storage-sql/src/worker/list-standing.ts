@@ -21,6 +21,7 @@ const PLACE = 'session, parent, origin, root, depth'
 
 export type Clause = readonly [string, readonly SqlValue[]]
 export type StandingFilter = Readonly<{
+  conversations?: boolean
   kind?: string
   parent?: string
   root?: string
@@ -96,6 +97,8 @@ export function standingClauses(
   alias = '',
 ): readonly Clause[] {
   const clauses: Clause[] = []
+  // What a person returns to: a session an agent sent out is reached from the one that sent it.
+  if (filter.conversations === true) clauses.push([`${alias}relation_kind <> 'child'`, []])
   for (const [key, column] of EQUALS) {
     const value = filter[key]
     if (value !== undefined) clauses.push([`${alias}${column} = ?`, [value]])

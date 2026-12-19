@@ -4,7 +4,11 @@ import { afterEach, beforeAll, expect, it } from 'vitest'
 import { agentProtocol } from '@omne-harness/agent-protocol'
 import { partsOn } from '@omne-harness/shell-contract'
 import { providedOn, serveProtocol } from '@omne-harness/shell-contract/testing'
-import { createAgentUiModule, sessionLoopViewKey } from '../src/cordis.ts'
+import {
+  agentDefinitionChoicesKey,
+  createAgentUiModule,
+  sessionLoopViewKey,
+} from '../src/cordis.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { OFFICIAL } from './fixtures/graphs.ts'
 import { startShell } from './fixtures/reference-shell.ts'
@@ -37,14 +41,16 @@ const settle = () =>
 beforeAll(stubAnimation)
 afterEach(cleanup)
 
-it('the cordis entry gives the module, the key of the drawing it offers and its parts', async () => {
+it('the cordis entry gives the module, the keys of the drawing and of the list it offers, and its parts', async () => {
   const cordis = (await import('../src/cordis.ts')) as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
+    'agentDefinitionChoicesKey',
     'agentParts',
     'createAgentUiModule',
     'sessionLoopViewKey',
   ])
   expect(sessionLoopViewKey).toBe('agent.session-loop')
+  expect(agentDefinitionChoicesKey).toBe('agent.definition-choices')
 })
 
 it('offers the drawing of a session loop while agent/v1 is on the tree, places nothing, and takes it back when the protocol goes', async () => {
@@ -56,6 +62,8 @@ it('offers the drawing of a session loop while agent/v1 is on the tree, places n
     bindings: { agent: { key: 'agent/v1' } },
   })
   expect(providedOn(shell, sessionLoopViewKey)).toBeDefined()
+  expect(providedOn(shell, agentDefinitionChoicesKey)).toBeDefined()
+  expect(providedOn(shell, agentDefinitionChoicesKey)).toBeDefined()
   for (const slot of ['gate', 'pages', 'sidebar', 'attached'] as const)
     expect(shell.items(slot)).toEqual([])
   const read = partsOn(shell.registry())
@@ -65,6 +73,7 @@ it('offers the drawing of a session loop while agent/v1 is on the tree, places n
   await served.dispose()
   await new Promise(resolve => setTimeout(resolve, 0))
   expect(providedOn(shell, sessionLoopViewKey)).toBeUndefined()
+  expect(providedOn(shell, agentDefinitionChoicesKey)).toBeUndefined()
 })
 
 it('draws nothing for a tenant it cannot read, as the other modules of the side area do', async () => {

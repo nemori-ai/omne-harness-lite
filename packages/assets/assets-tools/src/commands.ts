@@ -100,7 +100,7 @@ const categories: Handler<'categories'> = async ({ source, faces }) => {
   const rows = listed.map(({ category, creation, display }) => [
     category,
     HOW[creation],
-    `${display.title} — ${display.summary}`,
+    display.when ?? `${display.title} — ${display.summary}`,
   ])
   const count = `${listed.length} ${listed.length === 1 ? 'category' : 'categories'} now.`
   return done('categories', [...columns(rows), count], revisionOf(source))
@@ -209,9 +209,9 @@ function bodyPackage(body: JsonValue): PackageReader {
 type Held = Extract<HeldFiles, Readonly<{ kind: 'files' | 'body' }>>
 
 async function heldFiles(
-  { faces, scope }: Ready,
+  { faces, scope, source }: Ready,
   capability: CapabilityId,
-): Promise<Held | Answer> {
+): Promise<Held | Readonly<{ kind: 'exemplar'; from: PackageReader }> | Answer> {
   const read = await settle(() => faces.management.files({ ...scope, capability }))
   if (read === undefined) return unavailable('export')
   switch (read.kind) {
@@ -220,8 +220,13 @@ async function heldFiles(
       return read
     case 'denied':
       return denied()
-    case 'absent':
-      return invalid(notHeld(capability.category, capability.name))
+    case 'absent': {
+      const exemplar =
+        capability.category === PLUGIN ? source.exemplar?.(capability.name) : undefined
+      return exemplar !== undefined
+        ? { kind: 'exemplar', from: exemplar }
+        : invalid(notHeld(capability.category, capability.name))
+    }
     default:
       return unavailable('export')
   }
@@ -280,13 +285,14 @@ const exportHeld: Handler<'export'> = async (ready, params) => {
     return invalid(noCategory(faces.categories, category))
   const held = await heldFiles(ready, capabilityOf(category, name))
   if (!('kind' in held)) return held
-  const from = held.kind === 'files' ? held.from : bodyPackage(held.body)
+  const from = held.kind === 'body' ? bodyPackage(held.body) : held.from
+  const version = held.kind === 'exemplar' ? 'exemplar' : held.version
   const manifest = await settle(() => from.manifest())
   if (manifest === undefined || 'failure' in manifest)
     return unavailable('export', `the held files cannot be read now; ${NOTHING_WRITTEN}`)
   const paths = manifest.ok.entries.map(entry => entry.path)
   const placed = (await settle(() => source.place(dir, from))) ?? { kind: 'unavailable' }
-  return placedAnswer(params, held.version, placed, paths, held.kind === 'body', revisionOf(source))
+  return placedAnswer(params, version, placed, paths, held.kind === 'body', revisionOf(source))
 }
 
 const lastSegment = (path: string) =>

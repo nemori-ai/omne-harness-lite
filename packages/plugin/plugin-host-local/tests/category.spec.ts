@@ -644,3 +644,27 @@ describe('the settings of a plugin', () => {
     expect(skinBodyContract(createCategoryPoint()).settings).toBeUndefined()
   })
 })
+
+describe('I-8：预检只读，不运行包里的任何代码', () => {
+  it('a package whose code would throw the moment it ran is still inspected', async () => {
+    const throwing = {
+      ...GOOD,
+      'boom.js': 'throw new Error("this module must never be imported by a preflight")\n',
+    }
+    const { answer } = await inspect(throwing)
+    expect('ok' in answer, JSON.stringify(answer)).toBe(true)
+  })
+
+  it('a member whose module is not in the package is refused by name, without loading anything', async () => {
+    const missing = {
+      'plugin.json': manifest({
+        client: [TOKENS],
+        server: [{ point: 'notes.board', key: 'pins', module: 'nowhere.js', export: 'pins' }],
+      }),
+      'skills/tidy-up/SKILL.md': 'tidy',
+    }
+    const { answer } = await inspect(missing)
+    expect('ok' in answer).toBe(false)
+    expect(JSON.stringify(answer)).toContain('nowhere.js')
+  })
+})

@@ -93,23 +93,34 @@ export type {
   ScreenSize,
 } from './facilities/screen.ts'
 
-export { browserFacility, PASSWORD_MASK } from './facilities/browser.ts'
+export {
+  browserFacility,
+  isSignInSubmit,
+  PASSWORD_MASK,
+  signInFieldOf,
+} from './facilities/browser.ts'
 export type {
   ActReport,
   BrowserDestination,
+  BrowserIdentity,
   BrowserFacility,
   BrowserStep,
   BrowserTabId,
   BrowserTarget,
   ElementRef,
+  FillValue,
   Matches,
   OutlineItem,
   PageBrief,
+  PageChallenge,
   PageEvent,
   PageFrame,
   ReadPage,
+  SignInFacts,
+  SignInFieldName,
   StepOutcome,
   StepRefusal,
+  TabHold,
   TabInfo,
 } from './facilities/browser.ts'
 

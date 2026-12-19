@@ -1,57 +1,52 @@
-import {
-  readJsonText,
-  writeJsonText,
-  type JsonLimits,
-  type JsonValue,
-} from '@omne-harness/json-text'
+import type { JsonValue } from '@omne-harness/json-text'
 import type { ModelFault, TransportFailure } from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
+import { residueText, residueTexts, type PairedText } from '../reasoning-residue.ts'
 import { REDACTED } from './details.ts'
-import { object } from './json.ts'
+import { object, text } from './json.ts'
 import type { ReasoningCodec, ReasoningDetail, ReplayPart, ReplayWire } from './vocabulary.ts'
 
 const TEXT_DETAIL = 'reasoning.text'
 
-function stringMember(raw: Readonly<Record<string, JsonValue>>, key: string): string | null {
+type Members = Readonly<Record<string, JsonValue>>
+
+function stringMember(raw: Members, key: string): string | null {
   const value = raw[key]
   return value?.kind === 'string' ? value.value : null
 }
 
-function isReplayable(raw: Readonly<Record<string, JsonValue>>): boolean {
-  const text = stringMember(raw, 'text')
-  return (
-    stringMember(raw, 'type') === TEXT_DETAIL &&
-    text !== null &&
-    text.length > 0 &&
-    text !== REDACTED
-  )
+/** The text of a detail that goes back upstream, or null when the detail does not. */
+function replayableText(raw: Members): string | null {
+  const written = stringMember(raw, 'text')
+  return stringMember(raw, 'type') === TEXT_DETAIL &&
+    written !== null &&
+    written.length > 0 &&
+    written !== REDACTED
+    ? written
+    : null
 }
 
-function payloadLimits(payload: string): JsonLimits {
-  const bound = Math.max(1, payload.length * 4)
-  return {
-    maxBytes: bound,
-    maxDepth: bound,
-    maxItems: bound,
-    maxMembers: bound,
-    maxStringLength: bound,
-    maxNumberLength: bound,
-  }
-}
-
-function itemOf(part: ReplayPart): Readonly<Record<string, JsonValue>> | null {
-  const read = readJsonText(part.payload, payloadLimits(part.payload))
-  if (read.kind !== 'ok' || read.value.kind !== 'object') return null
-  const raw = Object.fromEntries(read.value.entries.map(entry => [entry.key, entry.value]))
-  return isReplayable(raw) ? raw : null
+function itemOf(part: ReplayPart): Members | null {
+  if (part.payload.kind !== 'object') return null
+  const raw = Object.fromEntries(part.payload.entries.map(entry => [entry.key, entry.value]))
+  const kept = raw['text']
+  const written = kept === undefined ? null : residueText(kept, part.paired)
+  if (written === null) return null
+  const item = { ...raw, text: text(written) }
+  return replayableText(item) === null ? null : item
 }
 
 function seal(
   details: readonly ReasoningDetail[],
-): Outcome<readonly Readonly<{ payload: string }>[], ModelFault> {
-  const payloads = details
-    .filter(detail => isReplayable(detail.raw))
-    .map(detail => Object.freeze({ payload: writeJsonText(object(detail.raw)) }))
+  paired: readonly PairedText[],
+): Outcome<readonly Readonly<{ payload: JsonValue }>[], ModelFault> {
+  const kept = residueTexts(paired)
+  const payloads = details.flatMap(detail => {
+    const written = replayableText(detail.raw)
+    return written === null
+      ? []
+      : [Object.freeze({ payload: object({ ...detail.raw, text: kept(written) }) })]
+  })
   return { ok: Object.freeze(payloads) }
 }
 
@@ -60,7 +55,7 @@ function replay(
   thinking: readonly string[],
 ): Outcome<ReplayWire, TransportFailure> {
   if (parts.length > 0) {
-    const details: Readonly<Record<string, JsonValue>>[] = []
+    const details: Members[] = []
     for (const part of parts) {
       const item = itemOf(part)
       if (item === null)
@@ -71,8 +66,8 @@ function replay(
     }
     return { ok: { kind: 'details', details } }
   }
-  const text = thinking.join('')
-  return { ok: text.length > 0 ? { kind: 'plain', text } : { kind: 'none' } }
+  const joined = thinking.join('')
+  return { ok: joined.length > 0 ? { kind: 'plain', text: joined } : { kind: 'none' } }
 }
 
 export const reasoningTextCodec: ReasoningCodec = Object.freeze({ seal, replay })

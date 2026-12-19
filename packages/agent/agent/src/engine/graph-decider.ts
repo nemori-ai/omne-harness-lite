@@ -42,6 +42,7 @@ function modelOutcome(heard: LoopData): string {
   if (blocked !== undefined) return blocked === NEEDS_COMPACTION ? 'needs_compaction' : 'blocked'
   if (said(heard, 'rejected') !== undefined) return 'rejected'
   if (said(heard, 'lost') === true) return 'lost'
+  if (said(heard, 'truncated') === true) return 'truncated'
   if (said(heard, 'ok') === true) return 'reply'
   if (said(heard, 'interrupted') === true) return 'interrupted'
   return said(heard, 'text') === MODEL_NOT_TAKEN ? 'not_taken' : 'no_reply'

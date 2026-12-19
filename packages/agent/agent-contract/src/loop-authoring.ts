@@ -80,3 +80,71 @@ export function loopGraphGuide(catalog: LoopNodeCatalog): readonly string[] {
     'choice makes no call and has evaluated. Its routes are tried in order. map (fields over, join "settle" or "first", limit?, body) runs body, a graph, once for each item of over, at most limit at a time. With join settle it has done, and answer.results has one { ok, value } or { ok, reason } for each item. With join first it has won (answer.value, answer.index) and none. return (field value) and raise (field reason) end one run of a body.',
   ]
 }
+
+const NODE_ROLES = {
+  take: 'waiting inputs',
+  model: 'session model',
+  act: 'reply actions',
+  compact: 'compact session',
+  extend: 'loop point',
+  tool: 'call tool',
+  code: 'run Code',
+  runtime_context: 'read blocks',
+  media: 'read media',
+  chat: 'one-shot chat',
+  decide: 'choose option',
+  generate: 'make media',
+  live_open: 'open live call',
+  live_say: 'send to call',
+  live_end: 'end live call',
+  agent: 'call agent',
+  select_loop: 'pick next loop',
+  workflow: 'run workflow',
+  finish: 'end run',
+  fail: 'fail run',
+} as const satisfies Readonly<Record<keyof typeof LOOP_DEFINITION_CATALOG, string>>
+
+const RULES =
+  'A graph is { start, vars?, nodes }. Node: { kind, fields, exits }; exits maps each outcome to { to, when?, set?, back? } or a list (all but last with when; first true runs). Node fields read vars; exit when/set also read answer. CEL expressions; json(v) encodes JSON. Cycles need back: "budget" or { "max": n, "exhausted": node }.'
+
+const STRUCTURE = {
+  choice: 'choice makes no call and has evaluated. Its routes are tried in order.',
+  map: 'map (fields over, join "settle" or "first", limit?, body) runs body, a graph, once for each item of over, at most limit at a time. Inside a body, item and index are also read; a body has vars of its own, reads the variables around it and sets only its own. With join settle it has done, and answer.results has one { ok, value } or { ok, reason } for each item. With join first it has won (answer.value, answer.index) and none. return (field value) gives one value to the map and raise (field reason) fails one item; both end one run of the body.',
+} as const
+
+const briefOutcomes = (entry: LoopNodeEntry): string =>
+  outcomesOf(entry)
+    .replace(/^Outcomes: /u, '')
+    .replace(/\.$/u, '')
+    .replace(/\. With /gu, '; with ')
+
+/** One-pass map of a graph catalog: rules + one compact line per kind (fields, role, outcomes); per-kind semantics and answer fields live under category/<kind>. */
+export function loopGraphBrief(catalog: LoopNodeCatalog, category: string): readonly string[] {
+  const top = Object.entries(catalog)
+    .filter(([, entry]) => entry.where === 'top')
+    .map(([kind]) => kind)
+  const topNote = top.length === 0 ? '' : ` Top-level only: ${top.join(', ')}.`
+  return [
+    RULES,
+    `The kinds of node, their fields and their outcomes follow. Each line is kind (fields) — role -> outcomes (? optional, literal raw JSON).${topNote} Details & answer shape: help with category ${category}/<kind>.`,
+    ...Object.entries(catalog).map(
+      ([kind, entry]) =>
+        `- ${kind} (${fieldsOf(entry)}) — ${NODE_ROLES[kind as keyof typeof NODE_ROLES]} -> ${briefOutcomes(entry)}`,
+    ),
+    '- choice (no fields) — routes in order -> evaluated',
+    '- map (over, join literal, limit?, body) — per-item body -> done; join "first": won, none',
+    '- return (value), raise (reason) — end map body',
+  ]
+}
+
+/** Full semantics and answer shape per node kind, served on demand via help with category <category>/<kind>. */
+export function loopGraphPlaces(catalog: LoopNodeCatalog): Readonly<Record<string, string>> {
+  const table = loopNodeTable(catalog, LOOP_NODE_SUMMARIES)
+  const kinds = Object.keys(catalog)
+  return Object.freeze({
+    ...Object.fromEntries(kinds.map((kind, at) => [kind, table[at] as string])),
+    ...STRUCTURE,
+    return: STRUCTURE.map,
+    raise: STRUCTURE.map,
+  })
+}

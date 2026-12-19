@@ -6,6 +6,7 @@ import {
   type LoopData,
   type LoopEffectTarget,
   type LoopFailureCause,
+  type LoopAnswer,
   type LoopRecordEntry,
   type LoopRecordRead,
   type ProducedResult,
@@ -61,7 +62,9 @@ function receivedAt(
 ): Readonly<{ place: Place; consumption: ReceivedEntry['consumption'] }> | null {
   if (
     entry.kind === 'fed' &&
-    (entry.answer.kind === 'received' || entry.answer.kind === 'rejected')
+    (entry.answer.kind === 'received' ||
+      entry.answer.kind === 'rejected' ||
+      entry.answer.kind === 'truncated')
   )
     return { place: { call: entry.call, index: undefined }, consumption: entry.answer.consumption }
   if (entry.kind !== 'slot' || entry.slot.kind !== 'received') return null
@@ -88,12 +91,19 @@ export class ResultSteps<P, B extends ContentBlock> {
     consumption: ReceivedEntry['consumption'],
     result: ProducedResult,
     message: Readonly<{ message: Message; at: MessageAt }> | null,
-    slot?: Readonly<{ entry: LoopRecordEntry; index: number }>,
+    more: Readonly<{
+      slot?: Readonly<{ entry: LoopRecordEntry; index: number }>
+      cut?: Pick<Extract<LoopAnswer, { kind: 'truncated' }>, 'source' | 'dropped'>
+    }> = {},
   ): Promise<Step> {
+    const { slot, cut } = more
     const fed: LoopRecordEntry = slot?.entry ?? {
       kind: 'fed',
       call,
-      answer: { kind: 'received', consumption },
+      answer:
+        cut === undefined
+          ? { kind: 'received', consumption }
+          : { kind: 'truncated', consumption, ...cut },
     }
     const at = { call, index: slot?.index }
     const processing = this.processing(at, consumption, result)

@@ -273,6 +273,7 @@ function Frame({ item, scope, places, note }: FrameProps) {
       <Item
         quiet
         scope={scope}
+        at={{ point: 'shell.float', id: item.id }}
         render={() =>
           item.render({ scope, grip: GRIP, corner: cornerOf(drawn), dragging, note: mine })
         }

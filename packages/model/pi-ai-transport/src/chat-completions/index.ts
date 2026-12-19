@@ -34,6 +34,7 @@ export type {
   ParameterRule,
   ParameterTable,
   ParameterValue,
+  PairedText,
   ParameterWire,
   ProjectedPart,
   ProjectedRequest,

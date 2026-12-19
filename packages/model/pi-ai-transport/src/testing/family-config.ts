@@ -28,14 +28,11 @@ export const TEST_EXECUTOR_LIMITS = Object.freeze({
 
 export const TEST_DECODER_LIMITS: ChatCompletionsLimits = Object.freeze({
   toolArguments: Object.freeze({
-    maxBytes: 65536,
     maxDepth: 32,
     maxItems: 1024,
     maxMembers: 256,
-    maxStringLength: 65536,
     maxNumberLength: 64,
   }),
-  maxReasoningText: 65536,
 })
 
 /** A configuration that only declares records: the family it builds never acquires a binding. */
@@ -51,14 +48,11 @@ export function fingerprintConfig<T extends Readonly<{ definition: TokenizerDefi
     executor: { acquire: () => ({ failure: { kind: 'unavailable', diagnostic: 'not-used' } }) },
     limits: {
       toolArguments: {
-        maxBytes: 1,
         maxDepth: 1,
         maxItems: 1,
         maxMembers: 1,
-        maxStringLength: 1,
         maxNumberLength: 1,
       },
-      maxReasoningText: 1,
     },
     margin: {
       percent: '0',

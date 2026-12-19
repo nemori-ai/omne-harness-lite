@@ -42,9 +42,16 @@ import {
   type PaperPickerSubject,
 } from './model/paper.ts'
 import { PermissionModeStore } from './model/permission-mode.ts'
+import { SessionNames } from './model/session-names.ts'
+import { SessionPlaces } from './model/session-place.ts'
 import { SessionWorkStore } from './model/session-work.ts'
 import { SessionWorkspaces } from './model/session-workspaces.ts'
 import { createSessionPicker, type SessionPicker } from './model/session-picker.ts'
+import {
+  DefinitionChoiceStore,
+  type DefinitionChoiceSource,
+  type DefinitionPicks,
+} from './model/definition-choice.ts'
 import {
   WorkspaceSelectionStore,
   type DrbChoiceSource,
@@ -107,6 +114,8 @@ const PAGES = { conversation: CONVERSATION_PAGE, search: HISTORY_SEARCH_PAGE } a
 export type SessionUiOptions = Readonly<{
   modelChoices?: ServiceKey<ModelChoiceSource>
   workspaceChoices?: ServiceKey<WorkspaceChoiceSource>
+  definitionChoices?: ServiceKey<DefinitionChoiceSource>
+  definitionPicks?: DefinitionPicks
   drbChoices?: ServiceKey<DrbChoiceSource>
   drbPlace?: (drb: string) => Readonly<{ page: string; subject?: string }>
   blockReads?: ServiceKey<BlockReadsSource>
@@ -190,24 +199,60 @@ function replyDrawer(reads: BlockReads, scope: string | undefined) {
   )
 }
 
+const isPlainMap = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function forwardedArguments(command: unknown, forwarded: unknown): unknown {
+  return typeof command === 'string' && command !== ''
+    ? { command, params: forwarded ?? {} }
+    : (forwarded ?? null)
+}
+
+const FORWARDER = 'Tools'
+const forwardersOwnBlock = (block: string | undefined): boolean =>
+  block?.startsWith(`${FORWARDER}.`) === true
+
+function forwardedToolCall(args: unknown): Readonly<{ name: string; arguments: unknown }> | null {
+  if (!isPlainMap(args) || args['command'] !== 'execute' || !isPlainMap(args['params'])) return null
+  const inner = args['params']
+  const target = inner['name']
+  return typeof target === 'string' && target !== ''
+    ? { name: target, arguments: forwardedArguments(inner['command'], inner['arguments']) }
+    : null
+}
+
 // A call whose name has not come yet has no key to draw by: the transcript's own line, which draws nothing yet.
 function toolCallDrawer(shell: ShellService) {
-  return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode =>
-    part.name === null
-      ? generic()
+  return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode => {
+    if (part.name === null) return generic()
+    const base = {
+      session,
+      call: part.reference ?? null,
+      state: toolCallState(part),
+      result: toolResultText(part),
+    }
+    const own = () =>
+      sessionToolCall.draw(
+        shell,
+        part.name!,
+        { ...base, name: part.name!, arguments: part.arguments },
+        generic,
+      )
+    const target = part.name === FORWARDER ? forwardedToolCall(part.arguments) : null
+    return target === null
+      ? own()
       : sessionToolCall.draw(
           shell,
-          part.name,
+          target.name,
           {
-            session,
-            call: part.reference ?? null,
-            name: part.name,
-            arguments: part.arguments,
-            state: toolCallState(part),
-            result: toolResultText(part),
+            ...base,
+            name: target.name,
+            arguments: target.arguments,
+            result: toolResultText(part, forwardersOwnBlock),
           },
-          generic,
+          own,
         )
+  }
 }
 
 const fragments = (entries: readonly Readonly<{ id: string; node: ReactNode }>[]) =>
@@ -425,6 +470,7 @@ const needsOf = (options: SessionUiOptions) => ({
   session: needProtocol<ClientOf<SessionProtocol>>(sessionProtocol),
   modelChoices: needPoint(options.modelChoices, { optional: true }),
   workspaceChoices: needPoint(options.workspaceChoices, { optional: true }),
+  definitionChoices: needPoint(options.definitionChoices, { optional: true }),
   drbChoices: needPoint(options.drbChoices, { optional: true }),
   blockReads: needPoint(options.blockReads, { optional: true }),
   assistant: needPoint(options.composerAssistant, { optional: true }),
@@ -503,6 +549,15 @@ function SessionHeading({ stores, at, onOpenDrb }: HeadingProps) {
   )
 }
 
+const listStores = (client: ClientOf<SessionProtocol>, options: SessionUiOptions) => {
+  const belonging = new SessionPlaces(client)
+  return {
+    definitions: new DefinitionChoiceStore(client, options.definitionPicks ?? null),
+    belonging,
+    page: { belonging, names: new SessionNames(client) },
+  }
+}
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -510,6 +565,7 @@ const apply = (
     session: client,
     modelChoices,
     workspaceChoices,
+    definitionChoices,
     drbChoices,
     blockReads,
     assistant,
@@ -528,9 +584,11 @@ const apply = (
   provide(sessionPickerKey, createSessionPicker(client))
   const reads = new BlockReads()
   const places = new WorkspaceSelectionStore(client)
+  const listed = listStores(client, options)
   const taken = [
     attachWhile(modelChoices, source => models.attach(source)),
     attachWhile(workspaceChoices, source => places.attach(source)),
+    attachWhile(definitionChoices, source => listed.definitions.attach(source)),
     attachWhile(drbChoices, source => places.attachDrbs(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
@@ -568,7 +626,7 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  const list = listItem(shell, { workspaces, places, conversationShown }, keys.around)
+  const list = listItem(shell, { workspaces, places, ...listed, conversationShown }, keys.around)
   shell.contribute('sidebar', list)
   shell.contribute('sidebar', {
     id: ARCHIVED_SESSIONS,
@@ -603,6 +661,7 @@ const apply = (
               <ConversationPage
                 workspaces={workspaces}
                 scope={scope}
+                {...listed.page}
                 {...workOf(held, scope)}
                 heading={session =>
                   scope === undefined ? null : (

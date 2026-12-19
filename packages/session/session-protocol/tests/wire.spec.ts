@@ -3,6 +3,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import { sessionProtocol } from '@omne-harness/session-protocol'
 import {
   expectRoundTrip,
+  limits,
   readSample as readNew,
   session,
   tenant,
@@ -33,6 +34,9 @@ type Name = Exclude<
   | 'read-resource-selection'
   | 'read-permission-mode'
   | 'change-permission-mode'
+  | 'read-session-defaults'
+  | 'read-session-place'
+  | 'rename-session'
 >
 type Samples = Readonly<Record<Name, readonly Record<string, unknown>[]>>
 
@@ -46,6 +50,10 @@ const validBodies: Samples = {
     { ...target, cursor: null, direction: 'backward', pageBytes: '65536' },
     { ...target, cursor: null, direction: 'forward', pageBytes: '65536', inherited: true },
     { ...target, cursor: 'opaque-cursor' },
+  ],
+  'read-history-entry': [
+    { ...target, entryId: '12', offset: 0, partBytes: '65536' },
+    { ...target, entryId: '12', offset: 70000, partBytes: '1' },
   ],
   'cancel-run': [{ ...target, controlId: 'control', run: 'run-1', urgency: 'graceful' }],
   'archive-session': [{ ...target, controlId: 'control' }],
@@ -88,6 +96,12 @@ const invalidBodies: Samples = {
     { ...target, cursor: null, direction: 'sideways', pageBytes: '65536' },
     { ...target, cursor: null, direction: 'forward', pageBytes: '0' },
     { ...target, cursor: null, direction: 'forward', pageBytes: '65536', inherited: 'yes' },
+  ],
+  'read-history-entry': [
+    { ...target, entryId: '12', offset: -1, partBytes: '65536' },
+    { ...target, entryId: '12', offset: 0, partBytes: '0' },
+    { ...target, entryId: '', offset: 0, partBytes: '65536' },
+    { ...target, entryId: '12', partBytes: '65536' },
   ],
   'cancel-run': [{ ...target, controlId: 'control', run: 'run-1', urgency: 'soon' }],
   'archive-session': [{ ...target }, { ...target, controlId: 'control', run: 'run-1' }],
@@ -134,6 +148,25 @@ const successBodies: Samples = {
       upper: '7',
       from: 'another-session-0001',
     },
+    {
+      entries: [
+        {
+          entryId: '23',
+          revision: '4',
+          kind: 'message.assistant',
+          payload: null,
+          withheld: { bytes: 2097152 },
+        },
+      ],
+      next: null,
+      exhausted: true,
+      scannedThrough: '23',
+      upper: '7',
+    },
+  ],
+  'read-history-entry': [
+    { text: '{"role":"assist', next: 15 },
+    { text: 'ant"}', next: null },
   ],
   'archive-session': [
     { kind: 'archived', controlId: 'control', runs: 1, backgroundCalls: 0 },
@@ -277,6 +310,9 @@ describe('outcome bodies', () => {
     }
   })
 
+  // A refused input says its field and reason from revision 3, a refused creation from revision 15.
+  const SAYS_WHY: readonly string[] = ['send-input', 'interrupt-input', 'create-session']
+
   it('every other outcome with a codec has an empty body, as before', () => {
     for (const name of operations)
       for (const [outcome, codec] of Object.entries(sessionProtocol.operations[name].outcomes)) {
@@ -286,7 +322,7 @@ describe('outcome bodies', () => {
         if (name === 'compact-session' && ['frozen', 'conflict'].includes(outcome)) continue
         if (name === 'select-loop' && ['invalid', 'no-change'].includes(outcome)) continue
         expect(expectRoundTrip(codec, {})).toEqual({})
-        if (outcome === 'invalid' && (name === 'send-input' || name === 'interrupt-input')) continue
+        if (outcome === 'invalid' && SAYS_WHY.includes(name)) continue
         expect(readNew(codec, { reason: 'x' }).ok).toBe(false)
       }
   })
@@ -379,8 +415,19 @@ describe('list-sessions', () => {
     [{ tenant, cursor: null, relation: 'child', parent: session, attendance: 'unattended' }],
     [{ tenant, cursor: null, relation: null, parent: null, attendance: null, definition: null }],
     [{ tenant, cursor: null, definition: 'coding' }],
+    [{ tenant, cursor: null, conversations: true }],
+    [{ tenant, cursor: null, conversations: false }],
   ])('reads a body and writes it back as it was', sample => {
     expectRoundTrip(listing.body, sample)
+  })
+
+  it('narrows to the conversations a person returns to from revision 17; an earlier caller cannot ask for it', () => {
+    const asked = tree({ tenant, cursor: null, conversations: true })
+    expect(listing.body.read(asked, limits, 17).ok).toBe(true)
+    expect(listing.body.read(asked, limits, 16).ok).toBe(false)
+    expect(readNew(listing.body, { tenant, cursor: null, conversations: 'yes' }).ok).toBe(false)
+    const archived = sessionProtocol.operations['list-archived-sessions'].body
+    expectRoundTrip(archived, { tenant, cursor: null, conversations: true })
   })
 
   it.each([

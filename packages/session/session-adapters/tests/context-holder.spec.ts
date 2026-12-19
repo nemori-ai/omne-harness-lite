@@ -403,6 +403,8 @@ async function assembled(options: Assembly = {}) {
         return succeed(page(key, kinds, offset))
       },
       since: async () => fail({ kind: 'unavailable', owner: 'session', diagnostic: 'not used' }),
+      readEntry: async () =>
+        fail({ kind: 'unavailable', owner: 'session', diagnostic: 'not used' }),
       readCompactionContext: async () =>
         fail({ kind: 'unavailable', owner: 'session', diagnostic: 'not used' }),
       readModelView: async () =>

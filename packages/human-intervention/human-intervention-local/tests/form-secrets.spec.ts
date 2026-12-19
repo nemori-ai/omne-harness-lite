@@ -40,6 +40,17 @@ it('gives a value only by the reference of the submission that was decided, to a
   expect(await s.take('a')).toEqual({ kind: 'secret', text: s.secretOf('a') })
 })
 
+it('gives a value only to a consumer that will put it where the card said it goes', async () => {
+  const s = await scene()
+  await s.submit({ op: 'a' })
+  for (const origin of ['https://evil.example', 'https://example.com:8443', 'http://example.com'])
+    expect(await s.take('a', 'password', undefined, { kind: 'browser-origin', origin })).toEqual({
+      kind: 'refused',
+      reason: 'other-destination',
+    })
+  expect(await s.take('a')).toEqual({ kind: 'secret', text: s.secretOf('a') })
+})
+
 it('refuses the value once the work has ended, and removes every value of that work', async () => {
   const s = await scene()
   await s.submit({ op: 'a', pin: 'secret-of-the-pin' })
@@ -230,6 +241,10 @@ it('answers invalid input to what is not a form submission or a reference, befor
     operationRef: operation,
   })
   expect(
-    await secrets.takeFormSecret(null, { ref: { field: 'password' } as never, sessionRef: 's' }),
+    await secrets.takeFormSecret(null, {
+      ref: { field: 'password' } as never,
+      sessionRef: 's',
+      destination: { kind: 'browser-origin', origin: 'https://example.com' },
+    }),
   ).toEqual({ kind: 'invalid-input', reason: 'reference' })
 })

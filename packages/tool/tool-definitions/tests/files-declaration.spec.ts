@@ -45,3 +45,37 @@ describe('what Files costs every request once it reads videos (C4)', () => {
     expect(now - before).toBeLessThan(VIDEO_AT_START)
   })
 })
+
+describe('what the declaration says about writing a long text (C19)', () => {
+  const declaration = () => {
+    const { facts } = value(createFilesAuthor(filesFixture().config))
+    const impl = facts.implements
+    if (impl.kind !== 'commands') throw new Error('commands')
+    return toolDeclarationOf({
+      ...facts,
+      ...impl,
+      adoption: { owner: 'test', name: 'Files', revision: '1', digest: 'sha256:files' },
+      name: 'Files',
+      requiredCapabilities: [],
+      programmable: true,
+    } as unknown as ToolDefinition).description
+  }
+  const lineOf = (command: string) =>
+    declaration()
+      .split('\n')
+      .find(line => line.startsWith(`${command} `)) ?? ''
+
+  it('names append as a mode of write, and says to write a long text in parts, with no number in it', () => {
+    const write = lineOf('write')
+    expect(write).toContain('mode?=create|replace|append')
+    expect(write).toContain(
+      'Write a long text in parts: create with the first part, then append the rest.',
+    )
+    expect(write.replaceAll('UTF-8', '')).not.toMatch(/\d/u)
+  })
+
+  it('keeps save to create and replace', () => {
+    expect(lineOf('save')).toContain('mode?=create|replace')
+    expect(lineOf('save')).not.toContain('append')
+  })
+})

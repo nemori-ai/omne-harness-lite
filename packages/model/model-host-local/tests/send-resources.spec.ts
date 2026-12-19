@@ -46,7 +46,6 @@ const executor = await testExecutor([openAiTokenizerResources()])
 const LIMITS = {
   connectTimeoutMs: 5_000,
   maxErrorBodyBytes: 4_096,
-  maxEventBytes: 1_048_576,
   json: {
     maxBytes: 1_048_576,
     maxDepth: 64,
@@ -550,7 +549,6 @@ describe('the ownership of a materialized transport', () => {
       executor,
       limits: {
         toolArguments: LIMITS.json,
-        maxReasoningText: 65_536,
       },
       margin: {
         percent: '10',

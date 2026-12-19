@@ -10,10 +10,11 @@ import {
 } from './decision-support.ts'
 import { encodeEntry } from './entries.ts'
 import { compactionInputId, compactionRequestOf } from './compaction-input.ts'
-import type { SessionId, SessionOperationId } from './identity.ts'
+import type { InputId, SessionId, SessionOperationId } from './identity.ts'
 import { admitDerivedOf, type InputSourceName, type IntakeTerms } from './input-sources.ts'
-import { digestOf } from './operations.ts'
-import type { RoutedInput } from './values.ts'
+import { keptFromHandoff } from './intake.ts'
+import { deriveSessionOperation, digestOf } from './operations.ts'
+import type { CompactionEnded, RoutedInput } from './values.ts'
 import { judgeAdvance, type Decision } from './judgments.ts'
 import type { SessionCommand } from './ports.ts'
 import type { WorkSnapshot } from './values.ts'
@@ -62,7 +63,14 @@ export function compactionAfterTerminal(
   return held.pending && held.standing === 'open' ? 'compact-only-run' : 'nothing'
 }
 
-const ENDINGS = ['nothing-to-compact', 'failed', 'cancelled', 'adoption-refused', 'cannot-fit']
+const ENDINGS = [
+  'nothing-to-compact',
+  'failed',
+  'cancelled',
+  'adoption-refused',
+  'cannot-fit',
+  'handoff-advised',
+]
 const SOURCES = ['budget', 'requested', 'before-prefix-change']
 
 /** A compaction of the execution that advances the run ended without being adopted: the session keeps how, for the person. */
@@ -78,7 +86,48 @@ export function decideCompactionEnd(
   const judgment = judgeAdvance(snapshot, { kind: 'participation', ...participation })
   if (judgment.kind !== 'ok') return rejected(judgment)
   if (!completeEvidence(completion)) return invalid('completion', 'incomplete evidence')
+  if (ended.ending === 'handoff-advised') return handedOff(snapshot, command, ended)
   return entries([encodeEntry({ kind: 'session.compaction-ended', ended }, originOf(completion))])
+}
+
+type HandoffEnded = Extract<CompactionEnded, { ending: 'handoff-advised' }>
+
+export function deriveHandoffSessionId(
+  tenant: WorkSnapshot['tenant'],
+  session: SessionId,
+  operation: SessionOperationId,
+): SessionId {
+  return digestOf(['continuity-handoff', tenant, session, operation]) as SessionId
+}
+
+function untakenInputs(snapshot: WorkSnapshot): readonly InputId[] {
+  const kept = keptFromHandoff(snapshot)
+  return snapshot.pending.filter(input => !kept.has(input) && !snapshot.handed.includes(input))
+}
+
+function handedOff(
+  snapshot: WorkSnapshot,
+  command: Extract<SessionCommand, { kind: 'endCompaction' }>,
+  ended: HandoffEnded,
+): Decision {
+  if (snapshot.relation?.kind === 'child')
+    return invalid('ended', 'a child session never hands off')
+  if (snapshot.lifecycle !== 'active' || snapshot.frozen !== null)
+    return invalid('ended', 'only an active session hands off')
+  const { tenant, session, operation, completion } = command.input
+  const successor = deriveHandoffSessionId(tenant, session, operation)
+  const createOperation = deriveSessionOperation({ kind: 'continuity-handoff', session, successor })
+  const forwarded = untakenInputs(snapshot)
+  const entry = {
+    kind: 'session.handed-off',
+    successor,
+    createOperation,
+    baton: ended.baton,
+    forwarded,
+    calledFor: ended.calledFor,
+    reason: ended.reason,
+  } as const
+  return entries([encodeEntry(entry, originOf(completion))])
 }
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>

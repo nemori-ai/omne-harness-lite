@@ -27,7 +27,11 @@ export const ScheduleFeatureInfoSchema = z.strictObject({
 /** The time rule and the purpose of the schedule a subscription makes; its label is the feature's title. */
 export type ScheduleFeatureTemplate = Omit<ScheduleDefinition, 'label'>
 export type ScheduleFeature = ScheduleFeatureInfo &
-  Readonly<{ template(parameters: ScheduleFeatureParameters): ScheduleFeatureTemplate }>
+  Readonly<{
+    template(
+      parameters: ScheduleFeatureParameters,
+    ): ScheduleFeatureTemplate | Promise<ScheduleFeatureTemplate>
+  }>
 /** What a schedule made by a subscription keeps of it; the offset is computed once, when it is made. */
 export const ScheduleSubscriptionSchema = z.strictObject({
   feature: ref,

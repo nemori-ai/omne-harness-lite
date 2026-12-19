@@ -20,9 +20,9 @@ export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
 
 export const WORKER_RESTART_LIMIT = { max: 5, stableMs: 10_000 } as const
 
-export const WORKER_HEARTBEAT = { everyMs: 1_000, unresponsiveMs: 5_000 } as const
+export const WORKER_HEARTBEAT = { everyMs: 1_000, unanswered: 30 } as const
 
-export const UNIT_POISON = { max: 3, withinMs: 10 * 60_000 } as const
+export const UNIT_PAUSE = { after: 3 } as const
 /** How long a request waits at the front door for the worker of its unit to come back, and how often it looks. */
 export const UNIT_RETURN = { everyMs: 200, withinMs: 30_000 } as const
 export const SLOT_SPAWN_AT_BUSY = 2
@@ -55,6 +55,8 @@ export const LOCAL_CLIENT_HISTORY_KINDS = [
   'call.bound',
   'run.call-recorded',
   'intake.routed',
+  'session.handed-off',
+  'message.compaction',
 ] as const
 
 export const LOCAL_HISTORY_SEARCH = {
@@ -149,14 +151,11 @@ export const LOCAL_TOKENIZERS = {
 const FAMILY = {
   limits: {
     toolArguments: {
-      maxBytes: 65_536,
       maxDepth: 32,
       maxItems: 1_024,
       maxMembers: 256,
-      maxStringLength: 65_536,
       maxNumberLength: 64,
     },
-    maxReasoningText: 65_536,
   },
   margin: { percent: '10', source: ADOPTION },
 } as const
@@ -302,7 +301,6 @@ function modelRecords(combinationVersion: string) {
         maxDownloadBytes: 268_435_456,
         maxRequestBytes: 33_554_432,
         maxErrorBodyBytes: 4096,
-        maxEventBytes: 1_048_576,
         json: {
           maxBytes: 1_048_576,
           maxDepth: 64,
@@ -663,6 +661,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Agents: { resultMaxBytes: 1_048_576 },
   DynamicWorkflow: { resultMaxBytes: 1_048_576 },
   Models: { resultMaxBytes: 131_072 },
+  Usage: { resultMaxBytes: 131_072 },
   Goal: { resultMaxBytes: 1_048_576 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },
   Loops: { resultMaxBytes: 65_536 },

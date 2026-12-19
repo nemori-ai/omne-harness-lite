@@ -23,8 +23,8 @@ export type SessionBlockPluginInput<K extends ContextBlockKey, V> = Readonly<{
   tenant: TenantId
   principal: unknown
   coordinator: SessionContextHolderInput<unknown>['coordinator']
-  /** The value of the block for a session as it stands; undefined: it cannot be read now. */
-  value(access: SessionAccess<unknown>, work: Work): Promise<V | undefined>
+  /** The value of the block for a session as it stands; null: the block has none for it; undefined: it cannot be read now. */
+  value(access: SessionAccess<unknown>, work: Work): Promise<V | null | undefined>
 }>
 
 /** A block another domain supplies to the session scopes of one tenant. Its value is settled before each step of a session: published when it is not the one given last, withdrawn while it cannot be read. */
@@ -34,6 +34,7 @@ export function createSessionBlockPlugin<K extends ContextBlockKey, V>(
   let active: ReturnType<typeof createSessionBlockPublisher<K, V, unknown>> | undefined
   const observed = async (access: SessionAccess<unknown>, work: Work) => {
     const value = await input.value(access, work).catch(() => undefined)
+    if (value === null) return { kind: 'none' } as const
     return value === undefined
       ? ({ kind: 'unavailable' } as const)
       : ({ kind: 'ready', value, scopes: work.contextScopes ?? [] } as const)

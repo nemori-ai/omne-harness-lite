@@ -1,5 +1,6 @@
 import { request } from 'node:http'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { humanInterventionProtocol } from '@omne-harness/human-intervention-protocol'
 import { describe, expect, it } from 'vitest'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import {
@@ -29,7 +30,7 @@ function call(
         host: '127.0.0.1',
         port: tree.port,
         method: 'POST',
-        path: `/api/human-intervention/v2/${operation}`,
+        path: `/api/human-intervention/v3/${operation}`,
         headers: {
           host: `127.0.0.1:${tree.port}`,
           authorization: `Bearer ${proof ?? savedLoginProof(tree.home)}`,
@@ -138,7 +139,7 @@ describe('human-intervention-access row', () => {
   })
 
   it(
-    'loads on the release tree, human-intervention/v2 appears in availability, and a login lists, reads and answers a card, then finds the answer again',
+    'loads on the release tree, human-intervention/v3 appears in availability, and a login lists, reads and answers a card, then finds the answer again',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const exitCode = await onReleaseTree(
@@ -151,8 +152,8 @@ describe('human-intervention-access row', () => {
           try {
             await until(() => availability.frames.length >= 1, 'the snapshot', 10_000)
             expect(availability.frames[0]?.protocols).toContainEqual({
-              name: 'human-intervention',
-              major: 2,
+              name: humanInterventionProtocol.name,
+              major: humanInterventionProtocol.major,
             })
           } finally {
             availability.close()

@@ -13,6 +13,7 @@ import {
 import { decodeReadId, messagesWitness } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/sql-contract'
+import { contentDigest } from '../src/sealed-content.ts'
 import {
   TABLES,
   encodeCallRow,
@@ -180,7 +181,16 @@ function documentOf(): CallDocument {
 }
 
 const PARTS: readonly StoredPart[] = [
-  { seq: 0, position: 0, part: 0, kind: 'seal', index: '0', block: SEALED.block },
+  { seq: 0, position: 0, part: 0, kind: 'append', delta: 'done' },
+  {
+    seq: 0,
+    position: 0,
+    part: 1,
+    kind: 'seal',
+    index: '0',
+    head: { type: 'text', text: null },
+    content: { field: 'text', length: 4, digest: contentDigest('done') },
+  },
   { seq: 0, position: 1, part: 0, kind: 'open', index: '1', mode: 'append', content: 'text' },
   { seq: 0, position: 1, part: 1, kind: 'append', delta: 'hel' },
   { seq: 0, position: 1, part: 2, kind: 'append', delta: 'lo' },
@@ -359,17 +369,20 @@ describe('the parse keeps the read consistent', () => {
   it('refuses an append after a seal and a block position that skips one', () => {
     const output = outputOf()
     const parts = rowsOf(output['parts'])
-    const late: StoredPart = { seq: 0, position: 0, part: 1, kind: 'append', delta: 'x' }
+    const late: StoredPart = { seq: 0, position: 0, part: 2, kind: 'append', delta: 'x' }
     expect(
       parse({
         ...output,
-        parts: [parts[0]!, ok(encodePartRow(TEXT, CALL, late)), ...parts.slice(1)],
+        parts: [...parts.slice(0, 2), ok(encodePartRow(TEXT, CALL, late)), ...parts.slice(2)],
       }),
     ).toEqual({
       failure: { field: 'md_part.kind', reason: 'after-seal' },
     })
-    expect(parse({ ...output, parts: parts.slice(1) })).toEqual({
+    expect(parse({ ...output, parts: parts.slice(2) })).toEqual({
       failure: { field: 'md_part.block', reason: 'position' },
+    })
+    expect(parse({ ...output, parts: parts.slice(1) })).toEqual({
+      failure: { field: 'md_part.payload', reason: 'content-length' },
     })
   })
 
@@ -377,6 +390,51 @@ describe('the parse keeps the read consistent', () => {
     expect(parse({ ...outputOf(), call: null })).toEqual({
       failure: { field: 'read', reason: 'orphan-rows' },
     })
+  })
+
+  it('gives back the tool a growing block of call arguments names', () => {
+    const named = { ...GROWING, content: 'tool-arguments' as const, tool: 'lookup', value: '{"a"' }
+    const document = documentOf()
+    const dispatch = document.dispatches[0]!
+    const stored: readonly StoredPart[] = [
+      PARTS[0]!,
+      PARTS[1]!,
+      {
+        ...PARTS[2]!,
+        kind: 'open',
+        index: '1',
+        mode: 'append',
+        content: 'tool-arguments',
+        tool: 'lookup',
+      },
+      { seq: 0, position: 1, part: 1, kind: 'append', delta: '{"a"' },
+    ]
+    const output = {
+      ...outputOf(),
+      parts: stored.map(item => ok(encodePartRow(TEXT, CALL, item))),
+    }
+    const read = ok(parse(output))
+    expect(read.record?.parts).toEqual(stored)
+    expect(read.record?.document.dispatches[0]?.blocks).toEqual([dispatch.blocks[0], named])
+  })
+
+  it('refuses call arguments opened without the tool they name, and a tool named on another block', () => {
+    const output = outputOf()
+    const parts = rowsOf(output['parts'])
+    const open = parts[2]!
+    const replaced = (row: Row) => ({
+      ...output,
+      parts: [...parts.slice(0, 2), row, ...parts.slice(3)],
+    })
+    for (const payload of [
+      '{"index":"1","mode":"append","content":"tool-arguments"}',
+      '{"index":"1","mode":"append","content":"tool-arguments","tool":""}',
+      '{"index":"1","mode":"append","content":"text","tool":"lookup"}',
+    ])
+      expect(parse(replaced({ ...open, payload }))).toHaveProperty(
+        'failure.field',
+        'md_part.payload',
+      )
   })
 
   it('refuses a part payload that does not match its kind, and an unknown kind', () => {

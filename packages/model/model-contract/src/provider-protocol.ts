@@ -52,7 +52,7 @@ import type {
 import type {
   ConnectRetryReason,
   DispatchRecord,
-  GrowingContentKind,
+  GrowingContent,
   LiveRoute,
   ModelHandle,
   ModelRuntime,
@@ -125,7 +125,6 @@ export type ProviderDiagnostic =
       reason: ReplayOmission
     }>
   | Readonly<{ kind: 'reasoning-disabled'; reason: 'foreign-prefix' }>
-  | Readonly<{ kind: 'reasoning-state-dropped'; reason: 'payload-too-long'; length: number }>
   | Readonly<{ kind: 'usage-inconsistent'; field: string }>
   /** The upstream changed the request before it ran: what it did, where, and why; never content. */
   | Readonly<{ kind: 'upstream-transformed'; type: string; path: string; reason: string }>
@@ -141,12 +140,7 @@ export type JobHandle = Readonly<{
   cancel: string | null
 }>
 export type TransportFact =
-  | Readonly<{
-      kind: 'block-open'
-      index: string
-      mode: 'append' | 'replace'
-      content: GrowingContentKind
-    }>
+  | (Readonly<{ kind: 'block-open'; index: string; mode: 'append' | 'replace' }> & GrowingContent)
   | Readonly<{ kind: 'block-delta'; index: string; delta: string }>
   | Readonly<{ kind: 'block-replace'; index: string; value: string }>
   | Readonly<{ kind: 'block-seal'; index: string; block: ModelBlock }>

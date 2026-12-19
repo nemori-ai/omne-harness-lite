@@ -49,6 +49,7 @@ import type {
   BackgroundDisposition,
   AdoptionNote,
   CompactionEnded,
+  HandoffBaton,
 } from './values.ts'
 import type { EntryClass, HistoryEntry } from './faces.ts'
 import type { AdmittedSource } from './input-sources.ts'
@@ -260,6 +261,15 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.adoption-noted'; note: AdoptionNote }>
   | Readonly<{ kind: 'session.compaction-requested'; request: SessionOperationId }>
   | Readonly<{ kind: 'session.compaction-ended'; ended: CompactionEnded }>
+  | Readonly<{
+      kind: 'session.handed-off'
+      successor: SessionId
+      createOperation: SessionOperationId
+      baton: HandoffBaton
+      forwarded: readonly InputId[]
+      calledFor: CompactionEnded['calledFor']
+      reason: string
+    }>
   | Readonly<{ kind: 'session.child-recorded'; child: SessionId; basis: DurableEvidence }>
   | Readonly<{ kind: 'session.idle-evidence'; observation: IdleObservation | null }>
   | Readonly<{ kind: 'session.frozen'; capability: string; evidence: DurableEvidence }>
@@ -621,6 +631,7 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.adoption-noted',
   'session.compaction-requested',
   'session.compaction-ended',
+  'session.handed-off',
   'session.child-recorded',
   'session.idle-evidence',
   'session.frozen',

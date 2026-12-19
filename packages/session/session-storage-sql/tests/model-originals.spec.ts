@@ -6,6 +6,7 @@ import { readModelOriginals } from '../src/worker/model-originals.ts'
 import { MAX_COMPACTION_ROWS } from '../src/worker/compaction-window.ts'
 import { PAGE_ROWS, type Executor } from '../src/worker/support.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 const scope = { tenant: 'tenant', session: 'child' }
 const message = (value: string) => ({
@@ -54,7 +55,7 @@ function fixture() {
   function row(session: string, epoch: string, seq: number, at: number, value: string) {
     const encoded = JSON.stringify(message(value))
     port.execute(
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         scope.tenant,
         session,
@@ -64,6 +65,7 @@ function fixture() {
         BigInt(Buffer.byteLength(encoded)),
         'prefix-' + seq,
         encoded,
+        shapeOf(encoded),
       ],
     )
   }
@@ -197,8 +199,8 @@ it.each([
   f.row('parent', 'epoch:2', 1, 2, 'placeholder')
   f.entry(1, 'message.user', { message: message('parent original must not be fetched') }, 'parent')
   f.port.execute(
-    'UPDATE sl_model_view SET message = ?, bytes = ? WHERE tenant = ? AND session = ?',
-    [encoded, BigInt(Buffer.byteLength(encoded)), scope.tenant, 'parent'],
+    'UPDATE sl_model_view SET message = ?, shape = ?, bytes = ? WHERE tenant = ? AND session = ?',
+    [encoded, shapeOf(encoded), BigInt(Buffer.byteLength(encoded)), scope.tenant, 'parent'],
   )
   const reads: string[] = []
   const port: Executor = {

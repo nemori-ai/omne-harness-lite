@@ -37,11 +37,17 @@ export function visibleTextOf(fragment: DetailFragment): string | null {
   return text === undefined || text.length === 0 || text === REDACTED ? null : text
 }
 
-export function bufferedLength(fragment: DetailFragment): number {
-  let length = 0
-  for (const value of Object.values(fragment.raw))
-    if (value.kind === 'string') length += value.value.length
-  return length
+export type DetailSize = Readonly<{ visible: number; rest: number }>
+
+const NO_DETAIL: DetailSize = Object.freeze({ visible: 0, rest: 0 })
+
+export function detailSize(detail: JoinedDetail | undefined): DetailSize {
+  if (detail === undefined) return NO_DETAIL
+  let all = 0
+  for (const value of Object.values(detail.raw))
+    if (value.kind === 'string') all += Buffer.byteLength(value.value)
+  const visible = Buffer.byteLength(visibleTextOf(detail) ?? '')
+  return { visible, rest: all - visible }
 }
 
 export function joinDetail(

@@ -8,11 +8,10 @@ import type {
 import type {
   AgentDrivePort,
   SessionAdoptionSource,
-  SessionCustodySource,
-  SessionProductionSource,
   SessionDelegatedTransactions,
   SessionPrincipalBindingSource,
   SessionScopeOwnerSource,
+  SessionContinuitySource,
   SessionWorkPrincipals,
   DurableEvidence,
   ScopeReleasePort,
@@ -152,6 +151,22 @@ export abstract class SessionWorkPrincipalsService<P = unknown>
   abstract readonly forSession: SessionWorkPrincipals<P>['forSession']
 }
 export const sessionWorkPrincipalsKey = SessionWorkPrincipalsService.provide
+
+/**
+ * Whether a session continues another by continuity handoffs (`sessionContinuity/1`), lent to
+ * external rows: a row that judges by session asks it when its caller is not the session it knows.
+ * Three answers and nothing else. The `session-provider` row provides it.
+ *
+ * @owner packages/session/session-contract
+ */
+export abstract class SessionContinuityService extends Service implements SessionContinuitySource {
+  static readonly provide = 'sessionContinuity'
+  constructor(ctx: Context) {
+    super(ctx, SessionContinuityService.provide)
+  }
+  abstract readonly read: SessionContinuitySource['read']
+}
+export const sessionContinuityKey = SessionContinuityService.provide
 
 /**
  * The tenant ownership read of established sessions. Trusted: the `session-storage` row provides
@@ -342,29 +357,6 @@ export abstract class SessionAdoptionSourceService<P = unknown>
 }
 export const sessionAdoptionSourceKey = SessionAdoptionSourceService.provide
 
-/** @owner packages/session/session-contract */
-export abstract class SessionProductionSourceService
-  extends Service
-  implements SessionProductionSource
-{
-  static readonly provide = 'sessionProductionSource'
-  constructor(ctx: Context) {
-    super(ctx, SessionProductionSourceService.provide)
-  }
-  abstract readonly prepare: SessionProductionSource['prepare']
-}
-export const sessionProductionSourceKey = SessionProductionSourceService.provide
-
-/** @owner packages/session/session-contract */
-export abstract class SessionCustodySourceService extends Service implements SessionCustodySource {
-  static readonly provide = 'sessionCustodySource'
-  constructor(ctx: Context) {
-    super(ctx, SessionCustodySourceService.provide)
-  }
-  abstract readonly prepare: SessionCustodySource['prepare']
-}
-export const sessionCustodySourceKey = SessionCustodySourceService.provide
-
 /**
  * The replay facts of the context holder: what its durable facts say about the checkpointed
  * blocks of a scope. Trusted: the `session-ad03` row provides it, and only the assembly entry of
@@ -494,6 +486,7 @@ declare module '@deepseek-ai/cordis' {
     sessionPrincipals: SessionInternalPrincipalsService<unknown>
     sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>
     sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>
+    sessionContinuity: SessionContinuityService
     sessionPrincipalBindings: SessionPrincipalBindingsService
     sessionScopeOwners: SessionScopeOwnersService
     sessionIdentity: SessionIdentityBridgeService<unknown>
@@ -508,8 +501,6 @@ declare module '@deepseek-ai/cordis' {
     sessionCallStates: SessionCallStatesService
     sessionTenants: SessionTenantSourceService
     sessionAdoptionSource: SessionAdoptionSourceService<unknown>
-    sessionProductionSource: SessionProductionSourceService
-    sessionCustodySource: SessionCustodySourceService
     sessionCursorSigning: SessionCursorSigningService
     sessionReplayFacts: SessionReplayFactsService
     sessionScopeLookup: SessionScopeLookupService

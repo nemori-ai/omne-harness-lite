@@ -48,7 +48,12 @@ it.each(['completed', 'stream-lost'] as const)(
         { kind: 'block-delta', index: '0', delta: 'complete' },
       ])
       if (ending === 'completed')
-        stream.push([{ kind: 'ended', termination: { kind: 'completed', reason: 'limit' } }])
+        stream.push([
+          {
+            kind: 'ended',
+            termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+          },
+        ])
       else stream.finish()
       const claim = {
         principal: f.principal,
@@ -173,7 +178,10 @@ it('keeps a held send when the next drive cannot read the call for now, and the 
     f.channel(f.admit.call).push([
       { kind: 'block-open', index: '0', mode: 'append', content: 'text' },
       { kind: 'block-delta', index: '0', delta: 'complete' },
-      { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } },
+      {
+        kind: 'ended',
+        termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+      },
     ])
     expect(await f.drive()).toEqual({ ok: undefined })
     expect(f.channel(f.admit.call)).toMatchObject({ starts: 1, returns: 1, closes: 1 })

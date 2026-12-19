@@ -9,7 +9,7 @@ const example = createExampleAssembly({
     { kind: 'block-delta', index: '0', delta: 'Kept prefix' },
     trim,
   ],
-  termination: { kind: 'completed', reason: 'limit' },
+  termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
 })
 const provider = createModelRuntime(example.dependencies, configuration)
 const admission = operation('admit')

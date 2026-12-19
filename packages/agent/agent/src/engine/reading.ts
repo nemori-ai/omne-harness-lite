@@ -2,6 +2,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import type { Message } from '@omne-harness/message'
 import type { ToolDelivery, ToolResultData } from '@omne-harness/tool-contract'
 import type {
+  AgentExecutionId,
   AgentPoint,
   ActionId,
   LoopCall,
@@ -11,6 +12,8 @@ import type {
   LoopRecordEntry,
   LoopRecordView,
 } from '@omne-harness/agent-contract'
+
+import { truncationReminder } from '../truncation-reminder.ts'
 
 // What the engine reads off results and records: answers for the decider, whether an end is asked, what ends the execution.
 
@@ -85,6 +88,9 @@ export function stopsAsked(
   })
 }
 
+export const handedOff = (entries: readonly LoopRecordEntry[]): boolean =>
+  entries.some(entry => entry.kind === 'fed' && entry.answer.kind === 'handed-off')
+
 export function asideOf(entries: readonly LoopRecordEntry[]): Aside | null {
   for (const entry of entries) {
     if (entry.kind === 'fed' && entry.answer.kind === 'failed')
@@ -113,11 +119,50 @@ const BEFORE_THE_REQUEST: readonly AgentPoint[] = [
 
 export type OwedReminder = Readonly<{
   call: number
-  point: string
-  action: ActionId | null
-  index: number
+  passage: string
+  slot: string
   message: Message
+  written: Extract<LoopRecordEntry, { kind: 'reminded' | 'truncation-reminded' }>
 }>
+
+function injectedReminder(
+  call: number,
+  point: string,
+  action: ActionId | null,
+  index: number,
+  message: Message,
+): OwedReminder {
+  const at = action === null ? point : `${point}/${action}`
+  return {
+    call,
+    passage: `${at}/${index}`,
+    slot: `remind-${at}-${index}`,
+    message,
+    written: { kind: 'reminded', call, point, action, index },
+  }
+}
+
+export function owedTruncationReminder(
+  view: LoopRecordView,
+  execution: AgentExecutionId,
+): OwedReminder | null {
+  const cut = view.cuts.find(item => !item.reminded)
+  const next = view.calls.some(
+    call =>
+      call.kind === 'asked' &&
+      !call.fed &&
+      call.target.kind === 'model' &&
+      call.target.named === undefined,
+  )
+  if (cut === undefined || !next) return null
+  return {
+    call: cut.call,
+    passage: 'truncation',
+    slot: 'remind-truncation',
+    message: truncationReminder(execution, cut),
+    written: { kind: 'truncation-reminded', call: cut.call },
+  }
+}
 
 const injected = (conclusion: LoopData): Message | null => {
   const { output } = conclusion as Readonly<{ output?: Readonly<{ kind?: unknown }> }>
@@ -135,7 +180,7 @@ export function owedReminder(
       const message = injected(entry.conclusion)
       if (pass?.kind !== 'pass' || !pass.fed || message === null) continue
       if (pass.reminded.includes(entry.index)) continue
-      return { call: entry.call, point: pass.point, action: null, index: entry.index, message }
+      return injectedReminder(entry.call, pass.point, null, entry.index, message)
     }
     if (entry.kind !== 'agent-member') continue
     const { call, point, action, index } = entry
@@ -146,7 +191,7 @@ export function owedReminder(
     )
     if (pass === undefined || pass.outcome === null || pass.reminded.includes(index)) continue
     if (!BEFORE_THE_REQUEST.includes(point) && view.calls[call - 1]?.fed === false) continue
-    return { call, point, action, index, message }
+    return injectedReminder(call, point, action, index, message)
   }
   return null
 }

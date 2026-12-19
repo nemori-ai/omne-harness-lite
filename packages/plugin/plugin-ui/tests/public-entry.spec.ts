@@ -6,9 +6,12 @@ it('the root entry exports the loader, the putting of members and the following 
     'choiceIn',
     'createLoader',
     'createWear',
+    'describedOf',
     'followWanted',
+    'handedEntries',
     'installOn',
     'listedOf',
+    'runtimeText',
     'wearStep',
   ])
 })

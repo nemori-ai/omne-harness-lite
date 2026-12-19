@@ -62,8 +62,10 @@ const form = (extra: object = {}) => ({
   ...extra,
 })
 const formAnswer = (fields: readonly object[], extra: object = {}) => ({
-  answers: [{ cardId: 'f1', kind: 'form', fields, ...extra }],
+  answers: [{ cardId: 'f1', kind: 'form', fields, remember: false, ...extra }],
 })
+const page = { label: '网页', value: 'https://example.com/login' }
+const detailed = (detail: object) => ({ questions: [card('question', { detail })] })
 
 describe('the wait contract of a decision a tool waits for', () => {
   it('is an ask wait that never expires', () => {
@@ -104,6 +106,22 @@ describe('the wait contract of a decision a tool waits for', () => {
           }),
         ],
       },
+    ],
+    ['an inquiry card with a detail', detailed({ state: 'given', rows: [page] })],
+    [
+      'an inquiry card with a typed detail and a list row',
+      detailed({
+        state: 'given',
+        rows: [page, { label: '标签', value: ['登录', '首页'] }],
+        typed: { kind: 'browser-tab', value: '{"tab":"t1"}' },
+      }),
+    ],
+    ['a detail with no row', detailed({ state: 'given', rows: [] })],
+    ['a detail that says it cannot be given', detailed({ state: 'unavailable' })],
+    ['a detail with an extra member', detailed({ state: 'given', rows: [page], x: 1 })],
+    [
+      'a detail row with a long label',
+      detailed({ state: 'given', rows: [{ label: 'x'.repeat(41), value: 'v' }] }),
     ],
     ['a form card that offers to remember', { questions: [form({ remember: true })] }],
     ['a form card without the remember mark', { questions: [{ ...form(), remember: undefined }] }],
@@ -183,7 +201,8 @@ describe('the wait contract of a decision a tool waits for', () => {
       formAnswer([{ name: 'a', value: { kind: 'date', day: '1' } }]),
     ],
     ['a form answer with the list of secret fields', formAnswer([], { secretFields: [] })],
-    ['a form answer with the remember mark', formAnswer([], { remember: false })],
+    ['a form answer that says the person ticked remember', formAnswer([], { remember: true })],
+    ['a form answer without the remember mark', formAnswer([], { remember: undefined })],
     [
       'a form answer with thirty-three fields',
       formAnswer(

@@ -54,7 +54,7 @@ it('the cordis entry gives the plugin factory and nothing else at run time', asy
   expect(Object.keys(cordis)).toEqual(['createHitlAccessPlugin'])
 })
 
-it('mounts human-intervention/v2 with its six operations and its observation, and the location comes from the settings', async () => {
+it('mounts human-intervention/v3 with its six operations and its observation, and the location comes from the settings', async () => {
   const { world, registry } = await mount(true)
   expect(registry.mounted).toHaveLength(1)
   const contribution = registry.mounted[0]!

@@ -306,6 +306,29 @@ describe('what blocks a subscription', () => {
       value: [],
     })
   })
+
+  it('wakes the pull host when a subscription is written or removed, and not when it is recalled', async () => {
+    const w = world()
+    const woken: string[] = []
+    const subscriptions = createSubscriptions({
+      authority: w.authority,
+      store: w.store,
+      sources: w.sources,
+      creators: w.creators,
+      clock: w.clock,
+      defaults,
+      beatRange: { min: 5, max: 1440 },
+      changed: tenant => woken.push(tenant),
+    })
+    await subscriptions.set(w.ctx, change())
+    expect(woken).toEqual([w.ctx.tenant])
+    await subscriptions.set(w.ctx, change())
+    expect(woken).toEqual([w.ctx.tenant])
+    await subscriptions.remove(w.ctx, keyOf(change()))
+    expect(woken).toEqual([w.ctx.tenant, w.ctx.tenant])
+    await subscriptions.remove(w.ctx, keyOf(change()))
+    expect(woken).toEqual([w.ctx.tenant, w.ctx.tenant])
+  })
 })
 
 describe('what each operation asks and reads', () => {

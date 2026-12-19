@@ -11,7 +11,7 @@ const sources = readdirSync(join(here, '../src'))
   .map(name => ({ name, text: codeOf(readFileSync(join(here, '../src', name), 'utf8')) }))
 
 describe('DY-14：这个成员是纯的', () => {
-  it('九个部件加根入口，一个部件一个文件', () => {
+  it('九个部件加根入口与给用例的那一份，一个部件一个文件', () => {
     expect(sources.map(source => source.name).sort()).toEqual([
       'answer.ts',
       'catalog.ts',
@@ -21,6 +21,7 @@ describe('DY-14：这个成员是纯的', () => {
       'reference.ts',
       'registry.ts',
       'rollout.ts',
+      'testing.ts',
       'tree.ts',
       'withdraw.ts',
     ])

@@ -14,6 +14,7 @@ function tree(value: unknown): JsonValue {
   if (value === null) return { kind: 'null' }
   if (typeof value === 'string') return { kind: 'string', value }
   if (typeof value === 'boolean') return { kind: 'boolean', value }
+  if (typeof value === 'number') return { kind: 'number', lexeme: String(value) }
   if (Array.isArray(value)) return { kind: 'array', items: value.map(tree) }
   return {
     kind: 'object',
@@ -56,6 +57,18 @@ describe('failureCauseOf', () => {
       detail: null,
       fault: null,
     })
+  })
+
+  it('reads a paused unit as its kind with the count, and the first line of a traced error as the detail', () => {
+    expect(failureCauseOf(tree({ kind: 'unit-paused', interruptions: 3, traced: null }))).toEqual({
+      kind: 'unit-paused',
+      detail: null,
+      fault: null,
+      interruptions: 3,
+    })
+    expect(
+      failureCauseOf(tree({ kind: 'unit-paused', interruptions: 4, traced: 'RangeError: deep' })),
+    ).toEqual({ kind: 'unit-paused', detail: 'RangeError: deep', fault: null, interruptions: 4 })
   })
 
   it('takes the detail from the diagnostic of a call without reply, and the fault from what Model said of it', () => {

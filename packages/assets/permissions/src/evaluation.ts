@@ -6,6 +6,7 @@ import {
   type PermissionInputFailure,
   type PermissionScope,
   type PermissionDefinitionRef,
+  type PermissionRule,
 } from './schema.ts'
 
 const layers = ['organization', 'tenant', 'session'] as const
@@ -62,7 +63,8 @@ function validRules(input: PermissionEvaluation, definition: PermissionDefinitio
     const source = input.sources[layer]
     return (
       source.kind !== 'available' ||
-      (definition.assignmentLayers.includes(layer) && validRule(source.rule, ids))
+      (definition.assignmentLayers.includes(layer) &&
+        validRule(source.rule, ids, definition.targeted === true))
     )
   })
   const boundsValid = input.constraints.every(
@@ -143,16 +145,27 @@ function missingSources(input: PermissionEvaluation): string[] {
       missing.push(`constraint/${constraint.id}`)
   return missing
 }
+// A layer picks for the target of the action first, when it has a pick for it within its own allowed set.
+export function permissionLayerRule(
+  rule: PermissionRule,
+  target: string | undefined,
+): PermissionRule {
+  const own =
+    target === undefined ? undefined : rule.targets?.find(entry => entry.target === target)
+  const legal =
+    own !== undefined && (rule.allowedSet === null || rule.allowedSet.includes(own.pick))
+  return { pick: legal ? own.pick : rule.pick, allowedSet: rule.allowedSet }
+}
+function layerRules(input: PermissionEvaluation): PermissionRule[] {
+  return layers.flatMap(layer => {
+    const source = input.sources[layer]
+    return source.kind === 'available' ? [permissionLayerRule(source.rule, input.target)] : []
+  })
+}
 function knownRules(input: PermissionEvaluation) {
   const defaults =
     input.declaration.kind === 'available' ? [input.declaration.definition.defaultRule] : []
-  return [
-    ...defaults,
-    ...layers.flatMap(layer => {
-      const source = input.sources[layer]
-      return source.kind === 'available' ? [source.rule] : []
-    }),
-  ]
+  return [...defaults, ...layerRules(input)]
 }
 function activeProhibition(input: PermissionEvaluation): boolean {
   if (
@@ -165,12 +178,7 @@ function activeProhibition(input: PermissionEvaluation): boolean {
   const denied = input.declaration.definition.values
     .filter(value => !value.permitsOperation)
     .map(value => value.id)
-  return layers.some(layer => {
-    const source = input.sources[layer]
-    return (
-      source.kind === 'available' && source.rule.pick !== null && denied.includes(source.rule.pick)
-    )
-  })
+  return layerRules(input).some(rule => rule.pick !== null && denied.includes(rule.pick))
 }
 function allowedValues(input: PermissionEvaluation): string[] | undefined {
   const bounds = knownRules(input).flatMap(rule =>

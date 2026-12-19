@@ -10,6 +10,7 @@ import type {
 } from '@omne-harness/model-contract'
 import { recordAdoption } from '../family-table.ts'
 import { isPositiveInteger } from '../limits.ts'
+import type { ReplyBudget } from '../reply-budget.ts'
 import type { PiChatBinding } from '../family.ts'
 import { createChatCompletionsDecoder } from './decoder.ts'
 import { GATEWAY_FIELDS } from './gateway.ts'
@@ -108,19 +109,15 @@ function checkToolNames(record: ChatCompletionsRecord): void {
 }
 
 const JSON_LIMIT_NAMES = [
-  'maxBytes',
   'maxDepth',
   'maxItems',
   'maxMembers',
-  'maxStringLength',
   'maxNumberLength',
 ] as const satisfies readonly (keyof ChatCompletionsLimits['toolArguments'])[]
 
 function checkLimits(limits: ChatCompletionsLimits): void {
   if (typeof limits !== 'object' || limits === null)
     throw new RangeError('limits must be an object')
-  if (!isPositiveInteger(limits.maxReasoningText))
-    throw new RangeError('limits.maxReasoningText must be a positive integer')
   if (typeof limits.toolArguments !== 'object' || limits.toolArguments === null)
     throw new RangeError('limits.toolArguments must be an object')
   for (const name of JSON_LIMIT_NAMES)
@@ -164,10 +161,7 @@ export function bindChatCompletions(input: ChatCompletionsBindingInput): PiChatB
   const { record, supplier, hooks, meter } = input
   const adoption = recordAdoption(supplier.adoption.owner, record)
   checkInput(input, adoption)
-  const limits = Object.freeze({
-    toolArguments: Object.freeze({ ...input.limits.toolArguments }),
-    maxReasoningText: input.limits.maxReasoningText,
-  })
+  const limits = Object.freeze({ toolArguments: Object.freeze({ ...input.limits.toolArguments }) })
   const mediaLimits = wireLimits(record.wire, { image: input.imageBytes, voice: input.voiceBytes })
   const context: RequestContext = {
     images: { limits: mediaLimits, most: input.imageCount },
@@ -205,12 +199,14 @@ export function bindChatCompletions(input: ChatCompletionsBindingInput): PiChatB
     createDecoder: ({
       request,
       accounting,
-    }: Readonly<{ request: LlmModelRequest; accounting: RouteAccounting }>) =>
+      budget,
+    }: Readonly<{ request: LlmModelRequest; accounting: RouteAccounting; budget: ReplyBudget }>) =>
       createChatCompletionsDecoder({
         record,
         accounting,
         hooks,
         limits,
+        budget,
         names: decoderNames(record, adoption, request),
       }),
     release(): Promise<void> {

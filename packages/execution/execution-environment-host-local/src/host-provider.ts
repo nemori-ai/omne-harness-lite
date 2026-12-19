@@ -20,6 +20,8 @@ import type {
   Retirement,
 } from '@omne-harness/execution-environment-contract'
 import { filesScopeKey } from '@omne-harness/execution-environment-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
+import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import { commandSettings, type HostCommandOptions } from './host-command.ts'
 import { terminalSettings, type HostTerminalOptions } from './host-terminal.ts'
 import { createHostPlatform, type CommandPrerequisite } from './host-platform.ts'
@@ -241,6 +243,14 @@ function devicePart(backend: ScreenBackend | undefined, browser: HostBrowser | u
       browser === undefined
         ? undefined
         : releaseBrowserScope(browser.seat, original.tenant, original.scope.ref),
+    holdings: (browser === undefined
+      ? {}
+      : {
+          releaseScopeHoldings: async (scope: ScopeRef, tenant: TenantId) =>
+            (await releaseBrowserScope(browser.seat, tenant, scope.ref)) === undefined
+              ? 'released'
+              : 'unavailable',
+        }) satisfies Pick<EnvironmentProvider, 'releaseScopeHoldings'>,
     prerequisites: async () => [
       ...(backend === undefined ? [] : [await backend.permission()]),
       ...(browser === undefined ? [] : [await browser.prerequisites()]),
@@ -632,10 +642,9 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
         evidence: { kind: 'object', entries: [unit, ...states] },
       }
     },
-    async retainedProcesses(scope, tenant) {
-      if (retained === undefined) return []
-      return retained.list(scope, tenant)
-    },
+    ...device.holdings,
+    retainedProcesses: async (scope, tenant) =>
+      retained === undefined ? [] : retained.list(scope, tenant),
     async retire(): Promise<Retirement> {
       retired = true
       retained?.retire(generation)

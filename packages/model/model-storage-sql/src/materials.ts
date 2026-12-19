@@ -27,6 +27,7 @@ import {
   DISPATCH_FACTS_READ_MAX_ROWS,
 } from './dispatch-facts.ts'
 import { BINDING_RELEASE_MIGRATION } from './binding-release-schema.ts'
+import { STAGED_PART, STAGED_PART_MIGRATION } from './staged-part-schema.ts'
 import { CHUNK_MIGRATION, REQUEST_CHUNK } from './chunk-schema.ts'
 import { CUSTODY_MIGRATION } from './custody-schema.ts'
 import { FACT_EFFORT_MIGRATION } from './fact-effort-schema.ts'
@@ -122,6 +123,7 @@ export function modelStorageMaterials(): ModelStorageMaterials {
   const quotaMigration = module('quota-schema')
   const bindingRelease = module('binding-release-schema')
   const custody = module('custody-schema')
+  const stagedPart = module('staged-part-schema')
   return {
     participants: [
       {
@@ -129,7 +131,13 @@ export function modelStorageMaterials(): ModelStorageMaterials {
         protocol: PROTOCOL,
         moduleUrl: participant.moduleUrl,
         codeDigest: participant.digest,
-        ownedTables: [...MODEL_TABLES, ...QUOTA_TABLES, DISPATCH_FACT.name, REQUEST_CHUNK.name],
+        ownedTables: [
+          ...MODEL_TABLES,
+          ...QUOTA_TABLES,
+          DISPATCH_FACT.name,
+          REQUEST_CHUNK.name,
+          STAGED_PART.name,
+        ],
         readTables: [],
         requiresFacts: [],
         providesFacts: [],
@@ -173,6 +181,12 @@ export function modelStorageMaterials(): ModelStorageMaterials {
         ...custodyRef,
         moduleUrl: custody.moduleUrl,
         checksum: custody.digest,
+        requires: [migrationRef],
+      },
+      {
+        ...STAGED_PART_MIGRATION,
+        moduleUrl: stagedPart.moduleUrl,
+        checksum: stagedPart.digest,
         requires: [migrationRef],
       },
     ],

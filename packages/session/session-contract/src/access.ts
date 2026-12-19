@@ -23,6 +23,7 @@ export type SessionReadAccessOperation =
   | 'history.begin'
   | 'history.next'
   | 'history.since'
+  | 'history.readEntry'
   | 'history.readModelView'
   | 'history.readCompactionContext'
   | 'history.readAdoptedRequest'

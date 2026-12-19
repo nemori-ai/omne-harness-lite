@@ -5,6 +5,9 @@ import {
   DEFAULT_BROWSER_POLICY,
   type BrowserBackend,
   type BrowserInstance,
+  type SecretAnswer,
+  type SecretResolver,
+  type TenantIdentityKeep,
 } from '@omne-harness/browser'
 import {
   browserBackendFor,
@@ -17,10 +20,12 @@ import type {
   BrowserPrerequisites,
   BrowserSeat,
   HostBrowser,
+  PersonCall,
   SeatAnswer,
   SeatCall,
 } from '@omne-harness/execution-environment-host-local'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { readSecretReference } from '@omne-harness/tool-contract'
 import { packedBytes, unpackedBytes } from '../../bytes-across.ts'
 import {
   ABSENT,
@@ -38,6 +43,12 @@ import {
   type Seated,
   type Seating,
 } from './browser-processes.ts'
+import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
+import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
+import { toolHitlHolder } from '../tool-hitl/holder.ts'
+import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
+import { REMEMBERED_KEEPER, rememberedAtOf, rememberedSecrets } from './remembered-secrets.ts'
+import { keptTenantIdentity } from './tenant-identity.ts'
 
 export const BROWSER_TOPIC = 'execution.browser'
 
@@ -89,6 +100,28 @@ const OPERATIONS: Readonly<
   act: (instance, scope, input) => instance.act(scope, input),
   shot: (instance, scope, input) => instance.shot(scope, input),
   tabs: (instance, scope, input) => instance.tabs(scope, input),
+  give: (instance, scope, input) => instance.give(scope, input),
+  takeBack: (instance, scope, input) => instance.takeBack(scope, input),
+  signInFacts: (instance, scope, input) => instance.signInFacts(scope, input),
+}
+
+async function personal(instance: BrowserInstance, call: PersonCall): Promise<unknown> {
+  switch (call.kind) {
+    case 'tabs': {
+      const listed = await instance.tabs(call.scope, { close: null })
+      return listed.kind === 'done' ? listed.value : []
+    }
+    case 'show':
+      return instance.show(call.tab, call.present)
+    case 'hide':
+      return instance.hide(call.tab)
+    case 'giveBack':
+      return instance.giveBack(call.tab, call.card)
+    case 'picture':
+      return instance.picture(call.tab)
+    case 'clearIdentity':
+      return instance.clearTenantIdentity()
+  }
 }
 
 async function perform(instance: BrowserInstance, call: SeatCall): Promise<unknown> {
@@ -96,9 +129,13 @@ async function perform(instance: BrowserInstance, call: SeatCall): Promise<unkno
     await instance.release(call.scope)
     return null
   }
-  if (call.op === 'where') return (await instance.where(call.tab)) ?? null
+  if (call.op === 'where') return (await instance.where(call.tab, call.refs)) ?? null
+  if (call.op === 'person') return personal(instance, call.call)
   return OPERATIONS[call.op](instance, call.scope, call.input as never)
 }
+
+const unstarted = (op: SeatCall['op']): boolean =>
+  op === 'release' || op === 'where' || op === 'person'
 
 /** What the holder of a tenant unit answers; one that no longer holds it stops the browser it still has. */
 function holderHere(
@@ -106,6 +143,7 @@ function holderHere(
   browsers: Map<string, BrowserInstance>,
   seated: ReadonlySet<string>,
   made: (tenant: string) => BrowserInstance,
+  kept: (tenant: string) => TenantIdentityKeep,
 ): Here<Asking, unknown> {
   const letGo = async (tenant: string): Promise<void> => {
     const held = browsers.get(tenant)
@@ -116,7 +154,9 @@ function holderHere(
     async answer(asking) {
       if ('running' in asking) return seated.has(asking.running) ? true : ABSENT
       const { tenant, call } = asking
-      if (!browsers.has(tenant) && (call.op === 'release' || call.op === 'where')) return ABSENT
+      if (!browsers.has(tenant) && call.op === 'person' && call.call.kind === 'clearIdentity')
+        return kept(tenant).clear()
+      if (!browsers.has(tenant) && unstarted(call.op)) return ABSENT
       if (!(await locality.ownsTenant(tenant))) {
         await letGo(tenant)
         return ABSENT
@@ -171,10 +211,102 @@ export function browserSeat(
   }
 }
 
-const seats = new WeakMap<Context, BrowserSeat>()
+export type BrowserChanges = Readonly<{
+  subscribe(tenant: string, changed: () => void): () => void
+}>
 
-/** The browser seat of the host row of this tree; undefined while the host offers no browser. */
-export const hostBrowserSeat = (ctx: Context): BrowserSeat | undefined => seats.get(ctx.root)
+export type HostedBrowser = Readonly<{ seat: BrowserSeat; changes: BrowserChanges }> | 'none'
+
+const seats = new WeakMap<Context, HostedBrowser>()
+
+/** What the host row of this tree offers of a browser; undefined while the row is not loaded. */
+export const hostBrowserOffer = (ctx: Context): HostedBrowser | undefined => seats.get(ctx.root)
+
+export const hostBrowserSeat = (ctx: Context): BrowserSeat | undefined => {
+  const hosted = seats.get(ctx.root)
+  return hosted === 'none' ? undefined : hosted?.seat
+}
+
+function record(ctx: Context, hosted: HostedBrowser): void {
+  ctx.effect(() => {
+    seats.set(ctx.root, hosted)
+    return () => {
+      if (seats.get(ctx.root) === hosted) seats.delete(ctx.root)
+    }
+  }, 'execution-host.browser-record')
+}
+
+export const offerNoBrowser = (ctx: Context): void => record(ctx, 'none')
+
+function changeFeed() {
+  const heard = new Map<string, Set<() => void>>()
+  const changes: BrowserChanges = {
+    subscribe(tenant, changed) {
+      const listening = heard.get(tenant) ?? new Set<() => void>()
+      heard.set(tenant, listening.add(changed))
+      return () => {
+        listening.delete(changed)
+        if (listening.size === 0) heard.delete(tenant)
+      }
+    },
+  }
+  const tell = (tenant: string) => {
+    for (const changed of heard.get(tenant) ?? []) changed()
+  }
+  return { changes, tell }
+}
+
+const NO_SECRET: SecretAnswer = { kind: 'refused', reason: 'no-secret' }
+
+export type SecretKeeper = (
+  input: Readonly<{ scope: string; body: string; destination: string }>,
+) => Promise<SecretAnswer>
+
+/** A secret reference goes to the keeper it names; a name no keeper answers to has no value. */
+export function resolverOf(keepers: ReadonlyMap<string, SecretKeeper>): SecretResolver {
+  return async ({ scope, reference, destination }) => {
+    const parts = readSecretReference(reference)
+    const keeper = parts === undefined ? undefined : keepers.get(parts.keeper)
+    return parts === undefined || keeper === undefined
+      ? NO_SECRET
+      : keeper({ scope, body: parts.body, destination })
+  }
+}
+
+function secretsOf(ctx: Context, tenant: string): SecretResolver {
+  const decoded = tenantCodec.parse(tenant)
+  if (!decoded.ok) return async () => NO_SECRET
+  const remembered = rememberedSecrets(
+    () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
+    decoded.value,
+    rememberedAtOf(ctx),
+  )
+  return resolverOf(
+    new Map<string, SecretKeeper>([
+      [FORM_SECRET_KEEPER, formSecretOf(toolHitlHolder(ctx), decoded.value)],
+      [REMEMBERED_KEEPER, ({ body, destination }) => remembered.take(body, destination)],
+    ]),
+  )
+}
+
+const UNKEPT: TenantIdentityKeep = {
+  load: async () => 'unavailable',
+  put: () => Promise.reject(new Error('the tenant cannot be read')),
+  remove: () => Promise.reject(new Error('the tenant cannot be read')),
+  clear: async () => 'unavailable',
+  lost: () => undefined,
+}
+
+function identityOf(ctx: Context, tenant: string): TenantIdentityKeep {
+  const decoded = tenantCodec.parse(tenant)
+  const logger = ctx.logger('execution-host')
+  if (!decoded.ok) return UNKEPT
+  return keptTenantIdentity(
+    () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
+    decoded.value,
+    line => logger.info('%s', line),
+  )
+}
 
 export type OfferedBrowser = Readonly<{
   parts: BrowserParts
@@ -186,17 +318,22 @@ export type OfferedBrowser = Readonly<{
 export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser {
   const browsers = new Map<string, BrowserInstance>()
   const seated = new Set<string>()
+  const feed = changeFeed()
   let body: BodyHandle<Asking, unknown> | undefined
   let processes: BodyHandle<Seating, Seated> | undefined
   const made = (tenant: string): BrowserInstance => {
     const incarnation = randomUUID().replaceAll('-', '').slice(0, 16)
-    return createBrowserInstance({
+    const instance = createBrowserInstance({
       backend: offered.parts.backend,
       lease: seatLease(() => processes, seated, tenant, incarnation),
       policy: DEFAULT_BROWSER_POLICY,
       clock: offered.clock,
       incarnation,
+      secrets: secretsOf(ctx, tenant),
+      tenantIdentity: identityOf(ctx, tenant),
     })
+    instance.onChange(() => feed.tell(tenant))
+    return instance
   }
   ctx.effect(
     () => () => {
@@ -212,7 +349,7 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
       const handle = locality.body<Asking, unknown>(
         BROWSER_TOPIC,
         ({ tenant }) => ({ kind: 'tenant', tenant }),
-        holderHere(locality, browsers, seated, made),
+        holderHere(locality, browsers, seated, made, tenant => identityOf(ctx, tenant)),
       )
       const counted = machineProcesses(locality, offered.processes, (tenant, seat) =>
         within(handle.ask({ tenant, running: seat }), RUNNING_ASK_MS),
@@ -228,11 +365,6 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
     }, 'execution-host.browser-seat')
   })
   const seat = browserSeat(() => body, offered.deadlineMs)
-  ctx.effect(() => {
-    seats.set(ctx.root, seat)
-    return () => {
-      if (seats.get(ctx.root) === seat) seats.delete(ctx.root)
-    }
-  }, 'execution-host.browser-record')
+  record(ctx, { seat, changes: feed.changes })
   return { seat, prerequisites: offered.parts.prerequisites }
 }

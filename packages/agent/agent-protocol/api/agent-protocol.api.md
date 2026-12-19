@@ -7,6 +7,7 @@
 ## 入口 `.` · `index.d.ts`
 
 - `AgentDefinitionBody` · `agent-protocol.d.ts`
+- `AgentDefinitionListingBody` · `agent-protocol.d.ts`
 - `AgentProtocol` · `agent-protocol.d.ts`
 - `SessionLoopBody` · `agent-protocol.d.ts`
 - `SessionLoopFrame` · `agent-protocol.d.ts`
@@ -161,6 +162,30 @@ declare const definitionRead: {
             };
         };
         readonly digest: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+    };
+};
+declare const definitionListing: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly name: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly type: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "master",
+                    "non-master"
+                ];
+            };
+        };
+        readonly summary: {
             rule: {
                 readonly kind: 'text';
             };
@@ -1025,6 +1050,27 @@ export declare const agentProtocol: {
             }>;
             readonly since: 2;
         };
+        readonly 'list-agent-definitions': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly definitions: readonly {
+                        readonly name: string;
+                        readonly summary: string;
+                        readonly type: "master" | "non-master";
+                    }[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly since: 3;
+        };
     };
     readonly name: "agent";
     readonly major: 1;
@@ -1077,6 +1123,7 @@ export declare const agentProtocol: {
 };
 export type AgentProtocol = typeof agentProtocol;
 export type AgentDefinitionBody = RuleValue<typeof definitionRead>;
+export type AgentDefinitionListingBody = RuleValue<typeof definitionListing>;
 export type SessionLoopBody = RuleValue<typeof sessionLoop>;
 export type SessionLoopFrame = RuleValue<typeof loopFrame>;
 export {};
@@ -1085,5 +1132,5 @@ export {};
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { agentProtocol, type AgentDefinitionBody, type AgentProtocol, type SessionLoopBody, type SessionLoopFrame, } from './agent-protocol.ts';
+export { agentProtocol, type AgentDefinitionBody, type AgentDefinitionListingBody, type AgentProtocol, type SessionLoopBody, type SessionLoopFrame, } from './agent-protocol.ts';
 ```

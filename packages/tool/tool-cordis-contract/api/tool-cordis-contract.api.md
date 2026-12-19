@@ -466,6 +466,7 @@ export declare abstract class ToolReleaseDetailsService<P> extends Service imple
     static readonly provide = "toolReleaseDetails";
     constructor(ctx: Context);
     abstract readonly describe: ToolReleaseDetails<P>['describe'];
+    readonly target?: NonNullable<ToolReleaseDetails<P>['target']>;
 }
 export declare const toolReleaseDetailsKey = "toolReleaseDetails";
 export declare abstract class ToolStartAuthorityService<P> extends Service implements ToolStartAuthority<P> {
@@ -571,7 +572,12 @@ export declare const toolToolsPoint: Readonly<{
     item: Readonly<{
         kind: 'data';
         fields: Readonly<Record<Exclude<keyof import("@omne-harness/assets").HeldItem, 'within' | 'valueAt' | 'from'>, 'string' | 'boolean'>>;
+        shape: Readonly<{
+            kind: string;
+        }> & Readonly<Record<string, unknown>>;
     }>;
+    trial: string;
+    example: string;
     resolve: 'most-specific';
     binding: 'run';
     onError: string;

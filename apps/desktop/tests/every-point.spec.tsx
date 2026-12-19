@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
@@ -90,7 +90,9 @@ const CLOSED = {
   'drb.choices': 'grants-itself',
   'plugin.ports': 'grants-itself',
   'plugin.guest-forms': 'grants-itself',
+  'plugin.handed': 'grants-itself',
   'plugin-ui.wear': 'grants-itself',
+  'agent.definition-choices': 'grants-itself',
   'agent.session-loop': 'grants-itself',
   'assets.governance': 'grants-itself',
   'identity.account-preferences': 'grants-itself',
@@ -256,4 +258,27 @@ it('the page with its own server data the developer handbook gives installs as w
   expect(await drawn.findByText('Buy milk')).toBeDefined()
   expect(drawn.getByText('Call the plumber')).toBeDefined()
   drawn.unmount()
+})
+
+const DUMP = process.env['OMNE_REGISTRY_DUMP']
+
+it('writes what the client tree describes of itself, as data', async ({ skip }) => {
+  // The dump is written for whoever asks for it by name; the tree is not built for nobody.
+  skip(DUMP === undefined, 'OMNE_REGISTRY_DUMP names the file to write')
+  const { root, shell } = await signedIn()
+  const told = (_: string, value: unknown) =>
+    typeof value === 'function' ? { function: value.name, takes: value.length } : value
+  const itemsOf = (point: string) => {
+    const listing = list(root.dynamis.registry(), point, null, tenantScope(TENANT))
+    return listing.kind === 'read'
+      ? listing.items.map(({ entry }) => ({ key: entry.key, item: entry.item }))
+      : []
+  }
+  const dump = {
+    ...shell.described(),
+    ports: itemsOf('plugin.ports'),
+    guestForms: itemsOf('plugin.guest-forms'),
+  }
+  writeFileSync(DUMP as string, `${JSON.stringify(dump, told, 1)}\n`)
+  expect(dump.points.length).toBeGreaterThan(0)
 })

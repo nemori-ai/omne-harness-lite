@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sessionProtocol } from '@omne-harness/session-protocol'
+import { expectRoundTrip, readSample, session, tenant } from './fixtures/samples.ts'
 
 const table = {
   'create-session': { identity: 'acting-tenant', effect: 'commit', limit: 'small' },
@@ -9,6 +10,7 @@ const table = {
   'query-send-input': { identity: 'login', effect: 'read', limit: 'small' },
   'withdraw-input': { identity: 'login', effect: 'commit', limit: 'small' },
   'read-history': { identity: 'login', effect: 'read', limit: 'small' },
+  'read-history-entry': { identity: 'login', effect: 'read', limit: 'small' },
   'read-waiting': { identity: 'login', effect: 'read', limit: 'small' },
   'read-pending': { identity: 'login', effect: 'read', limit: 'small' },
   'list-delivered-files': { identity: 'login', effect: 'read', limit: 'small' },
@@ -35,6 +37,9 @@ const table = {
   'read-call-record': { identity: 'login', effect: 'read', limit: 'small' },
   'read-permission-mode': { identity: 'login', effect: 'read', limit: 'small' },
   'change-permission-mode': { identity: 'login', effect: 'commit', limit: 'small' },
+  'read-session-defaults': { identity: 'login', effect: 'read', limit: 'small' },
+  'read-session-place': { identity: 'login', effect: 'read', limit: 'small' },
+  'rename-session': { identity: 'login', effect: 'commit', limit: 'small' },
 } as const
 
 const outcomes = {
@@ -45,6 +50,7 @@ const outcomes = {
   'query-send-input': ['not-committed', 'unknown'],
   'withdraw-input': ['unknown'],
   'read-history': ['invalid'],
+  'read-history-entry': ['not-found', 'invalid'],
   'read-waiting': ['invalid'],
   'read-pending': ['invalid'],
   'list-delivered-files': ['invalid'],
@@ -71,13 +77,16 @@ const outcomes = {
   'read-call-record': ['not-found'],
   'read-permission-mode': ['invalid'],
   'change-permission-mode': ['invalid', 'no-change', 'conflict', 'unknown'],
+  'read-session-defaults': [],
+  'read-session-place': [],
+  'rename-session': ['invalid', 'not-found', 'conflict', 'unknown'],
 } as const
 const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
 const operations = sessionProtocol.operations
 
 describe('session/v1', () => {
-  it('is session major 1 with exactly the thirty-two operations and one observation', () => {
+  it('is session major 1 with exactly the thirty-seven operations and one observation', () => {
     expect(sessionProtocol.name).toBe('session')
     expect(sessionProtocol.major).toBe(1)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
@@ -121,6 +130,58 @@ describe('list-sessions', () => {
     expect(Object.keys(operation.outcomes).filter(name => !always.includes(name))).toEqual([
       'invalid',
     ])
+  })
+})
+
+describe('read-session-defaults', () => {
+  it('names the definition a creation without a name takes, or null, since minor 16', () => {
+    const operation = operations['read-session-defaults']
+    expect(operation.since).toBe(16)
+    expectRoundTrip(operation.body, { tenant })
+    expect(readSample(operation.body, {}).ok).toBe(false)
+    expect(readSample(operation.body, { tenant, extra: 1 }).ok).toBe(false)
+    expectRoundTrip(operation.outcomes.succeeded, { definition: 'coding' })
+    expectRoundTrip(operation.outcomes.succeeded, { definition: null })
+    expect(readSample(operation.outcomes.succeeded, {}).ok).toBe(false)
+    expect(readSample(operation.outcomes.succeeded, { definition: '' }).ok).toBe(false)
+  })
+})
+
+describe('read-session-place', () => {
+  it('names the conversation a session belongs to, the session before it and its parent, since minor 17', () => {
+    const operation = operations['read-session-place']
+    expect(operation.since).toBe(17)
+    expectRoundTrip(operation.body, { tenant, session })
+    expect(readSample(operation.body, { tenant }).ok).toBe(false)
+    const answer = operation.outcomes.succeeded
+    expectRoundTrip(answer, { conversation: session, earlier: null, parent: null })
+    expectRoundTrip(answer, { conversation: session, earlier: session, parent: session })
+    expect(readSample(answer, { conversation: session }).ok).toBe(false)
+    expect(readSample(answer, { conversation: null, earlier: null, parent: null }).ok).toBe(false)
+  })
+
+  it('carries the title of the session since minor 20, so a page that no list row names can show it', () => {
+    const answer = operations['read-session-place'].outcomes.succeeded
+    const placed = { conversation: session, earlier: null, parent: session }
+    expectRoundTrip(answer, { ...placed, title: '查清构建为什么慢' })
+    expectRoundTrip(answer, { ...placed, title: null })
+    expect(readSample(answer, { ...placed, title: 7 }).ok).toBe(false)
+  })
+})
+
+describe('rename-session', () => {
+  it('takes a name or null for a session under a control identity, and answers the name as kept, since minor 20', () => {
+    const operation = operations['rename-session']
+    expect(operation.since).toBe(20)
+    expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', title: '发布前的检查' })
+    expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', title: '' })
+    expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', title: null })
+    expect(readSample(operation.body, { tenant, session, controlId: 'c-1' }).ok).toBe(false)
+    expect(readSample(operation.body, { tenant, session, title: null }).ok).toBe(false)
+    const answer = operation.outcomes.succeeded
+    expectRoundTrip(answer, { controlId: 'c-1', title: '发布前的检查' })
+    expectRoundTrip(answer, { controlId: 'c-1', title: null })
+    expect(readSample(answer, { controlId: 'c-1', title: '' }).ok).toBe(false)
   })
 })
 

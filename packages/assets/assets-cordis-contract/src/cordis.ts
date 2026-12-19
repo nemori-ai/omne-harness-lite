@@ -3,6 +3,7 @@ import {
   admitCategory,
   capabilityId,
   categoryViewOf,
+  heldPoint,
   scopeOfLayer,
   type JsonValue,
   type OfficialAsset,
@@ -72,7 +73,127 @@ const categoriesContract: Contract = Object.freeze({
       contract: 'object',
       display: 'object',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one category of asset a tenant can hold',
+      fields: Object.freeze({
+        category: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of the category; it is the key too',
+        }),
+        point: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the point its held definitions are put on',
+        }),
+        contract: Object.freeze({
+          shape: Object.freeze({
+            kind: 'object',
+            says: 'how a body of this category is read and judged',
+            fields: Object.freeze({
+              category: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                says: 'must equal the category key',
+              }),
+              schema: Object.freeze({
+                shape: Object.freeze({ kind: 'json' }),
+                says: 'JsonValue representation ({ kind: "object", entries: [{ key, value }] }, { kind: "string", value }, { kind: "number", lexeme: "1" }, { kind: "boolean", value }, { kind: "array", items }, { kind: "null" })',
+              }),
+              shape: Object.freeze({
+                shape: Object.freeze({ kind: 'json' }),
+                optional: true,
+                says: 'optional Shape checked at publish time',
+              }),
+              layout: Object.freeze({
+                shape: Object.freeze({ kind: 'json' }),
+                optional: true,
+                says: 'omit for data categories; { namespace, limits, inspect } for directory categories',
+              }),
+              judge: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [Object.freeze({ name: 'body', shape: Object.freeze({ kind: 'json' }) })],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+                says: 'receives body as JsonValue ({ kind, entries/value/items }) and returns { ok: true } or { ok: false, rejected: text }',
+              }),
+              deriveDeclarations: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [Object.freeze({ name: 'body', shape: Object.freeze({ kind: 'json' }) })],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+                says: 'returns { entries: [] }',
+              }),
+              references: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [Object.freeze({ name: 'body', shape: Object.freeze({ kind: 'json' }) })],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+                says: 'returns []',
+              }),
+              settings: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [Object.freeze({ name: 'body', shape: Object.freeze({ kind: 'json' }) })],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+                optional: true,
+              }),
+              summarize: Object.freeze({
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [Object.freeze({ name: 'body', shape: Object.freeze({ kind: 'json' }) })],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+                optional: true,
+              }),
+            }),
+          }),
+          says: 'how a body of this category is read and judged',
+        }),
+        display: Object.freeze({
+          shape: Object.freeze({
+            kind: 'object',
+            says: 'what a person and an agent see of this category (every field but places is a plain non-empty string, never an object)',
+            fields: Object.freeze({
+              title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+              summary: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+              creation: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                optional: true,
+                says: 'optional plain string hint (NOT an object; omit or write a sentence)',
+              }),
+              when: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
+              trial: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
+              authoring: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
+              places: Object.freeze({
+                shape: Object.freeze({ kind: 'record', value: Object.freeze({ kind: 'text' }) }),
+                optional: true,
+                says: 'parts of authoring read on their own: help with category <category>/<name>',
+              }),
+            }),
+          }),
+          says: 'what a person sees it called, when to use it and how to try one (all fields are strings)',
+        }),
+        generalCreation: Object.freeze({
+          shape: Object.freeze({ kind: 'literal', values: Object.freeze(['closed']) }),
+          optional: true,
+        }),
+        brings: Object.freeze({
+          shape: Object.freeze({
+            kind: 'literal',
+            values: Object.freeze(['source', 'code', 'data']),
+          }),
+          optional: true,
+        }),
+        effect: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+        portrait: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then OmneExtensions categories lists it and help of it tells how one is written.',
   resolve: 'conflict',
   binding: 'run',
   onError:
@@ -212,6 +333,68 @@ function readingOf(registry: Registry, asker: CategoryAsker): CategoryReading {
   return { kind: 'read', contributions: [...official, ...tenants] }
 }
 
+function tenantCategoryNames(registry: Registry): ReadonlySet<string> {
+  return new Set(
+    registry.placed.flatMap(placed =>
+      placed.point === ASSET_CATEGORIES_POINT &&
+      placed.scope[0] === 'tenant' &&
+      typeof placed.scope[1] === 'string'
+        ? [placed.scope[1]]
+        : [],
+    ),
+  )
+}
+
+function tenantPointEntry(
+  listing: ReturnType<CategoryView['list']>[number],
+  scope: Scope,
+): Entry<Contract> {
+  const contract = {
+    ...heldPoint({
+      name: listing.point,
+      key: `the name of a ${listing.category}`,
+      summary: listing.display.summary,
+    }),
+    title: listing.display.title,
+  }
+  return declare(contract, scope)
+}
+
+function wantedTenantPoints(
+  registry: Registry,
+  view: CategoryView,
+  declared: ReadonlyMap<string, unknown>,
+): Map<string, Entry<Contract>> {
+  const officialPoints = new Set(view.list(null).map(each => each.point))
+  const wanted = new Map<string, Entry<Contract>>()
+  for (const tenant of tenantCategoryNames(registry)) {
+    const scope = scopeOfLayer('tenant', tenant)
+    for (const listing of view.list(tenant)) {
+      const spot = JSON.stringify([tenant, listing.point])
+      const owned =
+        !officialPoints.has(listing.point) &&
+        (declared.has(spot) || standingOf(registry, listing.point, scope).kind === 'undeclared')
+      if (owned) wanted.set(spot, tenantPointEntry(listing, scope))
+    }
+  }
+  return wanted
+}
+
+function syncTenantPoints(
+  tree: DynamisService,
+  view: CategoryView,
+  declared: Map<string, Readonly<{ digest: string; take: () => unknown }>>,
+): void {
+  const wanted = wantedTenantPoints(tree.registry(), view, declared)
+  for (const [spot, held] of declared) {
+    if (wanted.get(spot)?.digest === held.digest) continue
+    held.take()
+    declared.delete(spot)
+  }
+  for (const [spot, entry] of wanted)
+    if (!declared.has(spot)) declared.set(spot, { digest: entry.digest, take: tree.put([entry]) })
+}
+
 /** @owner packages/assets/assets-cordis-contract */
 export class AssetCategoriesService extends Service {
   static readonly provide = assetCategoriesKey
@@ -230,6 +413,10 @@ export class AssetCategoriesService extends Service {
     this.tree = tree
     const view = categoryViewOf(asker => readingOf(tree.registry(), asker))
     this.view = view
+    const tenantPoints = new Map<string, Readonly<{ digest: string; take: () => unknown }>>()
+    const sync = () => syncTenantPoints(tree, view, tenantPoints)
+    sync()
+    ctx.on('dynamis-cordis/changed', sync)
     this.held = ({ category, name }, tenant) => {
       const listing = view.describe(category, tenant)
       if (listing === undefined || !('point' in listing)) return UNREAD
@@ -402,7 +589,33 @@ const independentContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'data',
     fields: Object.freeze({ providerId: 'string', definitionId: 'string', items: 'array' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one set of settings that belongs to no asset',
+      fields: Object.freeze({
+        providerId: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'who owns them; a plugin writes plugin:<its name>',
+        }),
+        definitionId: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        version: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'raised when the items change',
+        }),
+        groups: Object.freeze({
+          shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'json' }) }),
+          optional: true,
+          says: 'how the items are grouped for a person',
+        }),
+        items: Object.freeze({
+          shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'json' }) }),
+          says: 'the items a person may set, each with its kind and default',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then call OmneExtensions settings with category "independent" and name "<providerId>/<definitionId>" to list these items, and configure to write one.',
   resolve: 'conflict',
   binding: 'run',
   onError:

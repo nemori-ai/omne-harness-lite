@@ -111,7 +111,12 @@ export class ArchiveStore {
       owner === undefined
         ? ({ outcome: 'invalid' } as const)
         : await notSent(() =>
-            this.client['list-archived-sessions']({ tenant: owner, cursor, titleContains }),
+            this.client['list-archived-sessions']({
+              tenant: owner,
+              cursor,
+              titleContains,
+              conversations: true,
+            }),
           )
     const view: ArchivedView =
       answer.outcome !== 'succeeded'

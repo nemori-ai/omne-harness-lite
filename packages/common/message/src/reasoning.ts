@@ -4,9 +4,8 @@ import {
   type BlockIdentityRejection,
   type Visibility,
 } from '@omne-harness/content-block'
+import { judgeJsonValue, type JsonValue } from '@omne-harness/json-text'
 import { closedFields, hasDuplicates, nonEmpty, readDataItems } from './values.ts'
-
-export const REASONING_STATE_PAYLOAD_MAX_LENGTH = 1048576
 
 export const REPLAY_TAG_MAX_LENGTH = 256
 
@@ -14,7 +13,8 @@ export type ReasoningStatePart = Readonly<{
   kind: 'reasoning_state'
   id: BlockId
   visibility: Visibility
-  payload: string
+  /** The residue of the upstream's native reasoning items, without the text its pairs hold. */
+  payload: JsonValue
   pairs: readonly BlockId[]
 }>
 
@@ -51,14 +51,6 @@ function isBlockRef(raw: string): raw is BlockId {
   return raw.length > 0
 }
 
-function isPayload(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length > 0 &&
-    value.length <= REASONING_STATE_PAYLOAD_MAX_LENGTH
-  )
-}
-
 function readPairs(raw: unknown): readonly BlockId[] | undefined {
   const ids = readDataItems(raw, item =>
     typeof item === 'string' && isBlockRef(item) ? item : undefined,
@@ -70,11 +62,11 @@ export function judgeReasoningState(value: Record<string, unknown>): ReasoningSt
   const identity = judgeBlockIdentity(value)
   if ('rejected' in identity) return { rejected: identity.rejected }
   if (identity.ok.visibility.toHuman) return { rejected: 'visibility' }
-  const { payload } = value
-  if (!isPayload(payload)) return { rejected: 'payload' }
+  const payload = judgeJsonValue(value.payload)
+  if ('rejected' in payload) return { rejected: 'payload' }
   const pairs = readPairs(value.pairs)
   if (pairs === undefined) return { rejected: 'pairs' }
-  return { ok: { kind: 'reasoning_state', ...identity.ok, payload, pairs } }
+  return { ok: { kind: 'reasoning_state', ...identity.ok, payload: payload.ok, pairs } }
 }
 
 export function isReplayTag(value: unknown): value is string {

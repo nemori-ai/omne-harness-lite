@@ -212,6 +212,7 @@ async function readsPartialWithoutALiveRoute(): Promise<void> {
     {
       kind: 'partial',
       content: 'tool-arguments',
+      tool: 'lookup',
       value: '{}',
       trims: [{ removed: '2', reason: 'actual' }],
     },
@@ -220,7 +221,7 @@ async function readsPartialWithoutALiveRoute(): Promise<void> {
   world.controller.settle({
     ...callRef('a'),
     version: version('a'),
-    termination: { kind: 'completed', reason: 'limit' },
+    termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
     parts,
     source: evidence('partial'),
     pageSize: 2,

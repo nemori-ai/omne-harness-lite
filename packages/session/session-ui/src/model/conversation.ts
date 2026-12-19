@@ -14,7 +14,7 @@ export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'end
 export type ToolResultView = Readonly<{ parts: readonly Part[]; outcome: CallOutcome }>
 
 export type Part =
-  | Readonly<{ kind: 'text'; key: string; text: string }>
+  | Readonly<{ kind: 'text'; key: string; text: string; block?: string }>
   | Readonly<{ kind: 'named'; key: string; name: string; text: string }>
   | Readonly<{ kind: 'thinking'; key: string; text: string }>
   | Readonly<{
@@ -57,6 +57,7 @@ export type Item =
       failedRun: string | null
       run?: string
       failures?: number
+      successor?: string
     }>
   | CallBlock
   | Readonly<{ kind: 'unknown'; key: string; entryKind: string }>
@@ -84,8 +85,9 @@ const PART: ReadonlyMap<string, PartFrom> = new Map<string, PartFrom>([
     (block, key) => {
       const text = textOf(block['text']) ?? ''
       const named = isRecord(block['origin']) ? textOf(block['origin']['name']) : undefined
+      const id = textOf(block['id'])
       return named === undefined
-        ? { kind: 'text', key, text }
+        ? { kind: 'text', key, text, ...(id === undefined ? {} : { block: id }) }
         : { kind: 'named', key, name: named, text }
     },
   ],
@@ -539,6 +541,18 @@ const adoptionNoteItem: ItemFrom = (walk, entry) => {
   return { kind: 'marker', key: entry.entryId, label, failedRun: null }
 }
 
+const handedOffItem: ItemFrom = (walk, entry) => {
+  const successor = isRecord(entry.payload) ? textOf(entry.payload['successor']) : undefined
+  if (successor === undefined) return unknownItem(walk, entry)
+  return {
+    kind: 'marker',
+    key: entry.entryId,
+    label: '前面的对话已交接到新会话',
+    failedRun: null,
+    successor,
+  }
+}
+
 const terminalItem: ItemFrom = (walk, entry) => {
   for (const callId of walk.openCalls.splice(0)) walk.endedCalls.add(callId)
   walk.runOpen = false
@@ -564,6 +578,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['run.terminal', terminalItem],
   ['session.command-recorded', commandItem],
   ['session.frozen', frozenItem],
+  ['session.handed-off', handedOffItem],
   ['session.adoption-noted', adoptionNoteItem],
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
 ])
@@ -660,9 +675,14 @@ export function toolCallState(part: ToolCallView): SubjectState {
 }
 
 /** The words of the result of a call; null while there is none. */
-export function toolResultText(part: ToolCallView): string | null {
+export function toolResultText(
+  part: ToolCallView,
+  notOfTheTool: (block: string | undefined) => boolean = () => false,
+): string | null {
   if (part.result === null) return null
-  return part.result.parts.flatMap(each => (each.kind === 'text' ? [each.text] : [])).join('\n')
+  return part.result.parts
+    .flatMap(each => (each.kind === 'text' && !notOfTheTool(each.block) ? [each.text] : []))
+    .join('\n')
 }
 
 type Marker = Extract<Item, { kind: 'marker' }>

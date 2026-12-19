@@ -1,8 +1,43 @@
-import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import type { JsonValue } from '@omne-harness/json-text'
 import { lexeme, object, text } from '../chat-completions/json.ts'
+import { residueText, residueTexts, type PairedText } from '../reasoning-residue.ts'
 import { PHASE, type ItemEntry, type VideoItemType } from './vocabulary.ts'
 
 const COUNT = /^(0|[1-9][0-9]{0,8})$/
+
+type Place = (value: JsonValue) => JsonValue | null
+
+// Each summary part of a reasoning item holds its text in `text`; the rest of the item is as it came.
+function withSummary(item: JsonValue, place: (value: JsonValue) => JsonValue): JsonValue
+function withSummary(item: JsonValue, place: Place): JsonValue | null
+function withSummary(item: JsonValue, place: Place): JsonValue | null {
+  if (item.kind !== 'object') return item
+  const entries = []
+  for (const entry of item.entries) {
+    if (entry.key !== 'summary' || entry.value.kind !== 'array') {
+      entries.push(entry)
+      continue
+    }
+    const parts = []
+    for (const part of entry.value.items) {
+      const placed = part.kind === 'object' ? withText(part, place) : part
+      if (placed === null) return null
+      parts.push(placed)
+    }
+    entries.push({ key: entry.key, value: { kind: 'array' as const, items: parts } })
+  }
+  return { kind: 'object', entries }
+}
+
+function withText(part: Extract<JsonValue, { kind: 'object' }>, place: Place): JsonValue | null {
+  const entries = []
+  for (const entry of part.entries) {
+    const value = entry.key === 'text' ? place(entry.value) : entry.value
+    if (value === null) return null
+    entries.push({ key: entry.key, value })
+  }
+  return { kind: 'object', entries }
+}
 
 function entryJson(entry: ItemEntry): JsonValue {
   switch (entry.type) {
@@ -36,12 +71,23 @@ function entryJson(entry: ItemEntry): JsonValue {
   }
 }
 
-/** The payload of a reasoning state: the output items of one reply, in the order they came. */
-export function sealItems(entries: readonly ItemEntry[]): string {
-  return writeJsonText({ kind: 'array', items: entries.map(entryJson) })
+/** The residue of a reasoning state: the output items of one reply, in the order they came, each summary text the paired thinking holds kept as where it lies. */
+export function sealItems(entries: readonly ItemEntry[], paired: readonly PairedText[]): JsonValue {
+  const kept = residueTexts(paired)
+  const place = (value: JsonValue): JsonValue =>
+    value.kind === 'string' ? kept(value.value) : value
+  return {
+    kind: 'array',
+    items: entries.map(entry =>
+      entryJson(
+        entry.type === 'reasoning' ? { ...entry, item: withSummary(entry.item, place) } : entry,
+      ),
+    ),
+  }
 }
 
 type Members = ReadonlyMap<string, JsonValue>
+type Reader = (members: Members, paired: readonly PairedText[]) => ItemEntry | null
 
 function word(members: Members, key: string): string | null {
   const value = members.get(key)
@@ -52,8 +98,13 @@ function membersOf(value: Extract<JsonValue, { kind: 'object' }>): Members {
   return new Map(value.entries.map(entry => [entry.key, entry.value]))
 }
 
-function reasoningOf(members: Members): ItemEntry | null {
-  const item = members.get('item')
+const reasoningOf: Reader = (members, paired) => {
+  const kept = members.get('item')
+  if (kept?.kind !== 'object') return null
+  const item = withSummary(kept, value => {
+    const written = residueText(value, paired)
+    return written === null ? null : text(written)
+  })
   if (item?.kind !== 'object') return null
   const inner = membersOf(item)
   return word(inner, 'type') === 'reasoning' && word(inner, 'id') !== null
@@ -61,7 +112,7 @@ function reasoningOf(members: Members): ItemEntry | null {
     : null
 }
 
-function messageOf(members: Members): ItemEntry | null {
+const messageOf: Reader = members => {
   const id = word(members, 'id')
   const parts = members.get('parts')
   const phase = members.get('phase')
@@ -73,13 +124,13 @@ function messageOf(members: Members): ItemEntry | null {
     : null
 }
 
-function callOf(members: Members): ItemEntry | null {
+const callOf: Reader = members => {
   const id = word(members, 'id')
   const callId = word(members, 'call_id')
   return id === null || callId === null ? null : { type: 'function_call', id, callId }
 }
 
-function videoOf(type: VideoItemType): (members: Members) => ItemEntry | null {
+function videoOf(type: VideoItemType): Reader {
   return members => {
     const id = word(members, 'id')
     const callId = word(members, 'call_id')
@@ -90,7 +141,7 @@ function videoOf(type: VideoItemType): (members: Members) => ItemEntry | null {
   }
 }
 
-const READERS: ReadonlyMap<string, (members: Members) => ItemEntry | null> = new Map([
+const READERS: ReadonlyMap<string, Reader> = new Map([
   ['reasoning', reasoningOf],
   ['message', messageOf],
   ['function_call', callOf],
@@ -98,11 +149,11 @@ const READERS: ReadonlyMap<string, (members: Members) => ItemEntry | null> = new
   ['video_metadata_call', videoOf('video_metadata_call')],
 ])
 
-function entryOf(value: JsonValue): ItemEntry | null {
+function entryOf(value: JsonValue, paired: readonly PairedText[]): ItemEntry | null {
   if (value.kind !== 'object') return null
   const members = membersOf(value)
   const read = READERS.get(word(members, 'type') ?? '')
-  return read === undefined ? null : read(members)
+  return read === undefined ? null : read(members, paired)
 }
 
 function freezeTree<T>(value: T): T {
@@ -111,46 +162,32 @@ function freezeTree<T>(value: T): T {
   return Object.freeze(value)
 }
 
-const KEPT_PAYLOAD_CHARACTERS = 16 * 1024 * 1024
-const keptPayloads = new Map<string, readonly ItemEntry[] | null>()
-let keptCharacters = 0
+type Read = Readonly<{ paired: readonly PairedText[]; entries: readonly ItemEntry[] | null }>
 
-/** The output items of a payload, or null when it is not one this engine sealed. */
-export function readItems(payload: string): readonly ItemEntry[] | null {
-  const kept = keptPayloads.get(payload)
-  if (kept !== undefined || keptPayloads.has(payload)) {
-    keptPayloads.delete(payload)
-    keptPayloads.set(payload, kept ?? null)
-    return kept ?? null
-  }
-  const read = readItemsOnce(payload)
-  const frozen = read === null ? null : freezeTree(read)
-  if (payload.length > KEPT_PAYLOAD_CHARACTERS) return frozen
-  keptPayloads.set(payload, frozen)
-  keptCharacters += payload.length
-  for (const [oldest] of keptPayloads) {
-    if (keptCharacters <= KEPT_PAYLOAD_CHARACTERS) break
-    keptPayloads.delete(oldest)
-    keptCharacters -= oldest.length
-  }
-  return frozen
+const readResidues = new WeakMap<JsonValue, Read>()
+
+const samePaired = (left: readonly PairedText[], right: readonly PairedText[]): boolean =>
+  left.length === right.length &&
+  left.every((item, at) => item.id === right[at]?.id && item.text === right[at].text)
+
+/** The output items a residue and its paired thinking make, or null when it is not one this engine sealed. A history carries the same frozen residues from request to request, so each is read once. */
+export function readItems(
+  payload: JsonValue,
+  paired: readonly PairedText[],
+): readonly ItemEntry[] | null {
+  const kept = readResidues.get(payload)
+  if (kept !== undefined && samePaired(kept.paired, paired)) return kept.entries
+  const made = readItemsOnce(payload, paired)
+  const entries = made === null ? null : freezeTree(made)
+  readResidues.set(payload, { paired, entries })
+  return entries
 }
 
-function readItemsOnce(payload: string): ItemEntry[] | null {
-  const bound = Math.max(1, payload.length)
-  const read = readJsonText(payload, {
-    maxBytes: bound * 4,
-    maxDepth: 16,
-    maxItems: bound,
-    maxMembers: bound,
-    maxStringLength: bound,
-    maxNumberLength: bound,
-  })
-  if (read.kind !== 'ok' || read.value.kind !== 'array' || read.value.items.length === 0)
-    return null
+function readItemsOnce(payload: JsonValue, paired: readonly PairedText[]): ItemEntry[] | null {
+  if (payload.kind !== 'array' || payload.items.length === 0) return null
   const entries: ItemEntry[] = []
-  for (const item of read.value.items) {
-    const entry = entryOf(item)
+  for (const item of payload.items) {
+    const entry = entryOf(item, paired)
     if (entry === null) return null
     entries.push(entry)
   }

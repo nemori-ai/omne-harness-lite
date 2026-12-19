@@ -19,7 +19,9 @@ export function dispatchOutcome(terminal: Termination | null): ModelDispatchFact
   if (terminal === null) return { kind: 'pending' }
   switch (terminal.kind) {
     case 'completed':
-      return { kind: 'completed', reason: terminal.reason }
+      return terminal.reason === 'limit'
+        ? { kind: 'completed', reason: 'limit', truncation: terminal.truncation }
+        : { kind: 'completed', reason: terminal.reason }
     case 'interrupted':
       return { kind: 'interrupted' }
     case 'failed':

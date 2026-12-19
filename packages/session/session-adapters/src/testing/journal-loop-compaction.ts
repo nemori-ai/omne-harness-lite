@@ -102,6 +102,10 @@ function adopted<P>(
   })
 }
 
+/** The answer a processed compaction result is fed with when it does not go on: a handoff, or a failure. */
+export const endingAnswerOf = (caller: Readonly<{ compaction?: Readonly<{ ending: string }> }>) =>
+  caller.compaction?.ending === 'handoff-advised' ? 'handed-off' : 'failed'
+
 function failed<P>(
   execution: LoopExecution,
   input: LoopJournalCommit<P>,
@@ -112,11 +116,12 @@ function failed<P>(
   if (!('ok' in found)) return found
   const current = inFlight(execution.loop.view)
   const goesOn = caller.compaction !== undefined
+  const ends = endingAnswerOf(caller)
   const answered = input.append.some(
     entry =>
       entry.kind === 'fed' &&
       entry.call === current?.compact &&
-      (entry.answer.kind === 'failed'
+      (entry.answer.kind === ends
         ? entry.answer.consumption === caller.consumption
         : goesOn && entry.answer.kind === 'inline'),
   )

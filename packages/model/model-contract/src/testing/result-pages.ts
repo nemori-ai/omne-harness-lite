@@ -88,7 +88,10 @@ function validatePartialPart(part: ResultPart): void {
   if (
     part.kind !== 'partial' ||
     !['text', 'thinking', 'voice', 'tool-arguments'].includes(part.content) ||
-    typeof part.value !== 'string'
+    typeof part.value !== 'string' ||
+    (part.content === 'tool-arguments'
+      ? typeof part.tool !== 'string' || part.tool === ''
+      : 'tool' in part)
   )
     throw new ScriptedModelError('invalid-script', 'invalid partial result')
 }
@@ -96,7 +99,9 @@ function validatePart(part: ResultPart): void {
   if (!part || typeof part !== 'object' || !denseArray(part.trims))
     throw new ScriptedModelError('invalid-script', 'invalid result part')
   const keys =
-    part.kind === 'sealed' ? ['kind', 'block', 'trims'] : ['kind', 'content', 'value', 'trims']
+    part.kind === 'sealed'
+      ? ['kind', 'block', 'trims']
+      : ['kind', 'content', 'tool', 'value', 'trims']
   if (Object.keys(part).some(key => !keys.includes(key)))
     throw new ScriptedModelError('invalid-script', 'unknown result part field')
   if (part.trims.some(invalidTrim))

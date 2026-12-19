@@ -87,7 +87,7 @@ it('页头：主标题是列表里的名字；常驻的只有标题与座位，�
     within(menu)
       .getAllByRole('menuitem')
       .map(item => item.textContent),
-  ).toEqual(['复制会话标识', '归档'])
+  ).toEqual(['复制会话标识', '改标题', '归档'])
 })
 
 it('「更多」里复制会话标识：复制整串，菜单不收，复制成了是这一项的对勾，不另写字', async () => {
@@ -264,7 +264,7 @@ it('恢复没有成：那一行还在，写明原因，输入框不回来', asyn
   expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
 })
 
-it('收进「更多」的选择在最上面，会话标识在分隔线之后，归档最后', async () => {
+it('收进「更多」的选择在最上面，会话标识在分隔线之后，改标题与归档最后', async () => {
   layOut(560)
   const fake = createFakeClient()
   await openWithChoices(fake)
@@ -280,6 +280,7 @@ it('收进「更多」的选择在最上面，会话标识在分隔线之后，�
     `会话标识${LONG.slice(0, 12)}…`,
     '复制会话标识',
     '—',
+    '改标题',
     '归档',
   ])
 })
@@ -311,6 +312,27 @@ it('会话不可用（被拒）：页里一句中性的原因，不是红色', a
   await settle()
   const notice = screen.getByText(/会话不可用/u).closest('[data-tone]')
   expect(notice?.getAttribute('data-tone')).toBe('neutral')
+})
+
+it('页头的名字带着这段会话用的是哪份 Agent 定义的提示；会话还不在列表里时没有这句提示', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  const name = () => heading().querySelector('.omne-session-figure-name')
+  expect(name()?.textContent).toBe('Agent')
+  expect(name()?.getAttribute('title')).toBe('Agent 定义：coding')
+  cleanup()
+  const fresh = createFakeClient()
+  await mountModule(fresh.client, TENANT)
+  ;(await fresh.next('list-sessions')).answer(listPage([]))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
+  ;(await fresh.next('create-session')).answer({
+    outcome: 'succeeded',
+    body: { session: LONG, recovered: false },
+  })
+  await settle()
+  expect(name()?.textContent).toBe('Agent')
+  expect(name()?.hasAttribute('title')).toBe(false)
 })
 
 it('页头：会话还不在列表里时，主标题是「新会话」', async () => {

@@ -3,7 +3,6 @@ import type { AssetStanding } from './management.ts'
 import type { PublishContent } from './publishing.ts'
 
 export type ImpactLine = Readonly<{
-  /** + would appear; - would go away; ~ would change state; ! would not take effect or conflicts */
   mark: '+' | '-' | '~' | '!'
   /** The name of another holding this line is about; null when it is about the one asked. */
   of: string | null
@@ -17,7 +16,6 @@ export type ImpactLine = Readonly<{
 
 export type CodeMember = Readonly<{ point: string; key: string; side: 'client' | 'server' }>
 
-/** What a change of one holding would do. The assets do not know it; the assembly adapts this port. */
 export type ChangeImpact = Readonly<{
   of(
     input: Readonly<{
@@ -55,7 +53,20 @@ export type RefusedLine = Readonly<{
   rejection: Readonly<{ at: readonly (string | number)[]; given: string; allows: string }>
 }>
 
-export type ClientLine = Readonly<{ label: string; says: string; refused?: readonly RefusedLine[] }>
+export type FailedLine = Readonly<{
+  at: string
+  moment: 'load' | 'call' | 'return' | 'draw' | 'event' | 'port'
+  when: string
+  says: string
+}>
+
+// refused says it never took effect; failed says it took effect and then something went wrong.
+export type ClientLine = Readonly<{
+  label: string
+  says: string
+  refused?: readonly RefusedLine[]
+  failed?: readonly FailedLine[]
+}>
 
 /** Where a holding is placed now and whether each place is in effect. The assembly adapts this port. */
 export type Placement = Readonly<{
@@ -66,6 +77,8 @@ export type Placement = Readonly<{
         clients: readonly ClientLine[] | null
         advice: string | null
         reaches?: readonly string[]
+        /** What went wrong on the server side lately, newest first; absent when the category cannot say. */
+        failures?: readonly FailedLine[]
       }>
     | Readonly<{ kind: 'unavailable'; reason: string }>
   >

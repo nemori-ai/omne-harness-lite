@@ -91,6 +91,8 @@ export class CompactSteps<P, B extends ContentBlock> {
     const consumed = { result: produced(task, received.ok.result), consumption: task.consumption }
     const { outcome } = received.ok
     const { calledFor } = compaction.preparation
+    if (outcome.kind === 'handoff-advised')
+      return this.handOff(read, call, compaction, consumed, outcome)
     if (outcome.kind !== 'completed')
       return this.ended(read, call, consumed, {
         calledFor,
@@ -184,6 +186,45 @@ export class CompactSteps<P, B extends ContentBlock> {
     })
   }
 
+  private async handOff(
+    read: LoopRecordRead,
+    call: number,
+    compaction: LoopCompaction,
+    consumed: Consumed,
+    outcome: Extract<CompactionOutcome, { kind: 'handoff-advised' }>,
+  ): Promise<Step> {
+    const { calledFor } = compaction.preparation
+    const frozen = await this.host.deps.compactionInputs.read({
+      ...this.host.access,
+      reference: compaction.preparation.input,
+    })
+    if ('failure' in frozen) return this.host.unless(frozen.failure)
+    const { history } = frozen.ok
+    if (
+      !handoffAdmitted(history) ||
+      compactionDisposition(calledFor, 'handoff-advised').next !== 'end-handed-off'
+    )
+      return this.ended(read, call, consumed, {
+        calledFor,
+        ending: 'failed',
+        cause: INVALID_OUTPUT,
+        diagnostic: 'the compaction advised a handoff its frozen input does not admit',
+      })
+    const reason = outcome.diagnostic
+    const caller = this.processed(call, consumed, {
+      ending: 'handoff-advised',
+      calledFor,
+      reason,
+      baton: outcome.baton,
+    })
+    const fed: LoopRecordEntry = {
+      kind: 'fed',
+      call,
+      answer: { kind: 'handed-off', consumption: consumed.consumption, diagnostic: reason },
+    }
+    return this.host.commit(read, call, 'handed-off', { caller, append: [fed] })
+  }
+
   private ended(
     read: LoopRecordRead,
     call: number,
@@ -251,6 +292,18 @@ export class CompactSteps<P, B extends ContentBlock> {
   }
 }
 
+export function handoffAdmitted(
+  history: Readonly<{
+    canHandoff?: boolean
+    protected: readonly unknown[]
+    barriers: readonly unknown[]
+  }>,
+): boolean {
+  return (
+    history.canHandoff === true && history.protected.length === 0 && history.barriers.length === 0
+  )
+}
+
 function compactionOf(view: LoopRecordView, call: number): LoopCompaction {
   const found = view.compactions.find(item => item.compact === call)
   if (found === undefined) throw new TypeError(`call ${call} compacts no saved preparation`)
@@ -279,10 +332,9 @@ const GOES_ON: readonly string[] = ['go-on', 'record-refusal-then-go-on', 'cance
 const UNADOPTED = ['nothing-to-compact', 'failed', 'cancelled', 'adoption-refused'] as const
 const INVALID_OUTPUT = { kind: 'compaction-failed', reason: 'invalid-output' } as const
 
-function endingOf(
-  outcome: Exclude<CompactionOutcome, { kind: 'completed' }>,
-  calledFor: CompactionSource,
-): CompactionEnding {
+type Unfinished = Exclude<CompactionOutcome, { kind: 'completed' | 'handoff-advised' }>
+
+function endingOf(outcome: Unfinished, calledFor: CompactionSource): CompactionEnding {
   if (outcome.kind === 'cancelled') return calledFor === 'budget' ? 'cancelled' : 'unavailable'
   return outcome.kind === 'cannot-fit' && outcome.reason === 'protected-floor'
     ? 'nothing-to-compact'
@@ -302,9 +354,7 @@ function produced(
 }
 
 // The service's own answer keeps its reason: cannot fit is not a failed compaction (Agent SPEC 204, 221).
-const unfinished = (
-  outcome: Exclude<CompactionOutcome, { kind: 'completed' }>,
-): LoopFailureCause =>
+const unfinished = (outcome: Unfinished): LoopFailureCause =>
   outcome.kind === 'cannot-fit'
     ? { kind: 'cannot-fit', reason: outcome.reason }
     : {

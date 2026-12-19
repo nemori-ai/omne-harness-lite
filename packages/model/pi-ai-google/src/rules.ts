@@ -1,9 +1,4 @@
-import {
-  readJsonText,
-  writeJsonText,
-  type JsonLimits,
-  type JsonValue,
-} from '@omne-harness/json-text'
+import type { JsonValue } from '@omne-harness/json-text'
 import type { ModelFault, TransportFailure } from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
@@ -46,8 +41,8 @@ function byKey(left: string, right: string): number {
   return left > right ? 1 : 0
 }
 
-function payloadOf(detail: ReasoningDetail): string {
-  return writeJsonText({
+function payloadOf(detail: ReasoningDetail): JsonValue {
+  return {
     kind: 'object',
     entries: Object.keys(detail.raw)
       .toSorted(byKey)
@@ -55,31 +50,18 @@ function payloadOf(detail: ReasoningDetail): string {
         const value = detail.raw[key]
         return value === undefined ? [] : [{ key, value }]
       }),
-  })
-}
-
-function payloadLimits(payload: string): JsonLimits {
-  const bound = Math.max(1, payload.length * 4)
-  return {
-    maxBytes: bound,
-    maxDepth: bound,
-    maxItems: bound,
-    maxMembers: bound,
-    maxStringLength: bound,
-    maxNumberLength: bound,
   }
 }
 
 function itemOf(part: ReplayPart): Readonly<Record<string, JsonValue>> | null {
-  const read = readJsonText(part.payload, payloadLimits(part.payload))
-  if (read.kind !== 'ok' || read.value.kind !== 'object') return null
-  const raw = Object.fromEntries(read.value.entries.map(entry => [entry.key, entry.value]))
+  if (part.payload.kind !== 'object') return null
+  const raw = Object.fromEntries(part.payload.entries.map(entry => [entry.key, entry.value]))
   return isReplayable(raw) ? raw : null
 }
 
 function seal(
   details: readonly ReasoningDetail[],
-): Outcome<readonly Readonly<{ payload: string }>[], ModelFault> {
+): Outcome<readonly Readonly<{ payload: JsonValue }>[], ModelFault> {
   return {
     ok: Object.freeze(
       details

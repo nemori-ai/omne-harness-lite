@@ -11,7 +11,7 @@ export type CoreBlob = Readonly<{ digest: string; media: string; payload: string
 
 export type BlobSink = Map<string, CoreBlob>
 
-const BLOB_MEDIA = 'application/json'
+export const BLOB_MEDIA = 'application/json'
 
 export const blobRowDigest = (ref: string): string =>
   ref.startsWith('sha256:') ? ref : `sha256:${ref}`

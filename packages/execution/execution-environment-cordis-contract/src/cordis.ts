@@ -275,6 +275,11 @@ const registration = {
 } as const
 
 /** The providers of execution environments, by name and generation. */
+const EXECUTION_PROVIDER_EXAMPLE = [
+  'The deployment puts one, it is not published:',
+  '{ point: "execution.providers", key: "<name>#<generation>", item: { provider, identity } }',
+].join('\n')
+
 export const executionProvidersContract: Contract = Object.freeze({
   ...registration,
   name: EXECUTION_PROVIDERS_POINT,
@@ -284,14 +289,36 @@ export const executionProvidersContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ provider: 'object', identity: 'object' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one provider an acquisition can be placed on',
+      fields: Object.freeze({
+        provider: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'what it offers and how a placement reaches it',
+        }),
+        identity: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'which provider this is, by name and generation',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'It is put by the deployment; an acquisition placed on it shows this identity in the execution log.',
   onError:
     'a name and generation held twice serves no placement; the resources it already leased are recovered as usual',
   summary:
     'The providers an acquisition can be placed on. A provider being retired is no longer here, though its leased resources are still recovered through it.',
+  example: EXECUTION_PROVIDER_EXAMPLE,
 })
 
 /** The facilities an environment offers, by key. */
+const EXECUTION_FACILITY_EXAMPLE = [
+  'The deployment puts one, it is not published:',
+  '{ point: "execution.facilities", key: "<facility>", item: { key, operations, guarded } }',
+].join('\n')
+
 export const executionFacilitiesContract: Contract = Object.freeze({
   ...registration,
   name: EXECUTION_FACILITIES_POINT,
@@ -301,8 +328,29 @@ export const executionFacilitiesContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'data',
     fields: Object.freeze({ key: 'string', operations: 'array', guarded: 'array' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one facility an execution environment offers',
+      fields: Object.freeze({
+        key: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'which facility this is; it is the key too',
+        }),
+        operations: Object.freeze({
+          shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'text' }) }),
+          says: 'what may be done with it',
+        }),
+        guarded: Object.freeze({
+          shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'text' }) }),
+          says: 'the operations that need a decision before they run',
+        }),
+      }),
+    } as const),
   }),
   onError: 'a facility declared twice is offered by no provider',
   summary:
     'The facilities a placement can require, each with its operations and which of them are guarded.',
+  trial:
+    'It is put by the deployment; a facility an execution asks for is answered from what it lists.',
+  example: EXECUTION_FACILITY_EXAMPLE,
 })

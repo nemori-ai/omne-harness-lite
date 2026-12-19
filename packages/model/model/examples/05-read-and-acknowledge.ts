@@ -21,7 +21,7 @@ const example = createExampleAssembly({
     { kind: 'block-open', index: '0', content: 'text', mode: 'append' },
     { kind: 'block-delta', index: '0', delta: 'Hello' },
     { kind: 'block-seal', index: '0', block: block.ok },
-    { kind: 'block-open', index: '1', content: 'tool-arguments', mode: 'append' },
+    { kind: 'block-open', index: '1', content: 'tool-arguments', tool: 'lookup', mode: 'append' },
     { kind: 'block-delta', index: '1', delta: '{"unfinished":' },
     { kind: 'trim', index: '1', removed: '2', reason: 'upstream-cut' },
   ],

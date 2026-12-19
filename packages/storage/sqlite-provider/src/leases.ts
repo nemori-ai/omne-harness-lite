@@ -4,7 +4,7 @@ import type { StorageScope } from '@omne-harness/sql-contract'
 export type Lease = Readonly<{ epoch: number; owner: string }>
 
 export type OpenAnswer =
-  | Readonly<{ kind: 'opened'; epoch: number; took?: string }>
+  | Readonly<{ kind: 'opened'; epoch: number }>
   | Readonly<{ kind: 'held'; epoch: number; owner: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
@@ -21,7 +21,6 @@ export type KeptLease = Readonly<{ epoch: number; owner: string | null }>
 export type LeaseBook = Readonly<{
   read(): ReadonlyMap<string, KeptLease>
   write(domain: string, kept: KeptLease): void
-  holders?(): ReadonlyMap<string, readonly string[]>
 }>
 
 export type LeaseRules = Readonly<{
@@ -37,25 +36,23 @@ export class Leases {
   readonly #kept: Map<string, KeptLease>
   readonly #rules: LeaseRules
 
-  readonly #names = new Map<string, Set<string>>()
   readonly #came = new Set<string>()
-
   constructor(rules: LeaseRules = {}) {
     this.#rules = rules
     this.#kept = new Map(rules.book?.read() ?? [])
-    for (const [domain, names] of rules.book?.holders?.() ?? [])
-      for (const name of names) this.#named(domain, name)
-    for (const [domain, kept] of this.#kept) this.#named(domain, kept.owner)
   }
 
-  #named(domain: string, name: string | null): void {
-    if (name === null) return
-    const names = this.#names.get(domain) ?? new Set<string>()
-    names.add(name)
-    this.#names.set(domain, names)
+  open(domain: string, owner: string, holder: object): OpenAnswer {
+    return this.#claim(domain, owner, holder, false)
   }
 
-  open(domain: string, owner: string, holder: object, moving = false): OpenAnswer {
+  stand(domain: string, owner: string, holder: object, moving = false): OpenAnswer {
+    const held = this.#held.get(domain)
+    if (held?.holder === holder) return { kind: 'opened', epoch: held.epoch }
+    return this.#claim(domain, owner, holder, moving)
+  }
+
+  #claim(domain: string, owner: string, holder: object, moving: boolean): OpenAnswer {
     this.#came.add(owner)
     const held = this.#held.get(domain)
     if (held !== undefined) return { kind: 'held', epoch: held.epoch, owner: held.owner }
@@ -67,18 +64,7 @@ export class Leases {
     const failed = this.#write(domain, next)
     if (failed !== undefined) return { kind: 'unavailable', diagnostic: failed }
     this.#held.set(domain, { ...next, holder })
-    const opened = { kind: 'opened', epoch: next.epoch } as const
-    return theirs === undefined ? opened : { ...opened, took: theirs.owner }
-  }
-
-  stand(domain: string, owner: string, holder: object, moving = false): OpenAnswer {
-    const held = this.#held.get(domain)
-    if (held?.holder === holder) return { kind: 'opened', epoch: held.epoch }
-    return this.open(domain, owner, holder, moving)
-  }
-
-  holders(domain: string): string[] {
-    return [...(this.#names.get(domain) ?? [])].sort()
+    return { kind: 'opened', epoch: next.epoch }
   }
 
   #keptByAnother(
@@ -100,15 +86,14 @@ export class Leases {
       return `the owner of the domain could not be written down: ${error instanceof Error ? error.message : String(error)}`
     }
     this.#kept.set(domain, kept)
-    this.#named(domain, kept.owner)
     return undefined
   }
 
-  close(domain: string, holder: object, to: string | null = null): boolean {
+  close(domain: string, holder: object): boolean {
     const held = this.#held.get(domain)
     if (held === undefined || held.holder !== holder) return false
     this.#held.delete(domain)
-    this.#write(domain, { epoch: held.epoch, owner: to })
+    this.#write(domain, { epoch: held.epoch, owner: null })
     return true
   }
 

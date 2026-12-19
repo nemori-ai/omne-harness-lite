@@ -390,6 +390,144 @@ describe('what is near a name that is not there', () => {
     expect(impactOf('shell.token')).toContain('Nearest: shell.tokens.')
     expect(impactOf('shell.page')).toContain('Nearest: shell.pages.')
   })
+
+  it('says what the catalog would say when the place of a member breaks the arity of its point', () => {
+    const ONE: KnownPoint = {
+      name: 'notes.one',
+      side: 'server',
+      takes: 'data',
+      when: 'running',
+      rules: { arity: 'one', binding: 'run', item: { kind: 'data', fields: { label: 'string' } } },
+    }
+    const KEYED: KnownPoint = {
+      name: 'notes.keyed',
+      side: 'server',
+      takes: 'data',
+      when: 'running',
+      rules: {
+        arity: 'keyed-one',
+        binding: 'run',
+        item: { kind: 'data', fields: { label: 'string' } },
+      },
+    }
+    const ans = pluginImpact({
+      name: 'notes',
+      change: 'publish',
+      manifest: manifest(
+        'notes',
+        [],
+        [
+          { point: 'notes.one', key: 'k', data: { label: 'x' } },
+          { point: 'notes.one', key: '', id: 'mine', data: { label: 'x' } },
+          { point: 'notes.keyed', key: 'k', rank: 2, data: { label: 'x' } },
+          { point: 'notes.keyed', key: 'k2', data: {} },
+        ],
+      ),
+      held: [],
+      points: [ONE, KEYED],
+      files: ['plugin.json'],
+    })
+    expect(lines(ans)).toEqual([
+      '! notes.one / k   → this point takes no key. OmneExtensionPoints show notes.one says what a member of it is. It would not be in effect.',
+      '! notes.one /    → the point holds one item, so a member writes no id and no rank. OmneExtensionPoints show notes.one says what a member of it is. It would not be in effect.',
+      '! notes.keyed / k   → the point holds one item for a key, so a member writes no id and no rank. OmneExtensionPoints show notes.keyed says what a member of it is. It would not be in effect.',
+      '! notes.keyed / k2   → the item lacks label (string). OmneExtensionPoints show notes.keyed says what a member of it is. It would not be in effect.',
+    ])
+  })
+
+  it('catches data misfits, key misfits, missing files and missing ports in preview, and prints what code must give back', () => {
+    const RICH: readonly KnownPoint[] = [
+      {
+        name: 'notes.sources',
+        side: 'server',
+        takes: 'data',
+        when: 'running',
+        rules: {
+          arity: 'keyed-one',
+          binding: 'run',
+          keyShape: { kind: 'pattern', pattern: '^notes\\.', says: 'notes.<name>' },
+          item: {
+            kind: 'data',
+            fields: {},
+            shape: { kind: 'object', fields: { url: { shape: { kind: 'text' } } } },
+          },
+        },
+      },
+      {
+        name: 'notes.handler',
+        side: 'server',
+        takes: 'code',
+        when: 'running',
+        rules: {
+          arity: 'keyed-one',
+          binding: 'run',
+          item: {
+            kind: 'effect',
+            fields: {},
+            shape: {
+              kind: 'object',
+              fields: {
+                run: { shape: { kind: 'function', takes: [], gives: { kind: 'boolean' } } },
+              },
+            },
+          },
+        },
+      },
+    ]
+    const misfitAns = pluginImpact({
+      name: 'notes',
+      change: 'publish',
+      manifest: manifest(
+        'notes',
+        [],
+        [
+          { point: 'notes.sources', key: 'notes.a', data: {} },
+          { point: 'notes.sources', key: 'bad', data: { url: 'x' } },
+          { point: 'notes.handler', key: 'h1', module: 'gone.js', export: 'make' },
+          { point: 'notes.handler', key: 'h2', module: 'here.js', export: 'make' },
+          { point: 'skill.skills', key: 's1', directory: 'skills/missing' },
+          { point: 'skill.skills', key: 's2', directory: 'skills/present' },
+        ],
+      ),
+      held: [],
+      points: [
+        ...RICH,
+        { name: 'skill.skills', side: 'server', takes: 'directory', when: 'running' },
+      ],
+      files: ['plugin.json', 'here.js', 'skills/present/SKILL.md'],
+    })
+    expect(lines(misfitAns)).toEqual([
+      '! notes.sources / notes.a   → url: nothing; this place takes text. OmneExtensionPoints show notes.sources says what a member of it is. It would not be in effect.',
+      '! notes.sources / bad   → key: the text "bad"; this place takes text matching ^notes\\.. OmneExtensionPoints show notes.sources says what a member of it is. It would not be in effect.',
+      '! notes.handler / h1   → module: the package has no file "gone.js"; write that file in the directory or fix module. It would not load.',
+      '+ notes.handler / h2   → in effect if what make gives back fits (checked when loaded, not run here): { run: () => boolean }',
+      '! skill.skills / s1   → directory: the package has no directory "skills/missing"; write it in the package or fix directory. It would not load.',
+      '+ skill.skills / s2   → in effect',
+    ])
+    const portManifest = JSON.parse(
+      JSON.stringify({
+        schema: 1,
+        name: 'notes',
+        summary: 's',
+        server: {
+          needs: ['unknown-port'],
+          members: [{ point: 'notes.handler', key: 'h2', module: 'here.js', export: 'make' }],
+        },
+      }),
+    )
+    const parsedPort = readManifest(JSON.stringify(portManifest))
+    if (parsedPort.kind !== 'read') throw new Error(parsedPort.reason)
+    const portAns = pluginImpact({
+      name: 'notes',
+      change: 'publish',
+      manifest: parsedPort.manifest,
+      held: [],
+      points: RICH,
+      files: ['plugin.json', 'here.js'],
+      knownPorts: { server: ['storage'] },
+    })
+    expect(lines(portAns)[0]).toContain('port "unknown-port" is not lent on server (lent: storage)')
+  })
 })
 
 describe('what disabling, removing or enabling a held plugin would change', () => {
@@ -808,5 +946,54 @@ describe('disabling a plugin that declares a point', () => {
     const waits = answer.lines.filter(each => each.point === 'atlas.sources')
     expect(waits.map(each => [each.mark, each.of, each.key])).toEqual([['~', 'more', 'park']])
     expect(waits[0]?.says).toMatch(/waits/u)
+  })
+})
+
+describe('what went wrong on the server side goes out with the placement', () => {
+  const pill = manifest('pill', [SEND])
+  const failure = {
+    member: { point: 'session.tool-call', key: 'Web', id: '' },
+    version: 'sha256:abc',
+    moment: 'call' as const,
+    when: '2026-12-15T21:00:00Z',
+    says: 'FAULT-7f3a: the tool refused to work',
+  }
+
+  it('names the member it happened in and keeps the order it was given', () => {
+    const answer = pluginPlacement({
+      name: 'pill',
+      manifest: pill,
+      enabled: true,
+      held: [],
+      clients: null,
+      server: null,
+      failures: [failure, { ...failure, moment: 'load', says: 'card.js could not be loaded' }],
+    })
+    expect(answer.failures).toEqual([
+      {
+        at: 'session.tool-call「Web」',
+        moment: 'call',
+        when: '2026-12-15T21:00:00Z',
+        says: 'FAULT-7f3a: the tool refused to work',
+      },
+      {
+        at: 'session.tool-call「Web」',
+        moment: 'load',
+        when: '2026-12-15T21:00:00Z',
+        says: 'card.js could not be loaded',
+      },
+    ])
+  })
+
+  it('says nothing of them when it was told nothing: none is not the same as never went wrong', () => {
+    const answer = pluginPlacement({
+      name: 'pill',
+      manifest: pill,
+      enabled: true,
+      held: [],
+      clients: null,
+      server: null,
+    })
+    expect(answer.failures).toBeUndefined()
   })
 })

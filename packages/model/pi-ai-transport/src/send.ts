@@ -18,13 +18,14 @@ import type {
 import type { JsonLimits, JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
+  FrameLimits,
   LiveDirectEndpoint,
   LiveEndpoint,
-  PiTransportLimits,
   ProviderEndpoint,
   RouteAccounting,
 } from './config.ts'
 import { directSession, startMessage } from './live/wire.ts'
+import { frameLimitsOf, replyBudgetOf } from './reply-budget.ts'
 import { decisionsCodec } from './decisions/binding.ts'
 import { generationCodec } from './images/binding.ts'
 import {
@@ -91,7 +92,7 @@ export type PiRequestSend = Readonly<{
   >
   createDecoder(accounting: RouteAccounting): PiResponseDecoder<SentFact>
   /** Frames of a size the transport's own limits do not take: a generation's products. */
-  frameLimits?: Pick<PiTransportLimits, 'maxEventBytes' | 'json'>
+  frameLimits?: FrameLimits
   /** How this send's answer is framed when it is not as its interface frames it. */
   framing?: 'whole'
   uploads?: PiUploads
@@ -123,6 +124,12 @@ export const NOT_IN_REQUEST: TransportFailure = Object.freeze({
   reason: 'not-in-request',
 })
 
+const NO_OUTPUT_BUDGET: TransportFailure = Object.freeze({
+  kind: 'invalid',
+  field: 'contextWindow',
+  reason: 'missing',
+})
+
 function sameSupplier(left: Supplier, right: Supplier): boolean {
   return (
     left.credential.layer === right.credential.layer &&
@@ -144,9 +151,12 @@ function chatSend(
   binding: PiChatBinding,
   request: LlmModelRequest,
   index: number,
+  limits: SendLimits,
 ): Outcome<PiSend, TransportFailure> {
   const declaration = request.declarations[index]
   if (declaration === undefined) return { failure: NOT_IN_REQUEST }
+  const budget = replyBudgetOf(request)
+  if (budget === null) return { failure: NO_OUTPUT_BUDGET }
   return {
     ok: {
       adoption: binding.adoption,
@@ -171,7 +181,8 @@ function chatSend(
           ...(continued === undefined ? {} : { continued }),
           ...(keepAlive === undefined ? {} : { keepAlive }),
         }),
-      createDecoder: accounting => binding.createDecoder({ request, accounting }),
+      createDecoder: accounting => binding.createDecoder({ request, accounting, budget }),
+      frameLimits: frameLimitsOf(budget, limits.json),
       release: binding.release,
     },
   }
@@ -272,7 +283,7 @@ export function sendOf(
   switch (request.kind) {
     case 'llm':
       return isBindingOf(binding, 'llm')
-        ? chatSend(binding, request, index)
+        ? chatSend(binding, request, index, limits)
         : unsupported('request.kind')
     case 'decisions':
       return isBindingOf(binding, 'decisions')

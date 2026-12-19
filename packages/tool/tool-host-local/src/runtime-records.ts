@@ -20,7 +20,7 @@ import {
   ToolStartAuthorityService,
   ToolStartFenceService,
 } from '@omne-harness/tool-cordis-contract/cordis'
-import { createLocalToolLedgerGuards } from './ledger-guards.ts'
+import { argumentLimitsOf, createLocalToolLedgerGuards } from './ledger-guards.ts'
 import { createProgramDisposal, programFenceTarget, programGuardsOf } from './program-fence.ts'
 import { createLocalStartCoordinator } from './start-coordinator.ts'
 import type { RuntimeCompositionInput, RuntimeStages } from './runtime-composition.ts'
@@ -57,6 +57,9 @@ export function createRuntimeRecords(
     sources: input.sources,
     bindings: stages.bindings,
     grants: input.grants,
+    ...(input.argumentBytes === undefined
+      ? {}
+      : { budgets: { arguments: argumentLimitsOf(input.argumentBytes) } }),
   })
   const ports: ToolLedgerPorts<unknown> = {
     controlSubjects: input.controlSubjects,

@@ -12,7 +12,7 @@ const finishWithReplay = { ...finish, replay }
 
 const thinkingHead = { kind: 'thinking', id: 'th1', visibility: shown }
 const stateHead = { kind: 'reasoning_state', id: 'rs1', visibility: modelOnly }
-const stateBlock = { ...stateHead, payload: 'opaque-1', pairs: ['th1'] }
+const stateBlock = { ...stateHead, payload: { kind: 'string', value: 'opaque-1' }, pairs: ['th1'] }
 const callHead = { kind: 'tool_call', id: 'k1', visibility: shown, callId: 'c1', name: 'echo' }
 const callBlock = {
   ...callHead,
@@ -103,7 +103,12 @@ describe('a reasoning_state part arrives whole', () => {
   })
 
   it('writes every position when states interleave with thinking and a call', () => {
-    const second = { ...stateHead, id: 'rs2', payload: 'opaque-2', pairs: ['k1'] }
+    const second = {
+      ...stateHead,
+      id: 'rs2',
+      payload: { kind: 'string', value: 'opaque-2' },
+      pairs: ['k1'],
+    }
     const message = completed(
       run([
         openState('0'),

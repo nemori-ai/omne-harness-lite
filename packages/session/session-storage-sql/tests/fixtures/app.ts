@@ -136,7 +136,7 @@ export async function app(
   const create = async (
     tenant: TenantId,
     session = 'session-1',
-    standing: Pick<SessionCreation, 'relation' | 'attendance'> = {},
+    standing: Pick<SessionCreation, 'relation' | 'attendance' | 'title'> = {},
   ) => {
     const command: SessionCommand = {
       kind: 'create',

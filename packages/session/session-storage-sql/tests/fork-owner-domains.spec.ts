@@ -18,6 +18,7 @@ import {
   textOf,
   type RealApp,
 } from './fixtures/real-provider.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 // Every session keeps a domain of its own: what a create needs of its parent is read where the
 // parent is kept, and what the parent records of its child is a commit in the domain of the parent.
@@ -55,7 +56,7 @@ function seed(a: RealApp, rows: number): string {
       "INSERT INTO sl_entry (tenant, session, position, revision, kind, entry, bytes) VALUES (?, 'session-1', ?, 1, 'message.user', x'00', 1)",
     )
     const row = db.prepare(
-      "INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, 'session-1', 'epoch:0', ?, ?, 60, ?, ?)",
+      "INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, 'session-1', 'epoch:0', ?, ?, 60, ?, ?, ?)",
     )
     db.exec('BEGIN')
     for (let index = 1; index <= rows; index += 1) {
@@ -66,6 +67,7 @@ function seed(a: RealApp, rows: number): string {
         String(from + index),
         `digest-${String(index)}`,
         messageText('user', `row ${String(index)}`),
+        shapeOf(messageText('user', `row ${String(index)}`)),
       )
     }
     db.exec('COMMIT')

@@ -10,7 +10,7 @@ import {
   officialHolding,
   toolAsset,
 } from '../../src/assets/official-holdings.ts'
-import { releaseWebDefinition } from './support.ts'
+import { releaseDefinitions, releaseWebDefinition } from './support.ts'
 
 const directories: string[] = []
 afterEach(() => {
@@ -36,6 +36,20 @@ describe('officialHolding', () => {
     expect(held.definition.providerId).toBe('official/tool/Web')
     expect(held.definition.items).toEqual([
       expect.objectContaining({ id: 'searchConfiguration', sensitivity: 'ordinary' }),
+    ])
+  })
+
+  it('declares the settings of every release tool that has some: none is rejected', async () => {
+    const held = (await releaseDefinitions()).map(definition => {
+      const holding = officialHolding(toolAsset(definition))
+      return `${definition.name}: ${holding.kind === 'rejected' ? `rejected ${holding.reason}` : holding.kind}`
+    })
+    expect(held.filter(line => line.includes('rejected'))).toEqual([])
+    expect(held.filter(line => !line.endsWith(': none')).sort()).toEqual([
+      'Ask: declared',
+      'Browser: declared',
+      'Shell: declared',
+      'Web: declared',
     ])
   })
 

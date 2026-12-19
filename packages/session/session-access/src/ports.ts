@@ -70,9 +70,14 @@ export type SessionListPage = Readonly<{
 
 type ArchivedBody = BodyOf<SessionProtocol['operations']['list-archived-sessions']>
 /** What both lists narrow by, as the protocol reads it: each one given, or null for any. */
-export type ListFilters = Readonly<{
-  [K in 'relation' | 'parent' | 'attendance' | 'definition']-?: Exclude<ArchivedBody[K], undefined>
-}>
+export type ListFilters = Readonly<
+  {
+    [K in 'relation' | 'parent' | 'attendance' | 'definition']-?: Exclude<
+      ArchivedBody[K],
+      undefined
+    >
+  } & { conversations: boolean }
+>
 type ListingInput = Readonly<{
   principal: Principal
   tenant: TenantId
@@ -89,9 +94,19 @@ type ListingAnswer = Promise<
   | { readonly refused: 'invalid' | 'denied' | 'basis-unavailable' }
 >
 
+export type SessionPlace = Readonly<{
+  conversation: SessionId
+  earlier: SessionId | null
+  parent: SessionId | null
+  title: string | null
+}>
+
 export interface SessionListing {
   list(input: ListingInput): ListingAnswer
   listArchived(input: ListingInput & ArchiveFilters): ListingAnswer
+  place(
+    input: Readonly<{ principal: Principal; tenant: TenantId; session: SessionId }>,
+  ): Promise<{ readonly ok: SessionPlace } | { readonly refused: 'denied' | 'basis-unavailable' }>
 }
 
 export type PermissionModeReading =
@@ -126,7 +141,7 @@ export type SessionAccessFaces = Readonly<{
     | 'readBackgroundCalls'
     | 'readModelSelection'
   >
-  history: Pick<SessionHistory<Principal>, 'begin' | 'next'>
+  history: Pick<SessionHistory<Principal>, 'begin' | 'next' | 'readEntry'>
 }>
 
 export type HeldWorkingDirectory =
@@ -200,6 +215,7 @@ export type RunFailureCause = Readonly<{
   kind: string
   detail: string | null
   fault: RunFailureFault | null
+  interruptions?: number
 }>
 
 export type RunFailureReading =

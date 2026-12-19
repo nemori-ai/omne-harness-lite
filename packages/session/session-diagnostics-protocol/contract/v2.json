@@ -2,11 +2,12 @@
   "digests": {
     "1": "sha256:fbaf3b0b78512bfa04dd50acc1750b8c52835a1bf87a076241adfd8d853a7b88",
     "2": "sha256:b3030f7ea3ed347fb20092edc8875875c2ff1f672b7529138466276caf4ef07b",
-    "3": "sha256:1899b68ff42ddd8347d57bdff5819c554b78ed1c46cddc5f50868b475c007a0d"
+    "3": "sha256:1899b68ff42ddd8347d57bdff5819c554b78ed1c46cddc5f50868b475c007a0d",
+    "4": "sha256:fc553ef0767f3201445be280b8c16a5c4269bd1b57aae5eec7fea58dae042d99"
   },
   "major": 2,
   "name": "session-diagnostics",
-  "revision": 3,
+  "revision": 4,
   "rules": {
     "observations": {},
     "operations": {
@@ -1035,6 +1036,17 @@
                                                       "tool-suggestions"
                                                     ]
                                                   }
+                                                },
+                                                "truncation": {
+                                                  "optional": true,
+                                                  "rule": {
+                                                    "kind": "literal",
+                                                    "values": [
+                                                      "output-budget",
+                                                      "buffer-budget"
+                                                    ]
+                                                  },
+                                                  "since": 4
                                                 }
                                               },
                                               "kind": "object"

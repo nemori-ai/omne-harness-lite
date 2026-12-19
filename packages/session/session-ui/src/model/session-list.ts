@@ -1,3 +1,4 @@
+import { encodeInstant } from '@omne-harness/utc-instant'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import type { Notice } from './session-machine.ts'
@@ -39,29 +40,41 @@ export function sessionName(item: ListedSession): string {
   return item.title ?? '新会话'
 }
 
-export type Relation = NonNullable<ListedSession['relation']>
-export type RelationFilter = 'all' | Relation
-/** A row of a server that does not say what the session is to others reads as a main session. */
-export const relationOf = (item: ListedSession): Relation => item.relation ?? 'main'
-export type ArrangedSession = Readonly<{ item: ListedSession; level: number }>
+/** The rows a person returns to: no session an agent sent out. The list asks the server for exactly these;
+ * this keeps the rule with a server that does not narrow yet. */
+export function conversationsOf(sessions: readonly ListedSession[]): readonly ListedSession[] {
+  return sessions.filter(item => item.relation !== 'child')
+}
 
-/** The sessions of one relation, each child set under its parent when the parent is among them. */
-export function arrange(
+export type ListSection = Readonly<{ label: string; rows: readonly ListedSession[] }>
+
+const SECTIONS = ['今天', '昨天', '过去 7 天', '更早'] as const
+
+/** The rows in the order given, under when each was last active by the days of this device; no time is 更早. */
+export function sectionsOf(
   sessions: readonly ListedSession[],
-  relation: RelationFilter,
-): readonly ArrangedSession[] {
-  const kept =
-    relation === 'all' ? sessions : sessions.filter(item => relationOf(item) === relation)
-  const shown = new Set(kept.map(item => item.session))
-  const under = (item: ListedSession) =>
-    item.parent != null && shown.has(item.parent) ? item.parent : null
-  const arranged: ArrangedSession[] = []
-  const place = (item: ListedSession, level: number): void => {
-    arranged.push({ item, level })
-    for (const next of kept) if (under(next) === item.session) place(next, level + 1)
+  now: number,
+): readonly ListSection[] {
+  const day = new Date(now)
+  day.setHours(0, 0, 0, 0)
+  const startOf = (back: number) => new Date(day).setDate(day.getDate() - back)
+  const bounds = [startOf(0), startOf(1), startOf(6)]
+  const sections: ListSection[] = []
+  let label: string | null = null
+  let rows: ListedSession[] = []
+  for (const item of sessions) {
+    const at =
+      item.lastActivityAt === null ? Number.NaN : Date.parse(encodeInstant(item.lastActivityAt))
+    const index = bounds.findIndex(bound => at >= bound)
+    const next = SECTIONS[index === -1 ? 3 : index] ?? '更早'
+    if (next !== label) {
+      rows = []
+      sections.push({ label: next, rows })
+      label = next
+    }
+    rows.push(item)
   }
-  for (const item of kept) if (under(item) === null) place(item, 0)
-  return arranged
+  return sections
 }
 
 export const UNREAD: SessionList = { kind: 'unread', issued: 0 }

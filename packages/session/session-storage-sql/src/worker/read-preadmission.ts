@@ -1,4 +1,5 @@
 import type { JsonValue } from '@omne-harness/sql-contract'
+import { readSharedBlob } from './shared-blobs.ts'
 import { handler, oneRow, text, type Executor, type Row } from './support.ts'
 
 export const PREADMISSION_COLUMNS =
@@ -52,5 +53,20 @@ export default handler('execution-record.preadmission', (input, port) => {
     tenant,
     isKey(handoff) ? { handoff } : { entry: entry as string },
   )
-  return row === undefined ? null : preadmissionRecord(row)
+  return row === undefined ? null : withCandidate(port, tenant, preadmissionRecord(row))
 })
+
+type JsonRecord = Readonly<{ [key: string]: JsonValue }>
+const isRecord = (value: JsonValue | undefined): value is JsonRecord =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function withCandidate(port: Executor, tenant: string, record: JsonValue): JsonValue {
+  if (!isRecord(record)) return record
+  const intent = record['intent']
+  if (!isRecord(intent)) return record
+  const digest = intent['candidateBody']
+  if (typeof digest !== 'string') return record
+  const body = readSharedBlob(port, tenant, digest)
+  if (body === null) throw new Error('the candidate of a preadmission record is missing')
+  return { ...record, intent: { ...intent, candidate: JSON.parse(body.payload) as JsonValue } }
+}

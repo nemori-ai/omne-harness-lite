@@ -17,6 +17,7 @@ import {
   type FormSecretKey,
   type HumanInterventionCommands,
   type Origin,
+  type SecretDestination,
 } from '@omne-harness/human-intervention'
 import {
   IndependentCommandSchema,
@@ -59,6 +60,7 @@ const secretField = (name: string) => ({
   required: false,
   secret: true,
 })
+const SITE = { kind: 'browser-origin', origin: 'https://example.com' } as const
 const FORM = QuestionSchema.parse({
   kind: 'form',
   cardId: 'answer',
@@ -70,7 +72,7 @@ const FORM = QuestionSchema.parse({
     secretField('password'),
     secretField('pin'),
   ],
-  destination: { kind: 'browser-origin', origin: 'https://example.com' },
+  destination: SITE,
   remember: false,
   options: [],
 })
@@ -319,10 +321,16 @@ export function useForms() {
           }),
         )
       },
-      async take(op: Op, field = 'password', sessionRef = SESSION) {
+      async take(
+        op: Op,
+        field = 'password',
+        sessionRef = SESSION,
+        destination: SecretDestination = SITE,
+      ) {
         const answer = await secrets.takeFormSecret(w.principal, {
           ref: { card: form.card, field, submission: operationOf(op).operationId },
           sessionRef,
+          destination,
         })
         if (answer.kind === 'secret') taken.push(answer.text)
         return answer

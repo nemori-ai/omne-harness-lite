@@ -137,10 +137,13 @@ describe('the view the meter reads', () => {
         { key: 'type', value: str('reasoning') },
       ],
     }
-    const payload = sealItems([
-      { type: 'reasoning', item: reasoning },
-      { type: 'function_call', id: 'fc_1', callId: 'call-1' },
-    ])
+    const payload = sealItems(
+      [
+        { type: 'reasoning', item: reasoning },
+        { type: 'function_call', id: 'fc_1', callId: 'call-1' },
+      ],
+      [],
+    )
     const request = fixedRequest(responsesRecord(), {
       system: [textBlock('s1', 'brief')],
       messages: [
@@ -370,7 +373,7 @@ describe('bindResponses: a record the engine cannot write is refused at binding'
         record,
         supplier: supplierOf(record),
         meter: testMeter(record, engineProbe()),
-        limits: { ...LIMITS, maxReasoningText: 0 },
+        limits: { toolArguments: { ...LIMITS.toolArguments, maxDepth: 0 } },
         release: async () => {},
       }),
     ).toThrow(/limits/)

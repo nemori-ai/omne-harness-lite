@@ -47,7 +47,6 @@ export const modelRecordsAppConfig = z
         maxDownloadBytes: count.optional(),
         maxRequestBytes: count.optional(),
         maxErrorBodyBytes: count,
-        maxEventBytes: count,
         json: jsonLimits,
       }),
     }),

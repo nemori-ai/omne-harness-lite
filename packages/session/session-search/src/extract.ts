@@ -2,7 +2,7 @@ import type { HistoryEntry } from '@omne-harness/session-contract'
 import { foldText } from './fold.ts'
 
 /** Bump when what an entry contributes changes: an index of another version is stale. */
-export const EXTRACTION_VERSION = 1
+export const EXTRACTION_VERSION = 2
 
 export const SEARCHABLE_KINDS = [
   'message.user',
@@ -64,13 +64,16 @@ function blockOf(tree: Tree): Block | null {
   return { text: stated.value, toModel: toModel?.kind === 'boolean' && toModel.value }
 }
 
-// The one rule of what can be searched, read off the JSON tree an entry carries its payload in.
+const BATON_HEADER = '[OMNE_CONTINUITY_BATON_V1]'
+
 function searchableOf(entry: HistoryEntry): Searchable | null {
   if (!isSearchableKind(entry.kind)) return null
   const blocks = member(member(entry.payload, 'message'), 'blocks')
   if (blocks?.kind !== 'array') return null
   const found = blocks.items.map(blockOf).filter(block => block !== null)
-  return found.length === 0 ? null : { kind: entry.kind, blocks: found }
+  if (found.length === 0) return null
+  const baton = found.some(block => block.text.trimStart().startsWith(BATON_HEADER))
+  return { kind: baton ? 'message.compaction' : entry.kind, blocks: found }
 }
 
 export function searchableKindOf(entry: HistoryEntry): SearchableKind | null {

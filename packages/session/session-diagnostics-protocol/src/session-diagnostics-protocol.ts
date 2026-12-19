@@ -145,6 +145,11 @@ const attempt = object({
         object({
           kind: { rule: literal('completed') },
           reason: { rule: literal('stop', 'limit', 'tool-suggestions') },
+          truncation: {
+            rule: literal('output-budget', 'buffer-budget'),
+            optional: true,
+            since: 4,
+          },
         }),
         object({ kind: { rule: literal('interrupted') } }),
         object({

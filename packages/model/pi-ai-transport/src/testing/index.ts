@@ -21,4 +21,15 @@ export {
   TEST_EXECUTOR_LIMITS,
   writeFingerprints,
 } from './family-config.ts'
+export {
+  checkReasoningRoundTrips,
+  dropResidueMember,
+  jsonTree,
+  reasoningRoundTrip,
+  respaceThinking,
+  roundTripProblems,
+  type BlockTamper,
+  type ReasoningRoundTrip,
+  type RecordRoundTrip,
+} from './reasoning-round-trip.ts'
 export { productNameUses, type ProductNameScan, type ProductNameUse } from './samples.ts'

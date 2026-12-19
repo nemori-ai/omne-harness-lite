@@ -12,6 +12,7 @@ import type {
   MediaMeasurementFact,
   Measurement,
   MeterRepresentation,
+  OutputTokenBudget,
   ModalityRequirement,
   ModelInputMeter,
   ModelLimit,
@@ -549,4 +550,8 @@ it('a calibrated meter is a plain meter with one more entry, and the report name
   const numbered: CalibrationReport = { anchor: { kind: 'hit', inputTotal: '120' } }
   const reported: RequestBudget = { ...budget, calibration: hit }
   void [plain, widened, miss, silent, numbered, reported]
+})
+
+it('an output token budget is one whole number of tokens', () => {
+  expectTypeOf<OutputTokenBudget>().toEqualTypeOf<Readonly<{ tokens: number }>>()
 })

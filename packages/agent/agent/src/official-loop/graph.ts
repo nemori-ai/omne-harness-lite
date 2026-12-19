@@ -17,6 +17,10 @@ export const OFFICIAL_GRAPH = {
           { when: 'size(answer.actions) > 0', set: { reply: 'answer' }, to: 'act' },
           ...proceed,
         ],
+        truncated: [
+          { when: 'size(answer.actions) > 0', set: { reply: 'answer' }, to: 'act' },
+          again,
+        ],
         interrupted: proceed,
         no_reply: proceed,
         not_taken: proceed,

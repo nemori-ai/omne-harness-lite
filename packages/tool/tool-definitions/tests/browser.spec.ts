@@ -23,9 +23,11 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import {
   attachBrowserReleaseSource,
+  attachReleaseTarget,
   browserToolModule,
   createBrowserAuthor,
   type BrowserAuthorEnvironment,
+  type BrowserWhere,
 } from '@omne-harness/tool-definitions'
 import { run, runRaw, value } from './run-author.ts'
 
@@ -69,6 +71,9 @@ function bound(facility: BrowserFacility<unknown>): BrowserAuthorEnvironment['br
     act: input => facility.act({ ...with_(), ...input }),
     shot: input => facility.shot({ ...with_(), ...input }),
     tabs: input => facility.tabs({ ...with_(), ...input }),
+    give: input => facility.give({ ...with_(), ...input }),
+    takeBack: input => facility.takeBack({ ...with_(), ...input }),
+    signInFacts: input => facility.signInFacts({ ...with_(), ...input }),
   }
 }
 function world(
@@ -215,7 +220,7 @@ describe('the commands over a scripted facility', () => {
     const { call } = world()
     const tab = tabOf(await call('open', { url: site('/form') }))
     expect(await call('act', { tab, steps: [{ do: 'click' }] })).toBe(
-      'rejected reason=invalidInput step 1: click needs on: {ref} or {role,name}',
+      'rejected reason=invalidInput step 1: click needs on: {ref}, {role,name} or {x,y}',
     )
     expect(await call('act', { tab, steps: [] })).toBe(
       'rejected reason=invalidInput steps is a list of one to twenty steps',
@@ -250,7 +255,7 @@ describe('the commands over a scripted facility', () => {
 })
 
 describe('the declaration', () => {
-  it('the model reads at most 2400 bytes of it in every request', () => {
+  it('the model reads at most 2900 bytes of it in every request', () => {
     const definition = deriveDefinition(
       {
         asset: {
@@ -266,7 +271,32 @@ describe('the declaration', () => {
       bytes(declared.name) +
         bytes(declared.description) +
         bytes(writeJsonText(declared.argumentsSchema)),
-    ).toBeLessThanOrEqual(2400)
+    ).toBeLessThanOrEqual(2900)
+  })
+
+  it('says that steps is a list of one to twenty steps, so a model that rebuilds its arguments from the schema sends a list', () => {
+    const definition = deriveDefinition(
+      {
+        asset: {
+          name: 'Browser',
+          adoption: { owner: 'test', name: 'Browser', revision: '1', digest: 'sha256:browser' },
+        },
+        requiredCapabilities: [],
+      },
+      world().author.facts,
+    )
+    type Form = { properties?: Record<string, unknown> }
+    const schema = JSON.parse(writeJsonText(toolDeclarationOf(definition).argumentsSchema)) as {
+      properties: { params: Form & { anyOf?: Form[] } }
+    }
+    const params = schema.properties.params
+    const act = (params.anyOf ?? [params]).find(form => form.properties?.steps !== undefined)
+    expect(act?.properties?.steps).toEqual({
+      type: 'array',
+      minItems: 1,
+      maxItems: 20,
+      items: { type: 'object' },
+    })
   })
 
   it('needs the browser facility and puts its commands behind three gates', () => {
@@ -286,7 +316,7 @@ describe('the declaration', () => {
     expect(definition.gates).toEqual([
       { id: 'view', title: '看页面', default: 'auto' },
       { id: 'network', title: '联网', default: 'ask' },
-      { id: 'act', title: '在页面上动作', default: 'ask' },
+      { id: 'act', title: '在页面上动作', default: 'ask', targeted: true },
     ])
     const gateOf = Object.fromEntries(
       definition.commands.map(command => [command.name, command.release]),
@@ -295,10 +325,12 @@ describe('the declaration', () => {
       open: { gate: 'network' },
       find: { gate: 'view' },
       read: { gate: 'view' },
-      act: { gate: 'act' },
+      act: { gate: 'act', target: true },
       shot: { gate: 'view' },
       tabs: { gate: 'view' },
       help: { gate: 'view' },
+      handoff: { gate: null },
+      signin: { gate: 'act', target: true },
     })
     expect(commandAddedModalities(definition, 'shot')).toEqual(['image'])
     expect(value(browserToolModule.createAuthor(construction())).facts).toEqual(author.facts)
@@ -325,6 +357,16 @@ describe('the release detail', () => {
     }
   }
 
+  it('writes a secret of a form as such, never its reference', async () => {
+    const reference = 'secret-ref:human-intervention:Zm9ybQ'
+    const detail = await describeOf('act')({
+      tab: '1.1',
+      steps: [{ do: 'fill', on: { role: 'textbox', name: 'Password' }, text: reference }],
+    })
+    expect(JSON.stringify(detail)).not.toContain(reference)
+    expect(JSON.stringify(detail)).toContain('在 textbox \\"Password\\" 里填 表单给的秘密')
+  })
+
   it('writes the site of an address to open', async () => {
     expect(await describeOf('open')({ url: 'https://example.test/a/b?c' })).toEqual({
       rows: [{ label: '网站', value: 'https://example.test' }],
@@ -345,12 +387,46 @@ describe('the release detail', () => {
     })
     const signal = new AbortController().signal
     attachBrowserReleaseSource(signal, async ({ tab }) =>
-      tab === '1.1' ? 'https://shop.test' : undefined,
+      tab === '1.1' ? { site: 'https://shop.test', elements: [null] } : undefined,
     )
     expect((await describeOf('act')({ tab: '1.1', steps }, signal)).rows[0]).toEqual({
       label: '网站',
       value: 'https://shop.test',
     })
+  })
+
+  it('names the element a reference is on the page now, and says when the page no longer has it', async () => {
+    const asked: (readonly string[])[] = []
+    const elements: Awaited<ReturnType<BrowserWhere>> = {
+      site: 'https://shop.test',
+      elements: [{ role: 'button', name: 'Buy' }, null],
+    }
+    const signal = new AbortController().signal
+    attachBrowserReleaseSource(signal, async ({ refs }) => {
+      asked.push(refs)
+      return elements
+    })
+    const steps = [
+      { do: 'click', on: { ref: '1.1~1~5' } },
+      { do: 'press', key: 'Enter' },
+      { do: 'fill', on: { ref: '1.1~1~9' }, text: 'Ada' },
+      { do: 'click', on: { role: 'link', name: 'Help' } },
+    ]
+    expect(await describeOf('act')({ tab: '1.1', steps }, signal)).toEqual({
+      rows: [
+        { label: '网站', value: 'https://shop.test' },
+        {
+          label: '步骤',
+          value: [
+            '点 button "Buy"',
+            '按 Enter',
+            '在 已经不在页面上的元素 里填 "Ada"',
+            '点 link "Help"',
+          ],
+        },
+      ],
+    })
+    expect(asked).toEqual([['1.1~1~5', '1.1~1~9']])
   })
 
   it('writes every kind of step, and why the steps cannot be read when they cannot', async () => {
@@ -360,6 +436,7 @@ describe('the release detail', () => {
       { do: 'select', on: { role: 'combobox', name: 'Plan' }, option: 'Pro' },
       { do: 'press', key: 'Enter' },
       { do: 'wait', text: 'Saved' },
+      { do: 'click', on: { x: 12, y: 30 } },
     ]
     expect((await describeOf('act')({ tab: '1.1', steps })).rows[1]).toEqual({
       label: '步骤',
@@ -369,6 +446,7 @@ describe('the release detail', () => {
         '在 combobox "Plan" 里选 "Pro"',
         '按 Enter',
         '等 "Saved" 出现',
+        '点截图上 (12, 30) 的位置',
       ],
     })
     expect((await describeOf('act')({ tab: '1.1', steps: 'x' })).rows[1]).toEqual({
@@ -380,7 +458,7 @@ describe('the release detail', () => {
   it('writes where a tab goes back from, says it does not know the site of a text that is no address, and forgets a detached source', async () => {
     const signal = new AbortController().signal
     const detach = attachBrowserReleaseSource(signal, async ({ tab }) =>
-      tab === '1.1' ? 'https://shop.test' : undefined,
+      tab === '1.1' ? { site: 'https://shop.test', elements: [] } : undefined,
     )
     expect(await describeOf('open')({ tab: '1.1', go: 'back' }, signal)).toEqual({
       rows: [{ label: '网站', value: 'https://shop.test' }],
@@ -392,6 +470,104 @@ describe('the release detail', () => {
     expect(await describeOf('open')({ tab: '1.1', go: 'back' }, signal)).toEqual({
       rows: [{ label: '网站', value: '不知道' }],
     })
+  })
+})
+
+describe('the release target of an action on a page', () => {
+  const targetOf = async (args: object, signal: AbortSignal, command = 'act') => {
+    const registration = readToolRegistration(world().author)
+    if (registration?.kind !== 'commands') throw new Error('commands')
+    const operation = registration.operations.find(([name]) => name === command)?.[1]
+    const target = operation?.releaseTarget
+    if (operation === undefined || target === undefined)
+      throw new Error(`${command} reads no target`)
+    const text = JSON.stringify(args)
+    const parsed = operation.author.parameters.parse({
+      original: text,
+      effective: text,
+      complete: true,
+    })
+    if ('failure' in parsed) throw new Error('arguments')
+    return target({ principal: 'p', tenant: 't' as never, arguments: parsed.ok, signal })
+  }
+  const steps = [{ do: 'press', key: 'Enter' }]
+
+  it('of signin is the site of its tab too, read the same way', async () => {
+    const signal = new AbortController().signal
+    expect(await targetOf({ tab: '1.1' }, signal, 'signin')).toEqual({
+      kind: 'unavailable',
+      reason: 'No browser holder answers here.',
+    })
+    attachBrowserReleaseSource(signal, async () => ({ site: 'https://shop.test', elements: [] }))
+    expect(await targetOf({ tab: '1.1' }, signal, 'signin')).toMatchObject({
+      kind: 'target',
+      key: 'https://shop.test',
+    })
+    const registration = readToolRegistration(world().author)
+    if (registration?.kind !== 'commands') throw new Error('commands')
+    const operation = registration.operations.find(([name]) => name === 'signin')?.[1]
+    const parsed = operation?.author.parameters.parse({
+      original: '{"tab":"1.1"}',
+      effective: '{"tab":"1.1"}',
+      complete: true,
+    })
+    if (parsed === undefined || 'failure' in parsed || operation?.describeRelease == null)
+      throw new Error('signin describes no release')
+    expect(
+      await operation.describeRelease({
+        principal: 'p',
+        tenant: 't' as never,
+        arguments: parsed.ok,
+        signal,
+      }),
+    ).toEqual({
+      rows: [
+        { label: '网站', value: 'https://shop.test' },
+        { label: '步骤', value: '用记住的账号登录；没有记住的就出一张表单卡问你' },
+      ],
+    })
+  })
+
+  it('is the site of the tab, cannot be read where no holder answers, and is none for a tab that is not there', async () => {
+    const signal = new AbortController().signal
+    expect(await targetOf({ tab: '1.1', steps }, signal)).toEqual({
+      kind: 'unavailable',
+      reason: 'No browser holder answers here.',
+    })
+    const asked: (readonly string[])[] = []
+    attachBrowserReleaseSource(signal, async ({ tab, refs }) => {
+      asked.push(refs)
+      return tab === '1.1' ? { site: 'https://shop.test', elements: [] } : undefined
+    })
+    expect(await targetOf({ tab: '1.1', steps }, signal)).toEqual({
+      kind: 'target',
+      key: 'https://shop.test',
+      rows: [{ label: '网站', value: 'https://shop.test' }],
+    })
+    expect(await targetOf({ tab: '2.2', steps }, signal)).toEqual({ kind: 'none' })
+    expect(asked).toEqual([[], []])
+  })
+
+  it('has act land only on the site its release read, and on the first site when the release read none', async () => {
+    const scripted = createScriptedBrowserFacility().facility
+    const expected: (string | undefined)[] = []
+    const { author, environment, call } = world({
+      ...scripted,
+      act: request => {
+        expected.push(request.expect)
+        return scripted.act(request)
+      },
+    })
+    const tab = tabOf(await call('open', { url: site('/form') }))
+    const save = { tab, steps: [{ do: 'click', on: { role: 'button', name: 'Save' } }] }
+    const elsewhere = await runRaw(author, 'act', save, environment, undefined, false, scope =>
+      attachReleaseTarget(scope, 'https://elsewhere.test'),
+    )
+    expect(String(Reflect.get(Object(elsewhere), 'text') ?? elsewhere)).toMatch(
+      /^failed Browser act .* stopped at step 1 of 1\n[\s\S]*1 refused reason=moved/,
+    )
+    expect(await call('act', save)).toMatch(/^done Browser act /)
+    expect(expected).toEqual(['https://elsewhere.test', undefined])
   })
 })
 
@@ -408,6 +584,7 @@ describe('the size of a result', () => {
     })),
     more: 40,
     events: [],
+    challenge: null,
   })
   const fixed = (page: PageBrief): BrowserFacility<unknown> => ({
     ...createScriptedBrowserFacility().facility,
@@ -466,6 +643,7 @@ const BRIEF: PageBrief = {
     { kind: 'copy-refused' },
     { kind: 'chooser-refused' },
   ],
+  challenge: null,
 }
 const inside = (text: string) => text.split('\n').slice(2, -1)
 function answering(overrides: Partial<BrowserFacility<unknown>>): BrowserFacility<unknown> {
@@ -479,6 +657,9 @@ const reportOf = (outcomes: ActReport['outcomes'], extra: Partial<ActReport> = {
   appeared: [],
   gone: 0,
   events: [],
+  challenge: null,
+  canvas: false,
+  unchanged: false,
   ...extra,
 })
 const press = (n: number) => Array.from({ length: n }, () => ({ do: 'press', key: 'Enter' }))
@@ -652,7 +833,9 @@ describe('every line the model reads', () => {
         tabs: async ({ requestId }) => ({
           kind: 'done',
           requestId,
-          value: [{ tab: '1.1', url: 'https://shop.test/', title: 'Shop' }],
+          value: [
+            { tab: '1.1', url: 'https://shop.test/', title: 'Shop', hold: { holder: 'agent' } },
+          ],
         }),
       }),
     )
@@ -686,6 +869,9 @@ describe('the arguments a command hands the facility', () => {
       act: request => (keep('act', request), base.act(request)),
       shot: request => (keep('shot', request), base.shot(request)),
       tabs: request => (keep('tabs', request), base.tabs(request)),
+      give: request => (keep('give', request), base.give(request)),
+      takeBack: request => (keep('takeBack', request), base.takeBack(request)),
+      signInFacts: request => (keep('signInFacts', request), base.signInFacts(request)),
     }
     return { facility, asked }
   }
@@ -719,7 +905,7 @@ describe('the arguments a command hands the facility', () => {
           tab: '1.1',
           steps: [
             { do: 'click', on: { by: 'name', role: 'button', name: 'Save' } },
-            { do: 'fill', on: { by: 'ref', ref: '1.1~1~5' }, text: 'Ada' },
+            { do: 'fill', on: { by: 'ref', ref: '1.1~1~5' }, value: { kind: 'text', text: 'Ada' } },
             { do: 'select', on: { by: 'name', role: 'combobox', name: 'Plan' }, option: 'Pro' },
             { do: 'press', key: 'Enter' },
             { do: 'wait', text: 'Saved' },
@@ -727,6 +913,33 @@ describe('the arguments a command hands the facility', () => {
         },
       },
     ])
+  })
+
+  it('hands over a secret reference as a secret, and refuses text that only starts like one', async () => {
+    const reference = 'secret-ref:human-intervention:Zm9ybQ'
+    const { facility, asked } = recording()
+    const { call } = world(facility)
+    await call('act', {
+      tab: '1.1',
+      steps: [{ do: 'fill', on: { ref: '1.1~1~5' }, text: reference }],
+    })
+    expect(asked).toEqual([
+      {
+        act: {
+          tab: '1.1',
+          steps: [
+            { do: 'fill', on: { by: 'ref', ref: '1.1~1~5' }, value: { kind: 'secret', reference } },
+          ],
+        },
+      },
+    ])
+    expect(
+      await call('act', {
+        tab: '1.1',
+        steps: [{ do: 'fill', on: { ref: '1.1~1~5' }, text: 'secret-ref:human-intervention:' }],
+      }),
+    ).toMatch(/^rejected reason=invalidInput step 1: fill text starts like a secret reference/)
+    expect(asked).toHaveLength(1)
   })
 
   it('takes up to twenty steps', async () => {
@@ -752,15 +965,24 @@ describe('the arguments a command hands the facility', () => {
 
   it.each([
     ['x', 'steps is a list of one to twenty steps'],
+    [{ item: [{ do: 'click', on: { ref: '1.1~1~5' } }] }, 'steps is a list of one to twenty steps'],
     [['x'], 'step 1: a step is an object'],
     [[{}], 'step 1: do is one of click, fill, select, press, wait'],
     [[{ do: 'hover' }], 'step 1: do is one of click, fill, select, press, wait'],
     [[{ do: 'press' }], 'step 1: press needs key'],
     [[{ do: 'press', key: '' }], 'step 1: press needs key'],
     [[{ do: 'wait' }], 'step 1: wait needs text'],
-    [[{ do: 'click', on: 'Save' }], 'step 1: click needs on: {ref} or {role,name}'],
-    [[{ do: 'click', on: { role: 'button' } }], 'step 1: click needs on: {ref} or {role,name}'],
-    [[{ do: 'click', on: { name: 'Save' } }], 'step 1: click needs on: {ref} or {role,name}'],
+    [[{ do: 'click', on: 'Save' }], 'step 1: click needs on: {ref}, {role,name} or {x,y}'],
+    [
+      [{ do: 'click', on: { role: 'button' } }],
+      'step 1: click needs on: {ref}, {role,name} or {x,y}',
+    ],
+    [
+      [{ do: 'click', on: { name: 'Save' } }],
+      'step 1: click needs on: {ref}, {role,name} or {x,y}',
+    ],
+    [[{ do: 'fill', text: 'x' }], 'step 1: fill needs on: {ref}, {role,name} or {x,y}'],
+    [[{ do: 'select', option: 'Pro' }], 'step 1: select needs on: {ref}, {role,name} or {x,y}'],
     [[{ do: 'fill', on: { ref: '1.1~1~5' } }], 'step 1: fill needs text'],
     [[{ do: 'fill', on: { ref: '1.1~1~5' }, text: 5 }], 'step 1: fill needs text'],
     [[{ do: 'select', on: { ref: '1.1~1~5' } }], 'step 1: select needs option'],
@@ -782,10 +1004,20 @@ describe('a picture', () => {
     return { ...each, tab, text }
   }
 
-  it('is made smaller to the longer side the deployment allows, and stored as a png', async () => {
+  it('is asked for within the longer side the deployment allows, and stored as a png', async () => {
     const { text, mediaTypes } = await shot(createScriptedBrowserFacility().facility, 100)
     expect(text).toMatch(/done Browser shot tab=\S+ image_pixels=100x63 /u)
     expect(mediaTypes).toEqual(['image/png'])
+  })
+
+  it('is refused, not made smaller, when the facility gives one past the longer side asked for', async () => {
+    const scripted = createScriptedBrowserFacility().facility
+    const { text, stored } = await shot(
+      { ...scripted, shot: input => scripted.shot({ ...input, longSide: 4096 }) },
+      250,
+    )
+    expect(text).toMatch(/rejected reason=[a-z-]+ tab=\S+"/u)
+    expect(stored).toEqual([])
   })
 
   it('is refused when the facility refuses it, or when its bytes are not a picture', async () => {

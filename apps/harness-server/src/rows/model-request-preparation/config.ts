@@ -7,14 +7,11 @@ const adoption = z.strictObject({ owner: text, name: text, revision: text, diges
 const family = z.strictObject({
   limits: z.strictObject({
     toolArguments: z.strictObject({
-      maxBytes: count,
       maxDepth: count,
       maxItems: count,
       maxMembers: count,
-      maxStringLength: count,
       maxNumberLength: count,
     }),
-    maxReasoningText: count,
   }),
   margin: z.strictObject({
     percent: z.string().regex(/^(0|[1-9][0-9]*)$/),

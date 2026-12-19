@@ -14,6 +14,7 @@ import readForkPoint from '../src/worker/read-fork-point.ts'
 import { assignPositions } from '../src/worker/support.ts'
 import { tree } from './fixtures/session-scenario.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 // The fork module over rows put there by hand: a root `r` with a compacted epoch, `c` forked from
 // it, `g` forked from `c`. Entry positions go on along the chain: r 1..40, c 41..60, g 61...
@@ -44,7 +45,7 @@ function scene() {
     )
   const row = (session: string, epoch: string, seq: number, at: number, role: string) =>
     port.execute(
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         't',
         session,
@@ -56,6 +57,11 @@ function scene() {
         role === 'compaction'
           ? 'sha256:summary'
           : JSON.stringify(message(role, { id: `msg_${session}_${epoch}_${seq}` })),
+        shapeOf(
+          role === 'compaction'
+            ? 'sha256:summary'
+            : JSON.stringify(message(role, { id: `msg_${session}_${epoch}_${seq}` })),
+        ),
       ],
     )
   journal('r', 'epoch:30')

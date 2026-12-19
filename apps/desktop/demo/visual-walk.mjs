@@ -306,7 +306,13 @@ function afterTool(said) {
 function answer({ body }) {
   const request = JSON.parse(body)
   const messages = request.messages ?? []
-  const last = messages.at(-1)
+  // The session may put a reminder of changed runtime context after a tool result: it is passed over.
+  const last = messages.findLast(
+    message =>
+      !(
+        message.role === 'developer' && JSON.stringify(message.content).includes('Runtime context:')
+      ),
+  )
   const said = JSON.stringify(messages.filter(message => message.role === 'user').at(-1) ?? {})
   const reply = { status: 200, contentType: 'text/event-stream' }
   if (said.includes('失败'))
@@ -1667,6 +1673,98 @@ const SCENES = [
       if (bubble() !== null) await closeSide()
       await wait('what the stop was given and gave back', () =>
         conversation().querySelector('.omne-session-carrier-stop')?.textContent.includes('读一遍 README。'))
+      await settle()`,
+  },
+  {
+    id: 'B16b-child-way-back',
+    title:
+      '子会话的页：左栏里没有它这一行，选中的是它所属的那段会话；对话头的标题前有「回到上级对话」',
+    widths: ['1440', '1100'],
+    each: `
+      if (bubble() !== null) await closeSide()
+      await wait('the way back up in the header', () =>
+        conversation().querySelector('header [aria-label="回到上级对话"]') !== null)
+      await wait('the row the session belongs under, selected', () =>
+        document.querySelector('.omne-session-item[aria-current=true]') !== null)
+      if (document.querySelector('.omne-sessions [role=radiogroup]') !== null)
+        throw new Error('the session list still draws tabs by relation')
+      await settle()`,
+  },
+  {
+    id: 'B16c-back-at-parent',
+    title: '按「回到上级对话」：回到派它出去的那段会话，「环」里它那一行还在，能再进去',
+    widths: ['1440', '1100'],
+    act: `
+      conversation().querySelector('header [aria-label="回到上级对话"]').click()
+      await wait('the parent page, with no way further up', () =>
+        conversation()?.querySelector('.omne-session-carrier') === null &&
+        conversation()?.querySelector('header [aria-label="回到上级对话"]') === null)`,
+    each:
+      ON_LOOP +
+      `
+      await wait('the session it sent out, listed with its way in', () =>
+        conversation().querySelector('.omne-session-child [aria-label="进入这个会话"]') !== null)
+      await settle()`,
+    leave: `await closeSide()`,
+  },
+  {
+    id: 'B16d-title-menu',
+    title: '对话头的「更多」：会话标识之后是「改标题」，排在「归档」前面',
+    widths: ['1440', '1100'],
+    each: `
+      if (bubble() !== null) await closeSide()
+      const more = await wait('the more button', () => conversation().querySelector('header [aria-label="更多"]'))
+      more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+      await wait('the rename in the menu', () => byText('[role=menu] [role=menuitem]', '改标题'))
+      await settle()`,
+    leave: `
+      const menu = document.querySelector('[role=menu]')
+      if (menu !== null) escape(menu)
+      await wait('the menu to close', () => document.querySelector('[role=menu]') === null)`,
+  },
+  {
+    id: 'B16e-title-field',
+    title: '按「改标题」：菜单关上，标题原地换成输入框，里面是现在的标题、全选',
+    widths: ['1440', '1100'],
+    each: `
+      if (bubble() !== null) await closeSide()
+      if (conversation().querySelector('.omne-session-title-field') === null) {
+        const more = await wait('the more button', () => conversation().querySelector('header [aria-label="更多"]'))
+        more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+        ;(await wait('the rename in the menu', () => byText('[role=menu] [role=menuitem]', '改标题'))).click()
+      }
+      const field = await wait('the title field, focused', () => {
+        const found = conversation().querySelector('.omne-session-title-field')
+        return found !== null && document.activeElement === found ? found : undefined
+      })
+      if (field.selectionStart !== 0 || field.selectionEnd !== field.value.length)
+        throw new Error('the title in the field is not selected')
+      await settle()`,
+    leave: `
+      const field = conversation().querySelector('.omne-session-title-field')
+      if (field !== null) escape(field)
+      await wait('the field to go', () => conversation().querySelector('.omne-session-title-field') === null)`,
+  },
+  {
+    id: 'B16f-title-renamed',
+    title: '回车之后：对话头与左栏那一行都是新名字',
+    widths: ['1440', '1100'],
+    act: `
+      const more = await wait('the more button', () => conversation().querySelector('header [aria-label="更多"]'))
+      more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+      ;(await wait('the rename in the menu', () => byText('[role=menu] [role=menuitem]', '改标题'))).click()
+      const field = await wait('the title field, focused', () => {
+        const found = conversation().querySelector('.omne-session-title-field')
+        return found !== null && document.activeElement === found ? found : undefined
+      })
+      fill(field, '读 README 的那次派发')
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await wait('the name in the header', () =>
+        conversation().querySelector('header .omne-session-title')?.textContent === '读 README 的那次派发')
+      await wait('the name on the row of the list', () =>
+        document.querySelector('.omne-session-item[aria-current=true]')?.textContent.includes('读 README 的那次派发'))`,
+    each: `
+      if (bubble() !== null) await closeSide()
       await settle()`,
   },
   {

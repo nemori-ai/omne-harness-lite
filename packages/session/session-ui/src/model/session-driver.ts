@@ -1,11 +1,13 @@
 import { listedFiles, type ListedFiles } from './file-preview.ts'
 import type { SenderSeen } from './composer-assistant.ts'
+import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   userMessageId,
   userMessage,
   type UserAttachment,
+  type ObserveSessionFrame,
   type SessionProtocol,
 } from '@omne-harness/session-protocol'
 import {
@@ -76,18 +78,99 @@ function historyBody(
     : { tenant, session, cursor: request.cursor }
 }
 
+const PART_BYTES = '1048576'
+
+type HistoryAnswer = Awaited<ReturnType<ClientOf<SessionProtocol>['read-history']>>
+
+async function entryPayload(
+  { client, tenant }: Peer,
+  session: string,
+  entryId: string,
+  bytes: number,
+): Promise<JsonValue | null> {
+  let text = ''
+  let offset: number | null = 0
+  while (offset !== null) {
+    const part = await client['read-history-entry']({
+      tenant,
+      session,
+      entryId,
+      offset,
+      partBytes: PART_BYTES,
+    })
+    if (part.outcome !== 'succeeded') return null
+    text += part.body.text
+    offset = part.body.next
+  }
+  const read = readJsonText(text, {
+    maxBytes: bytes,
+    maxDepth: 64,
+    maxItems: 100_000,
+    maxMembers: 100_000,
+    maxStringLength: bytes,
+    maxNumberLength: 100,
+  })
+  return read.kind === 'ok' ? read.value : null
+}
+
+async function readHistory(
+  peer: Peer,
+  session: string,
+  request: Extract<CallEffect, { kind: 'read-history' }>['request'],
+): Promise<HistoryAnswer> {
+  const answer = await peer.client['read-history'](historyBody(peer.tenant, session, request))
+  if (answer.outcome !== 'succeeded') return answer
+  if (answer.body.entries.every(entry => entry.withheld === undefined)) return answer
+  const entries = []
+  for (const { withheld, ...entry } of answer.body.entries) {
+    const payload =
+      withheld === undefined
+        ? entry.payload
+        : await entryPayload(peer, session, entry.entryId, withheld.bytes)
+    if (payload === null) return { outcome: 'basis-unavailable' }
+    entries.push({ ...entry, payload })
+  }
+  return { ...answer, body: { ...answer.body, entries } }
+}
+
+function snapshotParts(): (frame: ObserveSessionFrame) => ObserveSessionFrame | null {
+  let text = ''
+  return frame => {
+    if (frame.kind !== 'snapshot' || frame.part === undefined) {
+      text = ''
+      return frame
+    }
+    text += frame.part.text
+    if (!frame.part.last) return null
+    const read = readJsonText(text, {
+      maxBytes: text.length * 3,
+      maxDepth: 64,
+      maxItems: 100_000,
+      maxMembers: 100_000,
+      maxStringLength: text.length,
+      maxNumberLength: 100,
+    })
+    text = ''
+    const { part: _part, ...whole } = frame
+    return read.kind === 'ok' ? { ...whole, value: read.value } : whole
+  }
+}
+
 const CALLS: Calls = {
   'list-sessions': ({ token, cursor }, { client, tenant }) =>
-    notSent(() => client['list-sessions']({ tenant, cursor })).then(answer => ({
-      kind: 'list-read',
-      token,
-      answer,
-    })),
-  'create-session': ({ createCallId, model, resource }, { client }) =>
+    notSent(() => client['list-sessions']({ tenant, cursor, conversations: true })).then(
+      answer => ({
+        kind: 'list-read',
+        token,
+        answer,
+      }),
+    ),
+  'create-session': ({ createCallId, definition, model, resource }, { client }) =>
     notSent(() =>
       client['create-session']({
         createCallId,
         purpose: '',
+        ...(definition === undefined ? {} : { definition }),
         ...(model === undefined ? {} : { model }),
         ...(resource === undefined ? {} : { resource }),
       }),
@@ -129,15 +212,15 @@ const CALLS: Calls = {
     notSent(() => client['cancel-run']({ tenant, session, run, controlId, urgency })).then(
       answer => ({ kind: 'cancel-answered', session, controlId, answer }),
     ),
-  'read-history': ({ session, token, request }, { client, tenant }) =>
-    notSent(() => client['read-history'](historyBody(tenant, session, request))).then(answer => ({
+  'read-history': ({ session, token, request }, peer) =>
+    notSent(() => readHistory(peer, session, request)).then(answer => ({
       kind: 'history-read',
       session,
       token,
       answer,
     })),
-  'read-older': ({ session, token, request }, { client, tenant }) =>
-    notSent(() => client['read-history'](historyBody(tenant, session, request))).then(answer => ({
+  'read-older': ({ session, token, request }, peer) =>
+    notSent(() => readHistory(peer, session, request)).then(answer => ({
       kind: 'older-read',
       session,
       token,
@@ -391,6 +474,7 @@ export class SessionDriver {
       { tenant: this.#deps.tenant, session },
       { signal: controller.signal },
     )
+    const joining = snapshotParts()
     try {
       for (;;) {
         const next = await frames.next()
@@ -398,7 +482,8 @@ export class SessionDriver {
           this.dispatch({ kind: 'observation-ended', session, generation, end: next.value })
           return
         }
-        this.dispatch({ kind: 'frame', session, generation, frame: next.value })
+        const frame = joining(next.value)
+        if (frame !== null) this.dispatch({ kind: 'frame', session, generation, frame })
       }
     } catch {
       this.dispatch({ kind: 'observation-ended', session, generation, end: { kind: 'uncertain' } })

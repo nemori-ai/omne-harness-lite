@@ -109,6 +109,9 @@ export type ReloadOutcome =
   | Readonly<{ kind: 'adopted'; receipt: CommitReceipt }>
   | Readonly<{ kind: 'no-change' }>
   | Readonly<{ kind: 'handed-over'; receipt: CommitReceipt }>
+export type PausedRunOutcome =
+  | Readonly<{ kind: 'ended'; receipt: CommitReceipt; terminal: RunTerminal }>
+  | Readonly<{ kind: 'no-open-run' }>
 export type CompactionRequestOutcome =
   | Readonly<{
       kind: 'accepted'
@@ -220,6 +223,9 @@ export interface SessionWork<P> {
       }>,
   ): Reply<Readonly<{ receipt: CommitReceipt; advance: AdvanceRef | null }>>
   reloadSession(input: Mutation<P>): Reply<ReloadOutcome>
+  pauseRun(
+    input: SessionAccess<P> & Readonly<{ interruptions: number; traced: string | null }>,
+  ): Reply<PausedRunOutcome>
   compactSession(input: Mutation<P>): Reply<CompactionRequestOutcome>
   recordMessage(
     input: Mutation<P> &
@@ -385,6 +391,12 @@ export type ProducerFact =
       source: DurableEvidence
     }>
   | Readonly<{
+      kind: 'continuity-handoff'
+      successor: SessionId
+      createOperation: SessionOperationId
+      source: DurableEvidence
+    }>
+  | Readonly<{
       kind: 'scope-release'
       archive: SessionOperationId
       scope: string
@@ -508,6 +520,9 @@ export interface SessionHistory<P> {
     input: SessionAccess<P> &
       Readonly<{ after: EntryId; kinds: readonly string[]; pageBytes: number }>,
   ): Reply<HistoryPage>
+  readEntry(
+    input: SessionAccess<P> & Readonly<{ entry: EntryId; kinds: readonly string[] }>,
+  ): Reply<HistoryEntry | null>
   readModelView(
     input: SessionAccess<P> &
       Readonly<{
@@ -539,6 +554,7 @@ export type SessionListItem = Readonly<{
   toReference: RelationToReference | null
 }>
 export type SessionListFilter = Readonly<{
+  conversations?: true
   kind?: SessionListRelation['kind']
   parent?: SessionId
   root?: SessionId

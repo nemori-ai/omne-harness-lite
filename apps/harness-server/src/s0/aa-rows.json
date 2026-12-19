@@ -143,6 +143,7 @@
     "model-access",
     "usage-access",
     "canvas-access",
+    "browser-access",
     "agent-access",
     "interface-access",
     "plugin-access",
@@ -298,6 +299,9 @@
         "sessionWorkPrincipals",
         "sessionDelegatedTransactions",
         "tenantDomainScannerPrincipal",
+        "continuityHandoffPrincipal",
+        "definitionMappings",
+        "sessionModesInstallation",
         "principalVerifier",
         "principalIssuer"
       ]
@@ -496,6 +500,12 @@
         "principalVerifier",
         "settingsSecretCustody",
         "settingsSecretItems"
+      ]
+    },
+    {
+      "row": "execution-host",
+      "names": [
+        "settingsSecretCustody"
       ]
     },
     {
@@ -831,6 +841,14 @@
       "names": [
         "principalIssuer",
         "tenantStanding"
+      ]
+    },
+    {
+      "row": "browser-access",
+      "names": [
+        "principalIssuer",
+        "tenantStanding",
+        "settingsSecretCustody"
       ]
     },
     {
@@ -3224,6 +3242,12 @@
           "scenario": "placement-diff"
         },
         {
+          "name": "heard",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "browser-seat"
+        },
+        {
           "name": "known",
           "kind": "进程自己的",
           "scope": "进程",
@@ -3788,6 +3812,10 @@
     },
     {
       "row": "canvas-access",
+      "states": []
+    },
+    {
+      "row": "browser-access",
       "states": []
     },
     {

@@ -185,8 +185,12 @@ describe('the guide to writing a graph, for a catalog', () => {
     expect(guide).not.toContain('- model (')
   })
 
-  it('is the part of the guide to a loop definition that tells how to write its graph', () => {
-    const authoring = loopDefinitionCategoryDisplay.authoring ?? ''
-    expect(authoring).toContain(loopGraphGuide(LOOP_DEFINITION_CATALOG).join('\n'))
+  it('gives the full per-kind prose served on demand via places of the loop definition category', () => {
+    const places = loopDefinitionCategoryDisplay.places ?? {}
+    const full = loopGraphGuide(LOOP_DEFINITION_CATALOG).join('\n')
+    for (const kind of Object.keys(LOOP_DEFINITION_CATALOG)) {
+      expect(places[kind], kind).toBeDefined()
+      expect(full).toContain(places[kind] as string)
+    }
   })
 })

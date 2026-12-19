@@ -1,12 +1,17 @@
 import type { DispatchDocument } from '@omne-harness/model/commands'
-import type { VisibleBlock } from '@omne-harness/model-contract'
+import { growingContentOf, type ModelBlock, type VisibleBlock } from '@omne-harness/model-contract'
 import type { StoredPart } from './documents.ts'
-import { comparePartKeys, sameStored } from './documents.ts'
+import { comparePartKeys, sameStored, storedText } from './documents.ts'
+import { commandTextBytes, textChunks } from '@omne-harness/sql-contract'
+import { sealOver, sealWith } from './sealed-content.ts'
 
-/** Above this many append parts of one block, the parts are folded into one row. */
+/** From this many small content parts at the end of one block, they are merged into whole parts. */
 export const PART_MERGE_THRESHOLD = 64
 
 export type PartPlan = Readonly<{ remove: readonly StoredPart[]; insert: readonly StoredPart[] }>
+
+type At = Readonly<{ seq: number; position: number }>
+type Content = StoredPart & Readonly<{ kind: 'append' }>
 
 function grows(prior: VisibleBlock, next: VisibleBlock | undefined): boolean {
   if (next === undefined) return false
@@ -20,78 +25,95 @@ function grows(prior: VisibleBlock, next: VisibleBlock | undefined): boolean {
   )
 }
 
-function fresh(seq: number, position: number, value: VisibleBlock): StoredPart[] {
-  if (value.kind === 'sealed')
-    return [{ seq, position, part: 0, kind: 'seal', index: value.index, block: value.block }]
+const contentRows = (at: At, from: number, text: string, bytes: number): Content[] =>
+  textChunks(text, bytes).map((delta, offset) => ({
+    ...at,
+    part: from + offset,
+    kind: 'append',
+    delta,
+  }))
+
+function sealRows(
+  at: At,
+  from: number,
+  index: string,
+  block: ModelBlock,
+  bytes: number,
+): StoredPart[] {
+  const { text, ...seal } = sealWith(block, storedText)
+  const rows = contentRows(at, from, text, bytes)
+  return [...rows, { ...at, part: from + rows.length, kind: 'seal', index, ...seal }]
+}
+
+function fresh(at: At, value: VisibleBlock, bytes: number): StoredPart[] {
+  if (value.kind === 'sealed') return sealRows(at, 0, value.index, value.block, bytes)
   const open: StoredPart = {
-    seq,
-    position,
+    ...at,
     part: 0,
     kind: 'open',
     index: value.index,
     mode: value.mode,
-    content: value.content,
+    ...growingContentOf(value),
   }
   if (value.value === '') return [open]
-  return [
-    open,
-    value.mode === 'append'
-      ? { seq, position, part: 1, kind: 'append', delta: value.value }
-      : { seq, position, part: 1, kind: 'replace', value: value.value },
-  ]
+  return value.mode === 'append'
+    ? [open, ...contentRows(at, 1, value.value, bytes)]
+    : [open, { ...at, part: 1, kind: 'replace', value: value.value }]
 }
 
 function step(
-  seq: number,
-  position: number,
+  at: At,
   rows: readonly StoredPart[],
   prior: VisibleBlock | undefined,
   next: VisibleBlock,
+  bytes: number,
 ): PartPlan {
-  if (prior === undefined) return { remove: [], insert: fresh(seq, position, next) }
+  if (prior === undefined) return { remove: [], insert: fresh(at, next, bytes) }
   if (sameStored(prior, next)) return { remove: [], insert: [] }
   const part = rows.reduce((last, row) => Math.max(last, row.part + 1), 0)
-  if (next.kind === 'sealed')
-    return {
-      remove: rows,
-      insert: [{ seq, position, part, kind: 'seal', index: next.index, block: next.block }],
-    }
+  if (next.kind === 'sealed') {
+    const over =
+      prior.kind === 'growing' && prior.mode === 'append' ? sealOver(next.block, prior.value) : null
+    return over === null
+      ? { remove: rows, insert: sealRows(at, part, next.index, next.block, bytes) }
+      : { remove: [], insert: [{ ...at, part, kind: 'seal', index: next.index, ...over }] }
+  }
   if (next.mode === 'append' && prior.kind === 'growing')
     return {
       remove: [],
-      insert: [
-        {
-          seq,
-          position,
-          part,
-          kind: 'append',
-          delta: next.value.slice(prior.value.length),
-        },
-      ],
+      insert: contentRows(at, part, next.value.slice(prior.value.length), bytes),
     }
   return {
     remove: rows.filter(row => row.kind === 'replace'),
-    insert: [{ seq, position, part, kind: 'replace', value: next.value }],
+    insert: [{ ...at, part, kind: 'replace', value: next.value }],
   }
 }
 
-function bound(stored: readonly StoredPart[], plan: PartPlan): PartPlan {
+const isContent = (part: StoredPart): part is Content => part.kind === 'append'
+const keyOf = (part: At): string => `${part.seq}:${part.position}`
+
+// The small parts at the end of a growing block are merged once there are many; a part that is
+// at least half of the budget is never written again.
+function bound(stored: readonly StoredPart[], plan: PartPlan, bytes: number): PartPlan {
   const removed = new Set(plan.remove)
   let insert = [...plan.insert]
   const remove = [...plan.remove]
-  const blocks = new Set(insert.map(part => `${part.seq}:${part.position}`))
-  for (const key of blocks) {
+  for (const key of new Set(insert.filter(isContent).map(keyOf))) {
     const growth = [...stored.filter(part => !removed.has(part)), ...insert]
-      .filter((part): part is StoredPart & { kind: 'append' } => part.kind === 'append')
-      .filter(part => `${part.seq}:${part.position}` === key)
+      .filter(isContent)
+      .filter(part => keyOf(part) === key)
       .sort(comparePartKeys)
-    const first = growth[0]
-    if (first === undefined || growth.length < PART_MERGE_THRESHOLD) continue
-    const folded = new Set<StoredPart>(growth)
+    let from = growth.length
+    while (from > 0 && commandTextBytes(growth[from - 1]?.delta ?? '') * 2 < bytes) from -= 1
+    const small = growth.slice(from)
+    const first = small[0]
+    if (first === undefined || small.length < PART_MERGE_THRESHOLD) continue
+    const folded = new Set<StoredPart>(small)
+    const text = small.map(part => part.delta).join('')
     remove.push(...stored.filter(part => folded.has(part)))
     insert = [
       ...insert.filter(part => !folded.has(part)),
-      { ...first, delta: growth.map(part => part.delta).join('') },
+      ...contentRows(first, first.part, text, bytes),
     ]
   }
   return { remove, insert }
@@ -101,6 +123,7 @@ export function planParts(
   stored: readonly StoredPart[],
   before: readonly DispatchDocument[],
   after: readonly DispatchDocument[],
+  bytes: number,
 ): PartPlan {
   const remove: StoredPart[] = stored.filter(part => part.seq >= after.length)
   const insert: StoredPart[] = []
@@ -110,20 +133,20 @@ export function planParts(
     const next = dispatch.blocks
     if (prior.some((block, at) => !grows(block, next[at]))) {
       remove.push(...rows)
-      next.forEach((block, position) => insert.push(...fresh(seq, position, block)))
+      next.forEach((block, position) => insert.push(...fresh({ seq, position }, block, bytes)))
       return
     }
     next.forEach((block, position) => {
       const planned = step(
-        seq,
-        position,
+        { seq, position },
         rows.filter(row => row.position === position),
         prior[position],
         block,
+        bytes,
       )
       remove.push(...planned.remove)
       insert.push(...planned.insert)
     })
   })
-  return bound(stored, { remove, insert })
+  return bound(stored, { remove, insert }, bytes)
 }

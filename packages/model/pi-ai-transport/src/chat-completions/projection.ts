@@ -21,6 +21,7 @@ import {
   type ReplayTreatment,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
+import { pairedTexts } from '../reasoning-residue.ts'
 import { list, object, sorted, text } from './json.ts'
 import { declarationName, toolNamesOf, type ToolNames } from './tool-names.ts'
 import type {
@@ -362,7 +363,11 @@ function assistantMessage(
     switch (block.kind) {
       case 'reasoning_state':
         if (carry.has(index) && message.replay !== undefined)
-          carried.push({ payload: block.payload, format: message.replay.format })
+          carried.push({
+            payload: block.payload,
+            format: message.replay.format,
+            paired: pairedTexts(block.pairs, message.blocks),
+          })
         continue
       case 'thinking':
         switch (thinkingRule) {

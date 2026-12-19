@@ -25,11 +25,6 @@ export const sessionHolderOf =
   (tenant, session) =>
     peers.holderOf(unitOf(tenant, session))
 
-export const sessionHeldBefore =
-  (peers: Pick<UnitPeers, 'heldBefore'>) =>
-  (tenant: string, session: string): Promise<readonly string[] | undefined> =>
-    peers.heldBefore(unitOf(tenant, session))
-
 export type CalleePorts = Readonly<{
   tenantOf(text: string): TenantId | undefined
   holderOf: HolderOf

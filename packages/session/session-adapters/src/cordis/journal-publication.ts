@@ -1,4 +1,5 @@
 import type { AgentExecutionId, DurableEvidence, Failure } from '@omne-harness/agent-contract'
+import type { SessionCommand } from '@omne-harness/session-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   EXECUTION_BATCH_MAX_FACTS,
@@ -8,7 +9,7 @@ import {
   type ExecutionItemKeyRecord,
   type ExecutionItemRecord,
 } from '@omne-harness/session-storage-sql/participants'
-import type { JsonValue } from '@omne-harness/sql-contract'
+import { commandTextBytes, type JsonValue } from '@omne-harness/sql-contract'
 import {
   FACT_MAX_BYTES,
   advances,
@@ -35,6 +36,7 @@ import { ANSWER_FAMILY, type ItemRef } from '../testing/closed-items.ts'
 import { ASSOCIATION_FAMILY, ENTRY_FAMILY, ORIGIN_FAMILY } from '../testing/closed-rows.ts'
 import { refsIn } from './content-refs.ts'
 import {
+  BLOB_MEDIA,
   blobRef,
   blobRowDigest,
   coreBlobRows,
@@ -91,6 +93,7 @@ export type PublicationInput = Readonly<{
   method: string
   kinds: readonly ParticipationKind[]
   project: (own: MemoryExecution, event: MemoryExecution['events'][number]) => EventProjection
+  contentChunkBytes: number
 }>
 
 export type Prepared = Readonly<{
@@ -150,18 +153,51 @@ function readMaterials(facts: readonly FactBody[]): ReadonlySet<string> {
       out.add(blobRowDigest(fact.material.digest))
     else if (fact.kind === 'loop.call-recorded')
       for (const kept of [fact.request, fact.answer]) out.add(blobRowDigest(kept.digest))
+    else if (fact.kind === 'message.published') out.add(blobRowDigest(fact.message.digest))
   return out
+}
+
+export function messageContent(message: unknown): ExecutionBlobRecord {
+  const payload = canonical(message)
+  return { digest: blobRef(payload).digest, media: BLOB_MEDIA, payload, shared: true }
+}
+
+const messageOf = (command: SessionCommand): ExecutionBlobRecord | null =>
+  command.kind === 'recordMessage' && 'message' in command.input.value
+    ? messageContent(command.input.value.message)
+    : null
+
+export const messageBodyOf = (command: SessionCommand): string | null =>
+  messageOf(command)?.digest ?? null
+
+export function withMessages(
+  blobs: readonly ExecutionBlobRecord[],
+  commands: readonly SessionCommand[],
+): readonly ExecutionBlobRecord[] {
+  const messages = new Map(
+    commands.flatMap(command => {
+      const message = messageOf(command)
+      return message === null ? [] : [[message.digest, message] as const]
+    }),
+  )
+  return [
+    ...blobs.map(blob => (messages.delete(blob.digest) ? { ...blob, shared: true } : blob)),
+    ...messages.values(),
+  ]
 }
 
 function ownedContents(
   execution: string,
   facts: readonly FactBody[],
   blobs: ReadonlyMap<string, unknown>,
+  chunkBytes: number,
 ): Readonly<{
   contents: ExecutionItemContentRecord[]
+  blocks: ExecutionBlobRecord[]
   only: ReadonlySet<string>
   shared: ReadonlySet<string>
 }> {
+  const blocks: ExecutionBlobRecord[] = []
   const owned = facts.filter(ownedBy)
   const shared = new Set<string>()
   for (const fact of facts) if (!ownedBy(fact)) refsIn(fact, shared)
@@ -172,10 +208,15 @@ function ownedContents(
     const payload = canonical(value)
     if (blobRef(payload).digest !== blobRowDigest(fact.value.digest))
       throw new TypeError(`the material ${fact.source.record} does not hash to its digest`)
-    return { execution, family: 'material', item: canonical(fact.source), payload }
+    const item = canonical(fact.source)
+    if (commandTextBytes(payload) <= chunkBytes)
+      return { execution, family: 'material', item, payload }
+    const digest = blobRef(payload).digest
+    blocks.push({ digest, media: BLOB_MEDIA, payload })
+    return { execution, family: 'material', item, payload: digest }
   })
   const only = new Set(owned.map(fact => fact.value.digest).filter(digest => !shared.has(digest)))
-  return { contents, only, shared }
+  return { contents, blocks, only, shared }
 }
 
 function discardsOf(
@@ -199,8 +240,13 @@ export function preparePublication(input: PublicationInput): Outcome<Prepared, F
   const { after, own, appended, method, kinds, project } = input
   const execution = appended[0]!.execution
   const facts = appended.flatMap(batch => batch.facts)
-  const { contents, only, shared } = ownedContents(execution, facts, after.agent.blobs)
-  const blobs = new Map<string, ExecutionBlobRecord>()
+  const { contents, blocks, only, shared } = ownedContents(
+    execution,
+    facts,
+    after.agent.blobs,
+    input.contentChunkBytes,
+  )
+  const blobs = new Map<string, ExecutionBlobRecord>(blocks.map(block => [block.digest, block]))
   const written = [
     ...[...after.agent.blobs.written()].filter(digest => !only.has(digest)),
     ...[...shared].filter(digest => input.held(blobRowDigest(digest)) !== 'shared'),

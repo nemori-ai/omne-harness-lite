@@ -5,7 +5,7 @@ import type { DurableEvidence } from './identity.ts'
 
 /** Why a call ends its execution as failed, in the kinds a Run's end tells; the failure's `cause` is what its conclusion cites. */
 export type LoopFailureCause =
-  | Readonly<{ kind: 'no-reply'; call: ModelCallId; fault: ModelFault | null; truncated: boolean }>
+  | Readonly<{ kind: 'no-reply'; call: ModelCallId; fault: ModelFault | null }>
   | Readonly<{ kind: 'cannot-fit'; reason: 'fixed' | 'protected-floor' | 'after-compaction' }>
   | Readonly<{
       kind: 'compaction-failed'

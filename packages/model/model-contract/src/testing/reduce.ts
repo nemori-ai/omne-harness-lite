@@ -1,16 +1,20 @@
 import { isDeepStrictEqual } from 'node:util'
 import { readJsonText, type JsonLimits } from '@omne-harness/json-text'
-import type { GrowingContentKind, ModelBlock, VisibleBlock } from '../index.ts'
+import {
+  growingContentOf,
+  type GrowingContent,
+  type ModelBlock,
+  type VisibleBlock,
+} from '../index.ts'
 import type { TransportFact } from '../provider/index.ts'
 
 export type FillEntry =
-  | {
+  | ({
       readonly state: 'open'
       readonly mode: 'append' | 'replace'
-      readonly content: GrowingContentKind
       value: string
       truncated: boolean
-    }
+    } & GrowingContent)
   | { readonly state: 'sealed'; readonly block: ModelBlock }
 
 export type FillTable = Map<string, FillEntry>
@@ -77,8 +81,8 @@ export function applyFact(table: FillTable, fact: TransportFact): boolean {
   switch (fact.kind) {
     case 'block-open': {
       if (table.has(fact.index)) return false
-      const { mode, content } = fact
-      table.set(fact.index, { state: 'open', mode, content, value: '', truncated: false })
+      const open = { state: 'open' as const, mode: fact.mode, value: '', truncated: false }
+      table.set(fact.index, { ...open, ...growingContentOf(fact) })
       return true
     }
     case 'block-delta':
@@ -107,6 +111,12 @@ export function visibleBlocks(table: FillTable): VisibleBlock[] {
   return [...table].map(([index, entry]): VisibleBlock =>
     entry.state === 'sealed'
       ? { kind: 'sealed', index, block: structuredClone(entry.block) }
-      : { kind: 'growing', index, mode: entry.mode, content: entry.content, value: entry.value },
+      : {
+          kind: 'growing',
+          index,
+          mode: entry.mode,
+          ...growingContentOf(entry),
+          value: entry.value,
+        },
   )
 }

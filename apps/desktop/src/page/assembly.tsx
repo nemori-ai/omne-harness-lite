@@ -4,8 +4,13 @@ import { DesktopWebPreview } from './web-preview.tsx'
 import { bridgeSaveFile } from './save-file.ts'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
+import { GIVEN_ENTRIES } from './handed.ts'
 import '@omne-harness/agent-ui/agent-ui.css'
-import { createAgentUiModule, sessionLoopViewKey } from '@omne-harness/agent-ui/cordis'
+import {
+  agentDefinitionChoicesKey,
+  createAgentUiModule,
+  sessionLoopViewKey,
+} from '@omne-harness/agent-ui/cordis'
 import '@omne-harness/assets-ui/assets-ui.css'
 import {
   assetGovernanceKey,
@@ -17,6 +22,8 @@ import {
   assetsPageTarget,
   assetsUiModule,
 } from '@omne-harness/assets-ui/cordis'
+import '@omne-harness/browser-ui/browser-ui.css'
+import { createBrowserUiModule } from '@omne-harness/browser-ui/cordis'
 import '@omne-harness/calendar-ui/calendar-ui.css'
 import { CALENDAR_PAGE_ID, calendarUiModule } from '@omne-harness/calendar-ui/cordis'
 import '@omne-harness/canvas-ui/canvas-ui.css'
@@ -62,7 +69,7 @@ import {
 } from '@omne-harness/notification-ui/cordis'
 import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
-import { measure, waitFor } from '@omne-harness/interface-ui'
+import { measure, tryout, waitFor } from '@omne-harness/interface-ui'
 import { createInterfaceUiModule } from '@omne-harness/interface-ui/cordis'
 import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { createPluginUiModule, createPluginViewModule } from '@omne-harness/plugin-ui/cordis'
@@ -100,7 +107,7 @@ import { sessionProtocol, type SessionProtocol } from '@omne-harness/session-pro
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { needProtocol, PORTS_POINT, serviceKey } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
-import { endObservePort, OBSERVE_TELLS, observePort } from './surface/observe-port.ts'
+import { endObservePort, OBSERVE_METHODS, observePort } from './surface/observe-port.ts'
 import { createComposer } from '@omne-harness/slash-command-contract'
 import {
   createSlashCommandUiModule,
@@ -122,7 +129,12 @@ import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
 import type { ViewReading } from './shell/view.ts'
 import { domainProtocols } from '../shared/protocols.ts'
-import { LOOK_KEY, storedTenantTexts, type TenantTexts } from './shell/tenant-text.ts'
+import {
+  LOOK_KEY,
+  NEW_SESSION_AGENT_KEY,
+  storedTenantTexts,
+  type TenantTexts,
+} from './shell/tenant-text.ts'
 import { hostScreen } from './screen-source.ts'
 import { hostShot, hostView } from './view-source.ts'
 
@@ -163,7 +175,12 @@ const observePortModule = defineUiModule({
   apply(shell) {
     return shell.putItem(
       { point: PORTS_POINT, key: 'observe' },
-      { make: () => observePort(), tells: OBSERVE_TELLS, unmake: endObservePort },
+      {
+        make: () => observePort(),
+        methods: OBSERVE_METHODS,
+        unmake: endObservePort,
+        example: '{"port": "observe", "method": "watch", "input": {"point": "notes.board"}}',
+      },
     ) as () => void
   },
 })
@@ -230,8 +247,16 @@ function pageDrawn(): boolean {
   return root !== null && root.childElementCount > 0 && root.querySelector('.booting') === null
 }
 
-export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
-  const floor = storedFloor(store, whenDrawn(pageDrawn))
+const guestCode = () => ({
+  given: { React, ui },
+  entries: GIVEN_ENTRIES,
+  load: (name: string, version: string, path: string) =>
+    import(/* @vite-ignore */ pluginFilePath(name, version, path)),
+  files: (name: string, version: string) => pluginFilePath(name, version, ''),
+})
+
+export function pageAssembly(options: PageOptions): Assembly {
+  const floor = storedFloor(options.store, whenDrawn(pageDrawn))
   const view = hostView()
   return {
     protocols: domainProtocols,
@@ -239,144 +264,152 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
     reading: {
       waitFor: (until, signal) => waitFor(document, until, signal),
       drawn: (part, page) => measure(document, { ...(part === undefined ? {} : { part }), page }),
+      act: (steps, options) => tryout(document, steps, options),
     },
-    modules: [
-      identityUiModule,
-      createSessionUiModule({
-        webPreview: props => <DesktopWebPreview {...props} />,
-        modelChoices: modelChoicesKey,
-        workspaceChoices: workspaceChoicesKey,
-        drbChoices: drbChoicesKey,
-        drbPlace: drbTarget,
-        blockReads: sessionReadsSourceKey,
-        canvasElement,
-        canvasPicker,
-        composerAssistant: slashCommandComposerKey,
-        pictureIntake: mediaPictureIntakeKey,
-        sessionLoop: sessionLoopViewKey,
-        callFace: liveCallFaceKey,
-      }),
-      createAgentUiModule(),
-      createSlashCommandUiModule({
-        composer: createComposer,
-        writer: sessionComposerKey,
-        preferences: accountPreferencesKey,
-      }),
-      observePortModule,
-      sessionTitlesModule,
-      createHumanInterventionUiModule({
-        sessionDock,
-        sessionTitles: sessionTitlesKey,
-        runsEnded: sessionRunsEndedKey,
-        inboxSections,
-      }),
-      createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-      createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
-      createNotificationUiModule({
-        sessions: sessionPickerKey,
-        sessionTitles: sessionTitlesKey,
-        targets: STANDING_TARGETS,
-      }),
-      createScheduleUiModule({
-        releaseDetail,
-        conversation: conversationTarget,
-        sessionStatus,
-        sessionTitles: sessionTitlesKey,
-        objectPickers: notificationObjectPicker,
-        drbPlace: drbTarget,
-      }),
-      calendarUiModule,
-      assetsUiModule,
-      createMcpUiModule({
-        page: assetsCategoryPage,
-        governance: assetGovernanceKey,
-        createForm: assetsCreateForm,
-      }),
-      createPluginViewModule({
-        page: assetsCategoryPage,
-        governance: assetGovernanceKey,
-        target: assetsPageTarget,
-      }),
-      createAssetReferenceUiModule(WEB_SEARCH_CONTROL),
-      createToolUiModule({ callDetail: sessionCallDetail, toolCall: sessionToolCall }),
-      createModelUiModule({
-        runFailure: sessionRunFailure,
-        providers: assetsPageTarget(PROVIDER_CATEGORY),
-        holding: assetsHolding,
-        assets: assetGovernanceKey,
-        modelChoice: sessionModelChoiceKey,
-      }),
-      workspaceUiModule,
-      createDrbUiModule({
-        sessions: sessionPickerKey,
-        objectPickers: notificationObjectPicker,
-        conversation: conversationTarget,
-        places: DRB_PLACES,
-      }),
-      createUsageUiModule({
-        sessionSide,
-        sessionStatus,
-        store: storedLayouts(store),
-        refreshMs: USAGE_REFRESH_MS,
-      }),
-      createMediaUiModule({
-        screen: hostScreen(),
-        pdfData: PDF_DATA,
-        ...(typeof window === 'undefined' || !window.omneDesktop?.webPreview
-          ? {}
-          : { runDocument: props => <DesktopDocumentRun {...props} /> }),
-        ...printAndSave(),
-        composerAttachments: sessionComposerAttachments,
-        block: sessionBlockRender,
-        fileName: sessionFileName,
-        drafts: sessionComposerIntakeKey,
-        holding: assetsHolding,
-        assets: assetGovernanceKey,
-        canvasElement,
-        canvasIntake,
-        callMedia: toolCallMedia,
-      }),
-      sessionReadsUiModule,
-      createCanvasUiModule({ preferences: storedCanvasPreferences(store) }),
-      createPluginUiModule({
-        floor,
-        looks: looks ?? storedTenantTexts(store, LOOK_KEY),
-        reports: !viewing,
-        code: {
-          given: { React, ui },
-          load: (name, version, path) =>
-            import(/* @vite-ignore */ pluginFilePath(name, version, path)),
-          files: (name, version) => pluginFilePath(name, version, ''),
-        },
-      }),
-      ...(viewing
-        ? []
-        : [
-            createInterfaceUiModule({
-              draw: async ({ page, subject, mode, part, until }, signal, tenant) =>
-                (await view(
-                  {
-                    tenant,
-                    page,
-                    ...(subject === undefined ? {} : { subject }),
-                    ...mode,
-                    ...(part === undefined ? {} : { part }),
-                    ...(until === undefined ? {} : { until }),
-                  },
-                  signal,
-                )) as InspectionResult,
-              see: {
-                root: () => document,
-                page: () =>
-                  document
-                    .querySelector('section[data-page]:not([hidden])')
-                    ?.getAttribute('data-page') ?? null,
-                capture: hostShot(),
-              },
-            }),
-          ]),
-    ],
+    modules: pageModules(options, floor, view),
   }
+}
+
+function pageModules(
+  { store, looks, viewing }: PageOptions,
+  floor: Assembly['floor'],
+  view: ReturnType<typeof hostView>,
+): Assembly['modules'] {
+  return [
+    identityUiModule,
+    createSessionUiModule({
+      webPreview: props => <DesktopWebPreview {...props} />,
+      modelChoices: modelChoicesKey,
+      workspaceChoices: workspaceChoicesKey,
+      definitionChoices: agentDefinitionChoicesKey,
+      definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),
+      drbChoices: drbChoicesKey,
+      drbPlace: drbTarget,
+      blockReads: sessionReadsSourceKey,
+      canvasElement,
+      canvasPicker,
+      composerAssistant: slashCommandComposerKey,
+      pictureIntake: mediaPictureIntakeKey,
+      sessionLoop: sessionLoopViewKey,
+      callFace: liveCallFaceKey,
+    }),
+    createAgentUiModule(),
+    createSlashCommandUiModule({
+      composer: createComposer,
+      writer: sessionComposerKey,
+      preferences: accountPreferencesKey,
+    }),
+    observePortModule,
+    sessionTitlesModule,
+    createHumanInterventionUiModule({
+      sessionDock,
+      sessionTitles: sessionTitlesKey,
+      runsEnded: sessionRunsEndedKey,
+      inboxSections,
+    }),
+    createGoalUiModule({ sessionSide, conversation: conversationTarget }),
+    createBrowserUiModule({ releaseDetail, sessionSide }),
+    createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
+    createNotificationUiModule({
+      sessions: sessionPickerKey,
+      sessionTitles: sessionTitlesKey,
+      targets: STANDING_TARGETS,
+    }),
+    createScheduleUiModule({
+      releaseDetail,
+      conversation: conversationTarget,
+      sessionStatus,
+      sessionTitles: sessionTitlesKey,
+      objectPickers: notificationObjectPicker,
+      drbPlace: drbTarget,
+    }),
+    calendarUiModule,
+    assetsUiModule,
+    createMcpUiModule({
+      page: assetsCategoryPage,
+      governance: assetGovernanceKey,
+      createForm: assetsCreateForm,
+    }),
+    createPluginViewModule({
+      page: assetsCategoryPage,
+      governance: assetGovernanceKey,
+      target: assetsPageTarget,
+    }),
+    createAssetReferenceUiModule(WEB_SEARCH_CONTROL),
+    createToolUiModule({ callDetail: sessionCallDetail, toolCall: sessionToolCall }),
+    createModelUiModule({
+      runFailure: sessionRunFailure,
+      providers: assetsPageTarget(PROVIDER_CATEGORY),
+      holding: assetsHolding,
+      assets: assetGovernanceKey,
+      modelChoice: sessionModelChoiceKey,
+    }),
+    workspaceUiModule,
+    createDrbUiModule({
+      sessions: sessionPickerKey,
+      objectPickers: notificationObjectPicker,
+      conversation: conversationTarget,
+      places: DRB_PLACES,
+    }),
+    createUsageUiModule({
+      sessionSide,
+      sessionStatus,
+      store: storedLayouts(store),
+      refreshMs: USAGE_REFRESH_MS,
+    }),
+    createMediaUiModule({
+      screen: hostScreen(),
+      pdfData: PDF_DATA,
+      ...(typeof window === 'undefined' || !window.omneDesktop?.webPreview
+        ? {}
+        : { runDocument: props => <DesktopDocumentRun {...props} /> }),
+      ...printAndSave(),
+      composerAttachments: sessionComposerAttachments,
+      block: sessionBlockRender,
+      fileName: sessionFileName,
+      drafts: sessionComposerIntakeKey,
+      holding: assetsHolding,
+      assets: assetGovernanceKey,
+      canvasElement,
+      canvasIntake,
+      callMedia: toolCallMedia,
+    }),
+    sessionReadsUiModule,
+    createCanvasUiModule({ preferences: storedCanvasPreferences(store) }),
+    createPluginUiModule({
+      floor,
+      looks: looks ?? storedTenantTexts(store, LOOK_KEY),
+      reports: !viewing,
+      code: guestCode(),
+    }),
+    ...(viewing
+      ? []
+      : [
+          createInterfaceUiModule({
+            draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
+              (await view(
+                {
+                  tenant,
+                  page,
+                  ...(subject === undefined ? {} : { subject }),
+                  ...mode,
+                  ...(part === undefined ? {} : { part }),
+                  ...(until === undefined ? {} : { until }),
+                  ...(steps === undefined ? {} : { steps }),
+                },
+                signal,
+              )) as InspectionResult,
+            see: {
+              root: () => document,
+              page: () =>
+                document
+                  .querySelector('section[data-page]:not([hidden])')
+                  ?.getAttribute('data-page') ?? null,
+              capture: hostShot(),
+            },
+          }),
+        ]),
+  ]
 }
 
 /** The page a person uses: it remembers on this device and takes requests to draw. */

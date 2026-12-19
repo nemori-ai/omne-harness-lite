@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decisionEvidence } from '@omne-harness/authorization'
 import { HITL_COMMAND_MAX_BYTES, QuestionSchema } from '@omne-harness/human-intervention'
 import { writeJsonText } from '@omne-harness/json-text'
-import type { ReleaseDetailAnswer } from '@omne-harness/tool-contract'
+import type { ReleaseDetailAnswer, ReleaseTarget } from '@omne-harness/tool-contract'
 import { DEFAULT_RELEASE_DETAIL_POLICY } from '@omne-harness/tool-contract/provider'
 import {
   answerEffect,
@@ -201,8 +201,11 @@ describe('the card for an action a person must release', () => {
     label: async () => ({ tool: 'Shell', command: 'run', preview: 'ls', detail }),
   })
   const labeled = labeledWith({ kind: 'none' })
-  const questionOf = async (detail: ReleaseDetailAnswer) => {
-    const decision = await askedDecision(labeledWith(detail), asking)
+  const questionOf = async (detail: ReleaseDetailAnswer, target?: ReleaseTarget) => {
+    const decision = await askedDecision(labeledWith(detail), {
+      ...asking,
+      ...(target === undefined ? {} : { target }),
+    })
     if (decision.kind !== 'need-decision') throw new Error(decision.kind)
     const question = { ...JSON.parse(writeJsonText(decision.card.detail!)), cardId: 'c1' }
     expect(QuestionSchema.safeParse(question).success).toBe(true)
@@ -225,6 +228,23 @@ describe('the card for an action a person must release', () => {
       typed,
     })
     expect((await questionOf({ kind: 'detail', rows })).detail).toEqual({ state: 'given', rows })
+  })
+
+  it('adds the rows of the target the call lands on that the tool did not already show', async () => {
+    const site = { label: '网站', value: 'https://example.test' }
+    const target = { key: 'https://example.test', rows: [site] } as const
+    expect((await questionOf({ kind: 'none' }, target)).detail).toEqual({
+      state: 'given',
+      rows: [site],
+    })
+    expect((await questionOf({ kind: 'detail', rows }, target)).detail).toEqual({
+      state: 'given',
+      rows: [...rows, site],
+    })
+    expect((await questionOf({ kind: 'detail', rows: [site, ...rows] }, target)).detail).toEqual({
+      state: 'given',
+      rows: [site, ...rows],
+    })
   })
 
   it('hands every option the role the card maker gave it, so the card keeps it', async () => {

@@ -12,7 +12,7 @@ import type { GenerationRecordData } from '../src/images/record.ts'
 import { isLiveSend, sendOf } from '../src/send.ts'
 import type { SendEnd } from '../src/termination.ts'
 import { readAll } from './support/read-all.ts'
-import { LIMITS, REQUEST } from './support/test-family.ts'
+import { FRAMES, LIMITS, REQUEST } from './support/test-family.ts'
 
 // The stream of probe L2 (2026-12-16) cut to size: the encrypted reasoning keeps 64 characters and the
 // audio the first 4096 bytes of the song, which are lyria-4.head.mp3; every other byte is as it came.
@@ -97,7 +97,7 @@ async function read(
     url: new URL('https://openrouter.ai/api/v1/chat/completions'),
     endMarker: '[DONE]',
     framing: send.framing ?? PROTOCOLS['completions-media'].framing,
-    limits: { ...LIMITS, ...send.frameLimits },
+    limits: send.frameLimits ?? FRAMES,
     received: () => true,
     progress,
   })

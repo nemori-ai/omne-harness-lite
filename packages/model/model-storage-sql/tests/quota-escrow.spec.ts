@@ -8,6 +8,7 @@ import {
   dispatchFactsMigration,
   modelMigration,
   quotaMigration,
+  stagedPartMigration,
   requestChunkMigration,
 } from '@omne-harness/model-storage-sql'
 import participant from '../src/commit.ts'
@@ -189,6 +190,7 @@ describe('the durable side of the escrow', () => {
       dispatchFactEffortMigration,
       requestChunkMigration,
       quotaMigration,
+      stagedPartMigration,
     ])
       migration.up(port as never)
     return { db, port }

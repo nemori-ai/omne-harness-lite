@@ -7,6 +7,7 @@ import type {
   Reply,
 } from '@omne-harness/agent-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { RECEPTION_BUFFER_BYTES } from './reception-bound.ts'
 
 export type ReceptionSettings = Readonly<{
   records: number
@@ -19,7 +20,7 @@ export type ReceptionSettings = Readonly<{
 
 export const RECEPTION_INITIAL: ReceptionSettings = Object.freeze({
   records: 1024,
-  bytes: 64 * 1024 * 1024,
+  bytes: RECEPTION_BUFFER_BYTES,
   attachments: 1024,
   inFlight: 32,
   retryMs: 1000,

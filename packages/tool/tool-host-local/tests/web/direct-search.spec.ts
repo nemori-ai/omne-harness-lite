@@ -62,6 +62,34 @@ it('uses fixed endpoint and native SearXNG form parameters, retaining order and 
     safesearch: '2',
   })
 })
+
+it('awaits async encode and decode functions from guest search codecs', async () => {
+  server.exa.answer = {
+    status: 200,
+    body: JSON.stringify({ items: [{ title: 'Async Hit', url: 'https://async.test' }] }),
+  }
+  const result = await executeWebSearch(
+    {
+      ...options(),
+      codec: {
+        acceptsConfiguration: async () => true,
+        encode: async given => ({ ok: { method: 'GET', headers: {}, query: { q: given.query } } }),
+        decode: async value => ({
+          ok: ((value as { items: { title: string; url: string }[] }).items ?? []).map(each => ({
+            ...each,
+            excerpt: 'ok',
+          })),
+        }),
+      },
+      configuration: {},
+    },
+    input,
+    signal(),
+  )
+  expect(result).toEqual({
+    ok: [{ title: 'Async Hit', url: 'https://async.test/', excerpt: 'ok' }],
+  })
+})
 it('maps Exa deep options and rejects unsupported lite combinations before sending', async () => {
   server.exa.answer = { status: 200, body: JSON.stringify({ results: [] }) }
   const configuration = {

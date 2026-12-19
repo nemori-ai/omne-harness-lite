@@ -94,7 +94,8 @@
     "kind": "block-open",
     "index": "1",
     "mode": "append",
-    "content": "tool-arguments"
+    "content": "tool-arguments",
+    "tool": "get_weather"
   },
   {
     "kind": "block-delta",
@@ -155,7 +156,59 @@
         "toHuman": false,
         "toModel": true
       },
-      "payload": "[{\"signature\":\"CAQStwYKEAgUGAI4AUIIdGhpbmtpbmcSDLBCGC7rbOHq5M8KTRoMNIbivlwKqqEE9ROTIjApBY9JaGnE6DMmGwFgkok0hNO0DwrIkgg0XiFKxSbs/9CVqj9FdWRUX+B/gJuQfkoq1AUD3pKBHuuurkIaKYxHZawIIs1v5eye/DDDXI3evp0rJozgKJs8F/geUUYypusA2+vf6X1BOq5LtQIpcamVDQt+oo5rbxX5BKaVJzWNP908NMgV/rku1KtITjYPvd/IzwYvCHHU85EPHIqPhy4evc6ZUN1mvIadcy18uqqO4hKqL0evbk7sY5x6bQ1s6r3Sc+vWct3VPfZ0/u3Ga+9acH3CVVDLlWoOp9QXV8JA+UaH4jtqVpPWGE3bAWSxkmMxr+Puv7Y5SHUCVOG8slyBkklVlyGvIG9R50K64B10PfpV0VgbugnD/yQPKjqSjKwY4rl/JCsW+ejxqkHmdFPgYIEATavyMrg2ZS944ZdLbfG+pbkAYNmcDPHg2PZ0GC3GTSPksAzs6ivmux9LFOXt2DY0zhFrpZqxdxd9NkzyIJ/ZKyQzn0/sbHrLMiLYy+zj62ESDTQK+siw260tFIwrgD+bC55HKvNAk89xVkpKAsbg09e6yyQSdvIA04aTyeGR0V/TlBMo5U+sjvTNfNVbsj6sAWpplzrjvjuN4MG/P3QQZFpE5YQdYHdj6wBPiMUDnq+RMTBYFNDVQk2b+OtgnUd/wStunwuwcPYNe5Mt3BbF8/jk4IgA6bZYKxZ7V6X9DZPKw0Yn33Mh1aFHW+D1IYo6koJvP3CF/XtjxMmIQGfduNef2OQWdDbz1I51GYvwJE5rUfRT0c+z3qr02F8C1R9T0QUfcc7rpEZtk7ECd/f0j2ucPFtX/bWhiOtAustnXY2i9B+otg9pCIa5ibMXpe11eiTHmFzrM2vIXUhPnWyC1etSz26vDw8g6BQsQKbxzA9SvP6yvEOXLMnMdZmS5EtYf3+2lrgd/7aKAHpzxiZN8ZfX3jlc4/jfpyaWBxk5xlxYssgNwSoDxXRykKRUN8s+WZkYeHHWcKtriVwLS+/5g4xoLpYLb+RSmJtUPTZKzf5i0UeqGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS41LTIwMjYwOTI4fGFudGhyb3BpYyJ9\",\"thinking\":\"I'm counting the numbers from 1 to 99 that are divisible by 3, by 7, and by 21, then using inclusion-exclusion to find how many are divisible by exactly one of them. That comes to 39, which is odd, so it's Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "payload": {
+        "kind": "array",
+        "items": [
+          {
+            "kind": "object",
+            "entries": [
+              {
+                "key": "signature",
+                "value": {
+                  "kind": "string",
+                  "value": "CAQStwYKEAgUGAI4AUIIdGhpbmtpbmcSDLBCGC7rbOHq5M8KTRoMNIbivlwKqqEE9ROTIjApBY9JaGnE6DMmGwFgkok0hNO0DwrIkgg0XiFKxSbs/9CVqj9FdWRUX+B/gJuQfkoq1AUD3pKBHuuurkIaKYxHZawIIs1v5eye/DDDXI3evp0rJozgKJs8F/geUUYypusA2+vf6X1BOq5LtQIpcamVDQt+oo5rbxX5BKaVJzWNP908NMgV/rku1KtITjYPvd/IzwYvCHHU85EPHIqPhy4evc6ZUN1mvIadcy18uqqO4hKqL0evbk7sY5x6bQ1s6r3Sc+vWct3VPfZ0/u3Ga+9acH3CVVDLlWoOp9QXV8JA+UaH4jtqVpPWGE3bAWSxkmMxr+Puv7Y5SHUCVOG8slyBkklVlyGvIG9R50K64B10PfpV0VgbugnD/yQPKjqSjKwY4rl/JCsW+ejxqkHmdFPgYIEATavyMrg2ZS944ZdLbfG+pbkAYNmcDPHg2PZ0GC3GTSPksAzs6ivmux9LFOXt2DY0zhFrpZqxdxd9NkzyIJ/ZKyQzn0/sbHrLMiLYy+zj62ESDTQK+siw260tFIwrgD+bC55HKvNAk89xVkpKAsbg09e6yyQSdvIA04aTyeGR0V/TlBMo5U+sjvTNfNVbsj6sAWpplzrjvjuN4MG/P3QQZFpE5YQdYHdj6wBPiMUDnq+RMTBYFNDVQk2b+OtgnUd/wStunwuwcPYNe5Mt3BbF8/jk4IgA6bZYKxZ7V6X9DZPKw0Yn33Mh1aFHW+D1IYo6koJvP3CF/XtjxMmIQGfduNef2OQWdDbz1I51GYvwJE5rUfRT0c+z3qr02F8C1R9T0QUfcc7rpEZtk7ECd/f0j2ucPFtX/bWhiOtAustnXY2i9B+otg9pCIa5ibMXpe11eiTHmFzrM2vIXUhPnWyC1etSz26vDw8g6BQsQKbxzA9SvP6yvEOXLMnMdZmS5EtYf3+2lrgd/7aKAHpzxiZN8ZfX3jlc4/jfpyaWBxk5xlxYssgNwSoDxXRykKRUN8s+WZkYeHHWcKtriVwLS+/5g4xoLpYLb+RSmJtUPTZKzf5i0UeqGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS41LTIwMjYwOTI4fGFudGhyb3BpYyJ9"
+                }
+              },
+              {
+                "key": "thinking",
+                "value": {
+                  "kind": "object",
+                  "entries": [
+                    {
+                      "key": "block",
+                      "value": {
+                        "kind": "string",
+                        "value": "b0"
+                      }
+                    },
+                    {
+                      "key": "start",
+                      "value": {
+                        "kind": "number",
+                        "lexeme": "0"
+                      }
+                    },
+                    {
+                      "key": "end",
+                      "value": {
+                        "kind": "number",
+                        "lexeme": "213"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "type",
+                "value": {
+                  "kind": "string",
+                  "value": "thinking"
+                }
+              }
+            ]
+          }
+        ]
+      },
       "pairs": [
         "b0"
       ]

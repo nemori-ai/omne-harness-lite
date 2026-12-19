@@ -282,6 +282,44 @@ describe('clear-setting', () => {
   })
 })
 
+describe('a pick and a clear for one target of a permission item', () => {
+  it('hand the target to the face', async () => {
+    const world = createWorld()
+    const site = 'https://example.com'
+    const handlers = world.contribution.operations as unknown as Readonly<
+      Record<string, (context: ReturnType<typeof as>, value: unknown) => Promise<unknown>>
+    >
+    const tenant = ALICE.tenantText
+    await handlers['set-setting']!(
+      as(ALICE),
+      body('set-setting', {
+        tenant,
+        ...WRITE,
+        value: { kind: 'permission', pick: 'auto', target: site },
+      }),
+    )
+    await handlers['clear-setting']!(
+      as(ALICE),
+      body('clear-setting', { tenant, ...WRITE, target: site }),
+    )
+    expect(world.calls()).toEqual([
+      {
+        method: 'set',
+        input: {
+          principal: principalOf(ALICE),
+          tenant: ALICE.tenant,
+          ...WRITE,
+          value: { kind: 'permission', pick: 'auto', target: site },
+        },
+      },
+      {
+        method: 'clear',
+        input: { principal: principalOf(ALICE), tenant: ALICE.tenant, ...WRITE, target: site },
+      },
+    ])
+  })
+})
+
 describe('writes map every outcome of the face', () => {
   const rows: readonly (readonly [WriteOutcome, unknown])[] = [
     [

@@ -33,13 +33,41 @@ const TENANT_DOMAIN_PREFIX = '74656e616e742f'
 // Owner domains keep the log with the session: the file name is the hex of "session/<hash>".
 const SESSION_DOMAIN_PREFIX = '73657373696f6e2f'
 
-function decode(entry: Uint8Array): Record<string, unknown> {
-  const bytes = Buffer.from(entry)
+const SHARED_MEDIA = 'application/vnd.omne.shared-json'
+
+function unpacked(cell: Uint8Array): string {
+  const bytes = Buffer.from(cell)
   try {
-    return JSON.parse(inflateRawSync(bytes.subarray(1)).toString('utf8')) as Record<string, unknown>
+    return inflateRawSync(bytes.subarray(1)).toString('utf8')
   } catch {
-    return JSON.parse(bytes.subarray(1).toString('utf8')) as Record<string, unknown>
+    return bytes.subarray(1).toString('utf8')
   }
+}
+
+function sharedContent(db: DatabaseSync, digest: string): string {
+  const row = db
+    .prepare('select media, payload from sl_blob where digest = ? limit 1')
+    .get(digest) as { media: string; payload: Uint8Array } | undefined
+  if (row === undefined) throw new Error(`the shared content ${digest} is not in this domain`)
+  const payload = unpacked(row.payload)
+  if (row.media !== SHARED_MEDIA) return payload
+  const { segments } = JSON.parse(payload) as {
+    segments: readonly ({ text: string } | { digest: string })[]
+  }
+  return segments
+    .map(segment => ('text' in segment ? segment.text : sharedContent(db, segment.digest)))
+    .join('')
+}
+
+function bodyOf(db: DatabaseSync, entry: Uint8Array): Record<string, unknown> {
+  const body = ((JSON.parse(unpacked(entry)) as Record<string, unknown>)['body'] ?? {}) as Record<
+    string,
+    unknown
+  >
+  const digest = body['messageBody']
+  if (typeof digest !== 'string') return body
+  const { messageBody: _named, ...rest } = body
+  return { ...rest, message: JSON.parse(sharedContent(db, digest)) as unknown }
 }
 
 export function blocksText(body: Record<string, unknown>): string {
@@ -77,14 +105,19 @@ function summarize(session: string, entries: LogEntry[]): SessionLog {
   }
 }
 
-type Stored = { position: unknown; kind: string; entry: Uint8Array }
+type Stored = { position: unknown; kind: string; body: Record<string, unknown> }
 
 function entriesIn(file: string, session: string, readOnly: boolean): Stored[] {
   const db = new DatabaseSync(file, { readOnly })
   try {
-    return db
+    const rows = db
       .prepare('select position, kind, entry from sl_entry where session like ? order by rowid')
-      .all(`${session}%`) as Stored[]
+      .all(`${session}%`) as { position: unknown; kind: string; entry: Uint8Array }[]
+    return rows.map(row => ({
+      position: row.position,
+      kind: row.kind,
+      body: bodyOf(db, row.entry),
+    }))
   } finally {
     db.close()
   }
@@ -132,11 +165,7 @@ export function readSessionLog(domainsDir: string, session: string): SessionLog 
     try {
       return summarize(
         session,
-        rows.map(row => ({
-          position: String(row.position),
-          kind: row.kind,
-          body: (decode(row.entry)['body'] ?? {}) as Record<string, unknown>,
-        })),
+        rows.map(row => ({ position: String(row.position), kind: row.kind, body: row.body })),
       )
     } catch {
       continue

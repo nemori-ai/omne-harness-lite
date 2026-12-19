@@ -101,10 +101,41 @@ export const outboundPortEntry = (deps: OutboundPortDeps) => ({
     make: outboundPort(deps),
     methods: {
       request: {
-        takes:
-          '{ method, host, path, headers?, body?, credential? }: method is GET, HEAD, POST, PUT, PATCH or DELETE; host is one this plugin declared in server.outbound.hosts, as written there; path starts with / and may carry a query; headers are texts by name, none of host, connection, content-length, transfer-encoding, keep-alive, upgrade, te, trailer or proxy-*; body is text; credential names one of server.outbound.credentials, whose secret the host puts in its header',
+        takes: {
+          kind: 'object',
+          fields: {
+            method: {
+              shape: {
+                kind: 'literal',
+                values: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+              },
+            },
+            host: {
+              shape: { kind: 'text' },
+              says: 'one this plugin declared in server.outbound.hosts, as written there',
+            },
+            path: {
+              shape: { kind: 'pattern', pattern: '^/', says: 'a path from the root' },
+              says: 'starts with / and may carry a query',
+            },
+            headers: {
+              optional: true,
+              shape: { kind: 'record', value: { kind: 'text' } },
+              says: 'none of host, connection, content-length, transfer-encoding, keep-alive, upgrade, te, trailer or proxy-*',
+            },
+            body: { shape: { kind: 'text' }, optional: true },
+            credential: {
+              shape: { kind: 'text' },
+              optional: true,
+              says: 'one of server.outbound.credentials; the host puts its secret in the header',
+            },
+          },
+        },
+        carriesCredential: true,
         answers: ANSWERS,
       },
     },
+    example:
+      '{"port": "outbound", "method": "request", "input": {"method": "GET", "host": "api.example.com", "path": "/v1/things"}}',
   } satisfies PortItem,
 })

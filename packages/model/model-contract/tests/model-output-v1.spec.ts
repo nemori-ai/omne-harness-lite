@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { VisibleBlock } from '../src/call-surface.ts'
 import type { Outcome } from '@omne-harness/operation-result'
 import { judgePart } from '@omne-harness/message'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -107,7 +108,7 @@ const parts: readonly Record<string, unknown>[] = [
     ...identity,
     visibility: { toHuman: false, toModel: true },
     kind: 'reasoning_state',
-    payload: 'opaque',
+    payload: { kind: 'string', value: 'opaque' },
     pairs: ['b2', 'b3'],
   },
 ]
@@ -220,14 +221,26 @@ describe('model-output-v1 JSON projection', () => {
     }
   })
 
+  it('refuses the growing arguments of a call that names no tool, and a tool named on another block', () => {
+    const blocksOf = (block: Record<string, unknown>) => ({ ...snapshot(), blocks: [block] })
+    const open = { kind: 'growing', index: '2', mode: 'append', value: '{' }
+    for (const block of [
+      { ...open, content: 'tool-arguments' },
+      { ...open, content: 'tool-arguments', tool: '' },
+      { ...open, content: 'text', tool: 'lookup' },
+    ])
+      expect(encodeModelOutputV1(blocksOf(block) as never)).not.toHaveProperty('ok')
+  })
+
   it.each(['text', 'thinking', 'tool-arguments', 'voice'] as const)(
     'round-trips growing %s in both modes',
     content => {
       for (const mode of ['append', 'replace'] as const) {
-        const input = {
-          ...snapshot(),
-          blocks: [{ kind: 'growing', index: '2', content, mode, value: 'cumulative' }],
-        } as const
+        const block: VisibleBlock =
+          content === 'tool-arguments'
+            ? { kind: 'growing', index: '2', content, tool: 'lookup', mode, value: 'cumulative' }
+            : { kind: 'growing', index: '2', content, mode, value: 'cumulative' }
+        const input = { ...snapshot(), blocks: [block] } as const
         const encoded = must(encodeModelOutputV1(input))
         expect(must(decodeModelOutputV1(encoded))).toStrictEqual(input)
       }

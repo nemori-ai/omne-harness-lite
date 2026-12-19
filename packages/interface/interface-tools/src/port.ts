@@ -2,6 +2,8 @@ import type {
   InspectionMode,
   InspectionReason,
   Structure,
+  TryoutReason,
+  TryoutStep,
   Until,
 } from '@omne-harness/interface-protocol'
 import type {
@@ -10,25 +12,34 @@ import type {
   ToolMediaSink,
 } from '@omne-harness/tool-contract/provider'
 
-/** One look as the tool asks it: the page, its subject and the mode, already within bounds; a part to keep to; what to wait for. */
+/** One look (or interface tryout when `steps` is given) as the tool asks it: the page, its subject and the mode, already within bounds; a part to keep to; what to wait for; optional tryout steps. */
 export type LookAsked = Readonly<{
   page: string
   subject?: string
   mode: InspectionMode
   part?: string
   until?: Until
+  steps?: readonly TryoutStep[]
 }>
 
 export type Picture = Readonly<{ bytes: Uint8Array; width: number; height: number }>
 
 type Unanswered =
-  | Readonly<{ kind: 'cannot'; reason: InspectionReason }>
+  | Readonly<{
+      kind: 'cannot'
+      reason: InspectionReason
+      tryout?: TryoutReason
+      parts?: readonly string[]
+    }>
   | Readonly<{ kind: 'client-absent' }>
   | Readonly<{ kind: 'unavailable'; why: string }>
   | Readonly<{ kind: 'cancelled' }>
 
 export type Looked =
-  | Readonly<{ kind: 'image'; image: Picture & Readonly<{ structure?: Structure }> }>
+  | Readonly<{
+      kind: 'image'
+      image: Picture & Readonly<{ structure?: Structure; threw?: string }>
+    }>
   | Unanswered
 
 /** A question of what the person sees now: its structure, or a picture of it. */

@@ -16,6 +16,7 @@ const LOGIN_DECLARATIONS = [
   'workspace',
   'model',
   'loop',
+  'title',
   'declaration',
   'context-registration',
   'context-step-commit',
@@ -121,7 +122,7 @@ export const SESSION_POLICY = Object.freeze({
   ),
   change: row(
     member(
-      'SS:609「本会话租户」，SS:89，SW:129、253 三个模式，SW:61 模型，packages/session/SPEC.md「模型与环的选择」的选环。逐权限配值还需具名登录写资格，见会话逐权限配值的直接登录政策。授权表达不在内：它只由人在卡上的答复产生',
+      'SS:609「本会话租户」，SS:89，SW:129、253 三个模式，SW:61 模型，packages/session/SPEC.md「模型与环的选择」的选环，同一份规格讲会话目录的那一段里人给会话起的名字。逐权限配值还需具名登录写资格，见会话逐权限配值的直接登录政策。授权表达不在内：它只由人在卡上的答复产生',
       { kind: 'declaration', kinds: LOGIN_DECLARATIONS },
     ),
     member(
@@ -300,6 +301,11 @@ export const SESSION_POLICY = Object.freeze({
   'history.since': row(
     member('SW:297、299，SS:653'),
     member('SS:653，SCC reader，DA4 §4.1'),
+    deny(NO_SYSTEM_READ),
+  ),
+  'history.readEntry': row(
+    member('SS「读取与投影」按原条目的查询检查当前资格，PC「结果」表 `read-history-entry`'),
+    member('SS「读取与投影」按原条目的查询检查当前资格，SCC reader，DA4 §4.1'),
     deny(NO_SYSTEM_READ),
   ),
   'history.readModelView': row(

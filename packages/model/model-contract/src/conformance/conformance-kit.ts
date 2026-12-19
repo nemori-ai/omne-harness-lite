@@ -528,10 +528,14 @@ export function toolCallBlock(id: string, args: JsonValue): ModelBlock {
 
 export function openFact(
   index: string,
-  content: GrowingContentKind,
+  content: Exclude<GrowingContentKind, 'tool-arguments'>,
   mode: 'append' | 'replace' = 'append',
 ): TransportFact {
   return { kind: 'block-open', index, mode, content }
+}
+
+export function openToolFact(index: string, tool: string): TransportFact {
+  return { kind: 'block-open', index, mode: 'append', content: 'tool-arguments', tool }
 }
 
 export function deltaFact(index: string, delta: string): TransportFact {

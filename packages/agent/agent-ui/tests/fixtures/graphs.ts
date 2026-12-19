@@ -20,6 +20,10 @@ export const OFFICIAL = {
           { when: 'size(answer.actions) > 0', to: 'act', set: { reply: 'answer' } },
           ...proceed,
         ],
+        truncated: [
+          { when: 'size(answer.actions) > 0', to: 'act', set: { reply: 'answer' } },
+          again,
+        ],
         interrupted: proceed,
         no_reply: proceed,
         not_taken: proceed,

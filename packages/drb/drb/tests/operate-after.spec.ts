@@ -176,6 +176,64 @@ describe('an operation that first needs what another member of the same DRB answ
     })
     expect(w.calls()).toEqual([])
   })
+
+  it('awaits OperationSpec.source and bind when a guest plugin returns promises, and surfaces bind or source failures as unavailable', async () => {
+    let mode: 'ok' | 'throw-bind' | 'bad-bind' | 'throw-source' = 'ok'
+    const asyncKind: ResourceKind = {
+      ...shelfKind,
+      operations: async ref => ({
+        state: 'supported',
+        value: [
+          {
+            name: 'fetch',
+            summary: 'fetch',
+            parameters: { type: 'object' },
+            target: { tool: 'Web', command: 'fetch' },
+            effect: 'internal',
+            source: (async () => {
+              if (mode === 'throw-source') throw new Error('source boom')
+              return null
+            }) as unknown as NonNullable<OperationSpec['source']>,
+            bind: (async () => {
+              if (mode === 'throw-bind') throw new Error('guest boom')
+              if (mode === 'bad-bind') return null as unknown as Bound
+              return { ok: true as const, arguments: { url: ref.identity } }
+            }) as unknown as OperationSpec['bind'],
+          },
+        ],
+      }),
+    }
+    const w = world(['/hidden'], { kinds: { web: asyncKind } })
+    const id = await w.make('Links', [['page', { kind: 'web', identity: 'https://example.test' }]])
+    w.ports.answerCalls((_call, callId) => ({
+      kind: 'called',
+      call: callId,
+      result: { text: 'hello' },
+    }))
+    const res = await w.services.operate.do(ASKER, AGENT, {
+      drb: id,
+      operation: 'page.fetch',
+      input: {},
+      request: null,
+    })
+    expect(res).toEqual({
+      kind: 'done',
+      value: { call: 'call-1', result: { text: 'hello' }, recalled: false },
+    })
+    expect(w.ports.calls.map(c => [c.target.tool, c.target.command, c.args])).toEqual([
+      ['Web', 'fetch', { url: 'https://example.test' }],
+    ])
+    for (const next of ['throw-bind', 'bad-bind', 'throw-source'] as const) {
+      mode = next
+      const failed = await w.services.operate.do(ASKER, AGENT, {
+        drb: id,
+        operation: 'page.fetch',
+        input: {},
+        request: null,
+      })
+      expect(failed).toMatchObject({ kind: 'basis-unavailable' })
+    }
+  })
 })
 
 describe('an operation that names the key it is recalled by', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { writeJsonText } from '@omne-harness/json-text'
+import { jsonTree } from '@omne-harness/pi-ai-transport/testing'
 import type { Parameter, TransportFailure } from '@omne-harness/model-contract'
 import type { PiMaterializedMedia } from '@omne-harness/pi-ai-transport'
 import { recordAdoption } from '@omne-harness/pi-ai-transport'
@@ -160,8 +161,15 @@ describe('request body', () => {
 })
 
 describe('reasoning carried back', () => {
-  const PAYLOAD =
-    '{"format":"unknown","index":0,"text":"Oslo is at 59.9 N.","type":"reasoning.text"}'
+  const PAYLOAD = jsonTree(
+    '{"format":"unknown","index":0,"text":{"block":"k1","start":0,"end":18},"type":"reasoning.text"}',
+  )
+  const NATIVE = {
+    format: 'unknown',
+    index: 0,
+    text: 'Oslo is at 59.9 N.',
+    type: 'reasoning.text',
+  }
   const scope = 'openrouter/qwen/qwen3.8-omni-flash'
 
   it('writes a state of its own format back as the reasoning_details item it came from', async () => {
@@ -185,7 +193,7 @@ describe('reasoning carried back', () => {
       body: {
         messages: [
           { role: 'user', content: 'which is further north?' },
-          { role: 'assistant', content: 'Oslo', reasoning_details: [JSON.parse(PAYLOAD)] },
+          { role: 'assistant', content: 'Oslo', reasoning_details: [NATIVE] },
           { role: 'user', content: 'ok' },
         ],
       },
@@ -199,7 +207,10 @@ describe('reasoning carried back', () => {
         message(
           'a1',
           'assistant',
-          [textBlock('t1', 'a'), stateBlock('s1', '{"type":"reasoning.encrypted","data":"x"}')],
+          [
+            textBlock('t1', 'a'),
+            stateBlock('s1', jsonTree('{"type":"reasoning.encrypted","data":"x"}')),
+          ],
           {
             replay: { scope, format: 'qwen-reasoning-text-v1', at: [1] },
           },

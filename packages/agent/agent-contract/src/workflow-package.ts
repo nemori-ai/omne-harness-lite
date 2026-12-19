@@ -9,6 +9,7 @@ import {
   type SyncBodyContract,
 } from '@omne-harness/assets'
 import { succeed } from '@omne-harness/operation-result'
+import type { Shape } from '@omne-harness/shape'
 import { said, type Read } from './frontmatter.ts'
 import { GRAPH_BODY_LIMITS, readGraphPackage, type GraphPackageFiles } from './graph-package.ts'
 import {
@@ -70,6 +71,38 @@ function summaryOf(definition: WorkflowDefinition): AssetSummary {
   }
 }
 
+const text = { kind: 'text' } as const
+
+/** What one workflow definition looks like: the frontmatter of the doc, with the graph of the file beside it. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one workflow definition',
+  fields: {
+    name: { shape: text, says: 'the name work is handed to it by' },
+    summary: { shape: text, says: 'what this one is fit for' },
+    description: { shape: text, optional: true, says: 'the body of the doc' },
+    graph: { shape: { kind: 'json' }, says: `what ${WORKFLOW_GRAPH_FILE} wrote` },
+    input: {
+      shape: { kind: 'record', value: { kind: 'json' } },
+      optional: true,
+      says: 'the JSON Schema of what it is given; left out, it takes text',
+    },
+    outcome: {
+      shape: { kind: 'record', value: { kind: 'json' } },
+      optional: true,
+      says: 'the JSON Schema of what it gives back; left out, it gives text',
+    },
+    manifest: {
+      optional: true,
+      shape: {
+        kind: 'opaque',
+        name: 'file list',
+        says: 'the files of the directory it was read from',
+      },
+    },
+  },
+}
+
 /** The body contract of the workflow definition category, by the rules its owner gives. */
 export function workflowBodyContract(rules: WorkflowRules): SyncBodyContract {
   const layout: PackageLayout = Object.freeze({
@@ -97,6 +130,7 @@ export function workflowBodyContract(rules: WorkflowRules): SyncBodyContract {
   return {
     category: 'WorkflowDefinition',
     schema,
+    shape: bodyShape,
     judge,
     deriveDeclarations: () => ({ entries: [] }),
     references: () => [],

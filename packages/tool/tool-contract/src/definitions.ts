@@ -83,6 +83,7 @@ export type ToolGate = Readonly<{
   title: string
   default: ToolGateDefault
   ceiling?: ToolGateCeiling
+  targeted?: true
 }>
 /** The kind of a typed release detail, with its major version, and the JSON Schema of its value. */
 export type ToolCommandReleaseDetail = Readonly<{ kind: string; schema: JsonValue }>
@@ -93,11 +94,12 @@ export type ToolGateSelection = Readonly<{
   otherwise?: string
 }>
 export type ToolCommandRelease =
-  | Readonly<{ gate: string | null; detail?: ToolCommandReleaseDetail }>
+  | Readonly<{ gate: string | null; detail?: ToolCommandReleaseDetail; target?: true }>
   | Readonly<{
       gates: readonly string[]
       select: ToolGateSelection
       detail?: ToolCommandReleaseDetail
+      target?: true
     }>
 export type ToolCommandDeclaration = Readonly<{
   name: string
@@ -169,8 +171,9 @@ export type ToolAvailabilityReference =
       layer: SourceLayer
     }>
   | Readonly<{ kind: 'known-unavailable'; definition: Adoption; name: string; reason: string }>
+export type ToolArgumentsDigest = Readonly<{ digest: string; bytes: number }>
 export type ToolArguments = Readonly<{
-  original: string
+  original: string | ToolArgumentsDigest
   effective: string
   complete: boolean
 }>

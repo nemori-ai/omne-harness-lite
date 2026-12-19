@@ -29,7 +29,7 @@ function daemon(holderOfSession: { owner: string; live: boolean } | null) {
   const answers = new Map<string, Map<string, Answerer>>()
   const sent: unknown[] = []
   const units: unknown[] = []
-  const state = { fault: 'none' as Fault, holder: holderOfSession, before: [] as string[] }
+  const state = { fault: 'none' as Fault, holder: holderOfSession }
   const peersOf = (self: string): UnitPeers => ({
     self,
     answer(topic, by) {
@@ -55,10 +55,6 @@ function daemon(holderOfSession: { owner: string; live: boolean } | null) {
       units.push(unit)
       return Promise.resolve(unit.transactionDomain === UNIT ? state.holder : null)
     },
-    heldBefore: unit =>
-      Promise.resolve(
-        unit.transactionDomain === UNIT ? state.before.filter(name => name !== self) : [],
-      ),
   })
   return {
     peersOf,
@@ -272,7 +268,7 @@ describe('what the tool-runtime row puts between its runtime and the other proce
     ])
   })
 
-  it('looks for a call by its reference on every slot the daemon told of once placing is on, though no other process held the session', async () => {
+  it('looks for a call by its reference on every slot the daemon told of once placing is on', async () => {
     const { world, invoke } = crossed()
     await invoke()
     const again = processOf('worker-1', world, true)
@@ -340,34 +336,14 @@ describe('a call and its result when the way between two processes fails', () =>
   })
 })
 
-describe('a call of a session that another process held before this one', () => {
-  /** Process two holds the session now; process one held it before, and its slot may have taken calls then. */
-  function moved() {
-    const world = daemon({ owner: 'worker-2', live: true })
-    const one = processOf('worker-1', world, false)
-    const two = processOf('worker-2', world, true)
-    world.state.before = ['worker-1', 'worker-2']
-    const earlier = () => one.local.tools.invoke({ ...WORK, request: REQUEST } as never)
-    const invoke = () => two.between.tools!.invoke({ ...WORK, request: REQUEST } as never)
-    const topics = () => world.sent.map(each => (each as string[]).slice(0, 3).join(' '))
-    const opsSent = () =>
-      world.sent.map(each => (JSON.parse((each as string[])[3]!) as { op: string }).op)
-    return { world, one, two, earlier, invoke, topics, opsSent }
-  }
+describe('a call placing may have sent to another slot', () => {
+  const opsOf = (world: ReturnType<typeof daemon>) =>
+    world.sent.map(each => (JSON.parse((each as string[])[3]!) as { op: string }).op)
 
-  it('is not run again here when the slot of that process took it: the hand-over goes there and is answered as taken before', async () => {
-    const { one, two, earlier, invoke, topics, opsSent } = moved()
-    await earlier()
-    expect(await invoke()).toEqual(invoked(REFERENCE, true))
-    expect([one.ran, two.ran]).toEqual([[REQUEST], []])
-    expect(topics()).toEqual(['worker-2 worker-1 tool.call', 'worker-2 worker-1 tool.call'])
-    expect(opsSent()).toEqual(['contact', 'invoke'])
-  })
-
-  it('is asked after, controlled and found where it was taken, and the slot is asked for it only once', async () => {
-    const { two, earlier, opsSent } = moved()
-    await earlier()
-    const tools = two.between.tools!
+  it('is asked after, controlled and found on the slot that took it, and the slots are asked for it only once', async () => {
+    const { world, one, invoke } = crossed()
+    await invoke()
+    const tools = one.between.tools!
     expect(await tools.queries.contact({ ...WORK, reference: REFERENCE } as never)).toEqual(
       succeed({ kind: 'holding' }),
     )
@@ -375,41 +351,22 @@ describe('a call of a session that another process held before this one', () => 
       kind: 'committed',
       operation: 'op-1',
     })
-    expect(opsSent()).toEqual(['contact', 'contact', 'control'])
+    expect(opsOf(world)).toEqual(['invoke', 'contact', 'contact', 'control'])
   })
 
-  it('runs here when the slot of that process says it never took it', async () => {
-    const { one, two, invoke, opsSent } = moved()
-    expect(await invoke()).toEqual(invoked())
-    expect([one.ran, two.ran]).toEqual([[], [REQUEST]])
-    expect(opsSent()).toEqual(['contact'])
-  })
-
-  it('is not handed over anywhere while that process cannot be asked: not known to be associated, and it ran nowhere twice once it can', async () => {
-    const { world, one, two, earlier, invoke } = moved()
-    await earlier()
-    world.state.fault = 'reply-lost'
-    expect(await invoke()).toEqual({ kind: 'association-unknown' })
-    expect(
-      await two.between.tools!.queries.contact({ ...WORK, reference: REFERENCE } as never),
-    ).toEqual(succeed({ kind: 'holding' }))
-    expect(await invoke()).toEqual(invoked(REFERENCE, true))
-    expect([one.ran, two.ran]).toEqual([[REQUEST], []])
-  })
-
-  it('asks the operation itself of that process for an operation reference: its answer when it knows the operation, this slot when it does not', async () => {
-    const { one, two, opsSent } = moved()
-    const tools = two.between.tools!
+  it('asks the operation itself of the other slots for an operation reference: the answer of one that knows the operation, this slot when none does', async () => {
+    const { world, one, two } = crossed()
+    const tools = one.between.tools!
     expect(await tools.queries.queryOperation({ ...WORK, operation: 'op-9' } as never)).toEqual(
       succeed({ kind: 'not-committed' }),
     )
-    expect(opsSent()).toEqual(['queryOperation'])
-    ;(one.local.tools.queries as { queryOperation: unknown }).queryOperation = () =>
+    expect(opsOf(world)).toEqual(['queryOperation'])
+    ;(two.local.tools.queries as { queryOperation: unknown }).queryOperation = () =>
       Promise.resolve(succeed({ kind: 'committed', revision: 3 }))
     expect(await tools.queries.queryOperation({ ...WORK, operation: 'op-9' } as never)).toEqual(
       succeed({ kind: 'committed', revision: 3 }),
     )
-    expect(opsSent()).toEqual(['queryOperation', 'queryOperation', 'queryOperation'])
+    expect(opsOf(world)).toEqual(['queryOperation', 'queryOperation', 'queryOperation'])
   })
 })
 
@@ -444,13 +401,10 @@ describe('the slot a call is handed to, as its intent names it', () => {
     expect([one.ran, two.ran]).toEqual([[], [REQUEST]])
   })
 
-  it('goes back to the slot its intent names after the session moved here, without asking the earlier holders which of them took it', async () => {
-    const world = daemon({ owner: 'worker-2', live: true })
-    const one = processOf('worker-1', world, false)
-    const two = processOf('worker-2', world, true)
-    world.state.before = ['worker-1']
-    expect(await handOver(two, 'worker-1')).toEqual(invoked())
-    expect([one.ran, two.ran]).toEqual([[REQUEST], []])
+  it('goes to the slot its intent names without asking the slots placing may send calls to which of them took it', async () => {
+    const { world, one, two } = crossed()
+    expect(await handOver(one, 'worker-2')).toEqual(invoked())
+    expect([one.ran, two.ran]).toEqual([[], [REQUEST]])
     expect(world.sent.map(each => JSON.parse((each as string[])[3]!).op)).toEqual(['invoke'])
   })
 
@@ -537,27 +491,6 @@ describe('the slot a call is handed to, as its intent names it', () => {
     one.standings.heard([ROOMY], { enabled: false, queueBound: 0 })
     await one.between.tools!.queries.contact({ ...WORK, reference: REFERENCE } as never)
     expect(world.sent).toEqual([])
-  })
-
-  it('does not know where a call is while who held the session before cannot be told, placing on or off', async () => {
-    for (const enabled of [true, false]) {
-      const world = daemon({ owner: 'worker-1', live: true })
-      const one = processOf('worker-1', world, true)
-      processOf('worker-2', world, false)
-      one.standings.heard([ROOMY], { enabled, queueBound: 0 })
-      const peers = world.peersOf('worker-1')
-      ;(peers as { heldBefore: unknown }).heldBefore = () => Promise.resolve(undefined)
-      const between = toolCrossing({
-        standings: one.standings,
-        peers,
-        sessionOf: principal => (principal as { work?: string } | null)?.work,
-        issue: () => Promise.resolve(undefined),
-      })(one.local)
-      expect(await between.tools!.invoke({ ...WORK, request: REQUEST } as never)).toEqual({
-        kind: 'association-unknown',
-      })
-      expect(world.sent).toEqual([])
-    }
   })
 
   it('is not known to be associated while the slot the intent names cannot be reached, and runs nowhere else', async () => {

@@ -19,6 +19,7 @@
 - `AnchorMiss` · `profile.d.ts`
 - `AssembledContent` · `profile.d.ts`
 - `AssembledModelInput` · `profile.d.ts`
+- `BYTES_PER_OUTPUT_TOKEN` · `output-token-budget.d.ts`
 - `BudgetCheck` · `profile.d.ts`
 - `CACHE_LOSSES` · `cache-account.d.ts`
 - `CacheAccount` · `cache-account.d.ts`
@@ -30,6 +31,7 @@
 - `CallState` · `result.d.ts`
 - `ChainBasis` · `cache-account.d.ts`
 - `CleanupStage` · `result.d.ts`
+- `CompletedTermination` · `result.d.ts`
 - `ConnectRetryReason` · `call-surface.d.ts`
 - `ConsumerRef` · 包 `@omne-harness/exchange-refs`
 - `ContextLimits` · `profile.d.ts`
@@ -76,6 +78,7 @@
 - `GenerationRequest` · `root.d.ts`
 - `GenerationRequestHead` · `root.d.ts`
 - `GenerationValueRule` · `profile.d.ts`
+- `GrowingContent` · `call-surface.d.ts`
 - `GrowingContentKind` · `call-surface.d.ts`
 - `Handoff` · `result.d.ts`
 - `Identity` · `root.d.ts`
@@ -191,10 +194,12 @@
 - `NamedDecision` · `named-call.d.ts`
 - `NamedGeneration` · `named-call.d.ts`
 - `NamedLive` · `named-call.d.ts`
+- `OUTPUT_TOKEN_BUDGET_KEY` · `output-token-budget.d.ts`
 - `OVER_LIMIT_METRICS` · `profile.d.ts`
 - `OWN_CHANGES` · `cache-account.d.ts`
 - `Observation` · `call-surface.d.ts`
 - `OutputCursor` · `root.d.ts`
+- `OutputTokenBudget` · `output-token-budget.d.ts`
 - `OverLimitMetric` · `result.d.ts`
 - `OwnChange` · `cache-account.d.ts`
 - `Parameter` · `root.d.ts`
@@ -240,6 +245,7 @@
 - `ToolDeclaration` · `root.d.ts`
 - `ToolSuggestion` · `result.d.ts`
 - `TransportFailure` · `provider-protocol.d.ts`
+- `TruncationSource` · `result.d.ts`
 - `UpstreamLimit` · `profile.d.ts`
 - `VideoFragment` · `video-read.d.ts`
 - `VideoFragmentRequest` · `video-read.d.ts`
@@ -292,6 +298,7 @@
 - `generationInputOf` · `profile.d.ts`
 - `generationMediaOf` · `generation-call.d.ts`
 - `generationReference` · `generation-call.d.ts`
+- `growingContentOf` · `call-surface.d.ts`
 - `isModelKind` · `model-kind.d.ts`
 - `isNativeFileType` · `profile.d.ts`
 - `isProfileOf` · `profile.d.ts`
@@ -306,12 +313,18 @@
 - `namedCallEnd` · `named-call.d.ts`
 - `namedCallProducts` · `named-call.d.ts`
 - `namedCallReply` · `named-call.d.ts`
+- `outputCapOf` · `output-token-budget.d.ts`
 - `outputMisfit` · `output-schema.d.ts`
 - `outputSchemaDefect` · `output-schema.d.ts`
+- `outputTokenBudgetBindings` · `output-token-budget.d.ts`
+- `outputTokenBudgetDescriptor` · `output-token-budget.d.ts`
+- `outputTokenBudgetOf` · `output-token-budget.d.ts`
+- `outputTokenBudgetSchema` · `output-token-budget.d.ts`
 - `outputValueOf` · `output-schema.d.ts`
 - `profileProblems` · `profile-problems.d.ts`
 - `profileResolutionValue` · `profile-codec.d.ts`
 - `projectModelOutputV1` · `model-output-v1.d.ts`
+- `readGrowingContent` · `call-surface.d.ts`
 - `readOutputSchema` · `output-schema.d.ts`
 - `readProfileResolution` · `profile-codec.d.ts`
 - `readVideoReadBlocks` · `video-read.d.ts`
@@ -697,17 +710,24 @@ import type { MessagesWitness } from './messages-witness.ts';
 import type { MessageId } from '@omne-harness/message';
 import type { CacheAccount, ContinuedCall } from './cache-account.ts';
 export type GrowingContentKind = 'text' | 'thinking' | 'tool-arguments' | 'voice';
+export type GrowingContent = Readonly<{
+    content: Exclude<GrowingContentKind, 'tool-arguments'>;
+}> | Readonly<{
+    content: 'tool-arguments';
+    tool: string;
+}>;
+export declare function growingContentOf(value: GrowingContent): GrowingContent;
+export declare function readGrowingContent(value: Readonly<Record<string, unknown>>): GrowingContent | null;
 export type VisibleBlock = Readonly<{
     kind: 'sealed';
     index: string;
     block: ModelBlock;
-}> | Readonly<{
+}> | (Readonly<{
     kind: 'growing';
     index: string;
     mode: 'append' | 'replace';
-    content: GrowingContentKind;
     value: string;
-}>;
+}> & GrowingContent);
 export type Snapshot = Readonly<{
     call: ModelCallId;
     cursor: OutputCursor;
@@ -745,11 +765,10 @@ export type ResultPart = Readonly<{
 }> & (Readonly<{
     kind: 'sealed';
     block: ModelBlock;
-}> | Readonly<{
+}> | (Readonly<{
     kind: 'partial';
-    content: GrowingContentKind;
     value: string;
-}>);
+}> & GrowingContent));
 export type ResultPage = Readonly<{
     parts: readonly ResultPart[];
     next: string | null;
@@ -1011,7 +1030,8 @@ export declare function isSealedToolCall(block: VisibleBlock | undefined): boole
 export declare function firstSnapshot<P>(scene: Scene<P>, handle: ModelHandle<P>, what: string): Promise<Snapshot>;
 export declare function untilEnd(watch: Watch, what: string): Promise<string>;
 export declare function toolCallBlock(id: string, args: JsonValue): ModelBlock;
-export declare function openFact(index: string, content: GrowingContentKind, mode?: 'append' | 'replace'): TransportFact;
+export declare function openFact(index: string, content: Exclude<GrowingContentKind, 'tool-arguments'>, mode?: 'append' | 'replace'): TransportFact;
+export declare function openToolFact(index: string, tool: string): TransportFact;
 export declare function deltaFact(index: string, delta: string): TransportFact;
 export declare function replaceFact(index: string, value: string): TransportFact;
 export declare function sealFact(index: string, block: ModelBlock): TransportFact;
@@ -1597,7 +1617,7 @@ export interface ModelDecisionPreparation<P> {
 
 ```ts
 import type { Adoption, CallAccess, DispatchId, Identity, ModelCallId, Revision } from './root.ts';
-import type { DurableEvidence, ModelFault, Reply } from './result.ts';
+import type { CompletedTermination, DurableEvidence, ModelFault, Reply } from './result.ts';
 import type { ConnectRetryReason, DispatchInstants } from './call-surface.ts';
 export type ModelDiagnosticId = Identity<'ModelDiagnosticId'>;
 export type ModelDiagnosticCursor = Identity<'ModelDiagnosticCursor'>;
@@ -1617,10 +1637,7 @@ export type ModelAttemptDiagnostic = Readonly<{
     firstContent: 'none-proven' | 'observed' | 'uncertain';
     outcome: Readonly<{
         kind: 'pending';
-    }> | Readonly<{
-        kind: 'completed';
-        reason: 'stop' | 'limit' | 'tool-suggestions';
-    }> | Readonly<{
+    }> | CompletedTermination | Readonly<{
         kind: 'interrupted';
     }> | Readonly<{
         kind: 'failed';
@@ -1656,7 +1673,7 @@ export interface ModelDiagnostics<P> {
 ```ts
 import type { Access, Adoption, ConsumerRef, ContextWindow, DispatchId, ModelCallId, Parameter, Supplier } from './root.ts';
 import type { CallAccount } from '@omne-harness/call-account';
-import type { ModelFault, Reply } from './result.ts';
+import type { CompletedTermination, ModelFault, Reply } from './result.ts';
 import type { DispatchInstants, DispatchRecord } from './call-surface.ts';
 import type { CostLookupState } from './cost-lookup.ts';
 import type { CacheAccount } from './cache-account.ts';
@@ -1677,10 +1694,7 @@ export type ModelDispatchFact = Readonly<{
     send: 'not-sent' | 'sent' | 'unknown';
     outcome: Readonly<{
         kind: 'pending';
-    }> | Readonly<{
-        kind: 'completed';
-        reason: 'stop' | 'limit' | 'tool-suggestions';
-    }> | Readonly<{
+    }> | CompletedTermination | Readonly<{
         kind: 'interrupted';
     }> | Readonly<{
         kind: 'failed';
@@ -1874,6 +1888,7 @@ export { diffModelStream, applyModelStreamDelta } from './model-stream-values.ts
 export { encodeModelOutputV1, decodeModelOutputV1, projectModelOutputV1, } from './model-output-v1.ts';
 export type { ModelOutputV1, ModelOutputV1Snapshot, ModelOutputV1Delta, ModelOutputV1Failure, } from './model-output-v1.ts';
 export type * from './call-surface.ts';
+export { growingContentOf, readGrowingContent } from './call-surface.ts';
 export type * from './decision-call.ts';
 export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judgeDecisionAsk, } from './decision-call.ts';
 export type * from './named-call.ts';
@@ -1888,6 +1903,12 @@ export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judg
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
 export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
+export { OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetBindings, outputTokenBudgetDescriptor, BYTES_PER_OUTPUT_TOKEN, outputCapOf, outputTokenBudgetOf, outputTokenBudgetSchema, type OutputTokenBudget, } from './output-token-budget.ts';
+declare module '@omne-harness/runtime-context-contract' {
+    interface ContextBlocks {
+        'model.output-token-budget': import('./output-token-budget.ts').OutputTokenBudget;
+    }
+}
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 export type { ModelPreparationLease, ModelPreparationResources, ContinuedEntryFacts, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
 export type * from './diagnostics.ts';
@@ -2188,7 +2209,7 @@ export declare const KIND_TRAITS: {
 ## 声明文件 `model-output-v1-blocks.d.ts`
 
 ```ts
-import type { VisibleBlock } from './call-surface.ts';
+import { type VisibleBlock } from './call-surface.ts';
 export declare function outputRecord(value: unknown): value is Record<string, unknown>;
 export declare function outputFields(value: Record<string, unknown>, keys: readonly string[]): boolean;
 export declare function outputBlocks(value: unknown, encoding: boolean): readonly VisibleBlock[] | null;
@@ -2437,6 +2458,46 @@ export declare const outputSchemaDefect: (schema: JsonValue) => string | null;
 export declare const outputMisfit: (schema: JsonValue, value: JsonValue) => string | null;
 export declare const readOutputSchema: (value: unknown) => Outcome<JsonValue, string>;
 export declare const outputValueOf: (schema: JsonValue, reply: string) => Outcome<unknown, string>;
+```
+
+## 声明文件 `output-token-budget.d.ts`
+
+```ts
+import { z } from 'zod';
+import type { ContextLimits } from './profile.ts';
+export declare const OUTPUT_TOKEN_BUDGET_KEY = "model.output-token-budget";
+export declare const outputTokenBudgetSchema: z.ZodReadonly<z.ZodObject<{
+    tokens: z.ZodInt;
+}, z.core.$strict>>;
+export type OutputTokenBudget = z.infer<typeof outputTokenBudgetSchema>;
+export declare const outputTokenBudgetDescriptor: Readonly<{
+    key: "model.output-token-budget";
+    kind: "supplied";
+    schema: z.ZodReadonly<z.ZodObject<{
+        tokens: z.ZodInt;
+    }, z.core.$strict>>;
+    consumers: "model"[];
+    required: false;
+    disclosure: "plain";
+    carriesPrevious: false;
+    volatility: "stable";
+    recovery: "persisted";
+}>;
+export declare const outputTokenBudgetBindings: readonly Readonly<{
+    key: "model.output-token-budget";
+    need: Readonly<{
+        name: "model.output-token-budget-for-model";
+        shape: z.ZodReadonly<z.ZodObject<{
+            tokens: z.ZodInt;
+        }, z.core.$strict>>;
+        consumer: "model";
+        purpose: "The model is told how many tokens one reply of the selected model may hold";
+        necessity: "optional";
+    }>;
+}>[];
+export declare const BYTES_PER_OUTPUT_TOKEN = 8;
+export declare function outputCapOf(context: Pick<ContextLimits, 'output'>, replyCapacityBytes: number | undefined): number | null;
+export declare function outputTokenBudgetOf(context: Pick<ContextLimits, 'output'>, replyCapacityBytes?: number): OutputTokenBudget;
 ```
 
 ## 声明文件 `profile-codec.d.ts`
@@ -3155,7 +3216,7 @@ import type { Access, Adoption, ActorRef, Admit, CallAccess, ConsumerRef, Dispat
 import type { LiveCommand, LiveCommandOutcome, LiveEvent, LiveNotOpened, MediaFrame } from './live-call.ts';
 import type { ContinuedCall, WirePrefix, WireRecord } from './cache-account.ts';
 import type { AbandonInput, AbandonReceipt, AccountClosure, AckInput, AckReceipt, Admission, CallState, ControlState, CustodyState, DurableEvidence, ModelFailure, ModelBlock, ModelFault, Lookup, Reply, Settlement, Termination } from './result.ts';
-import type { ConnectRetryReason, DispatchRecord, GrowingContentKind, LiveRoute, ModelHandle, ModelRuntime, ReadState, ReadStart, Snapshot } from './call-surface.ts';
+import type { ConnectRetryReason, DispatchRecord, GrowingContent, LiveRoute, ModelHandle, ModelRuntime, ReadState, ReadStart, Snapshot } from './call-surface.ts';
 import type { CallAccount } from '@omne-harness/call-account';
 import type { GenerationOutput, MediaMeasurementFact, ReplayOmission } from './profile.ts';
 export type TransportFailure = Extract<ModelFailure, {
@@ -3237,10 +3298,6 @@ export type ProviderDiagnostic = Readonly<{
     kind: 'reasoning-disabled';
     reason: 'foreign-prefix';
 }> | Readonly<{
-    kind: 'reasoning-state-dropped';
-    reason: 'payload-too-long';
-    length: number;
-}> | Readonly<{
     kind: 'usage-inconsistent';
     field: string;
 }> | Readonly<{
@@ -3268,12 +3325,11 @@ export type JobHandle = Readonly<{
     result: string | null;
     cancel: string | null;
 }>;
-export type TransportFact = Readonly<{
+export type TransportFact = (Readonly<{
     kind: 'block-open';
     index: string;
     mode: 'append' | 'replace';
-    content: GrowingContentKind;
-}> | Readonly<{
+}> & GrowingContent) | Readonly<{
     kind: 'block-delta';
     index: string;
     delta: string;
@@ -4041,10 +4097,16 @@ export type ModelFault = Readonly<{
     }>;
     replayCarried?: true;
 }>);
-export type Termination = Readonly<{
+export type TruncationSource = 'output-budget' | 'buffer-budget';
+export type CompletedTermination = Readonly<{
     kind: 'completed';
-    reason: 'stop' | 'limit' | 'tool-suggestions';
+    reason: 'stop' | 'tool-suggestions';
 }> | Readonly<{
+    kind: 'completed';
+    reason: 'limit';
+    truncation: TruncationSource;
+}>;
+export type Termination = CompletedTermination | Readonly<{
     kind: 'failed';
     fault: ModelFault;
 }> | Readonly<{
@@ -4307,6 +4369,7 @@ export type Supplier = Readonly<{
 }>;
 export type ContextWindow = Readonly<{
     tokens: string;
+    output: string;
     compactionTriggerPercent: string;
 }>;
 export type RequestCommon = Readonly<{
@@ -4949,15 +5012,14 @@ export declare function createScriptedResultPusher<P>(options: ScriptedResultPus
 ## 声明文件 `testing/reduce.d.ts`
 
 ```ts
-import type { GrowingContentKind, ModelBlock, VisibleBlock } from '../index.ts';
+import { type GrowingContent, type ModelBlock, type VisibleBlock } from '../index.ts';
 import type { TransportFact } from '../provider/index.ts';
-export type FillEntry = {
+export type FillEntry = ({
     readonly state: 'open';
     readonly mode: 'append' | 'replace';
-    readonly content: GrowingContentKind;
     value: string;
     truncated: boolean;
-} | {
+} & GrowingContent) | {
     readonly state: 'sealed';
     readonly block: ModelBlock;
 };

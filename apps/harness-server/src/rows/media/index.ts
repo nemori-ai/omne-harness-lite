@@ -17,6 +17,7 @@ import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { mediaConfig } from './config.ts'
 import { ENGINES_EXAMPLE, ENGINES_GIVES, engineGuestForm } from './guest-engine.ts'
+import { pictureDropboxExemplar } from './exemplar.ts'
 import { representationsAtHolder } from './held.ts'
 
 export { mediaConfig } from './config.ts'
@@ -50,8 +51,15 @@ export const mediaRow = defineRow({
           scope: [],
           rank: 0,
           digest: `${MEDIA_ENGINES_POINT}@media`,
-          item: { form: engineGuestForm, gives: ENGINES_GIVES, example: ENGINES_EXAMPLE },
+          item: {
+            form: engineGuestForm,
+            gives: ENGINES_GIVES,
+            example: ENGINES_EXAMPLE,
+            trial:
+              'Publish it, then hand a file of a kind it names to Files: the engine is asked for it.',
+          },
         },
+        pictureDropboxExemplar,
       ])
       const clock = { now: () => instantTextOf(ctx, 'media') }
       ctx.plugin(

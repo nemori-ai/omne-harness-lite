@@ -23,6 +23,7 @@ import type {
   PiResponseDecoder,
   PiTransportLimits,
 } from '../../src/index.ts'
+import type { FrameLimits } from '../../src/config.ts'
 
 export const END_MARKER = '[DONE]'
 
@@ -46,6 +47,7 @@ export const SUPPLIER: Supplier = {
 export const REQUEST: LlmModelRequest = {
   kind: 'llm',
   profile: adoption('profile'),
+  contextWindow: { tokens: '200000', output: '32768', compactionTriggerPercent: '80' },
   suppliers: [SUPPLIER],
   fallback: false,
   retryPolicy: adoption('retry'),
@@ -69,7 +71,6 @@ export const REQUEST: LlmModelRequest = {
 export const LIMITS: PiTransportLimits = {
   connectTimeoutMs: 2_000,
   maxErrorBodyBytes: 4_096,
-  maxEventBytes: 4_096,
   json: {
     maxBytes: 4_096,
     maxDepth: 16,
@@ -79,6 +80,8 @@ export const LIMITS: PiTransportLimits = {
     maxNumberLength: 32,
   },
 }
+
+export const FRAMES: FrameLimits = { maxEventBytes: 4_096, json: LIMITS.json }
 
 export type FamilyProbe = {
   acquired: number

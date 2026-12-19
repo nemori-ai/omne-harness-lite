@@ -27,6 +27,10 @@ export const localArgumentLimits: ToolLedgerBudgets['arguments'] = Object.freeze
   maxNumberLength: 32,
 })
 
+export function argumentLimitsOf(bytes: number): ToolLedgerBudgets['arguments'] {
+  return { ...localArgumentLimits, maxBytes: bytes, maxStringLength: bytes }
+}
+
 export interface ToolTargetAvailability<P> {
   qualify(input: CallAccess<P> & Readonly<{ request: FixedToolRequest }>): Promise<AccessVerdict>
 }

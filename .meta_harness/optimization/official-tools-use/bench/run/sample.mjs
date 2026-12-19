@@ -248,7 +248,9 @@ try {
   const userSays = conversation => {
     const file = join(OUT, `dialogue-${turns.log.length}.json`)
     writeFileSync(file, JSON.stringify(conversation))
-    const key = readFileSync(join(homedir(), '.omne-e2e-key'), 'utf8').trim()
+    const key =
+      process.env.OPENROUTER_API_KEY ||
+      readFileSync(join(homedir(), '.omne-e2e-key'), 'utf8').trim()
     const done = spawnSync(
       world.python,
       ['-I', join(world.cli, '..', 'user_sim.py'), world.sampleFile, file, opt['user-model']],
@@ -312,7 +314,9 @@ try {
     if (opt.mode === 'replay') {
       reply = scripted()
     } else {
-      const key = readFileSync(join(homedir(), '.omne-e2e-key'), 'utf8').trim()
+      const key =
+        process.env.OPENROUTER_API_KEY ||
+        readFileSync(join(homedir(), '.omne-e2e-key'), 'utf8').trim()
       const done = spawnSync(
         world.python,
         [

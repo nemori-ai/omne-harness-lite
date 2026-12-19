@@ -74,6 +74,7 @@ describe('configuration', () => {
       pendingResolution: { retryIntervalMs: 5000, maxAttempts: 60 },
       controlReplay: { intervalMs: 10000, maxReplays: 30 },
       cascade: { intervalMs: 10000, maxDrives: 30 },
+      continuityHandoff: { intervalMs: 10000, maxDrives: 30 },
       preEvaluation: { concurrency: 2, prewarm: false },
       boundedRecovery: { maxInspectAttempts: 10, retryIntervalMs: 30000 },
       cache: { entryBudgetBytes: 67108864, snapshotSessions: 1024 },

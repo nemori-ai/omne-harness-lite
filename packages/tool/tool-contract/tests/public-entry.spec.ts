@@ -12,6 +12,7 @@ import {
 
 it('exports on the root only the names members outside the Tool group import, and their closure', () => {
   expect(Object.keys(tool).sort()).toEqual([
+    'COMMAND_CALL_MAX_BYTES',
     'IMPLICIT_TOOL_GATE',
     'backgroundCallsBlock',
     'backgroundCallsSchema',
@@ -41,6 +42,7 @@ it('exports on the root only the names members outside the Tool group import, an
     'resolveToolOperationRef',
     'secretReference',
     'selectCommandText',
+    'startsAsSecretReference',
     'toolAssetBody',
     'toolBodyContract',
     'toolCategoryDisplay',
@@ -75,6 +77,7 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'attachProgramTools',
     'attachToolsCapability',
     'authorDecision',
+    'callContextOf',
     'checkScriptArguments',
     'commandAddedModalities',
     'commandArguments',
@@ -124,6 +127,7 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'judgeImplementationFacts',
     'judgePreparationFact',
     'judgeReleaseDescription',
+    'judgeReleaseTarget',
     'judgeToolArguments',
     'judgeToolCall',
     'judgeToolDefinition',
@@ -158,6 +162,7 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'scriptToolImpact',
     'scriptToolLayout',
     'scriptToolPlace',
+    'segmentContextOf',
     'sha256Hex',
     'shapeOf',
     'signBodyPermit',
@@ -165,6 +170,7 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'toolAvailabilityReference',
     'toolCallLabel',
     'toolInvokeRequestOf',
+    'toolSourcePrefixProblem',
     'toolStreamCallCodec',
     'toolUsageOf',
     'verifyBodyPermit',

@@ -50,6 +50,8 @@ export type {
   ProducedResult,
   ProducerRef,
   RecoveryTask,
+  HandoffBaton,
+  CompactionEnded,
   Relation,
   Attendance,
   ClosingDisposition,
@@ -110,6 +112,7 @@ export type {
   StartAdoption,
   NotedStart,
   ReloadOutcome,
+  PausedRunOutcome,
   CompactionRequestOutcome,
   StartedRun,
 } from './faces.ts'
@@ -118,6 +121,7 @@ export {
   judgeCompactionRequest,
   type CompactionRequestAnswer,
   type CompactionRequestQuestion,
+  deriveHandoffSessionId,
 } from './compaction-request.ts'
 export {
   INGRESS_FAMILIES,
@@ -156,16 +160,12 @@ export type {
 export type {
   AdoptionEvidenceCommand,
   AgentDrivePort,
-  CustodyEvidenceCommand,
-  ProductionEvidenceCommand,
   RunAdoption,
   RunAdoptionInput,
   SessionAdoptionPlanAnswer,
   SessionAdoptionPlanInput,
   SessionAdoptionRecorded,
   SessionAdoptionSource,
-  SessionCustodySource,
-  SessionProductionSource,
   DriveFailure,
   DriveReceipt,
   DriveReply,
@@ -239,6 +239,8 @@ export {
   type DirectoryStanding,
   type RelationToReference,
 } from './directory-relation.ts'
+export { continuesFrom } from './continuity.ts'
+export type { SessionContinuity, SessionContinuitySource } from './continuity.ts'
 export {
   MAX_SESSION_DEPTH,
   atDeepestLayer,
@@ -251,6 +253,13 @@ export {
   type ChildRecord,
   type RelatedSession,
 } from './standing.ts'
+export {
+  DEFAULT_TITLE_CHARACTERS,
+  TITLE_CHARACTERS,
+  defaultTitle,
+  foldTitle,
+  isTitle,
+} from './title.ts'
 export {
   workspaceGeneration,
   selectedResource,

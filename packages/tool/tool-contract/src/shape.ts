@@ -160,6 +160,9 @@ export const positiveSafeInteger: Check<number> = (value, at) => {
   return Number.isSafeInteger(value) && value > 0 ? succeed(value) : reject(at, 'range')
 }
 
+export const yes: Check<true> = (value, at) =>
+  value === true ? succeed(true) : reject(at, typeof value === 'boolean' ? 'value' : 'type')
+
 export const bool: Check<boolean> = (value, at) =>
   typeof value === 'boolean' ? succeed(value) : reject(at, 'type')
 

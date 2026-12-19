@@ -10,11 +10,13 @@ import {
   decodeModelOperationId,
   decodeResultVersion,
   faultProblem,
+  readGrowingContent,
   type ModelBlock,
   type ModelFault,
   type ResultPart,
   type Settlement,
   type Termination,
+  type TruncationSource,
 } from '@omne-harness/model-contract'
 
 type Json = Extract<Material<ContentBlock>, { kind: 'facts' }>['value']
@@ -64,16 +66,19 @@ export function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 const fault = (value: unknown): value is ModelFault => faultProblem(value) === null
-const COMPLETED: Record<Extract<Termination, { kind: 'completed' }>['reason'], true> = {
-  stop: true,
-  limit: true,
-  'tool-suggestions': true,
+const TRUNCATIONS: Record<TruncationSource, true> = { 'output-budget': true, 'buffer-budget': true }
+function completed(value: Record<string, unknown>): boolean {
+  if (value.reason === 'limit')
+    return typeof value.truncation === 'string' && Object.hasOwn(TRUNCATIONS, value.truncation)
+  return (
+    (value.reason === 'stop' || value.reason === 'tool-suggestions') && !('truncation' in value)
+  )
 }
 function termination(value: unknown): value is Termination {
   return (
     object(value) &&
     (value.kind === 'completed'
-      ? typeof value.reason === 'string' && Object.hasOwn(COMPLETED, value.reason)
+      ? completed(value)
       : value.kind === 'failed'
         ? fault(value.fault)
         : value.kind === 'interrupted' && 'ok' in decodeModelOperationId(value.control))
@@ -147,9 +152,7 @@ function block(value: unknown): ModelBlock | null {
     if (
       'rejected' in identity ||
       identity.ok.visibility.toHuman ||
-      typeof value.payload !== 'string' ||
-      value.payload.length === 0 ||
-      value.payload.length > 1048576 ||
+      !jsonTree(value.payload) ||
       !Array.isArray(value.pairs)
     )
       return null
@@ -197,15 +200,10 @@ export function parts(value: unknown): readonly ResultPart[] | null {
       const b = block(p.block)
       if (!b) return null
       result.push({ kind: 'sealed', block: b, trims })
-    } else if (
-      p.kind === 'partial' &&
-      (p.content === 'text' ||
-        p.content === 'thinking' ||
-        p.content === 'tool-arguments' ||
-        p.content === 'voice') &&
-      typeof p.value === 'string'
-    ) {
-      result.push({ kind: 'partial', content: p.content, value: p.value, trims })
+    } else if (p.kind === 'partial' && typeof p.value === 'string') {
+      const content = readGrowingContent(p)
+      if (content === null) return null
+      result.push({ kind: 'partial', ...content, value: p.value, trims })
     } else return null
   }
   return result

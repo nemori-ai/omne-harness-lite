@@ -23,6 +23,7 @@ const TABLE: Readonly<Record<CompactionSource, readonly Row[]>> = {
     ['unavailable', say('retry')],
     ['unknown', say('recall')],
     ['adoption-refused', say('record-refusal')],
+    ['handoff-advised', say('end-handed-off')],
   ],
   requested: [
     ['adopted', say('prepare-again', 'compacted')],
@@ -32,6 +33,7 @@ const TABLE: Readonly<Record<CompactionSource, readonly Row[]>> = {
     ['unavailable', say('cancel-then-go-on')],
     ['unknown', say('recall')],
     ['adoption-refused', say('record-refusal-then-go-on')],
+    ['handoff-advised', say('end-handed-off')],
   ],
   'before-prefix-change': [
     ['adopted', say('prepare-again')],
@@ -41,6 +43,7 @@ const TABLE: Readonly<Record<CompactionSource, readonly Row[]>> = {
     ['unavailable', say('cancel-then-go-on')],
     ['unknown', say('recall')],
     ['adoption-refused', say('record-refusal-then-go-on')],
+    ['handoff-advised', say('end-handed-off')],
   ],
 }
 
@@ -52,12 +55,19 @@ describe.each(Object.entries(TABLE))('a compaction called for %s', (source, rows
 
 describe('a compaction not called for the budget', () => {
   it('never ends the execution, whatever its ending', () => {
-    const endings = TABLE.budget.map(([ending]) => ending)
+    const endings = TABLE.budget.map(([ending]) => ending).filter(e => e !== 'handoff-advised')
     for (const source of ['requested', 'before-prefix-change'] as const)
       for (const ending of endings)
         expect(compactionDisposition(source, ending).next, `${source} ${ending}`).not.toMatch(
           /^end-/u,
         )
+  })
+})
+
+describe('a compaction advised to hand off', () => {
+  it('ends the execution as handed off for every source', () => {
+    for (const source of ['budget', 'requested', 'before-prefix-change'] as const)
+      expect(compactionDisposition(source, 'handoff-advised')).toEqual(say('end-handed-off'))
   })
 })
 

@@ -162,8 +162,10 @@ export type {
 } from './checkpointed-author.ts'
 export {
   authorDecision,
+  callContextOf,
   CHECKPOINT_STATE_MAX_BYTES,
   CLOSED_RESULT_MAX_BYTES,
+  segmentContextOf,
 } from './checkpointed-author.ts'
 export type {
   ResultPolicy,
@@ -321,6 +323,7 @@ export {
 export {
   TOOL_ENTRY_SOURCES_POINT,
   isToolSourcePrefix,
+  toolSourcePrefixProblem,
   isToolSourceSuspension,
   judgeToolSourceListing,
   type ToolCapabilityIdentity,
@@ -335,7 +338,11 @@ export {
   type ToolSourceSuspension,
   type ToolSourceWithheld,
 } from './entry-source.ts'
-export { DEFAULT_RELEASE_DETAIL_POLICY, judgeReleaseDescription } from './release-detail.ts'
+export {
+  DEFAULT_RELEASE_DETAIL_POLICY,
+  judgeReleaseDescription,
+  judgeReleaseTarget,
+} from './release-detail.ts'
 export {
   SCRIPT_EXECUTOR,
   SCRIPT_MODULE,

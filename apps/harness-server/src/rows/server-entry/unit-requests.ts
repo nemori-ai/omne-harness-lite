@@ -2,13 +2,16 @@ import type { ChannelHandler } from '../../control-channel.ts'
 import {
   addressOf,
   OWNER_GONE_HEADER,
+  pauseNamed,
+  pauseOfHeader,
   tenantCallOf,
+  UNIT_PAUSED_HEADER,
   unitNamed,
   unitOf,
 } from '../../route-request.ts'
 import { unitKeyOf, type UnitActivity } from '../../unit-activity.ts'
 import { onUnit } from '../../unit-context.ts'
-import type { TenantGate, UnitGate, UnitHold } from '../../unit-gate.ts'
+import type { EndPausedRun, OpenRunOf, TenantGate, UnitGate, UnitHold } from '../../unit-gate.ts'
 import type { Declarations } from './daemon-routes.ts'
 
 type Asked = Readonly<{
@@ -34,6 +37,7 @@ type RequestHold = UnitHold | Readonly<{ kind: 'held'; within: Surrounding }>
 export type RequestGates = Readonly<{
   unit(): UnitGate | undefined
   tenant(): TenantGate | undefined
+  pause?: () => EndPausedRun | undefined
 }>
 
 async function tenantHeld(gates: RequestGates, starts: boolean, input: Asked): Promise<UnitHold> {
@@ -65,25 +69,39 @@ export function holdForRequest(
     if (refusal !== undefined) return refusal
     const asked = gates.unit()
     if (asked === undefined) return HELD
+    const pause = pauseOfHeader(input.headers[UNIT_PAUSED_HEADER])
+    const ending = pause === undefined ? undefined : await gates.pause?.()?.(unit, pause)
     const answer = await asked.hold(unit)
     if (answer.kind !== 'held') return answer
     const key = unitKeyOf(unit.tenant, unit.session)
     activity?.touched(key)
+    if (ending !== undefined) await onUnit(key, ending)
     return { kind: 'held', within: run => onUnit(key, run) }
   }
 }
 
-/** Claims the unit the daemon names, and tells it who holds the unit when another process does. */
+/** Claims the unit the daemon names, and tells it who holds the unit when another process does. A unit taken up
+ *  with a Run open is said to be at work on until that Run ends; a paused one has its Run ended instead. */
 export function adoptWhenAsked(
   gate: () => UnitGate | undefined,
   activity?: UnitActivity,
+  end: () => EndPausedRun | undefined = () => undefined,
+  open: () => OpenRunOf | undefined = () => undefined,
 ): ChannelHandler {
   return async (asking, tell) => {
     const unit = unitNamed(Reflect.get(Object(asking), 'adopt'))
     if (unit === undefined) return
+    const pause = pauseNamed(Reflect.get(Object(asking), 'pause'))
     const key = unitKeyOf(unit.tenant, unit.session)
-    const answer = await onUnit(key, async () => gate()?.hold(unit))
+    const ending = pause === undefined ? undefined : await end()?.(unit, pause)
+    const answer = await onUnit(key, async () => {
+      const held = await gate()?.hold(unit)
+      if (held?.kind === 'held' && ending !== undefined) await ending()
+      return held
+    })
     if (answer?.kind === 'held') activity?.touched(key)
+    if (answer?.kind === 'held' && ending === undefined && (await open()?.(unit)) === true)
+      activity?.opened(key)
     if (answer?.kind === 'elsewhere') tell({ kind: 'unit', owner: answer.owner })
   }
 }

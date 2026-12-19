@@ -139,7 +139,7 @@ async function publishCommand(
     source: input.pinned.source,
     body: input.pinned.body,
     declaration,
-    summary: summarizeVersion(options.categories, input.pinned),
+    summary: await summarizeVersion(options.categories, input.pinned),
     ...(input.publisher === undefined ? {} : { publisher: input.publisher }),
     ...(holding === undefined ? {} : { holding }),
   })

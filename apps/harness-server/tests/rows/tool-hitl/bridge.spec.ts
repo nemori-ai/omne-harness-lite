@@ -463,7 +463,7 @@ describe('the Tool decision owner over HITL', () => {
     expect(w.calls.consumed.slice(3)).toEqual(w.calls.consumed.slice(0, 3))
   })
 
-  it('resolve gives a form answer field by field, with a token in place of each secret value', async () => {
+  it('resolve gives a form answer field by field, with a token in place of each secret value and the remember tick', async () => {
     const w = world({
       register: {
         kind: 'registered',
@@ -487,7 +487,7 @@ describe('the Tool decision owner over HITL', () => {
               { name: 'note', value: { kind: 'empty' } },
             ],
             secretFields: ['password', 'note'],
-            remember: false,
+            remember: true,
           },
           'submission-7',
         ),
@@ -501,7 +501,12 @@ describe('the Tool decision owner over HITL', () => {
     }
     const [answer] = value.answers
     const [account, password, note] = answer!.fields
-    expect(answer).toEqual({ cardId: 'f1', kind: 'form', fields: [account, password, note] })
+    expect(answer).toEqual({
+      cardId: 'f1',
+      kind: 'form',
+      fields: [account, password, note],
+      remember: true,
+    })
     expect(account).toEqual({ name: 'account', value: { kind: 'text', text: 'ada' } })
     expect(note).toEqual({ name: 'note', value: { kind: 'empty' } })
     expect(password).toEqual({

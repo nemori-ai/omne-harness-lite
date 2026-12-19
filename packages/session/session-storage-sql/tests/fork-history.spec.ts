@@ -7,6 +7,7 @@ import { app, TENANT_A, type App } from './fixtures/app.ts'
 import { childOf, DOMAIN, remind, rowsOf, T, wholeOf } from './fixtures/forked.ts'
 import { tree } from './fixtures/session-scenario.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 const ok = (answer: object, what: string): void => {
   if (!('ok' in answer)) throw new Error(`${what}: ${JSON.stringify(answer)}`)
@@ -75,6 +76,20 @@ describe('a history read can name the prefix of a forked session (C8)', () => {
     expect(own.every(page => page.from === undefined)).toBe(true)
     expect(ids(own)).toEqual(ownIds(a, 'child-1'))
     expect(own.at(-1)?.exhausted).toBe(true)
+  })
+
+  it('reads an entry behind the prefix by its id from the session it was written in', async () => {
+    const a = await chain()
+    const [first] = await pages(a, 'grand-1', true)
+    for (const entry of first?.entries ?? []) {
+      const read = await a.port.history.readEntry({
+        ...a.access(TENANT_A, 'grand-1'),
+        entry: entry.id,
+        kinds: [],
+      })
+      expect(read).toEqual({ ok: entry })
+    }
+    expect(first?.entries.length).toBeGreaterThan(0)
   })
 
   it('reads what it read before when the prefix is not asked for, and a session without a source the same', async () => {
@@ -256,8 +271,18 @@ describe('the entries behind a prefix, read where each was written', () => {
       } as unknown as HistoryEntry
       expect(writeEntries(port, 't', session, [entry])).toBeNull()
       port.execute(
-        'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        ['t', session, 'epoch:0', BigInt(seq), String(at), 1n, 'd', JSON.stringify(message(role))],
+        'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          't',
+          session,
+          'epoch:0',
+          BigInt(seq),
+          String(at),
+          1n,
+          'd',
+          JSON.stringify(message(role)),
+          shapeOf(JSON.stringify(message(role))),
+        ],
       )
     }
     for (const session of ['r', 'c'])

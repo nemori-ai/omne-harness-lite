@@ -3,6 +3,7 @@ import type { DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-co
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import {
+  defaultTitle,
   loopGraphDigest,
   parseForkPoint,
   workspaceSelection,
@@ -76,7 +77,12 @@ export function createCreating(
     const basis = BASIS(dispatch.id)
     const { agent } = dispatch
     const loop = loopOf(dispatch)
-    const chosen = dispatch.model === null ? {} : { initialModelSelection: dispatch.model }
+    // What the session is for is the work handed to it: its start is the title until a person names it.
+    const title = defaultTitle(dispatch.instruction)
+    const chosen = {
+      ...(dispatch.model === null ? {} : { initialModelSelection: dispatch.model }),
+      ...(title === null ? {} : { title }),
+    }
     if (dispatch.mode === 'handoff') {
       const relation = { kind: 'handoff', origin: parent, basis } as const
       return {
