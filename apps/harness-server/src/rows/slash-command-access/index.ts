@@ -43,9 +43,15 @@ function portsOf(ctx: Context): SlashCommandAccessPorts {
         | CommandEntrySourcesService<Principal>
         | undefined
       if (sources === undefined) return undefined
-      const stops = sources
-        .sources(tenantScope(asker.tenant))
-        .flatMap(slot => (slot.official ? [slot.source.watch?.(asker.tenant, changed)] : []))
+      const stops = sources.sources(tenantScope(asker.tenant)).flatMap(slot => {
+        if (typeof slot.source.watch !== 'function') return []
+        try {
+          const stop = slot.source.watch(asker.tenant, changed)
+          return typeof stop === 'function' ? [stop] : []
+        } catch {
+          return []
+        }
+      })
       return () => {
         for (const stop of stops) stop?.()
       }

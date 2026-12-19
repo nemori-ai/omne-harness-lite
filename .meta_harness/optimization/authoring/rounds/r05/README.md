@@ -56,7 +56,11 @@
 - **关口写了 `default` 整份 Plugin 装不上**（`46f3584fd7`）。规格写明它写的缺省不读、Plugin 照常装上；`b3faf9fd4d` 让数据成员照形状核之后，形状里没有这一栏。现在形状带上可选的 `default`，写明不读。露出它的是 `xin-release`。
 - **show plugin.ports 的总览丢了方法自己的那句话、口的清单会被截掉**（`816a6e54e6`）。露出它的是 `web-port-release`。
 
-服务端慢层全量（451 个有慢层用例的文件）在本线头上跑过一遍，与轨道头 `44c1865b23` 的干净检出逐条比：轨道头上本来就红的照记；只在本线上红的 22 份里，13 份在 3 个工作进程下过（负载敏感，没证明无关），上面三处修掉了 3 份，余下 5 份仍红、没修：`loop-help-release`（类别 help 的 4 KB 首屏截掉了节点种类，与另一条线的 C211 冲突）、`gui-release`、`outbound-settings-release`、`plugin-held-members-release`、`slash-command-access/catalog`。
+服务端慢层全量（451 个有慢层用例的文件）在本线头上跑过一遍，与轨道头 `44c1865b23` 的干净检出逐条比：轨道头上本来就红的照记；只在本线上红的 22 份里，13 份在 3 个工作进程下过（负载敏感，没证明无关），上面三处修掉了 3 份，余下 5 份也逐一查清并全部收口：
+- `loop-help-release`：按负责人授权将类别 `help` 首屏上限放宽至 5 KB，并按上下文工程渐进披露重构 `LoopDefinition` / `WorkflowDefinition` 的 `authoring` 为「可发布最小例子 + 规则 + 一行一种节点索引表」，完整语义与 `answer` 字段通过 `CategoryDisplay.places` 按 `help category <类别>/<名字>` 按需下钻。
+- `slash-command-access/catalog`（发布后收不到帧）：`7b61985667` 将 `watch` 过滤成只看 `slot.official`，把部署登记但 `official: false` 的 `skill-command-source` / `prompt-command-source` 过滤掉了；改回对所有提供 `watch` 的来源订变化并接住异常（第 2 条缺省系统命令数量变化在轨道头 `44c1865b23` 上同样红，不是本线引起）。
+- `plugin-held-members-release`：`tool.tools` 同租户层有 55 项预装工具，按字母排序把 `plugin:counter` 排到 1 KB `now:` 截断之后；同作用域内改为插件条目排在非插件条目之前。
+- `outbound-settings-release` 与 `gui-release`：分别是本线有意新增的预检人工步骤提示（`advice`）与 Dynamis 十一问（测试夹具缺 `shape`/`trial`/`example`），已同步更新两条测试。
 
 ## 5. 留出集的瑕疵（照实记，本轮修不了）
 

@@ -250,6 +250,21 @@ describe('show a point: both trees in one form', () => {
     expect(now.indexOf('pdf-tools')).toBeLessThan(now.indexOf('base-tools'))
   })
 
+  it('within the asker scope, plugin entries come before preinstalled tenant-assets entries', async () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      entry(SKILLS, `A${String(i).padStart(2, '0')}`, { scope: ['t1'] }),
+    )
+    const server = registryOf(
+      ['skill', [declare(contract(SKILLS))]],
+      ['tenant-assets', many],
+      ['plugin:counter', [entry(SKILLS, 'wordcount', { scope: ['t1'] })]],
+    )
+    const text = await sighted(world({ server })).text('show', { name: SKILLS })
+    const now = text.slice(text.indexOf('\nnow:\n'))
+    expect(now).toContain('wordcount')
+    expect(now.indexOf('wordcount')).toBeLessThan(now.indexOf('A00'))
+  })
+
   it('a point a category holds gives the member of the category to copy, not the item of the point', async () => {
     const server = registryOf(...serverParts(), [
       'weekly',

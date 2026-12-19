@@ -83,7 +83,7 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 
 ## 数据
 
-在数据仓库 `nemori-ai/omne-harness-benchmarks` 的 `authoring/`，由 `data-pin.json` 钉住提交 `e42dba8d782702b697b39269deca987acc949152`。现有三套已钉数据集：`single/tuning`（`dev`）71 个任务（覆盖格 49/49）、`stress/tuning`（`stress`）2 个多轮复合任务、`late/fresh`（`late`）6 个运行时迟到领域任务。独立留出集（`heldout`、`heldout-stress`）待独立写者会话补建（已用 0/3 次），计划见 [problem.md 的数据计划](problem.md#数据计划)。
+在数据仓库 `nemori-ai/omne-harness-benchmarks` 的 `authoring/`，由 `data-pin.json` 钉住提交 `5df4768476de4caaf1c7c56f5f90a94f2ca9415b`。现有五套已钉数据集：`single/tuning`（`dev`）72 题、`single/heldout`（`heldout`）72 题、`stress/tuning`（`stress`）2 题、`stress/heldout`（`heldout-stress`）2 题、`late/fresh`（`late`）6 题。留出集各已用 1 / 3 次（`rounds/heldout-uses.tsv`），瑕疵见 [r05](rounds/r05/README.md)。
 
 ## 目录
 
@@ -111,9 +111,15 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 
 `prereg/`、`papers/` 还没有。
 
-## 还没做的
+## 往后的优化方向与还没做的
 
-- 留出集（`heldout`）与留出的复合题（`heldout-stress`）等未读过设计的独立写者会话补建（当前留出集使用次数 `0 / 3`）。
-- 补齐 Anthropic 家族整套 71 题后按四家测验组做题目难度（L1/L2/L3）正式定级。
+1. **剥除拟合后的干净重测与四家型号护栏**：先修私有数据仓库里 `ho-j-calendar-first` 的核对脚本（当前桌面构建上连参考解也判不过），再在剥除拟合后的产品头上重跑 `dev`（72 题）与 `heldout`（72 题，用第 2 / 3 次）及四家型号组（GPT Sol、Claude Opus、DeepSeek V4.1、MiniMax M4），按四家测验组给题目正式定级（L1/L2/L3）。
+2. **上下文渐进披露与首屏预算**：`LoopDefinition` 与 `WorkflowDefinition` 类别 `help` 已落成「最小可发布例子 + 图规则 + 一行一种节点的索引表 + `help category <类别>/<名字>` 按需下钻」（`LoopDefinition` 首屏预算放宽至 5 KB）；后续按同一模式审视其他长类别与长拓展点，实测 agent 下钻率与总 token 消耗。
+3. **残余难例与产品取舍**：
+   - 复合长程重建与留出复合题（`C401`、`C403`）及留出集 1 条真实假成功（把「新对话里选的做法」做成按请求运行的工作流却说已启用），从模型视角分析上下文因果地图与检验步骤。
+   - M 族：租户自建 Skill 在新对话里的发现机制（是否需要一行索引或由 `Skills search` 承担），待产品定夺。
+   - 背面控件与多客户端状态同步（如 `h-back-to-chat` 跨型号分歧、离屏预览窗口与主窗口刷新时机）。
+4. **反过拟合护栏自动化**：把 [r05](rounds/r05/README.md) 的四条反过拟合判据落成可复跑的词面/条件句扫描脚本，每轮调优合并前自动检出带开发题措辞的登记文字。
+5. **留出集纯洁性补强**：针对 `r05` 记下的五处留出集瑕疵，下一代留出集由完全未接触开发集运行记录的独立写者补建新切片。
 
 返回 [优化区](../README.md)。

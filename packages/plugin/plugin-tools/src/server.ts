@@ -14,7 +14,7 @@ import {
   type Scope,
   type TreeNode,
 } from '@omne-harness/dynamis'
-import { memberName } from '@omne-harness/plugin-protocol'
+import { memberName, pluginOfFiber } from '@omne-harness/plugin-protocol'
 import type { Admission } from './port.ts'
 import { lentPortLines, type ShownPort } from './ports-shown.ts'
 import { pointLines, rulesOf, type Form } from './rules.ts'
@@ -130,7 +130,10 @@ function placedLines(
   ]
   if (rows.length === 0) return ['  (nothing placed)']
   const nearestFirst = rows.toSorted(
-    (one, other) => other.entry.scope.length - one.entry.scope.length,
+    (one, other) =>
+      other.entry.scope.length - one.entry.scope.length ||
+      Number(pluginOfFiber(other.entry.instance.fiber) !== undefined) -
+        Number(pluginOfFiber(one.entry.instance.fiber) !== undefined),
   )
   return nearestFirst.map(({ entry, state }) => {
     const { key, id, instance } = entry
