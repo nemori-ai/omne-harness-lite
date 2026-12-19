@@ -77,6 +77,16 @@ export async function until(
 
 type Storage = Awaited<ReturnType<typeof connectStorage>>
 
+/** With OMNE_LAB_KEEP naming a directory, what a lab daemon said is kept there when it stops. */
+export function keepLabOutput(root: string, out: string, err: string): void {
+  const keep = process.env['OMNE_LAB_KEEP']
+  if (keep === undefined || keep === '') return
+  mkdirSync(keep, { recursive: true })
+  const name = root.split('/').at(-1) ?? 'lab'
+  writeFileSync(join(keep, `${name}.out`), out)
+  writeFileSync(join(keep, `${name}.err`), err)
+}
+
 /** Starts these slots as a request that names a slot does, and returns once each of them answered one. */
 export async function startSlots(origin: string, slots: readonly number[]): Promise<void> {
   for (const slot of slots) {
@@ -295,6 +305,7 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
         new Promise<null>(resolve => setTimeout(() => resolve(null), 30_000)),
       ])
       for (const child of started) killTree(child)
+      keepLabOutput(root, serving.out(), serving.err())
       rmSync(root, { recursive: true, force: true })
       return code
     },

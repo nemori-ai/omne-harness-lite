@@ -12,7 +12,12 @@ import { LAB_SLOT_HEADER } from '../../../src/route-request.ts'
 import { initializeTenantDirectory } from '../../../src/rows/session-storage/initialize.ts'
 import { distributionPath, freePort, killTree, serverBin } from '../../r9/support.ts'
 import { externalRowDirectory } from '../../support/external-row.ts'
-import { PLACEMENT_WORKERS, until, type LabDaemon } from '../../support/lab-placement.ts'
+import {
+  keepLabOutput,
+  PLACEMENT_WORKERS,
+  until,
+  type LabDaemon,
+} from '../../support/lab-placement.ts'
 import { prepareKeychain } from '../../support/temp-keychain.ts'
 import { versionDirectory } from '../../support/version-directory.ts'
 
@@ -374,6 +379,7 @@ export async function startGroupFLabDaemon(script: unknown): Promise<GroupFLabDa
         new Promise<null>(resolve => setTimeout(() => resolve(null), 30_000)),
       ])
       for (const child of started) killTree(child)
+      keepLabOutput(root, serving.out(), serving.err())
       rmSync(root, { recursive: true, force: true })
       return code
     },
