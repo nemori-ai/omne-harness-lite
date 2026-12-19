@@ -169,6 +169,38 @@ describe('建会话的答复', () => {
       expect(next.state).toMatchObject({ kind: 'none', notice: { kind: 'refused' } })
     }
   })
+  it('被拒时服务端给了原因：提示里写出这句原因，不只说不合规定', () => {
+    const reason = 'the definition reviewer needs the tool Files as resident and no source gives it'
+    const next = run(
+      INITIAL,
+      { kind: 'create', createCallId: 'c1' },
+      {
+        kind: 'create-answered',
+        createCallId: 'c1',
+        answer: { outcome: 'invalid', body: { field: 'definition', reason } },
+      },
+    )
+    expect(next.state).toMatchObject({
+      kind: 'none',
+      notice: {
+        kind: 'refused',
+        text: `没有建成会话：服务端认为这个请求的内容不合规定。原因：${reason}`,
+        reason,
+      },
+    })
+  })
+  it('被拒时服务端没给原因：提示照旧，不带「原因」', () => {
+    const next = run(
+      INITIAL,
+      { kind: 'create', createCallId: 'c1' },
+      { kind: 'create-answered', createCallId: 'c1', answer: { outcome: 'invalid', body: {} } },
+    )
+    expect(next.state).toMatchObject({
+      kind: 'none',
+      notice: { kind: 'refused', text: '没有建成会话：服务端认为这个请求的内容不合规定。' },
+    })
+    expect((next.state as { notice: { reason?: string } }).notice.reason).toBeUndefined()
+  })
   it('本地 unavailable：回到还没有会话，说明没有发出去', () => {
     const next = run(
       INITIAL,

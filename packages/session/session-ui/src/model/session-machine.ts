@@ -428,7 +428,10 @@ function onCreateAnswered(state: State, event: Extract<Event, { kind: 'create-an
     case 'unavailable':
       return same({ kind: 'none', notice: NOT_SENT('建会话的请求') })
     default:
-      return same({ kind: 'none', notice: refused(answer.outcome, '没有建成会话：') })
+      return same({
+        kind: 'none',
+        notice: refused(answer.outcome, '没有建成会话：', reasonOf(answer)),
+      })
   }
 }
 
@@ -501,7 +504,7 @@ function askSend(state: Open, acceptId: string): Step {
   }
 }
 
-function reasonOf(answer: SendAnswer): string | undefined {
+function reasonOf(answer: SendAnswer | CreateAnswer): string | undefined {
   if (answer.outcome !== 'invalid') return undefined
   const body = 'body' in answer ? (answer.body as Plain) : undefined
   const reason = isRecord(body) ? body['reason'] : undefined
