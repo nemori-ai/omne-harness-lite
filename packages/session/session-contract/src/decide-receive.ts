@@ -91,10 +91,13 @@ export function decideProducerFact(
       )
         return invalid('fact.child', 'no matching cascade task')
       break
-    case 'continuity-handoff':
-      if (!snapshot.tasks.some(task => isHandoffTaskOf(task, fact)))
-        return invalid('fact.successor', 'no matching handoff task')
+    case 'continuity-handoff': {
+      const task = snapshot.tasks.find(item => isHandoffTaskOf(item, fact))
+      if (task === undefined) return invalid('fact.successor', 'no matching handoff task')
+      if (task.held.length > 0)
+        return invalid('fact.successor', 'the Run that handed off has not ended')
       break
+    }
     case 'routed-input':
       if (
         !snapshot.tasks.some(

@@ -43,7 +43,7 @@ export type ContinuityHandoffDrive = Readonly<{ trigger(ref: SessionRef): void }
 
 type Task = Extract<RecoveryTask, { kind: 'continuity-handoff' }>
 type Fact = Extract<ProducerFact, { kind: 'continuity-handoff' }>
-type Outcome = 'settled' | 'later'
+type Outcome = 'settled' | 'later' | 'waiting'
 
 /** Drives the handoffs a session saved: the successor is created, the inputs forwarded, then the task settled. */
 export function createContinuityHandoffDrive<P>(
@@ -136,6 +136,7 @@ export function createContinuityHandoffDrive<P>(
       basis: task.basis,
     })
     if (created !== 'done') return 'later'
+    if (task.held.length > 0) return 'waiting'
     if ((await forwardAll(origin, task, bound)) !== 'settled') return 'later'
     return settle(origin, task)
   }
@@ -149,8 +150,11 @@ export function createContinuityHandoffDrive<P>(
       const made = drives.get(key) ?? 0
       if (made >= policy.continuityHandoff.maxDrives || lifecycle.closed) continue
       drives.set(key, made + 1)
-      if ((await drive(origin, found.snapshot, task, port)) !== 'settled') left = true
-      else drives.delete(key)
+      const outcome = await drive(origin, found.snapshot, task, port)
+      if (outcome === 'settled') drives.delete(key)
+      else left = true
+      // Waiting for the Run that handed off to end is not a failed attempt.
+      if (outcome === 'waiting') drives.set(key, made)
     }
     return left
   }

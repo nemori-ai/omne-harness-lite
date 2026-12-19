@@ -3462,6 +3462,7 @@ export declare function pendingIntakeCount(snapshot: Pick<WorkSnapshot, 'pending
 export declare function inputsToDeliver(snapshot: Pick<WorkSnapshot, 'deliveredTail'>, ordered: readonly InputId[]): readonly InputId[];
 export declare function runStartInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'> | null | undefined): readonly InputId[];
 export declare function wakingInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'>): readonly InputId[];
+export declare function keptFromHandoff(snapshot: Pick<WorkSnapshot, 'deferredInputs' | 'taken' | 'run'>): ReadonlySet<InputId>;
 export declare function heldBack(snapshot: Pick<WorkSnapshot, 'deferredInputs'>): ReadonlySet<InputId>;
 ```
 
@@ -4720,10 +4721,13 @@ import type { SessionEntriesProgress } from './interpretation-values.ts';
 type Draft = {
     -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K];
 };
+export declare function forwardStillHeld(draft: Draft): void;
 export declare function isHandoffTaskOf(task: RecoveryTask, fact: Readonly<{
     successor: SessionId;
     createOperation: SessionOperationId;
-}>): boolean;
+}>): task is Extract<RecoveryTask, {
+    kind: 'continuity-handoff';
+}>;
 export declare function applyExtended(draft: Draft, entry: SessionEntry, source: DurableEvidence): string | null;
 type ProgressRow = Extract<SessionEntry, {
     kind: 'entries.interpreted';
@@ -4789,8 +4793,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:055cb1e3169652ab59bd8d46b20d3c4bcc7817ebaafd89b394e94a31ce9f77d5";
-export declare const SESSION_RELEASE_DIGEST = "sha256:055cb1e3169652ab59bd8d46b20d3c4bcc7817ebaafd89b394e94a31ce9f77d5";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2f3f9efede4c368f66c3471ed2fc7baae6e6a873e7ab1095b1368c8f60db8625";
+export declare const SESSION_RELEASE_DIGEST = "sha256:2f3f9efede4c368f66c3471ed2fc7baae6e6a873e7ab1095b1368c8f60db8625";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6264,6 +6268,7 @@ export type RecoveryTask = Readonly<{
     createOperation: SessionOperationId;
     baton: HandoffBaton;
     forwarded: readonly InputId[];
+    held: readonly InputId[];
     basis: DurableEvidence;
     state: 'pending';
 }>;

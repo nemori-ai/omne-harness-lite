@@ -12,7 +12,7 @@ import { encodeEntry } from './entries.ts'
 import { compactionInputId, compactionRequestOf } from './compaction-input.ts'
 import type { InputId, SessionId, SessionOperationId } from './identity.ts'
 import { admitDerivedOf, type InputSourceName, type IntakeTerms } from './input-sources.ts'
-import { heldBack } from './intake.ts'
+import { keptFromHandoff } from './intake.ts'
 import { deriveSessionOperation, digestOf } from './operations.ts'
 import type { CompactionEnded, RoutedInput } from './values.ts'
 import { judgeAdvance, type Decision } from './judgments.ts'
@@ -101,11 +101,8 @@ export function deriveHandoffSessionId(
 }
 
 function untakenInputs(snapshot: WorkSnapshot): readonly InputId[] {
-  const claimed = new Set(heldBack(snapshot))
-  for (const id of snapshot.handed) claimed.add(id)
-  if (snapshot.taken !== undefined) for (const id of snapshot.taken) claimed.add(id)
-  if (snapshot.run.kind === 'active') for (const id of snapshot.run.initial) claimed.add(id)
-  return snapshot.pending.filter(input => !claimed.has(input))
+  const kept = keptFromHandoff(snapshot)
+  return snapshot.pending.filter(input => !kept.has(input) && !snapshot.handed.includes(input))
 }
 
 function handedOff(
