@@ -43,7 +43,7 @@ import {
   unstored,
   type PictureAnswer,
 } from './pictures.ts'
-import { parseConstruction, type Arguments } from './protocol.ts'
+import { MOST_STEPS, parseConstruction, type Arguments } from './protocol.ts'
 import { EXTERNAL_DATA, everyStepDone } from './text.ts'
 import { releaseTargetOf } from './release-target-port.ts'
 import {
@@ -263,7 +263,7 @@ function fillValueOf(text: string): FillValue | string {
 }
 /** The steps of an act, or why they are not steps; at most twenty in one act. */
 export function stepsOf(value: JsonValue | undefined): readonly BrowserStep[] | string {
-  if (value?.kind !== 'array' || value.items.length === 0 || value.items.length > 20)
+  if (value?.kind !== 'array' || value.items.length === 0 || value.items.length > MOST_STEPS)
     return 'steps is a list of one to twenty steps'
   const steps: BrowserStep[] = []
   for (const [index, item] of value.items.entries()) {

@@ -24,6 +24,7 @@ const limits = {
   maxStringLength: 1048576,
   maxNumberLength: 32,
 }
+export const MOST_STEPS = 20
 export type Field = Readonly<{
   name: string
   kind:
@@ -38,6 +39,7 @@ export type Field = Readonly<{
     | 'edits'
     | 'strings'
     | 'json'
+    | 'steps'
     | 'region'
     | 'seconds'
     | 'frames'
@@ -180,6 +182,7 @@ const validators: Record<Field['kind'], (value: JsonValue, field: Field) => bool
   reference: validReference,
   edits: validEdits,
   json: () => true,
+  steps: () => true,
   region: validRegion,
   seconds: isNumber,
   frames: validFrames,
@@ -358,6 +361,8 @@ function fieldSchema(field: Field): unknown {
       return { type: 'boolean' }
     case 'json':
       return {}
+    case 'steps':
+      return { type: 'array', minItems: 1, maxItems: MOST_STEPS, items: { type: 'object' } }
     case 'strings':
       if (field.choices !== undefined)
         return {

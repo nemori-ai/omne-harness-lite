@@ -558,7 +558,7 @@ export const browserCommands: readonly Command[] = withHelp([
       TAB_FIELD,
       {
         name: 'steps',
-        kind: 'json',
+        kind: 'steps',
         required: true,
         description:
           'A list of steps. A step is {do:"click",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key} or {do:"wait",text}; on is {ref} with a reference from open, find or act, {role,name} with the exact role and name, or {x,y}: a pixel of the last whole-page shot of the tab, as the first step of an act only, while nothing has acted on, scrolled or changed the page since that shot.',
