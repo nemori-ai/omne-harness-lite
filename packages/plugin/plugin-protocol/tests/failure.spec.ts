@@ -134,6 +134,11 @@ describe('口的入参在进出借方之前核', () => {
     expect(portMisfit({}, { anything: 1 })).toBeNull()
   })
 
+  it('入参写成一句话而不是声明形状的口，当作没声明，照旧放行', () => {
+    for (const prose of ['{}', '{ target, controlId }', { fields: {} }])
+      expect(portMisfit({ takes: prose as never }, { anything: 1 })).toBeNull()
+  })
+
   it('带凭据的调用被拒时不重复那个值，合时放行', () => {
     expect(portMisfit({ takes, carriesCredential: true }, { key: 'tok-ok' })).toBeNull()
     const found = portMisfit({ takes, carriesCredential: true }, { key: ['tok-live-7'] })

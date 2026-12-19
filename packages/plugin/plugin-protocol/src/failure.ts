@@ -1,4 +1,4 @@
-import { misfit, withheldMisfit, type Misfit, type Shape } from '@omne-harness/shape'
+import { misfit, shapeProblem, withheldMisfit, type Misfit, type Shape } from '@omne-harness/shape'
 // What went wrong at one moment in one member, kept so the tenant's own agent can read it back instead of "unknown".
 export type FailureMoment = 'load' | 'call' | 'return' | 'draw' | 'event' | 'port'
 
@@ -112,7 +112,7 @@ function kept(
 export type PortGuard = Readonly<{ takes?: Shape; carriesCredential?: true }>
 
 export function portMisfit(method: PortGuard, input: unknown): Misfit | null {
-  if (method.takes === undefined) return null
+  if (method.takes === undefined || shapeProblem(method.takes) !== null) return null
   const found = misfit(method.takes, input)
   if (found === null) return null
   return method.carriesCredential === true ? withheldMisfit(found) : found

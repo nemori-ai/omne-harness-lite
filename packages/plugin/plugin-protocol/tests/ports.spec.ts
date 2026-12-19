@@ -129,6 +129,20 @@ describe('the ports of one call', () => {
     expect(answer).not.toBe(kept)
   })
 
+  it('a method whose takes is a sentence, not a declared shape, reaches the domain unchecked', async () => {
+    const seen: unknown[] = []
+    const recorded: unknown[] = []
+    const bound = bindPorts({ notifications: () => echoes(seen) }, CALLER, {
+      guard: () => ({ takes: '{}' as never }),
+      onMisfit: (port, method, says) => recorded.push({ port, method, says }),
+    })
+    expect(await bound.ports['notifications']?.['send']?.({})).toEqual({
+      outcome: 'done',
+      value: { got: {}, tenant: 'alice' },
+    })
+    expect(recorded).toEqual([])
+  })
+
   it('carries every kind of data: true, a number, null, nested lists, an object with no prototype', async () => {
     const seen: [caller: unknown, input: unknown][] = []
     const send = bindPorts({ notifications: () => echoes(seen) }, CALLER).ports['notifications']?.[
