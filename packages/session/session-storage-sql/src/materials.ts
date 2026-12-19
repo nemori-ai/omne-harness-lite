@@ -71,6 +71,7 @@ import {
   SCOPE_INDEX_TABLES,
   DIRECTORY_CACHE_MIGRATION,
   DIRECTORY_CACHE_TABLES,
+  DIRECTORY_NAMED_MIGRATION,
   DIRECTORY_SEQ_MIGRATION,
   SESSION_LIST_HELD,
   SESSION_LIST_MIGRATION,
@@ -716,6 +717,7 @@ function storageMigrations(): MigrationDescriptor[] {
     migrationOf(sessionListMigrationRef, 'session-list-migration', [stateItemMigrationRef]),
     migrationOf(DIRECTORY_CACHE_MIGRATION, 'directory-cache-migration', [migrationRef]),
     migrationOf(DIRECTORY_SEQ_MIGRATION, 'directory-seq-migration', [directoryCacheMigrationRef]),
+    migrationOf(DIRECTORY_NAMED_MIGRATION, 'directory-named-migration', [DIRECTORY_SEQ_MIGRATION]),
     migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', [
       sessionStandingMigrationRef,
       scopeIndexMigrationRef,

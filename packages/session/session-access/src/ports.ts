@@ -98,6 +98,7 @@ export type SessionPlace = Readonly<{
   conversation: SessionId
   earlier: SessionId | null
   parent: SessionId | null
+  title: string | null
 }>
 
 export interface SessionListing {

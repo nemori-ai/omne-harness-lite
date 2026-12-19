@@ -11,6 +11,8 @@ export type SessionPlace = Readonly<{
   conversation: string
   earlier: string | null
   parent: string | null
+  /** The title its row of the directory holds: a child is in no list, so its page reads it here. */
+  title?: string | null | undefined
 }>
 
 const keyOf = (tenant: string, session: string) => `${tenant}\u0000${session}`

@@ -7,6 +7,7 @@ import type { DeclarationChange, WorkSnapshot } from './values.ts'
 const DECLARED_ENTRY = {
   model: 'session.model-selected',
   loop: 'session.loop-selected',
+  title: 'session.declaration-adopted',
   'permission-mode': 'session.mode-changed',
   'collaboration-mode': 'session.mode-changed',
   'environment-mode': 'session.mode-changed',

@@ -254,6 +254,13 @@ export {
   type RelatedSession,
 } from './standing.ts'
 export {
+  DEFAULT_TITLE_CHARACTERS,
+  TITLE_CHARACTERS,
+  defaultTitle,
+  foldTitle,
+  isTitle,
+} from './title.ts'
+export {
   workspaceGeneration,
   selectedResource,
   workspaceSelection,

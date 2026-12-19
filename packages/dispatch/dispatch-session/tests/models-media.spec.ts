@@ -35,6 +35,23 @@ describe('the model a dispatched session starts on (C104-f)', () => {
   })
 })
 
+describe('the title a dispatched session starts with', () => {
+  it.each(['spawn', 'delegate', 'handoff'] as const)(
+    'a %s carries the start of its work as the default title',
+    async mode => {
+      const { sessions, made } = world()
+      const point = { epoch: 'key/epoch:0', upper: '3', position: '44' }
+      const context = mode === 'spawn' ? forkPointText(point) : null
+      const instruction = `  查清\n构建为什么慢 ${'字'.repeat(40)}`
+      const dispatch = dispatchOf({ mode, instruction, context })
+      await sessions.create(TENANT, { session: PEER, dispatch, permission: 'never' })
+      expect(standingOf(made).map(standing => standing['title'])).toEqual([
+        `查清 构建为什么慢 ${'字'.repeat(22)}`,
+      ])
+    },
+  )
+})
+
 describe('the model a session stands at now', () => {
   it('reads it from the session, as the session itself', async () => {
     const { sessions, script, made } = world()

@@ -368,6 +368,7 @@ export type SessionCreation = Readonly<{
   attendance?: Attendance
   closing?: ClosingDisposition
   once?: true
+  title?: string
   fork?: import('./fork.ts').SessionFork
 }>
 export type InitializationSource = Readonly<{
@@ -439,6 +440,7 @@ export type DeclarationChange =
     }>
   | (Readonly<{ kind: 'model' }> & SavedModelSelection)
   | Readonly<{ kind: 'loop'; name: string | null; authorization: DurableEvidence }>
+  | Readonly<{ kind: 'title'; value: string | null; authorization: DurableEvidence }>
   | Readonly<{ kind: 'declaration'; item: string; value: JsonValue | null; basis: DurableEvidence }>
   | Readonly<{
       kind: 'context-registration'

@@ -100,6 +100,7 @@ const declarationKinds = {
   workspace: true,
   model: true,
   loop: true,
+  title: true,
   declaration: true,
   'context-registration': true,
   'context-step-commit': true,

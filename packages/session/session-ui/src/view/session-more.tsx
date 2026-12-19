@@ -21,18 +21,48 @@ const SHOWN_ID = 12
 const shortened = (session: string): string =>
   session.length > SHOWN_ID ? `${session.slice(0, SHOWN_ID)}…` : session
 
+/** The rename of the session on show: how to ask for it, whether its field is up, and what the last try said. */
+export type Renaming = Readonly<{
+  ask: () => void
+  under: boolean
+  heard: Readonly<{ text: string }> | null
+}>
+
+// Once the title field is gone, the focus it had goes back to the button the rename was asked from,
+// unless it went somewhere else.
+function useHandBack(button: React.RefObject<HTMLButtonElement | null>, under: boolean): void {
+  const was = useRef(under)
+  useEffect(() => {
+    const ended = was.current && !under
+    was.current = under
+    const at = document.activeElement
+    if (ended && (at === null || at === document.body)) button.current?.focus()
+  }, [button, under])
+}
+
 export function SessionMore({
   session,
   verbs,
   folded,
   choices,
+  renaming,
 }: {
   readonly session: string
   readonly verbs: ((session: string, say: (text: string) => void) => ReactNode) | null
   readonly folded: number
   readonly choices: (session: string) => ReactNode
+  readonly renaming?: Renaming | undefined
 }) {
   const [said, say] = useState<string | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  // The menu holds the focus until it has shut, then gives it back to its button. A rename asked from
+  // it starts at that moment and keeps the focus for the title field.
+  const handed = useRef(false)
+  const heard = renaming?.heard ?? null
+  useEffect(() => {
+    if (heard !== null) say(heard.text)
+  }, [heard])
+  useHandBack(button, renaming?.under === true)
   const [open, setOpen] = useState<'shut' | 'open' | 'model' | 'mode'>('shut')
   const menu = useMemo<HeadingFold>(
     () => ({
@@ -61,11 +91,20 @@ export function SessionMore({
       )}
       <DropdownMenu open={open !== 'shut'} onOpenChange={next => setOpen(next ? 'open' : 'shut')}>
         <DropdownMenuTrigger asChild>
-          <IconButton label="更多" tooltipSide="bottom" {...sessionHeaderMore.props}>
+          <IconButton ref={button} label="更多" tooltipSide="bottom" {...sessionHeaderMore.props}>
             <MoreIcon aria-hidden="true" />
           </IconButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="omne-session-more">
+        <DropdownMenuContent
+          align="end"
+          className="omne-session-more"
+          onCloseAutoFocus={event => {
+            if (!handed.current) return
+            handed.current = false
+            event.preventDefault()
+            renaming?.ask()
+          }}
+        >
           {folded === 0 ? null : (
             <>
               <HeadingFoldContext.Provider value={menu}>
@@ -86,6 +125,11 @@ export function SessionMore({
           {verbs === null ? null : (
             <>
               <DropdownMenuSeparator />
+              {renaming === undefined ? null : (
+                <DropdownMenuItem onSelect={() => void (handed.current = true)}>
+                  改标题
+                </DropdownMenuItem>
+              )}
               {verbs(session, say)}
             </>
           )}

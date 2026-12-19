@@ -1708,6 +1708,66 @@ const SCENES = [
     leave: `await closeSide()`,
   },
   {
+    id: 'B16d-title-menu',
+    title: '对话头的「更多」：会话标识之后是「改标题」，排在「归档」前面',
+    widths: ['1440', '1100'],
+    each: `
+      if (bubble() !== null) await closeSide()
+      const more = await wait('the more button', () => conversation().querySelector('header [aria-label="更多"]'))
+      more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+      await wait('the rename in the menu', () => byText('[role=menu] [role=menuitem]', '改标题'))
+      await settle()`,
+    leave: `
+      const menu = document.querySelector('[role=menu]')
+      if (menu !== null) escape(menu)
+      await wait('the menu to close', () => document.querySelector('[role=menu]') === null)`,
+  },
+  {
+    id: 'B16e-title-field',
+    title: '按「改标题」：菜单关上，标题原地换成输入框，里面是现在的标题、全选',
+    widths: ['1440', '1100'],
+    each: `
+      if (bubble() !== null) await closeSide()
+      if (conversation().querySelector('.omne-session-title-field') === null) {
+        const more = await wait('the more button', () => conversation().querySelector('header [aria-label="更多"]'))
+        more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+        ;(await wait('the rename in the menu', () => byText('[role=menu] [role=menuitem]', '改标题'))).click()
+      }
+      const field = await wait('the title field, focused', () => {
+        const found = conversation().querySelector('.omne-session-title-field')
+        return found !== null && document.activeElement === found ? found : undefined
+      })
+      if (field.selectionStart !== 0 || field.selectionEnd !== field.value.length)
+        throw new Error('the title in the field is not selected')
+      await settle()`,
+    leave: `
+      const field = conversation().querySelector('.omne-session-title-field')
+      if (field !== null) escape(field)
+      await wait('the field to go', () => conversation().querySelector('.omne-session-title-field') === null)`,
+  },
+  {
+    id: 'B16f-title-renamed',
+    title: '回车之后：对话头与左栏那一行都是新名字',
+    widths: ['1440', '1100'],
+    act: `
+      const more = await wait('the more button', () => conversation().querySelector('header [aria-label="更多"]'))
+      more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+      ;(await wait('the rename in the menu', () => byText('[role=menu] [role=menuitem]', '改标题'))).click()
+      const field = await wait('the title field, focused', () => {
+        const found = conversation().querySelector('.omne-session-title-field')
+        return found !== null && document.activeElement === found ? found : undefined
+      })
+      fill(field, '读 README 的那次派发')
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await wait('the name in the header', () =>
+        conversation().querySelector('header .omne-session-title')?.textContent === '读 README 的那次派发')
+      await wait('the name on the row of the list', () =>
+        document.querySelector('.omne-session-item[aria-current=true]')?.textContent.includes('读 README 的那次派发'))`,
+    each: `
+      if (bubble() !== null) await closeSide()
+      await settle()`,
+  },
+  {
     id: 'B17-loop-motion',
     fit: true,
     title:

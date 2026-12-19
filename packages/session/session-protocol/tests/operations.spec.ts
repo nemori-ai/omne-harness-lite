@@ -39,6 +39,7 @@ const table = {
   'change-permission-mode': { identity: 'login', effect: 'commit', limit: 'small' },
   'read-session-defaults': { identity: 'login', effect: 'read', limit: 'small' },
   'read-session-place': { identity: 'login', effect: 'read', limit: 'small' },
+  'rename-session': { identity: 'login', effect: 'commit', limit: 'small' },
 } as const
 
 const outcomes = {
@@ -78,13 +79,14 @@ const outcomes = {
   'change-permission-mode': ['invalid', 'no-change', 'conflict', 'unknown'],
   'read-session-defaults': [],
   'read-session-place': [],
+  'rename-session': ['invalid', 'not-found', 'conflict', 'unknown'],
 } as const
 const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
 const operations = sessionProtocol.operations
 
 describe('session/v1', () => {
-  it('is session major 1 with exactly the thirty-six operations and one observation', () => {
+  it('is session major 1 with exactly the thirty-seven operations and one observation', () => {
     expect(sessionProtocol.name).toBe('session')
     expect(sessionProtocol.major).toBe(1)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
@@ -156,6 +158,30 @@ describe('read-session-place', () => {
     expectRoundTrip(answer, { conversation: session, earlier: session, parent: session })
     expect(readSample(answer, { conversation: session }).ok).toBe(false)
     expect(readSample(answer, { conversation: null, earlier: null, parent: null }).ok).toBe(false)
+  })
+
+  it('carries the title of the session since minor 20, so a page that no list row names can show it', () => {
+    const answer = operations['read-session-place'].outcomes.succeeded
+    const placed = { conversation: session, earlier: null, parent: session }
+    expectRoundTrip(answer, { ...placed, title: '查清构建为什么慢' })
+    expectRoundTrip(answer, { ...placed, title: null })
+    expect(readSample(answer, { ...placed, title: 7 }).ok).toBe(false)
+  })
+})
+
+describe('rename-session', () => {
+  it('takes a name or null for a session under a control identity, and answers the name as kept, since minor 20', () => {
+    const operation = operations['rename-session']
+    expect(operation.since).toBe(20)
+    expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', title: '发布前的检查' })
+    expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', title: '' })
+    expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', title: null })
+    expect(readSample(operation.body, { tenant, session, controlId: 'c-1' }).ok).toBe(false)
+    expect(readSample(operation.body, { tenant, session, title: null }).ok).toBe(false)
+    const answer = operation.outcomes.succeeded
+    expectRoundTrip(answer, { controlId: 'c-1', title: '发布前的检查' })
+    expectRoundTrip(answer, { controlId: 'c-1', title: null })
+    expect(readSample(answer, { controlId: 'c-1', title: '' }).ok).toBe(false)
   })
 })
 

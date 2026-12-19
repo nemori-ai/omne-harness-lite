@@ -77,6 +77,7 @@ import {
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { judgeSelected } from './judge-selected.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
+import { isTitle } from './title.ts'
 import { closingEntries } from './run-closure.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
 import { digestOf } from './operations.ts'
@@ -147,6 +148,8 @@ function decideCreate(
   if (emptyAdoption(creation.execution)) return invalid('creation.execution', 'incomplete adoption')
   if (emptyAdoption(creation.entryContract))
     return invalid('creation.entryContract', 'incomplete adoption')
+  if (creation.title !== undefined && !isTitle(creation.title))
+    return invalid('creation.title', 'not a folded title within the limit')
   const initial = initialSelectionsRefusal(creation)
   if (initial !== null) return initial
   const selected = judgeSelected(creation, creation.workspaceAttachment, {
@@ -510,6 +513,8 @@ function decideChange(
     const wrong = loopChoiceProblem(snapshot, declaration, fields)
     if (wrong !== null) return invalid(wrong.field, wrong.reason)
   }
+  if (declaration.kind === 'title' && declaration.value !== null && !isTitle(declaration.value))
+    return invalid('declaration.value', 'not a folded title within the limit')
   if (declaration.kind === 'model') {
     if (!declaration.name) return invalid('declaration.name', 'empty model selection')
     if (!validSelectionEffort(declaration.reasoningEffort))

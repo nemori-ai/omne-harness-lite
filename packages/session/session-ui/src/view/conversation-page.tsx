@@ -56,9 +56,11 @@ import {
   type Item,
 } from '../model/conversation.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
+import type { SessionNames } from '../model/session-names.ts'
 import type { SessionPlaces } from '../model/session-place.ts'
 import { EarlierSessionContext, usePlace } from './use-place.ts'
-import { sessionName, shownBy, type ListedSession } from '../model/session-list.ts'
+import { shownBy } from '../model/session-list.ts'
+import { useRenaming, useTitle } from './session-title.tsx'
 import type { Older } from '../model/older-pages.ts'
 import { underWay, type Open, type PendingInput, type State } from '../model/session-machine.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
@@ -98,6 +100,7 @@ export type ConversationPageProps = Readonly<{
   workspaces: SessionWorkspaces
   scope: string | undefined
   belonging?: SessionPlaces
+  names?: SessionNames
   dock: (session: string) => ReactNode
   side: (session: string, preview?: AttachedEntry, definition?: string) => ReactNode
   status?: (session: string) => ReactNode
@@ -152,6 +155,7 @@ export function ConversationPage({
   archived,
   webPreview,
   belonging,
+  names,
   main = (_state, _driver, conversation) => conversation,
 }: ConversationPageProps) {
   const handle = useSession(workspaces, scope)
@@ -194,6 +198,7 @@ export function ConversationPage({
           archived={archived}
           webPreview={webPreview}
           {...(belonging === undefined ? {} : { belonging })}
+          {...(names === undefined ? {} : { names })}
         />
       )
   }
@@ -202,6 +207,7 @@ export function ConversationPage({
 type Parts = Readonly<{
   scope: string | undefined
   belonging?: SessionPlaces
+  names?: SessionNames
   dock: (session: string) => ReactNode
   status: (session: string) => ReactNode
   call: Reader<SessionCallFace> | undefined
@@ -255,7 +261,10 @@ function Page({
   const listed = shownBy(list)?.sessions.find(item => item.session === known)
   const place = usePlace(parts.belonging, parts.scope, known, list.issued)
   const frame = useSideFrame(page, JSON.stringify([parts.scope, open]))
-  const title = useTitle(state, listed)
+  const title = useTitle(state, listed, place?.title)
+  const rename = useRenaming(parts.names, { tenant: parts.scope, session: open, title }, () =>
+    driver.loadList(),
+  )
   const fold = useHeadingFold(frame.header, title)
   const drawer = useContext(PartDrawContext)
   const outOfTouch = useBackInTouch(driver)
@@ -280,7 +289,7 @@ function Page({
             <BackIcon aria-hidden="true" />
           </IconButton>
         )}
-        {title}
+        {rename.field ?? title}
       </h2>
       <FigureControl frame={frame} definition={listed?.definition} />
       <div className="omne-session-bar-end" ref={fold.end}>
@@ -297,6 +306,7 @@ function Page({
             verbs={state.kind === 'open' ? more : null}
             folded={open !== null && fold.folded > 0 ? fold.folded : 0}
             choices={heading}
+            renaming={rename.renaming}
           />
         )}
       </div>
@@ -369,18 +379,6 @@ function Backdrop({ empty }: { readonly empty: boolean }) {
       {drawn}
     </div>
   )
-}
-
-type Named = Readonly<{ session: string; title: string }>
-
-function useTitle(state: State, listed: ListedSession | undefined): string {
-  const [named, setNamed] = useState<Named | null>(null)
-  if (state.kind === 'none') return ''
-  if (state.kind === 'creating') return '正在建会话'
-  const title = listed === undefined ? undefined : sessionName(listed)
-  if (title !== undefined && (named?.session !== state.session || named.title !== title))
-    setNamed({ session: state.session, title })
-  return title ?? (named?.session === state.session ? named.title : '新会话')
 }
 
 /** While the shell says the connection is gone the page says nothing more; once it is back the session is observed now. */

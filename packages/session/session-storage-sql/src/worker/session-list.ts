@@ -1,4 +1,5 @@
 import {
+  defaultTitle,
   standingOf,
   type HistoryEntry,
   type SessionCreation,
@@ -16,14 +17,7 @@ import { oneRow, text, type Executor } from './support.ts'
 
 export const SESSION_LIST_VERSION = 1n
 const VERSION = SESSION_LIST_VERSION
-const TITLE_CHARACTERS = 80
-
 const ACTIVITY_KINDS: ReadonlySet<string> = new Set(['intake.routed', 'run.terminal'])
-
-function titleText(value: string): string | null {
-  const collapsed = value.replace(/\s+/gu, ' ').trim()
-  return collapsed === '' ? null : Array.from(collapsed).slice(0, TITLE_CHARACTERS).join('')
-}
 
 function blocksOf(payload: unknown): readonly unknown[] {
   const message = (plainOf(payload) as { message?: { blocks?: unknown } } | null)?.message
@@ -37,11 +31,15 @@ function blockTitle(block: unknown): string | null {
     visibility?: { toHuman?: unknown }
   }
   if (kind !== 'text' || typeof text !== 'string' || visibility?.toHuman === false) return null
-  return titleText(text)
+  return defaultTitle(text)
 }
 
 export function titleOf(entries: Iterable<HistoryEntry>): string | null {
   for (const entry of entries) {
+    if (entry.kind === 'session.created') {
+      const { creation } = plainOf(entry.payload) as { creation?: { title?: unknown } }
+      if (typeof creation?.title === 'string') return creation.title
+    }
     if (entry.kind !== 'message.user') continue
     for (const block of blocksOf(entry.payload)) {
       const title = blockTitle(block)
@@ -49,6 +47,20 @@ export function titleOf(entries: Iterable<HistoryEntry>): string | null {
     }
   }
   return null
+}
+
+// The last name these entries give: text, null when they clear it, undefined when they say nothing.
+export function namedIn(entries: Iterable<HistoryEntry>): string | null | undefined {
+  let named: string | null | undefined
+  for (const entry of entries) {
+    if (entry.kind !== 'session.declaration-adopted') continue
+    const { declaration } = plainOf(entry.payload) as {
+      declaration?: { kind?: unknown; value?: unknown }
+    }
+    if (declaration?.kind !== 'title') continue
+    named = typeof declaration.value === 'string' ? declaration.value : null
+  }
+  return named
 }
 
 const nullable = (cell: unknown): string | null =>
@@ -154,8 +166,10 @@ function timesOf(
 
 function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEntry[]) {
   const kept = row === undefined ? '' : text(row['definition'])
+  const given = namedIn(entries)
   return {
     title: nullable(row?.['title'] ?? null) ?? titleOf(entries),
+    named: given === undefined ? nullable(row?.['named_title'] ?? null) : given,
     definition: snapshot.definition?.name ?? kept,
   }
 }
@@ -185,16 +199,16 @@ export function planSessionDirectory(
   ])
   const row = oneRow(
     port,
-    'SELECT created_at, last_activity_at, title, definition, state, seq FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
+    'SELECT created_at, last_activity_at, title, named_title, definition, state, seq FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
     [tenant, session],
   )
   // A projection that arrives with an older seq must not undo what a newer one wrote (E1).
   if (row !== undefined && Number(row['seq']) >= Number(seq)) return []
   const { created, lastActivityAt } = timesOf(row, batch)
-  const { title, definition } = labelsOf(row, snapshot, entries)
+  const { title, named, definition } = labelsOf(row, snapshot, entries)
   port.execute(
-    'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, definition, seq) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [tenant, session, created, lastActivityAt, title, definition, seq],
+    'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, named_title, definition, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [tenant, session, created, lastActivityAt, title, named, definition, seq],
   )
   const standing = standingColumns(session, snapshot, definition)
   const [relationKind, parent, origin, root, depth, attendance] = standing
@@ -206,7 +220,7 @@ export function planSessionDirectory(
       created_at: created,
       last_activity_at: lastActivityAt,
       lifecycle: snapshot.lifecycle,
-      title,
+      title: named ?? title,
       version: Number(VERSION),
       seq: Number(seq),
       relation_kind: String(relationKind),

@@ -206,6 +206,16 @@ export const DIRECTORY_SEQ_STATEMENTS: readonly string[] = [
 
 export const DIRECTORY_SEQ_MIGRATION = Object.freeze({ owner: 'session', id: '018-directory-seq' })
 
+// The name a person gave the session; the title column keeps the default one, so clearing the name brings it back.
+export const DIRECTORY_NAMED_STATEMENTS: readonly string[] = [
+  'ALTER TABLE sl_directory_cache ADD COLUMN named_title TEXT',
+]
+
+export const DIRECTORY_NAMED_MIGRATION = Object.freeze({
+  owner: 'session',
+  id: '020-directory-named',
+})
+
 export const ATTEMPT_GRANT_MIGRATION = Object.freeze({
   owner: 'session',
   id: '005-attempt-grant',

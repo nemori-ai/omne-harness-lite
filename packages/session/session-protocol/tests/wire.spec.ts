@@ -36,6 +36,7 @@ type Name = Exclude<
   | 'change-permission-mode'
   | 'read-session-defaults'
   | 'read-session-place'
+  | 'rename-session'
 >
 type Samples = Readonly<Record<Name, readonly Record<string, unknown>[]>>
 

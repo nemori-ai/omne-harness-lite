@@ -256,14 +256,15 @@ describe('the request queue of the configuration', () => {
 
 describe('where a session belongs', () => {
   const id = (name: string) => name.padEnd(64, '0') as SessionId
-  type Standing = Pick<SessionListItem, 'relation' | 'root'>
-  // p handed off to q; c is a child of p and g a child of c; m stands alone.
+  type Standing = Pick<SessionListItem, 'relation' | 'root'> &
+    Partial<Pick<SessionListItem, 'title'>>
+  // p handed off to q; c is a child of p and g a child of c; m stands alone and has no title yet.
   const ROWS: Readonly<Record<string, Standing>> = {
     p: { relation: { kind: 'main' }, root: id('p') },
     q: { relation: { kind: 'handoff', origin: id('p') }, root: id('q') },
-    c: { relation: { kind: 'child', parent: id('p') }, root: id('p') },
+    c: { relation: { kind: 'child', parent: id('p') }, root: id('p'), title: '查清构建为什么慢' },
     g: { relation: { kind: 'child', parent: id('c') }, root: id('p') },
-    m: { relation: { kind: 'main' }, root: id('m') },
+    m: { relation: { kind: 'main' }, root: id('m'), title: null },
   }
   function placed(fault?: SessionFailure['kind']) {
     const asked: unknown[] = []
@@ -291,13 +292,13 @@ describe('where a session belongs', () => {
   }
 
   it.each([
-    ['a main session', 'm', { conversation: 'm', earlier: null, parent: null }],
+    ['a main session', 'm', { conversation: 'm', earlier: null, parent: null, title: null }],
     ['a session that handed off', 'p', { conversation: 'p', earlier: null, parent: null }],
     ['a session handed off to', 'q', { conversation: 'q', earlier: 'p', parent: null }],
-    ['a child', 'c', { conversation: 'p', earlier: null, parent: 'p' }],
+    ['a child', 'c', { conversation: 'p', earlier: null, parent: 'p', title: '查清构建为什么慢' }],
     ['a child of a child', 'g', { conversation: 'p', earlier: null, parent: 'c' }],
   ] as const)(
-    '%s is placed by its own row: under the root of its tree',
+    '%s is placed by its own row: under the root of its tree, with the title the row holds',
     async (_case, name, expected) => {
       const read = placed()
       expect(await read.of(name)).toEqual({
@@ -305,6 +306,7 @@ describe('where a session belongs', () => {
           conversation: id(expected.conversation),
           earlier: expected.earlier === null ? null : id(expected.earlier),
           parent: expected.parent === null ? null : id(expected.parent),
+          title: 'title' in expected ? expected.title : 'hello',
         },
       })
       expect(read.asked).toEqual([
@@ -315,7 +317,7 @@ describe('where a session belongs', () => {
 
   it('a session the list does not hold, an archived one, is its own place', async () => {
     expect(await placed().of('z')).toEqual({
-      ok: { conversation: id('z'), earlier: null, parent: null },
+      ok: { conversation: id('z'), earlier: null, parent: null, title: null },
     })
   })
 
