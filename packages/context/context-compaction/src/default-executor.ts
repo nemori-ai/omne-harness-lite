@@ -423,6 +423,8 @@ function batonTextOf<P>(
 
 const ancestorOf = (archive: string | null): readonly string[] =>
   archive === null ? [] : [archive]
+const genreOf = (prepared: PreparedFold | { kind: 'handoff' }): FoldedPlan['genre'] =>
+  prepared.kind === 'compact' ? prepared.plan.genre : 'trajectory'
 
 async function handoff<P>(
   context: ExecutionContext<P>,
@@ -435,7 +437,7 @@ async function handoff<P>(
   const chain = [...(input.history.originChain ?? []), ...ancestorOf(archive)]
   const diagnostic = handoffDiagnosticOf(reading, progress)
   const entries = batonEntriesOf(context)
-  const genre = prepared.kind === 'compact' ? prepared.plan.genre : 'trajectory'
+  const genre = genreOf(prepared)
   let budget = Math.min(68000, Math.floor(context.windowTokens * 0.082))
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const text = batonTextOf(context, entries, genre, budget, diagnostic)
