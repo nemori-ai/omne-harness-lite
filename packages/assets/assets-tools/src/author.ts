@@ -142,24 +142,25 @@ const menu: CommandTable = {
 }
 
 const UNATTACHED = 'the asset services are not attached to this call'
-const FIRST_HELP_BYTES = 4096
+const FIRST_HELP_BYTES = 5120
 
-function capHelp(lines: readonly string[], category: string): readonly string[] {
-  const room = FIRST_HELP_BYTES - 160
-  const kept: string[] = []
+function capHelp(lines: readonly string[], category: string, kept?: string): readonly string[] {
+  const room = FIRST_HELP_BYTES - 160 - (kept === undefined ? 0 : utf8(kept).byteLength + 1)
+  const shown: string[] = []
   let size = 0
-  for (const [index, line] of lines.entries()) {
+  for (const line of lines) {
     const next = size + utf8(line).byteLength + 1
     if (next > room) {
-      kept.push(
-        `… ${String(lines.length - index)} more lines. Ask for one place on its own: help with category ${category}/<field>.`,
+      const whole = shown.includes('takes:') ? shown.slice(0, shown.indexOf('takes:')) : shown
+      whole.push(
+        `… ${String(lines.length - whole.length)} more lines. Ask for one place on its own: help with category ${category}/<name>.`,
       )
-      return kept
+      return kept === undefined ? whole : [...whole, kept]
     }
-    kept.push(line)
+    shown.push(line)
     size = next
   }
-  return kept
+  return shown
 }
 
 function categoryPlace(
@@ -171,6 +172,13 @@ function categoryPlace(
   const base = asked.slice(0, slash)
   const listing = faces.categories.describe(base)
   if (listing === undefined || 'unusable' in listing) return undefined
+  const named = listing.display.places?.[asked.slice(slash + 1)]
+  if (named !== undefined)
+    return [
+      `category ${base}   ${asked.slice(slash + 1)}`,
+      ...named.split('\n'),
+      `the whole category: help with category ${base}`,
+    ]
   const shape = faces.categories.lookup(base)?.shape
   if (shape === undefined)
     return [
@@ -208,6 +216,7 @@ function categoryOverview(
       ...(trial === undefined ? [] : [`how to try one: ${trial}`]),
     ],
     category,
+    trial === undefined ? undefined : `how to try one: ${trial}`,
   )
 }
 

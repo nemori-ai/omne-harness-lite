@@ -1343,3 +1343,40 @@ describe('what a publish or an enable brings, held against brings (AS-31)', () =
     expect(table).toEqual(expected)
   })
 })
+
+describe('help with category/<place>: progressive disclosure of named places', () => {
+  it('serves a named place on demand and keeps the trial line when an overview is capped', async () => {
+    const w = world()
+    w.categories.contribute({
+      ...NOTE,
+      contract: { ...NOTE.contract, category: 'guide' },
+      point: 'guides.items',
+      display: {
+        title: '指南',
+        summary: 'A guide.',
+        when: 'When writing a guide.',
+        trial: 'Try it once after publishing.',
+        authoring: Array.from(
+          { length: 120 },
+          (_, i) => `- item_${String(i)}: ${'x'.repeat(50)}`,
+        ).join('\n'),
+        places: {
+          alpha: 'Alpha detail line one.\nAlpha detail line two.',
+        },
+      },
+    })
+    const s = bound(w)
+    const overview = await s.text('help', { name: 'publish', category: 'guide' })
+    expect(new TextEncoder().encode(overview).byteLength).toBeLessThanOrEqual(5120)
+    expect(overview).toContain(
+      'more lines. Ask for one place on its own: help with category guide/<name>.',
+    )
+    expect(overview).toContain('how to try one: Try it once after publishing.')
+
+    const place = await s.text('help', { name: 'publish', category: 'guide/alpha' })
+    expect(place).toContain('category guide   alpha')
+    expect(place).toContain('Alpha detail line one.')
+    expect(place).toContain('Alpha detail line two.')
+    expect(place).toContain('the whole category: help with category guide')
+  })
+})

@@ -96,13 +96,16 @@ describe('the authoring of the loop definition category (C211)', () => {
     expect(written).toContain('allowedLoops lists the loops')
   })
 
-  it('says that a map body keeps variables of its own and what an output schema of chat may say', () => {
+  it('keeps the first look compact and serves full map, chat and decide semantics via places', () => {
     const written = loopDefinitionCategoryDisplay.authoring ?? ''
-    expect(written).toContain('A body has vars of its own')
-    expect(written).toContain('sets additionalProperties to false')
+    const places = loopDefinitionCategoryDisplay.places ?? {}
     expect(written).toContain(
-      '- decide (model?, name literal?, state, instructions, options literal, checks literal?):',
+      '- decide (model?, name literal?, state, instructions, options literal, checks literal?)',
     )
-    expect(written).toContain('answer.checks')
+    expect(written).toContain('help with category LoopDefinition/<kind>')
+    expect(places.map).toContain('a body has vars of its own')
+    expect(places.chat).toContain('sets additionalProperties to false')
+    expect(places.decide).toContain('answer.checks')
+    expect(places.point).toContain('before|after')
   })
 })

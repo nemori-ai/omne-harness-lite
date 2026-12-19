@@ -11,6 +11,7 @@ export type CategoryDisplay = Readonly<{
   trial?: string
   /** For whoever writes one by hand: the layout, whole, with one to copy. Text of several lines. */
   authoring?: string
+  places?: Readonly<Record<string, string>>
 }>
 
 /** How the general entry creates an asset of a category: not at all, from a body, or from a directory. */
@@ -223,6 +224,9 @@ export function admitCategory(contribution: CategoryContribution): CategoryContr
   if (point === '') throw new TypeError('category point is empty')
   if ([display.title, display.summary, display.creation, display.authoring].includes(''))
     throw new TypeError('category display is incomplete')
+  const places = display.places === undefined ? undefined : Object.entries(display.places)
+  if (places?.some(([name, text]) => name === '' || typeof text !== 'string' || text === ''))
+    throw new TypeError('a place of the category display is empty')
   const schema = copyTree(contract.schema, false)
   if (schema === undefined) throw new TypeError('schema could not be copied')
   const { title, summary, creation, when, trial, authoring } = display
@@ -235,6 +239,7 @@ export function admitCategory(contribution: CategoryContribution): CategoryContr
       ...(when === undefined ? {} : { when }),
       ...(trial === undefined ? {} : { trial }),
       ...(authoring === undefined ? {} : { authoring }),
+      ...(places === undefined ? {} : { places: Object.freeze(Object.fromEntries(places)) }),
     }),
     ...(generalCreation === undefined ? {} : { generalCreation }),
     point,

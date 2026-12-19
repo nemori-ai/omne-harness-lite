@@ -1,7 +1,7 @@
 import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { summaryProblem } from './judge-definition.ts'
-import { loopGraphGuide } from './loop-authoring.ts'
+import { loopGraphBrief, loopGraphPlaces } from './loop-authoring.ts'
 import type { LoopNodeCatalog } from './loop-catalog.ts'
 import { parseLoopGraph } from './loop-check.ts'
 import type { LoopGraph } from './loop-graph.ts'
@@ -141,9 +141,10 @@ export function workflowDefinitionCategoryDisplay(rules: WorkflowRules): Categor
       '{ "start": "take", "vars": { "given": null }, "nodes": {',
       '  "take": { "kind": "take", "exits": { "taken": { "set": { "given": "answer" }, "to": "end" } } },',
       '  "end": { "kind": "finish", "reply": "\'sorted\'", "exits": { "vetoed": { "to": "end", "back": "budget" } } } } }',
-      ...loopGraphGuide(rules.catalog),
+      ...loopGraphBrief(rules.catalog, 'WorkflowDefinition'),
       'input and outcome are optional JSON Schemas of an object. With input, a run is given JSON text that fits it; with outcome, the last reply of the run is JSON text that fits it.',
       'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, DynamicWorkflow run starts it by its name, and a workflow node of another graph runs it as one step.',
     ].join('\n'),
+    places: loopGraphPlaces(rules.catalog),
   })
 }

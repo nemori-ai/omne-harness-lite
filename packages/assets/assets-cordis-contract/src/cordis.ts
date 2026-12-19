@@ -155,7 +155,7 @@ const categoriesContract: Contract = Object.freeze({
         display: Object.freeze({
           shape: Object.freeze({
             kind: 'object',
-            says: 'what a person and an agent see of this category (every field here is a plain non-empty string, never an object)',
+            says: 'what a person and an agent see of this category (every field but places is a plain non-empty string, never an object)',
             fields: Object.freeze({
               title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
               summary: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
@@ -167,6 +167,11 @@ const categoriesContract: Contract = Object.freeze({
               when: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
               trial: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
               authoring: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
+              places: Object.freeze({
+                shape: Object.freeze({ kind: 'record', value: Object.freeze({ kind: 'text' }) }),
+                optional: true,
+                says: 'parts of authoring read on their own: help with category <category>/<name>',
+              }),
             }),
           }),
           says: 'what a person sees it called, when to use it and how to try one (all fields are strings)',

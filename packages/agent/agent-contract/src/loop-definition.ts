@@ -5,7 +5,7 @@ import { checkJsonSchema, RUNTIME_DATA_LIMITS } from './check.ts'
 import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
 import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
-import { loopGraphGuide } from './loop-authoring.ts'
+import { loopGraphBrief, loopGraphPlaces } from './loop-authoring.ts'
 import { parseLoopGraph } from './loop-check.ts'
 import { loopCalls, type LoopGraph, type LoopGraphProblem, type LoopRegion } from './loop-graph.ts'
 import {
@@ -344,8 +344,12 @@ export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '  "review": { "kind": "extend", "point": "review", "side": "before", "object": "{\\"text\\": reply.text}",',
     '    "exits": { "passed": { "to": "end" }, "vetoed": { "to": "model", "back": "budget" } } },',
     '  "end": { "kind": "finish", "exits": { "vetoed": { "to": "model", "back": "budget" } } } } }',
-    ...loopGraphGuide(LOOP_DEFINITION_CATALOG),
-    'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do (rewrite, inject, veto, ask) and rewritable the paths a rewrite may change.',
-    'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, a session takes it with /loop <name> or with Loops use; the run after that goes by it.',
+    ...loopGraphBrief(LOOP_DEFINITION_CATALOG, 'LoopDefinition'),
+    'Point: {name, side, shape, allows?, rewritable?} (details: help with category LoopDefinition/point). Publish checks all nodes/exits; adopt with /loop <name> or Loops use.',
   ].join('\n'),
+  places: {
+    ...loopGraphPlaces(LOOP_DEFINITION_CATALOG),
+    point:
+      'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do (rewrite, inject, veto, ask) and rewritable the paths a rewrite may change.',
+  },
 })

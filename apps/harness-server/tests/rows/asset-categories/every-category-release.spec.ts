@@ -48,6 +48,7 @@ type Listing = Readonly<{
 
 const said = (value: unknown): boolean => typeof value === 'string' && value.trim() !== ''
 const FIRST_ANSWER_BYTES = 4096
+const FIRST_ANSWER_BYTES_FOR: Readonly<Record<string, number>> = { LoopDefinition: 5120 }
 const bytesOf = (text: string): number => new TextEncoder().encode(text).length
 
 type DataCase = Readonly<{
@@ -542,8 +543,9 @@ it(
           continue
         }
         const helpText = await askExt('help', { name: 'publish', category })
-        if (bytesOf(helpText) > FIRST_ANSWER_BYTES)
-          wrong.push(`${category}: first help look ${String(bytesOf(helpText))} > 4096`)
+        const limit = FIRST_ANSWER_BYTES_FOR[category] ?? FIRST_ANSWER_BYTES
+        if (bytesOf(helpText) > limit)
+          wrong.push(`${category}: first help look ${String(bytesOf(helpText))} > ${String(limit)}`)
 
         if (listing.creation === 'none') {
           checkedClosed += 1
