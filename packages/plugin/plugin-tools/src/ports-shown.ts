@@ -33,6 +33,10 @@ function takesOneLine(takes: unknown): string {
   return typeof takes === 'string' ? takes : 'any JSON'
 }
 
+const BRIEF = 96
+const briefly = (said: string): string =>
+  said.length <= BRIEF ? said : `${said.slice(0, BRIEF - 1).trimEnd()}…`
+
 export function lentPortLines(side: 'server' | 'client', ports: readonly ShownPort[]): string[] {
   if (ports.length === 0) return []
   return [
@@ -42,8 +46,8 @@ export function lentPortLines(side: 'server' | 'client', ports: readonly ShownPo
     ...ports.flatMap(port => [
       `  ${port.key}`,
       ...port.methods.flatMap(method => [
-        `    ${method.name}   takes: ${takesOneLine(method.takes)}`,
-        `    ${' '.repeat(method.name.length)}   answers: ${method.answers}`,
+        `    ${method.name}${method.says === undefined ? '' : ` — ${method.says}`}   takes: ${takesOneLine(method.takes)}`,
+        `    ${' '.repeat(method.name.length)}   answers: ${briefly(method.answers)}`,
       ]),
     ]),
   ]

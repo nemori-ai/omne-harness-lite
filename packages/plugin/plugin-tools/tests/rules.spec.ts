@@ -170,6 +170,78 @@ describe('show a point: both trees in one form', () => {
     )
   })
 
+  it('a long shape of the point is cut before the ports lent, each method with its sentence', async () => {
+    const wide = Object.fromEntries(
+      Array.from({ length: 90 }, (_, at) => [
+        `field${String(at)}`,
+        { shape: { kind: 'text' }, says: 'one of the many fields an item of this point may write' },
+      ]),
+    )
+    const ports = contract('plugin.ports', {
+      gives: `a port for one caller: ${'what each method of a port takes and answers; '.repeat(40)}`,
+      onError: `the port is not there: ${'and the plugin that needs it waits; '.repeat(40)}`,
+      item: { kind: 'pure', fields: { make: 'function' }, shape: { kind: 'object', fields: wide } },
+    })
+    const lent = (key: string) =>
+      entry('plugin.ports', key, {
+        item: {
+          make: () => ({}),
+          methods: {
+            fetch: {
+              takes: { kind: 'object', fields: { url: { shape: { kind: 'text' } } } },
+              says: `only GET is sent by ${key}`,
+              answers: 'done with the body',
+            },
+          },
+        },
+      })
+    const server = registryOf(['plugin', [declare(ports)]], ['web', [lent('web'), lent('feed')]])
+    const admission = () =>
+      ({ open: false, reason: 'the point is closed to plugins (grants-itself)' }) as const
+    const text = await sighted(world({ server }), '7c1f', { admission }).text('show', {
+      name: 'plugin.ports',
+    })
+    expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(4096)
+    expect(text).toContain('more lines. Ask for one place on its own')
+    expect(text).toContain('only GET is sent by web')
+    expect(text).toContain('only GET is sent by feed')
+  })
+
+  it('ports too many for the first look keep their place before the shape, each answer cut short', async () => {
+    const wide = Object.fromEntries(
+      Array.from({ length: 40 }, (_, at) => [`field${String(at)}`, { shape: { kind: 'text' } }]),
+    )
+    const ports = contract('plugin.ports', {
+      item: { kind: 'pure', fields: { make: 'function' }, shape: { kind: 'object', fields: wide } },
+    })
+    const keys = Array.from({ length: 30 }, (_, at) => `port${String(at).padStart(2, '0')}`)
+    const lent = keys.map(key =>
+      entry('plugin.ports', key, {
+        item: {
+          make: () => ({}),
+          methods: {
+            fetch: {
+              takes: { kind: 'object', fields: { url: { shape: { kind: 'text' } } } },
+              says: `the call of ${key}`,
+              answers: `done with ${'what the domain read for this call; '.repeat(12)}`,
+            },
+          },
+        },
+      }),
+    )
+    const server = registryOf(['plugin', [declare(ports)]], ['lender', lent])
+    const admission = () =>
+      ({ open: false, reason: 'the point is closed to plugins (grants-itself)' }) as const
+    const text = await sighted(world({ server }), '7c1f', { admission }).text('show', {
+      name: 'plugin.ports',
+    })
+    expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(4096)
+    expect(text).toContain('fetch — the call of port00')
+    expect(text).toContain('more lines. Ask for one place on its own')
+    expect(text).not.toContain('field0: text')
+    expect(text).not.toContain('what the domain read for this call; '.repeat(3))
+  })
+
   it('what the asker holds comes before what the deployment holds, so a cut drops the deployment first', async () => {
     const server = registryOf(...serverParts(), ['base', [entry(SKILLS, 'base-tools')]])
     const text = await sighted(world({ server })).text('show', { name: SKILLS })

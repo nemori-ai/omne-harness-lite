@@ -360,25 +360,23 @@ function cutTo(lines: readonly string[], room: number, more: (left: number) => s
 
 const WHOLE = [/^plugins: /u, /^plugin\.json: /u, /^how to try one: /u, /^your code gives back: /u]
 const FIELDS = 'what a member is, to every field:'
-const EXEMPLARS = 'exemplars using '
+const WHOLE_BLOCKS = ['exemplars using ', 'ports lent now']
 const bytesOf = (lines: readonly string[]): number =>
   lines.reduce((sum, line) => sum + sizeOf(line) + 1, 0)
 
 function cutRanks(told: readonly string[]): number[] {
   const copy = told.indexOf('a member, to copy:')
-  const fields = told.indexOf(FIELDS)
   let block: number | undefined
   return told.map((line, index) => {
-    if (index === fields) block = 2
-    else if (line.startsWith(EXEMPLARS)) block = 0
-    else if (block !== undefined && !line.startsWith('  ')) block = undefined
+    if (line === FIELDS) block = 2
+    else if (WHOLE_BLOCKS.some(head => line.startsWith(head))) block = 0
+    else if (!line.startsWith('  ')) block = undefined
     if (index < 2 || (copy >= 0 && index >= copy) || WHOLE.some(rule => rule.test(line))) return 0
-    if (line.startsWith(EXEMPLARS)) return 0
-    return block === undefined || index === fields ? 1 : block
+    return block === 2 && line !== FIELDS ? 2 : (block ?? 1)
   })
 }
 
-/** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the member to copy and a share of what is placed now stay whole; the rest stays while it fits, the fields last, since each can be read on its own. */
+/** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the ports lent, the member to copy and a share of what is placed now stay whole; the rest stays while it fits, the fields last, since each can be read on its own. */
 export function firstLook(lines: readonly string[]): readonly string[] {
   const at = lines.indexOf('now:')
   const told = at < 0 ? lines : lines.slice(0, at)
@@ -387,7 +385,12 @@ export function firstLook(lines: readonly string[]): readonly string[] {
   if (bytesOf(told) <= room) return [...told, ...placed]
   const rank = cutRanks(told)
   let left = room - bytesOf(told.filter((_, index) => rank[index] === 0))
-  if (left < 0) return [...cutTo(told, room, MORE_FIELDS), ...placed]
+  if (left < 0) {
+    const whole = told.filter((_, index) => rank[index] === 0)
+    const kept = cutTo(whole, room - 120, () => '')
+    const shown = kept.filter(line => line !== '')
+    return [...shown, MORE_FIELDS(told.length - shown.length), ...placed]
+  }
   const keep = rank.map(each => each === 0)
   for (const tier of [1, 2])
     for (const [index, line] of told.entries()) {

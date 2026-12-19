@@ -96,7 +96,9 @@ describe("a plugin's tool and the web port, on the release tree", () => {
           expect(read).toContain('"outcome":"done"')
 
           const refused = await endedCall(ask, page('file:///etc/hosts'))
-          expect(refused).toContain('"outcome":"refused","reason":"invalid-url"')
+          expect(refused).toContain(
+            '"outcome":"refused","reason":"url: the text \\"file:///etc/hosts\\"; this place takes text matching ^https?://"',
+          )
         })
       } finally {
         await new Promise<void>(resolve => outside.close(() => resolve()))
