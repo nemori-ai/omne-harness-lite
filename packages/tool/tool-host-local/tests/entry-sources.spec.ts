@@ -671,3 +671,58 @@ describe('a call of an entry of a source', () => {
     expect(registry.peek(asA, shell.ok)).toMatchObject({ ok: { definition: { name: 'Shell' } } })
   })
 })
+
+describe('one name looked up for an adoption', () => {
+  const POLICY_ARGUMENTS = {
+    maxBytes: 4096,
+    maxDepth: 16,
+    maxItems: 256,
+    maxMembers: 64,
+    maxStringLength: 1024,
+    maxNumberLength: 32,
+  }
+  const entriesOf = (sources: readonly Source[], listTimeoutMs = 50) =>
+    createLocalEntrySources<string, unknown, ContentBlock>({
+      sources: () => sources,
+      hold: () => () => {},
+      codec: createToolMessageResultCodec(4096) as never,
+      policy: { listTimeoutMs, arguments: POLICY_ARGUMENTS },
+    }).entries
+  const later = (ms: number, listing: ToolSourceListing) => () =>
+    new Promise<ToolSourceListing>(resolve => setTimeout(() => resolve(listing), ms))
+
+  it('answers the entry its source lists to the asker', async () => {
+    const found = await entriesOf([probe(toA({ entries: [alpha], withheld: [] }))]).entry(
+      asA,
+      'probe__alpha',
+    )
+    expect(found).toMatchObject({ definition: { name: 'probe__alpha' } })
+  })
+
+  it('waits for the source as long as the policy says, and no longer', async () => {
+    const slow = probe(later(300, { entries: [alpha], withheld: [] }))
+    expect(await entriesOf([slow], 50).entry(asA, 'probe__alpha')).toBe(
+      'its source cannot be read now (timeout)',
+    )
+    expect(await entriesOf([slow], 2000).entry(asA, 'probe__alpha')).toMatchObject({
+      definition: { name: 'probe__alpha' },
+    })
+  })
+
+  it.each([
+    ['no source claims it', [] as Source[], 'no source of tool entries claims it now'],
+    [
+      'the source withholds it',
+      [probe(() => ({ entries: [], withheld: [{ name: 'probe__alpha', reason: 'not set up' }] }))],
+      'it is withheld (not set up)',
+    ],
+    [
+      'the source does not list it to the asker',
+      [probe(toA({ entries: [alpha], withheld: [] }))],
+      'its source does not list it to this session',
+    ],
+  ])('says why when %s', async (_case, sources, said) => {
+    const asker = said.includes('does not list') ? asB : asA
+    expect(await entriesOf(sources).entry(asker, 'probe__alpha')).toBe(said)
+  })
+})

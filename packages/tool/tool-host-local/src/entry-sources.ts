@@ -54,6 +54,7 @@ export type SourcedCatalogEntries = Readonly<{
 export interface LocalToolSourcedEntries<P> {
   /** Never fails as a whole; given `names`, asks only the sources they are under, so no release tool waits on one. */
   read(access: Access<P>, names?: readonly string[]): Promise<SourcedCatalogEntries>
+  entry(access: Access<P>, name: string): Promise<ToolSourceEntry | string>
 }
 
 export type LocalEntrySourcePolicy = Readonly<{
@@ -468,6 +469,18 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
   const entries: LocalToolSourcedEntries<P> = {
     read: (access, names) =>
       readEntries(input.sources(access), access, policy.listTimeoutMs, names),
+    async entry(access, name) {
+      const source = sourceOf(input.sources(access), name)
+      if (source === undefined) return 'no source of tool entries claims it now'
+      const listed = await listedBy(source, access, policy.listTimeoutMs)
+      if ('failure' in listed) return `its source cannot be read now (${listed.failure})`
+      const found = listed.ok.entries.find(item => item.definition.name === name)
+      if (found !== undefined) return found
+      const withheld = listed.ok.withheld.find(item => item.name === name)
+      return withheld === undefined
+        ? 'its source does not list it to this session'
+        : `it is withheld (${withheld.reason})`
+    },
   }
 
   return {
