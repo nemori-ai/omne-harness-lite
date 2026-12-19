@@ -24,6 +24,7 @@ import {
   type ToolEntrySourcesService,
   type ToolGenerations,
 } from '@omne-harness/tool-cordis-contract/cordis'
+import { residentToolsProblem } from '../../../src/rows/adoption-sources/residents.ts'
 import { AdoptionSourcesImpl } from '../../../src/rows/adoption-sources/sources.ts'
 import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
 import { tableMappings } from '../../../src/rows/agent-adoptions/held-definitions.ts'
@@ -303,6 +304,16 @@ describe('a resident tool no source claims', () => {
     expect(await source.forRun(access, { work: nothingKept, run: RUN })).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: UNCLAIMED },
     })
+  })
+
+  it('is told before any session is made, in the words the creation refuses it with', async () => {
+    const { fixture } = await sourceWith(naming('Files', 'Fax'))
+    expect(await residentToolsProblem(fixture.root, access.tenant, ['Files', 'Fax'])).toBe(
+      UNCLAIMED,
+    )
+    expect(
+      await residentToolsProblem(fixture.root, access.tenant, ['Files', 'fix__lookup']),
+    ).toBeUndefined()
   })
 
   it('the host log says why the session is not created', async () => {

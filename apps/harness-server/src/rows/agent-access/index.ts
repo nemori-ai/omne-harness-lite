@@ -15,7 +15,7 @@ import {
   agentLoopJournalKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
-import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
@@ -30,7 +30,9 @@ import {
   agentDefinitionCatalogKey,
   type AgentDefinitionCatalog,
 } from '../agent-adoptions/definition-catalog.ts'
+import { residentToolsProblem } from '../adoption-sources/residents.ts'
 import { HELD_DEFINITION_OWNER } from '../agent-adoptions/held-definitions.ts'
+import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { goalStandingOf } from '../goal/examines.ts'
 import { jsonOf, standingKept } from './loop-shapes.ts'
@@ -88,21 +90,44 @@ function readOf(lookup: DefinitionLookup): AgentDefinitionRead {
 export function agentDefinitionsOf(
   reading: Pick<DefinitionReading, 'named'>,
   catalog: () => Pick<AgentDefinitionCatalog, 'visibleTo' | 'unusableTo'> | undefined,
+  unstartable: (tenant: TenantId) => Promise<ReadonlyMap<string, string>> = async () => new Map(),
 ): AgentDefinitions {
   return {
     named: async (tenant, name) => readOf(await reading.named({ tenant }, name)),
     async visible(tenant) {
       const definitions = await catalog()?.visibleTo(tenant)
       const unusable = await catalog()?.unusableTo(tenant)
-      return definitions === undefined || unusable === undefined
-        ? { kind: 'unavailable' }
-        : {
-            kind: 'listed',
-            definitions: definitions.map(({ name, type, summary }) => ({ name, type, summary })),
-            unusable: unusable.map(({ name, reason }) => ({ name, reason })),
-          }
+      if (definitions === undefined || unusable === undefined) return { kind: 'unavailable' }
+      const why = await unstartable(tenant)
+      return {
+        kind: 'listed',
+        definitions: definitions
+          .filter(({ name }) => !why.has(name))
+          .map(({ name, type, summary }) => ({ name, type, summary })),
+        unusable: [
+          ...unusable.map(({ name, reason }) => ({ name, reason })),
+          ...definitions.flatMap(({ name }) => {
+            const reason = why.get(name)
+            return reason === undefined ? [] : [{ name, reason }]
+          }),
+        ],
+      }
     },
   }
+}
+
+/** The definitions the tenant sees that no session can be made with now, each with why: a resident tool nothing claims. */
+async function unstartableOf(ctx: Context, tenant: TenantId): Promise<ReadonlyMap<string, string>> {
+  const named = await ctx.get(agentDefinitionCatalogKey)?.definitionReferences(tenant)
+  const why = new Map<string, string>()
+  for (const { name, references } of named ?? []) {
+    const tools = references
+      .filter(each => each.resident === true && each.capability.category === TOOL_CATEGORY)
+      .map(each => each.capability.name)
+    const problem = await residentToolsProblem(ctx, tenant, tools)
+    if (problem !== undefined) why.set(name, problem)
+  }
+  return why
 }
 
 const STANDING_KINDS = ['run.terminal', 'history.annotated']
@@ -180,7 +205,11 @@ const plugin = createAgentAccessPlugin({
     const mappings = ctx.get(definitionMappingsKey)
     return mappings === undefined
       ? undefined
-      : agentDefinitionsOf(mappings, () => ctx.get(agentDefinitionCatalogKey))
+      : agentDefinitionsOf(
+          mappings,
+          () => ctx.get(agentDefinitionCatalogKey),
+          tenant => unstartableOf(ctx, tenant),
+        )
   },
   loops: sessionLoopsOf,
 })

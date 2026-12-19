@@ -23,13 +23,14 @@ export function useUsualDefinition(store: DefinitionChoiceStore, tenant: string)
   return useSyncExternalStore(subscribe, () => store.usualOf(tenant))
 }
 
-// A definition the tenant holds and cannot use: the row is not to be picked, and says why under the name.
-function Unusable({ why }: { readonly why: string }) {
+// A definition the tenant cannot use: the row is not to be picked, says why under the name, and 用不了 at its end.
+function Named({ name, why }: { readonly name: string; readonly why: string | undefined }) {
+  if (why === undefined) return <span>{name}</span>
   return (
-    <>
-      <span className="omne-sessions-new-agent-usual">用不了</span>
+    <span className="omne-sessions-new-agent-named">
+      <span>{name}</span>
       <span className="omne-sessions-new-agent-why">{why}</span>
-    </>
+    </span>
   )
 }
 
@@ -80,11 +81,13 @@ export function useNewSessionDefinition(
               title={choice.summary}
               disabled={choice.unusable !== undefined}
             >
-              <span>{choice.name}</span>
+              <Named name={choice.name} why={choice.unusable} />
               {choice.name === usual ? (
                 <span className="omne-sessions-new-agent-usual">默认</span>
               ) : null}
-              {choice.unusable === undefined ? null : <Unusable why={choice.unusable} />}
+              {choice.unusable === undefined ? null : (
+                <span className="omne-sessions-new-agent-usual">用不了</span>
+              )}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

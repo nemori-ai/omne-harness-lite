@@ -119,8 +119,10 @@ it('a definition the tenant holds and cannot use is a row that says why and cann
   expect(rows.map(row => [row.textContent, row.getAttribute('aria-disabled')])).toEqual([
     ['coding默认', null],
     ['av-editor', null],
-    [`broken用不了${WHY}`, 'true'],
+    [`broken${WHY}用不了`, 'true'],
   ])
+  const named = rows[2]?.querySelector('.omne-sessions-new-agent-named')
+  expect([...(named?.children ?? [])].map(part => part.textContent)).toEqual(['broken', WHY])
   expect(rows[0]?.getAttribute('aria-checked')).toBe('true')
   fireEvent.click(rows[2]!)
   await settle()
