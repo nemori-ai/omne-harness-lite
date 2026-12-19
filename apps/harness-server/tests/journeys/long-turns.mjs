@@ -15,6 +15,7 @@ const key = process.env.OPENROUTER_API_KEY ?? ''
 delete process.env.OPENROUTER_API_KEY
 const MODEL = process.env.LONG_MODEL ?? 'minimax/minimax-m4'
 const CAP_USD = Number(process.env.LONG_CAP_USD ?? 50)
+const FRAMES = process.env.L_FRAMES
 
 const SCHEME_ASK =
   "在工作区里用 Node.js 写一个小型 Scheme 解释器 scheme.mjs：`node scheme.mjs <文件>` 读一个程序文件，依次求值顶层表达式，display 与 newline 写到标准输出。要支持：整数、#t 与 #f、字符串、符号；define（变量与函数的简写）、lambda（闭包）、if、cond（含 else）、let、let*、letrec、begin、set!、quote 与 ' 简写、and、or；内建 + - * / = < > <= >= not car cdr cons list null? pair? length append display newline。display 一个表写成 (1 2 3)，#t 与 #f 原样写，字符串不带引号。尾调用不能爆栈：(define (loop n) (if (= n 0) 'done (loop (- n 1)))) (display (loop 1000000)) 要能跑完。写完自己用几个例子测一遍。"
@@ -104,16 +105,30 @@ if (process.argv[1] === import.meta.filename)
     const once = card =>
       (card?.question?.options ?? []).find(o => o.role === 'approve' && o.offered && !o.lasting)?.id
 
-    const desk = await openDesk(d, 'desk')
+    const desk = await openDesk(d, 'desk').catch(async failure => {
+      await d.down()
+      throw failure
+    })
     const { page } = desk
     await page.setViewportSize({ width: 1440, height: 900 }).catch(() => undefined)
     await signIn(d, page)
+    // L_FRAMES: a directory for one JPEG of the window every few seconds, for a film made afterwards; Playwright's
+    // own recording leaves the Electron page without its URL, and the journey could not find its window.
+    let frames = 0
+    const frame = async () => {
+      if (FRAMES === undefined) return
+      frames += 1
+      const path = join(FRAMES, `frame-${String(frames).padStart(5, '0')}.jpg`)
+      await page.screenshot({ type: 'jpeg', quality: 60, path }).catch(() => undefined)
+    }
 
     /** Opens the newest session in the list, says `text` as the person, lets through what it asks, waits. */
     const turn = async (name, text, minutes) => {
       await opened(name)
       await sleep(3000)
-      await page.locator('nav[aria-label=会话列表] .omne-session-item').first().click()
+      await page.reload().catch(() => undefined)
+      await frame()
+      await page.locator('.omne-session-item').first().click({ timeout: 60_000 })
       await sleep(2000)
       const before = ended(name)
       d.say(name, text)
@@ -131,9 +146,11 @@ if (process.argv[1] === import.meta.filename)
             throw new Error(`the spend cap of ${String(CAP_USD)} USD was reached`)
           }
         }
+        await frame()
         await sleep(5000)
       }
       await sleep(4000)
+      await frame()
       await desk.shot(`${name}-end`)
       const history = d.history(name)
       writeFileSync(d.file(`${name}-history.txt`), history)
@@ -207,6 +224,7 @@ if (process.argv[1] === import.meta.filename)
       d.step(`J2：追加 ${String(appends)} 次，报告 ${String(judged.facts.bytes)} 字节`)
     } finally {
       await desk.close?.()
+      await d.down()
     }
     return checks.every(Boolean)
       ? { result: '走通' }
