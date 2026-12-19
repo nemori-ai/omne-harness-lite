@@ -44,7 +44,6 @@ export { tenantJobsKey, TenantJobsService, tenantJobsOf, textOf } from './tenant
 
 export const workUnitConfig = z.strictObject({
   tickMs: z.number().int().min(1000).max(2_147_483_647).default(15_000),
-  othersCommit: z.boolean().default(false),
   workers: z.number().int().min(1).max(1024).optional(),
 })
 
@@ -60,10 +59,6 @@ export function withClaimed(
   })
   return [...listed, ...added]
 }
-
-/** The commits a holder is told of: the storage's when other processes commit in its tenants; alone, none, for every commit is its own. */
-export const noticesToHolder = (storage: SqlStorage, othersCommit: boolean) =>
-  othersCommit ? noticesOf(storage) : undefined
 
 const INJECTS = [
   tenantDomainsKey,
@@ -144,7 +139,7 @@ export const workUnitRow = defineRow({
     inject: INJECTS,
     Config: workUnitConfig,
     apply(ctx: Context, raw: unknown) {
-      const { tickMs, othersCommit, workers } = workUnitConfig.parse(raw)
+      const { tickMs, workers } = workUnitConfig.parse(raw)
       const jobs = new TenantJobsService(ctx)
       const storage = ctx.get(storageKey) as SqlStorage
       const logger = ctx.logger('work-unit')
@@ -180,7 +175,7 @@ export const workUnitRow = defineRow({
         system: ownsSystemOf(storage),
         stand: stand === undefined ? undefined : standClaiming(stand, claims),
         tenants: async () => ((await tenantsOf(directory, scanner)) ?? []).map(textOf),
-        notices: noticesToHolder(storage, othersCommit),
+        notices: noticesOf(storage),
         peers: () => peers,
         slots: () => read?.slots() ?? [],
         workers: workers ?? 1,

@@ -3,7 +3,7 @@ import { controlPath, socketDirectory, SUN_PATH_BYTES } from '../control-path.ts
 import { STATE_LOCK_FILE } from '../state-lock.ts'
 import { pathsOf } from './locations.ts'
 
-export type ProcessRole = 'single' | 'daemon' | 'storage' | 'worker'
+export type ProcessRole = 'daemon' | 'storage' | 'worker'
 
 export type RolePaths = Readonly<{
   role: ProcessRole
@@ -39,7 +39,7 @@ export function rolePaths(
   if (role !== 'worker' && slot !== undefined) throw new PathRefused(`role ${role} takes no slot`)
   const suffix = role === 'worker' ? `-${String(slot)}` : ''
   const socket = socketOf(role, stateRoot, suffix, platform, input.home)
-  const lock = role === 'single' || role === 'daemon' ? path.join(stateRoot, STATE_LOCK_FILE) : null
+  const lock = role === 'daemon' ? path.join(stateRoot, STATE_LOCK_FILE) : null
   const db = path.join(stateRoot, 'storage')
   const log = path.join(stateRoot, 'logs', `${role}${suffix}.log`)
   check(platform, { socket, lock, db, log, domain: path.join(db, 'domains', DOMAIN_FILE) })
@@ -53,7 +53,7 @@ function socketOf(
   platform: NodeJS.Platform,
   home: string | undefined,
 ): string {
-  if (role === 'single' || role === 'daemon') return controlPath(stateRoot, platform, home)
+  if (role === 'daemon') return controlPath(stateRoot, platform, home)
   if (platform !== 'win32')
     return pathsOf(platform).join(
       socketDirectory(stateRoot, platform, home),

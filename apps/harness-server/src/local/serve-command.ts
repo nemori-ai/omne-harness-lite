@@ -22,7 +22,6 @@ import { ownSlots } from '../slot-budget.ts'
 import { slotStandings } from '../slot-standing.ts'
 import { unitActivity } from '../unit-activity.ts'
 import { runDaemon, type DaemonOptions } from '../daemon.ts'
-import { declaredProfile } from '../plugin-tree.ts'
 import {
   lineWriter,
   recordLineWriter,
@@ -157,7 +156,7 @@ export type ServeInputs = Readonly<{
   publisherKeys: readonly string[]
   stateRoot: string
   port?: number
-  /** Absent: this process assembles whatever the distribution's profile says. */
+  /** Absent: this process is the daemon of the state directory. */
   role?: ServeRole
   slot?: number
 }>
@@ -167,7 +166,7 @@ function usablePaths(stateRoot: string, served: ReturnType<typeof serveRoleOf>):
   try {
     rolePaths({
       stateRoot,
-      role: served.role ?? 'single',
+      role: served.role ?? 'daemon',
       ...(served.slot === undefined ? {} : { slot: served.slot }),
     })
   } catch (error) {
@@ -297,7 +296,7 @@ export async function serveUntilStopped(
       stderr: stderrWriter,
     }
     const result =
-      inputs.role === undefined && declaredProfile(inputs.distribution) === 'daemon'
+      inputs.role === undefined
         ? await runDaemon({ ...common, port: port ?? 8787 })
         : await runServe({ ...common, ...(port === undefined ? {} : { port }) })
     return result.exitCode

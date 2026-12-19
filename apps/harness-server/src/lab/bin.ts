@@ -21,7 +21,6 @@ import {
   serveUntilStopped,
   setupCommand,
 } from '../local/serve-command.ts'
-import { declaredProfile } from '../plugin-tree.ts'
 import { endProcess } from '../process-end.ts'
 import { claimLabRoot } from '../state-instance.ts'
 import { createLabClock, readSavedTime, saveTime } from './clock.ts'
@@ -70,9 +69,9 @@ const USAGE =
   '--request-bytes: a model request may be this many bytes at most.\n' +
   '--warm-first-wait: a first request waits this long at most for another that writes the same beginning; 0: none waits.\n' +
   '--compaction-before-reload: before a beginning that must change, compact when the call before used this share of its window, 0 to 100.\n' +
-  '--declare-placement <tool>=<pure|pty|host-files>: under the daemon profile, a worker takes the tool to\n' +
+  '--declare-placement <tool>=<pure|pty|host-files>: a worker takes the tool to\n' +
   '    declare this of where it may run, though its definition declares nothing; may be given more than once.\n' +
-  '--simulate-queued <worker-n>=<count>: under the daemon profile, that worker tells of this many more\n' +
+  '--simulate-queued <worker-n>=<count>: that worker tells of this many more\n' +
   '    calls than it holds, so that placing sees a backlog there; may be given more than once.\n' +
   '--no-step-readings: a step line carries no storage readings and the model is answered at once;\n' +
   '    `readings` still answers them.\n' +
@@ -385,20 +384,15 @@ async function serve(argv: readonly string[]): Promise<number> {
       wait,
     )
     const stop = values['stop-on-stdin-close'] === true
-    const daemon = declaredProfile(inputs.distribution) === 'daemon'
     return await serveUntilStopped(withLabRows(inputs, examiner), stop, {
       time: { source: clock.source, protocol: PROTOCOL },
       instance: 'lab',
       visibility: labVisibility,
       extraPlugins: pluginsOf(counted, examiner),
-      ...(daemon
-        ? {
-            children: (asker: AskChild, count: number) => {
-              ask = asker
-              workers = count
-            },
-          }
-        : {}),
+      children: (asker: AskChild, count: number) => {
+        ask = asker
+        workers = count
+      },
     })
   } finally {
     await model.close()
