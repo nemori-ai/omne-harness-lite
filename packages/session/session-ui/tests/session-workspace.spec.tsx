@@ -6,7 +6,7 @@ import { createFakeClient } from './fixtures/fake-client.ts'
 import { iconButton } from './fixtures/icon-button.ts'
 import { stubInView } from './fixtures/in-view.ts'
 import { mountModule } from './fixtures/shell.tsx'
-import { formatInstant, formatRelative } from '@omne-harness/ui-kit'
+import { formatInstant } from '@omne-harness/ui-kit'
 import {
   assistantEntry,
   deltaTree,
