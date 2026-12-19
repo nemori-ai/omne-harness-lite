@@ -1666,3 +1666,223 @@ describe('binding limits', () => {
     ).toThrow(RangeError)
   })
 })
+
+describe('the buffer budget, case by case', () => {
+  const huge = () => chunk({ delta: { content: 'x'.repeat(16 + 65_536) } })
+  const callChunk = (index: number, id: string, args: string, name: string | null = 'f') =>
+    chunk({
+      delta: {
+        tool_calls: [
+          { index, id, function: name === null ? { arguments: args } : { name, arguments: args } },
+        ],
+      },
+    })
+  const native = (finish: string, reason: string) => {
+    const value = chunk({ finish })
+    const [choice] = value['choices'] as Record<string, unknown>[]
+    return { ...value, choices: [{ ...choice, native_finish_reason: reason }] }
+  }
+
+  it('skips a frame too large for it once the reply is cut: the cut stands', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { content: 'abc' } }),
+      huge(),
+      huge(),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(sealedOf(facts)).toEqual([expect.objectContaining({ kind: 'text', text: 'abc' })])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('cannot read a frame too large for it after the finish', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { content: 'abc' } }),
+      chunk({ finish: 'stop' }),
+      chunk(undefined, { pad: 'x'.repeat(16 + 65_536) }),
+      DONE,
+    )
+    expect(faultOf(facts)).toMatchObject({
+      cause: 'upstream-protocol',
+      diagnostic: 'sse-event-too-large',
+    })
+  })
+
+  it('cuts the answer at a frame too large for it during a tool call: the reasoning and the calls that closed whole are sealed', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { reasoning: 'why' } }),
+      callChunk(0, 'c0', '{"a":1}'),
+      callChunk(1, 'c1', '{"a":'),
+      huge(),
+      chunk({ finish: 'tool_calls' }),
+      DONE,
+    )
+    expect(sealedOf(facts)).toEqual([
+      expect.objectContaining({ kind: 'thinking', text: 'why' }),
+      expect.objectContaining({ kind: 'tool_call', callId: 'c0' }),
+    ])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('counts plain reasoning after the text it follows, cuts it where the budget runs out, leaves it growing, and adds no empty piece', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { content: 'xy' } }),
+      chunk({ delta: { reasoning: 'abcde' } }),
+      chunk({ delta: { reasoning: 'fghij' } }),
+      chunk({ delta: { reasoning: 'klmnopq' } }),
+      chunk({ delta: { reasoning: 'r' } }),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(facts).toContainEqual({
+      kind: 'block-open',
+      index: '1',
+      mode: 'append',
+      content: 'thinking',
+    })
+    expect(facts.filter(fact => fact.kind === 'block-delta' && fact.delta === '')).toEqual([])
+    expect(sealedOf(facts)).toEqual([expect.objectContaining({ kind: 'text', text: 'xy' })])
+    const thought = facts.flatMap(fact =>
+      fact.kind === 'block-delta' && fact.index === '1' ? [fact.delta] : [],
+    )
+    expect(thought.join('')).toBe('abcdefghijklmn')
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('takes arguments that fill the budget to the byte, and cuts at the next byte', async () => {
+    const whole = await replayWithin(
+      limitedTo(1),
+      bind(),
+      callChunk(0, 'c0', '{"a":12}'),
+      chunk({ finish: 'tool_calls' }),
+      DONE,
+    )
+    expect(endedOf(whole)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'tool-suggestions' },
+    })
+    const over = await replayWithin(
+      limitedTo(1),
+      bind(),
+      callChunk(0, 'c0', '{"a":123}'),
+      chunk({ finish: 'tool_calls' }),
+      DONE,
+    )
+    expect(endedOf(over)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('takes reasoning details that fill the budget to the byte, every string of them counted, and cuts at the next byte', async () => {
+    const detail = (text: string) =>
+      chunk({ delta: { reasoning_details: [{ type: 'reasoning.text', text }] } })
+    const filled = 16 - Buffer.byteLength('reasoning.text')
+    const whole = await replayWithin(
+      limitedTo(2),
+      bind({ seal: () => ({ ok: [] }) }),
+      detail('x'.repeat(filled)),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(endedOf(whole)).toMatchObject({ termination: { kind: 'completed', reason: 'stop' } })
+    const over = await replayWithin(
+      limitedTo(2),
+      bind({ seal: () => ({ ok: [] }) }),
+      detail('x'.repeat(filled + 1)),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(endedOf(over)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('reads a call without a name, or with no arguments yet, as cut when the upstream stopped at its output limit', async () => {
+    const unnamed = await replay(
+      bind(),
+      callChunk(0, 'c0', '{"a":1}'),
+      callChunk(1, 'c1', '{"a":', null),
+      native('tool_calls', 'length'),
+    )
+    expect(sealedOf(unnamed)).toEqual([expect.objectContaining({ callId: 'c0' })])
+    expect(endedOf(unnamed)).toMatchObject({
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+    })
+    const empty = await replay(
+      bind(),
+      callChunk(0, 'c0', '{"a":1}'),
+      callChunk(1, 'c1', ''),
+      chunk({ finish: 'length' }),
+    )
+    expect(sealedOf(empty)).toEqual([expect.objectContaining({ callId: 'c0' })])
+  })
+
+  it('ends with the fault of the seal hook also when it cuts the answer', async () => {
+    const fault: ModelFault = {
+      cause: 'upstream-protocol',
+      diagnostic: 'seal-test',
+      upstreamStatus: null,
+    }
+    const facts = await replayWithin(
+      limitedTo(4),
+      bind({ seal: () => ({ failure: fault }) }),
+      chunk({ delta: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] } }),
+      chunk({ delta: { content: 'x'.repeat(40) } }),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(faultOf(facts)).toEqual(fault)
+  })
+
+  it('seals the reasoning state when a frame too large for it cuts an answer in text', async () => {
+    const facts = await replayWithin(
+      limitedTo(4),
+      bind({ seal: () => ({ ok: [{ payload: { kind: 'string', value: 'p' } }] }) }),
+      chunk({ delta: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] } }),
+      chunk({ delta: { content: 'ab' } }),
+      huge(),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(sealedOf(facts).map(block => block.kind)).toEqual(['text', 'reasoning_state'])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('drops a call that has no id when the reply is cut, and does not fail on it', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { tool_calls: [{ index: 0, function: { name: 'f', arguments: '{}' } }] } }),
+      huge(),
+      chunk({ finish: 'tool_calls' }),
+      DONE,
+    )
+    expect(sealedOf(facts)).toEqual([])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('adds no empty piece of text or reasoning when the budget is already full', async () => {
+    for (const delta of [{ content: 'z' }, { reasoning: 'z' }]) {
+      const facts = await replayWithin(
+        limitedTo(2),
+        bind(),
+        chunk({ delta: { content: 'x'.repeat(16) } }),
+        chunk({ delta }),
+        chunk({ finish: 'stop' }),
+        DONE,
+      )
+      expect(facts.filter(fact => fact.kind === 'block-delta' && fact.delta === '')).toEqual([])
+      expect(facts.filter(fact => fact.kind === 'block-open')).toHaveLength(1)
+      expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+    }
+  })
+
+  it('does not take a finish word it does not know as a limit, whatever the upstream says', async () => {
+    const facts = await replay(bind(), callChunk(0, 'c0', '{"a":'), native('weird_stop', 'length'))
+    expect(endedOf(facts)).toMatchObject({ termination: { kind: 'failed' } })
+  })
+})

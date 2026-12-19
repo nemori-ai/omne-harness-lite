@@ -319,7 +319,7 @@ const CUT_CONTENT: Cut = Object.freeze({ cut: 'content' })
 const CUT_REASONING: Cut = Object.freeze({ cut: 'reasoning' })
 
 function counted(input: MessagesDecoderInput, work: Work, piece: string): boolean {
-  const buffered = work.phase.buffered + Buffer.byteLength(piece, 'utf8')
+  const buffered = work.phase.buffered + Buffer.byteLength(piece)
   if (buffered > input.budget.bufferBytes) return false
   work.phase = { ...work.phase, buffered }
   return true
@@ -333,7 +333,7 @@ function grow(
   cut: Cut,
 ): Cut | null {
   const kept = fittingStart(piece, input.budget.bufferBytes - work.phase.buffered)
-  const buffered = work.phase.buffered + Buffer.byteLength(kept, 'utf8')
+  const buffered = work.phase.buffered + Buffer.byteLength(kept)
   work.phase =
     kept === ''
       ? { ...work.phase, buffered }
@@ -491,7 +491,6 @@ function sealAll(
 }
 
 function wholeCall(input: MessagesDecoderInput, block: ToolUse): ModelBlock | null {
-  if (block.json.length === 0) return null
   const sealed = toolCall(input, block)
   return 'fault' in sealed ? null : sealed
 }

@@ -45,8 +45,8 @@ export function detailSize(detail: JoinedDetail | undefined): DetailSize {
   if (detail === undefined) return NO_DETAIL
   let all = 0
   for (const value of Object.values(detail.raw))
-    if (value.kind === 'string') all += Buffer.byteLength(value.value, 'utf8')
-  const visible = Buffer.byteLength(visibleTextOf(detail) ?? '', 'utf8')
+    if (value.kind === 'string') all += Buffer.byteLength(value.value)
+  const visible = Buffer.byteLength(visibleTextOf(detail) ?? '')
   return { visible, rest: all - visible }
 }
 

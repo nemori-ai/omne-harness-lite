@@ -643,3 +643,163 @@ describe('the reasoning state payload', () => {
     expect(readItems(jsonTree(payload), [])).toBeNull()
   })
 })
+
+describe('the buffer budget of a Responses reply, case by case', () => {
+  const kinds = (facts: readonly TransportFact[]) =>
+    facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block.kind] : []))
+  const TRUNCATED = {
+    kind: 'ended',
+    termination: { kind: 'completed', reason: 'limit', truncation: 'buffer-budget' },
+  }
+
+  it('seals the reasoning state when it cuts the answer, and leaves it out when it cuts the reasoning', () => {
+    const answer = run(
+      [
+        created,
+        ...reasoningItem(0, 'rs_1', ['why']),
+        added(1, { id: 'm1', type: 'message', role: 'assistant', content: [] }),
+        partAdded(1),
+        textDelta(1, 'y'.repeat(600)),
+        stream.completed(),
+      ],
+      { outputTokens: 64, bufferBytes: 512 },
+    )
+    expect(kinds(answer.facts)).toEqual(['thinking', 'text', 'reasoning_state'])
+    expect(answer.facts.at(-1)).toEqual(TRUNCATED)
+    const dropped = run(
+      [
+        created,
+        ...reasoningItem(0, 'rs_1', ['why']),
+        added(1, { id: 'm1', type: 'message', role: 'assistant', content: [] }),
+        partAdded(1),
+        textDelta(1, 'y'),
+        DROPPED,
+        stream.completed(),
+      ],
+      { outputTokens: 64, bufferBytes: 512 },
+    )
+    expect(kinds(dropped.facts)).toEqual(['thinking', 'text', 'reasoning_state'])
+    expect(dropped.facts.at(-1)).toEqual(TRUNCATED)
+  })
+
+  it('leaves the state out when it cuts a later reasoning item, though an earlier one was whole', () => {
+    const { facts } = run(
+      [
+        created,
+        ...reasoningItem(0, 'rs_1', ['why']),
+        added(1, { id: 'rs_2', type: 'reasoning', summary: [] }),
+        stream.summaryDelta(1, 0, 'σ'.repeat(400)),
+        stream.completed(),
+      ],
+      { outputTokens: 64, bufferBytes: 512 },
+    )
+    expect(kinds(facts)).not.toContain('reasoning_state')
+    expect(facts.at(-1)).toEqual(TRUNCATED)
+  })
+
+  it('counts each text piece after the ones before it, cuts once the budget is full, and adds no empty piece', () => {
+    const { facts } = run(
+      [
+        created,
+        message0,
+        partAdded(0),
+        textDelta(0, 'abcde'),
+        textDelta(0, 'fgh'),
+        textDelta(0, 'q'),
+        stream.completed(),
+      ],
+      { outputTokens: 1, bufferBytes: 8 },
+    )
+    expect(facts.filter(fact => fact.kind === 'block-delta' && fact.delta === '')).toEqual([])
+    expect(facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))).toEqual([
+      expect.objectContaining({ kind: 'text', text: 'abcdefgh' }),
+    ])
+    expect(facts.at(-1)).toEqual(TRUNCATED)
+  })
+
+  it('takes arguments that fill the budget to the byte, and cuts at the next byte', () => {
+    const at = (bufferBytes: number) =>
+      run([created, ...callItem(0, 'fc_1', 'c1', '{"a":1}'), stream.completed()], {
+        outputTokens: 1,
+        bufferBytes,
+      })
+    expect(at(7).facts.at(-1)).toMatchObject({ termination: { reason: 'tool-suggestions' } })
+    expect(at(6).facts.at(-1)).toEqual(TRUNCATED)
+  })
+
+  it('cannot read a frame too large for it after the response finished', () => {
+    const { fault } = run([created, ...messageItem(0, 'm1', 'x'), stream.completed(), DROPPED])
+    expect(fault).toEqual(protocol('sse-event-too-large'))
+  })
+
+  it('reads the usage of an incomplete response that ends a reply it cut', () => {
+    const { facts } = run(
+      [
+        created,
+        message0,
+        partAdded(0),
+        textDelta(0, 'x'.repeat(20)),
+        stream.incomplete('max_output_tokens', { input_tokens: 7, output_tokens: 9 }),
+      ],
+      { outputTokens: 1, bufferBytes: 8 },
+    )
+    expect(facts.at(-2)).toMatchObject({
+      kind: 'account',
+      value: {
+        usage: expect.arrayContaining([
+          { name: 'output', state: 'known', lexeme: '9', unit: 'token' },
+        ]),
+      },
+    })
+    expect(facts.at(-1)).toEqual(TRUNCATED)
+  })
+
+  it('ends with an incomplete response as with a completed one', () => {
+    const { facts, fault } = run([
+      created,
+      ...messageItem(0, 'm1', 'x'),
+      stream.incomplete('max_output_tokens'),
+    ])
+    expect(fault).toBeNull()
+    expect(facts.at(-1)).toMatchObject({ kind: 'ended', termination: { kind: 'completed' } })
+  })
+
+  it('ends as truncated, sealing no reasoning state, when the state of a finished reply does not fit the budget', () => {
+    const { facts, fault } = run(
+      [
+        created,
+        ...reasoningItem(0, 'rs_1', ['a']),
+        ...messageItem(1, 'm1', 'b'),
+        stream.completed(),
+      ],
+      { outputTokens: 64, bufferBytes: 40 },
+    )
+    expect(fault).toBeNull()
+    expect(kinds(facts)).toEqual(['thinking', 'text'])
+    expect(facts.at(-1)).toEqual(TRUNCATED)
+  })
+})
+
+describe('a call with no arguments when a Responses reply is cut', () => {
+  it('is sealed with empty arguments once its item is done', () => {
+    const { facts } = run(
+      [
+        created,
+        ...callItem(0, 'fc_1', 'c1', ''),
+        added(1, { id: 'm1', type: 'message', role: 'assistant', content: [] }),
+        partAdded(1),
+        textDelta(1, 'x'.repeat(20)),
+        stream.completed(),
+      ],
+      { outputTokens: 1, bufferBytes: 8 },
+    )
+    expect(facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))).toEqual([
+      expect.objectContaining({
+        kind: 'tool_call',
+        callId: 'c1',
+        arguments: { kind: 'object', entries: [] },
+      }),
+      expect.objectContaining({ kind: 'text', text: 'x'.repeat(8) }),
+    ])
+  })
+})

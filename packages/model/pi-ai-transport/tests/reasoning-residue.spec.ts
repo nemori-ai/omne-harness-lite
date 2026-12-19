@@ -67,6 +67,41 @@ describe('the texts a residue keeps', () => {
     expect(residueText(jsonTree(place), [{ id: blockId('k0'), text: 'thought' }])).toBeNull()
   })
 
+  it('places a text only in the paired thinking it reached or a later one, never an earlier one', () => {
+    const paired = [
+      { id: blockId('k0'), text: 'early' },
+      { id: blockId('k1'), text: 'late' },
+    ]
+    const kept = residueTexts(paired)
+    const placed = kept('late')
+    expect(placed).not.toEqual(text('late'))
+    expect(residueText(placed, paired)).toBe('late')
+    expect(kept('early')).toEqual(text('early'))
+  })
+
+  it('reads back no text from a place it did not write', () => {
+    const paired = [{ id: blockId('k0'), text: 'thinking' }]
+    const number = (lexeme: string): JsonValue => ({ kind: 'number', lexeme })
+    const object = (...entries: [string, JsonValue][]): JsonValue => ({
+      kind: 'object',
+      entries: entries.map(([key, value]) => ({ key, value })),
+    })
+    const id = text('k0')
+    expect(
+      residueText(object(['block', id], ['start', number('0')], ['end', number('5')]), paired),
+    ).toBe('think')
+    for (const wrong of [
+      object(['block', id], ['start', number('0')]),
+      object(['block', id], ['start', number('0')], ['end', number('5')], ['more', number('1')]),
+      object(['start', number('0')], ['block', id], ['end', number('5')]),
+      object(['block', number('0')], ['start', number('0')], ['end', number('5')]),
+      object(['block', id], ['start', number('0')], ['end', number('1.5')]),
+      object(['block', id], ['start', number('6')], ['end', number('5')]),
+      object(['block', id], ['start', number('0')], ['end', number('9')]),
+    ])
+      expect(residueText(wrong, paired)).toBeNull()
+  })
+
   it('pair only with thinking blocks, in the order of the pairs', () => {
     const blocks = [
       { kind: 'thinking', id: blockId('k1'), text: 'one' },

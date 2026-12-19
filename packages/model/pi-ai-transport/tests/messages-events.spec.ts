@@ -534,3 +534,145 @@ describe('the reasoning state payload', () => {
     expect(readThinking(jsonTree(payload), [{ id: blockId('k1'), text: 't' }])).toBeNull()
   })
 })
+
+describe('the buffer budget of a Messages reply, case by case', () => {
+  const small = (bufferBytes: number): ReplyBudget => ({ outputTokens: 32_768, bufferBytes })
+  const sealedKinds = (facts: readonly TransportFact[]) =>
+    facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block.kind] : []))
+  const TRUNCATED = {
+    kind: 'ended',
+    termination: { kind: 'completed', reason: 'limit', truncation: 'buffer-budget' },
+  }
+
+  it('cuts the reasoning at a dropped frame inside a redacted block, and seals no reasoning state', () => {
+    const { facts, fault } = run([
+      START,
+      block(0, { type: 'thinking', thinking: '', signature: '' }),
+      delta(0, { type: 'thinking_delta', thinking: 'first' }),
+      delta(0, { type: 'signature_delta', signature: 's' }),
+      stop(0),
+      block(1, { type: 'redacted_thinking', data: 'zz' }),
+      DROPPED,
+      finish('end_turn', { output_tokens: 9 }),
+      frame({ type: 'message_stop' }),
+    ])
+    expect(fault).toBeNull()
+    expect(sealedKinds(facts)).toEqual(['thinking'])
+    expect(facts.at(-1)).toEqual(TRUNCATED)
+  })
+
+  it('seals no call whose arguments had not begun when the reply was cut', () => {
+    const { facts } = run([
+      START,
+      block(0, { type: 'tool_use', id: 't1', name: 'lookup', input: {} }),
+      DROPPED,
+      finish('tool_use', { output_tokens: 9 }),
+      frame({ type: 'message_stop' }),
+    ])
+    expect(sealedKinds(facts)).toEqual([])
+    expect(facts.at(-1)).toEqual(TRUNCATED)
+  })
+
+  it('counts redacted data against the budget: data past it cuts the reply there, and what comes after is not taken', () => {
+    const { facts } = run(
+      [
+        START,
+        block(0, { type: 'text', text: '' }),
+        delta(0, { type: 'text_delta', text: 'b' }),
+        stop(0),
+        block(1, { type: 'redacted_thinking', data: 'x'.repeat(8) }),
+        stop(1),
+        block(2, { type: 'text', text: '' }),
+        delta(2, { type: 'text_delta', text: 'c' }),
+        stop(2),
+        finish('end_turn', { output_tokens: 9 }),
+        frame({ type: 'message_stop' }),
+      ],
+      { budget: small(8) },
+    )
+    expect(sealedKinds(facts)).toEqual(['text'])
+    expect(facts.at(-1)).toEqual(TRUNCATED)
+  })
+
+  it('refuses a message that starts again after the reply was cut', () => {
+    const { fault } = run(
+      [
+        START,
+        block(0, { type: 'text', text: '' }),
+        delta(0, { type: 'text_delta', text: 'x'.repeat(9) }),
+        START,
+      ],
+      { budget: small(8), end: false },
+    )
+    expect(fault).toEqual(protocol('message-restarted'))
+  })
+
+  it('ends as truncated, sealing no reasoning state, when the state of a finished reply does not fit the budget', () => {
+    const { facts, fault } = run(
+      [
+        START,
+        block(0, { type: 'thinking', thinking: '', signature: '' }),
+        delta(0, { type: 'thinking_delta', thinking: 'a' }),
+        delta(0, { type: 'signature_delta', signature: 's'.repeat(50) }),
+        stop(0),
+        block(1, { type: 'text', text: '' }),
+        delta(1, { type: 'text_delta', text: 'b' }),
+        stop(1),
+        finish('end_turn', { output_tokens: 9 }),
+        frame({ type: 'message_stop' }),
+      ],
+      { budget: small(64) },
+    )
+    expect(fault).toBeNull()
+    expect(sealedKinds(facts)).not.toContain('reasoning_state')
+    expect(facts.at(-1)).toEqual(TRUNCATED)
+  })
+})
+
+describe('a dropped frame between the blocks of a Messages reply', () => {
+  it('cuts the reply there: the blocks before it are sealed', () => {
+    const { facts, fault } = run([
+      START,
+      block(0, { type: 'text', text: '' }),
+      delta(0, { type: 'text_delta', text: 'hi' }),
+      stop(0),
+      DROPPED,
+      finish('end_turn', { output_tokens: 9 }),
+      frame({ type: 'message_stop' }),
+    ])
+    expect(fault).toBeNull()
+    expect(facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block.kind] : []))).toEqual([
+      'text',
+    ])
+    expect(facts.at(-1)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'limit', truncation: 'buffer-budget' },
+    })
+  })
+})
+
+describe('a call with no arguments when a Messages reply is cut', () => {
+  it('is sealed with empty arguments once its block closed', () => {
+    const { facts } = run(
+      [
+        START,
+        block(0, { type: 'tool_use', id: 't1', name: 'lookup', input: {} }),
+        stop(0),
+        block(1, { type: 'text', text: '' }),
+        delta(1, { type: 'text_delta', text: 'x'.repeat(20) }),
+        stop(1),
+        finish('tool_use', { output_tokens: 9 }),
+        frame({ type: 'message_stop' }),
+      ],
+      { budget: { outputTokens: 1, bufferBytes: 8 } },
+    )
+    expect(facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))).toEqual([
+      expect.objectContaining({
+        kind: 'tool_call',
+        callId: 't1',
+        arguments: { kind: 'object', entries: [] },
+      }),
+      expect.objectContaining({ kind: 'text', text: 'x'.repeat(8) }),
+    ])
+  })
+})

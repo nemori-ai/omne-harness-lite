@@ -350,7 +350,7 @@ function applyDelta(input: DecoderInput, work: Work, delta: Delta): Refusal | Cu
   return null
 }
 
-const bytesOf = (text: string): number => Buffer.byteLength(text, 'utf8')
+const bytesOf = (text: string): number => Buffer.byteLength(text)
 
 function countedBytes(phase: Streaming): number {
   return phase.buffered + Math.max(phase.plain, phase.visible)
@@ -577,7 +577,7 @@ function sealAll(
 }
 
 function wholeCall(input: DecoderInput, call: ToolCall, block: OpenBlock): ModelBlock | null {
-  if (call.id === null || call.name === null || block.value.length === 0) return null
+  if (block.value.length === 0) return null
   const sealed = toolCall(input, call, block)
   return 'fault' in sealed ? null : sealed
 }

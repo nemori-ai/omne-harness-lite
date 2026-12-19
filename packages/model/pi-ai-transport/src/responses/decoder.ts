@@ -251,7 +251,7 @@ function grow(input: ResponsesDecoderInput, work: Work, piece: string): StepResu
     return work
   if (open.growing === null) return work
   const kept = fittingStart(piece, input.budget.bufferBytes - work.phase.buffered)
-  const buffered = work.phase.buffered + Buffer.byteLength(kept, 'utf8')
+  const buffered = work.phase.buffered + Buffer.byteLength(kept)
   const { growing } = open
   if (kept !== '') work.facts.push({ kind: 'block-delta', index: growing.index, delta: kept })
   const grown = { ...growing, value: growing.value + kept }
@@ -365,7 +365,7 @@ function argumentsStep(
   const open = work.phase.open
   if (open?.kind !== 'function_call' || open.at !== at) return protocol('delta-out-of-place')
   if (delta === null || delta === '') return work
-  const buffered = work.phase.buffered + Buffer.byteLength(delta, 'utf8')
+  const buffered = work.phase.buffered + Buffer.byteLength(delta)
   if (buffered > input.budget.bufferBytes) return truncate(input, work, 'content')
   work.facts.push({ kind: 'block-delta', index: open.tool.index, delta })
   const json = open.tool.json + delta
@@ -506,7 +506,6 @@ function sealAll(
 }
 
 function wholeCall(input: ResponsesDecoderInput, block: ToolUse): ModelBlock | null {
-  if (block.json.length === 0) return null
   const sealed = toolCall(input, block)
   return 'fault' in sealed ? null : sealed
 }
