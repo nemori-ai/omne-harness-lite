@@ -5,6 +5,7 @@ import {
   type PackageReader,
 } from '@omne-harness/assets'
 import { fail, succeed } from '@omne-harness/operation-result'
+import { boundText, DECLARATION_LIMITS } from './check.ts'
 import {
   entryText,
   frontmatterFields,
@@ -35,14 +36,6 @@ const FIELDS = [
   'allowedLoops',
 ] as const
 const INSTRUCTIONS_ID = 'instructions'
-const BODY_LIMITS = Object.freeze({
-  maxBytes: 512 * 1024,
-  maxDepth: 32,
-  maxItems: 4096,
-  maxMembers: 256,
-  maxStringLength: 65_536,
-  maxNumberLength: 32,
-})
 function typeProblem(type: unknown): string | undefined {
   if (type === undefined || type === 'non-master') return undefined
   return type === 'master'
@@ -125,11 +118,14 @@ function project(fields: Fields, rest: string): Read<JsonValue> {
       ...(defaultLoop === undefined ? {} : { defaultLoop }),
       ...(allowedLoops === undefined ? {} : { allowedLoops }),
     }),
-    BODY_LIMITS,
+    DECLARATION_LIMITS,
   )
-  return body.kind === 'ok'
-    ? succeed(body.value)
-    : said(`${AGENT_FILE}: the frontmatter is too large or too deep to keep`)
+  if (body.kind === 'ok') return succeed(body.value)
+  return said(
+    body.kind === 'budget'
+      ? `${AGENT_FILE}: the definition is over a limit: ${boundText(body.name, DECLARATION_LIMITS)}`
+      : `${AGENT_FILE}: the definition cannot be kept as JSON`,
+  )
 }
 
 async function inspect(pkg: PackageReader): Promise<Read<JsonValue>> {

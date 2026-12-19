@@ -250,6 +250,11 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
     ],
     ['a body the definition judge refuses', { ...REVIEWER, summary: '' }, 'its body is refused'],
     [
+      'a body over a limit of a declaration, and says which limit',
+      { ...REVIEWER, summary: 'a'.repeat(10_001) },
+      'its body is refused (over-limit: a text of more than 10000 characters)',
+    ],
+    [
       'a body that names another definition',
       { ...REVIEWER, name: 'auditor' },
       'its body names auditor',

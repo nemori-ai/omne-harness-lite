@@ -173,11 +173,11 @@ function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
 
 export async function judgeAgentDefinition(value: unknown): Promise<Judgment<AgentDefinition>> {
   const copied = copyPlain(value)
-  if (!copied.ok) return refused(copied.reason)
+  if (!copied.ok) return refused(copied.reason, copied.detail)
   const checked = await checkJson<Parsed>('agent.definition', definition, copied.value)
   switch (checked.kind) {
     case 'local-refusal':
-      return refused(checked.reason)
+      return refused(checked.reason, checked.detail)
     case 'invalid': {
       const [issue] = checked.issues
       const detail =

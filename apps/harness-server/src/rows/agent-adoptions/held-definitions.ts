@@ -1,4 +1,8 @@
-import { judgeAgentDefinition, type AgentDefinition } from '@omne-harness/agent-contract'
+import {
+  judgeAgentDefinition,
+  refusalText,
+  type AgentDefinition,
+} from '@omne-harness/agent-contract'
 import {
   capabilityId,
   collectCandidates,
@@ -62,7 +66,7 @@ export async function writtenDefinitionOf(body: JsonValue): Promise<AgentDefinit
     unknown
   >
   const judged = await judgeAgentDefinition({ category: DEFINITION_CATEGORY, ...fields })
-  if (judged.kind === 'refused') return `its body is refused (${judged.reason})`
+  if (judged.kind === 'refused') return `its body is refused (${refusalText(judged)})`
   return judged.value.type === 'non-master'
     ? judged.value
     : 'it is a master: only the deployment brings a master'

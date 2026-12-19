@@ -108,7 +108,11 @@ describe('a definition whose instructions break one rule is malformed, and the d
       section(`s${index}`, 'a'.repeat(9500)),
     )
     const judged = await refusal(definition({ instructions: sections }))
-    expect(judged).toStrictEqual({ kind: 'refused', reason: 'malformed' })
+    expect(judged).toStrictEqual({
+      kind: 'refused',
+      reason: 'over-limit',
+      detail: 'more than 100000 bytes',
+    })
     expect(
       await judgeAgentDefinition(definition({ instructions: sections.slice(0, 10) })),
     ).toMatchObject({ kind: 'accepted' })

@@ -1,4 +1,9 @@
-import { readJsonText, type JsonLimits, type JsonRead } from '@omne-harness/json-text'
+import {
+  readJsonText,
+  type JsonBudgetName,
+  type JsonLimits,
+  type JsonRead,
+} from '@omne-harness/json-text'
 import {
   close,
   createSchemaProvider,
@@ -20,10 +25,13 @@ export const adoptionShape = z.strictObject({
   digest: z.string(),
 })
 
-const DECLARATION_LIMITS: JsonLimits = {
-  maxBytes: 100_000,
+const DECLARATION_BYTES = 100_000
+
+// A text of N bytes holds at most N / 2 values: the bytes bound the count, which has no bound of its own.
+export const DECLARATION_LIMITS: JsonLimits = {
+  maxBytes: DECLARATION_BYTES,
   maxDepth: 20,
-  maxItems: 250,
+  maxItems: DECLARATION_BYTES / 2,
   maxMembers: 80,
   maxStringLength: 10_000,
   maxNumberLength: 100,
@@ -52,12 +60,37 @@ export type Checked<T> =
   | { readonly kind: 'invalid'; readonly issues: readonly [SchemaIssue, ...SchemaIssue[]] }
   | {
       readonly kind: 'local-refusal'
-      readonly reason: 'executable' | 'malformed' | 'checker-failed'
+      readonly reason: 'executable' | 'malformed' | 'checker-failed' | 'over-limit'
+      /** On `over-limit`: which bound, and what it is. */
+      readonly detail?: string
     }
 
 type Plain =
   | { readonly ok: true; readonly value: unknown }
-  | { readonly ok: false; readonly reason: 'executable' | 'malformed'; readonly index: number }
+  | {
+      readonly ok: false
+      readonly reason: 'executable' | 'malformed' | 'over-limit'
+      readonly index: number
+      readonly detail?: string
+    }
+
+const BOUND: Readonly<Record<JsonBudgetName, (limits: JsonLimits) => string>> = {
+  bytes: limits => `more than ${String(limits.maxBytes)} bytes`,
+  depth: limits => `nested deeper than ${String(limits.maxDepth)} levels`,
+  items: limits => `more than ${String(limits.maxItems)} values`,
+  members: limits => `an object of more than ${String(limits.maxMembers)} members`,
+  string: limits => `a text of more than ${String(limits.maxStringLength)} characters`,
+  number: limits => `a number of more than ${String(limits.maxNumberLength)} characters`,
+}
+
+/** The bound a JSON text or value went over, with what it is: "more than 100000 bytes". */
+export function boundText(name: JsonBudgetName, limits: JsonLimits): string {
+  return BOUND[name](limits)
+}
+
+function over(name: JsonBudgetName, limits: JsonLimits, index: number): Plain {
+  return { ok: false, reason: 'over-limit', index, detail: boundText(name, limits) }
+}
 
 type Walk = {
   ancestors: Set<object>
@@ -71,12 +104,13 @@ function refuse(reason: 'executable' | 'malformed', index: number): Plain {
 
 function plainText(value: unknown, walk: Walk, index: number): Plain | undefined {
   if (typeof value === 'string') {
-    if (value.length > walk.limits.maxStringLength) return refuse('malformed', index)
+    if (value.length > walk.limits.maxStringLength) return over('string', walk.limits, index)
     return { ok: true, value }
   }
   if (typeof value !== 'number') return undefined
   if (!Number.isFinite(value)) return refuse('malformed', index)
-  if (JSON.stringify(value).length > walk.limits.maxNumberLength) return refuse('malformed', index)
+  if (JSON.stringify(value).length > walk.limits.maxNumberLength)
+    return over('number', walk.limits, index)
   return { ok: true, value }
 }
 
@@ -85,9 +119,9 @@ function opensTooDeep(value: unknown, walk: Walk, depth: number): boolean {
 }
 
 function plainJson(value: unknown, walk: Walk, depth: number, index: number): Plain {
-  if (opensTooDeep(value, walk, depth)) return refuse('malformed', index)
+  if (opensTooDeep(value, walk, depth)) return over('depth', walk.limits, index)
   walk.nodes += 1
-  if (walk.nodes > walk.limits.maxItems) return refuse('malformed', 0)
+  if (walk.nodes > walk.limits.maxItems) return over('items', walk.limits, 0)
   if (value === null || typeof value === 'boolean') return { ok: true, value }
   const text = plainText(value, walk, index)
   if (text !== undefined) return text
@@ -134,7 +168,7 @@ function copyObject(value: object, walk: Walk, depth: number, index: number): Pl
   if (prototype !== Object.prototype && prototype !== null)
     return { ok: false, reason: 'malformed', index }
   const keys = Reflect.ownKeys(value)
-  if (keys.length > walk.limits.maxMembers) return { ok: false, reason: 'malformed', index }
+  if (keys.length > walk.limits.maxMembers) return over('members', walk.limits, index)
   const copy = Object.create(null) as Record<string, unknown>
   for (const key of keys) {
     if (typeof key !== 'string') return ownKeyRefusal(value, key, index)
@@ -197,12 +231,30 @@ function readPlainDocument(value: unknown, limits: JsonLimits): JsonRead | undef
   return readJsonText(encoded, limits)
 }
 
-export function jsonTextWithinBudget(
+type LocalRefusal = Extract<Checked<never>, { kind: 'local-refusal' }>
+
+function notPlain(plain: Extract<Plain, { ok: false }>): LocalRefusal {
+  return plain.detail === undefined
+    ? { kind: 'local-refusal', reason: plain.reason }
+    : { kind: 'local-refusal', reason: plain.reason, detail: plain.detail }
+}
+
+function unread(read: JsonRead | undefined, limits: JsonLimits): LocalRefusal {
+  return read?.kind === 'budget'
+    ? { kind: 'local-refusal', reason: 'over-limit', detail: boundText(read.name, limits) }
+    : { kind: 'local-refusal', reason: 'malformed' }
+}
+
+/** Why the JSON text of a plain value does not read within the limits; undefined when it does. */
+export function textRefusal(
   value: unknown,
   limits: JsonLimits = DECLARATION_LIMITS,
-): boolean {
+): { readonly reason: 'malformed' | 'over-limit'; readonly detail?: string } | undefined {
   const read = readPlainDocument(value, limits)
-  return read !== undefined && read.kind === 'ok'
+  if (read?.kind === 'ok') return undefined
+  return read?.kind === 'budget'
+    ? { reason: 'over-limit', detail: boundText(read.name, limits) }
+    : { reason: 'malformed' }
 }
 
 async function validatePlain<T>(
@@ -212,8 +264,7 @@ async function validatePlain<T>(
   plain: unknown,
 ): Promise<Checked<T>> {
   const read = readPlainDocument(plain, DECLARATION_LIMITS)
-  if (read === undefined || read.kind !== 'ok')
-    return { kind: 'local-refusal', reason: 'malformed' }
+  if (read === undefined || read.kind !== 'ok') return unread(read, DECLARATION_LIMITS)
   const ref = defineSchema({
     id,
     load: async () =>
@@ -249,7 +300,7 @@ export async function checkJson<T>(
   domain?: SchemaProvider,
 ): Promise<Checked<T>> {
   const plain = copyPlain(value)
-  if (!plain.ok) return { kind: 'local-refusal', reason: plain.reason }
+  if (!plain.ok) return notPlain(plain)
   if (domain !== undefined) return validatePlain(domain, id, schema, plain.value)
   const owned = openCheckDomain()
   try {
@@ -267,10 +318,9 @@ export async function checkJsonSchema(
   limits: JsonLimits = DECLARATION_LIMITS,
 ): Promise<Checked<unknown>> {
   const plain = copyPlain(value, limits)
-  if (!plain.ok) return { kind: 'local-refusal', reason: plain.reason }
+  if (!plain.ok) return notPlain(plain)
   const read = readPlainDocument(plain.value, limits)
-  if (read === undefined || read.kind !== 'ok')
-    return { kind: 'local-refusal', reason: 'malformed' }
+  if (read === undefined || read.kind !== 'ok') return unread(read, limits)
   const ref = defineSchema({
     id,
     load: async () => jsonSchemaDefinition<unknown>({ document, numbers: 'exact-or-reject' }),
