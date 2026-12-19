@@ -75,6 +75,11 @@ export const permissionDeclarationsContract: Contract = Object.freeze({
                   shape: Object.freeze({ kind: 'text' }),
                   optional: true,
                 }),
+                default: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  optional: true,
+                  says: "not read: the category's gate template gives the default",
+                }),
               }),
             }),
           }),

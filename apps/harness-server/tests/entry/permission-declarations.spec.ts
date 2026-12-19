@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { declare } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { misfit, type Shape } from '@omne-harness/shape'
 import {
   declarationTarget,
   declaredToolGates,
@@ -177,6 +178,19 @@ it('the member to copy declares the one gate it shows beside invoke', () => {
   expect(declaredToolGates('notes', [{ key: copied.key, data: copied.data }])).toEqual([
     { id: 'share', title: '分享笔记', description: '每次把笔记发给别人之前。' },
   ])
+})
+
+it('a default a plugin writes for a gate fits the point and is not read', () => {
+  const shape = permissionDeclarationsContract.item.shape as Shape
+  const data = {
+    ...copied.data,
+    gates: [
+      { id: 'invoke', default: 'auto' },
+      { ...share, default: 'allow' },
+    ],
+  }
+  expect(misfit(shape, data)).toBeNull()
+  expect(declaredToolGates('notes', [{ key: copied.key, data }])).toEqual([share])
 })
 
 it("adds no declaration for an item a plugin put, right or wrong: its tools keep the one the category's template gives", async () => {
