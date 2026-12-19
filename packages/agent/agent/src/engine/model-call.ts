@@ -15,7 +15,6 @@ import {
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { ModelCallId } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
 import type { AgentDependencies } from '../construction.ts'
@@ -102,22 +101,6 @@ export const modelSeat = (
   position: modelPosition(execution, call),
   reference: mainInvocation(tenant, execution, stepOf(call), attempt),
 })
-
-export function lastModelCall(
-  view: Pick<LoopRecordView, 'calls' | 'voided'>,
-  tenant: TenantId,
-  execution: AgentExecutionId,
-  before: number,
-): ModelCallId | null {
-  for (let call = Math.min(before - 1, view.calls.length); call >= 1; call -= 1) {
-    const entry = view.calls[call - 1]
-    if (entry?.kind !== 'asked' && entry?.kind !== 'issued') continue
-    if (entry.target.kind !== 'model' || entry.target.named === 'live') continue
-    const { reference } = modelSeat(tenant, execution, call, attemptOf(view, call))
-    return invocationParts(reference, tenant).call
-  }
-  return null
-}
 
 function dataOf(tree: ActionToolCall['arguments']): LoopData {
   switch (tree.kind) {
