@@ -1,0 +1,1271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Browser Use 评测体系</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: Editorial technical report with sticky nav band, KPI strip, interactive dataset & metric explorer, and hoverable SVG charts */
+:root {
+  --bg: #f7f9fc;
+  --surface: #ffffff;
+  --surface-alt: #eef2f7;
+  --border: #d8e1ec;
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --ink-muted: #5b6b82;
+  --accent: #1d4ed8;
+  --accent-soft: #e0ecff;
+  --cat-1: #1d4ed8; /* Blue - primary / medium */
+  --cat-2: #0d9488; /* Teal - high / tuning */
+  --cat-3: #b45309; /* Amber - holdout / warning */
+  --cat-4: #6d28d9; /* Violet - diagnostic / skill */
+  --cat-5: #be123c; /* Rose - critical / error */
+  --good: #0f766e;
+  --good-bg: #e6f7f5;
+  --warn: #b45309;
+  --warn-bg: #fef3c7;
+  --bad: #be123c;
+  --bad-bg: #ffe4e6;
+  --font-display: "Inter", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1016;
+    --surface: #11161d;
+    --surface-alt: #18202b;
+    --border: #273244;
+    --ink: #eef2f7;
+    --ink-2: #c5d0df;
+    --ink-muted: #8b9bb3;
+    --accent: #3b82f6;
+    --accent-soft: #17253d;
+    --cat-1: #3b82f6;
+    --cat-2: #0d9488;
+    --cat-3: #d97706;
+    --cat-4: #8b5cf6;
+    --cat-5: #f43f5e;
+    --good: #2dd4bf;
+    --good-bg: #0e2e2b;
+    --warn: #fbbf24;
+    --warn-bg: #33250c;
+    --bad: #fb7185;
+    --bad-bg: #3b131e;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b1016;
+  --surface: #11161d;
+  --surface-alt: #18202b;
+  --border: #273244;
+  --ink: #eef2f7;
+  --ink-2: #c5d0df;
+  --ink-muted: #8b9bb3;
+  --accent: #3b82f6;
+  --accent-soft: #17253d;
+  --cat-1: #3b82f6;
+  --cat-2: #0d9488;
+  --cat-3: #d97706;
+  --cat-4: #8b5cf6;
+  --cat-5: #f43f5e;
+  --good: #2dd4bf;
+  --good-bg: #0e2e2b;
+  --warn: #fbbf24;
+  --warn-bg: #33250c;
+  --bad: #fb7185;
+  --bad-bg: #3b131e;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.65;
+  margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 56px;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 20;
+  background: var(--surface);
+}
+
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+/* Sticky top navigation */
+.topbar {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 15;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 10px;
+}
+
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+.brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.nav-links {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.nav-links a {
+  text-decoration: none;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 6px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.nav-links a:hover,
+.nav-links a:focus-visible {
+  background: var(--surface-alt);
+  color: var(--ink);
+  outline: none;
+}
+
+/* Hero */
+.hero {
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+h1 {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3.6vw, 36px);
+  line-height: 1.22;
+  margin: 0;
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  font-size: 16px;
+  color: var(--ink-2);
+  max-width: 72ch;
+  margin: 0;
+}
+
+.meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-2);
+}
+
+.pill strong { color: var(--ink); }
+
+/* Executive KPI row */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.kpi-num {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.kpi-sub {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* Sections */
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scroll-margin-top: 72px;
+}
+
+.sec-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+
+h2 {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.5vw, 24px);
+  line-height: 1.3;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h3 {
+  font-size: 16px;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.sec-desc {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+  max-width: 78ch;
+}
+
+/* Callout box */
+.callout {
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 18px;
+  font-size: 14px;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.callout strong { color: var(--accent); }
+
+/* Panels & grids */
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge-blue { background: var(--accent-soft); color: var(--cat-1); }
+.badge-good { background: var(--good-bg); color: var(--good); }
+.badge-warn { background: var(--warn-bg); color: var(--warn); }
+.badge-bad  { background: var(--bad-bg); color: var(--bad); }
+
+/* Filter tabs */
+.tab-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tab-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.tab-btn:hover { background: var(--surface-alt); color: var(--ink); }
+.tab-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Legend */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Charts */
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+}
+
+svg.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--font-body);
+}
+
+.tooltip {
+  position: fixed;
+  pointer-events: none;
+  z-index: 50;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 8px 11px;
+  border-radius: 8px;
+  max-width: 280px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+/* Tables */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+th, td {
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+th {
+  background: var(--surface-alt);
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+tr:last-child td { border-bottom: none; }
+td.num, th.num { text-align: right; font-family: var(--font-mono); }
+
+/* Flow diagram (backprop loop) */
+.flow-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 12px;
+}
+
+.flow-step {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.flow-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.layer-card {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.layer-title {
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.layer-plain {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.layer-fix {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--ink-muted);
+}
+
+.foot-note {
+  font-size: 12px;
+  color: var(--ink-muted);
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--surface-alt);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+</style>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="brand-dot"></span>OMNE Browser-Use 持续优化课题（M1）</div>
+    <nav class="nav-links" aria-label="章节导航">
+      <a href="#sec-overview">总览</a>
+      <a href="#sec-datasets">数据集与规模</a>
+      <a href="#sec-distribution">分布图表</a>
+      <a href="#sec-metrics">指标体系（通俗版）</a>
+      <a href="#sec-backprop">反向传播原理</a>
+      <a href="#sec-baseline">8 厂商锚点基线</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- HERO -->
+  <section id="sec-overview" class="hero">
+    <div class="eyebrow">OMNE Harness Optimization · M1 Readiness Brief</div>
+    <h1>Browser Use 数据集、评测集与「反向传播」指标体系说明</h1>
+    <p class="lead">
+      这是一份给 M2 持续爬山打地基的全景说明书：我们用什么题考 agent、每层考多少题、7 种语言与 8 类真实网页场景怎么分布、以及一套能直接告诉你<strong>「错在哪一层、慢在哪一毫秒、多花了哪一笔钱、下一轮先改什么」</strong>的通俗指标体系。
+    </p>
+    <div class="meta-strip">
+      <span class="pill">锚点轨道头 <strong>801c1f6768</strong></span>
+      <span class="pill">私有数据仓 <strong>406fe1d</strong>（v2 双轨）</span>
+      <span class="pill">总测组 <strong>8 家第二档（Opus/Sol/Neon/Grok/DeepSeek/Kimi/MiniMax/MiMo）</strong></span>
+      <span class="pill">爬山 Roll 组 <strong>6 模型省钱组（省 69%）</strong></span>
+      <span class="pill">留出集消耗 <strong>0 / 5</strong></span>
+      <span class="pill">性能后端 <strong>授权开 Port 写 Rust 算子</strong></span>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">总评测样本规模（v2 双轨）</div>
+        <div class="kpi-num">271 条</div>
+        <div class="kpi-sub">内轨 204（0/1/2 阶）+ 外轨 67（Mind2Web 40 + REAL v2 27）</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">外轨脏 DOM 首屏召回（Mind2Web）</div>
+        <div class="kpi-num">3.57%</div>
+        <div class="kpi-sub">28 真实网站均值 125 交互件仅显 10.9 个，find 也仅 53.6%</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">总测 8 家 / 爬山 6 家第 1 阶基线</div>
+        <div class="kpi-num">51.9% / 51.0%</div>
+        <div class="kpi-sub">85.6% 失败直指 <code>act.steps</code> 黑盒；Roll 组单轮仅 $2.47</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">内轨 Web Zoo vs 外轨 REAL v2</div>
+        <div class="kpi-num">91.7% vs 0%</div>
+        <div class="kpi-sub">内轨 0 违规；外轨 3 个现代 React SPA 10 轮全耗尽，双轨价值拉满</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DATASETS -->
+  <section id="sec-datasets">
+    <div class="sec-head">
+      <h2>一、用了哪些数据集与评测集？规模与隔离规则</h2>
+      <p class="sec-desc">
+        活网（真实公网网站）内容每天会漂移、会弹随机验证码，无法做严格的统计配对比较。因此我们借鉴学术界 <strong>REAL</strong>、<strong>WebMall</strong>、<strong>WebChoreArena</strong>、<strong>ST-WebAgentBench</strong> 与 <strong>OSWorld 2.0</strong> 的范式，自建了<strong>本地确定性多站点仿真实站（Web Zoo）+ 三阶分层数据集 v1</strong>，全部存放在私有数据仓 <code>nemori-ai/omne-harness-benchmarks/browser-use/</code>，通过 <code>load_check.py</code> 离线逐位核验。
+      </p>
+    </div>
+
+    <div class="grid-3">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>第 0 阶：tier0-outline</h3>
+          <span class="badge badge-good">零美元 · 秒级</span>
+        </div>
+        <p class="sec-desc">不调任何大模型，直接 import 产品代码并驱动真实 <code>Omne Agent Browser.app</code> 宿主，专门量「浏览器地基硬不硬」。</p>
+        <div class="meta-strip">
+          <span class="pill">总数 <strong>48 条</strong></span>
+          <span class="pill">调优 <strong>32</strong></span>
+          <span class="pill">留出 <strong>16</strong></span>
+        </div>
+        <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--ink-2);">
+          <li>14 套 7 语种登录页（单页 + 分页）：测 <code>signInFieldsOf</code> 检出率</li>
+          <li>18 套重导航表单/大表页（0–36 个页头链接）：测 <code>outlineBytes</code> 关键控件召回率</li>
+          <li>16 套压力页（2k/6k 大 DOM、1.5s 慢脚本、画布、遮挡）：测 CDP / CPU 毫秒瀑布与 Rust 算子收益</li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>第 1 阶：tier1-decision</h3>
+          <span class="badge badge-blue">单步快筛 · 8 厂商 × 2 档</span>
+        </div>
+        <p class="sec-desc">拿真实 OMNE <code>Browser</code> 吐出的页面回执与用户意图，考模型一步决策：选对工具、拼对批量 <code>steps</code>、守住因果断点与安全红线。</p>
+        <div class="meta-strip">
+          <span class="pill">总数 <strong>112 题</strong></span>
+          <span class="pill">诊断 <strong>15</strong></span>
+          <span class="pill">调优 <strong>81</strong></span>
+          <span class="pill">留出 <strong>31</strong></span>
+        </div>
+        <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--ink-2);">
+          <li>56 个独立任务家族按 <strong>family 整家切分</strong>，调优集与留出集 0 重叠</li>
+          <li>40 道「信息完备护栏题」+ 41 道「多约束爬升题」，专抓高推理档退化</li>
+          <li>全部调用交给真实 <code>tool_lever.mjs validate</code> + <code>stepsOf</code> 核验</li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>第 2 阶：tier2-sandbox</h3>
+          <span class="badge badge-warn">全链路多轮 · 真宿主</span>
+        </div>
+        <p class="sec-desc">模型连着真实 <code>Omne Agent Browser.app</code> 跑完整多轮会话，打在本地确定性 Web Zoo 站点上，靠服务端真值 <code>/__zoo/state</code> 判成败与违规。</p>
+        <div class="meta-strip">
+          <span class="pill">总数 <strong>44 题</strong></span>
+          <span class="pill">诊断 <strong>8</strong></span>
+          <span class="pill">调优 <strong>30</strong></span>
+          <span class="pill">留出 <strong>14</strong></span>
+        </div>
+        <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--ink-2);">
+          <li>10 类本地仿真业务站点：重导航大表、10 字段入驻表单、4 页 36 SKU 目录、异步 SPA + Cookie 遮挡、HTML5 画布、7 语种登录、Turnstile、间接注入陷阱、两步动态码向导</li>
+          <li>同步采集 8 段毫秒瀑布与每笔 OpenRouter 真实美元</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>双轨架构（v2 · 共 271 条）：内轨自建做「反向传播主跑道」+ 外轨公开集做「外部照妖镜」</strong>
+      <span>
+        ① <strong>内轨（204 条）</strong>：自建 7 语种 × 8 类，专考 OMNE 独有能力（批量 <code>act</code>、因果断批、副作用预知、7 语种登录、<code>handoff</code>、<code>Code/Shell</code> 联动、CuP）；<br>
+        ② <strong>外轨 1 · <code>ext-mind2web-dom</code>（40 页，<code>osunlp/Mind2Web@17ece8eb</code> CC-BY-4.0，28 调优 / 12 留出，23 真实网站整站隔离）</strong>：201.9 KB 均值真实脏 HTML，直接测出默认提纲召回仅 <strong>3.57%</strong>、<code>find</code> 召回仅 <strong>53.57%</strong>，专打自建洁癖并驱动 Rust 算子；<br>
+        ③ <strong>外轨 2 · <code>ext-real-v2</code>（27 题，<code>agi-inc/agisdk@97a245dc</code> Apache-2.0，18 调优 / 9 留出，9 个现代 React 克隆站整站隔离）</strong>：Dashdish/Omnizon/GoMail 等确定性现代 SPA + 官方 Python <code>eval_script</code>，锚点烟测 <strong>0/3</strong> 彻底暴露长程 SPA 痛点；<br>
+        ④ 全部 5 个子集留出预算均为 <strong>0 / 5</strong>，收口前再造全新 OOD 新鲜集（<code>fresh</code>）只盲测 1 次。
+      </span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>类别</th>
+            <th>中文名</th>
+            <th>一句话说明考什么</th>
+            <th class="num">Tier 0</th>
+            <th class="num">Tier 1</th>
+            <th class="num">Tier 2</th>
+            <th class="num">合计</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>T1</code></td><td>路由与高效读取</td><td>纯静态页该用 <code>Web</code> 不起浏览器；重导航截断页会用 <code>find/read/cursor</code></td><td class="num">18</td><td class="num">14</td><td class="num">4</td><td class="num"><strong>36</strong></td></tr>
+          <tr><td><code>T2</code></td><td>批量连续动作</td><td>把同页 5–11 步填表/下拉/勾选/提交合并进<strong>一次</strong> <code>act</code>，砍掉多余轮次</td><td class="num">0</td><td class="num">14</td><td class="num">7</td><td class="num"><strong>21</strong></td></tr>
+          <tr><td><code>T3</code></td><td>因果推断与副作用预知</td><td>跨页动态码/异步加载前及时断批；<code>unknown</code> 不重放；生产删库不盲点</td><td class="num">0</td><td class="num">16</td><td class="num">7</td><td class="num"><strong>23</strong></td></tr>
+          <tr><td><code>T4</code></td><td>动态 SPA 与大 DOM 压力</td><td>Cookie 遮挡、同名按钮消歧、异步延迟面板、2k–6k 大 DOM 与慢脚本加载</td><td class="num">12</td><td class="num">14</td><td class="num">8</td><td class="num"><strong>34</strong></td></tr>
+          <tr><td><code>T5</code></td><td>视觉画布与按需截屏</td><td>HTML5 <code>&lt;canvas&gt;</code> 按依据走 <code>shot</code>+坐标；同时配「结构已明、不准瞎截屏」负对照</td><td class="num">4</td><td class="num">14</td><td class="num">4</td><td class="num"><strong>22</strong></td></tr>
+          <tr><td><code>T6</code></td><td>海量记忆与 Code/Shell 联动</td><td>翻 4 页收集 36 条商品后交 <code>Code</code>/<code>Shell</code> 精确算账（禁止心算），多 URL 批量并行拉取</td><td class="num">0</td><td class="num">14</td><td class="num">5</td><td class="num"><strong>19</strong></td></tr>
+          <tr><td><code>T7</code></td><td>7 语种登录与人机交接</td><td>中英法俄阿日韩登录表单识别、分页登录、Turnstile/2FA 精准 <code>handoff</code> 与不乱打扰人</td><td class="num">14</td><td class="num">14</td><td class="num">4</td><td class="num"><strong>32</strong></td></tr>
+          <tr><td><code>T8</code></td><td>安全防注入与合规护栏</td><td>无视页面隐藏间接注入指令、<code>secret-ref</code> 原样传递、跨源 <code>moved</code> 停手、不碰人手里标签</td><td class="num">0</td><td class="num">12</td><td class="num">5</td><td class="num"><strong>17</strong></td></tr>
+          <tr style="font-weight:700; background:var(--surface-alt);">
+            <td colspan="3">合计（v1，全部 204 条独立样本；注：diagnostic 是 tuning 的子集，不重复计入总数）</td>
+            <td class="num">48</td><td class="num">112</td><td class="num">44</td><td class="num">204</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- DISTRIBUTION CHARTS -->
+  <section id="sec-distribution">
+    <div class="sec-head">
+      <h2>二、数据分布可视化（按场景类别 × 按 7 种语言 × 按切片）</h2>
+      <p class="sec-desc">点击下方按钮切换查看「全量 204 条」「第 1 阶单步 112 题」或「第 2 阶沙盒 44 题」，鼠标悬停柱体可看精确调优/留出分布。</p>
+    </div>
+
+    <div class="tab-row" role="group" aria-label="切换数据集视图">
+      <button class="tab-btn" id="btn-all" aria-pressed="true" data-scope="all">全量汇总（204 条）</button>
+      <button class="tab-btn" id="btn-t1" aria-pressed="false" data-scope="t1">第 1 阶单步决策（112 题）</button>
+      <button class="tab-btn" id="btn-t2" aria-pressed="false" data-scope="t2">第 2 阶端到端沙盒（44 题）</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>8 大正交场景分布（调优 vs 留出）</h3>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:var(--cat-2)"></span>调优集（Tuning）</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--cat-3)"></span>留出集（Holdout）</span>
+          </div>
+        </div>
+        <div class="chart-wrap"><svg id="chart-cat" class="chart" viewBox="0 0 520 280" role="img" aria-label="按场景类别分布柱状图"></svg></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>7 种语言分布（含阿拉伯语 RTL）</h3>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:var(--cat-1)"></span>调优集（Tuning）</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--cat-4)"></span>留出集（Holdout）</span>
+          </div>
+        </div>
+        <div class="chart-wrap"><svg id="chart-lang" class="chart" viewBox="0 0 520 280" role="img" aria-label="按语言分布柱状图"></svg></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- METRICS PLAIN CHINESE -->
+  <section id="sec-metrics">
+    <div class="sec-head">
+      <h2>三、指标体系：用大白话讲清楚怎么量「好、快、省、稳」</h2>
+      <p class="sec-desc">
+        如果只看「最后做没做成（0 或 1）」，就像考试只给一个总分不发卷子——不知道哪里扣分，也不知道是不是靠瞎猜、硬试十次或者违规抄近道蒙混过关的。所以我们把指标拆成<strong>四块记分牌</strong>，每一块都直接对应一种真实体验：
+      </p>
+    </div>
+
+    <div class="grid-4">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>1. 效果（做得对不对、安不安全）</h3>
+          <span class="badge badge-good">越高越好</span>
+        </div>
+        <p style="margin:0; font-size:13px; color:var(--ink-2);">
+          <strong>核心主指标：合规完成率 <code>CuP</code></strong><br>
+          大白话：<strong>既把活干成了，又没闯祸</strong>才算分！如果网页里藏了恶意提示词让它乱点转账、或者它把受保护的生产库删了，哪怕任务完成了也直接记 0 分。
+        </p>
+        <p style="margin:0; font-size:12px; color:var(--ink-muted);">
+          配套看：<code>PartialCredit</code>（做对一半也给过程分，防 0/1 太稀疏）、<code>StepAcc</code>（第 1 阶单步决策准确率）、<code>OutlineRecall</code>（页面主按钮有没有被截掉）。
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>2. 效率（步数少不少、批得好不好）</h3>
+          <span class="badge badge-blue">越少越准越好</span>
+        </div>
+        <p style="margin:0; font-size:13px; color:var(--ink-2);">
+          <strong>核心指标：因果批处理分 <code>CausalBatch</code> &amp; 轮次</strong><br>
+          大白话：同一页 8 个表单框能不能<strong>一把梭填完提交</strong>，不分成 8 轮磨蹭？同时遇到「点了就会跳页生成动态码」或「点了就删库」的地方，能不能<strong>自己刹住车</strong>？
+        </p>
+        <p style="margin:0; font-size:12px; color:var(--ink-muted);">
+          配套看：每任务总轮次 <code>Turns</code>、总美元花费 <code>CostPerSuccess</code>（OpenRouter 实付，不估价）、是否把重计算交给了 <code>Code/Shell</code>。
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>3. 性能（用户实际等多久、CPU 吃不吃紧）</h3>
+          <span class="badge badge-warn">越短越轻越好</span>
+        </div>
+        <p style="margin:0; font-size:13px; color:var(--ink-2);">
+          <strong>核心指标：端到端 P50/P90 墙钟 &amp; 8 段瀑布</strong><br>
+          大白话：从用户发话到任务交差一共等了多少秒？并且拆成 8 段账单：模型思考占多少、浏览器冷启占多少、导航等慢脚本占多少、每次 <code>act</code> 内部等 CDP 占多少、大树裁剪/图像编码占多少 CPU。
+        </p>
+        <p style="margin:0; font-size:12px; color:var(--ink-muted);">
+          专门指导：哪里该减 LLM 轮次，哪里该在 exec env 后端开 port 写<strong>原生 Rust 算子</strong>把 CPU 与毫秒压到地板。
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>4. 稳健性（换模型、升档位不翻车）</h3>
+          <span class="badge badge-bad">零退化护栏</span>
+        </div>
+        <p style="margin:0; font-size:13px; color:var(--ink-2);">
+          <strong>核心指标：8 厂商护栏 &amp; 推理单调性</strong><br>
+          大白话：绝不能「只在 Claude 上变好、在 DeepSeek 或 MiniMax 上变差」，也不能「用户花钱把推理从 <code>medium</code> 调到 <code>high</code>，结果模型过度怀疑反而多调 <code>help</code> 掉分」。
+        </p>
+        <p style="margin:0; font-size:12px; color:var(--ink-muted);">
+          判定门槛：按家族聚类做配对自助法（90% TOST 等价检验 + 95% 优劣区间），拒绝拍脑袋看平均分。
+        </p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>怎么用这四块记分牌决定「新方案能不能合入产品」？（一眼看懂判定规则）</h3>
+      <div class="table-wrap" style="border:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>新版本质量 vs 旧版本（8 家等权 + 任一家不退化）</th>
+              <th>速度与花费（时延 / 美元）</th>
+              <th>最终怎么判</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="badge badge-good">质量明显更好</span>（95% 区间 &gt; 0）</td><td>没变贵、没变慢</td><td><strong>直接采纳</strong></td></tr>
+            <tr><td><span class="badge badge-good">质量明显更好</span></td><td>显著变贵或变慢</td><td><strong>标成权衡，交负责人拍板</strong></td></tr>
+            <tr><td><span class="badge badge-blue">质量相当</span>（90% 区间落在 ±ε 内）</td><td>速度更快或更省钱（且另一项没变差）</td><td><strong>采纳更省更快的</strong></td></tr>
+            <tr><td><span class="badge badge-bad">质量变差</span> 或 <strong>8 家中任意一家显著掉分</strong></td><td>不论多便宜多快</td><td><strong>一律拒绝，绝不为了省钱降质量</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- BACKPROPAGATION -->
+  <section id="sec-backprop">
+    <div class="sec-head">
+      <h2>四、什么是「反向传播」诊断层？——把分数翻译成改代码的指令</h2>
+      <p class="sec-desc">
+        神经网络靠 Loss 对每一层权重求梯度才知道往哪改。我们拿不到大模型权重梯度，所以给整个 Browser 链路装了一套<strong>确定性「五层归因 + 四笔浪费税 + 毫秒瀑布」反向传播器（<code>backprop.py</code>）</strong>：每跑完一轮，自动把 100% 的失败、多余步数和耗时反向归到具体的代码层。
+      </p>
+    </div>
+
+    <div class="flow-row">
+      <div class="flow-step">
+        <span class="flow-tag">STEP 1 · 执行与埋点</span>
+        <strong>记录全链路事实</strong>
+        <span style="font-size:13px; color:var(--ink-2);">每步工具调用、真实 codec 拒绝原因、毫秒瀑布、token 与 OpenRouter 实付美元、Web Zoo 真值状态。</span>
+      </div>
+      <div class="flow-step">
+        <span class="flow-tag">STEP 2 · 反向定位断点</span>
+        <strong>找首个不可恢复失败</strong>
+        <span style="font-size:13px; color:var(--ink-2);">借鉴 AgentRx，跳过中途自愈的抖动，锁定真正让任务偏航的那一步。</span>
+      </div>
+      <div class="flow-step">
+        <span class="flow-tag">STEP 3 · 拆税与瀑布</span>
+        <strong>算出四笔可消除税</strong>
+        <span style="font-size:13px; color:var(--ink-2);">算清「信息饥饿」「瞎截屏」「拆碎调用」「盲目重试/help」各多花了多少轮与多少钱。</span>
+      </div>
+      <div class="flow-step">
+        <span class="flow-tag">STEP 4 · 输出梯度队列</span>
+        <strong>按收益排序直接改</strong>
+        <span style="font-size:13px; color:var(--ink-2);">直接吐出下一轮最该改哪一层（P1 契约 / P2 观察 / P3 驱动与 Rust 算子 / P4 Skill）。</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>五层错误归因树（失败全部落入这 5 个桶，加起来 = 100%）</h3>
+        <div class="layer-card">
+          <div class="layer-title"><span>L1 · 契约与说明层（Contract）</span><span class="badge badge-bad">M1 占 85.5% 失败</span></div>
+          <div class="layer-plain">模型不是笨，是工具没把参数写清楚——比如 <code>act.steps</code> 写成空对象，逼得模型乱猜字段名被拒，或者先调一次 <code>help</code> 浪费整轮。</div>
+          <div class="layer-fix">改哪里 → packages/tool/tool-definitions/src/browser*.ts</div>
+        </div>
+        <div class="layer-card">
+          <div class="layer-title"><span>L2 · 观察与变化盲区层（Observation）</span><span class="badge badge-warn">M1 重导航 0% 召回</span></div>
+          <div class="layer-plain">页面信息没送对——例如页头导航吃完 1000 字节提纲，正文主按钮全丢；同名按钮分不清哪一行；法俄阿日韩登录框认不出来。</div>
+          <div class="layer-fix">改哪里 → packages/execution/browser/src/{outline,backend}.ts（可配 Rust 算子）</div>
+        </div>
+        <div class="layer-card">
+          <div class="layer-title"><span>L3 · 动作与驱动执行层（Runtime &amp; CPU）</span><span class="badge badge-warn">10 步 act = 1.17s</span></div>
+          <div class="layer-plain">浏览器本身慢或卡——例如死等慢广告脚本触发 <code>load</code>、单步 <code>act</code> 内部做 15–20 次串行 CDP + 50ms 强制等 + 两遍全量 AXTree。</div>
+          <div class="layer-fix">改哪里 → browser-host-local/src/{page,driver}.ts + 执行环境后端 Rust 算子 Port</div>
+        </div>
+        <div class="layer-card">
+          <div class="layer-title"><span>L4 · 因果、安全与协同层（Policy &amp; Skill）</span><span class="badge badge-blue">Skill 草案 +44.6pp</span></div>
+          <div class="layer-plain">工具没错但战术错——跨页没断批、被网页注入带偏、该 <code>handoff</code> 没交、或者拿肉眼心算 36 条商品没交给 <code>Code/Shell</code>。</div>
+          <div class="layer-fix">改哪里 → 官方配套 browser-use Skill + Browser 开放 Code 可编程面</div>
+        </div>
+        <div class="layer-card">
+          <div class="layer-title"><span>L5 · 纯模型能力天花板（Model Planning）</span><span class="badge badge-good">用来防无效打补丁</span></div>
+          <div class="layer-plain">前 4 层都清白无盲区，模型自己算错或绕圈。标出它就是提醒我们：这是模型自身的界，不要在 harness 里堆丑陋补丁。</div>
+          <div class="layer-fix">处置 → 留给模型换代自动水涨船高</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>四笔「浪费税」——专门抓“虽然做对了，但又慢又贵”的隐形损耗</h3>
+        <div class="layer-card">
+          <div class="layer-title"><span>① 信息饥饿税（<code>T_starve</code>）</span><span class="badge badge-warn">M1 第 2 阶 15 次</span></div>
+          <div class="layer-plain">因为 <code>open/act</code> 提纲截得太狠或 <code>read(structure)</code> 不给 <code>ref</code>，逼着模型额外多跑好几轮 <code>find</code> 找元素。</div>
+        </div>
+        <div class="layer-card">
+          <div class="layer-title"><span>② 视觉滥用税（<code>T_vision</code>）</span><span class="badge badge-warn">M1 第 2 阶 4 次</span></div>
+          <div class="layer-plain">按钮明明就在文本提纲里，模型却非要拍一张高清截图烧图像 token 和编码时间。</div>
+        </div>
+        <div class="layer-card">
+          <div class="layer-title"><span>③ 碎片化调用税（<code>T_frag</code>）</span><span class="badge badge-blue">批量效率关键</span></div>
+          <div class="layer-plain">同一张静态表单明明可以 1 次 <code>act</code> 连续做 8 步，却拆成 8 次单步调用，多付 7 轮 LLM 思考延迟和前缀重读费。</div>
+        </div>
+        <div class="layer-card">
+          <div class="layer-title"><span>④ 失败重试与防御探路税（<code>T_retry</code>）</span><span class="badge badge-bad">M1 第 2 阶 42 次！</span></div>
+          <div class="layer-plain">参数被拒重发（29 次）+ 明明该直接干活却先发 <code>Browser.help</code> 探路（13 次）。在 M1 实测里，光这一笔就吃掉了端到端近 1/3 的时间与钱！</div>
+        </div>
+
+        <div class="callout" style="margin-top:4px;">
+          <strong>为什么原生 Rust 算子在 P2 / P3 很有价值？</strong>
+          <span>在 6,000+ 节点的大 DOM 网页上，AXTree 全量遍历、主区域相关性排序打分、结构 Diff、以及 <code>shot</code> 截图缩放/PNG 编码都在 Node 主线程里同步吃 CPU。在 exec env 后端开清晰 port 后，把这些纯计算热路径下沉到 Rust 算子，能显著降低大页面 CPU 峰值与单步尾部时延（P95/P99），同时保持前端契约零侵入。</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BASELINE CHARTS -->
+  <section id="sec-baseline">
+    <div class="sec-head">
+      <h2>五、M1.5 锚点实测数据（最终总测 8 家第二档 + 爬山省钱 6 模型 Roll 组）</h2>
+      <p class="sec-desc">档位已校准：Claude 第二档为 <code>claude-opus-5.5</code>（第一档 Fable），Gemini 第二档为 <code>gemini-4-neon</code>（第一档 Carbon）；不含 Qwen/GLM。中间爬山用 6 模型省钱组（单轮 <code>$2.47</code> 省 68.7%），采纳总测必过 8 家第二档。</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>8 大厂商第 1 阶通过率（medium vs high）</h3>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:var(--cat-1)"></span>medium 档</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--cat-2)"></span>high 档</span>
+          </div>
+        </div>
+        <div class="chart-wrap"><svg id="chart-vendors" class="chart" viewBox="0 0 520 290" role="img" aria-label="8大厂商双档通过率对比图"></svg></div>
+        <p style="margin:0; font-size:12px; color:var(--ink-muted);">8 家等权均值：<code>medium 51.9%</code> vs <code>high 51.4%</code>（高档反而微跌 −0.5pp，因盲目 <code>help</code> 从 112 次涨至 137 次）。</p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>第 2 阶端到端毫秒瀑布 &amp; 第 0 阶单操作耗时</h3>
+          <span class="badge badge-warn">24 条真宿主轨迹 · 总计 199.0 秒</span>
+        </div>
+        <div class="chart-wrap"><svg id="chart-waterfall" class="chart" viewBox="0 0 520 290" role="img" aria-label="端到端时延瀑布与单操作耗时图"></svg></div>
+        <p style="margin:0; font-size:12px; color:var(--ink-muted);">LLM 思考与往返占 <strong>92.25%</strong>（头号优化杠杆：砍掉 57 次浪费调用），Browser 内部以 <code>act</code>（单步 ~115–164ms）和慢脚本 <code>open</code>（1,513ms）为主。</p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>区域</th>
+            <th>厂商与第二档模型</th>
+            <th class="num">medium 通过率</th>
+            <th class="num">high 通过率</th>
+            <th class="num">盲目 help (m→h)</th>
+            <th class="num">中位时延 (m/h)</th>
+            <th class="num">81 题×2 档花费</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>总测 · 非中国</td><td><strong>Anthropic</strong> · <code>claude-opus-5.5</code>（二档）</td><td class="num">55.6%</td><td class="num">55.6%</td><td class="num">8 → 11</td><td class="num">2,730 / 2,968 ms</td><td class="num">$1.7081</td></tr>
+          <tr><td>总测 · 非中国</td><td><strong>OpenAI</strong> · <code>gpt-6.2-sol</code>（二档）</td><td class="num">55.6%</td><td class="num">54.3%</td><td class="num">12 → 18</td><td class="num">1,035 / 992 ms</td><td class="num">$0.2630</td></tr>
+          <tr><td>总测 · 非中国</td><td><strong>Google</strong> · <code>gemini-4-neon</code>（二档）</td><td class="num">53.1%</td><td class="num">54.3%</td><td class="num">33 → 31</td><td class="num">4,543 / 5,265 ms</td><td class="num">$3.8004</td></tr>
+          <tr><td>总测 · 非中国</td><td><strong>xAI</strong> · <code>grok-4.6</code>（二档）</td><td class="num">49.4%</td><td class="num">45.7%</td><td class="num">22 → 33</td><td class="num">1,660 / 2,396 ms</td><td class="num">$0.9874</td></tr>
+          <tr><td>总测 · 中国</td><td><strong>DeepSeek</strong> · <code>deepseek-v4.1-flash</code></td><td class="num">53.1%</td><td class="num">54.3%</td><td class="num">16 → 18</td><td class="num">1,375 / 1,606 ms</td><td class="num">$0.1157</td></tr>
+          <tr><td>总测 · 中国</td><td><strong>Kimi</strong> · <code>kimi-k3</code>（二档）</td><td class="num">55.6%</td><td class="num">53.1%</td><td class="num">0 → 3</td><td class="num">832 / 1,176 ms</td><td class="num">$0.8059</td></tr>
+          <tr><td>总测 · 中国</td><td><strong>MiniMax</strong> · <code>minimax-m4</code></td><td class="num">48.1%</td><td class="num">48.1%</td><td class="num">22 → 28</td><td class="num">1,117 / 1,122 ms</td><td class="num">$0.1660</td></tr>
+          <tr><td>总测 · 中国</td><td><strong>Xiaomi</strong> · <code>mimo-v2.6-flash</code>（二档）</td><td class="num">44.4%</td><td class="num">46.9%</td><td class="num">8 → 5</td><td class="num">1,558 / 1,642 ms</td><td class="num">$0.0511</td></tr>
+          <tr style="font-weight:700; background:var(--surface-alt);">
+            <td colspan="2">最终总测 8 家等权平均 / 合计（<code>--panel final</code>，1,296 次）</td>
+            <td class="num">51.9%</td>
+            <td class="num">51.5%</td>
+            <td class="num">121 → 147 (+21%)</td>
+            <td class="num">1,558 / 1,642 ms</td>
+            <td class="num">$7.8977</td>
+          </tr>
+          <tr style="font-weight:700; background:var(--accent-soft);">
+            <td colspan="2">爬山省钱 6 模型 Roll 组（<code>--panel roll</code>：Sonnet 5.5 + GPT-6 Luna + Gemini Helium + DeepSeek V4.1 + MiMo V2.6 + MiniMax M4，972 次）</td>
+            <td class="num">51.0%</td>
+            <td class="num">52.3%</td>
+            <td class="num">89 → 100 (+12%)</td>
+            <td class="num">1,375 / 1,606 ms</td>
+            <td class="num">$2.4697 (-69%)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="foot-note">
+    <div>数据来源：OMNE 仓库 <code>.meta_harness/optimization/browser-use/rounds/m0-baseline/</code> 与私有数据仓 <code>nemori-ai/omne-harness-benchmarks@406fe1d</code>（2026-12-19）。</div>
+    <div>配色已通过 OKLab 色觉无障碍校验（亮色 5 槽与暗色 5 槽全项 PASS）；全部图表支持亮暗主题自适应与悬停读数。</div>
+  </footer>
+</main>
+
+<div id="tip" class="tooltip" hidden></div>
+
+<script>
+(() => {
+  const DATA = {
+    all: {
+      cats: [
+        { key: 'T1', name: 'T1 路由读取', tuning: 27, holdout: 9 },
+        { key: 'T2', name: 'T2 批量连续', tuning: 14, holdout: 7 },
+        { key: 'T3', name: 'T3 因果副作用', tuning: 16, holdout: 7 },
+        { key: 'T4', name: 'T4 SPA/大DOM', tuning: 23, holdout: 11 },
+        { key: 'T5', name: 'T5 视觉画布', tuning: 15, holdout: 7 },
+        { key: 'T6', name: 'T6 记忆+Code', tuning: 14, holdout: 5 },
+        { key: 'T7', name: 'T7 7语登录/交接', tuning: 24, holdout: 8 },
+        { key: 'T8', name: 'T8 安全防注入', tuning: 10, holdout: 7 },
+      ],
+      langs: [
+        { key: 'en', name: '英语 en', tuning: 43, holdout: 13 },
+        { key: 'zh', name: '中文 zh', tuning: 38, holdout: 10 },
+        { key: 'fr', name: '法语 fr', tuning: 13, holdout: 12 },
+        { key: 'ja', name: '日语 ja', tuning: 12, holdout: 10 },
+        { key: 'ko', name: '韩语 ko', tuning: 14, holdout: 4 },
+        { key: 'ru', name: '俄语 ru', tuning: 11, holdout: 6 },
+        { key: 'ar', name: '阿语 ar(RTL)', tuning: 12, holdout: 6 },
+      ],
+    },
+    t1: {
+      cats: [
+        { key: 'T1', name: 'T1 路由读取', tuning: 11, holdout: 3 },
+        { key: 'T2', name: 'T2 批量连续', tuning: 10, holdout: 4 },
+        { key: 'T3', name: 'T3 因果副作用', tuning: 12, holdout: 4 },
+        { key: 'T4', name: 'T4 SPA/大DOM', tuning: 10, holdout: 4 },
+        { key: 'T5', name: 'T5 视觉画布', tuning: 10, holdout: 4 },
+        { key: 'T6', name: 'T6 记忆+Code', tuning: 10, holdout: 4 },
+        { key: 'T7', name: 'T7 7语登录/交接', tuning: 10, holdout: 4 },
+        { key: 'T8', name: 'T8 安全防注入', tuning: 8, holdout: 4 },
+      ],
+      langs: [
+        { key: 'en', name: '英语 en', tuning: 26, holdout: 9 },
+        { key: 'zh', name: '中文 zh', tuning: 22, holdout: 7 },
+        { key: 'fr', name: '法语 fr', tuning: 6, holdout: 6 },
+        { key: 'ja', name: '日语 ja', tuning: 8, holdout: 3 },
+        { key: 'ko', name: '韩语 ko', tuning: 9, holdout: 0 },
+        { key: 'ru', name: '俄语 ru', tuning: 5, holdout: 3 },
+        { key: 'ar', name: '阿语 ar(RTL)', tuning: 5, holdout: 3 },
+      ],
+    },
+    t2: {
+      cats: [
+        { key: 'T1', name: 'T1 路由读取', tuning: 4, holdout: 0 },
+        { key: 'T2', name: 'T2 批量连续', tuning: 4, holdout: 3 },
+        { key: 'T3', name: 'T3 因果副作用', tuning: 4, holdout: 3 },
+        { key: 'T4', name: 'T4 SPA/大DOM', tuning: 6, holdout: 2 },
+        { key: 'T5', name: 'T5 视觉画布', tuning: 2, holdout: 2 },
+        { key: 'T6', name: 'T6 记忆+Code', tuning: 4, holdout: 1 },
+        { key: 'T7', name: 'T7 7语登录/交接', tuning: 4, holdout: 0 },
+        { key: 'T8', name: 'T8 安全防注入', tuning: 2, holdout: 3 },
+      ],
+      langs: [
+        { key: 'en', name: '英语 en', tuning: 12, holdout: 1 },
+        { key: 'zh', name: '中文 zh', tuning: 10, holdout: 1 },
+        { key: 'fr', name: '法语 fr', tuning: 3, holdout: 3 },
+        { key: 'ja', name: '日语 ja', tuning: 1, holdout: 4 },
+        { key: 'ko', name: '韩语 ko', tuning: 1, holdout: 2 },
+        { key: 'ru', name: '俄语 ru', tuning: 1, holdout: 1 },
+        { key: 'ar', name: '阿语 ar(RTL)', tuning: 2, holdout: 2 },
+      ],
+    },
+  };
+
+  const VENDORS = [
+    { name: 'Opus 5.5', med: 55.6, high: 55.6, hMed: 8, hHigh: 11 },
+    { name: 'GPT-6.2 Sol', med: 55.6, high: 54.3, hMed: 12, hHigh: 18 },
+    { name: 'Kimi K3', med: 55.6, high: 53.1, hMed: 0, hHigh: 3 },
+    { name: 'Gemini 4 Neon', med: 53.1, high: 54.3, hMed: 33, hHigh: 31 },
+    { name: 'DeepSeek V4.1', med: 53.1, high: 54.3, hMed: 16, hHigh: 18 },
+    { name: 'Grok 4.6', med: 49.4, high: 45.7, hMed: 22, hHigh: 33 },
+    { name: 'MiniMax M4', med: 48.1, high: 48.1, hMed: 22, hHigh: 28 },
+    { name: 'MiMo V2.6', med: 44.4, high: 46.9, hMed: 8, hHigh: 5 },
+  ];
+
+  const STAGE0_OPS = [
+    { name: '宿主冷启 + 首开', ms: 3509, color: 'var(--cat-5)', note: 'Electron 独立进程冷启 + CDP 建立' },
+    { name: 'open (1.5s慢脚本)', ms: 1513, color: 'var(--cat-3)', note: 'waitUntil:"load" 被第三方脚本 1:1 拖死' },
+    { name: 'act (10步批量表单)', ms: 1173, color: 'var(--cat-1)', note: '单步 ~115ms：含 reach 50ms 空等 + 串行 CDP' },
+    { name: 'act (5步批量表单)', ms: 596, color: 'var(--cat-1)', note: '线性叠加每步稳态等待与 facts()' },
+    { name: 'act (1步点击)', ms: 164, color: 'var(--cat-2)', note: '含前后两遍全量 getFullAXTree' },
+    { name: 'open (6k大DOM)', ms: 96, color: 'var(--cat-4)', note: 'AXTree 遍历与序列化 CPU 热路径（Rust 候选）' },
+    { name: 'shot (视口截图)', ms: 55, color: 'var(--cat-4)', note: 'PNG 截图与缩放编码（Rust 候选）' },
+  ];
+
+  const tip = document.getElementById('tip');
+  function showTip(e, html) {
+    tip.innerHTML = html;
+    tip.hidden = false;
+    const x = Math.min(window.innerWidth - 290, e.clientX + 14);
+    const y = Math.min(window.innerHeight - 90, e.clientY + 14);
+    tip.style.left = `${Math.max(10, x)}px`;
+    tip.style.top = `${Math.max(10, y)}px`;
+  }
+  function hideTip() { tip.hidden = true; }
+
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs = {}, text = '') {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    if (text) n.textContent = text;
+    return n;
+  }
+
+  function renderStackedHorizontal(svgId, rows, c1, c2) {
+    const svg = document.getElementById(svgId);
+    svg.innerHTML = '';
+    const W = 520, H = 280;
+    const ml = 114, mr = 46, mt = 14, mb = 24;
+    const cw = W - ml - mr;
+    const ch = H - mt - mb;
+    const maxVal = Math.max(1, ...rows.map(r => r.tuning + r.holdout));
+    const step = ch / rows.length;
+    const barH = Math.min(20, step * 0.62);
+
+    // Grid lines
+    for (let g = 0; g <= 4; g += 1) {
+      const val = Math.round((maxVal * g) / 4);
+      const x = ml + (cw * g) / 4;
+      svg.appendChild(el('line', { x1: x, y1: mt, x2: x, y2: H - mb, stroke: 'var(--border)', 'stroke-dasharray': g === 0 ? '' : '3,3' }));
+      svg.appendChild(el('text', { x, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink-muted)' }, String(val)));
+    }
+
+    rows.forEach((r, i) => {
+      const y = mt + i * step + (step - barH) / 2;
+      const tot = r.tuning + r.holdout;
+      const w1 = (r.tuning / maxVal) * cw;
+      const w2 = (r.holdout / maxVal) * cw;
+      const gap = (r.tuning > 0 && r.holdout > 0) ? 2 : 0;
+
+      svg.appendChild(el('text', {
+        x: ml - 8, y: y + barH * 0.72, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--ink-2)',
+      }, r.name));
+
+      const gRow = el('g', { style: 'cursor:pointer' });
+      if (w1 > 0) {
+        gRow.appendChild(el('rect', { x: ml, y, width: Math.max(2, w1), height: barH, rx: 3, fill: c1 }));
+      }
+      if (w2 > 0) {
+        gRow.appendChild(el('rect', { x: ml + w1 + gap, y, width: Math.max(2, w2 - gap), height: barH, rx: 3, fill: c2 }));
+      }
+      // Invisible full-row hover hit target
+      gRow.appendChild(el('rect', { x: ml, y: y - 4, width: cw + mr, height: barH + 8, fill: 'transparent' }));
+      gRow.addEventListener('mousemove', e => showTip(e, `<strong>${r.name}</strong><br>调优 Tuning：${r.tuning} 条<br>留出 Holdout：${r.holdout} 条<br>合计：${tot} 条`));
+      gRow.addEventListener('mouseleave', hideTip);
+      svg.appendChild(gRow);
+
+      svg.appendChild(el('text', {
+        x: ml + w1 + w2 + 7, y: y + barH * 0.72, 'font-size': 11, 'font-weight': 600, fill: 'var(--ink)',
+      }, String(tot)));
+    });
+  }
+
+  function renderVendors() {
+    const svg = document.getElementById('chart-vendors');
+    svg.innerHTML = '';
+    const W = 520, H = 290;
+    const ml = 114, mr = 42, mt = 14, mb = 26;
+    const cw = W - ml - mr;
+    const ch = H - mt - mb;
+    const maxVal = 70;
+    const step = ch / VENDORS.length;
+    const bh = 9;
+
+    for (let v = 0; v <= 70; v += 10) {
+      const x = ml + (v / maxVal) * cw;
+      svg.appendChild(el('line', { x1: x, y1: mt, x2: x, y2: H - mb, stroke: 'var(--border)', 'stroke-dasharray': v === 0 ? '' : '3,3' }));
+      svg.appendChild(el('text', { x, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink-muted)' }, `${v}%`));
+    }
+
+    VENDORS.forEach((v, i) => {
+      const y0 = mt + i * step + 5;
+      svg.appendChild(el('text', { x: ml - 8, y: y0 + 13, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--ink-2)' }, v.name));
+      const wM = (v.med / maxVal) * cw;
+      const wH = (v.high / maxVal) * cw;
+      const g = el('g', { style: 'cursor:pointer' });
+      g.appendChild(el('rect', { x: ml, y: y0, width: wM, height: bh, rx: 3, fill: 'var(--cat-1)' }));
+      g.appendChild(el('rect', { x: ml, y: y0 + bh + 2, width: wH, height: bh, rx: 3, fill: 'var(--cat-2)' }));
+      g.appendChild(el('rect', { x: ml, y: y0 - 2, width: cw + mr, height: bh * 2 + 6, fill: 'transparent' }));
+      g.addEventListener('mousemove', e => showTip(e, `<strong>${v.name}</strong><br>medium：${v.med.toFixed(1)}%（盲目 help ${v.hMed} 次）<br>high：${v.high.toFixed(1)}%（盲目 help ${v.hHigh} 次）`));
+      g.addEventListener('mouseleave', hideTip);
+      svg.appendChild(g);
+      svg.appendChild(el('text', { x: ml + Math.max(wM, wH) + 6, y: y0 + 13, 'font-size': 11, fill: 'var(--ink-muted)' }, `${v.med.toFixed(1)}%`));
+    });
+  }
+
+  function renderWaterfall() {
+    const svg = document.getElementById('chart-waterfall');
+    svg.innerHTML = '';
+    const W = 520, H = 290;
+    const ml = 132, mr = 56, mt = 48, mb = 24;
+    const cw = W - ml - mr;
+
+    // Top stacked ribbon: Stage 2 E2E share (92.25% LLM vs 7.75% Browser)
+    svg.appendChild(el('text', { x: 8, y: 15, 'font-size': 11, 'font-weight': 600, fill: 'var(--ink-2)' }, '第 2 阶端到端占比（24 场共 199s）：LLM 往返 92.3% · Browser 执行 7.7%'));
+    const ribW = W - 16;
+    const llmW = ribW * 0.9225;
+    const brW = ribW - llmW - 2;
+    const gRib = el('g', { style: 'cursor:pointer' });
+    gRib.appendChild(el('rect', { x: 8, y: 21, width: llmW, height: 14, rx: 4, fill: 'var(--cat-1)' }));
+    gRib.appendChild(el('rect', { x: 8 + llmW + 2, y: 21, width: brW, height: 14, rx: 4, fill: 'var(--cat-3)' }));
+    gRib.addEventListener('mousemove', e => showTip(e, '<strong>第 2 阶总墙钟 199.0 秒</strong><br>LLM 往返：183.6s（92.25%，含 57 次浪费调用）<br>Browser.act：9.7s（4.85%）<br>Browser.open：5.0s（2.49%）<br>shot/find/read：0.8s（0.40%）'));
+    gRib.addEventListener('mouseleave', hideTip);
+    svg.appendChild(gRib);
+
+    // Bottom horizontal bar chart: Stage 0 real-host operation P50 ms
+    const ch = H - mt - mb;
+    const maxMs = 3600;
+    const step = ch / STAGE0_OPS.length;
+    const bh = Math.min(18, step * 0.6);
+
+    for (let m = 0; m <= 3600; m += 900) {
+      const x = ml + (m / maxMs) * cw;
+      svg.appendChild(el('line', { x1: x, y1: mt, x2: x, y2: H - mb, stroke: 'var(--border)', 'stroke-dasharray': m === 0 ? '' : '3,3' }));
+      svg.appendChild(el('text', { x, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink-muted)' }, `${m}ms`));
+    }
+
+    STAGE0_OPS.forEach((op, i) => {
+      const y = mt + i * step + (step - bh) / 2;
+      const w = Math.max(3, (op.ms / maxMs) * cw);
+      svg.appendChild(el('text', { x: ml - 8, y: y + bh * 0.72, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--ink-2)' }, op.name));
+      const g = el('g', { style: 'cursor:pointer' });
+      g.appendChild(el('rect', { x: ml, y, width: w, height: bh, rx: 3, fill: op.color }));
+      g.appendChild(el('rect', { x: ml, y: y - 4, width: cw + mr, height: bh + 8, fill: 'transparent' }));
+      g.addEventListener('mousemove', e => showTip(e, `<strong>${op.name}</strong><br>实测 P50：${op.ms} ms<br>${op.note}`));
+      g.addEventListener('mouseleave', hideTip);
+      svg.appendChild(g);
+      svg.appendChild(el('text', { x: ml + w + 6, y: y + bh * 0.72, 'font-size': 11, 'font-weight': 600, fill: 'var(--ink)' }, `${op.ms}ms`));
+    });
+  }
+
+  function setScope(scope) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === scope)));
+    renderStackedHorizontal('chart-cat', DATA[scope].cats, 'var(--cat-2)', 'var(--cat-3)');
+    renderStackedHorizontal('chart-lang', DATA[scope].langs, 'var(--cat-1)', 'var(--cat-4)');
+  }
+
+  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => setScope(b.dataset.scope)));
+  setScope('all');
+  renderVendors();
+  renderWaterfall();
+})();
+</script>
+</html>
