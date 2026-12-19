@@ -7,6 +7,8 @@ import type {
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { DefinitionAsker } from './definition-mappings.ts'
 
+export type UnusableDefinition = Readonly<{ name: string; reason: string }>
+
 /** One definition the tenant can see, with the capabilities it names. */
 export type DefinitionReferences = Readonly<{ name: string; references: readonly AssetReference[] }>
 
@@ -16,6 +18,7 @@ export interface AgentDefinitionCatalog {
     tenant: TenantId,
     turn?: DefinitionAsker['turn'],
   ): Promise<readonly AgentDefinitionListing[] | undefined>
+  unusableTo(tenant: TenantId): Promise<readonly UnusableDefinition[] | undefined>
   /** What each definition the tenant can see now names, without a turn; undefined while that cannot be known. */
   definitionReferences(tenant: TenantId): Promise<readonly DefinitionReferences[] | undefined>
   /** How the definition of this name stands to loops, as the asker sees it; null: it sees none of that name; undefined while that cannot be known. */
@@ -39,6 +42,7 @@ export abstract class AgentDefinitionCatalogService
     tenant: TenantId,
     turn?: DefinitionAsker['turn'],
   ): Promise<readonly AgentDefinitionListing[] | undefined>
+  abstract unusableTo(tenant: TenantId): Promise<readonly UnusableDefinition[] | undefined>
   abstract definitionReferences(
     tenant: TenantId,
   ): Promise<readonly DefinitionReferences[] | undefined>

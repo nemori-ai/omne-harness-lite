@@ -10,6 +10,8 @@ import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.t
 import { offerServed, servedNone } from '../../../src/rows/agent-adoptions/served-definitions.ts'
 import { agentDefinitionCatalogKey } from '../../../src/rows/agent-adoptions/definition-catalog.ts'
 import { agentAdoptionsRow } from '../../../src/rows/agent-adoptions/index.ts'
+import { sortedHeld } from '../../../src/rows/agent-adoptions/services.ts'
+import type { DefinitionLookup } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
 import { heldOnRegistry } from '../../../src/rows/tenant-assets/held.ts'
 import { provideTenantAssets } from '../../../src/rows/tenant-assets/service.ts'
 import { fixtureTenant } from '../../entry/support.ts'
@@ -177,6 +179,14 @@ it('a tenant that never had assets holds nothing, and that is known: it sees eve
     'examiner',
   ])
   expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(3)
+  expect(await catalog.unusableTo(fixtureTenant('a'))).toEqual([])
+})
+
+it('does not know which definitions a tenant cannot use while its assets cannot be opened; one that holds none has none', async () => {
+  const a = refOf(fixtureTenant('a'))
+  const { catalog } = await treeOf(releaseConfig(), { closed: [a] })
+  expect(await catalog.unusableTo(fixtureTenant('a'))).toBeUndefined()
+  expect(await catalog.unusableTo(fixtureTenant('b'))).toEqual([])
 })
 
 it('a definition a tenant holds under the name of an official one does not take its place: the official one stays what it sees', async () => {
@@ -198,4 +208,27 @@ it('a definition a tenant holds under the name of an official one does not take 
   expect(seenByA?.filter(name => name === first.name)).toHaveLength(1)
   const seenByB = (await catalog.visibleTo(fixtureTenant('b')))?.map(entry => entry.name)
   expect(seenByB).toContain(first.name)
+})
+
+it('sorts what a tenant holds as a session made by each name would read it: usable, held and unusable with why, or not held at all', async () => {
+  const definition = { name: 'reviewer', type: 'non-master', summary: 'Reviews.' }
+  const lookups: Readonly<Record<string, DefinitionLookup>> = {
+    reviewer: { kind: 'found', entry: {} as never, side: { definition, extensions: [] } as never },
+    broken: { kind: 'absent', reason: 'the definition broken is not used: no summary', held: true },
+    gone: { kind: 'absent', reason: 'no definition is named gone' },
+  }
+  const read = async (name: string) => lookups[name] as DefinitionLookup
+  expect(await sortedHeld(['reviewer', 'broken', 'gone'], read)).toEqual({
+    usable: [definition],
+    unusable: [{ name: 'broken', reason: 'the definition broken is not used: no summary' }],
+  })
+  expect(await sortedHeld([], read)).toEqual({ usable: [], unusable: [] })
+})
+
+it('does not know what a tenant holds while one of the names cannot be read', async () => {
+  const read = async (name: string): Promise<DefinitionLookup> =>
+    name === 'unread'
+      ? { kind: 'unavailable', diagnostic: 'the tenant layer cannot be read' }
+      : { kind: 'absent', reason: 'not used', held: true }
+  expect(await sortedHeld(['broken', 'unread'], read)).toBeUndefined()
 })

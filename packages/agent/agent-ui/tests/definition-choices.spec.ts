@@ -33,6 +33,18 @@ describe('the Agent definitions a tenant can pick from', () => {
     expect(list.mock.calls[0]).toEqual([{ tenant: expect.anything() }])
   })
 
+  it('puts the ones the tenant holds and cannot use last, each with why, as a non-master with no summary', async () => {
+    const why = 'the definition broken is not used: its body is refused (summary)'
+    const { choices } = choicesOver({
+      outcome: 'succeeded',
+      body: { definitions: [HELPER, CODING], unusable: [{ name: 'broken', reason: why }] },
+    })
+    expect(await choices.list(TENANT)).toEqual({
+      kind: 'listed',
+      choices: [CODING, HELPER, { name: 'broken', type: 'non-master', summary: '', unusable: why }],
+    })
+  })
+
   it('a tenant that sees none is listed as none', async () => {
     const { choices } = choicesOver({ outcome: 'succeeded', body: { definitions: [] } })
     expect(await choices.list(TENANT)).toEqual({ kind: 'listed', choices: [] })

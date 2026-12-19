@@ -10,7 +10,9 @@ const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
 const CODING = { name: 'coding', summary: 'A coding agent with the full tool set.' }
 const EDITOR = { name: 'av-editor', summary: 'Makes films and audio with a creator.' }
-const listing = (choices: readonly (typeof CODING)[]): DefinitionChoiceSource => ({
+const listing = (
+  choices: readonly (typeof CODING & { unusable?: string })[],
+): DefinitionChoiceSource => ({
   list: async () => ({ kind: 'listed', choices }),
 })
 
@@ -99,6 +101,34 @@ it('a list is handed over: the menu has one row a definition, the usual one mark
   expect(said()).toBe('av-editor')
   create()
   expect((await fake.next('create-session')).body).toEqual({ ...UNNAMED, definition: 'av-editor' })
+})
+
+it('a definition the tenant holds and cannot use is a row that says why and cannot be picked; a kept pick of it falls back to the usual one', async () => {
+  const WHY = 'the definition broken is not used: its body is refused (summary)'
+  const BROKEN = { name: 'broken', summary: '', unusable: WHY }
+  const fake = createFakeClient()
+  const picks = { read: () => 'broken', write: () => undefined }
+  const { root } = await mountModule(saying(fake, 'coding'), TENANT, { definitionPicks: picks })
+  await act(async () => {
+    holderOf(root).attach(listing([CODING, EDITOR, BROKEN]))
+  })
+  await settle()
+  expect(said()).toBeNull()
+  const menu = await agentMenu()
+  const rows = within(menu).getAllByRole('menuitemradio')
+  expect(rows.map(row => [row.textContent, row.getAttribute('aria-disabled')])).toEqual([
+    ['coding默认', null],
+    ['av-editor', null],
+    [`broken用不了${WHY}`, 'true'],
+  ])
+  expect(rows[0]?.getAttribute('aria-checked')).toBe('true')
+  fireEvent.click(rows[2]!)
+  await settle()
+  expect(said()).toBeNull()
+  fireEvent.keyDown(menu, { key: 'Escape' })
+  await settle()
+  create()
+  expect((await fake.next('create-session')).body).toEqual(UNNAMED)
 })
 
 it('picking the usual one again names no definition', async () => {

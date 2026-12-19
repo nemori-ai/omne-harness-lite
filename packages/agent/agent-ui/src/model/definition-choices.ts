@@ -8,6 +8,8 @@ export type AgentDefinitionChoice = Readonly<{
   name: string
   type: 'master' | 'non-master'
   summary: string
+  /** Why no session can be made of it now, in the server's words; absent on one that can be picked. */
+  unusable?: string
 }>
 
 export type AgentDefinitionChoiceListing =
@@ -36,12 +38,20 @@ export function createAgentDefinitionChoices(client: Client): AgentDefinitionCho
         const listed = await client['list-agent-definitions']({ tenant: owner })
         if (listed.outcome !== 'succeeded')
           return unavailable(REFUSALS[listed.outcome] ?? '服务没有答出 Agent 定义')
-        const choices = listed.body.definitions.map(({ name, type, summary }) => ({
+        const choices: AgentDefinitionChoice[] = listed.body.definitions.map(
+          ({ name, type, summary }) => ({ name, type, summary }),
+        )
+        // The ones the tenant holds and cannot use come last: a tenant only brings non-masters.
+        const unusable = (listed.body.unusable ?? []).map(({ name, reason }) => ({
           name,
-          type,
-          summary,
+          type: 'non-master' as const,
+          summary: '',
+          unusable: reason,
         }))
-        return { kind: 'listed', choices: choices.sort((a, b) => rank(a) - rank(b)) }
+        return {
+          kind: 'listed',
+          choices: [...choices.sort((a, b) => rank(a) - rank(b)), ...unusable],
+        }
       } catch {
         return unavailable('连不上服务')
       }

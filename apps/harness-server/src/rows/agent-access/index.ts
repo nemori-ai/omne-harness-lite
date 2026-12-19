@@ -87,17 +87,19 @@ function readOf(lookup: DefinitionLookup): AgentDefinitionRead {
  * The list is asked without a turn, as the read by name is: neither reads the workspace layer. */
 export function agentDefinitionsOf(
   reading: Pick<DefinitionReading, 'named'>,
-  catalog: () => Pick<AgentDefinitionCatalog, 'visibleTo'> | undefined,
+  catalog: () => Pick<AgentDefinitionCatalog, 'visibleTo' | 'unusableTo'> | undefined,
 ): AgentDefinitions {
   return {
     named: async (tenant, name) => readOf(await reading.named({ tenant }, name)),
     async visible(tenant) {
       const definitions = await catalog()?.visibleTo(tenant)
-      return definitions === undefined
+      const unusable = await catalog()?.unusableTo(tenant)
+      return definitions === undefined || unusable === undefined
         ? { kind: 'unavailable' }
         : {
             kind: 'listed',
             definitions: definitions.map(({ name, type, summary }) => ({ name, type, summary })),
+            unusable: unusable.map(({ name, reason }) => ({ name, reason })),
           }
     },
   }

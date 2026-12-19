@@ -4,8 +4,9 @@ import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { Cells, OfferedChoices, type ChoicesView, type Listing } from './offered-choices.ts'
 import { notSent } from './session-driver.ts'
 
-/** One Agent definition a new session may be of; the summary is what a person reads about it. */
-export type DefinitionChoice = Readonly<{ name: string; summary: string }>
+/** One Agent definition a new session may be of; the summary is what a person reads about it. One the
+ * tenant holds and cannot use says why, and is not to be picked. */
+export type DefinitionChoice = Readonly<{ name: string; summary: string; unusable?: string }>
 export type DefinitionChoiceListing = Listing<DefinitionChoice>
 
 export interface DefinitionChoiceSource {

@@ -146,6 +146,9 @@ describe('the definitions port over the catalog (AG-70)', () => {
   const never = { named: async () => ({ kind: 'unavailable', diagnostic: '' }) as DefinitionLookup }
   const CODING = { name: 'coding', type: 'master', summary: 'Writes code.' } as const
   const HELD = { name: 'reviewer', type: 'non-master', summary: 'Reviews.' } as const
+  const BROKEN = { name: 'broken', reason: 'the definition broken is not used: no summary' }
+  const none = async () => undefined
+  const all = async () => [CODING, HELD]
 
   it('lists what the catalog says the tenant sees, asked without a turn, each with its name, type and summary only', async () => {
     const asked: unknown[][] = []
@@ -154,13 +157,22 @@ describe('the definitions port over the catalog (AG-70)', () => {
         asked.push(input)
         return [{ ...CODING, references: [] } as never, HELD]
       },
+      unusableTo: async () => [{ ...BROKEN, held: true } as never],
     }))
-    expect(await port.visible(TENANT)).toEqual({ kind: 'listed', definitions: [CODING, HELD] })
+    expect(await port.visible(TENANT)).toEqual({
+      kind: 'listed',
+      definitions: [CODING, HELD],
+      unusable: [BROKEN],
+    })
     expect(asked).toEqual([[TENANT]])
   })
 
   it.each([
-    ['a catalog that cannot know', () => ({ visibleTo: async () => undefined })],
+    ['a catalog that cannot know', () => ({ visibleTo: none, unusableTo: async () => [] })],
+    [
+      'a catalog that cannot know which it cannot use',
+      () => ({ visibleTo: all, unusableTo: none }),
+    ],
     ['no catalog in the tree', () => undefined],
   ])('%s answers unavailable, never an empty list', async (_case, catalog) => {
     expect(await agentDefinitionsOf(never, catalog).visible(TENANT)).toEqual({

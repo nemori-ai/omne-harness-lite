@@ -69,9 +69,9 @@ export function createAgentContribution(
         if (definitions === undefined) return UNAVAILABLE
         try {
           const listed = await definitions.visible(body.tenant)
-          return listed.kind === 'listed'
-            ? { outcome: 'succeeded', body: { definitions: listed.definitions } }
-            : UNAVAILABLE
+          if (listed.kind !== 'listed') return UNAVAILABLE
+          const { definitions: usable, unusable = [] } = listed
+          return { outcome: 'succeeded', body: { definitions: usable, unusable } }
         } catch {
           return UNAVAILABLE
         }
