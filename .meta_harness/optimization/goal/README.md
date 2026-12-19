@@ -86,6 +86,14 @@ anchor: v0：2026-12-10 轨道锚点（现行生效版本为 v4）
 - 35 个配对任务世界（多场景调优 7 + 留出 21 + 多场景 OOD 新鲜 v2 7）上，`L1` 易题由 `15` 升至 **`22`**，`L3` 难题由 `13` 降至 **`3`**（**下降 `76.9%`**，其中多场景调优与多场景 OOD 新鲜集 v2 的 `L3` 难题全部清零），四型号全错世界由 `8` 降至 **`1`**（**下降 `87.5%`**）。
 - 最有余地的是留出集与 OOD 新鲜集上 DeepSeek V4.1 首轮偶发零花费未调工具即结束的起草重试韧性，以及 `examiner@claude-haiku-5.5` 在 21 份留出查验成品上的误判成立率（`2/146 = 1.37%`）。
 
+### 新型号补充读数：Gemini Helium（2026-12-19，零留出消耗）
+
+`google/gemini-helium` 进发行并缺省开启后，在现行 `v4` 多场景调优集（`w50`–`w56` 7 个世界，`high` 档）上与同树三个面板型号对照实测（详见 [rounds/model-gemini-helium-20261219](rounds/model-gemini-helium-20261219/README.md)）：Opus 5.5 **7/7**（$2.15）、**Gemini Helium 5/7**（$3.02，`w52`/`w55` 均卡在 `evidence-uncited`）、GPT-6.2 Sol **5/7**（$0.95）、DeepSeek V4.1 **2/7**（$0.05）。
+
+<!-- table:heliumchartsvg -->
+![Gemini Helium 在 Goal v4 多场景调优集上的同树对比](./figures/gemini-helium-multiscene.svg)
+<!-- /table -->
+
 ## 怎样爬
 
 先核量具与现有数据、图表一致：

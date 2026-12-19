@@ -72,6 +72,12 @@ anchor: 联调轨道 50ba16e359（2026-12-10）上的锚点提供者（已换下
 
 怎样读：封存留出集在调优期从没被看过，这张图是五个型号家族各自的一次性终验，越高越好。现行的分层折叠在五个家族上都高于 r02 擂主 `r5a` 与均匀指针基线；加上自适应交接后，Gemini 一家与 `r5a` 基本持平（71.1% 对 71.2%），其余四家都更高。
 
+2026-12-19 新型号补充读数（`google/gemini-helium`，不改策略、0 留出消耗，详见 [rounds/model-gemini-helium](rounds/model-gemini-helium/README.md)）：在 `me4-ge10`（10–17 轮，n=4）上 `r7-adaptive-handoff` 达 **93.75%**、`r7` 达 **92.71%**（旧 Gemini 3.1 Pro 为 67.71% / 66.67%）；在全 12 场景 `guardrail12-universal`（n=12）上 `r7` 达 **86.71%**（12/12 过线，与 GPT-6.2 Sol 并列第一）。
+
+![Gemini Helium 在 compaction 双护栏卷上的跨家族对比](figures/gemini-helium-comparison.svg)
+
+怎样读：左图是 4 条 10–17 轮连续压缩护栏，右图是全 12 场景护栏（能查回臂终态守线答对率，越高越好）；绿柱为现行默认 `r7` 分层折叠，蓝柱为 `r7` 加自适应交接，橙柱为 `obs-mask` 基线。
+
 2026-12-15（`r02`，真实 50 万–105 万型号窗口 + 多轮链式 `judgeCompaction` + 常驻 `Sessions` 搜索与分页回读，详见 [r02 台账](rounds/r02/README.md)与 [r02 方法论文](papers/wyner-ziv-reasoning-spine/README.md)）：
 
 - **第 0 阶全量结构回放（148 道 ≥600K 题 × 6 型号 × 4 策略 = 3,552 单元）**：0 规划拒绝；现行默认 `anchor`（16%）仅 `4.1%`（36/888）低于 `15% W` 研究守线。

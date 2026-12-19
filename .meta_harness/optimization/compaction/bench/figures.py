@@ -403,13 +403,114 @@ def mechanism(run: dict) -> str:
     return "".join(out)
 
 
+
+def gemini_helium_comparison(me4_helium: dict, me4_r03: dict, u12: dict) -> str:
+    """Two-panel cross-family comparison: left = me4-ge10 (10-17 epochs), right = guardrail12-universal (12 scenarios)."""
+    width, height = 960, 420
+    me4_models = [
+        ("google/gemini-helium", "Gemini Helium", me4_helium["groups"]),
+        ("openai/gpt-6.2-sol", "GPT-6.2 Sol", me4_r03["groups"]),
+        ("minimax/minimax-m4", "MiniMax M4", me4_r03["groups"]),
+        ("google/gemini-3.1-pro-preview", "Gemini 3.1 Pro (旧)", me4_r03["groups"]),
+    ]
+    me4_strats = [
+        ("obs-mask-pointer", "obs-mask", "var(--s2)"),
+        ("r7-budgeted-folded-wz-0llm", "r7 分层折叠", "var(--s3)"),
+        ("r7-adaptive-handoff", "r7 + 交接", "var(--s1)"),
+    ]
+    u12_models = [
+        ("google/gemini-helium", "Gemini Helium"),
+        ("openai/gpt-6.2-sol", "GPT-6.2 Sol"),
+        ("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1"),
+        ("google/gemini-3.1-pro-preview", "Gemini 3.1 Pro (旧)"),
+        ("minimax/minimax-m4", "MiniMax M4"),
+        ("x-ai/grok-4.7", "Grok 4.7"),
+    ]
+    u12_strats = [
+        ("obs-mask-pointer", "obs-mask", "var(--s2)"),
+        ("r7-budgeted-folded-wz-0llm", "r7 分层折叠", "var(--s3)"),
+    ]
+
+    out = [
+        f'<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-labelledby="gh-title gh-desc">\n',
+        '  <title id="gh-title">Gemini Helium 在 compaction 双护栏卷上的跨家族对比</title>\n',
+        '  <desc id="gh-desc">左图：10 至 17 轮连续压缩护栏（me4-ge10，4 题）；右图：12 场景护栏（guardrail12-universal，12 题），均为能查回臂的终态守线答对率。</desc>\n',
+        style(),
+        f'  <rect class="bg" width="{width}" height="{height}" rx="10" />\n',
+        '  <text class="title" x="24" y="34">Gemini Helium：双护栏卷跨家族对比（能查回 · 终态守线答对率）</text>\n',
+        '  <text class="sub" x="24" y="54">数值来自 rounds/model-gemini-helium/ 与 rounds/r03/ 实测汇总；越高越好</text>\n',
+    ]
+
+    lx = 564
+    for idx, (_, label, col) in enumerate(me4_strats):
+        x = lx + idx * 124
+        out.append(f'  <rect x="{x}" y="22" width="12" height="12" rx="3" fill="{col}" />\n')
+        out.append(f'  <text class="axis" x="{x + 18}" y="32">{label}</text>\n')
+
+    ax0, ax1, ay0, ay1 = 154, 412, 102, 356
+    out.append('  <rect fill="var(--card)" x="18" y="70" width="452" height="304" rx="8" />\n')
+    out.append('  <text class="lbl" x="30" y="92">A · 多轮长链护栏（me4-ge10，10–17 轮，n=4）</text>\n')
+    for pct in (0, 25, 50, 75, 100):
+        x = ax0 + (ax1 - ax0) * (pct / 100.0)
+        out.append(f'  <line class="grid" x1="{x:.1f}" y1="{ay0}" x2="{x:.1f}" y2="{ay1}" />\n')
+        out.append(f'  <text class="axis" x="{x:.1f}" y="{ay1 + 14}" text-anchor="middle">{pct}%</text>\n')
+
+    row_h = (ay1 - ay0) / len(me4_models)
+    bar_h = 12
+    bar_gap = 2
+    for i, (mid, mlabel, groups) in enumerate(me4_models):
+        ry = ay0 + i * row_h + 10
+        wcls = "lbl" if mid == "google/gemini-helium" else "axis"
+        out.append(f'  <text class="{wcls}" x="{ax0 - 8}" y="{ry + 24}" text-anchor="end">{mlabel}</text>\n')
+        for j, (sk, _, col) in enumerate(me4_strats):
+            val = float(groups[f"{sk}@{mid}"]["lookup"]["final_guarded_accuracy"])
+            bw = max(2.0, (ax1 - ax0) * val)
+            by = ry + j * (bar_h + bar_gap)
+            out.append(f'  <rect x="{ax0}" y="{by:.1f}" width="{bw:.1f}" height="{bar_h}" rx="3" fill="{col}" />\n')
+            if j in (1, 2) or mid == "google/gemini-helium":
+                out.append(f'  <text class="note" x="{ax0 + bw + 5:.1f}" y="{by + 9.5:.1f}">{val * 100:.1f}%</text>\n')
+
+    bx0, bx1, by0, by1 = 626, 882, 102, 356
+    out.append('  <rect fill="var(--card)" x="490" y="70" width="452" height="304" rx="8" />\n')
+    out.append('  <text class="lbl" x="502" y="92">B · 全 12 场景护栏（guardrail12-universal，n=12）</text>\n')
+    for pct in (0, 25, 50, 75, 100):
+        x = bx0 + (bx1 - bx0) * (pct / 100.0)
+        out.append(f'  <line class="grid" x1="{x:.1f}" y1="{by0}" x2="{x:.1f}" y2="{by1}" />\n')
+        out.append(f'  <text class="axis" x="{x:.1f}" y="{by1 + 14}" text-anchor="middle">{pct}%</text>\n')
+
+    row_hb = (by1 - by0) / len(u12_models)
+    bar_hb = 12
+    for i, (mid, mlabel) in enumerate(u12_models):
+        ry = by0 + i * row_hb + 7
+        wcls = "lbl" if mid == "google/gemini-helium" else "axis"
+        out.append(f'  <text class="{wcls}" x="{bx0 - 8}" y="{ry + 17}" text-anchor="end">{mlabel}</text>\n')
+        st_map = u12["byFamily"][mid]["strategies"]
+        for j, (sk, _, col) in enumerate(u12_strats):
+            val = float(st_map[sk])
+            bw = max(2.0, (bx1 - bx0) * val)
+            by = ry + j * (bar_hb + bar_gap)
+            out.append(f'  <rect x="{bx0}" y="{by:.1f}" width="{bw:.1f}" height="{bar_hb}" rx="3" fill="{col}" />\n')
+            if j == 1 or mid == "google/gemini-helium":
+                out.append(f'  <text class="note" x="{bx0 + bw + 5:.1f}" y="{by + 9.5:.1f}">{val * 100:.1f}%</text>\n')
+
+    out.append(
+        f'  <text class="note" x="24" y="{height - 16}">Gemini Helium 测于 2026-12-19（零留出消耗）；其余家族来自 r03 同卷（2026-12-16）。标「旧」为已停用的 Gemini 3 参照行。</text>\n'
+    )
+    out.append("</svg>\n")
+    return "".join(out)
+
+
 def build() -> dict[str, str]:
     metrics = json.loads((TOPIC / "rounds" / "r03" / "paper-metrics.json").read_text(encoding="utf-8"))
     run = json.loads((TOPIC / "rounds" / "r03" / "production-run.json").read_text(encoding="utf-8"))
+    me4_helium = json.loads((TOPIC / "rounds" / "model-gemini-helium" / "mguard-me4-helium-summary.json").read_text(encoding="utf-8"))
+    me4_r03 = json.loads((TOPIC / "rounds" / "r03" / "mguard-me4-4families-summary.json").read_text(encoding="utf-8"))
+    u12 = json.loads((TOPIC / "rounds" / "model-gemini-helium" / "mguard-universal12-by-family.json").read_text(encoding="utf-8"))
     return {
         "production-run.svg": production_run(run),
         "quality-cost.svg": quality_cost(metrics),
         "mechanism.svg": mechanism(run),
+        "gemini-helium-comparison.svg": gemini_helium_comparison(me4_helium, me4_r03, u12),
     }
 
 

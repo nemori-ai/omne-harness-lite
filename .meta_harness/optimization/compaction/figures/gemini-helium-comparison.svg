@@ -1,0 +1,102 @@
+<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="gh-title gh-desc">
+  <title id="gh-title">Gemini Helium 在 compaction 双护栏卷上的跨家族对比</title>
+  <desc id="gh-desc">左图：10 至 17 轮连续压缩护栏（me4-ge10，4 题）；右图：12 场景护栏（guardrail12-universal，12 题），均为能查回臂的终态守线答对率。</desc>
+  <style>
+    .viz { --surface: #fcfcfb; --card: #f5f4ef; --ink1: #0b0b0b; --ink2: #52514e; --muted: #898781; --grid: #e6e4df; --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) .viz, .viz:root { --surface: #1a1a19; --card: #232321; --ink1: #f0efec; --ink2: #c3c2b7; --muted: #898781; --grid: #333330; --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; }
+    }
+    :root[data-theme="dark"] .viz { --surface: #1a1a19; --card: #232321; --ink1: #f0efec; --ink2: #c3c2b7; --muted: #898781; --grid: #333330; --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; }
+    .bg { fill: var(--surface); }
+    .title { font: 600 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink1); }
+    .sub { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink2); }
+    .axis { font: 400 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink2); }
+    .lbl { font: 600 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink1); }
+    .note { font: 400 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--muted); }
+    .grid { stroke: var(--grid); stroke-width: 1; }
+  </style>
+  <rect class="bg" width="960" height="420" rx="10" />
+  <text class="title" x="24" y="34">Gemini Helium：双护栏卷跨家族对比（能查回 · 终态守线答对率）</text>
+  <text class="sub" x="24" y="54">数值来自 rounds/model-gemini-helium/ 与 rounds/r03/ 实测汇总；越高越好</text>
+  <rect x="564" y="22" width="12" height="12" rx="3" fill="var(--s2)" />
+  <text class="axis" x="582" y="32">obs-mask</text>
+  <rect x="688" y="22" width="12" height="12" rx="3" fill="var(--s3)" />
+  <text class="axis" x="706" y="32">r7 分层折叠</text>
+  <rect x="812" y="22" width="12" height="12" rx="3" fill="var(--s1)" />
+  <text class="axis" x="830" y="32">r7 + 交接</text>
+  <rect fill="var(--card)" x="18" y="70" width="452" height="304" rx="8" />
+  <text class="lbl" x="30" y="92">A · 多轮长链护栏（me4-ge10，10–17 轮，n=4）</text>
+  <line class="grid" x1="154.0" y1="102" x2="154.0" y2="356" />
+  <text class="axis" x="154.0" y="370" text-anchor="middle">0%</text>
+  <line class="grid" x1="218.5" y1="102" x2="218.5" y2="356" />
+  <text class="axis" x="218.5" y="370" text-anchor="middle">25%</text>
+  <line class="grid" x1="283.0" y1="102" x2="283.0" y2="356" />
+  <text class="axis" x="283.0" y="370" text-anchor="middle">50%</text>
+  <line class="grid" x1="347.5" y1="102" x2="347.5" y2="356" />
+  <text class="axis" x="347.5" y="370" text-anchor="middle">75%</text>
+  <line class="grid" x1="412.0" y1="102" x2="412.0" y2="356" />
+  <text class="axis" x="412.0" y="370" text-anchor="middle">100%</text>
+  <text class="lbl" x="146" y="136.0" text-anchor="end">Gemini Helium</text>
+  <rect x="154" y="112.0" width="155.9" height="12" rx="3" fill="var(--s2)" />
+  <text class="note" x="314.9" y="121.5">60.4%</text>
+  <rect x="154" y="126.0" width="239.2" height="12" rx="3" fill="var(--s3)" />
+  <text class="note" x="398.2" y="135.5">92.7%</text>
+  <rect x="154" y="140.0" width="241.9" height="12" rx="3" fill="var(--s1)" />
+  <text class="note" x="400.9" y="149.5">93.8%</text>
+  <text class="axis" x="146" y="199.5" text-anchor="end">GPT-6.2 Sol</text>
+  <rect x="154" y="175.5" width="258.0" height="12" rx="3" fill="var(--s2)" />
+  <rect x="154" y="189.5" width="258.0" height="12" rx="3" fill="var(--s3)" />
+  <text class="note" x="417.0" y="199.0">100.0%</text>
+  <rect x="154" y="203.5" width="247.2" height="12" rx="3" fill="var(--s1)" />
+  <text class="note" x="406.2" y="213.0">95.8%</text>
+  <text class="axis" x="146" y="263.0" text-anchor="end">MiniMax M4</text>
+  <rect x="154" y="239.0" width="52.7" height="12" rx="3" fill="var(--s2)" />
+  <rect x="154" y="253.0" width="231.1" height="12" rx="3" fill="var(--s3)" />
+  <text class="note" x="390.1" y="262.5">89.6%</text>
+  <rect x="154" y="267.0" width="207.5" height="12" rx="3" fill="var(--s1)" />
+  <text class="note" x="366.5" y="276.5">80.4%</text>
+  <text class="axis" x="146" y="326.5" text-anchor="end">Gemini 3.1 Pro (旧)</text>
+  <rect x="154" y="302.5" width="29.0" height="12" rx="3" fill="var(--s2)" />
+  <rect x="154" y="316.5" width="172.0" height="12" rx="3" fill="var(--s3)" />
+  <text class="note" x="331.0" y="326.0">66.7%</text>
+  <rect x="154" y="330.5" width="174.7" height="12" rx="3" fill="var(--s1)" />
+  <text class="note" x="333.7" y="340.0">67.7%</text>
+  <rect fill="var(--card)" x="490" y="70" width="452" height="304" rx="8" />
+  <text class="lbl" x="502" y="92">B · 全 12 场景护栏（guardrail12-universal，n=12）</text>
+  <line class="grid" x1="626.0" y1="102" x2="626.0" y2="356" />
+  <text class="axis" x="626.0" y="370" text-anchor="middle">0%</text>
+  <line class="grid" x1="690.0" y1="102" x2="690.0" y2="356" />
+  <text class="axis" x="690.0" y="370" text-anchor="middle">25%</text>
+  <line class="grid" x1="754.0" y1="102" x2="754.0" y2="356" />
+  <text class="axis" x="754.0" y="370" text-anchor="middle">50%</text>
+  <line class="grid" x1="818.0" y1="102" x2="818.0" y2="356" />
+  <text class="axis" x="818.0" y="370" text-anchor="middle">75%</text>
+  <line class="grid" x1="882.0" y1="102" x2="882.0" y2="356" />
+  <text class="axis" x="882.0" y="370" text-anchor="middle">100%</text>
+  <text class="lbl" x="618" y="126.0" text-anchor="end">Gemini Helium</text>
+  <rect x="626" y="109.0" width="215.4" height="12" rx="3" fill="var(--s2)" />
+  <text class="note" x="846.4" y="118.5">84.1%</text>
+  <rect x="626" y="123.0" width="222.0" height="12" rx="3" fill="var(--s3)" />
+  <text class="note" x="853.0" y="132.5">86.7%</text>
+  <text class="axis" x="618" y="168.33333333333334" text-anchor="end">GPT-6.2 Sol</text>
+  <rect x="626" y="151.3" width="215.4" height="12" rx="3" fill="var(--s2)" />
+  <rect x="626" y="165.3" width="222.0" height="12" rx="3" fill="var(--s3)" />
+  <text class="note" x="853.0" y="174.8">86.7%</text>
+  <text class="axis" x="618" y="210.66666666666669" text-anchor="end">DeepSeek V4.1</text>
+  <rect x="626" y="193.7" width="186.7" height="12" rx="3" fill="var(--s2)" />
+  <rect x="626" y="207.7" width="212.8" height="12" rx="3" fill="var(--s3)" />
+  <text class="note" x="843.8" y="217.2">83.1%</text>
+  <text class="axis" x="618" y="253.0" text-anchor="end">Gemini 3.1 Pro (旧)</text>
+  <rect x="626" y="236.0" width="157.1" height="12" rx="3" fill="var(--s2)" />
+  <rect x="626" y="250.0" width="212.7" height="12" rx="3" fill="var(--s3)" />
+  <text class="note" x="843.7" y="259.5">83.1%</text>
+  <text class="axis" x="618" y="295.33333333333337" text-anchor="end">MiniMax M4</text>
+  <rect x="626" y="278.3" width="198.6" height="12" rx="3" fill="var(--s2)" />
+  <rect x="626" y="292.3" width="203.1" height="12" rx="3" fill="var(--s3)" />
+  <text class="note" x="834.1" y="301.8">79.3%</text>
+  <text class="axis" x="618" y="337.6666666666667" text-anchor="end">Grok 4.7</text>
+  <rect x="626" y="320.7" width="175.0" height="12" rx="3" fill="var(--s2)" />
+  <rect x="626" y="334.7" width="193.8" height="12" rx="3" fill="var(--s3)" />
+  <text class="note" x="824.8" y="344.2">75.7%</text>
+  <text class="note" x="24" y="404">Gemini Helium 测于 2026-12-19（零留出消耗）；其余家族来自 r03 同卷（2026-12-16）。标「旧」为已停用的 Gemini 3 参照行。</text>
+</svg>

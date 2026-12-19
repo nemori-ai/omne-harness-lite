@@ -165,27 +165,43 @@ export async function deploy(
         '--workspace',
         join(d.dir, 'workspace'),
       ],
-      { env: d.env(), cwd: d.dir, stdio: [openSync(KEY, 'r'), 'pipe', 'pipe'], encoding: 'utf8' },
+      process.env.OPENROUTER_API_KEY
+        ? {
+            env: d.env(),
+            cwd: d.dir,
+            input: `${process.env.OPENROUTER_API_KEY}\n`,
+            encoding: 'utf8',
+          }
+        : {
+            env: d.env(),
+            cwd: d.dir,
+            stdio: [openSync(KEY, 'r'), 'pipe', 'pipe'],
+            encoding: 'utf8',
+          },
     )
     writeFileSync(d.file('setup.log'), `${setup.stdout}${setup.stderr}`)
     if (setup.status !== 0) throw new Error('setup failed: see setup.log')
     const distribution = JSON.parse(
       readFileSync(join(TREE, 'apps/harness-server/config/serve.distribution.json'), 'utf8'),
     )
-    const { localServeInputs } = await import(
-      join(TREE, 'apps/harness-server/dist/local/serve-local.js')
+    // macOS Security.framework binds the default keychain to the process HOME, so read the
+    // isolated os-home keychain in a child process carrying d.env().
+    const serveLocalMod = join(TREE, 'apps/harness-server/dist/local/serve-local.js')
+    const distPath = join(TREE, 'apps/harness-server/config/serve.distribution.json')
+    const localDone = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { readFileSync } from 'node:fs'; import { localServeInputs } from ${JSON.stringify(serveLocalMod)}; const dist = JSON.parse(readFileSync(${JSON.stringify(distPath)}, 'utf8')); const r = localServeInputs({ platform: process.platform, env: process.env, home: process.env.HOME, needOperator: true, needStateRoot: false, distribution: dist, shutdownDeadlineMs: 10000 }); process.stdout.write(JSON.stringify(r));`,
+      ],
+      { env: { ...d.env(), NODE_OPTIONS: '' }, cwd: d.dir, encoding: 'utf8' },
     )
-    const local = localServeInputs({
-      platform: process.platform,
-      env: d.env(),
-      home: join(d.dir, 'os-home'),
-      needOperator: true,
-      needStateRoot: false,
-      distribution,
-      shutdownDeadlineMs: 10_000,
-    })
+    if (localDone.status !== 0)
+      throw new Error(`local operator child failed: ${localDone.stderr.slice(-400)}`)
+    const local = JSON.parse(localDone.stdout)
     if (local.kind !== 'ready' || local.operator === undefined)
-      throw new Error(`local operator layer: ${local.kind}`)
+      throw new Error(`local operator layer: ${local.kind}: ${local.message ?? local.detail ?? ''}`)
     const adoptions = distribution.rows.find(row => row.id === 'agent-adoptions')
     const coding = adoptions.config.mappings.find(each => each.name === 'coding')
     const general = JSON.parse(

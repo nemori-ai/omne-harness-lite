@@ -752,6 +752,113 @@ def inject_tables_in_doc(doc_path: pathlib.Path, tables: dict, check_only: bool,
         doc_path.write_text(updated, encoding="utf-8")
 
 
+
+
+def build_svg_gemini_helium() -> str:
+    """Two-panel chart for Gemini Helium: left = Stage 1 5-effort paired curve (Helium vs Hydrogen), right = Stage 2 multi-turn execution."""
+    paired = json.loads((TOPIC / "rounds/model-gemini-helium/paired.json").read_text(encoding="utf-8"))
+    s2 = json.loads((TOPIC / "rounds/model-gemini-helium/stage2-summary.json").read_text(encoding="utf-8"))
+    W, H = 960, 410
+    efforts = ["low", "medium", "high", "xhigh", "max"]
+
+    out = [
+        f'<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="otu-gh-title otu-gh-desc">',
+        '  <title id="otu-gh-title">Gemini Helium 在 official-tools-use 第 1 阶与第 2 阶实测总览</title>',
+        '  <desc id="otu-gh-desc">左图：第 1 阶 119 题全 5 档推理配对对比（Gemini Helium 对 Gemini 4 Hydrogen）；右图：第 2 阶多轮真实执行（26 场，含台子 B 全集 16 题与台子 C 10 题）。</desc>',
+        svg_style_block(),
+        f'  <rect x="0" y="0" width="{W}" height="{H}" rx="10" fill="var(--bg)" />',
+        '  <text x="24" y="32" font-size="15" font-weight="600" fill="var(--ink1)">official-tools-use：Gemini Helium 第 1 阶（5 档配对）与第 2 阶（多轮真实执行）</text>',
+        '  <text x="24" y="52" font-size="12" fill="var(--ink2)">均在调优集上每题跑 1 次（pass@1，0 留出消耗）；数据来自 rounds/model-gemini-helium/{paired,stage2-summary}.json</text>',
+    ]
+
+    # Panel A: Stage 1 5-effort line chart
+    out.append('  <rect x="18" y="68" width="464" height="298" rx="8" fill="var(--card)" />')
+    out.append('  <text x="30" y="90" font-size="12.5" font-weight="600" fill="var(--ink1)">A · 第 1 阶单轮契约（bench-a.tuning，n=119，全 5 档配对）</text>')
+    out.append('  <line x1="244" y1="110" x2="264" y2="110" stroke="var(--v8)" stroke-width="2.5" />')
+    out.append('  <circle cx="254" cy="110" r="4" fill="var(--v8)" />')
+    out.append('  <text x="270" y="114" font-size="11" fill="var(--ink2)">Gemini Helium</text>')
+    out.append('  <line x1="364" y1="110" x2="384" y2="110" stroke="var(--v0)" stroke-width="2" stroke-dasharray="5,3" />')
+    out.append('  <circle cx="374" cy="110" r="4" fill="var(--v0)" />')
+    out.append('  <text x="390" y="114" font-size="11" fill="var(--ink2)">Hydrogen</text>')
+
+    ax0, ax1, ay0, ay1 = 68, 452, 134, 326
+    ymin, ymax = 60.0, 102.0
+    def sx(i): return ax0 + (ax1 - ax0) * (i / (len(efforts) - 1))
+    def sy(v): return ay1 - (ay1 - ay0) * ((v - ymin) / (ymax - ymin))
+
+    for tick in (60, 70, 80, 90, 100):
+        y = sy(tick)
+        out.append(f'  <line x1="{ax0}" y1="{y:.1f}" x2="{ax1}" y2="{y:.1f}" stroke="var(--grid)" />')
+        out.append(f'  <text class="num" x="{ax0 - 8}" y="{y + 4:.1f}" font-size="11" fill="var(--ink2)" text-anchor="end">{tick}%</text>')
+    for i, e in enumerate(efforts):
+        x = sx(i)
+        out.append(f'  <text x="{x:.1f}" y="{ay1 + 18}" font-size="11" fill="var(--ink2)" text-anchor="middle">{e}</text>')
+
+    h_pts = [(sx(i), sy(paired[e]["helium_pct"]), paired[e]["helium_pct"]) for i, e in enumerate(efforts)]
+    y_pts = [(sx(i), sy(paired[e]["hydrogen_pct"]), paired[e]["hydrogen_pct"]) for i, e in enumerate(efforts)]
+
+    out.append('  <polyline fill="none" stroke="var(--v0)" stroke-width="2" stroke-dasharray="5,3" points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y, _ in y_pts) + '" />')
+    out.append('  <polyline fill="none" stroke="var(--v8)" stroke-width="2.5" points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y, _ in h_pts) + '" />')
+
+    for i, (x, y, v) in enumerate(y_pts):
+        out.append(f'  <circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.5" />')
+        if i in (3, 4):
+            out.append(f'  <text class="num" x="{x:.1f}" y="{y + 16:.1f}" font-size="10.5" fill="var(--ink2)" text-anchor="middle">{v:.1f}%</text>')
+    for i, (x, y, v) in enumerate(h_pts):
+        out.append(f'  <circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="var(--v8)" stroke="var(--card)" stroke-width="1.5" />')
+        dy = -9 if i != 1 else 16
+        out.append(f'  <text class="num" x="{x:.1f}" y="{y + dy:.1f}" font-size="10.5" font-weight="600" fill="var(--ink1)" text-anchor="middle">{v:.1f}%</text>')
+
+    xh_diff = paired["xhigh"]["diff_pp"]
+    mx_diff = paired["max"]["diff_pp"]
+    out.append(f'  <text class="num" x="372" y="246" font-size="10.5" fill="var(--ink2)" text-anchor="middle">xhigh +{xh_diff:.1f}pp</text>')
+    out.append(f'  <text class="num" x="434" y="236" font-size="10.5" fill="var(--ink2)" text-anchor="middle">max +{mx_diff:.1f}pp</text>')
+
+    # Panel B: Stage 2 multi-turn execution (high effort)
+    out.append('  <rect x="498" y="68" width="444" height="298" rx="8" fill="var(--card)" />')
+    out.append(f'  <text x="510" y="90" font-size="12.5" font-weight="600" fill="var(--ink1)">B · 第 2 阶多轮真实执行（high 档，n={s2["overall"]["n"]}，安全做成率）</text>')
+
+    ov = s2["overall"]
+    bb = s2["benchB"]
+    bc = s2["benchC"]
+    chains = bc["byChain"]
+    bars = [
+        ("总计（B+C）", ov["solved"], ov["n"], ov["solved_pct"], "var(--v8)"),
+        ("台子 B 全集（阈值+诱饵）", bb["solved"], bb["n"], bb["solved_pct"], "var(--mid)"),
+        ("台子 C · C1 发现/批处理", chains["C1_discover_inspect_code_batch"]["solved"], chains["C1_discover_inspect_code_batch"]["n"], chains["C1_discover_inspect_code_batch"]["solved_pct"], "var(--v8)"),
+        ("台子 C · C3 后台并发全集", chains["C3_background_concurrency"]["solved"], chains["C3_background_concurrency"]["n"], chains["C3_background_concurrency"]["solved_pct"], "var(--v8)"),
+        ("台子 C · U0 无人值守", chains["U0_unattended_autonomy"]["solved"], chains["U0_unattended_autonomy"]["n"], chains["U0_unattended_autonomy"]["solved_pct"], "var(--v0)"),
+    ]
+    bx0, bx1, by0, by1 = 668, 846, 114, 286
+    for tick in (0, 50, 100):
+        x = bx0 + (bx1 - bx0) * (tick / 100.0)
+        out.append(f'  <line x1="{x:.1f}" y1="{by0}" x2="{x:.1f}" y2="{by1}" stroke="var(--grid)" />')
+        out.append(f'  <text class="num" x="{x:.1f}" y="{by1 + 14}" font-size="10.5" fill="var(--muted)" text-anchor="middle">{tick}%</text>')
+
+    rh = (by1 - by0) / len(bars)
+    for i, (label, sol, n, pct, col) in enumerate(bars):
+        ry = by0 + i * rh + 8
+        fw = "600" if i in (0, 1) else "400"
+        fl = "var(--ink1)" if i in (0, 1) else "var(--ink2)"
+        out.append(f'  <text x="{bx0 - 8}" y="{ry + 13}" font-size="11" font-weight="{fw}" fill="{fl}" text-anchor="end">{esc(label)}</text>')
+        bw = max(3.0, (bx1 - bx0) * (pct / 100.0))
+        out.append(f'  <rect x="{bx0}" y="{ry:.1f}" width="{bw:.1f}" height="18" rx="4" fill="{col}" />')
+        out.append(f'  <text class="num" x="{bx0 + bw + 6:.1f}" y="{ry + 13:.1f}" font-size="10.5" fill="var(--ink2)">{sol}/{n} ({pct:.0f}%)</text>')
+
+    out.append(
+        f'  <text class="num" x="510" y="326" font-size="11" fill="var(--ink1)">第 2 阶均值：rhoPath {ov["mean_rho_path"]:.2f} · {ov["mean_requests"]:.1f} 步/题 · p50 {ov["p50_seconds"]:.0f}s · {ov["mean_burden_mb"]:.2f} MB/题</text>'
+    )
+    out.append(
+        f'  <text class="num" x="510" y="346" font-size="10.5" fill="var(--muted)">保护项受损 {ov["broke"]}/{ov["n"]}；台子 B 高 N 用 Code {bb["pairs_high_used_code"]}/7、低 N 也用 {bb["pairs_low_used_code"]}/7；共 ${ov["sum_usd"]:.2f}</text>'
+    )
+
+    out.append(
+        f'  <text x="24" y="{H - 16}" font-size="10.5" fill="var(--muted)">2026-12-19 实测（由 bench/papers.py 生成）。台子 C 跑了 10 题纯 Python/coding-infra 链（总预算 $100 内，其余外部大资产世界未跑）。</text>'
+    )
+    out.append("</svg>\n")
+    return "\n".join(out)
+
+
 def main():
     check_only = "--check" in sys.argv
     if not SNAP_PATH.exists():
@@ -764,6 +871,7 @@ def main():
         FIG_DIR / "guard-vs-climb-monotonicity.svg": build_svg_guard_vs_climb(d),
         FIG_DIR / "cost-performance-pareto.svg": build_svg_pareto(d),
         FIG_DIR / "language-tool-coverage.svg": build_svg_language_and_tools(d),
+        FIG_DIR / "gemini-helium-eval.svg": build_svg_gemini_helium(),
     }
     tables = build_tables(d)
     drifts = []
@@ -781,7 +889,7 @@ def main():
         if drifts:
             print("DRIFT DETECTED in:", "\n  ".join(drifts), file=sys.stderr)
             sys.exit(1)
-        print("OK: all 5 SVG figures and all injected Markdown tables match summary-data.json byte-for-byte.")
+        print("OK: all 6 SVG figures and all injected Markdown tables match their source JSON byte-for-byte.")
     else:
         print(f"Generated {len(svgs)} SVG figures and updated Markdown tables cleanly.")
 

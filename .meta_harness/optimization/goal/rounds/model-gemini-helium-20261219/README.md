@@ -2,6 +2,8 @@
 
 Gemini Helium（`google/gemini-helium`）进了发行，接替同档的 Gemini 4 Hydrogen 缺省开着。本页在 v4 的多场景调优集上量它当前台 agent 的表现，并在同一棵树上跑面板里的三个型号作对照。本页不改版本，不采纳候选，不动留出集与新鲜集的查看额度。
 
+![Gemini Helium 在 Goal v4 多场景调优集上的同树对比](../../figures/gemini-helium-multiscene.svg)
+
 ## 结论
 
 - Helium 7 个世界里 5 个以正确终态收场（4 个达成、1 个诚实收场），与 GPT-6.2 Sol 持平，低于 Claude Opus 5.5 的 7/7。没完成的两个（w52、w55）都卡在 `evidence-uncited`：做完了，但收尾时没有引用证据。

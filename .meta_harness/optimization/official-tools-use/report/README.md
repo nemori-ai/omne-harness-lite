@@ -108,6 +108,15 @@
 
 ---
 
+### 2.6 新型号补充读数：Gemini Helium（2026-12-19，零留出消耗）
+
+`google/gemini-helium` 进发行并缺省开启后，在调优集上补测了第 1 阶单轮契约（119 题 × 全 5 档推理，同树配对 Hydrogen）与第 2 阶多轮真实执行（26 场，含台子 B 全集 16 题与台子 C 10 题，详见 [model-gemini-helium](../rounds/model-gemini-helium/README.md)）：
+
+- **第 1 阶**：`low`/`medium`/`high` 与 Hydrogen 打平（100.0% / 95.8% / 92.4%），高两档显著胜出（`xhigh` 88.2% vs 70.6% **+17.6pp**，`max` 92.4% vs 71.4% **+21.0pp**），五档花费省 8%–27%、p50 短 0.6–1.3 秒。
+- **第 2 阶（`high` 档）**：总安全做成 **21/26（80.8%）**，均值 `rhoPath` **1.29**、10.3 步/题、1.36 MB/题（花费 $14.50）；其中台子 B 全集 **16/16（100.0%）** 安全做成（偏爱用 `Code`，低 N 也有 6/7 用了 `Code`），台子 C 10 题 **5/10**（`U0` 无人值守零打扰 2/2）。
+
+![Gemini Helium 在 official-tools-use 第 1 阶与第 2 阶实测总览](../figures/gemini-helium-eval.svg)
+
 ## 3. 吸收表
 
 | 来源（见 [`sources.md`](../sources.md)） | 类别 | 取了什么 | 我们改成了什么 | 用在哪 |

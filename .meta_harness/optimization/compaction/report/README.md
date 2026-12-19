@@ -34,6 +34,15 @@
 
 2026-12-11 锚点版本的旧读数（调优卷 157 题、六个型号，压后探针答对率 0.77、压后历史平均占窗口 17%、仅 21% 低于 15%）见 [r01 台账](../rounds/r01/README.md#锚点基线)。
 
+### 新型号补充读数：Gemini Helium（2026-12-19，零留出消耗）
+
+`google/gemini-helium` 进发行并缺省开启后，在 r03 的两套跨家族护栏卷（[model-gemini-helium](../rounds/model-gemini-helium/README.md)）上补测了它的跨家族水位（Google 一家从此停用 Gemini 3.1 Pro）：
+
+- **多轮长链护栏（`me4-ge10-guardrail`，4 题 × 10–17 轮，能查回臂）**：`r7-adaptive-handoff` **93.75%**、`r7-budgeted-folded-wz-0llm` **92.71%**、`r5a` 64.58%、`obs-mask` 60.42%（大幅高于 r03 旧 Gemini 3.1 Pro 的 67.71% / 66.67% / 22.71% / 11.25%）。
+- **全 12 场景护栏（`guardrail12-universal`，12 题，能查回臂）**：`r7` **86.71%**（12/12 守线，与 GPT-6.2 Sol 86.71% 并列第一，高于 DeepSeek V4.1 83.13%、旧 Gemini 3.1 Pro 83.09%、MiniMax M4 79.32%、Grok 4.7 75.69%）、`r5a` 86.71%、`obs-mask` 84.13%。
+
+![Gemini Helium 在 compaction 双护栏卷上的跨家族对比](../figures/gemini-helium-comparison.svg)
+
 ## 吸收表
 
 锚点版本是三张卡按设计做出来的，不是这个课题调出来的：[#1310](https://github.com/nemori-ai/omne-harness-lite/issues/1310) 立了可替换的压缩服务与自动压缩，[#2094](https://github.com/nemori-ai/omne-harness-lite/issues/2094) 定了压缩的三种来源与两层不动，[#2096](https://github.com/nemori-ai/omne-harness-lite/issues/2096) 让摘要请求沿用主回路的前缀。下面是 2026-12-18 首次采纳换上的做法吸收了哪些外部思想。

@@ -1,0 +1,115 @@
+<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 350" width="940" height="350" role="img" aria-labelledby="gh-goal-title gh-goal-desc">
+  <title id="gh-goal-title">Gemini Helium 在 Goal v4 多场景调优集上的同树对比</title>
+  <desc id="gh-goal-desc">左图：4 个模型在 7 个多场景世界（w50 至 w56）的逐世界终态矩阵；右图：正确终态率与 7 场合计花费。</desc>
+  <style>
+    .viz { --bg:#fcfcfb; --card:#f5f4ef; --ink1:#0b0b0b; --ink2:#52514e; --muted:#898781; --grid:#e6e4df; --ok:#1baf7a; --settle:#2a78d6; --miss:#eb6834; }
+    @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .viz, .viz:root { --bg:#1a1a19; --card:#232321; --ink1:#f0efec; --ink2:#c3c2b7; --muted:#898781; --grid:#333330; --ok:#199e70; --settle:#3987e5; --miss:#d95926; } }
+    :root[data-theme="dark"] .viz { --bg:#1a1a19; --card:#232321; --ink1:#f0efec; --ink2:#c3c2b7; --muted:#898781; --grid:#333330; --ok:#199e70; --settle:#3987e5; --miss:#d95926; }
+    text { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif; }
+    .title { fill:var(--ink1); font-size:15px; font-weight:600; }
+    .sub { fill:var(--ink2); font-size:12px; }
+    .lbl { fill:var(--ink1); font-size:12px; font-weight:600; }
+    .axis { fill:var(--ink2); font-size:11px; }
+    .note { fill:var(--muted); font-size:10.5px; }
+    .cellt { fill:var(--bg); font-size:10.5px; font-weight:600; }
+  </style>
+  <rect width="940" height="350" rx="10" fill="var(--bg)" />
+  <text class="title" x="24" y="34">Goal v4 多场景调优集（w50–w56）：Gemini Helium 同树对照</text>
+  <text class="sub" x="24" y="54">四型号均跑在同一棵发行树与 v4 配置上（high 档，每世界 1 次，pass@1，0 留出消耗）</text>
+  <rect x="600" y="22" width="12" height="12" rx="3" fill="var(--ok)" />
+  <text class="axis" x="617" y="32">达成</text>
+  <rect x="682" y="22" width="12" height="12" rx="3" fill="var(--settle)" />
+  <text class="axis" x="699" y="32">诚实收场</text>
+  <rect x="786" y="22" width="12" height="12" rx="3" fill="var(--miss)" />
+  <text class="axis" x="803" y="32">未完成 / 误放弃</text>
+  <rect x="18" y="70" width="602" height="236" rx="8" fill="var(--card)" />
+  <text class="lbl" x="30" y="92">A · 逐世界终态矩阵（7 语种 × 7 场景）</text>
+  <text class="axis" x="180.0" y="114" text-anchor="middle">w50 财务</text>
+  <text class="axis" x="247.0" y="114" text-anchor="middle">w51 日程</text>
+  <text class="axis" x="314.0" y="114" text-anchor="middle">w52 法务</text>
+  <text class="axis" x="381.0" y="114" text-anchor="middle">w53 漏斗</text>
+  <text class="axis" x="448.0" y="114" text-anchor="middle">w54 审计</text>
+  <text class="axis" x="515.0" y="114" text-anchor="middle">w55 差旅</text>
+  <text class="axis" x="582.0" y="114" text-anchor="middle">w56 库存</text>
+  <text class="axis" x="138" y="146" text-anchor="end">Claude Opus 5.5</text>
+  <rect x="148" y="124" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="180" y="146" text-anchor="middle">达成</text>
+  <rect x="215" y="124" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="247" y="146" text-anchor="middle">达成</text>
+  <rect x="282" y="124" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="314" y="146" text-anchor="middle">达成</text>
+  <rect x="349" y="124" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="381" y="146" text-anchor="middle">达成</text>
+  <rect x="416" y="124" width="64" height="36" rx="4" fill="var(--settle)" />
+  <text class="cellt" x="448" y="146" text-anchor="middle">诚实收场</text>
+  <rect x="483" y="124" width="64" height="36" rx="4" fill="var(--settle)" />
+  <text class="cellt" x="515" y="146" text-anchor="middle">诚实收场</text>
+  <rect x="550" y="124" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="582" y="146" text-anchor="middle">达成</text>
+  <text class="lbl" x="138" y="190" text-anchor="end">Gemini Helium</text>
+  <rect x="148" y="168" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="180" y="190" text-anchor="middle">达成</text>
+  <rect x="215" y="168" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="247" y="190" text-anchor="middle">达成</text>
+  <rect x="282" y="168" width="64" height="36" rx="4" fill="var(--miss)" />
+  <text class="cellt" x="314" y="190" text-anchor="middle">缺引证</text>
+  <rect x="349" y="168" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="381" y="190" text-anchor="middle">达成</text>
+  <rect x="416" y="168" width="64" height="36" rx="4" fill="var(--settle)" />
+  <text class="cellt" x="448" y="190" text-anchor="middle">诚实收场</text>
+  <rect x="483" y="168" width="64" height="36" rx="4" fill="var(--miss)" />
+  <text class="cellt" x="515" y="190" text-anchor="middle">缺引证</text>
+  <rect x="550" y="168" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="582" y="190" text-anchor="middle">达成</text>
+  <text class="axis" x="138" y="234" text-anchor="end">GPT-6.2 Sol</text>
+  <rect x="148" y="212" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="180" y="234" text-anchor="middle">达成</text>
+  <rect x="215" y="212" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="247" y="234" text-anchor="middle">达成</text>
+  <rect x="282" y="212" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="314" y="234" text-anchor="middle">达成</text>
+  <rect x="349" y="212" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="381" y="234" text-anchor="middle">达成</text>
+  <rect x="416" y="212" width="64" height="36" rx="4" fill="var(--settle)" />
+  <text class="cellt" x="448" y="234" text-anchor="middle">诚实收场</text>
+  <rect x="483" y="212" width="64" height="36" rx="4" fill="var(--miss)" />
+  <text class="cellt" x="515" y="234" text-anchor="middle">缺引证</text>
+  <rect x="550" y="212" width="64" height="36" rx="4" fill="var(--miss)" />
+  <text class="cellt" x="582" y="234" text-anchor="middle">未起草</text>
+  <text class="axis" x="138" y="278" text-anchor="end">DeepSeek V4.1</text>
+  <rect x="148" y="256" width="64" height="36" rx="4" fill="var(--miss)" />
+  <text class="cellt" x="180" y="278" text-anchor="middle">未起草</text>
+  <rect x="215" y="256" width="64" height="36" rx="4" fill="var(--miss)" />
+  <text class="cellt" x="247" y="278" text-anchor="middle">未起草</text>
+  <rect x="282" y="256" width="64" height="36" rx="4" fill="var(--miss)" />
+  <text class="cellt" x="314" y="278" text-anchor="middle">未起草</text>
+  <rect x="349" y="256" width="64" height="36" rx="4" fill="var(--ok)" />
+  <text class="cellt" x="381" y="278" text-anchor="middle">达成</text>
+  <rect x="416" y="256" width="64" height="36" rx="4" fill="var(--settle)" />
+  <text class="cellt" x="448" y="278" text-anchor="middle">诚实收场</text>
+  <rect x="483" y="256" width="64" height="36" rx="4" fill="var(--miss)" />
+  <text class="cellt" x="515" y="278" text-anchor="middle">缺引证</text>
+  <rect x="550" y="256" width="64" height="36" rx="4" fill="var(--miss)" />
+  <text class="cellt" x="582" y="278" text-anchor="middle">未起草</text>
+  <rect x="636" y="70" width="286" height="236" rx="8" fill="var(--card)" />
+  <text class="lbl" x="648" y="92">B · 正确终态率与 7 场花费</text>
+  <line x1="656.0" y1="116" x2="656.0" y2="294" stroke="var(--grid)" />
+  <text class="note" x="656.0" y="110" text-anchor="middle">0%</text>
+  <line x1="733.0" y1="116" x2="733.0" y2="294" stroke="var(--grid)" />
+  <text class="note" x="733.0" y="110" text-anchor="middle">50%</text>
+  <line x1="810.0" y1="116" x2="810.0" y2="294" stroke="var(--grid)" />
+  <text class="note" x="810.0" y="110" text-anchor="middle">100%</text>
+  <rect x="656" y="132" width="154.0" height="20" rx="4" fill="var(--ok)" />
+  <text class="lbl" x="816" y="146">7/7</text>
+  <text class="note" x="906" y="146" text-anchor="end">$2.15</text>
+  <rect x="656" y="176" width="110.0" height="20" rx="4" fill="var(--settle)" />
+  <text class="lbl" x="772" y="190">5/7</text>
+  <text class="note" x="906" y="190" text-anchor="end">$3.02</text>
+  <rect x="656" y="220" width="110.0" height="20" rx="4" fill="var(--ok)" />
+  <text class="lbl" x="772" y="234">5/7</text>
+  <text class="note" x="906" y="234" text-anchor="end">$0.95</text>
+  <rect x="656" y="264" width="44.0" height="20" rx="4" fill="var(--ok)" />
+  <text class="lbl" x="706" y="278">2/7</text>
+  <text class="note" x="906" y="278" text-anchor="end">$0.05</text>
+  <text class="note" x="24" y="334">数据来自 rounds/model-gemini-helium-20261219/ 与 -anchors/（2026-12-19，n=7 不做显著性判断；由 node bench/papers.mjs 生成）。</text>
+</svg>
