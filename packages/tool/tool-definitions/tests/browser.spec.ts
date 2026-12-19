@@ -274,6 +274,31 @@ describe('the declaration', () => {
     ).toBeLessThanOrEqual(2900)
   })
 
+  it('says that steps is a list of one to twenty steps, so a model that rebuilds its arguments from the schema sends a list', () => {
+    const definition = deriveDefinition(
+      {
+        asset: {
+          name: 'Browser',
+          adoption: { owner: 'test', name: 'Browser', revision: '1', digest: 'sha256:browser' },
+        },
+        requiredCapabilities: [],
+      },
+      world().author.facts,
+    )
+    type Form = { properties?: Record<string, unknown> }
+    const schema = JSON.parse(writeJsonText(toolDeclarationOf(definition).argumentsSchema)) as {
+      properties: { params: Form & { anyOf?: Form[] } }
+    }
+    const params = schema.properties.params
+    const act = (params.anyOf ?? [params]).find(form => form.properties?.steps !== undefined)
+    expect(act?.properties?.steps).toEqual({
+      type: 'array',
+      minItems: 1,
+      maxItems: 20,
+      items: { type: 'object' },
+    })
+  })
+
   it('needs the browser facility and puts its commands behind three gates', () => {
     const { author } = world()
     const definition = deriveDefinition(
@@ -940,6 +965,7 @@ describe('the arguments a command hands the facility', () => {
 
   it.each([
     ['x', 'steps is a list of one to twenty steps'],
+    [{ item: [{ do: 'click', on: { ref: '1.1~1~5' } }] }, 'steps is a list of one to twenty steps'],
     [['x'], 'step 1: a step is an object'],
     [[{}], 'step 1: do is one of click, fill, select, press, wait'],
     [[{ do: 'hover' }], 'step 1: do is one of click, fill, select, press, wait'],
