@@ -46,7 +46,7 @@ Use the layers the look needs. Each is a point.
 | `shell.piece`       | `loading`, `empty-state`, `inline-notice`, `figure`, `note` | a drawing of a shared piece, given what that piece shows  |
 | `shell.say-phrase`  | a name of your own for the phrase                   | data `{ label, words, order? }`: a ready phrase beside the say note |
 
-Find names with `OmneExtensionPoints show <point>`: it lists the keys and says what a value or a drawing is given. A part takes only the layers it opens. When asked to make corners smaller or larger across the app, read the current defaults with `show shell.tokens` and change every radius token (`--omne-radius-chip`, `--omne-radius-control`, `--omne-radius-card`, `--omne-radius-window`) strictly smaller or larger than its current default—do not override individual input boxes back to their default pixel radius in `shell.part-style`.
+Find names with `OmneExtensionPoints show <point>`: it lists the keys and says what a value or a drawing is given. A part takes only the layers it opens.
 
 A drawing module:
 

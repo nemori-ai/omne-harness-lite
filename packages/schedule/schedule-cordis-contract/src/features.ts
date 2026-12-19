@@ -115,7 +115,7 @@ const featuresContract: Contract = Object.freeze({
                 }),
                 recurrence: Object.freeze({
                   shape: Object.freeze({ kind: 'json' }),
-                  says: '{ kind: "cron", expression: "0 9 * * 5", begin: "2027-01-01T00:00:00", until: null } (or rrule / position / once)',
+                  says: '{ kind: "cron", expression: "0 8 1 * *", begin: "2030-01-01T00:00:00", until: null } (or rrule / position / once)',
                 }),
                 limits: Object.freeze({
                   shape: Object.freeze({
@@ -170,7 +170,7 @@ const featuresContract: Contract = Object.freeze({
                 }),
                 purpose: Object.freeze({
                   shape: Object.freeze({ kind: 'json' }),
-                  says: 'REQUIRED: e.g. { kind: "reminder", content: { title: "Title", body: "..." }, admissionPolicy: "reminder-window-v1", overlap: "parallel" }',
+                  says: 'REQUIRED: { kind: "reminder", content: { title, body }, admissionPolicy: "reminder-window-v1", overlap } or { kind: "execution", scope, catchUp, overlap, misfire, work }',
                 }),
               }),
             }),

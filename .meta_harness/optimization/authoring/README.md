@@ -1,7 +1,7 @@
 ---
 topic: authoring
 piece: 工具、Skill、Agent 定义（给 agent 写拓展用的那一部分）
-status: 卡 #2351 机制与三轮登记侧调优已锁定（eee107d526 / 95ffc27005）。数据钉在 e42dba8d78（dev 71 题、stress 2 题、late 6 题）；dev 达 66/71（93.0%，+21/-0 零退化，假成功 0，越界读 0），late 达 6/6（100.0%），DeepSeek V4.1 Flash 达 57/71（80.3%），MiniMax M4 达 47/71（66.2%）
+status: 卡 #2351 机制已交付。第 5 轮（2026-12-19）逐行审读后，调优轮里对着具体开发题的约 20 处文字已剥除，下面各轮的开发集读数带着这部分拟合、不当作泛化的证据；剥除之后的版本还没有新的读数，见 rounds/r05/README.md
 anchor: 轨道 7d1e3a25c7（2026-12-15），卡 #2351 的起点
 ---
 
@@ -72,6 +72,8 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 - 核对脚本对系统说话时可以带附件，也可以先把那个会话调成要询问的模式：`coding` 会话缺省不询问，声明成「询问」的关口不会出卡。
 
 ## 最近一次读数
+
+> 第 5 轮审读之后，这一节的开发集读数量的是剥除之前的产品，且带着对开发题的拟合，见 [r05](rounds/r05/README.md)。留出集读数（第 4 轮 67/72）同样量的是剥除之前的那一版。
 
 逐轮完整读数、配对检验与美元花费见 [ledger.md](ledger.md)，面向汇报的完整对比报告见 [report/README.md](report/README.md)：
 

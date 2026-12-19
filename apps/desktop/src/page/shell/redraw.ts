@@ -29,7 +29,7 @@ export const iconPoint: RenderPoint<IconSubject> = defineRenderPoint({
   title: '图标',
   key: 'the name of the icon: OmneExtensionPoints show shell.icon lists the names',
   summary:
-    'How one icon is drawn everywhere the interface shows it, by its name: in the sidebar, on a button, in a list. Icons inside icon buttons are decorative (aria-hidden) and do not change a button label or accessible name; to replace a face or slot control with a labeled button, use its placement point (such as shell.back) instead.',
+    'How one icon is drawn everywhere the interface shows it, by its name: in the sidebar, on a button, in a list.',
   subject:
     'the icon as it is asked for: name; size, a number of pixels or a CSS length; className, the classes to put on the root, or none',
   example: ICON_EXAMPLE,

@@ -145,7 +145,7 @@ const SERVER_JS = [
   '              },',
   '            })',
   '          }',
-  '          return res.outcome === "done" ? { status: res.value.status, body: res.value.body } : res',
+  '          return res',
   '        },',
   '      },',
   '    },',

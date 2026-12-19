@@ -184,7 +184,6 @@ const TOOL_CALL_EXAMPLE = [
   'card.js:',
   '// Open a specific session in AppView with page: "conversation" and subject: "<session id>".',
   '// Export a function that returns the drawing function ({ subject, generic }) => element directly (or { render }).',
-  '// For TodoItems, list replies have result JSON { ok: { items: [...] } } (count = items.length) while single-item add/update replies have { ok: { item: {...} } } (count = 1):',
   'export const card = ({ React }) => ({ subject }) =>',
   "  React.createElement('div', null, subject.name + ': ' + subject.state)",
 ].join('\n')
@@ -254,7 +253,7 @@ export const sessionToolCall: RenderPoint<SessionToolCallSubject> = defineRender
     'How a call of one tool is drawn in the conversation: the card of the call, by the tool.',
   keysFrom: TOOL_NAMES,
   subject:
-    'one call of the tool: session; call, its reference, or null before it has one; name; arguments; state, which is working, completed, failed or no-result; result, its text (a failed one says why; for TodoItems, list replies have JSON { ok: { items: [...] } } with count = items.length, while single-item add/update replies have { ok: { item: {...} } } with count = 1), or null',
+    'one call of the tool: session; call, its reference, or null before it has one; name; arguments; state, which is working, completed, failed or no-result; result, its text (a failed one says why), or null',
   example: TOOL_CALL_EXAMPLE,
 })
 

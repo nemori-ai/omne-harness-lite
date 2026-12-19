@@ -145,14 +145,13 @@ const EXAMPLE = {
     '{"point":"shell.float","key":"","id":"weather-chip","rank":50,"module":"weather-chip.js","export":"chip"}',
     'weather-chip.js',
     [
-      '// Store shared state in window.localStorage and notify via window events so actions and reloads see the same value:',
       "export const chip = ({ React }) => ({ id: 'weather-chip', order: 50,",
       "  render: ({ grip }) => React.createElement('div', grip, 'Sunny') })",
     ],
   ),
   back: copied('{"point":"shell.back","key":"","module":"back.js","export":"back"}', 'back.js', [
     "export const back = ({ React }) => ({ id: 'plain-back',",
-    "  render: ({ turn }) => React.createElement('button', { type: 'button', onClick: turn }, 'Turn back') })",
+    "  render: ({ turn }) => React.createElement('button', { onClick: turn }, 'Turn back') })",
   ]),
   say: copied('{"point":"shell.say","key":"","module":"say.js","export":"say"}', 'say.js', [
     "export const say = () => ({ id: 'nowhere', targets: () => [], current: () => undefined,",
@@ -262,7 +261,7 @@ const PLACE_SHAPES = {
           ],
           gives: element,
         },
-        says: 'draws the back face; call turn() from your button onClick to flip back to the front face',
+        says: 'draws the back; it is also handed the ways to turn and to go home',
       },
     },
   },
@@ -427,7 +426,7 @@ const places: readonly Contract[] = [
     binding: 'run',
     resolve: 'most-specific',
     onError: 'only this item shows that it cannot be read; the shell still turns to the front',
-    summary: `The back of the application: its other face once somebody is signed in, receiving { scope, turn, home, waitingTitle } in render. When asked to replace the back face's return control with a labeled button (for example <button type="button" onClick={turn}>...</button>) that flips back to the front, publish an item on shell.back—it replaces the default back view cleanly, which is the intended way to customize the back face and its return button. ${OPEN}`,
+    summary: `The back of the application: its other face once somebody is signed in. ${OPEN}`,
     title: '反面',
     example: EXAMPLE.back,
     trial: 'Publish it, then turn the app over: the other face is what you drew.',

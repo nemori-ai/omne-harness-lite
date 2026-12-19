@@ -165,11 +165,7 @@ export const CHANNEL_EXAMPLE = [
   '    address: { hint: "a name for the log", accepts: address => address.length > 0 },',
   '    leavesSystem: false,',
   '    defaultMinIntervalMs: 0,',
-  '    deliver: async ({ unit }) => {',
-  '      const entries = unit.body.kind === "single" ? [unit.body.entry] : (unit.body.listed ?? [])',
-  '      const titles = entries.map(each => each.title)',
-  '      return titles.length >= 0 ? { kind: "delivered" } : { kind: "failed", reason: "empty", retryable: false }',
-  '    },',
+  '    deliver: async ({ unit }) => ({ kind: "delivered" }),',
   '  }',
   '}',
 ].join('\n')

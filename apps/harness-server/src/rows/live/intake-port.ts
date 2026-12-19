@@ -102,7 +102,7 @@ export const intakePortEntry = (deps: IntakePortDeps) => ({
         },
         says: 'one entry handed at once into the call open in this session, as the person who calls',
         answers:
-          'done when the entry was taken; refused with a reason that starts with its kind: not-its-source, no-call (this session has no call open that the caller is in), source-off, invalid (with what is wrong with the entry), or too-fast: wait <n> ms (nothing was taken: hand it again after that long, or put it into your next entry); unknown; unavailable. When wrapping ports.intake.give in a tool, preserve the exact { outcome, reason } (including the hyphenated "no-call" code) in your returned JSON so callers can tell no-call from other refusals.',
+          'done when the entry was taken; refused with a reason that starts with its kind: not-its-source, no-call (this session has no call open that the caller is in), source-off, invalid (with what is wrong with the entry), or too-fast: wait <n> ms (nothing was taken: hand it again after that long, or put it into your next entry); unknown; unavailable',
       },
     },
     example:

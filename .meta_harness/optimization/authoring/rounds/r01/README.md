@@ -6,7 +6,7 @@
 - **前台型号**：`openai/gpt-6.2-sol`（判读型号：`anthropic/claude-opus-5.5`）
 - **原件位置**：`/data/authoring-surface/r01-dev/`（`results.jsonl`、`judged.jsonl`、`report-vs-anchor.json`、`report-vs-anchor.md`、`report-vs-r00.json`、`report-vs-r00.md`）
 
-## 1. 本轮调优思路与十项共性改动（均从 `r00` 七类缺口生成机制推出，零单题特例）
+## 1. 本轮调优思路与十项共性改动（从 `r00` 七类缺口推出；其中几处对着具体开发题，第 5 轮审读后剥除，见 [r05](../r05/README.md)）
 
 1. **类别 `help` 首屏去冗余（消甲类截断）**：`packages/assets/assets-tools/src/author.ts` 在 `OmneExtensions help` 指定 `category` 时只印 1 行 `Usage:` 抬头，不再重复打印 2 KB 通用菜单说明，使每个类别的 `authoring` 末尾要领（如 `loop-extension` 需 `configure` 打开 `run: true`）、`takes` 形状与 `how to try one` 在 4 KB 首屏完整可见。
 2. **客户端借用服务端协议预检与展示（消乙类误报）**：`packages/plugin/plugin-host-local/src/{effect.ts,category-effect.ts}`、`apps/harness-server/src/rows/plugin-host/effect-ports.ts` 与 `packages/plugin/plugin-tools/src/{commands.ts,server.ts}` 让 `client.needs` 中的 `<protocol>/v<major>` 对照服务端 `access.protocols` 与本清单 `server.members` 校验，并在 `show plugin.ports` 列出可借用的开放协议，消除 `! port "<name>/v<n>" is not lent on client` 误报。

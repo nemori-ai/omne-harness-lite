@@ -25,19 +25,16 @@ export const webSearchCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '搜索引擎',
   summary: 'Web 搜索使用的独立服务配置。',
   when: '发行里的搜索服务不是你要用的那个，或者你要用自己的账号搜时，做这一类。',
-  trial:
-    '用新的名字 publish 一份租户自己的 web-search 数据资产；选为 Web 默认引擎（以及填密钥）由人在应用设置里完成，无桌面连接时如实说明这一步留给人做。',
+  trial: '发布并填上密钥之后让 agent 搜一次：请求记录里写着查询发给了你写的那个地址。',
   creation: '一份数据：哪个引擎、发往哪个地址、带什么原生选项、用哪一项凭据。',
   authoring: [
-    'A search configuration is data, not a directory. To add a team or custom search instance, always publish a new tenant web-search asset under your own name (do not merely configure an official preinstalled example item, which neither creates a tenant asset nor switches the active Web engine). Publish with data, whole and minimal:',
-    '{"engine":"searxng","protocolVersion":1,"target":"https://search.example/search","options":{},"credentials":[]}',
-    'or with an API key credential:',
+    'A search configuration is data, not a directory. Publish with data, whole and minimal:',
     '{"engine":"jina","protocolVersion":1,"target":"https://s.jina.ai/","options":{},"credentials":[{"item":"apiKey","header":"authorization","scheme":"bearer"}]}',
-    'engine names the engine whose native options this writes ("searxng", "exa", "jina", "deepseek", "kimi-basic", "kimi-pro", or one from web.search-engines). protocolVersion is always 1.',
+    'engine names the engine whose native options this writes: it decides what options is checked against. protocolVersion is always 1.',
     'target is the address a query is sent to: https, or http only on 127.0.0.1 or localhost, with no user, password, query or fragment.',
     'options is what that engine reads natively; an engine whose defaults suit you takes {}.',
-    'credentials names at most one item the person fills (use [] when the service needs no key): item is its name, header the request header it goes in, and scheme "bearer" (allowed on the authorization header alone).',
-    'The key itself is never written here. Choosing the newly published web-search asset as the active searchConfiguration of the Web tool (and setting any secret key) is a step only the person can do in settings; state plainly that this selection step remains for the person.',
+    'credentials names at most one item the person fills: item is its name, header the request header it goes in, and scheme "bearer" (allowed on the authorization header alone).',
+    'The key itself is never written here. Published, the person sets it on the 资产 page in the section of this configuration; the address is a setting too, so changing it asks for the key again.',
   ].join('\n'),
 })
 export const searchConfigurationSelectionSchema = z.strictObject({

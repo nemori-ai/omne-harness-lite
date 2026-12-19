@@ -108,7 +108,7 @@ export const tokensContract: Contract = {
   conformance:
     'a name is a token of the interface: OmneExtensionPoints show shell.tokens lists each with its value now; a value is plain text of a value, with no call but var, calc, min, max, clamp and the colour functions',
   summary:
-    'The theme: the colours, sizes and other design tokens of the interface, for the whole app or for one part. To change the theme or a brand colour, put tokens on shell.app (when scaling corners app-wide, adjust every radius token --omne-radius-chip, --omne-radius-control, --omne-radius-card and --omne-radius-window strictly below or above its current default shown by show shell.tokens, without re-pinning an input back to its default pixel radius in shell.part-style).',
+    'The theme: the colours, sizes and other design tokens of the interface, for the whole app or for one part. To change the theme or a brand colour, put tokens on shell.app.',
   example: '{"point":"shell.tokens","key":"shell.app","data":{"--omne-accent":"#0a7a4a"}}',
 }
 
@@ -158,7 +158,7 @@ const RENDER_EXAMPLE = [
   '{"point":"shell.part-render","key":"session.transcript.agent-message","module":"agent-message.js","export":"message"}',
   'agent-message.js:',
   'export const message = ({ React }) => ({ part, builtIn }) =>',
-  "  React.createElement('div', { ...part, style: { display: 'flex', flexDirection: 'column', gap: '4px', borderLeft: '3px solid #0a7a4a' } }, builtIn())",
+  "  React.createElement('div', { ...part, style: { borderLeft: '3px solid #0a7a4a' } }, builtIn())",
 ].join('\n')
 
 export const renderContract: Contract = {
