@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SEAT_MARK_FILE } from '../src/seat-mark.ts'
 import {
   alive,
@@ -130,13 +130,19 @@ describe('the seat check can see a browser that does take the seat', () => {
       { stdio: 'ignore' },
     )
     spawned.push(chrome)
-    await sleep(3_000)
     const pid = chrome.pid!
-    const seat = readSeat([pid])
-    const type = appType(pid)
+    // A Chrome just updated takes longer than three seconds to be in the app list on this machine.
+    const { type, windows } = await vi.waitFor(
+      () => {
+        const read = { type: appType(pid), windows: readSeat([pid]).windows }
+        if (read.type === undefined || read.windows === 0) throw new Error('not up yet')
+        return read
+      },
+      { timeout: 20_000, interval: 250 },
+    )
     chrome.kill('SIGKILL')
     expect(type).toBe('Foreground')
-    expect(seat.windows).toBeGreaterThan(0)
+    expect(windows).toBeGreaterThan(0)
   })
 })
 
