@@ -30,10 +30,9 @@ const ALL: readonly Suite[] = [
   CACHE,
 ]
 
-/** The suites as they run under one assembly of the lab: what was asked enters the plan, so the
- *  assembly identity of a run under the daemon differs from that of a run under one process. */
-export function suitesUnder(asked: LabAssembly | undefined): readonly Suite[] {
-  if (asked === undefined) return ALL
+/** The suites as they run under one assembly of the lab: what was asked enters the plan, so runs
+ *  under different worker counts have different assembly identities. */
+export function suitesUnder(asked: LabAssembly): readonly Suite[] {
   return ALL.map(suite => ({
     ...suite,
     plan: name => {

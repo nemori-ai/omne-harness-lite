@@ -1,4 +1,4 @@
-import { unitPeersOf, workerSlotsOf } from '@omne-harness/sqlite-provider/cordis'
+import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import { WORKER_SLOTS_TOPIC, ownSlots } from '../../slot-budget.ts'
 import { UNIT_GATE_KEY, gateOf } from '../../unit-gate.ts'
 import { SESSION_HOLDERS_KEY, sessionHoldersOf } from '../../session-holders.ts'
@@ -556,11 +556,9 @@ function registrable(composite: ReturnType<typeof compositeManifestDigest>, what
 }
 
 function keepUnitGate(ctx: Context): void {
-  const gate = gateOf(ctx.storage)
-  if (gate !== undefined) ctx.provide(UNIT_GATE_KEY, gate)
-  ownSlots.holds(workerSlotsOf(ctx.storage))
-  const peers = unitPeersOf(ctx.storage)
-  if (peers === undefined) return
+  const { workers, peers } = unitsOf(ctx.storage)
+  ctx.provide(UNIT_GATE_KEY, gateOf(ctx.storage))
+  ownSlots.holds(workers)
   ctx.provide(SESSION_HOLDERS_KEY, sessionHoldersOf(peers))
   const told = (): Promise<unknown> => Promise.resolve(ownSlots.told())
   ctx.effect(() => peers.answer(WORKER_SLOTS_TOPIC, told), 'session-storage.worker-slots')

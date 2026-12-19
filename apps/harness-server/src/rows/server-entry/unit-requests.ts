@@ -24,6 +24,8 @@ type Asked = Readonly<{
 const HELD: UnitHold = { kind: 'held' }
 const NOT_FOR: UnitHold = { kind: 'refused' }
 const UNREAD: UnitHold = { kind: 'unavailable', diagnostic: 'acting_unknown' }
+/** The row that holds the gate is not up yet: the request is not passed without it. */
+const GATE_AWAY: UnitHold = { kind: 'unavailable', diagnostic: 'unit_gate_unavailable' }
 
 /** A call names a tenant its login may not act for: refused before any unit is held for it. */
 async function actingRefusal(input: Asked, tenant: string): Promise<UnitHold | undefined> {
@@ -46,12 +48,12 @@ async function tenantHeld(gates: RequestGates, starts: boolean, input: Asked): P
   const refusal = await actingRefusal(input, tenant)
   if (refusal !== undefined) return refusal
   const stand = gates.tenant()
-  if (stand === undefined) return HELD
+  if (stand === undefined) return GATE_AWAY
   return stand(tenant, input.headers[OWNER_GONE_HEADER] !== undefined)
 }
 
-/** Asks the gate of the unit a request names, else the gate of the tenant it is a call of; a request that names neither,
- *  or a process without that gate, passes. A call of a tenant is not the work of a unit: it is not noted. */
+/** Asks the gate of the unit a request names, else the gate of the tenant it is a call of; a request that names neither
+ *  passes, and one whose gate is not up yet is answered unavailable. A call of a tenant is not the work of a unit: it is not noted. */
 export function holdForRequest(
   gates: RequestGates,
   declarations: () => Declarations,
@@ -68,7 +70,7 @@ export function holdForRequest(
     const refusal = await actingRefusal(input, unit.tenant)
     if (refusal !== undefined) return refusal
     const asked = gates.unit()
-    if (asked === undefined) return HELD
+    if (asked === undefined) return GATE_AWAY
     const pause = pauseOfHeader(input.headers[UNIT_PAUSED_HEADER])
     const ending = pause === undefined ? undefined : await gates.pause?.()?.(unit, pause)
     const answer = await asked.hold(unit)

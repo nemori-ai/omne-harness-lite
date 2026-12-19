@@ -33,16 +33,15 @@ const failed = (error: unknown): AskAnswer => ({
 const plain = (value: unknown): unknown =>
   value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as unknown)
 
-export function unitPeers(port: UnitPort, self: string, ownerOf: OwnerOf) {
-  const links = new Map<string, Promise<ServiceStorage>>()
+/** The asks this process answers itself: one answerer a topic. */
+function answering() {
   const answers: Record<string, PeerAnswerer> = {}
-  const linked = (owner: string): Promise<ServiceStorage> => {
-    const known = links.get(owner)
-    if (known !== undefined) return known
-    const dialed = connectStorage(`${port.prefix}${owner}${port.suffix}`)
-    links.set(owner, dialed)
-    void dialed.catch(() => links.delete(owner))
-    return dialed
+  const answer: UnitPeers['answer'] = (topic, by) => {
+    if (Object.hasOwn(answers, topic)) throw new Error(`the topic ${topic} is answered already`)
+    answers[topic] = by
+    return () => {
+      if (answers[topic] === by) delete answers[topic]
+    }
   }
   const own = async (topic: string, asking: unknown): Promise<AskAnswer> => {
     const by = Object.hasOwn(answers, topic) ? answers[topic] : undefined
@@ -53,15 +52,37 @@ export function unitPeers(port: UnitPort, self: string, ownerOf: OwnerOf) {
       return failed(error)
     }
   }
+  return { answers, answer, own }
+}
+
+/** The peers of the one process there is: it holds every unit, and no other process can be asked. */
+export function alonePeers(self: string): UnitPeers {
+  const { answer, own } = answering()
+  return {
+    self,
+    answer,
+    ask: async (owner, topic, asking) =>
+      owner === self
+        ? own(topic, asking)
+        : { kind: 'unknown', diagnostic: UNIT_HOLDER_UNREACHABLE },
+    holderOf: async () => ({ owner: self, live: true }),
+  }
+}
+
+export function unitPeers(port: UnitPort, self: string, ownerOf: OwnerOf) {
+  const links = new Map<string, Promise<ServiceStorage>>()
+  const { answers, answer, own } = answering()
+  const linked = (owner: string): Promise<ServiceStorage> => {
+    const known = links.get(owner)
+    if (known !== undefined) return known
+    const dialed = connectStorage(`${port.prefix}${owner}${port.suffix}`)
+    links.set(owner, dialed)
+    void dialed.catch(() => links.delete(owner))
+    return dialed
+  }
   const peers: UnitPeers = {
     self,
-    answer(topic, by) {
-      if (Object.hasOwn(answers, topic)) throw new Error(`the topic ${topic} is answered already`)
-      answers[topic] = by
-      return () => {
-        if (answers[topic] === by) delete answers[topic]
-      }
-    },
+    answer,
     ask: (owner, topic, asking) =>
       owner === self
         ? own(topic, asking)

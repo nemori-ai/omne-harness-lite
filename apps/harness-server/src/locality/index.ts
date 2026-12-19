@@ -59,10 +59,10 @@ export type LocalityPorts = Readonly<{
   jobs: Readonly<{ contribute(job: TenantJob): () => void }>
   unit(tenant: string): Promise<boolean>
   system(): Promise<boolean>
-  stand: TenantStand | undefined
+  stand: TenantStand
   tenants(): Promise<readonly string[]>
-  notices: StorageNotices | undefined
-  peers: () => BodyPeers | undefined
+  notices: StorageNotices
+  peers: () => BodyPeers
   slots?: () => readonly string[]
   workers?: number
   after(ms: number, run: () => void): () => void
@@ -83,13 +83,13 @@ function invokeSafely(call: () => unknown): void {
 }
 
 function systemNoticed(
-  notices: StorageNotices | undefined,
+  notices: StorageNotices,
   after: (ms: number, run: () => void) => () => void,
   onCommit: () => void,
   onResubscribed: () => void,
 ): () => void {
   let cancelTimer: (() => void) | undefined
-  const unsub = notices?.subscribe((notice: CommitNotice) => {
+  const unsub = notices.subscribe((notice: CommitNotice) => {
     if ('kind' in notice) return onResubscribed()
     if (notice.own === true || notice.domain.scope.kind !== 'system') return
     if (cancelTimer !== undefined) return
@@ -99,7 +99,7 @@ function systemNoticed(
     })
   })
   return () => {
-    unsub?.()
+    unsub()
     cancelTimer?.()
   }
 }
@@ -245,7 +245,6 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
   const ownsSystem = (): Promise<boolean> => ports.system().catch(() => false)
 
   const caughtUp = async (tenant: string): Promise<void> => {
-    if (ports.notices === undefined) return
     await views.reread(tenant)
   }
 
@@ -273,11 +272,10 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
       createLimit(ports.peers, () => ports.slots?.() ?? [], drops, name, count),
     slots: () => ports.slots?.() ?? [],
     workers: () => ports.workers ?? 1,
-    selfSlot: () => ports.peers()?.self,
+    selfSlot: () => ports.peers().self,
     ownsTenant,
     ownsSystem,
     async standFor(tenant: string, ownerGone: boolean): Promise<UnitHold> {
-      if (ports.stand === undefined) return HELD
       const answer = await ports.stand(tenant, ownerGone)
       if (answer.kind === 'unavailable') return answer
       if (answer.kind === 'held') return { kind: 'elsewhere', owner: answer.owner }

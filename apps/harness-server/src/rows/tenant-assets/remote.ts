@@ -3,7 +3,7 @@ import type { AssetsLocal } from '@omne-harness/assets-local'
 type Opened = Pick<AssetsLocal, 'syncHeld' | 'domainRevision'>
 
 /** At another process's commit in a tenant: its holdings read again, its listeners told only if its asset facts
- *  moved since last told, or if there is nothing here to compare (assembly-profiles: 租户的视图). */
+ *  moved since last told, or if there is nothing here to compare (assembly: 租户的视图). */
 export function remoteFollower(ports: {
   openedOf(tenant: string): Promise<readonly Opened[]>
   changed(tenant: string): void

@@ -123,18 +123,18 @@
 - 入口读每一行实际的 fiber 状态，不把插件调用的返回当作 ACTIVE。直接缺项与阻塞链分开报告；有一行 FAILED 就立刻收场，不等就绪超时；结局里写出每一行的状态，卡在 LOADING 的也写；就绪超时不把 PENDING 改成 FAILED，LOADING 超时单独报告。构造时的检查在启动时以 FAILED 可见，不推迟到首次使用。
 - 全部启用行 ACTIVE 之后，私有屏障只调用一次。随后按依赖的次序调用 `start`：一行提供的服务被另一行注入时，提供方的 `start` 先调。每个 `start` 调用前都查停止状态：进入停止状态之后不再调用新的 `start`。启动期一个 `start` 抛出时进入停止状态，走整套有序关闭，这一行记为失败。
 - 服务只在全部启用行 ACTIVE 且全部 `start` 成功之后接请求。接入行在自己的 `start` 里才开始监听，所以有行 PENDING 时端口不监听。
-- `daemon` 形态下每个子进程各自就绪：起服务时有一个没按期就绪，daemon 以 3 退出；重启时没按期就绪的，daemon 结束它，交给重启规则。规则在[两种装配形态](docs/specs/assembly-profiles.md)。
+- 每个子进程各自就绪：起服务时有一个没按期就绪，daemon 以 3 退出；重启时没按期就绪的，daemon 结束它，交给重启规则。规则在[装配](docs/specs/assembly.md)。
 - `serve` 在最终配置与装载前检查通过之后、入口对象安装之前，为启用的会话存储行自动准备租户目录。全新的存储根独占创建并写合法的空登记表；已有的根必须有合法登记表，缺表、损坏或半初始化都失败，不补空表。准备失败时不安装入口对象、不运行行体，退出 3，诊断不带文件内容与异常原文。
 
 ### 状态目录的独占锁
 
 - `serve` 的一次运行在配置解析与跨行核对通过之后、树的任何部分运行之前，取得状态目录上的独占锁，保持到运行结束。锁是操作系统持有的文件锁：一步取得，进程无论怎样结束都由系统释放，不涉及时间戳、进程号与残留文件。另一个进程持有同一个状态目录时，退出 2 并说明目录在用；目录放不下锁时，退出 2。
 - 持有这把锁就证明：在同一份记录上工作过的更早的进程都已结束，它们的实例与驱动也随之结束。发行自己的 Agent 宿主行、Tool 记录行凭它判断一个实例失联，Model 宿主行凭它判断一个调用失联，所以重启之后，上一个进程留下的在途工作可以被接手（[Agent 的接手](../../packages/agent/SPEC.md#接手)、[Model 的那一问](../../packages/model/SPEC.md#活体失联与那一问)、[Tool 的收场](../../packages/tool/SPEC.md#活体失联与收场)）。证据在每次判断时现取锁：锁没有持有，就没有证据，什么都不判为失联。调用方给了自己的插件表时，它自己的这几行没有这份证明，也什么都不判为失联。
-- 这把锁是租约的退化情形：持有者活着就不过期，持有者一死就失效。多宿主部署换成带期限的租约时，换的是证据的来源，领域一侧不变。`daemon` 形态的工作进程不拿这把锁，它的证据是它持有的单元，见[装配形态](docs/specs/assembly-profiles.md)。
+- 这把锁是租约的退化情形：持有者活着就不过期，持有者一死就失效。多宿主部署换成带期限的租约时，换的是证据的来源，领域一侧不变。工作进程不拿这把锁，它的证据是它持有的单元，见[装配](docs/specs/assembly.md)。
 
-### 两种装配形态
+### 装配
 
-规则在[两种装配形态](docs/specs/assembly-profiles.md)：`single` 与 `daemon` 各起哪些进程、行怎样按角色分、起与关的次序、前门与控制口归谁、每个进程一份的文件、子进程的存活判定与重启、会话单元的打断与暂停。
+规则在[装配](docs/specs/assembly.md)：一份服务实例起哪些进程、行怎样按角色分、起与关的次序、前门与控制口归谁、每个进程一份的文件、子进程的存活判定与重启、会话单元的打断与暂停。
 
 ### 进程输出与退出
 
@@ -316,7 +316,7 @@
 
 ### 会话存储与部署
 
-- 租户目录只增不删；读、解析与查找不登记租户。目录文件只能有一个写者，就是目录的保管者：`single` 形态下是装会话存储的那个进程，`daemon` 形态下是存储服务的进程，工作进程的登记与读都问它（见[装配形态](docs/specs/assembly-profiles.md)）。放行的创建先完成存储组合登记，再请保管者把租户写进目录文件，最后才在本进程算作已登记。保管者一次只写一个租户，写的是它自己的最新名单加上这一个，所以并发登记不互相覆盖；同一租户在一个进程里的并发调用共用一次在途登记。一个进程见过的租户一直算已登记；没见过的每次都问保管者。保管者问不到时答不知道，不答没有：读答依据不可用，不答空表，也不答拒绝。写目录先写临时文件、刷盘、改名，再刷盘目录。
+- 租户目录只增不删；读、解析与查找不登记租户。目录文件只能有一个写者，就是目录的保管者：存储服务的进程，工作进程的登记与读都问它（见[装配](docs/specs/assembly.md)）。放行的创建先完成存储组合登记，再请保管者把租户写进目录文件，最后才在本进程算作已登记。保管者一次只写一个租户，写的是它自己的最新名单加上这一个，所以并发登记不互相覆盖；同一租户在一个进程里的并发调用共用一次在途登记。一个进程见过的租户一直算已登记；没见过的每次都问保管者。保管者问不到时答不知道，不答没有：读答依据不可用，不答空表，也不答拒绝。写目录先写临时文件、刷盘、改名，再刷盘目录。
 - 行启动时按目录快照逐个确认租户当前的组合登记，全部成功才发布服务；登记失败或最终仍未知使行失败。关闭先拒绝新登记，迟到的确认不发布快照。目录里没有的租户没有会话：经委派视图的会话读与非创建的提交对它答拒绝，与「会话不存在」同一个结局，不答依据不可用（那会披露租户从没建过会话并诱使重试）；列会话与列已归档会话得完整的空页。访问裁定仍在先。
 - 部署枚举每次按调用现取系统动作授权；它缺席或答不可用时枚举答不可用；不是系统主体的调用者在问授权之前就答拒绝。只有允许之后才读一次完整快照，修订与条目来自同一次读取。
 - 会话日志的每一批新写出恰有一条提交叫醒，认回不叫醒。会话存储行在发布服务之前把通知接口登记在自己的存储上，停止或卸载时注销；Agent 日志行注入同一个存储，所以它写出的批也报到这里。会话提供者行只监听。
@@ -467,7 +467,7 @@
 
 ### 实验装配
 
-规则在[实验装配](docs/specs/lab.md)：另一个启动入口、模拟时间与它的控制命令、脚本化的模型网关与它的缓存模拟、给评测的读数，以及它在 `daemon` 形态下怎样起。
+规则在[实验装配](docs/specs/lab.md)：另一个启动入口、模拟时间与它的控制命令、脚本化的模型网关与它的缓存模拟、给评测的读数，以及它的 daemon 与子进程怎样起。
 
 ### 其他各行
 
@@ -576,13 +576,13 @@
 | HS-63 | 打开租户时，当前发行不带的官方工具撤持有与组织层的设置来源，租户为它存的值不动；发行再带回来时它回来 | 发行去掉的工具在租户那边还挂着；或撤的时候丢了租户的设置 | 甲版有、乙版没有、丙版又有的发行树用例 |
 | HS-64 | 脚本网关的缓存模拟在真实上游录下的同一串请求上，每次请求的写入量与上游报的相等；模拟只读实验装配的时钟 | 评测一直绿在一个过时的上游模型上；有效期的场景随机器快慢变 | `tests/lab/` 的回放用例，录制件取自真实模型矩阵的缓存格子；负对照：拿掉「读过即续期」 |
 | HS-65 | 没有请求、没有欠着的活的实例不读也不写存储：一轮结束、再安静一小时一刻之后，接下来一小时一刻里存储的读与提交按来源为空（两段都过一小时：按小时来的来源落在窗口里，这一轮留到后面的一次性的活落在窗口前）；用例里「还在动」的名单是空的，新出现的来源要修掉，不往名单里加 | 周期来源在没有活时照样读写，每一处都要量出来才发现；修掉一处，旁边同类的原样留着 | `tests/lab/quiet.spec.ts`（量到的来源集合与名单恰好相等）；规则在[歇下的共同契约](../../docs/architecture/cross-cutting-concepts.md#歇下的共同契约) |
-| HS-66 | 两种装配形态对客户端答同样的东西：前门对同一个请求写出同样的字节，一条观察里帧的种类、run 来去的次序与会话最后停在的状态相同；`daemon` 形态下客户端离开，它在工作进程里的观察随之结束 | 换一种装配形态就改了对客户端的协议；离开的客户端一直占着名额，同一个登录再也开不了观察 | `tests/lab/profile-wire.spec.ts`（daemon 一侧写明三个工作进程）。观察在提交叫醒它时才看一眼，所以它给出哪几个修订、赶没赶上模型调用在途的内容，同一种形态两次运行也不同；这条用例不比这些，也不比 `refreshing` 帧 |
-| HS-67 | 同一个状态目录在两种装配形态之间来回起，会话接着走 | 切换装配形态之后会话丢了，或者服务起不来 | `tests/lab/profile-round-trip.spec.ts` |
-| HS-68 | `daemon` 形态下状态目录的控制口只由 daemon 持有；经它来的停机请求让整个装配正常关闭，退出 0 | 监督者经控制口停机，却被当成子进程意外退出 | `tests/local/daemon-profile.spec.ts` |
-| HS-69 | `daemon` 形态下一步写下的事实先在存储服务里提交，这一步的对外效果才离开工作进程 | 效果已经出门，存储服务或机器崩掉，记录没有了，恢复之后重发 | `tests/lab/lab-daemon.spec.ts`（两次模型请求之间存储服务的提交数递增）；存储 ST-32 |
-| HS-70 | `daemon` 形态下 daemon 不在了，它的子进程随之退出；一个子进程倒下不带走别的：它在原来的槽上再起来；倒得太频繁时 daemon 说明是哪一个并停下。工作进程只在准时的拍里接连没应答的心跳数到上限时被判停，发来任何消息都清零，迟到的拍不计；判停与重启后没按期就绪的子进程都被结束，交给同一条重启规则；计时都取单调读数 | daemon 被杀之后，存储服务还开着共用的域，下一次启动撞上一个没人管的写者；一个工作进程崩溃让整个服务停掉；或者一个起不来的进程被无休止地拉起；被饿而仍在推进的工作进程被杀；重启时没就绪的子进程留在运行表里，它的槽一直不在 | `tests/local/daemon-profile.spec.ts`；`tests/local/daemon-workers.spec.ts`、`tests/workers.spec.ts`；`tests/daemon-liveness.spec.ts`「a worker that answers every heartbeat, however late, is never judged stopped」「a worker that stopped is judged within the limit of on-time ticks, and not before」与两个负对照「fail a judge that reads the time since the last answer off the clock」「fail a judge that counts the ticks on which the daemon itself was late」；`tests/daemon-children.spec.ts`「is asked to stop past the deadline and has left when the start answers, so the restart rule sees it fall」 |
+| HS-66 | 单元放在哪个进程不改变客户端看到的东西：同一个场景全放在第一个槽与拆到三个槽（会话、租户级调用、第二个会话各在一个槽），前门对同一个请求写出同样的字节，一条观察里帧的种类、run 来去的次序与会话最后停在的状态相同；客户端离开，它在工作进程里的观察随之结束 | 单元换了进程就改了对客户端的协议；离开的客户端一直占着名额，同一个登录再也开不了观察 | `tests/lab/placement-wire.spec.ts`。观察在提交叫醒它时才看一眼，所以它给出哪几个修订、赶没赶上模型调用在途的内容，同一种放法两次运行也不同；这条用例不比这些，也不比 `refreshing` 帧 |
+| HS-67 | 上一构建按 `single` 留下的状态目录在这一构建上起得来，会话接着走 | 升级之后旧的状态目录起不来，或者会话丢了 | `tests/lab/state-from-single.spec.ts` |
+| HS-68 | 状态目录的控制口只由 daemon 持有；经它来的停机请求让整个装配正常关闭，退出 0 | 监督者经控制口停机，却被当成子进程意外退出 | `tests/local/daemon-profile.spec.ts` |
+| HS-69 | 一步写下的事实先在存储服务里提交，这一步的对外效果才离开工作进程 | 效果已经出门，存储服务或机器崩掉，记录没有了，恢复之后重发 | `tests/lab/lab-daemon.spec.ts`（两次模型请求之间存储服务的提交数递增）；存储 ST-32 |
+| HS-70 | daemon 不在了，它的子进程随之退出；一个子进程倒下不带走别的：它在原来的槽上再起来；倒得太频繁时 daemon 说明是哪一个并停下。工作进程只在准时的拍里接连没应答的心跳数到上限时被判停，发来任何消息都清零，迟到的拍不计；判停与重启后没按期就绪的子进程都被结束，交给同一条重启规则；计时都取单调读数 | daemon 被杀之后，存储服务还开着共用的域，下一次启动撞上一个没人管的写者；一个工作进程崩溃让整个服务停掉；或者一个起不来的进程被无休止地拉起；被饿而仍在推进的工作进程被杀；重启时没就绪的子进程留在运行表里，它的槽一直不在 | `tests/local/daemon-profile.spec.ts`；`tests/local/daemon-workers.spec.ts`、`tests/workers.spec.ts`；`tests/daemon-liveness.spec.ts`「a worker that answers every heartbeat, however late, is never judged stopped」「a worker that stopped is judged within the limit of on-time ticks, and not before」与两个负对照「fail a judge that reads the time since the last answer off the clock」「fail a judge that counts the ticks on which the daemon itself was late」；`tests/daemon-children.spec.ts`「is asked to stop past the deadline and has left when the start answers, so the restart rule sees it fall」 |
 | HS-71 | 状态目录的路径再长，服务也起得来，控制口也开得了 | 路径长的部署起不来，或者起来了却停不了、换不了行 | `tests/local/platform-paths.spec.ts`、`tests/local/daemon-workers.spec.ts` |
-| HS-72 | `daemon` 形态下前门按单元路由、工作进程按单元认领：同一会话的请求（含它的观察）落同一个槽，没有路由键的轮转，全部槽不在答 503，正文超上限答 413；工作进程经存储服务的 `open` 持有会话的单元，`held` 时答 409 带 `x-omne-unit-owner`，前门据持有者改派重投，持有者倒下后单元只等原槽回来，由原槽上重新起来的进程以新纪元再次认领，期间它的请求在前门等，不交给别的槽；工作进程只凭自己持有的单元给失联证据；一个工作进程倒下只给它持有的在办会话单元各记一次打断，空闲的不记；在办的工作连续三次被打断、其间没办完，下一次交给持有者时只写结局、不重放，这一轮以单元被暂停失败、会话等人（`unit-paused`），这个会话的读照常答，会话受理了重试或新的输入才接着推进；写结局时持有者又倒下，单元隔离（`unit-isolated`），前门对它答 503，正文写明这一轮的结局不知道；同槽别的单元照常服务；暂停的次数加一不超过工作进程的重启上限；经口 `intake` 交的条目落在不持有通话的工作进程上时，交到持有这个会话的那个进程，问不出持有者答依据不可用，问了没拿到答复答不知道 | 同一会话被两个工作进程推进；观察由别的工作进程服务；前门的指派与单元锁各说各话；通话开着，Plugin 交的条目却被答没有通话；坏单元无界地重来，或被挪到别的槽上打断那里的会话；暂停之后人读不到这个会话为什么停；一次被会话拒绝的重试解除了暂停 | `tests/local/daemon-workers.spec.ts`、`tests/daemon-front.spec.ts`、`tests/unit-interruptions.spec.ts`、`tests/rows/server-entry/unit-requests.spec.ts`、`tests/lab/lab-daemon.spec.ts`「pauses a session whose open run was cut off three times in a row」、`tests/route-table.spec.ts`、`tests/route-request.spec.ts`、`tests/contact-evidence.spec.ts`、崩溃矩阵的三列进程（`tests/matrix/crash-run.ts`）、`tests/call-location.spec.ts`、模型 [`DoorUnits.tla`](../../docs/architecture/verification/unit-ownership/formal-mapping.md#前门对两种单元)（负对照 `bad-door-block-read`、`bad-door-resume-by-address`、`bad-door-unbounded`）、`tests/rows/live/intake-crossing.spec.ts`、`tests/rows/{tool-runtime,model-host}/crossing.spec.ts`、`packages/storage/sqlite-provider/tests/{leases,lease-book,service}.spec.ts` |
+| HS-72 | 前门按单元路由、工作进程按单元认领：同一会话的请求（含它的观察）落同一个槽，没有路由键的轮转，全部槽不在答 503，正文超上限答 413；工作进程经存储服务的 `open` 持有会话的单元，`held` 时答 409 带 `x-omne-unit-owner`，前门据持有者改派重投，持有者倒下后单元只等原槽回来，由原槽上重新起来的进程以新纪元再次认领，期间它的请求在前门等，不交给别的槽；工作进程只凭自己持有的单元给失联证据；一个工作进程倒下只给它持有的在办会话单元各记一次打断，空闲的不记；在办的工作连续三次被打断、其间没办完，下一次交给持有者时只写结局、不重放，这一轮以单元被暂停失败、会话等人（`unit-paused`），这个会话的读照常答，会话受理了重试或新的输入才接着推进；写结局时持有者又倒下，单元隔离（`unit-isolated`），前门对它答 503，正文写明这一轮的结局不知道；同槽别的单元照常服务；暂停的次数加一不超过工作进程的重启上限；经口 `intake` 交的条目落在不持有通话的工作进程上时，交到持有这个会话的那个进程，问不出持有者答依据不可用，问了没拿到答复答不知道 | 同一会话被两个工作进程推进；观察由别的工作进程服务；前门的指派与单元锁各说各话；通话开着，Plugin 交的条目却被答没有通话；坏单元无界地重来，或被挪到别的槽上打断那里的会话；暂停之后人读不到这个会话为什么停；一次被会话拒绝的重试解除了暂停 | `tests/local/daemon-workers.spec.ts`、`tests/daemon-front.spec.ts`、`tests/unit-interruptions.spec.ts`、`tests/rows/server-entry/unit-requests.spec.ts`、`tests/lab/lab-daemon.spec.ts`「pauses a session whose open run was cut off three times in a row」、`tests/route-table.spec.ts`、`tests/route-request.spec.ts`、`tests/contact-evidence.spec.ts`、崩溃矩阵的三列进程（`tests/matrix/crash-run.ts`）、`tests/call-location.spec.ts`、模型 [`DoorUnits.tla`](../../docs/architecture/verification/unit-ownership/formal-mapping.md#前门对两种单元)（负对照 `bad-door-block-read`、`bad-door-resume-by-address`、`bad-door-unbounded`）、`tests/rows/live/intake-crossing.spec.ts`、`tests/rows/{tool-runtime,model-host}/crossing.spec.ts`、`packages/storage/sqlite-provider/tests/{leases,lease-book,service}.spec.ts` |
 | HS-73 | 表单的加密值只存在这位租户的范围里、人工介入声明的拥有者与用途之下，取回来与人填的一字不差；出卡的工作结束之后取不到 | 一位租户取到另一位的值；首尾带空格或带换行的密码被改写；工作结束后一次性的值还取得到 | `tests/rows/tool-hitl/form-keeper.spec.ts`、`host-forms.spec.ts` |
 | HS-74 | 发行里对租户开着的每个点、每个借出的口、每份客人写法、每个可新建的类别都带齐形状、例子与怎样试一次；每个点的例子原样发布得上并生效 | agent 查得到一个条目却写不对，或照着例子写了装不上 | 发行树上对登记表的枚举用例：缺项清单为空 |
 | HS-75 | 运行中新登记的点、口、客人写法、类别、范例与技能，agent 用同两个工具下一次问就读得到，工具、技能与提示词的字节不变 | 新开一个条目要改工具或提示词，发行出去的 agent 不知道它 | 发行树上的晚到用例：一个夹具领域带来六样新条目 |

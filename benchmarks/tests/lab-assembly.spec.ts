@@ -3,73 +3,47 @@ import { labAssembly, labDistribution, processTree, processorTimeMs } from '../s
 import { suitesUnder } from '../src/suites.ts'
 
 describe('the assembly a run asks the lab for', () => {
-  it('is the one process of the release unless the environment names the daemon', () => {
-    expect(labAssembly({})).toBeUndefined()
-    expect(labAssembly({ OMNE_LAB_PROFILE: 'single' })).toBeUndefined()
-    expect(labAssembly({ OMNE_LAB_PROFILE: 'daemon' })).toEqual({ profile: 'daemon' })
-    expect(labAssembly({ OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKERS: '2' })).toEqual({
-      profile: 'daemon',
-      workers: 2,
-    })
-    expect(() => labAssembly({ OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKERS: '0' })).toThrow(
-      'OMNE_LAB_WORKERS',
-    )
+  it('is the release as it ships unless the environment names a count of workers', () => {
+    expect(labAssembly({})).toEqual({})
+    expect(labAssembly({ OMNE_LAB_WORKERS: '2' })).toEqual({ workers: 2 })
+    expect(() => labAssembly({ OMNE_LAB_WORKERS: '0' })).toThrow('OMNE_LAB_WORKERS')
   })
 
-  it('states the Worker slots of the machine when the environment gives their total, under the daemon only', () => {
-    const daemon = { OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKERS: '2' }
-    expect(labAssembly({ ...daemon, OMNE_LAB_WORKER_SLOTS: '12' })).toEqual({
-      profile: 'daemon',
+  it('states the Worker slots of the machine when the environment gives their total', () => {
+    expect(labAssembly({ OMNE_LAB_WORKERS: '2', OMNE_LAB_WORKER_SLOTS: '12' })).toEqual({
       workers: 2,
       workerSlots: { total: 12 },
     })
-    expect(labAssembly({ OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKER_SLOTS: '12' })).toEqual({
-      profile: 'daemon',
-      workerSlots: { total: 12 },
-    })
-    expect(labAssembly({ OMNE_LAB_WORKER_SLOTS: '12' })).toBeUndefined()
+    expect(labAssembly({ OMNE_LAB_WORKER_SLOTS: '12' })).toEqual({ workerSlots: { total: 12 } })
     for (const total of ['0', '1.5', 'many'])
-      expect(() => labAssembly({ ...daemon, OMNE_LAB_WORKER_SLOTS: total })).toThrow(
+      expect(() => labAssembly({ OMNE_LAB_WORKER_SLOTS: total })).toThrow(
         'OMNE_LAB_WORKER_SLOTS is a count',
       )
   })
 
-  it('names the profile in the distribution the lab is given, so a run of one process stays one whatever the release says', () => {
-    const release = { profile: 'daemon', rows: [{ id: 'storage' }] }
-    expect(labDistribution(release, undefined)).toEqual({
-      profile: 'single',
-      rows: [{ id: 'storage' }],
-    })
-    expect(labDistribution(release, { profile: 'daemon', workers: 2 })).toEqual({
-      profile: 'daemon',
+  it('reads no profile: the variable that named one is not looked at', () => {
+    expect(labAssembly({ OMNE_LAB_PROFILE: 'single' })).toEqual({})
+  })
+
+  it('lays the count over the release in the distribution the lab is given', () => {
+    const release = { rows: [{ id: 'storage' }] }
+    expect(labDistribution(release, {})).toEqual({ rows: [{ id: 'storage' }] })
+    expect(labDistribution(release, { workers: 2 })).toEqual({
       workers: 2,
       rows: [{ id: 'storage' }],
     })
-    expect(labDistribution({ rows: [] }, { profile: 'daemon' })).toEqual({
-      profile: 'daemon',
-      rows: [],
-    })
   })
 
-  it('refuses a profile it does not know instead of measuring another one', () => {
-    expect(() => labAssembly({ OMNE_LAB_PROFILE: 'cluster' })).toThrow(
-      'OMNE_LAB_PROFILE is single or daemon',
-    )
-  })
-
-  it('enters the plan of every suite, so a run under the daemon is never compared as the same assembly', () => {
-    for (const suite of suitesUnder(undefined)) {
+  it('enters the plan of every suite, so runs under different worker counts are never compared as the same assembly', () => {
+    for (const suite of suitesUnder({})) {
       const tier = suite.tiers[0] ?? ''
       const plain = suite.plan(tier)
-      const daemon = suitesUnder({ profile: 'daemon' })
+      const two = suitesUnder({ workers: 2 })
         .find(other => other.id === suite.id)
         ?.plan(tier)
-      expect(plain.assembly).not.toHaveProperty('process')
-      expect(daemon?.assembly).toEqual({
-        ...(plain.assembly as object),
-        process: { profile: 'daemon' },
-      })
-      expect(daemon?.workload).toEqual(plain.workload)
+      expect(plain.assembly).toHaveProperty('process', {})
+      expect(two?.assembly).toEqual({ ...(plain.assembly as object), process: { workers: 2 } })
+      expect(two?.workload).toEqual(plain.workload)
     }
   })
 })
