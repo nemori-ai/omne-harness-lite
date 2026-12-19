@@ -67,9 +67,13 @@ export function cardDetailOf(answer: ReleaseDetailAnswer): ReleaseCardDetail | u
   return ReleaseDetailSchema.safeParse(given).success ? given : UNAVAILABLE
 }
 
+const rowKey = (row: ReleaseTarget['rows'][number]) => JSON.stringify([row.label, row.value])
+
 function withTarget(answer: ReleaseDetailAnswer, target: ReleaseTarget): ReleaseDetailAnswer {
   if (answer.kind !== 'detail') return { kind: 'detail', rows: target.rows }
-  return { ...answer, rows: [...answer.rows, ...target.rows] }
+  const shown = (row: ReleaseTarget['rows'][number]) =>
+    answer.rows.some(given => rowKey(given) === rowKey(row))
+  return { ...answer, rows: [...answer.rows, ...target.rows.filter(row => !shown(row))] }
 }
 
 const boundSchema = z.object({ boundTarget: z.string() })
