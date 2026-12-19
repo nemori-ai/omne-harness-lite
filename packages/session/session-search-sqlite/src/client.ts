@@ -150,15 +150,13 @@ export function createSqliteHistoryIndex(options: SqliteHistoryIndexOptions): Sq
     vocabularyLimit: options.vocabularyLimit ?? 512,
   }
   const idleMs = options.idleMs ?? 0
-  const reads = lane(
-    { ...shared, readOnly: true },
-    () => options.readDeadlineMs ?? 10_000,
-    idleMs,
-  )
+  const reads = lane({ ...shared, readOnly: true }, () => options.readDeadlineMs ?? 10_000, idleMs)
   const writes = lane(
     { ...shared, readOnly: false },
     method =>
-      method === 'adopt' ? (options.adoptDeadlineMs ?? 900_000) : (options.writeDeadlineMs ?? 60_000),
+      method === 'adopt'
+        ? (options.adoptDeadlineMs ?? 900_000)
+        : (options.writeDeadlineMs ?? 60_000),
     idleMs,
   )
   const textOf = (tenant: TenantId): string | null => {

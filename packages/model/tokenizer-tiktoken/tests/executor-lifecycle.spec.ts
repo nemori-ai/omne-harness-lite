@@ -301,7 +301,9 @@ it('lets a worker with no lease and nothing queued leave after the idle time, an
   expect([worker().terminated, executor.snapshot().workers]).toEqual([true, 0])
   const again = lease().tokenizer.count(input)
   await vi.waitFor(() => expect(workers).toHaveLength(2))
-  await vi.waitFor(() => expect(worker().commands.some(command => command.kind === 'count')).toBe(true))
+  await vi.waitFor(() =>
+    expect(worker().commands.some(command => command.kind === 'count')).toBe(true),
+  )
   worker().complete()
   expect(await again).toEqual({ ok: { tokens: '1' } })
   expect(executor.snapshot()).toMatchObject({ workers: 1, replacements: 0 })

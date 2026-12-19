@@ -191,8 +191,7 @@ class Executor implements TiktokenExecutor {
 
   snapshot(): ReturnType<TiktokenExecutor['snapshot']> {
     return Object.freeze({
-      workers: this.slots.filter(slot => !workerless(slot) && slot.phase.kind !== 'resting')
-        .length,
+      workers: this.slots.filter(slot => !workerless(slot) && slot.phase.kind !== 'resting').length,
       leases: this.leases.size,
       queuedJobs: this.queuedJobs,
       queuedBytes: this.queuedBytes,

@@ -133,5 +133,6 @@ async function warm(
     each.commands.length = 0
     each.replied.clear()
   }
-  if (executor.snapshot().workers !== slots) throw new Error('the warm-up did not start every worker')
+  if (executor.snapshot().workers !== slots)
+    throw new Error('the warm-up did not start every worker')
 }
