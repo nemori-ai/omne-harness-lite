@@ -518,32 +518,57 @@ function ledgerRows(storageRoot: string): readonly LedgerRow[] {
       const definitions = new Map<string, unknown>()
       for (const row of db.prepare(`SELECT tenant, digest, body FROM tl_definition`).all())
         definitions.set(`${String(row['tenant'])} ${String(row['digest'])}`, unpacked(row['body']))
-      const joined = (tenant: string, request: unknown): unknown => {
-        const fixed = request as { availability: { definition: unknown } }
+      const chunks = db.prepare(
+        'SELECT data FROM tl_body_chunk WHERE tenant = ? AND call = ? AND body = ? ORDER BY seq',
+      )
+      const argumentsText = (row: Record<string, unknown>): string => {
+        const kind = String(row['kind'])
+        const name = String(row['name'])
+        const held = chunks.all(
+          String(row['tenant']),
+          kind === 'call' ? name : `#${kind}/${name}`,
+          `#arguments/${String(row['key'])}`,
+        )
+        return Buffer.concat(held.map(chunk => chunk['data'] as Uint8Array)).toString('utf8')
+      }
+      const joined = (row: Record<string, unknown>): unknown => {
+        const fixed = unpacked(row['fixed']) as {
+          availability: { definition: unknown }
+          arguments: { original: unknown; effective: unknown }
+        }
         const digest = fixed.availability.definition
-        return typeof digest !== 'string'
-          ? fixed
-          : {
-              ...fixed,
-              availability: {
-                ...fixed.availability,
-                definition: definitions.get(`${tenant} ${digest}`),
-              },
-            }
+        const text = argumentsText(row)
+        const sameText = (ref: unknown) =>
+          (ref as { digest?: unknown }).digest ===
+          (fixed.arguments.effective as { digest?: unknown }).digest
+        return {
+          ...fixed,
+          arguments: {
+            ...fixed.arguments,
+            original: sameText(fixed.arguments.original) ? text : fixed.arguments.original,
+            effective: text,
+          },
+          availability:
+            typeof digest !== 'string'
+              ? fixed.availability
+              : {
+                  ...fixed.availability,
+                  definition: definitions.get(`${row['tenant']} ${digest}`),
+                },
+        }
       }
       for (const row of db
-        .prepare(`SELECT tenant, kind, name, record, fixed FROM tl_record`)
+        .prepare(`SELECT tenant, kind, name, key, record, fixed FROM tl_record`)
         .all()) {
         const record = unpacked(row['record']) as Record<string, unknown>
         const call = record['call']
-        const tenant = String(row['tenant'])
         rows.push({
           kind: String(row['kind']),
           name: String(row['name']),
           record:
             row['fixed'] === null || typeof call !== 'object' || call === null
               ? record
-              : { ...record, call: { ...call, request: joined(tenant, unpacked(row['fixed'])) } },
+              : { ...record, call: { ...call, request: joined(row) } },
         })
       }
     } finally {
