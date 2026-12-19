@@ -306,7 +306,13 @@ function afterTool(said) {
 function answer({ body }) {
   const request = JSON.parse(body)
   const messages = request.messages ?? []
-  const last = messages.at(-1)
+  // The session may put a reminder of changed runtime context after a tool result: it is passed over.
+  const last = messages.findLast(
+    message =>
+      !(
+        message.role === 'developer' && JSON.stringify(message.content).includes('Runtime context:')
+      ),
+  )
   const said = JSON.stringify(messages.filter(message => message.role === 'user').at(-1) ?? {})
   const reply = { status: 200, contentType: 'text/event-stream' }
   if (said.includes('失败'))
