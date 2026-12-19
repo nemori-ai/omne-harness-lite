@@ -1,11 +1,12 @@
 {
   "digests": {
     "1": "sha256:ca249f94bc7c658cf1c9152f7f2501f3bd4721f5281696eeebe1f8a93e3bdddd",
-    "2": "sha256:fa9c2f6b3072da10433d6dbb7c4361bbf98be78eb4296656141b4b2c4f69f0ea"
+    "2": "sha256:fa9c2f6b3072da10433d6dbb7c4361bbf98be78eb4296656141b4b2c4f69f0ea",
+    "3": "sha256:c4c162ce9c88fa08fcad2ca2eb86bd2429c818ca7b21270220d3bc02774b4c84"
   },
   "major": 1,
   "name": "interface",
-  "revision": 2,
+  "revision": 3,
   "rules": {
     "observations": {
       "observe-now": {
@@ -172,6 +173,102 @@
               "rule": {
                 "kind": "text"
               }
+            },
+            "steps": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "do": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "click"
+                            ]
+                          }
+                        },
+                        "nth": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        },
+                        "part": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "do": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "type"
+                            ]
+                          }
+                        },
+                        "nth": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        },
+                        "part": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "text": {
+                          "rule": {
+                            "kind": "string"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "do": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "key"
+                            ]
+                          }
+                        },
+                        "key": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "nth": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        },
+                        "part": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  ]
+                },
+                "kind": "array",
+                "max": 20,
+                "nonempty": true
+              },
+              "since": 3
             },
             "subject": {
               "optional": true,
@@ -397,6 +494,13 @@
                         },
                         "since": 2
                       },
+                      "threw": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        },
+                        "since": 3
+                      },
                       "width": {
                         "rule": {
                           "kind": "positive-integer"
@@ -415,6 +519,16 @@
                           ]
                         }
                       },
+                      "parts": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "kind": "text"
+                          },
+                          "kind": "array"
+                        },
+                        "since": 3
+                      },
                       "reason": {
                         "rule": {
                           "kind": "literal",
@@ -426,6 +540,17 @@
                             "unsupported"
                           ]
                         }
+                      },
+                      "tryout": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "not-yours",
+                            "not-drawn"
+                          ]
+                        },
+                        "since": 3
                       }
                     },
                     "kind": "object"
@@ -780,6 +905,13 @@
                         },
                         "since": 2
                       },
+                      "threw": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        },
+                        "since": 3
+                      },
                       "width": {
                         "rule": {
                           "kind": "positive-integer"
@@ -798,6 +930,16 @@
                           ]
                         }
                       },
+                      "parts": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "kind": "text"
+                          },
+                          "kind": "array"
+                        },
+                        "since": 3
+                      },
                       "reason": {
                         "rule": {
                           "kind": "literal",
@@ -809,6 +951,17 @@
                             "unsupported"
                           ]
                         }
+                      },
+                      "tryout": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "not-yours",
+                            "not-drawn"
+                          ]
+                        },
+                        "since": 3
                       }
                     },
                     "kind": "object"

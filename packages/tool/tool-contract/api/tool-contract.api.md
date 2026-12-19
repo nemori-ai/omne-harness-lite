@@ -559,6 +559,7 @@
 - `toolAvailabilityReference` · `request-reference.d.ts`
 - `toolCallLabel` · `call-label.d.ts`
 - `toolInvokeRequestOf` · `request-reference.d.ts`
+- `toolSourcePrefixProblem` · `entry-source.d.ts`
 - `toolStreamCallCodec` · `reference.d.ts`
 - `toolUsageOf` · `declaration.d.ts`
 - `verifyBodyPermit` · `body-store.d.ts`
@@ -2357,6 +2358,7 @@ export type ToolSourceBreach = Readonly<{
     reason: string;
 }>;
 export declare function isToolSourcePrefix(prefix: string): boolean;
+export declare function toolSourcePrefixProblem(prefix: string): string | null;
 export declare function judgeToolSourceListing(prefix: string, listing: ToolSourceListing): Outcome<ToolSourceListing, ToolSourceBreach>;
 ```
 
@@ -3730,7 +3732,7 @@ export { isProgramCall, markProgramCall } from './program-call.ts';
 export type { ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, ToolForwardSource, ToolForwardRuntime, } from './forwarding.ts';
 export { returnGuide, returnSummary } from './return-description.ts';
 export { PROGRAM_FAILURE, functionsSignature, isProgramName, programCallRefusal, programFunctions, PROGRAM_RUN_CAPABILITY, programSignature, schemaType, } from './program-signature.ts';
-export { TOOL_ENTRY_SOURCES_POINT, isToolSourcePrefix, isToolSourceSuspension, judgeToolSourceListing, type ToolCapabilityIdentity, type ToolEntrySource, type ToolSourceAnswer, type ToolSourceBreach, type ToolSourceCall, type ToolSourceCheckpoint, type ToolSourceEntry, type ToolSourceListing, type ToolSourceResume, type ToolSourceSuspension, type ToolSourceWithheld, } from './entry-source.ts';
+export { TOOL_ENTRY_SOURCES_POINT, isToolSourcePrefix, toolSourcePrefixProblem, isToolSourceSuspension, judgeToolSourceListing, type ToolCapabilityIdentity, type ToolEntrySource, type ToolSourceAnswer, type ToolSourceBreach, type ToolSourceCall, type ToolSourceCheckpoint, type ToolSourceEntry, type ToolSourceListing, type ToolSourceResume, type ToolSourceSuspension, type ToolSourceWithheld, } from './entry-source.ts';
 export { DEFAULT_RELEASE_DETAIL_POLICY, judgeReleaseDescription, judgeReleaseTarget, } from './release-detail.ts';
 export { SCRIPT_EXECUTOR, SCRIPT_MODULE, SCRIPT_TOOL_FILE, checkScriptArguments, readScriptConstruction, scriptConstructionOf, scriptParametersSchema, scriptToolAuthoring, scriptToolLayout, type ScriptConstruction, type ScriptParameters, type ScriptProperty, } from './script-tool.ts';
 export { scriptToolImpact, scriptToolPlace, type ScriptToolLoad, type ScriptToolPublishFacts, } from './script-tool-effect.ts';

@@ -24,6 +24,15 @@ import { memberOf, type Entered } from './registry.ts'
 
 export const PROTOCOLS = 'access.protocols'
 
+const PROTOCOL_POINT_EXAMPLE = [
+  '{ "point": "access.protocols", "key": "tidy/v1", "module": "protocol.js", "export": "make" }',
+  'protocol.js:',
+  'export const make = () => ({',
+  '  contract: { name: "tidy", major: 1, operations: { ping: { effect: "read", limit: "small" } } },',
+  '  handlers: { ping: async () => ({ outcome: "succeeded", body: "pong" }) },',
+  '})',
+].join('\n')
+
 export const protocolsContract: Contract = Object.freeze({
   name: PROTOCOLS,
   title: '对客户端开放的协议',
@@ -35,7 +44,28 @@ export const protocolsContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ contribution: 'object', revision: 'number', controller: 'object' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one protocol the entry serves, with its handlers',
+      fields: Object.freeze({
+        contribution: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'the contract and one handler for each of its operations',
+        }),
+        revision: Object.freeze({
+          shape: Object.freeze({ kind: 'integer' }),
+          says: 'the revision of the contract served now',
+        }),
+        controller: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'what stops the calls in flight when this one is withdrawn',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then call /api/<name>/v<major>/<operation> with the login of this tenant; the answer is what your handler gave.',
+  example: PROTOCOL_POINT_EXAMPLE,
   resolve: 'conflict',
   binding: 'run',
   onError: 'the call is answered as the failure its contract names',

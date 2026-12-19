@@ -1,8 +1,10 @@
 import {
   SIZE_TIERS,
   THEMES,
+  TRYOUT_STEP_LIMIT,
   modeOf,
   type InspectionMode,
+  type TryoutStep,
   type Until,
 } from '@omne-harness/interface-protocol'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
@@ -18,9 +20,9 @@ import { z } from 'zod'
 export const appViewAdoption = describedAdoption({
   owner: '@omne-harness/interface-tools',
   name: 'app-view-protocol',
-  revision: '2',
+  revision: '3',
   changes:
-    'Three commands: a page of the app in a mode, as a picture taken where nobody sees it; what the person sees now, as its parts or as a picture; each can keep to one part and wait for one.',
+    'Four commands: look at a page in a mode offscreen; inspect or shot what the person sees now; act inside a part drawn by a plugin this tenant holds, on an offscreen page.',
 })
 const vocabulary = describedAdoption({
   owner: '@omne-harness/interface-tools',
@@ -30,9 +32,9 @@ const vocabulary = describedAdoption({
 })
 const limits = {
   maxBytes: 65_536,
-  maxDepth: 8,
-  maxItems: 64,
-  maxMembers: 16,
+  maxDepth: 12,
+  maxItems: 256,
+  maxMembers: 32,
   maxStringLength: 1024,
   maxNumberLength: 32,
 }
@@ -61,7 +63,7 @@ const narrowing = {
   wait: z.int().min(1).max(20).optional().describe('Seconds to wait, 1 to 20; 5 by default.'),
 }
 
-const shape = z.strictObject({
+const pageFields = {
   ...narrowing,
   page: z
     .string()
@@ -90,11 +92,54 @@ const shape = z.strictObject({
     .int()
     .optional()
     .describe('Height of the content in pixels, 240 to 2560; 800 by default.'),
+}
+
+const shape = z.strictObject(pageFields)
+
+const stepTarget = {
+  part: z
+    .string()
+    .min(1)
+    .describe('The data-omne-part name inside a UI block drawn by a plugin this tenant holds.'),
+  nth: z
+    .int()
+    .min(1)
+    .optional()
+    .describe('1-based index when several drawn parts share this name; 1 by default.'),
+}
+
+const stepShape = z.discriminatedUnion('do', [
+  z.strictObject({ do: z.literal('click'), ...stepTarget }),
+  z.strictObject({
+    do: z.literal('type'),
+    ...stepTarget,
+    text: z.string().describe('The text to enter into the input or textarea at this part.'),
+  }),
+  z.strictObject({
+    do: z.literal('key'),
+    ...stepTarget,
+    key: z.string().min(1).describe('The key name, such as Enter or Escape.'),
+  }),
+])
+
+const actShape = z.strictObject({
+  ...pageFields,
+  steps: z
+    .array(stepShape)
+    .min(1)
+    .max(TRYOUT_STEP_LIMIT)
+    .describe(
+      '1 to 20 actions run in order on the offscreen page, strictly inside parts drawn by a plugin this tenant holds.',
+    ),
 })
 
 const nowShape = z.strictObject(narrowing)
 
 export type LookArguments = Readonly<{ command: 'look'; params: z.output<typeof shape> }>
+export type ActArguments = Readonly<{
+  command: 'act'
+  params: Omit<z.output<typeof actShape>, 'steps'> & Readonly<{ steps: readonly TryoutStep[] }>
+}>
 export type NowCommand = 'inspect' | 'shot'
 export type NowArguments = Readonly<{ command: NowCommand; params: z.output<typeof nowShape> }>
 
@@ -104,6 +149,7 @@ const contractOf = (of: z.ZodType): ParameterContract => {
 }
 
 export const lookContract = (): ParameterContract => contractOf(shape)
+export const actContract = (): ParameterContract => contractOf(actShape)
 export const nowContract = (): ParameterContract => contractOf(nowShape)
 
 /** What to wait for, from the four fields; wait_text or wait without wait_for is a mistake, said as one. */
@@ -141,6 +187,9 @@ function parameterCodec<A>(of: z.ZodType, made: (params: never) => A): Parameter
 
 export const lookParameterCodec = (): ParameterCodec<LookArguments> =>
   parameterCodec(shape, params => ({ command: 'look', params }))
+
+export const actParameterCodec = (): ParameterCodec<ActArguments> =>
+  parameterCodec(actShape, params => ({ command: 'act', params }))
 
 export const nowParameterCodec = (command: NowCommand): ParameterCodec<NowArguments> =>
   parameterCodec(nowShape, params => ({ command, params }))

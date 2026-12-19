@@ -1,3 +1,6 @@
+import { misfitText } from '@omne-harness/shape'
+import { portMisfit, type PortGuard } from './failure.ts'
+
 /** What crosses a port: data alone, so that where the code of a plugin runs is not part of the contract. */
 export type PortData =
   | null
@@ -68,10 +71,32 @@ const opened = new WeakSet<object>()
 export const isBoundPorts = (value: unknown): value is Bound['ports'] =>
   typeof value === 'object' && value !== null && opened.has(value)
 
+export type PortCallGuard = Readonly<{
+  guard(port: string, method: string): PortGuard | undefined
+  onMisfit(port: string, method: string, says: string): void
+}>
+
+function guardedRefusal(
+  callGuard: PortCallGuard | undefined,
+  port: string,
+  method: string,
+  data: PortData,
+): PortAnswer | null {
+  if (callGuard === undefined) return null
+  const guard = callGuard.guard(port, method)
+  if (guard === undefined) return null
+  const unfit = portMisfit(guard, data)
+  if (unfit === null) return null
+  const reason = misfitText(unfit)
+  callGuard.onMisfit(port, method, reason)
+  return { outcome: 'refused', reason }
+}
+
 /** The ports of one call, opened as its caller. Closed, each method answers `closed` and no domain is called. */
 export function bindPorts<Caller>(
   factories: Readonly<Record<string, () => PortFactory<Caller> | undefined>>,
   caller: Caller,
+  callGuard?: PortCallGuard,
 ): Bound {
   let open = true
   const portOf = (name: string, factory: () => PortFactory<Caller> | undefined): Port =>
@@ -83,6 +108,8 @@ export function bindPorts<Caller>(
               if (!open) return { outcome: 'closed' }
               const data = copyOf(input)
               if (data === undefined) return { outcome: 'refused', reason: 'the input is not data' }
+              const refused = guardedRefusal(callGuard, name, method, data)
+              if (refused !== null) return refused
               const made = factory()
               if (made === undefined)
                 return { outcome: 'unavailable', reason: `${name} is not there now` }

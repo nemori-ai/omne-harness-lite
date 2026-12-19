@@ -39,7 +39,7 @@ export function shellKeys(state: ShellState) {
     changes: () => state.keys.changes(),
     actions: (): readonly ActionItem[] => state.slots.items('actions'),
     failed: (action: ActionItem, error: unknown) => {
-      console.error(error)
+      state.slots.told('shell.actions', action.id, 'event')(error)
       tell(action.id, `${action.title}没有做成`)
     },
     leave: () => document.getElementById('shell-content')?.focus(),

@@ -38,6 +38,8 @@ export type Target = LaunchTarget
 export const REPLY = 'hello from the e2e gateway'
 /** A message with this in it gets, after a pause, a turn that asks the person one question. */
 export const ASK_MARKER = 'ask-me-one-question'
+/** A message with `show-extension:<name>` gets one turn calling OmneExtensions show for that plugin and echoing the tool result. */
+export const SHOW_EXTENSION_MARKER = 'show-extension:'
 /** A message with this in it gets a reply that begins and never ends: its turn stays under way. */
 export const HOLD_MARKER = 'hold-this-turn-open'
 /** A message with one of these gets that upstream failure for as long as the session keeps the model it began with. */
@@ -343,6 +345,7 @@ export const quit = ({ close }: Launched): Promise<void> => close()
 async function startStack(
   pluginsFrom?: string,
   startupTimeoutMs?: number,
+  profile: 'daemon' | 'single' = 'daemon',
 ): Promise<{ origin: string; stop(): Promise<void> }> {
   const scratch = newScratch('desktop-e2e-')
   let gateway: ModelGateway | undefined
@@ -407,6 +410,71 @@ async function startStack(
             { model, provider: 'OpenAI', choices: [{ delta: { tool_calls: [call] } }] },
             { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
           ]
+            .map(event => `data: ${JSON.stringify(event)}\n\n`)
+            .concat('data: [DONE]\n\n')
+            .join(''),
+        }
+      }
+      const showMatch = /show-extension:([a-z0-9-]+)/u.exec(body)
+      if (showMatch !== null) {
+        const pluginName = showMatch[1]!
+        const callId = `call_show_ext_${pluginName}`
+        const parsed = JSON.parse(body) as {
+          messages?: { role?: string; tool_call_id?: string; content?: unknown }[]
+        }
+        const toolMsg = (parsed.messages ?? []).find(
+          m => m.role === 'tool' && m.tool_call_id === callId,
+        )
+        const events =
+          toolMsg === undefined
+            ? [
+                {
+                  model,
+                  provider: 'OpenAI',
+                  choices: [
+                    {
+                      delta: {
+                        tool_calls: [
+                          {
+                            index: 0,
+                            id: callId,
+                            type: 'function',
+                            function: {
+                              name: 'OmneExtensions',
+                              arguments: JSON.stringify({
+                                command: 'show',
+                                params: { category: 'plugin', name: pluginName },
+                              }),
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+                { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+              ]
+            : [
+                {
+                  model,
+                  provider: 'OpenAI',
+                  choices: [
+                    {
+                      delta: {
+                        content:
+                          typeof toolMsg.content === 'string'
+                            ? toolMsg.content
+                            : JSON.stringify(toolMsg.content),
+                      },
+                    },
+                  ],
+                },
+                { choices: [{ delta: {}, finish_reason: 'stop' }] },
+              ]
+        return {
+          status: 200,
+          contentType: 'text/event-stream',
+          body: events
             .map(event => `data: ${JSON.stringify(event)}\n\n`)
             .concat('data: [DONE]\n\n')
             .join(''),
@@ -479,7 +547,7 @@ async function startStack(
       /* wall-clock: operation-timing -- measures the test server startup duration */ performance.now()
     server = await startServer({
       ...(startupTimeoutMs === undefined ? {} : { startupTimeoutMs }),
-      profile: 'daemon',
+      profile,
       stateRoot: scratch.stateRoot,
       operatorPath,
       port,
@@ -522,15 +590,17 @@ type Worker = {
   server: string
   pluginsFrom: string | undefined
   startupTimeoutMs: number | undefined
+  serverProfile: 'daemon' | 'single'
 }
 
 export const test = base.extend<Fixtures & Options, Worker>({
   target: ['unpackaged', { option: true }],
   pluginsFrom: [undefined, { option: true, scope: 'worker' }],
   startupTimeoutMs: [undefined, { option: true, scope: 'worker' }],
+  serverProfile: ['daemon', { option: true, scope: 'worker' }],
   server: [
-    async ({ pluginsFrom, startupTimeoutMs }, provide) => {
-      const stack = await startStack(pluginsFrom, startupTimeoutMs)
+    async ({ pluginsFrom, startupTimeoutMs, serverProfile }, provide) => {
+      const stack = await startStack(pluginsFrom, startupTimeoutMs, serverProfile)
       await provide(stack.origin)
       await stack.stop()
     },

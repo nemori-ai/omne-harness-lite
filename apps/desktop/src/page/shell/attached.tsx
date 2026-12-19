@@ -24,6 +24,7 @@ function useAnchored(props: AttachedProps): readonly Anchored[] {
         key={item.id}
         scope={scope}
         subject={subject}
+        at={{ point: item.anchor, id: item.id }}
         render={() => item.render({ scope, subject })}
       />
     ),

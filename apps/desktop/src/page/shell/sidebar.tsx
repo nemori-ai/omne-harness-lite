@@ -221,7 +221,12 @@ function PageRow(props: {
         <span className="shell-link-label">{page.title}</span>
         {badge === undefined ? null : (
           <span className="shell-nav-badge">
-            <Item quiet scope={scope} render={() => badge({ scope })} />
+            <Item
+              quiet
+              scope={scope}
+              at={{ point: 'shell.pages', id: page.id }}
+              render={() => badge({ scope })}
+            />
           </span>
         )}
       </a>
@@ -270,6 +275,7 @@ function SidebarEntry(props: { item: SidebarItem; scope: string | undefined; exp
       <Item
         key={expanded ? 'labelled' : 'rail'}
         scope={scope}
+        at={{ point: 'shell.sidebar', id: item.id }}
         render={() => (expanded || rail === undefined ? item.render({ scope }) : rail({ scope }))}
       />
     </div>

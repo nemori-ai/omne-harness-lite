@@ -84,7 +84,7 @@ describe('admitSummary', () => {
 })
 
 describe('summarizeVersion', () => {
-  it('asks the category of the version, with the name and the version as context', () => {
+  it('asks the category of the version, with the name and the version as context', async () => {
     const point = createCategoryPoint()
     const seen: unknown[] = []
     point.contribute({
@@ -95,7 +95,7 @@ describe('summarizeVersion', () => {
       display: { title: 'Note', summary: 'Notes.' },
       point: 'note.items',
     })
-    expect(summarizeVersion(contractsFor(point, null), pinned('note'))).toEqual({
+    expect(await summarizeVersion(contractsFor(point, null), pinned('note'))).toEqual({
       title: 'Note',
       description: 'A note.',
       facts: [],
@@ -103,18 +103,18 @@ describe('summarizeVersion', () => {
     expect(seen).toEqual([{ capabilityName: 'a', definition: 'v1' }])
   })
 
-  it('answers no summary when the category supplies no summarize or is not registered', () => {
+  it('answers no summary when the category supplies no summarize or is not registered', async () => {
     const point = createCategoryPoint()
     point.contribute({
       contract: contract('note'),
       display: { title: 'Note', summary: 'Notes.' },
       point: 'note.items',
     })
-    expect(summarizeVersion(contractsFor(point, null), pinned('note'))).toBeNull()
-    expect(summarizeVersion(contractsFor(point, null), pinned('nobody'))).toBeNull()
+    expect(await summarizeVersion(contractsFor(point, null), pinned('note'))).toBeNull()
+    expect(await summarizeVersion(contractsFor(point, null), pinned('nobody'))).toBeNull()
   })
 
-  it('answers no summary when summarize throws or returns a wrong shape', () => {
+  it('answers no summary when summarize throws or returns a wrong shape', async () => {
     const point = createCategoryPoint()
     point.contribute({
       contract: contract('thrower', () => {
@@ -128,7 +128,25 @@ describe('summarizeVersion', () => {
       display: { title: 'S', summary: 'S.' },
       point: 'shapeless.items',
     })
-    expect(summarizeVersion(contractsFor(point, null), pinned('thrower'))).toBeNull()
-    expect(summarizeVersion(contractsFor(point, null), pinned('shapeless'))).toBeNull()
+    expect(await summarizeVersion(contractsFor(point, null), pinned('thrower'))).toBeNull()
+    expect(await summarizeVersion(contractsFor(point, null), pinned('shapeless'))).toBeNull()
+  })
+
+  it('awaits an async summarize from a tenant category', async () => {
+    const point = createCategoryPoint()
+    point.contribute({
+      contract: contract('quote', async () => ({
+        title: 'Quote',
+        description: 'Async quote.',
+        facts: [],
+      })),
+      display: { title: 'Quote', summary: 'Quotes.' },
+      point: 'quote.quotes',
+    })
+    expect(await summarizeVersion(contractsFor(point, null), pinned('quote'))).toEqual({
+      title: 'Quote',
+      description: 'Async quote.',
+      facts: [],
+    })
   })
 })

@@ -28,6 +28,16 @@ export const usageKey = UsageService.provide
 export const USAGE_SOURCES_POINT = 'usage.sources'
 const SHARED_NAME = 'two sources share this name'
 
+const USAGE_SOURCE_EXAMPLE = [
+  '{ "point": "usage.sources", "key": "meter", "module": "usage.js", "export": "source" }',
+  'usage.js:',
+  'export const source = () => ({',
+  '  name: "meter",',
+  '  limits: { back: "30d", atOnce: 500 },',
+  '  list: async query => ({ entries: [] }),',
+  '})',
+].join('\n')
+
 const sourcesContract: Contract = Object.freeze({
   name: USAGE_SOURCES_POINT,
   title: '用量的来源',
@@ -40,7 +50,30 @@ const sourcesContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', limits: 'object', list: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one place the usage of a tenant is read from',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name a query writes to read it; it is the key too',
+        }),
+        limits: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'how far back it answers and how much it gives at once',
+        }),
+        list: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'query', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'the usage it has for this tenant over the span asked',
+        }),
+      }),
+    } as const),
   }),
+  trial: 'Publish it, then Usage read: what this source lists is in the answer under its name.',
   resolve: 'conflict',
   binding: 'run',
   onError: 'a name with two sources is no source: a query neither reads it nor names it',
@@ -54,6 +87,7 @@ const sourcesContract: Contract = Object.freeze({
     note: 'A source says how much was used; a tenant cannot put what its own usage is counted from.',
   }),
   summary: 'The sources a usage query reads, one per name. Read for the whole deployment.',
+  example: USAGE_SOURCE_EXAMPLE,
 })
 
 /** @owner packages/usage/usage-cordis-contract

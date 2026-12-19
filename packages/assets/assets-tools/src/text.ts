@@ -1,6 +1,7 @@
 import type {
   AskedCategories,
   CategoryListing,
+  FailedLine,
   ImpactLine,
   ManagedAsset,
   Publisher,
@@ -86,6 +87,18 @@ const refusedLines = (refused: readonly RefusedLine[]): string[] =>
         ),
       ]
 
+const failedRows = (failed: readonly FailedLine[], indent: string): string[] =>
+  failed.length === 0
+    ? []
+    : [
+        `${indent}went wrong:`,
+        ...failed.map(
+          ({ at, moment, when, says }) => `${indent}  ${when}   ${moment}   ${at}   ${says}`,
+        ),
+      ]
+
+const failedLines = (failed: readonly FailedLine[]): string[] => failedRows(failed, '    ')
+
 /** Where it is placed and how each client loaded it; a port that cannot answer says so, and the rest still shows. */
 export function placedLines(placed: Placed): string[] {
   if (placed.kind === 'unavailable') return [`places: ${CANNOT_READ}: ${placed.reason}`]
@@ -109,9 +122,14 @@ export function placedLines(placed: Placed): string[] {
       'clients:',
       ...(clients.length === 0
         ? ['  none connected']
-        : rows.flatMap((row, index) => [row, ...refusedLines(clients[index]?.refused ?? [])])),
+        : rows.flatMap((row, index) => [
+            row,
+            ...refusedLines(clients[index]?.refused ?? []),
+            ...failedLines(clients[index]?.failed ?? []),
+          ])),
     )
   }
+  lines.push(...failedRows(placed.failures ?? [], ''))
   if (placed.advice !== null) lines.push(placed.advice)
   return lines
 }

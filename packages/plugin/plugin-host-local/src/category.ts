@@ -30,6 +30,7 @@ import {
   type PlacedMember,
   type PluginManifest,
 } from '@omne-harness/plugin-protocol'
+import type { Shape } from '@omne-harness/shape'
 import { placedAt, type PlacedData } from './placed.ts'
 import { SKIN_CATEGORY, plainFault, skinFault } from './skin-category.ts'
 
@@ -40,12 +41,14 @@ type Fault = (manifest: PluginManifest) => string | null
 export const pluginCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '插件',
   summary: '一份清单列出若干成员，每个成员是某个拓展点上的一项；装上就一起生效，卸下就一起回来。',
+  when: '你要一次带来好几样东西，而且它们要一起生效、一起撤走时，做这一类。',
+  trial: '发布之后 OmneExtensions show 这一份：每个成员放在哪、生没生效、出过什么事都写着。',
   creation: '一个目录，根下有 plugin.json；清单里写到的文件与目录放在它旁边。',
   authoring: [
     'plugin.json, whole and minimal:',
     '{"schema":1,"name":"brand-green","summary":"One sentence on what it does.","client":{"members":[{"point":"<point>","key":"<key>","data":{}}]}}',
     'Fill <point>, <key> and the data from OmneExtensionPoints show <point>: it says whether plugins may put there and gives a member to copy.',
-    'A manifest reads schema (always 1), name (lower-case letters, digits and hyphens), summary, client and server; kind is written by a skin alone (category skin). Other fields are not read.',
+    'A manifest has schema (always 1), name (lower-case letters, digits and hyphens), summary, client and server; kind is written by a skin alone (category skin). A field of any other name is refused, named.',
     'A member names a point and a key and gives exactly one of: data (a JSON value); module with export (a .js file in this directory and the name it exports); directory (a directory in this directory).',
     'Members of the interface go under client, members of the server under server; server.outbound lists the hosts its code may reach and the credentials a person sets for it. OmneExtensionPoints show with the name of a point says what that point takes and gives a member to copy.',
   ].join('\n'),
@@ -279,6 +282,92 @@ function skinSummed(manifest: PluginManifest): Summed {
   return title === '' || rest === '' ? byName(manifest) : { title, description: rest }
 }
 
+const text = { kind: 'text' } as const
+
+const member: Shape = {
+  kind: 'object',
+  says: 'one member: a point, a key, and exactly one of data, module or directory',
+  fields: {
+    point: { shape: text },
+    key: { shape: text },
+    id: { shape: text, optional: true },
+    rank: { shape: { kind: 'number' }, optional: true },
+    title: { shape: text, optional: true },
+    data: { shape: { kind: 'json' }, optional: true },
+    module: { shape: text, optional: true, says: 'a .js file of this directory' },
+    export: { shape: text, optional: true, says: 'the name that file exports' },
+    directory: { shape: text, optional: true, says: 'a directory of this directory' },
+  },
+}
+
+const side: Shape = {
+  kind: 'object',
+  fields: {
+    needs: { shape: { kind: 'array', item: text }, optional: true },
+    members: { shape: { kind: 'array', item: member } },
+    outbound: {
+      optional: true,
+      says: 'the hosts this side may reach and the credentials a person sets for it',
+      shape: {
+        kind: 'object',
+        fields: {
+          hosts: { shape: { kind: 'array', item: text } },
+          credentials: {
+            optional: true,
+            shape: {
+              kind: 'array',
+              item: {
+                kind: 'object',
+                fields: {
+                  name: { shape: text },
+                  title: { shape: text },
+                  header: { shape: text },
+                  format: { shape: text },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    oauth: {
+      optional: true,
+      shape: {
+        kind: 'object',
+        fields: {
+          clients: {
+            shape: {
+              kind: 'array',
+              item: { kind: 'object', fields: { issuer: { shape: text }, title: { shape: text } } },
+            },
+          },
+        },
+      },
+    },
+  },
+}
+
+const manifestShape: Shape = {
+  kind: 'object',
+  says: 'one plugin manifest: a skin writes kind and a client side alone, a plain plugin may write both',
+  fields: {
+    schema: { shape: { kind: 'literal', values: [1] } },
+    name: { shape: text, says: 'the name it is published under' },
+    summary: { shape: text, says: 'one sentence on what it does' },
+    kind: { shape: { kind: 'literal', values: ['skin'] }, optional: true },
+    client: { shape: side, optional: true },
+    server: { shape: side, optional: true },
+    manifest: {
+      optional: true,
+      shape: {
+        kind: 'opaque',
+        name: 'file list',
+        says: 'the files of the directory it was read from',
+      },
+    },
+  },
+}
+
 function packageContract(
   categories: CategoryView,
   category: string,
@@ -289,6 +378,7 @@ function packageContract(
   return {
     category,
     schema: { kind: 'null' },
+    shape: manifestShape,
     layout: layoutOf(categories, namespace, fault),
     judge: judged(fault),
     deriveDeclarations: () => ({ entries: [] }),

@@ -15,12 +15,24 @@ import {
   type EngineParameters,
 } from '@omne-harness/media-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { Shape } from '@omne-harness/shape'
 
 export const CONVERTER_CATEGORY = 'converter'
 
 export const converterCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '转换件',
   summary: '一种媒体交给哪个转换引擎、带什么参数、内容送到哪里。',
+  when: '某一种文件要先换成另一种，agent 才读得了的时候，做这一类。',
+  trial: '发布之后把一个这种文件交给 Files：它按你写的引擎与参数转过之后再给 agent。',
+  creation: '一份数据：转的是哪一种、交给哪个引擎、带什么参数、内容送到哪里。',
+  authoring: [
+    'A converter is data, not a directory. Publish with data, whole and minimal:',
+    '{"kind":"<the name it is published under>","engine":"<an engine of this deployment>","parameters":{},"egress":{"kind":"in-process"}}',
+    'kind is what it converts, and is the name it is published under: a modality (image, voice, video, file), or a media type written as lower-case words joined by - (a name with no hyphen is refused).',
+    'engine names the engine that does the work. parameters is what that engine reads; an engine that reads nothing takes {}.',
+    'egress says where the content goes: {"kind":"in-process"} converts in this process, {"kind":"host"} on the host, {"kind":"remote","destination":"https://..."} sends it to that address.',
+    'Published, hand a file of that kind to Files: it is converted by your engine and parameters before the agent reads it.',
+  ].join('\n'),
 })
 
 export type ConverterBody = Readonly<{
@@ -74,10 +86,63 @@ export function parseConverterBody(
   return succeed({ kind, engine, parameters: plain(parameters), egress })
 }
 
+const text = { kind: 'text' } as const
+
+/** What one converter looks like: which kind it converts, by which engine, with what, and where the content goes. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one converter',
+  fields: {
+    kind: {
+      says: 'what it converts; the name it is published under',
+      shape: {
+        kind: 'one-of',
+        says: 'a modality, or a media type as lower-case words joined by -',
+        shapes: [
+          { kind: 'literal', values: ['image', 'voice', 'video', 'file'] },
+          { kind: 'pattern', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)+$', says: 'a media type name' },
+        ],
+      },
+    },
+    engine: {
+      shape: {
+        kind: 'pattern',
+        pattern: '^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$',
+        says: 'an engine name',
+      },
+      says: 'the engine that does the work',
+    },
+    parameters: {
+      shape: { kind: 'record', value: { kind: 'json' } },
+      says: 'what that engine reads',
+    },
+    egress: {
+      says: 'where the content goes',
+      shape: {
+        kind: 'one-of',
+        shapes: [
+          {
+            kind: 'object',
+            fields: { kind: { shape: { kind: 'literal', values: ['in-process', 'host'] } } },
+          },
+          {
+            kind: 'object',
+            fields: {
+              kind: { shape: { kind: 'literal', values: ['remote'] } },
+              destination: { shape: text },
+            },
+          },
+        ],
+      },
+    },
+  },
+}
+
 export function converterBodyContract(): SyncBodyContract {
   return {
     category: CONVERTER_CATEGORY,
     schema,
+    shape: bodyShape,
     judge,
     deriveDeclarations(body, context) {
       typed(body, context?.capabilityName)

@@ -355,7 +355,7 @@ async function planned(
     if (feature === 'unreadable') return unreadable(requestId)
     const owned = await dependencies.store.readSubscribed({ owner, feature: asked.input.feature })
     if (owned.kind !== 'ok') return readError(owned, requestId, 'dependency_blocked')
-    const decided = decideSubscribe({
+    const decided = await decideSubscribe({
       feature,
       parameters: asked.input.parameters,
       owned: owned.value,
@@ -376,7 +376,7 @@ async function planned(
   const { view } = read.value.value
   const feature = featureOf(view.subscription?.feature ?? '')
   if (feature === 'unreadable') return unreadable(requestId)
-  const decided = decideSubscriptionChange({ view, feature, parameters })
+  const decided = await decideSubscriptionChange({ view, feature, parameters })
   if (decided.kind === 'refused') return managementError(requestId, decided.code, decided.message)
   const { plan } = decided
   const reason = 'The parameters of the subscription changed'

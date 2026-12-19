@@ -1,5 +1,5 @@
 import type { Outcome } from '@omne-harness/operation-result'
-import { PORTS_POINT, type PortCaller } from '@omne-harness/plugin-host-local'
+import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugin-host-local'
 import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import type { WebFailure } from '@omne-harness/tool-definitions'
 import { fetchBytes, fetchPage, type WebFetchOptions } from '@omne-harness/tool-host-local/web'
@@ -71,13 +71,30 @@ export const webPortEntry = (limits: WebFetchOptions, pass?: BeforeOutbound) => 
     make: webPort(limits, pass),
     methods: {
       fetch: {
-        takes: '{ url }: one http or https address; only GET is sent',
+        takes: {
+          kind: 'object',
+          fields: {
+            url: {
+              shape: { kind: 'pattern', pattern: '^https?://', says: 'an http or https address' },
+            },
+          },
+        },
+        says: 'only GET is sent',
         answers: `done with { finalUrl, mediaType, text, truncated }: HTML as Markdown, JSON and other text as it is; a body longer than the Web tool reads is cut there and truncated is true; refused with the reason the Web tool gives (${REFUSALS}, not-text with its mediaType); unavailable`,
       },
       'fetch-bytes': {
-        takes: '{ url }: one http or https address; only GET is sent',
+        takes: {
+          kind: 'object',
+          fields: {
+            url: {
+              shape: { kind: 'pattern', pattern: '^https?://', says: 'an http or https address' },
+            },
+          },
+        },
+        says: 'only GET is sent',
         answers: `done with { finalUrl, mediaType, data, bytes }: data is the whole body in base64, never cut, of any media type; bytes is how many there are; refused with the reason the Web tool gives (${REFUSALS}); unavailable`,
       },
     },
-  },
+    example: '{"port": "web", "method": "fetch", "input": {"url": "https://example.com/page"}}',
+  } satisfies PortItem,
 })

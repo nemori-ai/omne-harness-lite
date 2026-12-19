@@ -171,7 +171,7 @@ describe('a plugin whose part is declared later', () => {
         name: 'tint',
         version: 'v1',
         state: 'failed',
-        reason: `member 2 (${STYLE_POINT} now.part): the data is not a record of states and declarations`,
+        reason: `member 2 (${STYLE_POINT} now.part): the value: the text "red"; this place takes an object of any names`,
       }),
     )
   })

@@ -42,7 +42,9 @@ export const contract = (name: string, over: Partial<Contract> = {}): Contract =
   keyFrom: null,
   key: 'the name of an implementation',
   gives: 'nothing',
-  item: { kind: 'data', fields: { label: 'string' } },
+  item: { kind: 'data', fields: { label: 'string' }, shape: { kind: 'json' } },
+  trial: 'Put one, then read the point: it is there.',
+  example: `{"point":"${name}","key":"<key>","data":{"label":"one"}}`,
   resolve: 'conflict',
   binding: 'run',
   onError: 'the answer is unavailable',
@@ -192,7 +194,10 @@ export function sighted(
   world: World,
   process = '7c1f',
   more: Partial<
-    Pick<ExtensionSight, 'protocol' | 'protocols' | 'memberTitle' | 'admission' | 'clients'>
+    Pick<
+      ExtensionSight,
+      'protocol' | 'protocols' | 'memberTitle' | 'admission' | 'categories' | 'clients'
+    >
   > = {},
 ) {
   const revisions = createRevisions({ process })

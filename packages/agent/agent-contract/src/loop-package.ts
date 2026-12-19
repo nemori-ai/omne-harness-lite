@@ -9,6 +9,7 @@ import {
   type PackageReader,
 } from '@omne-harness/assets'
 import { succeed } from '@omne-harness/operation-result'
+import type { Shape } from '@omne-harness/shape'
 import { said, type Fields, type Read } from './frontmatter.ts'
 import { GRAPH_BODY_LIMITS, readGraphPackage, type GraphPackageFiles } from './graph-package.ts'
 import {
@@ -114,10 +115,55 @@ function decodedOrThrow(body: unknown, context?: JudgeContext): LoopDefinition {
   return decoded.ok
 }
 
+const text = { kind: 'text' } as const
+
+/** What one loop definition looks like: the frontmatter of the doc, with the graph of the file beside it. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one loop definition',
+  fields: {
+    name: { shape: text, says: 'the name a session takes it by' },
+    summary: { shape: text, says: 'what this way of going round is for' },
+    description: { shape: text, optional: true, says: 'the body of the doc' },
+    graph: { shape: { kind: 'json' }, says: `what ${LOOP_GRAPH_FILE} wrote` },
+    points: {
+      says: 'the places an extension may be hung, declared by this loop',
+      shape: {
+        kind: 'array',
+        item: {
+          kind: 'object',
+          fields: {
+            name: { shape: text },
+            side: { shape: { kind: 'literal', values: ['before', 'after'] } },
+            shape: {
+              shape: { kind: 'record', value: { kind: 'json' } },
+              says: 'the JSON Schema of the object given at this point',
+            },
+            allows: { shape: { kind: 'array', item: text }, optional: true },
+            rewritable: {
+              shape: { kind: 'array', item: { kind: 'array', item: text } },
+              optional: true,
+            },
+          },
+        },
+      },
+    },
+    manifest: {
+      optional: true,
+      shape: {
+        kind: 'opaque',
+        name: 'file list',
+        says: 'the files of the directory it was read from',
+      },
+    },
+  },
+}
+
 export function loopBodyContract(): SyncBodyContract {
   return {
     category: 'LoopDefinition',
     schema,
+    shape: bodyShape,
     judge,
     deriveDeclarations: () => ({ entries: [] }),
     references: () => [],

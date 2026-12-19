@@ -8,6 +8,8 @@ export const skinCategoryDisplay: CategoryDisplay = Object.freeze({
   summary:
     '一份只改界面的 Plugin：清单写明它是皮肤。一个租户可以持有几套，界面同一时刻只用其中一套，换的时候各处一起换。',
   creation: '选一套皮肤的目录（里面有 plugin.json）。怎样做一套见技能 skin-authoring。',
+  when: '你只想换界面的样子——颜色、字、间距、某一块的画法——而不是加功能时，做这一类。',
+  trial: '发布并选上它之后打开应用：它改到的那几处立刻是新的样子，换回另一套也是一起换。',
   authoring: [
     'plugin.json, whole and minimal:',
     '{"schema":1,"name":"sea","summary":"One sentence on how it looks.","kind":"skin","client":{"members":[{"point":"<point>","key":"<key>","data":{}}]}}',

@@ -25,7 +25,9 @@ const contract = (name: string, over: Partial<Contract> = {}): Contract => ({
   keyFrom: null,
   key: 'the name of a source',
   gives: 'nothing',
-  item: { kind: 'data', fields: { url: 'string' } },
+  item: { kind: 'data', fields: { url: 'string' }, shape: { kind: 'json' } },
+  trial: 'Put one, then read the point: it is there.',
+  example: `{"point":"${name}","key":"<key>","data":{"url":"https://x"}}`,
   resolve: 'conflict',
   binding: 'run',
   onError: 'skipped',
@@ -173,7 +175,9 @@ describe('the guest form of dynamis.points: how a plugin declares a point (C26, 
   )
 
   it.each(['pure', 'effect'] as const)('refuses a contract whose item is %s, not data', kind => {
-    const given = contract('dream.hooks', { item: { kind, fields: { run: 'function' } } })
+    const given = contract('dream.hooks', {
+      item: { kind, fields: { run: 'function' }, shape: { kind: 'json' } },
+    })
     expect(refusal(registry, given, 'dream.hooks')).toBe(
       'an item of a point a plugin declares is data: item.kind is data, for the code of the plugin reads it through the port points',
     )

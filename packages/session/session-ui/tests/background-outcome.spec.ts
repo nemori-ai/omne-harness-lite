@@ -94,7 +94,14 @@ describe('the outcome of a call in the background, in the conversation (C6)', ()
           reference: REFERENCE,
           result: {
             outcome: 'returned',
-            parts: [{ kind: 'text', key: '5:2', text: 'done Models generate m' }],
+            parts: [
+              {
+                kind: 'text',
+                key: '5:2',
+                text: 'done Models generate m',
+                block: 'Models.generate.text',
+              },
+            ],
           },
         },
         {

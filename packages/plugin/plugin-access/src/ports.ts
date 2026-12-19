@@ -1,12 +1,13 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import type {
+  HandedEntry,
   Offered,
   PackageFile,
   PluginRefusal,
   ReportedPoint,
+  ReportedPort,
 } from '@omne-harness/plugin-protocol'
 
-/** Whether this login may act for a tenant now. The application answers it from identity. */
 export interface TargetTenantPrincipals {
   actingFor(
     login: LoginIdentity,
@@ -54,6 +55,19 @@ export type LoadReport = Readonly<{
   reason: string | null
   waiting?: readonly string[]
   refused?: readonly PluginRefusal[]
+  notCarried?: readonly Readonly<{ point: string; key: string; id?: string }>[]
+  elsewhere?: readonly Readonly<{ point: string; key: string; id?: string }>[]
+  /** What went wrong after it was loaded: drawing, an event, a port. The newest first, at most twenty. */
+  failures?: readonly PluginFailure[]
+}>
+
+export type PluginFailure = Readonly<{
+  point: string
+  key: string
+  id: string
+  moment: 'load' | 'call' | 'return' | 'draw' | 'event' | 'port'
+  when: string
+  says: string
 }>
 
 export type ClientReport = Readonly<{
@@ -67,6 +81,10 @@ export type ClientReport = Readonly<{
     within: string | null
   }>[]
   handed?: readonly string[]
+  entries?: readonly Readonly<{ name: string; kind: HandedEntry['kind']; says: string }>[]
+  runtime?: string
+  ports?: readonly ReportedPort[]
+  form?: string
 }>
 
 export type ReportedClient = ClientReport & Readonly<{ client: string }>

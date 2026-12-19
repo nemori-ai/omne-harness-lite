@@ -1,5 +1,6 @@
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
+import { describe as describeShape } from '@omne-harness/shape'
 import type { CommandTable, ToolCommandRelease, ToolGate } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
@@ -83,7 +84,7 @@ const guide = [
   'Give every publish, enable, disable and remove an id of your own. After a failure that says unknown, send the same command with the same id, or ask result: what took effect is recalled, not done twice.',
   'Categories come and go while the system runs. They are not listed in this text; categories reads what exists now.',
   'Ask impact before you publish: a new holding is enabled when it is made, so publishing takes effect at once.',
-  'Give publish and enable brings, what this one brings: source for a notification source (a member at notification.sources, or an MCP endpoint), code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
+  'Give publish and enable brings, what this one brings: source for an outside event or service source, code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
   'To change an extension that is already held: export it to a directory, edit the files there, ask impact with that directory, then publish from it. The held version is the source; the directory is your working copy.',
   'dir is a path from the working directory of this session, or an absolute path. It reaches as far as the file tools of this call do.',
   'You act for the acting tenant: what you publish is held by this tenant and changes only what this tenant sees.',
@@ -141,6 +142,83 @@ const menu: CommandTable = {
 }
 
 const UNATTACHED = 'the asset services are not attached to this call'
+const FIRST_HELP_BYTES = 5120
+
+function capHelp(lines: readonly string[], category: string, kept?: string): readonly string[] {
+  const room = FIRST_HELP_BYTES - 160 - (kept === undefined ? 0 : utf8(kept).byteLength + 1)
+  const shown: string[] = []
+  let size = 0
+  for (const line of lines) {
+    const next = size + utf8(line).byteLength + 1
+    if (next > room) {
+      const whole = shown.includes('takes:') ? shown.slice(0, shown.indexOf('takes:')) : shown
+      whole.push(
+        `… ${String(lines.length - whole.length)} more lines. Ask for one place on its own: help with category ${category}/<name>.`,
+      )
+      return kept === undefined ? whole : [...whole, kept]
+    }
+    shown.push(line)
+    size = next
+  }
+  return shown
+}
+
+function categoryPlace(
+  faces: NonNullable<ReturnType<typeof facesOf>>,
+  asked: string,
+): string[] | undefined {
+  const slash = asked.search(/[/.]/u)
+  if (slash <= 0) return undefined
+  const base = asked.slice(0, slash)
+  const listing = faces.categories.describe(base)
+  if (listing === undefined || 'unusable' in listing) return undefined
+  const named = listing.display.places?.[asked.slice(slash + 1)]
+  if (named !== undefined)
+    return [
+      `category ${base}   ${asked.slice(slash + 1)}`,
+      ...named.split('\n'),
+      `the whole category: help with category ${base}`,
+    ]
+  const shape = faces.categories.lookup(base)?.shape
+  if (shape === undefined)
+    return [
+      `category ${base} declares no shape to look inside: help with category ${base} says all there is.`,
+    ]
+  const rest = asked.slice(slash + 1)
+  const at = rest.split(rest.includes('/') ? '/' : '.').filter(step => step !== '')
+  return [
+    `category ${base}   one place inside`,
+    ...describeShape(shape, { depth: 4, at }),
+    `the whole category: help with category ${base}`,
+  ]
+}
+
+function categoryOverview(
+  faces: NonNullable<ReturnType<typeof facesOf>>,
+  category: string,
+  listing: Extract<
+    ReturnType<NonNullable<ReturnType<typeof facesOf>>['categories']['describe']>,
+    { creation: unknown }
+  >,
+  name: ArgumentsOf<'help'>['params']['name'],
+): readonly string[] {
+  const { creation: how, authoring, when, trial } = listing.display
+  const line = `category ${category}: ${HOW[listing.creation]}.${how === undefined ? '' : ` ${how}`}`
+  const shape = faces.categories.lookup(category)?.shape
+  const usageLine = commandGuide(menu, name ?? 'publish').split('\n')[0]!
+  return capHelp(
+    [
+      usageLine,
+      line,
+      ...(when === undefined ? [] : [`when to use: ${when}`]),
+      ...(authoring === undefined ? [] : authoring.split('\n')),
+      ...(shape === undefined ? [] : ['takes:', ...describeShape(shape, { depth: 1 })]),
+      ...(trial === undefined ? [] : [`how to try one: ${trial}`]),
+    ],
+    category,
+    trial === undefined ? undefined : `how to try one: ${trial}`,
+  )
+}
 
 /** Help reads no asset; with a category it reads how that category is made, as its owner registered it. */
 function help(
@@ -154,12 +232,14 @@ function help(
   const faces = source === undefined ? undefined : facesOf(source)
   if (faces === undefined) return unavailable('help', source === undefined ? UNATTACHED : undefined)
   const listing = faces.categories.describe(category)
-  if (listing === undefined) return invalid(noCategory(faces.categories, category))
+  if (listing === undefined) {
+    const place = categoryPlace(faces, category)
+    return place === undefined
+      ? invalid(noCategory(faces.categories, category))
+      : done(head, capHelp(place, category), revision)
+  }
   if ('unusable' in listing) return unavailable('help', `category ${category} cannot be used now`)
-  const { creation: how, authoring } = listing.display
-  const line = `category ${category}: ${HOW[listing.creation]}.${how === undefined ? '' : ` ${how}`}`
-  const written = authoring === undefined ? [] : authoring.split('\n')
-  return done(head, [commandGuide(menu, name), line, ...written], revision)
+  return done(head, categoryOverview(faces, category, listing, name), revision)
 }
 
 /** One call is one read or one write of the assets as they are now. */

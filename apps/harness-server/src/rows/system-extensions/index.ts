@@ -45,6 +45,11 @@ const same = (left: unknown, right: unknown): boolean =>
 
 export const SYSTEM_EXTENSIONS_POINT = 'harness.system-extensions'
 
+const SYSTEM_EXTENSION_EXAMPLE = [
+  'The deployment puts one, it is not published:',
+  '{ point: "harness.system-extensions", key: "<name>", item: { name, members, invoke } }',
+].join('\n')
+
 const systemExtensionsContract: Contract = Object.freeze({
   name: SYSTEM_EXTENSIONS_POINT,
   title: '受信的系统扩展',
@@ -56,7 +61,31 @@ const systemExtensionsContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', members: 'array', invoke: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one system extension and the members it brings',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of this extension; it is the key too',
+        }),
+        members: Object.freeze({
+          shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'json' }) }),
+          says: 'what it brings, each with the name a caller reaches it by',
+        }),
+        invoke: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'call', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'runs one of its members and answers what that member gave',
+        }),
+      }),
+    } as const),
   }),
+  trial: 'It is put by the deployment; a call of one of its members answers through invoke.',
+  example: SYSTEM_EXTENSION_EXAMPLE,
   resolve: 'conflict',
   binding: 'run',
   onError:

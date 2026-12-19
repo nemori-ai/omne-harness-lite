@@ -343,4 +343,83 @@ describe('a question of now, and what a client of each revision is sent (IV-6)',
       { kind: 'delivered', outcome: 'not-found' },
     ])
   })
+
+  it('a tryout request with steps requires revision 3, and passes tryout refusal details through (IV-8, IV-9)', () => {
+    const rev2 = run([arrive(ACME, 'c-2', 2)]).ledger
+    const actAsk: LedgerEvent = {
+      kind: 'ask',
+      tenant: ACME,
+      asked: { ...asked('t-1'), steps: [{ do: 'click', part: 'notes.add' }] },
+      now: 1_000,
+    }
+    expect(run([actAsk], rev2).effects).toEqual([
+      { kind: 'settle', request: 't-1', answer: { kind: 'cannot', reason: 'unsupported' } },
+    ])
+    const rev3 = run([arrive(ACME, 'c-3', 3)]).ledger
+    const sent = run([actAsk], rev3)
+    expect(sent.effects).toEqual([
+      {
+        kind: 'send',
+        tenant: ACME,
+        client: 'c-3',
+        channel: 'look',
+        asked: { ...asked('t-1'), steps: [{ do: 'click', part: 'notes.add' }] },
+      },
+    ])
+    const refused: LedgerEvent = {
+      kind: 'deliver',
+      tenant: ACME,
+      client: 'c-3',
+      request: 't-1',
+      result: {
+        kind: 'cannot',
+        reason: 'unsupported',
+        tryout: 'not-drawn',
+        parts: ['notes.page'],
+      },
+    }
+    expect(run([refused], sent.ledger).effects).toEqual([
+      {
+        kind: 'settle',
+        request: 't-1',
+        answer: {
+          kind: 'cannot',
+          reason: 'unsupported',
+          tryout: 'not-drawn',
+          parts: ['notes.page'],
+        },
+      },
+      { kind: 'delivered', outcome: 'succeeded' },
+    ])
+
+    const plainCannot = run(
+      [
+        ask('t-2', ACME),
+        {
+          kind: 'deliver',
+          tenant: ACME,
+          client: 'c-3',
+          request: 't-2',
+          result: { kind: 'cannot', reason: 'no-page' },
+        },
+      ],
+      rev3,
+    )
+    const settledAnswer = (plainCannot.effects[1] as { answer: Record<string, unknown> }).answer
+    expect(Object.keys(settledAnswer).sort()).toEqual(['kind', 'reason'])
+
+    const untilLook: LedgerEvent = {
+      kind: 'ask',
+      tenant: ACME,
+      asked: { ...asked('u-1'), until: { part: 'notes.page', seconds: 2 } },
+      now: 1_000,
+    }
+    expect(run([untilLook], older).effects).toEqual([
+      { kind: 'settle', request: 'u-1', answer: { kind: 'cannot', reason: 'unsupported' } },
+    ])
+    const onlyNow = run([arrive(ACME, 'c-now', 3, 'now')]).ledger
+    expect(run([ask('r-only-now', ACME)], onlyNow).effects).toEqual([
+      { kind: 'settle', request: 'r-only-now', answer: { kind: 'cannot', reason: 'unsupported' } },
+    ])
+  })
 })

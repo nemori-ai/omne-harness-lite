@@ -118,12 +118,21 @@ describe('a protocol written by the code of a plugin', () => {
       contract: {
         name: 'tidy',
         major: 1,
-        operations: { look: { effect: 'read', limit: 'small', body: TEXT, result: TEXT } },
+        operations: {
+          look: { effect: 'read', limit: 'small', body: TEXT, result: TEXT },
+          badbody: { effect: 'read', limit: 'small', body: TEXT, result: TEXT },
+        },
       },
-      handlers: { look: async () => ({ outcome: 'teapot' }) as never },
+      handlers: {
+        look: async () => ({ outcome: 'teapot' }) as never,
+        badbody: async () => ({ outcome: 'succeeded', body: 123 }) as never,
+      },
     }
     const { contribution } = guestProtocol(read, { key: 'tidy/v1', bind: w.bind })
     expect(await contribution.operations['look']?.(call, 'x')).toEqual({
+      outcome: 'basis-unavailable',
+    })
+    expect(await contribution.operations['badbody']?.(call, 'x')).toEqual({
       outcome: 'basis-unavailable',
     })
   })
@@ -292,5 +301,77 @@ describe('a handler runs inside the scope the loader names', () => {
     expect(await greet(call, { who: 'bob' })).toEqual({ outcome: 'succeeded', body: 'hi' })
     // The ports were opened outside the scope; the handler started inside it.
     expect(seen).toEqual([false, true])
+  })
+
+  it('tells the reporting callback when a handler throws or answers a body that fails its result rule', async () => {
+    const w = world()
+    const failed: { moment: string; says: string; at?: readonly (string | number)[] }[] = []
+    const reporting = {
+      failed: (moment: 'call' | 'return', says: string, at?: readonly (string | number)[]) =>
+        failed.push({ moment, says, ...(at !== undefined && { at }) }),
+    }
+    const { contribution } = guestProtocol(
+      {
+        contract: {
+          name: 'tidy',
+          major: 1,
+          operations: {
+            boom: { effect: 'read', limit: 'small', body: TEXT, result: TEXT },
+            plain: { effect: 'read', limit: 'small', body: TEXT, result: TEXT },
+            nonobj: { effect: 'read', limit: 'small', body: TEXT, result: TEXT },
+            nobody: { effect: 'read', limit: 'small', body: TEXT, result: TEXT },
+            badkind: { effect: 'read', limit: 'small', body: TEXT, result: TEXT },
+            wrong: {
+              effect: 'read',
+              limit: 'small',
+              body: TEXT,
+              result: { kind: 'object', fields: { count: { rule: { kind: 'count' } } } },
+            },
+          },
+        },
+        handlers: {
+          boom: async () => {
+            throw new Error('handler exploded')
+          },
+          plain: async () => {
+            throw 'plain-fault'
+          },
+          nonobj: async () => null as never,
+          nobody: async () => ({ outcome: 'succeeded' }) as never,
+          badkind: async () => ({ outcome: 'teapot', body: 'x' }) as never,
+          wrong: async () => ({ outcome: 'succeeded', body: { count: 'not-a-count' } }),
+        },
+      },
+      { key: 'tidy/v1', bind: w.bind, reporting },
+    )
+    for (const op of ['boom', 'plain', 'nonobj', 'nobody', 'badkind', 'wrong']) {
+      expect(await contribution.operations[op]?.(call, 'x')).toEqual({
+        outcome: 'basis-unavailable',
+      })
+    }
+    expect(failed).toEqual([
+      { moment: 'call', says: 'Error: handler exploded', at: ['boom'] },
+      { moment: 'call', says: 'plain-fault', at: ['plain'] },
+      {
+        moment: 'return',
+        says: 'handler did not answer { outcome, body } as declared',
+        at: ['nonobj'],
+      },
+      {
+        moment: 'return',
+        says: 'handler did not answer { outcome, body } as declared',
+        at: ['nobody'],
+      },
+      {
+        moment: 'return',
+        says: 'handler did not answer { outcome, body } as declared',
+        at: ['badkind'],
+      },
+      {
+        moment: 'return',
+        says: expect.stringContaining('count'),
+        at: ['wrong'],
+      },
+    ])
   })
 })

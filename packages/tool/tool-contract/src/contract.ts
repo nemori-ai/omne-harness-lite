@@ -9,6 +9,7 @@ import {
   type JsonValue,
   type Judgment,
 } from '@omne-harness/assets'
+import type { Shape } from '@omne-harness/shape'
 
 import { SCRIPT_TOOL_FILE, scriptToolAuthoring } from './script-tool.ts'
 import { bodySettings, toolSettingDefinitions } from './settings.ts'
@@ -16,6 +17,8 @@ import { bodySettings, toolSettingDefinitions } from './settings.ts'
 export const toolCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '工具',
   summary: '代理可以调用的函数，带它的设置项与调用权限。',
+  when: '你要让 agent 能做一件它现在做不了的事，而且这件事能写成一个函数时，做这一类。',
+  trial: '发布之后 Tools search 找得到它，execute 调得动，答复就是你交回的东西。',
   creation: `一个目录，根下有 ${SCRIPT_TOOL_FILE}：名字、说明、参数、怎样运行、是读还是写；它运行的脚本放在旁边。`,
   authoring: scriptToolAuthoring,
 })
@@ -34,10 +37,63 @@ const schemaRead = readBodyText(
 if (schemaRead.kind !== 'ok') throw new TypeError('tool schema text is not a document')
 const schema: JsonValue = schemaRead.value
 
+const text = { kind: 'text' } as const
+const json = { kind: 'json' } as const
+
+/** What one tool looks like: the name it is called by, what it is allowed to need, and the implementation that runs it. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one tool',
+  fields: {
+    name: { shape: text, says: 'the name a call uses' },
+    programmable: { shape: { kind: 'boolean' }, optional: true, says: 'whether code may call it' },
+    requiredCapabilities: { shape: { kind: 'array', item: text }, optional: true },
+    composes: {
+      optional: true,
+      shape: {
+        kind: 'object',
+        fields: { skills: { shape: { kind: 'array', item: text }, optional: true } },
+      },
+    },
+    implementation: {
+      optional: true,
+      says: 'what runs it; a tool made from a directory gets the script executor',
+      shape: {
+        kind: 'object',
+        fields: {
+          executor: { shape: text },
+          module: { shape: text },
+          construction: { shape: json, optional: true },
+        },
+      },
+    },
+    settings: {
+      optional: true,
+      shape: {
+        kind: 'object',
+        fields: {
+          schema: { shape: json },
+          defaults: { shape: json },
+          items: { shape: { kind: 'array', item: json } },
+        },
+      },
+    },
+    manifest: {
+      optional: true,
+      shape: {
+        kind: 'opaque',
+        name: 'file list',
+        says: 'the files of the directory it was read from',
+      },
+    },
+  },
+}
+
 export function toolBodyContract(): SyncBodyContract {
   return {
     category: 'tool',
     schema,
+    shape: bodyShape,
     judge,
     deriveDeclarations(body, context) {
       const decision = judge(body, context)

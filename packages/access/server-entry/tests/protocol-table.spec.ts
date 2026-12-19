@@ -136,7 +136,10 @@ describe('进入', () => {
     expect(protocolsContract.item).toEqual({
       kind: 'effect',
       fields: { contribution: 'object', revision: 'number', controller: 'object' },
+      shape: expect.objectContaining({ kind: 'object' }),
     })
+    expect(protocolsContract.trial, 'an author reads how to try one').toMatch(/\S/u)
+    expect(protocolsContract.example, 'and one to copy').toMatch(/\S/u)
     const texts = Object.values(protocolsContract).filter(value => typeof value === 'string')
     expect(texts.length).toBeGreaterThan(8)
     expect(texts.every(text => text !== '')).toBe(true)

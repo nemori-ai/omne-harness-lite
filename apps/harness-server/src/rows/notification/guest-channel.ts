@@ -19,4 +19,4 @@ export const channelGuestForm: GuestForm = (made, context) => {
 }
 
 export const CHANNELS_GIVES =
-  '{ name: the key, label, address: { hint, accepts(address) }, leavesSystem, defaultMinIntervalMs, deliver({ principal, tenant, recipient, address, unit, ports }) }. deliver answers { kind: delivered } or a failure; it reaches out only through ports.outbound. A channel that leaves lets its deliveries in flight settle first.'
+  '{ name: the key, label, address: { hint, accepts(address) }, leavesSystem, defaultMinIntervalMs, deliver({ principal, tenant, recipient, address, unit, ports }) }. unit.body is either { kind: "single", entry: { title, body, locator } } or { kind: "digest", listed: [{ title, body, locator }] }. deliver answers { kind: "delivered" } or { kind: "failed", reason, retryable }; it reaches out only through ports.outbound. Only the owner adds a destination of the person; no tool of an agent adds one. A channel that leaves lets its deliveries in flight settle first.'

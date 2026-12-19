@@ -115,15 +115,50 @@ describe('the background work of a tenant, in an assembly of several processes',
     await first
   })
 
-  it('follows the answer as it changes: a process that comes to own the tenant delivers what waited', async () => {
+  it('follows the answer as it changes: a process that comes to own the tenant delivers and pulls what waited', async () => {
     const world = await openSqlWorld()
     let mine = false
+    let pulls = 0
     const app = await open({ world, owns: () => Promise.resolve(mine) })
+    app.sources.register({
+      ...request('b1').identity,
+      name: 'demo.pulls' as never,
+      label: 'Pulls',
+      types: [
+        {
+          name: 'tick' as never,
+          label: 'Tick',
+          description: 'Ticked.',
+          kind: { kind: 'event' },
+          subject: { presence: 'none', hint: '' },
+          subscribable: ['person'],
+          nameable: [],
+          defaults: { person: 'off', agent: 'off' },
+          external: true,
+        },
+      ],
+      pullEveryMs: 10_000,
+      pull: async () => {
+        pulls += 1
+        return { events: [], cursor: '1' }
+      },
+    })
+    await app.application.subscriptions.set(owner(), {
+      recipient: person,
+      source: 'demo.pulls',
+      type: 'tick',
+      scope: { kind: 'all' },
+      level: 'strong',
+      note: null,
+      term: { kind: 'standing' },
+    })
     await app.application.sending.send(owner(), request('b1'))
     await settled(app)
     expect(app.probe.deliveries).toHaveLength(0)
+    expect(pulls).toBe(0)
     mine = true
     app.application.look(T1)
+    await vi.waitFor(() => expect(pulls).toBe(1))
     await settled(app)
     expect(app.probe.deliveries).toHaveLength(1)
   })

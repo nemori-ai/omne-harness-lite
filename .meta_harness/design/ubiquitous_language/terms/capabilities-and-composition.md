@@ -613,20 +613,21 @@
 
 ### UL-plugin-exemplar · Plugin 范例 · Plugin Exemplar
 
-> **中**：**一份整份装得上的 [plugin](#ul-plugin--插件--plugin)，只供作者照着改。**
-> 带来它的领域把它登记进官方层并标成范例。求值不把它当候选，装载方不装它。
-> 给 agent 的工具从它的清单算出它用到哪些拓展点、口与协议；作者可以把它取到工作区。
+> **中**：**登记在拓展点 `plugin.exemplars` 上的一项：一整份装得上的 [plugin](#ul-plugin--插件--plugin) 的文件，只供作者照着改。**
+> 它是数据，不是在持的资产：不在任何一层的持有里，不参加求值，装载方不装它。它的名字是这个点上的键；带来它的一方撤下，它就没有了。
+> 给 agent 的工具从它的清单算出它用到哪些拓展点、口与协议；作者可以把它取到工作区，改了之后发布成自己的一份。
 >
-> **EN**: **A complete [plugin](#ul-plugin--插件--plugin) that loads as it is, and that exists
-> only for authors to copy and change.** The domain that brings it registers it in the official
-> layer and marks it as an exemplar. Evaluation does not treat it as a candidate, and the loader
-> does not load it. The tools for agents compute from its manifest which extension points, ports
-> and protocols it uses. An author can export it into the workspace.
+> **EN**: **One item on the extension point `plugin.exemplars`: the files of a complete
+> [plugin](#ul-plugin--插件--plugin) that loads as it is, kept only for authors to copy and change.**
+> It is data, not a held asset: it is in no layer of holdings, it takes no part in evaluation, and the
+> loader does not load it. Its name is the key on this point. It is gone when the party that brought it
+> withdraws. The tools for agents compute from its manifest which extension points, ports and protocols
+> it uses. An author can export it into the workspace, change it, and publish it as a plugin of their own.
 
-- **形态**：变体（父：[插件](#ul-plugin--插件--plugin)）
+- **形态**：对象
 - **出处**：[plugin 的规格「范例」](../../../../packages/plugin/SPEC.md#范例)（PanQiWei 2026-12-15 认可设计）
 - **别混 ①**：不是规矩里那个照抄的成员。照抄的成员是一个拓展点上的一项；范例是一整份 plugin，把几个点、口与协议拼在一起
-- **别混 ②**：不是官方层装着的 plugin。官方层的 plugin 对每个租户生效；范例对谁都不生效，发布成租户自己的一份之后才生效
+- **别混 ②**：不是一份 [plugin](#ul-plugin--插件--plugin)。plugin 是资产，被持有、启用、装上；范例只是能照着写出一份 plugin 的文件
 
 ### UL-canvas-app · 画布小应用 · Canvas App
 

@@ -8,7 +8,6 @@ import {
   type Scope,
 } from '@omne-harness/dynamis'
 import { PART_ATTRIBUTE, PARTS_POINT, partsOn, type DeclaredPart, type PartRender } from './part.ts'
-import { GRANTS_ITSELF } from './closed.ts'
 import type { DrawingSource } from './point.ts'
 import { normalChord, RESERVED_CHORDS } from './keys.ts'
 
@@ -89,7 +88,16 @@ export const tokensContract: Contract = {
   keyFrom: PARTS_POINT,
   key: 'the name of a part that opens tokens; shell.app is the whole app',
   gives: 'nothing: the item is data, a record of token names and values',
-  item: { kind: 'data', fields: { tokens: 'object' } },
+  item: {
+    kind: 'data',
+    fields: { tokens: 'object' },
+    shape: {
+      kind: 'record',
+      value: { kind: 'text' },
+      says: 'the tokens of this part by name, each value what it is set to',
+    },
+  },
+  trial: 'Publish it, then open the app: the part it names is drawn with your values.',
   resolve: 'most-specific',
   binding: 'run',
   onError:
@@ -113,7 +121,25 @@ export const styleContract: Contract = {
   key: 'the name of a part that opens style',
   gives:
     'nothing: the item is data, a record of states, each a record of CSS properties and values',
-  item: { kind: 'data', fields: { style: 'object' } },
+  item: {
+    kind: 'data',
+    fields: { style: 'object' },
+    shape: {
+      kind: 'record',
+      key: {
+        kind: 'literal',
+        values: ['base', ...STATES],
+        says: 'state: base or hover, focus-visible, active, selected, open, disabled (no pseudo-elements)',
+      },
+      value: {
+        kind: 'record',
+        value: { kind: 'text' },
+        says: 'CSS property names and plain values',
+      },
+      says: `states (base, ${STATES.join(', ')}) and their CSS declarations`,
+    },
+  },
+  trial: 'Publish it, then open where the part is drawn: your rules are the ones that apply.',
   resolve: 'most-specific',
   binding: 'run',
   onError:
@@ -144,7 +170,26 @@ export const renderContract: Contract = {
   key: 'the name of a part that opens render',
   gives:
     'the export of the file is called once, with an object that holds React, and gives back the drawing; the drawing is called with props, what the module gives its own drawing; part, the attribute that names the part, to spread on the outermost element, or the part cannot be found; and builtIn, a function that gives the drawing the part shipped with',
-  item: { kind: 'pure', fields: { render: 'function' } },
+  item: {
+    kind: 'pure',
+    fields: { render: 'function' },
+    shape: {
+      kind: 'object',
+      says: 'what is drawn in place of one part',
+      fields: {
+        render: {
+          shape: {
+            kind: 'function',
+            takes: [{ name: 'given', shape: { kind: 'json' } }],
+            gives: { kind: 'opaque', name: 'an element', says: 'what React draws' },
+          },
+          says: 'draws this part; what it throws falls back to the drawing the app shipped with',
+        },
+      },
+    },
+  },
+  trial:
+    'Publish it on a part, then open the page: yours is drawn where the app would draw its own.',
   resolve: 'most-specific',
   binding: 'run',
   onError: 'a drawing that throws falls back to the drawing the part shipped with',
@@ -166,7 +211,27 @@ export const layoutContract: Contract = {
   key: 'what is laid out: shell.pages, the order of the pages in the navigation; shell.sidebar, the edge of the window the sidebar is on',
   gives:
     'nothing: the item is data: under shell.pages a list of page ids, under shell.sidebar {"side":"end"} or {"side":"start"}',
-  item: { kind: 'data', fields: {} },
+  item: {
+    kind: 'data',
+    fields: {},
+    shape: {
+      kind: 'one-of',
+      says: 'how one place is laid out',
+      shapes: [
+        {
+          kind: 'array',
+          item: { kind: 'text' },
+          says: 'under shell.pages: the ids of the pages, first to last; any left out follow them',
+        },
+        {
+          kind: 'object',
+          says: 'under shell.sidebar: which side it takes',
+          fields: { side: { shape: { kind: 'literal', values: ['start', 'end'] } } },
+        },
+      ],
+    },
+  },
+  trial: 'Publish it for a place, then open the app: the items there follow the order you wrote.',
   resolve: 'most-specific',
   binding: 'run',
   onError:
@@ -189,7 +254,24 @@ export const phraseContract: Contract = {
   keyFrom: null,
   key: 'the mark of the phrase; to the shell it is only text',
   gives: 'nothing: the item is data, the label of a button and the words it sends',
-  item: { kind: 'data', fields: { label: 'string', words: 'string' } },
+  item: {
+    kind: 'data',
+    fields: { label: 'string', words: 'string' },
+    shape: {
+      kind: 'object',
+      says: 'one thing a person can say with a press instead of typing it',
+      fields: {
+        label: { shape: { kind: 'text' }, says: 'what the person sees on it' },
+        words: { shape: { kind: 'text' }, says: 'what is said when they press it' },
+        order: {
+          shape: { kind: 'integer' },
+          optional: true,
+          says: 'where it sits among the others; 100 when left out',
+        },
+      },
+    },
+  },
+  trial: 'Publish it, then open the place where you say things: it is offered there.',
   resolve: 'most-specific',
   binding: 'run',
   onError:
@@ -213,7 +295,21 @@ export const keymapContract: Contract = {
   keyFrom: null,
   key: 'the name of the action whose key the item gives, as on shell.actions',
   gives: 'nothing: the item is data, the keys of that action',
-  item: { kind: 'data', fields: { keys: 'string' } },
+  item: {
+    kind: 'data',
+    fields: { keys: 'string' },
+    shape: {
+      kind: 'object',
+      says: 'which keys run one action',
+      fields: {
+        keys: {
+          shape: { kind: 'text' },
+          says: 'the chord, as a person writes it; empty takes the keys away from it',
+        },
+      },
+    },
+  },
+  trial: 'Publish it, then press those keys: the action it names runs, and the palette shows them.',
   resolve: 'most-specific',
   binding: 'run',
   onError:
@@ -316,7 +412,7 @@ const written = (value: string, files: string | undefined): string =>
     : value.replace(FILE, (_, path: string) => `url("${files}${path.trim()}")`)
 
 /** The same data written with its keys in order, so that two writings of one thing have one digest. */
-function ordered(value: unknown): unknown {
+export function ordered(value: unknown): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
   const record = value as Record<string, unknown>
   return Object.fromEntries(
@@ -711,129 +807,4 @@ export function laidOut<T extends Readonly<{ id: string }>>(
   if (order === undefined) return items
   const named = order.flatMap(id => items.filter(item => item.id === id))
   return [...named, ...items.filter(item => !order.includes(item.id))]
-}
-
-export const GUEST_FORMS_POINT = 'plugin.guest-forms'
-export const PORTS_POINT = 'plugin.ports'
-
-/** One port this tree lends: `make` answers what a plugin that names it is handed, `tells` what each method takes and answers, and `unmake` ends what was made when that plugin is no longer loaded. */
-export type ClientPort = Readonly<{
-  make: () => unknown
-  tells: Readonly<Record<string, string>>
-  unmake?: (made: unknown) => void
-}>
-
-const lent = (
-  name: string,
-  key: string,
-  fields: Readonly<Record<string, 'function' | 'object'>>,
-  summary: string,
-  title: string,
-): Contract => ({
-  name,
-  title,
-  tree: 'client',
-  arity: 'keyed-one',
-  keyFrom: null,
-  key,
-  gives: 'nothing',
-  item: { kind: 'pure', fields },
-  resolve: 'conflict',
-  binding: 'build',
-  onError: 'what is not there is not lent',
-  version: 1,
-  revision: 1,
-  keys: 'private',
-  conformance: null,
-  scopes: GRANTS_ITSELF,
-  summary,
-})
-
-export const pluginContracts: readonly Contract[] = [
-  lent(
-    PORTS_POINT,
-    'the name of a port, as a plugin writes it in needs',
-    { make: 'function', tells: 'object' },
-    'The ports this tree lends to the code of plugins. A plugin names the ones it uses in needs.',
-    '借给 Plugin 的口',
-  ),
-  lent(
-    GUEST_FORMS_POINT,
-    'the name of the point whose items its host makes from what a member gives',
-    { form: 'function' },
-    'How the host of a point makes one item of it from what a member of a plugin gives: data or what the code gave.',
-    'Plugin 的专门写法',
-  ),
-]
-
-export type GuestFormContext = Readonly<{ key: string; files?: string }>
-
-export type ClientGuestForm = Readonly<{
-  form: (given: unknown, context: GuestFormContext) => object
-  gives: string
-  example: string
-}>
-
-const isEntries = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-function recordUnder(field: string, refusal: string): ClientGuestForm['form'] {
-  return (given, { files }) => {
-    if (!isEntries(given)) throw new Error(refusal)
-    return { [field]: given, ...(files !== undefined && { files }) }
-  }
-}
-
-export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
-  [TOKENS_POINT]: {
-    form: recordUnder('tokens', 'the data is not a record of names and values'),
-    gives: 'data: a record of token names and their values',
-    example: tokensContract.example ?? '',
-  },
-  [STYLE_POINT]: {
-    form: recordUnder('style', 'the data is not a record of states and declarations'),
-    gives: 'data: a record of states (base, hover, …) and their declarations',
-    example: styleContract.example ?? '',
-  },
-  [LAYOUT_POINT]: {
-    form: given => {
-      if (Array.isArray(given)) return { order: given }
-      if (isEntries(given) && typeof given['side'] === 'string')
-        return { side: given['side'] as SidebarSide }
-      throw new Error(
-        'the data is not a list of page ids (shell.pages) nor {"side":"start"|"end"} (shell.sidebar)',
-      )
-    },
-    gives:
-      'data: under shell.pages the ids of the pages, the first ones first; under shell.sidebar {"side":"end"}',
-    example: layoutContract.example ?? '',
-  },
-  [KEYMAP_POINT]: {
-    form: given => {
-      if (!isEntries(given) || typeof given['keys'] !== 'string')
-        throw new Error('the data is not a record of keys, as {"keys":"Mod+Shift+U"}')
-      return { keys: given['keys'] }
-    },
-    gives: 'data: the keys of the action the key names',
-    example: keymapContract.example ?? '',
-  },
-  [PHRASE_POINT]: {
-    form: given => {
-      if (!isEntries(given)) throw new Error('the data is not a record of a label and words')
-      return given
-    },
-    gives: 'data: the label of a button and the words it sends, with an order if you like',
-    example: phraseContract.example ?? '',
-  },
-}
-
-export function itemEntry(
-  spot: Readonly<{ point: string; key: string; id?: string; rank?: number }>,
-  item: object,
-  scope: Scope,
-  by: string | undefined,
-): Entry {
-  const { point, key, id = '', rank = 0 } = spot
-  const digest = by ?? JSON.stringify(ordered(item))
-  return { point, key, id, scope, rank, digest, item }
 }

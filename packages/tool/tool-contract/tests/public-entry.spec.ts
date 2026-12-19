@@ -169,6 +169,7 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'toolAvailabilityReference',
     'toolCallLabel',
     'toolInvokeRequestOf',
+    'toolSourcePrefixProblem',
     'toolStreamCallCodec',
     'toolUsageOf',
     'verifyBodyPermit',

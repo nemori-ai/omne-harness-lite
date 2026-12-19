@@ -10,16 +10,20 @@ function ports(lockedBy: ServerInstallPorts['lockedBy']) {
     scope: ['tenant', 'alice'],
     point: () => ({
       kind: 'point',
-      rules: { binding: 'run', item: { kind: 'pure', fields: { greet: 'function' } } },
+      rules: {
+        arity: 'keyed-one',
+        binding: 'run',
+        item: { kind: 'pure', fields: { greet: 'function' } },
+      },
     }),
-    guestForm: () => made => made,
+    guestForm: () => made => ({ greet: () => String(made) }),
     needs: () => ({
       kind: 'adopted',
       bind: () => ({ ports: {}, close: () => undefined }) as never,
     }),
     async load() {
       calls.push('load')
-      return { make: () => ({}) }
+      return { make: () => ({ greet: () => 'hi' }) }
     },
     async put() {
       calls.push('put')

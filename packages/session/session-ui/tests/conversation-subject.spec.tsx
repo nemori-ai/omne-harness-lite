@@ -110,9 +110,28 @@ describe('the conversation page given a subject', () => {
     expect(document.body.textContent).toContain('第二答')
   })
 
+  it('opens the session when given a plain session id string as subject', async () => {
+    const { fake, show } = await conversationPage()
+    show('  ses_plain  ')
+    await settle()
+    const read = await fake.next('read-history')
+    expect(read.body).toMatchObject({ session: 'ses_plain', cursor: null })
+  })
+
   it('takes a subject it cannot read as no subject: nothing opens and nothing throws', async () => {
     const { fake, show } = await conversationPage()
-    for (const subject of ['ses_plain', '{"session":1}', '{"session":"s","run":""}', '[]', 'null'])
+    for (const subject of [
+      'not a session id',
+      'ab',
+      's'.repeat(129),
+      'true',
+      'false',
+      '{"session":""}',
+      '{"session":1}',
+      '{"session":"s","run":""}',
+      '[]',
+      'null',
+    ])
       show(subject)
     await settle()
     expect(fake.calls.map(call => call.operation)).not.toContain('read-history')

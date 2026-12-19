@@ -1,4 +1,5 @@
 import type { Admission, ClientPoint, ClientTree, Depth } from './port.ts'
+import { lentPortLines, type ShownPort } from './ports-shown.ts'
 import { dataKeyLines, pointLines, pointText } from './rules.ts'
 import { columns, cut, insideText, moreLine } from './text.ts'
 
@@ -181,27 +182,57 @@ function copied(point: ClientPoint | undefined, part: string): string[] | undefi
   }
 }
 
+function givesOfPoint(point: ClientPoint | undefined): string {
+  const kind = point?.contract?.item.kind
+  if (kind === undefined) return '—'
+  return kind === 'data' ? 'data' : 'code'
+}
+
+function tokenHintOf(point: ClientPoint | undefined, depth: (typeof DEPTHS)[number]): string[] {
+  const keys = depth === 'tokens' ? point?.dataKeys : undefined
+  if (keys === undefined || point === undefined) return []
+  return [
+    `    names: OmneExtensionPoints show ${point.name} lists the ${keys.length} token names and their values now.`,
+  ]
+}
+
+function fallbackMemberOf(
+  point: ClientPoint | undefined,
+  partName: string,
+  depth: (typeof DEPTHS)[number],
+): string {
+  if (point === undefined) return `none: no point on this client takes the depth ${depth} now`
+  return `{"point":"${point.name}","key":"${partName}"}: OmneExtensionPoints show ${point.name} says what a member gives`
+}
+
+function openDepthOf(client: ClientTree, part: Part, depth: (typeof DEPTHS)[number]) {
+  const point = depthPoint(client, depth)
+  const fallback = fallbackMemberOf(point, part.name, depth)
+  const [member = fallback, ...rest] = copied(point, part.name) ?? []
+  return {
+    depth,
+    gives: givesOfPoint(point),
+    member,
+    after: [...rest.map(line => `    ${line}`), ...tokenHintOf(point, depth)],
+  }
+}
+
+function partTailLines(part: Part): string[] {
+  const renderNote = part.depths.includes('render')
+    ? []
+    : [
+        'render is not open on this part: tokens and style change CSS only and cannot replace its markup, text or accessible name (use an open placement point on this tree when you need your own control).',
+      ]
+  const closedNote =
+    part.closed === undefined ? [] : [`${closedOf(part) ?? ''}: ${part.closed.note}`]
+  return [...renderNote, ...closedNote]
+}
+
 export function partLines(client: ClientTree, part: Part): string[] {
   const path = within(client, part)
-  const open = DEPTHS.filter(depth => part.depths.includes(depth)).map(depth => {
-    const point = depthPoint(client, depth)
-    const name = point?.name ?? ''
-    const fallback =
-      point === undefined
-        ? `none: no point on this client takes the depth ${depth} now`
-        : `{"point":"${name}","key":"${part.name}"}: OmneExtensionPoints show ${name} says what a member gives`
-    const [member = fallback, ...rest] = copied(point, part.name) ?? []
-    const keys = depth === 'tokens' ? point?.dataKeys : undefined
-    const names =
-      keys === undefined
-        ? []
-        : [
-            `    names: OmneExtensionPoints show ${name} lists the ${keys.length} token names and their values now.`,
-          ]
-    const kind = point?.contract?.item.kind
-    const gives = kind === undefined ? '—' : kind === 'data' ? 'data' : 'code'
-    return { depth, gives, member, after: [...rest.map(line => `    ${line}`), ...names] }
-  })
+  const open = DEPTHS.filter(depth => part.depths.includes(depth)).map(depth =>
+    openDepthOf(client, part, depth),
+  )
   const rows = columns(
     open.map(({ depth, gives, member }) => [`  ${depth}`, gives, `member: ${member}`]),
   )
@@ -211,8 +242,20 @@ export function partLines(client: ClientTree, part: Part): string[] {
     ...(path.length === 0 ? [] : [`in: ${path.join(' › ')}`]),
     'depths, shallow first:',
     ...open.flatMap(({ after }, at) => [rows[at] as string, ...after]),
-    ...(part.closed === undefined ? [] : [`${closedOf(part) ?? ''}: ${part.closed.note}`]),
+    ...partTailLines(part),
   ]
+}
+
+export const clientLentPorts = (clients: readonly ClientTree[]): readonly ShownPort[] => {
+  const seen = new Set<string>()
+  const out: ShownPort[] = []
+  for (const client of clients)
+    for (const port of client.ports ?? []) {
+      if (seen.has(port.key)) continue
+      seen.add(port.key)
+      out.push({ side: 'client', ...port })
+    }
+  return out
 }
 
 /** A client point: its rules in the form a server point has when it reports them; a client does not report what it holds. */
@@ -220,11 +263,24 @@ export function clientPointLines(
   point: ClientPoint,
   handed?: readonly string[],
   admission?: Admission,
+  ports?: ClientTree['ports'],
+  exemplarLines: readonly string[] = [],
 ): string[] {
   if (point.contract === undefined) return [`${point.name}   point, client`, point.summary]
   const head = { name: point.name, side: 'client', summary: point.summary }
+  const lent =
+    point.name === 'plugin.ports' && ports !== undefined && ports.length > 0
+      ? [
+          ...lentPortLines(
+            'client',
+            ports.map(port => ({ side: 'client' as const, ...port })),
+          ),
+          ...exemplarLines,
+        ]
+      : []
   return [
-    ...pointLines(head, point.contract, admission, point.form, handed),
+    ...pointLines(head, point.contract, admission, point.form, handed, exemplarLines),
+    ...lent,
     ...(point.dataKeys === undefined ? [] : dataKeyLines(point.dataKeys)),
   ]
 }

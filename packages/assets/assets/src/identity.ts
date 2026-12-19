@@ -1,5 +1,6 @@
 import type { SettingDefinitions } from '@omne-harness/settings'
 import type { JsonValue } from '@omne-harness/json-text'
+import type { Shape } from '@omne-harness/shape'
 import type { PackageLayout } from './package.ts'
 import type { AssetSummary } from './summary.ts'
 
@@ -28,6 +29,8 @@ export type Declarations = {
 export type SyncBodyContract = {
   readonly category: string
   readonly schema: JsonValue
+  /** What a body of this category looks like. A body that does not fit is refused before `judge` sees it. */
+  readonly shape?: Shape
   readonly judge: (body: unknown, context?: JudgeContext) => Judgment
   readonly deriveDeclarations: (body: JsonValue, context?: JudgeContext) => Declarations
   readonly settings?: (body: JsonValue, context?: JudgeContext) => SettingDefinitions | null
@@ -39,6 +42,7 @@ export type SyncBodyContract = {
 export type BodyContract = {
   readonly category: string
   readonly schema: JsonValue
+  readonly shape?: Shape
   readonly judge: (body: unknown, context?: JudgeContext) => Judgment | Promise<Judgment>
   readonly deriveDeclarations: (
     body: JsonValue,

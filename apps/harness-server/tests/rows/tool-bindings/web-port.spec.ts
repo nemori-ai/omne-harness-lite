@@ -69,7 +69,7 @@ describe("the web port lent to plugins' code (C23)", () => {
       ['fetch', 'fetch-bytes'],
     ])
     const { fetch, 'fetch-bytes': bytes } = entry.item.methods
-    for (const method of [fetch, bytes]) expect(method.takes).toContain('only GET')
+    for (const method of [fetch, bytes]) expect(method.says).toContain('only GET')
     expect(fetch.answers).toContain('cut there and truncated is true')
     expect(bytes.answers).toContain('never cut')
     for (const method of [fetch, bytes]) expect(method.answers).not.toContain('too-large')

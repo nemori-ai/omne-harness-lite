@@ -14,7 +14,7 @@ export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'end
 export type ToolResultView = Readonly<{ parts: readonly Part[]; outcome: CallOutcome }>
 
 export type Part =
-  | Readonly<{ kind: 'text'; key: string; text: string }>
+  | Readonly<{ kind: 'text'; key: string; text: string; block?: string }>
   | Readonly<{ kind: 'named'; key: string; name: string; text: string }>
   | Readonly<{ kind: 'thinking'; key: string; text: string }>
   | Readonly<{
@@ -85,8 +85,9 @@ const PART: ReadonlyMap<string, PartFrom> = new Map<string, PartFrom>([
     (block, key) => {
       const text = textOf(block['text']) ?? ''
       const named = isRecord(block['origin']) ? textOf(block['origin']['name']) : undefined
+      const id = textOf(block['id'])
       return named === undefined
-        ? { kind: 'text', key, text }
+        ? { kind: 'text', key, text, ...(id === undefined ? {} : { block: id }) }
         : { kind: 'named', key, name: named, text }
     },
   ],
@@ -674,9 +675,14 @@ export function toolCallState(part: ToolCallView): SubjectState {
 }
 
 /** The words of the result of a call; null while there is none. */
-export function toolResultText(part: ToolCallView): string | null {
+export function toolResultText(
+  part: ToolCallView,
+  notOfTheTool: (block: string | undefined) => boolean = () => false,
+): string | null {
   if (part.result === null) return null
-  return part.result.parts.flatMap(each => (each.kind === 'text' ? [each.text] : [])).join('\n')
+  return part.result.parts
+    .flatMap(each => (each.kind === 'text' && !notOfTheTool(each.block) ? [each.text] : []))
+    .join('\n')
 }
 
 type Marker = Extract<Item, { kind: 'marker' }>

@@ -31,6 +31,7 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Agents/message:auto',
         'Agents/read:auto',
         'Agents/report:auto',
+        'AppView/act:auto',
         'AppView/inspect:auto',
         'AppView/invoke:auto',
         'AppView/shot:auto',

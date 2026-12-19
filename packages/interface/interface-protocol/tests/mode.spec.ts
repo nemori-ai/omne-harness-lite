@@ -85,4 +85,30 @@ describe('interface/v1', () => {
       expect(back).toEqual({ ok: true, value: wire })
     }
   })
+
+  it('revision 3 carries up to 20 tryout steps, and tryout refusal reasons or a thrown handler message', () => {
+    const { frame } = interfaceProtocol.observations['observe-requests']
+    const tryout = {
+      request: 'r-2',
+      page: 'reading',
+      mode: DEFAULT_MODE,
+      steps: [
+        { do: 'type' as const, part: 'reading.input', text: '沙丘' },
+        { do: 'click' as const, part: 'reading.add', nth: 1 },
+        { do: 'key' as const, part: 'reading.input', key: 'Enter' },
+      ],
+    }
+    const written = frame.write(tryout, LIMITS)
+    expect(written.ok && frame.read(written.value, LIMITS)).toEqual({ ok: true, value: tryout })
+    const empty = frame.write({ ...tryout, steps: [] }, LIMITS)
+    expect(empty.ok).toBe(false)
+    const tooMany = frame.write(
+      {
+        ...tryout,
+        steps: Array.from({ length: 21 }, () => ({ do: 'click' as const, part: 'a.b' })),
+      },
+      LIMITS,
+    )
+    expect(tooMany.ok).toBe(false)
+  })
 })

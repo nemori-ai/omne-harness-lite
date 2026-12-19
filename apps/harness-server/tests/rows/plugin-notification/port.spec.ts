@@ -98,6 +98,24 @@ describe('the notifications port: who a send acts as', () => {
     ])
     expect(asked).toEqual([])
   })
+
+  it('fills caller.tenant into identity.tenant when omitted, and keeps an explicit identity.tenant untouched', async () => {
+    const { send, sent } = portWith({})
+    await send({
+      identity: { source: 'courier.parcels', eventId: 'e-omit' },
+      event: { type: 'arrived', subject: null, at: '2026-11-28T00:00:00.000Z' },
+    })
+    await send({
+      identity: { tenant: 'tenant-other', source: 'courier.parcels', eventId: 'e-explicit' },
+      event: { type: 'arrived', subject: null, at: '2026-11-28T00:00:00.000Z' },
+    })
+    expect((sent[0]?.[1] as { identity?: { tenant?: string } } | undefined)?.identity?.tenant).toBe(
+      'tenant-a',
+    )
+    expect((sent[1]?.[1] as { identity?: { tenant?: string } } | undefined)?.identity?.tenant).toBe(
+      'tenant-other',
+    )
+  })
 })
 
 describe('the notifications port: its answers', () => {
@@ -143,7 +161,9 @@ describe('the notifications port: its answers', () => {
       NOTIFICATIONS_PORT,
       ['send'],
     ])
-    expect(entry.item.methods.send.takes).toContain('this plugin declares on notification.sources')
+    expect(JSON.stringify(entry.item.methods.send.takes)).toContain(
+      'this plugin declares on notification.sources',
+    )
   })
 })
 
@@ -155,7 +175,13 @@ const SOURCES: Contract = {
   keyFrom: null,
   key: 'the name of the source',
   gives: 'nothing',
-  item: { kind: 'pure', fields: { name: 'string', label: 'string', types: 'array' } },
+  item: {
+    kind: 'pure',
+    fields: { name: 'string', label: 'string', types: 'array' },
+    shape: { kind: 'json' },
+  },
+  trial: 'Put one, then read the point: it is there.',
+  example: '{"point":"<point>","key":"<key>","data":{}}',
   resolve: 'conflict',
   binding: 'run',
   onError: 'none',

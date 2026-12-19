@@ -11,7 +11,7 @@ import type {
 } from '@omne-harness/tool-contract'
 import {
   describedAdoption,
-  isToolSourcePrefix,
+  toolSourcePrefixProblem,
   judgeToolDefinition,
   type ToolEntrySource,
   type ToolMessageContentBlock,
@@ -314,8 +314,8 @@ export function guestEntrySource<P>(
   shape: GuestEntryShape,
 ): ToolEntrySource<P, ToolMessageContentBlock> {
   const prefix = context.key
-  if (!isToolSourcePrefix(prefix))
-    throw new TypeError(`${JSON.stringify(prefix)} is not a prefix: lower case, ending with __`)
+  const badPrefix = toolSourcePrefixProblem(prefix)
+  if (badPrefix !== null) throw new TypeError(badPrefix)
   const tools = isRecord(made) && isRecord(made['tools']) ? made['tools'] : undefined
   if (tools === undefined || Object.keys(tools).length === 0)
     throw new TypeError('the code gives { tools }: at least one tool')

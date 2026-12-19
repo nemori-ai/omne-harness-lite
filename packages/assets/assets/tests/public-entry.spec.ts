@@ -14,6 +14,7 @@ it('exports the registry, identity, and pin operations', () => {
     'admitCategory',
     'admitSummary',
     'askedBy',
+    'bodyMisfit',
     'capabilityId',
     'categoryViewOf',
     'collectCandidates',

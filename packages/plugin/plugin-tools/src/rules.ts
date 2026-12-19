@@ -1,5 +1,7 @@
 import type { Contract } from '@omne-harness/dynamis'
+import { describe, type Shape } from '@omne-harness/shape'
 import type { Admission, ClientPoint, PointRules } from './port.ts'
+import { readShape } from './ports-shown.ts'
 import { columns } from './text.ts'
 
 const ARITY: Readonly<Record<PointRules['arity'], string>> = {
@@ -19,6 +21,13 @@ const ITEM: Readonly<Record<PointRules['item']['kind'], string>> = {
   effect: 'a function with effects',
 }
 const NAMES_SHOWN = 200
+const TOP_HANDED_INNER = 6
+const INSIDE = /ask for (.+) to see inside/u
+
+const shown = <K extends string>(name: K, declared: unknown): { [P in K]?: Shape } => {
+  const shape = readShape(declared)
+  return shape === undefined ? {} : ({ [name]: shape } as { [P in K]?: Shape })
+}
 
 /** A server contract in the one shape both trees are shown in. */
 export const rulesOf = (contract: Contract): PointRules => ({
@@ -31,7 +40,10 @@ export const rulesOf = (contract: Contract): PointRules => ({
     fields: Object.keys(contract.item.fields)
       .sort()
       .map(name => ({ name, kind: contract.item.fields[name] as string })),
+    ...shown('shape', contract.item.shape),
   },
+  ...shown('keyShape', contract.keyShape),
+  ...(contract.trial !== undefined && { trial: contract.trial }),
   resolve: contract.resolve,
   binding: contract.binding,
   onError: contract.onError,
@@ -44,24 +56,65 @@ export const rulesOf = (contract: Contract): PointRules => ({
 const pointHead = (name: string, side: string, rules: PointRules): string =>
   `${name}   point, ${side}   v${rules.version}.${rules.revision}`
 
-/** The rules of a point, from its key to the member to copy. */
-function rulesLines(rules: PointRules): string[] {
+function rulesLines(name: string, rules: PointRules): string[] {
   const keyed = rules.arity.startsWith('keyed')
   const fields = rules.item.fields.map(field => `${field.name} (${field.kind})`)
+  const shape = readShape(rules.item.shape)
+  const full = shape !== undefined && shape.kind !== 'json'
   return [
     keyed ? `key: ${rules.key}` : `key: none; the point holds ${ARITY[rules.arity]}`,
     ...(rules.keyFrom === null ? [] : [`keys from: ${rules.keyFrom}`]),
     `holds: ${ARITY[rules.arity]}; ${RESOLVE[rules.resolve]}`,
     `may change: ${rules.binding === 'run' ? 'while running' : 'only when the application is built'}`,
-    `a member gives: ${ITEM[rules.item.kind]}${fields.length === 0 ? '' : `. fields: ${fields.join(', ')}`}`,
+    `a member gives: ${ITEM[rules.item.kind]}${full || fields.length === 0 ? '' : `. fields: ${fields.join(', ')}`}`,
+    ...declared(name, rules, full ? shape : undefined),
     `the host gives it: ${rules.gives}`,
     `when it throws: ${rules.onError}`,
+    ...(rules.trial === undefined ? [] : [`how to try one: ${rules.trial}`]),
+  ]
+}
+
+function declared(name: string, rules: PointRules, shape: Shape | undefined): string[] {
+  const keyShape = readShape(rules.keyShape)
+  if (shape === undefined && keyShape === undefined) return []
+  const written =
+    shape === undefined
+      ? []
+      : [
+          'what a member is, to every field:',
+          ...describe(shape, { depth: 2 }).map(line => {
+            const more = INSIDE.exec(line)?.[1]
+            if (more === undefined) return `  ${line}`
+            const places = more.split(', ').map(place => `${name}/${place}`)
+            return `  more inside: show ${places.join(', show ')}`
+          }),
+        ]
+  return [
+    ...written,
+    ...(keyShape === undefined
+      ? []
+      : ['what a key is:', ...describe(keyShape, { depth: 2 }).map(line => `  ${line}`)]),
+  ]
+}
+
+/** One place inside a member of a point, asked for by its path: that place alone, a level deeper than the whole shows. */
+export function placeLines(name: string, rules: PointRules, at: readonly string[]): string[] {
+  const shape = readShape(rules.item.shape)
+  if (shape === undefined)
+    return [`${name} declares no shape to look inside: show ${name} says all there is.`]
+  const tops = shape.kind === 'object' ? Object.keys(shape.fields) : []
+  const written = describe(shape, { depth: 4, at })
+  const absent = written.length === 1 && written[0]!.endsWith('no place of this name')
+  return [
+    `${name}   one place inside a member`,
+    ...written,
+    ...(absent && tops.length > 0 ? [`the places of a member: ${tops.join(', ')}`] : []),
+    `the whole member: show ${name}`,
   ]
 }
 
 export type Form = Readonly<{ gives: string; example: string }>
 
-/** The names one object holds, under the object: what the code of a plugin is called with. */
 function handedText(handed: readonly string[]): string {
   const tops = handed.filter(name => !name.includes('.'))
   return tops
@@ -69,12 +122,14 @@ function handedText(handed: readonly string[]): string {
       const inner = handed
         .filter(name => name.startsWith(`${top}.`))
         .map(name => name.slice(top.length + 1))
-      return inner.length === 0 ? top : `${top} (${inner.join(', ')})`
+      if (inner.length === 0) return top
+      if (inner.length <= TOP_HANDED_INNER) return `${top} (${inner.join(', ')})`
+      const head = inner.slice(0, TOP_HANDED_INNER).join(', ')
+      return `${top} (${head}, and ${String(inner.length - TOP_HANDED_INNER)} more: show ${top}.<name>)`
     })
     .join('; ')
 }
 
-/** Whether a plugin puts here and how a member is written: the loader's judgment, the form of the host, the rules' member. */
 function categoryExample(point: string, way: string, category: string): string {
   const what = way === 'data' ? '"data":{}' : '"directory":"<name>"'
   return [
@@ -93,30 +148,36 @@ const givesText = (
       ? 'code, or data the form takes'
       : way
 
+const PLUGIN_MANIFEST_LINE =
+  'plugin.json: {"schema":1,"name":"<name>","summary":"...","client":{"members":[...]},"server":{"members":[...]}} (no help call needed)'
+
 function admissionLines(
   name: string,
   admission: Admission | undefined,
   rules: PointRules,
   form: Form | undefined,
   handed: readonly string[] | string | undefined,
+  extra: readonly string[] = [],
 ): string[] {
   if (admission?.open === false) return [`plugins: closed. ${admission.reason}`]
   const example =
-    form?.example ??
-    rules.example ??
-    (admission?.category === undefined
-      ? null
-      : categoryExample(name, admission.way, admission.category))
+    admission?.category === undefined
+      ? (form?.example ?? rules.example ?? null)
+      : categoryExample(name, admission.way, admission.category)
   return [
     ...(admission === undefined
       ? []
-      : [`plugins: open. A member gives ${givesText(admission.way, form)}.`]),
+      : [
+          `plugins: open. A member gives ${givesText(admission.way, form)}.`,
+          ...(admission.category === undefined ? [PLUGIN_MANIFEST_LINE] : []),
+        ]),
     ...(form === undefined ? [] : [`your code gives back: ${form.gives}`]),
     ...(admission?.way !== 'code' || handed === undefined || handed.length === 0
       ? []
       : typeof handed === 'string'
         ? [handed]
         : [`your code is called with one object: ${handedText(handed)}`]),
+    ...extra,
     ...(example === null
       ? []
       : ['a member, to copy:', ...example.split('\n').map(line => `  ${line}`)]),
@@ -158,11 +219,12 @@ export function pointLines(
   admission: Admission | undefined,
   form: Form | undefined,
   handed: readonly string[] | string | undefined,
+  extra: readonly string[] = [],
 ): string[] {
   return [
     pointHead(head.name, head.side, rules),
     head.summary,
-    ...rulesLines(rules),
-    ...admissionLines(head.name, admission, rules, form, handed),
+    ...rulesLines(head.name, rules),
+    ...admissionLines(head.name, admission, rules, form, handed, extra),
   ]
 }

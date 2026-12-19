@@ -321,8 +321,10 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
       () =>
         guestEntrySource<string>(made, { ...host([]), key }, SHAPE)
     expect(refused({ tools: { forecast: { ...forecast, run: () => 1 } } }, 'weather')).toThrow(
-      /not a prefix/u,
+      /is no prefix: it has to end with __/u,
     )
+    // The rule allows no underscore inside, and the reason says so: it used to say only "lower case, ending with __".
+    expect(refused({ tools: { forecast } }, 'shared_window__')).toThrow(/"_" is not allowed in it/u)
     expect(refused({ tools: {} })).toThrow(/at least one tool/u)
     expect(refused({})).toThrow(/at least one tool/u)
     expect(refused({ tools: { Forecast: { ...forecast, run: () => 1 } } })).toThrow(/tool name/u)

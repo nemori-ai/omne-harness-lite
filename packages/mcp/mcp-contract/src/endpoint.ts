@@ -10,10 +10,13 @@ import {
   type JudgeContext,
   type Judgment,
 } from '@omne-harness/assets'
+import type { Shape } from '@omne-harness/shape'
 
 export const mcpCategoryDisplay: CategoryDisplay = Object.freeze({
   title: 'MCP',
   summary: '按地址接入的 MCP 服务端，它的动作作为工具交给代理。',
+  when: '你要用的能力已经有一个 MCP 服务端提供了，不必自己写代码时，做这一类。',
+  trial: '发布之后用 Tools search 找它的前缀：它的动作就在那里，execute 调得动。',
   creation:
     '一份数据：名字、传输（streamable-http）与认证（none、static、oauth）；地址与密钥是建好之后这一份的设置。',
   authoring: [
@@ -298,10 +301,34 @@ function settingsContentOf(
   }
 }
 
+/** What one endpoint looks like: the address and the key are its settings, not what an author writes here. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one MCP endpoint',
+  fields: {
+    name: {
+      shape: {
+        kind: 'pattern',
+        pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$',
+        says: 'lower-case words joined by -',
+      },
+    },
+    transport: { shape: { kind: 'literal', values: ['streamable-http'] } },
+    auth: { shape: { kind: 'literal', values: ['none', 'static', 'oauth'] } },
+    scopes: { shape: { kind: 'array', item: { kind: 'text' }, nonempty: true }, optional: true },
+    defaults: {
+      optional: true,
+      says: 'the address used while no layer has set one',
+      shape: { kind: 'object', fields: { target: { shape: { kind: 'text' }, optional: true } } },
+    },
+  },
+}
+
 export function mcpEndpointBodyContract(): SyncBodyContract {
   return {
     category: 'mcp',
     schema,
+    shape: bodyShape,
     judge,
     deriveDeclarations(body, context) {
       return { entries: declarationsOf(judgedDefinition(body, context)) }

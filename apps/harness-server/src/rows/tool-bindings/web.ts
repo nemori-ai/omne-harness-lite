@@ -76,7 +76,7 @@ function searchFor(
         kind: 'unavailable',
         diagnostic: 'The released search destination has changed or is missing.',
       })
-    const lease = ctx
+    const lease = await ctx
       .get(webSearchEnginesKey, false)
       ?.borrow(binding.engine.key, tenant, binding.engine.generation)
     if (!lease)
@@ -139,7 +139,7 @@ function searchFor(
         signal,
       )
     } finally {
-      lease.release()
+      await lease.release()
     }
   }
 }

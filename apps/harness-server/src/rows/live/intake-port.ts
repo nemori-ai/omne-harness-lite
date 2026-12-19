@@ -5,7 +5,7 @@ import {
   type SessionId,
   type TenantId,
 } from '@omne-harness/live-contract'
-import { PORTS_POINT, type PortCaller } from '@omne-harness/plugin-host-local'
+import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugin-host-local'
 import type { PortAnswer, PortFactory } from '@omne-harness/plugin-protocol'
 
 export const INTAKE_PORT = 'intake'
@@ -74,11 +74,38 @@ export const intakePortEntry = (deps: IntakePortDeps) => ({
     make: intakePort(deps),
     methods: {
       give: {
-        takes:
-          '{ source, session, entry, request }: one entry handed at once into the call open in this session, as the person who calls; source is a source this plugin put on live.intake-sources and that is on in the call; entry is { text, contents?, wake?, quiet? } as a source gives it; the same request is the same entry, so hand it again with the same request when the answer was unknown',
+        takes: {
+          kind: 'object',
+          fields: {
+            source: {
+              shape: { kind: 'text' },
+              says: 'a source this plugin put on live.intake-sources and that is on in the call',
+            },
+            session: { shape: { kind: 'text' } },
+            entry: {
+              shape: {
+                kind: 'object',
+                fields: {
+                  text: { shape: { kind: 'text' } },
+                  contents: { shape: { kind: 'json' }, optional: true },
+                  wake: { shape: { kind: 'boolean' }, optional: true },
+                  quiet: { shape: { kind: 'boolean' }, optional: true },
+                },
+              },
+              says: 'one entry, as a source gives it',
+            },
+            request: {
+              shape: { kind: 'text' },
+              says: 'the same request is the same entry: hand it again with it when the answer was unknown',
+            },
+          },
+        },
+        says: 'one entry handed at once into the call open in this session, as the person who calls',
         answers:
           'done when the entry was taken; refused with a reason that starts with its kind: not-its-source, no-call (this session has no call open that the caller is in), source-off, invalid (with what is wrong with the entry), or too-fast: wait <n> ms (nothing was taken: hand it again after that long, or put it into your next entry); unknown; unavailable',
       },
     },
-  },
+    example:
+      '{"port": "intake", "method": "give", "input": {"source": "notes.desk", "session": "ses_…", "entry": {"text": "the meeting started"}, "request": "give-1"}}',
+  } satisfies PortItem,
 })

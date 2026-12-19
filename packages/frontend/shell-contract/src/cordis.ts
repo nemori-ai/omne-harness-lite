@@ -1,9 +1,10 @@
-import { CordisError, Service, type Context, type Fiber, type Plugin } from '@deepseek-ai/cordis'
+import { CordisError, Service, type Context, type Fiber } from '@deepseek-ai/cordis'
 import {
   CATALOG,
   adopt,
   ask,
   declare,
+  deployment,
   list,
   report,
   standingOf,
@@ -18,13 +19,9 @@ import {
 import { DynamisRefused, type Made } from '@omne-harness/dynamis-cordis/cordis'
 import type { ReactNode } from 'react'
 import {
-  GUEST_FORMS_POINT,
-  PORTS_POINT,
-  itemEntry,
   laidOut,
   layoutContract,
   layoutEntry,
-  pluginContracts,
   lookScope,
   keyEntry,
   keymapContract,
@@ -39,13 +36,11 @@ import {
   shippedPhrases,
   styleContract,
   styleEntry,
+  tenantScope,
   TOKENS_POINT,
   tokensContract,
   tokensEntry,
-  shellGuestForms,
   type Changes,
-  type ClientGuestForm,
-  type ClientPort,
   type ChangesRead,
   type Known,
   type Names,
@@ -53,6 +48,17 @@ import {
   type PhraseItem,
   type SayPhrase,
 } from './change.ts'
+import {
+  GUEST_FORMS_POINT,
+  HANDED_POINT,
+  PORTS_POINT,
+  itemEntry,
+  pluginContracts,
+  shellGuestForms,
+  type ClientGuestForm,
+  type ClientHandedPiece,
+  type ClientPort,
+} from './plugin-points.ts'
 import { GRANTS_ITSELF } from './closed.ts'
 import type { FigureBoard, FigureReport } from './figure-store.ts'
 import {
@@ -66,14 +72,7 @@ import {
   type Trouble,
 } from './host.ts'
 import {
-  protocolClientOf,
-  pointReader,
-  referenceOf,
-  referencesOf,
-  type BoundOf,
-  type Need,
-} from './needs.ts'
-import {
+  DRAWN_BY_ATTRIBUTE,
   PART_ATTRIBUTE,
   partEntry,
   partFault,
@@ -83,7 +82,12 @@ import {
   type PartDeclaration,
   type PartRender,
 } from './part.ts'
-import { drawingOn, type DrawingSource, type KeyRender } from './point.ts'
+import {
+  standingDrawing,
+  type DrawingSource,
+  type KeyRender,
+  type StandingDrawing,
+} from './point.ts'
 import { projectionOn, type Projection, type ProjectionRange } from './projection.ts'
 import type { ServiceKey } from './service-key.ts'
 import {
@@ -106,6 +110,11 @@ import {
 } from './slots.ts'
 import type { Toast, ToastBoard } from './toast-store.ts'
 
+const GUEST_PLUGIN = /^plugin:([^~@]+)(?:~\d+)?$/u
+const guestPluginName = (fiber: string | undefined): string | undefined =>
+  fiber === undefined ? undefined : GUEST_PLUGIN.exec(fiber)?.[1]
+const sameScope = (left: Scope, right: Scope): boolean =>
+  left.length === right.length && left.every((each, at) => each === right[at])
 type Withdrawing = Readonly<{ withdraw(owner: object): void }>
 
 const NO_PAGE = { get: () => undefined, subscribe: () => () => undefined }
@@ -121,7 +130,17 @@ const offered = (name: string): Contract => ({
   keyFrom: null,
   key: 'none',
   gives: 'what the view module that declares it provides to other view modules',
-  item: { kind: 'pure', fields: {} },
+  item: {
+    kind: 'pure',
+    fields: {},
+    shape: {
+      kind: 'opaque',
+      name: 'what this module offers',
+      says: `whatever the module that declares ${name} provides; only the modules that need it read it`,
+    },
+  },
+  trial: `A view module of the app offers it; one that needs ${name} is handed it, or is drawn as lacking it.`,
+  example: `the module that declares ${name} provides it; no member of a plugin is written here`,
   scopes: GRANTS_ITSELF,
   resolve: 'conflict',
   binding: 'run',
@@ -208,7 +227,7 @@ export abstract class ShellService extends Service implements ShellSlots {
   private adopted: Readonly<{ registry: Registry; of: Map<string, Adoption> }> | undefined
   /** What stands on each key a point was asked for, while the registry is the one it was read from. */
   private drawings:
-    | Readonly<{ registry: Registry; of: Map<string, KeyRender | undefined> }>
+    | Readonly<{ registry: Registry; of: Map<string, StandingDrawing | undefined> }>
     | undefined
 
   constructor(ctx: Context) {
@@ -311,8 +330,17 @@ export abstract class ShellService extends Service implements ShellSlots {
     const registry = this.registry()
     const catalog = list<Contract>(registry, CATALOG, null, [])
     const declared = catalog.kind === 'read' ? catalog.items : []
+    const lent = list<ClientPort & { example?: string }>(registry, PORTS_POINT, null, [])
+    const ports = (lent.kind === 'read' ? lent.items : [])
+      .map(({ entry }) => ({
+        key: entry.key,
+        methods: entry.item.methods,
+        ...(typeof entry.item.example === 'string' && { example: entry.item.example }),
+      }))
+      .sort((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0))
     const parts = partsOn(registry, lookScope(this.scope.get(), this.worn))
     return {
+      ...(ports.length > 0 && { ports }),
       points: declared
         .map(({ entry }) => {
           const dataKeys = this.dataKeysOf(entry.key)
@@ -321,7 +349,7 @@ export abstract class ShellService extends Service implements ShellSlots {
           return {
             ...told,
             ...(dataKeys !== undefined && { dataKeys }),
-            ...(form !== undefined && { form: { gives: form.gives, example: form.example } }),
+            ...(form !== undefined && { form: { takes: form.takes, example: form.example } }),
           }
         })
         .sort((left, right) => (left.name < right.name ? -1 : 1)),
@@ -356,7 +384,7 @@ export abstract class ShellService extends Service implements ShellSlots {
   }
 
   protected drawsAt(point: string, key: string): boolean {
-    return this.drawingAt(point, key, lookScope(this.scope.get(), this.worn)) !== undefined
+    return this.standingDrawingAt(point, key, lookScope(this.scope.get(), this.worn)) !== undefined
   }
 
   guestForm(point: string): ClientGuestForm | undefined {
@@ -373,6 +401,13 @@ export abstract class ShellService extends Service implements ShellSlots {
     const answer = list<ClientPort>(this.registry(), PORTS_POINT, null, [])
     const names = answer.kind === 'read' ? answer.items.map(({ entry }) => entry.key) : []
     return [...new Set(names)].sort()
+  }
+
+  handedPieces(): readonly Readonly<{ name: string; piece: ClientHandedPiece }>[] {
+    const answer = list<ClientHandedPiece>(this.registry(), HANDED_POINT, null, deployment)
+    return answer.kind === 'read'
+      ? answer.items.map(({ entry }) => ({ name: entry.key, piece: entry.item }))
+      : []
   }
 
   putItem(
@@ -507,10 +542,19 @@ export abstract class ShellService extends Service implements ShellSlots {
   }
 
   drawn(part: string, builtIn: () => ReactNode, props: unknown): ReactNode {
-    const given = { props: props as never, part: { [PART_ATTRIBUTE]: part }, builtIn }
+    const plugin = this.partRenderPlugin(part)
+    const given = {
+      props: props as never,
+      part: {
+        [PART_ATTRIBUTE]: part,
+        ...(plugin !== undefined && { [DRAWN_BY_ATTRIBUTE]: plugin }),
+      },
+      builtIn,
+    }
     return this.fallingBack(
       () => this.changes().renders.get(part),
-      render => render(given),
+      render =>
+        this.wrapTenantDrawing(plugin, render(given), { point: RENDER_POINT, key: part, id: '' }),
       builtIn,
       { point: RENDER_POINT, key: part },
     )
@@ -525,20 +569,62 @@ export abstract class ShellService extends Service implements ShellSlots {
   ): ReactNode {
     const tenant = (): string | undefined => this.scope.get()
     return this.fallingBack(
-      () => this.drawingAt(point, key, lookScope(tenant(), this.worn)),
-      render => frame(render({ scope: tenant(), subject: subject as never, generic })),
+      () => this.standingDrawingAt(point, key, lookScope(tenant(), this.worn)),
+      stood => {
+        const current = tenant()
+        const plugin =
+          current !== undefined && current !== '' && sameScope(stood.scope, tenantScope(current))
+            ? guestPluginName(stood.by[0])
+            : undefined
+        return frame(
+          this.wrapTenantDrawing(
+            plugin,
+            stood.item.render({ scope: current, subject: subject as never, generic }),
+            { point, key, id: '' },
+          ),
+        )
+      },
       generic,
       { point, key },
     )
   }
 
-  private drawingAt(point: string, key: string, asker: Scope): KeyRender | undefined {
+  protected wrapTenantDrawing(
+    _plugin: string | undefined,
+    drawn: ReactNode,
+    _spot?: Readonly<{ point: string; key: string; id: string }>,
+  ): ReactNode {
+    return drawn
+  }
+
+  private partRenderPlugin(part: string): string | undefined {
+    const tenant = this.scope.get()
+    if (tenant === undefined || tenant === '') return undefined
+    const stood = this.changes().standing.find(
+      each => each.point === RENDER_POINT && each.key === part,
+    )
+    if (stood === undefined || !sameScope(stood.scope, tenantScope(tenant))) return undefined
+    return guestPluginName(stood.by[0])
+  }
+
+  tenantPluginAt(point: string, key: string, id: string): string | undefined {
+    const tenant = this.scope.get()
+    if (tenant === undefined || tenant === '') return undefined
+    const wanted = tenantScope(tenant)
+    const matches = this.registry().placed.filter(
+      each =>
+        each.point === point && each.key === key && each.id === id && sameScope(each.scope, wanted),
+    )
+    return guestPluginName(matches.at(-1)?.instance.fiber)
+  }
+
+  private standingDrawingAt(point: string, key: string, asker: Scope): StandingDrawing | undefined {
     const registry = this.registry()
     if (this.drawings?.registry !== registry) this.drawings = { registry, of: new Map() }
     const known = JSON.stringify([point, key, asker])
     const { of } = this.drawings
     if (of.has(known)) return of.get(known)
-    const found = drawingOn(registry, point, key, asker)
+    const found = standingDrawing(registry, point, key, asker)
     of.set(known, found)
     return found
   }
@@ -564,6 +650,10 @@ export abstract class ShellService extends Service implements ShellSlots {
     const known = `${at.point}\n${at.key}`
     if (this.fellBack.get(known)?.still() === true) return
     this.fellBack.set(known, { at, still })
+    this.notifyAdoptions()
+  }
+
+  protected notifyAdoptions(): void {
     queueMicrotask(() => {
       for (const listener of Array.from(this.adoptionWatchers)) listener()
     })
@@ -718,21 +808,18 @@ export abstract class ShellService extends Service implements ShellSlots {
     }
   }
 
-  /** Best effort and without a result: a toast shown is not a toast a person saw. */
   toast(toast: Toast): void {
     this.handOver(this.toasts(), this.toastCallers, 'shell.toast', (board, caller) =>
       board.show(caller, toast),
     )
   }
 
-  /** Best effort and without a result: a report the shell holds is not a figure a person saw. */
   figure(report: FigureReport): void {
     this.handOver(this.figures(), this.figureCallers, 'shell.figure', (board, caller) =>
       board.report(caller, report),
     )
   }
 
-  /** Gives a board what the calling module handed over; the caller's scope takes it back once. */
   private handOver<B extends Withdrawing>(
     board: B | undefined,
     callers: WeakSet<object>,
@@ -802,12 +889,10 @@ export abstract class ShellService extends Service implements ShellSlots {
 
   abstract arranged(anchor: string, subject: string, layout: AttachedLayout): ReactNode
 
-  /** A shell that draws toasts gives its board here; without one a toast is dropped. */
   protected toasts(): ToastBoard | undefined {
     return undefined
   }
 
-  /** A shell that draws the figure gives its board here; without one a report is dropped. */
   protected figures(): FigureBoard | undefined {
     return undefined
   }
@@ -820,123 +905,4 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-export type Provide = <T>(key: ServiceKey<T>, value: NoInfer<T>) => void
-
-export type UiModuleDefinition<N extends Readonly<Record<string, Need>>> = Readonly<{
-  name: string
-  needs: N
-  apply: (shell: ShellService, bound: BoundOf<N>, provide: Provide) => void | (() => void)
-}>
-
-type NeedsModule = UiModuleDefinition<Record<string, Need>>
-
-function lacking(shell: ShellService): ShellService {
-  return new Proxy(shell, {
-    get(target, key) {
-      if (key === 'contribute')
-        return (slot: SlotName, item: never) => {
-          if (slot === 'pages' || slot === 'gate') target.contribute(slot, item)
-        }
-      if (key === 'contributeAll')
-        return (slot: Exclude<SlotName, 'pages'>, items: readonly never[]) =>
-          slot === 'gate' ? target.contributeAll(slot, items) : () => undefined
-      const value: unknown = Reflect.get(target, key)
-      return typeof value === 'function' ? value.bind(target) : value
-    },
-  })
-}
-
-function started<T>(shell: ShellService, module: string, apply: () => T): T {
-  try {
-    const back = apply()
-    shell.markStart(module, 'started')
-    return back
-  } catch (error) {
-    shell.markStart(module, 'threw')
-    throw error
-  }
-}
-
-function turnOf(definition: NeedsModule, bound: object, whole: boolean): Plugin.Object {
-  return {
-    name: definition.name,
-    inject: [ShellService.provide],
-    apply(ctx: Context) {
-      const provide: Provide = (key, value) => {
-        if (whole) ctx.shell.offer(key, value)
-      }
-      const shell = whole ? ctx.shell : lacking(ctx.shell)
-      const back = started(ctx.shell, definition.name, () =>
-        definition.apply(shell, bound as BoundOf<Record<string, Need>>, provide),
-      )
-      if (back !== undefined) ctx.effect(() => back, 'ui-module.apply')
-    },
-  }
-}
-
-function followAdoption(ctx: Context, definition: NeedsModule, bound: object): void {
-  const { shell } = ctx
-  let mark: string | undefined
-  let turn: { dispose(): Promise<void> } | undefined
-  let turning: Promise<void> = Promise.resolve()
-  let gone = false
-  const followed = Object.entries(definition.needs)
-    .filter(([, need]) => need.kind === 'point' && need.optional)
-    .map(([slot]) => slot)
-  const markOf = (adoption: Adoption | undefined): string =>
-    JSON.stringify(adoption, (key, value: unknown) => (followed.includes(key) ? undefined : value))
-  const settle = (): void => {
-    const adoption = shell.adoption(definition.name)
-    const next = markOf(adoption)
-    if (next === mark) return
-    mark = next
-    const last = turn
-    turn = undefined
-    turning = turning
-      .then(() => last?.dispose())
-      .then(() => {
-        if (gone || mark !== next) return
-        turn = ctx.plugin(turnOf(definition, bound, adoption?.kind === 'adopted'))
-      })
-  }
-  ctx.effect(() => {
-    const stop = shell.watchAdoptions(settle)
-    return () => {
-      gone = true
-      stop()
-      shell.markStart(definition.name, 'gone')
-    }
-  }, 'ui-module.adoption')
-  settle()
-}
-
-function boundOf(shell: ShellService, registry: () => Registry, needs: Record<string, Need>) {
-  const bound: Record<string, unknown> = {}
-  for (const [slot, need] of Object.entries(needs)) {
-    const reference = referenceOf(need)
-    bound[slot] =
-      need.kind === 'protocol'
-        ? protocolClientOf(registry, need)
-        : pointReader(registry, reference, listener => shell.watchAdoptions(listener))
-  }
-  return Object.freeze(bound)
-}
-
-export function defineUiModule<N extends Readonly<Record<string, Need>>>(
-  definition: UiModuleDefinition<N>,
-): Plugin.Object {
-  const module = definition as unknown as NeedsModule
-  return {
-    name: module.name,
-    inject: [ShellService.provide],
-    apply(ctx: Context) {
-      const { shell } = ctx
-      shell.require(module.name, referencesOf(module.needs))
-      followAdoption(
-        ctx,
-        module,
-        boundOf(shell, () => shell.registry(), module.needs),
-      )
-    },
-  }
-}
+export { defineUiModule, type Provide, type UiModuleDefinition } from './ui-module.ts'
