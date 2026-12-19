@@ -164,21 +164,13 @@ describe('the writer that gives its slot to another domain', () => {
     return entry.writeSet
   }
 
-  it('is one whose write set is closed, however long ago the other was used', async () => {
-    const made = await table()
-    opened(made, ONE).open = true
-    const asked = { one: askedOf(made, ONE), two: askedOf(made, TWO) }
-    expect((await made.ensure(THREE, null)).kind).toBe('ready')
-    expect(asked).toEqual({ one: [], two: ['close'] })
-    expect([made.peekReady(ONE) !== null, made.peekReady(TWO) !== null]).toEqual([true, false])
-  })
-
-  it('is, between two that stayed as long, the one whose write set is closed', async () => {
+  it('is the one used least lately, and commits its open write set before it closes', async () => {
     const made = await table()
     opened(made, TWO).open = true
     const asked = { one: askedOf(made, ONE), two: askedOf(made, TWO) }
     expect((await made.ensure(THREE, null)).kind).toBe('ready')
-    expect(asked).toEqual({ one: ['close'], two: [] })
+    expect(asked).toEqual({ one: [], two: ['settle', 'close'] })
+    expect([made.peekReady(ONE) !== null, made.peekReady(TWO) !== null]).toEqual([true, false])
   })
 
   it('starts nothing new on a domain marked to leave: a request waits until it left, then opens it again', async () => {

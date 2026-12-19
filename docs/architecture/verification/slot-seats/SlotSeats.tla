@@ -5,9 +5,9 @@
 
    The rules under test:
      - MinStay: a seat is not taken back before the domain has had it for this many ticks;
-     - Yield = "mark": when a domain waits and no seat is free, the domain that has stayed longest (and at least
-       MinStay) is marked leaving: it starts no new operation, and gives its seat up when the one under way ends.
-       Yield = "idle" takes a seat back only from a domain found with no operation under way;
+     - Yield = "mark": when a domain waits and no seat is free, the seat used least lately is marked leaving once
+       it has stayed MinStay (one with an operation under way counts as used now): it starts no new operation, and
+       gives its seat up when the one under way ends. Yield = "idle" takes back only a seat with no operation under way;
      - Order = "fifo": a freed seat goes to the domain that has waited longest.
 
    Properties: the seats in use never exceed the slots (Within); seats are taken back no faster than Slots per
@@ -25,9 +25,10 @@ VARIABLES seated,   \* the domain has a seat
           stay,     \* ticks the domain has had its seat, counted up to MinStay
           leaving,  \* the domain was told to give its seat up
           queue,    \* the domains waiting for a seat, longest first
+          recent,   \* the seated domains, used least lately first
           ticks, taken
 
-vars == <<seated, held, stay, leaving, queue, ticks, taken>>
+vars == <<seated, held, stay, leaving, queue, recent, ticks, taken>>
 
 In == {d \in Domains : seated[d]}
 Waiting == {queue[i] : i \in 1..Len(queue)}
@@ -36,12 +37,15 @@ Min(a, b) == IF a < b THEN a ELSE b
 
 Init == /\ seated = [d \in Domains |-> FALSE] /\ held = [d \in Domains |-> FALSE]
         /\ stay = [d \in Domains |-> 0] /\ leaving = [d \in Domains |-> FALSE]
-        /\ queue = <<>> /\ ticks = 0 /\ taken = 0
+        /\ queue = <<>> /\ recent = <<>> /\ ticks = 0 /\ taken = 0
 
 Want(d) == /\ ~seated[d] /\ d \notin Waiting /\ queue' = Append(queue, d)
-           /\ UNCHANGED <<seated, held, stay, leaving, ticks, taken>>
+           /\ UNCHANGED <<seated, held, stay, leaving, recent, ticks, taken>>
 
-Without(i) == [j \in 1..(Len(queue) - 1) |-> IF j < i THEN queue[j] ELSE queue[j + 1]]
+Drop(s, i) == [j \in 1..(Len(s) - 1) |-> IF j < i THEN s[j] ELSE s[j + 1]]
+Without(i) == Drop(queue, i)
+Pos(d) == CHOOSE i \in 1..Len(recent) : recent[i] = d
+Unlisted(d) == Drop(recent, Pos(d))
 
 Grant == /\ queue # <<>> /\ ~Full
          /\ \E i \in 1..Len(queue) :
@@ -49,31 +53,40 @@ Grant == /\ queue # <<>> /\ ~Full
               /\ seated' = [seated EXCEPT ![queue[i]] = TRUE]
               /\ stay' = [stay EXCEPT ![queue[i]] = 0]
               /\ queue' = Without(i)
+              /\ recent' = Append(recent, queue[i])
          /\ UNCHANGED <<held, leaving, ticks, taken>>
 
 Stayed(d) == seated[d] /\ stay[d] >= MinStay
 
+\* The seat used least lately: the first idle one in recent; with every seat held, one that has stayed longest.
+Coldest(d) == IF \E e \in In : ~held[e]
+              THEN \E i \in 1..Len(recent) : /\ recent[i] = d /\ ~held[d]
+                                             /\ \A j \in 1..(i - 1) : held[recent[j]]
+              ELSE seated[d] /\ \A e \in In : stay[e] <= stay[d]
+
 Mark == /\ Yield = "mark" /\ queue # <<>> /\ Full /\ \A d \in Domains : ~leaving[d]
-        /\ \E d \in Domains : /\ Stayed(d) /\ \A e \in In : stay[e] <= stay[d]
+        /\ \E d \in Domains : /\ Coldest(d) /\ Stayed(d)
                               /\ leaving' = [leaving EXCEPT ![d] = TRUE]
-        /\ UNCHANGED <<seated, held, stay, queue, ticks, taken>>
+        /\ UNCHANGED <<seated, held, stay, queue, recent, ticks, taken>>
 
 Use(d) == /\ seated[d] /\ ~held[d] /\ ~leaving[d] /\ held' = [held EXCEPT ![d] = TRUE]
-          /\ UNCHANGED <<seated, stay, leaving, queue, ticks, taken>>
+          /\ UNCHANGED <<seated, stay, leaving, queue, recent, ticks, taken>>
 
 Done(d) == /\ held[d] /\ held' = [held EXCEPT ![d] = FALSE]
+           /\ recent' = Append(Unlisted(d), d)
            /\ UNCHANGED <<seated, stay, leaving, queue, ticks, taken>>
 
 TakeBack(d) == /\ seated[d] /\ ~held[d]
                /\ IF Yield = "mark" THEN leaving[d] ELSE queue # <<>> /\ Full /\ Stayed(d)
                /\ seated' = [seated EXCEPT ![d] = FALSE] /\ leaving' = [leaving EXCEPT ![d] = FALSE]
                /\ stay' = [stay EXCEPT ![d] = 0]
+               /\ recent' = Unlisted(d)
                /\ taken' = Min(taken + 1, MaxTaken)
                /\ UNCHANGED <<held, queue, ticks>>
 
 Tick == /\ ticks' = Min(ticks + 1, MaxTicks)
         /\ stay' = [d \in Domains |-> IF seated[d] THEN Min(stay[d] + 1, MinStay) ELSE 0]
-        /\ UNCHANGED <<seated, held, leaving, queue, taken>>
+        /\ UNCHANGED <<seated, held, leaving, queue, recent, taken>>
 
 Next == \/ \E d \in Domains : Want(d) \/ Use(d) \/ Done(d) \/ TakeBack(d)
         \/ Grant \/ Mark \/ Tick

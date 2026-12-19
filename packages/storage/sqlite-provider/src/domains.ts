@@ -183,10 +183,7 @@ export class Domains {
         this.activateParked(domain)
       },
       busy: domain => this.holds.has(domain),
-      atRest: domain => {
-        const entry = this.entries.get(domain)
-        return entry?.state === 'ready' && setAtRest(entry.writeSet)
-      },
+      usedAt: domain => this.heldAt.get(domain),
       takeBack: domain => this.takeBackSeat(domain),
     })
   }
@@ -226,6 +223,7 @@ export class Domains {
       this.holds.set(domain, (this.holds.get(domain) ?? 0) + 1)
       this.holdClock += 1
       this.lastHeld.set(domain, this.holdClock)
+      if (isOwnerDomain(domain)) this.seats.wake(this.heldNow())
     }
     let done = false
     return () => {

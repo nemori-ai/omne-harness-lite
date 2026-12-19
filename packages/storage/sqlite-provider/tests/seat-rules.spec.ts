@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ReportLatch } from '../src/close.ts'
 import { validateConfig } from '../src/config.ts'
 import { Domains } from '../src/domains.ts'
-import { advance, tick, until } from './gate.ts'
+import { advance, chance, tick, until } from './gate.ts'
 import {
   buildMaterials,
   defaultConfig,
@@ -308,6 +308,9 @@ async function fixed(
   }
 }
 
+const marks = (made: Domains): [string, number][] =>
+  made.writerCounts().map(({ domain, marked }) => [domain, marked])
+
 describe('the seats of Domains under SlotSeats', () => {
   it('keeps Within, RateBound and first-come order over random plans, and serves every waiting domain', async () => {
     for (const seed of [7, 19, 41, 73, 101]) {
@@ -315,6 +318,55 @@ describe('the seats of Domains under SlotSeats', () => {
       expect(result.violations).toEqual([])
     }
   }, 180_000)
+
+  it('marks the seat used least lately, not the one seated longest: a domain every step uses keeps its seat', async () => {
+    await registered()
+    const made = await table()
+    const [hot, cold, late] = names as [string, string, string]
+    expect((await made.ensure(hot, null)).kind).toBe('ready')
+    advance(Q / 2)
+    expect((await made.ensure(cold, null)).kind).toBe('ready')
+    advance(Q)
+    made.hold(hot)()
+    const asked = made.ensure(late, null)
+    await until(() => made.seatState().seated.includes(late))
+    expect(marks(made)).toEqual([
+      [hot, 0],
+      [cold, 1],
+      [late, 0],
+    ])
+    expect((await asked).kind).toBe('ready')
+    tables.splice(tables.indexOf(made), 1)
+    await made.closeAll()
+  }, 60_000)
+
+  it('waits for the seat used least lately to stay its least stay, though one seated longer could go now', async () => {
+    await registered()
+    const made = await table()
+    const [hot, cold, late] = names as [string, string, string]
+    expect((await made.ensure(hot, null)).kind).toBe('ready')
+    advance(Q)
+    expect((await made.ensure(cold, null)).kind).toBe('ready')
+    advance(1)
+    made.hold(hot)()
+    const asked = made.ensure(late, null)
+    advance(Q - 2)
+    await chance()
+    expect(marks(made)).toEqual([
+      [hot, 0],
+      [cold, 0],
+    ])
+    advance(1)
+    await until(() => made.seatState().seated.includes(late))
+    expect(marks(made)).toEqual([
+      [hot, 0],
+      [cold, 1],
+      [late, 0],
+    ])
+    expect((await asked).kind).toBe('ready')
+    tables.splice(tables.indexOf(made), 1)
+    await made.closeAll()
+  }, 60_000)
 
   it('negative control: with no minimum stay, seats are taken back faster than RateBound allows', async () => {
     const result = await fixed(

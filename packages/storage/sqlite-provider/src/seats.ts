@@ -10,7 +10,7 @@ export type SeatHooks = Readonly<{
   free: () => boolean
   took: (domain: string) => void
   busy: (domain: string) => boolean
-  atRest: (domain: string) => boolean
+  usedAt: (domain: string) => number | undefined
   takeBack: (domain: string) => Promise<void>
 }>
 
@@ -28,7 +28,7 @@ export class SeatTable {
   private readonly queue: Waiter[] = []
   private readonly marks = new Map<string, number>()
   private readonly freed = new Set<() => void>()
-  private recheck: NodeJS.Timeout | null = null
+  private recheck: { due: number; timer: NodeJS.Timeout } | null = null
 
   constructor(rules: SeatRules, hooks: SeatHooks) {
     this.rules = rules
@@ -81,17 +81,13 @@ export class SeatTable {
     })
   }
 
-  /** Lowering the limit takes back a seat at rest, however short its stay. */
+  /** Lowering the limit takes back the seat at rest used least lately, however short its stay. */
   shrink(now: number): Promise<void> | null {
     if (this.leaving.size > 0) return null
-    let best: { domain: string; stay: number } | null = null
-    for (const [domain, at] of this.seats) {
-      if (this.hooks.busy(domain)) continue
-      if (best === null || now - at > best.stay) best = { domain, stay: now - at }
-    }
-    if (best === null) return null
-    this.mark(best.domain)
-    return this.hooks.takeBack(best.domain)
+    const seat = this.coldest(now, true)
+    if (seat === null) return null
+    this.mark(seat.domain)
+    return this.hooks.takeBack(seat.domain)
   }
 
   state(): Readonly<{
@@ -116,7 +112,7 @@ export class SeatTable {
     this.marks.set(domain, this.marksOf(domain) + 1)
   }
 
-  /** Hands free slots to the queue in order, then to claimants; while anyone waits, marks one seat to leave. */
+  /** Hands free slots to the queue in order, then to claimants; while anyone waits, marks the coldest seat to leave. */
   wake(now: number): void {
     while (this.queue.length > 0 && this.hooks.free()) {
       const [waiter] = this.queue.splice(this.rules.order === 'any' ? -1 : 0, 1)
@@ -130,37 +126,36 @@ export class SeatTable {
       return this.freed.clear()
     }
     if ((this.queue.length === 0 && this.freed.size === 0) || this.leaving.size > 0) return
-    const victim = this.victim(now)
-    if (victim === null) return this.later(now)
-    if (this.rules.yieldRule !== 'idle') this.mark(victim)
-    void this.hooks.takeBack(victim)
+    const seat = this.coldest(now, this.rules.yieldRule === 'idle')
+    if (seat === null) return
+    const due = seat.at + this.rules.minStayMs
+    if (due > now) return this.later(due, due - now)
+    if (this.rules.yieldRule !== 'idle') this.mark(seat.domain)
+    void this.hooks.takeBack(seat.domain)
   }
 
-  /** The longest stay past the least one; at an equal stay, one whose write set is at rest. */
-  private victim(now: number): string | null {
-    let best: { domain: string; rank: number } | null = null
+  /** A seat with work under way counts as used now; at a tie, the one seated first. */
+  private coldest(now: number, idleOnly: boolean): { domain: string; at: number } | null {
+    let best: { domain: string; at: number; used: number } | null = null
     for (const [domain, at] of this.seats) {
-      const stay = now - at
-      if (stay < this.rules.minStayMs) continue
-      if (this.rules.yieldRule === 'idle' && this.hooks.busy(domain)) continue
-      const rank = stay * 2 + (this.hooks.atRest(domain) ? 1 : 0)
-      if (best === null || rank > best.rank) best = { domain, rank }
+      const busy = this.hooks.busy(domain)
+      if (busy && idleOnly) continue
+      const used = busy ? now : Math.max(at, this.hooks.usedAt(domain) ?? at)
+      if (best === null || used < best.used || (used === best.used && at < best.at))
+        best = { domain, at, used }
     }
-    return best?.domain ?? null
+    return best
   }
 
-  private later(now: number): void {
-    if (this.recheck !== null || this.rules.minStayMs <= 0) return
-    let wait = Infinity
-    for (const at of this.seats.values()) {
-      const left = at + this.rules.minStayMs - now
-      if (left > 0) wait = Math.min(wait, left)
-    }
-    if (!Number.isFinite(wait)) return
-    this.recheck = setTimeout(() => {
+  /** The seat used least lately has not stayed its least stay: look again when it has, or sooner. */
+  private later(due: number, wait: number): void {
+    if (this.recheck !== null && this.recheck.due <= due) return
+    if (this.recheck !== null) clearTimeout(this.recheck.timer)
+    const timer = setTimeout(() => {
       this.recheck = null
-      this.wake(now + wait)
+      this.wake(due)
     }, wait)
-    this.recheck.unref()
+    timer.unref()
+    this.recheck = { due, timer }
   }
 }
