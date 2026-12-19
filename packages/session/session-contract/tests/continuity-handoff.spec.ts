@@ -333,7 +333,7 @@ async function handedTwo() {
     applied(before, handedOver(a, execution.execution)),
     handedOver(c, execution.execution),
   )
-  return { s, run, execution, a, b, c, handedOff: applied(handed, handedOffWith([b])) }
+  return { s, run, execution, a, b, c, handed, handedOff: applied(handed, handedOffWith([b])) }
 }
 
 describe('the inputs handed to the Run that hands off', () => {
@@ -369,6 +369,48 @@ describe('the inputs handed to the Run that hands off', () => {
     })
     const after = applied(handedOff, ended(run))
     expect(decideProducerFact(after, settleCommand(s, held))).toMatchObject({ kind: 'entries' })
+  })
+
+  it('leave the lists of quiet and uncounted inputs with the origin they leave', async () => {
+    const { run, a, b, c, handed, handedOff } = await handedTwo()
+    const before = { ...handedOff, quietInputs: [a, c], uncountedInputs: [a, c] }
+    const after = applied(before, ended(run))
+    expect(after.quietInputs).toEqual([])
+    expect(after.uncountedInputs).toEqual([])
+    const marked = applied(
+      { ...handed, quietInputs: [b], uncountedInputs: [b] },
+      handedOffWith([b]),
+    )
+    expect(marked.quietInputs).toEqual([])
+    expect(marked.uncountedInputs).toEqual([])
+  })
+
+  it('leave another task of the origin as it was when the Run ends', async () => {
+    const { run, handedOff } = await handedTwo()
+    const other = {
+      kind: 'scope-release',
+      archive: operationId('archive-1'),
+      scope: 'scope-1',
+      state: 'pending',
+      last: [],
+    } as const
+    const after = applied({ ...handedOff, tasks: [...handedOff.tasks, other] }, ended(run))
+    expect(after.tasks).toContainEqual(other)
+  })
+
+  it('refuse a handoff entry that forwards an input that is not pending', async () => {
+    const { handed } = await handedTwo()
+    const origin = { owner: 'session', via: 'direct', source: evidence('forged') }
+    const revision = String(BigInt(handed.revision) + 1n) as SessionRevision
+    const entry = handedOffWith([ordinaryInput('never-sent').input])
+    const result = reduce(handed, {
+      revision,
+      entries: [{ ...encodeEntry(entry, origin), id: 'forged-1' as EntryId, revision }],
+    })
+    expect(result).toMatchObject({
+      kind: 'quarantined',
+      diagnostic: expect.stringContaining('a forwarded input is not pending'),
+    })
   })
 
   it('leave nothing waiting when the Run held none of the pending inputs', async () => {

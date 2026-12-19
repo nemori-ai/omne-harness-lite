@@ -21,6 +21,7 @@ import {
   type PersonStanding,
 } from '@omne-harness/tool-definitions'
 import { writeJsonText } from '@omne-harness/json-text'
+import { browserSettings } from '../src/browser-keeping.ts'
 import { value } from './run-author.ts'
 
 const USER = 'secret-ref:browser:dXNlcg'
@@ -510,5 +511,16 @@ describe('signin asks the person on a form card', () => {
     expect(completed(await w.first())).toMatch(
       /^rejected reason=invalidInput Browser signin tab=\S+: /,
     )
+  })
+})
+
+describe('the setting of a shared login', () => {
+  it('is one boolean of the tenant, and each session keeps its own login state until it is set', () => {
+    expect(JSON.parse(writeJsonText(browserSettings.schema.schema))).toEqual({
+      type: 'object',
+      additionalProperties: false,
+      properties: { sharedLogin: { type: 'boolean' } },
+    })
+    expect(JSON.parse(writeJsonText(browserSettings.defaults))).toEqual({ sharedLogin: false })
   })
 })

@@ -279,14 +279,6 @@ function applyExtensionPassage(
   return null
 }
 
-function leaveOrigin(draft: Draft, inputs: ReadonlySet<InputId>): void {
-  draft.pending = draft.pending.filter(input => !inputs.has(input))
-  if (draft.quietInputs !== undefined)
-    draft.quietInputs = draft.quietInputs.filter(input => !inputs.has(input))
-  if (draft.uncountedInputs !== undefined)
-    draft.uncountedInputs = draft.uncountedInputs.filter(input => !inputs.has(input))
-}
-
 function applyHandedOff(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'session.handed-off' }>,
@@ -299,7 +291,7 @@ function applyHandedOff(
   const held = draft.pending.filter(input => draft.handed.includes(input) && !kept.has(input))
   const order = draft.pending.filter(input => forwarded.has(input) || held.includes(input))
   if (order.length !== forwarded.size + held.length) return 'a forwarded input is not pending'
-  leaveOrigin(draft, forwarded)
+  draft.pending = draft.pending.filter(input => !forwarded.has(input))
   draft.tasks = [
     ...draft.tasks,
     {
@@ -326,7 +318,7 @@ export function forwardStillHeld(draft: Draft): void {
     for (const input of task.held) if (still.has(input)) going.add(input)
     return { ...task, forwarded: task.forwarded.filter(input => !gone.has(input)), held: [] }
   })
-  leaveOrigin(draft, going)
+  draft.pending = draft.pending.filter(input => !going.has(input))
 }
 
 /** The handoff task a fact of its successor settles: the same successor, created by the same operation. */
