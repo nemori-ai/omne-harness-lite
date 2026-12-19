@@ -33,6 +33,7 @@ type Name = Exclude<
   | 'read-resource-selection'
   | 'read-permission-mode'
   | 'change-permission-mode'
+  | 'read-session-defaults'
 >
 type Samples = Readonly<Record<Name, readonly Record<string, unknown>[]>>
 

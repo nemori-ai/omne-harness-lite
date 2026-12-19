@@ -80,7 +80,7 @@ describe('the portrait of an agent definition', () => {
         .standing[0],
     ).toEqual({
       kind: 'text',
-      text: '能被派生、委托',
+      text: '可以开主会话，也能被派生、委托',
     })
   })
 

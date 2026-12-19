@@ -39,9 +39,21 @@ const held = {
 }
 
 describe('agent/v1', () => {
-  it('is agent major 1 with two reads by login, small, and one observation', () => {
+  it('is agent major 1 with three reads by login, small, and one observation', () => {
     expect([agentProtocol.name, agentProtocol.major]).toEqual(['agent', 1])
-    expect(Object.keys(operations)).toEqual(['read-agent-definition', 'read-session-loop'])
+    expect(Object.keys(operations)).toEqual([
+      'read-agent-definition',
+      'read-session-loop',
+      'list-agent-definitions',
+    ])
+    const listed = operations['list-agent-definitions']
+    expect([
+      listed.identity,
+      listed.effect,
+      listed.limit,
+      listed.since,
+      'countsAsAccess' in listed,
+    ]).toEqual(['login', 'read', 'small', 3, false])
     expect(Object.keys(observations)).toEqual(['observe-session-loop'])
     const loop = operations['read-session-loop']
     expect([loop.identity, loop.effect, loop.limit, loop.since, 'countsAsAccess' in loop]).toEqual([
@@ -94,6 +106,34 @@ describe('read-agent-definition (AG-63)', () => {
       { ...official, adoption: { ...official.adoption, digest: undefined } },
     ])
       expect(readSample(read.outcomes.succeeded, bad).ok).toBe(false)
+  })
+})
+
+describe('list-agent-definitions (AG-70)', () => {
+  const list = operations['list-agent-definitions']
+
+  it('names the tenant, and nothing else', () => {
+    expectRoundTrip(list.body, { tenant })
+    for (const bad of [{}, { tenant, name: 'coding' }, { tenant, workspace: 'w' }])
+      expect([bad, readSample(list.body, bad).ok]).toEqual([bad, false])
+  })
+
+  it('gives each definition its name, its type and its summary, and nothing of its body', () => {
+    const coding = { name: 'coding', type: 'master', summary: 'Writes and verifies code.' }
+    const reviewer = { name: 'reviewer', type: 'non-master', summary: 'Reads a change.' }
+    expectRoundTrip(list.outcomes.succeeded, { definitions: [coding, reviewer] })
+    expectRoundTrip(list.outcomes.succeeded, { definitions: [] })
+    for (const bad of [
+      { definitions: [{ ...coding, type: 'workspace' }] },
+      { definitions: [{ name: 'coding', type: 'master' }] },
+      { definitions: [{ ...coding, instructions: [] }] },
+      { definitions: [{ ...coding, name: '' }] },
+      {},
+    ])
+      expect([bad, readSample(list.outcomes.succeeded, bad).ok]).toEqual([bad, false])
+    expect(Object.keys(list.outcomes).sort()).toEqual(
+      ['basis-unavailable', 'denied', 'protocol-rejected', 'succeeded'].sort(),
+    )
   })
 })
 

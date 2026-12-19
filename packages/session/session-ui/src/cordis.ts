@@ -43,6 +43,12 @@ export type {
 } from './model/paper.ts'
 export type { SessionChoice, SessionChoiceListing, SessionPicker } from './model/session-picker.ts'
 export type {
+  DefinitionChoice,
+  DefinitionChoiceListing,
+  DefinitionChoiceSource,
+  DefinitionPicks,
+} from './model/definition-choice.ts'
+export type {
   DrbChoice,
   DrbChoiceListing,
   DrbChoiceSource,

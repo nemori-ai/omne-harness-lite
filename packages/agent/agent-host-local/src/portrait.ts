@@ -47,7 +47,7 @@ type Section = PortraitSectionOf<PortraitText>
 
 const USES = {
   master: '可以开主会话，也能被交接、派生、委托',
-  'non-master': '能被派生、委托',
+  'non-master': '可以开主会话，也能被派生、委托',
 } as const
 
 const text = (value: string): PortraitInline => ({ kind: 'text', text: value })
