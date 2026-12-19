@@ -264,7 +264,7 @@ describe('create-session: the caller and the definition', () => {
     expect(world.session.controls.calls()).toEqual([])
   })
 
-  it('answers basis-unavailable to a definition that carries no initial model selection', async () => {
+  it('answers invalid on the model, saying to name one, when neither the creation nor the definition gives a model', async () => {
     const world = createWorld()
     world.useDefinitions(name => {
       const resolved = resolveDefinition(name)
@@ -272,7 +272,13 @@ describe('create-session: the caller and the definition', () => {
       const { initialModelSelection: _omitted, ...without } = resolved
       return without
     })
-    expect(await ops(world)['create-session'](as(world.issue(ALICE)), body)).toEqual(UNAVAILABLE)
+    expect(await ops(world)['create-session'](as(world.issue(ALICE)), body)).toEqual({
+      outcome: 'invalid',
+      body: {
+        field: 'model',
+        reason: 'the deployment gives this definition no model to start with: name one',
+      },
+    })
     expect(world.session.controls.calls()).toEqual([])
   })
 

@@ -47,6 +47,13 @@ const INVALID = Object.freeze({ outcome: 'invalid' as const, body: Object.freeze
 type ModelRefusal = 'unsupported-effort' | 'effort-without-model'
 const modelInvalid = (reason: ModelRefusal) =>
   ({ outcome: 'invalid', body: { model: { reason } } }) as const
+const NO_MODEL = Object.freeze({
+  outcome: 'invalid' as const,
+  body: Object.freeze({
+    field: 'model',
+    reason: 'the deployment gives this definition no model to start with: name one',
+  }),
+})
 
 // The model a session starts with: the one asked for, with its effort, judged by Model before
 // anything is committed as select-model judges it, or the one the deployment maps the definition to.
@@ -56,12 +63,16 @@ async function initialSelection(
   body: Pick<Body<'create-session'>, 'model' | 'reasoningEffort'>,
   mapped: SavedModelSelection | undefined,
 ): Promise<
-  SavedModelSelection | typeof INVALID | ReturnType<typeof modelInvalid> | typeof UNAVAILABLE
+  | SavedModelSelection
+  | typeof INVALID
+  | typeof NO_MODEL
+  | ReturnType<typeof modelInvalid>
+  | typeof UNAVAILABLE
 > {
   const { model: route, reasoningEffort } = body
   if (route === undefined)
     return reasoningEffort === undefined
-      ? (mapped ?? UNAVAILABLE)
+      ? (mapped ?? NO_MODEL)
       : modelInvalid('effort-without-model')
   const targets = ports.targets()
   if (targets === undefined) return UNAVAILABLE
