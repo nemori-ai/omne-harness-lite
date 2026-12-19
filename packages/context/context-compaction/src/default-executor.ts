@@ -1,39 +1,46 @@
-import { randomUUID } from 'node:crypto'
 import {
   compactionGeneration,
-  decodeCompactionTaskRef,
+  coverablePrefix,
   type Access,
+  type CompactionBaton,
+  type CompactionFailure,
+  type CompactionOutcome,
   type CompactionReply,
   type CompactionRequest,
+  type VisibleHistoryEntry,
 } from '@omne-harness/agent-contract'
 import { tenantEquals } from '@omne-harness/legal-identity'
+import {
+  judgeCompaction,
+  judgeMessage,
+  type CompactionContext,
+  type CompactionMessage,
+  type Message,
+  type RecordEntryRef,
+} from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonical } from './evidence.ts'
 import type { CompactionExecution, CompactionExecutor, CompactionStore } from './provider.ts'
-import {
-  prepareDefaultSummary,
-  processDefaultSummary,
-  type DefaultPreparation,
-} from './default-preparation.ts'
-import { fromModel, refusalOutcome } from './default-failures.ts'
-import {
-  readDefaultState,
-  saveDefaultState,
-  type ProcessedSummary,
-  type SummaryOutcome,
-  retriesWithMaterial,
-} from './default-state.ts'
-import {
-  DEFAULT_COMPACTION_CONSUMER,
-  summaryCompletion,
-  summaryIdentities,
-} from './default-identities.ts'
+import { refusalOutcome } from './default-failures.ts'
+import { encodeFoldCheckpoint, readFoldCheckpoint } from './default-state.ts'
 import {
   DEFAULT_COMPACTION_CONFIGURATION,
   isDefaultCompactionConfiguration,
-  type DefaultCompactionConfiguration,
+  type StateFoldedWzConfiguration,
 } from './default-configuration.ts'
+import { assembledFor, fits, inputTokens, measureDefaultInput } from './default-measurement.ts'
+import { foldEntriesOf, type FoldEntry } from './folded-entries.ts'
+import { estimateTokens } from './folded-text.ts'
+import { planFoldedCompaction, type FoldedPlan } from './folded-plan.ts'
+import {
+  advanceFoldProgress,
+  readPriorFoldState,
+  sensorReadingOf,
+  type FoldMeta,
+} from './folded-progress.ts'
+import { encodeFoldedState } from './folded-encoder.ts'
+import type { OnlineHandoffSensorReading } from './handoff-sensor.ts'
 
 export type SummaryCompletionInput<P> = Omit<M.AckInput<P>, 'operation'> &
   Readonly<{ consumer: M.ConsumerRef; reference: M.ModelInvocationRef }>
@@ -42,41 +49,25 @@ export type DefaultCompactionExecutor<P> = CompactionExecutor &
     initialState: string
     verifyCompletion(input: SummaryCompletionInput<P>): M.Reply<M.DurableEvidence>
   }>
-export type DefaultCompactionOptions<P> = DefaultPreparation<P> &
-  Readonly<{
-    configuration?: DefaultCompactionConfiguration
-    store: CompactionStore
-    model: M.ModelRuntime<P>
-    access(request: CompactionRequest): CompactionReply<Access<P>>
-  }>
-const pending = (): CompactionExecution => ({
-  phase: 'pending',
-  knowledge: 'uncertain',
-  physical: 'unknown',
-})
+export type DefaultCompactionOptions<P> = Readonly<{
+  configuration?: StateFoldedWzConfiguration
+  store: CompactionStore
+  resources: M.ModelPreparationResources<P>
+  access(request: CompactionRequest): CompactionReply<Access<P>>
+}>
+
+type SummaryOutcome = Exclude<CompactionOutcome, { kind: 'cancelled' }>
+
 const terminal = (outcome: SummaryOutcome): CompactionExecution => ({
   phase: 'terminal',
   outcome,
   physical: 'settled',
 })
-const dependency = (diagnostic: unknown) =>
-  fail({
-    kind: 'unavailable' as const,
-    dependency: 'compaction-model',
-    diagnostic: canonical(diagnostic),
-  })
 
-type DecodedState = Extract<ReturnType<typeof readDefaultState>, { ok: unknown }>['ok']
-type RunningState = Extract<DecodedState, { phase: 'running' }>
-
-// One advance of one task: the request, its saved checkpoint text and the caller's access.
-type Turn<P> = Readonly<{
-  options: DefaultCompactionOptions<P>
-  request: CompactionRequest
-  checkpoint: string
-  access: Access<P>
-  cancelling: boolean
-}>
+const ended = (failure: CompactionFailure) => {
+  const outcome = refusalOutcome(failure)
+  return outcome === null ? null : terminal(outcome)
+}
 
 export function createDefaultCompactionExecutor<P>(
   options: DefaultCompactionOptions<P>,
@@ -85,275 +76,386 @@ export function createDefaultCompactionExecutor<P>(
   if (!isDefaultCompactionConfiguration(configuration))
     throw new TypeError('invalid default compaction configuration')
   return {
-    initialState: canonical({ version: 1, phase: 'preparing', configuration }),
-    advance: request => runDefault(options, request, false),
-    async cancel(request) {
-      const result = await runDefault(options, request, true)
-      return 'failure' in result ? result : succeed(result.ok.physical)
-    },
-    verifyCompletion: input => verifyDefaultCompletion(options, input),
+    initialState: encodeFoldCheckpoint(configuration),
+    advance: request => runFolded(options, request, compactionGeneration(request.ref)),
+    cancel: async () => succeed('settled'),
+    verifyCompletion: async () =>
+      fail<M.ModelFailure>({
+        kind: 'handoff-invalid',
+        reason: 'default compaction makes no model calls',
+      }),
   }
 }
 
-async function runDefault<P>(
+async function runFolded<P>(
   options: DefaultCompactionOptions<P>,
   request: CompactionRequest,
-  cancelling: boolean,
+  generation: ReturnType<typeof compactionGeneration>,
 ): CompactionReply<CompactionExecution> {
-  const found = await options.store.read(request.ref)
-  if ('failure' in found) return found
-  if (found.ok === null) return fail({ kind: 'not-found' })
-  const record = found.ok
-  if (canonical(record.state.ref) !== canonical(request.ref))
-    return fail({ kind: 'conflict', ref: request.ref })
-  cancelling ||= record.cancellation !== null
-  if (record.execution === null)
-    return fail({
-      kind: 'invalid',
-      field: 'execution',
-      reason: 'missing default compaction checkpoint',
-    })
-  const decoded = readDefaultState(record.execution)
-  if ('failure' in decoded) return decoded
-  const state = decoded.ok
-  if (state.phase === 'preparing' && cancelling)
+  const loaded = await checkpointOf(options, request)
+  if ('failure' in loaded) return loaded
+  const { record, configuration } = loaded.ok
+  if (record.cancellation !== null)
     return succeed(
       terminal({
         kind: 'failed',
         reason: 'execution-failed',
-        diagnostic: 'cancelled before summary intent',
+        diagnostic: 'cancelled before compaction execution',
       }),
     )
   const acquired = await options.access(request)
   if ('failure' in acquired) return acquired
   if (!tenantEquals(acquired.ok.tenant, request.ref.tenant))
-    return fail({ kind: 'denied', action: 'summary-tenant' })
-  const turn = { options, request, checkpoint: record.execution, access: acquired.ok, cancelling }
-  if (state.phase === 'preparing') return prepareTurn(turn, state.configuration)
-  const completed = state.processed.find(item => item.attempt === state.attempt)
-  return completed === undefined
-    ? summaryCallTurn(turn, state)
-    : processedTurn(turn, state, completed)
+    return fail({ kind: 'denied', action: 'compaction-tenant' })
+  return execute(options, request, generation, acquired.ok, configuration)
 }
 
-async function prepareTurn<P>(
-  { options, request, checkpoint, access }: Turn<P>,
-  configuration: DefaultCompactionConfiguration,
-): CompactionReply<CompactionExecution> {
-  const prepared = await prepareDefaultSummary(options, access, request, configuration)
-  if ('failure' in prepared) return prepared
-  if ('kind' in prepared.ok) return succeed(terminal(prepared.ok))
-  const saved = await saveDefaultState(options.store, request, checkpoint, prepared.ok, true)
-  return 'failure' in saved ? saved : succeed(pending())
+async function recordOf<P>(options: DefaultCompactionOptions<P>, request: CompactionRequest) {
+  const found = await options.store.read(request.ref)
+  if ('failure' in found) return found
+  if (found.ok === null) return fail({ kind: 'not-found' as const })
+  if (canonical(found.ok.state.ref) !== canonical(request.ref))
+    return fail({ kind: 'conflict' as const, ref: request.ref })
+  return succeed(found.ok)
 }
 
-// The attempt has a durable processing record: acknowledge it, open the next attempt, or end.
-async function processedTurn<P>(
-  { options, request, checkpoint, access, cancelling }: Turn<P>,
-  state: RunningState,
-  completed: ProcessedSummary,
-): CompactionReply<CompactionExecution> {
-  const ids = summaryIdentities(request, state.attempt)
-  if (!completed.acknowledged) {
-    const ack = await options.model.consumption.acknowledge({
-      ...access,
-      call: ids.call,
-      operation: ids.operation('acknowledge'),
-      result: completed.result,
-      evidence: { kind: 'processed', completion: summaryCompletion(request, completed) },
-    })
-    if ('failure' in ack) return dependency(ack.failure)
-    const processed = state.processed.map(item =>
-      item.attempt === completed.attempt ? { ...item, acknowledged: true } : item,
-    )
-    const saved = await saveDefaultState(
-      options.store,
-      request,
-      checkpoint,
-      { ...state, processed },
-      false,
-    )
-    return 'failure' in saved ? saved : succeed(pending())
-  }
-  const material = state.fallback !== undefined && retriesWithMaterial(completed.outcome)
-  if (
-    !cancelling &&
-    (completed.outcome.kind === 'cannot-fit' || material) &&
-    state.attempt < state.configuration.summaryAttempts
-  ) {
-    const { fallback, ...rest } = state
-    const next =
-      material && fallback !== undefined
-        ? { ...rest, attempt: state.attempt + 1, fixed: fallback }
-        : { ...state, attempt: state.attempt + 1 }
-    const saved = await saveDefaultState(options.store, request, checkpoint, next, true)
-    return 'failure' in saved ? saved : succeed(pending())
-  }
-  return succeed(terminal(completed.outcome))
-}
-
-// The attempt has an intent but no processing record: drive or recover its one Model call.
-async function summaryCallTurn<P>(
-  { options, request, checkpoint, access, cancelling }: Turn<P>,
-  state: RunningState,
-): CompactionReply<CompactionExecution> {
-  const ids = summaryIdentities(request, state.attempt)
-  const known = await options.model.calls.inspect({ ...access, reference: ids.reference })
-  if ('failure' in known) return dependency(known.failure)
-  const cancel = () =>
-    options.model.calls.cancel({ ...access, call: ids.call, operation: ids.operation('cancel') })
-  if (known.ok.kind === 'not-accepted') {
-    // This is the already-persisted intent, including when cancellation raced admission.
-    const admitted = await options.model.calls.admit({
-      ...access,
-      call: ids.call,
-      operation: ids.operation('admit'),
-      request: state.fixed,
-      consumer: ids.consumer,
-    })
-    if ('failure' in admitted) {
-      // A refused admission leaves no call behind, so the task ends and nothing runs on.
-      const refusal = refusalOutcome(fromModel(admitted.failure, 'compaction-model'))
-      return refusal === null ? dependency(admitted.failure) : succeed(terminal(refusal))
-    }
-    if (cancelling) await cancel()
-    return succeed(pending())
-  }
-  if (canonical(known.ok.state.consumer) !== canonical(ids.consumer))
-    return dependency('summary consumer mismatch')
-  if (known.ok.state.phase !== 'settled') {
-    if (cancelling) {
-      const cancelled = await cancel()
-      if ('failure' in cancelled) return dependency(cancelled.failure)
-    }
-    return succeed(pending())
-  }
-  const settlement = known.ok.state.settlement
-  const outcome = await settledOutcome(
-    { options, request, checkpoint, access, cancelling },
-    state,
-    ids,
-    settlement,
-  )
-  if ('failure' in outcome) return outcome
-  const processed: ProcessedSummary = {
-    attempt: state.attempt,
-    result: settlement.version,
-    outcome: outcome.ok,
-    acknowledged: false,
-  }
-  const saved = await saveDefaultState(
-    options.store,
-    request,
-    checkpoint,
-    { ...state, processed: [...state.processed, processed] },
-    false,
-  )
-  return 'failure' in saved ? saved : succeed(pending())
-}
-
-async function settledOutcome<P>(
-  { options, request, access, cancelling }: Turn<P>,
-  state: RunningState,
-  ids: ReturnType<typeof summaryIdentities>,
-  settlement: M.Settlement,
-): CompactionReply<SummaryOutcome> {
-  if (cancelling)
-    return succeed({
-      kind: 'failed',
-      reason: 'execution-failed',
-      diagnostic: 'summary excluded after cancellation',
-    })
-  const parts = await readResult(options.model, access, ids, settlement)
-  if ('failure' in parts) return parts
-  return processDefaultSummary(
-    options.resources,
-    access,
-    request,
-    compactionGeneration(request.ref),
-    state,
-    settlement,
-    parts.ok,
-  )
-}
-
-async function verifyDefaultCompletion<P>(
-  options: DefaultCompactionOptions<P>,
-  input: SummaryCompletionInput<P>,
-): M.Reply<M.DurableEvidence> {
-  const invalid = () =>
-    fail<M.ModelFailure>({
-      kind: 'handoff-invalid',
-      reason: 'default compaction result not durably processed',
-    })
-  if (input.consumer.owner !== DEFAULT_COMPACTION_CONSUMER || input.evidence.kind !== 'processed')
-    return invalid()
-  const ref = decodeCompactionTaskRef(input.consumer.work)
-  if ('failure' in ref || !tenantEquals(input.tenant, ref.ok.tenant)) return invalid()
-  const found = await options.store.read(ref.ok)
-  if ('failure' in found)
+async function checkpointOf<P>(options: DefaultCompactionOptions<P>, request: CompactionRequest) {
+  const read = await recordOf(options, request)
+  if ('failure' in read) return read
+  const record = read.ok
+  if (record.execution === null)
     return fail({
-      kind: 'unavailable',
-      dependency: 'compaction-store',
-      diagnostic: canonical(found.failure),
+      kind: 'invalid' as const,
+      field: 'execution',
+      reason: 'missing default compaction checkpoint',
     })
-  if (found.ok?.request === null || found.ok?.request === undefined || found.ok.execution === null)
-    return invalid()
-  const decoded = readDefaultState(found.ok.execution)
-  if ('failure' in decoded || decoded.ok.phase !== 'running') return invalid()
-  const processed = decoded.ok.processed.find(
-    item => String(item.attempt) === input.consumer.position,
-  )
-  if (processed === undefined || processed.result !== input.result) return invalid()
-  const ids = summaryIdentities(found.ok.request, processed.attempt)
-  const proof = summaryCompletion(found.ok.request, processed)
-  return ids.call === input.call &&
-    ids.reference === input.reference &&
-    canonical(ids.consumer) === canonical(input.consumer) &&
-    canonical(proof) === canonical(input.evidence.completion)
-    ? succeed(proof)
-    : invalid()
+  const checkpoint = readFoldCheckpoint(record.execution)
+  return 'failure' in checkpoint ? checkpoint : succeed({ record, configuration: checkpoint.ok })
 }
 
-async function readResult<P>(
-  model: M.ModelRuntime<P>,
+type ExecutionContext<P> = Readonly<{
+  options: DefaultCompactionOptions<P>
+  request: CompactionRequest
+  generation: ReturnType<typeof compactionGeneration>
+  access: Access<P>
+  configuration: StateFoldedWzConfiguration
+  windowTokens: number
+  allowedTotal: number
+  byRef: ReadonlyMap<string, VisibleHistoryEntry>
+  measureRetained(messages: readonly Message[]): CompactionReply<bigint>
+}>
+
+async function execute<P>(
+  options: DefaultCompactionOptions<P>,
+  request: CompactionRequest,
+  generation: ReturnType<typeof compactionGeneration>,
   access: Access<P>,
-  ids: ReturnType<typeof summaryIdentities>,
-  settlement: M.Settlement,
-): CompactionReply<readonly M.ResultPart[]> {
-  // A read lease is disposable. A fresh lease after a crash reads the same settled result from page zero.
-  const opened = await model.consumption.beginRead({
-    ...access,
-    reference: ids.reference,
-    operation: ids.operation(`read_${randomUUID()}`),
-    result: settlement.version,
-  })
-  if ('failure' in opened) return dependency(opened.failure)
-  if (opened.ok.kind === 'acknowledged')
-    return dependency('summary acknowledged without local processing proof')
-  const read = opened.ok.read
-  try {
-    let state = opened.ok.value
-    const parts: M.ResultPart[] = []
-    const seen = new Set<string>()
-    while (state.kind === 'reading') {
-      if (canonical(state.page.settlement) !== canonical(settlement))
-        return dependency('summary settlement changed while reading')
-      parts.push(...state.page.parts)
-      if (state.page.next === null) return succeed(parts)
-      if (seen.has(state.page.next)) return dependency('summary result cursor repeated')
-      seen.add(state.page.next)
-      const next = await model.consumption.readNext({
-        ...access,
-        call: ids.call,
-        read,
-        after: state.page.next,
-      })
-      if ('failure' in next) return dependency(next.failure)
-      state = next.ok
-    }
-    return dependency(`summary read ended: ${state.reason}`)
-  } finally {
-    await model.consumption.closeRead({ ...access, call: ids.call, read })
+  configuration: StateFoldedWzConfiguration,
+): CompactionReply<CompactionExecution> {
+  const input = request.input
+  const windowTokens = Number(
+    BigInt(input.target.profile.profile.definition.context.window.provided),
+  )
+  const allowedTotal = Math.floor((windowTokens * configuration.postCompactionMaxPercent) / 100)
+  const byRef = new Map(input.history.entries.map(entry => [entry.ref, entry] as const))
+  const measureRetained = async (messages: readonly Message[]) => {
+    if (messages.length === 0) return succeed(0n)
+    const measured = await measureDefaultInput(
+      options.resources,
+      access,
+      input,
+      assembledFor(input, messages, false),
+      'unfinished',
+    )
+    return 'failure' in measured ? measured : succeed(inputTokens(measured.ok))
   }
+  const context: ExecutionContext<P> = {
+    options,
+    request,
+    generation,
+    access,
+    configuration,
+    windowTokens,
+    allowedTotal,
+    byRef,
+    measureRetained,
+  }
+  let retainScale = 1
+  let textScale = 1
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const planned = await planFoldedCompaction(input, measureRetained, configuration, retainScale)
+    if ('failure' in planned) {
+      const endedOutcome = ended(planned.failure)
+      return endedOutcome === null ? planned : succeed(endedOutcome)
+    }
+    if (planned.ok.kind !== 'planned') return succeed(terminal(planned.ok))
+    const plan = planned.ok
+    const prepared = prepareFold(context, plan)
+    const progress = foldProgressOf(prepared.summarized, windowTokens)
+    const reading = handoffAdvice(input.history, progress, windowTokens, configuration)
+    if (reading !== null) return handoff(context, prepared, reading, progress)
+    const attempted = await compactOnce(context, plan, prepared.summarized, progress, textScale)
+    if (attempted.kind === 'done') return attempted.reply
+    retainScale *= attempted.scale
+    textScale *= attempted.scale
+  }
+  return succeed(
+    terminal({
+      kind: 'cannot-fit',
+      reason: 'after-compaction',
+      diagnostic: 'compacted whole request exceeds the frozen target',
+    }),
+  )
+}
+
+type Reply = Awaited<CompactionReply<CompactionExecution>>
+type Attempt =
+  | Readonly<{ kind: 'done'; reply: Reply }>
+  | Readonly<{ kind: 'shrink'; scale: number }>
+
+function foldProgressOf(summarized: readonly FoldEntry[], windowTokens: number): FoldMeta {
+  const prior = readPriorFoldState(summarized)
+  const previous: FoldMeta = prior.meta ?? { epoch: prior.blocks, inv: 0, mut: 0, dup: 0 }
+  return advanceFoldProgress(previous, summarized, windowTokens)
+}
+
+/** The sensor reading that advises a handoff, or null; only a compacted history free to hand off is read. */
+export function handoffAdvice(
+  history: CompactionRequest['input']['history'],
+  progress: FoldMeta,
+  windowTokens: number,
+  configuration: StateFoldedWzConfiguration,
+): OnlineHandoffSensorReading | null {
+  if (history.canHandoff !== true || history.base.kind !== 'previous') return null
+  if (history.protected.length > 0 || history.barriers.length > 0) return null
+  const reading = sensorReadingOf({ progress, windowTokens, configuration })
+  return reading.verdict === 'handoff-advised' ? reading : null
+}
+
+const invalidReply = (diagnostic: string): Reply =>
+  succeed(terminal({ kind: 'failed', reason: 'invalid-output', diagnostic }))
+const invalidOutput = (diagnostic: string): Attempt => ({
+  kind: 'done',
+  reply: invalidReply(diagnostic),
+})
+
+function foldedMessageOf<P>(
+  context: ExecutionContext<P>,
+  plan: FoldedPlan,
+  text: string,
+): CompactionMessage | Attempt {
+  const input = context.request.input
+  const judged = judgeMessage({
+    id: input.outputMessageId,
+    role: 'compaction',
+    blocks: [
+      { kind: 'text', id: 'folded-state', visibility: { toModel: true, toHuman: true }, text },
+    ],
+    covers: { from: input.history.origin, to: plan.coverTo },
+    retained: plan.retained,
+    derivation: context.generation,
+  })
+  if ('rejected' in judged)
+    return invalidOutput(`folded compaction message rejected: ${judged.rejected}`)
+  const message = judged.ok
+  if (message.role !== 'compaction')
+    return invalidOutput('folded compaction message rejected: role')
+  const checked = judgeCompaction(message, compactionContextOf(input, plan.coverTo, context.byRef))
+  return 'rejected' in checked ? invalidOutput(`judgeCompaction: ${checked.rejected}`) : message
+}
+
+/** One try at the folded compaction: it is done when it fits or cannot be made, and asks to shrink otherwise. */
+async function compactOnce<P>(
+  context: ExecutionContext<P>,
+  plan: FoldedPlan,
+  summarized: readonly FoldEntry[],
+  progress: FoldMeta,
+  textScale: number,
+): Promise<Attempt> {
+  const { input } = context.request
+  const frameEstimate = estimateTokens(JSON.stringify(input.frame))
+  const room = context.allowedTotal - Number(plan.retainedTokens) - frameEstimate - 200
+  const text = encodeFoldedState({
+    input,
+    summarized,
+    kind: 'compaction',
+    genre: plan.genre,
+    configuration: context.configuration,
+    budgetTokens: Math.max(120, Math.floor(room * textScale)),
+    meta: progress,
+  })
+  const message = foldedMessageOf(context, plan, text)
+  if ('kind' in message) return message
+  const represented = (ref: RecordEntryRef) => context.byRef.get(ref)?.represented ?? []
+  const after = input.history.logOrder.slice(input.history.logOrder.indexOf(plan.coverTo) + 1)
+  const messages = [...plan.retained.flatMap(represented), message, ...after.flatMap(represented)]
+  const fit = await measureFinal(context, messages)
+  if (!('kind' in fit)) return { kind: 'done', reply: fit }
+  if (fit.kind === 'fits')
+    return { kind: 'done', reply: succeed(terminal({ kind: 'completed', message })) }
+  return { kind: 'shrink', scale: fit.scale }
+}
+
+type FinalFit = Readonly<{ kind: 'fits' }> | Readonly<{ kind: 'shrink'; scale: number }>
+
+async function measureFinal<P>(
+  context: ExecutionContext<P>,
+  messages: readonly Message[],
+): Promise<FinalFit | Awaited<CompactionReply<CompactionExecution>>> {
+  const input = context.request.input
+  const measured = await measureDefaultInput(
+    context.options.resources,
+    context.access,
+    input,
+    assembledFor(input, messages, true),
+    'unfinished',
+  )
+  if ('failure' in measured) {
+    const endedOutcome = ended(measured.failure)
+    return endedOutcome === null ? measured : succeed(endedOutcome)
+  }
+  const tokens = inputTokens(measured.ok)
+  if (fits(input, measured.ok, true) && tokens <= BigInt(context.allowedTotal))
+    return { kind: 'fits' }
+  const ratio = context.allowedTotal / Math.max(1, Number(tokens))
+  return { kind: 'shrink', scale: Math.min(0.95, ratio * 0.95) }
+}
+
+type PreparedFold = Readonly<{
+  kind: 'compact'
+  plan: FoldedPlan
+  summarized: readonly FoldEntry[]
+}>
+
+function prepareFold<P>(context: ExecutionContext<P>, plan: FoldedPlan): PreparedFold {
+  const history = context.request.input.history
+  const covered = new Set(coverablePrefix(history))
+  const retained = new Set(plan.retained)
+  const summarizedVisible = history.logOrder
+    .filter(ref => covered.has(ref) && !retained.has(ref))
+    .map(ref => context.byRef.get(ref))
+    .filter((entry): entry is VisibleHistoryEntry => entry !== undefined)
+  const summarized = foldEntriesOf(summarizedVisible, history.logOrder)
+  return { kind: 'compact', plan, summarized }
+}
+
+function compactionContextOf(
+  input: CompactionRequest['input'],
+  coverTo: RecordEntryRef,
+  byRef: ReadonlyMap<string, VisibleHistoryEntry>,
+): CompactionContext {
+  const history = input.history
+  const end = history.logOrder.indexOf(coverTo) + 1
+  const ordered = history.logOrder.map(ref => ({
+    ref,
+    message: byRef.get(ref)?.message ?? null,
+  }))
+  return {
+    origin: history.origin,
+    base: history.base,
+    covered: ordered.slice(0, end),
+    after: ordered.slice(end),
+    open: [...history.protected, ...history.barriers],
+  }
+}
+
+function batonMessage(input: CompactionRequest['input'], text: string) {
+  return judgeMessage({
+    id: input.outputMessageId,
+    role: 'user',
+    blocks: [
+      {
+        kind: 'text',
+        id: 'continuity-baton',
+        visibility: { toModel: true, toHuman: true },
+        text,
+      },
+    ],
+  })
+}
+
+export function handoffDiagnosticOf(
+  reading?: OnlineHandoffSensorReading,
+  progress?: FoldMeta,
+): string {
+  if (reading === undefined || progress === undefined) return 'degradation-sensor'
+  return `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},k=${progress.epoch})`
+}
+
+const batonMetaOf = (batonTokens: number): FoldMeta => ({
+  epoch: 0,
+  inv: Math.min(9000, Math.floor(batonTokens * 0.35)),
+  mut: Math.min(6000, Math.floor(batonTokens * 0.25)),
+  dup: 0,
+})
+
+function batonEntriesOf<P>(context: ExecutionContext<P>): readonly FoldEntry[] {
+  const { history } = context.request.input
+  const covered = new Set(coverablePrefix(history))
+  const visible = history.logOrder
+    .filter(ref => covered.has(ref))
+    .map(ref => context.byRef.get(ref))
+    .filter((entry): entry is VisibleHistoryEntry => entry !== undefined)
+  return foldEntriesOf(visible, history.logOrder)
+}
+
+/** The baton text within a budget: drafted once to learn its size, then encoded with the meta of that size. */
+function batonTextOf<P>(
+  context: ExecutionContext<P>,
+  entries: readonly FoldEntry[],
+  genre: FoldedPlan['genre'],
+  budget: number,
+  diagnostic: string,
+): string {
+  const encode = (meta: FoldMeta) =>
+    encodeFoldedState({
+      input: context.request.input,
+      summarized: entries,
+      kind: 'baton',
+      genre,
+      configuration: context.configuration,
+      budgetTokens: budget,
+      meta,
+      diagnostic,
+    })
+  return encode(batonMetaOf(estimateTokens(encode({ epoch: 0, inv: 0, mut: 0, dup: 0 }))))
+}
+
+const ancestorOf = (archive: string | null): readonly string[] =>
+  archive === null ? [] : [archive]
+const genreOf = (prepared: PreparedFold | { kind: 'handoff' }): FoldedPlan['genre'] =>
+  prepared.kind === 'compact' ? prepared.plan.genre : 'trajectory'
+
+async function handoff<P>(
+  context: ExecutionContext<P>,
+  prepared: PreparedFold | { kind: 'handoff' },
+  reading?: OnlineHandoffSensorReading,
+  progress?: FoldMeta,
+): Promise<Reply> {
+  const input = context.request.input
+  const archive = input.history.archive ?? null
+  const chain = [...(input.history.originChain ?? []), ...ancestorOf(archive)]
+  const diagnostic = handoffDiagnosticOf(reading, progress)
+  const entries = batonEntriesOf(context)
+  const genre = genreOf(prepared)
+  let budget = Math.min(68000, Math.floor(context.windowTokens * 0.082))
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const text = batonTextOf(context, entries, genre, budget, diagnostic)
+    const message = batonMessage(input, text)
+    if ('rejected' in message) return invalidReply(`baton message rejected: ${message.rejected}`)
+    const fit = await measureFinal(context, [message.ok])
+    if (!('kind' in fit)) return fit
+    const baton: CompactionBaton = { text, archive, originChain: chain, diagnostic }
+    if (fit.kind === 'fits')
+      return succeed(terminal({ kind: 'handoff-advised', baton, diagnostic }))
+    budget = Math.floor(budget * fit.scale)
+    if (budget < 80) break
+  }
+  return succeed(
+    terminal({
+      kind: 'cannot-fit',
+      reason: 'after-compaction',
+      diagnostic: 'the continuity handoff baton exceeds the frozen target',
+    }),
+  )
 }

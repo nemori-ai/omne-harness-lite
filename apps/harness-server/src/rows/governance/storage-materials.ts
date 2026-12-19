@@ -33,6 +33,8 @@ import {
   heldSettingsCurrentParticipants,
 } from './held-settings-current.ts'
 import { projectionReadHandler } from './projection-read.ts'
+import { secretRevisionMaterials } from './secret-revision.ts'
+import { settingsRevisionReadHandler } from './settings-revision.ts'
 import { PROJECTION_READ_MEMBERS } from './storage-combinations.ts'
 import {
   TENANT_SETTINGS_CONFIGURATION,
@@ -56,6 +58,7 @@ export function governanceStorageMaterials(
   release: ToolRelease,
   core: Pick<SqlMaterialCatalog, 'participants' | 'migrations'>,
 ): Materials {
+  const secrets = secretRevisionMaterials()
   const owners = [
     assetsSqlMaterials(),
     governanceSqlMaterials(),
@@ -65,6 +68,7 @@ export function governanceStorageMaterials(
   ]
   const participants = [
     ...owners.flatMap(owner => owner.participants),
+    ...secrets.participants,
     ...settingsValueProjectionMaterials(),
     ...permissionSqlParticipants().filter(
       value => value.participant === SUPPORT_PARTICIPANT.participant,
@@ -84,7 +88,7 @@ export function governanceStorageMaterials(
     ...heldSettingsCurrentParticipants(HELD_SETTINGS_CONFIGURATION),
     ...settingsStandaloneCurrentMaterials('tenant', INDEPENDENT_SETTINGS_CONFIGURATION),
   ]
-  const migrations = owners.flatMap(owner => owner.migrations)
+  const migrations = [...owners.flatMap(owner => owner.migrations), ...secrets.migrations]
   return {
     participants,
     migrations,
@@ -94,6 +98,7 @@ export function governanceStorageMaterials(
         participants: [...core.participants, ...participants],
         migrations: [...core.migrations, ...migrations],
       }),
+      settingsRevisionReadHandler(),
     ],
   }
 }

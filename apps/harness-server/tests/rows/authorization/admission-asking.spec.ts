@@ -12,10 +12,11 @@ import {
 } from '../../../src/entry/tool-action-resolution.ts'
 import { createActionAdmission } from '../../../src/rows/authorization/action-admission.ts'
 import { actionRulesSchema } from '../../../src/rows/authorization/action-rules.ts'
-import type {
-  ToolPermissionAction,
-  ToolPermissionCheck,
-  ToolPermissionDecision,
+import {
+  createCurrentToolPermission,
+  type ToolPermissionAction,
+  type ToolPermissionCheck,
+  type ToolPermissionDecision,
 } from '../../../src/rows/authorization/current-tool-permission.ts'
 import type { TenantPicks } from '../../../src/rows/authorization/tenant-picks.ts'
 import type { ToolReleaseDetails } from '@omne-harness/tool-contract'
@@ -39,7 +40,9 @@ const chose = (option: string) => ({
 type Setup = Readonly<{
   target?: ToolReleaseDetails<unknown>['target']
   rules?: unknown
-  decide?: (action: ToolPermissionAction) => ToolPermissionDecision
+  decide?: (
+    action: ToolPermissionAction,
+  ) => ToolPermissionDecision | Promise<ToolPermissionDecision> | undefined
   picks?: TenantPicks | null
   writer?: true
   details?: Pick<ToolReleaseDetails<unknown>, 'describe'>
@@ -65,7 +68,7 @@ async function world(setup: Setup = {}) {
     check: async input => {
       judged.push(input)
       return (
-        setup.decide?.(input) ??
+        (await setup.decide?.(input)) ??
         (input.definition.name === 'ToyEcho'
           ? { kind: 'ask', evidence, gate }
           : { kind: 'allow', evidence, release: VERDICT_RELEASE })
@@ -873,4 +876,41 @@ describe('the lasting answers at a gate declared targeted land on the target the
       await s.w.forward.close()
     }
   })
+})
+
+// A gate no declaration releases is a fact of the deployment: asking again gives the same answer.
+describe('a call whose gate no permission declaration releases', () => {
+  const NONE =
+    'No permission declaration names capability tool/ToyEcho, and the tenant holds no enabled capability of that name under a gated category, so gate read has none.'
+  const undeclared = createCurrentToolPermission({
+    declarations: () => [],
+    declarationState: async () => ({ kind: 'not-held' }),
+    source: () => undefined,
+    inquiry: async () => null,
+  })
+
+  it.each([
+    ['carried through Tools', 'Tools', 'execute'],
+    ['called directly', 'ToyEcho', 'info'],
+  ] as const)(
+    'is undecidable for the Agent when %s, and the exit warns once with the tool, the command and why',
+    async (_how, tool, command) => {
+      const warned: string[] = []
+      const w = await world({
+        decide: input =>
+          input.definition.name === 'ToyEcho' ? undeclared.check(input) : undefined,
+        warn: line => warned.push(line),
+      })
+      try {
+        const call =
+          tool === 'Tools'
+            ? toolsCall(w.forward, { name: 'ToyEcho', command: 'info', arguments: {} })
+            : echoCall(w.forward, {})
+        expect(await w.admit(tool, call)).toEqual({ kind: 'undecidable', diagnostic: NONE })
+        expect(warned).toEqual([`undecidable action a (${tool} ${command}): ${NONE}`])
+      } finally {
+        await w.forward.close()
+      }
+    },
+  )
 })

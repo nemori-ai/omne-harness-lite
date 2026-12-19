@@ -2,6 +2,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { LiveFrame } from './live-call.ts'
 import { resolveModelInvocationRef } from './reference.ts'
+import type { ModelSavedReceipt } from './result-delivery.ts'
 import type { ModelDelivery } from './result-delivery-values.ts'
 import type { ModelCallId } from './root.ts'
 
@@ -13,6 +14,18 @@ export type ModelDeliveryRejection =
   | Readonly<{ field: 'account.subject'; reason: 'call-mismatch' }>
   | Readonly<{ field: 'accounts'; reason: 'duplicate-dispatch' | 'call-mismatch' }>
   | Readonly<{ field: 'frames'; reason: 'range-mismatch' }>
+
+const keyText = (key: object) =>
+  JSON.stringify(Object.entries(key).toSorted(([left], [right]) => (left < right ? -1 : 1)))
+
+/** What a receipt fails to prove a save by: it names another key, or another owner than the consumer of the delivery. Null: it proves the save. */
+export function receiptMismatch(
+  delivery: ModelDelivery,
+  receipt: ModelSavedReceipt,
+): 'key' | 'owner' | null {
+  if (keyText(receipt.key) !== keyText(delivery.key)) return 'key'
+  return receipt.evidence.owner === delivery.consumer.owner ? null : 'owner'
+}
 
 export function judgeModelDelivery(
   input: Readonly<{

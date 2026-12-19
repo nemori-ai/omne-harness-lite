@@ -418,8 +418,33 @@ describe('what the push-producer double records instead of a save', () => {
       status: 'failed',
       attempts: 1,
       failure: {
-        kind: 'receipt-key-mismatch',
+        kind: 'receipt-mismatch',
+        differs: 'key',
         receipt: { key: { kind: 'result', result: version('other') } },
+      },
+    })
+    expect(h.pusher.acknowledgements()).toEqual([])
+  })
+
+  it('records a receipt given by another owner than the consumer as a failure and takes no ACK (#2400)', async () => {
+    const foreign: ModelResultReceiver<Principal> = {
+      push: async input =>
+        succeed({
+          key: input.delivery.key,
+          evidence: { ...evidence('kept'), owner: 'not-the-consumer' },
+        }),
+    }
+    const h = harness({ resolveReceiver: () => foreign })
+    await admitted(h, 'a')
+    settle(h, 'a')
+    const record = await within(h.pusher.settled(callRef('a')), 'settled')
+    expect(record).toMatchObject({
+      status: 'failed',
+      attempts: 1,
+      failure: {
+        kind: 'receipt-mismatch',
+        differs: 'owner',
+        receipt: { evidence: { owner: 'not-the-consumer' } },
       },
     })
     expect(h.pusher.acknowledgements()).toEqual([])

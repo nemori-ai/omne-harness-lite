@@ -576,6 +576,7 @@ describe('the lab assembly under the daemon profile', () => {
       const jobOf = (line: { text: string }) => /job=([^\s]+)/u.exec(line.text)?.[1] ?? ''
       const JOBS = [
         'canvas-piles',
+        'context-compaction',
         'dispatch',
         'drb-maintenance',
         'drb-outbox',
@@ -585,6 +586,7 @@ describe('the lab assembly under the daemon profile', () => {
         'media-sweep',
         'notification',
         'schedule',
+        'schedule-notification',
         'upload-sweep',
       ]
       // A beat that comes after the tenant exists, on every worker at once.

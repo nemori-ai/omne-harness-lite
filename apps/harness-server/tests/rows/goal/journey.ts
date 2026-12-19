@@ -121,7 +121,12 @@ export async function goalsOf(tree: ReleaseTree, session: string) {
 }
 
 /** The person confirms the card, and the run the goal stood in comes to its end. */
-export async function confirmedToTheEnd(tree: ReleaseTree, session: string, card: Card) {
+export async function confirmedToTheEnd(
+  tree: ReleaseTree,
+  session: string,
+  card: Card,
+  observe: (entries: readonly Entry[]) => void = () => {},
+) {
   const answered = await tree.cli([
     'submit-reply',
     '--request',
@@ -138,7 +143,11 @@ export async function confirmedToTheEnd(tree: ReleaseTree, session: string, card
   expect(answered.status, answered.stderr).toBe(0)
   const entries = await pollUntil(
     'the run of the goal to end',
-    () => historyOf(tree, session),
+    async () => {
+      const found = await historyOf(tree, session)
+      observe(found)
+      return found
+    },
     found => count(found, 'run.terminal') === 2,
   )
   expect(count(entries, 'run.started')).toBe(2)

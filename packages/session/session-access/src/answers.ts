@@ -46,12 +46,15 @@ function failureOutcome(failure: SessionFailure): string {
   }
 }
 
+const saysWhy = (name: Name): boolean =>
+  name === 'create-session' || name === 'send-input' || name === 'interrupt-input'
+
 export function refused<K extends Name>(name: K, failure: SessionFailure): Answer<K> {
   const outcomes: Readonly<Record<string, unknown>> = sessionProtocol.operations[name].outcomes
   const outcome = failureOutcome(failure)
   if (!Object.hasOwn(outcomes, outcome)) return UNAVAILABLE as Answer<K>
   if (outcomes[outcome] === true) return { outcome } as Answer<K>
-  const said = failure.kind === 'invalid' && (name === 'send-input' || name === 'interrupt-input')
+  const said = failure.kind === 'invalid' && saysWhy(name)
   const body =
     failure.kind === 'limited'
       ? { resource: failure.resource, limit: failure.limit }

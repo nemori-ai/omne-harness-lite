@@ -235,7 +235,23 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
     stateRoot,
     withStop(
       async (asking, tell) => {
-        for (const line of await ask('worker', 'control', asking)) tell(line)
+        const swap =
+          typeof asking === 'object' &&
+          asking !== null &&
+          (asking as { op?: unknown }).op === 'swap'
+        if (!swap) {
+          for (const line of await ask('worker', 'control', asking)) tell(line)
+          return
+        }
+        const answers = await Promise.all(
+          cast.slots.map(slot => ask('worker', 'control', asking, slot.slot as number)),
+        )
+        const lines = answers.flat()
+        const refused = lines.filter(
+          line => line['kind'] === 'result' && line['outcome'] !== 'swapped',
+        )
+        for (const line of lines) if (!refused.includes(line)) tell(line)
+        for (const line of refused) tell(line)
       },
       reason => options.controlStop?.(reason),
     ),

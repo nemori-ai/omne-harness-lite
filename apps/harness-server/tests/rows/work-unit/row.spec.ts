@@ -44,10 +44,10 @@ describe('the tenants the work-unit row runs jobs for', () => {
     expect(asked).toEqual([{ principal: 'the scanner' }])
   })
 
-  it('are none when the directory cannot say or fails', async () => {
-    expect(await tenantsOf(directory({ kind: 'unavailable' }), 's')).toEqual([])
-    expect(await tenantsOf(directory(undefined), 's')).toEqual([])
-    expect(await tenantsOf(directory(new Error('the directory is away')), 's')).toEqual([])
+  it('cannot be told when the directory cannot say or fails, which is not listing none', async () => {
+    expect(await tenantsOf(directory({ kind: 'unavailable' }), 's')).toBeUndefined()
+    expect(await tenantsOf(directory(undefined), 's')).toBeUndefined()
+    expect(await tenantsOf(directory(new Error('the directory is away')), 's')).toBeUndefined()
   })
 })
 
@@ -57,10 +57,14 @@ describe('the tenants a beat runs for', () => {
     expect(withClaimed([tenantA], [TEXT_A])).toEqual([tenantA])
     expect(withClaimed([tenantA], ['not a tenant'])).toEqual([tenantA])
   })
+
+  it('cannot be told while the directory cannot be read, claimed tenants or not', () => {
+    expect(withClaimed(undefined, [TEXT_A])).toBeUndefined()
+  })
 })
 
 describe('whether this process holds the unit of a tenant', () => {
-  const asking = (answer: boolean | Error) => {
+  const asking = (answer: 'provider' | 'reader' | 'unknown' | Error) => {
     const asked: string[] = []
     const hold = tenantHold({
       provider: async ref => {
@@ -73,15 +77,16 @@ describe('whether this process holds the unit of a tenant', () => {
   }
 
   it('is held when this process is the provider of the governance of the tenant, asked by its text', async () => {
-    const { asked, hold } = asking(true)
+    const { asked, hold } = asking('provider')
     expect(await hold(tenantA)).toBe('held')
     expect(asked).toEqual([TEXT_A])
   })
 
-  it('is elsewhere when another process is, and unavailable when it cannot be asked or the tenant has no text', async () => {
-    expect(await asking(false).hold(tenantA)).toBe('elsewhere')
+  it('is elsewhere when another process is, and unavailable when the governance cannot be opened, cannot be asked or the tenant has no text', async () => {
+    expect(await asking('reader').hold(tenantA)).toBe('elsewhere')
+    expect(await asking('unknown').hold(tenantA)).toBe('unavailable')
     expect(await asking(new Error('not open yet')).hold(tenantA)).toBe('unavailable')
-    const { asked, hold } = asking(true)
+    const { asked, hold } = asking('provider')
     expect(await hold({ organization: 'o', account: 'a' } as unknown as TenantId)).toBe(
       'unavailable',
     )

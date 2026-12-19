@@ -85,6 +85,7 @@ import {
 import { TenantRegistrationsService, tenantRegistrationsKey } from '../tenant-registrations.ts'
 import { boundAccessCheck } from './bound.ts'
 import { createDirectoryProjector } from './directory-projector.ts'
+import { settleOnSlots } from './settle-slots.ts'
 import {
   afterFirstSweep,
   createDirectoryReconciler,
@@ -716,7 +717,10 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     domains: directory.access,
     sessions: sessionDomains,
   })
-  new HistoryLogImpl(ctx, { ...searchLog, settle: () => projector.flushHeld() })
+  new HistoryLogImpl(ctx, {
+    ...searchLog,
+    settle: settleOnSlots(ctx, () => projector.flushHeld()),
+  })
   new SearchCursorsImpl(ctx, createSearchCursorSeal({ signing: lateBoundCursorSigning(ctx) }))
   return {
     stop: deadline => {

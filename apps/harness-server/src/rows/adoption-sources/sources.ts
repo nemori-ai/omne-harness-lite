@@ -312,7 +312,12 @@ export type MadeFromRead = (
   session: SessionId,
 ) => Promise<ReadSession | undefined>
 type AdoptionPorts = RunSourcesPorts &
-  Readonly<{ leftOut: ResidentReport; madeFrom: MadeFromRead; unreadFork(session: string): void }>
+  Readonly<{
+    leftOut: ResidentReport
+    madeFrom: MadeFromRead
+    unreadFork(session: string): void
+    notCreated(failure: SessionFailure): void
+  }>
 
 function runSourcesOf(
   ctx: Context,
@@ -337,13 +342,25 @@ function runSourcesOf(
     report: reason => logger.warn('the run starts without a workspace layer: %s', reason),
     leftOut:
       leftOut ?? (reason => logger.warn('a resident is left out of the session: %s', reason)),
+    notCreated: failure =>
+      logger.warn('a session is not created (%s): %s', failure.kind, reasonOf(failure)),
   }
 }
+
+const reasonOf = (failure: SessionFailure): string =>
+  'diagnostic' in failure
+    ? failure.diagnostic
+    : failure.kind === 'invalid'
+      ? `${failure.field}: ${failure.reason}`
+      : 'no reason is given'
 
 type Mappings = DefinitionMappings & DefinitionReading
 
 const unreadable = (diagnostic: string) =>
   fail({ kind: 'unavailable' as const, owner: OWNER, diagnostic })
+
+const waits = (failure: SessionFailure) =>
+  failure.kind === 'invalid' ? unreadable(failure.reason) : fail(failure)
 
 async function definitionEvidence<P>(
   runSources: RunSourcesPorts,
@@ -397,6 +414,7 @@ async function judgedResidents<P>(
     report,
     turn,
     work,
+    access,
   )
   if ('failure' in planned) return planned
   const { residents, segments, keys, verdict } = planned.ok
@@ -484,9 +502,8 @@ async function runAdoption<P>(
   const unchanged = same(entry.candidate, pinned)
   const residents = await judgedResidents(ctx, work, entry, access, turn, runSources.leftOut)
   if ('failure' in residents) {
-    if (unchanged) return residents
-    const why =
-      'diagnostic' in residents.failure ? residents.failure.diagnostic : 'cannot be planned'
+    if (unchanged) return waits(residents.failure)
+    const why = reasonOf(residents.failure)
     const reason = `the new version of ${work.definition.name} cannot be adopted: ${why}`
     const asker = askerOf(access.tenant, turn)
     return succeed(await notAdopted(mappings, asker, pinned, { reason, held: true }))
@@ -524,6 +541,47 @@ async function createdResidents<P>(
   return plannedResidents(ctx, entry.residentReferences ?? [], access, runSources.leftOut, turn)
 }
 
+async function createdMaterial<P>(
+  ctx: Context,
+  runSources: AdoptionPorts,
+  mappings: Mappings,
+  command: CreateCommand,
+  access: SessionAccess<P> | undefined,
+): Promise<Prepared> {
+  const recalled = await recallInitialContext(ctx, command, access, MAPPING_ENTRY_SCHEMA)
+  if ('failure' in recalled) return recalled
+  if (recalled.ok !== undefined) return initializationMaterial(recalled.ok)
+  const tenantRef = tenantCodec.encode(command.input.tenant)
+  if (tenantRef.ok) await runSources.caughtUp(tenantRef.value)
+  const { creation, tenant } = command.input
+  // A session made from another is made as that one's turn saw things: its workspace is read too.
+  const from = madeFrom(creation.relation)
+  const source = from === null ? null : await runSources.madeFrom(tenant, from)
+  if (source === undefined) return unreadable('the session this one is made from cannot be read')
+  const turn = source === null ? null : lastTurnIn(source)
+  const asker = askerOf(tenant, turn)
+  const read = await mappings.named(asker, creation.definition.name)
+  if (read.kind === 'unavailable') return unreadable(read.diagnostic)
+  if (read.kind === 'absent')
+    return invalid('definition', 'the definition name is not in the deployment mapping')
+  const { entry } = read
+  const mismatch = creationMismatch(entry, creation)
+  if (mismatch !== undefined)
+    return invalid(mismatch, 'the creation does not match the mapping entry of its definition')
+  const undeclared = undeclaredByMapping(entry, command)
+  if (undeclared !== undefined) return undeclared
+  const residents = await createdResidents(
+    ctx,
+    runSources,
+    { creation, source, entry, turn },
+    access,
+  )
+  if ('failure' in residents) return residents
+  const preparation = await prepareInitialContext(ctx, command, access)
+  if ('failure' in preparation) return preparation
+  return initializationGuardOf(mappings, command, entry, residents.ok, preparation.ok)
+}
+
 async function prepareFrom<P>(
   ctx: Context,
   runSources: AdoptionPorts,
@@ -533,37 +591,9 @@ async function prepareFrom<P>(
 ): Promise<Prepared> {
   switch (command.kind) {
     case 'create': {
-      const recalled = await recallInitialContext(ctx, command, access, MAPPING_ENTRY_SCHEMA)
-      if ('failure' in recalled) return recalled
-      if (recalled.ok !== undefined) return initializationMaterial(recalled.ok)
-      const { creation, tenant } = command.input
-      // A session made from another is made as that one's turn saw things: its workspace is read too.
-      const from = madeFrom(creation.relation)
-      const source = from === null ? null : await runSources.madeFrom(tenant, from)
-      if (source === undefined)
-        return unreadable('the session this one is made from cannot be read')
-      const turn = source === null ? null : lastTurnIn(source)
-      const asker = askerOf(tenant, turn)
-      const read = await mappings.named(asker, creation.definition.name)
-      if (read.kind === 'unavailable') return unreadable(read.diagnostic)
-      if (read.kind === 'absent')
-        return invalid('definition', 'the definition name is not in the deployment mapping')
-      const { entry } = read
-      const mismatch = creationMismatch(entry, creation)
-      if (mismatch !== undefined)
-        return invalid(mismatch, 'the creation does not match the mapping entry of its definition')
-      const undeclared = undeclaredByMapping(entry, command)
-      if (undeclared !== undefined) return undeclared
-      const residents = await createdResidents(
-        ctx,
-        runSources,
-        { creation, source, entry, turn },
-        access,
-      )
-      if ('failure' in residents) return residents
-      const preparation = await prepareInitialContext(ctx, command, access)
-      if ('failure' in preparation) return preparation
-      return initializationGuardOf(mappings, command, entry, residents.ok, preparation.ok)
+      const made = await createdMaterial(ctx, runSources, mappings, command, access)
+      if ('failure' in made) runSources.notCreated(made.failure)
+      return made
     }
     case 'startRun':
     case 'reload':

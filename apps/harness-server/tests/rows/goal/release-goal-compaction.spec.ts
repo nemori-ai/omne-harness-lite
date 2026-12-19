@@ -4,8 +4,6 @@ import { answeringDecisions, type AskedDecision } from '../../support/decisions-
 import { onReleaseTree, sse } from '../../support/release-tree.ts'
 import { ASKED, confirmedToTheEnd, proposed, PROPOSE, reminders } from './journey.ts'
 
-const SUMMARIZE = 'Summarize the conversation so far for a later request'
-const SUMMARY = 'goal-summary-marker: the change note is still to be written.'
 const COMPACTED = 'The context of this session was compacted. Its goal still stands'
 const PADDING = 'memo '.repeat(12_000)
 
@@ -18,7 +16,7 @@ const call = (id: string, name: string, args: string): Delta => ({
  * The scripted agent: it proposes the goal when asked for one; once the goal stands it fills its
  * context with long replies and a call each, until the context was compacted; then it stops.
  */
-function agentScript(main: string[], summaries: string[]) {
+function agentScript(main: string[], summaries: string[], compacted: () => boolean) {
   return ({ body }: { body: string }) => {
     const serving = { model: (JSON.parse(body) as { model: string }).model, provider: 'OpenAI' }
     const reply = (deltas: readonly Delta[], finish: string) => ({
@@ -29,13 +27,13 @@ function agentScript(main: string[], summaries: string[]) {
         { choices: [{ delta: {}, finish_reason: finish }] },
       ]),
     })
-    if (body.includes(SUMMARIZE)) {
+    if (body.includes('Summarize the conversation so far for a later request')) {
       summaries.push(body)
-      return reply([{ content: SUMMARY }], 'stop')
+      return reply([{ content: 'unexpected model summary' }], 'stop')
     }
     main.push(body)
     if (main.length > 30) throw new Error('the long conversation did not trigger compaction')
-    if (summaries.length > 0 || !body.includes(ASKED)) return reply([{ content: 'done' }], 'stop')
+    if (compacted() || !body.includes(ASKED)) return reply([{ content: 'done' }], 'stop')
     if (!body.includes(PROPOSE.id))
       return reply([call(PROPOSE.id, PROPOSE.tool, PROPOSE.arguments)], 'tool_calls')
     const step = `call_pad_${String(main.length)}`
@@ -54,21 +52,26 @@ it(
     const main: string[] = []
     const summaries: string[] = []
     const judged: AskedDecision[] = []
+    let compacted = false
     const script = answeringDecisions(
-      agentScript(main, summaries),
+      agentScript(main, summaries, () => compacted),
       () => ({ criterion: 'holds' }),
       judged,
     )
+    // One result may be unacknowledged while the next turn asks for the model.
     const options = {
       script,
       permission: 'bypass-permissions',
       compactionTriggerPercent: '20',
+      unacknowledgedResults: 8,
       extraHistoryKinds: ['message.system_reminder', 'message.compaction'],
     }
     await onReleaseTree(options, async tree => {
       const { session, card, agent, goals } = await proposed(tree)
-      const entries = await confirmedToTheEnd(tree, session, card)
-      expect(summaries).toHaveLength(1)
+      const entries = await confirmedToTheEnd(tree, session, card, found => {
+        if (found.some(entry => entry.kind === 'message.compaction')) compacted = true
+      })
+      expect(summaries).toHaveLength(0)
       expect(entries.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
 
       const told = reminders(entries).filter(text => text.includes(COMPACTED))
@@ -76,11 +79,10 @@ it(
       expect(told[0]).toContain('Purpose: 把改动说明写进 CHANGELOG')
       expect(told[0]).toContain('Still open:\n- [A1] 改动说明写进了 CHANGELOG：没读过')
       const after = main.at(-1) ?? ''
-      expect(after).toContain(JSON.stringify(SUMMARY).slice(1, -1))
+      expect(after).toContain('[OMNE_WZ_SPINE_V3]')
       expect(after.split(COMPACTED)).toHaveLength(2)
       expect(after).toContain('Purpose: 把改动说明写进 CHANGELOG')
       expect(main.slice(0, -1).join('\n')).not.toContain(COMPACTED)
-      expect(summaries[0]).not.toContain(COMPACTED)
 
       expect(judged).toHaveLength(1)
       expect(await goals.read(agent, session)).toMatchObject({

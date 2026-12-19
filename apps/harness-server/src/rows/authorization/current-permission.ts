@@ -54,6 +54,8 @@ async function inquiryOf(ctx: Context, input: ToolPermissionAction) {
 export function currentPermissionOf(ctx: Context) {
   return createCurrentToolPermission({
     declarations: tenant => tenantPermissionDeclarations(ctx, tenant),
+    declarationState: async input =>
+      (await ctx.get(currentToolPermissionKey)?.declarationState(input)) ?? { kind: 'unreadable' },
     source: () => ctx.get(currentToolPermissionKey),
     inquiry: inquiryOncePerPass(input => inquiryOf(ctx, input)),
   })

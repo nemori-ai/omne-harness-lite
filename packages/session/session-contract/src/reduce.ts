@@ -302,6 +302,7 @@ function applyRunTerminal(
   )
   const carried = [...draft.run.initial, ...draft.handed]
   draft.run = { kind: 'terminal', terminal: entry.terminal }
+  delete draft.handedOffRun
   if (consumesRequest(draft, carried, entry.terminal.outcome)) delete draft.compactionRequest
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal

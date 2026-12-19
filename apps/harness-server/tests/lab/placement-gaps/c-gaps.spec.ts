@@ -248,7 +248,7 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
     await Promise.all([vaultPeer.close(), mailPeer.close(), authServer.close()])
   }, 60_000)
 
-  it.fails(
+  it(
     'K1-9: delivers an observe-assets changed frame when a session tool writes a tenant setting on another worker',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
@@ -293,7 +293,7 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
     },
   )
 
-  it.fails(
+  it(
     'K2-4: invalidates a session worker MCP adoption cache when a static secret is written on the tenant holder',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
@@ -556,7 +556,7 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
     },
   )
 
-  it.fails(
+  it(
     'K4-4: lets two tenants held on different workers begin OAuth MCP connections concurrently without port 8788 collision',
     { tags: ['slow'], timeout: 180_000 },
     async () => {

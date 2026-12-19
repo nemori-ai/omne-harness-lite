@@ -305,7 +305,6 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
         )
       : undefined
   retained?.join(generation)
-
   const bindingKinds: readonly BindingKind[] = Object.freeze(['host_machine'])
   const continuity: EnvironmentContinuity = Object.freeze({ kind: 'not_guaranteed' })
   const evidence: Extract<ProviderAcquisitionStatus, { kind: 'acquired' }>['evidence'] = {
@@ -506,6 +505,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
             ...execution.terminals(terminalInput),
           })
         },
+        await internals.elsewhere(input.tenant),
       )
       return answerAdmission(admitted, input.acquisition)
     },

@@ -51,6 +51,7 @@ export type Opening = Readonly<{
   round: number
   cold: boolean
   otherRequests: number
+  compactions: number
   reads: number
   commits: number
   commitBytes: number
@@ -287,6 +288,16 @@ export function reportsTaken(history: string, dispatched: number): boolean {
   return delivered >= dispatched && started <= ended
 }
 
+/** How many compactions the session took, as the history shows them: each is one message.compaction entry. */
+export function compactionsIn(history: string): number {
+  let count = 0
+  for (const line of history.split('\n')) {
+    const kind = ENTRY.exec(line)?.[1]
+    if (kind === 'message.compaction') count += 1
+  }
+  return count
+}
+
 export function digestsOf(
   history: string,
 ): Readonly<{ digests: string[]; kinds: Record<string, number> }> {
@@ -432,6 +443,7 @@ function attachmentOf(place: Location, round: number, shape: RoundShape): string
 function openingOf(
   round: number,
   cold: boolean,
+  compactions: number,
   before: Readonly<{ readings: Readings }>,
   lines: readonly StepLine[],
   places: Places,
@@ -446,6 +458,7 @@ function openingOf(
     round,
     cold,
     otherRequests: at,
+    compactions,
     reads: b.reads - a.reads,
     commits: b.commits - a.commits,
     commitBytes: b.bytes - a.bytes,
@@ -516,6 +529,9 @@ export async function runRounds(
         ? keepObserving({ directory: place.dataDirectory, server: lab.server, session })
         : null
     const from = process.hrtime.bigint()
+    const compactionsNow = async () =>
+      setup.history === false ? 0 : compactionsIn(await client.history(session))
+    let compactions = await compactionsNow()
     for (const [index, shape] of rounds.entries()) {
       const round = firstRound + index
       const cold = setup.restartBefore?.includes(round) === true
@@ -553,7 +569,9 @@ export async function runRounds(
         residentBytes: current.residentBytes(),
         stateBytes: current.stateBytes(),
       })
-      openings.push(openingOf(round, cold, before, ofRound(), places))
+      const took = await compactionsNow()
+      openings.push(openingOf(round, cold, took - compactions, before, ofRound(), places))
+      compactions = took
       if (setup.watchAfter?.includes(round) === true)
         watchings.push(
           ...(await watchingsOf(current, round, current.steps().at(-1) ?? NO_REQUEST, () =>

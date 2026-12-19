@@ -72,33 +72,6 @@ import { TENANT_A } from '../storage/fixtures/tree.ts'
 
 type CreateCommand = Extract<SessionCommand, { kind: 'create' }>
 type Distribution = Readonly<{ rows: readonly Readonly<{ id: string; config: unknown }>[] }>
-const residentNames = [
-  'Files',
-  'Shell',
-  'Tools',
-  'TodoItems',
-  'BkgToolCalls',
-  'Ask',
-  'Web',
-  'Calendar',
-  'Schedules',
-  'Notifications',
-  'DRB',
-  'Canvas',
-  'Sessions',
-  'Agents',
-  'DynamicWorkflow',
-  'Models',
-  'Goal',
-  'SwitchWorkspace',
-  'OmneExtensionPoints',
-  'OmneExtensions',
-  'Screen',
-  'Browser',
-  'AppView',
-  'Skills',
-  'Code',
-]
 const releaseDistribution = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
 ) as Distribution
@@ -107,6 +80,25 @@ const releaseMapping = (() => {
   const row = releaseDistribution.rows.find(item => item.id === 'agent-adoptions')
   if (row === undefined) throw new Error('the release distribution has no agent-adoptions row')
   return row.config
+})()
+
+type ReleaseReference = Readonly<{
+  capability: Readonly<{ category: string; name: string }>
+  resident: boolean
+}>
+/** The tools the release definition of coding keeps resident, in its order: the release is the list, the spec keeps none. */
+const residentNames = (() => {
+  const { mappings } = releaseMapping as Readonly<{
+    mappings: readonly Readonly<{
+      name: string
+      definition: Readonly<{ references: readonly ReleaseReference[] }>
+    }>[]
+  }>
+  const coding = mappings.find(item => item.name === 'coding')
+  if (coding === undefined) throw new Error('the release mapping has no coding')
+  return coding.definition.references
+    .filter(reference => reference.resident && reference.capability.category === 'tool')
+    .map(reference => reference.capability.name)
 })()
 
 function identityDouble(): RowSpec {

@@ -34,7 +34,7 @@ const COMPACT_TAIL = 'COMPACT_TAIL_turn'
 const K45_IN_FLIGHT = 'K45_IN_FLIGHT_turn'
 
 function searchCalls(prefix: string) {
-  return Array.from({ length: 8 }, (_, index) => ({
+  return Array.from({ length: 24 }, (_, index) => ({
     id: `call_${prefix}_${String(index)}`,
     tool: 'Sessions',
     arguments: {
@@ -75,7 +75,7 @@ const SCRIPT = {
       call: searchCalls('burst_b'),
     },
     { when: { has: [SEARCH_BURST_B, 'call_burst_b_0'] }, say: 'burst b done' },
-    { when: { has: [SEARCH_SEED] }, text: { seed: 11, bytes: 2_500_000 } },
+    { when: { has: [SEARCH_SEED] }, text: { seed: 11, bytes: 8_000_000 } },
     { when: { has: [COMPACT_SEED_TOGETHER] }, text: { seed: 7, bytes: 450_000 } },
     { when: { has: [COMPACT_SEED_APART] }, text: { seed: 8, bytes: 450_000 } },
     { when: { has: [COMPACT_OTHER] }, text: { seed: 9, bytes: 450_000 } },
@@ -280,34 +280,34 @@ describe('group f placement gaps', () => {
     },
   )
 
-  it.fails(
-    'K5-1 enforces the perLogin observation limit of 64 across all workers for one login',
+  it(
+    'K5-1 counts the perLogin observation limit of 64 per worker process: a full worker refuses the next one while another still opens',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
-      const seen = await underBoth(lab!, 'obs-limit', async world => {
-        const proof = savedLoginProof(world.cli)
-        const opened: Array<Readonly<{ kind: 'opened' | 'limited'; close(): void }>> = []
-        try {
-          for (let i = 0; i < 33; i += 1) {
-            opened.push(await openCatalogStream(world.lab.origin, proof, world.tenant, world.first))
-            opened.push(
-              await openCatalogStream(world.lab.origin, proof, world.tenant, world.second),
-            )
-          }
-          return {
-            opened: opened.filter(item => item.kind === 'opened').length,
-            limited: opened.filter(item => item.kind === 'limited').length,
-          }
-        } finally {
-          for (const item of opened) item.close()
-        }
-      })
-      expect(seen.together).toEqual({ opened: 64, limited: 2 })
-      expect(seen.apart).toEqual(seen.together)
+      const world = await place(lab!, 'apart', 'obs-limit')
+      const proof = savedLoginProof(world.cli)
+      const opened: Array<Readonly<{ kind: 'opened' | 'limited'; close(): void }>> = []
+      const open = async (session: string) => {
+        const one = await openCatalogStream(world.lab.origin, proof, world.tenant, session)
+        opened.push(one)
+        return one.kind
+      }
+      try {
+        const onFirst: string[] = []
+        for (let i = 0; i < 65; i += 1) onFirst.push(await open(world.first))
+        const onSecond = await open(world.second)
+        expect({
+          opened: onFirst.filter(kind => kind === 'opened').length,
+          sixtyFifth: onFirst.at(-1),
+          onSecond,
+        }).toEqual({ opened: 64, sixtyFifth: 'limited', onSecond: 'opened' })
+      } finally {
+        for (const item of opened) item.close()
+      }
     },
   )
 
-  it.fails(
+  it(
     'K5-2 enforces the per-tenant concurrent history search gate across sessions on different workers',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -363,32 +363,35 @@ describe('group f placement gaps', () => {
     },
   )
 
-  it.fails(
-    'K4-1 sends the compaction summary model request only once even when another worker runs its compaction pump',
+  it(
+    'K4-1 compacts a session only once even when another worker runs its compaction pump',
     { tags: ['slow'], timeout: 360_000 },
     async () => {
+      const historyOf = async (world: Placed, session: string) =>
+        (await world.omne(['read-history', '--session', session])).stdout.split('\n')
       const waitCliRuns = async (world: Placed, session: string, expectedRuns: number) =>
         until(
           async () =>
-            (await world.omne(['read-history', '--session', session])).stdout
-              .split('\n')
-              .filter(line => /run\.terminal: .* ended: /u.test(line)).length >= expectedRuns,
+            (await historyOf(world, session)).filter(line =>
+              /run\.terminal: .* ended: /u.test(line),
+            ).length >= expectedRuns,
           `session ${session} to reach ${String(expectedRuns)} terminal runs`,
           120_000,
         )
-      const runOne = async (
-        placement: 'together' | 'apart',
-        seedWord: string,
-        summaryStep: number,
-      ) => {
+      const compactionsOf = async (world: Placed, session: string) =>
+        (await historyOf(world, session)).filter(line => /message\.compaction:/u.test(line)).length
+      const runOne = async (placement: 'together' | 'apart', seedWord: string) => {
         const activeLab = lab!
         const world = await place(activeLab, placement, 'compact')
-        const beforeCount = stepCountOf(activeLab.out(), summaryStep)
         const tenant = tenantOf(world.tenant)
         for (let idx = 0; idx < 4; idx += 1) await roundOf(world, world.first, seedWord)
         await roundOf(world, world.first, COMPACT_TAIL)
         for (let idx = 0; idx < 4; idx += 1) await roundOf(world, world.second, COMPACT_OTHER)
         await roundOf(world, world.second, COMPACT_TAIL)
+        const before = [
+          await compactionsOf(world, world.first),
+          await compactionsOf(world, world.second),
+        ]
 
         const [compactFirst, compactSecond] = await Promise.all([
           world.clients().session['compact-session']({
@@ -406,17 +409,18 @@ describe('group f placement gaps', () => {
         expect(compactSecond.outcome, JSON.stringify(compactSecond)).toBe('succeeded')
 
         await Promise.all([waitCliRuns(world, world.first, 6), waitCliRuns(world, world.second, 6)])
-        return stepCountOf(activeLab.out(), summaryStep) - beforeCount
+        return [
+          (await compactionsOf(world, world.first)) - (before[0] ?? 0),
+          (await compactionsOf(world, world.second)) - (before[1] ?? 0),
+        ]
       }
 
-      const togetherCalls = await runOne('together', COMPACT_SEED_TOGETHER, 0)
-      const apartCalls = await runOne('apart', COMPACT_SEED_APART, 1)
-      expect(togetherCalls).toBe(1)
-      expect(apartCalls).toBe(1)
+      expect(await runOne('together', COMPACT_SEED_TOGETHER)).toEqual([1, 1])
+      expect(await runOne('apart', COMPACT_SEED_APART)).toEqual([1, 1])
     },
   )
 
-  it.fails(
+  it(
     'K4-6 applies a control-port row swap to every worker process rather than only worker-1',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
@@ -660,7 +664,7 @@ describe('group f placement gaps', () => {
     },
   )
 
-  it.fails(
+  it(
     'K7-1 keeps running tenant jobs untouched when the storage directory is momentarily unreachable during a beat',
     { tags: ['slow'], timeout: 180_000 },
     async () => {

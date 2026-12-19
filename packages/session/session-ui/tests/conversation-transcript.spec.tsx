@@ -128,6 +128,40 @@ it('标记：一轮的开始、完成、取消与说不出结局的结束都不�
   expect(transcript().textContent).not.toContain('odd.kind')
 })
 
+it('接续交接：划一行居中说明字，旁边的图标钮切到后继会话', async () => {
+  const fake = createFakeClient()
+  await opened(
+    fake,
+    [
+      plainEntry('1', '1', 'session.handed-off', {
+        successor: 'ses_next',
+        createOperation: 'sop_next',
+        baton: {
+          text: '[OMNE_CONTINUITY_BATON_V1]',
+          archive: 'ses_main',
+          originChain: [],
+          diagnostic: 'sensor',
+        },
+        forwarded: [],
+        calledFor: 'budget',
+        reason: 'sensor',
+      }),
+    ],
+    '1',
+  )
+  ;(await fake.next('read-waiting')).answer({ outcome: 'succeeded', body: { waiting: null } })
+  await settle()
+  const markers = [...transcript().querySelectorAll('.omne-marker')]
+  expect(markers.map(marker => marker.textContent)).toEqual(['前面的对话已交接到新会话'])
+  const button = within(markers[0] as HTMLElement).getByRole('button', { name: '打开后继会话' })
+  fireEvent.click(button)
+  await settle()
+  const next = await fake.next('read-history')
+  expect(next.body).toMatchObject({ session: 'ses_next' })
+  next.answer({ outcome: 'succeeded', body: page([], '0') })
+  await settle()
+})
+
 it('回复进行中转写什么都不说：没有占位的气泡、没有「正在生成」；字到了才有气泡；丢了一段才说一句', async () => {
   const fake = createFakeClient()
   await opened(fake)

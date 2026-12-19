@@ -687,6 +687,34 @@ describe('观察的帧', () => {
       { kind: 'observe', session: S, generation: 2 },
     ])
   })
+  it('这一轮已经结束：迟到的快照与增量不留进行中的回复，也不重新观察', () => {
+    const late = (event: Event) => step(idle(), event)
+    const snapshot: Event = {
+      kind: 'frame',
+      session: S,
+      generation: 1,
+      frame: {
+        kind: 'snapshot',
+        projection: 'model-output-v1',
+        value: snapshotTree('1', '1', [['0', '你好']]),
+      },
+    }
+    const delta: Event = {
+      kind: 'frame',
+      session: S,
+      generation: 1,
+      frame: {
+        kind: 'delta',
+        projection: 'model-output-v1',
+        value: deltaTree({ cursor: '1', revision: '1' }, '2', '2', [['0', '你好']]),
+      },
+    }
+    for (const event of [snapshot, delta]) {
+      const next = late(event)
+      expect(asOpen(next.state).content.live).toBeNull()
+      expect(next.effects).toEqual([])
+    }
+  })
   const refreshingFrame: Event = {
     kind: 'frame',
     session: S,

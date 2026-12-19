@@ -152,15 +152,24 @@ function operatorArgs(
   const distribution: unknown = JSON.parse(
     readFileSync(join(member, 'config', 'serve.distribution.json'), 'utf8'),
   )
-  const local = localServeInputs({
-    platform: process.platform,
-    env,
-    home,
-    needOperator: true,
-    needStateRoot: false,
-    distribution: distribution as Parameters<typeof localServeInputs>[0]['distribution'],
-    shutdownDeadlineMs: 10_000,
-  })
+  // The vault keys of this platform are read in this process, whose keychain the temp HOME `base` holds.
+  const outerHome = process.env['HOME']
+  process.env['HOME'] = env['HOME'] ?? ''
+  let local: ReturnType<typeof localServeInputs>
+  try {
+    local = localServeInputs({
+      platform: process.platform,
+      env,
+      home,
+      needOperator: true,
+      needStateRoot: false,
+      distribution: distribution as Parameters<typeof localServeInputs>[0]['distribution'],
+      shutdownDeadlineMs: 10_000,
+    })
+  } finally {
+    if (outerHome === undefined) delete process.env['HOME']
+    else process.env['HOME'] = outerHome
+  }
   if (local.kind !== 'ready' || local.operator === undefined)
     throw new Error(`no operator layer of the local setup: ${local.kind}`)
   // A setup that has just been made names no external rows: every operation of its layer replaces a row.
@@ -172,8 +181,8 @@ function operatorArgs(
     options.compactionTriggerPercent === undefined
       ? { ops }
       : withCompactionTrigger({ ops }, options.compactionTriggerPercent)
-  const layer =
+  const kept =
     options.keepAlive === undefined ? triggered : withKeepAlive(triggered, options.keepAlive)
-  writeFileSync(file, `${JSON.stringify(layer, null, 2)}\n`)
+  writeFileSync(file, `${JSON.stringify(kept, null, 2)}\n`)
   return ['--operator', file]
 }

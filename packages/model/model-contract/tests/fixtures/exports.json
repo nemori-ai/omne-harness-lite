@@ -487,6 +487,11 @@
               "pending": false
             },
             {
+              "name": "receiptMismatch",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "ModelFailure",
               "kind": "type",
               "pending": false

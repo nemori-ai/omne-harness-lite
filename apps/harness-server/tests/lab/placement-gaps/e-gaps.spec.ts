@@ -201,7 +201,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
     expect(await lab.stop(), lab.err().slice(-2000)).toBe(0)
   }, 60_000)
 
-  it.fails(
+  it(
     'K1-5: when calendar supply risks change on the system-unit worker, a tenant held on another worker also delivers the supply risk reminder',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
@@ -258,7 +258,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
     },
   )
 
-  it.fails(
+  it(
     'K1-1: when an agent sends a notification on another worker, the tenant holder delivers it without waiting for an unrelated trigger',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
@@ -285,7 +285,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
     },
   )
 
-  it.fails(
+  it(
     'K1-2: when an agent dispatches work on another worker after the tenant holder marked the tenant quiet, periodic reconciliation still settles the dispatch',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
@@ -360,7 +360,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
     },
   )
 
-  it.fails(
+  it(
     'K1-3: when a goal owes a rerun batch written on another worker after the tenant holder marked the tenant quiet, periodic reconciliation still runs the batch and settles the goal',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
@@ -396,7 +396,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
     },
   )
 
-  it.fails(
+  it(
     'K1-4: when an agent creates a schedule awaiting archive confirmation on another worker, the tenant holder recomputes and delivers the standing reminder',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
@@ -414,7 +414,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
     },
   )
 
-  it.fails(
+  it(
     'K1-6: when a busy session on another worker finishes its turn, the tenant holder immediately delivers the strong notification held for that session',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
@@ -456,7 +456,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
     },
   )
 
-  it.fails(
+  it(
     'K4-7: when a worker that already scanned an unheld tenant takes over holding it, Notification still pulls that tenant pull sources on schedule',
     { tags: ['slow'], timeout: 240_000 },
     async () => {

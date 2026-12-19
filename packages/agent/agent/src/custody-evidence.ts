@@ -1,6 +1,7 @@
 import type {
   AgentExecutionId,
   AgentReceivedRecords,
+  ModelReceptionTargets,
   ReceivedCommitValue,
 } from '@omne-harness/agent-contract'
 import type {
@@ -18,6 +19,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from './canonical.ts'
 import { AGENT_OWNER, positionExecution } from './identities.ts'
 import { receptionOperation } from './receiving.ts'
+import { SETTLED_RECORD, settledReceipt } from './settled-receipt.ts'
 
 export type AgentCustodyQuestion<P> = Readonly<{
   principal: P
@@ -70,13 +72,44 @@ function sameRecord(
   )
 }
 
+type Settlements<P> = Pick<ModelReceptionTargets<P>, 'resolve'>
+
+/** A settled receipt is proven by asking again whether the execution has settled, and making the receipt anew. */
+async function settledProof<P>(
+  settlements: Settlements<P> | undefined,
+  input: AgentCustodyQuestion<P>,
+  found: Exclude<ReturnType<typeof located<P>>, string>,
+): Promise<Outcome<DurableEvidence, ModelFailure>> {
+  if (settlements === undefined) return unavailable('settlement-read-absent')
+  let resolved
+  try {
+    resolved = await settlements.resolve({
+      access: { principal: input.principal, tenant: input.tenant },
+      consumer: input.consumer,
+      reference: input.reference,
+      execution: found.execution,
+    })
+  } catch (error) {
+    return unavailable(`settlement-read-threw: ${String(error)}`)
+  }
+  if ('failure' in resolved) return unavailable(`settlement-${resolved.failure.kind}`)
+  if (!('kind' in resolved.ok)) return forged('execution-not-settled')
+  const expected = settledReceipt(input.consumer, found.key, resolved.ok.evidence)
+  return canonical(expected) === canonical(found.saved)
+    ? succeed(structuredClone(found.saved))
+    : forged('settled-receipt-differs')
+}
+
 export function createAgentCustodyEvidence<P>(
   records: AgentReceivedRecords<P>,
+  settlements?: Settlements<P>,
 ): AgentCustodyEvidence<P> {
   return Object.freeze({
     async verify(input: AgentCustodyQuestion<P>) {
       const found = located(input)
       if (typeof found === 'string') return forged(found)
+      if (found.saved.record.startsWith(SETTLED_RECORD))
+        return settledProof(settlements, input, found)
       const access = { principal: input.principal, tenant: input.tenant }
       let read
       try {

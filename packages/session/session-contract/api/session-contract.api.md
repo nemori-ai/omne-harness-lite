@@ -51,6 +51,7 @@
 - `CommittedBinding` · `committed-bindings.d.ts`
 - `CompactionCommitState` · `compaction-commit.d.ts`
 - `CompactionContextRead` · `faces.d.ts`
+- `CompactionEnded` · `values.d.ts`
 - `CompactionRequestAnswer` · `compaction-request.d.ts`
 - `CompactionRequestOutcome` · `faces.d.ts`
 - `CompactionRequestQuestion` · `compaction-request.d.ts`
@@ -100,6 +101,7 @@
 - `ForkRow` · `fork-settled.d.ts`
 - `FreezeVerdict` · `values.d.ts`
 - `GuardCommand` · `ports.d.ts`
+- `HandoffBaton` · `values.d.ts`
 - `HeldOperation` · `decide-withdrawal.d.ts`
 - `HistoryEntry` · `faces.d.ts`
 - `HistoryPage` · `faces.d.ts`
@@ -402,6 +404,7 @@
 - `decideControlConsequences` · `control-normalization.d.ts`
 - `deliveryReads` · `decide-delivery.d.ts`
 - `deriveDriveOperation` · `operations.d.ts`
+- `deriveHandoffSessionId` · `compaction-request.d.ts`
 - `deriveIngressOperation` · `operations.d.ts`
 - `deriveSessionOperation` · `operations.d.ts`
 - `digestSessionEntries` · `entries-interpretation.d.ts`
@@ -1239,6 +1242,7 @@ export declare function compactionAfterTerminal(held: Readonly<{
 export declare function decideCompactionEnd(snapshot: WorkSnapshot, command: Extract<SessionCommand, {
     kind: 'endCompaction';
 }>): Decision;
+export declare function deriveHandoffSessionId(tenant: WorkSnapshot['tenant'], session: SessionId, operation: SessionOperationId): SessionId;
 type Ordinary = Extract<RoutedInput, {
     kind: 'ordinary';
 }>;
@@ -1743,7 +1747,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 import { type TenantId, type WorkspaceId } from '@omne-harness/legal-identity';
 import type { Message } from '@omne-harness/message';
 import type { Adoption, AgentInstanceRef, AttemptId, ConsumptionId, DurableEvidence, InitialBatch, InputId, RunId, SessionId, SessionOperationId, TodoItemId } from './identity.ts';
-import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote, CompactionEnded } from './values.ts';
+import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote, CompactionEnded, HandoffBaton } from './values.ts';
 import type { EntryClass, HistoryEntry } from './faces.ts';
 import type { AdmittedSource } from './input-sources.ts';
 import type { EncodedEntry } from './judgments.ts';
@@ -1935,6 +1939,14 @@ export type SessionEntry = Readonly<{
 }> | Readonly<{
     kind: 'session.compaction-ended';
     ended: CompactionEnded;
+}> | Readonly<{
+    kind: 'session.handed-off';
+    successor: SessionId;
+    createOperation: SessionOperationId;
+    baton: HandoffBaton;
+    forwarded: readonly InputId[];
+    calledFor: CompactionEnded['calledFor'];
+    reason: string;
 }> | Readonly<{
     kind: 'session.child-recorded';
     child: SessionId;
@@ -2516,6 +2528,11 @@ export type ProducerFact = Readonly<{
     originalOperation: SessionOperationId;
     source: DurableEvidence;
 }> | Readonly<{
+    kind: 'continuity-handoff';
+    successor: SessionId;
+    createOperation: SessionOperationId;
+    source: DurableEvidence;
+}> | Readonly<{
     kind: 'scope-release';
     archive: SessionOperationId;
     scope: string;
@@ -2997,9 +3014,9 @@ export type AdvanceRef = Readonly<{
 export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, ConsumerRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionCallerClass, SessionId, SessionIdentity, SessionOperationId, SessionRevision, TodoItemId, } from './identity.ts';
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts';
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts';
-export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, SelectedDrb, WorkspaceAttachment, } from './values.ts';
+export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CompactionEnded, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, SelectedDrb, WorkspaceAttachment, } from './values.ts';
 export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, CompactionRequestOutcome, StartedRun, } from './faces.ts';
-export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, } from './compaction-request.ts';
+export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, deriveHandoffSessionId, } from './compaction-request.ts';
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
 export type { ControlOperationResolution, SavedModelSelection, SessionCallLookup, SessionCallTerminal, SessionControlAnswer, SessionControlReceipt, SessionModelSelection, SessionRunLookup, } from './control-values.ts';
 export type { SessionEntriesBoundary, SessionEntriesChannel, SessionEntriesInterpretation, SessionEntriesItem, SessionEntriesObservation, SessionEntriesProgress, SessionEntriesReceipt, SessionEntriesStart, SessionLogCommitObservation, SessionLogReceipt, } from './interpretation-values.ts';
@@ -4080,6 +4097,14 @@ export type SessionOperationElements = Readonly<{
 }> | Readonly<{
     kind: 'fact';
     fact: ProducerFact;
+}> | Readonly<{
+    kind: 'continuity-handoff';
+    session: SessionId;
+    successor: SessionId;
+}> | Readonly<{
+    kind: 'continuity-forward';
+    successor: SessionId;
+    input: InputId;
 }>;
 export type DriveOperationElements = Readonly<{
     kind: 'invoke';
@@ -4666,12 +4691,16 @@ export declare function projectSessionLog(snapshot: WorkSnapshot, observation: S
 
 ```ts
 import type { SessionEntry } from './entries.ts';
-import type { WorkSnapshot } from './values.ts';
-import type { DurableEvidence } from './identity.ts';
+import type { RecoveryTask, WorkSnapshot } from './values.ts';
+import type { DurableEvidence, SessionId, SessionOperationId } from './identity.ts';
 import type { SessionEntriesProgress } from './interpretation-values.ts';
 type Draft = {
     -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K];
 };
+export declare function isHandoffTaskOf(task: RecoveryTask, fact: Readonly<{
+    successor: SessionId;
+    createOperation: SessionOperationId;
+}>): boolean;
 export declare function applyExtended(draft: Draft, entry: SessionEntry, source: DurableEvidence): string | null;
 type ProgressRow = Extract<SessionEntry, {
     kind: 'entries.interpreted';
@@ -4737,8 +4766,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:105265eccd2887941f39d2df7bb515d783d7c305de7dc824edf67bc036951bd7";
-export declare const SESSION_RELEASE_DIGEST = "sha256:105265eccd2887941f39d2df7bb515d783d7c305de7dc824edf67bc036951bd7";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:3c95993cadb1ede9ff0065404ea161af6961e505329ec79b729d33f688b43e46";
+export declare const SESSION_RELEASE_DIGEST = "sha256:3c95993cadb1ede9ff0065404ea161af6961e505329ec79b729d33f688b43e46";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5675,6 +5704,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         unanswered?: readonly InputId[];
         awaitingPerson?: true;
         compactionRequest?: SessionOperationId;
+        handedOffRun?: RunId;
         backgroundPlaceholders?: readonly import("./identity.ts").ConsumptionId[];
         backgroundCalls?: readonly import("./background-calls.ts").BackgroundCallRecord[];
         backgroundOrdinal?: number;
@@ -5924,11 +5954,21 @@ export type AdoptionNote = Readonly<{
     kind: 'kept' | 'waiting';
     reason: string;
 }>;
+export type HandoffBaton = Readonly<{
+    text: string;
+    archive: string | null;
+    originChain: readonly string[];
+    diagnostic: string;
+}>;
 export type CompactionEnded = Readonly<{
-    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
     calledFor: 'budget' | 'requested' | 'before-prefix-change';
     reason: string;
-}>;
+}> & (Readonly<{
+    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
+}> | Readonly<{
+    ending: 'handoff-advised';
+    baton: HandoffBaton;
+}>);
 export type SessionFrozen = Readonly<{
     cause: 'tool-shape-lost';
     capability: string;
@@ -6195,6 +6235,14 @@ export type RecoveryTask = Readonly<{
     scope: string;
     state: 'pending' | 'unknown';
     last: readonly ScopeReleaseDisposition[];
+}> | Readonly<{
+    kind: 'continuity-handoff';
+    successor: SessionId;
+    createOperation: SessionOperationId;
+    baton: HandoffBaton;
+    forwarded: readonly InputId[];
+    basis: DurableEvidence;
+    state: 'pending';
 }>;
 export type BoundedClose = Readonly<{
     kind: 'uninterpretable';
@@ -6385,6 +6433,7 @@ export type Relation = Readonly<{
     kind: 'handoff';
     origin: SessionId;
     basis: DurableEvidence;
+    chain?: readonly SessionId[];
 }>;
 export type Attendance = 'attended' | 'unattended';
 export type ClosingDisposition = 'custody' | 'withdraw';
@@ -6488,6 +6537,7 @@ export type WorkSnapshot = Readonly<{
     unanswered?: readonly InputId[];
     awaitingPerson?: true;
     compactionRequest?: SessionOperationId;
+    handedOffRun?: RunId;
     backgroundPlaceholders?: readonly ConsumptionId[];
     backgroundCalls?: readonly BackgroundCallRecord[];
     backgroundOrdinal?: number;

@@ -48,6 +48,7 @@ import type {
   SessionFailure,
   SessionId,
   ContextScopeBinding,
+  WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type {
   SessionAdoptedRequest,
@@ -62,6 +63,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { canonical } from '../testing/canonical.ts'
 import { under, type ParentScope } from './context-scope-readers.ts'
+import { handoffStanding } from './handoff-standing.ts'
 import { adoptedFactOf, layersNamedBy, tenantText, type AdoptedFrom } from './adopted-fact.ts'
 import { createLayersHolder } from './layers-holder.ts'
 
@@ -99,6 +101,7 @@ interface WorkReads {
   readCurrentScope(
     access: SessionAccess<unknown>,
   ): Promise<Outcome<ContextScopeBinding | null, SessionFailure>>
+  readWork(access: SessionAccess<unknown>): Promise<Outcome<WorkSnapshot, SessionFailure>>
 }
 
 type Shared = {
@@ -943,7 +946,15 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
       return refusalOf(answer.failure, 'evidence')
     }
     if (answer.ok.kind === 'epoch-changed') return this.epochChanged(located, answer.ok.current)
-    return { kind: 'context', value: answer.ok.value, evidence }
+    const { value } = answer.ok
+    const standing = await this.standingOf(work, located.session, value.open.length)
+    return { kind: 'context', value: { ...value, ...standing }, evidence }
+  }
+
+  /** A snapshot that cannot be read leaves the history unable to hand off; the compaction still runs. */
+  private async standingOf(work: WorkReads, session: SessionAccess<unknown>, openWork: number) {
+    const read = await this.call(() => work.readWork(session))
+    return handoffStanding('ok' in read ? read.ok : null, session.session, openWork)
   }
 }
 
@@ -969,6 +980,7 @@ export function createSessionHistorySource(input: SessionHistorySourceInput) {
       apply(ctx: Context) {
         const reads: WorkReads = {
           readCurrentScope: access => ctx[sessionKey].work.readCurrentScope(access),
+          readWork: access => ctx[sessionKey].work.readWork(access),
         }
         shared.link.work = reads
         ctx.effect(

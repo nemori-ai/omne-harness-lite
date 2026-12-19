@@ -291,8 +291,10 @@ export async function releaseLoopCall<P, B extends ContentBlock>(
   if (decision.kind === 'deny') return { step: await blocked('admission', decision.reason) }
   if (decision.kind === 'undecidable')
     return { step: await blocked('admission', decision.diagnostic) }
-  if (decision.kind === 'unavailable')
+  if (decision.kind === 'unavailable') {
+    host.wakesOn(decision.wake)
     return { step: await host.unless(admissionDown(decision.diagnostic)) }
+  }
   const allowed = { action, original: tool.original, effectiveArguments, definition }
   return { allowed, releaseTarget: decision.releaseTarget, unjudged }
 }

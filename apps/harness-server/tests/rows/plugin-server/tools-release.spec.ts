@@ -157,12 +157,10 @@ describe("the tools a tenant's plugin brings, on the release tree", () => {
           expect(prefixesFor(tree, frank.tenant)).toEqual(shared)
 
           await sendInput(tree, session, 'search weather')
-          const found = JSON.parse(await lastResult(tree, session, 2)) as {
-            tools: { name: string; resident: boolean }[]
-          }
-          expect(found.tools.find(tool => tool.name === 'weather__forecast')).toMatchObject({
-            resident: false,
-          })
+          const found = await lastResult(tree, session, 2)
+          const heading = found.split('\n').find(line => line.startsWith('weather__forecast ('))
+          expect(heading).toBeDefined()
+          expect(heading).not.toContain('resident')
 
           await sendInput(tree, session, 'call oslo')
           const card = await pendingCard(tree, session, 'the first call of the forecast')
@@ -174,7 +172,7 @@ describe("the tools a tenant's plugin brings, on the release tree", () => {
 
           await frank.say(frank.session, 'search weather')
           const searched = (await frank.results(frank.session, 1)).join('\n')
-          expect(searched).toContain('"tools":[')
+          expect(searched).toMatch(/^\d+ tools?\./m)
           expect(searched).not.toContain('weather__forecast')
           await frank.say(frank.session, 'call bergen')
           const called = (await frank.results(frank.session, 2)).join('\n')

@@ -483,6 +483,45 @@ it('keeps old use when the quota is lowered, and lets only one of two racing acq
   })
 })
 
+it('adds what the other workers say they hold to the quota of the tenant and of the machine', async () => {
+  let global: number | null = null
+  const domain = createHostFilesDomain({ quota: () => ({ perTenant: 2, global }) })
+  const provider = createHostFilesProvider({ domain })
+  const [a, b] = [tenantA, tenantB].map(tenant => {
+    const text = tenantCodec.encode(tenant)
+    if (!text.ok) throw new Error('tenant fixture did not encode')
+    return text.value
+  }) as [string, string]
+  await leaseOf(provider, inputFor(provider, 'a1'))
+  expect([domain.unsettled(null), domain.unsettled(a), domain.unsettled(b)]).toEqual([1, 1, 0])
+  const asked: (string | null)[] = []
+  const held = new Map<string | null, number>([
+    [a, 1],
+    [b, 0],
+    [null, 2],
+  ])
+  const undo = domain.beside(async tenant => (asked.push(tenant), held.get(tenant) ?? 0))
+  expect(await provider.acquire(inputFor(provider, 'a2'))).toEqual({
+    kind: 'rejected',
+    reason: 'quotaExceeded',
+  })
+  expect(asked).toEqual([a])
+  global = 4
+  await leaseOf(provider, inputFor(provider, 'b1', tenantB))
+  expect(await provider.acquire(inputFor(provider, 'b2', tenantB))).toEqual({
+    kind: 'rejected',
+    reason: 'globalCapacityExceeded',
+  })
+  const later = domain.beside(async () => 99)
+  undo()
+  expect(await provider.acquire(inputFor(provider, 'a2'))).toEqual({
+    kind: 'rejected',
+    reason: 'quotaExceeded',
+  })
+  later()
+  expect((await provider.acquire(inputFor(provider, 'a2'))).kind).toBe('acquired')
+})
+
 it('answers unknown, never notAllocated, for a generation the domain never issued, and conflict for another description', async () => {
   const before = createHostFilesProvider({ domain: createHostFilesDomain() })
   const input = inputFor(before, 'from-another-process')

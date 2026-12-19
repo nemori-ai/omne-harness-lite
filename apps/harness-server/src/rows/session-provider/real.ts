@@ -1,6 +1,8 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { createSessionTelemetry } from '@omne-harness/session'
+import { sessionInputSourcesKey } from '@omne-harness/session-cordis-contract/cordis'
+import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import {
   SessionProvider,
   createSessionProviderPlugin,
@@ -19,11 +21,18 @@ import {
 import type { TenantDomains } from '@omne-harness/sql-contract'
 import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
+import { CONTINUITY_HANDOFF_PRINCIPAL_KEY } from '../../entry/continuity-handoff-principal.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow, S0_ASSEMBLY_LIFECYCLE_KEY } from '../../row.ts'
 import type { LifecycleHandle } from '../../types.ts'
+import { SESSION_CONTINUITY_HANDOFF_COMPONENT } from '../authorization/grants.ts'
+import { installRowGrant } from '../authorization/row-grants.ts'
 import { processInstance } from '../telemetry/instance.ts'
 import { answerCascadeControls, cascadeRelayOver } from './cascade-relay.ts'
+import {
+  SESSION_HANDOFF_SOURCE_DECLARATION,
+  createContinuityHandoffPort,
+} from './continuity-handoff.ts'
 
 type Registered = Pick<LifecycleHandle, 'phase' | 'row' | 'start' | 'stop'>
 
@@ -78,24 +87,32 @@ export const sessionProviderRealRow = defineRow({
       sessionDelegatedTransactionsKey,
       sessionPrincipalsKey,
       sessionWorkPrincipalsKey,
+      principalIssuerKey,
       telemetryKey,
       tenantDomainsKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
+      CONTINUITY_HANDOFF_PRINCIPAL_KEY,
     ],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'business' },
   Config: SessionProvider.Config,
   async body(ctx, config) {
+    installRowGrant(ctx, SESSION_CONTINUITY_HANDOFF_COMPONENT)
+    ctx.inject([sessionInputSourcesKey], child => {
+      child[sessionInputSourcesKey].register(SESSION_HANDOFF_SOURCE_DECLARATION)
+    })
     const telemetry = createSessionTelemetry(ctx.telemetry, { instance: processInstance })
     const sink: { handle?: Registered } = {}
     const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
     const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
+    const handoff: unknown = ctx.get(CONTINUITY_HANDOFF_PRINCIPAL_KEY)
     const scope = ctx.isolate(S0_ASSEMBLY_LIFECYCLE_KEY).isolate(sessionTenantsKey)
     const Plugin = createSessionProviderPlugin({
       measure: telemetry.measure,
       diagnose: telemetry.diagnose,
       relay: cascadeRelayOver(answerCascadeControls(scope)),
+      continuityHandoff: createContinuityHandoffPort(ctx, { system: handoff }),
     })
     await scope.plugin(collector(sink))
     await scope.plugin(tenantSource(deployedTenants(directory, scanner)))

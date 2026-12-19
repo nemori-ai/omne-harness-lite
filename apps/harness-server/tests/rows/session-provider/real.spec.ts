@@ -54,7 +54,7 @@ describe('the real session-provider row: declaration', () => {
     })
   })
 
-  it('provides what the table row provides, injects the same five keys and carries the table phase `business`', () => {
+  it('provides what the table row provides, injects the same keys as the table row and carries the table phase `business`', () => {
     const table = serveProfile().stubManifests.get('session-provider' as RowId)
     if (declaration === undefined || table === undefined) throw new Error('unreachable')
     const sorted = (names: readonly string[]) => [...names].sort()

@@ -72,7 +72,7 @@ describe('a look asked where the clients of the tenant do not meet', () => {
     ])
   })
 
-  it('is asked here when this worker holds the tenant, when nobody does or the ledger cannot say, and when there are no peers', async () => {
+  it('is asked here when this worker holds the tenant, when nobody does, and when there are no peers', async () => {
     const seen: string[] = []
     const here: InspectHere = async () => {
       seen.push('here')
@@ -80,10 +80,7 @@ describe('a look asked where the clients of the tenant do not meet', () => {
     }
     const holders: (() => Holder | Promise<Holder>)[] = [
       () => ({ owner: 'worker-1', live: true }),
-      () => ({ owner: 'worker-2', live: false }),
       () => null,
-      () => undefined,
-      () => Promise.reject(new Error('the storage service is away')),
     ]
     for (const holder of holders) {
       const w = workers(['worker-1', 'worker-2'], holder)
@@ -97,13 +94,41 @@ describe('a look asked where the clients of the tenant do not meet', () => {
     expect(seen).toHaveLength(holders.length + 1)
   })
 
-  it('asks here when the worker that holds the tenant cannot be asked: no client of the tenant is here', async () => {
+  it('is unavailable, not a client absent here, when the holder is down or the ledger cannot say who holds the tenant', async () => {
+    const seen: string[] = []
+    const here: InspectHere = async () => {
+      seen.push('here')
+      return { kind: 'client-absent' }
+    }
+    const holders: (() => Holder | Promise<Holder>)[] = [
+      () => ({ owner: 'worker-2', live: false }),
+      () => undefined,
+      () => Promise.reject(new Error('the storage service is away')),
+    ]
+    for (const holder of holders) {
+      const w = workers(['worker-1', 'worker-2'], holder)
+      for (const name of w.names)
+        answerInspections(w.peersOf(name), async () => ({ kind: 'cancelled' }))
+      expect(await meetingInspect(w.peersOf('worker-1'), here)(TENANT, ASKED)).toEqual({
+        kind: 'unavailable',
+        why: 'holder-away',
+      })
+    }
+    expect(seen).toEqual([])
+  })
+
+  it('is unavailable with no reply when the worker that holds the tenant was asked and did not answer', async () => {
+    const seen: string[] = []
     const w = workers(['worker-1', 'worker-2', 'worker-3'], () => ({
       owner: 'worker-3',
       live: true,
     }))
-    const inspect = meetingInspect(w.peersOf('worker-1'), async () => ({ kind: 'client-absent' }))
-    expect(await inspect(TENANT, ASKED)).toEqual({ kind: 'client-absent' })
+    const inspect = meetingInspect(w.peersOf('worker-1'), async () => {
+      seen.push('here')
+      return { kind: 'client-absent' }
+    })
+    expect(await inspect(TENANT, ASKED)).toEqual({ kind: 'unavailable', why: 'no-reply' })
+    expect(seen).toEqual([])
   })
 
   it('names its topic once for both sides', () => {
