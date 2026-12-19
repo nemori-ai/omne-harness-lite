@@ -298,3 +298,30 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
     expect('ok' in judged ? 'accepted' : judged.failure).toBe('accepted')
   })
 })
+
+describe('发布一份 Agent 定义时，形状那一关在这一类自己的 judge 之前', () => {
+  it('权限上界写成一串文字而不是一列，答复指到那一栏', async () => {
+    const wrong = fields([
+      ...NAMED,
+      'permissionBounds:',
+      '  - { capabilityId: Shell, enforcementKey: tool.invoke, allowedSet: ask }',
+    ])
+    const said = await refusal(wrong)
+    expect(said).toContain('permissionBounds/0/allowedSet')
+    expect(said).toContain('the text "ask"')
+    expect(said).toContain('a list')
+  })
+
+  it('这一关在 judge 之前：原因是形状的那一句，不是 invalid-permission-bounds', async () => {
+    const said = await refusal(
+      fields([...NAMED, 'permissionBounds:', '  - { capabilityId: Shell, allowedSet: 1 }']),
+    )
+    expect(said).not.toBe('invalid-permission-bounds')
+    expect(said).toContain('permissionBounds/0')
+  })
+
+  it('写得对的那一份照常过，形状不拦它', async () => {
+    const judged = await judge({ 'AGENT.md': WHOLE })
+    expect('ok' in judged, JSON.stringify(judged)).toBe(true)
+  })
+})

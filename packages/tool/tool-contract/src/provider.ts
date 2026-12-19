@@ -323,6 +323,7 @@ export {
 export {
   TOOL_ENTRY_SOURCES_POINT,
   isToolSourcePrefix,
+  toolSourcePrefixProblem,
   isToolSourceSuspension,
   judgeToolSourceListing,
   type ToolCapabilityIdentity,

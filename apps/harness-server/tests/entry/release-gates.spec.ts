@@ -112,6 +112,7 @@ const EXPECTED: Readonly<
     ['invoke', 'auto', ['look']],
     ['inspect', 'auto', ['inspect']],
     ['shot', 'auto', ['shot']],
+    ['act', 'auto', ['act']],
   ],
 }
 const sorted = (names: readonly string[]) => [...names].sort()

@@ -26,7 +26,8 @@
   },
   "dependencies": {
     "@omne-harness/json-text": "workspace:*",
-    "@omne-harness/operation-result": "workspace:*"
+    "@omne-harness/operation-result": "workspace:*",
+    "@omne-harness/shape": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

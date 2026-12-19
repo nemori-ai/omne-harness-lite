@@ -2664,6 +2664,8 @@ export declare const LOOP_NODE_SUMMARIES: {
 };
 export declare function loopNodeTable<C extends LoopNodeCatalog>(catalog: C, summaries: Readonly<Record<keyof C & string, string>>): readonly string[];
 export declare function loopGraphGuide(catalog: LoopNodeCatalog): readonly string[];
+export declare function loopGraphBrief(catalog: LoopNodeCatalog, category: string): readonly string[];
+export declare function loopGraphPlaces(catalog: LoopNodeCatalog): Readonly<Record<string, string>>;
 ```
 
 ## 声明文件 `loop-catalog.d.ts`

@@ -24,7 +24,23 @@ export const protocolsContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'pure',
     fields: Object.freeze({ protocol: 'string', major: 'number', client: 'object' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one protocol this client can call',
+      fields: Object.freeze({
+        protocol: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        major: Object.freeze({ shape: Object.freeze({ kind: 'integer' }) }),
+        client: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'the client of that major, with the revision the server has it at',
+        }),
+      }),
+    }),
   }),
+  trial:
+    'Open the app against a server that serves it: a module that calls that protocol reaches the server.',
+  example:
+    'the connection puts these as the server serves them; no member of a plugin is written here',
   resolve: 'conflict',
   binding: 'run',
   onError: 'a key with no item, or with two, sends nothing: a call answers unavailable',
@@ -55,7 +71,32 @@ export const serverPointsContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'pure',
     fields: Object.freeze({ keys: 'function', subscribe: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'a reading of the keys the server makes public',
+      fields: Object.freeze({
+        keys: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: '(point) => the keys now on it, or undefined when it says nothing',
+        }),
+        subscribe: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: '(listener) => a way to stop following',
+        }),
+      }),
+    }),
   }),
+  trial:
+    'Open the app against a server: a module that follows one of its points is told as it changes.',
+  example: 'the connection puts this one; no member of a plugin is written here',
   resolve: 'conflict',
   binding: 'run',
   onError: 'a module that follows a point of the server does not follow it',

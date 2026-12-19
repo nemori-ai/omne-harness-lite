@@ -5,7 +5,7 @@ import { checkJsonSchema, RUNTIME_DATA_LIMITS } from './check.ts'
 import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
 import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
-import { loopGraphGuide } from './loop-authoring.ts'
+import { loopGraphBrief, loopGraphPlaces } from './loop-authoring.ts'
 import { parseLoopGraph } from './loop-check.ts'
 import { loopCalls, type LoopGraph, type LoopGraphProblem, type LoopRegion } from './loop-graph.ts'
 import {
@@ -319,6 +319,8 @@ export function decodeLoopDefinition(
 export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '环定义',
   summary: '一种推进方式：一张图决定一轮里先做什么、后做什么，可以声明别人能挂拓展件的点。',
+  when: '官方那条推进方式的次序不合你要的活时，做这一类；只想在某一处插一手，做 loop-extension。',
+  trial: '发布之后让一个会话选它来跑一轮，运行记录里按名字写着每一步走到了哪。',
   creation: `一个目录，根下 ${LOOP_FILE} 与 ${LOOP_GRAPH_FILE}：${LOOP_FILE} 的头部写名字、说明与点，${LOOP_GRAPH_FILE} 是环图。`,
   authoring: [
     `A loop definition is a directory with ${LOOP_FILE} and ${LOOP_GRAPH_FILE}. ${LOOP_FILE}, whole and minimal:`,
@@ -344,8 +346,12 @@ export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '  "review": { "kind": "extend", "point": "review", "side": "before", "object": "{\\"text\\": reply.text}",',
     '    "exits": { "passed": { "to": "end" }, "vetoed": { "to": "model", "back": "budget" } } },',
     '  "end": { "kind": "finish", "exits": { "vetoed": { "to": "model", "back": "budget" } } } } }',
-    ...loopGraphGuide(LOOP_DEFINITION_CATALOG),
-    'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do (rewrite, inject, veto, ask) and rewritable the paths a rewrite may change.',
-    'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, a session takes it with /loop <name> or with Loops use; the run after that goes by it.',
+    ...loopGraphBrief(LOOP_DEFINITION_CATALOG, 'LoopDefinition'),
+    'Point: {name, side, shape, allows?, rewritable?} (details: help with category LoopDefinition/point). Publish checks all nodes/exits; adopt with /loop <name> or Loops use.',
   ].join('\n'),
+  places: {
+    ...loopGraphPlaces(LOOP_DEFINITION_CATALOG),
+    point:
+      'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do (rewrite, inject, veto, ask) and rewritable the paths a rewrite may change.',
+  },
 })

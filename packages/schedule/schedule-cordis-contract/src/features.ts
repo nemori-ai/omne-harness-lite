@@ -53,7 +53,135 @@ const featuresContract: Contract = Object.freeze({
       policyVersion: 'string',
       template: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one thing a tenant can subscribe to, which makes a Job of its own',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: '<domain>.<name>; it is the key too',
+        }),
+        version: Object.freeze({
+          shape: Object.freeze({ kind: 'integer' }),
+          says: 'raised when what it makes changes',
+        }),
+        title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        description: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        controllable: Object.freeze({
+          shape: Object.freeze({ kind: 'boolean' }),
+          says: 'whether a person may pause or resume the Job it made',
+        }),
+        parameters: Object.freeze({
+          shape: Object.freeze({
+            kind: 'record',
+            value: Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                kind: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'literal',
+                    values: Object.freeze(['string', 'number', 'boolean']),
+                  }),
+                }),
+                title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                default: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  optional: true,
+                }),
+              }),
+            }),
+          }),
+          says: 'record of parameter declarations { [name]: { kind: "string"|"number"|"boolean", title, default? } }',
+        }),
+        staggerWindowMs: Object.freeze({
+          shape: Object.freeze({ kind: 'integer' }),
+          says: 'how far apart two subscribers of this feature are spread',
+        }),
+        policyVersion: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'raised when the rules change, so Jobs already made are remade',
+        }),
+        template: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'parameters', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({
+              kind: 'object',
+              says: 'ScheduleDefinition (every required field below must be present or subscribe-feature fails with feature_unavailable)',
+              fields: Object.freeze({
+                label: Object.freeze({
+                  shape: Object.freeze({ kind: 'text' }),
+                  optional: true,
+                }),
+                recurrence: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  says: '{ kind: "cron", expression: "0 8 1 * *", begin: "2030-01-01T00:00:00", until: null } (or rrule / position / once)',
+                }),
+                limits: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'object',
+                    fields: Object.freeze({
+                      eligibleLimit: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+                      jobLimit: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+                      excludeDates: Object.freeze({
+                        shape: Object.freeze({
+                          kind: 'array',
+                          item: Object.freeze({ kind: 'text' }),
+                        }),
+                      }),
+                    }),
+                  }),
+                }),
+                binding: Object.freeze({
+                  shape: Object.freeze({
+                    kind: 'one-of',
+                    shapes: Object.freeze([
+                      Object.freeze({
+                        kind: 'object',
+                        fields: Object.freeze({
+                          kind: Object.freeze({
+                            shape: Object.freeze({
+                              kind: 'literal',
+                              values: Object.freeze(['followUserEnvironment']),
+                            }),
+                          }),
+                        }),
+                      }),
+                      Object.freeze({
+                        kind: 'object',
+                        fields: Object.freeze({
+                          kind: Object.freeze({
+                            shape: Object.freeze({
+                              kind: 'literal',
+                              values: Object.freeze(['explicit']),
+                            }),
+                          }),
+                          timezone: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                          calendar: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+                        }),
+                      }),
+                    ]),
+                  }),
+                  says: 'REQUIRED: { kind: "followUserEnvironment" } or { kind: "explicit", timezone: "UTC", calendar: null }',
+                }),
+                calendarOverlay: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  says: 'REQUIRED: null (or { predicate, adjust })',
+                }),
+                purpose: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  says: 'REQUIRED: { kind: "reminder", content: { title, body }, admissionPolicy: "reminder-window-v1", overlap } or { kind: "execution", scope, catchUp, overlap, misfire, work }',
+                }),
+              }),
+            }),
+          }),
+          says: 'makes the definition of the Job this subscription runs (must include recurrence, limits, binding, calendarOverlay and purpose)',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then subscribe to it: the Job it makes shows in Schedule list under this tenant.',
   resolve: 'conflict',
   binding: 'run',
   onError:

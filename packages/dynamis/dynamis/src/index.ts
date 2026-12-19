@@ -24,6 +24,7 @@ export {
   withdrawOf,
   type Candidates,
   type Contract,
+  type DeclaredShape,
   type Effect,
   type FieldKind,
   type PointStanding,

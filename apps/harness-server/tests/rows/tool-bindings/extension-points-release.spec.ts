@@ -223,6 +223,14 @@ describe('OmneExtensionPoints on the release tree', () => {
           },
         })
         await late.await()
+        // C109: the first look at one entry stays small enough for an agent to read in one go.
+        const FIRST_ANSWER_BYTES = 4096
+        const sized = (text: string) => new TextEncoder().encode(text).length
+        const looks = [part, render, before]
+        const over = looks.filter(text => sized(text) > FIRST_ANSWER_BYTES)
+        expect(over.map(sized), 'a first look that does not fit in 4 KB').toEqual([])
+        console.log(`the largest first look is ${String(Math.max(...looks.map(sized)))} bytes`)
+
         const shown = await ask('points: show late')
         expect(shown).toContain('done OmneExtensionPoints show')
         expect(shown).toMatch(/note\.notes\s+point, server/u)

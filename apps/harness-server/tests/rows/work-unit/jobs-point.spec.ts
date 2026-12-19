@@ -123,7 +123,7 @@ describe('the point itself', () => {
       keyFrom: null,
       resolve: 'conflict',
       binding: 'run',
-      item: { kind: 'effect', fields: {} },
+      item: { kind: 'effect', fields: { key: 'string', start: 'function' } },
       version: 1,
       revision: 1,
       keys: 'private',

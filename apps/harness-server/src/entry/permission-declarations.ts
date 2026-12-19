@@ -46,7 +46,50 @@ export const permissionDeclarationsContract: Contract = Object.freeze({
   key: 'the capability, <category>/<name>; a plugin writes plugin/<its name>',
   gives:
     "nothing: the item declares the gates of a held capability; a plugin's is { asset, gates }, the gates of its own tools",
-  item: Object.freeze({ kind: 'data', fields: Object.freeze({ asset: 'object' }) }),
+  item: Object.freeze({
+    kind: 'data',
+    fields: Object.freeze({ asset: 'object' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'the gates one holding declares for itself',
+      fields: Object.freeze({
+        asset: Object.freeze({
+          shape: Object.freeze({
+            kind: 'object',
+            fields: Object.freeze({
+              category: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+              name: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+            }),
+          }),
+          says: 'which holding these gates are for',
+        }),
+        gates: Object.freeze({
+          shape: Object.freeze({
+            kind: 'array',
+            item: Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                id: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+                title: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
+                description: Object.freeze({
+                  shape: Object.freeze({ kind: 'text' }),
+                  optional: true,
+                }),
+                default: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  optional: true,
+                  says: "not read: the category's gate template gives the default",
+                }),
+              }),
+            }),
+          }),
+          says: 'one gate for each thing it does that a person may allow or refuse',
+        }),
+      }),
+    } as const),
+  }),
+  trial:
+    'Publish a holding that declares gates, then call one of its tools: the gate it declared is the one asked.',
   resolve: 'conflict',
   binding: 'run',
   onError: `a holding declared twice differently has no gates of its own until one leaves. A plugin's item is not read when it is not for its own tools (${OWN_TOOLS}); a gate in it that breaks the rules (${RULES}) is not one, and the others stand; the server log says which. A default it writes is never read`,

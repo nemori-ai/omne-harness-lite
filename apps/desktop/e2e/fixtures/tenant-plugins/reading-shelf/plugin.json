@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "name": "reading-shelf",
+  "summary": "A reading shelf page with server storage, parts for tryout, and a style tweak on shell.sidebar.appearance.",
+  "client": {
+    "needs": ["reading-shelf/v1"],
+    "members": [
+      {
+        "point": "shell.pages",
+        "key": "",
+        "id": "reading-shelf",
+        "title": "书架",
+        "rank": 60,
+        "module": "page.js",
+        "export": "page"
+      },
+      {
+        "point": "shell.parts",
+        "key": "reading-shelf.page",
+        "data": {
+          "label": "书架页",
+          "summary": "书架页面容器",
+          "depths": ["style"]
+        }
+      },
+      {
+        "point": "shell.parts",
+        "key": "reading-shelf.input",
+        "data": {
+          "label": "书名输入",
+          "summary": "输入要加入书架的书名",
+          "depths": ["style"]
+        }
+      },
+      {
+        "point": "shell.parts",
+        "key": "reading-shelf.add",
+        "data": {
+          "label": "加入按钮",
+          "summary": "把书名加入书架",
+          "depths": ["style"]
+        }
+      },
+      {
+        "point": "shell.parts",
+        "key": "reading-shelf.list",
+        "data": {
+          "label": "书单",
+          "summary": "当前书架上的全部书名",
+          "depths": ["style"]
+        }
+      },
+      {
+        "point": "shell.parts",
+        "key": "reading-shelf.boom",
+        "data": {
+          "label": "故障按钮",
+          "summary": "用于验证点击抛错被上报",
+          "depths": ["style"]
+        }
+      },
+      {
+        "point": "shell.part-style",
+        "key": "shell.sidebar.appearance",
+        "data": {
+          "base": {
+            "opacity": "0.95"
+          }
+        }
+      },
+      {
+        "point": "shell.icon",
+        "key": "shelf-broken-icon",
+        "module": "page.js",
+        "export": "brokenIcon"
+      }
+    ]
+  },
+  "server": {
+    "needs": ["storage"],
+    "members": [
+      {
+        "point": "access.protocols",
+        "key": "reading-shelf/v1",
+        "module": "protocol.js",
+        "export": "protocol"
+      }
+    ]
+  }
+}

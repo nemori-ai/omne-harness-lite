@@ -60,8 +60,7 @@ function isContribution(key: string, item: unknown): item is PromptContribution 
     item['kind'] === 'section' &&
     isText(item['order']) &&
     isText(item['template']) &&
-    Array.isArray(uses) &&
-    uses.every(isText)
+    (uses === undefined || (Array.isArray(uses) && uses.every(isText)))
   )
 }
 
@@ -75,10 +74,9 @@ function withVariables(entries: readonly Placed<PromptContribution>[]) {
   )
   return entries.filter(({ scope, item }) => {
     if (scope.length === 0 || item.kind !== 'section') return true
+    const uses = item.uses ?? []
     const named = [...item.template.matchAll(/\{\{([^{}]+)\}\}/gu)].map(match => match[1] ?? '')
-    return (
-      item.uses.every(name => variables.has(name)) && named.every(name => item.uses.includes(name))
-    )
+    return uses.every(name => variables.has(name)) && named.every(name => uses.includes(name))
   })
 }
 
@@ -93,7 +91,66 @@ const promptContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'data',
     fields: Object.freeze({ kind: 'string', name: 'string', source: 'object' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one piece of what a request says before the conversation',
+      fields: Object.freeze({
+        kind: Object.freeze({
+          shape: Object.freeze({ kind: 'literal', values: Object.freeze(['variable', 'section']) }),
+          says: 'whether this piece is a variable or a section',
+        }),
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of this piece; it matches key, and two of one name in one place cancel each other',
+        }),
+        value: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          optional: true,
+          says: 'when kind is "variable": the text value of the variable',
+        }),
+        order: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          optional: true,
+          says: 'when kind is "section": the lexicographic sort key among sections',
+        }),
+        template: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          optional: true,
+          says: 'when kind is "section": the section text, with {{var}} placeholders for each name in uses',
+        }),
+        uses: Object.freeze({
+          shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'text' }) }),
+          optional: true,
+          says: 'when kind is "section": the variable names referenced in template',
+        }),
+        source: Object.freeze({
+          shape: Object.freeze({
+            kind: 'object',
+            fields: Object.freeze({
+              owner: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                says: 'owner label, such as "plugin"',
+              }),
+              name: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                says: 'plugin or source name',
+              }),
+              revision: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                says: 'revision string, such as "1"',
+              }),
+              digest: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                says: 'content digest string',
+              }),
+            }),
+          }),
+          says: 'who wrote it and which revision this text is',
+        }),
+      }),
+    } as const),
   }),
+  trial: 'Publish it, then start a run: what it brings is in the prompt of the next request.',
   resolve: 'conflict',
   binding: 'run',
   onError: 'a name put twice differently in one place is used neither time; the others are',
@@ -232,6 +289,7 @@ export class RequestContextProvider extends RequestContextService<unknown> {
       set: {
         contributions: entries.map(({ item, digest }) => ({
           ...item,
+          ...(item.kind === 'section' && { uses: item.uses ?? [] }),
           scope: item.scope ?? null,
           revision: item.revision ?? hashOf(digest),
         })),

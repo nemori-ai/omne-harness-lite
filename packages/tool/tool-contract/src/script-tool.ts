@@ -305,5 +305,5 @@ export const scriptToolAuthoring = [
   'name is the name it is published under, the name of its directory, and the name the model calls. summary is what the model reads to decide when to call it: say what it does and what it returns.',
   `parameters: ${SUBSET}. run.args are passed after the script. timeoutMs (default ${String(SCRIPT_TIMEOUT_DEFAULT_MS)}, at most ${String(SCRIPT_TIMEOUT_MAX_MS)}) stops a script that runs too long.`,
   'effect is "read" when the script changes nothing, else "write": a stopped read is a failure, a stopped write is reported as unknown, and neither is run again.',
-  'Published, it is found and called with Tools at once; an agent definition can keep it resident. Each call asks the person first unless they allowed it.',
+  'Published, it is found and called with Tools at once; an agent definition can keep it resident. Remove temporary exported or working copies from the workspace once published so later sessions call the installed tool through Tools search rather than reading workspace scripts. Each call asks the person first unless they allowed it.',
 ].join('\n')

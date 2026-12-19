@@ -61,7 +61,7 @@ type Waiting = Readonly<{
   name: string
   target: OperationSpec['target']
   source: OperationSource
-  bind(given: Json): Bound
+  bind(given: Json): Promise<Bound>
 }>
 const unbound = (reason: string) => refused(refusal('out-of-scope', reason, NOT_BOUND))
 /** The operation it waits on was done and gave nothing to take the input from: it failed, or the call was a person's own, which gets only what is shown. */
@@ -80,17 +80,38 @@ const aimedAt = (head: Head, bound: Ready): Aimed => ({
   arguments: bound.arguments,
   ...(bound.request === undefined ? {} : { request: bound.request }),
 })
-function boundOf(
+async function resolveBound(ask: () => Bound | Promise<Bound>): Promise<Ready | Outcome<never>> {
+  try {
+    const bound = await Promise.resolve(ask())
+    if (bound?.ok === true) return bound
+    if (bound?.ok === false) return unbound(bound.reason)
+  } catch {
+    return unavailable('operation bind failed')
+  }
+  return unavailable('operation bind answered out of shape')
+}
+
+async function boundOf(
   spec: OperationSpec,
   head: Head,
   input: Json,
   scope: Json | undefined,
-): Aimed | Waiting | Outcome<never> {
-  const source = spec.source?.(input) ?? null
+): Promise<Aimed | Waiting | Outcome<never>> {
+  let source: OperationSource | null
+  try {
+    source = (await Promise.resolve(spec.source?.(input))) ?? null
+  } catch {
+    return unavailable('operation source failed')
+  }
   if (source !== null)
-    return { kind: 'waiting', ...head, source, bind: given => spec.bind(input, scope, given) }
-  const bound = spec.bind(input, scope)
-  return bound.ok ? aimedAt(head, bound) : unbound(bound.reason)
+    return {
+      kind: 'waiting',
+      ...head,
+      source,
+      bind: given => Promise.resolve(spec.bind(input, scope, given)),
+    }
+  const bound = await resolveBound(() => spec.bind(input, scope))
+  return 'ok' in bound ? aimedAt(head, bound) : bound
 }
 
 /** The operation the input names, bound to the scope of its member; a refusal when it names none or goes outside. */
@@ -161,11 +182,14 @@ async function callOnce(call: Calling, aimed: Aimed, of: number, note: Note): Pr
   return only(refused(refusal('refused-by-tool', called.reason, next)))
 }
 
-function givenTo(bind: Waiting['bind'], operation: string, read: Made): Ready | Outcome<Done> {
+async function givenTo(
+  bind: Waiting['bind'],
+  operation: string,
+  read: Made,
+): Promise<Ready | Outcome<Done>> {
   if (read.outcome.kind !== 'done') return read.outcome
   if (read.value === null) return refused(noValue(operation, read.outcome.value))
-  const bound = bind(read.value)
-  return bound.ok ? bound : unbound(bound.reason)
+  return resolveBound(() => bind(read.value))
 }
 
 /** Does one operation of a member through a DRB: it is recorded first, then the target tool is called once in the caller's name. */
@@ -231,7 +255,7 @@ export function createOperate(deps: DrbDependencies) {
     const operation = `${source.member}.${source.operation}`
     const first = { drb: input.drb, operation, input: source.input, request: null }
     const read = await run(asker, by, first, calling, true)
-    const bound = givenTo(bind, operation, read)
+    const bound = await givenTo(bind, operation, read)
     return 'ok' in bound ? made(asker, by, input, aimedAt(head, bound), call) : only(bound)
   }
 

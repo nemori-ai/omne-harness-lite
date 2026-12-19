@@ -18,6 +18,7 @@ import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { blockFormEntry, valueRead } from './block-form.ts'
 import { declarationFormEntry, pointsPortEntry } from './points.ts'
 import { storagePortEntry } from './port.ts'
+import { notesBoardExemplar } from './exemplar.ts'
 import { pluginDataKey, providePluginData } from './service.ts'
 
 const PARTICIPANTS = [pluginStoreParticipant]
@@ -70,6 +71,7 @@ export const pluginStorageRow = defineRow({
         blockFormEntry(valueRead(data)),
         pointsPortEntry(registry),
         declarationFormEntry(registry),
+        notesBoardExemplar,
       ])
     },
   },

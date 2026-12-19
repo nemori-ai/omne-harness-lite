@@ -70,14 +70,29 @@ function rowOf(setting: HeldSetting): readonly string[] {
   ]
 }
 
-/** The settings of one held asset as the tenant layer has them now, or why they cannot be read. */
+/** The settings of one held asset or independent declaration as the tenant layer has them now, or why they cannot be read. */
+const INDEPENDENT_CATEGORY = 'independent'
+
+function unknownCategory(faces: Ready['faces'], category: string): string | null {
+  if (category === INDEPENDENT_CATEGORY) return null
+  return faces.categories.describe(category) === undefined
+    ? noCategory(faces.categories, category)
+    : null
+}
+
+function notHeldText(asset: Readonly<{ category: string; name: string }>): string {
+  return asset.category === INDEPENDENT_CATEGORY
+    ? `independent settings "${asset.name}" is not declared (write name as "<provider>/<definition>").`
+    : notHeld(asset.category, asset.name)
+}
+
 async function held(
   { source, faces }: Ready,
   command: Reading,
   asset: Readonly<{ category: string; name: string }>,
 ): Promise<Readonly<{ face: HeldSettings; items: readonly HeldSetting[] }> | Answer> {
-  if (faces.categories.describe(asset.category) === undefined)
-    return invalid(noCategory(faces.categories, asset.category))
+  const missingCategory = unknownCategory(faces, asset.category)
+  if (missingCategory !== null) return invalid(missingCategory)
   let face: HeldSettings | undefined
   let read: Awaited<ReturnType<HeldSettings['list']>> = 'unavailable'
   try {
@@ -88,7 +103,7 @@ async function held(
   }
   if (face === undefined || read === 'unavailable') return unavailable(command)
   if (read === 'denied') return denied()
-  if (read === 'not-held') return invalid(notHeld(asset.category, asset.name))
+  if (read === 'not-held') return invalid(notHeldText(asset))
   return { face, items: read }
 }
 

@@ -144,6 +144,7 @@ type Tab = {
 }
 
 type Shot = Readonly<{ width: number; height: number }>
+type TabUse = 'changes' | 'reads'
 const CANVAS_SHARE = 0.5
 
 const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
@@ -279,11 +280,12 @@ class TabbedInstance implements BrowserInstance {
     scope: ScopeKey,
     id: BrowserTabId,
     lost: 'closed' | 'unknown',
+    use: TabUse,
     work: (tab: Tab) => Promise<InstanceAnswer<T>>,
   ): Promise<InstanceAnswer<T>> {
     const tab = this.tabFor(scope, id)
     if (!('page' in tab)) return Promise.resolve(tab)
-    return this.turn(tab, lost, each =>
+    return this.turn(tab, lost, use, each =>
       each.hold.holder === 'person' ? Promise.resolve(HELD) : work(each),
     )
   }
@@ -292,6 +294,7 @@ class TabbedInstance implements BrowserInstance {
   private async turn<T>(
     tab: Tab,
     lost: 'closed' | 'unknown',
+    use: TabUse,
     work: (tab: Tab) => Promise<InstanceAnswer<T>>,
   ): Promise<InstanceAnswer<T>> {
     tab.waiting += 1
@@ -309,7 +312,7 @@ class TabbedInstance implements BrowserInstance {
     } finally {
       tab.waiting -= 1
       this.process.considerIdle()
-      this.changed()
+      if (use === 'changes') this.changed()
     }
   }
 
@@ -525,7 +528,7 @@ class TabbedInstance implements BrowserInstance {
     }
     this.watchHidden(made)
     this.open_.set(id, made)
-    return this.onTab(scope, id, 'unknown', tab => this.navigate(tab, { url }))
+    return this.onTab(scope, id, 'unknown', 'changes', tab => this.navigate(tab, { url }))
   }
 
   async open(
@@ -535,7 +538,7 @@ class TabbedInstance implements BrowserInstance {
     if ('url' in destination ? !webAddress(destination.url) : tab === null)
       return rejected('invalidInput')
     if (tab !== null)
-      return this.onTab(scope, tab, 'unknown', each => this.navigate(each, destination))
+      return this.onTab(scope, tab, 'unknown', 'changes', each => this.navigate(each, destination))
     return (
       this.refusalFor(scope) ??
       this.openNew(scope, (destination as { readonly url: string }).url, identity)
@@ -544,7 +547,7 @@ class TabbedInstance implements BrowserInstance {
 
   async find(scope: ScopeKey, { tab, query, role }: Parameters<BrowserInstance['find']>[1]) {
     if (query.trim() === '') return rejected('invalidInput')
-    return this.onTab(scope, tab, 'closed', async each => {
+    return this.onTab(scope, tab, 'closed', 'reads', async each => {
       await this.refresh(each)
       const found = matchesFor(
         await this.treeOf(each),
@@ -563,7 +566,7 @@ class TabbedInstance implements BrowserInstance {
   ) {
     const start = cursor === null ? 0 : CHARS.test(cursor) ? Number(cursor) : undefined
     if (start === undefined) return rejected('invalidInput')
-    return this.onTab(scope, tab, 'closed', async each => {
+    return this.onTab(scope, tab, 'closed', 'reads', async each => {
       const node = within === null ? null : await this.resolve(each, within)
       if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
       await this.refresh(each)
@@ -581,7 +584,7 @@ class TabbedInstance implements BrowserInstance {
 
   async act(scope: ScopeKey, { tab, steps, expect }: Parameters<BrowserInstance['act']>[1]) {
     if (steps.length === 0) return rejected('invalidInput')
-    return this.onTab(scope, tab, 'unknown', async each => {
+    return this.onTab(scope, tab, 'unknown', 'changes', async each => {
       await this.refresh(each)
       const serial = each.serial
       let shot = this.spendShot(each)
@@ -626,7 +629,7 @@ class TabbedInstance implements BrowserInstance {
     { tab, scope: within, longSide }: Parameters<BrowserInstance['shot']>[1],
   ) {
     if (!Number.isSafeInteger(longSide) || longSide < 1) return rejected('invalidInput')
-    return this.onTab(scope, tab, 'closed', async each => {
+    return this.onTab(scope, tab, 'closed', 'reads', async each => {
       const node = within === null ? null : await this.resolve(each, within)
       if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
       await this.refresh(each)
@@ -643,7 +646,7 @@ class TabbedInstance implements BrowserInstance {
 
   async tabs(scope: ScopeKey, { close }: Parameters<BrowserInstance['tabs']>[1]) {
     if (close !== null) {
-      const closed = await this.onTab(scope, close, 'closed', async each => {
+      const closed = await this.onTab(scope, close, 'closed', 'changes', async each => {
         this.open_.delete(each.id)
         await each.page.close()
         return done(null)
@@ -668,7 +671,7 @@ class TabbedInstance implements BrowserInstance {
   async give(scope: ScopeKey, { tab, token }: Parameters<BrowserInstance['give']>[1]) {
     const found = this.tabFor(scope, tab)
     if (!('page' in found)) return found
-    return this.turn(found, 'unknown', async each => {
+    return this.turn(found, 'unknown', 'changes', async each => {
       const { hold } = each
       if (hold.holder === 'person' && hold.why === 'card') return HELD
       each.hold =
@@ -682,7 +685,7 @@ class TabbedInstance implements BrowserInstance {
   async takeBack(scope: ScopeKey, { tab, token }: Parameters<BrowserInstance['takeBack']>[1]) {
     const found = this.tabFor(scope, tab)
     if (!('page' in found)) return found
-    return this.turn(found, 'unknown', async each => {
+    return this.turn(found, 'unknown', 'changes', async each => {
       if (each.hold.holder === 'person') {
         if (each.hold.token !== token)
           return rejected('conflict', 'the tab is held for another hand-off')
@@ -693,7 +696,7 @@ class TabbedInstance implements BrowserInstance {
   }
 
   async signInFacts(scope: ScopeKey, { tab }: TabInput) {
-    return this.onTab(scope, tab, 'closed', async each => {
+    return this.onTab(scope, tab, 'closed', 'reads', async each => {
       await this.refresh(each)
       const nodes = await this.seen(each)
       const fields = signInFieldsOf(nodes)
@@ -717,7 +720,7 @@ class TabbedInstance implements BrowserInstance {
     const tab = this.personTab(id)
     if (tab === undefined) return 'not-found'
     if (present !== 'yes') return 'not-present'
-    const answer = await this.turn(tab, 'closed', async each => {
+    const answer = await this.turn(tab, 'closed', 'changes', async each => {
       const before = each.hold
       const held: Extract<TabHold, { holder: 'person' }> =
         before.holder === 'agent'
@@ -737,7 +740,7 @@ class TabbedInstance implements BrowserInstance {
   async hide(id: BrowserTabId) {
     const tab = this.personTab(id)
     if (tab === undefined) return 'not-found' as const
-    const answer = await this.turn(tab, 'closed', async each => {
+    const answer = await this.turn(tab, 'closed', 'changes', async each => {
       if (each.hold.holder === 'person' && each.hold.window === 'shown') {
         await each.page.hide()
         each.hold = { ...each.hold, window: 'hidden' }
@@ -753,6 +756,7 @@ class TabbedInstance implements BrowserInstance {
     const answer = await this.turn(
       tab,
       'closed',
+      'changes',
       async (each): Promise<InstanceAnswer<GivenBack>> => {
         const { hold } = each
         if (hold.holder === 'person' && hold.why === 'card') {
@@ -769,7 +773,7 @@ class TabbedInstance implements BrowserInstance {
   async picture(id: BrowserTabId): Promise<TabPicture | 'not-found'> {
     const tab = this.personTab(id)
     if (tab === undefined) return 'not-found'
-    const answer = await this.turn(tab, 'closed', async each => {
+    const answer = await this.turn(tab, 'closed', 'reads', async each => {
       const { width, height, bytes } = await each.page.picture(null, PERSON_PICTURE_SIDE)
       const { url, title } = await each.page.facts()
       const image = { width, height, mediaType: 'image/png' as const, bytes }

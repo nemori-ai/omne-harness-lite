@@ -9,10 +9,13 @@ import {
   type JsonValue,
   type Judgment,
 } from '@omne-harness/assets'
+import type { Shape } from '@omne-harness/shape'
 
 export const skillCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '技能',
   summary: '一份说明加配套文件，代理需要时读取。',
+  when: '你要让 agent 在用得上的时候读到一份做法，而不是每次自己写进话里时，做这一类。',
+  trial: '发布之后 Skills list 列得到它，read 读得到正文。',
   creation: '一个目录，根下有 SKILL.md，配套文件放在它旁边。',
   authoring: [
     'A Skill is a folder: SKILL.md at its root, a frontmatter of name and description, then the body; references/ and scripts/ sit beside it.',
@@ -59,10 +62,45 @@ const schemaRead = readBodyText(
 if (schemaRead.kind !== 'ok') throw new TypeError('skill schema text is not a document')
 const schema: JsonValue = schemaRead.value
 
+const text = { kind: 'text' } as const
+
+/** What one Skill looks like once its directory is read: the frontmatter, what `.omne/skill.json` named, and the files. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one skill',
+  fields: {
+    name: { shape: text, says: 'the name it is published under, from the frontmatter' },
+    description: { shape: text, says: 'what it does and when to use it' },
+    tools: {
+      shape: {
+        kind: 'array',
+        item: {
+          kind: 'object',
+          fields: {
+            category: { shape: { kind: 'literal', values: ['tool'] } },
+            name: { shape: text },
+          },
+        },
+      },
+      says: 'the tools of .omne/skill.json; an empty list when it declares none',
+    },
+    package: { shape: { kind: 'object', fields: { digest: { shape: text } } } },
+    manifest: {
+      optional: true,
+      shape: {
+        kind: 'opaque',
+        name: 'file list',
+        says: 'the files of the directory it was read from',
+      },
+    },
+  },
+}
+
 export function skillBodyContract(): SyncBodyContract {
   return {
     category: 'skill',
     schema,
+    shape: bodyShape,
     layout: skillLayout,
     judge,
     deriveDeclarations(body, context) {

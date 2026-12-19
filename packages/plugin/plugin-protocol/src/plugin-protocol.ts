@@ -48,6 +48,20 @@ const place = object({
   key: { rule: anyText },
   id: { rule: text, optional: true },
 })
+/** It was loaded, and then it went wrong: refused says a call never reached the host, this says it did and threw. */
+const failure = object({
+  point: { rule: text },
+  key: { rule: anyText },
+  id: { rule: text },
+  moment: { rule: literal('load', 'call', 'return', 'draw', 'event', 'port') },
+  when: { rule: text },
+  says: { rule: text },
+})
+const handedEntry = object({
+  name: { rule: text },
+  kind: { rule: literal('part', 'function', 'value', 'type', 'object') },
+  says: { rule: anyText },
+})
 const report = object({
   name: { rule: text },
   version: { rule: text },
@@ -57,6 +71,7 @@ const report = object({
   refused: { rule: array(refusal), optional: true, since: 4 },
   elsewhere: { rule: array(spot), optional: true, since: 7 },
   notCarried: { rule: array(place), optional: true, since: 8 },
+  failures: { rule: array(failure), optional: true, since: 9 },
 })
 
 /** The rules of a point as its owner declared them: what the key is, what an item gives and is given, and one to copy. */
@@ -76,8 +91,11 @@ const contract = object({
           }),
         ),
       },
+      shape: { rule: anyText, optional: true, since: 11 },
     }),
   },
+  keyShape: { rule: anyText, optional: true, since: 11 },
+  trial: { rule: anyText, optional: true, since: 11 },
   resolve: { rule: literal('conflict', 'most-specific') },
   binding: { rule: literal('build', 'run') },
   onError: { rule: text },
@@ -108,10 +126,28 @@ const point = object({
   },
 })
 
+const reportedPort = object({
+  key: { rule: text },
+  methods: {
+    rule: array(
+      object({
+        name: { rule: text },
+        takes: { rule: anyText },
+        answers: { rule: anyText },
+        says: { rule: anyText, optional: true },
+      }),
+    ),
+  },
+  example: { rule: anyText, optional: true },
+})
+
 /** What a client says of itself: how each plugin stands, and the points and the parts its tree has now. */
 const reported = {
   plugins: { rule: array(report) },
   handed: { rule: array(text), optional: true, since: 3 },
+  entries: { rule: array(handedEntry), optional: true, since: 10 },
+  runtime: { rule: anyText, optional: true, since: 10 },
+  ports: { rule: array(reportedPort), optional: true, since: 11 },
   form: { rule: text, optional: true, since: 7 },
   points: { rule: array(point) },
   parts: {
@@ -223,8 +259,10 @@ export const pluginProtocol = defineProtocol({
 })
 export type PluginProtocol = typeof pluginProtocol
 
-/** One point as a client tells of it: its name, a line on it, and, from revision 2, its rules and the names its data may use; from revision 4 its rules carry its title. */
 export type ReportedPoint = RuleValue<typeof point>
 export type ReportedPointContract = NonNullable<ReportedPoint['contract']>
+export type ReportedPort = RuleValue<typeof reportedPort>
 export type PluginRefusal = RuleValue<typeof refusal>
+export type PluginFailureLine = RuleValue<typeof failure>
+export type HandedEntry = RuleValue<typeof handedEntry>
 export type PluginSpot = RuleValue<typeof spot>

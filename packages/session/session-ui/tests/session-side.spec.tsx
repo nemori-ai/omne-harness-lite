@@ -709,7 +709,7 @@ it('插件的专属位置从声明键得出，拒绝空键和矛盾的位置', a
     id: 'mine',
   })
   if (!form) throw new Error('缺少专属页签的形状检查')
-  expect(form.gives).toContain('definition')
+  expect(JSON.stringify(form.takes)).toContain('definition')
   const [manifest, file, factory, render] = form.example.split('\n')
   expect(JSON.parse(manifest!)).toMatchObject({
     point: 'session.agent-side',

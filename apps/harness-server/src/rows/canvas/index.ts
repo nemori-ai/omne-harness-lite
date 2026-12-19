@@ -9,7 +9,8 @@ import {
 } from '@omne-harness/canvas-cordis-contract/cordis'
 import { canvasPersistenceParticipant, canvasPolicySchema } from '@omne-harness/canvas-local'
 import { createCanvasLocalPlugin } from '@omne-harness/canvas-local/cordis'
-import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { canvasDrbCardsExemplar } from './exemplar.ts'
 import {
   combinationManifest,
   manifestDigest,
@@ -89,6 +90,7 @@ export const canvasRow = defineRow({
     // The canvas's own kind goes on canvas.kinds like anyone else's, without admit.
     ctx.inject([dynamisKey], child => {
       putKind(child, canvasAppKind)
+      ;(child.get(dynamisKey) as DynamisService).put([canvasDrbCardsExemplar])
     })
     return {
       async stop() {

@@ -54,7 +54,8 @@ describe('declare：声明一个点就是往目录里放一项', () => {
   })
 
   it('带副作用的项撤下要排空，其余立刻', () => {
-    const of = (kind: 'data' | 'pure' | 'effect') => contract(POINT, { item: { kind, fields: {} } })
+    const of = (kind: 'data' | 'pure' | 'effect') =>
+      contract(POINT, { item: { kind, fields: {}, shape: { kind: 'json' } } })
     expect([withdrawOf(of('data')), withdrawOf(of('pure')), withdrawOf(of('effect'))]).toEqual([
       'immediate',
       'immediate',
@@ -74,7 +75,7 @@ describe('standingOf：一个点的四种状态', () => {
   })
 
   it('内建的规矩：按点名放，每个名字一份，撞了答冲突', () => {
-    expect(catalogContract).toEqual({
+    expect(catalogContract).toMatchObject({
       name: 'dynamis.points',
       title: '拓展点的目录',
       tree: 'server',
@@ -82,7 +83,14 @@ describe('standingOf：一个点的四种状态', () => {
       keyFrom: null,
       key: 'the name of the declared point, <host>.<name>',
       gives: 'nothing: a declaration is data',
-      item: { kind: 'data', fields: { name: 'string', item: 'object' } },
+      item: {
+        kind: 'data',
+        fields: { name: 'string', item: 'object' },
+      },
+      trial:
+        'Declare one, then ask the tree for it by name: it answers with the contract you declared it by.',
+      example:
+        '{"point":"dynamis.points","key":"<host>.<name>","data":{"name":"<host>.<name>","item":{}}}',
       resolve: 'conflict',
       binding: 'run',
       onError: 'a point whose declaration cannot be read answers unavailable',
@@ -91,6 +99,44 @@ describe('standingOf：一个点的四种状态', () => {
       keys: 'private',
       conformance: null,
       summary: 'The catalog: one item declares one extension point and carries its contract.',
+    })
+    expect(catalogContract.item.shape).toEqual({
+      kind: 'object',
+      says: 'one declaration: the contract of the point',
+      fields: {
+        name: { shape: { kind: 'text' } },
+        title: { shape: { kind: 'text' } },
+        tree: { shape: { kind: 'literal', values: ['server', 'client'] } },
+        arity: {
+          shape: { kind: 'literal', values: ['one', 'list', 'keyed-one', 'keyed-list'] },
+        },
+        keyFrom: { shape: { kind: 'one-of', shapes: [{ kind: 'text' }, { kind: 'null' }] } },
+        key: { shape: { kind: 'text' } },
+        keyShape: { shape: { kind: 'json' }, optional: true },
+        gives: { shape: { kind: 'text' } },
+        item: {
+          shape: {
+            kind: 'object',
+            fields: {
+              kind: { shape: { kind: 'literal', values: ['data', 'pure', 'effect'] } },
+              fields: { shape: { kind: 'json' } },
+              shape: { shape: { kind: 'json' } },
+            },
+          },
+        },
+        trial: { shape: { kind: 'text' } },
+        example: { shape: { kind: 'text' } },
+        resolve: { shape: { kind: 'literal', values: ['conflict', 'most-specific'] } },
+        binding: { shape: { kind: 'literal', values: ['build', 'run'] } },
+        onError: { shape: { kind: 'text' } },
+        version: { shape: { kind: 'integer' } },
+        revision: { shape: { kind: 'integer' } },
+        keys: { shape: { kind: 'literal', values: ['private', 'public'] } },
+        conformance: { shape: { kind: 'one-of', shapes: [{ kind: 'text' }, { kind: 'null' }] } },
+        scopes: { shape: { kind: 'json' }, optional: true },
+        caller: { shape: { kind: 'json' }, optional: true },
+        summary: { shape: { kind: 'text' } },
+      },
     })
     expect(Object.isFrozen(catalogContract) && Object.isFrozen(catalogContract.item.fields)).toBe(
       true,
@@ -191,6 +237,9 @@ describe('standingOf：一个点的四种状态', () => {
     ['键公不公开没写', { ...host(), item: { ...good, keys: undefined } }],
     ['符合性用例既不是文字也不是空', { ...host(), item: { ...good, conformance: 3 } }],
     ['例子不是文字', { ...host(), item: { ...good, example: { point: 'p' } } }],
+    ['例子是空白', { ...host(), item: { ...good, example: '   ' } }],
+    ['没有形状', { ...host(), item: { ...good, item: { kind: 'data', fields: {} } } }],
+    ['没有怎样试一次', { ...host(), item: { ...good, trial: '  ' } }],
   ]
   const why: Readonly<Record<string, string>> = {
     名字不等于键: 'the contract names another point',
@@ -226,7 +275,10 @@ describe('standingOf：一个点的四种状态', () => {
     键公不公开不认识: 'whether the keys are public is unknown',
     键公不公开没写: 'whether the keys are public is unknown',
     符合性用例既不是文字也不是空: 'conformance is neither text nor null',
-    例子不是文字: 'example is not text',
+    例子不是文字: 'example is empty or not text: a point gives one item to copy',
+    例子是空白: 'example is empty or not text: a point gives one item to copy',
+    没有形状: 'the item says no shape: a point says what one of its items looks like',
+    没有怎样试一次: 'trial is empty or not text: a point says how to try one',
   }
   it.each(Object.keys(why))('不合法的声明不算数：%s', name => {
     const found = bad().find(([title]) => title === name)
@@ -383,7 +435,7 @@ describe('candidates 与 ask：读一个点的前置', () => {
 
 describe('核规矩是答案的一部分（DY-6）', () => {
   const shaped = (arity: 'one' | 'list' | 'keyed-one' | 'keyed-list', fields = {}) =>
-    declare(contract(POINT, { arity, item: { kind: 'data', fields } }))
+    declare(contract(POINT, { arity, item: { kind: 'data', fields, shape: { kind: 'json' } } }))
   const breachOf = (declaration: Entry, entries: readonly Entry[]): readonly string[] => {
     const read = candidates(
       registryOf(['host', [declaration]], ['a', entries]),
@@ -768,5 +820,62 @@ describe('caller：一个交函数的点说一次调用的调用者从哪来（D
       { argument: 1, field: 'principal', more: true },
     ])
       expect(standingWith(caller), JSON.stringify(caller)).toBe('undeclared')
+  })
+})
+
+describe('一项的形状、键的形状、怎样试一次', () => {
+  const objectShape = { kind: 'object', fields: { name: { shape: { kind: 'text' } } } }
+
+  it('带形状、键的形状与怎样试一次：合法，原样留着', () => {
+    const declaration = declare(
+      contract(POINT, {
+        item: { kind: 'data', fields: { name: 'string' }, shape: objectShape },
+        keyShape: { kind: 'text' },
+        trial: 'put one, then read it back on the page',
+      }),
+    )
+    expect(standingOf(registryOf(['host', [declaration]]), POINT, deployment)).toMatchObject({
+      kind: 'declared',
+      contract: {
+        item: { shape: objectShape },
+        keyShape: { kind: 'text' },
+        trial: 'put one, then read it back on the page',
+      },
+    })
+  })
+
+  it('不带形状照旧：规矩里没有这三样也合法', () => {
+    const declaration = declare(contract(POINT))
+    const standing = standingOf(registryOf(['host', [declaration]]), POINT, deployment)
+    expect(standing).toMatchObject({ kind: 'declared' })
+    expect((standing as { contract: Record<string, unknown> }).contract['keyShape']).toBeUndefined()
+  })
+
+  it('形状说不出是哪一种：出局', () => {
+    const declaration = declare(
+      contract(POINT, { item: { kind: 'data', fields: {}, shape: { says: 'no kind' } as never } }),
+    )
+    expect(report(registryOf(['host', [declaration]]), inst('host'))[0]).toMatchObject({
+      state: 'breach',
+      detail: 'the item shape says no kind',
+    })
+  })
+
+  it('一项不是对象也成：收一串名字到值的，或者两种写法里的一种', () => {
+    // A tokens point takes a record of names and values; a layout point takes a list or an object.
+    for (const shape of [
+      { kind: 'record', value: { kind: 'text' } },
+      {
+        kind: 'one-of',
+        shapes: [
+          { kind: 'array', item: { kind: 'text' } },
+          { kind: 'object', fields: {} },
+        ],
+      },
+    ]) {
+      const declaration = declare(contract(POINT, { item: { kind: 'data', fields: {}, shape } }))
+      const standing = standingOf(registryOf(['host', [declaration]]), POINT, deployment)
+      expect(standing, JSON.stringify(shape)).toMatchObject({ kind: 'declared' })
+    }
   })
 })

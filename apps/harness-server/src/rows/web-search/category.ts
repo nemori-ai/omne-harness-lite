@@ -3,9 +3,11 @@ import {
   heldPoint,
   readSnapshot,
   refusal,
+  type CategoryDisplay,
   type JsonValue,
   type SyncBodyContract,
 } from '@omne-harness/assets'
+import type { Shape } from '@omne-harness/shape'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { SettingDefinitions } from '@omne-harness/settings'
 import { z } from 'zod'
@@ -18,6 +20,23 @@ import {
 import { officialHolding, officialItem, releaseDocument } from '../../assets/official-holdings.ts'
 
 export const WEB_SEARCH_CATEGORY = 'web-search'
+
+export const webSearchCategoryDisplay: CategoryDisplay = Object.freeze({
+  title: '搜索引擎',
+  summary: 'Web 搜索使用的独立服务配置。',
+  when: '发行里的搜索服务不是你要用的那个，或者你要用自己的账号搜时，做这一类。',
+  trial: '发布并填上密钥之后让 agent 搜一次：请求记录里写着查询发给了你写的那个地址。',
+  creation: '一份数据：哪个引擎、发往哪个地址、带什么原生选项、用哪一项凭据。',
+  authoring: [
+    'A search configuration is data, not a directory. Publish with data, whole and minimal:',
+    '{"engine":"jina","protocolVersion":1,"target":"https://s.jina.ai/","options":{},"credentials":[{"item":"apiKey","header":"authorization","scheme":"bearer"}]}',
+    'engine names the engine whose native options this writes: it decides what options is checked against. protocolVersion is always 1.',
+    'target is the address a query is sent to: https, or http only on 127.0.0.1 or localhost, with no user, password, query or fragment.',
+    'options is what that engine reads natively; an engine whose defaults suit you takes {}.',
+    'credentials names at most one item the person fills: item is its name, header the request header it goes in, and scheme "bearer" (allowed on the authorization header alone).',
+    'The key itself is never written here. Published, the person sets it on the 资产 page in the section of this configuration; the address is a setting too, so changing it asks for the key again.',
+  ].join('\n'),
+})
 export const searchConfigurationSelectionSchema = z.strictObject({
   tenant: z.string().min(1),
   holdingRef: z.string().min(1),
@@ -163,6 +182,38 @@ export function webSearchSettings(
   const version = createHash('sha256').update(JSON.stringify({ groups, items })).digest('hex')
   return { providerId: assetRef, definitionId: name, version, groups, items }
 }
+const text = { kind: 'text' } as const
+
+/** What one search configuration looks like. The key itself is a setting, not written here. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one search configuration',
+  fields: {
+    engine: { shape: text, says: 'whose native options `options` is checked against' },
+    protocolVersion: { shape: { kind: 'literal', values: [1] } },
+    target: { shape: text, says: 'the address a query is sent to' },
+    options: {
+      shape: { kind: 'record', value: { kind: 'json' } },
+      says: 'the native options of that engine',
+    },
+    credentials: {
+      says: 'at most one item the person fills in; the key is never written here',
+      shape: {
+        kind: 'array',
+        max: 1,
+        item: {
+          kind: 'object',
+          fields: {
+            item: { shape: text, says: 'the name of the setting the person fills' },
+            header: { shape: text, says: 'the request header it goes in' },
+            scheme: { shape: { kind: 'literal', values: ['bearer'] }, optional: true },
+          },
+        },
+      },
+    },
+  },
+}
+
 export function webSearchBodyContract(): SyncBodyContract {
   const typed = (value: JsonValue, name?: string) => {
     const result = parseWebSearchConfiguration(value)
@@ -171,6 +222,7 @@ export function webSearchBodyContract(): SyncBodyContract {
   }
   return {
     category: WEB_SEARCH_CATEGORY,
+    shape: bodyShape,
     schema: releaseDocument({
       kind: 'web-search-configuration',
       engine: 'string',

@@ -42,34 +42,20 @@ describe('the skills the release brings', () => {
     expect(listed.ok.entries.map(entry => entry.path)).toEqual(['SKILL.md'])
   })
 
-  it('the handbook says where an agent learns to hand an entry into a call at once, and to give a picture back from a tool (C13)', async () => {
+  it('the handbook keeps only practices and points at the registry for shapes, ports, media blocks and live intake (C108)', async () => {
     const skills = await officialSkills(OFFICIAL_SKILLS)
     const handbook = skills.find(skill => skill.name === 'extending-the-app')
     if (handbook === undefined) throw new Error('the release brings no handbook')
     const text = await readFile(join(handbook.directory, 'SKILL.md'), 'utf8')
-    expect(text).toContain('`show live.intake-sources`')
-    expect(text).toContain('the port `intake`')
+    expect(text).toContain('OmneExtensions categories')
+    expect(text).toContain('OmneExtensionPoints show')
     expect(text).toContain('`{ content }`')
     expect(text).toContain('`modalities`')
-  })
-
-  it('the handbook says how a page borrows what this device can do, and how a package carries WebAssembly (C13)', async () => {
-    const skills = await officialSkills(OFFICIAL_SKILLS)
-    const handbook = skills.find(skill => skill.name === 'extending-the-app')
-    if (handbook === undefined) throw new Error('the release brings no handbook')
-    const text = await readFile(join(handbook.directory, 'SKILL.md'), 'utf8')
-    for (const words of [
-      '`needs` of the `client` part',
-      '`ports.observe`',
-      '`watch(why)`',
-      '`settled(lend)`',
-      '`frame(lend)`',
-      'the port `call`',
-      '`.wasm`',
-      "new Worker(new URL('./worker.js', import.meta.url))",
-      "WebAssembly.instantiateStreaming(fetch('./kernel.wasm'))",
-    ])
-      expect(text, words).toContain(words)
+    expect(text).toContain('`intake` port')
+    expect(text).toContain('`client.needs`')
+    expect(text).toContain("new Worker(new URL('./worker.js', import.meta.url))")
+    expect(text).toContain("WebAssembly.instantiateStreaming(fetch('./kernel.wasm'))")
+    expect(text).not.toContain('The tools do not list the ports of a device')
   })
 
   it('the meta skill of the Skill member is read the same way and is held where no tenant may replace it', async () => {

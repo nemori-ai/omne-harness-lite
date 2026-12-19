@@ -116,7 +116,7 @@ describe('the developer handbook the release brings (extending-the-app)', () => 
           expect(await ask('show live.intake-sources')).toContain('contents is a list of up to 8')
           const ports = await ask('show plugin.ports')
           expect(ports).toContain('intake')
-          expect(ports).toContain('too-fast: wait <n> ms')
+          expect(await ask('show plugin.ports/intake')).toContain('too-fast: wait <n> ms')
 
           // The tool example in a session: the first call asks the person, then the page comes back through web.
           const outside = createServer((_request, response) => {

@@ -10,13 +10,16 @@ export type WebSearchRequest = Readonly<{
   body?: string
 }>
 export interface WebSearchCodec {
-  acceptsConfiguration(configuration: unknown): boolean
-  encode(input: WebSearchInput, configuration: unknown): Outcome<WebSearchRequest, WebFailure>
+  acceptsConfiguration(configuration: unknown): boolean | Promise<boolean>
+  encode(
+    input: WebSearchInput,
+    configuration: unknown,
+  ): Outcome<WebSearchRequest, WebFailure> | Promise<Outcome<WebSearchRequest, WebFailure>>
   decode(
     value: unknown,
     input: WebSearchInput,
     configuration: unknown,
-  ): Outcome<readonly SearchHit[], WebFailure>
+  ): Outcome<readonly SearchHit[], WebFailure> | Promise<Outcome<readonly SearchHit[], WebFailure>>
 }
 export const searchInputSchema = z.strictObject({
   query: z.string().min(1).max(16_384),

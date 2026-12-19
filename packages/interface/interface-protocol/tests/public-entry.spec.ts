@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-it('exports the protocol, the reasons, the themes and size tiers, the default mode, its bounds and how a mode is made', async () => {
+it('exports the protocol, the reasons, the themes and size tiers, the tryout step limit, the default mode, its bounds and how a mode is made', async () => {
   const root = (await import('@omne-harness/interface-protocol')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'DEFAULT_MODE',
@@ -9,6 +9,8 @@ it('exports the protocol, the reasons, the themes and size tiers, the default mo
     'PART_ROLES',
     'SIZE_TIERS',
     'THEMES',
+    'TRYOUT_REASONS',
+    'TRYOUT_STEP_LIMIT',
     'interfaceProtocol',
     'modeOf',
   ])

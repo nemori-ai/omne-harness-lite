@@ -22,6 +22,10 @@
 - `SeenResult` · `interface-protocol.d.ts`
 - `Structure` · `interface-protocol.d.ts`
 - `THEMES` · `interface-protocol.d.ts`
+- `TRYOUT_REASONS` · `interface-protocol.d.ts`
+- `TRYOUT_STEP_LIMIT` · `interface-protocol.d.ts`
+- `TryoutReason` · `interface-protocol.d.ts`
+- `TryoutStep` · `interface-protocol.d.ts`
 - `Until` · `interface-protocol.d.ts`
 - `interfaceProtocol` · `interface-protocol.d.ts`
 - `modeOf` · `mode.d.ts`
@@ -29,7 +33,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { INSPECTION_REASONS, PART_ROLES, SIZE_TIERS, THEMES, interfaceProtocol, type InspectionAsked, type InspectionMode, type InspectionNow, type InspectionReason, type InspectionResult, type InterfaceProtocol, type LayerSeen, type PartSeen, type SeenResult, type Structure, type Until, } from './interface-protocol.ts';
+export { INSPECTION_REASONS, PART_ROLES, SIZE_TIERS, THEMES, TRYOUT_REASONS, TRYOUT_STEP_LIMIT, interfaceProtocol, type InspectionAsked, type InspectionMode, type InspectionNow, type InspectionReason, type InspectionResult, type InterfaceProtocol, type LayerSeen, type PartSeen, type SeenResult, type Structure, type TryoutReason, type TryoutStep, type Until, } from './interface-protocol.ts';
 export { DEFAULT_MODE, MODE_BOUNDS, modeOf } from './mode.ts';
 ```
 
@@ -46,6 +50,11 @@ export declare const SIZE_TIERS: readonly [
     'medium',
     'large',
     'reading'
+];
+export declare const TRYOUT_STEP_LIMIT = 20;
+export declare const TRYOUT_REASONS: readonly [
+    'not-yours',
+    'not-drawn'
 ];
 export declare const INSPECTION_REASONS: readonly [
     'no-page',
@@ -372,6 +381,93 @@ declare const until: {
         };
     };
 };
+declare const tryoutStep: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly part: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly nth: {
+                    readonly rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                    readonly optional: true;
+                };
+                readonly do: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "click"
+                        ];
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly part: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly nth: {
+                    readonly rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                    readonly optional: true;
+                };
+                readonly do: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "type"
+                        ];
+                    };
+                };
+                readonly text: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly part: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly nth: {
+                    readonly rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                    readonly optional: true;
+                };
+                readonly do: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "key"
+                        ];
+                    };
+                };
+                readonly key: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+            };
+        }
+    ];
+};
 declare const asked: {
     readonly kind: 'object';
     readonly fields: {
@@ -497,6 +593,102 @@ declare const asked: {
             };
             readonly optional: true;
             readonly since: 2;
+        };
+        readonly steps: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'one-of';
+                    readonly rules: readonly [
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly part: {
+                                    readonly rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                                readonly nth: {
+                                    readonly rule: {
+                                        readonly kind: 'positive-integer';
+                                    };
+                                    readonly optional: true;
+                                };
+                                readonly do: {
+                                    rule: {
+                                        readonly kind: 'literal';
+                                        readonly values: readonly [
+                                            "click"
+                                        ];
+                                    };
+                                };
+                            };
+                        },
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly part: {
+                                    readonly rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                                readonly nth: {
+                                    readonly rule: {
+                                        readonly kind: 'positive-integer';
+                                    };
+                                    readonly optional: true;
+                                };
+                                readonly do: {
+                                    rule: {
+                                        readonly kind: 'literal';
+                                        readonly values: readonly [
+                                            "type"
+                                        ];
+                                    };
+                                };
+                                readonly text: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                            };
+                        },
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly part: {
+                                    readonly rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                                readonly nth: {
+                                    readonly rule: {
+                                        readonly kind: 'positive-integer';
+                                    };
+                                    readonly optional: true;
+                                };
+                                readonly do: {
+                                    rule: {
+                                        readonly kind: 'literal';
+                                        readonly values: readonly [
+                                            "key"
+                                        ];
+                                    };
+                                };
+                                readonly key: {
+                                    rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                            };
+                        }
+                    ];
+                };
+                readonly nonempty: true;
+                readonly max: number;
+            };
+            readonly optional: true;
+            readonly since: 3;
         };
     };
 };
@@ -712,6 +904,13 @@ declare const result: {
                     readonly optional: true;
                     readonly since: 2;
                 };
+                readonly threw: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 3;
+                };
             };
         },
         {
@@ -736,6 +935,27 @@ declare const result: {
                             "unsupported"
                         ];
                     };
+                };
+                readonly tryout: {
+                    readonly rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "not-yours",
+                            "not-drawn"
+                        ];
+                    };
+                    readonly optional: true;
+                    readonly since: 3;
+                };
+                readonly parts: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'text';
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 3;
                 };
             };
         }
@@ -1049,6 +1269,13 @@ declare const seen: {
                     readonly optional: true;
                     readonly since: 2;
                 };
+                readonly threw: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 3;
+                };
             };
         },
         {
@@ -1073,6 +1300,27 @@ declare const seen: {
                             "unsupported"
                         ];
                     };
+                };
+                readonly tryout: {
+                    readonly rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "not-yours",
+                            "not-drawn"
+                        ];
+                    };
+                    readonly optional: true;
+                    readonly since: 3;
+                };
+                readonly parts: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'text';
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 3;
                 };
             };
         }
@@ -1122,10 +1370,13 @@ export declare const interfaceProtocol: {
                         }[];
                         readonly width: number;
                     };
+                    readonly threw?: string;
                     readonly width: number;
                 } | {
                     readonly kind: "cannot";
+                    readonly parts?: readonly string[];
                     readonly reason: "bad-mode" | "no-page" | "no-skin" | "not-settled" | "unsupported";
+                    readonly tryout?: "not-drawn" | "not-yours";
                 };
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
@@ -1174,10 +1425,13 @@ export declare const interfaceProtocol: {
                         }[];
                         readonly width: number;
                     };
+                    readonly threw?: string;
                     readonly width: number;
                 } | {
                     readonly kind: "cannot";
+                    readonly parts?: readonly string[];
                     readonly reason: "bad-mode" | "no-page" | "no-skin" | "not-settled" | "unsupported";
+                    readonly tryout?: "not-drawn" | "not-yours";
                 } | {
                     readonly kind: "structure";
                     readonly structure: {
@@ -1233,6 +1487,21 @@ export declare const interfaceProtocol: {
                 readonly page: string;
                 readonly part?: string;
                 readonly request: string;
+                readonly steps?: readonly ({
+                    readonly do: "click";
+                    readonly nth?: number;
+                    readonly part: string;
+                } | {
+                    readonly do: "type";
+                    readonly nth?: number;
+                    readonly part: string;
+                    readonly text: string;
+                } | {
+                    readonly do: "key";
+                    readonly key: string;
+                    readonly nth?: number;
+                    readonly part: string;
+                })[];
                 readonly subject?: string;
                 readonly until?: {
                     readonly part: string;
@@ -1275,6 +1544,8 @@ export type Structure = RuleValue<typeof structure>;
 export type PartSeen = RuleValue<typeof partSeen>;
 export type LayerSeen = RuleValue<typeof layerSeen>;
 export type Until = RuleValue<typeof until>;
+export type TryoutStep = RuleValue<typeof tryoutStep>;
+export type TryoutReason = (typeof TRYOUT_REASONS)[number];
 export type InspectionReason = (typeof INSPECTION_REASONS)[number];
 export {};
 ```

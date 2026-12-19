@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   SessionBeforeIntakeService,
   sessionBeforeIntakeKey,
@@ -8,6 +8,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
+import { sessionRelayExemplar } from './exemplar.ts'
 
 export const sessionBeforeIntakeRow = defineRow({
   row: 'session-before-intake',
@@ -25,6 +26,7 @@ export const sessionBeforeIntakeRow = defineRow({
     apply(ctx: Context) {
       new SessionBeforeIntakeService(ctx, tenantScope)
       new SessionUtteranceResolverService(ctx, tenantScope)
+      ;(ctx.get(dynamisKey) as DynamisService).put([sessionRelayExemplar])
     },
   },
 })

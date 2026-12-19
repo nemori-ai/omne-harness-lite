@@ -21,8 +21,10 @@ import {
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { notificationPolicySchema } from '@omne-harness/notification-local'
 import { createNotificationLocalPlugin } from '@omne-harness/notification-local/cordis'
+import { OFFICIAL_SKILLS as NOTIFICATION_SKILLS } from '@omne-harness/notification-tools'
 import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
 import { CHANNELS_GIVES, channelGuestForm } from './guest-channel.ts'
+import { outboundNotifierExemplar } from './exemplar.ts'
 import { SOURCES_GIVES, sourceGuestForm } from './guest-source.ts'
 import {
   combinationManifest,
@@ -52,6 +54,7 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { callOrigin } from '../tool-bindings/live-calls.ts'
+import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { createNotificationAuthority } from './authority.ts'
 import { notificationSessionSide } from './session-side.ts'
 import { subscriptionCreators } from './creators.ts'
@@ -164,6 +167,7 @@ export const notificationRow = defineRow({
       scopeOf: tenant => scopeOfLayer('tenant', tenant),
     })
     await provider.await()
+    await bringOfficialSkills(ctx, 'notification-official-skills', NOTIFICATION_SKILLS)
     ctx.inject([notificationSourcesKey], child => {
       child.notificationSources.register(OWNER_POSTS)
     })
@@ -175,7 +179,13 @@ export const notificationRow = defineRow({
         scope: [],
         rank: 0,
         digest: `${NOTIFICATION_CHANNELS_POINT}@notification`,
-        item: { form: channelGuestForm, gives: CHANNELS_GIVES, example: CHANNEL_EXAMPLE },
+        item: {
+          form: channelGuestForm,
+          gives: CHANNELS_GIVES,
+          example: CHANNEL_EXAMPLE,
+          trial:
+            'Publish it, then let something notify this tenant: the channel is offered a copy.',
+        },
       },
       {
         point: GUEST_FORMS_POINT,
@@ -184,8 +194,15 @@ export const notificationRow = defineRow({
         scope: [],
         rank: 0,
         digest: `${NOTIFICATION_SOURCES_POINT}@notification`,
-        item: { form: sourceGuestForm, gives: SOURCES_GIVES, example: SOURCE_EXAMPLE },
+        item: {
+          form: sourceGuestForm,
+          gives: SOURCES_GIVES,
+          example: SOURCE_EXAMPLE,
+          trial:
+            'Publish it, then what it watches is read and what it tells becomes a notification.',
+        },
       },
+      outboundNotifierExemplar,
     ])
     ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {
       const { blocked, pullTroubles } = child[notificationStandingKey]

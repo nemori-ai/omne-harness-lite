@@ -5,6 +5,7 @@ import {
   operationId,
   reason,
   standingOf,
+  type Admission,
   type Answer,
   type InstanceId,
   type Located,
@@ -77,8 +78,14 @@ async function admission<P>(
   if ('unavailable' in recognised) return unavailable(recognised.unavailable)
   if ('refused' in recognised) return notPerformed(recognised.refused)
   const materials = found.state.instances.map(record => record.material)
-  const answer = found.type.admits(materials, recognised.ok)
-  if (answer.kind === 'refused') return notPerformed(answer.reason)
+  let answer: Admission
+  try {
+    answer = await Promise.resolve(found.type.admits(materials, recognised.ok))
+  } catch {
+    return unavailable('type')
+  }
+  if (answer?.kind === 'refused') return notPerformed(answer.reason)
+  if (answer?.kind !== 'admitted') return unavailable('type')
   return { kind: 'admitted', recognised: recognised.ok, revision: found.state.workspace.revision }
 }
 

@@ -103,7 +103,9 @@ describe('the point drb.resources', () => {
         contributes: 'function',
         settle: 'function',
       },
+      shape: expect.objectContaining({ kind: 'object' }),
     })
+    expect(point?.entry.item.trial, 'an author reads how to try one').toMatch(/\S/u)
     expect(keysOn(root)).toEqual([])
   })
 

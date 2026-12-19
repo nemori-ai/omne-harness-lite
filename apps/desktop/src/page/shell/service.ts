@@ -3,6 +3,7 @@ import { createElement, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { deployment, tree, type Registry } from '@omne-harness/dynamis'
 import {
+  DRAWN_BY_ATTRIBUTE,
   type AttachedLayout,
   type FigureBoard,
   slots,
@@ -14,14 +15,17 @@ import {
   TOKENS_POINT,
   type DrawnAt,
   type Trouble,
+  type TroubleMoment,
 } from '@omne-harness/shell-contract'
 import { ShellService } from '@omne-harness/shell-contract/cordis'
 import { Arranged, Attached } from './attached.tsx'
 import { Drawn } from './drawn.tsx'
+import { TenantSpotFrame, encodeSpot, splitSpot } from './item.tsx'
 import { goHome, toFront } from './home.ts'
 import { ownActions, turnActions } from './keys.ts'
 import { lackOf, type Lack, type LackSlot, type Standing } from './lacks.ts'
 import { shellParts } from './parts.ts'
+import { troubleBook } from './troubles.ts'
 import {
   iconPoint,
   iconTroubles,
@@ -47,6 +51,23 @@ export class DesktopShell extends ShellService {
   private readonly watching = (listener: () => void): (() => void) => this.watchChanges(listener)
   private standing: Standing = UNTOLD
   private readonly lackWatchers = new Set<() => void>()
+  private readonly book = troubleBook()
+
+  told(point: string, id: string, moment: TroubleMoment): (thrown: unknown) => void {
+    const [base, key, spotId] = splitSpot(point, id)
+    return this.toldSpot({ point: base, key, id: spotId }, moment)
+  }
+
+  private toldSpot(
+    spot: Readonly<{ point: string; key: string; id: string }>,
+    moment: TroubleMoment,
+  ): (thrown: unknown) => void {
+    const record = this.book.told(spot, moment)
+    return thrown => {
+      record(thrown)
+      this.notifyAdoptions()
+    }
+  }
 
   override carries(point: string): boolean {
     return !isDeskPoint(point)
@@ -155,7 +176,10 @@ export class DesktopShell extends ShellService {
   }
 
   protected override troubles(): readonly Trouble[] {
-    return iconTroubles(this.items('pages'), name => this.drawsAt(iconPoint.name, name))
+    return [
+      ...iconTroubles(this.items('pages'), name => this.drawsAt(iconPoint.name, name)),
+      ...this.book.troubles(),
+    ]
   }
 
   protected override dataKeysOf(point: string): readonly TokenNow[] | undefined {
@@ -261,6 +285,22 @@ export class DesktopShell extends ShellService {
     })
   }
 
+  protected override wrapTenantDrawing(
+    plugin: string | undefined,
+    drawn: ReactNode,
+    spot?: Readonly<{ point: string; key: string; id: string }>,
+  ): ReactNode {
+    if (plugin === undefined) return drawn
+    if (spot === undefined)
+      return createElement('div', { className: 'contents', [DRAWN_BY_ATTRIBUTE]: plugin }, drawn)
+    return createElement(TenantSpotFrame, {
+      plugin,
+      spot: encodeSpot(spot.point, spot.key, spot.id),
+      onEventFailure: this.toldSpot(spot, 'event'),
+      children: drawn,
+    })
+  }
+
   protected override fallingBack<D>(
     pick: () => D | undefined,
     put: (drawing: D) => ReactNode,
@@ -273,7 +313,10 @@ export class DesktopShell extends ShellService {
       put,
       fallback,
       ...(at !== undefined && {
-        fell: (drawing: D) => this.fellBackAt(at, () => pick() === drawing),
+        fell: (drawing: D, error: unknown) => {
+          this.toldSpot({ point: at.point, key: at.key, id: '' }, 'draw')(error)
+          this.fellBackAt(at, () => pick() === drawing)
+        },
       }),
     })
   }

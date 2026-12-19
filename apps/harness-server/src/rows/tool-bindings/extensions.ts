@@ -1,11 +1,17 @@
 import type { Context } from '@deepseek-ai/cordis'
 import {
+  digestBytes,
   heldEffect,
   publishRefusal,
+  scopeOfLayer,
   type CapabilityId,
   type CategoryEffect,
+  type PackageReader,
   type PublishStanding,
 } from '@omne-harness/assets'
+import { ask } from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { EXEMPLARS_POINT, type ExemplarItem } from '@omne-harness/plugin-host-local'
 import {
   assetCategoriesKey,
   assetManagementKey,
@@ -51,6 +57,7 @@ export type ExtensionsPorts = Readonly<{
   /** The settings of the tenant layer for this call; undefined when they cannot be had now. */
   settings(): HeldSettings | undefined
   pluginData(): KeptData | undefined
+  exemplar?(name: string): PackageReader | undefined
   revision(): string | null
 }>
 
@@ -124,7 +131,32 @@ export function createExtensionsSource(
     },
     settings: () => ports.settings(),
     pluginData: () => ports.pluginData(),
+    ...(ports.exemplar !== undefined && { exemplar: (name: string) => ports.exemplar?.(name) }),
     revision: () => ports.revision(),
+  }
+}
+
+function packageOfTextFiles(files: Readonly<Record<string, string>>): PackageReader {
+  const entries = Object.entries(files)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([path, text]) => {
+      const bytes = new TextEncoder().encode(text)
+      return { path, bytes, digest: digestBytes(bytes) }
+    })
+  return {
+    manifest: async () => ({
+      ok: {
+        entries: entries.map(({ path, bytes, digest }) => ({
+          path,
+          bytes: bytes.byteLength,
+          digest,
+        })),
+      },
+    }),
+    open: async (path, expected) => {
+      const found = entries.find(each => each.path === path && each.digest === expected)
+      return found !== undefined ? { ok: found.bytes } : { failure: 'entry-not-found' }
+    },
   }
 }
 
@@ -199,6 +231,19 @@ function extensionsPortsOf(
       })
     },
     workingDirectory,
+    exemplar(name) {
+      const registry = (ctx.get(dynamisKey, false) as DynamisService | undefined)?.registry()
+      if (registry === undefined) return undefined
+      const found = ask<ExemplarItem>(
+        registry,
+        EXEMPLARS_POINT,
+        name,
+        scopeOfLayer('tenant', tenantText),
+      )
+      if (found.kind !== 'one' || typeof found.entry.item.files?.['plugin.json'] !== 'string')
+        return undefined
+      return packageOfTextFiles(found.entry.item.files)
+    },
     revision: () => extensionRevisionOf(ctx),
   }
 }

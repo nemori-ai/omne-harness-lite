@@ -16,8 +16,11 @@ import {
 import {
   GUEST_FORMS_POINT,
   PORTS_POINT,
+  createFailureBook,
+  type FailureBook,
   createServerSide,
   createStrikes,
+  exemplarsContract,
   guestFormsContract,
   heldPlugins,
   noMemberOf,
@@ -41,6 +44,7 @@ import {
   wantedOf,
   type Absent,
   type Member,
+  type PointRules,
   type PortFactory,
   type Outcome,
   type Wanted,
@@ -118,8 +122,27 @@ function pinned(ctx: Context, scope: Scope, binding: Binding) {
   }
 }
 
+function pinnedGuards(ctx: Context, scope: Scope, binding: Binding) {
+  return () => {
+    const registry = registryOf(ctx)
+    const now = registry && ask<PortItem>(registry, PORTS_POINT, binding.key, scope)
+    if (now?.kind !== 'one' || now.entry.digest !== binding.digest) return undefined
+    const { instance } = now.entry
+    const same = instance.fiber === binding.instance.fiber
+    return same && instance.generation >= binding.instance.generation
+      ? now.entry.item.methods
+      : undefined
+  }
+}
+
 /** Pins the ports a plugin of one tenant needs, in the scope of that tenant; each call opens them as its caller, for that tenant and that plugin. */
-function needsOf(ctx: Context, tenant: string, plugin: string, names: readonly string[]): Needed {
+function needsOf(
+  ctx: Context,
+  tenant: string,
+  plugin: string,
+  names: readonly string[],
+  onMisfit?: (port: string, method: string, says: string) => void,
+): Needed {
   const registry = registryOf(ctx)
   if (registry === undefined) return { kind: 'missing', names }
   const scope = scopeOfLayer('tenant', tenant)
@@ -134,7 +157,22 @@ function needsOf(ctx: Context, tenant: string, plugin: string, names: readonly s
       binding === null ? [] : [[name, pinned(ctx, scope, binding)]],
     ),
   )
-  return { kind: 'adopted', bind: principal => bindPorts(factories, { principal, tenant, plugin }) }
+  const guards = Object.fromEntries(
+    Object.entries(adopted.bindings).flatMap(([name, binding]) =>
+      binding === null ? [] : [[name, pinnedGuards(ctx, scope, binding)]],
+    ),
+  )
+  const callGuard =
+    onMisfit === undefined
+      ? undefined
+      : {
+          guard: (port: string, method: string) => guards[port]?.()?.[method],
+          onMisfit,
+        }
+  return {
+    kind: 'adopted',
+    bind: principal => bindPorts(factories, { principal, tenant, plugin }, callGuard),
+  }
 }
 
 type Placing = Readonly<{
@@ -180,7 +218,8 @@ export function serverPointOf(
   const declared = registry === undefined ? undefined : standingOf(registry, name, scope)
   if (declared?.kind !== 'declared') return undefined
   const category = ctx.get(assetCategoriesKey)?.view.atPoint(name, tenant)
-  if (category === undefined) return { kind: 'point', rules: declared.contract }
+  if (category === undefined)
+    return { kind: 'point', rules: declared.contract as unknown as PointRules }
   const made = 'creation' in category ? category.creation : 'none'
   const why = noMemberOf(category.category, made)
   const named = category.category
@@ -220,6 +259,65 @@ const closerOf = (item: unknown): readonly (() => Promise<unknown>)[] => {
 }
 
 export type Placed = Readonly<{ fiber: Fiber; dispose: () => unknown }>
+
+type Installing = Readonly<{
+  ctx: Context
+  bare: Context
+  units: ReturnType<typeof guestUnits>
+  failures: FailureBook
+  refs: Map<string, ReadonlyMap<string, HeldRef>>
+  membersOf: Map<string, readonly Member[]>
+  serving: Map<string, Fiber>
+  unload: (tenant: string, wanted: Wanted) => Promise<void>
+}>
+
+async function installOne(world: Installing, tenant: string, wanted: Wanted): Promise<Outcome> {
+  const { ctx, bare, units, failures, refs, membersOf, serving, unload } = world
+  const held = refs.get(tenant)?.get(`${wanted.name}\n${wanted.version}`)
+  const at = `${tenant}\n${wanted.name}`
+  membersOf.set(at, wanted.members)
+  const outcome = await serverInstall({
+    scope: scopeOfLayer('tenant', tenant),
+    point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
+    guestForm: point => guestFormOf(ctx, point, tenant),
+    needs: names =>
+      needsOf(ctx, tenant, wanted.name, names, (port, method, says) =>
+        failures.told(tenant, wanted.name, {
+          member: { point: PORTS_POINT, key: port, id: method },
+          version: wanted.version,
+          moment: 'port',
+          when: /* wall-clock: observation-time -- when a guest port call misfits, by the clock of the host */ new Date().toISOString(),
+          says,
+        }),
+      ),
+    async load(file) {
+      if (held === undefined) throw new Error('the tenant no longer holds this version')
+      return units.load(tenant, wanted, held, (await assetsOf(ctx)?.open(tenant))?.packages, file)
+    },
+    async put(entries) {
+      const placed = await putAs(bare, fiberOf(wanted.name), entries, serving.get(at))
+      serving.set(at, placed.fiber)
+      return () => {
+        if (serving.get(at) === placed.fiber) serving.delete(at)
+        return placed.dispose()
+      }
+    },
+    lockedBy: (point, key, id) =>
+      lockedBy(registryOf(ctx), point, key, id, scopeOfLayer('tenant', tenant)),
+    told: failure => failures.told(tenant, wanted.name, failure),
+  })(wanted)
+  if (outcome.kind !== 'installed') {
+    await unload(tenant, wanted)
+    return outcome
+  }
+  return {
+    ...outcome,
+    remove: async () => {
+      await outcome.remove()
+      await unload(tenant, wanted)
+    },
+  }
+}
 
 export async function putAs(
   parent: Context,
@@ -306,6 +404,7 @@ export const pluginServerRow = defineRow({
     ;(ctx.get(dynamisKey) as DynamisService).put([
       declare(portsContract),
       declare(guestFormsContract),
+      declare(exemplarsContract),
     ])
     const guests = await createGuestModules()
     ctx.effect(() => () => void guests.close(), 'plugin-server.guests')
@@ -317,6 +416,7 @@ export const pluginServerRow = defineRow({
     const units = guestUnits(guests, config.guestCallMs, (tenant, wanted, kind) =>
       strikes.settled(tenant, wanted.name, wanted.version, kind),
     )
+    const failures = createFailureBook()
     const unload = async (tenant: string, wanted: Wanted): Promise<void> => {
       strikes.clear(tenant, wanted.name, wanted.version)
       await units.unload(tenant, wanted)
@@ -324,48 +424,8 @@ export const pluginServerRow = defineRow({
     const refs = new Map<string, ReadonlyMap<string, HeldRef>>()
     const membersOf = new Map<string, readonly Member[]>()
     const serving = new Map<string, Fiber>()
-    const install = async (tenant: string, wanted: Wanted): Promise<Outcome> => {
-      const held = refs.get(tenant)?.get(`${wanted.name}\n${wanted.version}`)
-      const at = `${tenant}\n${wanted.name}`
-      membersOf.set(at, wanted.members)
-      const outcome = await serverInstall({
-        scope: scopeOfLayer('tenant', tenant),
-        point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
-        guestForm: point => guestFormOf(ctx, point, tenant),
-        needs: names => needsOf(ctx, tenant, wanted.name, names),
-        async load(file) {
-          if (held === undefined) throw new Error('the tenant no longer holds this version')
-          return units.load(
-            tenant,
-            wanted,
-            held,
-            (await assetsOf(ctx)?.open(tenant))?.packages,
-            file,
-          )
-        },
-        async put(entries) {
-          const placed = await putAs(bare, fiberOf(wanted.name), entries, serving.get(at))
-          serving.set(at, placed.fiber)
-          return () => {
-            if (serving.get(at) === placed.fiber) serving.delete(at)
-            return placed.dispose()
-          }
-        },
-        lockedBy: (point, key, id) =>
-          lockedBy(registryOf(ctx), point, key, id, scopeOfLayer('tenant', tenant)),
-      })(wanted)
-      if (outcome.kind !== 'installed') {
-        await unload(tenant, wanted)
-        return outcome
-      }
-      return {
-        ...outcome,
-        remove: async () => {
-          await outcome.remove()
-          await unload(tenant, wanted)
-        },
-      }
-    }
+    const install = (tenant: string, wanted: Wanted): Promise<Outcome> =>
+      installOne({ ctx, bare, units, failures, refs, membersOf, serving, unload }, tenant, wanted)
     const present = (tenant: string, lacks: readonly Absent[]): boolean =>
       lacks.every(({ kind, name }) =>
         kind === 'port'
@@ -376,12 +436,22 @@ export const pluginServerRow = defineRow({
     const side = createServerSide({ floor, install, present, gone })
     halting = side.halt
     const states = (tenant: string) => side.states(tenant)
-    providePluginServer(ctx, states, standingOfSlots(ctx, states), (tenant, fiber) => {
-      const plugin = pluginOfFiber(fiber)
-      return plugin === undefined ? undefined : membersOf.get(`${tenant}\n${plugin}`)
-    })
+    providePluginServer(
+      ctx,
+      states,
+      standingOfSlots(ctx, states),
+      (tenant, fiber) => {
+        const plugin = pluginOfFiber(fiber)
+        return plugin === undefined ? undefined : membersOf.get(`${tenant}\n${plugin}`)
+      },
+      (tenant, name) => failures.of(tenant, name),
+    )
     const converge = (tenant: string, plugins: readonly HeldPlugin[]): void => {
       refs.set(tenant, new Map(plugins.map(each => [`${each.name}\n${each.version}`, each.held])))
+      failures.keep(
+        tenant,
+        plugins.map(each => each.name),
+      )
       side.converge(tenant, wantedOf(plugins, 'server'))
     }
     const following = followTenants({

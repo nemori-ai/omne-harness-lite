@@ -4,6 +4,8 @@ export const DEVICE_SHOT = '/device/shot'
 export const VIEW_PARAM = 'view'
 export const VIEW_MARK = 'data-view'
 export const VIEW_STRUCTURE = 'data-view-structure'
+export const VIEW_PARTS = 'data-view-parts'
+export const VIEW_THREW = 'data-view-threw'
 
 export const VIEW_THEMES = ['light', 'dark'] as const
 export const VIEW_SIZES = ['small', 'medium', 'large', 'reading'] as const
@@ -11,9 +13,15 @@ export const VIEW_BOUNDS = Object.freeze({
   width: Object.freeze({ min: 320, max: 2560 }),
   height: Object.freeze({ min: 240, max: 2560 }),
 })
+export const VIEW_STEP_LIMIT = 20
 
 export type ViewLook = Readonly<{ kind: 'built-in' }> | Readonly<{ kind: 'skin'; name: string }>
 export type ViewUntil = Readonly<{ part: string; text?: string; seconds: number }>
+export type ViewStep =
+  | Readonly<{ do: 'click'; part: string; nth?: number }>
+  | Readonly<{ do: 'type'; part: string; nth?: number; text: string }>
+  | Readonly<{ do: 'key'; part: string; nth?: number; key: string }>
+export type ViewTryoutReason = 'not-yours' | 'not-drawn'
 export type ViewAsked = Readonly<{
   /** The tenant the page is drawn for, as the shell names it; the server still judges every call. */
   tenant: string
@@ -26,10 +34,11 @@ export type ViewAsked = Readonly<{
   height: number
   part?: string
   until?: ViewUntil
+  steps?: readonly ViewStep[]
 }>
 
 /** What the drawing page says once it knows; the window tells the rest (not drawn in time, no window). */
-export type ViewMark = 'ready' | 'no-page' | 'no-skin'
+export type ViewMark = 'ready' | 'no-page' | 'no-skin' | 'not-yours' | 'not-drawn' | 'not-settled'
 export type ViewCannot = 'no-page' | 'no-skin' | 'bad-mode' | 'not-settled' | 'unsupported'
 
 const TEXT_LIMIT = 512
@@ -50,6 +59,31 @@ function untilOf(value: unknown): ViewUntil | undefined | 'bad' {
   return { part, ...(said === undefined ? {} : { text: said }), seconds }
 }
 
+function stepOf(value: unknown): ViewStep | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { do: kind, part, nth, text: typed, key } = value as Record<string, unknown>
+  if (!text(part)) return undefined
+  if (nth !== undefined && (!Number.isInteger(nth) || (nth as number) < 1)) return undefined
+  const target = { part, ...(nth === undefined ? {} : { nth: nth as number }) }
+  if (kind === 'click') return { do: 'click', ...target }
+  if (kind === 'type' && typeof typed === 'string' && typed.length <= TEXT_LIMIT * 4)
+    return { do: 'type', ...target, text: typed }
+  if (kind === 'key' && text(key)) return { do: 'key', ...target, key }
+  return undefined
+}
+
+function stepsOf(value: unknown): readonly ViewStep[] | undefined | 'bad' {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.length === 0 || value.length > VIEW_STEP_LIMIT) return 'bad'
+  const parsed: ViewStep[] = []
+  for (const raw of value) {
+    const step = stepOf(raw)
+    if (step === undefined) return 'bad'
+    parsed.push(step)
+  }
+  return parsed
+}
+
 function lookOf(value: unknown): ViewLook | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const { kind, name } = value as Record<string, unknown>
@@ -60,28 +94,28 @@ function lookOf(value: unknown): ViewLook | undefined {
 /** The request, when every value is one this application can draw; anything else is a bad mode. */
 export function viewAskedOf(value: unknown): ViewAsked | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { tenant, page, subject, theme, size, look, width, height, part, until } = value as Record<
-    string,
-    unknown
-  >
+  const { tenant, page, subject, theme, size, look, width, height, part, until, steps } =
+    value as Record<string, unknown>
   const worn = lookOf(look)
   const waits = untilOf(until)
+  const actions = stepsOf(steps)
   if (!text(tenant) || !text(page) || (subject !== undefined && !text(subject))) return undefined
-  if (waits === 'bad' || (part !== undefined && !text(part))) return undefined
+  if (waits === 'bad' || actions === 'bad' || (part !== undefined && !text(part))) return undefined
   if (worn === undefined) return undefined
   if (!oneOf(VIEW_THEMES, theme) || !oneOf(VIEW_SIZES, size)) return undefined
   if (!within(width, VIEW_BOUNDS.width) || !within(height, VIEW_BOUNDS.height)) return undefined
   return {
     tenant,
     page,
-    ...(subject === undefined ? {} : { subject }),
+    ...(subject !== undefined ? { subject } : {}),
     theme,
     size,
     look: worn,
     width,
     height,
-    ...(part === undefined ? {} : { part }),
-    ...(waits === undefined ? {} : { until: waits }),
+    ...(part !== undefined ? { part } : {}),
+    ...(waits !== undefined ? { until: waits } : {}),
+    ...(actions !== undefined ? { steps: actions } : {}),
   }
 }
 

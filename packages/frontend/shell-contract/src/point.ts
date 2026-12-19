@@ -198,7 +198,11 @@ export function defineRenderPoint<S>(declaration: RenderPointDeclaration): Rende
 
 export type DrawingItem = Readonly<{ render: KeyRender; source?: DrawingSource }>
 
-export type StandingDrawing = Readonly<{ item: DrawingItem; by: readonly string[] }>
+export type StandingDrawing = Readonly<{
+  item: DrawingItem
+  by: readonly string[]
+  scope: Scope
+}>
 
 export function standingDrawing(
   registry: Registry,
@@ -208,7 +212,11 @@ export function standingDrawing(
 ): StandingDrawing | undefined {
   const answer = ask<DrawingItem>(registry, point, key, asker)
   if (answer.kind !== 'one') return undefined
-  return { item: answer.entry.item, by: answer.holders.map(holder => holder.fiber) }
+  return {
+    item: answer.entry.item,
+    by: answer.holders.map(holder => holder.fiber),
+    scope: answer.entry.scope,
+  }
 }
 
 /** The drawing that stands on one key of a point for one asker; none when nothing does. */

@@ -24,17 +24,17 @@ const world = (over: Partial<World> = {}): World => ({
 const SERVER_T1 = [
   'server',
   '  dynamis',
-  '    dynamis.points   point   The catalog: one item declares one extension point and carries its contract.   [keyed-one]',
+  '    dynamis.points   point   The catalog: one item declares one extension point and carries its contract.  [keyed-one]',
   '      skill.skills',
   '        skill#1  [effective, deployment]',
   '      tool.tools',
   '        tool#1  [effective, deployment]',
   '  skill',
-  '    skill.skills     point   The skills each layer holds.                                                   [keyed-one, v1.2]',
+  '    skill.skills     point   The skills each layer holds.  [keyed-one, v1.2]',
   '      pdf-tools',
   '        pdf#1  [effective, this tenant]',
   '  tool',
-  '    tool.tools       point   The tools an agent can call.                                                   [list]',
+  '    tool.tools       point   The tools an agent can call.  [list]',
   '      Shell  [effective, shell#1, deployment]',
 ]
 const CLIENT = [
@@ -80,7 +80,7 @@ describe('tree', () => {
     const server = await sighted(world()).text('tree', { side: 'server', under: 'skill.skills' })
     expect(server.split('\n').slice(1, -1)).toEqual([
       'server',
-      '  skill.skills   point   The skills each layer holds.   [keyed-one, v1.2]',
+      '  skill.skills   point   The skills each layer holds.  [keyed-one, v1.2]',
       '    pdf-tools',
       '      pdf#1  [effective, this tenant]',
     ])
@@ -183,7 +183,7 @@ describe('show', () => {
     )
   })
 
-  it('a part that opens two depths lists only those two', async () => {
+  it('a part that opens two depths lists only those two, and notes that closed render cannot replace markup or button text', async () => {
     const lines = (await sighted(world()).text('show', { name: 'session.composer' })).split('\n')
     expect(lines.slice(1, 4)).toEqual([
       'session.composer   part, client   输入区',
@@ -193,6 +193,7 @@ describe('show', () => {
     expect(
       lines.filter(line => line.includes('member:')).map(line => line.trim().split(' ')[0]),
     ).toEqual(['tokens', 'style'])
+    expect(lines.join('\n')).toContain('render is not open on this part')
   })
 
   it('a client point: its name and what it is, nothing the report does not carry', async () => {
@@ -204,6 +205,17 @@ describe('show', () => {
         'tree rev 7c1f.0',
       ].join('\n'),
     )
+  })
+
+  it('a name that is both a part and a point of the client answers as each, not as the first found', async () => {
+    const both = desktop({
+      points: [{ name: 'session.composer.send', summary: 'What a send button may be given.' }],
+    })
+    const text = await sighted(world({ clients: [both] })).text('show', {
+      name: 'session.composer.send',
+    })
+    expect(text, 'the part').toContain('发送按钮')
+    expect(text, 'the point').toContain('What a send button may be given.')
   })
 
   it('a server point: its rules from its contract, and what the asker sees placed there', async () => {
@@ -219,6 +231,9 @@ describe('show', () => {
         'a member gives: data. fields: label (string)',
         'the host gives it: the directory of the skill',
         'when it throws: the skill is not offered',
+        'how to try one: Put one, then read the point: it is there.',
+        'a member, to copy:',
+        '  {"point":"skill.skills","key":"<key>","data":{"label":"one"}}',
         'now:',
         '  skill.skills「pdf-tools」   pdf#1 this tenant   [in effect]',
         'tree rev 7c1f.0',
@@ -259,7 +274,7 @@ describe('show', () => {
     expect(await sighted(world()).failure('show', { name: 'skill.skill' })).toEqual({
       kind: 'invalid',
       reason:
-        'there is no point or part "skill.skill" now. Nearest: skill.skills, tool.tools, session.area. tree lists every name.',
+        'there is no point, part or handed name "skill.skill" now. Nearest: skill.skills, tool.tools, session.area. tree lists every name.',
     })
     const blind = await sighted(world({ clients: 'unavailable' })).failure('show', {
       name: 'session.x',
@@ -281,7 +296,7 @@ describe('a point declared while the system runs', () => {
       summary: 'The sections of a weekly report.',
       arity: 'keyed-list',
       binding: 'build',
-      item: { kind: 'pure', fields: { render: 'function' } },
+      item: { kind: 'pure', fields: { render: 'function' }, shape: { kind: 'json' } },
       onError: 'the section is left out',
     })
     w.server = registryOf(
@@ -290,10 +305,10 @@ describe('a point declared while the system runs', () => {
       ['sales', [entry('reports.sections', 'sales', { id: 'q1', item: { render: () => '' } })]],
     )
     expect(await s.text('tree', { side: 'server', under: 'reports' })).toContain(
-      '  reports.sections   point   The sections of a weekly report.   [keyed-list, build]',
+      '  reports.sections   point   The sections of a weekly report.  [keyed-list, build]',
     )
     const shown = await s.text('show', { name: 'reports.sections' })
-    expect(shown.split('\n').slice(1, 12)).toEqual([
+    expect(shown.split('\n').slice(1, 15)).toEqual([
       'reports.sections   point, server   v1.1',
       'The sections of a weekly report.',
       'key: the name of an implementation',
@@ -302,6 +317,9 @@ describe('a point declared while the system runs', () => {
       'a member gives: a pure function. fields: render (function)',
       'the host gives it: nothing',
       'when it throws: the section is left out',
+      'how to try one: Put one, then read the point: it is there.',
+      'a member, to copy:',
+      '  {"point":"reports.sections","key":"<key>","data":{"label":"one"}}',
       'now:',
       '  reports.sections「sales / q1」   sales#1 deployment   [in effect]',
       'tree rev 7c1f.0',

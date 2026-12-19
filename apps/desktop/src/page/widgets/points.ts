@@ -52,6 +52,20 @@ export const widgetPoint: RenderPoint<WidgetSubject> = {
         edge: 'string',
         render: 'function',
       },
+      shape: {
+        kind: 'object',
+        says: 'one widget: what it is called, how big it opens, where it sits, and how it is drawn',
+        fields: {
+          title: { shape: { kind: 'text' } },
+          width: { shape: { kind: 'number' } },
+          height: { shape: { kind: 'number' } },
+          edge: { shape: { kind: 'text' }, says: 'which edge of the screen it sits by' },
+          render: {
+            shape: { kind: 'function', takes: [], gives: { kind: 'json' } },
+            says: 'draws it; given the scope of the tenant',
+          },
+        },
+      },
     },
   },
   declare: shell => shell.declare(widgetPoint.contract),
@@ -76,7 +90,20 @@ export const trayTitlePoint = {
   contract: {
     ...tray.contract,
     arity: 'one' as const,
-    item: { kind: 'effect' as const, fields: { watch: 'function' as const } },
+    item: {
+      kind: 'effect' as const,
+      fields: { watch: 'function' as const },
+      shape: {
+        kind: 'object',
+        says: 'one sentence the menu bar follows',
+        fields: {
+          watch: {
+            shape: { kind: 'function', takes: [], gives: { kind: 'json' } },
+            says: 'watch(tell) tells the text as it changes; answers how to stop',
+          },
+        },
+      },
+    },
     gives: 'the scope of the tenant',
     onError: 'a watch that throws or tells no text leaves the title empty',
   },

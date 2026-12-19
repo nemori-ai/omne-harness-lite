@@ -21,7 +21,7 @@ export {
   type ToastTone,
 } from './toast-store.ts'
 export { FLOAT_GRIP_ATTRIBUTE, ShellAssemblyError, slots } from './slots.ts'
-export { actionsContract, shellContracts } from './placement.ts'
+export { actionsContract, shellContracts, slotPoints } from './placement.ts'
 export { GRANTS_ITSELF, NO_TENANT, READ_FOR_ALL, SPEAKS_AS_SYSTEM } from './closed.ts'
 export { defineKeyedPoint, definePoint, defineRenderPoint } from './point.ts'
 export {
@@ -49,7 +49,6 @@ export {
   LAYOUT_POINT,
   RENDER_POINT,
   STYLE_POINT,
-  PORTS_POINT,
   TOKENS_POINT,
   changesOn,
   keymapContract,
@@ -57,9 +56,6 @@ export {
   tenantScope,
   valueFault,
   type Changes,
-  type ClientGuestForm,
-  type ClientPort,
-  type GuestFormContext,
   type Conflict,
   type KeyItem,
   type LayoutItem,
@@ -75,6 +71,20 @@ export {
   type TokensItem,
 } from './change.ts'
 export {
+  GUEST_FORMS_POINT,
+  HANDED_POINT,
+  PORTS_POINT,
+  itemEntry,
+  pluginContracts,
+  shellGuestForms,
+  type ClientGuestForm,
+  type ClientHandedPiece,
+  type ClientPort,
+  type ClientPortMethod,
+  type GuestFormContext,
+} from './plugin-points.ts'
+export {
+  DRAWN_BY_ATTRIBUTE,
   PARTS_POINT,
   PART_ATTRIBUTE,
   definePart,
@@ -151,7 +161,7 @@ export type {
   SlotItems,
   SlotName,
 } from './slots.ts'
-export { FELL_BACK } from './host.ts'
+export { FELL_BACK, LENT_ENTRIES, type LentEntry } from './host.ts'
 export type {
   Described,
   DrawnAt,
@@ -164,6 +174,7 @@ export type {
   ShellLogin,
   ShellLoginState,
   Trouble,
+  TroubleMoment,
 } from './host.ts'
 export {
   attachWhile,

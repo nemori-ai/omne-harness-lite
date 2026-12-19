@@ -15,6 +15,7 @@ import {
 } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import { fail, type Outcome, succeed } from '@omne-harness/operation-result'
+import type { Shape } from '@omne-harness/shape'
 import { isName, RESERVED_SPACE } from '@omne-harness/slash-command-contract'
 
 export const PROMPT_CATEGORY = 'prompt'
@@ -33,6 +34,8 @@ export type PromptBody = Readonly<{
 export const promptCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '提示词命令',
   summary: '一段常用的提示词，起个名字，在输入框开头写 /名字 加参数来用。',
+  when: '同一段话你要反复说，只是每次换几个词时，做这一类。',
+  trial: '发布之后在输入框开头敲 /它的名字：补上参数发出去，就是那段话。',
   creation: `一个目录，根下只有一个 ${PROMPT_FILE}：头部写名字、说明与参数提示，正文是提示词。`,
   authoring: [
     `A prompt command is a directory with one file, ${PROMPT_FILE}: a frontmatter, then the prompt. Whole and minimal:`,
@@ -251,6 +254,28 @@ const schemaRead = readBodyText(
 if (schemaRead.kind !== 'ok') throw new TypeError('prompt command schema text is not a document')
 const schema: JsonValue = schemaRead.value
 
+const text = { kind: 'text' } as const
+
+/** What one prompt command looks like: the frontmatter of PROMPT.md, with its body as the prompt. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one prompt command',
+  fields: {
+    name: { shape: text, says: 'what a person types after the slash' },
+    description: { shape: text, says: 'the line a person reads in the menu' },
+    argumentHint: { shape: text, optional: true },
+    prompt: { shape: text, says: 'the prompt itself; $1 to $n and $ARGUMENTS take the arguments' },
+    manifest: {
+      optional: true,
+      shape: {
+        kind: 'opaque',
+        name: 'file list',
+        says: 'the files of the directory it was read from',
+      },
+    },
+  },
+}
+
 export function promptBodyContract(): BodyContract {
   const decided = (body: unknown, context?: JudgeContext) => {
     const verdict = judge(body, context)
@@ -259,6 +284,7 @@ export function promptBodyContract(): BodyContract {
   return {
     category: PROMPT_CATEGORY,
     schema,
+    shape: bodyShape,
     judge,
     deriveDeclarations(body, context) {
       decided(body, context)

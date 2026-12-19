@@ -149,6 +149,7 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
           'tool.bindings': 'grants-itself',
           'tool.decision-routes': 'judges-or-records',
           'usage.sources': 'judges-or-records',
+          'work-unit.tenant-jobs': 'one-per-process',
           'model.providers': 'the category model-provider is not created through the general entry',
           'plugin.plugins': 'a plugin does not hold a plugin',
           'plugin.skins': 'a plugin does not hold a skin',

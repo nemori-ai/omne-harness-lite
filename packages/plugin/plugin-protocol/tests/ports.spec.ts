@@ -129,6 +129,20 @@ describe('the ports of one call', () => {
     expect(answer).not.toBe(kept)
   })
 
+  it('a method whose takes is a sentence, not a declared shape, reaches the domain unchecked', async () => {
+    const seen: unknown[] = []
+    const recorded: unknown[] = []
+    const bound = bindPorts({ notifications: () => echoes(seen) }, CALLER, {
+      guard: () => ({ takes: '{}' as never }),
+      onMisfit: (port, method, says) => recorded.push({ port, method, says }),
+    })
+    expect(await bound.ports['notifications']?.['send']?.({})).toEqual({
+      outcome: 'done',
+      value: { got: {}, tenant: 'alice' },
+    })
+    expect(recorded).toEqual([])
+  })
+
   it('carries every kind of data: true, a number, null, nested lists, an object with no prototype', async () => {
     const seen: [caller: unknown, input: unknown][] = []
     const send = bindPorts({ notifications: () => echoes(seen) }, CALLER).ports['notifications']?.[
@@ -181,5 +195,71 @@ describe('the ports of one call', () => {
     // @ts-expect-error a port method takes the input alone; there is no place for a tenant
     const withTenant: Port = { send: async (_tenant: string, _input: unknown) => answer }
     expect(withTenant).toBeDefined()
+  })
+
+  it('guards a port method input against its declared takes shape, reports a port failure, and withholds credential values', async () => {
+    const seen: unknown[] = []
+    const recorded: { port: string; method: string; says: string }[] = []
+    const guards: Record<string, Record<string, { takes: unknown; carriesCredential?: true }>> = {
+      notifications: {
+        send: {
+          takes: {
+            kind: 'object',
+            fields: { title: { shape: { kind: 'text' } } },
+          },
+        },
+      },
+      outbound: {
+        request: {
+          carriesCredential: true,
+          takes: {
+            kind: 'object',
+            fields: { credential: { shape: { kind: 'text' } } },
+          },
+        },
+      },
+    }
+    const bound = bindPorts(
+      {
+        notifications: () => echoes(seen),
+        outbound: () => echoes(seen),
+        unguarded: () => echoes(seen),
+      },
+      CALLER,
+      {
+        guard: (port, method) => guards[port]?.[method] as never,
+        onMisfit: (port, method, says) => recorded.push({ port, method, says }),
+      },
+    )
+    const ok = await bound.ports['notifications']?.['send']?.({ title: 'hello' })
+    expect(ok?.outcome).toBe('done')
+    const unguardedOk = await bound.ports['unguarded']?.['send']?.({ any: 1 })
+    expect(unguardedOk?.outcome).toBe('done')
+    expect(seen).toHaveLength(2)
+
+    const bad = await bound.ports['notifications']?.['send']?.({ title: 99 })
+    expect(bad).toEqual({
+      outcome: 'refused',
+      reason: 'title: the number 99; this place takes text',
+    })
+    const secretBad = await bound.ports['outbound']?.['request']?.({
+      credential: ['sk-top-secret-token'],
+    })
+    expect(secretBad?.outcome).toBe('refused')
+    expect(JSON.stringify(secretBad)).not.toContain('sk-top-secret-token')
+    expect(JSON.stringify(recorded)).not.toContain('sk-top-secret-token')
+    expect(seen).toHaveLength(2)
+    expect(recorded).toEqual([
+      {
+        port: 'notifications',
+        method: 'send',
+        says: 'title: the number 99; this place takes text',
+      },
+      {
+        port: 'outbound',
+        method: 'request',
+        says: expect.stringContaining('credential'),
+      },
+    ])
   })
 })

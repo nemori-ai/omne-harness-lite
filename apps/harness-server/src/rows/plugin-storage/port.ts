@@ -1,4 +1,4 @@
-import { PORTS_POINT, type PortCaller } from '@omne-harness/plugin-host-local'
+import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugin-host-local'
 import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import type { DataAnswer, PluginData, Refusal } from '@omne-harness/plugin-storage-sql'
 
@@ -140,32 +140,75 @@ export const storagePortEntry = (data: () => PluginData | undefined) => ({
     make: storagePort(data),
     methods: {
       get: {
-        takes: '{ key }',
+        takes: {
+          kind: 'object',
+          fields: { key: { shape: { kind: 'text' }, says: 'the key under this plugin' } },
+        },
         answers: `done with { found: false } or { found: true, value }; refused with is-bytes when the key holds bytes; ${REFUSALS}`,
       },
       put: {
-        takes: '{ key, value }: value is any data, kept as it is',
+        takes: {
+          kind: 'object',
+          fields: {
+            key: { shape: { kind: 'text' }, says: 'the key under this plugin' },
+            value: { shape: { kind: 'json' }, says: 'any data, kept as it is' },
+          },
+        },
         answers: `done with {}; ${REFUSALS}`,
       },
       write: {
-        takes:
-          '{ key, data, append? }: data is the bytes in base64; append adds them after the bytes the key has',
+        takes: {
+          kind: 'object',
+          fields: {
+            key: { shape: { kind: 'text' }, says: 'the key under this plugin' },
+            data: { shape: { kind: 'text' }, says: 'the bytes in base64' },
+            append: {
+              shape: { kind: 'boolean' },
+              optional: true,
+              says: 'adds them after the bytes the key has',
+            },
+          },
+        },
         answers: `done with { bytes }, how many bytes the key holds now; refused with not-bytes when append meets a key that holds data; ${REFUSALS}`,
       },
       read: {
-        takes:
-          '{ key, offset?, length? }: from offset (0), at most length bytes (1 MiB; at most 4 MiB in one answer)',
+        takes: {
+          kind: 'object',
+          fields: {
+            key: { shape: { kind: 'text' }, says: 'the key under this plugin' },
+            offset: { shape: { kind: 'integer' }, optional: true, says: 'from here; 0' },
+            length: {
+              shape: { kind: 'integer' },
+              optional: true,
+              says: 'at most this many bytes; 1 MiB, and at most 4 MiB in one answer',
+            },
+          },
+        },
         answers: `done with { found: false } or { found: true, data, next, bytes }: data in base64, next the offset to read on from or null at the end, bytes the length of the key; refused with not-bytes or past-end; ${REFUSALS}`,
       },
       delete: {
-        takes: '{ key }',
+        takes: {
+          kind: 'object',
+          fields: { key: { shape: { kind: 'text' }, says: 'the key under this plugin' } },
+        },
         answers: `done with { deleted }: false when there was no such key; ${REFUSALS}`,
       },
       list: {
-        takes:
-          '{ prefix?, after?, limit? }: keys that start with prefix, after the key after, at most limit (100; at most 1000 in one answer)',
+        takes: {
+          kind: 'object',
+          fields: {
+            prefix: { shape: { kind: 'text' }, optional: true, says: 'keys that start with it' },
+            after: { shape: { kind: 'text' }, optional: true, says: 'the key to list after' },
+            limit: {
+              shape: { kind: 'integer' },
+              optional: true,
+              says: 'at most this many; 100, and at most 1000 in one answer',
+            },
+          },
+        },
         answers: `done with { entries: [{ key, kind, bytes, updated }], next }: next is the key to list after, or null at the end; ${REFUSALS}`,
       },
     },
-  },
+    example: '{"port": "storage", "method": "get", "input": {"key": "drafts/today"}}',
+  } satisfies PortItem,
 })

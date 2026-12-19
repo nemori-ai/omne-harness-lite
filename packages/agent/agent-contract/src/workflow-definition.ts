@@ -1,7 +1,7 @@
 import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { summaryProblem } from './judge-definition.ts'
-import { loopGraphGuide } from './loop-authoring.ts'
+import { loopGraphBrief, loopGraphPlaces } from './loop-authoring.ts'
 import type { LoopNodeCatalog } from './loop-catalog.ts'
 import { parseLoopGraph } from './loop-check.ts'
 import type { LoopGraph } from './loop-graph.ts'
@@ -127,6 +127,8 @@ export function workflowDefinitionCategoryDisplay(rules: WorkflowRules): Categor
   return Object.freeze({
     title: '工作流定义',
     summary: '一张编排好的图：按名字发起一次，或在别的图里当一步用。',
+    when: '几步活的次序是定死的、不需要 agent 每次自己决定时，做这一类。',
+    trial: '发布之后按它的名字发起一次，Dispatch 里看得到它走到了哪一步。',
     creation: `一个目录，根下 ${WORKFLOW_FILE} 与 ${WORKFLOW_GRAPH_FILE}：${WORKFLOW_FILE} 的头部写名字、说明与可缺的输入形状、结局形状，${WORKFLOW_GRAPH_FILE} 是环图。`,
     authoring: [
       `A workflow definition is a directory with ${WORKFLOW_FILE} and ${WORKFLOW_GRAPH_FILE}. ${WORKFLOW_FILE}, whole and minimal:`,
@@ -139,9 +141,10 @@ export function workflowDefinitionCategoryDisplay(rules: WorkflowRules): Categor
       '{ "start": "take", "vars": { "given": null }, "nodes": {',
       '  "take": { "kind": "take", "exits": { "taken": { "set": { "given": "answer" }, "to": "end" } } },',
       '  "end": { "kind": "finish", "reply": "\'sorted\'", "exits": { "vetoed": { "to": "end", "back": "budget" } } } } }',
-      ...loopGraphGuide(rules.catalog),
+      ...loopGraphBrief(rules.catalog, 'WorkflowDefinition'),
       'input and outcome are optional JSON Schemas of an object. With input, a run is given JSON text that fits it; with outcome, the last reply of the run is JSON text that fits it.',
       'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, DynamicWorkflow run starts it by its name, and a workflow node of another graph runs it as one step.',
     ].join('\n'),
+    places: loopGraphPlaces(rules.catalog),
   })
 }

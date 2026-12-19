@@ -38,7 +38,7 @@ const GUIDE = [
   'Give every publish, enable, disable and remove an id of your own. After a failure that says unknown, send the same command with the same id, or ask result: what took effect is recalled, not done twice.',
   'Categories come and go while the system runs. They are not listed in this text; categories reads what exists now.',
   'Ask impact before you publish: a new holding is enabled when it is made, so publishing takes effect at once.',
-  'Give publish and enable brings, what this one brings: source for a notification source (a member at notification.sources, or an MCP endpoint), code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
+  'Give publish and enable brings, what this one brings: source for an outside event or service source, code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
   'To change an extension that is already held: export it to a directory, edit the files there, ask impact with that directory, then publish from it. The held version is the source; the directory is your working copy.',
   'dir is a path from the working directory of this session, or an absolute path. It reaches as far as the file tools of this call do.',
   'You act for the acting tenant: what you publish is held by this tenant and changes only what this tenant sees.',
@@ -161,10 +161,16 @@ describe('the OmneExtensions declaration', () => {
     expect(await s.text('help', { name: 'publish', category: 'bundle' })).toBe(
       [
         'done OmneExtensions help publish',
-        commandGuide(definition, 'publish'),
+        'Usage: OmneExtensions {"command": "publish", "params": {id, category, name, dir?, data?, brings?=source|code|data}}',
         'category bundle: from a directory. a directory with bundle.json on top',
         'bundle.json, whole:',
         '{"members":[]}',
+        'takes:',
+        '{',
+        '  members: …[]  // what this bundle puts, each on one point',
+        '  title?: text',
+        '}',
+        '  ask for members to see inside',
         'tree rev 7c1f.41',
       ].join('\n'),
     )
@@ -238,5 +244,29 @@ describe('a call the declaration does not allow', () => {
     expect(said).toContain(
       'Usage: OmneExtensions {"command": "disable", "params": {id, category, name}}',
     )
+  })
+})
+
+describe('help 带类别时印出这一类正文的形状，第一层', () => {
+  it('印出第一层：有哪些栏、哪些可以不写，更深的按路径再问', async () => {
+    const s = bound(world())
+    const said = await s.text('help', { name: 'publish', category: 'bundle' })
+    expect(said).toContain('Usage: OmneExtensions {"command": "publish"')
+    expect(said).toContain('takes:')
+    expect(said).toContain('members: …[]')
+    expect(said).toContain('title?: text')
+    expect(said, '更深的一层不在这一答里，按路径再问').toContain('ask for members to see inside')
+    const defaultPublish = await s.text('help', { category: 'bundle' })
+    expect(defaultPublish).toContain('Usage: OmneExtensions {"command": "publish"')
+    const impactHelp = await s.text('help', { name: 'impact', category: 'bundle' })
+    expect(impactHelp).toContain('Usage: OmneExtensions {"command": "impact"')
+    const deeper = await s.text('help', { name: 'publish', category: 'bundle/members' })
+    expect(deeper).toContain('point: text')
+  })
+
+  it('没有声明形状的类别不印这一段，也不编一段', async () => {
+    const s = bound(world())
+    const said = await s.text('help', { name: 'publish', category: 'kit' })
+    expect(said).not.toContain('takes:')
   })
 })

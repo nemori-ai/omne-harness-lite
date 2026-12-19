@@ -1,4 +1,10 @@
-import { DEVICE_SHOT, DEVICE_VIEW, type ViewAsked, type ViewCannot } from '../shared/view.ts'
+import {
+  DEVICE_SHOT,
+  DEVICE_VIEW,
+  type ViewAsked,
+  type ViewCannot,
+  type ViewTryoutReason,
+} from '../shared/view.ts'
 
 export type ViewAnswer =
   | Readonly<{
@@ -7,8 +13,14 @@ export type ViewAnswer =
       width: number
       height: number
       structure?: unknown
+      threw?: string
     }>
-  | Readonly<{ kind: 'cannot'; reason: ViewCannot }>
+  | Readonly<{
+      kind: 'cannot'
+      reason: ViewCannot
+      tryout?: ViewTryoutReason
+      parts?: readonly string[]
+    }>
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -19,6 +31,7 @@ const REASONS: ReadonlySet<unknown> = new Set<ViewCannot>([
   'not-settled',
   'unsupported',
 ])
+const TRYOUT_REASONS: ReadonlySet<unknown> = new Set<ViewTryoutReason>(['not-yours', 'not-drawn'])
 
 /** A page drawn by the desktop app's main process in a window it never shows (src/main/device-view.ts). Anything else it answers is not known, so it throws. */
 export function hostView(
@@ -36,7 +49,13 @@ export function hostView(
       const height = Number(response.headers.get('x-omne-height'))
       return { kind: 'image', bytes: new Uint8Array(await response.arrayBuffer()), width, height }
     }
-    const told = (await response.json()) as { reason?: unknown; png?: unknown }
+    const told = (await response.json()) as {
+      reason?: unknown
+      tryout?: unknown
+      parts?: unknown
+      png?: unknown
+      threw?: unknown
+    }
     if (typeof told.png === 'string') {
       const { width, height, structure } = told as {
         width: number
@@ -44,11 +63,28 @@ export function hostView(
         structure: unknown
       }
       const bytes = Uint8Array.from(atob(told.png), each => each.charCodeAt(0))
-      return { kind: 'image', bytes, width, height, structure }
+      const threw = typeof told.threw === 'string' && told.threw.length > 0 ? told.threw : undefined
+      return {
+        kind: 'image',
+        bytes,
+        width,
+        height,
+        ...(structure !== undefined ? { structure } : {}),
+        ...(threw !== undefined ? { threw } : {}),
+      }
     }
-    const { reason } = told
+    const { reason, tryout, parts } = told
     if (!REASONS.has(reason)) throw new Error('the application answered no known reason')
-    return { kind: 'cannot', reason: reason as ViewCannot }
+    const validTryout = TRYOUT_REASONS.has(tryout) ? (tryout as ViewTryoutReason) : undefined
+    const validParts = Array.isArray(parts)
+      ? parts.filter((each): each is string => typeof each === 'string')
+      : undefined
+    return {
+      kind: 'cannot',
+      reason: reason as ViewCannot,
+      ...(validTryout !== undefined ? { tryout: validTryout } : {}),
+      ...(validParts !== undefined ? { parts: validParts } : {}),
+    }
   }
 }
 
