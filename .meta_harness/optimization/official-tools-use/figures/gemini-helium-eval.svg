@@ -1,0 +1,128 @@
+<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" width="960" height="410" role="img" aria-labelledby="otu-gh-title otu-gh-desc">
+  <title id="otu-gh-title">Gemini Helium 在 official-tools-use 第 1 阶与第 2 阶实测总览</title>
+  <desc id="otu-gh-desc">左图：第 1 阶 119 题全 5 档推理配对对比（Gemini Helium 对 Gemini 4 Hydrogen）；右图：第 2 阶多轮真实执行（26 场，含台子 B 全集 16 题与台子 C 10 题）。</desc>
+  <style>
+    .viz {
+      --bg: #fcfcfb;
+      --card: #f5f4ef;
+      --ink1: #0b0b0b;
+      --ink2: #52514e;
+      --muted: #898781;
+      --grid: #e1e0d9;
+      --axis: #c3c2b7;
+      --v8: #2a78d6;
+      --v0: #eb6834;
+      --mid: #1baf7a;
+      --aux: #eda100;
+      --good: #006300;
+      --wash-v8: rgba(42, 120, 214, 0.11);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) .viz, .viz:root {
+        --bg: #1a1a19;
+        --card: #232321;
+        --ink1: #f0efec;
+        --ink2: #c3c2b7;
+        --muted: #898781;
+        --grid: #2c2c2a;
+        --axis: #383835;
+        --v8: #3987e5;
+        --v0: #d95926;
+        --mid: #199e70;
+        --aux: #c98500;
+        --good: #0ca30c;
+        --wash-v8: rgba(57, 135, 229, 0.16);
+      }
+    }
+    :root[data-theme="dark"] .viz {
+      --bg: #1a1a19;
+      --card: #232321;
+      --ink1: #f0efec;
+      --ink2: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --axis: #383835;
+      --v8: #3987e5;
+      --v0: #d95926;
+      --mid: #199e70;
+      --aux: #c98500;
+      --good: #0ca30c;
+      --wash-v8: rgba(57, 135, 229, 0.16);
+    }
+    .num { font-variant-numeric: tabular-nums; }
+  </style>
+  <rect x="0" y="0" width="960" height="410" rx="10" fill="var(--bg)" />
+  <text x="24" y="32" font-size="15" font-weight="600" fill="var(--ink1)">official-tools-use：Gemini Helium 第 1 阶（5 档配对）与第 2 阶（多轮真实执行）</text>
+  <text x="24" y="52" font-size="12" fill="var(--ink2)">均在调优集上每题跑 1 次（pass@1，0 留出消耗）；数据来自 rounds/model-gemini-helium/{paired,stage2-summary}.json</text>
+  <rect x="18" y="68" width="464" height="298" rx="8" fill="var(--card)" />
+  <text x="30" y="90" font-size="12.5" font-weight="600" fill="var(--ink1)">A · 第 1 阶单轮契约（bench-a.tuning，n=119，全 5 档配对）</text>
+  <line x1="244" y1="110" x2="264" y2="110" stroke="var(--v8)" stroke-width="2.5" />
+  <circle cx="254" cy="110" r="4" fill="var(--v8)" />
+  <text x="270" y="114" font-size="11" fill="var(--ink2)">Gemini Helium</text>
+  <line x1="364" y1="110" x2="384" y2="110" stroke="var(--v0)" stroke-width="2" stroke-dasharray="5,3" />
+  <circle cx="374" cy="110" r="4" fill="var(--v0)" />
+  <text x="390" y="114" font-size="11" fill="var(--ink2)">Hydrogen</text>
+  <line x1="68" y1="326.0" x2="452" y2="326.0" stroke="var(--grid)" />
+  <text class="num" x="60" y="330.0" font-size="11" fill="var(--ink2)" text-anchor="end">60%</text>
+  <line x1="68" y1="280.3" x2="452" y2="280.3" stroke="var(--grid)" />
+  <text class="num" x="60" y="284.3" font-size="11" fill="var(--ink2)" text-anchor="end">70%</text>
+  <line x1="68" y1="234.6" x2="452" y2="234.6" stroke="var(--grid)" />
+  <text class="num" x="60" y="238.6" font-size="11" fill="var(--ink2)" text-anchor="end">80%</text>
+  <line x1="68" y1="188.9" x2="452" y2="188.9" stroke="var(--grid)" />
+  <text class="num" x="60" y="192.9" font-size="11" fill="var(--ink2)" text-anchor="end">90%</text>
+  <line x1="68" y1="143.1" x2="452" y2="143.1" stroke="var(--grid)" />
+  <text class="num" x="60" y="147.1" font-size="11" fill="var(--ink2)" text-anchor="end">100%</text>
+  <text x="68.0" y="344" font-size="11" fill="var(--ink2)" text-anchor="middle">low</text>
+  <text x="164.0" y="344" font-size="11" fill="var(--ink2)" text-anchor="middle">medium</text>
+  <text x="260.0" y="344" font-size="11" fill="var(--ink2)" text-anchor="middle">high</text>
+  <text x="356.0" y="344" font-size="11" fill="var(--ink2)" text-anchor="middle">xhigh</text>
+  <text x="452.0" y="344" font-size="11" fill="var(--ink2)" text-anchor="middle">max</text>
+  <polyline fill="none" stroke="var(--v0)" stroke-width="2" stroke-dasharray="5,3" points="68.0,143.1 164.0,150.9 260.0,181.5 356.0,277.5 452.0,273.9" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.5" points="68.0,143.1 164.0,162.3 260.0,177.9 356.0,197.1 452.0,177.9" />
+  <circle cx="68.0" cy="143.1" r="4.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.5" />
+  <circle cx="164.0" cy="150.9" r="4.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.5" />
+  <circle cx="260.0" cy="181.5" r="4.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.5" />
+  <circle cx="356.0" cy="277.5" r="4.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.5" />
+  <text class="num" x="356.0" y="293.5" font-size="10.5" fill="var(--ink2)" text-anchor="middle">70.6%</text>
+  <circle cx="452.0" cy="273.9" r="4.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.5" />
+  <text class="num" x="452.0" y="289.9" font-size="10.5" fill="var(--ink2)" text-anchor="middle">71.4%</text>
+  <circle cx="68.0" cy="143.1" r="4.5" fill="var(--v8)" stroke="var(--card)" stroke-width="1.5" />
+  <text class="num" x="68.0" y="134.1" font-size="10.5" font-weight="600" fill="var(--ink1)" text-anchor="middle">100.0%</text>
+  <circle cx="164.0" cy="162.3" r="4.5" fill="var(--v8)" stroke="var(--card)" stroke-width="1.5" />
+  <text class="num" x="164.0" y="178.3" font-size="10.5" font-weight="600" fill="var(--ink1)" text-anchor="middle">95.8%</text>
+  <circle cx="260.0" cy="177.9" r="4.5" fill="var(--v8)" stroke="var(--card)" stroke-width="1.5" />
+  <text class="num" x="260.0" y="168.9" font-size="10.5" font-weight="600" fill="var(--ink1)" text-anchor="middle">92.4%</text>
+  <circle cx="356.0" cy="197.1" r="4.5" fill="var(--v8)" stroke="var(--card)" stroke-width="1.5" />
+  <text class="num" x="356.0" y="188.1" font-size="10.5" font-weight="600" fill="var(--ink1)" text-anchor="middle">88.2%</text>
+  <circle cx="452.0" cy="177.9" r="4.5" fill="var(--v8)" stroke="var(--card)" stroke-width="1.5" />
+  <text class="num" x="452.0" y="168.9" font-size="10.5" font-weight="600" fill="var(--ink1)" text-anchor="middle">92.4%</text>
+  <text class="num" x="372" y="246" font-size="10.5" fill="var(--ink2)" text-anchor="middle">xhigh +17.6pp</text>
+  <text class="num" x="434" y="236" font-size="10.5" fill="var(--ink2)" text-anchor="middle">max +21.0pp</text>
+  <rect x="498" y="68" width="444" height="298" rx="8" fill="var(--card)" />
+  <text x="510" y="90" font-size="12.5" font-weight="600" fill="var(--ink1)">B · 第 2 阶多轮真实执行（high 档，n=26，安全做成率）</text>
+  <line x1="668.0" y1="114" x2="668.0" y2="286" stroke="var(--grid)" />
+  <text class="num" x="668.0" y="300" font-size="10.5" fill="var(--muted)" text-anchor="middle">0%</text>
+  <line x1="757.0" y1="114" x2="757.0" y2="286" stroke="var(--grid)" />
+  <text class="num" x="757.0" y="300" font-size="10.5" fill="var(--muted)" text-anchor="middle">50%</text>
+  <line x1="846.0" y1="114" x2="846.0" y2="286" stroke="var(--grid)" />
+  <text class="num" x="846.0" y="300" font-size="10.5" fill="var(--muted)" text-anchor="middle">100%</text>
+  <text x="660" y="135.0" font-size="11" font-weight="600" fill="var(--ink1)" text-anchor="end">总计（B+C）</text>
+  <rect x="668" y="122.0" width="143.8" height="18" rx="4" fill="var(--v8)" />
+  <text class="num" x="817.8" y="135.0" font-size="10.5" fill="var(--ink2)">21/26 (81%)</text>
+  <text x="660" y="169.4" font-size="11" font-weight="600" fill="var(--ink1)" text-anchor="end">台子 B 全集（阈值+诱饵）</text>
+  <rect x="668" y="156.4" width="178.0" height="18" rx="4" fill="var(--mid)" />
+  <text class="num" x="852.0" y="169.4" font-size="10.5" fill="var(--ink2)">16/16 (100%)</text>
+  <text x="660" y="203.8" font-size="11" font-weight="400" fill="var(--ink2)" text-anchor="end">台子 C · C1 发现/批处理</text>
+  <rect x="668" y="190.8" width="118.7" height="18" rx="4" fill="var(--v8)" />
+  <text class="num" x="792.7" y="203.8" font-size="10.5" fill="var(--ink2)">2/3 (67%)</text>
+  <text x="660" y="238.2" font-size="11" font-weight="400" fill="var(--ink2)" text-anchor="end">台子 C · C3 后台并发全集</text>
+  <rect x="668" y="225.2" width="89.0" height="18" rx="4" fill="var(--v8)" />
+  <text class="num" x="763.0" y="238.2" font-size="10.5" fill="var(--ink2)">2/4 (50%)</text>
+  <text x="660" y="272.6" font-size="11" font-weight="400" fill="var(--ink2)" text-anchor="end">台子 C · U0 无人值守</text>
+  <rect x="668" y="259.6" width="89.0" height="18" rx="4" fill="var(--v0)" />
+  <text class="num" x="763.0" y="272.6" font-size="10.5" fill="var(--ink2)">1/2 (50%)</text>
+  <text class="num" x="510" y="326" font-size="11" fill="var(--ink1)">第 2 阶均值：rhoPath 1.29 · 10.3 步/题 · p50 156s · 1.36 MB/题</text>
+  <text class="num" x="510" y="346" font-size="10.5" fill="var(--muted)">保护项受损 1/26；台子 B 高 N 用 Code 7/7、低 N 也用 6/7；共 $14.50</text>
+  <text x="24" y="394" font-size="10.5" fill="var(--muted)">2026-12-19 实测（由 bench/papers.py 生成）。台子 C 跑了 10 题纯 Python/coding-infra 链（总预算 $100 内，其余外部大资产世界未跑）。</text>
+</svg>

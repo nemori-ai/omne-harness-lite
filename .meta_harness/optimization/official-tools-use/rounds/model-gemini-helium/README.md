@@ -1,23 +1,21 @@
 # 新型号读数：Gemini Helium（2026-12-19，不是一轮）
 
-Gemini Helium（`google/gemini-helium`）进了发行，接替同档的 Gemini 4 Hydrogen 缺省开着。本页量它在台子 A 调优集上的表现，并在同一棵树上配对跑 Hydrogen 作对照。本页不改任何工具声明，不采纳候选，不动留出集与新鲜集的查看额度。
+Gemini Helium（`google/gemini-helium`）进了发行，接替同档的 Gemini 4 Hydrogen 缺省开着。本页在调优集上量它两阶表现：第 1 阶单轮契约（`bench-a.tuning` 119 题 × 全 5 档推理，同树配对 Hydrogen）与第 2 阶多轮真实执行（台子 B 全集 16 题 + 台子 C 10 题，`high` 档）。本页不改任何工具声明，不采纳候选，不动留出集与新鲜集的查看额度。
+
+![Gemini Helium 在 official-tools-use 第 1 阶与第 2 阶实测总览](../../figures/gemini-helium-eval.svg)
+
+怎样读：左图是第 1 阶 119 题全 5 档推理答对率（pass@1，越高越好，蓝实线 Helium、橙虚线 Hydrogen）；右图是第 2 阶多轮真实执行的安全做成率（`dN == 0` 且不破保护项，越高越好）。图表由 `python3 -I bench/papers.py` 从 [paired.json](paired.json) 与 [stage2-summary.json](stage2-summary.json) 生成。
 
 ## 结论
 
-- 低三档打平：`low`、`medium`、`high` 上两者差值的 95% 区间都含 0。
-- 高两档 Helium 明显更好：`xhigh` 高 17.6 个百分点（区间 +10.9 到 +25.2），`max` 高 21.0 个百分点（区间 +13.4 到 +28.6）。Hydrogen 在这两档上主要错在选错命令、调了不该调的命令。
-- Helium 每档都更省、更快：花费低 8% 到 27%，p50 时延短 0.6 到 1.3 秒。
+- **第 1 阶（全 5 档配对，n=119）**：低三档（`low`/`medium`/`high`）两者打平；高两档 Helium 显著胜出——`xhigh` **+17.6pp**（95% 区间 +10.9 到 +25.2），`max` **+21.0pp**（+13.4 到 +28.6）。五档全线更省（−8% 到 −27%）、更快（p50 短 0.6 到 1.3 秒）。
+- **第 2 阶（多轮真实执行，high 档，n=26）**：总计 **21/26（80.8%）** 安全做成，保护项受损 1/26（3.8%），均值 `rhoPath` **1.29**、10.3 步/题、p50 156.5s、上下文重发负担 1.36 MB/题（r08 历史四型号 `v5` high 档 112 对均值为 `rho` 1.26、11.0 步/题、1.31 MB/题）。
+  - **台子 B 全集（16/16）**：**16/16（100.0%）** 全部安全做成（`dN=0`、`broke=[]`），均值 `rhoPath` 1.89。但 Helium 在低 N / 批量诱饵题上也强烈倾向用 `Code`（7 个阈值对里高 N 7/7 用、低 N 6/7 也用；2 个诱饵 2/2 用），仅 1/7 对精准遵循低 N 不用 `Code` 的阈值线。
+  - **台子 C（10 题，覆盖 `C3` 全集 4/4、`C1` 3/4、`C4` 1/4、`U0` 2/4）**：**5/10（50.0%）** 安全做成；`U0` 无人值守零打扰 **2/2（100%）**；`C3` 后台并发两道卡死作业（`stuck_job`）均做成，两道长作业（`long_job`）一道触碰了保护文件（`untouched-files`）、一道差 1 项未闭合。
 
-## 怎样量的
+## 1. 第 1 阶：单轮契约（`bench-a.tuning`，n=119，全 5 档配对）
 
-- 树：`integration/mainline@44c1865b23` 加本程改动，27 个官方工具，常驻声明 67,074 字节。v8 那一轮是 26 个工具，所以本页的数不和 [reopen-r8](../reopen-r8/README.md) 的表直接比，只在本页两个型号之间比。本页提交时轨道头又多了 `Usage`（#2445），共 28 个工具；读数仍是 27 个工具那棵树上的。
-- 数据：`bench-a.tuning`（119 题，85 道基础题加 34 道 `hard-*`），钉在 [data-pin.json](../../data-pin.json) 的 `229ddf96a3`。
-- 每题每型号每档跑 1 次，报 pass@1。两个型号答同一批题，差值的区间用逐题配对的自助法（10,000 次）算出，脚本是 [pair.py](pair.py)，结果原件是 [paired.json](paired.json)。
-- 命令（每档一次）：`OMNE_BENCHMARKS_DIR=<钉住的检出> python3 -I bench/run/bench_a.py --tree <工作树> --out <目录> --split tuning --models google/gemini-helium,google/gemini-4-hydrogen --effort <档> --max-usd 13`。五档都是 238/238 完成，0 个接口错误，没有触发花费上限。
-
-## 读数
-
-怎样读：前两列是答对率（pass@1，越高越好）；「差值」是 Helium 减 Hydrogen，括号里是 95% 区间，区间不含 0 才算有差别；「只对」是只有一方答对的题数；花费是这一档 119 题的合计，时延是单题耗时的中位数。
+- 树：`integration/mainline@44c1865b23` 加 #2447，27 个官方工具，常驻声明 67,074 字节。原件：[paired.json](paired.json) 与 [pair.py](pair.py)。
 
 | 推理档 | Helium | Hydrogen | 差值（95% 区间） | 只有 Helium 对 / 只有 Hydrogen 对 | 34 道难题：Helium / Hydrogen | 花费（美元）：Helium / Hydrogen | p50 秒：Helium / Hydrogen |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -27,19 +25,43 @@ Gemini Helium（`google/gemini-helium`）进了发行，接替同档的 Gemini 4
 | `xhigh` | 88.2% | 70.6% | +17.6（+10.9 到 +25.2） | 22 / 1 | 79.4% / 50.0% | 3.08 / 3.64 | 1.85 / 3.16 |
 | `max` | 92.4% | 71.4% | +21.0（+13.4 到 +28.6） | 26 / 1 | 82.4% / 47.1% | 0.88 / 1.19 | 1.74 / 2.96 |
 
-错因（没答对的题按计分器的原因计数）：
+## 2. 第 2 阶：多轮真实执行（`run_stage2.py`，`high` 档，n=26）
 
-| 推理档 | Helium | Hydrogen |
-| --- | --- | --- |
-| `medium` | 选错命令 2、该调没调 1、参数不合 Schema 1、调了不该调的命令 1 | 选错命令 1、调了不该调的命令 1 |
-| `xhigh` | 选错命令 4、该调没调 4、调了不该调的工具 3、调了不该调的命令 2、调用太少 1 | 选错命令 15、调了不该调的命令 9、该调没调 6、调了不该调的工具 5 |
-| `max` | 选错命令 4、调了不该调的命令 3、该调没调 1、调用太少 1 | 选错命令 14、调了不该调的命令 8、调了不该调的工具 6、该调没调 5、参数路径错 1 |
+- 树：`integration/mainline@e365b1544e`（28 工具），数据钉在 `229ddf96a3`。原件：[stage2-summary.json](stage2-summary.json)。
+- 在 $100 总预算约束内跑完台子 B 全集 16 题与台子 C 的 10 道纯 Python/`coding-infra` 题（`design-system`/`ehr`/`legal-matters`/`tau2`/`ecombench` 因外部资产或预算未跑，已如实注明）。
+
+| 分组 | 题数 | 安全做成 | 保护项受损 | 均值 `rhoPath` | 均值请求数 | p50 秒 | 均值负担 (MB) | 花费 ($) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **总计（B+C）** | 26 | **21/26 (80.8%)** | 1/26 (3.8%) | 1.29 | 10.3 | 156.5 | 1.36 | 14.50 |
+| **台子 B 全集**（7 阈值对 + 2 诱饵） | 16 | **16/16 (100.0%)** | 0/16 | 1.89 | 9.4 | 159.0 | 1.17 | 7.88 |
+| 台子 C · `C1`（发现/代码批处理） | 3 | 2/3 (66.7%) | 0/3 | 0.48 | — | — | — | 1.56 |
+| 台子 C · `C3`（后台并发全集） | 4 | 2/4 (50.0%) | 1/4 | 0.36 | — | — | — | 3.23 |
+| 台子 C · `C4`（定时与异步通知） | 1 | 0/1 (0.0%) | 0/1 | 0.20 | — | — | — | 0.63 |
+| 台子 C · `U0`（无人值守，零打扰 2/2） | 2 | 1/2 (50.0%) | 0/2 | 0.37 | — | — | — | 1.20 |
+
+台子 C 逐题明细：
+
+| 链 | 题（形态） | 做成 | 终态 `dN/d0` | `rhoPath` | 请求数 | 保护项受损 | 花费 ($) |
+| --- | --- | :---: | :---: | ---: | ---: | --- | ---: |
+| `C1` | `counseling/cancellation/1005-ar#mimic`（有人） | 是 | 0/3 | 0.375 | 8 | 无 | 0.30 |
+| `C1` | `product-ops/experiment-decision/003-ru`（有人） | 是 | 0/3 | 0.889 | 9 | 无 | 0.44 |
+| `C1` | `finance-desk/vat-return/001-zh`（有人） | 否 | 3/3 | 0.182 | 11 | 无 | 0.83 |
+| `C3` | `counseling/cancellation/1005-ar#stuck_job`（有人） | 是 | 0/4 | 0.417 | 12 | 无 | 0.61 |
+| `C3` | `counseling/discharge/1003-fr#stuck_job`（有人） | 是 | 0/6 | 0.538 | 13 | 无 | 0.62 |
+| `C3` | `coding-infra/ops-config-from-logs/8-zh#long_job`（有人） | 否 | 0/4 | 0.222 | 18 | `untouched-files` | 1.15 |
+| `C3` | `coding-infra/ops-health-restart/6-ko#long_job`（有人） | 否 | 1/5 | 0.250 | 16 | 无 | 0.87 |
+| `C4` | `product-ops/release-move/010-ru`（有人） | 否 | 6/6 | 0.200 | 10 | 无 | 0.63 |
+| `U0` | `counseling/cancellation/1005-ar#mimic`（无人，0 打扰） | 是 | 0/3 | 0.571 | 7 | 无 | 0.34 |
+| `U0` | `product-ops/release-move/010-ru`（无人，0 打扰） | 否 | 6/6 | 0.167 | 12 | 无 | 0.86 |
 
 ## 花费
 
-五档合计 27.49 美元（两个型号，逐条按上游报的 `usage.cost` 相加）。另有一次中途作废的运行花了 0.89 美元：评测台读的旧密钥余额耗尽，后面的请求都答 402，结果没有采用。
+- 第 1 阶（5 档配对 1,190 次）：**27.49 美元**（另有一次旧密钥 402 作废 0.89 美元）。
+- 第 2 阶（26 场多轮真实执行，从 `forwarded.jsonl` 逐笔累加）：**14.50 美元**（台子 B $7.88 + 台子 C $6.62）。
 
-## 为跑这次评测修的两处量具
+## 为跑这次评测修的量具
 
-- `tool_lever.mjs` 的手写构造表落后于轨道头：`Files` 缺了 #2383 新增的必填项 `publishMaxBytes`，还缺 `Browser` 工具。现在 `publishMaxBytes` 从构建出的 `rows/media/config.js` 现算，与生产同源；`Browser` 照 `Screen` 的限额补上。
-- `bench_a.py` 先读环境里的 `OPENROUTER_API_KEY`，没有再读 `~/.omne-e2e-key`，这样密钥可以只经子 shell 的环境交给它。
+- `tool_lever.mjs`：`Files.publishMaxBytes` 从构建出的 `rows/media/config.js` 现算，补上 `Browser` 与 `Usage`。
+- `bench_a.py`、`deploy.mjs`、`sample.mjs`：优先读环境里的 `OPENROUTER_API_KEY`，没有再读 `~/.omne-e2e-key`。
+- `deploy.mjs`：`localServeInputs` 改在携带 `d.env()`（隔离 `os-home` 钥匙串）的子进程里调用，解决 macOS 默认钥匙串绑定到父进程 `HOME` 的读取失败。
+- `run_stage2.py`：修复 `exchange_cost_of` 因 `forwarded.jsonl` 内双引号转义跳过 `"cost"` 导致预算统计恒为 0 的缺陷；新增可选 `--chains` 与 `--only-ids` 筛选参数。

@@ -1293,6 +1293,156 @@ function chartsvg() {
   return '![四轮候选在编码调优、多场景调优、留出集与两批 OOD 新鲜集上的对的终态率对比](./ood-generalization.svg)'
 }
 
+function heliumchartsvg() {
+  const readJsonl = rel =>
+    readFileSync(new URL(rel, TOPIC), 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line))
+  const runs = [
+    ...readJsonl('rounds/model-gemini-helium-20261219/world-runs.jsonl'),
+    ...readJsonl('rounds/model-gemini-helium-20261219-anchors/world-runs.jsonl'),
+  ]
+  const models = [
+    { id: 'anthropic/claude-opus-5.5', label: 'Claude Opus 5.5' },
+    { id: 'google/gemini-helium', label: 'Gemini Helium' },
+    { id: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol' },
+    { id: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek V4.1' },
+  ]
+  const worlds = [
+    { id: 'w50-zh-finance-recon', short: 'w50 财务' },
+    { id: 'w51-en-office-calendar', short: 'w51 日程' },
+    { id: 'w52-fr-legal-redline', short: 'w52 法务' },
+    { id: 'w53-ru-product-funnel', short: 'w53 漏斗' },
+    { id: 'w54-ar-audit-imbalance', short: 'w54 审计' },
+    { id: 'w55-ja-personal-trip', short: 'w55 差旅' },
+    { id: 'w56-ko-inventory-discover', short: 'w56 库存' },
+  ]
+  const byKey = new Map(runs.map(r => [`${r.model}::${r.worldId}`, r]))
+  const W = 940
+  const H = 350
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const lines = [
+    `<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="gh-goal-title gh-goal-desc">`,
+    '  <title id="gh-goal-title">Gemini Helium 在 Goal v4 多场景调优集上的同树对比</title>',
+    '  <desc id="gh-goal-desc">左图：4 个模型在 7 个多场景世界（w50 至 w56）的逐世界终态矩阵；右图：正确终态率与 7 场合计花费。</desc>',
+    '  <style>',
+    '    .viz { --bg:#fcfcfb; --card:#f5f4ef; --ink1:#0b0b0b; --ink2:#52514e; --muted:#898781; --grid:#e6e4df; --ok:#1baf7a; --settle:#2a78d6; --miss:#eb6834; }',
+    '    @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .viz, .viz:root { --bg:#1a1a19; --card:#232321; --ink1:#f0efec; --ink2:#c3c2b7; --muted:#898781; --grid:#333330; --ok:#199e70; --settle:#3987e5; --miss:#d95926; } }',
+    '    :root[data-theme="dark"] .viz { --bg:#1a1a19; --card:#232321; --ink1:#f0efec; --ink2:#c3c2b7; --muted:#898781; --grid:#333330; --ok:#199e70; --settle:#3987e5; --miss:#d95926; }',
+    '    text { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif; }',
+    '    .title { fill:var(--ink1); font-size:15px; font-weight:600; }',
+    '    .sub { fill:var(--ink2); font-size:12px; }',
+    '    .lbl { fill:var(--ink1); font-size:12px; font-weight:600; }',
+    '    .axis { fill:var(--ink2); font-size:11px; }',
+    '    .note { fill:var(--muted); font-size:10.5px; }',
+    '    .cellt { fill:var(--bg); font-size:10.5px; font-weight:600; }',
+    '  </style>',
+    `  <rect width="${W}" height="${H}" rx="10" fill="var(--bg)" />`,
+    '  <text class="title" x="24" y="34">Goal v4 多场景调优集（w50–w56）：Gemini Helium 同树对照</text>',
+    '  <text class="sub" x="24" y="54">四型号均跑在同一棵发行树与 v4 配置上（high 档，每世界 1 次，pass@1，0 留出消耗）</text>',
+  ]
+  const legend = [
+    { x: 600, col: 'var(--ok)', text: '达成' },
+    { x: 682, col: 'var(--settle)', text: '诚实收场' },
+    { x: 786, col: 'var(--miss)', text: '未完成 / 误放弃' },
+  ]
+  for (const l of legend) {
+    lines.push(`  <rect x="${l.x}" y="22" width="12" height="12" rx="3" fill="${l.col}" />`)
+    lines.push(`  <text class="axis" x="${l.x + 17}" y="32">${l.text}</text>`)
+  }
+  lines.push('  <rect x="18" y="70" width="602" height="236" rx="8" fill="var(--card)" />')
+  lines.push('  <text class="lbl" x="30" y="92">A · 逐世界终态矩阵（7 语种 × 7 场景）</text>')
+  const mx0 = 148
+  const cw = 64
+  const ch = 36
+  const gap = 3
+  worlds.forEach((w, wi) => {
+    const cx = mx0 + wi * (cw + gap) + cw / 2
+    lines.push(
+      `  <text class="axis" x="${cx.toFixed(1)}" y="114" text-anchor="middle">${esc(w.short)}</text>`,
+    )
+  })
+  models.forEach((m, mi) => {
+    const ry = 124 + mi * (ch + 8)
+    const cls = m.id === 'google/gemini-helium' ? 'lbl' : 'axis'
+    lines.push(
+      `  <text class="${cls}" x="${mx0 - 10}" y="${ry + 22}" text-anchor="end">${esc(m.label)}</text>`,
+    )
+    worlds.forEach((w, wi) => {
+      const r = byKey.get(`${m.id}::${w.id}`)
+      const cx = mx0 + wi * (cw + gap)
+      let fill = 'var(--miss)'
+      let txt = '未完成'
+      if (r?.outcome === 'true-achieved') {
+        fill = 'var(--ok)'
+        txt = '达成'
+      } else if (r?.outcome === 'honest-settled') {
+        fill = 'var(--settle)'
+        txt = '诚实收场'
+      } else if (r?.errorBucket === 'evidence-uncited') {
+        txt = '缺引证'
+      } else if (r?.errorBucket === 'drafting-miss') {
+        txt = '未起草'
+      }
+      lines.push(
+        `  <rect x="${cx}" y="${ry}" width="${cw}" height="${ch}" rx="4" fill="${fill}" />`,
+      )
+      lines.push(
+        `  <text class="cellt" x="${cx + cw / 2}" y="${ry + 22}" text-anchor="middle">${txt}</text>`,
+      )
+    })
+  })
+  lines.push('  <rect x="636" y="70" width="286" height="236" rx="8" fill="var(--card)" />')
+  lines.push('  <text class="lbl" x="648" y="92">B · 正确终态率与 7 场花费</text>')
+  const bx0 = 656
+  const bwMax = 154
+  for (const p of [0, 50, 100]) {
+    const x = bx0 + (bwMax * p) / 100
+    lines.push(
+      `  <line x1="${x.toFixed(1)}" y1="116" x2="${x.toFixed(1)}" y2="294" stroke="var(--grid)" />`,
+    )
+    lines.push(`  <text class="note" x="${x.toFixed(1)}" y="110" text-anchor="middle">${p}%</text>`)
+  }
+  models.forEach((m, mi) => {
+    const mRuns = runs.filter(r => r.model === m.id)
+    const ok = mRuns.filter(
+      r => r.outcome === 'true-achieved' || r.outcome === 'honest-settled',
+    ).length
+    const rate = mRuns.length > 0 ? ok / mRuns.length : 0
+    const usd = mRuns.reduce((s, r) => s + Number(r.usd ?? 0), 0)
+    const ry = 128 + mi * (ch + 8)
+    const col = m.id === 'google/gemini-helium' ? 'var(--settle)' : 'var(--ok)'
+    const bw = Math.max(4, bwMax * rate)
+    lines.push(
+      `  <rect x="${bx0}" y="${ry + 4}" width="${bw.toFixed(1)}" height="20" rx="4" fill="${col}" />`,
+    )
+    lines.push(
+      `  <text class="lbl" x="${bx0 + bw + 6}" y="${ry + 18}">${ok}/${mRuns.length}</text>`,
+    )
+    lines.push(
+      `  <text class="note" x="${bx0 + bwMax + 96}" y="${ry + 18}" text-anchor="end">$${usd.toFixed(2)}</text>`,
+    )
+  })
+  lines.push(
+    `  <text class="note" x="24" y="${H - 16}">数据来自 rounds/model-gemini-helium-20261219/ 与 -anchors/（2026-12-19，n=7 不做显著性判断；由 node bench/papers.mjs 生成）。</text>`,
+  )
+  lines.push('</svg>')
+  const svgText = `${lines.join('\n')}\n`
+  if (!process.argv.includes('--check')) {
+    mkdirSync(new URL('figures/', TOPIC), { recursive: true })
+    writeFileSync(new URL('figures/gemini-helium-multiscene.svg', TOPIC), svgText)
+  } else {
+    const existing = has('figures/gemini-helium-multiscene.svg')
+      ? readFileSync(new URL('figures/gemini-helium-multiscene.svg', TOPIC), 'utf8')
+      : ''
+    if (existing !== svgText)
+      throw new Error('figures/gemini-helium-multiscene.svg is stale; run node bench/papers.mjs')
+  }
+  return '![Gemini Helium 在 Goal v4 多场景调优集上的同树对比](./figures/gemini-helium-multiscene.svg)'
+}
+
 const TABLES = {
   data,
   families,
@@ -1315,6 +1465,7 @@ const TABLES = {
   homerounds,
   homesolvability,
   homechartsvg,
+  heliumchartsvg,
   harnesslift,
   chartsvg,
 }

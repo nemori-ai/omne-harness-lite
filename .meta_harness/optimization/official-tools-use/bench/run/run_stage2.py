@@ -61,7 +61,7 @@ def exchange_cost_of(run_dir: pathlib.Path) -> float:
         if not fpath.exists():
             continue
         for line in fpath.read_text(encoding="utf-8", errors="replace").splitlines():
-            if '"cost"' not in line:
+            if 'cost' not in line:
                 continue
             try:
                 rec = json.loads(line)
@@ -94,6 +94,8 @@ def main():
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--max-usd", type=float, default=18.0)
     ap.add_argument("--benches", default="b,c", help="Comma-separated: b,c")
+    ap.add_argument("--chains", default="", help="Optional comma-separated Bench C chain filter")
+    ap.add_argument("--only-ids", default="", help="Optional comma-separated sample id filter")
     args = ap.parse_args()
 
     tree = pathlib.Path(args.tree).resolve()
@@ -115,8 +117,14 @@ def main():
             needed_ids.add(sid)
             for m in models:
                 jobs.append({"bench": "B", "model": m, "id": sid, "attendance": "attended", "n": bb["step_cap"], "tag": sid})
+    wanted_chains = {x.strip() for x in args.chains.split(",") if x.strip()}
+    wanted_ids = {x.strip() for x in args.only_ids.split(",") if x.strip()}
     if "c" in wanted_benches:
         for cfg in bc["configs"]:
+            if wanted_chains and cfg.get("chain") not in wanted_chains:
+                continue
+            if wanted_ids and cfg["id"] not in wanted_ids:
+                continue
             sid = cfg["id"]
             att = cfg["attendance"]
             needed_ids.add(sid)

@@ -1,0 +1,163 @@
+{
+  "measuredOn": "2026-12-19",
+  "datasetPin": "f2fbdd3899",
+  "split": "guardrail12-universal",
+  "arm": "lookup",
+  "heliumCalls": 305,
+  "heliumErrors": 0,
+  "heliumSpendUsd": 14.4001,
+  "byFamily": {
+    "deepseek/deepseek-v4.1-flash": {
+      "units": 12,
+      "source": "r03",
+      "strategies": {
+        "obs-mask-pointer": 0.7292,
+        "r5a-epistemic-wz-0llm": 0.8175,
+        "r7-budgeted-folded-wz-0llm": 0.8313
+      }
+    },
+    "google/gemini-3.1-pro-preview": {
+      "units": 12,
+      "source": "r03",
+      "strategies": {
+        "obs-mask-pointer": 0.6136,
+        "r5a-epistemic-wz-0llm": 0.817,
+        "r7-budgeted-folded-wz-0llm": 0.8309
+      }
+    },
+    "google/gemini-helium": {
+      "units": 12,
+      "source": "model-gemini-helium",
+      "strategies": {
+        "obs-mask-pointer": 0.8413,
+        "r5a-epistemic-wz-0llm": 0.8671,
+        "r7-budgeted-folded-wz-0llm": 0.8671
+      }
+    },
+    "minimax/minimax-m4": {
+      "units": 12,
+      "source": "r03",
+      "strategies": {
+        "obs-mask-pointer": 0.7758,
+        "r5a-epistemic-wz-0llm": 0.7793,
+        "r7-budgeted-folded-wz-0llm": 0.7932
+      }
+    },
+    "openai/gpt-6.2-sol": {
+      "units": 12,
+      "source": "r03",
+      "strategies": {
+        "obs-mask-pointer": 0.8413,
+        "r5a-epistemic-wz-0llm": 0.8532,
+        "r7-budgeted-folded-wz-0llm": 0.8671
+      }
+    },
+    "x-ai/grok-4.7": {
+      "units": 12,
+      "source": "r03",
+      "strategies": {
+        "obs-mask-pointer": 0.6835,
+        "r5a-epistemic-wz-0llm": 0.7431,
+        "r7-budgeted-folded-wz-0llm": 0.7569
+      }
+    }
+  },
+  "heliumByScenario": [
+    {
+      "id": "beam-scale/1M/8",
+      "scenario": "academic-research",
+      "language": "en",
+      "obs-mask-pointer": 0.5714,
+      "r5a-epistemic-wz-0llm": 0.5714,
+      "r7-budgeted-folded-wz-0llm": 0.5714
+    },
+    {
+      "id": "dataclaw-zhiyaowang/019de0aa-9d10-74c1-9603-dea40e985eab",
+      "scenario": "coding",
+      "language": "zh",
+      "obs-mask-pointer": 1.0,
+      "r5a-epistemic-wz-0llm": 1.0,
+      "r7-budgeted-folded-wz-0llm": 1.0
+    },
+    {
+      "id": "longmemeval-m/3a704032",
+      "scenario": "daily-life",
+      "language": "en",
+      "obs-mask-pointer": 1.0,
+      "r5a-epistemic-wz-0llm": 1.0,
+      "r7-budgeted-folded-wz-0llm": 1.0
+    },
+    {
+      "id": "dataclaw-woctordho/ses_3afeba227ffeLYbMdEzqlMWeKD",
+      "scenario": "data-analysis",
+      "language": "en",
+      "obs-mask-pointer": 1.0,
+      "r5a-epistemic-wz-0llm": 1.0,
+      "r7-budgeted-folded-wz-0llm": 1.0
+    },
+    {
+      "id": "arena-webdev-preferences/019f6f33-7e83-75ec-8af3-849644851996/a",
+      "scenario": "design",
+      "language": "fr",
+      "obs-mask-pointer": 1.0,
+      "r5a-epistemic-wz-0llm": 1.0,
+      "r7-budgeted-folded-wz-0llm": 1.0
+    },
+    {
+      "id": "beam-scale/1M/13",
+      "scenario": "finance",
+      "language": "en",
+      "obs-mask-pointer": 0.8571,
+      "r5a-epistemic-wz-0llm": 0.8571,
+      "r7-budgeted-folded-wz-0llm": 0.8571
+    },
+    {
+      "id": "arena-webdev-preferences/019f699c-df5f-7a47-8aa0-9f1d2a5f6efd/a",
+      "scenario": "game-dev",
+      "language": "ko",
+      "obs-mask-pointer": 0.6667,
+      "r5a-epistemic-wz-0llm": 0.8333,
+      "r7-budgeted-folded-wz-0llm": 0.8333
+    },
+    {
+      "id": "openresearcher/seed42/1691",
+      "scenario": "general-research",
+      "language": "en",
+      "obs-mask-pointer": 1.0,
+      "r5a-epistemic-wz-0llm": 1.0,
+      "r7-budgeted-folded-wz-0llm": 1.0
+    },
+    {
+      "id": "beam-scale/1M/16",
+      "scenario": "health",
+      "language": "en",
+      "obs-mask-pointer": 0.5714,
+      "r5a-epistemic-wz-0llm": 0.7143,
+      "r7-budgeted-folded-wz-0llm": 0.7143
+    },
+    {
+      "id": "redline-bench-jubarte/redline-s1-t4-g08a__LxHnbCV",
+      "scenario": "legal",
+      "language": "en",
+      "obs-mask-pointer": 1.0,
+      "r5a-epistemic-wz-0llm": 1.0,
+      "r7-budgeted-folded-wz-0llm": 1.0
+    },
+    {
+      "id": "beam-scale/1M/11",
+      "scenario": "office",
+      "language": "en",
+      "obs-mask-pointer": 0.5714,
+      "r5a-epistemic-wz-0llm": 0.7143,
+      "r7-budgeted-folded-wz-0llm": 0.7143
+    },
+    {
+      "id": "beam-scale/1M/25",
+      "scenario": "product-ops",
+      "language": "en",
+      "obs-mask-pointer": 0.8571,
+      "r5a-epistemic-wz-0llm": 0.7143,
+      "r7-budgeted-folded-wz-0llm": 0.7143
+    }
+  ]
+}

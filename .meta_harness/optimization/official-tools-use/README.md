@@ -92,6 +92,12 @@ anchor: 最新联调轨道头 117f4d4714（mainline-v0 基线，26 个官方工�
 
 ---
 
+### 新型号补充读数：Gemini Helium（2026-12-19，零留出消耗）
+
+在调优集上对新入轨并缺省开启的 `google/gemini-helium` 完成了第 1 阶全 5 档配对 Hydrogen（`xhigh` **+17.6pp**、`max` **+21.0pp**，每档更省更快）与第 2 阶多轮真实执行 26 场（总做成 **21/26 = 80.8%**、台子 B 全集 **16/16 = 100%**、`rhoPath` 1.29），详见 [rounds/model-gemini-helium](rounds/model-gemini-helium/README.md)：
+
+![Gemini Helium 在 official-tools-use 第 1 阶与第 2 阶实测总览](figures/gemini-helium-eval.svg)
+
 ## 怎样爬与一键核验
 
 开工或评审时先运行以下四条确定性校验命令，确认代码、数据钉子、零字面量编译门及全部图表/论文表一致：
