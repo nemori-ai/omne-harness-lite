@@ -11,11 +11,18 @@ import {
 } from '../index.ts'
 import { bounded, NotApplicable, type ConformanceCase } from './case.ts'
 
+/** The longer side every shot of the suite asks for. */
+const SIDE = 800
+
 export type BrowserConformanceSubject = Readonly<{
   facility: BrowserFacility<unknown>
   request(): FacilityRequest<unknown>
   /** The address a backend shows a path of the test site at. */
   site(path: string): string
+  /** A reference the subject types as this text into the test site's own origin, and into no other. */
+  secret: Readonly<{ reference: string; text: string }>
+  /** As `secret`, but a value the tenant had remembered for the test site. */
+  remembered: Readonly<{ reference: string; text: string }>
   /** Absent where a test cannot end the browser process. */
   control?: { crash(): void | Promise<void> }
   dispose?(): Promise<void>
@@ -111,7 +118,7 @@ async function checkRead(s: S): Promise<void> {
 async function checkActSteps(s: S): Promise<void> {
   const { tab } = await opened(s, '/form')
   const report = await act(s, tab, [
-    { do: 'fill', on: named('textbox', 'Name'), text: 'Ada' },
+    { do: 'fill', on: named('textbox', 'Name'), value: { kind: 'text', text: 'Ada' } },
     { do: 'select', on: named('combobox', 'Plan'), option: 'Pro' },
     { do: 'click', on: named('button', 'Save') },
   ])
@@ -127,11 +134,41 @@ async function checkActStops(s: S): Promise<void> {
   const { tab } = await opened(s, '/form')
   const report = await act(s, tab, [
     { do: 'click', on: named('button', 'Missing') },
-    { do: 'fill', on: named('textbox', 'Name'), text: 'never-typed' },
+    { do: 'fill', on: named('textbox', 'Name'), value: { kind: 'text', text: 'never-typed' } },
   ])
   assert.equal(report.outcomes.length, 1)
   refused(report.outcomes[0], 'not-found')
   assert.ok(!(await read(s, tab, 'structure')).includes('never-typed'))
+}
+async function checkActLandsOnItsSite(s: S): Promise<void> {
+  const { tab, url } = await opened(s, '/form')
+  const elsewhere = done(
+    await s.facility.act({
+      ...s.request(),
+      tab,
+      steps: [
+        { do: 'fill', on: named('textbox', 'Name'), value: { kind: 'text', text: 'never-typed' } },
+        { do: 'click', on: named('button', 'Save') },
+      ],
+      expect: 'http://elsewhere.invalid',
+    }),
+  )
+  assert.equal(elsewhere.outcomes.length, 1)
+  refused(elsewhere.outcomes[0], 'moved')
+  assert.equal(elsewhere.url, url)
+  assert.ok(!(await read(s, tab, 'structure')).includes('never-typed'))
+  const here = done(
+    await s.facility.act({
+      ...s.request(),
+      tab,
+      steps: [{ do: 'click', on: named('button', 'Save') }],
+      expect: new URL(url).origin,
+    }),
+  )
+  assert.deepEqual(
+    here.outcomes.map(outcome => outcome.kind),
+    ['done'],
+  )
 }
 async function checkAmbiguous(s: S): Promise<void> {
   const { tab } = await opened(s, '/twins')
@@ -160,7 +197,9 @@ async function checkObscured(s: S): Promise<void> {
 }
 async function checkUnsuitable(s: S): Promise<void> {
   const { tab } = await opened(s, '/form')
-  const report = await act(s, tab, [{ do: 'fill', on: named('button', 'Save'), text: 'x' }])
+  const report = await act(s, tab, [
+    { do: 'fill', on: named('button', 'Save'), value: { kind: 'text', text: 'x' } },
+  ])
   refused(report.outcomes[0], 'unsuitable')
 }
 async function checkWait(s: S): Promise<void> {
@@ -173,7 +212,11 @@ async function checkStale(s: S): Promise<void> {
   const name = item(page.outline, 'textbox', 'Name').ref
   done(await s.facility.open({ ...s.request(), tab: page.tab, destination: { go: 'reload' } }))
   refused(
-    (await act(s, page.tab, [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }])).outcomes[0],
+    (
+      await act(s, page.tab, [
+        { do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } },
+      ])
+    ).outcomes[0],
     'stale',
   )
   assert.equal(
@@ -189,14 +232,16 @@ async function checkStale(s: S): Promise<void> {
     'notFound',
   )
   assert.equal(
-    refusal(await s.facility.shot({ ...s.request(), tab: page.tab, scope: name })),
+    refusal(await s.facility.shot({ ...s.request(), tab: page.tab, scope: name, longSide: SIDE })),
     'notFound',
   )
 }
 async function checkPassword(s: S): Promise<void> {
   const secret = 'hunter2-conformance'
   const { tab } = await opened(s, '/form')
-  const report = await act(s, tab, [{ do: 'fill', on: named('textbox', 'Secret'), text: secret }])
+  const report = await act(s, tab, [
+    { do: 'fill', on: named('textbox', 'Secret'), value: { kind: 'text', text: secret } },
+  ])
   assert.equal(report.outcomes[0]?.kind, 'done')
   const structure = await read(s, tab, 'structure')
   const seen = [
@@ -210,6 +255,69 @@ async function checkPassword(s: S): Promise<void> {
   for (const each of seen) assert.ok(!each.includes(secret))
   assert.ok(structure.includes(PASSWORD_MASK))
 }
+async function checkSecretFill(s: S): Promise<void> {
+  const { tab } = await opened(s, '/form')
+  const fill = (reference: string) =>
+    act(s, tab, [
+      { do: 'fill', on: named('textbox', 'Name'), value: { kind: 'secret', reference } },
+    ])
+  const report = await fill(s.secret.reference)
+  assert.equal(report.outcomes[0]?.kind, 'done')
+  const structure = await read(s, tab, 'structure')
+  const seen = [
+    JSON.stringify(report),
+    await read(s, tab, 'text'),
+    structure,
+    JSON.stringify(done(await s.facility.find({ ...s.request(), tab, query: 'Name', role: null }))),
+  ]
+  for (const each of seen) assert.ok(!each.includes(s.secret.text))
+  assert.ok(structure.includes(PASSWORD_MASK))
+  assert.deepEqual((await fill(`${s.secret.reference}x`)).outcomes[0], {
+    kind: 'refused',
+    reason: 'no-secret',
+    candidates: [],
+  })
+}
+
+async function checkSignInFacts(s: S): Promise<void> {
+  const facts = async (tab: BrowserTabId) =>
+    done(await s.facility.signInFacts({ ...s.request(), tab }))
+  const none = await opened(s, '/saved')
+  assert.equal((await facts(none.tab)).kind, 'none')
+  const joining = await facts((await opened(s, '/register')).tab)
+  assert.deepEqual(
+    joining.kind === 'form' ? [joining.fields.map(field => field.name), joining.submit] : joining,
+    [['username', 'password'], null],
+  )
+  const paged = await facts((await opened(s, '/login-email')).tab)
+  assert.deepEqual(paged.kind === 'form' ? paged.fields.map(field => field.name) : paged, [
+    'username',
+  ])
+  const { tab } = await opened(s, '/login')
+  const first = await facts(tab)
+  if (first.kind !== 'form') assert.fail('a sign-in form of two fields was not found')
+  assert.deepEqual(
+    [first.origin, first.fields.map(field => field.name), first.rememberedFailed],
+    [new URL(s.site('/login')).origin, ['username', 'password'], false],
+  )
+  const password = first.fields.find(field => field.name === 'password')?.ref ?? ''
+  const typed = await act(s, tab, [
+    {
+      do: 'fill',
+      on: { by: 'ref', ref: password },
+      value: { kind: 'secret', reference: s.remembered.reference },
+    },
+  ])
+  assert.equal(typed.outcomes[0]?.kind, 'done')
+  const after = await facts(tab)
+  assert.equal(after.kind === 'form' ? after.rememberedFailed : after.kind, true)
+  assert.notEqual(first.submit, null)
+  await act(s, tab, [{ do: 'click', on: { by: 'ref', ref: first.submit ?? '' } }])
+  done(await s.facility.open({ ...s.request(), tab, destination: { url: s.site('/login') } }))
+  const again = await facts(tab)
+  assert.equal(again.kind === 'form' ? again.rememberedFailed : again.kind, false)
+}
+
 async function checkEvents(s: S): Promise<void> {
   const { tab } = await opened(s, '/popup')
   const report = await act(s, tab, [{ do: 'click', on: named('button', 'Open help') }])
@@ -226,11 +334,38 @@ function declared(bytes: Uint8Array): readonly [number, number] {
 async function checkShot(s: S): Promise<void> {
   const page = await opened(s, '/form')
   for (const scope of [null, item(page.outline, 'button', 'Save').ref]) {
-    const frame = done(await s.facility.shot({ ...s.request(), tab: page.tab, scope }))
+    const frame = done(
+      await s.facility.shot({ ...s.request(), tab: page.tab, scope, longSide: SIDE }),
+    )
     assert.equal(frame.image.mediaType, 'image/png')
     assert.deepEqual(declared(frame.image.bytes), [frame.image.width, frame.image.height])
+    assert.ok(Math.max(frame.image.width, frame.image.height) <= SIDE)
     assert.ok(Number.isFinite(Date.parse(frame.takenAt)))
   }
+}
+async function checkActByPosition(s: S): Promise<void> {
+  const { tab, outline } = await opened(s, '/board')
+  const heading = item(outline, 'heading', 'Board').ref
+  const shoot = async (scope: string | null) =>
+    done(await s.facility.shot({ ...s.request(), tab, scope, longSide: SIDE })).image
+  const first = async (x: number, y: number) =>
+    (await act(s, tab, [{ do: 'click', on: { by: 'point', x, y } }])).outcomes[0]
+  const refused = (reason: string) => ({ kind: 'refused', reason, candidates: [] })
+
+  const { width, height } = await shoot(null)
+  const [x, y] = [Math.floor(width / 2), Math.floor((height * 3) / 4)]
+  assert.deepEqual(await first(width, y), refused('off-shot'))
+  assert.deepEqual(await first(x, y), refused('no-shot'))
+  await shoot(null)
+  assert.deepEqual(await first(x, y), { kind: 'done' })
+  assert.deepEqual(await first(x, y), refused('no-shot'))
+  await shoot(null)
+  await shoot(heading)
+  assert.deepEqual(await first(x, y), refused('no-shot'))
+  await shoot(null)
+  done(await s.facility.give({ ...s.request(), tab, token: 'card-1' }))
+  done(await s.facility.takeBack({ ...s.request(), tab, token: 'card-1' }))
+  assert.deepEqual(await first(x, y), refused('no-shot'))
 }
 async function checkTabs(s: S): Promise<void> {
   const first = await opened(s, '/form')
@@ -239,7 +374,11 @@ async function checkTabs(s: S): Promise<void> {
   for (const page of [first, second])
     assert.ok(
       listed.some(
-        each => each.tab === page.tab && each.url === page.url && each.title === page.title,
+        each =>
+          each.tab === page.tab &&
+          each.url === page.url &&
+          each.title === page.title &&
+          each.hold.holder === 'agent',
       ),
     )
   const left = done(await s.facility.tabs({ ...s.request(), close: first.tab }))
@@ -249,6 +388,43 @@ async function checkTabs(s: S): Promise<void> {
   assert.equal(
     refusal(await s.facility.find({ ...s.request(), tab: first.tab, query: 'Save', role: null })),
     'notFound',
+  )
+}
+async function checkGiveAndTakeBack(s: S): Promise<void> {
+  const { tab } = await opened(s, '/form')
+  const holdOf = async () =>
+    done(await s.facility.tabs({ ...s.request(), close: null })).find(each => each.tab === tab)
+      ?.hold
+  assert.equal(done(await s.facility.give({ ...s.request(), tab, token: 'card-1' })).tab, tab)
+  assert.deepEqual(await holdOf(), {
+    holder: 'person',
+    window: 'hidden',
+    why: 'card',
+    token: 'card-1',
+  })
+  const refusals = [
+    await s.facility.read({ ...s.request(), tab, what: 'text', scope: null, cursor: null }),
+    await s.facility.find({ ...s.request(), tab, query: 'Save', role: null }),
+    await s.facility.act({ ...s.request(), tab, steps: [{ do: 'press', key: 'Tab' }] }),
+    await s.facility.shot({ ...s.request(), tab, scope: null, longSide: SIDE }),
+    await s.facility.open({ ...s.request(), tab, destination: { go: 'reload' } }),
+    await s.facility.tabs({ ...s.request(), close: tab }),
+  ]
+  assert.deepEqual(
+    refusals.map(refusal),
+    Array.from({ length: 6 }, () => 'conflict'),
+  )
+  assert.equal(refusal(await s.facility.give({ ...s.request(), tab, token: 'card-2' })), 'conflict')
+  assert.equal(
+    refusal(await s.facility.takeBack({ ...s.request(), tab, token: 'card-0' })),
+    'conflict',
+  )
+  const back = done(await s.facility.takeBack({ ...s.request(), tab, token: 'card-1' }))
+  assert.ok(back.events.some(event => event.kind === 'person-used'))
+  assert.deepEqual(await holdOf(), { holder: 'agent' })
+  assert.deepEqual(
+    (await act(s, tab, [{ do: 'press', key: 'Tab' }])).outcomes.map(outcome => outcome.kind),
+    ['done'],
   )
 }
 async function checkUnknownTab(s: S): Promise<void> {
@@ -265,7 +441,7 @@ async function checkUnknownTab(s: S): Promise<void> {
       cursor: null,
     }),
     await s.facility.act({ ...s.request(), tab: stranger, steps: [{ do: 'press', key: 'Tab' }] }),
-    await s.facility.shot({ ...s.request(), tab: stranger, scope: null }),
+    await s.facility.shot({ ...s.request(), tab: stranger, scope: null, longSide: SIDE }),
     await s.facility.tabs({ ...s.request(), close: stranger }),
   ]
   for (const answer of answers) assert.equal(refusal(answer), 'notFound')
@@ -317,16 +493,21 @@ export function browserFacilityConformance(
     ['browser.read', checkRead],
     ['browser.act-steps', checkActSteps],
     ['browser.act-stops-at-a-refusal', checkActStops],
+    ['browser.act-lands-on-its-site', checkActLandsOnItsSite],
     ['browser.act-ambiguous', checkAmbiguous],
     ['browser.act-disabled', checkDisabled],
     ['browser.act-obscured', checkObscured],
     ['browser.act-unsuitable', checkUnsuitable],
     ['browser.act-wait', checkWait],
+    ['browser.act-by-position', checkActByPosition],
     ['browser.stale-ref', checkStale],
     ['browser.password-masked', checkPassword],
+    ['browser.secret-typed-only-into-its-site', checkSecretFill],
+    ['browser.sign-in-facts', checkSignInFacts],
     ['browser.page-events', checkEvents],
     ['browser.shot', checkShot],
     ['browser.tabs', checkTabs],
+    ['browser.give-and-take-back', checkGiveAndTakeBack],
     ['browser.unknown-tab', checkUnknownTab],
     ['browser.invalid-input', checkInvalid],
     ['browser.closed-after-the-process-ends', checkClosed],

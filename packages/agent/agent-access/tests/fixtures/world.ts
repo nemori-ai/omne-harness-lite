@@ -1,5 +1,9 @@
 import type { AnswerOf, Principal } from '@omne-harness/access-cordis-contract'
-import type { AgentDefinitionRead, AgentDefinitions } from '@omne-harness/agent-access'
+import type {
+  AgentDefinitionRead,
+  AgentDefinitions,
+  AgentDefinitionsListed,
+} from '@omne-harness/agent-access'
 import { agentProtocol, type AgentProtocol } from '@omne-harness/agent-protocol'
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 
@@ -32,9 +36,12 @@ export function bodyOf(sample: unknown) {
 }
 
 /** Writes an answer by the codec of its outcome: an answer the protocol cannot carry fails here. */
-export function wire(answer: Answer) {
+export function wire(
+  answer: Answer | AnswerOf<AgentProtocol['operations']['list-agent-definitions']>,
+  of: Readonly<{ outcomes: object }> = operation,
+) {
   if (!('body' in answer)) return { outcome: answer.outcome }
-  const codec = (operation.outcomes as Record<string, unknown>)[answer.outcome] as {
+  const codec = (of.outcomes as Record<string, unknown>)[answer.outcome] as {
     write(value: unknown, limits: JsonLimits): { ok: boolean; value?: never }
   }
   const written = codec.write(answer.body, limits)
@@ -66,6 +73,11 @@ const succeeded = operation.outcomes.succeeded.read(tree(DEFINITION_WIRE), limit
 if (!succeeded.ok) throw new Error('the definition sample did not read')
 export const DEFINITION = succeeded.value
 
+export const LISTED = [
+  { name: 'coding', type: 'master', summary: 'Writes and verifies code.' },
+  { name: 'av-editor', type: 'non-master', summary: 'Makes films with a creator.' },
+] as const
+
 type LoginAnswer = 'acting' | 'denied' | 'basis-unavailable' | 'throws'
 
 /** The contribution's ports, with what each answers and what each was asked. */
@@ -74,8 +86,10 @@ export function world() {
   const state = {
     login: 'acting' as LoginAnswer,
     read: { kind: 'found', definition: DEFINITION } as AgentDefinitionRead | 'throws',
+    listed: { kind: 'listed', definitions: LISTED } as AgentDefinitionsListed | 'throws',
     present: true,
   }
+  const listedFor: unknown[] = []
   const actedFor: string[] = []
   const named: Readonly<{ tenant: unknown; name: string }>[] = []
   const definitions: AgentDefinitions = {
@@ -84,11 +98,17 @@ export function world() {
       if (state.read === 'throws') throw new Error('the table is gone')
       return state.read
     },
+    async visible(tenant) {
+      listedFor.push(tenant)
+      if (state.listed === 'throws') throw new Error('the catalog is gone')
+      return state.listed
+    },
   }
   return {
     state,
     actedFor,
     named,
+    listedFor,
     principal,
     principals: {
       async actingFor(_login: unknown, tenant: string) {

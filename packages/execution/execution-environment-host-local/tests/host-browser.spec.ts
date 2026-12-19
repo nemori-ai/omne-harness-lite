@@ -13,6 +13,7 @@ import { createHostFilesProvider } from '../src/host-provider.ts'
 import {
   browserTabWhere,
   createBrowserFacility,
+  personBrowser,
   releaseBrowserScope,
   type BrowserPrerequisites,
   type BrowserSeat,
@@ -60,8 +61,11 @@ const everyOperation = (facility: BrowserFacility<unknown>) =>
       () => facility.read({ ...request(), tab: 't1', what: 'text', scope: null, cursor: null }),
     ],
     ['act', () => facility.act({ ...request(), tab: 't1', steps: [{ do: 'press', key: 'Tab' }] })],
-    ['shot', () => facility.shot({ ...request(), tab: 't1', scope: null })],
+    ['shot', () => facility.shot({ ...request(), tab: 't1', scope: null, longSide: 800 })],
     ['tabs', () => facility.tabs({ ...request(), close: null })],
+    ['give', () => facility.give({ ...request(), tab: 't1', token: 'k1' })],
+    ['takeBack', () => facility.takeBack({ ...request(), tab: 't1', token: 'k1' })],
+    ['signInFacts', () => facility.signInFacts({ ...request(), tab: 't1' })],
   ] as const
 
 describe('the browser facility of one acquisition reaches the browser only through the seat', () => {
@@ -105,8 +109,21 @@ describe('the browser facility of one acquisition reaches the browser only throu
           input: { tab: 't1', steps: [{ do: 'press', key: 'Tab' }] },
         },
       },
-      { tenant, call: { op: 'shot', scope: 'scope-browser', input: { tab: 't1', scope: null } } },
+      {
+        tenant,
+        call: {
+          op: 'shot',
+          scope: 'scope-browser',
+          input: { tab: 't1', scope: null, longSide: 800 },
+        },
+      },
       { tenant, call: { op: 'tabs', scope: 'scope-browser', input: { close: null } } },
+      { tenant, call: { op: 'give', scope: 'scope-browser', input: { tab: 't1', token: 'k1' } } },
+      {
+        tenant,
+        call: { op: 'takeBack', scope: 'scope-browser', input: { tab: 't1', token: 'k1' } },
+      },
+      { tenant, call: { op: 'signInFacts', scope: 'scope-browser', input: { tab: 't1' } } },
     ])
   })
 
@@ -180,22 +197,176 @@ describe('releasing the browser part of a scope', () => {
 })
 
 describe('where a tab of the tenant is', () => {
-  it('is the address the holder gives, and not known otherwise', async () => {
+  it('is the site and the elements the holder gives, and not known otherwise', async () => {
+    const given = {
+      site: 'http://s',
+      elements: [{ role: 'button', name: 'Save' }, null],
+    }
     const replies: SeatAnswer[] = [
-      { kind: 'answered', answer: 'http://s/form' },
-      { kind: 'answered', answer: { url: 'http://s/form' } },
+      { kind: 'answered', answer: given },
+      { kind: 'answered', answer: 'http://s' },
+      { kind: 'answered', answer: { site: 'http://s', elements: [null] } },
+      { kind: 'answered', answer: { site: 'http://s', elements: [{ role: 'button' }, null] } },
       { kind: 'absent' },
       { kind: 'unavailable', holderGone: false },
       { kind: 'unknown' },
     ]
     const { seat, asked } = seatAnswering(() => replies.shift() ?? { kind: 'absent' })
     const answers = []
-    for (let index = 0; index < 5; index += 1)
-      answers.push(await browserTabWhere(seat, tenant, 't1'))
-    expect(answers).toEqual(['http://s/form', undefined, undefined, undefined, undefined])
+    for (let index = 0; index < 7; index += 1)
+      answers.push(await browserTabWhere(seat, tenant, 't1', ['r1', 'r2']))
+    expect(answers).toEqual([given, ...Array.from({ length: 6 }, () => undefined)])
     expect(
-      asked.every(({ call }) => call.op === 'where' && 'tab' in call && call.tab === 't1'),
+      asked.every(
+        ({ call }) =>
+          call.op === 'where' && 'tab' in call && call.tab === 't1' && call.refs.length === 2,
+      ),
     ).toBe(true)
+  })
+})
+
+describe("what the person asks of a tenant's browser", () => {
+  const frame = {
+    tab: 't1',
+    image: { width: 4, height: 3, mediaType: 'image/png', bytes: new Uint8Array([1, 2]) },
+    takenAt: '2026-12-18T00:00:00.000Z',
+  }
+  const info = { tab: 't1', url: 'http://s/', title: 'S', hold: { holder: 'agent' } }
+  const listed = [
+    { tab: 't1', url: 'http://s/', title: 'S', hold: { holder: 'agent' } },
+    {
+      tab: 't2',
+      url: 'http://s/2',
+      title: '',
+      hold: { holder: 'person', window: 'shown', why: 'card', token: 'k' },
+    },
+  ]
+  const reach = (answer: unknown) => async (ask: (seat: BrowserSeat) => Promise<unknown>) => {
+    const { seat, asked } = seatAnswering(() => ({ kind: 'answered', answer }))
+    return { got: await ask(seat), asked: asked.map(each => each.call) }
+  }
+
+  it.each([
+    [
+      'the tabs of a scope',
+      listed,
+      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
+      { kind: 'tabs', scope: 's1' },
+    ],
+    [
+      'a shown window',
+      'shown',
+      (seat: BrowserSeat) => personBrowser(seat).show(tenant, 't1', 'yes'),
+      { kind: 'show', tab: 't1', present: 'yes' },
+    ],
+    [
+      'a person not there',
+      'not-present',
+      (seat: BrowserSeat) => personBrowser(seat).show(tenant, 't1', 'no'),
+      { kind: 'show', tab: 't1', present: 'no' },
+    ],
+    [
+      'a hidden window',
+      'hidden',
+      (seat: BrowserSeat) => personBrowser(seat).hide(tenant, 't1'),
+      { kind: 'hide', tab: 't1' },
+    ],
+    [
+      'the card to ask about',
+      { ask: 'k' },
+      (seat: BrowserSeat) => personBrowser(seat).giveBack(tenant, 't1', null),
+      { kind: 'giveBack', tab: 't1', card: null },
+    ],
+    [
+      'a card that waits',
+      'card-waits',
+      (seat: BrowserSeat) =>
+        personBrowser(seat).giveBack(tenant, 't1', { token: 'k', waits: 'yes' }),
+      { kind: 'giveBack', tab: 't1', card: { token: 'k', waits: 'yes' } },
+    ],
+    [
+      'a picture',
+      { info, frame },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+      { kind: 'picture', tab: 't1' },
+    ],
+    [
+      'no such tab',
+      'not-found',
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+      { kind: 'picture', tab: 't1' },
+    ],
+  ] as const)(
+    'asks the holder by the tenant alone and reads %s',
+    async (_name, answer, ask, call) => {
+      const { got, asked } = await reach(answer)(ask)
+      expect(got).toEqual({ kind: 'answered', value: answer })
+      expect(asked).toEqual([{ op: 'person', call }])
+    },
+  )
+
+  it.each([
+    [
+      'tabs that are not a list',
+      'shown',
+      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
+    ],
+    [
+      'a tab with no hold',
+      [{ tab: 't1', url: 'u', title: 't' }],
+      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
+    ],
+    [
+      'a show answered as a hide',
+      'hidden',
+      (seat: BrowserSeat) => personBrowser(seat).show(tenant, 't1', 'yes'),
+    ],
+    [
+      'a card with no token',
+      { ask: 1 },
+      (seat: BrowserSeat) => personBrowser(seat).giveBack(tenant, 't1', null),
+    ],
+    [
+      'a picture without bytes',
+      { info, frame: { ...frame, image: { ...frame.image, bytes: [1] } } },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+    ],
+    [
+      'a picture of no tab',
+      { info: { tab: 't1' }, frame },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+    ],
+    [
+      'a tab with no address',
+      [{ ...info, url: null }],
+      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
+    ],
+    [
+      'a picture that is not a PNG',
+      { info, frame: { ...frame, image: { ...frame.image, mediaType: 'image/jpeg' } } },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+    ],
+    [
+      'a picture with no width',
+      { info, frame: { ...frame, image: { ...frame.image, width: '4' } } },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+    ],
+    [
+      'a picture taken at no time',
+      { info, frame: { ...frame, takenAt: 0 } },
+      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
+    ],
+  ] as const)('takes %s as not known', async (_name, answer, ask) => {
+    expect((await reach(answer)(ask)).got).toEqual({ kind: 'unknown' })
+  })
+
+  it.each([
+    [{ kind: 'absent' }, { kind: 'absent' }],
+    [{ kind: 'unavailable', holderGone: true }, { kind: 'unavailable' }],
+    [{ kind: 'unknown' }, { kind: 'unknown' }],
+  ] as const)('passes on a seat that answered %o', async (answer, reached) => {
+    const { seat } = seatAnswering(() => answer)
+    expect(await personBrowser(seat).hide(tenant, 't1')).toEqual(reached)
   })
 })
 
@@ -263,6 +434,25 @@ describe('the host provider offers the browser only where it reaches a seat', ()
       'terminal',
       'browser',
     ])
+  })
+
+  it('lets go of the browser part of a released scope under the tenant it is given, with no acquisition open', async () => {
+    const without = createHostFilesProvider({ domain: createHostFilesDomain() })
+    expect(without.releaseScopeHoldings).toBeUndefined()
+    const cases: readonly [SeatAnswer, 'released' | 'unavailable'][] = [
+      [{ kind: 'answered', answer: null }, 'released'],
+      [{ kind: 'unavailable', holderGone: true }, 'released'],
+      [{ kind: 'unavailable', holderGone: false }, 'unavailable'],
+      [{ kind: 'unknown' }, 'unavailable'],
+    ]
+    for (const [answer, expected] of cases) {
+      const { provider, asked } = browserHost(() => answer)
+      const scope = { ref: 'scope-browser' } as Parameters<
+        NonNullable<typeof provider.releaseScopeHoldings>
+      >[0]
+      expect(await provider.releaseScopeHoldings?.(scope, tenant)).toBe(expected)
+      expect(asked).toEqual([{ tenant, call: { op: 'release', scope: 'scope-browser' } }])
+    }
   })
 
   it('does not describe its prerequisites as satisfied while the browser ones are unknown or missing', async () => {

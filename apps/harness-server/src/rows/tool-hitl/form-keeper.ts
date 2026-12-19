@@ -6,26 +6,19 @@ import {
   type FormSecretKey,
 } from '@omne-harness/human-intervention'
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { SecretBindingKey, SecretListCursor } from '@omne-harness/settings'
 import {
-  CUSTODIAN_SECRET_MAX_LENGTH,
-  parseSecretText,
-  type SecretBindingKey,
-  type SecretCustodyManagement,
-  type SecretCustodyUse,
-  type SecretListCursor,
-} from '@omne-harness/settings'
+  attemptOn,
+  custodyTextOf,
+  textOfCustody,
+  type TrustedCustody,
+} from '../secret-custody/trusted.ts'
 
 /** What human intervention declares as a trusted custodian: the values of the secret fields of its form cards. */
 export const FORM_SECRET_OWNER = 'human-intervention-form'
 export const FORM_SECRET_PURPOSE = 'hitl-form-secret'
 const LIST_PAGE = 200
 
-export type FormCustody = Pick<SecretCustodyManagement, 'bind' | 'unbind' | 'list'> &
-  Pick<SecretCustodyUse, 'use'>
-
-// The custody trims a secret and refuses control characters. A form value is kept as the person typed it, so it
-// goes in as a JSON string: the quotes stop the trim and every control character is escaped.
-const encodeText = (text: string) => JSON.stringify(text).replaceAll('\u007f', '\\u007f')
 function parsed(text: string): unknown {
   try {
     return JSON.parse(text)
@@ -33,14 +26,10 @@ function parsed(text: string): unknown {
     return undefined
   }
 }
-function decodeText(stored: string): string | undefined {
-  const text = parsed(stored)
-  return typeof text === 'string' ? text : undefined
-}
 
 /** The custody of one tenant's form secrets. The tenant is the scope of every binding; a key of another tenant is no key here. */
 export function formSecretKeeper(
-  custody: () => FormCustody | undefined,
+  custody: () => TrustedCustody | undefined,
   tenant: Readonly<{ id: TenantId; text: string }>,
 ): FormSecretKeeper {
   const scope = { layer: 'tenant', tenant: tenant.id } as const
@@ -75,24 +64,11 @@ export function formSecretKeeper(
       ? { card: card.data, field: field.data, submission: submission.data }
       : undefined
   }
-  // The custody is taken at each call. While it is away nothing was done; a call that threw may have done its work.
-  const attempt = <T, Away, Thrown = Away>(
-    work: (store: FormCustody) => T,
-    away: Away,
-    thrown: Away | Thrown = away,
-  ): T | Away | Thrown => {
-    const store = custody()
-    if (store === undefined) return away
-    try {
-      return work(store)
-    } catch {
-      return thrown
-    }
-  }
+  const attempt = attemptOn(custody)
 
   return {
     async put(key, text) {
-      const secret = parseSecretText(encodeText(text), CUSTODIAN_SECRET_MAX_LENGTH)
+      const secret = custodyTextOf(text)
       if (!own(key) || !secret.ok) return 'not-written'
       const written = attempt(
         store => store.bind(bindingOf(key), secret.value, null),
@@ -105,7 +81,7 @@ export function formSecretKeeper(
       if (!own(key)) return 'absent'
       const used = attempt(store => store.use(bindingOf(key)), 'unavailable' as const)
       if (used === 'missing') return 'absent'
-      const text = typeof used === 'object' ? decodeText(used.value) : undefined
+      const text = typeof used === 'object' ? textOfCustody(used.value) : undefined
       return text === undefined ? 'unavailable' : { kind: 'secret', text }
     },
     async remove(key) {

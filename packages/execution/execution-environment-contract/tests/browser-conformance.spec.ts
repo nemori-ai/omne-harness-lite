@@ -20,27 +20,41 @@ const NAMES = [
   'browser.read',
   'browser.act-steps',
   'browser.act-stops-at-a-refusal',
+  'browser.act-lands-on-its-site',
   'browser.act-ambiguous',
   'browser.act-disabled',
   'browser.act-obscured',
   'browser.act-unsuitable',
   'browser.act-wait',
+  'browser.act-by-position',
   'browser.stale-ref',
   'browser.password-masked',
+  'browser.secret-typed-only-into-its-site',
+  'browser.sign-in-facts',
   'browser.page-events',
   'browser.shot',
   'browser.tabs',
+  'browser.give-and-take-back',
   'browser.unknown-tab',
   'browser.invalid-input',
   'browser.closed-after-the-process-ends',
 ] as const
 type Name = (typeof NAMES)[number]
+const SECRET = { reference: 'secret-ref:test:c2NyaXB0ZWQ', text: 'hunter2-scripted' }
+const REMEMBERED = { reference: 'secret-ref:test:a2VwdA', text: 'kept-scripted' }
 
 let request = 0
 function subject(
   change: (facility: BrowserFacility<unknown>) => BrowserFacility<unknown> = facility => facility,
 ): BrowserConformanceSubject {
-  const scripted = createScriptedBrowserFacility()
+  const scripted = createScriptedBrowserFacility({
+    [SECRET.reference]: { text: SECRET.text, destination: SCRIPTED_SITE_ORIGIN },
+    [REMEMBERED.reference]: {
+      text: REMEMBERED.text,
+      destination: SCRIPTED_SITE_ORIGIN,
+      remembered: true,
+    },
+  })
   return {
     facility: change(scripted.facility),
     request: () => ({
@@ -50,6 +64,8 @@ function subject(
       binding: { kind: 'host_machine' },
     }),
     site: path => `${SCRIPTED_SITE_ORIGIN}${path}`,
+    secret: SECRET,
+    remembered: REMEMBERED,
     control: { crash: scripted.crash },
   }
 }
@@ -83,6 +99,9 @@ it('rejects a facility that answers unsupported to everything', async () => {
     act: unsupported,
     shot: unsupported,
     tabs: unsupported,
+    give: unsupported,
+    takeBack: unsupported,
+    signInFacts: unsupported,
   })
   for (const name of NAMES) await expect(one(name, () => subject(empty))).rejects.toThrow()
 })
@@ -156,8 +175,51 @@ it('rejects a facility that lets a refused step be followed by the next one', as
   await expect(one('browser.act-stops-at-a-refusal', () => subject(going))).rejects.toThrow()
 })
 
+it('rejects a facility that does steps on a page of another site than the action was released for', async () => {
+  const careless = (facility: BrowserFacility<unknown>): BrowserFacility<unknown> => ({
+    ...facility,
+    act: async ({ expect: _site, ...input }) => facility.act(input),
+  })
+  await expect(one('browser.act-lands-on-its-site', () => subject(careless))).rejects.toThrow()
+})
+
+it('rejects a facility that lets a step by position stand on a shot that is spent', async () => {
+  const shooting = (facility: BrowserFacility<unknown>): BrowserFacility<unknown> => ({
+    ...facility,
+    act: async input => {
+      if (input.steps.some(step => 'on' in step && step.on.by === 'point'))
+        await facility.shot({ ...input, scope: null, longSide: 800 })
+      return facility.act(input)
+    },
+  })
+  await expect(one('browser.act-by-position', () => subject(shooting))).rejects.toThrow()
+})
+
+it('rejects a facility that lets the agent read a tab the person holds', async () => {
+  const leaky = (facility: BrowserFacility<unknown>): BrowserFacility<unknown> => ({
+    ...facility,
+    read: async input => {
+      await facility.takeBack({ ...input, token: 'card-1' })
+      const answer = await facility.read(input)
+      await facility.give({ ...input, token: 'card-1' })
+      return answer
+    },
+  })
+  await expect(one('browser.give-and-take-back', () => subject(leaky))).rejects.toThrow()
+})
+
 it('renders every page of the test site, and a page that says it is not there', () => {
-  for (const path of ['/form', '/saved', '/help', '/twins', '/covered', '/late', '/popup'])
+  for (const path of [
+    '/form',
+    '/saved',
+    '/help',
+    '/twins',
+    '/covered',
+    '/late',
+    '/popup',
+    '/board',
+    '/check',
+  ])
     expect(browserTestPage(path)).toMatch(/^<!doctype html>.*<title>[^<]+<\/title>/s)
   expect(browserTestPage('/form')).toContain('<input type="password">')
   expect(browserTestPage('/nowhere')).toContain('<title>Not found</title>')

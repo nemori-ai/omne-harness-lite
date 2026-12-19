@@ -143,6 +143,7 @@
     "model-access",
     "usage-access",
     "canvas-access",
+    "browser-access",
     "agent-access",
     "interface-access",
     "plugin-access",
@@ -502,6 +503,12 @@
       ]
     },
     {
+      "row": "execution-host",
+      "names": [
+        "settingsSecretCustody"
+      ]
+    },
+    {
       "row": "mcp-storage-sql",
       "names": [
         "storage",
@@ -834,6 +841,14 @@
       "names": [
         "principalIssuer",
         "tenantStanding"
+      ]
+    },
+    {
+      "row": "browser-access",
+      "names": [
+        "principalIssuer",
+        "tenantStanding",
+        "settingsSecretCustody"
       ]
     },
     {
@@ -3197,6 +3212,12 @@
           "scenario": "placement-diff"
         },
         {
+          "name": "heard",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "browser-seat"
+        },
+        {
           "name": "known",
           "kind": "进程自己的",
           "scope": "进程",
@@ -3761,6 +3782,10 @@
     },
     {
       "row": "canvas-access",
+      "states": []
+    },
+    {
+      "row": "browser-access",
       "states": []
     },
     {

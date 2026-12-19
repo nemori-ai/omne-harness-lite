@@ -11,7 +11,7 @@ import {
   sessionCommitCommands,
 } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef } from '@omne-harness/sql-contract'
-import { commitJournal, heardJournal } from '../journal-commit.ts'
+import { commitJournal, heardJournal, landedSessionCommand } from '../journal-commit.ts'
 import { openContextScope, reminderOutcome } from './model-reminder-commit.ts'
 import { workingDirectoryCommand } from './working-directory-commit.ts'
 import type { Book, ModelTellingPorts, Told } from './model-telling.ts'
@@ -33,6 +33,20 @@ export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPo
     singleAttempt: boolean
   }>
   const pending = new Map<string, Map<string, Pending>>()
+  const storageOperation = (book: B, command: SessionCommand, singleAttempt: boolean) =>
+    singleAttempt && 'expected' in command.input && command.input.expected !== undefined
+      ? guidanceStorageOperation(book.session, command.input.operation, command.input.expected)
+      : command.input.operation
+
+  function settled(book: B, command: SessionCommand, advance?: () => void, singleAttempt = false) {
+    const key = JSON.stringify([book.tenantText, book.session])
+    const held = pending.get(key)
+    held?.delete(command.input.operation)
+    if (held?.size === 0) pending.delete(key)
+    if (singleAttempt) resolved.set(book, storageOperation(book, command, true))
+    advance?.()
+  }
+
   async function commit(
     book: B,
     domain: DomainRef,
@@ -40,10 +54,7 @@ export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPo
     advance?: () => void,
     singleAttempt = false,
   ) {
-    const operation =
-      singleAttempt && 'expected' in command.input && command.input.expected !== undefined
-        ? guidanceStorageOperation(book.session, command.input.operation, command.input.expected)
-        : command.input.operation
+    const operation = storageOperation(book, command, singleAttempt)
     const outcome = await throughSessionLog(
       { storage: ports.storage, domain, tenant: book.tenantText, session: book.session },
       () =>
@@ -52,7 +63,7 @@ export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPo
           domain,
           combination: ports.combination,
           operation,
-          recall: undefined,
+          recall: 'never',
           commands: sessionCommitCommands([sessionCommandFacts(command, [])]),
           generations: ports.generations,
           ...(singleAttempt ? { singleAttempt: true } : {}),
@@ -66,12 +77,8 @@ export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPo
       if (!operations.has(command.input.operation))
         operations.set(command.input.operation, { command, advance, singleAttempt })
       pending.set(key, operations)
-    } else if (outcome.kind === 'committed' || outcome.kind === 'rolled-back') {
-      held?.delete(command.input.operation)
-      if (held?.size === 0) pending.delete(key)
-      if (singleAttempt) resolved.set(book, operation)
-      if (outcome.kind === 'committed') advance?.()
-    }
+    } else if (outcome.kind === 'committed' || outcome.kind === 'rolled-back')
+      settled(book, command, outcome.kind === 'committed' ? advance : undefined, singleAttempt)
     return outcome
   }
 
@@ -95,10 +102,26 @@ export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPo
     const key = JSON.stringify([book.tenantText, book.session])
     const held = pending.get(key)?.values().next().value
     if (held !== undefined) {
-      const settled = reminderOutcome(
+      // No receipt is kept: whether the commit landed is read from the Session's own table first.
+      const landed = await landedSessionCommand({
+        storage: ports.storage,
+        domain,
+        combination: ports.combination,
+        tenant: book.tenantText,
+        session: book.session,
+        operation: storageOperation(book, held.command, held.singleAttempt),
+        generations: ports.generations,
+      })
+      if (landed === 'unknown')
+        return down('whether the runtime context reminder landed is not known')
+      if (landed === 'committed') {
+        settled(book, held.command, held.advance, held.singleAttempt)
+        return { kind: 'again' }
+      }
+      const outcome = reminderOutcome(
         await commit(book, domain, held.command, held.advance, held.singleAttempt),
       )
-      return typeof settled === 'string' ? { kind: 'again' } : failed(settled)
+      return typeof outcome === 'string' ? { kind: 'again' } : failed(outcome)
     }
     return snapshot
       ? reconcileGuidanceSubmission(book, domain, snapshot, ports.storage, resolved, command =>

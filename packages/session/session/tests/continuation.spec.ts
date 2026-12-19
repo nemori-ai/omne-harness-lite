@@ -346,12 +346,11 @@ describe('C2 续入: the failure branches of submit', () => {
 
 describe('an answer of the Agent that this instance read is not asked for again', () => {
   function unrecorded(h: Harness): void {
-    const bridge = h.evidence as { prepare: Harness['evidence']['prepare'] }
-    const prepare = bridge.prepare
-    bridge.prepare = async (command, access) =>
-      command.kind === 'receive'
-        ? fail({ kind: 'unavailable', owner: 'evidence', diagnostic: 'no source' })
-        : prepare(command, access)
+    h.view.onCommit((input, next) =>
+      input.command.kind === 'receive'
+        ? Promise.resolve(fail({ kind: 'unavailable', owner: 'storage', diagnostic: 'down' }))
+        : next(),
+    )
   }
 
   it('without a recorded hand-over and with the inputs still pending, the Run is invoked once and each waiting input is submitted once', async () => {

@@ -39,6 +39,8 @@
     "@omne-harness/assembly-cordis": "workspace:*",
     "@omne-harness/assets-protocol": "workspace:*",
     "@omne-harness/assets-ui": "workspace:*",
+    "@omne-harness/browser-protocol": "workspace:*",
+    "@omne-harness/browser-ui": "workspace:*",
     "@omne-harness/calendar-protocol": "workspace:*",
     "@omne-harness/calendar-ui": "workspace:*",
     "@omne-harness/canvas-protocol": "workspace:*",

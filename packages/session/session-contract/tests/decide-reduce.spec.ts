@@ -1024,6 +1024,24 @@ describe('resolveOperation and the recall of decide', () => {
       deriveDriveOperation({ kind: 'submit', execution: 'e', input: 'input-1' as never }),
     ).toMatch(/^dop_/u)
   })
+
+  it('gives each readback of one scope release its own operation, and the same readback the same one', () => {
+    const readback = (record: string, revision: string, dispositions: readonly string[]) =>
+      deriveSessionOperation({
+        kind: 'fact',
+        fact: {
+          kind: 'scope-release',
+          archive: operationId('archive'),
+          scope: 'session-scope:a',
+          dispositions: dispositions as never,
+          source: { owner: 'release', record, revision, digest: `sha256:${revision}` },
+        },
+      })
+    const pending = readback('task/scope', 'r1', ['pending'])
+    expect(readback('task/scope', 'r1', ['pending'])).toBe(pending)
+    expect(readback('task/scope', 'r2', ['released'])).not.toBe(pending)
+    expect(readback('other/scope', 'r1', ['pending'])).not.toBe(pending)
+  })
 })
 
 describe('reduce', () => {

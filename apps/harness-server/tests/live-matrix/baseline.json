@@ -120,6 +120,16 @@
       "dropped": 0,
       "costUsd": 0.067889
     },
+    "alternate:google/gemini-helium~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-19",
+      "revisions": {
+        "google/gemini-helium": "1",
+        "anthropic/claude-haiku-5.5": "6"
+      },
+      "hitRate": 0.908,
+      "dropped": 0,
+      "costUsd": 0.04149
+    },
     "alternate:minimax/minimax-m4~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-12",
       "revisions": {
@@ -504,6 +514,15 @@
       "hitRate": 0.888,
       "dropped": 0,
       "costUsd": 0.077046
+    },
+    "single:google/gemini-helium": {
+      "measuredOn": "2026-12-19",
+      "revisions": {
+        "google/gemini-helium": "1"
+      },
+      "hitRate": 0.91,
+      "dropped": 0,
+      "costUsd": 0.045913
     },
     "single:minimax/minimax-m4": {
       "measuredOn": "2026-12-12",

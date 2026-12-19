@@ -375,7 +375,12 @@ export declare const GovernanceDefinitionBundleSchema: z.ZodObject<{
         defaultRule: z.ZodObject<{
             pick: z.ZodNullable<z.ZodString>;
             allowedSet: z.ZodNullable<z.ZodArray<z.ZodString>>;
+            targets: z.ZodExactOptional<z.ZodArray<z.ZodObject<{
+                target: z.ZodString;
+                pick: z.ZodString;
+            }, z.core.$strict>>>;
         }, z.core.$strict>;
+        targeted: z.ZodExactOptional<z.ZodLiteral<true>>;
         settings: z.ZodNullable<z.ZodObject<{
             providerId: z.ZodString;
             definitionId: z.ZodString;
@@ -567,7 +572,12 @@ export declare const GovernanceContributionCommandSchema: z.ZodObject<{
             defaultRule: z.ZodObject<{
                 pick: z.ZodNullable<z.ZodString>;
                 allowedSet: z.ZodNullable<z.ZodArray<z.ZodString>>;
+                targets: z.ZodExactOptional<z.ZodArray<z.ZodObject<{
+                    target: z.ZodString;
+                    pick: z.ZodString;
+                }, z.core.$strict>>>;
             }, z.core.$strict>;
+            targeted: z.ZodExactOptional<z.ZodLiteral<true>>;
             settings: z.ZodNullable<z.ZodObject<{
                 providerId: z.ZodString;
                 definitionId: z.ZodString;
@@ -1043,7 +1053,12 @@ export declare const GovernanceDefinitionReadSchema: z.ZodDiscriminatedUnion<[
                 defaultRule: z.ZodObject<{
                     pick: z.ZodNullable<z.ZodString>;
                     allowedSet: z.ZodNullable<z.ZodArray<z.ZodString>>;
+                    targets: z.ZodExactOptional<z.ZodArray<z.ZodObject<{
+                        target: z.ZodString;
+                        pick: z.ZodString;
+                    }, z.core.$strict>>>;
                 }, z.core.$strict>;
+                targeted: z.ZodExactOptional<z.ZodLiteral<true>>;
                 settings: z.ZodNullable<z.ZodObject<{
                     providerId: z.ZodString;
                     definitionId: z.ZodString;

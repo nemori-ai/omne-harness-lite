@@ -92,6 +92,7 @@ const CLOSED = {
   'plugin.guest-forms': 'grants-itself',
   'plugin.handed': 'grants-itself',
   'plugin-ui.wear': 'grants-itself',
+  'agent.definition-choices': 'grants-itself',
   'agent.session-loop': 'grants-itself',
   'assets.governance': 'grants-itself',
   'identity.account-preferences': 'grants-itself',

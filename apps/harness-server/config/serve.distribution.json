@@ -130,6 +130,11 @@
               "tool": "Models"
             },
             {
+              "id": "usage",
+              "effect": "allow",
+              "tool": "Usage"
+            },
+            {
               "id": "goal",
               "effect": "allow",
               "tool": "Goal"
@@ -471,7 +476,7 @@
     },
     {
       "id": "session-ad15",
-      "plugin": "stubPlugin",
+      "plugin": "sessionScopeReleaseRow",
       "config": {}
     },
     {
@@ -554,7 +559,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:4929c8d27bfa585bede9e5f3244eb822deaaf2a09a49dc9734835d932d95aeea"
+              "digest": "sha256:3b3d6f5c075f6a2b13e18743672cc593d896e52d9cc7e2dc08e6766feb77d91e"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -773,6 +778,13 @@
                   "capability": {
                     "category": "tool",
                     "name": "Loops"
+                  },
+                  "resident": false
+                },
+                {
+                  "capability": {
+                    "category": "tool",
+                    "name": "Usage"
                   },
                   "resident": false
                 },
@@ -1493,6 +1505,11 @@
     {
       "id": "canvas-access",
       "plugin": "canvasAccessRow",
+      "config": {}
+    },
+    {
+      "id": "browser-access",
+      "plugin": "browserAccessRow",
       "config": {}
     },
     {

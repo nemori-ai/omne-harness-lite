@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +14,6 @@ import {
   type RecordEntryRef,
 } from '../../../../../packages/common/message/dist/index.js'
 import { DEFAULT_COMPACTION_CONFIGURATION } from '../../../../../packages/context/context-compaction/dist/default-configuration.js'
-import { planDefaultCompaction } from '../../../../../packages/context/context-compaction/dist/default-plan.js'
 import {
   judgeBudget,
   triggerOf,
@@ -155,7 +154,8 @@ type StoredRow = {
   historyEntry: HistoryEntry
 }
 
-function readDefaultInstructionText(): string {
+function readDefaultInstructionText(): string | null {
+  if (!existsSync(DEFAULT_PREP_TS)) return null
   const src = readFileSync(DEFAULT_PREP_TS, 'utf8')
   const chunk = src.split('const instructionText =', 2)[1]?.split('\n\n', 2)[0] ?? ''
   const parts = [...chunk.matchAll(/'([^']*)'/gu)].map(m => m[1])
@@ -204,12 +204,6 @@ function loadProfilesMap(
       softTriggerTokens: soft,
       effectiveTriggerTokens: effective,
       researchGuardTokens: guard,
-    }
-  }
-  if (out['google/gemini-4-neon'] && !out['google/gemini-3.1-pro-preview']) {
-    out['google/gemini-3.1-pro-preview'] = {
-      ...out['google/gemini-4-neon'],
-      model: 'google/gemini-3.1-pro-preview',
     }
   }
   return out
@@ -789,6 +783,8 @@ class SandboxInstance {
       const measure = async (refs: readonly RecordEntryRef[]) => ({
         ok: String(refs.reduce((s, ref) => s + (this.byPos.get(ref as string)?.tokens ?? 0), 0)),
       })
+      const { planDefaultCompaction } =
+        await import('../../../../../packages/context/context-compaction/dist/default-plan.js')
       const planned = await planDefaultCompaction(input as never, measure as never, cfg)
       if ('failure' in planned) {
         return { kind: 'failure' as const, reason: JSON.stringify(planned.failure), retained: [] }

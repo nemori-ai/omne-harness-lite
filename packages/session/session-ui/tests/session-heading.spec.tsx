@@ -313,6 +313,27 @@ it('会话不可用（被拒）：页里一句中性的原因，不是红色', a
   expect(notice?.getAttribute('data-tone')).toBe('neutral')
 })
 
+it('页头的名字带着这段会话用的是哪份 Agent 定义的提示；会话还不在列表里时没有这句提示', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  const name = () => heading().querySelector('.omne-session-figure-name')
+  expect(name()?.textContent).toBe('Agent')
+  expect(name()?.getAttribute('title')).toBe('Agent 定义：coding')
+  cleanup()
+  const fresh = createFakeClient()
+  await mountModule(fresh.client, TENANT)
+  ;(await fresh.next('list-sessions')).answer(listPage([]))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
+  ;(await fresh.next('create-session')).answer({
+    outcome: 'succeeded',
+    body: { session: LONG, recovered: false },
+  })
+  await settle()
+  expect(name()?.textContent).toBe('Agent')
+  expect(name()?.hasAttribute('title')).toBe(false)
+})
+
 it('页头：会话还不在列表里时，主标题是「新会话」', async () => {
   const fake = createFakeClient()
   await mountModule(fake.client, TENANT)

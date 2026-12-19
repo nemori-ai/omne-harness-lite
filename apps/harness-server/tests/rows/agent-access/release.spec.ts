@@ -58,12 +58,15 @@ function reading(lookup: DefinitionLookup) {
   const asked: unknown[] = []
   return {
     asked,
-    port: agentDefinitionsOf({
-      async named(asker, name) {
-        asked.push({ asker, name })
-        return lookup
+    port: agentDefinitionsOf(
+      {
+        async named(asker, name) {
+          asked.push({ asker, name })
+          return lookup
+        },
       },
-    }),
+      () => undefined,
+    ),
   }
 }
 
@@ -136,6 +139,33 @@ describe('the definitions port over the definition table (AG-63)', () => {
     ['a table that cannot be read', { kind: 'unavailable', diagnostic: 'down' }, 'unavailable'],
   ] as const)('%s answers %s, with nothing of why', async (_case, lookup, kind) => {
     expect(await reading(lookup as DefinitionLookup).port.named(TENANT, 'x')).toEqual({ kind })
+  })
+})
+
+describe('the definitions port over the catalog (AG-70)', () => {
+  const never = { named: async () => ({ kind: 'unavailable', diagnostic: '' }) as DefinitionLookup }
+  const CODING = { name: 'coding', type: 'master', summary: 'Writes code.' } as const
+  const HELD = { name: 'reviewer', type: 'non-master', summary: 'Reviews.' } as const
+
+  it('lists what the catalog says the tenant sees, asked without a turn, each with its name, type and summary only', async () => {
+    const asked: unknown[][] = []
+    const port = agentDefinitionsOf(never, () => ({
+      async visibleTo(...input) {
+        asked.push(input)
+        return [{ ...CODING, references: [] } as never, HELD]
+      },
+    }))
+    expect(await port.visible(TENANT)).toEqual({ kind: 'listed', definitions: [CODING, HELD] })
+    expect(asked).toEqual([[TENANT]])
+  })
+
+  it.each([
+    ['a catalog that cannot know', () => ({ visibleTo: async () => undefined })],
+    ['no catalog in the tree', () => undefined],
+  ])('%s answers unavailable, never an empty list', async (_case, catalog) => {
+    expect(await agentDefinitionsOf(never, catalog).visible(TENANT)).toEqual({
+      kind: 'unavailable',
+    })
   })
 })
 
@@ -223,13 +253,45 @@ describe('agent/v1 on the release tree (C15)', () => {
         expect(await read(me, 'coding')).toEqual(coding)
 
         expect(await read(me, 'reviewer')).toEqual({ outcome: 'not-found', body: {} })
+        const list = async (c: typeof me, tenant = c.tenant) => {
+          const answer = await c.agent['list-agent-definitions']({ tenant })
+          if (answer.outcome !== 'succeeded') return answer.outcome
+          return Object.fromEntries(answer.body.definitions.map(one => [one.name, one]))
+        }
+        const before = await list(me)
+        if (typeof before === 'string') throw new Error(before)
+        expect(before['coding']).toEqual({
+          name: 'coding',
+          type: 'master',
+          summary: expect.stringContaining('coding agent'),
+        })
+        expect(before['assistant']?.type).toBe('non-master')
+        expect('reviewer' in before).toBe(false)
         await publishReviewer(me)
         const held = await read(me, 'reviewer')
         if (held.outcome !== 'succeeded') throw new Error(JSON.stringify(held))
         expect(held.body.source).toBe('held')
         expect(held.body.adoption.owner).toBe('@omne-harness/assets')
 
+        // A person names a definition of the tenant's own for a main session, and the session is of it.
+        expect(((await list(me)) as Record<string, unknown>)['reviewer']).toEqual({
+          name: 'reviewer',
+          type: 'non-master',
+          summary: 'Reviews one file and reports what it found.',
+        })
+        const made = await tree.cli(['create-session', '--definition', 'reviewer'])
+        expect(made.status, made.stderr).toBe(0)
+        const session = String(
+          (JSON.parse(made.stdout) as { body: { session: string } }).body.session,
+        )
+        const listed = await tree.cli(['list-sessions', '--definition', 'reviewer'])
+        expect(listed.status, listed.stderr).toBe(0)
+        expect(listed.stdout).toContain(session)
+
         const other = await stranger(tree)
+        const theirs = await list(other)
+        expect(typeof theirs === 'string' ? theirs : 'reviewer' in theirs).toBe(false)
+        expect(await list(other, me.tenant)).toBe('denied')
         expect(await read(other, 'reviewer')).toEqual({ outcome: 'not-found', body: {} })
         expect((await read(other, 'coding')).outcome).toBe('succeeded')
         expect(await read(other, 'reviewer', me.tenant)).toEqual({ outcome: 'denied' })

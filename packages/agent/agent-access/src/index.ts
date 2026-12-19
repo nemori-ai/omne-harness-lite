@@ -2,6 +2,7 @@ export { createAgentContribution, type AgentContributionInput } from './contribu
 export type {
   AgentDefinitionRead,
   AgentDefinitions,
+  AgentDefinitionsListed,
   AgentPrincipals,
   LoopStandingFrame,
   SessionLoopAt,

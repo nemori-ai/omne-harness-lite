@@ -146,7 +146,13 @@ function factElements(fact: ProducerFact): unknown {
     case 'continuity-handoff':
       return { kind: fact.kind, successor: fact.successor, createOperation: fact.createOperation }
     case 'scope-release':
-      return { kind: fact.kind, archive: fact.archive, scope: fact.scope }
+      return {
+        kind: fact.kind,
+        archive: fact.archive,
+        scope: fact.scope,
+        record: fact.source.record,
+        revision: fact.source.revision,
+      }
   }
 }
 

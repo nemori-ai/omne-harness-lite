@@ -62,6 +62,7 @@ const EXPECTED: Readonly<
     ['lock', 'deny', ['lock', 'unlock']],
   ],
   Sessions: [['invoke', 'auto', ['help', 'list', 'search', 'show', 'read']]],
+  Usage: [['invoke', 'auto', ['help', 'query', 'records']]],
   Agents: [
     ['read', 'auto', ['help', 'targets', 'show', 'list']],
     ['dispatch', 'auto', ['dispatch', 'withdraw']],
@@ -100,7 +101,7 @@ const EXPECTED: Readonly<
   Browser: [
     ['view', 'auto', ['find', 'read', 'shot', 'tabs', 'help']],
     ['network', 'ask', ['open']],
-    ['act', 'ask', ['act']],
+    ['act', 'ask', ['act', 'signin']],
   ],
   Screen: [
     ['read', 'auto', ['help']],
@@ -135,6 +136,7 @@ describe('the gates of the release tools', () => {
   it('puts every command under exactly one gate, or under each its arguments choose among, or leaves it ungated only where the release names it', async () => {
     expect(RELEASE_UNGATED).toEqual({
       Ask: ['ask', 'form'],
+      Browser: ['handoff'],
       DRB: [
         'show',
         'do',

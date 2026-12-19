@@ -95,7 +95,7 @@ function factOf(kind: Kind, pick: (n: number) => number): { fact: ProducerFact; 
     case 'scope-release':
       return {
         fact: { kind, archive: op(a), scope: `scope-${b}`, dispositions: ['released'], source },
-        key: [a, b],
+        key: [a, b, source.record, source.revision],
       }
     case 'control-refused':
       return { fact: { kind, control: op(a), execution: `exe_${b}`, source }, key: [a, b] }

@@ -53,12 +53,21 @@ const PROBE_CONSTRUCTION = {
   Agents: { resultMaxBytes: 1048576 },
   DynamicWorkflow: { resultMaxBytes: 1048576 },
   Models: { resultMaxBytes: 1048576 },
+  Usage: { resultMaxBytes: 131072 },
   Video: { resultMaxBytes: 1048576 },
   Goal: { resultMaxBytes: 1048576 },
   SwitchWorkspace: { resultMaxBytes: 1048576 },
   OmneExtensions: { resultMaxBytes: 1048576 },
   Loops: { resultMaxBytes: 1048576 },
   OmneExtensionPoints: { resultMaxBytes: 1048576 },
+  Browser: {
+    resultMaxBytes: 65536,
+    captureMaxLongSide: 2048,
+    imageMaxWidth: 4096,
+    imageMaxHeight: 4096,
+    imageMaxDecodedBytes: 67108864,
+    imageConcurrency: 4,
+  },
   Screen: {
     resultMaxBytes: 65536,
     captureMaxLongSide: 2048,
@@ -120,6 +129,10 @@ async function loadAll() {
     pathToFileURL(join(serverDir, 'node_modules/@omne-harness/json-text/dist/index.js')).href
   )
 
+  const media = await import(pathToFileURL(join(serverDir, 'dist/rows/media/config.js')).href)
+  PROBE_CONSTRUCTION.Files.publishMaxBytes = media.publishMaxBytesOf(
+    media.mediaConfig.parse({}).productMaxBytes,
+  )
   const roots = await release.locateReleasePackages(serverDir)
   const modules = await release.importReleaseModules(roots)
   const committed = JSON.parse(readFileSync(join(serverDir, 'config/tool-release.json'), 'utf8'))

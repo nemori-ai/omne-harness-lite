@@ -17,6 +17,7 @@ import {
   type HumanInterventionQueries,
   type OperationRef,
   type Origin,
+  type SecretDestination,
   type SubmitReply,
 } from '@omne-harness/human-intervention'
 import type { HitlOriginStanding } from './application.ts'
@@ -33,6 +34,11 @@ const sameOperation = (left: OperationRef, right: OperationRef): boolean =>
   left.tenantRef === right.tenantRef &&
   left.actorRef === right.actorRef &&
   left.operationId === right.operationId
+
+const goesTo = (card: Card, destination: SecretDestination): boolean =>
+  card.question.kind === 'form' &&
+  card.question.destination?.kind === destination.kind &&
+  card.question.destination.origin === destination.origin
 
 function chosenKey(card: Card, ref: FormSecretRef): FormSecretKey | FormSecretRefusal {
   if (card.kind !== 'decided') return 'undecided'
@@ -132,6 +138,8 @@ export function createFormSecrets<Access>({
       const { card, origin } = found.item
       const key = chosenKey(card, ref.data)
       if (typeof key === 'string') return { kind: 'refused', reason: key }
+      if (!goesTo(card, request.destination))
+        return { kind: 'refused', reason: 'other-destination' }
       if (origin.sessionRef !== request.sessionRef)
         return { kind: 'refused', reason: 'other-session' }
       const standing = await going(origin)

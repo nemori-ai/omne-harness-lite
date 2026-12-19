@@ -6,6 +6,8 @@ import type { GoogleRecord } from './record.ts'
 /** The payload of a reasoning state: one Gemini thought signature as the gateway wrote it. */
 const REASONING_FORMAT = 'gemini-signature-v1'
 const MEASURED = '2026-12-04'
+const GEMINI_4_RETENTION =
+  'Retention, measured 2026-12-10 on gemini-4-hydrogen through google-vertex/global (tests/fixtures/observations/cache-retention.json): a 4.3k-token prefix last used 20 seconds after it was written was read whole 1, 3 and 5 minutes later and not 10 or 20 minutes later. Through google-ai-studio (gemini-4-carbon, the same file) 2 of 7 confirmations read the prefix and one chain read it 40 minutes later: its retention is not known.'
 
 function parameters(maxOutput: string): ParameterTable {
   return {
@@ -42,7 +44,7 @@ function parameters(maxOutput: string): ParameterTable {
   }
 }
 
-// What differs between the four routes; every number is read from the route's own samples.
+// What differs between the routes; every number is read from the route's own samples.
 type Route = Readonly<{
   model: string
   upstream: string
@@ -58,6 +60,9 @@ type Route = Readonly<{
   cache: readonly [number, number, number]
   /** The largest request body this upstream takes, where one was measured. */
   body?: Readonly<{ revision: string; upstream: string; provided: string; evidence: string }>
+  measured?: string
+  revision?: string
+  retention?: string
 }>
 
 type Fact = Exclude<RecordFact, 'output-schema'>
@@ -77,7 +82,7 @@ function notesOf(route: Route): Readonly<Record<Fact, string>> {
     'replay-shape':
       'reasoning_details carry reasoning.text summaries and one reasoning.encrypted signature, both format google-gemini-v1; on a tool call the signature carries the call id (default, replay-1, tool-first). The gateway sends the summaries nowhere upstream: the signature alone cost the same input as all the details (replay-encrypted, tool-continuation-encrypted)',
     'replay-binding': `the signature is read whatever the prefix: ${details} input tokens with it against ${bare} without (replay-details, replay-bare), ${prefixed} against ${prefixedBare} with a system message put in front (changed-prefix, changed-prefix-bare), and ${continued} against ${continuedBare} after a tool call (tool-continuation, tool-continuation-bare). A changed signature answered 400 "Gemini models require OpenRouter reasoning details to be preserved in each request" (replay-corrupt); a call without it answered 200. On 2026-12-14 through OpenRouter on gemini-4-neon (tests/fixtures/observations/replay-refusal.json), an altered signature still in base64 answered 400 with the upstream error in the metadata: "Corrupted thought signature." or "Invalid thought signature.", reason INVALID_THOUGHT_SIGNATURE, naming no place`,
-    cache: `implicit: a 1440-token prefix read nothing (cache-1 to cache-3); a ${prefix}-token prefix, only appended, read ${second} and ${third} on the next two requests (cachenobp-1 to cachenobp-3); the wire writes no breakpoint. Retention, measured 2026-12-10 on gemini-4-hydrogen through google-vertex/global (tests/fixtures/observations/cache-retention.json): a 4.3k-token prefix last used 20 seconds after it was written was read whole 1, 3 and 5 minutes later and not 10 or 20 minutes later. Through google-ai-studio (gemini-4-carbon, the same file) 2 of 7 confirmations read the prefix and one chain read it 40 minutes later: its retention is not known.`,
+    cache: `implicit: a 1440-token prefix read nothing (cache-1 to cache-3); a ${prefix}-token prefix, only appended, read ${second} and ${third} on the next two requests (cachenobp-1 to cachenobp-3); the wire writes no breakpoint. ${route.retention ?? GEMINI_4_RETENTION}`,
     'system-placement':
       'a system message before the first turn answered with a tool call (tool-first); a system or a developer message after an assistant turn answered 200 and was followed (reminder-system, reminder-developer); the role of both is system',
     'usage-fields': `usage.prompt_tokens includes prompt_tokens_details.cached_tokens (cachenobp-2); cache_write_tokens, completion_tokens, completion_tokens_details.reasoning_tokens and cost are reported (default); in a stream the usage is in the last frame, one after the frame that carries finish_reason (stream-tool). Cold input calibration compared the visible o200k representation with each sample prompt: the largest residual was ${route.cold} tokens, on ${route.coldSample}. This allowance is omitted after an actual-usage prefix anchor hit`,
@@ -88,7 +93,8 @@ function record(route: Route): GoogleRecord {
   const name = `google/${route.model}`
   const evidence = `packages/model/pi-ai-google/tests/fixtures/observations/${route.model}.json`
   const notes = notesOf(route)
-  const fact = (key: Fact) => ({ measuredAt: MEASURED, evidence, note: notes[key] })
+  const measuredAt = route.measured ?? MEASURED
+  const fact = (key: Fact) => ({ measuredAt, evidence, note: notes[key] })
   const provenance: RecordProvenance = {
     engine: fact('engine'),
     efforts: fact('efforts'),
@@ -101,14 +107,14 @@ function record(route: Route): GoogleRecord {
     'system-placement': fact('system-placement'),
     'usage-fields': fact('usage-fields'),
     'output-schema': {
-      measuredAt: '2026-12-04',
+      measuredAt: route.measured ?? '2026-12-04',
       evidence: 'packages/model/pi-ai-google/tests/fixtures/observations/output-schema.json',
       note: 'A three-property schema with a prompt that did not ask for JSON, and a schema with every keyword of the subset: both replies were JSON objects that fit the schema.',
     },
   }
   return {
     name,
-    revision: route.body?.revision ?? '3',
+    revision: route.revision ?? route.body?.revision ?? '3',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
@@ -152,7 +158,7 @@ function record(route: Route): GoogleRecord {
               },
             ]),
       ],
-      evidence: `Limits from the fixed ${route.upstream} endpoint directory observed 2026-12-04: a 1048576-token context and a ${route.output}-token max completion, not filled to measure. A PNG cost about the same at every size measured from 28×28 to 2048×2048, at most ${route.image} tokens (image-*). The 4 MiB image limit is imposed by the adapter. The Gemini image understanding guide (https://ai.google.dev/gemini-api/docs/image-understanding), observed 2026-12-12: at most 3,600 image files per request; not measured through OpenRouter.${route.body === undefined ? '' : ` ${route.body.evidence}`}`,
+      evidence: `Limits from the fixed ${route.upstream} endpoint directory observed ${measuredAt}: a 1048576-token context and a ${route.output}-token max completion, not filled to measure. A PNG cost about the same at every size measured from 28×28 to 2048×2048, at most ${route.image} tokens (image-*). The 4 MiB image limit is imposed by the adapter. The Gemini image understanding guide (https://ai.google.dev/gemini-api/docs/image-understanding), observed 2026-12-12: at most 3,600 image files per request; not measured through OpenRouter.${route.body === undefined ? '' : ` ${route.body.evidence}`}`,
     },
     rules: {
       reasoning: 'gemini-signature/1',
@@ -186,6 +192,14 @@ const VERTEX_BODY = {
   provided: '31000000',
   evidence:
     'Measured on 2026-12-07: a request whose images are 31286604 bytes of base64 was answered (body-31.3mb); one with 31588812 bytes answered 413 "Downloaded image content cannot exceed 30MB" (body-31.6mb). The edge is taken as 30 MiB of image content, and the adapter offers 31000000 bytes for the whole request.',
+} as const
+
+const HELIUM_BODY = {
+  revision: '1',
+  upstream: '31457280',
+  provided: '31000000',
+  evidence:
+    'Measured on 2026-12-19: a request whose nine image data URLs are 31444210 bytes was answered (body-31.3mb); one with 31732342 bytes answered 413 "Downloaded image content cannot exceed 30MB" (body-31.6mb). The edge is taken as 30 MiB of image content, and the adapter offers 31000000 bytes for the whole request.',
 } as const
 
 const ACCEPTED =
@@ -243,5 +257,22 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
     efforts: `${ACCEPTED}. No Gemini 4 level is called max, so max is not sent`,
     replay: [282, 73, 291, 82, 619, 191],
     cache: [4162, 2105, 2161],
+  }),
+  record({
+    model: 'gemini-helium',
+    upstream: 'google-vertex/global',
+    body: HELIUM_BODY,
+    reports: 'Google',
+    measured: '2026-12-19',
+    revision: '1',
+    output: '65536',
+    cold: '21',
+    coldSample: 'the two-tool input the engine wrote (meter-tools-two)',
+    image: '1091',
+    efforts: `${ACCEPTED}. On a counting prompt sent four times at each level the median reasoning tokens were 322.5, 401.5, 530 and 873 from low to xhigh, 941 at max (three answered) and 708.5 without an effort (effort-hard-*). Vertex lists MINIMAL to XHIGH for this model; xhigh is the highest level offered, and max is not sent`,
+    replay: [258, 93, 269, 104, 204, 156],
+    cache: [4162, 0, 2154],
+    retention:
+      'Retention, measured 2026-12-19 on gemini-helium through google-vertex/global (tests/fixtures/observations/cache-retention.json): a 4.8k-token prefix last used 20 seconds after it was written was read whole 1, 3 and 5 minutes later and not 10 or 20 minutes later; the 40-minute chain read nothing at its confirmation, so it measures nothing. A 4k-token prefix written one request before was not read on the second request (cachenobp-2) and was read on the third; the same chain with a cache_control breakpoint read 2107 tokens on its second request (cachebp-2), which of the two made the difference was not measured.',
   }),
 ]

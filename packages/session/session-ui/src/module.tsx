@@ -46,6 +46,11 @@ import { SessionWorkStore } from './model/session-work.ts'
 import { SessionWorkspaces } from './model/session-workspaces.ts'
 import { createSessionPicker, type SessionPicker } from './model/session-picker.ts'
 import {
+  DefinitionChoiceStore,
+  type DefinitionChoiceSource,
+  type DefinitionPicks,
+} from './model/definition-choice.ts'
+import {
   WorkspaceSelectionStore,
   type DrbChoiceSource,
   type WorkspaceChoiceSource,
@@ -107,6 +112,8 @@ const PAGES = { conversation: CONVERSATION_PAGE, search: HISTORY_SEARCH_PAGE } a
 export type SessionUiOptions = Readonly<{
   modelChoices?: ServiceKey<ModelChoiceSource>
   workspaceChoices?: ServiceKey<WorkspaceChoiceSource>
+  definitionChoices?: ServiceKey<DefinitionChoiceSource>
+  definitionPicks?: DefinitionPicks
   drbChoices?: ServiceKey<DrbChoiceSource>
   drbPlace?: (drb: string) => Readonly<{ page: string; subject?: string }>
   blockReads?: ServiceKey<BlockReadsSource>
@@ -461,6 +468,7 @@ const needsOf = (options: SessionUiOptions) => ({
   session: needProtocol<ClientOf<SessionProtocol>>(sessionProtocol),
   modelChoices: needPoint(options.modelChoices, { optional: true }),
   workspaceChoices: needPoint(options.workspaceChoices, { optional: true }),
+  definitionChoices: needPoint(options.definitionChoices, { optional: true }),
   drbChoices: needPoint(options.drbChoices, { optional: true }),
   blockReads: needPoint(options.blockReads, { optional: true }),
   assistant: needPoint(options.composerAssistant, { optional: true }),
@@ -546,6 +554,7 @@ const apply = (
     session: client,
     modelChoices,
     workspaceChoices,
+    definitionChoices,
     drbChoices,
     blockReads,
     assistant,
@@ -564,9 +573,11 @@ const apply = (
   provide(sessionPickerKey, createSessionPicker(client))
   const reads = new BlockReads()
   const places = new WorkspaceSelectionStore(client)
+  const definitions = new DefinitionChoiceStore(client, options.definitionPicks ?? null)
   const taken = [
     attachWhile(modelChoices, source => models.attach(source)),
     attachWhile(workspaceChoices, source => places.attach(source)),
+    attachWhile(definitionChoices, source => definitions.attach(source)),
     attachWhile(drbChoices, source => places.attachDrbs(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
@@ -604,7 +615,7 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  const list = listItem(shell, { workspaces, places, conversationShown }, keys.around)
+  const list = listItem(shell, { workspaces, places, definitions, conversationShown }, keys.around)
   shell.contribute('sidebar', list)
   shell.contribute('sidebar', {
     id: ARCHIVED_SESSIONS,

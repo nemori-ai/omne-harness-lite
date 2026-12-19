@@ -47,6 +47,7 @@
 - `ReleaseCard` · `release-card.d.ts`
 - `ReleaseCardAction` · `release-card.d.ts`
 - `ReleaseCardDetail` · `release-card.d.ts`
+- `ReleaseCardLanding` · `release-card.d.ts`
 - `ReleaseCardOption` · `release-card.d.ts`
 - `ReleaseCardRow` · `release-card.d.ts`
 - `ReleaseDecision` · `release.d.ts`
@@ -55,6 +56,7 @@
 - `ReleaseOption` · `release-card.d.ts`
 - `SYSTEM_ACTION_MATRIX` · `system-matrix.d.ts`
 - `SessionFacts` · `release.d.ts`
+- `SessionGrant` · `release.d.ts`
 - `StandingBasis` · `admission.d.ts`
 - `SystemActionAuthorization` · `system-action.d.ts`
 - `SystemActionBasis` · `system-action.d.ts`
@@ -83,6 +85,7 @@
 - `referenceAdmissionCheck` · `reference.d.ts`
 - `referenceSystemActionAuthorization` · `system-reference.d.ts`
 - `releaseCard` · `release-card.d.ts`
+- `sessionGrantOf` · `release.d.ts`
 - `targetEquals` · `operation.d.ts`
 
 ## 入口 `./testing` · `testing/index.d.ts`
@@ -173,6 +176,7 @@ export type GrantLayer = 'tenant' | 'session';
 export type GateRef = Readonly<{
     capability: string;
     key: string;
+    target?: string;
 }>;
 export type GrantRef = Readonly<{
     via: 'verdict';
@@ -204,12 +208,12 @@ export declare function parseGrantRef(value: string): GrantRef | null;
 
 ```ts
 export { decideAdmission } from './admission.ts';
-export { decideRelease } from './release.ts';
+export { decideRelease, sessionGrantOf } from './release.ts';
 export { GRANT_REF_TEXT_LIMIT, grantLayerOf, grantRefText, parseGrantRef } from './grant.ts';
 export type { GateRef, GrantLayer, GrantRef } from './grant.ts';
 export { RELEASE_ARGUMENTS_LIMIT, RELEASE_OPTIONS, releaseCard } from './release-card.ts';
-export type { ReleaseCard, ReleaseCardAction, ReleaseCardDetail, ReleaseCardOption, ReleaseCardRow, ReleaseOffer, ReleaseOption, } from './release-card.ts';
-export type { GateVerdict, ReleaseBasis, ReleaseDecision, ReleaseFacts, SessionFacts, } from './release.ts';
+export type { ReleaseCard, ReleaseCardAction, ReleaseCardDetail, ReleaseCardLanding, ReleaseCardOption, ReleaseCardRow, ReleaseOffer, ReleaseOption, } from './release-card.ts';
+export type { GateVerdict, ReleaseBasis, ReleaseDecision, ReleaseFacts, SessionFacts, SessionGrant, } from './release.ts';
 export type { InquiryPolicy } from './inquiry.ts';
 export type { AdmissionBasis, AdmissionCheck, AdmissionDecision, AdmissionFacts, AdmissionInput, DenialReason, StandingBasis, } from './admission.ts';
 export { canonicalText, decisionEvidence, digestOf, effectiveArgumentsOf, noArguments, } from './evidence.ts';
@@ -393,6 +397,12 @@ export type ReleaseCardDetail = Readonly<{
 }> | Readonly<{
     state: 'unavailable';
 }>;
+export type ReleaseCardLanding = Readonly<{
+    kind: 'target';
+    key: string;
+}> | Readonly<{
+    kind: 'unread';
+}>;
 export type ReleaseCardAction = Readonly<{
     tool: string;
     command: string | null;
@@ -403,6 +413,7 @@ export type ReleaseCardAction = Readonly<{
     agent: string;
     program?: true;
     detail?: ReleaseCardDetail;
+    landing?: ReleaseCardLanding;
 }>;
 export type ReleaseOffer = Readonly<Record<ReleaseOption, boolean>>;
 export type ReleaseCardOption = Readonly<{
@@ -457,16 +468,22 @@ export type GateVerdict = Readonly<{
 }> | Readonly<{
     kind: 'unavailable';
 }>;
+export type SessionGrant = Readonly<{
+    basis: string;
+    source: DurableEvidence;
+    target?: string;
+}>;
+export declare function sessionGrantOf(grants: readonly SessionGrant[], action: Readonly<{
+    target?: string;
+    revision: string;
+}>): SessionGrant | null;
 export type SessionFacts = Readonly<{
     kind: 'read';
     revision: string;
     policy: InquiryPolicy;
     policySource: DurableEvidence;
     once: DurableEvidence | null;
-    sessionGrant: Readonly<{
-        basis: string;
-        source: DurableEvidence;
-    }> | null;
+    sessionGrant: SessionGrant | null;
 }> | Readonly<{
     kind: 'unavailable';
 }>;

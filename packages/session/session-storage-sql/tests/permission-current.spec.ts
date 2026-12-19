@@ -28,7 +28,7 @@ describe('Session current permission relation', () => {
         revision: '0',
         assignment: null,
         mode: { override: null },
-        authorizations: { revision: '0', once: null, session: null },
+        authorizations: { revision: '0', once: null, session: [] },
       },
     })
     expect(a.provider.readSql).toHaveLength(3)

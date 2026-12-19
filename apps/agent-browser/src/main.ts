@@ -9,7 +9,7 @@ import {
   type HostTrip,
 } from '@omne-harness/browser-host-local/host-protocol'
 import { answer, type HostPhase } from './control.ts'
-import { PAGE_CHANNEL, readRendererReport } from './page-report.ts'
+import { PAGE_CHANNEL, SEAL_CHANNEL, readRendererReport } from './page-report.ts'
 import { APP_SEAL, HOST_SWITCHES, type Report } from './seal.ts'
 import { refusalAtStart } from './start.ts'
 import { WindowTabs } from './tabs.ts'
@@ -38,7 +38,11 @@ function send(message: HostMessage, sent?: () => void): void {
 
 let phase: HostPhase = 'starting'
 let tripped = false
-const tabs = new WindowTabs(join(import.meta.dirname, 'preload.cjs'), report)
+const tabs = new WindowTabs(join(import.meta.dirname, 'preload.cjs'), {
+  report,
+  hidden: target => send({ event: 'window', target }),
+  cookies: identity => send({ event: 'cookies', identity }),
+})
 function report(...[contents, happened]: Parameters<Report>): void {
   const target = tabs.targetOf(contents)
   if (target !== undefined) send({ event: 'page', target, happened })
@@ -67,11 +71,21 @@ process.on('message', async raw => {
 })
 
 for (const seal of APP_SEAL) seal(app)
-app.on('did-become-active', () => trip('became-active'))
-app.on('browser-window-created', (_event, window) => window.on('show', () => trip('window-shown')))
+// A window the person asked for touches no seat; any other window shown, or the host made active without one, does.
+app.on('did-become-active', () => {
+  if (!tabs.anyShownOnCommand()) trip('became-active')
+})
+app.on('browser-window-created', (_event, window) =>
+  window.on('show', () => {
+    if (!tabs.shownOnCommand(window)) trip('window-shown')
+  }),
+)
 app.on('window-all-closed', () => {})
 app.on('before-quit', () => {
   phase = 'exiting'
+})
+ipcMain.on(SEAL_CHANNEL, event => {
+  event.returnValue = tabs.pasteboardSealed(event.sender)
 })
 ipcMain.on(PAGE_CHANNEL, (event, value) => {
   const happened = readRendererReport(value)

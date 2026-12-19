@@ -68,6 +68,7 @@ export {
   createScriptedBrowserFacility,
   SCRIPTED_SITE_ORIGIN,
   type ScriptedBrowserFacility,
+  type ScriptedSecrets,
 } from './scripted-browser.ts'
 export {
   browserFacilityConformance,

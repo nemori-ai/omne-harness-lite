@@ -222,6 +222,21 @@ describe('writing the lasting pick on a card answer', () => {
     expect(other.sets).toHaveLength(1)
   })
 
+  it('sets the pick of one target, and writes nothing when that target already holds it', async () => {
+    const site = 'https://example.com'
+    const w = world(view({ own: 'auto', targets: [] }))
+    expect(await w.picks.write({ ...answer('deny'), target: site })).toBe('written')
+    expect(w.sets[0]).toMatchObject({ value: { kind: 'permission', pick: 'deny', target: site } })
+    const held = world(view({ own: 'deny', targets: [{ target: site, pick: 'auto' }] }))
+    expect(await held.picks.write({ ...answer('allow'), target: site })).toBe('written')
+    expect(held.sets).toEqual([])
+    const other = world(view({ own: 'auto', targets: [{ target: site, pick: 'auto' }] }))
+    expect(await other.picks.write({ ...answer('allow'), target: 'https://other.test' })).toBe(
+      'written',
+    )
+    expect(other.sets).toHaveLength(1)
+  })
+
   it.each([
     [{ kind: 'no-change' }, 'written'],
     [{ kind: 'unknown' }, 'unavailable'],

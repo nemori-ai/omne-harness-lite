@@ -69,7 +69,6 @@
 - `ControlRoutes` · `call-control.d.ts`
 - `ControlScope` · `judgments.d.ts`
 - `ControlTarget` · `values.d.ts`
-- `CustodyEvidenceCommand` · `ports.d.ts`
 - `DEFAULT_SESSION_INTAKE_LIMITS` · `intake.d.ts`
 - `DecideReads` · `judgments.d.ts`
 - `Decision` · `judgments.d.ts`
@@ -180,7 +179,6 @@
 - `ProducedResult` · `values.d.ts`
 - `ProducerFact` · `faces.d.ts`
 - `ProducerRef` · `values.d.ts`
-- `ProductionEvidenceCommand` · `ports.d.ts`
 - `RELATIONS_TO_REFERENCE` · `directory-relation.d.ts`
 - `RecoveryTask` · `values.d.ts`
 - `ReduceResult` · `judgments.d.ts`
@@ -264,7 +262,6 @@
 - `SessionControlSettlement` · `control-normalization.d.ts`
 - `SessionControlStage` · `control-normalization.d.ts`
 - `SessionCreation` · `values.d.ts`
-- `SessionCustodySource` · `ports.d.ts`
 - `SessionDelegatedTransactions` · `access.d.ts`
 - `SessionDerivedInputs` · `input-sources.d.ts`
 - `SessionDirectory` · `faces.d.ts`
@@ -320,7 +317,6 @@
 - `SessionPermissions` · `permission-values.d.ts`
 - `SessionPrefixFact` · `history-values.d.ts`
 - `SessionPrincipalBindingSource` · `ports.d.ts`
-- `SessionProductionSource` · `ports.d.ts`
 - `SessionReadAccessOperation` · `access.d.ts`
 - `SessionReconciliation` · `faces.d.ts`
 - `SessionRevision` · `identity.d.ts`
@@ -740,6 +736,7 @@ export type AuthorizationScope = Readonly<{
     capabilityId: string;
     enforcementKey: string;
     basis: string;
+    target?: string;
 }>;
 export type AuthorizationExpression = Readonly<{
     scope: AuthorizationScope;
@@ -3044,7 +3041,7 @@ export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequest
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
 export type { ControlOperationResolution, SavedModelSelection, SessionCallLookup, SessionCallTerminal, SessionControlAnswer, SessionControlReceipt, SessionModelSelection, SessionRunLookup, } from './control-values.ts';
 export type { SessionEntriesBoundary, SessionEntriesChannel, SessionEntriesInterpretation, SessionEntriesItem, SessionEntriesObservation, SessionEntriesProgress, SessionEntriesReceipt, SessionEntriesStart, SessionLogCommitObservation, SessionLogReceipt, } from './interpretation-values.ts';
-export type { AdoptionEvidenceCommand, AgentDrivePort, CustodyEvidenceCommand, ProductionEvidenceCommand, RunAdoption, RunAdoptionInput, SessionAdoptionPlanAnswer, SessionAdoptionPlanInput, SessionAdoptionRecorded, SessionAdoptionSource, SessionCustodySource, SessionProductionSource, DriveFailure, DriveReceipt, DriveReply, DriveTarget, ExecutionStatus, GuardCommand, MutationName, ScopeReleasePort, ScopeReleaseReadback, SessionCallControl, SessionCallStates, SessionBlockDeclaration, SessionClock, SessionCommand, SessionContextInput, SessionEvidenceBridge, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionTransactionPort, SessionWorkPrincipals, } from './ports.ts';
+export type { AdoptionEvidenceCommand, AgentDrivePort, RunAdoption, RunAdoptionInput, SessionAdoptionPlanAnswer, SessionAdoptionPlanInput, SessionAdoptionRecorded, SessionAdoptionSource, DriveFailure, DriveReceipt, DriveReply, DriveTarget, ExecutionStatus, GuardCommand, MutationName, ScopeReleasePort, ScopeReleaseReadback, SessionCallControl, SessionCallStates, SessionBlockDeclaration, SessionClock, SessionCommand, SessionContextInput, SessionEvidenceBridge, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionTransactionPort, SessionWorkPrincipals, } from './ports.ts';
 export { sessionModesBlock } from './block.ts';
 export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judgeCompletion, judgeIdle, judgeRunStart, judgeWaiting, openWork, runStartBar, resolveCascade, resolveControlScope, resolveOperation, routeInput, type AdvanceClaim, type AdvanceJudgment, type CommittedBatch, type CompletionJudgment, type ControlScope, type DecideReads, type IngressFacts, type Decision, type EncodedEntry, type IdleJudgment, type OpenWork, type OperationJudgment, type OperationRecord, type ReduceResult, type RouteJudgment, type RunStartJudgment, } from './judgments.ts';
 export { decide, commandDigest, runIdOf } from './decide.ts';
@@ -3465,6 +3462,7 @@ export declare function pendingIntakeCount(snapshot: Pick<WorkSnapshot, 'pending
 export declare function inputsToDeliver(snapshot: Pick<WorkSnapshot, 'deliveredTail'>, ordered: readonly InputId[]): readonly InputId[];
 export declare function runStartInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'> | null | undefined): readonly InputId[];
 export declare function wakingInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'>): readonly InputId[];
+export declare function keptFromHandoff(snapshot: Pick<WorkSnapshot, 'deferredInputs' | 'taken' | 'run'>): ReadonlySet<InputId>;
 export declare function heldBack(snapshot: Pick<WorkSnapshot, 'deferredInputs'>): ReadonlySet<InputId>;
 ```
 
@@ -4500,12 +4498,6 @@ export interface SessionContextInput<P> {
 export type AdoptionEvidenceCommand = Extract<SessionCommand, {
     kind: 'create' | 'startRun' | 'reload' | 'completeInitialization' | 'change' | 'freeze';
 }>;
-export type ProductionEvidenceCommand = Extract<SessionCommand, {
-    kind: 'receive' | 'preserveResult' | 'completeInitialization';
-}>;
-export type CustodyEvidenceCommand = Extract<SessionCommand, {
-    kind: 'preserveResult' | 'completeConsumption' | 'completeExternalConsumption';
-}>;
 export type SessionAdoptionRecorded = Readonly<{
     capability: string;
     key: string;
@@ -4525,12 +4517,6 @@ export interface SessionAdoptionSource<P = unknown> {
         kind: 'unavailable';
     }>>>;
     forRun?(access: SessionAccess<P>, input: RunAdoptionInput): Reply<RunAdoption>;
-}
-export interface SessionProductionSource {
-    prepare(command: ProductionEvidenceCommand): Reply<readonly GuardCommand[]>;
-}
-export interface SessionCustodySource {
-    prepare(command: CustodyEvidenceCommand): Reply<readonly GuardCommand[]>;
 }
 export interface SessionTransactionPort<P> {
     commit<K extends MutationName>(input: Readonly<{
@@ -4735,10 +4721,13 @@ import type { SessionEntriesProgress } from './interpretation-values.ts';
 type Draft = {
     -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K];
 };
+export declare function forwardStillHeld(draft: Draft): void;
 export declare function isHandoffTaskOf(task: RecoveryTask, fact: Readonly<{
     successor: SessionId;
     createOperation: SessionOperationId;
-}>): boolean;
+}>): task is Extract<RecoveryTask, {
+    kind: 'continuity-handoff';
+}>;
 export declare function applyExtended(draft: Draft, entry: SessionEntry, source: DurableEvidence): string | null;
 type ProgressRow = Extract<SessionEntry, {
     kind: 'entries.interpreted';
@@ -4804,8 +4793,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:7374ede643117824f52ad2c0e9f00d09c680244b6e61f14be943f854b042818d";
-export declare const SESSION_RELEASE_DIGEST = "sha256:7374ede643117824f52ad2c0e9f00d09c680244b6e61f14be943f854b042818d";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:e2bea82264d5c12cd328f7900ade9144d614eea035e7d38092961bceb33cc99f";
+export declare const SESSION_RELEASE_DIGEST = "sha256:e2bea82264d5c12cd328f7900ade9144d614eea035e7d38092961bceb33cc99f";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6279,6 +6268,7 @@ export type RecoveryTask = Readonly<{
     createOperation: SessionOperationId;
     baton: HandoffBaton;
     forwarded: readonly InputId[];
+    held: readonly InputId[];
     basis: DurableEvidence;
     state: 'pending';
 }>;

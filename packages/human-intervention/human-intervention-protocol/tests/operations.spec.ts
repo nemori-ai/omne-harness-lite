@@ -23,10 +23,10 @@ const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
 const operations = humanInterventionProtocol.operations
 
-describe('human-intervention/v2', () => {
-  it('is human-intervention major 2 with exactly the six operations and one observation', () => {
+describe('human-intervention/v3', () => {
+  it('is human-intervention major 3 with exactly the six operations and one observation', () => {
     expect(humanInterventionProtocol.name).toBe('human-intervention')
-    expect(humanInterventionProtocol.major).toBe(2)
+    expect(humanInterventionProtocol.major).toBe(3)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
     expect(Object.keys(humanInterventionProtocol.observations)).toEqual(['observe-cards'])
   })

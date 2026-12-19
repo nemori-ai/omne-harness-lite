@@ -3,10 +3,17 @@ import type { SessionAuthorizations } from '../permission-current.ts'
 import { big, oneRow, text, type Executor, type Scope } from './support.ts'
 
 type Consumer = Readonly<{ owner: string; work: string; position: string }>
-type Asked = Readonly<{ capabilityId: string; enforcementKey: string; consumer: Consumer | null }>
+type Asked = Readonly<{
+  capabilityId: string
+  enforcementKey: string
+  consumer: Consumer | null
+  target?: string | undefined
+}>
 
-const gateOf = (capabilityId: string, enforcementKey: string): string =>
-  JSON.stringify([capabilityId, enforcementKey])
+const gateOf = (capabilityId: string, enforcementKey: string, target?: string): string =>
+  JSON.stringify(
+    target === undefined ? [capabilityId, enforcementKey] : [capabilityId, enforcementKey, target],
+  )
 
 /** The once authorization in force for one action, by its key. */
 export function onceAuthorizationOf(
@@ -29,26 +36,33 @@ export function onceAuthorizationOf(
       }
 }
 
-/** The session authorization in force for one gate, by its key. */
-export function sessionAuthorizationOf(
+/** The session authorizations in force for one gate: the one for the whole gate, and the one for the target asked about. */
+export function sessionAuthorizationsOf(
   port: Executor,
   scope: Scope,
   capabilityId: string,
   enforcementKey: string,
+  target: string | undefined,
 ): SessionAuthorizations['session'] {
-  const row = oneRow(
-    port,
-    'SELECT basis, source FROM sl_authorization_session WHERE tenant = ? AND session = ? AND gate = ? LIMIT 1',
-    [scope.tenant, scope.session, gateOf(capabilityId, enforcementKey)],
-  )
-  return row === undefined
-    ? null
-    : {
-        capabilityId,
-        enforcementKey,
-        basis: text(row['basis']),
-        source: JSON.parse(text(row['source'])),
-      }
+  const keys = target === undefined ? [undefined] : [undefined, target]
+  return keys.flatMap(key => {
+    const row = oneRow(
+      port,
+      'SELECT basis, source FROM sl_authorization_session WHERE tenant = ? AND session = ? AND gate = ? LIMIT 1',
+      [scope.tenant, scope.session, gateOf(capabilityId, enforcementKey, key)],
+    )
+    return row === undefined
+      ? []
+      : [
+          {
+            capabilityId,
+            enforcementKey,
+            basis: text(row['basis']),
+            source: JSON.parse(text(row['source'])),
+            ...(key === undefined ? {} : { target: key }),
+          },
+        ]
+  })
 }
 
 /** The authorizations in force for one gate and one action, each read by its key. */
@@ -62,12 +76,18 @@ export function readAuthorizations(
     'SELECT revision FROM sl_authorization_head WHERE tenant = ? AND session = ? LIMIT 1',
     [scope.tenant, scope.session],
   )
-  if (head === undefined) return { revision: '0', once: null, session: null }
+  if (head === undefined) return { revision: '0', once: null, session: [] }
   const { consumer } = asked
   return {
     revision: String(big(head['revision'])),
     once: consumer === null ? null : onceAuthorizationOf(port, scope, consumer),
-    session: sessionAuthorizationOf(port, scope, asked.capabilityId, asked.enforcementKey),
+    session: sessionAuthorizationsOf(
+      port,
+      scope,
+      asked.capabilityId,
+      asked.enforcementKey,
+      asked.target,
+    ),
   }
 }
 
@@ -93,7 +113,7 @@ function rewrite(port: Executor, scope: Scope, context: AuthorizationContext): v
       'INSERT INTO sl_authorization_session (tenant, session, gate, basis, source) VALUES (?, ?, ?, ?, ?)',
       [
         ...where,
-        gateOf(row.capabilityId, row.enforcementKey),
+        gateOf(row.capabilityId, row.enforcementKey, row.target),
         row.basis,
         JSON.stringify(row.source),
       ],

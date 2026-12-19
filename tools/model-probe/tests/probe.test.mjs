@@ -200,8 +200,8 @@ test('trailing content after terminal event is refused', () =>
   assert.throws(() => streamFacts('data: [DONE]\n\ndata: {}\n\n'), /Trailing/))
 test('catalog presence never implies certification', () => {
   const cards = summarizeCatalog({ data: [{ id: models[0].id }] }, {})
-  assert.equal(cards.length, 37)
-  assert.equal(new Set(models.map(m => m.id)).size, 37)
+  assert.equal(cards.length, 40)
+  assert.equal(new Set(models.map(m => m.id)).size, 40)
   assert.equal(cards[0].state, 'directory_present')
   assert.equal(cards[1].state, 'directory_absent')
   assert.ok(cards.every(c => c.certification === 'unverified' && c.cacheEvidence === 'unverified'))

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { decideCompactionEnd, deriveHandoffSessionId } from '../src/compaction-request.ts'
-import { decodeEntry } from '../src/entries.ts'
+import { decideProducerFact } from '../src/decide-receive.ts'
+import { decodeEntry, encodeEntry, type SessionEntry } from '../src/entries.ts'
 import { judgeCompletion } from '../src/judgments.ts'
 import { deriveSessionOperation } from '../src/operations.ts'
+import { reduce } from '../src/reduce.ts'
 import type { HandoffBaton, RoutedInput, WorkSnapshot } from '../src/values.ts'
-import type { SessionId } from '../src/identity.ts'
+import type { EntryId, InputId, RunId, SessionId, SessionRevision } from '../src/identity.ts'
 import {
   evidence,
   ordinaryInput,
@@ -244,6 +246,179 @@ describe('a compaction that advises a continuity handoff', () => {
     })
     succeeded(await receive(task.successor, 'settle'), 'settle')
     expect(handoffTasks(await s.read())).toEqual([])
+  })
+})
+
+function applied(snapshot: WorkSnapshot, entry: SessionEntry): WorkSnapshot {
+  const revision = String(BigInt(snapshot.revision) + 1n) as SessionRevision
+  const origin = { owner: 'session', via: 'direct', source: evidence(`applied/${entry.kind}`) }
+  const result = reduce(snapshot, {
+    revision,
+    entries: [{ ...encodeEntry(entry, origin), id: `applied-${revision}` as EntryId, revision }],
+  })
+  if (result.kind !== 'reduced') throw new Error(`not reduced: ${JSON.stringify(result)}`)
+  return result.snapshot
+}
+
+const handedOver = (input: InputId, execution: string): SessionEntry => ({
+  kind: 'intake.handed-over',
+  input,
+  execution,
+  result: { kind: 'accepted', receipt: evidence(`handover/${input}`) },
+})
+
+const handedOffWith = (forwarded: readonly InputId[]): SessionEntry => ({
+  kind: 'session.handed-off',
+  successor: 'ses_next' as SessionId,
+  createOperation: operationId('create-next'),
+  baton,
+  forwarded,
+  calledFor: 'budget',
+  reason: 'sensor',
+})
+
+const letGo = (input: InputId, execution: string): SessionEntry => ({
+  kind: 'intake.handed-over',
+  input,
+  execution,
+  result: {
+    kind: 'rejected',
+    reason: 'admission-rejected',
+    rejection: evidence(`let-go/${input}`),
+  },
+})
+
+const ended = (run: RunId): SessionEntry => ({
+  kind: 'run.terminal',
+  terminal: { run, outcome: 'completed', evidence: evidence('terminal/completed') },
+  sequence: null,
+  cause: null,
+  disposition: null,
+  bounded: null,
+  end: null,
+})
+
+const settleCommand = (
+  s: Scene,
+  task: Extract<WorkSnapshot['tasks'][number], { kind: 'continuity-handoff' }>,
+) =>
+  ({
+    kind: 'receive',
+    input: {
+      ...s.base,
+      operation: operationId('settle-held'),
+      fact: {
+        kind: 'continuity-handoff',
+        successor: task.successor,
+        createOperation: task.createOperation,
+        source: evidence('settle-held/source'),
+      },
+    },
+  }) as const
+
+/** A Run that holds inputs a person sent: a, b and c arrive in that order, and the Run was handed a and c. */
+async function handedTwo() {
+  const s = await open()
+  for (const name of ['a', 'b', 'c']) await acceptInput(s, name)
+  const [a, b, c] = ['a', 'b', 'c'].map(name => ordinaryInput(name).input) as [
+    InputId,
+    InputId,
+    InputId,
+  ]
+  const read = await s.read()
+  if (read.run.kind !== 'active') throw new Error('expected an active Run')
+  const { run, execution } = read.run
+  const before: WorkSnapshot = { ...read, run: { ...read.run, advance: null } }
+  const handed = applied(
+    applied(before, handedOver(a, execution.execution)),
+    handedOver(c, execution.execution),
+  )
+  return { s, run, execution, a, b, c, handed, handedOff: applied(handed, handedOffWith([b])) }
+}
+
+describe('the inputs handed to the Run that hands off', () => {
+  it('stay with the Run until it ends, in the order they came, beside the ones forwarded now', async () => {
+    const { a, b, c, handedOff } = await handedTwo()
+    const [task] = handoffTasks(handedOff)
+    expect(task).toMatchObject({ forwarded: [a, b, c], held: [a, c] })
+    expect(handedOff.pending).toContain(a)
+    expect(handedOff.pending).toContain(c)
+    expect(handedOff.pending).not.toContain(b)
+  })
+
+  it('go with the handoff when the Run ends still holding them, and leave the origin', async () => {
+    const { run, execution, a, b, c, handedOff } = await handedTwo()
+    const after = applied(applied(handedOff, letGo(c, execution.execution)), ended(run))
+    const [task] = handoffTasks(after)
+    expect(task).toMatchObject({ forwarded: [a, b], held: [] })
+    expect(after.pending).not.toContain(a)
+    expect(after.pending).not.toContain(c)
+    expect(after.quietInputs ?? []).not.toContain(a)
+  })
+
+  it('settle only after the Run that handed off has ended', async () => {
+    const { s, run, handedOff } = await handedTwo()
+    const [held] = handoffTasks(handedOff)
+    if (held?.kind !== 'continuity-handoff') throw new Error('expected a handoff task')
+    expect(decideProducerFact(handedOff, settleCommand(s, held))).toMatchObject({
+      failure: {
+        kind: 'invalid',
+        field: 'fact.successor',
+        reason: 'the Run that handed off has not ended',
+      },
+    })
+    const after = applied(handedOff, ended(run))
+    expect(decideProducerFact(after, settleCommand(s, held))).toMatchObject({ kind: 'entries' })
+  })
+
+  it('leave the lists of quiet and uncounted inputs with the origin they leave', async () => {
+    const { run, a, b, c, handed, handedOff } = await handedTwo()
+    const before = { ...handedOff, quietInputs: [a, c], uncountedInputs: [a, c] }
+    const after = applied(before, ended(run))
+    expect(after.quietInputs).toEqual([])
+    expect(after.uncountedInputs).toEqual([])
+    const marked = applied(
+      { ...handed, quietInputs: [b], uncountedInputs: [b] },
+      handedOffWith([b]),
+    )
+    expect(marked.quietInputs).toEqual([])
+    expect(marked.uncountedInputs).toEqual([])
+  })
+
+  it('leave another task of the origin as it was when the Run ends', async () => {
+    const { run, handedOff } = await handedTwo()
+    const other = {
+      kind: 'scope-release',
+      archive: operationId('archive-1'),
+      scope: 'scope-1',
+      state: 'pending',
+      last: [],
+    } as const
+    const after = applied({ ...handedOff, tasks: [...handedOff.tasks, other] }, ended(run))
+    expect(after.tasks).toContainEqual(other)
+  })
+
+  it('refuse a handoff entry that forwards an input that is not pending', async () => {
+    const { handed } = await handedTwo()
+    const origin = { owner: 'session', via: 'direct', source: evidence('forged') }
+    const revision = String(BigInt(handed.revision) + 1n) as SessionRevision
+    const entry = handedOffWith([ordinaryInput('never-sent').input])
+    const result = reduce(handed, {
+      revision,
+      entries: [{ ...encodeEntry(entry, origin), id: 'forged-1' as EntryId, revision }],
+    })
+    expect(result).toMatchObject({
+      kind: 'quarantined',
+      diagnostic: expect.stringContaining('a forwarded input is not pending'),
+    })
+  })
+
+  it('leave nothing waiting when the Run held none of the pending inputs', async () => {
+    const s = await open()
+    await acceptInput(s, 'free')
+    succeeded(await handOff(s), 'handoff')
+    const [task] = handoffTasks(await s.read())
+    expect(task).toMatchObject({ forwarded: [ordinaryInput('free').input], held: [] })
   })
 })
 

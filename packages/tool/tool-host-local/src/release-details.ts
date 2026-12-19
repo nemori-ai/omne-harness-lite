@@ -8,9 +8,11 @@ import {
   type SchemaProvider,
 } from '@omne-harness/schema-provider'
 import { canonicalDigest } from '@omne-harness/tool'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   ReleaseDetailAnswer,
   ReleaseDetailPolicy,
+  ReleaseTargetReading,
   ToolCommandReleaseDetail,
   ToolReleaseDescriber,
   ToolReleaseDetails,
@@ -20,6 +22,7 @@ import {
   DEFAULT_RELEASE_DETAIL_POLICY,
   commandArguments,
   judgeReleaseDescription,
+  judgeReleaseTarget,
 } from '@omne-harness/tool-contract/provider'
 import type { LocalToolBindingRegistry } from './bindings.ts'
 
@@ -35,7 +38,8 @@ export type LocalReleaseDetailsInput<P, E, B extends ContentBlock> = Readonly<{
   attach?: ReleaseDetailAttach<P>
 }>
 
-const unavailable = (reason: string): ReleaseDetailAnswer => ({ kind: 'unavailable', reason })
+const unavailable = (reason: string) => ({ kind: 'unavailable', reason }) as const
+const NONE = Object.freeze({ kind: 'none' } as const)
 const TIMED_OUT = Symbol('timed-out')
 
 async function within<T>(work: () => Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
@@ -76,37 +80,37 @@ async function schemaVerdict(
 }
 
 type Asked<P> = Parameters<ToolReleaseDetails<P>['describe']>[0]
-type Describing = Readonly<{ describe: ToolReleaseDescriber<unknown>; arguments: unknown }>
+type Call = Readonly<{
+  run: (input: Parameters<ToolReleaseDescriber<unknown>>[0]) => Promise<unknown>
+  arguments: unknown
+}>
 
 function slotOf<P, E, B extends ContentBlock>(
   registry: LocalToolBindingRegistry<P, E, B> | undefined,
   { principal, tenant, availability, command }: Asked<P>,
-): ToolOperationSlot | ReleaseDetailAnswer {
-  if (registry === undefined) return unavailable('no-registry')
+): ToolOperationSlot | 'no-registry' | 'no-registration' | 'none' {
+  if (registry === undefined) return 'no-registry'
   const loaded = registry.peek({ principal, tenant }, availability)
-  if ('failure' in loaded) return unavailable('no-registration')
+  if ('failure' in loaded) return 'no-registration'
   const registration = readToolRegistration(loaded.ok.implementation)
   const slot =
     registration?.kind === 'commands'
       ? registration.operations.find(([name]) => name === command)?.[1]
       : registration?.operation
-  return slot ?? { kind: 'none' }
+  return slot ?? 'none'
 }
 
 // The arguments the command's own parser reads from the effective text, as a start would read them.
-function describing<P>(slot: ToolOperationSlot, asked: Asked<P>): Describing | ReleaseDetailAnswer {
-  if (slot.describeRelease === null) return { kind: 'none' }
+function argumentsOf<P>(slot: ToolOperationSlot, asked: Asked<P>): Outcome<unknown, 'arguments'> {
   const text = asked.effectiveArguments
   const cut = commandArguments(asked.availability.definition, asked.command, {
     original: text,
     effective: text,
     complete: true,
   })
-  if ('failure' in cut) return unavailable('arguments')
+  if ('failure' in cut) return fail('arguments')
   const parsed = slot.author.parameters.parse(cut.ok)
-  return 'failure' in parsed
-    ? unavailable('arguments')
-    : { describe: slot.describeRelease, arguments: parsed.ok }
+  return 'failure' in parsed ? fail('arguments') : succeed(parsed.ok)
 }
 
 function declaredOf<P>({ availability: { definition }, command }: Asked<P>) {
@@ -117,7 +121,7 @@ function declaredOf<P>({ availability: { definition }, command }: Asked<P>) {
 
 export function createLocalReleaseDetails<P, E, B extends ContentBlock>(
   input: LocalReleaseDetailsInput<P, E, B>,
-): ToolReleaseDetails<P> {
+): Required<ToolReleaseDetails<P>> {
   const policy = input.policy ?? DEFAULT_RELEASE_DETAIL_POLICY
   const checked = async (described: unknown, asked: Asked<P>): Promise<ReleaseDetailAnswer> => {
     const declared = declaredOf(asked)
@@ -134,11 +138,8 @@ export function createLocalReleaseDetails<P, E, B extends ContentBlock>(
     if (verdict === 'valid') return { kind: 'detail', ...judged.ok }
     return unavailable(verdict === 'invalid' ? 'typed-schema' : `schema-${verdict}`)
   }
-  const answer = async (asked: Asked<P>): Promise<ReleaseDetailAnswer> => {
-    const slot = slotOf(input.registry(), asked)
-    if ('kind' in slot) return slot
-    const call = describing(slot, asked)
-    if ('kind' in call) return call
+  // One read of the implementer's function: what it reads is attached under this read's own signal, within the time limit.
+  const read = async (asked: Asked<P>, call: Call): Promise<unknown> => {
     const { principal, tenant } = asked
     const controller = new AbortController()
     const { signal } = controller
@@ -149,20 +150,49 @@ export function createLocalReleaseDetails<P, E, B extends ContentBlock>(
       signal,
     })
     try {
-      const described = await within(
-        () => call.describe({ principal, tenant, arguments: call.arguments, signal }),
+      return await within(
+        () => call.run({ principal, tenant, arguments: call.arguments, signal }),
         policy.timeoutMs,
       )
-      return described === TIMED_OUT ? unavailable('timeout') : checked(described, asked)
     } finally {
       controller.abort()
       detach?.()
     }
   }
+  const describe = async (asked: Asked<P>): Promise<ReleaseDetailAnswer> => {
+    const slot = slotOf(input.registry(), asked)
+    if (slot === 'none') return NONE
+    if (typeof slot === 'string') return unavailable(slot)
+    if (slot.describeRelease === null) return NONE
+    const args = argumentsOf(slot, asked)
+    if ('failure' in args) return unavailable(args.failure)
+    const described = await read(asked, { run: slot.describeRelease, arguments: args.ok })
+    return described === TIMED_OUT ? unavailable('timeout') : checked(described, asked)
+  }
+  // A call whose arguments its command cannot read performs no action, so it lands nowhere.
+  const target = async (asked: Asked<P>): Promise<ReleaseTargetReading> => {
+    const slot = slotOf(input.registry(), asked)
+    if (slot === 'none') return NONE
+    if (typeof slot === 'string') return unavailable(slot)
+    if (slot.releaseTarget === undefined) return NONE
+    const args = argumentsOf(slot, asked)
+    if ('failure' in args) return NONE
+    const given = await read(asked, { run: slot.releaseTarget, arguments: args.ok })
+    if (given === TIMED_OUT) return unavailable('timeout')
+    const judged = judgeReleaseTarget(given, policy)
+    return 'failure' in judged ? unavailable(judged.failure) : judged.ok
+  }
   return {
     async describe(request) {
       try {
-        return await answer(request)
+        return await describe(request)
+      } catch {
+        return unavailable('threw')
+      }
+    },
+    async target(request) {
+      try {
+        return await target(request)
       } catch {
         return unavailable('threw')
       }

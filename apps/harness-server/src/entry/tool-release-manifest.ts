@@ -44,6 +44,7 @@ export const ASSETS_TOOLS_PACKAGE = '@omne-harness/assets-tools' as const
 export const AGENT_TOOLS_PACKAGE = '@omne-harness/agent-tools' as const
 export const DRB_TOOLS_PACKAGE = '@omne-harness/drb-tools' as const
 export const MODEL_TOOLS_PACKAGE = '@omne-harness/model-tools' as const
+export const USAGE_TOOLS_PACKAGE = '@omne-harness/usage-tools' as const
 /** The packages a release tool may come from; each is checked by the digest of its own artifacts. */
 export const RELEASE_PACKAGES = Object.freeze([
   TOOL_DEFINITIONS_PACKAGE,
@@ -61,6 +62,7 @@ export const RELEASE_PACKAGES = Object.freeze([
   AGENT_TOOLS_PACKAGE,
   DRB_TOOLS_PACKAGE,
   MODEL_TOOLS_PACKAGE,
+  USAGE_TOOLS_PACKAGE,
 ] as const)
 export type ReleasePackage = (typeof RELEASE_PACKAGES)[number]
 
@@ -178,6 +180,13 @@ export const RELEASE_TOOLS = Object.freeze([
     package: MODEL_TOOLS_PACKAGE,
     capabilities: Object.freeze([] as string[]),
     export: 'modelsToolModule',
+    construction: Object.freeze(['resultMaxBytes']),
+  }),
+  Object.freeze({
+    name: 'Usage',
+    package: USAGE_TOOLS_PACKAGE,
+    capabilities: Object.freeze(['usage.read']),
+    export: 'usageToolModule',
     construction: Object.freeze(['resultMaxBytes']),
   }),
   Object.freeze({
@@ -299,6 +308,7 @@ export type ReleaseToolExport = (typeof RELEASE_TOOLS)[number]['export']
 
 export const RELEASE_UNGATED: Readonly<Partial<Record<string, readonly string[]>>> = Object.freeze({
   Ask: ['ask', 'form'],
+  Browser: ['handoff'],
   // DRB asks only before it ends one: work through it is judged by the gate of the tool it calls.
   DRB: [
     'show',
@@ -332,6 +342,8 @@ export const RELEASE_PROGRAMMABLE: readonly string[] = Object.freeze([
 export function namedUngated(tool: string): readonly string[] {
   return RELEASE_UNGATED[tool] ?? []
 }
+/** The release tools whose declared settings are the tenant's; the operator gives the values of the others. */
+const TENANT_SETTINGS: ReadonlySet<string> = new Set(['Web', 'Ask', 'Browser'])
 export type ReleaseModule = ToolImplementationModule<unknown, ToolMessageContentBlock>
 /** The implementation of the tools a tenant or a workspace brings: a module of the release that is no tool by itself. */
 export const SCRIPT_EXECUTOR_EXPORT = 'scriptToolModule'
@@ -553,8 +565,9 @@ export function releasedDefinition(
     throw new Error(
       `tool-release: ${governance.asset.name} definition refused (${definition.failure.field})`,
     )
-  const projected =
-    governance.asset.name === 'Web' ? officialHolding(toolAsset(definition.ok)) : undefined
+  const projected = TENANT_SETTINGS.has(governance.asset.name)
+    ? officialHolding(toolAsset(definition.ok))
+    : undefined
   return {
     digest: canonicalDigest(definition.ok),
     gates: releasedGatesOf(definition.ok, namedUngated(governance.asset.name)),
@@ -753,7 +766,7 @@ export async function loadToolRelease(input: {
   }
 }
 
-function ordinarySettingsOf(
+export function ordinarySettingsOf(
   entry: ToolReleaseEntry,
 ): Readonly<{ ordinarySettings?: Pick<SettingDefinitions, 'groups' | 'items'> }> {
   const definition = entry.governance.declaration.settings[0]

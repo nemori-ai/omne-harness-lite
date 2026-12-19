@@ -31,6 +31,18 @@
     "packages/drb/drb-ui/src/view/hand-to-session.tsx | 交给它": {
       "commit": 1
     },
+    "packages/execution/browser-ui/src/view/browser-page.tsx | 替换": {
+      "commit": 1
+    },
+    "packages/execution/browser-ui/src/view/browser-page.tsx | 清除登录状态": {
+      "primary": 1
+    },
+    "packages/execution/browser-ui/src/view/tab-card.tsx | 打开这一页": {
+      "choice": 1
+    },
+    "packages/execution/browser-ui/src/view/tab-card.tsx | 收起": {
+      "choice": 1
+    },
     "packages/goal/goal-ui/src/view/goal-panel.tsx | 改成这样": {
       "commit": 1
     },
@@ -130,7 +142,7 @@
     "packages/session/session-ui/src/view/preview.tsx | 回到 {titleOf(lastFile)}": {
       "name": 1
     },
-    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {place.place}": {
+    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {agent.name} {place.place}": {
       "primary": 1
     },
     "packages/session/session-ui/src/view/side-frame.tsx | {seat} {name}": {

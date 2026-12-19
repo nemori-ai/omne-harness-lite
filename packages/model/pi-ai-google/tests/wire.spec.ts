@@ -46,8 +46,8 @@ it.each(RECORDS)('writes every tool choice for $name', record =>
   }),
 )
 
-// Vertex lists XHIGH for Gemini 4 Neon and Hydrogen only.
-const XHIGH = new Set(['google/gemini-4-neon', 'google/gemini-4-hydrogen'])
+// Vertex lists XHIGH for Gemini Helium, Gemini 4 Neon and Hydrogen only.
+const XHIGH = new Set(['google/gemini-helium', 'google/gemini-4-neon', 'google/gemini-4-hydrogen'])
 
 it.each(RECORDS)('resolves the user levels of $name to the native levels it has', record =>
   withBinding(checked(recordedRequest(record)), async binding => {

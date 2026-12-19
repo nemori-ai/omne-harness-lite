@@ -4,14 +4,18 @@ import { parseModelScript, scriptedAnswer } from '../../../src/lab/model-gateway
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import {
   BROWSE,
-  BROWSE_STEPS,
   BROWSER_HOST,
   browsable,
   browseScript,
-  inRoundsOfOneStep,
+  inOneRound,
   serveTestSite,
 } from '../../support/lab-browser.ts'
-import { onReleaseTree, toolCallsThenText, toolResults } from '../../support/release-tree.ts'
+import {
+  onReleaseTree,
+  pollUntil,
+  toolCallsThenText,
+  toolResults,
+} from '../../support/release-tree.ts'
 
 describe('Browser on the release tree', () => {
   it.skipIf(!browsable)(
@@ -28,7 +32,7 @@ describe('Browser on the release tree', () => {
           hostBrowser: BROWSER_HOST,
         }
         const exitCode = await onReleaseTree(options, async tree => {
-          const { entries } = await inRoundsOfOneStep(tree, BROWSE, BROWSE_STEPS)
+          const { entries } = await inOneRound(tree, BROWSE)
           const [opened, acted, read, shot] = toolResults(entries)
           expect(opened).toMatch(/^done Browser open tab=/u)
           expect(opened).toContain('outline')
@@ -48,6 +52,53 @@ describe('Browser on the release tree', () => {
     },
   )
 
+  it.skipIf(!browsable)(
+    'gives the tabs of an archived session back to its tenant: another session opens one again',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const site = await serveTestSite()
+      try {
+        const open = (id: string) => ({
+          id,
+          tool: 'Browser',
+          arguments: JSON.stringify({ command: 'open', params: { url: `${site.origin}/form` } }),
+        })
+        const filling = Array.from({ length: 8 }, (_, n) => open(`call-fill-${String(n)}`))
+        const options = {
+          script: toolCallsThenText(body =>
+            body.includes('fill the tabs') ? filling : [open('call-one-more')],
+          ),
+          permission: 'bypass-permissions',
+          hostBrowser: BROWSER_HOST,
+        }
+        const exitCode = await onReleaseTree(options, async tree => {
+          const filler = await inOneRound(tree, 'fill the tabs')
+          expect(toolResults(filler.entries)).toHaveLength(8)
+          const refused = await inOneRound(tree, 'open one more')
+          expect(toolResults(refused.entries)).toEqual([
+            expect.stringContaining('too many tabs or browsers are open'),
+          ])
+          expect(await tree.archive(filler.session)).toHaveProperty('ok')
+          await pollUntil(
+            'the scope of the filler to be released',
+            () => tree.work(filler.session),
+            read =>
+              'ok' in read &&
+              read.ok.tasks.every(task => task.kind !== 'scope-release') &&
+              (read.ok.releasedScopes ?? []).length > 0,
+          )
+          const after = await inOneRound(tree, 'open one more')
+          expect(toolResults(after.entries)).toEqual([
+            expect.stringMatching(/^done Browser open tab=/u),
+          ])
+        })
+        expect(exitCode).toBe(0)
+      } finally {
+        await site.close()
+      }
+    },
+  )
+
   it(
     'where the host row offers no browser, Browser stays and answers that it is not available now',
     { tags: ['slow'], timeout: 480_000 },
@@ -58,7 +109,7 @@ describe('Browser on the release tree', () => {
         permission: 'bypass-permissions',
       }
       const exitCode = await onReleaseTree(options, async tree => {
-        const { entries } = await inRoundsOfOneStep(tree, 'open a page', 1)
+        const { entries } = await inOneRound(tree, 'open a page')
         expect(toolResults(entries)).toEqual([
           'Browser is not available now (dependency-unavailable:browser.use). Continue without it.',
         ])

@@ -7,6 +7,7 @@ import {
   effectiveArgumentsOf,
   type DecisionEvidence,
   type DurableEvidence,
+  type SessionGrant,
   type GateRef,
   type GateVerdict,
   type GrantRef,
@@ -19,6 +20,7 @@ import { organizationCodec, tenantCodec, type TenantId } from '@omne-harness/leg
 import {
   PermissionBasisReadingSchema,
   PermissionBasisRequestSchema,
+  permissionLayerRule,
   type PermissionBasisReading,
   type PermissionBasisRequest,
 } from '@omne-harness/permissions'
@@ -50,6 +52,7 @@ export type ToolPermissionAction = Readonly<{
   definition: Adoption
   effectiveArguments: string
   gate: ToolGate
+  target?: string
   /** The call only carries another action: only a prohibition of this gate counts. */
   carrier?: true
   origin: Readonly<{
@@ -216,7 +219,8 @@ function matchesAction(input: ToolPermissionAction, request: PermissionBasisRequ
     request.scope.organizationId === organization.value &&
     request.scope.sessionId === work.session &&
     canonicalText(request.operation) === canonicalText(input.operation) &&
-    request.argumentsDigest === effectiveArgumentsOf(input.effectiveArguments).digest
+    request.argumentsDigest === effectiveArgumentsOf(input.effectiveArguments).digest &&
+    request.target === input.target
   )
 }
 
@@ -275,14 +279,17 @@ function interpretReading(
     return undecidable('The permission interpretation answered outside its contract.')
   const { tenantId, sessionId } = request.scope
   if (sessionId === null) return undecidable('The permission reading names no session.')
-  // The verdict belongs to the gate: its revision does not depend on the action that asked.
-  const revision = digestOf(reading.evaluation)
+  const revision = gateRevision(reading.evaluation)
   const verdict: Exclude<GateVerdict, { kind: 'unavailable' }> =
     kind === 'allowed' ? { kind, revision, layer: layerOf(reading.evaluation) } : { kind, revision }
   return permissionDecisionOf(verdict, inquiry, input.carrier === true, {
     evidence,
     holders: { tenant: tenantId, session: sessionId },
-    gateRef: { capability: request.capabilityId, key: request.enforcementKey },
+    gateRef: {
+      capability: request.capabilityId,
+      key: request.enforcementKey,
+      ...(request.target === undefined ? {} : { target: request.target }),
+    },
     ...(input.gate.ceiling === undefined ? {} : { ceiling: input.gate.ceiling }),
     once: onceAuthorizationFor(input, read),
     gate: {
@@ -290,18 +297,22 @@ function interpretReading(
       enforcementKey: request.enforcementKey,
       basis: revision,
     },
-    sessionGrant: sessionGrantFor(request, read),
+    sessionGrant: sessionGrantFor(request, read, revision),
   })
 }
 
 type Evaluation = Extract<PermissionBasisReading, { kind: 'current' }>['evaluation']
 
+// The verdict belongs to the gate: its revision rests on the settings, not on the action that asked.
+function gateRevision({ target: _asked, ...settings }: Evaluation): string {
+  return digestOf(settings)
+}
+
 function layerOf(evaluation: Evaluation): 'tenant' | 'session' {
   const source = evaluation.sources.session
-  return source.kind === 'available' &&
-    (source.rule.pick !== null || source.rule.allowedSet !== null)
-    ? 'session'
-    : 'tenant'
+  if (source.kind !== 'available') return 'tenant'
+  const rule = permissionLayerRule(source.rule, evaluation.target)
+  return rule.pick !== null || rule.allowedSet !== null ? 'session' : 'tenant'
 }
 
 type Found = Readonly<{
@@ -311,7 +322,7 @@ type Found = Readonly<{
   ceiling?: ReleaseFacts['ceiling']
   once?: OnceAuthorization | null
   gate?: AskedGate
-  sessionGrant?: Readonly<{ basis: string; source: DurableEvidence }> | null
+  sessionGrant?: SessionGrant | null
 }>
 
 export function permissionDecisionOf(
@@ -329,7 +340,7 @@ export function permissionDecisionOf(
 function sessionFactsOf(
   inquiry: SessionInquiryView | null,
   once: DurableEvidence | null,
-  sessionGrant: Readonly<{ basis: string; source: DurableEvidence }> | null,
+  sessionGrant: SessionGrant | null,
 ): SessionFacts {
   if (inquiry === null) return { kind: 'unavailable' }
   return {

@@ -295,28 +295,27 @@ it(
 
         for (let at = 0; at < 3; at += 1) {
           const handoffs = handedOffOf(read.histories.get(chain[at]!) ?? [])
-          expect(handoffs.map(item => item.successor)).toContain(chain[at + 1])
+          expect(handoffs.map(item => item.successor)).toEqual([chain[at + 1]])
         }
-        const forwardedIds = new Set(
-          chain
-            .slice(0, 3)
-            .flatMap(session =>
-              handedOffOf(read.histories.get(session) ?? []).flatMap(item => item.forwarded),
-            ),
-        )
-        const accepted = new Set<string>()
-        for (const session of chain.slice(1)) {
-          for (const entry of read.histories.get(session) ?? []) {
-            if (entry.kind !== 'intake.routed') continue
+        // Every message sent while a Run of the chain went on reaches a later generation, whether
+        // the handoff took it at once or it was still with the Run that handed off (#2379).
+        const routedOf = (session: string, destination?: string) =>
+          (read.histories.get(session) ?? []).flatMap(entry => {
             const id = entry.payload['input']
-            if (typeof id === 'string') accepted.add(id)
-          }
+            if (entry.kind !== 'intake.routed' || typeof id !== 'string') return []
+            return destination === undefined || entry.payload['destination'] === destination
+              ? [id]
+              : []
+          })
+        const earlier = new Set<string>()
+        const sentDuring: string[] = []
+        for (const session of chain.slice(0, 3)) {
+          sentDuring.push(...routedOf(session, 'current-run').filter(id => !earlier.has(id)))
+          for (const id of routedOf(session)) earlier.add(id)
         }
-        const delivered = [...forwardedIds].filter(id => accepted.has(id))
-        expect(
-          delivered.length,
-          JSON.stringify({ forwardedIds: [...forwardedIds], probes: sentProbes }),
-        ).toBeGreaterThan(0)
+        const accepted = new Set(chain.slice(1).flatMap(session => routedOf(session)))
+        expect(sentDuring.length, JSON.stringify({ probes: sentProbes })).toBeGreaterThan(0)
+        expect(sentDuring.filter(id => !accepted.has(id))).toEqual([])
 
         // What an external row that judges by session learns (#2438): the later generations continue
         // the earlier ones, never the other way round, and nothing is told about any other session.

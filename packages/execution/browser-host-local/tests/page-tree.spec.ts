@@ -90,6 +90,18 @@ describe('the tree a page shows, as the instance reads it', () => {
     expect(empty).toMatchObject({ secret: false, value: '' })
   })
 
+  it('marks a password input as a secret by its type too, when it is empty and shows no dots', () => {
+    const [password, name] = treeOf(
+      [
+        ax('1', { role: 'textbox', name: 'Password', value: '', backend: 1 }),
+        ax('2', { role: 'textbox', name: 'Name', value: '', backend: 2 }),
+      ],
+      new Set([1]),
+    )
+    expect(password).toMatchObject({ secret: true, value: '' })
+    expect(name).toMatchObject({ secret: false })
+  })
+
   it('reads the size of a picture from its header', () => {
     const header = new Uint8Array(24)
     const view = new DataView(header.buffer)

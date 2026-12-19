@@ -3,6 +3,10 @@ import { agentProtocol } from '@omne-harness/agent-protocol'
 import { readTenantText } from '@omne-harness/public-contract'
 import { needProtocol, serviceKey } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
+import {
+  createAgentDefinitionChoices,
+  type AgentDefinitionChoices,
+} from './model/definition-choices.ts'
 import { LoopDriver, type AgentClient } from './model/loop-driver.ts'
 import { agentParts } from './parts.ts'
 import {
@@ -31,15 +35,21 @@ export type SessionLoopView = Readonly<{
 
 export const sessionLoopViewKey = serviceKey<SessionLoopView>('agent.session-loop')
 
+/** The Agent definitions a tenant sees, on the client tree while `agent/v1` is mounted. */
+export const agentDefinitionChoicesKey = serviceKey<AgentDefinitionChoices>(
+  'agent.definition-choices',
+)
+
 type UiModule = ReturnType<typeof defineUiModule>
 
-/** Offers the drawing of a session's loop; who shows it where is the assembly's to say, this module knows no other. */
+/** Offers the drawing of a session's loop and the list of Agent definitions; who shows them where is the assembly's to say, this module knows no other. */
 export function createAgentUiModule(): UiModule {
   return defineUiModule({
     name: 'agent-ui',
     needs: { agent: needProtocol<AgentClient>(agentProtocol) },
     apply(shell, { agent: client }, provide) {
       for (const part of agentParts) part.declare(shell)
+      provide(agentDefinitionChoicesKey, createAgentDefinitionChoices(client))
       const drivers = new Map<string, LoopDriver>()
       const driverOf = (scope: string, session: string): LoopDriver | undefined => {
         const tenant = readTenantText(scope)

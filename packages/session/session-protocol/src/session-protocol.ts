@@ -971,6 +971,15 @@ export const sessionProtocol = defineProtocol({
       countsAsAccess: true,
       since: 11,
     },
+    'read-session-defaults': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'small',
+      body: ruleCodec(object({ tenant: { rule: tenant } })),
+      outcomes: { succeeded: ruleCodec(object({ definition: { rule: nullable(text) } })) },
+      countsAsAccess: true,
+      since: 16,
+    },
   },
   observations: {
     'observe-session': {

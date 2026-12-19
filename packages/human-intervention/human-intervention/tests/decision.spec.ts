@@ -88,7 +88,6 @@ describe('the request of a decision a tool waits for', () => {
   })
 
   it.each([
-    ['offers to remember', form({ remember: true })],
     ['has a secret field and no destination', form({ fields: [field('p', { secret: true })] })],
     ['repeats a field name', form({ fields: [field('a'), field('a')] })],
     [
@@ -155,8 +154,9 @@ describe('the response a tool reads back', () => {
     ]
     const fields = values.map((value, at) => ({ name: `f${at}`, value }))
     expect(
-      DecisionResponseSchema.safeParse({ answers: [{ cardId: 'f', kind: 'form', fields }] })
-        .success,
+      DecisionResponseSchema.safeParse({
+        answers: [{ cardId: 'f', kind: 'form', fields, remember: false }],
+      }).success,
     ).toBe(true)
   })
 
@@ -171,7 +171,7 @@ describe('the response a tool reads back', () => {
       { fields: [{ name: 'n', value: { kind: 'number', decimal: '1e3' } }] },
     ],
     ['the list of secret fields', { fields: [], secretFields: [] }],
-    ['the remember mark', { fields: [], remember: false }],
+    ['no tick for remember', { fields: [], remember: undefined }],
     [
       'thirty-three fields',
       {
@@ -180,8 +180,9 @@ describe('the response a tool reads back', () => {
     ],
   ])('refuses a form answer with %s', (_name, extra) => {
     expect(
-      DecisionResponseSchema.safeParse({ answers: [{ cardId: 'f', kind: 'form', ...extra }] })
-        .success,
+      DecisionResponseSchema.safeParse({
+        answers: [{ cardId: 'f', kind: 'form', remember: false, ...extra }],
+      }).success,
     ).toBe(false)
   })
 

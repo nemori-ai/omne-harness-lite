@@ -15,15 +15,17 @@ import {
   type ToolValueSchema,
 } from '@omne-harness/tool-contract/provider'
 import {
+  NOTHING_REMEMBERED,
+  formBatchOf,
   formCard,
   formParameterDescriptions,
   formParameterSchema,
-  formState,
   formStateDocument,
   formSummary,
   shapeOfForm,
   type FormArguments,
   type FormState,
+  type Remembered,
 } from './ask-form.ts'
 import {
   OPTION_LIMIT,
@@ -42,9 +44,9 @@ import { tree } from './protocol.ts'
 export const askAdoption = describedAdoption({
   owner: '@omne-harness/tool-definitions',
   name: 'ask-protocol',
-  revision: '3',
+  revision: '4',
   changes:
-    'ask and form. ask: one batch of question cards per call, a fixed decline consequence per card, answers in card order. form: one form card per call, a token in place of each secret value.',
+    'ask and form. ask: one batch of question cards per call, a fixed decline consequence per card, answers in card order. form: one form card per call, a token in place of each secret value; a form may offer to remember, and then asks only for the fields not remembered before.',
 })
 
 export const askCommandNames = ['ask', 'form'] as const
@@ -132,16 +134,19 @@ function questionBatch(args: QuestionArguments): Outcome<AskBatch, string> {
   return succeed({ cards: cards.ok, state: { questions } })
 }
 
-function formBatch(args: FormArguments): Outcome<AskBatch, string> {
+function formBatch(args: FormArguments, known: Remembered): Outcome<AskBatch, string> {
   const card = formCard(args)
-  return 'failure' in card
-    ? card
-    : succeed({ cards: [card.ok], state: { form: formState(card.ok) } })
+  if ('failure' in card) return card
+  const batch = formBatchOf(card.ok, known)
+  return succeed({ cards: batch.cards, state: { form: batch.state } })
 }
 
-/** The cards one call hands to the person and what the call keeps of them, or why the arguments make no batch. */
-export function askBatch(args: AskArguments): Outcome<AskBatch, string> {
-  const batch = args.command === 'form' ? formBatch(args) : questionBatch(args)
+/** The cards one call hands to the person and what the call keeps of them, or why the arguments make no batch. A form asks only for what was not remembered. */
+export function askBatch(
+  args: AskArguments,
+  known: Remembered = NOTHING_REMEMBERED,
+): Outcome<AskBatch, string> {
+  const batch = args.command === 'form' ? formBatch(args, known) : questionBatch(args)
   if ('failure' in batch) return batch
   const request: DecisionRequest = { questions: batch.ok.cards }
   return encoder.encode(JSON.stringify(request)).byteLength > DECISION_REQUEST_MAX_BYTES
@@ -345,7 +350,7 @@ const questionsStateDocument = {
   },
 }
 const stateDocument = { oneOf: [questionsStateDocument, formStateDocument] }
-const stateName = { id: '@omne-harness/tool-definitions/ask/state', revision: '3' }
+const stateName = { id: '@omne-harness/tool-definitions/ask/state', revision: '4' }
 
 export const askStateSchema: ToolValueSchema<AskState> = {
   identity: { ...stateName, digest: canonicalDigest({ ...stateName, document: stateDocument }) },

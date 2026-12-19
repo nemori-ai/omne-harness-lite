@@ -234,6 +234,13 @@ export function createProgramProvider(options: ProgramProviderOptions = {}): Env
       await drain(held)
       return { kind: 'settled' }
     },
+    // A domain ends with its acquisition, which the acquisition path settles: nothing outlives it.
+    async listRecoveryResources() {
+      return { kind: 'listed', resources: [] }
+    },
+    async recover() {
+      return { status: 'unsupported', evidence: null }
+    },
     async retire() {
       retired = true
       const open = book.open()

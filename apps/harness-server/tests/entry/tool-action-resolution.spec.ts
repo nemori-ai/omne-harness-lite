@@ -78,7 +78,7 @@ function withFunctionTool(world: World) {
   })
 }
 
-const adoptionOf = (world: World, name: 'Tools' | 'ToyEcho') => {
+const adoptionOf = (world: World, name: 'Tools' | 'ToyEcho' | 'Web') => {
   const availability = world.request(name).availability
   if (availability.kind !== 'available') throw new Error(`${name} unavailable`)
   return availability.definition.adoption
@@ -371,6 +371,7 @@ describe('the label a person reads on a release card', () => {
             asked.push(request)
             return given
           },
+          target: async () => ({ kind: 'none' }),
         }),
       })
       const input = {
@@ -397,12 +398,100 @@ describe('the label a person reads on a release card', () => {
           describe: async () => {
             throw new Error('provider gone')
           },
+          target: async () => ({ kind: 'none' }),
         }),
       })
       expect((await throwing.label(input))?.detail).toEqual({
         kind: 'unavailable',
         reason: 'threw',
       })
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('marks a search as landing on a target, directly and when Tools carries it, and a fetch as not', async () => {
+    const world = await forwardWorld()
+    try {
+      const resolution = createToolActionResolution({
+        release: () => world.release,
+        catalog: () => world.catalog,
+        view: () => world.view,
+      })
+      const access = { principal: world.principal, tenant: world.tenant }
+      const web = (command: string, params: unknown) =>
+        resolution.resolve({
+          ...access,
+          name: 'Web',
+          definition: adoptionOf(world, 'Web'),
+          effectiveArguments: JSON.stringify({ command, params }),
+        })
+      expect(await web('search', { query: 'q' })).toMatchObject({
+        ok: { kind: 'own', target: true },
+      })
+      expect(await web('fetch', { url: 'https://a.test' })).not.toMatchObject({
+        ok: { target: true },
+      })
+      world.setWebResident(false)
+      const carried = await resolution.resolve({
+        ...access,
+        name: 'Tools',
+        definition: adoptionOf(world, 'Tools'),
+        effectiveArguments: toolsCall(world, {
+          name: 'Web',
+          command: 'search',
+          arguments: { query: 'q' },
+        }),
+      })
+      expect(carried).toMatchObject({
+        ok: { kind: 'carried', target: { name: 'Web', target: true } },
+      })
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('asks the tool where the very call it judged lands, and a call answered with usage lands nowhere', async () => {
+    const world = await forwardWorld()
+    try {
+      const asked: unknown[] = []
+      const site = {
+        kind: 'target',
+        key: 'A',
+        rows: [{ label: '接收地址', value: 'https://A.test' }],
+      } as const
+      const targets = createToolCallLabeling({
+        release: () => world.release,
+        catalog: () => world.catalog,
+        view: () => world.view,
+        details: () => ({
+          describe: async () => ({ kind: 'none' }),
+          target: async request => {
+            asked.push(request.command)
+            return site
+          },
+        }),
+      })
+      const target = (effectiveArguments: string, definition = adoptionOf(world, 'Web')) =>
+        targets.target({
+          principal: world.principal,
+          tenant: world.tenant,
+          definition,
+          effectiveArguments,
+        })
+      expect(await target(JSON.stringify({ command: 'search', params: { query: 'q' } }))).toEqual(
+        site,
+      )
+      expect(await target(JSON.stringify({ command: 'nothing', params: {} }))).toEqual({
+        kind: 'none',
+      })
+      const other = { ...adoptionOf(world, 'Web'), digest: 'not-the-judged-one' }
+      expect(
+        await target(JSON.stringify({ command: 'search', params: { query: 'q' } }), other),
+      ).toMatchObject({
+        kind: 'unavailable',
+      })
+      expect(asked).toEqual(['search'])
     } finally {
       await world.close()
     }

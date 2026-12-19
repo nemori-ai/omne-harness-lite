@@ -410,7 +410,7 @@ React、Tailwind 4（无配置文件，`@theme inline` 把 Tailwind 的主题名
 - 外壳要的面写成两个结构类型：贡献方要 `RenderPutter`（有 `putDrawing`），宿主要 `RenderDrawer`（有 `drawnAt`），服务 `shell` 两样都满足。贡献方只拿贡献的一面 `RenderPointSink<S>`（名字与 `put`），由应用的装配交给它。
 - 键从哪来写在声明里：声明带 `keysFrom`（服务端树上一个公开键的点的名字）时，这个点的键就是那个点现在的键，客户端不另抄一份。`point.keys(连接说的)` 给出三种之一：`any`（没写 `keysFrom`，什么键都行）、`told`（服务端现在说的那些键）、`unavailable`（读不到：没有连接说的，或对方没说这个点）。读不到不是空。「连接说的」写成结构类型 `PublicKeys`（有 `keys(点名)`），客户端装配放在 `connection.server-points` 上的那一项满足它。放画法不核键：键不在服务端说的里面，画法照样放得上，宿主画到这个键时就用它。
 - 这个点上的条目不是附着位置的项：`shell.items('attached')` 只收放一列的点上的项。
-- 界面模块声明的有九个：放行卡的详情（`human-intervention.release-detail`，键是带种类的值的种类）、消息里的内容块（`session.block-render`，键是块的种类）、工具调用（`session.tool-call`，键是工具的名字，取自服务端的 `tool.tools`）、通知的一行（`notification.entry`，键是来源的名字，取自服务端的 `notification.sources`）、设置项的控件（`assets.control`，键是值的种类）、纸上的一样东西（`canvas.element`，键是种类名，取自服务端的 `canvas.kinds`）、从这一类里挑一个（`canvas.picker`，键同上）、递到纸上的东西怎样收（`canvas.intake`，键是递过来的东西的种类，文件是 `files`）、小应用（`canvas.app-render`，键是小应用的名字，不取自服务端）。各自给画法什么、通用的是什么，写在宿主所在包组的规格里。
+- 界面模块声明的有九个：卡片的详情（`human-intervention.release-detail`，键是带种类的值的种类）、消息里的内容块（`session.block-render`，键是块的种类）、工具调用（`session.tool-call`，键是工具的名字，取自服务端的 `tool.tools`）、通知的一行（`notification.entry`，键是来源的名字，取自服务端的 `notification.sources`）、设置项的控件（`assets.control`，键是值的种类）、纸上的一样东西（`canvas.element`，键是种类名，取自服务端的 `canvas.kinds`）、从这一类里挑一个（`canvas.picker`，键同上）、递到纸上的东西怎样收（`canvas.intake`，键是递过来的东西的种类，文件是 `files`）、小应用（`canvas.app-render`，键是小应用的名字，不取自服务端）。各自给画法什么、通用的是什么，写在宿主所在包组的规格里。
 
 #### 部位
 

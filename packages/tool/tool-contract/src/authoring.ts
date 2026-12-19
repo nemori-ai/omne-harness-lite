@@ -22,7 +22,7 @@ import type { CheckpointedToolExecutor } from './checkpointed-author.ts'
 import type { ToolSourceWithheld } from './entry-source.ts'
 import type { TextRenderer, ToolExecutor } from './execution.ts'
 import type { Access, Adoption, DurableEvidence, ToolCallId } from './identity.ts'
-import type { ToolReleaseDescriber } from './release-detail.ts'
+import type { ToolReleaseDescriber, ToolReleaseTargeter } from './release-detail.ts'
 import type { Reply, ToolFailure, ToolRenderedResult } from './results.ts'
 
 export type ToolDeclarations = Readonly<{
@@ -177,6 +177,8 @@ export type ToolOperationSpec<
   parameters: P
   /** Reads what one call would do, for a person to read before it starts; never writes. */
   describeRelease?: ToolReleaseDescriber<A>
+  /** Reads where one call lands; given exactly for a command whose release declares a target. */
+  releaseTarget?: ToolReleaseTargeter<A>
 }> &
   (
     | Readonly<{

@@ -47,6 +47,7 @@ export class BrowserProcess {
   private readonly quiet: () => boolean
   /** Every tab the process had is gone with it. */
   private readonly ended: () => void
+  private readonly settle: (driver: BrowserDriver) => Promise<void>
 
   constructor(parts: {
     readonly backend: BrowserBackend
@@ -55,6 +56,7 @@ export class BrowserProcess {
     readonly timers: Timers
     readonly quiet: () => boolean
     readonly ended: () => void
+    readonly settle: (driver: BrowserDriver) => Promise<void>
   }) {
     this.backend = parts.backend
     this.lease = parts.lease
@@ -62,6 +64,7 @@ export class BrowserProcess {
     this.timers = parts.timers
     this.quiet = parts.quiet
     this.ended = parts.ended
+    this.settle = parts.settle
   }
 
   get issued(): number {
@@ -155,7 +158,7 @@ export class BrowserProcess {
     }
     this.idle ??= this.timers.after(this.policy.idleStopMs, () => {
       this.idle = undefined
-      void quietly(up.driver.stop())
+      void quietly(this.settle(up.driver).then(() => up.driver.stop()))
     })
   }
 
@@ -167,6 +170,7 @@ export class BrowserProcess {
     }
     if (this.phase.kind === 'up') {
       const { driver } = this.phase
+      await quietly(this.settle(driver))
       await quietly(driver.stop())
       await driver.ended
     }

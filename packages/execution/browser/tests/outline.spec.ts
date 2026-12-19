@@ -5,6 +5,7 @@ import {
   DEFAULT_BROWSER_POLICY,
   matchesFor,
   outlineOf,
+  sameTree,
   structureOf,
   type TreeNode,
 } from '@omne-harness/browser'
@@ -221,4 +222,25 @@ it('indents each node by its depth under the scope, and lists its states', () =>
       '  button "Close"',
     ].join('\n'),
   )
+})
+
+describe('whether a page answered an act', () => {
+  const page = [
+    node('button', 'Save', { node: 1 }),
+    node('StaticText', 'Edit your profile.', { node: 2 }),
+    node('textbox', 'Name', { node: 3, value: 'Ada' }),
+  ]
+  const changed = (index: number, extra: Partial<TreeNode>) =>
+    page.map((each, at) => (at === index ? { ...each, ...extra } : each))
+
+  it('takes a tree that differs only in where the focus is as the same page', () => {
+    expect(sameTree(page, changed(0, { states: ['focused'] }))).toBe(true)
+  })
+
+  it('takes a new text, a new value, a new state or a node more as an answer', () => {
+    expect(sameTree(page, changed(1, { name: 'Saved.' }))).toBe(false)
+    expect(sameTree(page, changed(2, { value: 'Ada L' }))).toBe(false)
+    expect(sameTree(page, changed(0, { states: ['disabled'] }))).toBe(false)
+    expect(sameTree(page, [...page, node('StaticText', 'Saved.', { node: 4 })])).toBe(false)
+  })
 })

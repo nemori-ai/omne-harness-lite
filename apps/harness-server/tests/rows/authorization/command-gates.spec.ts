@@ -95,15 +95,19 @@ describe('a tool with two gates', () => {
       request: null,
       reading: null,
       authorizations: {
-        session: {
-          capabilityId: 'tool.Files',
-          enforcementKey: 'tool.write',
-          basis: 'basis-1',
-          source: { owner: 'hitl', record: 'answer', revision: '1', digest: 'd' },
-        },
+        session: [
+          {
+            capabilityId: 'tool.Files',
+            enforcementKey: 'tool.write',
+            basis: 'basis-1',
+            source: { owner: 'hitl', record: 'answer', revision: '1', digest: 'd' },
+          },
+        ],
       },
     } as unknown as Parameters<typeof sessionGrantFor>[1]
-    expect(sessionGrantFor(request('tool.write'), read)).toMatchObject({ basis: 'basis-1' })
-    expect(sessionGrantFor(request('tool.read'), read)).toBeNull()
+    expect(sessionGrantFor(request('tool.write'), read, 'basis-1')).toMatchObject({
+      basis: 'basis-1',
+    })
+    expect(sessionGrantFor(request('tool.read'), read, 'basis-1')).toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-import type { ScopeRef } from '@omne-harness/runtime-context-contract'
+import type { ScopeBindingSource, ScopeRef } from '@omne-harness/runtime-context-contract'
 import type {
   AcquisitionListing,
   AcquisitionSettlement,
@@ -198,16 +198,40 @@ function sameIdentity(left: ProviderIdentity, right: ProviderIdentity): boolean 
   )
 }
 
+/** On a release, what a provider keeps for the scope outside acquisitions is let go under its tenant; a provider that cannot is unavailable. */
+async function driveHoldings(
+  scope: ScopeRef,
+  providers: readonly RecoverableProvider[],
+  bindings: ScopeBindingSource,
+): Promise<ProviderIdentity[]> {
+  const holding = providers.filter(({ provider }) => provider.releaseScopeHoldings !== undefined)
+  const binding = await bindings.lookup(scope).catch(() => ({ kind: 'unavailable' }) as const)
+  if (binding.kind === 'unbound') return []
+  const answers = await Promise.all(
+    holding.map(async ({ provider, identity }) => {
+      if (binding.kind !== 'bound') return identity
+      const released = await provider.releaseScopeHoldings?.(scope, binding.tenant).then(
+        answer => answer === 'released',
+        () => false,
+      )
+      return released === true ? null : identity
+    }),
+  )
+  return answers.filter(identity => identity !== null)
+}
+
 export async function driveRecovery(
   scope: ScopeRef,
   providers: readonly RecoverableProvider[],
   known: readonly OriginalAcquisition[] = [],
   observe: SettlementObserver = () => undefined,
+  release: ScopeBindingSource | false,
 ): Promise<OwnedRecovery> {
   const resources = await driveResources(scope, providers)
   const acquisitions = await driveAcquisitions(scope, providers, known, observe)
+  const holdings = release === false ? [] : await driveHoldings(scope, providers, release)
   const unavailable: ProviderIdentity[] = []
-  for (const identity of [...resources.unavailable, ...acquisitions.unavailable])
+  for (const identity of [...resources.unavailable, ...acquisitions.unavailable, ...holdings])
     if (!unavailable.some(seen => sameIdentity(seen, identity))) unavailable.push(identity)
   return Object.freeze({
     kind: 'recovered',

@@ -111,6 +111,7 @@ describe('the official send sources', () => {
       'google/gemini-4-carbon',
       'google/gemini-4-hydrogen',
       'google/gemini-4-neon',
+      'google/gemini-helium',
       'google/lyria-4',
       'google/veo-3.1-lite',
       'minimax/minimax-m4',

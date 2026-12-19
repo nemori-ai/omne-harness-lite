@@ -22,6 +22,7 @@
 - `BindingKind` · `binding.d.ts`
 - `BrowserDestination` · `facilities/browser.d.ts`
 - `BrowserFacility` · `facilities/browser.d.ts`
+- `BrowserIdentity` · `facilities/browser.d.ts`
 - `BrowserStep` · `facilities/browser.d.ts`
 - `BrowserTabId` · `facilities/browser.d.ts`
 - `BrowserTarget` · `facilities/browser.d.ts`
@@ -70,6 +71,7 @@
 - `FileVersion` · `facilities/files.d.ts`
 - `FileWriteResult` · `facilities/files.d.ts`
 - `FilesScope` · `files-scope.d.ts`
+- `FillValue` · `facilities/browser.d.ts`
 - `GuestCallEnded` · `facilities/guest-modules.d.ts`
 - `GuestCallOptions` · `facilities/guest-modules.d.ts`
 - `GuestData` · `facilities/guest-modules.d.ts`
@@ -107,6 +109,7 @@
 - `OwnedRecovery` · `environment.d.ts`
 - `PASSWORD_MASK` · `facilities/browser.d.ts`
 - `PageBrief` · `facilities/browser.d.ts`
+- `PageChallenge` · `facilities/browser.d.ts`
 - `PageEvent` · `facilities/browser.d.ts`
 - `PageFrame` · `facilities/browser.d.ts`
 - `Pending` · `lease.d.ts`
@@ -164,8 +167,11 @@
 - `ScreenPoint` · `facilities/screen.d.ts`
 - `ScreenRegion` · `facilities/screen.d.ts`
 - `ScreenSize` · `facilities/screen.d.ts`
+- `SignInFacts` · `facilities/browser.d.ts`
+- `SignInFieldName` · `facilities/browser.d.ts`
 - `StepOutcome` · `facilities/browser.d.ts`
 - `StepRefusal` · `facilities/browser.d.ts`
+- `TabHold` · `facilities/browser.d.ts`
 - `TabInfo` · `facilities/browser.d.ts`
 - `TerminalFacility` · `facilities/terminal.d.ts`
 - `TerminalInformation` · `facilities/terminal.d.ts`
@@ -201,6 +207,7 @@
 - `inspectRecoveryAcquisitionResultSchema` · `operation-schemas.d.ts`
 - `isProgramEntry` · `facilities/program.d.ts`
 - `isProgramFailureName` · `facilities/program.d.ts`
+- `isSignInSubmit` · `facilities/browser.d.ts`
 - `judgeRequirement` · `judge.d.ts`
 - `managedResourceSchema` · `operation-schemas.d.ts`
 - `matchProviders` · `judge.d.ts`
@@ -226,6 +233,7 @@
 - `screenFacility` · `facilities/screen.d.ts`
 - `screenPointOnDesktop` · `facilities/screen.d.ts`
 - `segmentsBelow` · `files-scope.d.ts`
+- `signInFieldOf` · `facilities/browser.d.ts`
 - `terminalFacility` · `facilities/terminal.d.ts`
 - `windowsPathSegments` · `files-scope.d.ts`
 - `withinScope` · `files-scope.d.ts`
@@ -272,6 +280,7 @@
 - `ScriptedRetentionStore` · `testing/scripted-command.d.ts`
 - `ScriptedScopeBindings` · `testing/doubles.d.ts`
 - `ScriptedScreenFacility` · `testing/scripted-screen.d.ts`
+- `ScriptedSecrets` · `testing/scripted-browser.d.ts`
 - `ScriptedTerminalAnswer` · `testing/scripted-terminal.d.ts`
 - `ScriptedTerminalFacility` · `testing/scripted-terminal.d.ts`
 - `SiteElement` · `testing/browser-site.d.ts`
@@ -563,6 +572,7 @@ export interface EnvironmentProvider {
     settleAcquisition(original: OriginalAcquisition): Promise<AcquisitionSettlement>;
     listRecoveryResources?(scope: ScopeRef): Promise<RecoveryListing>;
     recover?(resource: ManagedResource): Promise<ResourceRecovery>;
+    releaseScopeHoldings?(scope: ScopeRef, tenant: TenantId): Promise<'released' | 'unavailable'>;
     retainedProcesses?(scope: ScopeRef, tenant: TenantId): Promise<readonly RetainedProcessInformation[] | 'unavailable'>;
     retire(): Promise<Retirement>;
 }
@@ -675,14 +685,46 @@ export type BrowserTarget = {
     readonly by: 'name';
     readonly role: string;
     readonly name: string;
+} | {
+    readonly by: 'point';
+    readonly x: number;
+    readonly y: number;
 };
+export type FillValue = {
+    readonly kind: 'text';
+    readonly text: string;
+} | {
+    readonly kind: 'secret';
+    readonly reference: string;
+};
+export type SignInFieldName = 'username' | 'password';
+export type SignInFacts = {
+    readonly kind: 'none';
+    readonly tab: BrowserTabId;
+    readonly url: string;
+} | {
+    readonly kind: 'form';
+    readonly tab: BrowserTabId;
+    readonly origin: string;
+    readonly fields: readonly {
+        readonly name: SignInFieldName;
+        readonly ref: ElementRef;
+    }[];
+    readonly submit: ElementRef | null;
+    readonly rememberedFailed: boolean;
+};
+export declare function signInFieldOf(input: {
+    readonly password: boolean;
+    readonly name: string;
+}): SignInFieldName | undefined;
+export declare const isSignInSubmit: (name: string) => boolean;
 export type BrowserStep = {
     readonly do: 'click';
     readonly on: BrowserTarget;
 } | {
     readonly do: 'fill';
     readonly on: BrowserTarget;
-    readonly text: string;
+    readonly value: FillValue;
 } | {
     readonly do: 'select';
     readonly on: BrowserTarget;
@@ -694,7 +736,7 @@ export type BrowserStep = {
     readonly do: 'wait';
     readonly text: string;
 };
-export type StepRefusal = 'not-found' | 'ambiguous' | 'stale' | 'obscured' | 'disabled' | 'unsuitable' | 'not-appeared';
+export type StepRefusal = 'not-found' | 'ambiguous' | 'stale' | 'obscured' | 'disabled' | 'unsuitable' | 'not-appeared' | 'moved' | 'wrong-destination' | 'no-secret' | 'no-shot' | 'off-shot';
 export type OutlineItem = {
     readonly ref: ElementRef;
     readonly role: string;
@@ -729,7 +771,10 @@ export type PageEvent = {
     readonly kind: 'copy-refused';
 } | {
     readonly kind: 'chooser-refused';
+} | {
+    readonly kind: 'person-used';
 };
+export type PageChallenge = 'turnstile' | 'recaptcha' | 'hcaptcha';
 export type PageBrief = {
     readonly tab: BrowserTabId;
     readonly url: string;
@@ -737,6 +782,7 @@ export type PageBrief = {
     readonly outline: readonly OutlineItem[];
     readonly more: number;
     readonly events: readonly PageEvent[];
+    readonly challenge: PageChallenge | null;
 };
 export type Matches = {
     readonly tab: BrowserTabId;
@@ -757,6 +803,9 @@ export type ActReport = {
     readonly appeared: readonly OutlineItem[];
     readonly gone: number;
     readonly events: readonly PageEvent[];
+    readonly challenge: PageChallenge | null;
+    readonly canvas: boolean;
+    readonly unchanged: boolean;
 };
 export type PageFrame = {
     readonly tab: BrowserTabId;
@@ -768,21 +817,36 @@ export type PageFrame = {
     };
     readonly takenAt: string;
 };
+export type TabHold = {
+    readonly holder: 'agent';
+} | ({
+    readonly holder: 'person';
+    readonly window: 'hidden' | 'shown';
+} & ({
+    readonly why: 'card';
+    readonly token: string;
+} | {
+    readonly why: 'person';
+    readonly token: string | null;
+}));
 export type TabInfo = {
     readonly tab: BrowserTabId;
     readonly url: string;
     readonly title: string;
+    readonly hold: TabHold;
 };
 export type BrowserDestination = {
     readonly url: string;
 } | {
     readonly go: 'back' | 'forward' | 'reload';
 };
+export type BrowserIdentity = 'session' | 'tenant';
 export declare const PASSWORD_MASK = "[password]";
 export interface BrowserFacility<P> {
     open(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId | null;
         readonly destination: BrowserDestination;
+        readonly identity?: BrowserIdentity;
     }): Promise<FacilityResult<PageBrief>>;
     find(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;
@@ -798,14 +862,27 @@ export interface BrowserFacility<P> {
     act(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;
         readonly steps: readonly BrowserStep[];
+        readonly expect?: string;
     }): Promise<FacilityResult<ActReport>>;
     shot(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;
         readonly scope: ElementRef | null;
+        readonly longSide: number;
     }): Promise<FacilityResult<PageFrame>>;
     tabs(request: FacilityRequest<P> & {
         readonly close: BrowserTabId | null;
     }): Promise<FacilityResult<readonly TabInfo[]>>;
+    give(request: FacilityRequest<P> & {
+        readonly tab: BrowserTabId;
+        readonly token: string;
+    }): Promise<FacilityResult<PageBrief>>;
+    takeBack(request: FacilityRequest<P> & {
+        readonly tab: BrowserTabId;
+        readonly token: string;
+    }): Promise<FacilityResult<PageBrief>>;
+    signInFacts(request: FacilityRequest<P> & {
+        readonly tab: BrowserTabId;
+    }): Promise<FacilityResult<SignInFacts>>;
 }
 declare module '../facility.ts' {
     interface EnvironmentFacilities {
@@ -1547,8 +1624,8 @@ export { terminalFacility } from './facilities/terminal.ts';
 export type { TerminalFacility, TerminalInformation, TerminalRef, TerminalRetention, TerminalRetentionOperation, } from './facilities/terminal.ts';
 export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './facilities/screen.ts';
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
-export { browserFacility, PASSWORD_MASK } from './facilities/browser.ts';
-export type { ActReport, BrowserDestination, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadPage, StepOutcome, StepRefusal, TabInfo, } from './facilities/browser.ts';
+export { browserFacility, isSignInSubmit, PASSWORD_MASK, signInFieldOf, } from './facilities/browser.ts';
+export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, ReadPage, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facilities/browser.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
 export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
 export { GuestCallEnded, GuestFunction } from './facilities/guest-modules.ts';
@@ -1983,6 +2060,14 @@ export type BrowserConformanceSubject = Readonly<{
     facility: BrowserFacility<unknown>;
     request(): FacilityRequest<unknown>;
     site(path: string): string;
+    secret: Readonly<{
+        reference: string;
+        text: string;
+    }>;
+    remembered: Readonly<{
+        reference: string;
+        text: string;
+    }>;
     control?: {
         crash(): void | Promise<void>;
     };
@@ -1998,6 +2083,7 @@ export declare function browserFacilityConformance(options: BrowserConformanceOp
 ## 声明文件 `testing/browser-site.d.ts`
 
 ```ts
+import type { PageChallenge } from '../facilities/browser.ts';
 export type SiteElement = {
     readonly kind: 'heading';
     readonly text: string;
@@ -2008,9 +2094,11 @@ export type SiteElement = {
 } | {
     readonly kind: 'textbox';
     readonly name: string;
+    readonly frame?: string;
 } | {
     readonly kind: 'password';
     readonly name: string;
+    readonly frame?: string;
 } | {
     readonly kind: 'select';
     readonly name: string;
@@ -2029,6 +2117,12 @@ export type SiteElement = {
     readonly kind: 'link';
     readonly name: string;
     readonly href: string;
+} | {
+    readonly kind: 'canvas';
+    readonly name: string;
+} | {
+    readonly kind: 'challenge';
+    readonly vendor: PageChallenge;
 };
 export type SitePage = {
     readonly title: string;
@@ -2274,7 +2368,7 @@ export { createScriptedCommandFacility, createScriptedRetentionStore, type Comma
 export { createScriptedTerminalFacility, type TerminalScript, type ScriptedTerminalAnswer, type ScriptedTerminalFacility, } from './scripted-terminal.ts';
 export { terminalFacilityConformance, type TerminalConformanceAcquisition, type TerminalConformanceSubject, type TerminalConformanceOptions, } from './terminal-conformance.ts';
 export { createScriptedScreenFacility, scriptedScreenPng, type ScreenScript, type ScriptedScreenFacility, } from './scripted-screen.ts';
-export { createScriptedBrowserFacility, SCRIPTED_SITE_ORIGIN, type ScriptedBrowserFacility, } from './scripted-browser.ts';
+export { createScriptedBrowserFacility, SCRIPTED_SITE_ORIGIN, type ScriptedBrowserFacility, type ScriptedSecrets, } from './scripted-browser.ts';
 export { browserFacilityConformance, type BrowserConformanceSubject, type BrowserConformanceOptions, } from './browser-conformance.ts';
 export { BROWSER_TEST_SITE, browserTestPage, type SiteElement, type SitePage, } from './browser-site.ts';
 export { screenFacilityConformance, type ScreenConformanceSubject, type ScreenConformanceOptions, } from './screen-conformance.ts';
@@ -2401,11 +2495,16 @@ export declare function screenFacilityConformance(options: ScreenConformanceOpti
 ```ts
 import { type BrowserFacility } from '../index.ts';
 export declare const SCRIPTED_SITE_ORIGIN = "http://site.test";
+export type ScriptedSecrets = Readonly<Record<string, Readonly<{
+    text: string;
+    destination: string;
+    remembered?: true;
+}>>>;
 export type ScriptedBrowserFacility = Readonly<{
     facility: BrowserFacility<unknown>;
     crash(): void;
 }>;
-export declare function createScriptedBrowserFacility(): ScriptedBrowserFacility;
+export declare function createScriptedBrowserFacility(secrets?: ScriptedSecrets): ScriptedBrowserFacility;
 ```
 
 ## 声明文件 `testing/scripted-command.d.ts`

@@ -706,6 +706,7 @@ export abstract class ToolReleaseDetailsService<P>
     super(ctx, ToolReleaseDetailsService.provide)
   }
   abstract readonly describe: ToolReleaseDetails<P>['describe']
+  readonly target?: NonNullable<ToolReleaseDetails<P>['target']>
 }
 export const toolReleaseDetailsKey = ToolReleaseDetailsService.provide
 

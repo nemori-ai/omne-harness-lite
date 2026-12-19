@@ -496,7 +496,7 @@ def main():
 
     decl_meta, sys_text = dump_tree_declarations(tree, out_dir / "declarations.json")
     tools = decl_meta["tools"]
-    key = (pathlib.Path.home() / ".omne-e2e-key").read_text(encoding="utf-8").strip()
+    key = os.environ.get("OPENROUTER_API_KEY") or (pathlib.Path.home() / ".omne-e2e-key").read_text(encoding="utf-8").strip()
 
     raw_path = out_dir / "bench-a-raw.jsonl"
     existing = {}

@@ -9,8 +9,10 @@ export {
 export { projectPermissionSettings, type PermissionSettingsProjection } from './settings.ts'
 export {
   evaluatePermission,
+  permissionLayerRule,
   type PermissionEvaluationResult,
   type PermissionEvidence,
 } from './evaluation.ts'
 export { readPermissionSettingsSource, type PermissionSettingsSource } from './settings-source.ts'
 export { judgePermissionAssignment, type PermissionAssignmentJudgment } from './assignment.ts'
+export { withPick, withoutPick } from './rule-change.ts'

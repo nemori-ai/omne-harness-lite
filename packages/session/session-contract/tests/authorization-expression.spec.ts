@@ -233,6 +233,36 @@ describe('the session authorization context', () => {
     ])
   })
 
+  it('keeps a session authorization for each target of a gate apart from the one for the whole gate', () => {
+    const forSite = (target: string, basis = 'rev-1', direction: 'grant' | 'revoke' = 'grant') => {
+      const whole = session('Browser', basis, direction)
+      return { ...whole, scope: { ...whole.scope, target } }
+    }
+    const context = [
+      session('Browser', 'rev-1'),
+      forSite('https://a.test'),
+      forSite('https://b.test'),
+      forSite('https://a.test', 'rev-2'),
+    ].reduce(reduceAuthorizations, EMPTY_AUTHORIZATIONS)
+    expect(context.session.map(item => [item.target ?? null, item.basis])).toEqual([
+      [null, 'rev-1'],
+      ['https://b.test', 'rev-1'],
+      ['https://a.test', 'rev-2'],
+    ])
+    const revoked = reduceAuthorizations(context, forSite('https://b.test', 'rev-1', 'revoke'))
+    expect(revoked.session.map(item => item.target ?? null)).toEqual([null, 'https://a.test'])
+  })
+
+  it('refuses a session authorization whose target is blank', () => {
+    const before = initializationScenario().preview()
+    const whole = session('Browser', 'rev-1')
+    const blank = expressing(before, { ...whole, scope: { ...whole.scope, target: '' } })
+    expect(decide(before, blank, [], null, reads)).toMatchObject({
+      kind: 'rejected',
+      failure: { kind: 'invalid', field: 'declaration.expression.scope' },
+    })
+  })
+
   it('keeps the session authorizations of two gates of one capability apart', () => {
     const invoke = session('Shell', 'rev-1')
     const other = {

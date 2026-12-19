@@ -31,9 +31,16 @@ export type ToolActionTarget = Readonly<{
   command: string | null
   effectiveArguments: string
   gate: ToolActionGate
+  /** The command lands on a release target its implementer reads. */
+  target?: true
 }>
 export type ToolCallAction =
-  | Readonly<{ kind: 'own'; gate: ToolActionGate; capability?: ToolCapabilityIdentity }>
+  | Readonly<{
+      kind: 'own'
+      gate: ToolActionGate
+      capability?: ToolCapabilityIdentity
+      target?: true
+    }>
   | Readonly<{
       kind: 'carried'
       carrier: Readonly<{ name: string; definition: Adoption; gate: ToolActionGate }>
