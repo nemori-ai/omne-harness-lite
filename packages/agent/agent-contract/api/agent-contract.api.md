@@ -99,6 +99,7 @@
 - `ChainSource` · `passages.d.ts`
 - `CommandReceipt` · `execution.d.ts`
 - `CompactionAssessment` · `request.d.ts`
+- `CompactionBaton` · `compaction.d.ts`
 - `CompactionContinues` · `compaction.d.ts`
 - `CompactionDisposition` · `compaction-ending.d.ts`
 - `CompactionEnding` · `compaction-ending.d.ts`
@@ -663,9 +664,9 @@ export declare function judgeNeededCompaction(value: unknown): Outcome<NeededCom
 
 ```ts
 export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change';
-export type CompactionEnding = 'adopted' | 'nothing-to-compact' | 'failed' | 'cancelled' | 'unavailable' | 'unknown' | 'adoption-refused';
+export type CompactionEnding = 'adopted' | 'handoff-advised' | 'nothing-to-compact' | 'failed' | 'cancelled' | 'unavailable' | 'unknown' | 'adoption-refused';
 export type CompactionDisposition = Readonly<{
-    next: 'prepare-again' | 'go-on' | 'end-cannot-fit' | 'end-compaction-failed' | 'as-controlled' | 'retry' | 'cancel-then-go-on' | 'recall' | 'record-refusal' | 'record-refusal-then-go-on';
+    next: 'prepare-again' | 'go-on' | 'end-cannot-fit' | 'end-compaction-failed' | 'as-controlled' | 'retry' | 'cancel-then-go-on' | 'recall' | 'record-refusal' | 'record-refusal-then-go-on' | 'end-handed-off';
     note: 'compacted' | 'nothing-to-compact' | 'failed' | null;
 }>;
 export declare function compactionDisposition(source: CompactionSource, ending: CompactionEnding): CompactionDisposition;
@@ -699,6 +700,12 @@ export type VisibleHistoryEntry = Readonly<{
     sourceCall?: M.ModelCallId;
     represented: readonly M.AssembledModelInput['messages'][number][];
 }>;
+export type CompactionBaton = Readonly<{
+    text: string;
+    archive: string | null;
+    originChain: readonly string[];
+    diagnostic: string;
+}>;
 export type CompactionHistory = Readonly<{
     source: DurableEvidence;
     origin: RecordEntryRef;
@@ -709,6 +716,9 @@ export type CompactionHistory = Readonly<{
     logOrder: readonly RecordEntryRef[];
     barriers: readonly RecordEntryRef[];
     protected: readonly RecordEntryRef[];
+    archive?: string;
+    originChain?: readonly string[];
+    canHandoff?: boolean;
 }>;
 export type CompactionTarget = Readonly<{
     profile: Extract<M.ProfileResolution<'llm'>, {
@@ -778,6 +788,10 @@ export declare const COMPACTION_FAILURES: readonly [
 export type CompactionOutcome = Readonly<{
     kind: 'completed';
     message: CompactionMessage;
+}> | Readonly<{
+    kind: 'handoff-advised';
+    baton: CompactionBaton;
+    diagnostic: string;
 }> | Readonly<{
     kind: 'cannot-fit';
     reason: 'protected-floor' | 'after-compaction';
@@ -857,7 +871,7 @@ export type CompactionHandoff = Readonly<{
     custody: DurableEvidence;
 }> | Readonly<{
     kind: 'processed';
-    disposition: 'adopted' | 'excluded' | 'failed';
+    disposition: 'adopted' | 'handed-off' | 'excluded' | 'failed';
     completion: DurableEvidence;
 }>);
 export interface ContextCompaction<P> {
@@ -2293,7 +2307,7 @@ export { definitionImpact, definitionPlaces, type DefinitionFacts, type Resident
 ## 声明文件 `journal.d.ts`
 
 ```ts
-import type { PreparedCompactionCommit } from './compaction.ts';
+import type { CompactionBaton, PreparedCompactionCommit } from './compaction.ts';
 import type { CompactionSource } from './compaction-ending.ts';
 import type { ToolOperationRef } from '@omne-harness/tool-contract';
 import type { Message } from '@omne-harness/message';
@@ -2326,10 +2340,14 @@ export type CallerCommit = Readonly<{
     compaction?: UnadoptedCompaction;
 }>;
 export type UnadoptedCompaction = Readonly<{
-    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
     calledFor: CompactionSource;
     reason: string;
-}>;
+}> & (Readonly<{
+    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
+}> | Readonly<{
+    ending: 'handoff-advised';
+    baton: CompactionBaton;
+}>);
 export type EffectIntent = Readonly<{
     action: ActionId;
     pending: PendingCall;
@@ -3803,6 +3821,10 @@ export type LoopAnswer = Readonly<{
     consumption: ConsumptionId | null;
     cause: LoopFailureCause;
     diagnostic: string;
+}> | Readonly<{
+    kind: 'handed-off';
+    consumption: ConsumptionId;
+    diagnostic: string;
 }>;
 export type NeededCompaction = Extract<Preparation, {
     kind: 'needs-compaction';
@@ -4534,6 +4556,7 @@ export type AdmissionDecision = Readonly<{
 }> | Readonly<{
     kind: 'unavailable';
     diagnostic: string;
+    wake?: Promise<void>;
 }> | Readonly<{
     kind: 'undecidable';
     diagnostic: string;

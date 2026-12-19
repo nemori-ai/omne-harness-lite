@@ -93,7 +93,14 @@ import { ResultSteps, toolResultOf } from './result-steps.ts'
 import { ModelSteps } from './model-steps.ts'
 import { WarmthSteps } from './warmth-steps.ts'
 import { PointSteps } from './point-steps.ts'
-import { asideOf, isAskedEnd, owedReminder, type Aside, type OwedReminder } from './reading.ts'
+import {
+  asideOf,
+  handedOff,
+  isAskedEnd,
+  owedReminder,
+  type Aside,
+  type OwedReminder,
+} from './reading.ts'
 import { loopAction, loopDetached, loopToolCall, minted } from './requests.ts'
 import { LiveSteps } from './live-steps.ts'
 import { loopToolBlock } from './tool-scope.ts'
@@ -416,6 +423,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       const outcome = { kind: 'fail', failure: this.stopped } as const
       return this.ends.close(read.ok, view, { kind: 'fault', outcome })
     }
+    if (handedOff(read.ok.entries)) return this.handedOffEnd(read.ok, view)
     const started = await this.started(read.ok, view)
     if (started !== null) return started
     const passing = view.calls.find(call => call.kind === 'pass' && !call.fed && !call.held)
@@ -724,6 +732,14 @@ export class LoopDrive<P, B extends ContentBlock> {
     return this.life.intend(read, call, 'issue', target.action, prepared.request, issued)
   }
 
+  private handedOffEnd(read: LoopRecordRead, view: LoopRecordView): Promise<Step> {
+    const finish = view.calls.find(isAskedEnd)
+    if (finish === undefined)
+      return this.ends.ask(read, view, { kind: 'complete' }, view.calls.length + 1)
+    const outcome = { kind: 'complete' } as const
+    return this.ends.close(read, view, { kind: 'handoff', call: finish.call, outcome })
+  }
+
   private async started(read: LoopRecordRead, view: LoopRecordView): Promise<Step | null> {
     const recorded = view.passes.find(item => item.call === 0 && item.point === 'execution_started')
     if (recorded !== undefined && recorded.outcome !== null) return null
@@ -890,6 +906,14 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (outcome.kind !== 'fail' || this.endReported) return
     this.endReported = true
     this.endedFailed(outcome.failure)
+  }
+
+  /** Asks again as soon as the source of an unavailable answer says it may answer otherwise; the check instant stays. */
+  wakesOn(wake: Promise<void> | undefined): void {
+    wake?.then(
+      () => this.poke(),
+      () => undefined,
+    )
   }
 
   waits(failure: Unavailable): void {

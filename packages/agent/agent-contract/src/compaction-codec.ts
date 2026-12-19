@@ -77,7 +77,24 @@ const base = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('initial'), pairings: z.array(pairing) }),
   z.strictObject({ kind: z.literal('previous'), record: entryRef, pairings: z.array(pairing) }),
 ])
-const history = z.strictObject({
+type HistoryMetadata = Readonly<{
+  archive?: string | undefined
+  originChain?: readonly string[] | undefined
+  canHandoff?: boolean | undefined
+}>
+function withHistoryMetadata<T extends HistoryMetadata>(
+  value: T,
+): Omit<T, keyof HistoryMetadata> &
+  Readonly<{ archive?: string; originChain?: readonly string[]; canHandoff?: boolean }> {
+  const { archive, originChain, canHandoff, ...rest } = value
+  return {
+    ...rest,
+    ...(archive === undefined ? {} : { archive }),
+    ...(originChain === undefined ? {} : { originChain }),
+    ...(canHandoff === undefined ? {} : { canHandoff }),
+  }
+}
+const historyObject = z.strictObject({
   source: evidence,
   origin: entryRef,
   upper: entryRef,
@@ -99,7 +116,11 @@ const history = z.strictObject({
   logOrder: z.array(entryRef),
   barriers: z.array(entryRef),
   protected: z.array(entryRef),
+  archive: text.optional(),
+  originChain: z.array(text).optional(),
+  canHandoff: z.boolean().optional(),
 })
+const history = historyObject.transform(withHistoryMetadata)
 const frame = z.strictObject({
   system: z.array(
     checked(value => {
@@ -147,6 +168,12 @@ const request = z.strictObject({
 })
 const resultIdentity = z.strictObject({ version: text, evidence, digest: text })
 const operation = checked(decodeCompactionOperationId)
+const baton = z.strictObject({
+  text,
+  archive: text.nullable(),
+  originChain: z.array(text),
+  diagnostic: text,
+})
 const outcome = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('completed'), message: summary }),
   z.strictObject({
@@ -161,6 +188,12 @@ const outcome = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('cancelled'), operation }),
 ])
+const handoffOutcome = z.strictObject({
+  kind: z.literal('handoff-advised'),
+  baton,
+  diagnostic: text,
+})
+const outcomeSchema = outcome.or(handoffOutcome)
 const head = {
   ref: taskRef,
   revision: integer,
@@ -176,7 +209,7 @@ const state = z.discriminatedUnion('phase', [
     ...head,
     phase: z.literal('terminal'),
     result: resultIdentity,
-    outcome,
+    outcome: outcomeSchema,
     custody: z.literal('provider'),
   }),
   z.strictObject({
@@ -191,7 +224,7 @@ const handoff = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('processed'),
     consumer,
-    disposition: z.enum(['adopted', 'excluded', 'failed']),
+    disposition: z.enum(['adopted', 'handed-off', 'excluded', 'failed']),
     completion: evidence,
   }),
 ])
@@ -302,7 +335,7 @@ export function decodeCompactionHandoff(
 export function decodeCompactionOutcome(
   text: string,
 ): Outcome<CompactionOutcome, StructureFailure> {
-  return decode(outcome, text)
+  return decode(outcomeSchema, text)
 }
 
 /** A saved preparation that needs compaction, as an execution record keeps it. */

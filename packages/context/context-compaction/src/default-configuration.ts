@@ -1,36 +1,53 @@
-export type DefaultCompactionConfiguration = Readonly<{
-  retainPercent: number
-  trimToolText: boolean
-  maxToolTextBytes: number
-  summaryAttempts: number
+export type StateFoldedWzConfiguration = Readonly<{
+  trajectoryRetainPercent: number
+  dialogueRetainPercent: number
+  postCompactionMaxPercent: number
+  mapMaxPercent: number
+  receiptMaxShare: number
+  handoffDistortionThreshold: number
 }>
+export type DefaultCompactionConfiguration = StateFoldedWzConfiguration
 
-export const DEFAULT_COMPACTION_CONFIGURATION: DefaultCompactionConfiguration = Object.freeze({
-  retainPercent: 16,
-  trimToolText: true,
-  maxToolTextBytes: 65536,
-  summaryAttempts: 3,
+export const DEFAULT_COMPACTION_CONFIGURATION: StateFoldedWzConfiguration = Object.freeze({
+  trajectoryRetainPercent: 8.5,
+  dialogueRetainPercent: 3.0,
+  postCompactionMaxPercent: 13.8,
+  mapMaxPercent: 2.0,
+  receiptMaxShare: 0.14,
+  handoffDistortionThreshold: 0.05,
 })
+
+const KEYS = [
+  'trajectoryRetainPercent',
+  'dialogueRetainPercent',
+  'postCompactionMaxPercent',
+  'mapMaxPercent',
+  'receiptMaxShare',
+  'handoffDistortionThreshold',
+] as const
+
+function bounded(value: unknown, low: number, high: number, openHigh = true): boolean {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= low &&
+    (openHigh ? value < high : value <= high)
+  )
+}
 
 export function isDefaultCompactionConfiguration(
   value: unknown,
-): value is DefaultCompactionConfiguration {
+): value is StateFoldedWzConfiguration {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const fields = Object.getOwnPropertyDescriptors(value)
-  const integer = (key: string, min: number, max: number) => {
-    const candidate: unknown = fields[key]?.value
-    return (
-      typeof candidate === 'number' &&
-      Number.isInteger(candidate) &&
-      candidate >= min &&
-      candidate <= max
-    )
-  }
+  if (Object.keys(fields).length !== KEYS.length) return false
+  const read = (key: (typeof KEYS)[number]) => fields[key]?.value as unknown
   return (
-    Object.keys(fields).length === 4 &&
-    integer('retainPercent', 0, 100) &&
-    typeof fields.trimToolText?.value === 'boolean' &&
-    integer('maxToolTextBytes', 1, 65536) &&
-    integer('summaryAttempts', 1, 3)
+    bounded(read('trajectoryRetainPercent'), 0, 15) &&
+    bounded(read('dialogueRetainPercent'), 0, 15) &&
+    bounded(read('postCompactionMaxPercent'), Number.MIN_VALUE, 15) &&
+    bounded(read('mapMaxPercent'), 0, 15) &&
+    bounded(read('receiptMaxShare'), Number.MIN_VALUE, 1, false) &&
+    bounded(read('handoffDistortionThreshold'), Number.MIN_VALUE, 1)
   )
 }

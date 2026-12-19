@@ -67,6 +67,17 @@ async function compactingWorld(
   return { w, compaction, model }
 }
 
+const ADVISED = {
+  kind: 'handoff-advised',
+  baton: {
+    text: '[OMNE_CONTINUITY_BATON_V1]\n[OMNE_WZ_SPINE_V3]\nthe readme was read and said hello.',
+    archive: null,
+    originChain: [],
+    diagnostic: 'hot-state-saturation(D=0.244,k=14)',
+  },
+  diagnostic: 'hot-state-saturation(D=0.244,k=14)',
+} as const
+
 const failureOf = (landed: readonly LoopRecordEntry[]) =>
   landed.flatMap(entry =>
     entry.kind === 'finished' && entry.outcome.kind === 'fail'
@@ -128,6 +139,31 @@ describe('a loop execution whose request needs compaction', () => {
     expect(told.map(entry => entry.payload)).toMatchObject([
       { ended: { ending: 'failed', calledFor: 'budget' } },
     ])
+  })
+
+  it('ends complete when the compaction advises a handoff: the baton goes to Session and the model is not asked again', async () => {
+    const { w, compaction, model } = await compactingWorld(() => ADVISED)
+    const landed = appendedTo(w)
+    await w.createSession('loop-compaction-handoff')
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(1)
+    const history = compaction.requests[0]?.input.history
+    expect(history).toMatchObject({ canHandoff: true, originChain: [] })
+    expect(typeof history?.archive).toBe('string')
+    expect(failureOf(landed)).toEqual([])
+    expect(landed).toContainEqual(
+      expect.objectContaining({
+        kind: 'fed',
+        answer: expect.objectContaining({ kind: 'handed-off', diagnostic: ADVISED.diagnostic }),
+      }),
+    )
+    const told = await w.logOf(['session.handed-off'])
+    expect(told.map(entry => entry.payload)).toMatchObject([
+      { baton: ADVISED.baton, calledFor: 'budget', reason: ADVISED.diagnostic },
+    ])
+    expect(await w.logOf(['session.compaction-ended'])).toEqual([])
+    expect((await w.modelView()).map(message => message.role)).not.toContain('compaction')
   })
 
   it('fails as cannot-fit with the reason the compaction gave when the protected entries alone do not fit', async () => {
@@ -343,6 +379,22 @@ describe('a compaction the person asked for', () => {
       },
     ])
     expect((await w.modelView()).map(message => message.role)).not.toContain('compaction')
+  })
+
+  it('that is advised a handoff refuses it: a run that only compacts never hands off', async () => {
+    const { w, compaction, model, run } = await compacted(() => ADVISED, 'compact-only-handoff')
+    await run()
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(compaction.requests.at(-1)?.input.history.canHandoff).toBe(false)
+    expect(model.asked()).toBe(1)
+    expect(await w.logOf(['session.handed-off'])).toEqual([])
+    expect(await ended(w)).toMatchObject([
+      {
+        ending: 'failed',
+        calledFor: 'requested',
+        reason: 'the compaction advised a handoff its frozen input does not admit',
+      },
+    ])
   })
 
   it('that finds nothing to compact ends the same way', async () => {

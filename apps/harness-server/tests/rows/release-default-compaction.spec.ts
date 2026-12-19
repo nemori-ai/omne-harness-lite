@@ -3,11 +3,8 @@ import { expect, it } from 'vitest'
 import { historyOf, onReleaseTree, pollUntil } from '../support/release-tree.ts'
 import type { HistoryEntry } from '../support/protocol-clients.ts'
 import { observeCompactionFailures } from '../support/compaction-observation.ts'
-import { liveCompactionSummary } from '../support/live-compaction-summary.ts'
 import { decodeCompactionOutcome } from '@omne-harness/agent-contract'
 
-const SUMMARY =
-  'default-summary-marker: the earlier investigation is complete; finish the original task.'
 const FIRST =
   'FIRST: Harbor investigation decisions: tenant isolation is mandatory. ' +
   'The compaction contract belongs to Agent and its provider is injected with Cordis. ' +
@@ -19,35 +16,36 @@ const sse = (events: readonly unknown[]) =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 
 it(
-  'runs the default provider through Model and resumes the same Run after its summary',
+  'runs the default folded provider with no summary model call and resumes the same Run after its compaction',
   { timeout: 240_000 },
   async () => {
     const main: string[] = []
     const summaries: string[] = []
-    const live = process.env['OMNE_LIVE_COMPACTION'] === '1' ? liveCompactionSummary() : null
+    let compacted = false
+    // One result may be unacknowledged while the next turn asks for the model.
     await onReleaseTree(
       {
         permission: 'bypass-permissions',
         collaboration: 'co-work',
         compactionTriggerPercent: '20',
+        unacknowledgedResults: 8,
         script: ({ body }) => {
           const request = JSON.parse(body) as { model: string }
           const serving = { model: request.model, provider: 'OpenAI' }
           if (body.includes('Summarize the conversation so far for a later request')) {
             summaries.push(body)
-            if (live !== null) return live.summarize(body)
             return {
               status: 200,
               contentType: 'text/event-stream',
               body: sse([
-                { ...serving, choices: [{ delta: { content: SUMMARY } }] },
+                { ...serving, choices: [{ delta: { content: 'unexpected model summary' } }] },
                 { choices: [{ delta: {}, finish_reason: 'stop' }] },
               ]),
             }
           }
           main.push(body)
           if (main.length > 25) throw new Error('the long conversation did not trigger compaction')
-          const continuing = summaries.length === 0
+          const continuing = !compacted
           const content = continuing
             ? main.length === 1
               ? FIRST
@@ -94,6 +92,7 @@ it(
           'default compaction and Run completion',
           async () => {
             history = await historyOf(world, session)
+            if (history.some(entry => entry.kind === 'message.compaction')) compacted = true
             return {
               kinds: history.map(entry => entry.kind),
               main: main.length,
@@ -106,8 +105,16 @@ it(
         expect(observation.kinds, JSON.stringify(observation)).toContain('run.terminal')
         expect(main.length).toBeGreaterThan(3)
         expect(main.length).toBeLessThanOrEqual(25)
-        expect(summaries).toHaveLength(1)
-        expect(summaries[0]).toContain(FIRST)
+        expect(summaries).toHaveLength(0)
+        const retried = failures.filter(
+          item =>
+            item.operation === 'agentLoopJournal.appendLoop' &&
+            (item.failure as { kind?: string } | null)?.kind === 'changed',
+        )
+        expect(
+          failures.filter(item => !retried.includes(item)),
+          JSON.stringify(failures),
+        ).toEqual([])
         const entry = history.find(entry => entry.kind === 'message.compaction')
         const decoded = decodeCompactionOutcome(
           JSON.stringify({ kind: 'completed', message: entry?.payload['message'] }),
@@ -117,29 +124,8 @@ it(
         const summary = decoded.ok.message.blocks
           .flatMap(block => (block.kind === 'text' ? [block.text] : []))
           .join('\n')
-        const checks = {
-          project: summary.includes('Harbor'),
-          tenantIsolation: /tenant.{0,40}isolat/is.test(summary),
-          ownership: summary.includes('Agent') && summary.includes('Cordis'),
-          file: summary.includes('packages/agent/agent-contract/src/compaction.ts'),
-          identity: summary.includes('compaction-task-42'),
-          cancellation: /cancel.{0,40}recover/is.test(summary),
-          noOldPrefix: /compressed.{0,40}prefix|prefix.{0,40}compress/is.test(summary),
-        }
-        live?.record({
-          stage: 'run-completed',
-          summary,
-          checks,
-          session,
-          beforeBytes: Buffer.byteLength(main.at(-2) ?? ''),
-          afterBytes: Buffer.byteLength(main.at(-1) ?? ''),
-          mainRequests: main.length,
-          summaryRequests: summaries.length,
-          runStarts: history.filter(entry => entry.kind === 'run.started').length,
-          runTerminals: history.filter(entry => entry.kind === 'run.terminal').length,
-        })
-        if (live === null) expect(summary).toBe(SUMMARY)
-        else expect(Object.values(checks).every(Boolean), JSON.stringify(checks)).toBe(true)
+        expect(summary).toContain('[OMNE_WZ_SPINE_V3]')
+        expect(summary).toMatch(/\[OMNE_FOLD_META epoch=1 /)
         expect(Buffer.byteLength(main.at(-1) ?? '')).toBeLessThan(
           Buffer.byteLength(main.at(-2) ?? ''),
         )

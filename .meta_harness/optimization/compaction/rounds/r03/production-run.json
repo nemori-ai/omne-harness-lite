@@ -1,0 +1,388 @@
+{
+  "description": "卡 #2379 切片 05 在编译发行树上用真实模型跑的压缩与交接旅程：逐轮读数取自 apps/harness-server/tests/live-matrix/compaction-run.ts 写出的 compaction.json；桌面旅程取自同一程的桌面客户端走查。",
+  "commit": "0d7453dcbf777cb9d61afc0426b097ff83041a78",
+  "model": "moonshotai/kimi-k2.7-code",
+  "windowTokens": 262144,
+  "triggerPercent": 20.0,
+  "postCompactionMaxPercent": 13.8,
+  "researchLinePercent": 15.0,
+  "handoffDistortionThreshold": 0.05,
+  "turns": [
+    {
+      "turn": 1,
+      "compactions": 0,
+      "handoffs": 0,
+      "share": 0.0803,
+      "spent": 0.02058495
+    },
+    {
+      "turn": 2,
+      "compactions": 0,
+      "handoffs": 0,
+      "share": 0.1049,
+      "spent": 0.03556336
+    },
+    {
+      "turn": 3,
+      "compactions": 0,
+      "handoffs": 0,
+      "share": 0.1294,
+      "spent": 0.05281752
+    },
+    {
+      "turn": 4,
+      "compactions": 0,
+      "handoffs": 0,
+      "share": 0.1536,
+      "spent": 0.07229833
+    },
+    {
+      "turn": 5,
+      "compactions": 0,
+      "handoffs": 0,
+      "share": 0.1778,
+      "spent": 0.09411789
+    },
+    {
+      "turn": 6,
+      "compactions": 1,
+      "handoffs": 0,
+      "share": 0.1084,
+      "spent": 0.11522354
+    },
+    {
+      "turn": 7,
+      "compactions": 1,
+      "handoffs": 0,
+      "share": 0.1326,
+      "spent": 0.13238627
+    },
+    {
+      "turn": 8,
+      "compactions": 1,
+      "handoffs": 0,
+      "share": 0.1568,
+      "spent": 0.15204331
+    },
+    {
+      "turn": 9,
+      "compactions": 1,
+      "handoffs": 0,
+      "share": 0.1809,
+      "spent": 0.17419581
+    },
+    {
+      "turn": 10,
+      "compactions": 2,
+      "handoffs": 0,
+      "share": 0.1092,
+      "spent": 0.19557032000000002
+    },
+    {
+      "turn": 11,
+      "compactions": 2,
+      "handoffs": 0,
+      "share": 0.1336,
+      "spent": 0.21300479000000003
+    },
+    {
+      "turn": 12,
+      "compactions": 2,
+      "handoffs": 0,
+      "share": 0.1577,
+      "spent": 0.23274641000000001
+    },
+    {
+      "turn": 13,
+      "compactions": 2,
+      "handoffs": 0,
+      "share": 0.1819,
+      "spent": 0.25496824
+    },
+    {
+      "turn": 14,
+      "compactions": 3,
+      "handoffs": 0,
+      "share": 0.1099,
+      "spent": 0.27629208
+    },
+    {
+      "turn": 15,
+      "compactions": 3,
+      "handoffs": 0,
+      "share": 0.1341,
+      "spent": 0.29380879
+    },
+    {
+      "turn": 16,
+      "compactions": 3,
+      "handoffs": 0,
+      "share": 0.1583,
+      "spent": 0.31363474999999996
+    },
+    {
+      "turn": 17,
+      "compactions": 3,
+      "handoffs": 0,
+      "share": 0.1825,
+      "spent": 0.33576921
+    },
+    {
+      "turn": 18,
+      "compactions": 4,
+      "handoffs": 0,
+      "share": 0.1105,
+      "spent": 0.35726838999999994
+    },
+    {
+      "turn": 19,
+      "compactions": 4,
+      "handoffs": 0,
+      "share": 0.1348,
+      "spent": 0.37472292999999995
+    },
+    {
+      "turn": 20,
+      "compactions": 4,
+      "handoffs": 0,
+      "share": 0.159,
+      "spent": 0.39447531999999996
+    },
+    {
+      "turn": 21,
+      "compactions": 4,
+      "handoffs": 0,
+      "share": 0.1831,
+      "spent": 0.41667861999999994
+    },
+    {
+      "turn": 22,
+      "compactions": 5,
+      "handoffs": 0,
+      "share": 0.1111,
+      "spent": 0.43834079
+    },
+    {
+      "turn": 23,
+      "compactions": 5,
+      "handoffs": 0,
+      "share": 0.1355,
+      "spent": 0.45592202
+    },
+    {
+      "turn": 24,
+      "compactions": 5,
+      "handoffs": 0,
+      "share": 0.1596,
+      "spent": 0.47579445
+    },
+    {
+      "turn": 25,
+      "compactions": 5,
+      "handoffs": 0,
+      "share": 0.1838,
+      "spent": 0.49815074
+    },
+    {
+      "turn": 26,
+      "compactions": 6,
+      "handoffs": 0,
+      "share": 0.1362,
+      "spent": 0.5319813499999999
+    },
+    {
+      "turn": 27,
+      "compactions": 6,
+      "handoffs": 0,
+      "share": 0.1604,
+      "spent": 0.5520750699999999
+    },
+    {
+      "turn": 28,
+      "compactions": 6,
+      "handoffs": 0,
+      "share": 0.1845,
+      "spent": 0.5744106399999999
+    },
+    {
+      "turn": 29,
+      "compactions": 7,
+      "handoffs": 0,
+      "share": 0.1122,
+      "spent": 0.5958349799999998
+    },
+    {
+      "turn": 30,
+      "compactions": 7,
+      "handoffs": 0,
+      "share": 0.1375,
+      "spent": 0.6149563899999998
+    },
+    {
+      "turn": 31,
+      "compactions": 7,
+      "handoffs": 0,
+      "share": 0.1616,
+      "spent": 0.6350079299999998
+    },
+    {
+      "turn": 32,
+      "compactions": 7,
+      "handoffs": 0,
+      "share": 0.1857,
+      "spent": 0.6575262299999998
+    },
+    {
+      "turn": 33,
+      "compactions": 8,
+      "handoffs": 0,
+      "share": 0.1366,
+      "spent": 0.6923454499999998
+    },
+    {
+      "turn": 34,
+      "compactions": 8,
+      "handoffs": 0,
+      "share": 0.1625,
+      "spent": 0.7134337999999998
+    },
+    {
+      "turn": 35,
+      "compactions": 8,
+      "handoffs": 0,
+      "share": 0.1869,
+      "spent": 0.7362082299999998
+    },
+    {
+      "turn": 36,
+      "compactions": 9,
+      "handoffs": 0,
+      "share": 0.1133,
+      "spent": 0.7615087299999997
+    },
+    {
+      "turn": 37,
+      "compactions": 9,
+      "handoffs": 0,
+      "share": 0.141,
+      "spent": 0.7802968299999998
+    },
+    {
+      "turn": 38,
+      "compactions": 9,
+      "handoffs": 0,
+      "share": 0.1652,
+      "spent": 0.8007718999999998
+    },
+    {
+      "turn": 39,
+      "compactions": 9,
+      "handoffs": 0,
+      "share": 0.1893,
+      "spent": 0.8235315199999997
+    },
+    {
+      "turn": 40,
+      "compactions": 10,
+      "handoffs": 0,
+      "share": 0.1139,
+      "spent": 0.8454592999999997
+    },
+    {
+      "turn": 41,
+      "compactions": 10,
+      "handoffs": 0,
+      "share": 0.1381,
+      "spent": 0.8633547799999998
+    },
+    {
+      "turn": 42,
+      "compactions": 10,
+      "handoffs": 0,
+      "share": 0.1622,
+      "spent": 0.8835489099999997
+    },
+    {
+      "turn": 43,
+      "compactions": 10,
+      "handoffs": 0,
+      "share": 0.1864,
+      "spent": 0.9060269899999996
+    },
+    {
+      "turn": 44,
+      "compactions": 10,
+      "handoffs": 1,
+      "share": 0,
+      "spent": 0.9156608899999996
+    },
+    {
+      "turn": 45,
+      "compactions": 10,
+      "handoffs": 1,
+      "share": 0.1506,
+      "spent": 0.9585087099999996
+    },
+    {
+      "turn": 46,
+      "compactions": 10,
+      "handoffs": 1,
+      "share": 0.1749,
+      "spent": 0.9800917299999996
+    },
+    {
+      "turn": 47,
+      "compactions": 11,
+      "handoffs": 1,
+      "share": 0.1089,
+      "spent": 1.0015439099999996
+    },
+    {
+      "turn": 48,
+      "compactions": 11,
+      "handoffs": 1,
+      "share": 0.1336,
+      "spent": 1.0190738299999995
+    },
+    {
+      "turn": 49,
+      "compactions": 11,
+      "handoffs": 1,
+      "share": 0.1578,
+      "spent": 1.0388675999999994
+    },
+    {
+      "turn": 50,
+      "compactions": 11,
+      "handoffs": 1,
+      "share": 0.1819,
+      "spent": 1.0611470799999996
+    },
+    {
+      "turn": 51,
+      "compactions": 12,
+      "handoffs": 1,
+      "share": 0.1094,
+      "spent": 1.0826880299999997
+    }
+  ],
+  "totals": {
+    "turns": 51,
+    "compactions": 12,
+    "handoffs": 1,
+    "summaryCalls": 0,
+    "anchorInFold": 12,
+    "anchorInFoldOf": 12,
+    "spentUsd": 1.0827
+  },
+  "desktop": {
+    "turns": 41,
+    "compactions": 10,
+    "handoffs": 1,
+    "redLineMentionsAnchor": true,
+    "searchMentionsAnchor": true,
+    "searchMentionsRoot": true,
+    "spentUsd": 0.9528,
+    "screenshots": 15
+  }
+}

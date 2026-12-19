@@ -298,6 +298,9 @@
         "sessionWorkPrincipals",
         "sessionDelegatedTransactions",
         "tenantDomainScannerPrincipal",
+        "continuityHandoffPrincipal",
+        "definitionMappings",
+        "sessionModesInstallation",
         "principalVerifier",
         "principalIssuer"
       ]
@@ -1469,6 +1472,12 @@
         },
         {
           "name": "validItemCounts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waking",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

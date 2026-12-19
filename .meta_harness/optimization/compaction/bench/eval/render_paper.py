@@ -7,6 +7,7 @@ import re
 import statistics
 import sys
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 HERE = Path(__file__).resolve().parent
 TOPIC = HERE.parents[1]
@@ -154,9 +155,9 @@ def render_svg_chart(chart_data: dict) -> str:
     plot_w = 460
 
     out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 {height}" width="860" height="{height}" role="img" aria-labelledby="comp-wz-title comp-wz-desc">',
-        f'  <title id="comp-wz-title">{chart_data["title"]}</title>',
-        f'  <desc id="comp-wz-desc">{chart_data["desc"]}</desc>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 {height}" width="980" height="{height}" role="img" aria-labelledby="comp-wz-title comp-wz-desc">',
+        f'  <title id="comp-wz-title">{escape(chart_data["title"])}</title>',
+        f'  <desc id="comp-wz-desc">{escape(chart_data["desc"])}</desc>',
         "  <style>",
         "    .bg { fill: #fcfcfb; }",
         '    .ink1 { fill: #0b0b0b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }',
@@ -168,13 +169,13 @@ def render_svg_chart(chart_data: dict) -> str:
         "      .s0 { fill: #3987e5; } .s1 { fill: #d95926; } .s2 { fill: #199e70; } .s3 { fill: #c98500; }",
         "    }",
         "  </style>",
-        f'  <rect class="bg" x="0" y="0" width="860" height="{height}" rx="8" />',
-        f'  <text class="ink1" x="20" y="26" font-size="14" font-weight="600">{chart_data["title"]}</text>',
+        f'  <rect class="bg" x="0" y="0" width="980" height="{height}" rx="8" />',
+        f'  <text class="ink1" x="20" y="26" font-size="14" font-weight="600">{escape(chart_data["title"])}</text>',
     ]
     for idx, s in enumerate(series[:4]):
-        lx = 20 + idx * 205
+        lx = 20 + idx * 235
         out.append(f'  <rect class="s{idx}" x="{lx}" y="38" width="12" height="12" rx="2" />')
-        out.append(f'  <text class="ink2" x="{lx + 17}" y="48" font-size="12">{s["label"]}</text>')
+        out.append(f'  <text class="ink2" x="{lx + 17}" y="48" font-size="12">{escape(s["label"])}</text>')
 
     grid_bottom = height - 34
     for tick in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0):
@@ -186,13 +187,13 @@ def render_svg_chart(chart_data: dict) -> str:
     for g in groups:
         bars = g["bars"]
         mid_y = y + (len(bars) * row_h) // 2 + 2
-        out.append(f'  <text class="ink1" x="{left_x - 12}" y="{mid_y}" font-size="12" font-weight="600" text-anchor="end">{g["label"]}</text>')
+        out.append(f'  <text class="ink1" x="{left_x - 12}" y="{mid_y}" font-size="12" font-weight="600" text-anchor="end">{escape(g["label"])}</text>')
         for b in bars:
             val = max(0.0, min(1.0, float(b["value"])))
             bw = max(2, round(val * plot_w, 1))
             slot = int(b["slot"])
             out.append(f'  <rect class="s{slot}" x="{left_x}" y="{y}" width="{bw}" height="16" rx="3" />')
-            out.append(f'  <text class="ink1" x="{left_x + bw + 7}" y="{y + 12}" font-size="11">{b["annotation"]}</text>')
+            out.append(f'  <text class="ink1" x="{left_x + bw + 7}" y="{y + 12}" font-size="11">{escape(b["annotation"])}</text>')
             y += row_h
         y += group_gap
 

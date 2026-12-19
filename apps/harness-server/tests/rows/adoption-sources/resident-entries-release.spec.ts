@@ -153,7 +153,7 @@ const declaredIn = (body: string): readonly string[] =>
   )
 
 it(
-  'a definition keeps resident an entry its row lists only to the work principal: the session is made, its first run adopts it, the model calls it directly and gets the result; a resident no source claims fails the creation and the host log says why',
+  'a definition keeps resident an entry its row lists only to the work principal: the session is made, its first run adopts it, the model calls it directly and gets the result; a resident no source claims fails the creation as invalid, the answer names it and the host log says why',
   { tags: ['slow'], timeout: 300_000 },
   async () => {
     const bodies: string[] = []
@@ -224,7 +224,15 @@ it(
 
         const faxed = await tree.cli(['create-session', '--definition', 'faxed'])
         expect(faxed.status).not.toBe(0)
-        expect(faxed.stdout).toContain('basis-unavailable')
+        expect(JSON.parse(faxed.stdout)).toMatchObject({
+          outcome: 'invalid',
+          body: {
+            field: 'definition',
+            reason: expect.stringContaining(
+              'the resident tool Fax is not a tool of the trusted release',
+            ),
+          },
+        })
         const said = tree.records
           .map(record => JSON.stringify(record))
           .filter(line => line.includes('a session is not created'))

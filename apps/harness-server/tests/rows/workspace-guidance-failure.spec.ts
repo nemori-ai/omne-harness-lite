@@ -140,19 +140,13 @@ it(
             .some(text => text.includes(JSON.stringify(body))),
           'the complete required root body is persisted before budget rejection',
         ).toBe(true)
+        // The release default compactor folds the history without a model call; the required body comes back
+        // after adoption and still does not fit, so the Run ends cannot-fit before any request is sent.
+        expect(outcomes.map(outcome => outcome.kind)).toEqual(['completed'])
         expect(entries.find(entry => entry.kind === 'run.terminal')?.payload).toMatchObject({
           terminal: { outcome: 'failed' },
+          end: { failure: { kind: 'cannot-fit', reason: 'after-compaction' } },
         })
-        // The release default compactor rejects its fixed summary material before sending.
-        expect(outcomes).toContainEqual(
-          expect.objectContaining({
-            kind: 'failed',
-            reason: 'execution-limit',
-            diagnostic: expect.stringContaining(
-              'fixed summary material exceeds the summary model input limit',
-            ),
-          }),
-        )
         expect(toolLedger(tree.storageRoot)).toHaveLength(0)
         await settled(tree, session)
       },

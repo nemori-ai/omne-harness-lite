@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BLOCK_SEPARATOR,
+  DEFAULT_SEARCH_KINDS,
   SEARCHABLE_KINDS,
   blocksOf,
   documentRow,
@@ -129,6 +130,22 @@ describe('the searchable text of a log entry', () => {
     ])
     expect(blocksOf(entry, 'only')).toEqual(['Seen One', 'Seen Two'])
     expect(blocksOf(entry, 'any')).toEqual(['Seen One', 'hidden', 'Seen Two'])
+  })
+
+  it('files a continuity handoff baton under compaction, so default search never hits it', () => {
+    const baton = '[OMNE_CONTINUITY_BATON_V1]\n[OMNE_WZ_SPINE_V3]\nledger text'
+    for (const kind of ['message.system_reminder', 'message.user'] as const) {
+      const entry = entryOf(kind, [{ text: baton }])
+      expect(searchableKindOf(entry), kind).toBe('message.compaction')
+      expect(documentsOf(entry).map(document => document.markers)).toEqual([
+        [kindMarker('message.compaction'), visibilityMarker('model')],
+      ])
+    }
+    expect(DEFAULT_SEARCH_KINDS).not.toContain('message.compaction')
+    const ordinary = entryOf('message.system_reminder', [{ text: 'a reminder, no baton here' }])
+    expect(searchableKindOf(ordinary)).toBe('message.system_reminder')
+    const quoted = entryOf('message.user', [{ text: 'please explain [OMNE_CONTINUITY_BATON_V1]' }])
+    expect(searchableKindOf(quoted)).toBe('message.user')
   })
 
   it('keeps the text of a document free of what marks a row, and gives each kind its own marker', () => {

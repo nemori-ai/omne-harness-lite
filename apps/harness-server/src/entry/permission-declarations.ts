@@ -205,7 +205,8 @@ export function registerPermissionDeclaration(
 }
 
 export type DeclarationState =
-  | Readonly<{ kind: 'registered' | 'pending' | 'not-held' | 'unreadable' | 'unsupported' }>
+  | Readonly<{ kind: 'registered' | 'not-held' | 'unreadable' | 'unsupported' }>
+  | Readonly<{ kind: 'pending'; settled?: Promise<void> }>
   | Readonly<{ kind: 'refused'; reason: 'lease-budget' | 'registration' }>
 export type DeclarationStateRead = (
   capability: Readonly<{ category: string; name: string }>,

@@ -354,15 +354,17 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'session-provider': {
-    provides: ['session'],
+    provides: ['session', 'sessionContinuity'],
     injects: [
       'sessionAccessCheck',
       'sessionDelegatedTransactions',
       'sessionPrincipals',
       'sessionWorkPrincipals',
+      'principalIssuer',
       'telemetry',
       'tenantDomains',
       'tenantDomainScannerPrincipal',
+      'continuityHandoffPrincipal',
     ],
     phase: 'business',
   },
@@ -723,9 +725,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentAccessCheck',
       'agentReceivedRecords',
       'principalIssuer',
-      'modelRuntime',
       'modelPreparationResources',
-      'modelRequestPreparation',
     ],
   },
   'loop-extension': {

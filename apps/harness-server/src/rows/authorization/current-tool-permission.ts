@@ -173,7 +173,10 @@ function unlisted(state: DeclarationState, input: Gated) {
   const none = `so gate ${input.gate.id} has none.`
   switch (state.kind) {
     case 'pending':
-      return unavailable(`The permission declaration of ${capability} is being registered.`)
+      return {
+        ...unavailable(`The permission declaration of ${capability} is being registered.`),
+        ...(state.settled === undefined ? {} : { wake: state.settled }),
+      }
     case 'unreadable':
       return unavailable(
         `Whether a permission declaration of ${capability} is being registered could not be read now.`,

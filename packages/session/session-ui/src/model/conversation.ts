@@ -57,6 +57,7 @@ export type Item =
       failedRun: string | null
       run?: string
       failures?: number
+      successor?: string
     }>
   | CallBlock
   | Readonly<{ kind: 'unknown'; key: string; entryKind: string }>
@@ -540,6 +541,18 @@ const adoptionNoteItem: ItemFrom = (walk, entry) => {
   return { kind: 'marker', key: entry.entryId, label, failedRun: null }
 }
 
+const handedOffItem: ItemFrom = (walk, entry) => {
+  const successor = isRecord(entry.payload) ? textOf(entry.payload['successor']) : undefined
+  if (successor === undefined) return unknownItem(walk, entry)
+  return {
+    kind: 'marker',
+    key: entry.entryId,
+    label: '前面的对话已交接到新会话',
+    failedRun: null,
+    successor,
+  }
+}
+
 const terminalItem: ItemFrom = (walk, entry) => {
   for (const callId of walk.openCalls.splice(0)) walk.endedCalls.add(callId)
   walk.runOpen = false
@@ -565,6 +578,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['run.terminal', terminalItem],
   ['session.command-recorded', commandItem],
   ['session.frozen', frozenItem],
+  ['session.handed-off', handedOffItem],
   ['session.adoption-noted', adoptionNoteItem],
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
 ])

@@ -278,6 +278,7 @@ export class BatchJudging<P, B extends ContentBlock> {
       }
       const { decision } = asked.ok
       if (decision.kind === 'unavailable') {
+        this.host.wakesOn(decision.wake)
         this.host.waits(admissionDown(decision.diagnostic))
         return { kind: 'wait' }
       }

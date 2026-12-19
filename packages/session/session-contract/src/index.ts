@@ -50,6 +50,8 @@ export type {
   ProducedResult,
   ProducerRef,
   RecoveryTask,
+  HandoffBaton,
+  CompactionEnded,
   Relation,
   Attendance,
   ClosingDisposition,
@@ -118,6 +120,7 @@ export {
   judgeCompactionRequest,
   type CompactionRequestAnswer,
   type CompactionRequestQuestion,
+  deriveHandoffSessionId,
 } from './compaction-request.ts'
 export {
   INGRESS_FAMILIES,
@@ -239,6 +242,8 @@ export {
   type DirectoryStanding,
   type RelationToReference,
 } from './directory-relation.ts'
+export { continuesFrom } from './continuity.ts'
+export type { SessionContinuity, SessionContinuitySource } from './continuity.ts'
 export {
   MAX_SESSION_DEPTH,
   atDeepestLayer,
