@@ -13,6 +13,7 @@ import {
 import { userMessageId } from '@omne-harness/session-protocol'
 import type { JsonValue } from '@omne-harness/json-text'
 import { agentCompactionKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { sessionContinuityKey } from '@omne-harness/session-cordis-contract/cordis'
 import type { ContextCompaction } from '@omne-harness/agent-contract'
 
 const ANCHOR = 'ORIGINAL-ANCHOR-zebraquill: keep tenant isolation and finish the task.'
@@ -316,6 +317,20 @@ it(
           delivered.length,
           JSON.stringify({ forwardedIds: [...forwardedIds], probes: sentProbes }),
         ).toBeGreaterThan(0)
+
+        // What an external row that judges by session learns (#2438): the later generations continue
+        // the earlier ones, never the other way round, and nothing is told about any other session.
+        const continuity = tree.scope.get(sessionContinuityKey)
+        if (continuity === undefined) throw new Error('the release has no continuity read')
+        const asked = async (origin: string, session: string, of = savedTenant(tree.home)) =>
+          (await continuity.read({ tenant: of, origin, session })).kind
+        expect(await asked(chain[0]!, chain[1]!)).toBe('continues')
+        expect(await asked(chain[0]!, chain[3]!)).toBe('continues')
+        expect(await asked(chain[2]!, chain[3]!)).toBe('continues')
+        expect(await asked(chain[3]!, chain[0]!)).toBe('not')
+        expect(await asked(chain[0]!, chain[0]!)).toBe('not')
+        expect(await asked(chain[0]!, 'ses_no_such_session')).toBe('not')
+        expect(await asked(chain[0]!, chain[3]!, 'not a tenant')).toBe('not')
 
         const anchorSearch = await search(tree.cli, '--text', 'zebraquill')
         expect(anchorSearch, JSON.stringify(anchorSearch)).toMatchObject({
