@@ -77,6 +77,7 @@ it('the root entry exports exactly the runtime values of the consumer face', asy
       'deriveGuardControlOperation',
       'diffModelStream',
       'growingContentOf',
+      'readGrowingContent',
       'askedDispatches',
       'dispatchSend',
       'encodeModelInvocationRef',

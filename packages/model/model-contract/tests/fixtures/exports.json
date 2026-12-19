@@ -703,6 +703,11 @@
               "pending": false
             },
             {
+              "name": "readGrowingContent",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "VisibleBlock",
               "kind": "type",
               "pending": false
