@@ -152,7 +152,7 @@ const CHALLENGE_MARKS: Readonly<Record<PageChallenge, string>> = {
 }
 
 const CANVAS_SCRIPT =
-  "<script>const c=document.currentScript.previousElementSibling.previousElementSibling;c.width=c.clientWidth;c.height=c.clientHeight;c.getContext('2d').fillRect(0,0,c.width,c.height);c.addEventListener('click',e=>{const r=c.getBoundingClientRect();document.getElementById('clicked').textContent='Clicked '+Math.round(e.clientX-r.left)+','+Math.round(e.clientY-r.top)})</script>"
+  "<script>const c=document.currentScript.previousElementSibling.previousElementSibling;c.width=c.clientWidth;c.height=c.clientHeight;c.getContext('2d').fillRect(0,0,c.width,c.height);c.addEventListener('click',e=>{document.getElementById('clicked').textContent='Clicked '+Math.round(e.clientX)+','+Math.round(e.clientY)+' in '+document.documentElement.clientWidth+','+document.documentElement.clientHeight})</script>"
 
 const escaped = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')

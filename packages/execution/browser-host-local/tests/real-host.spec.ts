@@ -268,6 +268,45 @@ describe('a picture of a page', () => {
   })
 })
 
+describe('a click at a point of a picture', () => {
+  it('lands on the page where the picture shows it, at whatever size the picture was taken', async () => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/board` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const tab = opened.value.tab
+      for (const longSide of [1568, 400]) {
+        const shot = await world.instance.shot('a', { tab, scope: null, longSide })
+        if (shot.kind !== 'done') throw new Error(JSON.stringify(shot))
+        const { width, height } = shot.value.image
+        const [x, y] = [Math.floor(width / 3), Math.floor((height * 3) / 4)]
+        const acted = await world.instance.act('a', {
+          tab,
+          steps: [{ do: 'click', on: { by: 'point', x, y } }],
+        })
+        expect(acted).toMatchObject({ kind: 'done' })
+        const read = await world.instance.read('a', {
+          tab,
+          what: 'text',
+          scope: null,
+          cursor: null,
+        })
+        if (read.kind !== 'done') throw new Error(JSON.stringify(read))
+        const clicked = /Clicked (\d+),(\d+) in (\d+),(\d+)/.exec(read.value.content)
+        if (clicked === null) throw new Error(read.value.content)
+        const [px, py, vw, vh] = clicked.slice(1).map(Number) as [number, number, number, number]
+        expect(Math.abs(px - (x / width) * vw)).toBeLessThanOrEqual(vw / width + 1)
+        expect(Math.abs(py - (y / height) * vh)).toBeLessThanOrEqual(vh / height + 1)
+      }
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
 describe('keys and the history of a tab', () => {
   it('types with keys into the focused field, refuses a key it does not know, goes back and forward, and answers where there is nowhere to go', async () => {
     const world = await realWorld()
