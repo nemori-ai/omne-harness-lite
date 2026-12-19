@@ -15,10 +15,8 @@ const CONTINUES: SessionContinuity = Object.freeze({ kind: 'continues' })
 const NOT: SessionContinuity = Object.freeze({ kind: 'not' })
 const UNAVAILABLE: SessionContinuity = Object.freeze({ kind: 'unavailable' })
 
-/**
- * The provider of `sessionContinuity`: each call reads the asked session's record as its coordinator
- * reads it. A session the tenant has none of is `not`, the same answer as one that came another way.
- */
+/** The provider of `sessionContinuity`: each call reads the asked session's record as its coordinator reads it.
+ *  A session the tenant has none of is `not`, the same answer as one that came another way. */
 export class SessionContinuityProvider extends SessionContinuityService {
   readonly read: SessionContinuityService['read'] = async ({ tenant, origin, session }) => {
     const asked = tenantCodec.parse(tenant)

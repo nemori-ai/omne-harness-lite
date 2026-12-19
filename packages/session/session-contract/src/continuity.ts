@@ -10,10 +10,8 @@ export function continuesFrom(relation: Relation | undefined, origin: SessionId)
 /** One answer of the continuity read; no chain and no evidence, so it tells nothing else about a session. */
 export type SessionContinuity = Readonly<{ kind: 'continues' | 'not' | 'unavailable' }>
 
-/**
- * Asks whether `session` of the tenant continues `origin`. A session that is not there, is not the
- * tenant's or came another way answers `not`; a record that cannot be read now answers `unavailable`.
- */
+/** Asks whether `session` of the tenant continues `origin`. A session that is not there, is not the tenant's
+ *  or came another way answers `not`; a record that cannot be read now answers `unavailable`. */
 export type SessionContinuitySource = Readonly<{
   read(
     input: Readonly<{ tenant: string; origin: string; session: string }>,

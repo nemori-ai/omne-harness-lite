@@ -58,6 +58,7 @@ it('exports exactly the declared root runtime surface', () => {
     'consumptionIdOf',
     'contextScopeOf',
     'contextScopesOf',
+    'continuesFrom',
     'controlAnswer',
     'controlRoutes',
     'createBeforeIntakeRegistry',
