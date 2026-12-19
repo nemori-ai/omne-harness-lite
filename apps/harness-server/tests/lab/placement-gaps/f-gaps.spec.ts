@@ -22,12 +22,13 @@ import {
   until,
 } from '../../support/lab-placement.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
-import { readHistoryPage, sessionRef, tenantOf } from '../../support/protocol-clients.ts'
+import { readWholeHistory, sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import { startGroupFLabDaemon, type GroupFLabDaemon } from './f-support.ts'
 
 const SEARCH_SEED = 'seed-large-history-for-search-gate'
 const SEARCH_BURST_A = 'run-search-burst-alpha'
 const SEARCH_BURST_B = 'run-search-burst-beta'
+const SEARCH_BURST_C = 'run-search-burst-gamma'
 const COMPACT_SEED_TOGETHER = 'COMPACT_TARGET_together_seed'
 const COMPACT_SEED_APART = 'COMPACT_TARGET_apart_seed'
 const COMPACT_OTHER = 'COMPACT_SECOND_seed'
@@ -76,6 +77,11 @@ const SCRIPT = {
       call: searchCalls('burst_b'),
     },
     { when: { has: [SEARCH_BURST_B, 'call_burst_b_0'] }, say: 'burst b done' },
+    {
+      when: { has: [SEARCH_BURST_C], lacks: ['call_burst_c_0'] },
+      call: searchCalls('burst_c'),
+    },
+    { when: { has: [SEARCH_BURST_C, 'call_burst_c_0'] }, say: 'burst c done' },
     { when: { has: [SEARCH_SEED] }, text: { seed: 11, bytes: 8_000_000 } },
     { when: { has: [COMPACT_SEED_TOGETHER] }, text: { seed: 7, bytes: 450_000 } },
     { when: { has: [COMPACT_SEED_APART] }, text: { seed: 8, bytes: 450_000 } },
@@ -215,7 +221,7 @@ async function waitRunCount(world: Placed, session: string, expectedRuns: number
   let latest = ''
   await until(
     async () => {
-      const page = await readHistoryPage(world.clients(), world.tenant, session)
+      const page = await readWholeHistory(world.clients(), world.tenant, session)
       const terminals = page.body.entries.filter(entry => entry.kind === 'run.terminal').length
       if (terminals < expectedRuns) return false
       latest = JSON.stringify(page.body.entries)
@@ -343,19 +349,29 @@ describe('group f placement gaps', () => {
         } as never)
         expect(sent.outcome, JSON.stringify(sent)).toBe('succeeded')
       }
+      // Three runs of eight tool calls each: a gate the workers share holds up to 24 searches, more than it lets
+      // run and queue; a gate of each worker would see at most the eight of one run, and never says limited.
       const seen = await underBoth(lab!, 'search-gate', async world => {
+        const created = await world.omne(
+          ['create-session', '--definition', 'coding'],
+          world.placement === 'together' ? 1 : 2,
+        )
+        const third = (created.result?.['body'] as { session?: string } | undefined)?.session
+        if (third === undefined) throw new Error(`no third session: ${created.stdout}`)
         await roundOf(world, world.first, SEARCH_SEED)
         await roundOf(world, world.first, SEARCH_SEED)
         await roundOf(world, world.first, SEARCH_SEED)
         await Promise.all([
           sendPrompt(world, world.first, SEARCH_BURST_A),
           sendPrompt(world, world.second, SEARCH_BURST_B),
+          sendPrompt(world, third, SEARCH_BURST_C),
         ])
-        const [entriesA, entriesB] = await Promise.all([
+        const entries = await Promise.all([
           waitRunCount(world, world.first, 4),
           waitRunCount(world, world.second, 1),
+          waitRunCount(world, third, 1),
         ])
-        const combined = `${entriesA}\n${entriesB}`
+        const combined = entries.join('\n')
         return {
           anyLimited: combined.includes('limited') || combined.includes('too many'),
         }
@@ -658,7 +674,7 @@ describe('group f placement gaps', () => {
         'worker-3 to restart and accept',
       )
       await new Promise(done => setTimeout(done, 6000))
-      const page = await readHistoryPage(world.clients(), world.tenant, world.second)
+      const page = await readWholeHistory(world.clients(), world.tenant, world.second)
       const terminals = page.body.entries.filter(entry => entry.kind === 'run.terminal')
       expect(terminals.length).toBeGreaterThanOrEqual(1)
     },

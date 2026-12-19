@@ -12,6 +12,7 @@ import {
   entriesOf,
   protocolTransport,
   readHistoryPage,
+  readWholeHistory,
   savedCredentials,
   sessionRef,
   tenantOf,
@@ -437,7 +438,7 @@ export function childPidOf(
 }
 
 export async function isRunActive(world: Placed, session: string): Promise<boolean> {
-  const page = await readHistoryPage(world.clients(), world.tenant, session)
+  const page = await readWholeHistory(world.clients(), world.tenant, session)
   const entries = entriesOf(page)
   const started = entries.filter(entry => entry.kind === 'run.started').length
   const ended = entries.filter(entry => entry.kind === 'run.terminal').length
@@ -465,7 +466,7 @@ export async function setSessionMode(
 
 export async function fastRoundOf(world: Placed, session: string, words: string): Promise<void> {
   const clients = world.clients()
-  const before = entriesOf(await readHistoryPage(clients, world.tenant, session)).filter(
+  const before = entriesOf(await readWholeHistory(clients, world.tenant, session)).filter(
     entry => entry.kind === 'run.terminal',
   ).length
   const tag = randomUUID().replaceAll('-', '').slice(0, 16)
@@ -478,7 +479,7 @@ export async function fastRoundOf(world: Placed, session: string, words: string)
   })
   if (sent.outcome !== 'succeeded') throw new Error(`send-input ${words}: ${sent.outcome}`)
   await until(async () => {
-    const now = entriesOf(await readHistoryPage(clients, world.tenant, session)).filter(
+    const now = entriesOf(await readWholeHistory(clients, world.tenant, session)).filter(
       entry => entry.kind === 'run.terminal',
     ).length
     return now > before

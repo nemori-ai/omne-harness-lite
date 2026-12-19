@@ -25,7 +25,7 @@ import {
   clientsOver,
   entriesOf,
   protocolTransport,
-  readHistoryPage,
+  readWholeHistory,
   savedCredentials,
   sessionRef,
   tenantOf,
@@ -290,7 +290,7 @@ export async function readEntries(
   world: Placed,
   session: string,
 ): Promise<readonly HistoryEntry[]> {
-  return entriesOf(await readHistoryPage(world.clients(), world.tenant, session))
+  return entriesOf(await readWholeHistory(world.clients(), world.tenant, session))
 }
 
 export const terminalRuns = (entries: readonly HistoryEntry[]): number =>
