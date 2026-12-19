@@ -20,9 +20,9 @@ import { interfacePath } from '../../fixtures/gateway-wire.ts'
 import { plan } from '../../support/planned-calls.ts'
 import { toolLedger } from '../../support/release-tree.ts'
 import {
+  diagnosticsBodyOf,
   registerAndLogin,
   startScenarioGateway,
-  until,
   type Cli,
   type ScenarioAnswer,
 } from '../session-diagnostics/support.ts'
@@ -158,20 +158,37 @@ describe('a Models call across a restart of the server, real processes (C7)', ()
       expect((await cli(['send-input', '--session', session, '--text', text])).status).toBe(0)
 
       const modelsRow = () => toolLedger(scratch.storageRoot).find(row => row.tool === 'Models')
-      await until(
-        () => held === 1 && modelsRow()?.waits.some(wait => wait.phase === 'open') === true,
+      const toolPhase = async (): Promise<string | undefined> => {
+        const body = diagnosticsBodyOf(
+          await cli(['read-session-diagnostics', '--session', session, '--json']),
+        )
+        const calls = body?.runs[0]?.['toolCalls'] as
+          | readonly Readonly<{ state?: Readonly<{ phase?: string }> }>[]
+          | undefined
+        return calls?.[0]?.state?.phase
+      }
+      const waitFor = async (ready: () => Promise<boolean>, what: string): Promise<void> => {
+        const deadline = Date.now() + 120_000
+        while (!(await ready())) {
+          if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`)
+          await new Promise(resolve => setTimeout(resolve, 100))
+        }
+      }
+      await waitFor(
+        async () => held === 1 && (await toolPhase()) === 'suspended',
         'the chat to wait for its Model call',
-        120_000,
       )
-      const call = modelsRow()?.call
       await server.kill()
+      const before = modelsRow()
+      expect(before?.waits.some(wait => wait.phase === 'open')).toBe(true)
+      const call = before?.call
       server = await start()
 
-      await until(
-        () => modelsRow()?.phase === 'settled',
+      await waitFor(
+        async () => (await toolPhase()) === 'settled',
         'the chat to take how its Model call ended',
-        120_000,
       )
+      expect((await server.stop()).code).toBe(0)
       expect(modelsRow()).toMatchObject({ call, waits: [{ phase: 'closed', cause: 'continued' }] })
       expect(held).toBe(1)
     },

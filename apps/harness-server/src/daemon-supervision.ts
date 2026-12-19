@@ -71,7 +71,7 @@ const nameOf = (child: Child): ChildName => ({
 
 const whoOf = (name: ChildName) => ({ role: name.role, slot: name.slot ?? null })
 
-const stopAsked = (stop: AbortSignal): Promise<'stop'> =>
+export const stopAsked = (stop: AbortSignal): Promise<'stop'> =>
   new Promise(resolve => {
     if (stop.aborted) resolve('stop')
     else stop.addEventListener('abort', () => resolve('stop'), { once: true })

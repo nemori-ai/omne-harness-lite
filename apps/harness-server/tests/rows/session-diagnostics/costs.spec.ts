@@ -135,6 +135,7 @@ describe('the cost of a dispatch on the release tree, read on the command line',
   let scratch: Scratch
   let gateway: ScenarioGateway
   let server: ServerHandle
+  let stopped = false
   let dana: Cli
   const lookups: string[] = []
 
@@ -169,7 +170,7 @@ describe('the cost of a dispatch on the release tree, read on the command line',
   }, 120_000)
 
   afterAll(async () => {
-    await server?.kill()
+    if (!stopped) await server?.kill()
     await gateway?.close()
     scratch?.remove()
   })
@@ -212,27 +213,6 @@ describe('the cost of a dispatch on the release tree, read on the command line',
   )
 
   it(
-    'C15: keeps two dispatch facts for a call that was retried once',
-    { timeout: 180_000 },
-    async () => {
-      const session = await createSession(dana)
-      await sendInput(dana, session, 'COSTS-RETRY answer briefly')
-      await untilRunEnded(dana, session, RUN_END_TIMEOUT_MS)
-      const twice = [...dispatchFacts(scratch.storageRoot).values()].filter(
-        facts => facts.length === 2,
-      )
-      expect(
-        twice.some(
-          ([first, second]) =>
-            JSON.stringify(first?.['outcome']).includes('504') &&
-            JSON.stringify(second?.['outcome']).includes('completed'),
-        ),
-        JSON.stringify(twice),
-      ).toBe(true)
-    },
-  )
-
-  it(
     'C16: shows the cost of a cut stream the upstream cannot tell as unknown, never zero',
     { timeout: 180_000 },
     async () => {
@@ -246,6 +226,29 @@ describe('the cost of a dispatch on the release tree, read on the command line',
       const read = await dana(['read-session-diagnostics', '--session', session])
       expect(read.stdout).toContain('account: unknown (not-recorded)')
       expect(read.stdout).not.toMatch(/billable 0(\.0+)? openrouter-credit/)
+    },
+  )
+
+  it(
+    'C15: keeps two dispatch facts for a call that was retried once',
+    { timeout: 180_000 },
+    async () => {
+      const session = await createSession(dana)
+      await sendInput(dana, session, 'COSTS-RETRY answer briefly')
+      await untilRunEnded(dana, session, RUN_END_TIMEOUT_MS)
+      stopped = true
+      expect((await server.stop()).code).toBe(0)
+      const twice = [...dispatchFacts(scratch.storageRoot).values()].filter(
+        facts => facts.length === 2,
+      )
+      expect(
+        twice.some(
+          ([first, second]) =>
+            JSON.stringify(first?.['outcome']).includes('504') &&
+            JSON.stringify(second?.['outcome']).includes('completed'),
+        ),
+        JSON.stringify(twice),
+      ).toBe(true)
     },
   )
 })

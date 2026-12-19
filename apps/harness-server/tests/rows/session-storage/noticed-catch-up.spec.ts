@@ -86,12 +86,12 @@ describe('the catch-up driven by the commit notices', () => {
     stop.close()
   })
 
-  it('does nothing when this storage hands out no notices', () => {
-    const stop = catchUpOnNotices({ database: {} } as unknown as SqlStorage, () => {
-      throw new Error('a round must not run')
-    })
-    stop.close()
-    expect(true).toBe(true)
+  it('requires a storage carrying sqlite-provider units when no explicit notices are passed', () => {
+    expect(() =>
+      catchUpOnNotices({ database: {} } as unknown as SqlStorage, () => {
+        throw new Error('a round must not run')
+      }),
+    ).toThrow('not made by sqlite-provider')
   })
 })
 

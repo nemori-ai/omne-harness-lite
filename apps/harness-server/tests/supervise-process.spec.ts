@@ -143,7 +143,13 @@ describe('harness-server supervise', () => {
     expect(run.stderr()).toContain('supervise: stop requested: SIGTERM')
     expect(() => process.kill(second, 0)).toThrow()
     // The records of both serve processes went through: two shutdown results would need the first to have closed.
-    expect((run.stdout().match(/"kind":"shutdown-result"/g) ?? []).length).toBe(1)
+    const shutdowns = run
+      .stdout()
+      .split('\n')
+      .filter(line => line.startsWith('{'))
+      .map(line => JSON.parse(line) as { kind?: unknown })
+      .filter(record => record.kind === 'shutdown-result')
+    expect(shutdowns).toHaveLength(1)
   })
 
   it('does not start serve again after it left with 2, and ends with 2', async () => {
@@ -186,7 +192,8 @@ describe('harness-server supervise', () => {
     const noted = join(scratch, `argv-${String(count++)}.json`)
     // Notes how it was started, then starts the real build: a static import would run before the note.
     const noting = `import { writeFileSync } from 'node:fs'
-writeFileSync(${JSON.stringify(noted)}, JSON.stringify(process.argv.slice(2)))
+if (!process.argv.includes('--role'))
+  writeFileSync(${JSON.stringify(noted)}, JSON.stringify(process.argv.slice(2)))
 await import(${JSON.stringify(pathToFileURL(bin).href)})
 `
     const good = install('1.0.0', noting)

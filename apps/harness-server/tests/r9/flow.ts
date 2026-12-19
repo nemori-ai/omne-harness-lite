@@ -12,6 +12,7 @@ import {
   savedLoginProof,
   savedTenant,
   startServer,
+  workerRecords,
   writeOperator,
   type CliRun,
   type Rec,
@@ -61,6 +62,7 @@ type RunRecord = Readonly<{
   label: string
   port: number
   startup: Rec | undefined
+  implementations: Readonly<Record<string, number>>
   pending: readonly string[]
   exitCode: number | null
   shutdown: Rec | undefined
@@ -114,9 +116,19 @@ function withRunEntries(layer: unknown): unknown {
 }
 
 function pendingRows(records: readonly Rec[]): string[] {
-  return records
+  return workerRecords(records)
     .filter(record => record.kind === 'row-state' && record['state'] !== 'ACTIVE')
     .map(record => `${String(record['id'])}:${String(record['state'])}`)
+}
+
+function implementationsOf(records: readonly Rec[]): Record<string, number> {
+  const counts: Record<string, number> = { real: 0, 'contract-double': 0, 's0-double': 0 }
+  for (const record of workerRecords(records)) {
+    if (record.kind !== 'tree' || record['disabled'] === true) continue
+    const key = String(record['implementation'])
+    counts[key] = (counts[key] ?? 0) + 1
+  }
+  return counts
 }
 
 export async function runR9Flow(): Promise<FlowRecord> {
@@ -181,6 +193,7 @@ export async function runR9Flow(): Promise<FlowRecord> {
         label,
         port,
         startup: records.find(record => record.kind === 'startup-result'),
+        implementations: implementationsOf(records),
         pending: pendingRows(records),
         exitCode: null,
         shutdown: undefined,
@@ -211,10 +224,10 @@ export async function runR9Flow(): Promise<FlowRecord> {
         'the real tree is accepting with 151 real and 1 s0-double row',
         first?.startup?.['accepting'] === true &&
           first.startup['outcome'] === 'ready' &&
-          JSON.stringify(first.startup['implementations']) ===
+          JSON.stringify(first.implementations) ===
             JSON.stringify({ real: 151, 'contract-double': 0, 's0-double': 1 }) &&
           first.pending.length === 0,
-        `startup ${shortJson(first?.startup)}, not ACTIVE: ${(first?.pending ?? []).join(', ')}`,
+        `startup ${shortJson(first?.startup)}, impl ${shortJson(first?.implementations)}, not ACTIVE: ${(first?.pending ?? []).join(', ')}`,
       ),
     )
 

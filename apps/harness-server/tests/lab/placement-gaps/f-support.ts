@@ -252,7 +252,6 @@ export async function startGroupFLabDaemon(script: unknown): Promise<GroupFLabDa
   }
   const distObj = {
     ...bundled,
-    profile: 'daemon',
     workers,
     rows: bundled.rows.map(row =>
       row.id === 'work-unit'

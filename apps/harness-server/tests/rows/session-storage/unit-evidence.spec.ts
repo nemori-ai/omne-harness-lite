@@ -19,13 +19,29 @@ const tenant = readTenantText(tenantText) as TenantId
 const keyOf = (domain: DomainRef) =>
   `${domain.scope.kind === 'tenant' ? domain.scope.tenant : 'system'}/${domain.transactionDomain}`
 
-function storageHolding(held: Set<string>, opens: string[] = []): SqlStorage {
+const UNITS = Symbol.for('@omne-harness/sqlite-provider/units')
+
+function storageHolding(
+  held: Set<string>,
+  opens: string[] = [],
+  more: Record<string, unknown> = {},
+): SqlStorage {
   return {
-    holding: (domain: DomainRef) => (held.has(keyOf(domain)) ? 3 : undefined),
-    hold: (domain: DomainRef) => {
-      opens.push(keyOf(domain))
-      held.add(keyOf(domain))
-      return Promise.resolve({ kind: 'opened', epoch: 3 })
+    [UNITS]: {
+      holding: (domain: DomainRef) => (held.has(keyOf(domain)) ? 3 : undefined),
+      hold: (domain: DomainRef) => {
+        opens.push(keyOf(domain))
+        held.add(keyOf(domain))
+        return Promise.resolve({ kind: 'opened', epoch: 3 })
+      },
+      heldFile: () => undefined,
+      peers: {
+        self: 'worker-1',
+        answer: () => () => undefined,
+        ask: async () => ({ kind: 'unknown', diagnostic: 'unit_holder_unreachable' }),
+        holderOf: async () => null,
+      },
+      ...more,
     },
   } as unknown as SqlStorage
 }
@@ -58,7 +74,6 @@ describe('the pending sessions a worker does not hold', () => {
     expect(await failing({ tenant })).toBe(failed)
     expect(told).toEqual([])
     expect(tellingUnheld(storageHolding(new Set()), pending, null)).toBe(pending)
-    expect(tellingUnheld({} as SqlStorage, pending, units => told.push(units))).toBe(pending)
   })
 })
 
@@ -91,11 +106,10 @@ describe('what a worker tells its entry it holds', () => {
     const root = new Context()
     const evidence = new UnitEvidence(WHO)
     holdUnitEvidence(root, evidence)
-    const storage = {
-      ...storageHolding(new Set()),
+    const storage = storageHolding(new Set(), [], {
       heldFile: (domain: DomainRef) =>
         domain.transactionDomain === 'unit/slot/local-2' ? { dev: 7, ino: 11 } : undefined,
-    } as unknown as SqlStorage
+    })
     await bindUnitEvidence(root, {
       storage,
       slot: 'local-2',
@@ -104,16 +118,7 @@ describe('what a worker tells its entry it holds', () => {
     expect(evidence.call('c1')?.revision).toBe(`system/unit/slot/local-2@3 ${BY} file=7:11`)
   })
 
-  it('does nothing in a process that holds as nobody, or whose entry keeps no evidence', async () => {
-    const root = new Context()
-    const evidence = new UnitEvidence()
-    holdUnitEvidence(root, evidence)
-    await bindUnitEvidence(root, {
-      storage: {} as SqlStorage,
-      slot: 'local',
-      tenantDomains: { lookup: () => Promise.resolve({ kind: 'unregistered' }) },
-    })
-    expect(evidence.call('c1')).toBeNull()
+  it('does nothing when the entry keeps no evidence', async () => {
     const opens: string[] = []
     await bindUnitEvidence(new Context(), {
       storage: storageHolding(new Set(), opens),

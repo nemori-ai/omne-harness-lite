@@ -151,7 +151,12 @@ function buildCluster(rules: Rules = DESIGN_RULES) {
       },
       unit: async () => (rules.jobAnywhere ? node.up : holder === id && node.up),
       system: async () => holder === id && node.up,
-      stand: undefined,
+      stand: async () => ({
+        kind: 'opened' as const,
+        epoch: 1,
+        committed: { generation: 1, seq: 0 },
+        lastByOthers: 0,
+      }),
       tenants: async () => [TENANT_TEXT],
       notices,
       peers: () => peers,
@@ -518,10 +523,20 @@ describe('locality constructs against Locality.tla properties and totalization t
       jobs: { contribute: () => () => undefined },
       unit: async () => true,
       system: async () => true,
-      stand: undefined,
+      stand: async () => ({
+        kind: 'opened' as const,
+        epoch: 1,
+        committed: { generation: 1, seq: 0 },
+        lastByOthers: 0,
+      }),
       tenants: async () => [],
-      notices: undefined,
-      peers: () => undefined,
+      notices: { subscribe: () => () => undefined },
+      peers: () => ({
+        self: 'alone',
+        answer: () => () => undefined,
+        ask: async () => ({ kind: 'unknown' as const, diagnostic: 'unit_holder_unreachable' }),
+        holderOf: async () => ({ owner: 'alone', live: true }),
+      }),
       after: () => () => undefined,
     })
     await solo.caughtUp(TENANT_TEXT)
@@ -530,7 +545,12 @@ describe('locality constructs against Locality.tla properties and totalization t
 
     const seenDomains: DomainRef[] = []
     const handlers = new Map<string, PeerAnswerer>()
-    let currentPeers: BodyPeers | undefined
+    let currentPeers: BodyPeers = {
+      self: 'alone',
+      answer: () => () => undefined,
+      ask: async () => ({ kind: 'unknown' as const, diagnostic: 'unit_holder_unreachable' }),
+      holderOf: async () => ({ owner: 'alone', live: true }),
+    }
     const holderOwner = 'worker-2'
     let customAsk: (() => Promise<AskAnswer>) | undefined
     let askMode:

@@ -15,7 +15,7 @@ import {
 } from '@omne-harness/sql-contract'
 import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordis'
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
-import { CARRIED_NOTICES } from './notices.ts'
+import { CARRIED_NOTICES, noticesOf } from './notices.ts'
 import {
   createSqliteStorage,
   type CreateSqliteStorageResult,
@@ -28,20 +28,17 @@ import { rmSync } from 'node:fs'
 
 const UNITS = Symbol.for('@omne-harness/sqlite-provider/units')
 
-/** What a storage of this provider answers about units, in whichever process it is assembled. */
 export type Units = Readonly<{
   hold: HoldDomain
   holding: HeldEpoch
   stand: StandDomain
   position: ScopePosition
   present: DomainPresence
-  /** Beside `holding`: the file the lock of a unit is on. */
   heldFile: HeldFile
   letGo: LetUnitGo
   leftBy: (owner: string) => Promise<readonly string[]>
   peers: UnitPeers
   workers: WorkerSlots
-  /** What committed: this process's own commits carry `own`, the rest came from other processes. */
   notices: StorageNotices
 }>
 
@@ -67,7 +64,7 @@ class SqliteStorageService extends StorageService {
     this.commit = (input, options) => storage.commit(input, options)
     this.query = identity => storage.query(identity)
     this.read = (input, options) => storage.read(input, options)
-    this[CARRIED_NOTICES] = units.notices
+    this[CARRIED_NOTICES] = noticesOf(storage) ?? units.notices
     this[UNITS] = units
   }
 }

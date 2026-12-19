@@ -209,10 +209,7 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
   writeFileSync(script, JSON.stringify(options.script))
   const distribution = join(root, 'placement.distribution.json')
   const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
-  writeFileSync(
-    distribution,
-    JSON.stringify({ ...bundled, profile: 'daemon', workers, ...options.distribution }),
-  )
+  writeFileSync(distribution, JSON.stringify({ ...bundled, workers, ...options.distribution }))
   const port = await freePort()
   const key = ['sk', 'or', 'v1', 'sentinel', randomBytes(12).toString('hex')].join('-')
   const setup = lab(['setup', '--port', String(port), '--workspace', workspace], `${key}\n`)

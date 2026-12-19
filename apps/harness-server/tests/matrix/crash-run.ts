@@ -398,7 +398,7 @@ function effectLines(path: string): number {
 
 async function startDaemon(made: Rig): Promise<readonly string[]> {
   const distribution = join(made.env.base, 'daemon-distribution.json')
-  writeFileSync(distribution, JSON.stringify({ ...BUNDLED, profile: 'daemon', workers: 2 }))
+  writeFileSync(distribution, JSON.stringify({ ...BUNDLED, workers: 2 }))
   const args = ['--distribution', distribution]
   await made.env.start(args, made.launch())
   return args

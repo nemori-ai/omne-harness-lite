@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { ConfigError } from '../src/config-schema.ts'
-import { declaredProfile, loadTree } from '../src/plugin-tree.ts'
+import { loadTree } from '../src/plugin-tree.ts'
 import { rowsFor, rowsOf, rowsOfRole, unitOwnerOf } from '../src/roles.ts'
 import { pluginRows, type PluginRow, type Role } from '../src/types.ts'
 
@@ -23,33 +23,12 @@ function configError(run: () => unknown): ConfigError {
   throw new Error('expected ConfigError')
 }
 
-describe('the profile of a distribution', () => {
-  test('defaults to single when the distribution says nothing', () => {
-    expect(load({ rows: [row('a')] }).profile).toBe('single')
-  })
-
-  test('reads the daemon profile when the distribution names it', () => {
-    expect(load({ profile: 'daemon', rows: [row('a')] }).profile).toBe('daemon')
-  })
-
-  test('rejects a profile it does not know', () => {
-    const error = configError(() => load({ profile: 'cluster', rows: [row('a')] }))
-    expect(error.code).toBe('invalid-config')
-  })
-})
-
-describe('the profile a distribution declares, read before the tree is loaded', () => {
-  test('is daemon only when the distribution is an object that names it', () => {
-    expect(declaredProfile({ profile: 'daemon', rows: [] })).toBe('daemon')
-    for (const given of [
-      { rows: [] },
-      { profile: 'single' },
-      { profile: 'other' },
-      null,
-      'daemon',
-      7,
-    ])
-      expect(declaredProfile(given), JSON.stringify(given)).toBe('single')
+describe('the one assembly of a distribution', () => {
+  test('rejects any profile field, whatever its value', () => {
+    for (const profile of ['single', 'daemon', 'cluster']) {
+      const error = configError(() => load({ profile, rows: [row('a')] }))
+      expect(error.code).toBe('invalid-config')
+    }
   })
 })
 
@@ -93,7 +72,6 @@ describe('rowsFor', () => {
   const rows = () =>
     pluginRows(
       load({
-        profile: 'daemon',
         rows: [
           row('front', ['daemon']),
           row('store', ['storage']),
@@ -229,10 +207,10 @@ describe('the rows one process of a role assembles', () => {
         row => row.config,
       )
     const untouched = rows().map(row => row.config)
-    expect(configs(2)).toEqual([{ tickMs: 5000, othersCommit: true, workers: 2 }, untouched[1]])
-    expect(configs(4)).toEqual([{ tickMs: 5000, othersCommit: true, workers: 4 }, untouched[1]])
-    expect(configs(1)).toEqual(untouched)
-    expect(configs()).toEqual(untouched)
+    expect(configs(2)).toEqual([{ tickMs: 5000, workers: 2 }, untouched[1]])
+    expect(configs(4)).toEqual([{ tickMs: 5000, workers: 4 }, untouched[1]])
+    expect(configs(1)).toEqual([{ tickMs: 5000, workers: 1 }, untouched[1]])
+    expect(configs()).toEqual([{ tickMs: 5000, workers: 1 }, untouched[1]])
   })
 
   test('a later worker keeps what one process writes alone in places of its own: a staging area of the packages, the ledgers of commands and the floor of its plugins; the directory of the execution host belongs to the machine and stays one', () => {

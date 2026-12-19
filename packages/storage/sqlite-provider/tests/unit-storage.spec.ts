@@ -80,7 +80,7 @@ async function worker(owner: string, reach = true): Promise<Worker> {
   const storage = unitStorage({
     local: { storage: local.storage, sync: local.control.sync, ...local.owned },
     service,
-    ...(reach ? { peer: (name: string) => peers.get(name)?.local.storage } : {}),
+    peer: (name: string) => (reach ? peers.get(name)?.local.storage : undefined),
   })
   const made = { storage, local, service }
   workers.push(made)

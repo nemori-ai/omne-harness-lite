@@ -104,15 +104,15 @@ const SCRIPT = {
 }
 
 describe('a quiet instance leaves its storage alone', () => {
-  it(
-    'reads and commits nothing over an hour and a quarter, once a round with a tool call ended as long ago and nothing was asked since',
+  it.each([1, 2])(
+    'reads and commits nothing over an hour and a quarter with %i worker(s), once a round with a tool call ended as long ago and nothing was asked since',
     { tags: ['slow'], timeout: 300_000 },
-    async () => {
-      const home = join(root, 'home')
-      const workspace = join(root, 'workspace')
+    async workers => {
+      const home = join(root, `home-w${String(workers)}`)
+      const workspace = join(root, `workspace-w${String(workers)}`)
       mkdirSync(workspace, { recursive: true })
       writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
-      const script = join(root, 'script.json')
+      const script = join(root, `script-w${String(workers)}.json`)
       writeFileSync(script, JSON.stringify(SCRIPT))
       const port = await freePort()
       const setup = lab(
@@ -126,7 +126,7 @@ describe('a quiet instance leaves its storage alone', () => {
         [
           'serve',
           '--distribution',
-          testDistribution(home, 'daemon'),
+          testDistribution(home, workers),
           '--stop-on-stdin-close',
           '--model-script',
           script,
@@ -136,12 +136,12 @@ describe('a quiet instance leaves its storage alone', () => {
       await until(() => serving.out().includes('"accepting":true'), 'the lab to accept', 120_000)
       expect(linesOf(serving.out(), 'startup-result')[0]).toMatchObject({
         profile: 'daemon',
-        workers: 2,
+        workers,
       })
       const omne = (args: readonly string[], credential?: string) =>
         runOmne({
           args,
-          home: join(root, 'omne'),
+          home: join(root, `omne-w${String(workers)}`),
           server: `http://127.0.0.1:${String(port)}`,
           cwd: root,
           ...(credential === undefined ? {} : { credential }),

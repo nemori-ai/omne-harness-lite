@@ -189,7 +189,7 @@ async function setUpPort(): Promise<{ env: NodeJS.ProcessEnv; port: number }> {
 
 function daemonDistribution(name: string, workers: number, more: object = {}): string {
   const path = join(root, `serve.${name}.json`)
-  writeFileSync(path, JSON.stringify({ ...bundled, profile: 'daemon', workers, ...more }))
+  writeFileSync(path, JSON.stringify({ ...bundled, workers, ...more }))
   return path
 }
 
@@ -262,7 +262,7 @@ describe('N workers under one daemon', () => {
     const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('two', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
-    expect(started, served.stderr.join('\n')).toMatchObject({ profile: 'daemon', accepting: true })
+    expect(started, served.stderr.join('\n')).toMatchObject({ accepting: true })
     const children = (started?.['children'] as Record_[]) ?? []
     expect(children.map(c => `${String(c['role'])}:${String(c['slot'] ?? '')}`)).toEqual([
       'storage:',
@@ -368,7 +368,7 @@ describe('N workers under one daemon', () => {
     const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('crossing', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
-    expect(started, served.stderr.join('\n')).toMatchObject({ profile: 'daemon', accepting: true })
+    expect(started, served.stderr.join('\n')).toMatchObject({ accepting: true })
     await loadedUp(port, served, 2)
     const sockets = socketDirectory(join(String(env['OMNE_SERVER_HOME']), 'state'))
     const topics = ['tool.call', 'tool.result', 'model.call', 'model.result', 'no.such']
@@ -404,7 +404,6 @@ describe('N workers under one daemon', () => {
       const served = daemon(env, daemonDistribution(`standing-${String(placing)}`, 2, more))
       const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
       expect(started, served.stderr.join('\n')).toMatchObject({
-        profile: 'daemon',
         accepting: true,
       })
       await loadedUp(port, served, 2)
@@ -475,7 +474,7 @@ describe('N workers under one daemon', () => {
     expect(setup.code, setup.stderr).toBe(0)
     const served = daemon(env, daemonDistribution('deep', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
-    expect(started, served.stderr.join('\n')).toMatchObject({ profile: 'daemon', accepting: true })
+    expect(started, served.stderr.join('\n')).toMatchObject({ accepting: true })
     expect((await probe(port)).status).toBeLessThan(500)
     const sockets = socketDirectory(join(deep, 'state'))
     expect(sockets.startsWith(deep)).toBe(false)

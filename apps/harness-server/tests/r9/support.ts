@@ -37,13 +37,11 @@ export const distributionPath = join(memberDir, 'config', 'serve.distribution.js
 /** How many workers a test starts under the daemon the release ships: the fewest that go past one. */
 export const TEST_WORKERS = 2
 
-/** The release beside the given path, in the profile a test asserts on: one process, unless it asks for the daemon
- *  the release ships, whose worker count it pins. */
-export function testDistribution(beside: string, profile: 'daemon' | 'single' = 'single'): string {
+/** The release beside the given path, with its worker count pinned for tests. */
+export function testDistribution(beside: string, workers = TEST_WORKERS): string {
   const file = `${beside}.distribution.json`
   const release = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
-  const said = profile === 'single' ? { profile } : { profile, workers: TEST_WORKERS }
-  writeFileSync(file, JSON.stringify({ ...release, ...said }))
+  writeFileSync(file, JSON.stringify({ ...release, workers }))
   return file
 }
 
@@ -51,6 +49,23 @@ export const SHUTDOWN_DEADLINE_MS = 5000
 export const READINESS_TIMEOUT_MS = 15_000
 
 export type Rec = { kind: string } & Record<string, unknown>
+
+/** Records a worker child wrote, unwrapped from the daemon's `child-record` lines. */
+export function workerRecords(records: readonly Rec[], slot = 1): Rec[] {
+  return records.flatMap(record =>
+    record.kind === 'child-record' && record['role'] === 'worker' && record['slot'] === slot
+      ? [record['record'] as Rec]
+      : [],
+  )
+}
+
+/** The shutdown report one worker gave the daemon, embedded in the daemon's `shutdown-result`. */
+export function workerShutdown(records: readonly Rec[], slot = 1): Rec | undefined {
+  const shutdown = records.findLast(record => record.kind === 'shutdown-result')
+  const children = shutdown?.['children'] as readonly Record<string, unknown>[] | undefined
+  const child = children?.find(entry => entry['role'] === 'worker' && entry['slot'] === slot)
+  return child?.['report'] as Rec | undefined
+}
 
 export { freePort } from '../support/listening.ts'
 
@@ -679,10 +694,8 @@ function abandon(child: ChildProcess): void {
   }
 }
 
-/** The starts a serve goes through one after the other, each within the readiness timeout: the daemon has its storage
- *  service accept before it starts the workers. */
-const startPhases = (profile: 'daemon' | 'single' | undefined): number =>
-  profile === 'daemon' ? 2 : 1
+/** The starts a serve goes through one after the other: the daemon has its storage service accept before slot 1. */
+const START_PHASES = 2
 
 const parseRecords = (stdout: string): Rec[] =>
   stdout
@@ -719,14 +732,13 @@ export function startServer(options: {
   extraCaPath?: string
   /** Keep only about this many characters of the newest output, cut at a line; a long walk would outgrow a string. */
   logTail?: number
-  /** One process unless the test asks for the release's daemon. */
-  profile?: 'daemon' | 'single'
+  workers?: number
 }): Promise<ServerHandle> {
   const args = [
     serverBin,
     'serve',
     '--distribution',
-    testDistribution(options.stateRoot, options.profile),
+    testDistribution(options.stateRoot, options.workers),
     '--operator',
     options.operatorPath,
     '--readiness-timeout-ms',
@@ -780,7 +792,7 @@ export function startServer(options: {
       return outcome()
     },
     kill: async () => {
-      killTree(child)
+      abandon(child)
       await closed
     },
     exited: closed,
@@ -793,11 +805,14 @@ export function startServer(options: {
     const timer = setTimeout(
       () => fail('serve did not report startup in time'),
       options.startupTimeoutMs ??
-        startPhases(options.profile) * (options.readinessTimeoutMs ?? READINESS_TIMEOUT_MS) +
-          10_000,
+        START_PHASES * (options.readinessTimeoutMs ?? READINESS_TIMEOUT_MS) + 10_000,
     )
+    const ready = () =>
+      parseRecords(stdout).some(
+        record => record.kind === 'startup-result' && record['accepting'] === true,
+      )
     const poll = setInterval(() => {
-      if (stdout.includes('"kind":"startup-result"')) {
+      if (ready()) {
         clearTimeout(timer)
         clearInterval(poll)
         resolve(handle)
@@ -809,7 +824,7 @@ export function startServer(options: {
       fail(`serve did not start: ${error.message}`)
     })
     void closed.then(code => {
-      if (stdout.includes('"kind":"startup-result"')) return
+      if (ready()) return
       clearTimeout(timer)
       clearInterval(poll)
       fail(`serve exited with ${String(code)} before startup`)

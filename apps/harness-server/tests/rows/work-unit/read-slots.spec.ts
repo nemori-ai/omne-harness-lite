@@ -45,7 +45,12 @@ describe('the slots a read across slots asks', () => {
 
   it('tells the daemon of an owner it could not reach when it asks it', async () => {
     const wanted: string[][] = []
-    const read = readSlots(peersOf([]), 3, undefined, owners => wanted.push([...owners]))
+    const read = readSlots(
+      peersOf([]),
+      3,
+      async () => [],
+      owners => wanted.push([...owners]),
+    )
     expect(await read.peers.ask('worker-3', 'tool.standing', null)).toEqual(unreachable)
     expect(await read.peers.ask('worker-1', 'tool.standing', null)).toEqual(unreachable)
     expect(wanted).toEqual([['worker-3'], ['worker-1']])

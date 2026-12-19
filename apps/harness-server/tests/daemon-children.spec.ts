@@ -158,6 +158,51 @@ describe('one child of the daemon', () => {
     expect(child.process.signalCode).toBe('SIGKILL')
   })
 
+  it('forwards optional drain, root-disposal and dependency deadlines when given', async () => {
+    const h = heard('serves')
+    const { child, ready } = startChild(worker, {
+      ...h.setting,
+      drainDeadlineMs: 111,
+      rootDisposalDeadlineMs: 222,
+      dependencyDeadlineMs: 333,
+    })
+    expect(await ready).toBe(true)
+    const argv = h.forwarded.find(each => (each['record'] as S0Record | undefined)?.kind === 'argv')
+    expect((argv?.['record'] as { args?: string[] } | undefined)?.args).toEqual(
+      (
+        'serve --role worker --slot 2 --state-root serves --distribution /d.json ' +
+        '--readiness-timeout-ms 1234 --shutdown-deadline-ms 567 ' +
+        '--drain-deadline-ms 111 --root-disposal-deadline-ms 222 --dependency-deadline-ms 333'
+      ).split(' '),
+    )
+    await stopChild(child, 2000)
+  })
+
+  it('does not signal a child that has already left by exit code or signal', async () => {
+    for (const ended of [
+      { exitCode: 3, signalCode: null },
+      { exitCode: null, signalCode: 'SIGKILL' as const },
+    ]) {
+      let killed = 0
+      const child = {
+        role: 'worker' as const,
+        slot: 1,
+        pid: 1,
+        process: {
+          ...ended,
+          kill: () => {
+            killed += 1
+            return true
+          },
+        },
+        exited: Promise.resolve(),
+        shutdown: Promise.resolve(undefined),
+      }
+      expect(await stopChild(child as never, 100)).toEqual({ overall: 'incomplete' })
+      expect(killed).toBe(0)
+    }
+  })
+
   it('cannot start a child without an entry script', () => {
     process.argv.length = 1
     expect(() => startChild(worker, heard('serves').setting)).toThrow(

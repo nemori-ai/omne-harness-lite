@@ -131,8 +131,13 @@ async function cluster(
       unit: async tenant => claim(tenant),
       system: async () => claim('system'),
       tenants: async () => [],
-      stand: undefined,
-      notices: undefined,
+      stand: async () => ({
+        kind: 'opened' as const,
+        epoch: 1,
+        committed: { generation: 1, seq: 0 },
+        lastByOthers: 0,
+      }),
+      notices: { subscribe: () => () => undefined },
       peers: () => peers,
       after: () => () => undefined,
     })
