@@ -244,42 +244,59 @@ describe('a domain waiting for the seat of another', () => {
   const owner = (name: string): string => `session/tenant-a/${name}`
   const registerOwner = (provider: Provider, name: string) =>
     provider.storage.registerCombination(registration(built, { transactionDomain: owner(name) }))
+  const marked = (provider: Provider): number =>
+    provider.control.readings().writers?.reduce((sum, item) => sum + item.marked, 0) ?? 0
+  /** Two seats, both held by a domain that came back within the least stay of being taken back; three is out. */
+  async function cameBack(provider: Provider): Promise<void> {
+    for (const name of ['one', 'two', 'three', 'one', 'two'])
+      expect((await registerOwner(provider, name)).kind).toBe('registered')
+    expect(marked(provider)).toBe(3)
+  }
 
-  it('waits while the seated domains have not stayed the least time, and gets a seat once one has', async () => {
-    const staying = { ...roomy, maxWorkers: 3, writerMinStayMs: 600 }
-    const provider = await limited(staying)
+  it('gives a waiting domain the seat of one new here at once, however short its stay', async () => {
+    const provider = await limited({ ...roomy, maxWorkers: 3, writerMinStayMs: 600_000 })
     expect((await registerOwner(provider, 'one')).kind).toBe('registered')
     expect((await registerOwner(provider, 'two')).kind).toBe('registered')
-    expect(provider.workers.state().waiting).toBe(0)
-    const waiting = registerOwner(provider, 'three')
-    await until(() => provider.workers.state().waiting === 1)
-    await stillPending(waiting)
-    advance(600)
-    expect((await waiting).kind).toBe('registered')
+    expect((await registerOwner(provider, 'three')).kind).toBe('registered')
+    expect([marked(provider), provider.workers.state().waiting]).toEqual([1, 1])
     expect(liveWorkers()).toBeLessThanOrEqual(3)
   })
 
-  it('keeps to a lowered limit however short the stays, and seats the next one once the limit is raised', async () => {
-    const staying = { ...roomy, maxWorkers: 4, writerMinStayMs: 600_000 }
-    const provider = await limited(staying)
+  it('waits while the domains seated came back and have not stayed the least time, and gets a seat once one has', async () => {
+    const provider = await limited({ ...roomy, maxWorkers: 3, writerMinStayMs: 600 })
+    await cameBack(provider)
+    const waiting = registerOwner(provider, 'three')
+    await until(() => provider.workers.state().waiting === 1)
+    await stillPending(waiting)
+    expect(marked(provider)).toBe(3)
+    advance(600)
+    expect((await waiting).kind).toBe('registered')
+    expect(marked(provider)).toBe(4)
+    expect(liveWorkers()).toBeLessThanOrEqual(3)
+  })
+
+  it('keeps to a lowered limit however short the stays: a waiter takes the seat of one new here, and a raised limit seats the next with none taken', async () => {
+    const provider = await limited({ ...roomy, maxWorkers: 4, writerMinStayMs: 600_000 })
     for (const name of ['one', 'two', 'three'])
       expect((await registerOwner(provider, name)).kind).toBe('registered')
     expect(liveWorkers()).toBe(4)
     await provider.workers.limit(2)
     expect([liveWorkers(), provider.workers.state().used]).toEqual([2, 2])
-    const waiting = registerOwner(provider, 'four')
-    await stillPending(waiting)
+    expect((await registerOwner(provider, 'four')).kind).toBe('registered')
+    expect([liveWorkers(), provider.workers.state().used]).toEqual([2, 2])
+    const before = marked(provider)
     await provider.workers.limit(4)
-    expect((await waiting).kind).toBe('registered')
-    expect([liveWorkers(), provider.workers.state().used]).toEqual([3, 3])
+    expect((await registerOwner(provider, 'five')).kind).toBe('registered')
+    expect([liveWorkers(), provider.workers.state().used, marked(provider)]).toEqual([3, 3, before])
   })
 
   it('gives a waiting domain the slot a reader leaves when it idles out', async () => {
     const staying = { ...roomy, maxWorkers: 3, writerMinStayMs: 600_000 }
     const provider = await limited(staying)
-    await registerOwner(provider, 'one')
     const read = await held(provider)
-    expect(liveWorkers()).toBe(3)
+    for (const name of ['one', 'two', 'one'])
+      expect((await registerOwner(provider, name)).kind).toBe('registered')
+    expect([liveWorkers(), marked(provider)]).toEqual([3, 2])
     const waiting = registerOwner(provider, 'two')
     await stillPending(waiting)
     read.gate.open()
@@ -290,16 +307,14 @@ describe('a domain waiting for the seat of another', () => {
   })
 
   it('answers domain_unavailable once the wait limit passes with no seat given', async () => {
-    const staying = {
+    const provider = await limited({
       ...roomy,
       maxWorkers: 3,
       writerMinStayMs: 600_000,
       lockWaitMs: 100,
       slotWaitMs: 200,
-    }
-    const provider = await limited(staying)
-    await registerOwner(provider, 'one')
-    await registerOwner(provider, 'two')
+    })
+    await cameBack(provider)
     const waiting = registerOwner(provider, 'three')
     await stillPending(waiting)
     advance(199)
@@ -310,24 +325,5 @@ describe('a domain waiting for the seat of another', () => {
       reason: 'domain_unavailable',
       diagnostic: 'domain_unavailable',
     })
-  })
-
-  it('takes the seat from a seated domain that has stayed long enough and lets it back in later', async () => {
-    const staying = { ...roomy, maxWorkers: 3, writerMinStayMs: 600 }
-    const provider = await limited(staying)
-    await registerOwner(provider, 'one')
-    await registerOwner(provider, 'two')
-    const waiting = registerOwner(provider, 'three')
-    await until(() => provider.workers.state().waiting === 1)
-    await stillPending(waiting)
-    expect(provider.control.readings().writers?.reduce((sum, item) => sum + item.marked, 0)).toBe(0)
-    advance(600)
-    expect((await waiting).kind).toBe('registered')
-    expect(provider.workers.state().waiting).toBe(1)
-    expect(provider.workers.state().waiting).toBe(0)
-    expect(provider.control.readings().writers?.reduce((sum, item) => sum + item.marked, 0)).toBe(1)
-    expect(provider.control.readings().writers?.reduce((sum, item) => sum + item.yielded, 0)).toBe(
-      1,
-    )
   })
 })

@@ -175,6 +175,7 @@ describe('the writer that gives its slot to another domain', () => {
 
   it('starts nothing new on a domain marked to leave: a request waits until it left, then opens it again', async () => {
     const made = await table(100)
+    const keeping = made.hold(ONE)
     const holding = made.hold(TWO)
     void made.yieldIdle(TWO)
     const again = made.ensure(TWO, null)
@@ -183,6 +184,7 @@ describe('the writer that gives its slot to another domain', () => {
     holding()
     expect((await again).kind).toBe('ready')
     expect([made.opens(TWO), made.seatState().leaving]).toEqual([2, []])
+    keeping()
   })
 
   it('has its write set committed first when every candidate has one open, and only then leaves', async () => {
@@ -199,6 +201,7 @@ describe('the writer that gives its slot to another domain', () => {
     const made = await table(100)
     opened(made, ONE).open = true
     const asked = askedOf(made, ONE)
+    const keeping = made.hold(ONE)
     const holding = made.hold(TWO)
     const settling = made.settleWriteSet(ONE)
     expect(asked).toEqual(['settle'])
@@ -210,10 +213,12 @@ describe('the writer that gives its slot to another domain', () => {
     holding()
     expect((await waiting).kind).toBe('ready')
     expect([made.peekReady(ONE) !== null, made.peekReady(TWO) !== null]).toEqual([true, false])
+    keeping()
   })
 
   it('marks a held domain leaving when another writer needs the slot, and resolves once its work ends', async () => {
     const made = await table(100)
+    const keeping = made.hold(ONE)
     const holding = made.hold(TWO)
     const freeing = made.yieldIdle(TWO)
     expect(made.seatState().leaving).toEqual([TWO])
@@ -222,6 +227,7 @@ describe('the writer that gives its slot to another domain', () => {
     await freeing
     await until(() => made.seatState().seated.length === 1)
     expect(made.seatState().seated).toEqual([ONE])
+    keeping()
   })
 
   it('takes back a domain marked while its WAL was paused once the WAL is normal again', async () => {

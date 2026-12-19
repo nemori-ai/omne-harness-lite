@@ -341,7 +341,6 @@ async function serve(argv: readonly string[]): Promise<number> {
   let workers = 1
   const askLab = (role: 'storage' | 'worker', line: string, slot?: number) =>
     (ask as AskChild)(role, LAB_TOPIC, { line }, slot).then(lines => lines?.[0])
-  // A slot that is not running has read and committed nothing, and has no clock to move.
   const running = async (line: string): Promise<unknown[]> => {
     const told: unknown[] = []
     for (let slot = 1; slot <= workers; slot += 1) {

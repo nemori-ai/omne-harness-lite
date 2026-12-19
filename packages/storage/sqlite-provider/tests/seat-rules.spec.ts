@@ -1,8 +1,8 @@
 /**
  * @module-tag slow
  * Real Workers, fake clock. Random ask/hold/release/tick sequences against the real Domains, read back as
- * SlotSeats (docs/architecture/verification/slot-seats): Within, RateBound, Served and first-come order; three
- * bad rules turn it red.
+ * SlotSeats (docs/architecture/verification/slot-seats): Within, RateBound (no domain taken back twice within the
+ * least stay), Served and first-come order; three bad rules turn it red.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ReportLatch } from '../src/close.ts'
@@ -148,11 +148,7 @@ async function runPlan(seed: number, over: Over = {}): Promise<Verdict> {
     const state = made.seatState()
     if (made.writerSlots() > SLOTS)
       violations.push(`${label}: within ${String(made.writerSlots())} > ${String(SLOTS)}`)
-    const elapsed = performance.now() - start
-    if (state.taken * Q > SLOTS * elapsed)
-      violations.push(
-        `${label}: rate taken ${String(state.taken)} > ${String((SLOTS * elapsed) / Q)}`,
-      )
+    violations.push(...bounces(made, label, performance.now() - start))
     const seatedNow = new Set(state.seated)
     for (const domain of askQueue.toReversed()) {
       if (!seatedNow.has(domain)) continue
@@ -253,11 +249,7 @@ async function fixed(
     const state = made.seatState()
     if (made.writerSlots() > SLOTS)
       violations.push(`${label}: within ${String(made.writerSlots())} > ${String(SLOTS)}`)
-    const elapsed = performance.now() - start
-    if (state.taken * Q > SLOTS * elapsed)
-      violations.push(
-        `${label}: rate taken ${String(state.taken)} > ${String((SLOTS * elapsed) / Q)}`,
-      )
+    violations.push(...bounces(made, label, performance.now() - start))
     const now = new Set(state.seated)
     for (const domain of Array.from(line)) {
       if (!now.has(domain)) continue
@@ -311,6 +303,17 @@ async function fixed(
 const marks = (made: Domains): [string, number][] =>
   made.writerCounts().map(({ domain, marked }) => [domain, marked])
 
+/** RateBound for one domain: taken back n times in t, the takings are a least stay apart only if n·Q <= t + Q. */
+function bounces(made: Domains, label: string, elapsed: number): string[] {
+  return made
+    .writerCounts()
+    .filter(({ marked }) => marked * Q > elapsed + Q)
+    .map(
+      ({ domain, marked }) =>
+        `${label}: rate ${domain} taken ${String(marked)} in ${String(elapsed)}`,
+    )
+}
+
 describe('the seats of Domains under SlotSeats', () => {
   it('keeps Within, RateBound and first-come order over random plans, and serves every waiting domain', async () => {
     for (const seed of [7, 19, 41, 73, 101]) {
@@ -340,28 +343,57 @@ describe('the seats of Domains under SlotSeats', () => {
     await made.closeAll()
   }, 60_000)
 
-  it('waits for the seat used least lately to stay its least stay, though one seated longer could go now', async () => {
+  it('lets a seat new here go at once for a waiter, however short its stay', async () => {
     await registered()
     const made = await table()
     const [hot, cold, late] = names as [string, string, string]
-    expect((await made.ensure(hot, null)).kind).toBe('ready')
-    advance(Q)
     expect((await made.ensure(cold, null)).kind).toBe('ready')
     advance(1)
-    made.hold(hot)()
-    const asked = made.ensure(late, null)
-    advance(Q - 2)
-    await chance()
-    expect(marks(made)).toEqual([
-      [hot, 0],
-      [cold, 0],
-    ])
+    expect((await made.ensure(hot, null)).kind).toBe('ready')
     advance(1)
-    await until(() => made.seatState().seated.includes(late))
+    made.hold(hot)()
+    const asked = made.ensure(late, null).then(outcome => outcome.kind)
+    expect(await Promise.race([asked, tick(SERVED_MS).then(() => 'still waiting')])).toBe('ready')
     expect(marks(made)).toEqual([
       [hot, 0],
       [cold, 1],
       [late, 0],
+    ])
+    tables.splice(tables.indexOf(made), 1)
+    await made.closeAll()
+  }, 60_000)
+
+  it('keeps a domain that came back within its least stay in its seat that long, then takes the seat used least lately, not one seated longer', async () => {
+    await registered()
+    const made = await table()
+    const [a, b, c] = names as [string, string, string]
+    const ready = async (domain: string) =>
+      expect((await made.ensure(domain, null)).kind).toBe('ready')
+    await ready(a)
+    advance(1)
+    await ready(b)
+    advance(1)
+    await ready(c)
+    await ready(a)
+    advance(50)
+    await ready(b)
+    expect(made.seatState().seated.toSorted()).toEqual([a, b].toSorted())
+    advance(98)
+    made.hold(a)()
+    const asked = made.ensure(c, null)
+    advance(Q - 99)
+    await chance()
+    expect(marks(made)).toEqual([
+      [a, 1],
+      [b, 1],
+      [c, 1],
+    ])
+    advance(1)
+    await until(() => made.seatState().seated.includes(c))
+    expect(marks(made)).toEqual([
+      [a, 1],
+      [b, 2],
+      [c, 1],
     ])
     expect((await asked).kind).toBe('ready')
     tables.splice(tables.indexOf(made), 1)
@@ -384,12 +416,11 @@ describe('the seats of Domains under SlotSeats', () => {
     expect(answer).toBe('closing')
   }, 60_000)
 
-  it('negative control: with no minimum stay, seats are taken back faster than RateBound allows', async () => {
+  it('negative control: with no minimum stay, a domain that comes back is taken back again at once (RateBound)', async () => {
     const result = await fixed(
       async (made, ask) => {
         await Promise.all([ask(0), ask(1)])
-        await tick(5)
-        ask(2)
+        for (const at of [2, 0, 1, 2]) await ask(at)
       },
       { minStayMs: 0 },
     )

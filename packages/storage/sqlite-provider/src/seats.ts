@@ -14,6 +14,8 @@ export type SeatHooks = Readonly<{
   takeBack: (domain: string) => Promise<void>
 }>
 
+type Seat = Readonly<{ at: number; cameBack: boolean }>
+
 type Waiter = Readonly<{
   domain: string
   grant: (taken: boolean) => void
@@ -23,7 +25,8 @@ type Waiter = Readonly<{
 export class SeatTable {
   private readonly rules: SeatRules
   private readonly hooks: SeatHooks
-  private readonly seats = new Map<string, number>()
+  private readonly seats = new Map<string, Seat>()
+  private readonly takenAt = new Map<string, number>()
   private readonly leaving = new Map<string, PromiseWithResolvers<void>>()
   private readonly queue: Waiter[] = []
   private readonly marks = new Map<string, number>()
@@ -45,6 +48,8 @@ export class SeatTable {
 
   unseat(domain: string, now: number): void {
     if (!this.seats.delete(domain)) return
+    this.takenAt.delete(domain)
+    this.takenAt.set(domain, now)
     this.leaving.get(domain)?.resolve()
     this.leaving.delete(domain)
     this.wake(now)
@@ -84,13 +89,12 @@ export class SeatTable {
   /** Lowering the limit takes back the seat at rest used least lately, however short its stay. */
   shrink(now: number): Promise<void> | null {
     if (this.leaving.size > 0) return null
-    const seat = this.coldest(now, true)
+    const seat = this.coldest(now, 'idle')
     if (seat === null) return null
     this.mark(seat.domain)
     return this.hooks.takeBack(seat.domain)
   }
 
-  /** The provider closes: every domain still waiting is answered now, and none is handed a seat after. */
   close(): void {
     if (this.recheck !== null) clearTimeout(this.recheck.timer)
     this.recheck = null
@@ -115,8 +119,13 @@ export class SeatTable {
   }
 
   private hand(domain: string, now: number): void {
+    for (const [gone, at] of this.takenAt) {
+      if (at > now - this.rules.minStayMs) break
+      this.takenAt.delete(gone)
+    }
+    const cameBack = this.takenAt.delete(domain)
     this.hooks.took(domain)
-    this.seats.set(domain, now)
+    this.seats.set(domain, { at: now, cameBack })
   }
 
   private mark(domain: string): void {
@@ -138,20 +147,24 @@ export class SeatTable {
       return this.freed.clear()
     }
     if ((this.queue.length === 0 && this.freed.size === 0) || this.leaving.size > 0) return
-    const seat = this.coldest(now, this.rules.yieldRule === 'idle')
+    const loose = this.coldest(now, 'loose')
+    const seat = loose ?? this.coldest(now, this.rules.yieldRule === 'idle' ? 'idle' : 'any')
     if (seat === null) return
     const due = seat.at + this.rules.minStayMs
-    if (due > now) return this.later(due, due - now)
+    if (loose === null && due > now) return this.later(due, due - now)
     if (this.rules.yieldRule !== 'idle') this.mark(seat.domain)
     void this.hooks.takeBack(seat.domain)
   }
 
-  /** A seat with work under way counts as used now; at a tie, the one seated first. */
-  private coldest(now: number, idleOnly: boolean): { domain: string; at: number } | null {
+  /** A seat with work under way counts as used now; at a tie, the one seated first. Loose: idle, and not come back. */
+  private coldest(
+    now: number,
+    among: 'any' | 'idle' | 'loose',
+  ): { domain: string; at: number } | null {
     let best: { domain: string; at: number; used: number } | null = null
-    for (const [domain, at] of this.seats) {
+    for (const [domain, { at, cameBack }] of this.seats) {
       const busy = this.hooks.busy(domain)
-      if (busy && idleOnly) continue
+      if ((busy && among !== 'any') || (cameBack && among === 'loose')) continue
       const used = busy ? now : Math.max(at, this.hooks.usedAt(domain) ?? at)
       if (best === null || used < best.used || (used === best.used && at < best.at))
         best = { domain, at, used }
