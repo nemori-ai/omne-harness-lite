@@ -185,6 +185,12 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
     USERPROFILE: root,
     OMNE_SERVER_HOME: home,
     NO_COLOR: '1',
+    ...(process.env['XDG_RUNTIME_DIR'] === undefined
+      ? {}
+      : { XDG_RUNTIME_DIR: process.env['XDG_RUNTIME_DIR'] }),
+    ...(process.env['DBUS_SESSION_BUS_ADDRESS'] === undefined
+      ? {}
+      : { DBUS_SESSION_BUS_ADDRESS: process.env['DBUS_SESSION_BUS_ADDRESS'] }),
     ...(options.extraCaCertPath === undefined
       ? {}
       : { NODE_EXTRA_CA_CERTS: options.extraCaCertPath }),
