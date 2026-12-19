@@ -87,7 +87,7 @@ it('页头：主标题是列表里的名字；常驻的只有标题与座位，�
     within(menu)
       .getAllByRole('menuitem')
       .map(item => item.textContent),
-  ).toEqual(['复制会话标识', '归档'])
+  ).toEqual(['复制会话标识', '改标题', '归档'])
 })
 
 it('「更多」里复制会话标识：复制整串，菜单不收，复制成了是这一项的对勾，不另写字', async () => {
@@ -264,7 +264,7 @@ it('恢复没有成：那一行还在，写明原因，输入框不回来', asyn
   expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
 })
 
-it('收进「更多」的选择在最上面，会话标识在分隔线之后，归档最后', async () => {
+it('收进「更多」的选择在最上面，会话标识在分隔线之后，改标题与归档最后', async () => {
   layOut(560)
   const fake = createFakeClient()
   await openWithChoices(fake)
@@ -280,6 +280,7 @@ it('收进「更多」的选择在最上面，会话标识在分隔线之后，�
     `会话标识${LONG.slice(0, 12)}…`,
     '复制会话标识',
     '—',
+    '改标题',
     '归档',
   ])
 })

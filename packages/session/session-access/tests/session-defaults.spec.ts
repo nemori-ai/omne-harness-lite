@@ -47,11 +47,9 @@ describe('read-session-place', () => {
 
   it('answers the conversation the session belongs to, the session before it and its parent, as the list places it', async () => {
     const world = createWorld()
-    world.listing.place({ ok: { conversation: TIP, earlier: null, parent: SESSION } })
-    expect(await read(world)).toEqual({
-      outcome: 'succeeded',
-      body: { conversation: TIP, earlier: null, parent: SESSION },
-    })
+    const placed = { conversation: TIP, earlier: null, parent: SESSION, title: '查清构建为什么慢' }
+    world.listing.place({ ok: placed })
+    expect(await read(world)).toEqual({ outcome: 'succeeded', body: placed })
     expect(world.listing.places()).toMatchObject([{ tenant: ALICE.tenant, session: SESSION }])
     expect(world.listing.places()[0]?.principal).toMatchObject({ kind: 'acting-for-tenant' })
   })

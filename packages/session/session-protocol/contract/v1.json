@@ -18,11 +18,12 @@
     "16": "sha256:6cd03188e26021f678af30487b341f5e695db0d79846455550cefe35b1981e88",
     "17": "sha256:4c7cb9e25e9e6757c2bd91d37dd09d3dc540f6c658e552998be6f3898504ae50",
     "18": "sha256:7cfe6d2e828c81e4567aa979411cf4b5b287eb8df99841d56840c70fd20a7f39",
-    "19": "sha256:c9f9c4909e0292777a0a8691120f5f14a15c2f664345f631038d8d7824aa0d95"
+    "19": "sha256:c9f9c4909e0292777a0a8691120f5f14a15c2f664345f631038d8d7824aa0d95",
+    "20": "sha256:b89ab6a3f7eb53c9699eca9668fd53379ee658de878409cd589033f01f366777"
   },
   "major": 1,
   "name": "session",
-  "revision": 19,
+  "revision": 20,
   "rules": {
     "observations": {
       "observe-session": {
@@ -3217,6 +3218,21 @@
                     }
                   ]
                 }
+              },
+              "title": {
+                "optional": true,
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "string"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                },
+                "since": 20
               }
             },
             "kind": "object"
@@ -3566,6 +3582,87 @@
           "unknown": true
         },
         "since": 4
+      },
+      "rename-session": {
+        "body": {
+          "fields": {
+            "controlId": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "title": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "kind": "string"
+                  },
+                  {
+                    "kind": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {},
+            "kind": "object"
+          },
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "controlId": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "title": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "text"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 20
       },
       "retry-run": {
         "body": {

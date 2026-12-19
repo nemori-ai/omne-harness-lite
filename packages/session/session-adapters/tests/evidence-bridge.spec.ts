@@ -211,6 +211,10 @@ describe('the material table, split by command', () => {
       'a loop selection to the caller that checked the name with Agent',
       { kind: 'loop', name: 'careful', authorization: evidence('login-entry') },
     ],
+    [
+      'the name a person gives the session to the session, which judges it at the commit',
+      { kind: 'title', value: '发布前的检查', authorization: evidence('login-entry') },
+    ],
   ] as const)('leaves %s without adoption material', async (_, declaration) => {
     const { asked, prepare } = await assembled({ adoption: async () => succeed([]) })
     const change: SessionCommand = {

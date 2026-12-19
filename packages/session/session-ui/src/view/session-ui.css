@@ -269,6 +269,21 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* The field a rename puts in the title's place: the title's own size and the full ink of a value being
+     written. It takes the column of the title, and no less than the rename field of the canvas does. */
+  .omne-session-title-field {
+    width: 100%;
+    min-width: calc(var(--spacing) * 40);
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+  }
+  .omne-session-title:has(.omne-session-title-field) {
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    width: 100%;
+    overflow: visible;
+  }
   /* 12 between the end's controls (conversation.css `.conversation-header-controls`). */
   .omne-session-bar-end {
     position: relative;

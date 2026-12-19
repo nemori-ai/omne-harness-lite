@@ -1709,6 +1709,7 @@ export declare const sessionProtocol: {
                     readonly conversation: string;
                     readonly earlier: string | null;
                     readonly parent: string | null;
+                    readonly title?: string | null;
                 }>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
@@ -1723,6 +1724,32 @@ export declare const sessionProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
             readonly since: 17;
+        };
+        readonly 'rename-session': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly controlId: string;
+                    readonly title: string | null;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly title: string | null;
+            }>;
+            readonly countsAsAccess: true;
+            readonly since: 20;
         };
     };
     readonly name: "session";

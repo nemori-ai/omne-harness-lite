@@ -70,6 +70,7 @@
 - `ControlScope` · `judgments.d.ts`
 - `ControlTarget` · `values.d.ts`
 - `DEFAULT_SESSION_INTAKE_LIMITS` · `intake.d.ts`
+- `DEFAULT_TITLE_CHARACTERS` · `title.d.ts`
 - `DecideReads` · `judgments.d.ts`
 - `Decision` · `judgments.d.ts`
 - `DeclarationChange` · `values.d.ts`
@@ -345,6 +346,7 @@
 - `StartedRun` · `faces.d.ts`
 - `StopInitiator` · `background-calls.d.ts`
 - `StopView` · `background-calls.d.ts`
+- `TITLE_CHARACTERS` · `title.d.ts`
 - `TodoItem` · `todos.d.ts`
 - `TodoItemId` · `identity.d.ts`
 - `TodoMutationReceipt` · `todos.d.ts`
@@ -406,6 +408,7 @@
 - `decide` · `decide.d.ts`
 - `decideCompactionCommit` · `compaction-commit.d.ts`
 - `decideControlConsequences` · `control-normalization.d.ts`
+- `defaultTitle` · `title.d.ts`
 - `deliveryReads` · `decide-delivery.d.ts`
 - `deriveDriveOperation` · `operations.d.ts`
 - `deriveHandoffSessionId` · `compaction-request.d.ts`
@@ -419,6 +422,7 @@
 - `expectedRevision` · `judgments.d.ts`
 - `foldInputFate` · `input-fate.d.ts`
 - `foldLive` · `live-fold.d.ts`
+- `foldTitle` · `title.d.ts`
 - `forkPointAtEnd` · `fork-settled.d.ts`
 - `forkPointBefore` · `fork.d.ts`
 - `forkPointText` · `fork.d.ts`
@@ -437,6 +441,7 @@
 - `intakeTermsOf` · `input-sources.d.ts`
 - `isAcceptedInputRecord` · `model-view.d.ts`
 - `isDeferredFact` · `history-values.d.ts`
+- `isTitle` · `title.d.ts`
 - `judgeAdvance` · `judgments.d.ts`
 - `judgeBackgroundOutcome` · `background-outcome.d.ts`
 - `judgeCompactionRequest` · `compaction-request.d.ts`
@@ -3068,6 +3073,7 @@ export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, ty
 export { continuesFrom } from './continuity.ts';
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
+export { DEFAULT_TITLE_CHARACTERS, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
 export { workspaceGeneration, selectedResource, workspaceSelection, type SelectedResource, type WorkspaceSelection, } from './workspace-selection.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
@@ -4811,8 +4817,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:3ab36523ba2df2d733c5f8ad8ad6acc8651d90911693de8d612d28d7f23b71d3";
-export declare const SESSION_RELEASE_DIGEST = "sha256:3ab36523ba2df2d733c5f8ad8ad6acc8651d90911693de8d612d28d7f23b71d3";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2b602a8ceb4dba2927c2412443480b583629f289f159070b322aabc697d2deaf";
+export declare const SESSION_RELEASE_DIGEST = "sha256:2b602a8ceb4dba2927c2412443480b583629f289f159070b322aabc697d2deaf";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5680,6 +5686,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         attendance?: import("./values.ts").Attendance;
         closing?: import("./values.ts").ClosingDisposition;
         once?: true;
+        title?: string;
         fork?: import('./fork.ts').SessionFork;
     }>) => Promise<Outcome<Readonly<{
         receipt: CommitReceipt;
@@ -5876,6 +5883,16 @@ export { createMemorySessionHistorySource, type MemorySessionHistorySource, } fr
 export { createPolicySessionAccessCheck, createScriptedSessionAccessCheck, type ScriptedSessionAccessCheck, type SessionAccessScript, } from './testing-access.ts';
 export { TESTING_DECLARATIONS, TESTING_SOURCES, TESTING_SYSTEM_COMPONENT, testingDerivedInputs, testingInputSources, testingIntakeGuards, } from './testing-sources.ts';
 export { withMemberSubject } from './testing-access.ts';
+```
+
+## 声明文件 `title.d.ts`
+
+```ts
+export declare const DEFAULT_TITLE_CHARACTERS = 32;
+export declare const TITLE_CHARACTERS = 80;
+export declare function foldTitle(value: string): string | null;
+export declare function defaultTitle(value: string): string | null;
+export declare function isTitle(value: string): boolean;
 ```
 
 ## 声明文件 `todos.d.ts`
@@ -6404,6 +6421,7 @@ export type SessionCreation = Readonly<{
     attendance?: Attendance;
     closing?: ClosingDisposition;
     once?: true;
+    title?: string;
     fork?: import('./fork.ts').SessionFork;
 }>;
 export type InitializationSource = Readonly<{
@@ -6477,6 +6495,10 @@ export type DeclarationChange = Readonly<{
 }> & SavedModelSelection) | Readonly<{
     kind: 'loop';
     name: string | null;
+    authorization: DurableEvidence;
+}> | Readonly<{
+    kind: 'title';
+    value: string | null;
     authorization: DurableEvidence;
 }> | Readonly<{
     kind: 'declaration';

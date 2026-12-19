@@ -42,6 +42,7 @@ import {
   type PaperPickerSubject,
 } from './model/paper.ts'
 import { PermissionModeStore } from './model/permission-mode.ts'
+import { SessionNames } from './model/session-names.ts'
 import { SessionPlaces } from './model/session-place.ts'
 import { SessionWorkStore } from './model/session-work.ts'
 import { SessionWorkspaces } from './model/session-workspaces.ts'
@@ -548,10 +549,14 @@ function SessionHeading({ stores, at, onOpenDrb }: HeadingProps) {
   )
 }
 
-const listStores = (client: ClientOf<SessionProtocol>, options: SessionUiOptions) => ({
-  definitions: new DefinitionChoiceStore(client, options.definitionPicks ?? null),
-  belonging: new SessionPlaces(client),
-})
+const listStores = (client: ClientOf<SessionProtocol>, options: SessionUiOptions) => {
+  const belonging = new SessionPlaces(client)
+  return {
+    definitions: new DefinitionChoiceStore(client, options.definitionPicks ?? null),
+    belonging,
+    page: { belonging, names: new SessionNames(client) },
+  }
+}
 
 const apply = (
   options: SessionUiOptions,
@@ -656,7 +661,7 @@ const apply = (
               <ConversationPage
                 workspaces={workspaces}
                 scope={scope}
-                belonging={listed.belonging}
+                {...listed.page}
                 {...workOf(held, scope)}
                 heading={session =>
                   scope === undefined ? null : (

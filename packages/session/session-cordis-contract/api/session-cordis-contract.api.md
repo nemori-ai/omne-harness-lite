@@ -70,6 +70,7 @@
 - `ControlScope` · 包 `@omne-harness/session-contract`
 - `ControlTarget` · 包 `@omne-harness/session-contract`
 - `DEFAULT_SESSION_INTAKE_LIMITS` · 包 `@omne-harness/session-contract`
+- `DEFAULT_TITLE_CHARACTERS` · 包 `@omne-harness/session-contract`
 - `DecideReads` · 包 `@omne-harness/session-contract`
 - `Decision` · 包 `@omne-harness/session-contract`
 - `DeclarationChange` · 包 `@omne-harness/session-contract`
@@ -363,6 +364,7 @@
 - `StepCommittedBlocks` · `context-facts.d.ts`
 - `StopInitiator` · 包 `@omne-harness/session-contract`
 - `StopView` · 包 `@omne-harness/session-contract`
+- `TITLE_CHARACTERS` · 包 `@omne-harness/session-contract`
 - `TodoItem` · 包 `@omne-harness/session-contract`
 - `TodoItemId` · 包 `@omne-harness/session-contract`
 - `TodoMutationReceipt` · 包 `@omne-harness/session-contract`
@@ -424,6 +426,7 @@
 - `decide` · 包 `@omne-harness/session-contract`
 - `decideCompactionCommit` · 包 `@omne-harness/session-contract`
 - `decideControlConsequences` · 包 `@omne-harness/session-contract`
+- `defaultTitle` · 包 `@omne-harness/session-contract`
 - `deliveryReads` · 包 `@omne-harness/session-contract`
 - `deriveDriveOperation` · 包 `@omne-harness/session-contract`
 - `deriveHandoffSessionId` · 包 `@omne-harness/session-contract`
@@ -437,6 +440,7 @@
 - `expectedRevision` · 包 `@omne-harness/session-contract`
 - `foldInputFate` · 包 `@omne-harness/session-contract`
 - `foldLive` · 包 `@omne-harness/session-contract`
+- `foldTitle` · 包 `@omne-harness/session-contract`
 - `forkPointAtEnd` · 包 `@omne-harness/session-contract`
 - `forkPointBefore` · 包 `@omne-harness/session-contract`
 - `forkPointText` · 包 `@omne-harness/session-contract`
@@ -455,6 +459,7 @@
 - `intakeTermsOf` · 包 `@omne-harness/session-contract`
 - `isAcceptedInputRecord` · 包 `@omne-harness/session-contract`
 - `isDeferredFact` · 包 `@omne-harness/session-contract`
+- `isTitle` · 包 `@omne-harness/session-contract`
 - `judgeAdvance` · 包 `@omne-harness/session-contract`
 - `judgeBackgroundOutcome` · 包 `@omne-harness/session-contract`
 - `judgeCompactionRequest` · 包 `@omne-harness/session-contract`

@@ -951,10 +951,29 @@ export const sessionProtocol = defineProtocol({
             conversation: { rule: session },
             earlier: { rule: nullable(session) },
             parent: { rule: nullable(session) },
+            title: { rule: nullable(anyText), optional: true, since: 20 },
           }),
         ),
       },
       since: 17,
+    },
+    'rename-session': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(
+        object({ ...target, controlId: { rule: text }, title: { rule: nullable(anyText) } }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({ controlId: { rule: text }, title: { rule: nullable(text) } }),
+        ),
+        invalid: empty,
+        'not-found': empty,
+        conflict: empty,
+      },
+      countsAsAccess: true,
+      since: 20,
     },
   },
   observations: {

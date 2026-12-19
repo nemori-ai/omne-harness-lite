@@ -198,6 +198,7 @@ async function placeOf(
       conversation: relation.kind === 'child' ? (own.ok.items[0]?.root ?? session) : session,
       earlier: relation.kind === 'handoff' ? relation.origin : null,
       parent: relation.kind === 'child' ? relation.parent : null,
+      title: own.ok.items[0]?.title ?? null,
     },
   }
 }
