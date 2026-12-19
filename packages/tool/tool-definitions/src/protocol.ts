@@ -362,7 +362,31 @@ function fieldSchema(field: Field): unknown {
     case 'json':
       return {}
     case 'steps':
-      return { type: 'array', minItems: 1, maxItems: MOST_STEPS, items: { type: 'object' } }
+      return {
+        type: 'array',
+        minItems: 1,
+        maxItems: MOST_STEPS,
+        items: {
+          type: 'object',
+          required: ['do'],
+          properties: {
+            do: { type: 'string', enum: ['click', 'fill', 'select', 'press', 'wait'] },
+            on: {
+              type: 'object',
+              properties: {
+                ref: { type: 'string' },
+                role: { type: 'string' },
+                name: { type: 'string' },
+                x: { type: 'integer', minimum: 0 },
+                y: { type: 'integer', minimum: 0 },
+              },
+            },
+            text: { type: 'string' },
+            option: { type: 'string' },
+            key: { type: 'string' },
+          },
+        },
+      }
     case 'strings':
       if (field.choices !== undefined)
         return {

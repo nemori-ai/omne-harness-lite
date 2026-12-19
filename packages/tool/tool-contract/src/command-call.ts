@@ -358,14 +358,20 @@ function shouldExpandObject(
   depth: number,
   maxDepth: number,
   inRequired: boolean,
+  inArrayItem = false,
 ): boolean {
   if (depth <= maxDepth) return true
-  if (depth !== 1) return false
-  if (inRequired && properties.entries.length <= 5) return true
-  return (
-    properties.entries.length <= 4 &&
-    properties.entries.every(item => member(item.value, 'properties') === undefined)
-  )
+  if (depth === 1) {
+    if (inRequired && properties.entries.length <= 5) return true
+    return (
+      properties.entries.length <= 4 &&
+      properties.entries.every(item => member(item.value, 'properties') === undefined)
+    )
+  }
+  if (depth === 2 && inArrayItem && properties.entries.length <= 5) {
+    return properties.entries.every(item => member(item.value, 'properties') === undefined)
+  }
+  return false
 }
 
 function compactObject(
@@ -374,8 +380,9 @@ function compactObject(
   depth: number,
   maxDepth: number,
   inRequired: boolean,
+  inArrayItem = false,
 ): JsonValue {
-  if (!shouldExpandObject(properties, depth, maxDepth, inRequired)) return OPEN_OBJECT
+  if (!shouldExpandObject(properties, depth, maxDepth, inRequired, inArrayItem)) return OPEN_OBJECT
   if (properties.entries.length === 0) return OPEN_OBJECT
   const req = strings(member(value, 'required')).filter(name => {
     const field = member(properties, name)
@@ -383,7 +390,10 @@ function compactObject(
   })
   const reqSet = new Set(req)
   const nextProps = properties.entries.map(item =>
-    entry(item.key, compactSchema(item.value, depth + 1, maxDepth, reqSet.has(item.key))),
+    entry(
+      item.key,
+      compactSchema(item.value, depth + 1, maxDepth, reqSet.has(item.key), inArrayItem),
+    ),
   )
   return {
     kind: 'object',
@@ -406,7 +416,7 @@ function shouldExpandArray(
   const itemProps = member(items, 'properties')
   return (
     itemProps === undefined ||
-    (inRequired && itemProps.kind === 'object' && itemProps.entries.length <= 4)
+    (inRequired && itemProps.kind === 'object' && itemProps.entries.length <= 5)
   )
 }
 
@@ -415,20 +425,21 @@ function compactSchema(
   depth: number,
   maxDepth: number,
   inRequired = true,
+  inArrayItem = false,
 ): JsonValue {
   if (value.kind !== 'object') return value
   const union = unionItems(value)
   if (union !== undefined) return compactUnion(union, depth, maxDepth, inRequired)
   const properties = member(value, 'properties')
   if (properties?.kind === 'object') {
-    return compactObject(value, properties, depth, maxDepth, inRequired)
+    return compactObject(value, properties, depth, maxDepth, inRequired, inArrayItem)
   }
   const kept = value.entries.filter(item => keepSchemaEntry(item, maxDepth, inRequired))
   const items = member(value, 'items')
   if (items !== undefined && shouldExpandArray(items, depth, maxDepth, inRequired)) {
     return {
       kind: 'object',
-      entries: [...kept, entry('items', compactSchema(items, depth, maxDepth, inRequired))],
+      entries: [...kept, entry('items', compactSchema(items, depth, maxDepth, inRequired, true))],
     }
   }
   return kept.length > 0 ? { kind: 'object', entries: kept } : OPEN_OBJECT

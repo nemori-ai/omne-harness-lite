@@ -1,8 +1,8 @@
 ---
 topic: browser-use
-piece: 工具、观察与驱动策略、配套官方 Skill
-status: M1 完成（立项、三阶确定性量具、Web Zoo 沙盒、私有数据仓 v1、10 厂商×双档锚点基线与五层反向传播梯度报告齐备；留出集 0/5 消耗，待启动 M2 爬山）
-anchor: integration/mainline 801c1f6768（2026-12-19，含 Browser 工具 8 命令 + Omne Agent Browser.app 宿主）
+piece: 工具、观察与驱动策略（含执行环境原生 Rust 算子 Port）、配套官方 Skill
+status: M2 首程七轮爬山（r01–r07）完成并采纳锁定版本 r07：8 家第二档封存留出 View 3/5 达 92.7%/91.9%（+35.5pp better，8/8 零退化）、Mind2Web 留出首屏 0%→41.7% & find 100%、Stage 2 留出墙钟 -30.4% & 花费 -37.7%、REAL v2 现代 SPA 破零至 33.3%，官方 browser-use Skill 已入库，数据仓钉住 c76149e
+anchor: integration/mainline c0463a1f1d（2026-12-19 M1.5 基线）→ 现行采纳版本 r07
 ---
 
 # 课题：browser-use

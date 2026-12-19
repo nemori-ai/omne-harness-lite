@@ -143,7 +143,7 @@ const SUITS: Readonly<Record<'click' | 'fill' | 'select', (kind: string) => bool
   select: kind => kind === 'select',
 }
 
-/** A hit test is only true once the element is in view and still, so it scrolls and waits first. */
+/** A hit test checks immediately once scrolled in view; only waits when layout is still moving or occluded. */
 async function reach(raw: CDPSession, node: NodeId): Promise<Reach> {
   let last: string | undefined
   for (let attempt = 0; attempt < STEADY_TRIES; attempt += 1) {
@@ -152,20 +152,20 @@ async function reach(raw: CDPSession, node: NodeId): Promise<Reach> {
       const { quads } = await raw.send('DOM.getContentQuads', { backendNodeId: node })
       const quad = quads[0]
       if (quad === undefined) return { obscured: null }
-      const now = JSON.stringify(quad)
-      if (now !== last) {
-        last = now
-        await new Promise(resolve => setTimeout(resolve, STEADY_GAP_MS))
-        continue
-      }
       const point = centre(quad)
       const hit = await raw.send('DOM.getNodeForLocation', {
         x: Math.round(point.x),
         y: Math.round(point.y),
         includeUserAgentShadowDOM: false,
       })
-      const inside = await within(raw, node, hit.backendNodeId)
-      return inside ? point : { obscured: hit.backendNodeId }
+      if (await within(raw, node, hit.backendNodeId)) return point
+      const now = JSON.stringify(quad)
+      if (now !== last && attempt + 1 < STEADY_TRIES) {
+        last = now
+        await new Promise(resolve => setTimeout(resolve, STEADY_GAP_MS))
+        continue
+      }
+      return { obscured: hit.backendNodeId }
     } catch {
       return { obscured: null }
     }
@@ -284,7 +284,8 @@ export class PuppeteerPage implements DriverPage {
   async go(
     destination: { readonly url: string } | { readonly go: 'back' | 'forward' | 'reload' },
   ): Promise<'arrived' | 'failed' | 'unknown'> {
-    const options = { waitUntil: 'load' as const, timeout: NAVIGATION_MS }
+    const loadGraceMs = 350
+    const options = { waitUntil: 'domcontentloaded' as const, timeout: NAVIGATION_MS }
     try {
       if ('url' in destination) await this.#page.goto(destination.url, options)
       else if (destination.go === 'reload') await this.#page.reload(options)
@@ -295,6 +296,10 @@ export class PuppeteerPage implements DriverPage {
             : await this.#page.goForward(options)
         if (moved === null) return 'failed'
       }
+      await Promise.race([
+        this.#page.waitForFunction('document.readyState === "complete"', { timeout: loadGraceMs }),
+        new Promise(resolve => setTimeout(resolve, loadGraceMs)),
+      ]).catch(() => undefined)
       return 'arrived'
     } catch (failure) {
       return failure instanceof Error && failure.name === 'TimeoutError' ? 'unknown' : 'failed'
@@ -363,11 +368,17 @@ export class PuppeteerPage implements DriverPage {
     switch (action.do) {
       case 'click':
         await this.#page.mouse.click(point.x, point.y)
+        await new Promise(resolve => setTimeout(resolve, 30))
         return { kind: 'done' }
       case 'fill':
         await this.#raw.send('DOM.focus', { backendNodeId: action.node })
         await onElement(this.#raw, action.node, SELECT_ALL)
         await this.#raw.send('Input.insertText', { text: action.text })
+        await onElement(
+          this.#raw,
+          action.node,
+          `function () { this.dispatchEvent(new Event('input', { bubbles: true })); this.dispatchEvent(new Event('change', { bubbles: true })) }`,
+        )
         if (action.secret) await onElement(this.#raw, action.node, HIDE_TYPED)
         return { kind: 'done' }
       case 'select': {

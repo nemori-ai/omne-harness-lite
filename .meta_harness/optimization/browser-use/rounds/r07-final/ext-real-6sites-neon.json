@@ -1,0 +1,133 @@
+{
+  "scorer_version": "browser-use-v1.0",
+  "track": "external-real-v2-react-spas",
+  "source": "agi-inc/agisdk@97a245dc (Apache-2.0)",
+  "model": "google/gemini-4-neon",
+  "effort": "medium",
+  "n": 6,
+  "finish_protocol_ok_rate": 1,
+  "eval_pass_rate": 0.3333,
+  "total_cost_usd": 1.0078,
+  "results": [
+    {
+      "id": "real-v2-dashdish-1",
+      "website": "dashdish",
+      "similar_to": "DoorDash",
+      "e2e_ms": 60547.7,
+      "turns": 20,
+      "calls": 20,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 4,
+      "cost_usd": 0.19368,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-gocalendar-10",
+      "website": "gocalendar",
+      "similar_to": "Google Calendar",
+      "e2e_ms": 20992.2,
+      "turns": 5,
+      "calls": 6,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 2,
+      "cost_usd": 0.05763,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": "I have canceled and deleted the \"Dinner with Friends\" event (at Italian Bistro) from your calendar."
+    },
+    {
+      "id": "real-v2-gomail-1",
+      "website": "gomail",
+      "similar_to": "Gmail",
+      "e2e_ms": 66045.4,
+      "turns": 20,
+      "calls": 20,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 0,
+      "cost_usd": 0.20809,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-networkin-1",
+      "website": "networkin",
+      "similar_to": "LinkedIn",
+      "e2e_ms": 50191.4,
+      "turns": 16,
+      "calls": 16,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 1,
+      "cost_usd": 0.20908,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": "I have followed Microsoft as well as several other popular companies on Networkin:\n\n- **Microsoft**\n- **Google**\n- **Apple**\n- **Amazon**\n- **Adobe**\n- **Y Combinator**\n- **TED**"
+    },
+    {
+      "id": "real-v2-omnizon-13",
+      "website": "omnizon",
+      "similar_to": "Amazon",
+      "e2e_ms": 40219,
+      "turns": 12,
+      "calls": 12,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 3,
+      "cost_usd": 0.12028,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": "I have ordered a cooking pot for your party on Omnizon:\n\n- **Item:** Kirecoo Stainless Steel Stock Pot - 8 Quart Heavy Duty Induction Cooking Pot with Visible Lid ($29.79)\n- **Status:** Order placed\n- **Shipping to:** 4321 MISSION ST, DALY "
+    },
+    {
+      "id": "real-v2-opendining-1",
+      "website": "opendining",
+      "similar_to": "OpenTable",
+      "e2e_ms": 136229.6,
+      "turns": 20,
+      "calls": 20,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 2,
+      "cost_usd": 0.21904,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    }
+  ]
+}

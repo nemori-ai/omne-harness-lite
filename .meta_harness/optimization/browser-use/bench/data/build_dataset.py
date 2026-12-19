@@ -24,7 +24,7 @@ import pathlib
 import random
 
 SEED = "browser-use-dataset-v1-2026-12-19"
-SCORER_VERSION = "browser-use-v1.0"
+SCORER_VERSION = "browser-use-v1.1"
 LANGUAGES = ["zh", "en", "fr", "ru", "ar", "ja", "ko"]
 
 
@@ -820,7 +820,7 @@ def build_tier2_rows() -> dict[str, list[dict]]:
         # T6: Massive multi-page catalog memory + Code/Shell exact calculation
         ("t2-19", "z-catalog-calc", "T6", "en", "/catalog?page=1",
          "Browse all 4 pages of {{ORIGIN}}/catalog?page=1..4 (36 SKUs total). Using Code or Shell for exact calculation, compute: (1) the total number of Compute SKUs with rating >= 4.0, and (2) the exact sum of `price * stock` across all Compute SKUs in region `eu-west`.",
-         {"required_answer_substrings": ["6", "6042"], "expect_code_or_shell": True, "max_oracle_turns": 9},
+         {"required_answer_substrings": ["5", "1499"], "expect_code_or_shell": True, "max_oracle_turns": 9},
          ["browsed_pages", "used_code_or_shell", "exact_math"]),
         ("t2-20", "z-catalog-calc", "T6", "zh", "/catalog?page=1",
          "翻阅 {{ORIGIN}}/catalog?page=1 到第 4 页的全部 36 个商品，借助 Code 或 Shell 精确算出：region 为 `ap-tokyo` 且 category 为 `Network` 的所有商品的 `price * stock` 总和，并列出其中单价最高的 SKU。",

@@ -31,10 +31,8 @@ import type {
   TreeNode,
 } from './backend.ts'
 import {
-  changesBetween,
+  currentOutlineOperator,
   itemOf,
-  matchesFor,
-  outlineOf,
   sameTree,
   signInFieldsOf,
   signInSubmitOf,
@@ -145,7 +143,7 @@ type Tab = {
 
 type Shot = Readonly<{ width: number; height: number }>
 type TabUse = 'changes' | 'reads'
-const CANVAS_SHARE = 0.5
+const CANVAS_SHARE = 0.35
 
 const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
 const rejected = (reason: InstanceRefusal, why?: string): InstanceAnswer<never> =>
@@ -386,7 +384,11 @@ class TabbedInstance implements BrowserInstance {
 
   private async brief(tab: Tab): Promise<PageBrief> {
     await this.refresh(tab)
-    const outline = outlineOf(await this.treeOf(tab), this.refFor(tab), this.policy.outlineBytes)
+    const outline = currentOutlineOperator().outline(
+      await this.treeOf(tab),
+      this.refFor(tab),
+      this.policy.outlineBytes,
+    )
     const { url, title } = await tab.page.facts()
     return {
       tab: tab.id,
@@ -549,7 +551,7 @@ class TabbedInstance implements BrowserInstance {
     if (query.trim() === '') return rejected('invalidInput')
     return this.onTab(scope, tab, 'closed', 'reads', async each => {
       await this.refresh(each)
-      const found = matchesFor(
+      const found = currentOutlineOperator().matches(
         await this.treeOf(each),
         query,
         role,
@@ -571,7 +573,9 @@ class TabbedInstance implements BrowserInstance {
       if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
       await this.refresh(each)
       const whole =
-        what === 'text' ? await each.page.text(node) : structureOf(await this.treeOf(each), node)
+        what === 'text'
+          ? await each.page.text(node)
+          : structureOf(await this.treeOf(each), node, this.refFor(each))
       const end = start + this.policy.readChars
       return done({
         tab: each.id,
@@ -604,7 +608,12 @@ class TabbedInstance implements BrowserInstance {
       }
       await this.refresh(each)
       const after = await this.treeOf(each)
-      const changes = changesBetween(before, after, this.refFor(each), this.policy.changeBytes)
+      const changes = currentOutlineOperator().changes(
+        before,
+        after,
+        this.refFor(each),
+        this.policy.changeBytes,
+      )
       const { url, title } = await each.page.facts()
       return done({
         tab: each.id,

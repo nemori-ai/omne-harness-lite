@@ -6,13 +6,16 @@ it('the root entry exports the instance, its policy and the page outline', async
     'DEFAULT_BROWSER_POLICY',
     'OUTLINE_ROLES',
     'QUIET_MS',
+    'TS_OUTLINE_OPERATOR',
     'changesBetween',
     'createBrowserInstance',
+    'currentOutlineOperator',
     'facilityResultOf',
     'instanceFacility',
     'matchesFor',
     'outlineOf',
     'sameTree',
+    'setOutlineOperator',
     'structureOf',
   ])
 })

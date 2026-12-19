@@ -32,6 +32,7 @@ import {
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
 import { createAuthor, type CommandGates } from './author.ts'
+import type { Answer } from './program-side.ts'
 import { browserCommands } from './commands.ts'
 import type { BrowserAuthorEnvironment } from './environment.ts'
 import {
@@ -431,19 +432,55 @@ async function onTab<T>(
   return { answer: await attempt(), note: ` (${TAKEN_BACK})` }
 }
 
-async function onTabText<T>(
+function programFailureKindOf(
+  answer: Exclude<FacilityResult<unknown>, { kind: 'done' }>,
+): import('@omne-harness/tool-contract').ProgramCallFailureKind {
+  if (answer.kind === 'unknown') return 'unknown'
+  if (answer.kind === 'unresolved') return 'failed'
+  switch (answer.reason) {
+    case 'invalidInput':
+      return 'invalid'
+    case 'capacity':
+      return 'limit'
+    case 'unavailable':
+      return 'unavailable'
+    default:
+      return 'failed'
+  }
+}
+
+async function onTabAnswer<T>(
   browser: BrowserAuthorEnvironment['browser'],
   execution: ToolExecutionContext,
   tab: string | null,
   subject: string,
   attempt: () => Promise<FacilityResult<T>>,
   render: (value: T) => string,
-): Promise<string> {
+  dataOf: (value: T) => unknown,
+): Promise<Answer> {
   const got = await onTab(browser, execution, tab, subject, attempt)
-  if ('held' in got) return got.held
-  const text = got.answer.kind === 'done' ? render(got.answer.value) : refused(got.answer, subject)
-  const [head = '', ...rest] = text.split('\n')
-  return [`${head}${got.note}`, ...rest].join('\n')
+  if ('held' in got)
+    return {
+      text: got.held,
+      failure: { kind: 'failed', effect: 'none', message: got.held },
+    }
+  if (got.answer.kind !== 'done') {
+    const text = refused(got.answer, subject)
+    return {
+      text,
+      failure: {
+        kind: programFailureKindOf(got.answer),
+        effect: got.answer.kind === 'unknown' ? 'unknown' : 'none',
+        message: text,
+      },
+    }
+  }
+  const raw = render(got.answer.value)
+  const [head = '', ...rest] = raw.split('\n')
+  return {
+    text: [`${head}${got.note}`, ...rest].join('\n'),
+    data: dataOf(got.answer.value),
+  }
 }
 
 async function identityOf(execution: ToolExecutionContext): Promise<BrowserIdentity> {
@@ -458,17 +495,19 @@ async function run(
   args: Arguments,
   environment: BrowserAuthorEnvironment,
   execution: ToolExecutionContext,
-): Promise<string> {
+): Promise<Answer> {
   const { browser } = environment
   switch (command) {
     case 'open': {
       const url = args.optionalText('url')
       const go = args.optionalText('go')
       const tab = args.optionalText('tab') ?? null
-      if ((url === undefined) === (go === undefined) || (go !== undefined && tab === null))
-        return 'rejected reason=invalidInput give url, or go with tab'
+      if ((url === undefined) === (go === undefined) || (go !== undefined && tab === null)) {
+        const text = 'rejected reason=invalidInput give url, or go with tab'
+        return { text, failure: { kind: 'invalid', effect: 'none', message: text } }
+      }
       const destination = url !== undefined ? { url } : { go: go as 'back' | 'forward' | 'reload' }
-      return onTabText(
+      return onTabAnswer(
         browser,
         execution,
         tab,
@@ -480,19 +519,28 @@ async function run(
             ...(tab === null ? { identity: await identityOf(execution) } : {}),
           }),
         page => pageText(page, `done Browser open tab=${page.tab}`),
+        page => ({
+          tab: page.tab,
+          url: page.url,
+          title: page.title,
+          outline: page.outline,
+          more: page.more,
+          challenge: page.challenge,
+        }),
       )
     }
     case 'find': {
       const query = args.text('query')
       const tab = args.text('tab')
       const role = args.optionalText('role') ?? null
-      return onTabText(
+      return onTabAnswer(
         browser,
         execution,
         tab,
         `tab=${tab}`,
         () => browser.find({ tab, query, role }),
         found => matchesText(found, query),
+        found => ({ tab: found.tab, items: found.items, more: found.more }),
       )
     }
     case 'read': {
@@ -500,38 +548,56 @@ async function run(
       const tab = args.text('tab')
       const scope = args.optionalText('scope') ?? null
       const cursor = args.optionalText('cursor') ?? null
-      return onTabText(
+      return onTabAnswer(
         browser,
         execution,
         tab,
         `tab=${tab}`,
         () => browser.read({ tab, what, scope, cursor }),
         readText,
+        page => ({ tab: page.tab, what: page.what, content: page.content, cursor: page.cursor }),
       )
     }
     case 'act': {
       const steps = stepsOf(args.fields.get('steps'))
-      if (typeof steps === 'string') return `rejected reason=invalidInput ${steps}`
+      if (typeof steps === 'string') {
+        const text = `rejected reason=invalidInput ${steps}`
+        return { text, failure: { kind: 'invalid', effect: 'none', message: text } }
+      }
       const expect = releaseTargetOf(execution)
       const tab = args.text('tab')
-      return onTabText(
+      return onTabAnswer(
         browser,
         execution,
         tab,
         `Browser act tab=${tab}`,
         () => browser.act({ tab, steps, ...(expect === undefined ? {} : { expect }) }),
         report => actText(report, steps.length),
+        report => ({
+          tab: report.tab,
+          url: report.url,
+          title: report.title,
+          done: everyStepDone(report, steps.length),
+          appeared: report.appeared,
+          gone: report.gone,
+          unchanged: report.unchanged,
+          canvas: report.canvas,
+          challenge: report.challenge,
+        }),
       )
     }
     default: {
       const close = args.optionalText('close') ?? null
-      return onTabText(
+      return onTabAnswer(
         browser,
         execution,
         close,
         `tab=${close ?? ''}`,
         () => browser.tabs({ close }),
         tabsText,
+        tabs => ({
+          tabs: tabs.map(each => ({ tab: each.tab, url: each.url, title: each.title })),
+        }),
       )
     }
   }

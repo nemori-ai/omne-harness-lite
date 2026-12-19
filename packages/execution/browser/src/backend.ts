@@ -119,9 +119,9 @@ export const DEFAULT_BROWSER_POLICY: BrowserPolicy = {
   queuePerTab: 4,
   idleStopMs: 300_000,
   waitMs: 5_000,
-  outlineBytes: 1_000,
-  changeBytes: 400,
-  readChars: 8_000,
+  outlineBytes: 3_200,
+  changeBytes: 1_200,
+  readChars: 12_000,
 }
 
 export type Timers = { after(ms: number, run: () => void): () => void }
