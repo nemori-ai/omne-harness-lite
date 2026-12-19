@@ -152,6 +152,24 @@ describe('show a point: both trees in one form', () => {
     expect(text.slice(text.indexOf('\nnow:\n'))).toContain('pdf-tools')
   })
 
+  it('a description longer than the first look still leaves the member to copy whole', async () => {
+    const long = Array.from(
+      { length: 160 },
+      (_, at) => `rule ${String(at)} of how a skill is written`,
+    )
+    const server = registryOf(
+      ['skill', [declare(contract(SKILLS, { arity: 'keyed-one', gives: long.join('\n') }))]],
+      ['pdf', [entry(SKILLS, 'pdf-tools', { scope: ['t1'] })]],
+    )
+    const text = await sighted(world({ server })).text('show', { name: SKILLS })
+    expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(4096)
+    expect(text).toContain('more lines. Ask for one place on its own')
+    expect(text).toContain('how to try one: Put one, then read the point: it is there.\n')
+    expect(text).toContain(
+      'a member, to copy:\n  {"point":"skill.skills","key":"<key>","data":{"label":"one"}}\nnow:\n',
+    )
+  })
+
   it('what the asker holds comes before what the deployment holds, so a cut drops the deployment first', async () => {
     const server = registryOf(...serverParts(), ['base', [entry(SKILLS, 'base-tools')]])
     const text = await sighted(world({ server })).text('show', { name: SKILLS })
@@ -327,6 +345,66 @@ describe('show a server point that takes code: what a member gives', () => {
       'your code gives back: { kind } or data { from }',
       'your code gets the ports of each call as the form above says',
     ])
+  })
+
+  it('a long shape and a long host line are cut before what code gives back and the exemplars', async () => {
+    const wide = Object.fromEntries(
+      Array.from({ length: 90 }, (_, at) => [
+        `field${String(at)}`,
+        {
+          shape: { kind: 'text' },
+          says: 'one of the many fields a member of this point may write',
+        },
+      ]),
+    )
+    const long = contract('notes.blocks', {
+      gives: `the block asked for: ${'what the host hands the code of a member; '.repeat(45)}`,
+      onError: `the block is not shown: ${'and the rest of the blocks answer as before; '.repeat(20)}`,
+      key: `the name of a block: ${'a short name the person reads in the list of blocks; '.repeat(16)}`,
+      item: { kind: 'pure', fields: { kind: 'string' }, shape: { kind: 'object', fields: wide } },
+    })
+    const gives = `{ kind } or data { from }: ${'what one block holds and how it is read; '.repeat(45)}`
+    const longForm = entry('plugin.guest-forms', 'notes.blocks', {
+      item: { form: () => ({}), gives, example: '{"key":"x"}' },
+    })
+    const exemplars = contract('plugin.exemplars', {
+      item: {
+        kind: 'data',
+        fields: { title: 'string', summary: 'string', files: 'object' },
+        shape: { kind: 'json' },
+      },
+    })
+    const blocksDemo = entry('plugin.exemplars', 'blocks-demo', {
+      item: {
+        title: 'Blocks demo',
+        summary: `Puts one block. ${'It shows each step a member of this point takes. '.repeat(14)}`,
+        files: {
+          'plugin.json': JSON.stringify({
+            schema: 1,
+            name: 'blocks-demo',
+            summary: 'Puts one block.',
+            server: {
+              members: [{ point: 'notes.blocks', key: 'one', module: 'b.js', export: 'b' }],
+            },
+          }),
+          'b.js': 'export const b = () => ({ kind: "one" })',
+        },
+      },
+    })
+    const server = registryOf(
+      ['notes', [declare(long), declare(forms), declare(exemplars)]],
+      ['host', [longForm]],
+      ['demo', [blocksDemo]],
+    )
+    const admission = () => ({ open: true, way: 'code' }) as const
+    const text = await sighted(world({ server }), '7c1f', { admission }).text('show', {
+      name: 'notes.blocks',
+    })
+    expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(4096)
+    expect(text).toContain('more lines. Ask for one place on its own')
+    expect(text).toContain(`\nyour code gives back: ${gives}\n`)
+    expect(text).toContain('\n  blocks-demo — Puts one block. It shows each step')
+    expect(text).toContain('\na member, to copy:\n  {"key":"x"}\n')
   })
 
   it('without one, code alone: no ports where the point names no caller', async () => {
