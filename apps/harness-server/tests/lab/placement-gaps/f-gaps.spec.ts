@@ -129,6 +129,9 @@ export function make() {
 }
 `
 
+const stepWhere = (...texts: string[]): number =>
+  SCRIPT.steps.findIndex(step => texts.every(text => step.when.has.includes(text)))
+
 function stepCountOf(out: string, stepIndex: number): number {
   return out
     .split('\n')
@@ -427,8 +430,17 @@ describe('group f placement gaps', () => {
         return stepCountOf(activeLab.out(), summaryStep) - beforeCount
       }
 
-      const togetherCalls = await runOne('together', COMPACT_SEED_TOGETHER, 0)
-      const apartCalls = await runOne('apart', COMPACT_SEED_APART, 1)
+      const summary = 'Summarize the conversation so far'
+      const togetherCalls = await runOne(
+        'together',
+        COMPACT_SEED_TOGETHER,
+        stepWhere(summary, COMPACT_SEED_TOGETHER),
+      )
+      const apartCalls = await runOne(
+        'apart',
+        COMPACT_SEED_APART,
+        stepWhere(summary, COMPACT_SEED_APART),
+      )
       expect(togetherCalls).toBe(1)
       expect(apartCalls).toBe(1)
     },
@@ -623,7 +635,7 @@ describe('group f placement gaps', () => {
     { tags: ['slow'], timeout: 180_000 },
     async () => {
       const activeLab = lab!
-      const k45Step = 12
+      const k45Step = stepWhere(K45_IN_FLIGHT)
       const beforeSteps = stepCountOf(activeLab.out(), k45Step)
       const world = await place(activeLab, 'apart', 'k45')
       const sent = await world.omne(
