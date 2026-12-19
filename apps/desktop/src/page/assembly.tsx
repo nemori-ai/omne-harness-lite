@@ -5,7 +5,11 @@ import { bridgeSaveFile } from './save-file.ts'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
 import '@omne-harness/agent-ui/agent-ui.css'
-import { createAgentUiModule, sessionLoopViewKey } from '@omne-harness/agent-ui/cordis'
+import {
+  agentDefinitionChoicesKey,
+  createAgentUiModule,
+  sessionLoopViewKey,
+} from '@omne-harness/agent-ui/cordis'
 import '@omne-harness/assets-ui/assets-ui.css'
 import {
   assetGovernanceKey,
@@ -124,7 +128,12 @@ import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
 import type { ViewReading } from './shell/view.ts'
 import { domainProtocols } from '../shared/protocols.ts'
-import { LOOK_KEY, storedTenantTexts, type TenantTexts } from './shell/tenant-text.ts'
+import {
+  LOOK_KEY,
+  NEW_SESSION_AGENT_KEY,
+  storedTenantTexts,
+  type TenantTexts,
+} from './shell/tenant-text.ts'
 import { hostScreen } from './screen-source.ts'
 import { hostShot, hostView } from './view-source.ts'
 
@@ -257,6 +266,8 @@ function pageModules(
       webPreview: props => <DesktopWebPreview {...props} />,
       modelChoices: modelChoicesKey,
       workspaceChoices: workspaceChoicesKey,
+      definitionChoices: agentDefinitionChoicesKey,
+      definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),
       drbChoices: drbChoicesKey,
       drbPlace: drbTarget,
       blockReads: sessionReadsSourceKey,

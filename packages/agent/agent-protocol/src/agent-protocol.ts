@@ -39,6 +39,11 @@ const definitionRead = object({
   runtime: { rule: runtime },
   digest: { rule: text },
 })
+const definitionListing = object({
+  name: { rule: text },
+  type: { rule: literal('master', 'non-master') },
+  summary: { rule: text },
+})
 const empty = ruleCodec(object({}))
 
 const pin = oneOf(
@@ -135,7 +140,7 @@ const loopFrame = oneOf(
 )
 const ofSession = ruleCodec(object({ tenant: { rule: tenant }, session: { rule: session } }))
 
-/** The Agent definition a tenant sees under a name (AG-63); the loop of a session: its graph and where its execution stands (AG-56). */
+/** The Agent definition a tenant sees under a name (AG-63) and the list of those it sees (AG-70); the loop of a session: its graph and where its execution stands (AG-56). */
 export const agentProtocol = defineProtocol({
   name: 'agent',
   major: 1,
@@ -155,6 +160,16 @@ export const agentProtocol = defineProtocol({
       outcomes: { succeeded: ruleCodec(sessionLoop), 'not-found': empty },
       since: 2,
     },
+    'list-agent-definitions': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'small',
+      body: ruleCodec(object({ tenant: { rule: tenant } })),
+      outcomes: {
+        succeeded: ruleCodec(object({ definitions: { rule: array(definitionListing) } })),
+      },
+      since: 3,
+    },
   },
   observations: {
     'observe-session-loop': {
@@ -169,5 +184,6 @@ export const agentProtocol = defineProtocol({
 
 export type AgentProtocol = typeof agentProtocol
 export type AgentDefinitionBody = RuleValue<typeof definitionRead>
+export type AgentDefinitionListingBody = RuleValue<typeof definitionListing>
 export type SessionLoopBody = RuleValue<typeof sessionLoop>
 export type SessionLoopFrame = RuleValue<typeof loopFrame>

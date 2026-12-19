@@ -187,8 +187,9 @@ test('上游限流：失败下面说清是限流并给「换模型」；换一�
   await expect(block.getByRole('button', { name: '去填' })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('throttled.png') })
   await block.getByRole('button', { name: '换模型' }).click()
+  // Only what the opened choice shows: the session's loop draws rows that are options too, folded away.
   const other = page.locator(
-    ':is([role=option], [role=menuitemradio]):not([aria-disabled=true]):not([data-state=checked])',
+    ':is([role=option], [role=menuitemradio]):not([aria-disabled=true]):not([data-state=checked]):visible',
   )
   await expect(other.first()).toBeVisible({ timeout: 30_000 })
   await page.screenshot({ path: testInfo.outputPath('choosing.png') })

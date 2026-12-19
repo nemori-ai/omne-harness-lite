@@ -37,6 +37,8 @@ type Tree = Readonly<{
   closed?: readonly string[]
   /** Tenants whose store could not tell what it holds. */
   missed?: readonly string[]
+  /** Tenants whose domain was never registered: they have no assets to open, and that is known. */
+  unregistered?: readonly string[]
 }>
 
 /** The tenant assets as the row gives them, over a store that holds what the case says. */
@@ -52,7 +54,7 @@ const tenantAssets = (options: Tree) => ({
     const store = { listHeld: async () => ({ kind: 'page', items: [], next: null }) } as never
     const opened = new Set<string>()
     const open = async (ref: string) => {
-      if (options.closed?.includes(ref)) return undefined
+      if (options.closed?.includes(ref) || options.unregistered?.includes(ref)) return undefined
       if (opened.has(ref)) return store
       opened.add(ref)
       const port = held.heldOf(ref)
@@ -62,7 +64,7 @@ const tenantAssets = (options: Tree) => ({
     }
     provideTenantAssets(ctx, {
       open,
-      standing: async () => 'registered',
+      standing: async ref => (options.unregistered?.includes(ref) ? 'unregistered' : 'registered'),
       layerSources: held.sourcesOf(open),
       official: () => [],
       heldNames: held.namesOf,
@@ -164,6 +166,17 @@ it('does not know what a tenant sees when its assets cannot be opened, or could 
   const missed = await treeOf(mappingConfig(), { missed: [a] })
   expect(await missed.catalog.visibleTo(fixtureTenant('a'))).toBeUndefined()
   expect((await missed.catalog.visibleTo(fixtureTenant('b')))?.length).toBeGreaterThan(0)
+})
+
+it('a tenant that never had assets holds nothing, and that is known: it sees every definition of the release and none of its own', async () => {
+  const a = refOf(fixtureTenant('a'))
+  const { catalog } = await treeOf(releaseConfig(), { unregistered: [a] })
+  expect((await catalog.visibleTo(fixtureTenant('a')))?.map(entry => entry.name)).toEqual([
+    'assistant',
+    'coding',
+    'examiner',
+  ])
+  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(3)
 })
 
 it('a definition a tenant holds under the name of an official one does not take its place: the official one stays what it sees', async () => {

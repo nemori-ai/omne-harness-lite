@@ -190,6 +190,7 @@ test('the operations are exactly the thirty-two of session/v1', () => {
     | 'select-loop'
     | 'read-loop-selection'
     | 'read-call-record'
+    | 'read-session-defaults'
   >()
   expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<'observe-session'>()
   expectTypeOf(sessionProtocol.name).toEqualTypeOf<'session'>()

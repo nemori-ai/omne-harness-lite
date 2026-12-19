@@ -28,6 +28,7 @@ import {
   type SessionLoopSource,
   type SessionUiOptions,
   type ModelChoiceSource,
+  type DefinitionChoiceSource,
   type WorkspaceChoiceSource,
 } from '../../src/cordis.ts'
 import type { BlockReadsSource } from '../../src/model/block-reads.ts'
@@ -37,6 +38,7 @@ import type { PictureIntake } from '../../src/model/pictures.ts'
 export const TAKEN = {
   modelChoices: serviceKey<ModelChoiceSource>('test.model-choices'),
   workspaceChoices: serviceKey<WorkspaceChoiceSource>('test.workspace-choices'),
+  definitionChoices: serviceKey<DefinitionChoiceSource>('test.definition-choices'),
   drbChoices: serviceKey<DrbChoiceSource>('test.drb-choices'),
   blockReads: serviceKey<BlockReadsSource>('test.block-reads'),
   composerAssistant: serviceKey<ComposerAssistant>('test.composer-assistant'),
@@ -233,6 +235,7 @@ export async function mountModule(
     readonly webPreview?: SessionUiOptions['webPreview']
     readonly sidebarDrawn?: boolean
     readonly drbPlace?: SessionUiOptions['drbPlace']
+    readonly definitionPicks?: SessionUiOptions['definitionPicks']
   } = {},
 ) {
   const { root, shell } = await startShell()
@@ -242,6 +245,9 @@ export async function mountModule(
       ...TAKEN,
       ...(options.webPreview === undefined ? {} : { webPreview: options.webPreview }),
       ...(options.drbPlace === undefined ? {} : { drbPlace: options.drbPlace }),
+      ...(options.definitionPicks === undefined
+        ? {}
+        : { definitionPicks: options.definitionPicks }),
     }),
   )
   shell.tenant = scope

@@ -83,11 +83,12 @@ const CALLS: Calls = {
       token,
       answer,
     })),
-  'create-session': ({ createCallId, model, resource }, { client }) =>
+  'create-session': ({ createCallId, definition, model, resource }, { client }) =>
     notSent(() =>
       client['create-session']({
         createCallId,
         purpose: '',
+        ...(definition === undefined ? {} : { definition }),
         ...(model === undefined ? {} : { model }),
         ...(resource === undefined ? {} : { resource }),
       }),
