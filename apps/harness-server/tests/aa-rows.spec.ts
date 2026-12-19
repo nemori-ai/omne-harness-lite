@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import {
   copyFileSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -153,4 +154,49 @@ describe('AA row snapshot', () => {
       expect(readFileSync(target).equals(readFileSync(baseRows))).toBe(true)
     },
   )
+})
+
+// A row reads a trusted service by its key; outside its granted names the read answers undefined and the row says it has nothing.
+describe('the trusted names a row reads by key', () => {
+  const SOURCE = member('src')
+  const sources = (dir: string): string[] =>
+    readdirSync(dir, { recursive: true, encoding: 'utf8' })
+      .filter(file => file.endsWith('.ts'))
+      .map(file => readFileSync(join(dir, file), 'utf8'))
+  const snapshot = JSON.parse(readFileSync(FORMAL_ROWS, 'utf8')) as {
+    rows: string[]
+    trusted: { row: string; names: string[] }[]
+  }
+  const trusted = new Set(snapshot.trusted.flatMap(entry => entry.names))
+  const keys = new Map<string, string>()
+  for (const text of sources(SOURCE)) {
+    for (const [, key, name] of text.matchAll(/export const (\w+Key) = '(\w+)'/gu))
+      if (key !== undefined && name !== undefined && trusted.has(name)) keys.set(key, name)
+    for (const [, key, service] of text.matchAll(/export const (\w+Key) = (\w+)\.provide\b/gu)) {
+      const name = new RegExp(
+        `class ${service ?? ''}\\b[\\s\\S]*?static readonly provide = '(\\w+)'`,
+        'u',
+      ).exec(text)?.[1]
+      if (key !== undefined && name !== undefined && trusted.has(name)) keys.set(key, name)
+    }
+  }
+
+  test('finds the keys of the trusted names this application defines', () => {
+    expect(keys.get('settingsSecretCustodyKey')).toBe('settingsSecretCustody')
+    expect(keys.get('sessionModesInstallationKey')).toBe('sessionModesInstallation')
+  })
+
+  test('every row whose code names a trusted key sees that name', () => {
+    const granted = new Map(snapshot.trusted.map(entry => [entry.row, new Set(entry.names)]))
+    const rows = new Set(snapshot.rows)
+    const unseen: string[] = []
+    for (const row of readdirSync(member('src/rows'))) {
+      if (!rows.has(row)) continue
+      const code = sources(member(`src/rows/${row}`)).join('\n')
+      for (const [key, name] of keys)
+        if (new RegExp(`\\b${key}\\b`, 'u').test(code) && granted.get(row)?.has(name) !== true)
+          unseen.push(`${row}: ${name}`)
+    }
+    expect(unseen).toEqual([])
+  })
 })

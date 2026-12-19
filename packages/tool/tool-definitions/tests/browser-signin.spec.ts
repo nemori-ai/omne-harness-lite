@@ -18,6 +18,7 @@ import {
   createBrowserAuthor,
   type BrowserAuthorEnvironment,
   type BrowserKeepingPort,
+  type PersonStanding,
 } from '@omne-harness/tool-definitions'
 import { writeJsonText } from '@omne-harness/json-text'
 import { value } from './run-author.ts'
@@ -82,7 +83,7 @@ function scope(): ToolExecutionScope {
 
 type Keeping = Readonly<{
   names?: readonly string[] | 'unavailable'
-  person?: boolean
+  person?: PersonStanding
   kept?: 'remembered' | 'not-remembered'
 }>
 type Browser = BrowserAuthorEnvironment['browser']
@@ -124,7 +125,7 @@ async function world(
       remembered.push({ origin, values })
       return keeping?.kept ?? 'remembered'
     },
-    personAnswers: async () => keeping?.person ?? true,
+    personAnswers: async () => keeping?.person ?? 'can-ask',
     identity: async () => 'session',
   }
   const attached = (target?: string) => {
@@ -206,9 +207,28 @@ describe('signin with what the tenant remembered', () => {
     expect(await w.urlNow()).toBe(`${SCRIPTED_SITE_ORIGIN}/home`)
   })
 
+  it('says only how far it got when a remembered value cannot be typed', async () => {
+    const lost = 'secret-ref:browser:bG9zdA'
+    const w = await world('/login', { names: ['username', 'password'] }, browser => ({
+      act: input =>
+        browser.act({
+          ...input,
+          steps: input.steps.map(step =>
+            step.do === 'fill' ? { ...step, value: { kind: 'secret', reference: lost } } : step,
+          ),
+        }),
+    }))
+    const text = completed(await w.first())
+    expect(text).toMatch(/^failed Browser signin tab=\S+ stopped at step 1 of 3\n/)
+    expect(text).toContain('step 1 refused reason=no-secret')
+    expect(text).not.toContain('typed what was remembered')
+  })
+
   it('types it even when no person can be asked', async () => {
-    const w = await world('/login', { names: ['username', 'password'], person: false })
-    expect(completed(await w.first())).toMatch(/^done Browser signin/)
+    for (const person of ['cannot-ask', 'unavailable'] as const) {
+      const w = await world('/login', { names: ['username', 'password'], person })
+      expect(completed(await w.first())).toMatch(/^done Browser signin/)
+    }
   })
 
   it('fills only the fields this page has, and says what is still to come', async () => {
@@ -337,9 +357,16 @@ describe('signin asks the person on a form card', () => {
   })
 
   it('is unavailable when a card is needed and no person can be asked now', async () => {
-    const w = await world('/login', { names: ['username'], person: false })
+    const w = await world('/login', { names: ['username'], person: 'cannot-ask' })
     expect(completed(await w.first())).toMatch(
       /^rejected reason=unavailable Browser signin tab=\S+: no person can be asked for an answer in this session now/,
+    )
+  })
+
+  it('is unavailable, and says it cannot tell, when whether a person can be asked cannot be read', async () => {
+    const w = await world('/login', { names: ['username'], person: 'unavailable' })
+    expect(completed(await w.first())).toMatch(
+      /^rejected reason=unavailable Browser signin tab=\S+: whether a person can be asked in this session cannot be read now; nothing was typed$/,
     )
   })
 

@@ -16,6 +16,7 @@ import { answersOf } from './ask-result.ts'
 import { browserKeepingOf, type BrowserKeepingPort } from './browser-keeping.ts'
 import type { BrowserAuthorEnvironment } from './environment.ts'
 import { tree, type Arguments } from './protocol.ts'
+import { everyStepDone } from './text.ts'
 import { releaseTargetOf } from './release-target-port.ts'
 
 type Form = Extract<SignInFacts, { kind: 'form' }>
@@ -142,9 +143,11 @@ async function typed(
 ): Promise<string> {
   const steps = stepsFor(state, values)
   const acted = await browser.act({ tab: state.tab, steps, expect: state.origin })
-  return acted.kind === 'done'
-    ? `${text.act(acted.value, steps.length, 'signin')}\n${said}${missingText(state.fields)}`
-    : text.refused(acted, `Browser signin tab=${state.tab}`)
+  if (acted.kind !== 'done') return text.refused(acted, `Browser signin tab=${state.tab}`)
+  const report = text.act(acted.value, steps.length, 'signin')
+  return everyStepDone(acted.value, steps.length)
+    ? `${report}\n${said}${missingText(state.fields)}`
+    : report
 }
 
 /** `signin`: types what the tenant remembered for the site, or asks the person on a form card and types that. */
@@ -159,7 +162,12 @@ export function signinExecutor(
     changes: 'The tab, site, fields, submit button and card of one sign-in as UTF-8 JSON text.',
   })
   const ask = async (keeping: BrowserKeepingPort, form: Form, subject: string) => {
-    if (!(await keeping.personAnswers()))
+    const person = await keeping.personAnswers()
+    if (person === 'unavailable')
+      return done(
+        `rejected reason=unavailable ${subject}: whether a person can be asked in this session cannot be read now; nothing was typed`,
+      )
+    if (person === 'cannot-ask')
       return done(
         `rejected reason=unavailable ${subject}: no person can be asked for an answer in this session now, and nothing remembered for ${form.origin} can be used`,
       )

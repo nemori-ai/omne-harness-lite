@@ -75,9 +75,10 @@ export {
 } from './browser-handoff.ts'
 export {
   attachBrowserKeeping,
-  BROWSER_IDENTITY,
+  BROWSER_SHARED_LOGIN,
   browserKeepingOf,
   type BrowserKeepingPort,
+  type PersonStanding,
   type RememberedField,
 } from './browser-keeping.ts'
 export type { FetchedPage, SearchHit, WebAccess, WebFailure } from './web-port.ts'

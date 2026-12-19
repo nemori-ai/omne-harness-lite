@@ -1,4 +1,12 @@
-import type { FacilityResult, FileIdentity } from '@omne-harness/execution-environment-contract'
+import type {
+  ActReport,
+  FacilityResult,
+  FileIdentity,
+} from '@omne-harness/execution-environment-contract'
+
+/** Whether an act did every one of its steps: it stops at the first that does not happen. */
+export const everyStepDone = (report: ActReport, steps: number): boolean =>
+  report.outcomes.length === steps && report.outcomes.at(-1)?.kind === 'done'
 
 export function writeEffectOf(value: object): string {
   if (!('writeEffect' in value)) return 'unreported'

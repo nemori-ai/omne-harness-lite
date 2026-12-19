@@ -102,14 +102,19 @@ describe('what a Browser call keeps for sign-ins', () => {
   })
 
   it('says a person can be asked only where the session of the scope publishes that one answers', async () => {
-    expect(await world().port.personAnswers()).toBe(true)
+    expect(await world().port.personAnswers()).toBe('can-ask')
     expect(
       await world({ facts: { ...attended, humanInteraction: false } }).port.personAnswers(),
-    ).toBe(false)
-    expect(await world({ facts: 'unreadable' }).port.personAnswers()).toBe(false)
-    expect(await world({ owner: { kind: 'unbound' } }).port.personAnswers()).toBe(false)
+    ).toBe('cannot-ask')
+    expect(await world({ owner: { kind: 'unbound' } }).port.personAnswers()).toBe('cannot-ask')
     expect(
       await world({ owner: { ...bound, tenant: fixtureTenant('b') } }).port.personAnswers(),
-    ).toBe(false)
+    ).toBe('cannot-ask')
+  })
+
+  it('says it cannot tell, not that nobody answers, when the owner or the facts cannot be read', async () => {
+    expect(await world({ facts: 'unreadable' }).port.personAnswers()).toBe('unavailable')
+    for (const kind of ['unavailable', 'unknown'] as const)
+      expect(await world({ owner: { kind } }).port.personAnswers()).toBe('unavailable')
   })
 })

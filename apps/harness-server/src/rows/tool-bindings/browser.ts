@@ -18,7 +18,7 @@ import {
   attachBrowserHandoff,
   attachBrowserKeeping,
   attachBrowserReleaseSource,
-  BROWSER_IDENTITY,
+  BROWSER_SHARED_LOGIN,
   type BrowserKeepingPort,
   type CardWaits,
 } from '@omne-harness/tool-definitions'
@@ -33,6 +33,7 @@ import {
   type RememberedSecrets,
 } from '../execution-host/remembered-secrets.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
+import { publishedViewReadsOf } from '../session-ad03/published-view.ts'
 import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
 import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
 import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
@@ -93,13 +94,15 @@ export function browserKeeping(input: BrowserKeepingInput): Omit<BrowserKeepingP
     },
     async personAnswers() {
       const owner = await input.owners?.lookup(input.scope)
-      if (owner?.kind !== 'bound' || !tenantEquals(owner.tenant, input.tenant)) return false
+      if (owner?.kind !== 'bound') return owner?.kind === 'unbound' ? 'cannot-ask' : 'unavailable'
+      if (!tenantEquals(owner.tenant, input.tenant)) return 'cannot-ask'
       const facts = await input.interaction({
         principal: input.principal,
         tenant: input.tenant,
         session: owner.session,
       })
-      return !('failure' in facts) && heldConditions(facts.ok).has('person-answers')
+      if ('failure' in facts) return 'unavailable'
+      return heldConditions(facts.ok).has('person-answers') ? 'can-ask' : 'cannot-ask'
     },
   }
 }
@@ -116,12 +119,12 @@ async function identityOf(ctx: Context, call: ReleaseCall): Promise<BrowserIdent
     asset: BROWSER,
   })
   const view =
-    typeof views === 'string' ? undefined : views.find(each => each.item === BROWSER_IDENTITY)
-  const value =
-    view?.kind === 'ordinary' && view.effective.value.kind === 'set'
-      ? view.effective.value.value
-      : undefined
-  return value === 'tenant' ? 'tenant' : 'session'
+    typeof views === 'string' ? undefined : views.find(each => each.item === BROWSER_SHARED_LOGIN)
+  const shared =
+    view?.kind === 'ordinary' &&
+    view.effective.value.kind === 'set' &&
+    view.effective.value.value === true
+  return shared ? 'tenant' : 'session'
 }
 
 function keepingOf(ctx: Context, call: ReleaseCall): BrowserKeepingPort {
@@ -137,13 +140,13 @@ function keepingOf(ctx: Context, call: ReleaseCall): BrowserKeepingPort {
       ),
       forms: formSecretOf(toolHitlHolder(ctx), call.tenant),
       owners: toolHitlHolder(ctx).scopeOwners(),
-      interaction: sessionInteractionOf(ctx),
+      interaction: sessionInteractionOf(ctx, publishedViewReadsOf),
     })
   return {
     remembered: origin => answered(() => now().remembered(origin), 'unavailable' as const),
     remember: (origin, values) =>
       answered(() => now().remember(origin, values), 'not-remembered' as const),
-    personAnswers: () => answered(() => now().personAnswers(), false),
+    personAnswers: () => answered(() => now().personAnswers(), 'unavailable' as const),
     identity: () => answered(() => identityOf(ctx, call), 'session' as const),
   }
 }

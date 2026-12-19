@@ -44,7 +44,7 @@ import {
   type PictureAnswer,
 } from './pictures.ts'
 import { parseConstruction, type Arguments } from './protocol.ts'
-import { EXTERNAL_DATA } from './text.ts'
+import { EXTERNAL_DATA, everyStepDone } from './text.ts'
 import { releaseTargetOf } from './release-target-port.ts'
 import {
   handoffExecutor,
@@ -172,9 +172,8 @@ function whyNot(reason: StepRefusal, canvas: boolean): string | undefined {
 const challenged = (check: PageChallenge | null) => (check === null ? [] : [WHY.person(check)])
 
 export function actText(report: ActReport, steps: number, command = 'act'): string {
-  const last = report.outcomes.at(-1)
-  const all = report.outcomes.length === steps && last?.kind === 'done'
-  const status = all ? 'done' : last?.kind === 'unknown' ? 'unknown' : 'failed'
+  const all = everyStepDone(report, steps)
+  const status = all ? 'done' : report.outcomes.at(-1)?.kind === 'unknown' ? 'unknown' : 'failed'
   const how = all
     ? `steps=${String(steps)}`
     : `stopped at step ${String(report.outcomes.length)} of ${String(steps)}`

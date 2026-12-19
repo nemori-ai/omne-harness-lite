@@ -334,7 +334,7 @@ export function namedUngated(tool: string): readonly string[] {
   return RELEASE_UNGATED[tool] ?? []
 }
 /** The release tools whose declared settings are the tenant's; the operator gives the values of the others. */
-const TENANT_SETTINGS: ReadonlySet<string> = new Set(['Web', 'Ask'])
+const TENANT_SETTINGS: ReadonlySet<string> = new Set(['Web', 'Ask', 'Browser'])
 export type ReleaseModule = ToolImplementationModule<unknown, ToolMessageContentBlock>
 /** The implementation of the tools a tenant or a workspace brings: a module of the release that is no tool by itself. */
 export const SCRIPT_EXECUTOR_EXPORT = 'scriptToolModule'

@@ -71,7 +71,7 @@ function world(given: World = {}) {
       remembered.push({ origin, values })
       return given.remember ?? 'remembered'
     },
-    personAnswers: async () => true,
+    personAnswers: async () => 'can-ask',
     identity: async () => 'session',
   }
   const context = () =>
