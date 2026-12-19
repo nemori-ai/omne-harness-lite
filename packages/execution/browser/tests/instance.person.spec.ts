@@ -151,4 +151,26 @@ describe('what the person does to a tab, named by its number alone', () => {
       ),
     ).toBe(0)
   })
+
+  it('says nothing changed after a read: whoever reads again at each change is not asked to read again', async () => {
+    const { instance, tab } = await world()
+    let heard = 0
+    instance.onChange(() => {
+      heard += 1
+    })
+    const after = async (what: () => Promise<unknown>) => {
+      const before = heard
+      await what()
+      return heard - before
+    }
+    expect(await after(() => instance.picture(tab))).toBe(0)
+    expect(
+      await after(() => instance.read('a', { tab, what: 'text', scope: null, cursor: null })),
+    ).toBe(0)
+    expect(await after(() => instance.find('a', { tab, query: 'Name', role: null }))).toBe(0)
+    expect(await after(() => instance.shot('a', { tab, scope: null, longSide: 800 }))).toBe(0)
+    expect(await after(() => instance.signInFacts('a', { tab }))).toBe(0)
+    expect(await after(() => instance.tabs('a', { close: null }))).toBe(0)
+    expect(await after(() => instance.act('a', { tab, steps: [at(16, 30)] }))).toBeGreaterThan(0)
+  })
 })
