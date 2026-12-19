@@ -153,6 +153,9 @@ async function selectionOf(maintenance: SessionService, access: MaintainerAccess
   return { selection: 'ok' in read ? read.ok.selection : undefined }
 }
 
+const doneIf = (answer: object | undefined): HandoffAnswer =>
+  answer !== undefined && 'ok' in answer ? 'done' : 'later'
+
 async function maintainerOf(
   ctx: Context,
   tenant: TenantId,
@@ -303,7 +306,7 @@ export function createContinuityHandoffPort(
         ...(looped.graph === undefined ? {} : { loopGraph: looped.graph }),
       })
       .catch(() => undefined)
-    return answer !== undefined && 'ok' in answer ? 'done' : 'later'
+    return doneIf(answer)
   }
 
   /** A person's input goes on under the login it came in with, its content as the person wrote it. */
@@ -336,7 +339,7 @@ export function createContinuityHandoffPort(
       const answer = await service.work
         .accept({ principal, tenant, session: successor, operation, value: forwarded })
         .catch(() => undefined)
-      return answer !== undefined && 'ok' in answer ? 'done' : 'later'
+      return doneIf(answer)
     }
     const spoken = value.message.role === 'user' && value.origin.owner === 'login-entry'
     const forwarded = spoken ? personForwarded(tenant, value) : systemForwarded(value)
