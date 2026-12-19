@@ -142,8 +142,10 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
 }
 
 /** The filters of the protocol as the directory reads them: a null one narrows nothing. */
-function filterOf({ relation, parent, attendance, definition }: ListFilters): SessionListFilter {
+function filterOf(filters: ListFilters): SessionListFilter {
+  const { relation, parent, attendance, definition } = filters
   return {
+    ...(filters.conversations ? { conversations: true } : {}),
     ...(relation === null ? {} : { kind: relation }),
     ...(parent === null ? {} : { parent: parent as SessionId }),
     ...(attendance === null ? {} : { attendance }),
@@ -176,8 +178,33 @@ async function pageOf(
   return { ok: { items, next: result.ok.next, completeness: result.ok.completeness } }
 }
 
+/** The place of one session, read off its own row of the directory. A session the list does not hold is its own. */
+async function placeOf(
+  directory: SessionDirectory<Principal>,
+  { session, ...asker }: Parameters<SessionListing['place']>[0],
+): ReturnType<SessionListing['place']> {
+  const own = await directory.list({
+    ...asker,
+    after: null,
+    limit: 1,
+    reference: session,
+    filter: { toReference: 'self' },
+  })
+  if ('failure' in own)
+    return { refused: own.failure.kind === 'denied' ? 'denied' : 'basis-unavailable' }
+  const relation = own.ok.items[0]?.relation ?? { kind: 'main' as const }
+  return {
+    ok: {
+      conversation: relation.kind === 'child' ? (own.ok.items[0]?.root ?? session) : session,
+      earlier: relation.kind === 'handoff' ? relation.origin : null,
+      parent: relation.kind === 'child' ? relation.parent : null,
+    },
+  }
+}
+
 export function sessionListingOf(directory: SessionDirectory<Principal>): SessionListing {
   return {
+    place: input => placeOf(directory, input),
     list: ({ filter, ...input }) => pageOf(directory.list({ ...input, filter: filterOf(filter) })),
     listArchived: async ({ filter, ...input }) => {
       const from = boundOf(input.from)

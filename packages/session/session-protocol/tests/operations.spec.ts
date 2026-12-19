@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sessionProtocol } from '@omne-harness/session-protocol'
-import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
+import { expectRoundTrip, readSample, session, tenant } from './fixtures/samples.ts'
 
 const table = {
   'create-session': { identity: 'acting-tenant', effect: 'commit', limit: 'small' },
@@ -37,6 +37,7 @@ const table = {
   'read-permission-mode': { identity: 'login', effect: 'read', limit: 'small' },
   'change-permission-mode': { identity: 'login', effect: 'commit', limit: 'small' },
   'read-session-defaults': { identity: 'login', effect: 'read', limit: 'small' },
+  'read-session-place': { identity: 'login', effect: 'read', limit: 'small' },
 } as const
 
 const outcomes = {
@@ -74,13 +75,14 @@ const outcomes = {
   'read-permission-mode': ['invalid'],
   'change-permission-mode': ['invalid', 'no-change', 'conflict', 'unknown'],
   'read-session-defaults': [],
+  'read-session-place': [],
 } as const
 const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
 const operations = sessionProtocol.operations
 
 describe('session/v1', () => {
-  it('is session major 1 with exactly the thirty-four operations and one observation', () => {
+  it('is session major 1 with exactly the thirty-five operations and one observation', () => {
     expect(sessionProtocol.name).toBe('session')
     expect(sessionProtocol.major).toBe(1)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
@@ -138,6 +140,20 @@ describe('read-session-defaults', () => {
     expectRoundTrip(operation.outcomes.succeeded, { definition: null })
     expect(readSample(operation.outcomes.succeeded, {}).ok).toBe(false)
     expect(readSample(operation.outcomes.succeeded, { definition: '' }).ok).toBe(false)
+  })
+})
+
+describe('read-session-place', () => {
+  it('names the conversation a session belongs to, the session before it and its parent, since minor 17', () => {
+    const operation = operations['read-session-place']
+    expect(operation.since).toBe(17)
+    expectRoundTrip(operation.body, { tenant, session })
+    expect(readSample(operation.body, { tenant }).ok).toBe(false)
+    const answer = operation.outcomes.succeeded
+    expectRoundTrip(answer, { conversation: session, earlier: null, parent: null })
+    expectRoundTrip(answer, { conversation: session, earlier: session, parent: session })
+    expect(readSample(answer, { conversation: session }).ok).toBe(false)
+    expect(readSample(answer, { conversation: null, earlier: null, parent: null }).ok).toBe(false)
   })
 })
 

@@ -112,6 +112,7 @@ async function listed<K extends ListName>(
     parent: body.parent ?? null,
     attendance: body.attendance ?? null,
     definition: body.definition ?? null,
+    conversations: body.conversations ?? false,
   }
   const input = {
     principal: issued.principal,

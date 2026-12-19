@@ -42,6 +42,7 @@ import {
   type PaperPickerSubject,
 } from './model/paper.ts'
 import { PermissionModeStore } from './model/permission-mode.ts'
+import { SessionPlaces } from './model/session-place.ts'
 import { SessionWorkStore } from './model/session-work.ts'
 import { SessionWorkspaces } from './model/session-workspaces.ts'
 import { createSessionPicker, type SessionPicker } from './model/session-picker.ts'
@@ -511,6 +512,11 @@ function SessionHeading({ stores, at, onOpenDrb }: HeadingProps) {
   )
 }
 
+const listStores = (client: ClientOf<SessionProtocol>, options: SessionUiOptions) => ({
+  definitions: new DefinitionChoiceStore(client, options.definitionPicks ?? null),
+  belonging: new SessionPlaces(client),
+})
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -537,11 +543,11 @@ const apply = (
   provide(sessionPickerKey, createSessionPicker(client))
   const reads = new BlockReads()
   const places = new WorkspaceSelectionStore(client)
-  const definitions = new DefinitionChoiceStore(client, options.definitionPicks ?? null)
+  const listed = listStores(client, options)
   const taken = [
     attachWhile(modelChoices, source => models.attach(source)),
     attachWhile(workspaceChoices, source => places.attach(source)),
-    attachWhile(definitionChoices, source => definitions.attach(source)),
+    attachWhile(definitionChoices, source => listed.definitions.attach(source)),
     attachWhile(drbChoices, source => places.attachDrbs(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
@@ -579,7 +585,7 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  const list = listItem(shell, { workspaces, places, definitions, conversationShown }, keys.around)
+  const list = listItem(shell, { workspaces, places, ...listed, conversationShown }, keys.around)
   shell.contribute('sidebar', list)
   shell.contribute('sidebar', {
     id: ARCHIVED_SESSIONS,
@@ -614,6 +620,7 @@ const apply = (
               <ConversationPage
                 workspaces={workspaces}
                 scope={scope}
+                belonging={listed.belonging}
                 {...workOf(held, scope)}
                 heading={session =>
                   scope === undefined ? null : (

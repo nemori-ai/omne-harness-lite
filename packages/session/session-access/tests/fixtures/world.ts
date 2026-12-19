@@ -224,6 +224,8 @@ export type World = Readonly<{
   listing: Readonly<{
     calls(): readonly ListingCall[]
     answer(script: ListingScript): void
+    places(): readonly Parameters<SessionListing['place']>[0][]
+    place(script: Awaited<ReturnType<SessionListing['place']>> | 'throw'): void
   }>
   searching: Readonly<{
     calls(): readonly SearchCall[]
@@ -367,7 +369,18 @@ export function createWorld(
     if (listed === 'throw') throw new Error('directory fault')
     return listed
   }
-  const listing: SessionListing = { list: read, listArchived: read }
+  type PlaceScript = Awaited<ReturnType<SessionListing['place']>> | 'throw'
+  let placed: PlaceScript = { refused: 'basis-unavailable' }
+  const placeCalls: Parameters<SessionListing['place']>[0][] = []
+  const listing: SessionListing = {
+    list: read,
+    listArchived: read,
+    place: async input => {
+      placeCalls.push(input)
+      if (placed === 'throw') throw new Error('directory fault')
+      return placed
+    },
+  }
 
   const searchCalls: SearchCall[] = []
   let searched: SearchScript = { ok: { hits: [], next: null, complete: true, incomplete: null } }
@@ -583,6 +596,10 @@ export function createWorld(
       calls: () => [...listingCalls],
       answer: next => {
         listed = next
+      },
+      places: () => [...placeCalls],
+      place: next => {
+        placed = next
       },
     },
     searching: {

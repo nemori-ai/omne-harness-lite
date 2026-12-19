@@ -2727,6 +2727,7 @@ export type SessionListItem = Readonly<{
     toReference: RelationToReference | null;
 }>;
 export type SessionListFilter = Readonly<{
+    conversations?: true;
     kind?: SessionListRelation['kind'];
     parent?: SessionId;
     root?: SessionId;
@@ -4793,8 +4794,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:e2bea82264d5c12cd328f7900ade9144d614eea035e7d38092961bceb33cc99f";
-export declare const SESSION_RELEASE_DIGEST = "sha256:e2bea82264d5c12cd328f7900ade9144d614eea035e7d38092961bceb33cc99f";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:11095124c31317f86386d68904f719de4109a9fd7486e68c63ee93da907fd489";
+export declare const SESSION_RELEASE_DIGEST = "sha256:11095124c31317f86386d68904f719de4109a9fd7486e68c63ee93da907fd489";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

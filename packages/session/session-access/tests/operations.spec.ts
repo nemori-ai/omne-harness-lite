@@ -922,7 +922,13 @@ describe('list-sessions', () => {
       tenant: ALICE.tenant,
       after: null,
       limit: 20,
-      filter: { relation: null, parent: null, attendance: null, definition: null },
+      filter: {
+        relation: null,
+        parent: null,
+        attendance: null,
+        definition: null,
+        conversations: false,
+      },
     })
   })
 
