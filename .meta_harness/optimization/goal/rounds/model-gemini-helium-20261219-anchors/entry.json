@@ -1,0 +1,6 @@
+{
+  "name": "model-gemini-helium-20261219-anchors",
+  "axis": "新型号读数的同树对照（不是一轮）",
+  "changed": "不改版本；同一棵树、同一批世界上跑 openai/gpt-6.2-sol 与 anthropic/claude-opus-5.5，给 model-gemini-helium-20261219 作对照",
+  "conclusion": "Opus 7/7，Sol 5/7（w55 wrong-abandon、w56 drafting-miss），共 $3.10；与 Helium 同表见 model-gemini-helium-20261219/README.md"
+}

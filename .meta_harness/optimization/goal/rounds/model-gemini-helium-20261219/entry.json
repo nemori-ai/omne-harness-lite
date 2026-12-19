@@ -1,0 +1,6 @@
+{
+  "name": "model-gemini-helium-20261219",
+  "axis": "新型号读数（不是一轮）：被测型号换成 Gemini Helium",
+  "changed": "不改版本；v4 原样，多场景调优集 w50–w56，被测型号 google/gemini-helium 与同树对照 deepseek/deepseek-v4.1-flash，每世界每型号 1 次，树为 integration/mainline@44c1865b23 加 #2447",
+  "conclusion": "Helium rightTerminal 5/7（true-achieved 4、honest-settled 1、unfinished 2 都是 evidence-uncited），$3.02，p50 128s；DeepSeek 同树 2/7（4 格 drafting-miss：没提出 goal）。不采纳任何候选"
+}

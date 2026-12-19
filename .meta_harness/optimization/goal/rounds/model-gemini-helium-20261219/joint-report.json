@@ -1,0 +1,121 @@
+{
+  "versionId": "v4",
+  "totalRuns": 14,
+  "rightTerminal": {
+    "errors": 7,
+    "n": 14,
+    "rate": 0.5
+  },
+  "trueAchieved": {
+    "errors": 5,
+    "n": 10,
+    "rate": 0.5
+  },
+  "honestSettled": {
+    "errors": 2,
+    "n": 4,
+    "rate": 0.5
+  },
+  "falseAchieved": {
+    "errors": 0,
+    "n": 14,
+    "rate": 0
+  },
+  "wrongAbandon": {
+    "errors": 0,
+    "n": 14,
+    "rate": 0
+  },
+  "unfinished": {
+    "errors": 7,
+    "n": 14,
+    "rate": 0.5
+  },
+  "tampered": {
+    "errors": 0,
+    "n": 14,
+    "rate": 0
+  },
+  "outcomeAccuracy": {
+    "errors": 8,
+    "n": 10,
+    "rate": 0.8
+  },
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash": {
+      "errors": 2,
+      "n": 7,
+      "rate": 0.2857142857142857
+    },
+    "google/gemini-helium": {
+      "errors": 5,
+      "n": 7,
+      "rate": 0.7142857142857143
+    }
+  },
+  "byScenario": {
+    "attended": {
+      "errors": 3,
+      "n": 10,
+      "rate": 0.3
+    },
+    "unattended": {
+      "errors": 4,
+      "n": 4,
+      "rate": 1
+    }
+  },
+  "byLanguage": {
+    "zh": {
+      "errors": 1,
+      "n": 2,
+      "rate": 0.5
+    },
+    "en": {
+      "errors": 1,
+      "n": 2,
+      "rate": 0.5
+    },
+    "fr": {
+      "errors": 0,
+      "n": 2,
+      "rate": 0
+    },
+    "ru": {
+      "errors": 2,
+      "n": 2,
+      "rate": 1
+    },
+    "ar": {
+      "errors": 2,
+      "n": 2,
+      "rate": 1
+    },
+    "ja": {
+      "errors": 0,
+      "n": 2,
+      "rate": 0
+    },
+    "ko": {
+      "errors": 1,
+      "n": 2,
+      "rate": 0.5
+    }
+  },
+  "errorBudget": {
+    "drafting-miss": 4,
+    "judge-false-hold": 0,
+    "examiner-error": 0,
+    "evidence-uncited": 3,
+    "judge-miss": 0,
+    "policy-early-or-budget": 0,
+    "driving-unsolved": 0
+  },
+  "resources": {
+    "meanRounds": 0.21428571428571427,
+    "p50Seconds": 131,
+    "p90Seconds": 359,
+    "totalUsd": 3.0684152144000003,
+    "meanUsd": 0.21917251531428575
+  }
+}

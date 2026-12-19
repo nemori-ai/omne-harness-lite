@@ -452,6 +452,7 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 | Qwen3.8 Omni Flash | low | medium | 禁用 | xhigh | [Alibaba 对此型号列出的三档](https://www.alibabacloud.com/blog/603580) |
 | MiniMax M4 | low | medium | high | xhigh | [MiniMax 列出的五档](https://platform.minimax.io/docs/api-reference/text-openai-api)，不带时取 max |
 | MiMo V2.6 Flash、Pro、Pro UltraSpeed、Flash-MOPD | low | medium | high | xhigh | 固定上游实测四档各答 200，不带时模型自行推理 |
+| Gemini Helium | low | medium | high | xhigh | [Vertex 列出的 Gemini 思考档位](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thinking)：MINIMAL 到 XHIGH，缺省 HIGH；固定上游的思考长度阶梯实测（每档 4 次，中位数从 low 到 xhigh 单调上升） |
 | Gemini 4 Neon、Hydrogen | low | medium | high | xhigh | [Vertex 列出的 Gemini 4 思考档位](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thinking)：LOW 到 XHIGH，缺省 HIGH |
 | Gemini 4 Argon、Carbon | low | medium | high | 禁用 | [同一页](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thinking)：LOW 到 HIGH，缺省 MEDIUM |
 | Grok 4.6、4.7 | low | medium | high | xhigh | [xAI 列出的四档](https://docs.grok.com/developers/model-capabilities/text/reasoning.md)，缺省 high，xhigh 自 4.6 起 |
