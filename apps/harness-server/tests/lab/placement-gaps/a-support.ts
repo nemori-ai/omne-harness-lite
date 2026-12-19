@@ -7,7 +7,7 @@ import { createClient } from '@omne-harness/sdk/core'
 import { connectStorage } from '@omne-harness/sqlite-provider'
 import { socketOf } from '../../../src/daemon-supervision.ts'
 import { savedLoginProof } from '../../r9/support.ts'
-import { until, type LabDaemon, type Placed } from '../../support/lab-placement.ts'
+import { startSlots, until, type LabDaemon, type Placed } from '../../support/lab-placement.ts'
 import {
   entriesOf,
   protocolTransport,
@@ -346,6 +346,7 @@ export async function lastToolTexts(world: Placed, session: string): Promise<rea
 }
 
 export async function waitForStanding(lab: LabDaemon): Promise<void> {
+  await startSlots(lab.origin, lab.slots)
   const sockets = dirname(socketOf(lab.stateRoot, { role: 'storage' }))
   type Standing = Readonly<{
     placing: boolean

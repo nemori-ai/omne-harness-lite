@@ -59,7 +59,7 @@ function hooksOf() {
   }
 }
 
-async function table(over: Over = {}): Promise<Domains> {
+async function table(over: Over = {}, lifecycle = { closing: false }): Promise<Domains> {
   const judged = validateConfig({
     ...defaultConfig(workspace.storageRoot),
     maxWorkers: SLOTS,
@@ -70,7 +70,7 @@ async function table(over: Over = {}): Promise<Domains> {
     writerIdleMs: 0,
   })
   if (judged.kind !== 'valid') throw new Error('config')
-  const made = new Domains(judged.config, built.catalog, leases, { closing: false }, hooksOf(), {
+  const made = new Domains(judged.config, built.catalog, leases, lifecycle, hooksOf(), {
     yieldRule: over.yieldRule ?? 'mark',
     order: over.order ?? 'fifo',
   })
@@ -366,6 +366,22 @@ describe('the seats of Domains under SlotSeats', () => {
     expect((await asked).kind).toBe('ready')
     tables.splice(tables.indexOf(made), 1)
     await made.closeAll()
+  }, 60_000)
+
+  it('answers a domain still waiting for a seat at once when the provider closes, not when its wait runs out', async () => {
+    await registered()
+    const lifecycle = { closing: false }
+    const made = await table({}, lifecycle)
+    const [one, two, three] = names as [string, string, string]
+    for (const domain of [one, two]) expect((await made.ensure(domain, null)).kind).toBe('ready')
+    const asked = made.ensure(three, null).then(outcome => outcome.kind)
+    await until(() => made.seatState().waiting.includes(three))
+    tables.splice(tables.indexOf(made), 1)
+    lifecycle.closing = true
+    const closed = made.closeAll()
+    const answer = await Promise.race([asked, tick(SERVED_MS).then(() => 'still waiting')])
+    await closed
+    expect(answer).toBe('closing')
   }, 60_000)
 
   it('negative control: with no minimum stay, seats are taken back faster than RateBound allows', async () => {

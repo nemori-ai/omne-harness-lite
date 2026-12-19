@@ -88,6 +88,15 @@ export async function startSlots(origin: string, slots: readonly number[]): Prom
   }
 }
 
+/** Why a stop did not end clean: the shutdown record the daemon wrote, and the end of what it said on stderr. */
+export const stopped = (lab: Pick<LabDaemon, 'out' | 'err'>): string =>
+  `${
+    lab
+      .out()
+      .split('\n')
+      .findLast(line => line.includes('"shutdown-result"')) ?? 'no shutdown-result'
+  }\n${lab.err().slice(-2000)}`
+
 export type LabDaemon = Readonly<{
   root: string
   stateRoot: string

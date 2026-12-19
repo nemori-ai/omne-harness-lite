@@ -4,6 +4,7 @@ import { TENANT_UNIT_DOMAIN } from '../../../src/unit-gate.ts'
 import {
   PLACES,
   startLabDaemon,
+  stopped,
   until,
   type LabDaemon,
   type Placed,
@@ -198,7 +199,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
 
   afterAll(async () => {
     await hook.close()
-    expect(await lab.stop(), lab.err().slice(-2000)).toBe(0)
+    expect(await lab.stop(), stopped(lab)).toBe(0)
   }, 60_000)
 
   it(

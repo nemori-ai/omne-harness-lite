@@ -90,6 +90,18 @@ export class SeatTable {
     return this.hooks.takeBack(seat.domain)
   }
 
+  /** The provider closes: every domain still waiting is answered now, and none is handed a seat after. */
+  close(): void {
+    if (this.recheck !== null) clearTimeout(this.recheck.timer)
+    this.recheck = null
+    for (const waiter of this.queue.splice(0)) {
+      clearTimeout(waiter.timer)
+      waiter.grant(false)
+    }
+    for (const resolve of this.freed) resolve()
+    this.freed.clear()
+  }
+
   state(): Readonly<{
     seated: readonly string[]
     leaving: readonly string[]

@@ -785,6 +785,7 @@ export class Domains {
   }
 
   async closeAll(): Promise<void> {
+    this.seats.close()
     for (const timer of this.resting.values()) clearTimeout(timer)
     this.resting.clear()
     const closing: Promise<void>[] = []
