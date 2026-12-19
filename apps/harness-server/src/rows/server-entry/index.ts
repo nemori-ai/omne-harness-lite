@@ -12,6 +12,7 @@ import { createServerEntry } from '@omne-harness/server-entry'
 import type { RegistryForPipeline, ServerEntry } from '@omne-harness/server-entry'
 import { AccessCallsProvider, ProtocolCallsProvider } from '@omne-harness/server-entry/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { OUTBOUND_GATE_KEY, outboundGateOf } from '../../outbound-gate.ts'
 import { announceToParent, answerParent, UNIT_TOPIC } from '../../parent-channel.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
@@ -22,7 +23,7 @@ import { adoptWhenAsked, holdForRequest } from './unit-requests.ts'
 import { forwardedCalls } from './forwarded.ts'
 import { accessIdentityOfCall } from './identity.ts'
 import { entryAccess } from './access.ts'
-import { unitActivity } from '../../unit-activity.ts'
+import { unitActivity, unitKeyOf } from '../../unit-activity.ts'
 import { endPausedRunOf, openRunOf, tenantGateOf, unitGateOf } from '../../unit-gate.ts'
 import { callerTokenKey } from './caller-token-key.ts'
 
@@ -73,6 +74,17 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
     typeof owner === 'string' ? owner : undefined,
   )
   ctx.effect(() => () => entry.stop(), 'server-entry.listener')
+  ctx.inject([localityKey], function entryUnitDrops(child) {
+    const locality = child.get(localityKey) as Locality
+    child.effect(
+      () =>
+        locality.onUnitDrop(unit => {
+          if (unit.kind === 'session')
+            entry.endUnitObservations(unitKeyOf(unit.tenant, unit.session))
+        }),
+      'server-entry.unit-drops',
+    )
+  })
   if (process.send !== undefined) {
     const adopting = answerParent(
       UNIT_TOPIC,

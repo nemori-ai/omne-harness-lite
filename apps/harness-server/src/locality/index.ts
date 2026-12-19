@@ -267,6 +267,12 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
     systemJob: (_key, run) => makeSystemJob(ports, run),
     signal: () => makeSignal(ports),
     body: (topic, of, here) => createBody(ports.peers, drops, topic, of, here),
+    onUnitDrop(listener: (unit: UnitRef) => void): () => void {
+      drops.add(listener)
+      return () => {
+        drops.delete(listener)
+      }
+    },
     dropUnit,
     limit: (name, count) =>
       createLimit(ports.peers, () => ports.slots?.() ?? [], drops, name, count),
@@ -324,6 +330,10 @@ export class LocalityService extends Service implements Locality {
     return this.runtime.body(topic, of, here)
   }
 
+  onUnitDrop(listener: (unit: UnitRef) => void): () => void {
+    return this.runtime.onUnitDrop(listener)
+  }
+
   dropUnit(unit: UnitRef): void {
     this.runtime.dropUnit(unit)
   }
@@ -377,6 +387,7 @@ export const localityUnavailable: Locality = Object.freeze({
     ask: async () => ({ kind: 'unavailable' as const, diagnostic: 'locality_unavailable' }),
     withdraw: () => undefined,
   }),
+  onUnitDrop: () => () => undefined,
   dropUnit: () => undefined,
   limit: () => ({ elsewhere: async () => 0, withdraw: () => undefined }),
   slots: () => [],

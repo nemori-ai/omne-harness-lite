@@ -326,11 +326,19 @@ async function tenantAt(root: string, directory: string, server: string): Promis
 }
 
 async function created(of: Tenant): Promise<string> {
-  const made = await of.client.omne(['create-session', '--definition', 'coding'])
-  const body = (JSON.parse(made.stdout) as { body?: { session?: string } }).body
-  if (made.status !== 0 || body?.session === undefined)
-    throw new Error(`no session was created: ${made.stderr.trim() || made.stdout}`)
-  return body.session
+  let last = ''
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const made = await of.client.omne(['create-session', '--definition', 'coding'])
+    const parsed = JSON.parse(made.stdout || '{}') as {
+      outcome?: string
+      body?: { session?: string }
+    }
+    if (made.status === 0 && parsed.body?.session !== undefined) return parsed.body.session
+    last = made.stderr.trim() || made.stdout
+    if (parsed.outcome !== 'basis-unavailable') break
+    await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)))
+  }
+  throw new Error(`no session was created: ${last}`)
 }
 
 type Tally = { calls: number; refused: number }

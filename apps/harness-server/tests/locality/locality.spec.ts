@@ -682,8 +682,14 @@ describe('locality constructs against Locality.tla properties and totalization t
         packAnswer: r => r.toUpperCase(),
       },
     )
+    const noticedDrops: UnitRef[] = []
+    const offDrop = svc.onUnitDrop(unit => noticedDrops.push(unit))
     svc.dropUnit({ kind: 'system' })
     expect(droppedAfterThrow).toBe(true)
+    expect(noticedDrops).toEqual([{ kind: 'system' }])
+    offDrop()
+    svc.dropUnit({ kind: 'system' })
+    expect(noticedDrops).toHaveLength(1)
     throwingBody.withdraw()
 
     expect(await unitBody.ask({ unit: { kind: 'system' } })).toEqual({ kind: 'absent' })

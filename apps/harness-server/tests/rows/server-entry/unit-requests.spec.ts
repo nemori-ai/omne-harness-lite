@@ -179,6 +179,7 @@ describe('what a worker notes of the units it serves, for the daemon to hear at 
     const hold = holdForRequest({ unit: () => gate, tenant: () => undefined }, () => declared)
     const answer = await hold(send)
     if (answer.kind !== 'held' || !('within' in answer)) throw new Error('no surrounding')
+    expect(answer.unit).toBe(KEY)
     const traced: unknown[] = [unitNow()]
     const handled = await answer.within(async () => {
       traced.push(unitNow())

@@ -34,7 +34,7 @@ async function actingRefusal(input: Asked, tenant: string): Promise<UnitHold | u
 }
 
 type Surrounding = <T>(run: () => Promise<T>) => Promise<T>
-type RequestHold = UnitHold | Readonly<{ kind: 'held'; within: Surrounding }>
+type RequestHold = UnitHold | Readonly<{ kind: 'held'; unit?: string; within: Surrounding }>
 
 export type RequestGates = Readonly<{
   unit(): UnitGate | undefined
@@ -78,7 +78,7 @@ export function holdForRequest(
     const key = unitKeyOf(unit.tenant, unit.session)
     activity?.touched(key)
     if (ending !== undefined) await onUnit(key, ending)
-    return { kind: 'held', within: run => onUnit(key, run) }
+    return { kind: 'held', unit: key, within: run => onUnit(key, run) }
   }
 }
 

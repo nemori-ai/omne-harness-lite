@@ -45,6 +45,7 @@ export interface ServerEntry {
   callWithToken(input: CredentialedCall): Promise<InProcessAnswer>
   keepCaller(input: CallerToKeep): Promise<KeptCaller>
   callForwarded(input: ForwardedCall): Promise<ForwardedAnswer>
+  endUnitObservations(unit: string): void
 }
 
 const UNAVAILABLE: InProcessAnswer = { kind: 'not-executed', reason: 'unavailable' }
@@ -170,6 +171,7 @@ export function createServerEntry(input: {
     keepCaller: async caller => (inProcess === undefined ? NOT_KEPT : inProcess.keep(caller)),
     callForwarded: async call =>
       inProcess === undefined ? { kind: 'answer', answer: UNAVAILABLE } : inProcess.forwarded(call),
+    endUnitObservations: unit => pipeline?.endUnitObservations(unit),
     start() {
       if (listening !== undefined) return Promise.resolve(listening)
       if (config.listenAddress !== LOOPBACK_ADDRESS)

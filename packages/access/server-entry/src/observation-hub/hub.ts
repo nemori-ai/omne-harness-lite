@@ -42,6 +42,7 @@ export type HubOpen = Readonly<{
   revision?: number
   open: unknown
   key: string
+  unit?: string
   loginKey?: string
   checkLogin?: () => Promise<LoginCheck>
   reportAccess?: () => void
@@ -53,6 +54,7 @@ export type HubOpen = Readonly<{
 
 export type ObservationHub = Readonly<{
   open: (input: HubOpen) => Promise<void>
+  endUnit: (unit: string) => void
   endAll: () => Promise<void>
 }>
 
@@ -222,6 +224,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     })
     const claim = records.claim({
       key: input.key,
+      ...(input.unit === undefined ? {} : { unit: input.unit }),
       ...(input.loginKey === undefined ? {} : { loginKey: input.loginKey }),
       ...(input.checkLogin === undefined ? {} : { checkLogin: input.checkLogin }),
       endFrame: endedText,
@@ -260,6 +263,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
 
   return {
     open,
+    endUnit: unit => records.endUnit(unit, 'unavailable'),
     endAll: () => records.endAll('unavailable'),
   }
 }

@@ -99,7 +99,9 @@ const issuedTenant = (rule: string, req: IncomingMessage): string | undefined =>
 
 export type UnitSurrounding = <T>(run: () => Promise<T>) => Promise<T>
 
-const PLAIN: UnitSurrounding = run => run()
+type HeldSurrounding = Readonly<{ within: UnitSurrounding; unit?: string }>
+
+const PLAIN: HeldSurrounding = { within: run => run() }
 
 type Gated = Readonly<{
   body: unknown
@@ -113,7 +115,7 @@ async function unitSurrounding(
   req: IncomingMessage,
   res: ServerResponse,
   gated: Gated,
-): Promise<UnitSurrounding | undefined> {
+): Promise<HeldSurrounding | undefined> {
   const { body, login, messageId, member } = gated
   const acting = issuedTenant(member.contract.identity, req)
   const actsFor = login && actingFor(access.identity, login.identity, acting)
@@ -132,10 +134,13 @@ async function surroundingOf(
   res: ServerResponse,
   messageId: string,
   pass: OutboundGate,
-): Promise<UnitSurrounding | undefined> {
+): Promise<HeldSurrounding | undefined> {
   switch (hold.kind) {
     case 'held':
-      return hold.within ?? PLAIN
+      return {
+        within: hold.within ?? PLAIN.within,
+        ...(hold.unit === undefined ? {} : { unit: hold.unit }),
+      }
     case 'refused':
       await writeAnswer(res, { outcome: 'denied', body: EMPTY_BODY, messageId, close: false }, pass)
       return undefined
@@ -149,7 +154,7 @@ async function surroundingOf(
 }
 
 export type UnitHoldAnswer =
-  | Readonly<{ kind: 'held'; within?: UnitSurrounding }>
+  | Readonly<{ kind: 'held'; within?: UnitSurrounding; unit?: string }>
   | Readonly<{ kind: 'refused' }>
   | Readonly<{ kind: 'elsewhere'; owner: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
@@ -529,6 +534,7 @@ function loginOf(
 
 export type Pipeline = Readonly<{
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>
+  endUnitObservations: (unit: string) => void
   endObservations: () => Promise<void>
 }>
 
@@ -554,6 +560,68 @@ function observationKeys(): (address: Address, messageId: string, login?: Signed
     login === undefined
       ? `unrecognised:${(unrecognised += 1)}`
       : [login.proof, address.path, messageId].join('\n')
+}
+
+type DispatchContext = Readonly<{
+  access: PipelineAccess
+  settings: PipelineSettings
+  clock: Clock
+  pass: OutboundGate
+  hub: ObservationHub
+  observationKey: (address: Address, messageId: string, login?: SignedIn) => string
+}>
+
+type DispatchCall = Readonly<{
+  address: Address
+  entered: Entered
+  caller: Extract<Established, { kind: 'caller' }>
+  body: unknown
+  messageId: string
+  revision: number
+  held: HeldSurrounding
+  note: (code: PipelineDiagnosticCode) => void
+  res: ServerResponse
+  giveBack: () => void
+}>
+
+async function dispatchHeld(ctx: DispatchContext, call: DispatchCall): Promise<void> {
+  const { access, settings, clock, pass, hub, observationKey } = ctx
+  const { address, entered, caller, body, messageId, revision, held, note, res, giveBack } = call
+  const { member } = entered
+  const { login } = caller
+  if (member.kind === 'observation')
+    return held.within(() =>
+      hub.open({
+        entered,
+        contract: member.contract,
+        source: member.source,
+        principal: caller.principal,
+        messageId,
+        revision,
+        open: body,
+        key: observationKey(address, messageId, login),
+        ...(held.unit === undefined ? {} : { unit: held.unit }),
+        ...loginOf(access.identity, login, member.contract.countsAsAccess === true, note),
+        note,
+        res,
+        established: giveBack,
+      }),
+    )
+  await held.within(() =>
+    settleCall({
+      entered,
+      principal: caller.principal,
+      messageId,
+      revision,
+      body,
+      limits: settings.writeLimits,
+      config: { graceMs: access.graceMs },
+      clock,
+      respond: answer => writeAnswer(res, { ...answer, messageId, close: false }, pass),
+      ...loginHooks(access.identity, login, member.contract, note),
+      note,
+    }),
+  )
 }
 
 export function createPipeline(access: PipelineAccess, settings: PipelineSettings): Pipeline {
@@ -638,40 +706,16 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     } finally {
       watch.release()
     }
-    const { login } = caller
-    const within = await unitSurrounding(access, req, res, { body, login, messageId, member })
-    if (within === undefined) return entered.leave()
-    if (member.kind === 'observation')
-      return within(() =>
-        hub.open({
-          entered,
-          contract: member.contract,
-          source: member.source,
-          principal: caller.principal,
-          messageId,
-          revision,
-          open: body,
-          key: observationKey(address, messageId, login),
-          ...loginOf(access.identity, login, member.contract.countsAsAccess === true, note),
-          note,
-          res,
-          established: giveBack,
-        }),
-      )
-    await within(() =>
-      settleCall({
-        entered,
-        principal: caller.principal,
-        messageId,
-        revision,
-        body,
-        limits: settings.writeLimits,
-        config: { graceMs: access.graceMs },
-        clock,
-        respond: answer => writeAnswer(res, { ...answer, messageId, close: false }, pass),
-        ...loginHooks(access.identity, login, member.contract, note),
-        note,
-      }),
+    const held = await unitSurrounding(access, req, res, {
+      body,
+      login: caller.login,
+      messageId,
+      member,
+    })
+    if (held === undefined) return entered.leave()
+    await dispatchHeld(
+      { access, settings, clock, pass, hub, observationKey },
+      { address, entered, caller, body, messageId, revision, held, note, res, giveBack },
     )
   }
 
@@ -699,6 +743,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
   }
 
   return {
+    endUnitObservations: unit => hub.endUnit(unit),
     endObservations: () => hub.endAll(),
     async handle(req, res) {
       try {
