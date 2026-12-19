@@ -87,7 +87,7 @@ export const diagnosticOf = (failure: Failure): string =>
 function reasonOf(failure: FixedFailure): string | null {
   switch (failure.kind) {
     case 'no-reply': {
-      if (failure.fault === null) return failure.truncated ? 'model-truncated' : 'no-reply'
+      if (failure.fault === null) return 'no-reply'
       const words = encodeURIComponent(failure.fault.diagnostic.slice(0, REASON))
       return `model-failed/${failure.fault.cause}/${words === '' ? '-' : words}`
     }

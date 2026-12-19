@@ -11,6 +11,7 @@ import {
   REQUEST,
   SUPPLIER,
 } from './support/test-family.ts'
+import { TEST_BUDGET } from './support/chat-record.ts'
 
 const SEND_LIMITS = { maxDecisionBytes: undefined, json: LIMITS.json }
 
@@ -72,7 +73,27 @@ describe('a chat binding paired with a chat request', () => {
     if (!('ok' in paired) || isLiveSend(paired.ok)) throw new Error(JSON.stringify(paired))
     const accounting = { place: 'test-gateway', costUnit: 'test-credit' }
     expect(paired.ok.createDecoder(accounting)).toBe(decoder)
-    expect(made).toEqual([{ request: REQUEST, accounting }])
+    expect(made).toEqual([{ request: REQUEST, accounting, budget: TEST_BUDGET }])
+  })
+
+  it('reads each stream frame within the reply buffer budget and one frame of wrapping', async () => {
+    const limited: LlmModelRequest = {
+      ...REQUEST,
+      parameters: [{ kind: 'max-output-tokens', value: '1000' }],
+    }
+    const paired = sendOf(await chatBinding(), limited, 0, SEND_LIMITS)
+    if (!('ok' in paired) || isLiveSend(paired.ok)) throw new Error(JSON.stringify(paired))
+    expect(paired.ok.frameLimits).toEqual({
+      maxEventBytes: 8_000 + 65_536,
+      json: { ...LIMITS.json, maxBytes: 8_000 + 65_536, maxStringLength: 8_000 + 65_536 },
+    })
+  })
+
+  it('is refused when the request carries no output limit and no window to take one from', async () => {
+    const { contextWindow: _, ...unbounded } = REQUEST
+    expect(sendOf(await chatBinding(), unbounded, 0, SEND_LIMITS)).toEqual({
+      failure: { kind: 'invalid', field: 'contextWindow', reason: 'missing' },
+    })
   })
 
   it('is refused at a place where the request has no replay declaration', async () => {

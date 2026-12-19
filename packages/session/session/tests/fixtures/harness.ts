@@ -174,6 +174,10 @@ export async function harness(options: HarnessOptions) {
             log('history.since')
             return view.history.since(input)
           },
+          readEntry: input => {
+            log('history.readEntry')
+            return view.history.readEntry(input)
+          },
           readModelView: input => {
             log('history.readModelView')
             return view.history.readModelView(input)

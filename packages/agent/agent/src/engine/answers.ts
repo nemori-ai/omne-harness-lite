@@ -20,7 +20,7 @@ import { toolAnswer } from './reading.ts'
 import { namedCallAt } from './requests.ts'
 
 type Fed = Extract<LoopRecordEntry, { kind: 'fed' }>
-type InlineAnswer = Exclude<Fed['answer'], Readonly<{ kind: 'slots' | 'received' }>>
+type InlineAnswer = Exclude<Fed['answer'], Readonly<{ kind: 'slots' | 'received' | 'truncated' }>>
 
 /** What the decider hears of an answer the record holds in itself. */
 export function inlineHeard(answer: InlineAnswer): LoopData {
@@ -73,7 +73,7 @@ export class Answers<P, B extends ContentBlock> {
     const { call, answer } = entry
     if (answer.kind === 'slots')
       return this.once(`${String(call)}\u0000`, () => this.host.batches.answer(view, call))
-    if (answer.kind === 'received')
+    if (answer.kind === 'received' || answer.kind === 'truncated')
       return this.once(`${String(call)}\u0000${answer.consumption}`, () =>
         this.received(view, call, answer.consumption),
       )

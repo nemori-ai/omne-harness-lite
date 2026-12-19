@@ -154,6 +154,35 @@ describe('read-history', () => {
       expect(reads(service)).toHaveLength(3)
     })
 
+    it('reads an entry a page gives only by its size in parts, and prints it whole', async () => {
+      const text = JSON.stringify(history.call.payload)
+      const withheld = { ...history.call, payload: null, withheld: { bytes: text.length } }
+      const pageService = historyService([page([history.user, withheld], null)])
+      const service = await serve(seen => {
+        if (seen.operation !== 'read-history-entry') return pageService(seen)
+        const offset = Number(seen.body['offset'])
+        const end = Math.min(text.length, offset + 40)
+        return {
+          outcome: 'succeeded',
+          body: { text: text.slice(offset, end), next: end < text.length ? end : null },
+        }
+      })
+      await loginOwningSession(service)
+      const result = await cli(['read-history', '--session', sessionId, '--json'])
+      expect(result.code).toBe(0)
+      const printed = JSON.parse(result.stdout) as { body: { entries: unknown[] } }
+      expect(printed.body.entries).toEqual([history.user, history.call])
+      const parts = service.seen.filter(item => item.operation === 'read-history-entry')
+      expect(parts.length).toBe(Math.ceil(text.length / 40))
+      expect(bodyOf(parts[0])).toEqual({
+        tenant: tenantText,
+        session: sessionId,
+        entryId: history.call.entryId,
+        offset: 0,
+        partBytes: '1048576',
+      })
+    })
+
     it('names direction and pageBytes on the first request only', async () => {
       const service = await serve(historyService(pages))
       await loginOwningSession(service)

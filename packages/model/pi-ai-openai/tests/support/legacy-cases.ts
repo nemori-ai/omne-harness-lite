@@ -1,6 +1,7 @@
 import { OPENAI_RECORDS, type OpenAiRecord } from '@omne-harness/pi-ai-openai'
+import type { JsonValue } from '@omne-harness/json-text'
 import type { RequestParts } from './openai.ts'
-import { chatRecordNamed, message, stateBlock, textBlock } from './openai.ts'
+import { chatRecordNamed, message, stateBlock, textBlock, tree } from './openai.ts'
 import { LAB_CHAT } from './lab.ts'
 
 export type Slot = 'record' | 'case'
@@ -50,7 +51,8 @@ const SHOWN = { toHuman: true, toModel: true }
 const HIDDEN = { toHuman: false, toModel: true }
 
 function open(index: number, content: 'text' | 'thinking' | 'tool-arguments'): object {
-  return { kind: 'block-open', index: String(index), mode: 'append', content }
+  const named = content === 'tool-arguments' ? { content, tool: 'lookup' } : { content }
+  return { kind: 'block-open', index: String(index), mode: 'append', ...named }
 }
 
 function delta(index: number, text: string): object {
@@ -73,7 +75,7 @@ function sealCall(index: number, callId: string, name: string, args: object): ob
   }
 }
 
-function sealState(index: number, payload: string, pairs: readonly string[] = []): object {
+function sealState(index: number, payload: JsonValue, pairs: readonly string[] = []): object {
   return {
     kind: 'block-seal',
     index: String(index),
@@ -138,7 +140,11 @@ function account(record: string, counts: Counts, cost: string | null = null): ob
 }
 
 function completed(reason: 'stop' | 'tool-suggestions' | 'limit'): object {
-  return { kind: 'ended', termination: { kind: 'completed', reason } }
+  const termination =
+    reason === 'limit'
+      ? { kind: 'completed', reason, truncation: 'output-budget' }
+      : { kind: 'completed', reason }
+  return { kind: 'ended', termination }
 }
 
 function failed(cause: string, diagnostic: string, upstreamStatus: string | null = null): object {
@@ -194,8 +200,9 @@ const ENCRYPTED_DETAIL = {
   id: 'rs-local',
   index: 0,
 }
-const ENCRYPTED_PAYLOAD =
-  '{"data":"ENCRYPTED_NEVER_TOKENIZE","format":"openai-responses-v1","id":"rs-local","index":0,"type":"reasoning.encrypted"}'
+const ENCRYPTED_PAYLOAD = tree(
+  '{"data":"ENCRYPTED_NEVER_TOKENIZE","format":"openai-responses-v1","id":"rs-local","index":0,"type":"reasoning.encrypted"}',
+)
 
 function encryptedReplay(record: string): FixtureCase {
   return {

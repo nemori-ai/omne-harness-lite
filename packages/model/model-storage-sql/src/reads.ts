@@ -8,11 +8,12 @@ import {
 } from '@omne-harness/model-contract'
 import { judgeStoredModelRequest } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type {
-  DomainRef,
-  JsonValue,
-  SqlStorage,
-  TenantDomainLookup,
+import {
+  commandTextBytes,
+  type DomainRef,
+  type JsonValue,
+  type SqlStorage,
+  type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import {
   unpackText,
@@ -30,6 +31,10 @@ export const REQUEST_READ_MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 export const REQUEST_READ_MAX_ROWS = 2
 export const CALL_READ_MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 export const CALL_READ_MAX_ROWS = 20_000
+export const CALL_PAGE_BYTES = 1024 * 1024
+export const CALL_PAGE_ROWS = 4096
+export const CALL_READ_ATTEMPTS = 4
+const PART_BATCH_ROWS = 32
 export const PENDING_READ_MAX_ROWS = 1001
 export const PENDING_PAGE_MAX = 1000
 
@@ -80,22 +85,86 @@ function record(input: JsonValue): Readonly<Record<string, unknown>> {
   return input
 }
 
+export type PartKey = readonly [seq: number, block: number, part: number]
+
+function partKey(value: unknown): PartKey | null {
+  if (value === null) return null
+  if (
+    !Array.isArray(value) ||
+    value.length !== 3 ||
+    !value.every(item => typeof item === 'number' && Number.isSafeInteger(item) && item >= 0)
+  )
+    throw new Error('invalid input after')
+  return [Number(value[0]), Number(value[1]), Number(value[2])]
+}
+
 function readCallRows(input: JsonValue, port: ReadPort): JsonValue {
   const scope = record(input)
   const tenant = textInput(scope, 'tenant')
   const call = textInput(scope, 'call')
+  const after = partKey(scope['after'])
+  if (after !== null) return nextPartsOf(port, tenant, call, after)
   const operation = scope['operation'] === null ? null : textInput(scope, 'operation')
   const read = callRowsOf(port, tenant, call, operation)
   if (read === 'over-bound') throw new Error('the call exceeds the row bound')
-  return read
+  return { ...read.view, more: read.more }
 }
+
+type Rows = ReturnType<typeof rows>
+type PartPage = Readonly<{ parts: Rows; more: PartKey | null }>
+
+const keyOf = (row: Rows[number]): PartKey => [
+  Number(row['seq']),
+  Number(row['block']),
+  Number(row['part']),
+]
+
+/** One page of the parts of a call in (seq, block, part) order: at least one part, then parts while they fit. */
+function partPage(port: ReadPort, tenant: string, call: string, after: PartKey | null): PartPage {
+  const parts: Rows = []
+  let used = 0
+  for (let cursor = after; ;) {
+    const batch = rows(
+      port,
+      `SELECT ${columnList(TABLES.part)} FROM md_part
+        WHERE tenant = ? AND call = ? ${cursor === null ? '' : 'AND (seq, block, part) > (?, ?, ?)'}
+        ORDER BY seq, block, part LIMIT ?`,
+      [tenant, call, ...(cursor ?? []).map(BigInt), BigInt(PART_BATCH_ROWS)],
+    )
+    for (const row of batch) {
+      const size = commandTextBytes(String(row['payload']))
+      const last = parts[parts.length - 1]
+      if (last !== undefined && (used + size > CALL_PAGE_BYTES || parts.length === CALL_PAGE_ROWS))
+        return { parts, more: keyOf(last) }
+      parts.push(row)
+      used += size
+    }
+    const last = batch[batch.length - 1]
+    if (last === undefined || batch.length < PART_BATCH_ROWS) return { parts, more: null }
+    cursor = keyOf(last)
+  }
+}
+
+function nextPartsOf(port: ReadPort, tenant: string, call: string, after: PartKey): JsonValue {
+  const head = rows(port, 'SELECT row_version FROM md_call WHERE tenant = ? AND call = ? LIMIT 1', [
+    tenant,
+    call,
+  ])[0]
+  const page = partPage(port, tenant, call, after)
+  return { version: head?.['row_version'] ?? null, parts: page.parts, more: page.more }
+}
+
+export type CallRows = Readonly<{
+  view: Readonly<Record<string, JsonValue>>
+  more: PartKey | null
+}>
 
 export function callRowsOf(
   port: ReadPort,
   tenant: string,
   call: string,
   operation: string | null,
-): JsonValue | 'over-bound' {
+): CallRows | 'over-bound' {
   const head = rows(
     port,
     `SELECT ${columnList(TABLES.call)} FROM md_call WHERE tenant = ? AND call = ? LIMIT 1`,
@@ -113,22 +182,23 @@ export function callRowsOf(
   const held = rows(port, `${HELD_CALLS_SQL} LIMIT 1`, [tenant])[0]?.['held'] ?? 0
   const operationRow = bound ?? null
   if (head === undefined)
-    return { call: null, dispatches: [], parts: [], operation: operationRow, held }
-  const budget = CALL_READ_MAX_ROWS - 3
+    return {
+      view: { call: null, dispatches: [], parts: [], operation: operationRow, held },
+      more: null,
+    }
+  const budget = CALL_READ_MAX_ROWS - 3 - CALL_PAGE_ROWS - PART_BATCH_ROWS
   const dispatches = rows(
     port,
     `SELECT ${columnList(TABLES.dispatch)} FROM md_dispatch
       WHERE tenant = ? AND call = ? ORDER BY seq LIMIT ?`,
     [tenant, call, BigInt(budget + 1)],
   )
-  const parts = rows(
-    port,
-    `SELECT ${columnList(TABLES.part)} FROM md_part
-      WHERE tenant = ? AND call = ? ORDER BY seq, block, part LIMIT ?`,
-    [tenant, call, BigInt(budget - dispatches.length + 1)],
-  )
-  if (dispatches.length + parts.length > budget) return 'over-bound'
-  return { call: head, dispatches, parts, operation: operationRow, held }
+  if (dispatches.length > budget) return 'over-bound'
+  const page = partPage(port, tenant, call, null)
+  return {
+    view: { call: head, dispatches, parts: page.parts, operation: operationRow, held },
+    more: page.more,
+  }
 }
 
 function readPendingRows(input: JsonValue, port: ReadPort): JsonValue {
@@ -248,17 +318,66 @@ export type CallReadInput = Readonly<{
   operation: ModelOperationId | null
 }>
 
+type FirstPage = Readonly<{
+  view: Readonly<Record<string, JsonValue>>
+  version: JsonValue
+  more: JsonValue
+}>
+
+function firstPage(output: JsonValue): FirstPage | null {
+  if (!isObject(output)) return null
+  const { more, ...view } = output
+  if (more === undefined || !Array.isArray(view['parts'])) return null
+  const head = view['call']
+  const version = head !== undefined && isObject(head) ? head['row_version'] : undefined
+  return { view, version: version ?? null, more }
+}
+
+async function wholeCall(
+  storage: SqlStorage,
+  domain: DomainRef,
+  input: CallReadInput,
+): Promise<Outcome<JsonValue | 'changed', ModelFailure>> {
+  const scope = { tenant: input.tenant, call: input.call, operation: input.operation }
+  const first = await readHandler(storage, domain, CALL_HANDLER, { ...scope, after: null })
+  if ('failure' in first) return first
+  const page = firstPage(first.ok)
+  if (page === null) return fail(unavailable('stored row read: shape'))
+  const parts = [...(page.view['parts'] as readonly JsonValue[])]
+  for (let after = page.more; after !== null;) {
+    const next = await readHandler(storage, domain, CALL_HANDLER, { ...scope, after })
+    if ('failure' in next) return next
+    if (!isObject(next.ok)) return fail(unavailable('stored row read: shape'))
+    const { version, parts: more, more: cursor } = next.ok
+    if (cursor === undefined || !Array.isArray(more))
+      return fail(unavailable('stored row read: shape'))
+    if (version !== page.version) return succeed('changed')
+    parts.push(...more)
+    after = cursor
+  }
+  return succeed({ ...page.view, parts })
+}
+
+/** The stored rows of a call, its pages put together; reads again from the first page when the call changed between two. */
+export async function readCallView(
+  storage: SqlStorage,
+  domain: DomainRef,
+  input: CallReadInput,
+): Promise<Outcome<JsonValue, ModelFailure>> {
+  for (let attempt = 0; attempt < CALL_READ_ATTEMPTS; attempt += 1) {
+    const output = await wholeCall(storage, domain, input)
+    if ('failure' in output || output.ok !== 'changed') return output
+  }
+  return fail(unavailable('the call changed under every read of its pages'))
+}
+
 export async function readCall(
   storage: SqlStorage,
   domain: DomainOf,
   input: CallReadInput,
 ): Promise<Outcome<CallRead, ModelFailure>> {
   if (domain.kind === 'unregistered') return succeed({ record: undefined, binding: null, held: 0 })
-  const output = await readHandler(storage, domain.domain, CALL_HANDLER, {
-    tenant: input.tenant,
-    call: input.call,
-    operation: input.operation,
-  })
+  const output = await readCallView(storage, domain.domain, input)
   if ('failure' in output) return output
   const parsed = parseCallRead(output.ok, input)
   return 'failure' in parsed

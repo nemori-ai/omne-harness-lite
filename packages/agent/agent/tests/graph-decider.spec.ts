@@ -118,6 +118,11 @@ describe('what an answer the record fed amounts to for the node that asked', () 
     ['tool', { backgrounded: { call: 'tcall_1' } }, 'backgrounded'],
     ['agent', { backgrounded: { call: 'tcall_2' } }, 'backgrounded'],
     ['model', { ok: true, text: 'hi', actions: [] }, 'reply'],
+    [
+      'model',
+      { ok: true, truncated: true, source: 'output-budget', dropped: [], text: 'hi', actions: [] },
+      'truncated',
+    ],
     ['model', { ok: false, interrupted: true, text: 'x', actions: [] }, 'interrupted'],
     ['model', { ok: false, blocked: 'needs-compaction', text: 'x' }, 'needs_compaction'],
     ['model', { ok: false, blocked: 'extension', actions: [] }, 'blocked'],

@@ -522,7 +522,9 @@ describe('how a named call ended and what it gave', () => {
       kind: 'completed',
       limit: false,
     })
-    expect(namedCallEnd({ kind: 'completed', reason: 'limit' } as never)).toEqual({
+    expect(
+      namedCallEnd({ kind: 'completed', reason: 'limit', truncation: 'output-budget' } as never),
+    ).toEqual({
       kind: 'completed',
       limit: true,
     })

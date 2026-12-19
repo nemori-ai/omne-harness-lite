@@ -1,6 +1,6 @@
 import type { SentFact } from '@omne-harness/model-contract/provider'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { ModelBlock, ModelFault } from '@omne-harness/model-contract'
+import type { LlmModelRequest, ModelBlock, ModelFault } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import {
@@ -9,6 +9,7 @@ import {
   type ChatCompletionsRecord,
   type ChatUsage,
   type GatewayUsage,
+  type PairedText,
   type ReasoningDetail,
   type UsageDiagnostic,
   type VendorHooks,
@@ -26,11 +27,11 @@ import {
   testHooks,
   testMeter,
   testRecord,
+  TEST_ARGUMENT_LIMITS,
+  TEST_BUDGET,
 } from './support/chat-record.ts'
 
-type Seal = (
-  details: readonly ReasoningDetail[],
-) => ReturnType<NonNullable<VendorHooks['reasoning']>['seal']>
+type Seal = NonNullable<VendorHooks['reasoning']>['seal']
 
 type Options = Readonly<{
   record?: ChatCompletionsRecord
@@ -90,11 +91,31 @@ async function replay(
   binding: PiChatBinding,
   ...events: readonly (Record<string, unknown> | string)[]
 ): Promise<readonly SentFact[]> {
-  const facts = await replayStream(binding, sse(...events), REQUEST)
+  return replayWithin(REQUEST, binding, ...events)
+}
+
+/** A request whose reply may take this many output tokens: eight bytes each in the buffer. */
+function limitedTo(tokens: number): LlmModelRequest {
+  return fixedRequest(testRecord(), {
+    parameters: [{ kind: 'max-output-tokens', value: String(tokens) }],
+  })
+}
+
+async function replayWithin(
+  request: LlmModelRequest,
+  binding: PiChatBinding,
+  ...events: readonly (Record<string, unknown> | string)[]
+): Promise<readonly SentFact[]> {
+  const facts = await replayStream(binding, sse(...events), request)
   expect(facts.filter(fact => fact.kind === 'ended')).toHaveLength(1)
   expect(facts.at(-1)?.kind).toBe('ended')
   return facts
 }
+
+const BUFFER_TRUNCATED = {
+  kind: 'ended',
+  termination: { kind: 'completed', reason: 'limit', truncation: 'buffer-budget' },
+} as const
 
 function endedOf(facts: readonly SentFact[]): SentFact {
   const last = facts.at(-1)
@@ -232,13 +253,20 @@ describe('visible reasoning', () => {
 })
 
 describe('reasoning details and sealing', () => {
-  function capture(payloads: readonly string[] = []): { seal: Seal; seen: ReasoningDetail[][] } {
+  function capture(payloads: readonly string[] = []): {
+    seal: Seal
+    seen: ReasoningDetail[][]
+    paired: (readonly PairedText[])[]
+  } {
     const seen: ReasoningDetail[][] = []
+    const paired: (readonly PairedText[])[] = []
     return {
       seen,
-      seal: details => {
+      paired,
+      seal: (details, thinking) => {
         seen.push([...details])
-        return { ok: payloads.map(payload => ({ payload })) }
+        paired.push(thinking)
+        return { ok: payloads.map(payload => ({ payload: { kind: 'string', value: payload } })) }
       },
     }
   }
@@ -307,7 +335,7 @@ describe('reasoning details and sealing', () => {
   })
 
   it('seals each payload as a reasoning state part at a new index, paired with the thinking block', async () => {
-    const { seal } = capture(['p1', 'p2'])
+    const { seal, paired } = capture(['p1', 'p2'])
     const facts = await replay(
       bind({ seal }),
       chunk({
@@ -326,37 +354,47 @@ describe('reasoning details and sealing', () => {
         kind: 'reasoning_state',
         id: `b${index}`,
         visibility: { toHuman: false, toModel: true },
-        payload,
+        payload: { kind: 'string', value: payload },
         pairs: ['b0'],
       },
     })
     expect(facts.slice(-4)).toEqual([state('2', 'p1'), state('3', 'p2'), ACCOUNT, STOP])
+    expect(paired).toEqual([[{ id: 'b0', text: 'why' }]])
   })
 
-  it('gives no part for an empty payload; one beyond the message limit gives a diagnostic instead', async () => {
-    const { seal } = capture(['', 'x'.repeat(1048576), 'x'.repeat(1048577), 'kept'])
+  it('gives the seal hook no paired thinking when the reply has none', async () => {
+    const { seal, paired } = capture(['kept'])
     const facts = await replay(
       bind({ seal }),
       chunk({ delta: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] } }),
       chunk({ delta: { content: 'answer' } }),
       chunk({ finish: 'stop' }),
     )
-    expect(facts.filter(fact => fact.kind === 'diagnostic')).toEqual([
-      {
-        kind: 'diagnostic',
-        value: { kind: 'reasoning-state-dropped', reason: 'payload-too-long', length: 1048577 },
-      },
-    ])
-    expect(sealedOf(facts).map(block => block.id)).toEqual(['b0', 'b1', 'b2'])
-    expect(sealedOf(facts).slice(2)).toEqual([
+    expect(paired).toEqual([[]])
+    expect(sealedOf(facts)).toEqual([
+      expect.objectContaining({ kind: 'text', id: 'b0', text: 'answer' }),
       {
         kind: 'reasoning_state',
-        id: 'b2',
+        id: 'b1',
         visibility: { toHuman: false, toModel: true },
-        payload: 'kept',
+        payload: { kind: 'string', value: 'kept' },
         pairs: [],
       },
     ])
+  })
+
+  it('truncates the reply when its reasoning state does not fit in the buffer budget, and seals no state', async () => {
+    const { seal } = capture(['x'.repeat(65), 'kept'])
+    const facts = await replayWithin(
+      limitedTo(8),
+      bind({ seal }),
+      chunk({ delta: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] } }),
+      chunk({ delta: { content: 'answer' } }),
+      chunk({ finish: 'stop' }),
+    )
+    expect(facts.filter(fact => fact.kind === 'diagnostic')).toEqual([])
+    expect(sealedOf(facts)).toEqual([expect.objectContaining({ kind: 'text', text: 'answer' })])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
   })
 
   it('ends with the fault of the seal hook', async () => {
@@ -374,14 +412,103 @@ describe('reasoning details and sealing', () => {
     expect(faultOf(facts)).toEqual(fault)
   })
 
-  it('refuses reasoning beyond the buffer limit', async () => {
-    const facts = await replay(
-      bind({ limits: { ...LIMITS, maxReasoningText: 30 } }),
+  it('truncates where the reasoning outgrows the buffer budget, keeps no state, and reads the rest for its usage', async () => {
+    const seen: GatewayUsage[] = []
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind({
+        usage: read => {
+          seen.push(read)
+          return { ok: { items: [], diagnostics: [] } }
+        },
+      }),
+      chunk({ delta: { content: 'abc' } }),
       chunk({
         delta: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'x'.repeat(20) }] },
       }),
+      chunk({ delta: { content: 'late' } }),
+      chunk({ finish: 'stop' }),
+      chunk(undefined, { usage: { prompt_tokens: 4, completion_tokens: 9 } }),
+      DONE,
     )
-    expect(endedOf(facts)).toEqual(protocolFault('reasoning-over-buffer-limit'))
+    expect(sealedOf(facts)).toEqual([expect.objectContaining({ kind: 'text', text: 'abc' })])
+    expect(seen.map(read => read.completionTokens)).toEqual(['9'])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('truncates at a stream frame larger than the frame limit: drops it unread, keeps what came before, reads on for the usage', async () => {
+    const seen: GatewayUsage[] = []
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind({
+        usage: read => {
+          seen.push(read)
+          return { ok: { items: [], diagnostics: [] } }
+        },
+      }),
+      chunk({ delta: { content: 'abc' } }),
+      chunk({ delta: { content: 'x'.repeat(16 + 65_536) } }),
+      chunk({ delta: { content: 'late' } }),
+      chunk({ finish: 'stop' }),
+      chunk(undefined, { usage: { prompt_tokens: 4, completion_tokens: 9 } }),
+      DONE,
+    )
+    expect(sealedOf(facts)).toEqual([expect.objectContaining({ kind: 'text', text: 'abc' })])
+    expect(seen.map(read => read.completionTokens)).toEqual(['9'])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('leaves the reasoning unsealed when the frame it dropped came before any answer', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { reasoning: 'why' } }),
+      chunk({ delta: { reasoning: 'x'.repeat(16 + 65_536) } }),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(sealedOf(facts)).toEqual([])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('fails as upstream-protocol when the first frame of a stream is larger than the frame limit', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { content: 'x'.repeat(16 + 65_536) } }),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(faultOf(facts)).toMatchObject({
+      cause: 'upstream-protocol',
+      diagnostic: 'sse-event-too-large',
+    })
+  })
+
+  it('takes one piece longer than the whole budget as a truncation, not as a frame it cannot read', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { content: 'x'.repeat(100) } }),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(sealedOf(facts)).toEqual([
+      expect.objectContaining({ kind: 'text', text: 'x'.repeat(16) }),
+    ])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('counts the text a piece at a time in UTF-8 bytes and keeps the start that fits', async () => {
+    const facts = await replayWithin(
+      limitedTo(1),
+      bind(),
+      chunk({ delta: { content: 'abcdé' } }),
+      chunk({ delta: { content: 'xyz' } }),
+      chunk({ finish: 'stop' }),
+    )
+    expect(sealedOf(facts)).toEqual([expect.objectContaining({ kind: 'text', text: 'abcdéxy' })])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
   })
 })
 
@@ -667,7 +794,7 @@ describe('tool calls', () => {
       chunk({ finish: 'tool_calls' }),
     )
     expect(facts).toEqual([
-      { kind: 'block-open', index: '0', mode: 'append', content: 'tool-arguments' },
+      { kind: 'block-open', index: '0', mode: 'append', content: 'tool-arguments', tool: 'lookup' },
       { kind: 'block-delta', index: '0', delta: '{"q":' },
       { kind: 'block-delta', index: '0', delta: '"x"' },
       { kind: 'block-delta', index: '0', delta: '}' },
@@ -711,14 +838,25 @@ describe('tool calls', () => {
     expect(endedOf(facts)).toEqual(protocolFault('tool-call-without-name'))
   })
 
-  it('refuses argument text beyond the limit, before or after the name', async () => {
-    const limits = { ...LIMITS, toolArguments: { ...LIMITS.toolArguments, maxBytes: 4 } }
-    const facts = await replay(
-      bind({ limits }),
+  it('truncates where argument text outgrows the buffer budget, before or after the name, and seals no call', async () => {
+    const before = await replayWithin(
+      limitedTo(1),
+      bind(),
       chunk(call({ id: 'c', function: { arguments: '{"a"' } })),
-      chunk(call({ function: { arguments: ':1}' } })),
+      chunk(call({ function: { arguments: ':1, "b": 2}' } })),
+      chunk(call({ function: { name: 'now' } })),
+      chunk({ finish: 'tool_calls' }),
     )
-    expect(endedOf(facts)).toEqual(protocolFault('tool-arguments-over-limit'))
+    expect(sealedOf(before)).toEqual([])
+    expect(endedOf(before)).toEqual(BUFFER_TRUNCATED)
+    const after = await replayWithin(
+      limitedTo(1),
+      bind(),
+      chunk(call({ id: 'c', function: { name: 'now', arguments: '{"a"' } })),
+      chunk(call({ function: { arguments: ':1, "b": 2}' } })),
+    )
+    expect(sealedOf(after)).toEqual([])
+    expect(endedOf(after)).toEqual(BUFFER_TRUNCATED)
   })
 
   it('arguments that do not decode, a call without an id or a changed name are protocol faults', async () => {
@@ -749,13 +887,17 @@ describe('finish', () => {
   })
 
   it('maps stop, tool_calls and length to completed', async () => {
-    for (const [finish, reason, content] of [
-      ['stop', 'stop', chunk({ delta: { content: 'x' } })],
-      ['tool_calls', 'tool-suggestions', toolCall],
-      ['length', 'limit', chunk({ delta: { content: 'x' } })],
+    for (const [finish, termination, content] of [
+      ['stop', { kind: 'completed', reason: 'stop' }, chunk({ delta: { content: 'x' } })],
+      ['tool_calls', { kind: 'completed', reason: 'tool-suggestions' }, toolCall],
+      [
+        'length',
+        { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+        chunk({ delta: { content: 'x' } }),
+      ],
     ] as const) {
       const facts = await replay(bind(), content, chunk({ finish }))
-      expect(endedOf(facts)).toEqual({ kind: 'ended', termination: { kind: 'completed', reason } })
+      expect(endedOf(facts)).toEqual({ kind: 'ended', termination })
     }
   })
 
@@ -778,7 +920,10 @@ describe('finish', () => {
     }
     for (const finish of ['stop', 'tool_calls']) {
       const facts = await replay(
-        bind({ usage: usageHook, seal: () => ({ ok: [{ payload: 'p' }] }) }),
+        bind({
+          usage: usageHook,
+          seal: () => ({ ok: [{ payload: { kind: 'string', value: 'p' } }] }),
+        }),
         chunk({ delta: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] } }),
         chunk({ delta: { content: '' }, finish }),
         { ...chunk(), choices: [], usage },
@@ -803,13 +948,43 @@ describe('finish', () => {
     const facts = await replay(bind(), chunk({ finish: 'length' }))
     expect(endedOf(facts)).toEqual({
       kind: 'ended',
-      termination: { kind: 'completed', reason: 'limit' },
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
     })
+  })
+
+  it('reads a call cut short as truncation when the upstream says it stopped at its output limit, and only then', async () => {
+    const native = (finish: string, reason: string) => {
+      const value = chunk({ finish })
+      const [choice] = value['choices'] as Record<string, unknown>[]
+      return { ...value, choices: [{ ...choice, native_finish_reason: reason }] }
+    }
+    const call = (index: number, id: string, args: string) =>
+      chunk({
+        delta: { tool_calls: [{ index, id, function: { name: 'f', arguments: args } }] },
+      })
+    const cut = await replay(
+      bind(),
+      call(0, 'c0', '{"a":1}'),
+      call(1, 'c1', '{"a":'),
+      native('tool_calls', 'length'),
+    )
+    expect(sealedOf(cut)).toEqual([expect.objectContaining({ kind: 'tool_call', callId: 'c0' })])
+    expect(endedOf(cut)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+    })
+    const whole = await replay(bind(), call(0, 'c0', '{"a":1}'), native('tool_calls', 'length'))
+    expect(endedOf(whole)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'tool-suggestions' },
+    })
+    const broken = await replay(bind(), call(0, 'c0', '{"a":'), native('tool_calls', 'tool_calls'))
+    expect(endedOf(broken)).toEqual(protocolFault('tool-arguments-invalid'))
   })
 
   it('after length seals text, thinking and reasoning, and keeps a tool-arguments block open', async () => {
     const facts = await replay(
-      bind({ seal: () => ({ ok: [{ payload: 'p' }] }) }),
+      bind({ seal: () => ({ ok: [{ payload: { kind: 'string', value: 'p' } }] }) }),
       chunk({
         delta: { reasoning: 'r', reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] },
       }),
@@ -938,7 +1113,10 @@ describe('account', () => {
         },
       },
       { kind: 'diagnostic', value: inconsistent },
-      { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } },
+      {
+        kind: 'ended',
+        termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+      },
     ])
   })
 
@@ -1082,10 +1260,11 @@ describe('account of a response that fails after its finish', () => {
       decoder: bind({ usage: keeping }).createDecoder({
         request: REQUEST,
         accounting: OPENROUTER_ACCOUNTING,
+        budget: TEST_BUDGET,
       }),
       url: new URL('https://api.test.example/v1/'),
       endMarker: GATEWAY_END_MARKER,
-      limits: { maxEventBytes: 65_536, json: LIMITS.toolArguments },
+      limits: { maxEventBytes: 65_536, json: TEST_ARGUMENT_LIMITS },
       received: () => false,
       progress: { bodyComplete: false },
     })
@@ -1165,9 +1344,10 @@ describe('account of a response that fails after its finish', () => {
     const decoder = bind({ usage: keeping }).createDecoder({
       request: REQUEST,
       accounting: OPENROUTER_ACCOUNTING,
+      budget: TEST_BUDGET,
     })
     const frame = (value: Record<string, unknown>) => {
-      const read = readJsonText(JSON.stringify(value), LIMITS.toolArguments)
+      const read = readJsonText(JSON.stringify(value), TEST_ARGUMENT_LIMITS)
       if (read.kind !== 'ok') throw new Error('not JSON')
       return decoder.accept({ kind: 'data', value: read.value })
     }
@@ -1299,7 +1479,11 @@ describe('end of the stream', () => {
 
   it('reads a refusal of reasoning state only through the hook its family gives, with no place', () => {
     expect(
-      bind().createDecoder({ request: REQUEST, accounting: OPENROUTER_ACCOUNTING }).refused,
+      bind().createDecoder({
+        request: REQUEST,
+        accounting: OPENROUTER_ACCOUNTING,
+        budget: TEST_BUDGET,
+      }).refused,
     ).toBe(undefined)
     const record = testRecord()
     const probe = engineProbe()
@@ -1314,7 +1498,7 @@ describe('end of the stream', () => {
       meter: testMeter(record, probe),
       limits: LIMITS,
       release: async () => undefined,
-    }).createDecoder({ request: REQUEST, accounting: OPENROUTER_ACCOUNTING })
+    }).createDecoder({ request: REQUEST, accounting: OPENROUTER_ACCOUNTING, budget: TEST_BUDGET })
     expect(decoder.refused?.(400, 'INVALID_THOUGHT_SIGNATURE')).toEqual({
       fault: {
         cause: 'replay-rejected',
@@ -1332,6 +1516,7 @@ describe('end of the stream', () => {
     const decoder = bind().createDecoder({
       request: REQUEST,
       accounting: OPENROUTER_ACCOUNTING,
+      budget: TEST_BUDGET,
     })
     expect(decoder.accept({ kind: 'end-marker' })).toEqual({ ok: [] })
     expect(decoder.end()).toMatchObject({ failure: { cause: 'stream-lost' } })
@@ -1383,7 +1568,7 @@ describe('synthetic streams in the shape of real gateway streams', () => {
       bind({
         seal: details => {
           seen.push([...details])
-          return { ok: [{ payload: 'sealed' }] }
+          return { ok: [{ payload: { kind: 'string', value: 'sealed' } }] }
         },
       }),
       chunk({ delta: summary('**Plan**') }),
@@ -1418,7 +1603,7 @@ describe('synthetic streams in the shape of real gateway streams', () => {
         kind: 'reasoning_state',
         id: 'b2',
         visibility: { toHuman: false, toModel: true },
-        payload: 'sealed',
+        payload: { kind: 'string', value: 'sealed' },
         pairs: ['b0'],
       },
     ])
@@ -1437,7 +1622,7 @@ describe('synthetic streams in the shape of real gateway streams', () => {
       bind({
         seal: details => {
           seen.push([...details])
-          return { ok: [{ payload: 'group' }] }
+          return { ok: [{ payload: { kind: 'string', value: 'group' } }] }
         },
       }),
       chunk({ delta: text('17×20') }),
@@ -1473,9 +1658,231 @@ describe('synthetic streams in the shape of real gateway streams', () => {
 
 describe('binding limits', () => {
   it('refuses limits that are not positive integers', () => {
-    expect(() => bind({ limits: { ...LIMITS, maxReasoningText: 0 } })).toThrow(RangeError)
+    expect(() =>
+      bind({ limits: { ...LIMITS, toolArguments: { ...LIMITS.toolArguments, maxItems: 0 } } }),
+    ).toThrow(RangeError)
     expect(() =>
       bind({ limits: { ...LIMITS, toolArguments: { ...LIMITS.toolArguments, maxDepth: 1.5 } } }),
     ).toThrow(RangeError)
+  })
+})
+
+describe('the buffer budget, case by case', () => {
+  const huge = () => chunk({ delta: { content: 'x'.repeat(16 + 65_536) } })
+  const callChunk = (index: number, id: string, args: string, name: string | null = 'f') =>
+    chunk({
+      delta: {
+        tool_calls: [
+          { index, id, function: name === null ? { arguments: args } : { name, arguments: args } },
+        ],
+      },
+    })
+  const native = (finish: string, reason: string) => {
+    const value = chunk({ finish })
+    const [choice] = value['choices'] as Record<string, unknown>[]
+    return { ...value, choices: [{ ...choice, native_finish_reason: reason }] }
+  }
+
+  it('skips a frame too large for it once the reply is cut: the cut stands', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { content: 'abc' } }),
+      huge(),
+      huge(),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(sealedOf(facts)).toEqual([expect.objectContaining({ kind: 'text', text: 'abc' })])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('cannot read a frame too large for it after the finish', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { content: 'abc' } }),
+      chunk({ finish: 'stop' }),
+      chunk(undefined, { pad: 'x'.repeat(16 + 65_536) }),
+      DONE,
+    )
+    expect(faultOf(facts)).toMatchObject({
+      cause: 'upstream-protocol',
+      diagnostic: 'sse-event-too-large',
+    })
+  })
+
+  it('cuts the answer at a frame too large for it during a tool call: the reasoning and the calls that closed whole are sealed', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { reasoning: 'why' } }),
+      callChunk(0, 'c0', '{"a":1}'),
+      callChunk(1, 'c1', '{"a":'),
+      huge(),
+      chunk({ finish: 'tool_calls' }),
+      DONE,
+    )
+    expect(sealedOf(facts)).toEqual([
+      expect.objectContaining({ kind: 'thinking', text: 'why' }),
+      expect.objectContaining({ kind: 'tool_call', callId: 'c0' }),
+    ])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('counts plain reasoning after the text it follows, cuts it where the budget runs out, leaves it growing, and adds no empty piece', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { content: 'xy' } }),
+      chunk({ delta: { reasoning: 'abcde' } }),
+      chunk({ delta: { reasoning: 'fghij' } }),
+      chunk({ delta: { reasoning: 'klmnopq' } }),
+      chunk({ delta: { reasoning: 'r' } }),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(facts).toContainEqual({
+      kind: 'block-open',
+      index: '1',
+      mode: 'append',
+      content: 'thinking',
+    })
+    expect(facts.filter(fact => fact.kind === 'block-delta' && fact.delta === '')).toEqual([])
+    expect(sealedOf(facts)).toEqual([expect.objectContaining({ kind: 'text', text: 'xy' })])
+    const thought = facts.flatMap(fact =>
+      fact.kind === 'block-delta' && fact.index === '1' ? [fact.delta] : [],
+    )
+    expect(thought.join('')).toBe('abcdefghijklmn')
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('takes arguments that fill the budget to the byte, and cuts at the next byte', async () => {
+    const whole = await replayWithin(
+      limitedTo(1),
+      bind(),
+      callChunk(0, 'c0', '{"a":12}'),
+      chunk({ finish: 'tool_calls' }),
+      DONE,
+    )
+    expect(endedOf(whole)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'tool-suggestions' },
+    })
+    const over = await replayWithin(
+      limitedTo(1),
+      bind(),
+      callChunk(0, 'c0', '{"a":123}'),
+      chunk({ finish: 'tool_calls' }),
+      DONE,
+    )
+    expect(endedOf(over)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('takes reasoning details that fill the budget to the byte, every string of them counted, and cuts at the next byte', async () => {
+    const detail = (text: string) =>
+      chunk({ delta: { reasoning_details: [{ type: 'reasoning.text', text }] } })
+    const filled = 16 - Buffer.byteLength('reasoning.text')
+    const whole = await replayWithin(
+      limitedTo(2),
+      bind({ seal: () => ({ ok: [] }) }),
+      detail('x'.repeat(filled)),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(endedOf(whole)).toMatchObject({ termination: { kind: 'completed', reason: 'stop' } })
+    const over = await replayWithin(
+      limitedTo(2),
+      bind({ seal: () => ({ ok: [] }) }),
+      detail('x'.repeat(filled + 1)),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(endedOf(over)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('reads a call without a name, or with no arguments yet, as cut when the upstream stopped at its output limit', async () => {
+    const unnamed = await replay(
+      bind(),
+      callChunk(0, 'c0', '{"a":1}'),
+      callChunk(1, 'c1', '{"a":', null),
+      native('tool_calls', 'length'),
+    )
+    expect(sealedOf(unnamed)).toEqual([expect.objectContaining({ callId: 'c0' })])
+    expect(endedOf(unnamed)).toMatchObject({
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+    })
+    const empty = await replay(
+      bind(),
+      callChunk(0, 'c0', '{"a":1}'),
+      callChunk(1, 'c1', ''),
+      chunk({ finish: 'length' }),
+    )
+    expect(sealedOf(empty)).toEqual([expect.objectContaining({ callId: 'c0' })])
+  })
+
+  it('ends with the fault of the seal hook also when it cuts the answer', async () => {
+    const fault: ModelFault = {
+      cause: 'upstream-protocol',
+      diagnostic: 'seal-test',
+      upstreamStatus: null,
+    }
+    const facts = await replayWithin(
+      limitedTo(4),
+      bind({ seal: () => ({ failure: fault }) }),
+      chunk({ delta: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] } }),
+      chunk({ delta: { content: 'x'.repeat(40) } }),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(faultOf(facts)).toEqual(fault)
+  })
+
+  it('seals the reasoning state when a frame too large for it cuts an answer in text', async () => {
+    const facts = await replayWithin(
+      limitedTo(4),
+      bind({ seal: () => ({ ok: [{ payload: { kind: 'string', value: 'p' } }] }) }),
+      chunk({ delta: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'e' }] } }),
+      chunk({ delta: { content: 'ab' } }),
+      huge(),
+      chunk({ finish: 'stop' }),
+      DONE,
+    )
+    expect(sealedOf(facts).map(block => block.kind)).toEqual(['text', 'reasoning_state'])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('drops a call that has no id when the reply is cut, and does not fail on it', async () => {
+    const facts = await replayWithin(
+      limitedTo(2),
+      bind(),
+      chunk({ delta: { tool_calls: [{ index: 0, function: { name: 'f', arguments: '{}' } }] } }),
+      huge(),
+      chunk({ finish: 'tool_calls' }),
+      DONE,
+    )
+    expect(sealedOf(facts)).toEqual([])
+    expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+  })
+
+  it('adds no empty piece of text or reasoning when the budget is already full', async () => {
+    for (const delta of [{ content: 'z' }, { reasoning: 'z' }]) {
+      const facts = await replayWithin(
+        limitedTo(2),
+        bind(),
+        chunk({ delta: { content: 'x'.repeat(16) } }),
+        chunk({ delta }),
+        chunk({ finish: 'stop' }),
+        DONE,
+      )
+      expect(facts.filter(fact => fact.kind === 'block-delta' && fact.delta === '')).toEqual([])
+      expect(facts.filter(fact => fact.kind === 'block-open')).toHaveLength(1)
+      expect(endedOf(facts)).toEqual(BUFFER_TRUNCATED)
+    }
+  })
+
+  it('does not take a finish word it does not know as a limit, whatever the upstream says', async () => {
+    const facts = await replay(bind(), callChunk(0, 'c0', '{"a":'), native('weird_stop', 'length'))
+    expect(endedOf(facts)).toMatchObject({ termination: { kind: 'failed' } })
   })
 })

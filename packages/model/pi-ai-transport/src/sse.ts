@@ -22,21 +22,40 @@ export class SseProtocolError extends Error {
   }
 }
 
+export const OVERSIZED_EVENT: unique symbol = Symbol('oversized-event')
+
+export type SseEvent = string | typeof OVERSIZED_EVENT
+
+export type Oversized = 'fail' | 'skip'
+
 export function readSseEvents(
   body: AsyncIterable<Uint8Array>,
   maxEventBytes: number,
-): AsyncGenerator<string, void, undefined> {
+): AsyncGenerator<string, void, undefined>
+export function readSseEvents(
+  body: AsyncIterable<Uint8Array>,
+  maxEventBytes: number,
+  oversized: Oversized,
+): AsyncGenerator<SseEvent, void, undefined>
+export function readSseEvents(
+  body: AsyncIterable<Uint8Array>,
+  maxEventBytes: number,
+  oversized: Oversized = 'fail',
+): AsyncGenerator<SseEvent, void, undefined> {
   if (!Number.isSafeInteger(maxEventBytes) || maxEventBytes < 1)
     throw new RangeError('maxEventBytes must be a positive integer')
-  return closeSourceOnEarlyEnd(frameEvents(body, maxEventBytes), () => closeIterable(body))
+  return closeSourceOnEarlyEnd(frameEvents(body, maxEventBytes, oversized), () =>
+    closeIterable(body),
+  )
 }
 
 async function* frameEvents(
   body: AsyncIterable<Uint8Array>,
   maximum: number,
-): AsyncGenerator<string, void, undefined> {
+  oversized: Oversized,
+): AsyncGenerator<SseEvent, void, undefined> {
   const decoder = new TextDecoder('utf-8', { fatal: true })
-  const framer = createFramer(maximum)
+  const framer = createFramer(maximum, oversized)
   for await (const chunk of body) {
     if (!(chunk instanceof Uint8Array)) throw new SseProtocolError('non-byte')
     for (const character of decode(decoder, chunk)) {
@@ -57,11 +76,24 @@ function decode(decoder: InstanceType<typeof TextDecoder>, chunk: Uint8Array | u
   }
 }
 
-function createFramer(maximum: number) {
+function createFramer(maximum: number, oversized: Oversized) {
   let line = ''
   let lines: string[] = []
   let bytes = 0
   let previousCR = false
+  let dropping: 'line' | 'blank' | null = null
+
+  function drop(character: string): SseEvent | undefined {
+    const ends = character === '\r' || character === '\n'
+    previousCR = character === '\r'
+    if (ends && dropping === 'blank') {
+      dropping = null
+      bytes = 0
+      return OVERSIZED_EVENT
+    }
+    dropping = ends ? 'blank' : 'line'
+    return undefined
+  }
 
   function endLine(): string | undefined {
     if (!line.length) {
@@ -78,14 +110,21 @@ function createFramer(maximum: number) {
   }
 
   return {
-    consume(character: string): string | undefined {
+    consume(character: string): SseEvent | undefined {
       if (previousCR && character === '\n') {
         previousCR = false
         return undefined
       }
       previousCR = false
+      if (dropping !== null) return drop(character)
       bytes += utf8Length(character)
-      if (bytes > maximum) throw new SseProtocolError('event-too-large')
+      if (bytes > maximum) {
+        if (oversized === 'fail') throw new SseProtocolError('event-too-large')
+        dropping = line.length ? 'line' : 'blank'
+        line = ''
+        lines = []
+        return drop(character)
+      }
       if (character === '\r' || character === '\n') {
         const event = endLine()
         previousCR = character === '\r'
@@ -95,7 +134,8 @@ function createFramer(maximum: number) {
       return undefined
     },
     finish(): void {
-      if (line.length || lines.length) throw new SseProtocolError('unterminated')
+      if (line.length || lines.length || dropping !== null)
+        throw new SseProtocolError('unterminated')
     },
   }
 }

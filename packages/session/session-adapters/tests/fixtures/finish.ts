@@ -21,7 +21,6 @@ export const noReplyWithFault = (): LoopFailure => ({
   ...stamped('failure/no-reply'),
   kind: 'no-reply',
   call: MODEL_CALL,
-  truncated: false,
   fault: { cause: 'upstream-unavailable', upstreamStatus: '504', diagnostic: 'gateway timeout' },
 })
 
@@ -29,7 +28,6 @@ export const noReplyThrottled = (): LoopFailure => ({
   ...stamped('failure/no-reply'),
   kind: 'no-reply',
   call: MODEL_CALL,
-  truncated: false,
   fault: {
     cause: 'upstream-unavailable',
     upstreamStatus: '429',

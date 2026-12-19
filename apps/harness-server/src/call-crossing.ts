@@ -95,7 +95,7 @@ export function crossingTools(ports: CallerPorts, local: CrossedTools): CrossedT
 
 type Asked = Parameters<CallerPorts['where']>[0]
 
-/** How the slots a session's earlier holders ran are asked for a tool call: by its reference, which a hand-over does not have yet and the host foretells. */
+/** How the other slots a tool call may have been placed on are asked for it: by its reference, which a hand-over does not have yet and the host foretells. */
 export function toolProbing(
   referenceOf: (tenant: Asked['tenant'], consumer: never) => string | undefined,
 ): Pick<Locating, 'probe' | 'callOf'> {

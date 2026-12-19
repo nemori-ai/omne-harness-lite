@@ -20,6 +20,7 @@ import {
   T,
   wholeOf,
 } from './fixtures/forked.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 const ok = (answer: object, what: string): void => {
   if (!('ok' in answer)) throw new Error(`${what}: ${JSON.stringify(answer)}`)
@@ -433,7 +434,7 @@ describe('a create with a source is judged against what the source shows', () =>
     )
     a.provider.seed(
       DOMAIN,
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         T,
         'session-1',
@@ -443,6 +444,7 @@ describe('a create with a source is judged against what the source shows', () =>
         1n,
         'd',
         messageText('user', 'what the new epoch kept'),
+        shapeOf(messageText('user', 'what the new epoch kept')),
       ],
     )
     expect((await rowsOf(a, 'session-1')).basis.epoch).toBe(epochOf('session-1', 'epoch:900'))

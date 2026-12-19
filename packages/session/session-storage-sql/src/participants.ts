@@ -39,9 +39,10 @@ import type {
   RecordedReply,
 } from '@omne-harness/sql-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { decodeValue, encodeValue, itemContent } from './codec.ts'
+import { blobFacts, decodeValue, encodeValue, itemContent } from './codec.ts'
 import type { ExecutionItemContentRecord, ExecutionItemKeyRecord } from './codec.ts'
 import { readCachedSessionWork } from './work-cache.ts'
+import { SHARED_MEDIA, splitContent } from './shared-content.ts'
 
 import { EXECUTION_RECORD_PARTICIPANT, recordOf, SESSION_PARTICIPANT } from './session-reply.ts'
 
@@ -123,12 +124,21 @@ export function sessionCommandFacts(
   guards: readonly GuardCommand[],
   intakeLimits?: SessionIntakeLimits,
   at: string | null = null,
+  messageBody: string | null = null,
 ): FactCommandV2 {
+  const sent =
+    messageBody !== null && command.kind === 'recordMessage' && 'message' in command.input.value
+      ? {
+          ...command,
+          input: { ...command.input, value: { ...command.input.value, message: null } },
+        }
+      : command
   return {
     participant: SESSION_PARTICIPANT,
     facts: {
       intent: 'command',
-      command: encodeValue(command),
+      command: encodeValue(sent),
+      ...(sent === command ? {} : { messageBody }),
       guards: encodeValue(guards),
       intakeLimits: encodeValue(sessionIntakeLimits(intakeLimits)),
       ...(at === null ? {} : { at }),
@@ -184,15 +194,20 @@ export type ExecutionBlobRecord = Readonly<{
   media: string
   payload: string
   shared?: boolean
+  size?: number
 }>
 
-const blobFacts = (blobs: readonly ExecutionBlobRecord[]): JsonValue[] =>
-  blobs.map(({ digest, media, payload, shared }) => ({
-    digest,
-    media,
-    payload,
-    ...(shared === true ? { shared } : {}),
-  }))
+export function blobRows(
+  blob: ExecutionBlobRecord,
+  budget: number,
+): readonly ExecutionBlobRecord[] {
+  const where = blob.shared === true ? { shared: true } : {}
+  return splitContent(blob.payload, blob.media, budget).map(row =>
+    row.media === SHARED_MEDIA
+      ? { ...row, ...where }
+      : { digest: row.digest, media: row.media, payload: row.payload, ...where },
+  )
+}
 
 // One item of an execution view a publication opens or changes; `open` is its state after it.
 export type ExecutionItemRecord = Readonly<{
@@ -227,6 +242,7 @@ export type ExecutionRecordWrite = Readonly<{
   digest: string
   facts: readonly ExecutionFactRecord[]
   blobs: readonly ExecutionBlobRecord[]
+  claims?: readonly string[]
   items: readonly ExecutionItemRecord[]
   contents?: readonly ExecutionItemContentRecord[]
   discards?: readonly ExecutionItemKeyRecord[]
@@ -238,7 +254,7 @@ export type ExecutionRecordWrite = Readonly<{
 }>
 
 export function executionRecordFacts(write: ExecutionRecordWrite): FactCommandV2 {
-  const { facts, blobs, items, contents = [], discards = [], ...rest } = write
+  const { facts, blobs, claims = [], items, contents = [], discards = [], ...rest } = write
   const encoded = encodeValue(rest) as Readonly<Record<string, JsonValue>>
   return {
     participant: EXECUTION_RECORD_PARTICIPANT,
@@ -266,6 +282,7 @@ export function executionRecordFacts(write: ExecutionRecordWrite): FactCommandV2
               }),
         })),
         blobs: blobFacts(blobs),
+        ...(claims.length === 0 ? {} : { claims: [...claims] }),
         items: items.map(({ execution, family, item, change, open, body }) => ({
           ...(execution === undefined ? {} : { execution }),
           family,
@@ -284,6 +301,7 @@ export type ExecutionBlobsWrite = Readonly<{
   tenant: TenantId
   execution?: string
   blobs: readonly ExecutionBlobRecord[]
+  generation?: string
 }>
 
 export function executionRecordBlobFacts(write: ExecutionBlobsWrite): FactCommandV2 {
@@ -294,9 +312,20 @@ export function executionRecordBlobFacts(write: ExecutionBlobsWrite): FactComman
       write: {
         tenant: encodeValue(write.tenant),
         ...(write.execution === undefined ? {} : { execution: write.execution }),
+        ...(write.generation === undefined ? {} : { generation: write.generation }),
         blobs: blobFacts(write.blobs),
       },
     },
+  }
+}
+
+export function executionRecordDiscardFacts(
+  tenant: TenantId,
+  digests: readonly string[],
+): FactCommandV2 {
+  return {
+    participant: EXECUTION_RECORD_PARTICIPANT,
+    facts: { intent: 'discard', write: { tenant: encodeValue(tenant), digests: [...digests] } },
   }
 }
 
@@ -339,6 +368,7 @@ export type ExecutionRecordParticipation =
       item: string
       held: 'none' | 'open' | 'closed'
     }>
+  | Readonly<{ kind: 'content-missing'; missing: readonly string[] }>
   | Readonly<{ kind: 'failed'; diagnostic: string }>
   | Readonly<{ kind: 'unsupported'; reason: string }>
 
@@ -374,6 +404,11 @@ export function decodeExecutionRecordReply(reply: RecordedReply): ExecutionRecor
           ? { kind: 'item-conflict', execution, family, item, held }
           : { kind: 'failed', diagnostic: 'an execution-record item conflict without a basis' }
       }
+      const missing = basis?.['missing']
+      if (basis?.['kind'] === 'content')
+        return Array.isArray(missing) && missing.every(item => typeof item === 'string')
+          ? { kind: 'content-missing', missing: missing as readonly string[] }
+          : { kind: 'failed', diagnostic: 'an execution-record content conflict without a basis' }
       const published = basis?.['published']
       const revision = basis?.['revision']
       if (typeof published !== 'string')

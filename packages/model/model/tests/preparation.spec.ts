@@ -74,7 +74,7 @@ function stateBlock(id: string): unknown {
     kind: 'reasoning_state',
     id,
     visibility: { toHuman: false, toModel: true },
-    payload: '{"fixture":"state"}',
+    payload: { kind: 'string', value: '{"fixture":"state"}' },
     pairs: [],
   }
 }

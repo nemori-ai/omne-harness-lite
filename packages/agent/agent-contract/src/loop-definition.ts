@@ -336,6 +336,8 @@ export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '  "model": { "kind": "model", "exits": {',
     '    "reply": [ { "when": "size(answer.actions) > 0", "set": { "reply": "answer" }, "to": "act" },',
     '               { "set": { "reply": "answer" }, "to": "review" } ],',
+    '    "truncated": [ { "when": "size(answer.actions) > 0", "set": { "reply": "answer" }, "to": "act" },',
+    '                   { "to": "model", "back": "budget" } ],',
     '    "interrupted": { "to": "end" }, "no_reply": { "to": "end" }, "not_taken": { "to": "end" },',
     '    "rejected": { "to": "model", "back": "budget" }, "lost": { "to": "model", "back": "budget" },',
     '    "needs_compaction": { "to": "end" }, "blocked": { "to": "end" } } },',

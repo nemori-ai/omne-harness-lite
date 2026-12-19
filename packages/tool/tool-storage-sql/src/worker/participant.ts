@@ -5,13 +5,19 @@ import {
   type ParticipantReply,
 } from '@omne-harness/sql-contract/worker'
 import {
+  argumentsAddressOf,
   parseFacts,
   type LedgerFacts,
   type LedgerWriteFact,
   type ParticipantAnswer,
   type StopBasis,
 } from './facts.ts'
-import { commitBody } from './participant-body.ts'
+import {
+  commitBody,
+  deleteArguments,
+  deleteDomainArguments,
+  ensureArguments,
+} from './participant-body.ts'
 import {
   commitDefinitionPut,
   definitionHeld,
@@ -112,6 +118,7 @@ function drop(facts: LedgerFacts, port: ParticipantPort, domain: Domain): Partic
   const released = unused(port, domain, null)
   for (const table of ['tl_record', 'tl_due', 'tl_domain'])
     port.execute(`DELETE FROM ${table} WHERE tenant = ? AND kind = ? AND name = ?`, [...domain])
+  deleteDomainArguments(port, argumentsAddressOf(facts, ''))
   if (facts.kind === 'call')
     port.execute('DELETE FROM tl_pending WHERE tenant = ? AND call = ?', [facts.tenant, facts.name])
   releaseDefinitions(port, facts.tenant, released)
@@ -129,6 +136,15 @@ function commitLedger(facts: LedgerFacts, port: ParticipantPort): ParticipantRep
   const ensured = ensureDefinitions(port, facts.tenant, facts.definitions)
   if (ensured.kind === 'stopped') return stopped(ensured.basis)
   if (ensured.kind === 'failed') return { kind: 'failed', diagnostic: ensured.diagnostic }
+  for (const given of facts.arguments ?? []) {
+    const held = ensureArguments(port, argumentsAddressOf(facts, given.key), given)
+    if (held === 'missing') return stopped({ reason: 'arguments-missing' })
+    if (held === 'differs')
+      return {
+        kind: 'failed',
+        diagnostic: `the arguments of ${given.key} differ from their digest`,
+      }
+  }
   const released: string[] = []
   for (const write of facts.writes)
     switch (write.op) {
@@ -145,6 +161,7 @@ function commitLedger(facts: LedgerFacts, port: ParticipantPort): ParticipantRep
           'DELETE FROM tl_record WHERE tenant = ? AND kind = ? AND name = ? AND key = ?',
           [...domain, write.key],
         )
+        deleteArguments(port, argumentsAddressOf(facts, write.key))
         break
       case 'schedule':
         port.execute(

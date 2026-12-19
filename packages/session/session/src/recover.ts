@@ -150,6 +150,7 @@ export function createRecovery<P>(
   }
 
   const join: Recovery['join'] = async (ref, port, { run, execution, handover, grant }) => {
+    if (scheduling.paused(ref)) return false
     const resumed = await outbound(() =>
       port.resume({
         ...ref,
@@ -178,20 +179,10 @@ export function createRecovery<P>(
     await join(ref, port, { run: run.run, execution: run.execution.execution, handover, grant })
   }
 
-  const holding: Recovery['holding'] = async (ref, work) => {
-    const key = sessionKey(ref)
-    held.set(key, (held.get(key) ?? 0) + 1)
-    try {
-      return await work()
-    } finally {
-      const left = (held.get(key) ?? 1) - 1
-      if (left === 0) held.delete(key)
-      else held.set(key, left)
-    }
-  }
+  const holding = holdingOf(held)
 
   const check = async (ref: SessionRef): Promise<void> => {
-    if (held.has(sessionKey(ref))) return
+    if (held.has(sessionKey(ref)) || scheduling.paused(ref)) return
     const port = currentDrive(dependencies)
     if (port === null) return
     const principal = await scheduling.principal('coordinator', ref)
@@ -204,7 +195,7 @@ export function createRecovery<P>(
     if (advance === null) return
     const execution = run.execution.execution
     const status = await outbound(() => port.inspect({ ...ref, execution }))
-    if ('failure' in status || !handsBack(status.ok)) return
+    if ('failure' in status || !handsBack(status.ok) || scheduling.paused(ref)) return
     const handover = await outbound(() =>
       port.detach({
         ...ref,
@@ -225,6 +216,21 @@ export function createRecovery<P>(
     if (refused !== null) report(ref, 'close', null, refused)
   })
   return { trigger: absorbing(lifecycle, scheduling, check), close, holding, join }
+}
+
+/** Holds a session for the length of a piece of work: its recovery is not asked meanwhile. */
+function holdingOf(held: Map<string, number>): Recovery['holding'] {
+  return async (ref, work) => {
+    const key = sessionKey(ref)
+    held.set(key, (held.get(key) ?? 0) + 1)
+    try {
+      return await work()
+    } finally {
+      const left = (held.get(key) ?? 1) - 1
+      if (left === 0) held.delete(key)
+      else held.set(key, left)
+    }
+  }
 }
 
 function absorbing<P>(

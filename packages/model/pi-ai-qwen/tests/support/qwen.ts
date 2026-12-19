@@ -1,5 +1,6 @@
 import { afterAll } from 'vitest'
 import { testExecutor } from './executor.ts'
+import type { JsonValue } from '@omne-harness/json-text'
 import {
   decodeRevision,
   type Adoption,
@@ -57,14 +58,11 @@ export const CONFIG: QwenFamilyConfig = {
   executor: EXECUTOR,
   limits: {
     toolArguments: {
-      maxBytes: 65_536,
       maxDepth: 32,
       maxItems: 1_024,
       maxMembers: 256,
-      maxStringLength: 65_536,
       maxNumberLength: 64,
     },
-    maxReasoningText: 65_536,
   },
   margin: { percent: '10', source: MARGIN_SOURCE },
 }
@@ -102,7 +100,7 @@ export function thinkingBlock(id: string, text: string): unknown {
   return { kind: 'thinking', id, visibility: SHOWN, text }
 }
 
-export function stateBlock(id: string, payload: string, pairs: readonly string[] = []): unknown {
+export function stateBlock(id: string, payload: JsonValue, pairs: readonly string[] = []): unknown {
   return {
     kind: 'reasoning_state',
     id,

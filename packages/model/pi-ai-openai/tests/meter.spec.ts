@@ -18,6 +18,7 @@ import {
   supplierOf,
   textBlock,
   thinkingBlock,
+  tree,
   type RequestParts,
 } from './support/openai.ts'
 import {
@@ -160,15 +161,17 @@ function memberJson(value: JsonValue, key: string): string {
 function carriedState(
   record: OpenAiRecord,
   withText: boolean,
-): Readonly<{ format: string; payload: string }> {
+): Readonly<{ format: string; payload: JsonValue }> {
   if (!('engine' in record))
     return {
       format: 'openai-responses-v1',
-      payload: JSON.stringify({
-        type: 'reasoning.encrypted',
-        format: 'openai-responses-v1',
-        data: 'fixture-only-ciphertext',
-      }),
+      payload: tree(
+        JSON.stringify({
+          type: 'reasoning.encrypted',
+          format: 'openai-responses-v1',
+          data: 'fixture-only-ciphertext',
+        }),
+      ),
     }
   const reasoning = {
     type: 'reasoning',
@@ -182,7 +185,7 @@ function carriedState(
   const shell = { type: 'message', id: 'msg_1', parts: 1, phase: 'final_answer' }
   return {
     format: OPENAI_REASONING_FORMAT,
-    payload: JSON.stringify(withText ? [reasoning, shell] : [reasoning]),
+    payload: tree(JSON.stringify(withText ? [reasoning, shell] : [reasoning])),
   }
 }
 

@@ -45,7 +45,9 @@ describe('a body tenant A settled, asked for by tenant B through its own domain'
     expect(dueA.kind === 'complete' && dueA.entries.length).toBe(1)
 
     expect(ok(await live.ledger.sweep(TENANT_B, at, 10))).toEqual({ reclaimed: 0, removed: 0 })
-    expect(count(a, TENANT_A, 'tl_body_chunk')).toBeGreaterThan(0)
+    expect(count(a, TENANT_A, "tl_body_chunk WHERE body NOT LIKE '#arguments/%'")).toBeGreaterThan(
+      0,
+    )
     expect(count(a, TENANT_A, 'tl_due')).toBe(1)
 
     const worldB = await ledgerWorld(TENANT_B)
@@ -65,11 +67,13 @@ describe('a body tenant A settled, asked for by tenant B through its own domain'
       kind: 'absent',
     })
     expect(await live.bodies.store.delete(mirrored)).toEqual({ kind: 'deleted' })
-    expect(count(a, TENANT_A, 'tl_body_chunk')).toBeGreaterThan(0)
-    expect(count(a, TENANT_A, 'tl_body_manifest')).toBe(1)
+    expect(count(a, TENANT_A, "tl_body_chunk WHERE body NOT LIKE '#arguments/%'")).toBeGreaterThan(
+      0,
+    )
+    expect(count(a, TENANT_A, "tl_body_manifest WHERE body NOT LIKE '#arguments/%'")).toBe(1)
 
     expect(ok(await live.ledger.sweep(TENANT_A, at, 10))).toEqual({ reclaimed: 1, removed: 0 })
-    expect(count(a, TENANT_A, 'tl_body_chunk')).toBe(0)
+    expect(count(a, TENANT_A, "tl_body_chunk WHERE body NOT LIKE '#arguments/%'")).toBe(0)
     expect(count(a, TENANT_A, 'tl_due')).toBe(0)
   })
 })

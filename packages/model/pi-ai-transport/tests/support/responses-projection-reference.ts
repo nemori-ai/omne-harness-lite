@@ -23,6 +23,7 @@ import type {
   ProjectedPart,
   ProjectedTurn,
 } from '../../src/chat-completions/vocabulary.ts'
+import { pairedTexts, type PairedText } from '../../src/reasoning-residue.ts'
 import { readItems } from '../../src/responses/reasoning.ts'
 import type { ItemEntry, ResponsesRecord } from '../../src/responses/vocabulary.ts'
 
@@ -266,8 +267,10 @@ type AssistantBlock = Extract<ChatMessage, { role: 'assistant' }>['blocks'][numb
 
 type Call = Readonly<{ callId: string; id: string; name: string; arguments: string }>
 
+type Residue = Readonly<{ payload: JsonValue; paired: readonly PairedText[] }>
+
 type AssistantParts = {
-  payloads: string[]
+  residues: Residue[]
   thoughts: string[]
   content: JsonValue[]
   calls: Call[]
@@ -275,7 +278,12 @@ type AssistantParts = {
 }
 
 type AssistantContext = MessageContext &
-  Readonly<{ treatment: ReplayTreatment; carry: ReadonlySet<number>; pending: Built['pending'] }>
+  Readonly<{
+    treatment: ReplayTreatment
+    carry: ReadonlySet<number>
+    pending: Built['pending']
+    message: readonly AssistantBlock[]
+  }>
 
 function thinkingPart(
   parts: AssistantParts,
@@ -299,7 +307,11 @@ function assistantPart(
 ): Outcome<void, TransportFailure> {
   switch (block.kind) {
     case 'reasoning_state':
-      if (context.carry.has(at.index)) parts.payloads.push(block.payload)
+      if (context.carry.has(at.index))
+        parts.residues.push({
+          payload: block.payload,
+          paired: pairedTexts(block.pairs, context.message),
+        })
       return { ok: undefined }
     case 'thinking':
       thinkingPart(parts, block, context.treatment.thinking)
@@ -338,7 +350,7 @@ function addAssistant(
   const parts = assistantParts(built, message, path, context)
   if (!('ok' in parts)) return parts
   const replied =
-    parts.ok.payloads.length === 0
+    parts.ok.residues.length === 0
       ? plainReply(parts.ok, context.treatment, path, context.input)
       : carriedReply(parts.ok)
   if (!('ok' in replied)) return replied
@@ -366,8 +378,13 @@ function assistantParts(
 ): Outcome<AssistantParts, TransportFailure> {
   const { treatment } = context
   const carry = new Set(treatment.continuable ? treatment.carry : [])
-  const parts: AssistantParts = { payloads: [], thoughts: [], content: [], calls: [], blocks: [] }
-  const full: AssistantContext = { ...context, carry, pending: built.pending }
+  const parts: AssistantParts = { residues: [], thoughts: [], content: [], calls: [], blocks: [] }
+  const full: AssistantContext = {
+    ...context,
+    carry,
+    pending: built.pending,
+    message: message.blocks,
+  }
   for (const [index, block] of message.blocks.entries()) {
     if (!block.visibility.toModel) continue
     const added = assistantPart(parts, block, { index, path: `${path}/blocks/${index}` }, full)
@@ -403,8 +420,8 @@ function plainReply(
 // A reply that carries its items back in their order, its text and calls taken from its blocks.
 function carriedReply(parts: AssistantParts): Outcome<Replied, TransportFailure> {
   const entries: ItemEntry[] = []
-  for (const payload of parts.payloads) {
-    const read = readItems(payload)
+  for (const { payload, paired } of parts.residues) {
+    const read = readItems(payload, paired)
     if (read === null) return NOT_REPLAYABLE
     entries.push(...read)
   }

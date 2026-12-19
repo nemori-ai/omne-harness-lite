@@ -240,7 +240,6 @@ describe('constructing the transport', () => {
       { limits: { ...LIMITS, connectRetry: { backoffMs: Array.from({ length: 9 }, () => 100) } } },
     ],
     ['an error body limit of zero', { limits: { ...LIMITS, maxErrorBodyBytes: 0 } }],
-    ['a fractional event limit', { limits: { ...LIMITS, maxEventBytes: 1.5 } }],
     ['a JSON depth of zero', { limits: { ...LIMITS, json: { ...LIMITS.json, maxDepth: 0 } } }],
     [
       'an end marker on an interface that answers with one whole document',

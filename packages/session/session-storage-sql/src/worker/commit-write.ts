@@ -18,7 +18,8 @@ import {
 } from '@omne-harness/sql-contract/worker'
 import { blobDigest, canonicalText, plainOf, sha256 } from '../codec.ts'
 import { writeEntryText } from '../entry-codec.ts'
-import { sharedEntryText, viewMessageText } from './shared-messages.ts'
+import { viewShapeText } from './model-view-shape.ts'
+import { heldMessage, sharedEntryText, viewMessageText } from './shared-messages.ts'
 import { viewHead, viewOf } from './fork.ts'
 import { definite, oneRow, text } from './support.ts'
 
@@ -40,6 +41,12 @@ function messageOf(entries: readonly HistoryEntry[], index: number): ViewMessage
   return message ?? null
 }
 
+function viewMessage(port: ParticipantPort, tenant: string, message: ViewMessage): string {
+  const canonical = canonicalText(message)
+  if (message.role === 'compaction') return blobDigest(canonical)
+  return heldMessage(port, tenant, canonical) ?? JSON.stringify(message)
+}
+
 function modelRowWriter(port: ParticipantPort, tenant: string, session: string) {
   return (
     at: string,
@@ -53,7 +60,7 @@ function modelRowWriter(port: ParticipantPort, tenant: string, session: string) 
       canonicalText({ prefix, entry, message, ...(provenance?.length ? { provenance } : {}) }),
     )
     port.execute(
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         tenant,
         session,
@@ -62,9 +69,8 @@ function modelRowWriter(port: ParticipantPort, tenant: string, session: string) 
         entry,
         BigInt(Buffer.byteLength(JSON.stringify(message))),
         digest,
-        message.role === 'compaction'
-          ? blobDigest(canonicalText(message))
-          : JSON.stringify(message),
+        viewMessage(port, tenant, message),
+        viewShapeText(message),
       ],
     )
     port.execute(

@@ -15,6 +15,7 @@ import {
   decodeModelCallId,
   decodeModelInstanceId,
   decodeModelOperationId,
+  growingContentOf,
 } from '@omne-harness/model-contract'
 import type {
   Access,
@@ -182,7 +183,7 @@ function openBlock(
     return invalid('index', 'order-or-duplicate')
   dispatch.blocks = [
     ...dispatch.blocks,
-    { kind: 'growing', index: fact.index, mode: fact.mode, content: fact.content, value: '' },
+    { kind: 'growing', index: fact.index, mode: fact.mode, ...growingContentOf(fact), value: '' },
   ]
   dispatch.nextSeq.set(fact.index, '0')
   return null

@@ -68,6 +68,29 @@ describe('the official loop as a graph', () => {
     expect(exitOf(nodes['model'], 'lost')).toEqual({ guarded: [], otherwise: again })
   })
 
+  it('acts what a truncated reply sealed, or takes another step, and reaches no end before the model is asked again', () => {
+    const { nodes } = official()
+    expect(exitOf(nodes['model'], 'truncated')).toEqual({
+      guarded: [
+        { when: 'size(answer.actions) > 0', to: 'act', set: { reply: 'answer' }, back: null },
+      ],
+      otherwise: again,
+    })
+    const reached = new Set<string>()
+    const walk = (name: string): void => {
+      if (name === 'model' || reached.has(name)) return
+      reached.add(name)
+      const node = nodes[name]
+      if (node === undefined) throw new Error(`no node ${name}`)
+      for (const [, exit] of loopNodeExits(node))
+        for (const route of [...exit.guarded, exit.otherwise]) walk(route.to)
+    }
+    walk('act')
+    walk('take')
+    const ends = [...reached].filter(name => ['finish', 'fail'].includes(nodes[name]?.kind ?? ''))
+    expect(ends).toEqual([])
+  })
+
   it('bounds every cycle by the budget of calls and none by a count', () => {
     const bounds = Object.values(official().nodes).flatMap(node =>
       loopNodeExits(node).flatMap(([, exit]) =>

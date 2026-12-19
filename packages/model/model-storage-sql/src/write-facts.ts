@@ -127,6 +127,22 @@ function partKeys(raw: JsonValue | undefined): PartKeyCells[] {
   }))
 }
 
+export type StagedRange = Readonly<{ seq: number; block: number; from: number; to: number }>
+
+function stagedRanges(raw: JsonValue | undefined): StagedRange[] {
+  if (!Array.isArray(raw)) throw new FactError('adoptParts')
+  return raw.map(item => {
+    if (!isFactRecord(item)) throw new FactError('adoptParts')
+    const from = count(item['from'], 'adoptParts.from', 0)
+    return {
+      seq: count(item['seq'], 'adoptParts.seq', 0),
+      block: count(item['block'], 'adoptParts.block', 0),
+      from,
+      to: count(item['to'], 'adoptParts.to', from),
+    }
+  })
+}
+
 function expectedVersion(raw: JsonValue | undefined): number | null {
   if (raw === null) return null
   if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 1)
@@ -170,6 +186,7 @@ export function writeFacts(facts: Readonly<Record<string, JsonValue>>) {
     dispatchFacts: rowList(facts['dispatchFacts'], DISPATCH_FACT_WRITTEN, tenant, call),
     removeParts: partKeys(facts['removeParts']),
     parts: rowList(facts['parts'], TABLES.part, tenant, call),
+    adoptParts: stagedRanges(facts['adoptParts']),
     slot: slotOf(facts['slot']),
     share: shareOf(facts['share']),
     body: manifestOf(facts['body']),

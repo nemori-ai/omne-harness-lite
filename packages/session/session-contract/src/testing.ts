@@ -16,7 +16,6 @@ export {
   createMemorySessionTransactionPair,
   createMemorySessionTransactions,
   memorySessionTransactionsFixture,
-  pendingReasonsOf,
   sessionTransactionsConformance,
   type MemorySessionTransactionPair,
   type MemorySessionTransactions,
@@ -24,6 +23,8 @@ export {
   type MemoryInitializationTransactions,
   type SessionTransactionsFixture,
 } from './testing-transactions.ts'
+export { pendingReasonsOf } from './testing-pending.ts'
+export { entryIn } from './testing-history-cursor.ts'
 export { sessionEntriesConformance } from './testing-entries.ts'
 export {
   memorySessionLogFixture,

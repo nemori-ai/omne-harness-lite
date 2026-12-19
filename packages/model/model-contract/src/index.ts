@@ -86,6 +86,7 @@ export type {
   ModelOutputV1Failure,
 } from './model-output-v1.ts'
 export type * from './call-surface.ts'
+export { growingContentOf, readGrowingContent } from './call-surface.ts'
 export type * from './decision-call.ts'
 export {
   DECISION_REPRESENTATION,
@@ -189,6 +190,21 @@ export {
   meetsNeed,
   supportedReasoningEfforts,
 } from './profile.ts'
+export {
+  OUTPUT_TOKEN_BUDGET_KEY,
+  outputTokenBudgetBindings,
+  outputTokenBudgetDescriptor,
+  BYTES_PER_OUTPUT_TOKEN,
+  outputCapOf,
+  outputTokenBudgetOf,
+  outputTokenBudgetSchema,
+  type OutputTokenBudget,
+} from './output-token-budget.ts'
+declare module '@omne-harness/runtime-context-contract' {
+  interface ContextBlocks {
+    'model.output-token-budget': import('./output-token-budget.ts').OutputTokenBudget
+  }
+}
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts'
 export type {
   ModelPreparationLease,

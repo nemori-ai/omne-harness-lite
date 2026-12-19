@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  REASONING_STATE_PAYLOAD_MAX_LENGTH,
   REPLAY_TAG_MAX_LENGTH,
   judgeCompaction,
   isReplayTag,
@@ -17,11 +16,15 @@ import {
 const id = 'msg_abcdefghijklmnopqrstuv'
 const seen = { toHuman: true, toModel: true }
 const thinking = { kind: 'thinking', id: 'k1', visibility: seen, text: 'x' }
+const residue = {
+  kind: 'object',
+  entries: [{ key: 'signature', value: { kind: 'string', value: 'sig' } }],
+}
 const state = {
   kind: 'reasoning_state',
   id: 's1',
   visibility: { toHuman: false, toModel: true },
-  payload: 'p',
+  payload: residue,
   pairs: ['k1'],
 }
 const replay = { scope: 'sc', format: 'f1', at: [1] }
@@ -56,20 +59,11 @@ function stateWith(pairs: unknown): Record<string, unknown> {
 
 describe('the limits', () => {
   it('are in UTF-16 code units', () => {
-    expect(REASONING_STATE_PAYLOAD_MAX_LENGTH).toBe(1048576)
     expect(REPLAY_TAG_MAX_LENGTH).toBe(256)
   })
 
-  it('count a code unit, not a character, in the payload and in scope and format', () => {
+  it('count a code unit, not a character, in scope and format', () => {
     const wide = '\u{1F600}'
-    expect(
-      judgePart({ ...state, payload: wide.repeat(REASONING_STATE_PAYLOAD_MAX_LENGTH / 2) }),
-    ).toHaveProperty('ok')
-    expect(
-      judgePart({ ...state, payload: wide.repeat(REASONING_STATE_PAYLOAD_MAX_LENGTH / 2 + 1) }),
-    ).toEqual({
-      rejected: 'payload',
-    })
     const tag = wide.repeat(REPLAY_TAG_MAX_LENGTH / 2)
     expect(
       judgeMessage(assistant({ replay: { ...replay, scope: tag, format: tag } })),
@@ -117,13 +111,39 @@ describe('judgePart on a reasoning state part', () => {
     expect(Object.isFrozen(judged.ok.pairs)).toBe(true)
   })
 
+  it('takes the payload as a JSON value tree, and refuses JSON text and what is no tree (RS-01)', () => {
+    const text = { kind: 'string', value: 'x'.repeat(2_000_000) }
+    expect(judgePart({ ...state, payload: text })).toHaveProperty('ok')
+    expect(judgePart({ ...state, payload: { kind: 'null' } })).toHaveProperty('ok')
+    for (const payload of [
+      '{"signature":"sig"}',
+      '',
+      1,
+      null,
+      { signature: 'sig' },
+      { kind: 'string' },
+      { kind: 'number', lexeme: '01' },
+      { kind: 'object', entries: [{ key: 'a', value: { kind: 'null' }, extra: 1 }] },
+    ])
+      expect(judgePart({ ...state, payload })).toEqual({ rejected: 'payload' })
+  })
+
+  it('takes the payload as a frozen copy that shares nothing with the input', () => {
+    const payload = structuredClone(residue)
+    const judged = judgePart({ ...state, payload })
+    if (!('ok' in judged) || judged.ok.kind !== 'reasoning_state') throw new Error('expected ok')
+    payload.entries.push({ key: 'id', value: { kind: 'string', value: 'later' } })
+    expect(judged.ok.payload).toEqual(residue)
+    expect(Object.isFrozen(judged.ok.payload)).toBe(true)
+  })
+
   it('does not look at the other blocks, so a pair that names nothing is admitted here', () => {
     expect(judgePart(stateWith(['nowhere']))).toHaveProperty('ok')
   })
 
   it('refuses a part with an accessor, as json, before any field is read', () => {
     const part = { ...state }
-    Object.defineProperty(part, 'payload', { enumerable: true, get: () => 'p' })
+    Object.defineProperty(part, 'payload', { enumerable: true, get: () => residue })
     expect(judgePart(part)).toEqual({ rejected: 'json' })
   })
 
@@ -302,7 +322,11 @@ describe('what a retained message keeps', () => {
     const judged = judgeCompaction(summary, context(kept, dropped))
     expect(judged).toHaveProperty('ok')
     expect(kept.replay).toEqual(replay)
-    expect(kept.blocks[1]).toMatchObject({ kind: 'reasoning_state', payload: 'p', pairs: ['k1'] })
+    expect(kept.blocks[1]).toMatchObject({
+      kind: 'reasoning_state',
+      payload: residue,
+      pairs: ['k1'],
+    })
   })
 
   it('does not let the summary carry reasoning state', () => {

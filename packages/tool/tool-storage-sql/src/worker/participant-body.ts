@@ -121,6 +121,50 @@ function remove(facts: BodyDeleteFacts, port: ParticipantPort): ParticipantReply
   return participated({ kind: 'body-deleted' })
 }
 
+export type ArgumentsHeld = 'held' | 'missing' | 'differs'
+
+export function ensureArguments(
+  port: ParticipantPort,
+  address: BodyAddress,
+  fact: Readonly<{ digest: string; bytes: number; text?: string }>,
+): ArgumentsHeld {
+  const existing = manifestOf(port, address)
+  if (existing !== null)
+    return existing.bytes === fact.bytes && existing.digest === fact.digest ? 'held' : 'differs'
+  if (fact.text === undefined) return 'missing'
+  const data = Buffer.from(fact.text, 'utf8')
+  if (data.length !== fact.bytes || createHash('sha256').update(data).digest('hex') !== fact.digest)
+    return 'differs'
+  port.execute('DELETE FROM tl_body_chunk WHERE tenant = ? AND call = ? AND body = ?', [
+    ...addressOf(address),
+  ])
+  port.execute('INSERT INTO tl_body_chunk (tenant, call, body, seq, data) VALUES (?, ?, ?, ?, ?)', [
+    ...addressOf(address),
+    0n,
+    new Uint8Array(data),
+  ])
+  port.execute(
+    'INSERT INTO tl_body_manifest (tenant, call, body, chunks, bytes, digest) VALUES (?, ?, ?, ?, ?, ?)',
+    [...addressOf(address), 1n, BigInt(fact.bytes), fact.digest],
+  )
+  return 'held'
+}
+
+export function deleteArguments(port: ParticipantPort, address: BodyAddress): void {
+  remove({ ...address, intent: 'body-delete' }, port)
+}
+
+export function deleteDomainArguments(
+  port: ParticipantPort,
+  address: Readonly<{ tenant: string; call: string }>,
+): void {
+  for (const table of ['tl_body_chunk', 'tl_body_manifest'])
+    port.execute(
+      `DELETE FROM ${table} WHERE tenant = ? AND call = ? AND body >= '#arguments/' AND body < '#arguments0'`,
+      [address.tenant, address.call],
+    )
+}
+
 export function commitBody(facts: BodyFacts, port: ParticipantPort): ParticipantReply {
   switch (facts.intent) {
     case 'body-put':

@@ -14,6 +14,7 @@ import {
   createSessionLogJournal,
   type JournalPublicationReport,
 } from '../src/cordis/agent-journal.ts'
+import { executionRecordDiscardFacts } from '@omne-harness/session-storage-sql/participants'
 import { ok, operation } from './fixtures/common-journal.ts'
 import { sqlScene, type SqlScene, type SqlSceneOptions } from './fixtures/sql-scene.ts'
 import { askedOf, commitOf, nextCall, sayWrite, takeLoop } from './fixtures/loop-writes.ts'
@@ -819,7 +820,155 @@ describe('the publication report (SPEC 发布观测)', () => {
         diagnostic: `storage rejected the commit: ${said}`,
       },
     ])
-    expect(reports[0]?.blobBytes).toBeGreaterThan(300_000)
+    expect(reports[0]?.blobBytes).toBeGreaterThan(200_000)
+    expect(reports[0]?.blobBytes).toBeLessThanOrEqual(256 * 1024)
+  })
+
+  const CHUNK = 64 * 1024
+  type Sent = Readonly<{ intent: string; bytes: number }>
+  type Commit0 = Parameters<SqlStorage['commit']>[0]
+  function chunking(
+    s: SqlScene,
+    sent: Sent[],
+    failAt = 0,
+    beforeRecord?: (request: Commit0) => Promise<void>,
+  ) {
+    let commits = 0
+    let records = 0
+    const storage: SqlStorage = {
+      database: s.storage.database,
+      registerCombination: input => s.storage.registerCombination(input),
+      query: identity => s.storage.query(identity),
+      read: (request, options) => s.storage.read(request, options),
+      commit: (request, options) => {
+        commits += 1
+        if (commits === failAt)
+          return Promise.resolve({
+            kind: 'rejected_before_accept',
+            identity: request.identity,
+            reason: 'queue_full',
+            diagnostic: null,
+          } as never)
+        for (const command of request.commands) {
+          const facts = command.facts as { intent?: unknown }
+          sent.push({
+            intent: `${command.participant}:${String(facts.intent)}`,
+            bytes: Buffer.byteLength(JSON.stringify(command), 'utf8'),
+          })
+        }
+        const record = request.commands.some(
+          command => (command.facts as { intent?: unknown }).intent === 'publish',
+        )
+        if (!record || beforeRecord === undefined || (records += 1) > 1)
+          return s.storage.commit(request, options)
+        return beforeRecord(request).then(() => s.storage.commit(request, options))
+      },
+    }
+    return createSessionLogJournal<string>({
+      storage,
+      tenantDomainLookup: { lookup: () => Promise.resolve({ kind: 'ready', domain: s.domain }) },
+      sessionAccessCheck: {
+        check: request =>
+          Promise.resolve({ kind: 'allowed', evidence: evidence(`access/${request.operation}`) }),
+      },
+      combination: s.combination,
+      contentChunkBytes: CHUNK,
+    }).forSession(s.access)
+  }
+  const longText = (): string =>
+    Array.from({ length: 60_000 }, (_, at) => `段 ${String(at)} `).join('')
+  const contentRows = (s: SqlScene) =>
+    (s.controls?.select('SELECT digest, media, pending FROM sl_blob').rows ?? []).map(row => ({
+      digest: String(row[0]),
+      media: String(row[1]),
+      pending: row[2] === 1n,
+    }))
+  const messageEntries = (s: SqlScene): number =>
+    Number(
+      s.controls?.select("SELECT COUNT(*) FROM sl_entry WHERE kind LIKE 'message.%'").rows[0]?.[0],
+    )
+
+  it('a message above the chunk budget is written ahead in commands within it, named by its record, and awaits nothing after', async () => {
+    const { s, open } = await opened('chunked-message')
+    const text = longText()
+    expect(Buffer.byteLength(text)).toBeGreaterThan(8 * CHUNK)
+    const request = await messageRequest(s, open.authority, 'message-tail', assistantMessage(text))
+    const before = messageEntries(s)
+    const sent: Sent[] = []
+    ok(await chunking(s, sent).loopJournal.appendLoop(request))
+    const ahead = sent.filter(item => item.intent === 'execution-record:blobs')
+    expect(ahead.length).toBeGreaterThanOrEqual(8)
+    for (const item of sent) expect(item.bytes).toBeLessThanOrEqual(CHUNK + 16 * 1024)
+    expect(sent.find(item => item.intent === 'session:command')?.bytes).toBeLessThan(4096)
+    expect(messageEntries(s)).toBe(before + 1)
+    const rows = contentRows(s)
+    expect(rows.filter(row => row.pending)).toEqual([])
+    expect(rows.filter(row => row.media === 'application/vnd.omne.shared-json')).toHaveLength(2)
+    expect(rows.filter(row => row.media === 'text/plain').length).toBeGreaterThanOrEqual(8)
+  })
+
+  async function commitsOfAChunkedMessage(): Promise<number> {
+    const probe: Sent[] = []
+    const { s, open } = await opened('chunked-crash-count')
+    const request = await messageRequest(s, open.authority, 'm', assistantMessage(longText()))
+    ok(await chunking(s, probe).loopJournal.appendLoop(request))
+    return probe.filter(item => item.intent.startsWith('execution-record')).length
+  }
+
+  async function crashBefore(failAt: number): Promise<void> {
+    const { s, open } = await opened(`chunked-crash-${String(failAt)}`)
+    const request = await messageRequest(s, open.authority, 'm', assistantMessage(longText()))
+    const before = messageEntries(s)
+    const failed = await chunking(s, [], failAt).loopJournal.appendLoop(request)
+    expect(failed).toHaveProperty('failure')
+    expect(messageEntries(s)).toBe(before)
+    expect(contentRows(s).filter(row => row.pending)).toEqual([])
+    ok(await chunking(s, []).loopJournal.appendLoop(request))
+    expect(messageEntries(s)).toBe(before + 1)
+    const rows = contentRows(s)
+    expect(rows.filter(row => row.pending)).toEqual([])
+    expect(rows.filter(row => row.media === 'application/vnd.omne.shared-json')).toHaveLength(2)
+  }
+
+  it('writes the content again when a chunk of it is gone at the record that names it', async () => {
+    const { s, open } = await opened('chunked-gone')
+    const request = await messageRequest(s, open.authority, 'm', assistantMessage(longText()))
+    const before = messageEntries(s)
+    const sent: Sent[] = []
+    const chunk = () => contentRows(s).find(row => row.media === 'text/plain' && row.pending)
+    const gone = async (record: Commit0): Promise<void> => {
+      const digest = chunk()?.digest
+      if (digest === undefined) throw new Error('no chunk awaits the record')
+      const dropped = await s.storage.commit({
+        ...record,
+        identity: {
+          ...record.identity,
+          operation: 'test-chunk-gone',
+          operationKey: 'test-chunk-gone#1',
+        },
+        commands: [executionRecordDiscardFacts(s.access.tenant, [digest])],
+      })
+      expect(dropped.kind).toBe('committed')
+    }
+    ok(await chunking(s, sent, 0, gone).loopJournal.appendLoop(request))
+    expect(sent.filter(item => item.intent === 'execution-record:publish')).toHaveLength(2)
+    expect(messageEntries(s)).toBe(before + 1)
+    expect(contentRows(s).filter(row => row.pending)).toEqual([])
+  })
+
+  const landsOnce =
+    'a chunked message whose write stops before a commit leaves no record, and the same write then lands once with nothing left awaiting one'
+
+  it(`${landsOnce}: before the first chunk, before the envelope and before the record`, async () => {
+    const commits = await commitsOfAChunkedMessage()
+    expect(commits).toBeGreaterThanOrEqual(9)
+    for (const failAt of [1, commits - 1, commits]) await crashBefore(failAt)
+  })
+
+  // Real waiting: one scene on a real database for every commit of the write.
+  it(`${landsOnce}: before every commit`, { tags: ['slow'] }, async () => {
+    const commits = await commitsOfAChunkedMessage()
+    for (let failAt = 1; failAt <= commits; failAt += 1) await crashBefore(failAt)
   })
 
   it('a refused publication and an unknown one each report once, with the diagnostic of the answer', async () => {

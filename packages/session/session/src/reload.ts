@@ -203,6 +203,8 @@ export function createReload<P>(input: ReloadInput<P>) {
 
   return async (asked: Asked<P>): Promise<Answer> => {
     const ref = { tenant: asked.tenant, session: asked.session }
+    if (scheduling.paused(ref))
+      return fail(unavailable(OWNERS.session, 'the session is ending a paused Run'))
     const pass: Pass = { retrigger: false }
     const answered = await recovery.holding(ref, async () => {
       let answer = await once(asked, pass)

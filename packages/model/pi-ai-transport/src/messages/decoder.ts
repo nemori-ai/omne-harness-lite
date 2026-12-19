@@ -1,6 +1,6 @@
 import { judgeBlockIdentity, type BlockId } from '@omne-harness/content-block'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { ModelBlock, ModelFault } from '@omne-harness/model-contract'
+import type { GrowingContent, ModelBlock, ModelFault } from '@omne-harness/model-contract'
 import type {
   CallAccountReport,
   ProviderDiagnostic,
@@ -12,6 +12,16 @@ import type { RouteAccounting } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
 import type { PiProtocolFrame, PiResponseDecoder, Refusal as RequestRefusal } from '../family.ts'
 import { plainDecimal } from '../chat-completions/decimal.ts'
+import {
+  argumentLimits,
+  BUFFER_TRUNCATION,
+  FRAME_TOO_LARGE,
+  fittingStart,
+  payloadFits,
+  STATE_TOO_LARGE,
+  type ReplyBudget,
+  type StateTooLarge,
+} from '../reply-budget.ts'
 import type { ToolNames } from '../chat-completions/tool-names.ts'
 import {
   readEvent,
@@ -23,6 +33,7 @@ import {
 } from './events.ts'
 import { skippedEvent } from '../skipped-events.ts'
 import { withWords } from '../upstream-words.ts'
+import type { PairedText } from '../reasoning-residue.ts'
 import { sealThinking } from './reasoning.ts'
 import type { MessagesLimits, MessagesRecord, ThinkingBlock } from './vocabulary.ts'
 
@@ -30,10 +41,10 @@ export type MessagesDecoderInput = Readonly<{
   record: MessagesRecord
   accounting: RouteAccounting
   limits: MessagesLimits
+  budget: ReplyBudget
   names: ToolNames
 }>
 
-const REASONING_STATE_PAYLOAD_MAX_LENGTH = 1048576
 const ACCOUNT_EVENT = 'usage'
 const SHOWN = Object.freeze({ toHuman: true, toModel: true })
 const HIDDEN = Object.freeze({ toHuman: false, toModel: true })
@@ -48,18 +59,21 @@ type Open =
   | (ToolUse & Readonly<{ at: number }>)
   | Readonly<{ kind: 'redacted'; at: number; data: string }>
 
-type Streaming = Readonly<{
-  kind: 'streaming'
-  provider: string | null
-  next: number
-  expected: number
-  open: Open | null
-  closed: readonly (Written | ToolUse)[]
-  thinking: readonly ThinkingBlock[]
-  reasoningText: number
-  usage: Usage | null
-  reported: ReadonlySet<string>
-}>
+type Reported = Readonly<{ usage: Usage | null; reported: ReadonlySet<string> }>
+
+type Streaming = Reported &
+  Readonly<{
+    kind: 'streaming'
+    provider: string | null
+    next: number
+    expected: number
+    open: Open | null
+    closed: readonly (Written | ToolUse)[]
+    thinking: readonly ThinkingBlock[]
+    buffered: number
+  }>
+
+type Draining = Reported & Readonly<{ kind: 'draining'; provider: string }>
 
 type Finished = Readonly<{
   kind: 'finished'
@@ -69,7 +83,7 @@ type Finished = Readonly<{
   stopped: boolean
 }>
 
-type Phase = Streaming | Finished | Readonly<{ kind: 'ended' }>
+type Phase = Streaming | Draining | Finished | Readonly<{ kind: 'ended' }>
 type Step = Readonly<{ phase: Phase; facts: readonly TransportFact[] }>
 type Refusal = Readonly<{ fault: ModelFault }>
 type StepResult = Step | Refusal
@@ -84,7 +98,7 @@ const START: Streaming = Object.freeze({
   open: null,
   closed: [],
   thinking: [],
-  reasoningText: 0,
+  buffered: 0,
   usage: null,
   reported: new Set<string>(),
 })
@@ -103,6 +117,7 @@ export function createMessagesDecoder(input: MessagesDecoderInput): PiResponseDe
   return Object.freeze({
     accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame, skipped)),
     end: () => settle(end(input, phase)),
+    frameDropped: () => settle(frameDropped(input, phase)),
     refused: (status: number, body: string): RequestRefusal | null =>
       status === 400 && REPLAY_REFUSAL.test(body) ? replayRefusal(body) : null,
   })
@@ -139,7 +154,23 @@ function accept(
   if (event.type === 'skipped') return { phase, facts: skippedEvent(skipped, event.name) }
   if (event.type === 'error') return inBandError(event.errorType, event.words)
   if (phase.kind === 'finished') return afterFinish(phase, event)
+  if (phase.kind === 'draining') return drained(phase, event)
   return stream(input, phase, event)
+}
+
+function frameDropped(input: MessagesDecoderInput, phase: Phase): StepResult {
+  if (phase.kind === 'ended') return protocol('frame-after-end')
+  if (phase.kind === 'draining') return { phase, facts: [] }
+  if (phase.kind === 'finished' || phase.provider === null) return protocol(FRAME_TOO_LARGE)
+  const reasoning = phase.open?.kind === 'thinking' || phase.open?.kind === 'redacted'
+  return truncate(input, { phase, facts: [] }, reasoning ? CUT_REASONING : CUT_CONTENT)
+}
+
+function drained(phase: Draining, event: MessagesEvent): StepResult {
+  if (event.type === 'message_start') return protocol('message-restarted')
+  if (event.type !== 'message_delta') return { phase, facts: [] }
+  const facts: TransportFact[] = []
+  return { phase: { ...phase, ...withUsage(phase, event.usage, facts) }, facts }
 }
 
 function afterFinish(phase: Finished, event: MessagesEvent): StepResult {
@@ -154,9 +185,9 @@ function stream(input: MessagesDecoderInput, phase: Streaming, event: MessagesEv
   const work: Work = { phase, facts: [] }
   switch (event.type) {
     case 'content_block_start':
-      return opened(work, event.index, event.block) ?? work
+      return cutOrStep(input, work, opened(input, work, event.index, event.block))
     case 'content_block_delta':
-      return filled(input.limits, work, event.index, event.delta) ?? work
+      return cutOrStep(input, work, filled(input, work, event.index, event.delta))
     case 'content_block_stop':
       return closed(work, event.index) ?? work
     case 'message_delta':
@@ -182,15 +213,18 @@ function started(
 }
 
 function report(work: Work, usage: Usage): void {
-  const merged = mergeUsage(work.phase.usage, usage)
-  const reported = new Set(work.phase.reported)
+  work.phase = { ...work.phase, ...withUsage(work.phase, usage, work.facts) }
+}
+
+function withUsage(prior: Reported, usage: Usage, facts: TransportFact[]): Reported {
+  const reported = new Set(prior.reported)
   for (const item of usage.transformations) {
     const key = JSON.stringify(item)
     if (reported.has(key)) continue
     reported.add(key)
-    work.facts.push(diagnosticFact(transformed(item)))
+    facts.push(diagnosticFact(transformed(item)))
   }
-  work.phase = { ...work.phase, usage: merged, reported }
+  return { usage: mergeUsage(prior.usage, usage), reported }
 }
 
 function transformed(item: Transformation): ProviderDiagnostic {
@@ -216,16 +250,25 @@ function mergeUsage(earlier: Usage | null, later: Usage): Usage {
   }
 }
 
-function opened(work: Work, at: number, block: StartedBlock): Refusal | null {
+function opened(
+  input: MessagesDecoderInput,
+  work: Work,
+  at: number,
+  block: StartedBlock,
+): Refusal | Cut | null {
   const { phase } = work
   if (phase.open !== null || at !== phase.expected) return protocol('block-out-of-order')
   if (block.type === 'redacted_thinking') {
-    work.phase = { ...phase, open: { kind: 'redacted', at, data: block.data } }
+    if (!counted(input, work, block.data)) return CUT_REASONING
+    work.phase = { ...work.phase, open: { kind: 'redacted', at, data: block.data } }
     return null
   }
   const index = String(phase.next)
-  const content = block.type === 'tool_use' ? 'tool-arguments' : block.type
-  work.facts.push({ kind: 'block-open', index, mode: 'append', content })
+  const content: GrowingContent =
+    block.type === 'tool_use'
+      ? { content: 'tool-arguments', tool: block.name }
+      : { content: block.type }
+  work.facts.push({ kind: 'block-open', index, mode: 'append', ...content })
   const open: Open =
     block.type === 'tool_use'
       ? { kind: 'tool', at, index, id: block.id, name: block.name, json: '' }
@@ -235,7 +278,7 @@ function opened(work: Work, at: number, block: StartedBlock): Refusal | null {
   work.phase = { ...phase, next: phase.next + 1, open }
   const initial =
     block.type === 'text' ? block.text : block.type === 'thinking' ? block.thinking : ''
-  return initial === '' ? null : filled(null, work, at, deltaOf(block.type, initial))
+  return initial === '' ? null : filled(input, work, at, deltaOf(block.type, initial))
 }
 
 function deltaOf(type: 'text' | 'thinking' | 'tool_use', piece: string): BlockDelta {
@@ -245,41 +288,79 @@ function deltaOf(type: 'text' | 'thinking' | 'tool_use', piece: string): BlockDe
 }
 
 function filled(
-  limits: MessagesLimits | null,
+  input: MessagesDecoderInput,
   work: Work,
   at: number,
   delta: BlockDelta,
-): Refusal | null {
+): Refusal | Cut | null {
   const open = work.phase.open
   if (open === null || open.at !== at) return protocol('delta-out-of-place')
-  if (delta.type === 'text_delta' && open.kind === 'text') return grow(work, open, delta.text)
-  if (delta.type === 'thinking_delta' && open.kind === 'thinking') {
-    const reasoningText = work.phase.reasoningText + delta.thinking.length
-    if (limits !== null && reasoningText > limits.maxReasoningText)
-      return protocol('reasoning-over-buffer-limit')
-    work.phase = { ...work.phase, reasoningText }
-    return grow(work, open, delta.thinking)
-  }
+  if (delta.type === 'text_delta' && open.kind === 'text')
+    return grow(input, work, open, delta.text, CUT_CONTENT)
+  if (delta.type === 'thinking_delta' && open.kind === 'thinking')
+    return grow(input, work, open, delta.thinking, CUT_REASONING)
   if (delta.type === 'signature_delta' && open.kind === 'thinking') {
+    if (!counted(input, work, delta.signature)) return CUT_REASONING
     work.phase = { ...work.phase, open: { ...open, signature: open.signature + delta.signature } }
     return null
   }
   if (delta.type === 'input_json_delta' && open.kind === 'tool') {
-    const json = open.json + delta.partialJson
-    if (limits !== null && json.length > limits.toolArguments.maxBytes)
-      return protocol('tool-arguments-over-limit')
+    if (!counted(input, work, delta.partialJson)) return CUT_CONTENT
     work.facts.push({ kind: 'block-delta', index: open.index, delta: delta.partialJson })
-    work.phase = { ...work.phase, open: { ...open, json } }
+    work.phase = { ...work.phase, open: { ...open, json: open.json + delta.partialJson } }
     return null
   }
   return protocol('delta-out-of-place')
 }
 
-function grow(work: Work, open: Extract<Open, { kind: 'text' | 'thinking' }>, piece: string) {
-  if (piece === '') return null
-  work.facts.push({ kind: 'block-delta', index: open.index, delta: piece })
-  work.phase = { ...work.phase, open: { ...open, value: open.value + piece } }
-  return null
+type Cut = Readonly<{ cut: 'content' | 'reasoning' }>
+
+const CUT_CONTENT: Cut = Object.freeze({ cut: 'content' })
+const CUT_REASONING: Cut = Object.freeze({ cut: 'reasoning' })
+
+function counted(input: MessagesDecoderInput, work: Work, piece: string): boolean {
+  const buffered = work.phase.buffered + Buffer.byteLength(piece)
+  if (buffered > input.budget.bufferBytes) return false
+  work.phase = { ...work.phase, buffered }
+  return true
+}
+
+function grow(
+  input: MessagesDecoderInput,
+  work: Work,
+  open: Extract<Open, { kind: 'text' | 'thinking' }>,
+  piece: string,
+  cut: Cut,
+): Cut | null {
+  const kept = fittingStart(piece, input.budget.bufferBytes - work.phase.buffered)
+  const buffered = work.phase.buffered + Buffer.byteLength(kept)
+  work.phase =
+    kept === ''
+      ? { ...work.phase, buffered }
+      : { ...work.phase, buffered, open: { ...open, value: open.value + kept } }
+  if (kept !== '') work.facts.push({ kind: 'block-delta', index: open.index, delta: kept })
+  return kept === piece ? null : cut
+}
+
+function cutOrStep(input: MessagesDecoderInput, work: Work, result: Refusal | Cut | null) {
+  if (result === null) return work
+  return 'fault' in result ? result : truncate(input, work, result)
+}
+
+function truncate(input: MessagesDecoderInput, work: Work, cut: Cut): StepResult {
+  const open = work.phase.open
+  if (open?.kind === 'text') {
+    const { index, value } = open
+    work.phase = {
+      ...work.phase,
+      closed: [...work.phase.closed, { kind: open.kind, index, value }],
+    }
+  }
+  const sealed = sealAll(input, work, true, cut.cut === 'content')
+  if (sealed !== null && 'fault' in sealed) return sealed
+  const { provider, usage, reported } = work.phase
+  if (provider === null) return protocol('event-before-start')
+  return { phase: { kind: 'draining', provider, usage, reported }, facts: work.facts }
 }
 
 function closed(work: Work, at: number): Refusal | null {
@@ -350,10 +431,11 @@ function finish(
   if (work.phase.open !== null) return protocol('finish-with-open-block')
   if (stopReason === null) return protocol('finish-without-reason')
   report(work, usage)
-  const termination = terminationOf(work.phase, endingOf(stopReason), stopReason)
+  let termination = terminationOf(work.phase, endingOf(stopReason), stopReason)
   if (termination.kind === 'completed') {
-    const sealed = sealAll(input, work, termination.reason === 'limit')
-    if (sealed !== null) return sealed
+    const sealed = sealAll(input, work, termination.reason === 'limit', true)
+    if (sealed !== null && 'fault' in sealed) return sealed
+    if (sealed !== null) termination = BUFFER_TRUNCATION
   }
   const { provider, usage: merged } = work.phase
   if (provider === null) return protocol('event-before-start')
@@ -374,7 +456,9 @@ function terminationOf(phase: Streaming, ending: Ending, stopReason: string): Tr
     return failed('upstream-protocol', 'finish-without-content')
   if (ending.reason === 'tool-suggestions' && !calls)
     return failed('upstream-protocol', 'finish-without-tool-call')
-  return ending
+  return ending.reason === 'limit'
+    ? { kind: 'completed', reason: 'limit', truncation: 'output-budget' }
+    : { kind: 'completed', reason: ending.reason }
 }
 
 function failed(
@@ -384,16 +468,31 @@ function failed(
   return { kind: 'failed', fault: { cause, diagnostic, upstreamStatus: null } }
 }
 
-function sealAll(input: MessagesDecoderInput, work: Work, truncated: boolean): Refusal | null {
-  const thinkingIds: BlockId[] = []
+function sealAll(
+  input: MessagesDecoderInput,
+  work: Work,
+  truncated: boolean,
+  reasoning: boolean,
+): Refusal | StateTooLarge | null {
+  const paired: PairedText[] = []
   for (const block of work.phase.closed) {
-    if (block.kind === 'tool' && truncated) continue
-    const sealed = block.kind === 'tool' ? toolCall(input, block) : written(block)
+    const sealed =
+      block.kind !== 'tool'
+        ? written(block)
+        : truncated
+          ? wholeCall(input, block)
+          : toolCall(input, block)
+    if (sealed === null) continue
     if ('fault' in sealed) return sealed
-    if (block.kind === 'thinking') thinkingIds.push(sealed.id)
+    if (block.kind === 'thinking') paired.push({ id: sealed.id, text: block.value })
     work.facts.push({ kind: 'block-seal', index: block.index, block: sealed })
   }
-  return sealReasoning(work, thinkingIds)
+  return reasoning ? sealReasoning(input, work, paired) : null
+}
+
+function wholeCall(input: MessagesDecoderInput, block: ToolUse): ModelBlock | null {
+  const sealed = toolCall(input, block)
+  return 'fault' in sealed ? null : sealed
 }
 
 function written(block: Written): ModelBlock {
@@ -401,7 +500,7 @@ function written(block: Written): ModelBlock {
 }
 
 function toolCall(input: MessagesDecoderInput, block: ToolUse): ModelBlock | Refusal {
-  const decoded = decodeArguments(input.limits, block.json)
+  const decoded = decodeArguments(input, block.json)
   if (decoded === null) return protocol('tool-arguments-invalid')
   return {
     kind: 'tool_call',
@@ -413,25 +512,20 @@ function toolCall(input: MessagesDecoderInput, block: ToolUse): ModelBlock | Ref
   }
 }
 
-function decodeArguments(limits: MessagesLimits, text: string): JsonValue | null {
+function decodeArguments(input: MessagesDecoderInput, text: string): JsonValue | null {
   if (text.length === 0) return { kind: 'object', entries: [] }
-  const read = readJsonText(text, limits.toolArguments)
+  const read = readJsonText(text, argumentLimits(input.limits.toolArguments, input.budget))
   return read.kind === 'ok' ? read.value : null
 }
 
-function sealReasoning(work: Work, thinkingIds: readonly BlockId[]): Refusal | null {
+function sealReasoning(
+  input: MessagesDecoderInput,
+  work: Work,
+  paired: readonly PairedText[],
+): StateTooLarge | null {
   if (work.phase.thinking.length === 0) return null
-  const payload = sealThinking(work.phase.thinking)
-  if (payload.length > REASONING_STATE_PAYLOAD_MAX_LENGTH) {
-    work.facts.push(
-      diagnosticFact({
-        kind: 'reasoning-state-dropped',
-        reason: 'payload-too-long',
-        length: payload.length,
-      }),
-    )
-    return null
-  }
+  const payload = sealThinking(work.phase.thinking, paired)
+  if (!payloadFits(input.budget, payload)) return STATE_TOO_LARGE
   const index = String(work.phase.next)
   work.phase = { ...work.phase, next: work.phase.next + 1 }
   work.facts.push({
@@ -442,7 +536,7 @@ function sealReasoning(work: Work, thinkingIds: readonly BlockId[]): Refusal | n
       id: blockId(index),
       visibility: HIDDEN,
       payload,
-      pairs: thinkingIds,
+      pairs: paired.map(item => item.id),
     },
   })
   return null
@@ -453,6 +547,11 @@ function end(input: MessagesDecoderInput, phase: Phase): StepResult {
     case 'streaming':
       return {
         fault: { cause: 'stream-lost', diagnostic: 'ended-without-finish', upstreamStatus: null },
+      }
+    case 'draining':
+      return {
+        phase: ENDED,
+        facts: [accountFact(input, phase), { kind: 'ended', termination: BUFFER_TRUNCATION }],
       }
     case 'finished':
       return {
@@ -468,21 +567,24 @@ function end(input: MessagesDecoderInput, phase: Phase): StepResult {
   }
 }
 
-function counted(name: string, lexeme: string | null): CallAccountReport['usage'][number] {
+function tokens(name: string, lexeme: string | null): CallAccountReport['usage'][number] {
   return lexeme === null
     ? { name, state: 'unknown', unit: 'token' }
     : { name, state: 'known', lexeme, unit: 'token' }
 }
 
-function accountFact(input: MessagesDecoderInput, phase: Finished): TransportFact {
+function accountFact(
+  input: MessagesDecoderInput,
+  phase: Readonly<{ provider: string; usage: Usage | null }>,
+): TransportFact {
   const usage = phase.usage
   const report: CallAccountReport = {
     usage: [
-      counted('input', usage?.input ?? null),
-      counted('output', usage?.output ?? null),
-      counted('cache-read', usage?.cacheRead ?? null),
-      counted('cache-write', usage?.cacheWrite ?? null),
-      counted('reasoning', usage?.thinking ?? null),
+      tokens('input', usage?.input ?? null),
+      tokens('output', usage?.output ?? null),
+      tokens('cache-read', usage?.cacheRead ?? null),
+      tokens('cache-write', usage?.cacheWrite ?? null),
+      tokens('reasoning', usage?.thinking ?? null),
     ],
     cost: costOf(usage, input.accounting),
     trimmed: { state: 'unknown', unit: 'token' },

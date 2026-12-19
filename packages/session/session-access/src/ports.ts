@@ -140,7 +140,7 @@ export type SessionAccessFaces = Readonly<{
     | 'readBackgroundCalls'
     | 'readModelSelection'
   >
-  history: Pick<SessionHistory<Principal>, 'begin' | 'next'>
+  history: Pick<SessionHistory<Principal>, 'begin' | 'next' | 'readEntry'>
 }>
 
 export type HeldWorkingDirectory =
@@ -214,6 +214,7 @@ export type RunFailureCause = Readonly<{
   kind: string
   detail: string | null
   fault: RunFailureFault | null
+  interruptions?: number
 }>
 
 export type RunFailureReading =

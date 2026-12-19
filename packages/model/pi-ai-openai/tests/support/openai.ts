@@ -1,6 +1,6 @@
 import { afterAll } from 'vitest'
 import { testExecutor } from './executor.ts'
-import type { JsonValue } from '@omne-harness/json-text'
+import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import {
   decodeRevision,
   type Adoption,
@@ -57,14 +57,11 @@ export const CONFIG: OpenAiFamilyConfig = {
   executor: EXECUTOR,
   limits: {
     toolArguments: {
-      maxBytes: 65_536,
       maxDepth: 32,
       maxItems: 1_024,
       maxMembers: 256,
-      maxStringLength: 65_536,
       maxNumberLength: 64,
     },
-    maxReasoningText: 65_536,
   },
   margin: { percent: '10', source: MARGIN_SOURCE },
   reader: { tool: 'Files', command: 'open' },
@@ -125,7 +122,22 @@ export function imageBlock(id: string, mediaType = 'image/png'): unknown {
   return { kind: 'image', id, visibility: SHOWN, mediaType, inline: 'iVBORw0KGgo=' }
 }
 
-export function stateBlock(id: string, payload: string, pairs: readonly string[] = []): unknown {
+/** The JSON value a test writes as JSON text. */
+export function tree(text: string): JsonValue {
+  const bound = Math.max(1, Buffer.byteLength(text))
+  const read = readJsonText(text, {
+    maxBytes: bound,
+    maxDepth: bound,
+    maxItems: bound,
+    maxMembers: bound,
+    maxStringLength: bound,
+    maxNumberLength: bound,
+  })
+  if (read.kind !== 'ok') throw new Error(`not JSON: ${text}`)
+  return read.value
+}
+
+export function stateBlock(id: string, payload: JsonValue, pairs: readonly string[] = []): unknown {
   return {
     kind: 'reasoning_state',
     id,

@@ -1,4 +1,7 @@
-import type { SessionId } from './identity.ts'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { HistoryEntry, SessionFailure } from './faces.ts'
+import type { EntryId, SessionId } from './identity.ts'
 
 /** Where a history read of the memory double stands; `inherited` counts the pages of the prefix given. */
 export type Cursor = Readonly<{
@@ -30,4 +33,38 @@ export function decodeCursor(text: string): Cursor | null {
   } catch {
     return null
   }
+}
+
+export function sinceCursor(
+  store: Readonly<{ entries: readonly HistoryEntry[] }>,
+  input: Readonly<{
+    tenant: TenantId
+    session: SessionId
+    after: EntryId
+    kinds: readonly string[]
+    pageBytes: number
+  }>,
+): Outcome<Cursor, SessionFailure> {
+  if (!Number.isInteger(input.pageBytes) || input.pageBytes < 1)
+    return fail({ kind: 'invalid', field: 'pageBytes', reason: 'not a positive integer' })
+  const at = store.entries.findIndex(entry => entry.id === input.after)
+  if (at === -1)
+    return fail({ kind: 'invalid', field: 'after', reason: 'not an entry of this session' })
+  return succeed({
+    tenant: (tenantCodec.encode(input.tenant) as { ok: true; value: string }).value,
+    session: input.session,
+    kinds: input.kinds,
+    direction: 'forward',
+    upper: store.entries.length,
+    scanned: at + 1,
+    pageBytes: input.pageBytes,
+  })
+}
+
+export function entryIn(
+  entries: readonly HistoryEntry[],
+  input: Readonly<{ entry: EntryId; kinds: readonly string[] }>,
+): HistoryEntry | null {
+  const shown = (kind: string) => input.kinds.length === 0 || input.kinds.includes(kind)
+  return entries.find(each => each.id === input.entry && shown(each.kind)) ?? null
 }

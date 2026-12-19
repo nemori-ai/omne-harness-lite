@@ -760,6 +760,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     report?: SessionLogJournalOptions<unknown>['report'],
     descriptors?: DescriptorCatalog,
     directory?: StepDirectory<unknown>,
+    writerGeneration?: string,
   ) {
     super(ctx)
     const logger = ctx.logger(LOGGER)
@@ -825,6 +826,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
             }),
           }),
       ...(directory === undefined ? {} : { directory }),
+      ...(writerGeneration === undefined ? {} : { writerGeneration }),
       storage: ctx.storage,
       tenantDomainLookup: ctx.tenantDomainLookup,
       ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),
@@ -910,16 +912,24 @@ export type SessionAgentJournalPluginInput = Readonly<{
   reminders?: Readonly<{ descriptors: DescriptorCatalog }>
   /** Given, each step first makes the working directory of the session the one in force. */
   workingDirectory?: (ctx: Context) => StepDirectory<unknown>
+  writerGeneration?: (ctx: Context) => string
 }>
 
 export function createSessionAgentJournalPlugin(
   input: SessionAgentJournalPluginInput = {},
 ): typeof SessionLogAgentJournalProvider {
-  const { report, reminders, workingDirectory } = input
+  const { report, reminders, workingDirectory, writerGeneration } = input
   return class SessionLogAgentJournalPlugin extends SessionLogAgentJournalProvider {
     static override readonly inject = reminders === undefined ? JOURNAL_INJECT : REMINDING_INJECT
     constructor(ctx: Context, config: AgentJournalProviderConfig) {
-      super(ctx, config, report, reminders?.descriptors, workingDirectory?.(ctx))
+      super(
+        ctx,
+        config,
+        report,
+        reminders?.descriptors,
+        workingDirectory?.(ctx),
+        writerGeneration?.(ctx),
+      )
     }
   }
 }

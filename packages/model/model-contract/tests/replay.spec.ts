@@ -43,7 +43,7 @@ function withState(letter: string, scope: string, format = 'f1'): Message {
         kind: 'reasoning_state',
         id: `s-${letter}`,
         visibility: hidden,
-        payload: SECRET,
+        payload: { kind: 'string', value: SECRET },
         pairs: [`k-${letter}`],
       },
       { kind: 'text', id: `t-${letter}`, visibility: seen, text: 'answer' },
@@ -281,9 +281,21 @@ describe('projectReplay: what leaves the function', () => {
       id: messageId('a'),
       role: 'assistant',
       blocks: [
-        { kind: 'reasoning_state', id: 's1', visibility: hidden, payload: SECRET, pairs: [] },
+        {
+          kind: 'reasoning_state',
+          id: 's1',
+          visibility: hidden,
+          payload: { kind: 'string', value: SECRET },
+          pairs: [],
+        },
         { kind: 'text', id: 't1', visibility: seen, text: 'x' },
-        { kind: 'reasoning_state', id: 's2', visibility: hidden, payload: SECRET, pairs: [] },
+        {
+          kind: 'reasoning_state',
+          id: 's2',
+          visibility: hidden,
+          payload: { kind: 'string', value: SECRET },
+          pairs: [],
+        },
       ],
       replay: { scope: 'B', format: 'f1', at: [0, 2] },
     })

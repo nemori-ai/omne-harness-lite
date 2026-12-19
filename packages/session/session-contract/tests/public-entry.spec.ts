@@ -215,6 +215,7 @@ it('exports the suite, the doubles and the legal values from ./testing', () => {
     'createScriptedSessionAccessCheck',
     'createScriptedSessionIdentityBridge',
     'creation',
+    'entryIn',
     'evidence',
     'expectKind',
     'guard',

@@ -36,26 +36,29 @@ function identityOf(receipt: AckReceipt) {
   }
 }
 
+const MIXED_PARTS: readonly ResultPart[] = [
+  {
+    kind: 'sealed',
+    block: textBlock('mixed', 'sealed'),
+    trims: [{ removed: '1', reason: 'before-seal' }],
+  },
+  {
+    kind: 'partial',
+    content: 'tool-arguments',
+    tool: 'lookup',
+    value: '{"kept":',
+    trims: [{ removed: '2', reason: 'cut' }],
+  },
+  { kind: 'partial', content: 'voice', value: 'retained', trims: [] },
+]
+
 export function settlementChecks<P>(): readonly Check<P>[] {
   return [
     {
       name: 'mixed-partial-result-readable',
       requires: ['startRun', 'settleCall'],
       async run(scene) {
-        const expected: readonly ResultPart[] = [
-          {
-            kind: 'sealed',
-            block: textBlock('mixed', 'sealed'),
-            trims: [{ removed: '1', reason: 'before-seal' }],
-          },
-          {
-            kind: 'partial',
-            content: 'tool-arguments',
-            value: '{"kept":',
-            trims: [{ removed: '2', reason: 'cut' }],
-          },
-          { kind: 'partial', content: 'voice', value: 'retained', trims: [] },
-        ]
+        const expected = MIXED_PARTS
         const termination = {
           kind: 'failed',
           fault: { cause: 'upstream-protocol', diagnostic: 'partial', upstreamStatus: null },

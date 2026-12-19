@@ -63,7 +63,7 @@ function assistant(next: () => number, id: string, calls: readonly string[]): un
     })),
   ]
   const blocks = [thinkingBlock('k', `plan ${id}`), textBlock('t', `answer ${id}`), ...named]
-  return message(id, 'assistant', [...blocks, stateBlock('s', sealItems(entries))], {
+  return message(id, 'assistant', [...blocks, stateBlock('s', sealItems(entries, []))], {
     replay: { scope: SCOPE, format: ITEMS_FORMAT, at: [blocks.length] },
   })
 }

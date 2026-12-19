@@ -244,3 +244,32 @@ describe('the continuation token of history.next', () => {
     expect(kindOf(await next(a, cursor))).toBe('denied')
   })
 })
+
+describe('one entry of the history by its id', () => {
+  const read = (a: App, entry: string, kinds: readonly string[] = [], tenant = TENANT_A) =>
+    a.port.history.readEntry({ ...a.access(tenant), entry: entry as EntryId, kinds })
+
+  it('gives the entry the page gives at that id, and nothing for an id past the end', async () => {
+    const a = await seeded()
+    const page = ok<Page & { entries: { id: string; kind: string }[] }>(await begin(a, 1_000_000))
+    for (const entry of page.entries) expect(ok(await read(a, entry.id))).toEqual(entry)
+    expect(ok(await read(a, '999'))).toBeNull()
+  })
+
+  it('gives nothing for an entry of a kind the reader did not ask for', async () => {
+    const a = await seeded()
+    const [entry] = ok<Page & { entries: { id: string; kind: string }[] }>(
+      await begin(a, 1_000_000),
+    ).entries
+    if (entry === undefined) throw new Error('no entry')
+    expect(ok(await read(a, entry.id, [entry.kind]))).toEqual(entry)
+    expect(ok(await read(a, entry.id, ['message.never']))).toBeNull()
+  })
+
+  it('answers denied to another tenant and when the read is not allowed', async () => {
+    const a = await seeded()
+    expect(kindOf(await read(a, '1', [], TENANT_B))).toBe('denied')
+    a.denyOperation('history.readEntry')
+    expect(kindOf(await read(a, '1'))).toBe('denied')
+  })
+})

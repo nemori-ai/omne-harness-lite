@@ -8,6 +8,8 @@ import {
 } from './commit-write.ts'
 import { positioned } from './positions.ts'
 import { runCompactionCommand } from './compaction-command.ts'
+import type { Message } from '@omne-harness/message'
+import { readSharedBlob } from './shared-blobs.ts'
 import { writePermissionCurrent } from './permission-current.ts'
 import { writeCompactionIndex } from './compaction-index.ts'
 import { callsLeft, lentTo, writeCallsLeft, type CallsLeft } from './call-left.ts'
@@ -389,6 +391,20 @@ function withChildRecord(
   if (received.carried !== undefined) return settled
   const reply = recordChild(port, received.command, tenant, received.at)
   return reply === null || reply.kind === 'participated' ? settled : reply
+}
+
+function withHandedMessage(
+  port: ParticipantPort,
+  command: SessionCommand,
+  digest: JsonValue,
+): SessionCommand | null {
+  const tenant = tenantCodec.encode(command.input.tenant)
+  if (command.kind !== 'recordMessage' || typeof digest !== 'string' || !tenant.ok) return null
+  const { value } = command.input
+  const body = 'message' in value ? readSharedBlob(port, tenant.value, digest) : null
+  if (body === null) return null
+  const message = JSON.parse(body.payload) as Message
+  return { ...command, input: { ...command.input, value: { ...value, message } } }
 }
 
 /** The parent keeps its own domain: its entry is a commit of its own, asked again until it is there. */
@@ -855,6 +871,13 @@ function runCommandFacts(
       kind: 'unsupported',
       basis: { reason: error instanceof Error ? error.message : 'undecodable facts' },
     }
+  }
+  const handed = facts['messageBody']
+  if (handed !== undefined) {
+    const whole = withHandedMessage(port, command, handed)
+    if (whole === null)
+      return { kind: 'failed', diagnostic: 'the message a command hands over is not stored whole' }
+    command = whole
   }
   const evidence = evidenceOf(facts['evidence'])
   if (evidence === 'malformed')

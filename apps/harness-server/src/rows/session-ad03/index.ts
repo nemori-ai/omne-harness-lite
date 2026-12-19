@@ -36,6 +36,7 @@ import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionClosedCommands } from './closed-commands.ts'
 import { goalExaminingScopeBlock } from '../goal/examining-block.ts'
 import { recentToolCallsScopeBlock } from './recent-tool-calls-block.ts'
+import { outputTokenBudgetScopeBlock } from '../model-profiles/output-token-budget-block.ts'
 
 const positive = z.number().int().positive()
 export const sessionAd03Config = z.strictObject({
@@ -74,6 +75,7 @@ const plugin: Plugin.Object = {
       blocks: [
         goalExaminingScopeBlock(ctx, coordinator),
         recentToolCallsScopeBlock(ctx, coordinator),
+        outputTokenBudgetScopeBlock(ctx, coordinator),
       ],
       // The modes producer is mounted before the scope is restored; the working directory is
       // declared by the scope's own registration and comes back with it.

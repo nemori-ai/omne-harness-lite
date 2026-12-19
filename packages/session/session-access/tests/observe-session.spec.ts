@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { writeJsonText } from '@omne-harness/json-text'
 import type { SessionObservationFrame } from '@omne-harness/session-observation'
 import type { RunId, SessionRevision } from '@omne-harness/session-contract'
 import { createWorld, fixtureLogin, loginIdentity } from './fixtures/world.ts'
@@ -118,6 +119,40 @@ describe('observe-session', () => {
       kind: 'acting-for-tenant',
       work: { owner: 'identity-login', work: ALICE.loginText },
     })
+  })
+
+  it('sends a snapshot over the page bound as consecutive parts of its text, the anchor on the last', async () => {
+    const bound = 1000
+    const world = createWorld({ maxPageBytes: bound })
+    const value = { kind: 'string', value: `"${'中'.repeat(700)}\n😀` } as const
+    const snapshot = {
+      kind: 'snapshot',
+      projection: 'model-output-v1',
+      value,
+      anchor: '5' as SessionRevision,
+    } as const
+    world.script({ kind: 'opened', frames: [snapshot, FRAMES[2]!], end: 'refresh-exhausted' })
+    const opened = await source(world)(context(), open)
+    if (opened.outcome !== 'succeeded') throw new Error(`opened ${opened.outcome}`)
+    const { frames } = await drain(opened.frames)
+    const parts = frames.slice(0, -1) as {
+      value: unknown
+      part: { text: string; last: boolean }
+      anchor?: string
+    }[]
+    expect(parts.length).toBeGreaterThan(1)
+    for (const frame of parts) {
+      expect(frame.value).toEqual({ kind: 'null' })
+      expect(Buffer.byteLength(JSON.stringify(frame.part.text)) - 2).toBeLessThanOrEqual(bound)
+    }
+    expect(parts.map(frame => frame.part.last)).toEqual(
+      parts.map((_, at) => at === parts.length - 1),
+    )
+    expect(parts.map(frame => frame.anchor)).toEqual(
+      parts.map((_, at) => (at === parts.length - 1 ? '5' : undefined)),
+    )
+    expect(parts.map(frame => frame.part.text).join('')).toBe(writeJsonText(value))
+    expect(frames.at(-1)).toEqual(FRAMES[2])
   })
 
   it('ends with refresh-exhausted when the observation does', async () => {

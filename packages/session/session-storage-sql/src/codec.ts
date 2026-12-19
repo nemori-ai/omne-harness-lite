@@ -99,6 +99,23 @@ export function plainOf(tree: unknown): unknown {
 
 export const blobDigest = (payload: string): string => `sha256:${sha256(payload)}`
 
+export type BlobFact = Readonly<{
+  digest: string
+  media: string
+  payload: string
+  shared?: boolean
+  size?: number
+}>
+
+export const blobFacts = (blobs: readonly BlobFact[]): JsonValue[] =>
+  blobs.map(({ digest, media, payload, shared, size }) => ({
+    digest,
+    media,
+    payload,
+    ...(shared === true ? { shared } : {}),
+    ...(size === undefined ? {} : { size }),
+  }))
+
 export const EXECUTION_BATCH_MAX_FACTS = 256
 
 export const EXECUTION_FACT_MAX_BYTES = 4096

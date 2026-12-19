@@ -315,10 +315,23 @@ function decideFinishRun(
         kind: 'run.terminal',
         terminal,
         sequence: null,
-        cause: bounded.kind === 'drive-refused' ? basis.evidence : null,
+        cause:
+          bounded.kind === 'drive-refused' || bounded.kind === 'unit-paused'
+            ? basis.evidence
+            : null,
         disposition: null,
         bounded,
-        end: null,
+        end:
+          bounded.kind === 'unit-paused'
+            ? {
+                conclusion: 'fail',
+                failure: {
+                  kind: 'unit-paused',
+                  interruptions: bounded.interruptions,
+                  traced: bounded.traced,
+                },
+              }
+            : null,
       },
       sessionOrigin(source),
     ),
@@ -367,6 +380,20 @@ function boundedBasis(operation: SessionOperationId, bounded: BoundedClose): Bou
         evidence,
         field: 'bounded',
         rejects: { inputs, reason: bounded.kind, origin: sessionOrigin(evidence) },
+      }
+    }
+    case 'unit-paused': {
+      const { interruptions, traced } = bounded
+      const evidence: DurableEvidence = {
+        owner: '@omne-harness/session-contract',
+        record: `unit paused after ${String(interruptions)} interruptions`,
+        revision: '1',
+        digest: `sha256:${digestOf({ operation, what: 'unit-paused', interruptions, traced })}`,
+      }
+      return {
+        evidence,
+        field: 'bounded',
+        rejects: { inputs: [], reason: bounded.kind, origin: sessionOrigin(evidence) },
       }
     }
   }

@@ -503,7 +503,10 @@ describe('read-session-diagnostics', () => {
           modelCall({
             dispatches: [
               dispatch({ dispatch: 'd-1', outcome: { kind: 'interrupted' } }),
-              dispatch({ dispatch: 'd-2', outcome: { kind: 'completed', reason: 'limit' } }),
+              dispatch({
+                dispatch: 'd-2',
+                outcome: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+              }),
               dispatch({
                 dispatch: 'd-3',
                 outcome: { kind: 'failed', cause: 'stream-lost', upstreamStatus: null },

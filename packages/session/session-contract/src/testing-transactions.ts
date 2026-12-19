@@ -18,6 +18,7 @@ import {
   type SessionReadAccessOperation,
 } from './access.ts'
 import { createPolicySessionAccessCheck } from './testing-access.ts'
+import { pendingReasonsOf } from './testing-pending.ts'
 import type {
   DurableEvidence,
   EntryId,
@@ -66,7 +67,7 @@ import type {
 import { decide, commandDigest } from './decide.ts'
 import { deliveryReads } from './decide-delivery.ts'
 import { ingressReads } from './decide-withdrawal.ts'
-import { judgeCompletion, judgeRunStart, type OperationRecord } from './judgments.ts'
+import { judgeCompletion, type OperationRecord } from './judgments.ts'
 import { resultOf, type Recall } from './testing-results.ts'
 import {
   frozenOperation,
@@ -81,7 +82,13 @@ import * as gone from './testing-calls-left.ts'
 import { materializeModelView, type MaterializedModelView } from './model-view.ts'
 import { memoryCompactionContext, memoryModelViewPage } from './testing-model-view-reads.ts'
 import * as forks from './testing-fork.ts'
-import { decodeCursor, encodeCursor, type Cursor } from './testing-history-cursor.ts'
+import {
+  decodeCursor,
+  encodeCursor,
+  entryIn,
+  sinceCursor,
+  type Cursor,
+} from './testing-history-cursor.ts'
 import { SESSION_INTERPRETER, decodeEntry } from './entries.ts'
 import { reduce } from './reduce.ts'
 import { digestSessionEntries, projectSessionEntries } from './entries-interpretation.ts'
@@ -213,25 +220,6 @@ function keyOf(tenant: TenantId, session: SessionId): Outcome<string, SessionFai
 
 function entryBytes(entry: HistoryEntry): number {
   return Buffer.byteLength(canonicalText(entry), 'utf8')
-}
-
-export function pendingReasonsOf(snapshot: WorkSnapshot): readonly PendingReason[] {
-  const reasons: PendingReason[] = []
-  if (snapshot.tasks.some(task => task.kind === 'initialization')) reasons.push('initialization')
-  if (snapshot.unresolved.length > 0) reasons.push('unresolved')
-  if (snapshot.controls.some(control => control.state === 'propagating')) reasons.push('controls')
-  if (snapshot.tasks.length > 0) reasons.push('tasks')
-  if (judgeRunStart(snapshot, 'interactive').kind === 'eligible') reasons.push('inputs')
-  if (snapshot.run.kind === 'active') reasons.push('run')
-  else if (
-    snapshot.lifecycle !== 'archived' &&
-    snapshot.autoArchive?.kind === 'enabled' &&
-    snapshot.resident !== true
-  )
-    reasons.push('idle-armed')
-  if (snapshot.consumptions.some(item => item.results.some(result => result.release === 'pending')))
-    reasons.push('release')
-  return reasons
 }
 
 function receiptOf(
@@ -903,23 +891,12 @@ export function createMemorySessionTransactionPair<P>(
       since: async input => {
         const store = await storeOf(input, 'history.since')
         if ('failure' in store) return store
-        if (!Number.isInteger(input.pageBytes) || input.pageBytes < 1)
-          return fail({ kind: 'invalid', field: 'pageBytes', reason: 'not a positive integer' })
-        const at = store.ok.entries.findIndex(entry => entry.id === input.after)
-        if (at === -1)
-          return fail({ kind: 'invalid', field: 'after', reason: 'not an entry of this session' })
-        const tenant = (tenantCodec.encode(input.tenant) as { ok: true; value: string }).value
-        return succeed(
-          page(store.ok, {
-            tenant,
-            session: input.session,
-            kinds: input.kinds,
-            direction: 'forward',
-            upper: store.ok.entries.length,
-            scanned: at + 1,
-            pageBytes: input.pageBytes,
-          }),
-        )
+        const cursor = sinceCursor(store.ok, input)
+        return 'failure' in cursor ? cursor : succeed(page(store.ok, cursor.ok))
+      },
+      readEntry: async input => {
+        const store = await storeOf(input, 'history.readEntry')
+        return 'failure' in store ? store : succeed(entryIn(store.ok.entries, input))
       },
       readModelView: async input => {
         const store = await storeOf(input, 'history.readModelView')

@@ -25,7 +25,8 @@
     "kind": "block-open",
     "index": "2",
     "mode": "append",
-    "content": "tool-arguments"
+    "content": "tool-arguments",
+    "tool": "lookup"
   },
   {
     "kind": "block-delta",

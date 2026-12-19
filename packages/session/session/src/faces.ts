@@ -24,7 +24,7 @@ import {
 import type { CommandHandler } from './command.ts'
 import type { Current, SessionDependencies } from './dependencies.ts'
 import { guarded, OWNERS, unavailable } from './failures.ts'
-import { createHistoryPages } from './history-pages.ts'
+import { createHistoryPages, type HistoryPages } from './history-pages.ts'
 import { readInputFateOf, readPendingOf, readWaitingCallsOf } from './intake-reads.ts'
 import { readSnapshot } from './qualify.ts'
 import type { Reads } from './reads.ts'
@@ -155,6 +155,22 @@ function snapshotReads<P>(
   }
 }
 
+function entryReader<P>(
+  reads: Reads<P>,
+  caller: SessionCallerClass,
+  pages: HistoryPages,
+): SessionFaces<P>['history']['readEntry'] {
+  return value =>
+    reads.session(caller, 'history.readEntry', value, view =>
+      pages.expandedEntry(
+        view,
+        accessOf(value),
+        'history.readEntry',
+        view.history.readEntry({ ...accessOf(value), entry: value.entry, kinds: value.kinds }),
+      ),
+    )
+}
+
 // The history reads of the model view: the current window and the context a compaction is judged in.
 function modelViewReads<P>(
   reads: Reads<P>,
@@ -221,6 +237,11 @@ function reconciliationOf<P>(
 const notReloading = () =>
   Promise.resolve(fail(unavailable(OWNERS.session, 'only a person reloads')))
 
+const notPausing = () =>
+  Promise.resolve(
+    fail(unavailable(OWNERS.session, 'only the holder of the unit ends a paused Run')),
+  )
+
 export function createFaces<P>(
   input: Readonly<{
     caller: SessionCallerClass
@@ -259,6 +280,7 @@ export function createFaces<P>(
     claim: mutation('claim'),
     reload: mutation('reload'),
     reloadSession: notReloading,
+    pauseRun: notPausing,
     compactSession: notReloading,
     recordMessage: mutation('recordMessage'),
     preserveResult: mutation('preserveResult'),
@@ -357,6 +379,7 @@ export function createFaces<P>(
           }),
         ),
       ),
+    readEntry: entryReader(reads, caller, pages),
     ...modelViewReads(reads, caller),
   }
 

@@ -82,6 +82,7 @@ const SESSION_GOLDEN = {
   'history.begin': TENANT_READ,
   'history.next': TENANT_READ,
   'history.since': BOTH,
+  'history.readEntry': BOTH,
   'history.readModelView': WORK_ONLY,
   'history.readCompactionContext': WORK_ONLY,
   'history.readAdoptedRequest': BOTH,
@@ -169,7 +170,7 @@ compare('Agent', AGENT_POLICY, AGENT_GOLDEN)
 
 describe('the golden itself', () => {
   it('has the 55 Session rows and 30 Agent rows of the baseline enumerations', () => {
-    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(59)
+    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(60)
     expect(Object.keys(AGENT_GOLDEN)).toHaveLength(30)
   })
 })

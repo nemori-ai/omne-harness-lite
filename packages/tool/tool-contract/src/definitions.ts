@@ -171,8 +171,9 @@ export type ToolAvailabilityReference =
       layer: SourceLayer
     }>
   | Readonly<{ kind: 'known-unavailable'; definition: Adoption; name: string; reason: string }>
+export type ToolArgumentsDigest = Readonly<{ digest: string; bytes: number }>
 export type ToolArguments = Readonly<{
-  original: string
+  original: string | ToolArgumentsDigest
   effective: string
   complete: boolean
 }>

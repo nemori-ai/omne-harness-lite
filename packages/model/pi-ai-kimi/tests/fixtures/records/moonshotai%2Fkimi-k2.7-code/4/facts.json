@@ -1500,7 +1500,8 @@
     "kind": "block-open",
     "index": "2",
     "mode": "append",
-    "content": "tool-arguments"
+    "content": "tool-arguments",
+    "tool": "get_weather"
   },
   {
     "kind": "block-delta",
@@ -1599,7 +1600,61 @@
         "toHuman": false,
         "toModel": true
       },
-      "payload": "{\"format\":\"unknown\",\"index\":0,\"text\":\"The user wants me to:\\n1. Count positive integers below 100 that are divisible by 3 or by 7 but not by both\\n2. If count is even, get weather of Oslo\\n3. If count is odd, get weather of Lima\\n4. Use the tool\\n\\nLet me calculate:\\n- Positive integers below 100: 1 to 99\\n- Divisible by 3: floor(99/3) = 33\\n- Divisible by 7: floor(99/7) = 14\\n- Divisible by both (i.e., by 21): floor(99/21) = 4\\n- Divisible by 3 or 7: 33 + 14 - 4 = 43\\n- Divisible by 3 or 7 but not both: 43 - 4 = 39\\n\\n39 is odd, so I need to get weather of Lima.\",\"type\":\"reasoning.text\"}",
+      "payload": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "format",
+            "value": {
+              "kind": "string",
+              "value": "unknown"
+            }
+          },
+          {
+            "key": "index",
+            "value": {
+              "kind": "number",
+              "lexeme": "0"
+            }
+          },
+          {
+            "key": "text",
+            "value": {
+              "kind": "object",
+              "entries": [
+                {
+                  "key": "block",
+                  "value": {
+                    "kind": "string",
+                    "value": "b0"
+                  }
+                },
+                {
+                  "key": "start",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "0"
+                  }
+                },
+                {
+                  "key": "end",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "517"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "key": "type",
+            "value": {
+              "kind": "string",
+              "value": "reasoning.text"
+            }
+          }
+        ]
+      },
       "pairs": [
         "b0"
       ]

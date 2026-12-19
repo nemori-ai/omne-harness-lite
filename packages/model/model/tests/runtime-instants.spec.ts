@@ -7,7 +7,10 @@ import { op, unbox } from './memory-fixture.ts'
 const response = (request: string | null): TransportFact => ({ kind: 'response', request })
 const open: TransportFact = { kind: 'block-open', index: '0', mode: 'append', content: 'text' }
 const delta = (text: string): TransportFact => ({ kind: 'block-delta', index: '0', delta: text })
-const end: TransportFact = { kind: 'ended', termination: { kind: 'completed', reason: 'limit' } }
+const end: TransportFact = {
+  kind: 'ended',
+  termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+}
 const retried: TransportFact = { kind: 'connect-retry', reason: 'connect-failed' }
 
 type Fixture = ReturnType<typeof runtimeFixture>
@@ -146,7 +149,11 @@ it('completes the call when the clock cannot be read, with no moment kept (C2)',
       firstContent: null,
       ended: null,
     })
-    expect(record?.terminal).toEqual({ kind: 'completed', reason: 'limit' })
+    expect(record?.terminal).toEqual({
+      kind: 'completed',
+      reason: 'limit',
+      truncation: 'output-budget',
+    })
     expect(record?.request).toBe('gen-1')
   } finally {
     await f.dispose()

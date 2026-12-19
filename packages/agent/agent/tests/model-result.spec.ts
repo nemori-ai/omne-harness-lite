@@ -10,7 +10,7 @@ import {
   type Termination,
 } from '@omne-harness/model-contract'
 import { consumeModelResult, noReplyReason } from '../src/model-result.ts'
-import { settlement as decodeSettlement } from '../src/receiving-values.ts'
+import { parts as readParts, settlement as decodeSettlement } from '../src/receiving-values.ts'
 import { acceptedInput, evidence, execution, ok, producedResult } from './journal-support.ts'
 
 const step = ok(decodeStepId('step-1'))
@@ -57,7 +57,10 @@ function consumed(termination: Termination, parts: readonly ResultPart[]) {
 
 describe('consumeModelResult sorts a settled main call into reply, interrupted or unusable', () => {
   it('a completed call with a sealed block and no partial part is a reply', () => {
-    expect(consumed(completed, [text])).toMatchObject({ kind: 'reply' })
+    expect(consumed(completed, [text])).toMatchObject({
+      kind: 'reply',
+      reply: { role: 'assistant' },
+    })
   })
 
   it.each([
@@ -78,16 +81,73 @@ describe('consumeModelResult sorts a settled main call into reply, interrupted o
     expect(Object.hasOwn(result, 'nature')).toBe(false)
   })
 
-  it('a completed call that holds a partial part was cut short: unusable', () => {
-    const result = consumed(completed, [text, half])
-    expect(result).toMatchObject({ kind: 'unusable' })
-    expect(noReplyReason(result)).toBe('model-truncated')
+  it('a completed call that was not cut at a limit and still holds a partial part breaks what Model promises: no result', () => {
+    const broken = consumeModelResult([execution(), step], {
+      produced: producedResult('call-1'),
+      settlement: settlement(completed),
+      parts: [text, half],
+    })
+    expect(broken).toMatchObject({
+      failure: {
+        kind: 'invalid',
+        field: 'result',
+        reason: 'partial-without-limit',
+        disclosed:
+          'the model result holds a half-written block though the call was not cut at a limit',
+      },
+    })
   })
 
   it('a completed call without content is unusable', () => {
     const result = consumed(completed, [])
     expect(result).toMatchObject({ kind: 'unusable' })
     expect(noReplyReason(result)).toBe('no-reply')
+  })
+})
+
+describe('consumeModelResult takes a call cut at a limit as a truncated reply, whatever it holds', () => {
+  const cut = (truncation: 'output-budget' | 'buffer-budget'): Termination => ({
+    kind: 'completed',
+    reason: 'limit',
+    truncation,
+  })
+  const halfCall: ResultPart = {
+    kind: 'partial',
+    content: 'tool-arguments',
+    tool: 'Files',
+    value: '{"path":',
+    trims: [],
+  }
+
+  it('every block sealed: all of them are the reply, and nothing was dropped', () => {
+    const result = consumed(cut('output-budget'), [text])
+    expect(result).toMatchObject({ kind: 'truncated', source: 'output-budget', dropped: [] })
+    expect(result.kind === 'truncated' && result.reply?.blocks).toEqual([
+      (text as Extract<ResultPart, { kind: 'sealed' }>).block,
+    ])
+  })
+
+  it('some blocks half-written: the sealed ones are the reply, the others are named as dropped', () => {
+    const result = consumed(cut('buffer-budget'), [text, half, halfCall])
+    expect(result).toMatchObject({
+      kind: 'truncated',
+      source: 'buffer-budget',
+      dropped: [{ kind: 'text' }, { kind: 'tool-call', name: 'Files' }],
+    })
+    expect(result.kind === 'truncated' && result.reply?.blocks).toHaveLength(1)
+  })
+
+  it('nothing sealed: there is no reply to put in the history, and it is still a truncated reply', () => {
+    expect(consumed(cut('output-budget'), [half])).toMatchObject({
+      kind: 'truncated',
+      reply: null,
+      dropped: [{ kind: 'text' }],
+    })
+    expect(consumed(cut('output-budget'), [])).toMatchObject({
+      kind: 'truncated',
+      reply: null,
+      dropped: [],
+    })
   })
 })
 
@@ -120,7 +180,7 @@ describe('consumeModelResult keeps the reasoning state of a result that carries 
       kind: 'reasoning_state',
       id: 's1' as never,
       visibility: { toHuman: false, toModel: true },
-      payload: 'SEALED',
+      payload: { kind: 'string', value: 'SEALED' },
       pairs: ['k1' as never],
     },
   }
@@ -150,6 +210,39 @@ describe('consumeModelResult keeps the reasoning state of a result that carries 
     if (result.kind !== 'reply') throw new Error(result.kind)
     expect(result.reply.blocks.map(block => block.kind)).toEqual(['text'])
     expect('replay' in result.reply).toBe(false)
+  })
+
+  it('reads a reasoning state whose payload is a JSON value, and refuses one that carries JSON text', () => {
+    const residue = {
+      kind: 'object',
+      entries: [{ key: 'signature', value: { kind: 'string', value: 'SIG' } }],
+    }
+    const withPayload = (payload: unknown) => [{ ...state, block: { ...state.block, payload } }]
+    expect(readParts(withPayload(residue))).toEqual(withPayload(residue))
+    expect(readParts(withPayload('{"signature":"SIG"}'))).toBeNull()
+    expect(readParts(withPayload({ kind: 'string' }))).toBeNull()
+  })
+})
+
+describe('how a settlement ended as Agent reads it back', () => {
+  const read = (termination: unknown) =>
+    decodeSettlement({ ...settlement({ kind: 'completed', reason: 'stop' }), termination })
+
+  it('reads a reply at its limit only with what truncated it, and no other completion with one', () => {
+    for (const truncation of ['output-budget', 'buffer-budget'])
+      expect(read({ kind: 'completed', reason: 'limit', truncation })?.termination).toEqual({
+        kind: 'completed',
+        reason: 'limit',
+        truncation,
+      })
+    expect(read({ kind: 'completed', reason: 'tool-suggestions' })?.termination).toEqual({
+      kind: 'completed',
+      reason: 'tool-suggestions',
+    })
+    expect(read({ kind: 'completed', reason: 'limit' })).toBeNull()
+    expect(read({ kind: 'completed', reason: 'limit', truncation: 'invented' })).toBeNull()
+    expect(read({ kind: 'completed', reason: 'stop', truncation: 'output-budget' })).toBeNull()
+    expect(read({ kind: 'completed', reason: 'invented' })).toBeNull()
   })
 })
 
@@ -185,5 +278,20 @@ describe('the replay range of a settlement as Agent reads it back (C11)', () => 
     ['a call that is not text', { scope: 's', format: 'f', call: false }],
   ])('refuses the whole settlement for %s', (_, replay) => {
     expect(read(replay)).toBeNull()
+  })
+})
+
+describe('the parts of a result read from the material', () => {
+  const cut = { kind: 'partial', content: 'tool-arguments', value: '{"path":', trims: [] }
+
+  it('keeps the tool the half-written arguments of a call name', () => {
+    expect(readParts([{ ...cut, tool: 'Files' }])).toEqual([{ ...cut, tool: 'Files' }])
+    expect(readParts([half])).toEqual([half])
+  })
+
+  it('refuses half-written arguments that name no tool, and a tool named on another kind of block', () => {
+    expect(readParts([cut])).toBeNull()
+    expect(readParts([{ ...cut, tool: '' }])).toBeNull()
+    expect(readParts([{ ...half, tool: 'Files' }])).toBeNull()
   })
 })

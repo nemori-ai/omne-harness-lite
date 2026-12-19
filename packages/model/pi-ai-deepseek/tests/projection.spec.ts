@@ -185,7 +185,8 @@ it('preserves tool arguments, results and replay information from a recorded con
     const blocks = facts.filter(f => f.kind === 'block-seal').map(f => f.block)
     const state = blocks.find(b => b.kind === 'reasoning_state')
     const call = blocks.find(b => b.kind === 'tool_call')
-    if (!state?.payload || !call?.callId || !call.arguments)
+    const thought = blocks.find(b => b.kind === 'thinking')
+    if (!state?.payload || !call?.callId || !call.arguments || thought?.kind !== 'thinking')
       throw Error('missing recorded reasoning and tool call')
     const visibility = { toHuman: true, toModel: true }
     const assistant = {
@@ -215,7 +216,7 @@ it('preserves tool arguments, results and replay information from a recorded con
     const counted = JSON.parse(writeJsonText(next.representation.tokenInput))
     const args = writeJsonText(call.arguments)
     expect(wire.messages.at(-2)).toMatchObject({
-      reasoning_details: [JSON.parse(state.payload)],
+      reasoning_details: [{ ...JSON.parse(writeJsonText(state.payload)), text: thought.text }],
       tool_calls: [{ id: call.callId, function: { name: call.name, arguments: args } }],
     })
     expect(counted.messages.at(-2)).toEqual({

@@ -173,6 +173,7 @@
 - `PENDING_PAGE_LIMIT` · 包 `@omne-harness/session-contract`
 - `PENDING_PREVIEW_CHARS` · 包 `@omne-harness/session-contract`
 - `Participation` · 包 `@omne-harness/session-contract`
+- `PausedRunOutcome` · 包 `@omne-harness/session-contract`
 - `PendingInput` · 包 `@omne-harness/session-contract`
 - `PendingPage` · 包 `@omne-harness/session-contract`
 - `PendingReason` · 包 `@omne-harness/session-contract`

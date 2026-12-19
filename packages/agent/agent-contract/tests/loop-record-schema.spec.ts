@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { LOOP_RECORD_SCHEMA } from '../src/loop-journal.ts'
 
 // The sources that say what a stored loop record is: its entries, its outcomes and how they are read.
-const SOURCES = ['loop-record-shape.ts', 'loop-record-codec.ts', 'loop-outcome.ts']
+const SOURCES = [
+  'loop-record-shape.ts',
+  'loop-record-codec.ts',
+  'loop-record-reading.ts',
+  'loop-outcome.ts',
+]
 
 function shapeDigest(): string {
   const hash = createHash('sha256')
@@ -18,8 +23,8 @@ describe('the schema a loop record is adopted under', () => {
   // differently, or cannot read, needs a new revision of LOOP_RECORD_SCHEMA; then pin the new digest.
   it('keeps its revision only while the stored shape of a record is the one pinned here', () => {
     expect({ revision: LOOP_RECORD_SCHEMA.revision, shape: shapeDigest() }).toEqual({
-      revision: '3',
-      shape: 'sha256:586e627eba4557ec73d54e0c54131ae74bd25fc551b60550b653dd64c73ebbb4',
+      revision: '4',
+      shape: 'sha256:89b93d8220273dfee828abd9cfff885966ee8c8c96fa08316d636e7070cfda78',
     })
   })
 })

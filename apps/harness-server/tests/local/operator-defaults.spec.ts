@@ -108,25 +108,6 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(configOf(layer, 'tool-records')).not.toHaveProperty('video')
   })
 
-  it('bounds the arguments of a tool call so that an admission fits one storage command', () => {
-    const limits = z.object({
-      preparation: z.object({
-        openai: z.object({
-          limits: z.object({ toolArguments: z.object({ maxBytes: z.number() }) }),
-        }),
-      }),
-      storage: z.object({ maxCommandBytes: z.number() }),
-    })
-    const configOf = (id: string) => layer.ops.find(item => item.id === id)?.config
-    const { preparation, storage } = limits.parse({
-      preparation: configOf('model-request-preparation'),
-      storage: configOf('storage'),
-    })
-    const argumentBytes = preparation.openai.limits.toolArguments.maxBytes
-    const commandBytes = storage.maxCommandBytes
-    expect(argumentBytes * 12).toBeLessThan(commandBytes)
-  })
-
   it('bounds the suspension content of a tool call so that each of its commits fits one storage command', () => {
     const config = layer.ops.find(item => item.id === 'storage')?.config
     const commandBytes = z.object({ maxCommandBytes: z.number() }).parse(config).maxCommandBytes

@@ -10,7 +10,7 @@ import { Front } from './daemon-front.ts'
 import { Liveness } from './daemon-liveness.ts'
 import { askChild, UNIT_TOPIC } from './parent-channel.ts'
 import { loadTree } from './plugin-tree.ts'
-import { tracedUnitOf } from './process-fall.ts'
+import { tracedFallOf } from './process-fall.ts'
 import { serveProfile } from './profile.ts'
 import type { RunServeOptions, ServeResult } from './run.ts'
 import { openState } from './state-open.ts'
@@ -19,7 +19,7 @@ import { stampState } from './state-stamp.ts'
 import { WORKER_HEARTBEAT } from './local/operator-defaults.ts'
 import { budgetFor, budgetOf, unfitOf, type Budget, type BudgetRule } from './slot-budget.ts'
 import { SlotsHeard, placementOf } from './slot-standing.ts'
-import { poisonOf, settledWorkers, type ChildName } from './workers.ts'
+import { layersUnfit, settledWorkers, type ChildName } from './workers.ts'
 
 type Line = Readonly<Record<string, unknown>>
 
@@ -52,20 +52,23 @@ function entryPortOf(rows: readonly PluginRow[]): number | undefined {
   return typeof port === 'number' ? port : undefined
 }
 
-/** A worker that stops answering is killed: its socket may still take requests the stopped process never reads. */
+/** A worker judged stopped is killed: its socket may still take requests the stopped process never reads. */
 function beatWorkers(
   children: Children,
   slots: readonly ChildName[],
   liveness: Liveness,
   stderr: (line: string) => void,
   telling: () => (slot: number) => object,
+  judged: (slot: number) => void,
 ): ReturnType<typeof setInterval> {
   const heartbeat = setInterval(() => {
     const tell = telling()
+    const stopped = new Set(liveness.tick())
     for (const slot of slots) {
       const child = children.of(slot)
       if (child === undefined) continue
-      if (liveness.silent(slot.slot as number)) {
+      if (stopped.has(slot.slot as number)) {
+        judged(slot.slot as number)
         stderr(`daemon: worker ${String(slot.slot)} stopped answering; killing it`)
         child.process.kill('SIGKILL')
         continue
@@ -159,23 +162,23 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
     rule,
     slots.map(each => each.slot as number),
   )
-  const liveness = new Liveness(WORKER_HEARTBEAT.unresponsiveMs, () =>
-    /* wall-clock: observation-time -- when a worker last answered */ Date.now(),
+  const liveness = new Liveness(WORKER_HEARTBEAT, () =>
+    /* wall-clock: operation-timing -- the ticks of the worker heartbeat and whether one came late */ performance.now(),
   )
   const alive = (slot: number): boolean =>
-    children.of({ role: 'worker', slot }) !== undefined && liveness.live(slot)
+    children.of({ role: 'worker', slot }) !== undefined && liveness.serves(slot)
   const front = new Front({
     stateRoot,
     slots,
     live: alive,
     write: record => options.write(record),
     stderr,
-    poison: poisonOf(options.distribution),
     named: options.instance === 'lab',
-    adopt: (slot, unit) => {
+    adopt: (slot, unit, pause) => {
       const child = children.of({ role: 'worker', slot })
       if (child === undefined) return
-      void askChild(child, UNIT_TOPIC)({ adopt: unit }, line => {
+      const asking = pause === undefined ? { adopt: unit } : { adopt: unit, pause }
+      void askChild(child, UNIT_TOPIC)(asking, line => {
         if (typeof line['owner'] === 'string') front.heldBy(unit, line['owner'])
       })
     },
@@ -220,10 +223,17 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
   const { stderr, stateRoot } = options
   const { children, storage, slots, names, workers } = cast
   const placement = placementOf(options.distribution)
-  const heartbeat = beatWorkers(children, slots, cast.liveness, stderr, () => {
-    const turn = cast.budget.turn()
-    return slot => ({ slots: cast.heard.all(), placement, budget: turn.get(slot) })
-  })
+  const heartbeat = beatWorkers(
+    children,
+    slots,
+    cast.liveness,
+    stderr,
+    () => {
+      const turn = cast.budget.turn()
+      return slot => ({ slots: cast.heard.all(), placement, budget: turn.get(slot) })
+    },
+    slot => cast.front.judged(slot),
+  )
   const door = await listenDoor(cast.front, port)
   const ask: AskChild = async (role, topic, asking, slot) => {
     const child = children.of(role === 'storage' ? storage : { role, slot: slot ?? 1 })
@@ -313,7 +323,7 @@ async function readied(
   const { workers, distribution } = settledWorkers(options.distribution, machineOf())
   const kept = pluginRows(ready.tree.rows).find(row => row.plugin === 'storageRow')?.config
   const rule = budgetOf(distribution, kept, workers)
-  const unfit = unfitOf(rule, workers)
+  const unfit = layersUnfit() ?? unfitOf(rule, workers)
   if (unfit === undefined) return { ready, cast: castOf(options, rule) }
   options.stderr(`daemon: ${unfit}`)
   ready.lock.release()
@@ -339,11 +349,12 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     children,
     options.stop,
     options.write,
-    (slot, pid) => {
+    (slot, pid, end) => {
       liveness.fell(slot)
       cast.heard.gone(slot)
       cast.budget.fell(slot)
-      front.fell(slot, tracedUnitOf(options.stateRoot, { role: 'worker', slot: slot - 1 }, pid))
+      const owner = { role: 'worker', slot: slot - 1 }
+      front.fell(slot, { pid, ...end }, tracedFallOf(options.stateRoot, owner, pid))
       front.reassign()
     },
     (name, accepting) => {

@@ -15,13 +15,12 @@ export type Probe = Readonly<{
 export type Locating = Readonly<{
   self: string
   topic: string
-  /** The other processes a call of the session may be with: those that held it, and with placing on every other slot; nothing when that cannot be told. */
-  heldBefore(tenant: string, session: string): Promise<readonly string[] | undefined>
+  /** The other slots a call may have been placed on. */
+  others(): readonly string[]
   ask(owner: string, topic: string, asking: unknown): Promise<AskAnswer>
-  probe(asked: Asked): Probe | undefined
+  probe(asked: Asked): Probe
   /** Names the call of an operation, so that one that cannot be asked for goes where the call was found. */
   callOf?(asked: Asked): string | undefined
-  placed: CallerPorts['where']
   remembered?: number
 }>
 
@@ -46,7 +45,7 @@ function tookOf(owner: string, probe: Probe, asked: AskAnswer): boolean | string
   return probe.took(reply['answer']) ?? `${owner} could not say whether it took the call`
 }
 
-/** A call a session made stays with the slot that took it: after the session moved, the slots of those that held it are asked first. */
+/** A call stays with the slot that took it: the other slots it may have been placed on are asked, and one none of them took is on this slot. */
 export function locating(ports: Locating): CallerPorts['where'] {
   const found = new Map<string | undefined, string>()
   const keep = ports.remembered ?? 4096
@@ -56,19 +55,17 @@ export function locating(ports: Locating): CallerPorts['where'] {
     found.set(key, owner)
   }
   async function among(asked: Asked, key: string | undefined): Promise<Placed> {
-    const tenant = tenantCodec.encode(asked.tenant)
-    if (!tenant.ok) return { unknown: 'the tenant has no text' }
-    const before = await ports.heldBefore(tenant.value, asked.session)
-    if (before === undefined) return { unknown: 'who held the session before cannot be told' }
     const known = found.get(key)
     if (known !== undefined) return known === ports.self ? undefined : known
-    if (before.length === 0) return ports.placed(asked)
+    const others = ports.others()
+    if (others.length === 0) return undefined
     const probe = ports.probe(asked)
-    if (probe === undefined) return ports.placed(asked)
+    const tenant = tenantCodec.encode(asked.tenant)
+    if (!tenant.ok) return { unknown: 'the tenant has no text' }
     const { op, input } = probe
     const asking = { from: ports.self, tenant: tenant.value, session: asked.session, op, input }
     const answers = await Promise.all(
-      before.map(owner =>
+      others.map(owner =>
         ports.ask(owner, ports.topic, asking).then(
           answer => tookOf(owner, probe, answer),
           error => said(error),
@@ -77,14 +74,13 @@ export function locating(ports: Locating): CallerPorts['where'] {
     )
     const at = answers.indexOf(true)
     if (at >= 0) {
-      remember(key, before[at] as string)
-      return before[at]
+      remember(key, others[at] as string)
+      return others[at]
     }
     const untold = answers.find(answer => typeof answer === 'string')
     if (untold !== undefined) return { unknown: untold }
-    const placed = await ports.placed(asked)
-    if (placed === undefined) remember(key, ports.self)
-    return placed
+    remember(key, ports.self)
+    return undefined
   }
   return asked => {
     const call = ports.callOf?.(asked)

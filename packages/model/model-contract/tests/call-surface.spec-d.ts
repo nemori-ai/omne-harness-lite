@@ -11,6 +11,7 @@ import type {
   CallState,
   CustodyState,
   DispatchRecord,
+  GrowingContent,
   GrowingContentKind,
   LiveRoute,
   MessagesWitness,
@@ -57,6 +58,17 @@ import {
   tenant,
   toolCall,
 } from './values.ts'
+
+it('GrowingContent names the tool on the arguments of a call, and on nothing else', () => {
+  expectTypeOf<Extract<GrowingContent, { content: 'tool-arguments' }>>().toEqualTypeOf<
+    Readonly<{ content: 'tool-arguments'; tool: string }>
+  >()
+  expectTypeOf<Exclude<GrowingContent, { content: 'tool-arguments' }>>().toEqualTypeOf<
+    Readonly<{ content: 'text' | 'thinking' | 'voice' }>
+  >()
+  expectTypeOf<Extract<VisibleBlock, { kind: 'growing' }>>().toExtend<GrowingContent>()
+  expectTypeOf<Extract<ResultPart, { kind: 'partial' }>>().toExtend<GrowingContent>()
+})
 
 it('GrowingContentKind names the four content that may still grow', () => {
   expectTypeOf<GrowingContentKind>().toEqualTypeOf<
@@ -162,8 +174,28 @@ it('VisibleBlock keeps a sealed block apart from a growing value', () => {
     index: '1',
     mode: 'append',
     content: 'tool-arguments',
+    tool: 'demo',
     value: '{"a":',
   }
+  // @ts-expect-error the arguments of a call that is still arriving name the tool they are for
+  const nameless: VisibleBlock = {
+    kind: 'growing',
+    index: '1',
+    mode: 'append',
+    content: 'tool-arguments',
+    value: '',
+  }
+  const misnamed: VisibleBlock = {
+    kind: 'growing',
+    index: '1',
+    mode: 'append',
+    content: 'text',
+    // @ts-expect-error only a tool call names a tool
+    tool: 'demo',
+    value: '',
+  }
+  void nameless
+  void misnamed
   // @ts-expect-error a sealed block never carries a call that is still arriving
   const open: VisibleBlock = { kind: 'sealed', index: '0', block: incompleteCall }
   // @ts-expect-error a growing value is text of one of the four growing kinds
@@ -217,6 +249,7 @@ it('ResultPage keeps read-only sealed or partial parts with the actual settlemen
   const partial: Extract<ResultPart, { kind: 'partial' }> = {
     kind: 'partial',
     content: 'tool-arguments',
+    tool: 'demo',
     value: '{}',
     trims: [],
   }

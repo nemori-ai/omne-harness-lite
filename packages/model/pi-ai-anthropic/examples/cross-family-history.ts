@@ -31,14 +31,11 @@ const ANTHROPIC_MODEL = 'anthropic/claude-opus-5.5'
 const SHOWN = { toHuman: true, toModel: true }
 const LIMITS = {
   toolArguments: {
-    maxBytes: 65_536,
     maxDepth: 32,
     maxItems: 1_024,
     maxMembers: 256,
-    maxStringLength: 65_536,
     maxNumberLength: 64,
   },
-  maxReasoningText: 1_048_576,
 }
 const margin = { percent: '10', source: exampleAdoption('margin-policy') }
 

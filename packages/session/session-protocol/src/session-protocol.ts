@@ -1,22 +1,19 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
+import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
+import {
+  anyText,
+  boolean,
+  json,
+  literal,
+  nullable,
+  object,
+  session,
+  target,
+  tenant,
+  text,
+  type Fields,
+} from './rules.ts'
 
-type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?: true }>>
-
-const text = { kind: 'text' } as const
-const anyText = { kind: 'string' } as const
-const tenant = { kind: 'tenant' } as const
-const session = { kind: 'session' } as const
-const boolean = { kind: 'boolean' } as const
-const json = { kind: 'json' } as const
-const nothing = { kind: 'null' } as const
-
-const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields }) as const
-const literal = <const V extends readonly string[]>(...values: V) =>
-  ({ kind: 'literal', values }) as const
-const nullable = <const R extends Rule>(rule: R) =>
-  ({ kind: 'one-of', rules: [rule, nothing] }) as const
-
-const target = { tenant: { rule: tenant }, session: { rule: session } } as const
 const loginRead = {
   identity: 'login',
   effect: 'read',
@@ -198,39 +195,6 @@ const permissionMode = object({
   revision: { rule: text },
 })
 
-const readHistory = {
-  kind: 'one-of',
-  rules: [
-    object({
-      ...target,
-      cursor: { rule: nothing },
-      direction: { rule: literal('forward', 'backward') },
-      pageBytes: { rule: { kind: 'page-bytes' } },
-      inherited: { rule: boolean, optional: true },
-    }),
-    object({ ...target, cursor: { rule: text } }),
-  ],
-} as const
-
-const historyPage = object({
-  upper: { rule: anyText },
-  entries: {
-    rule: {
-      kind: 'array',
-      item: object({
-        entryId: { rule: text },
-        revision: { rule: anyText },
-        kind: { rule: anyText },
-        payload: { rule: json },
-      }),
-    },
-  },
-  next: { rule: nullable(text) },
-  exhausted: { rule: boolean },
-  scannedThrough: { rule: anyText },
-  from: { rule: text, optional: true },
-})
-
 const deliveredFiles = object({
   upper: { rule: anyText },
   files: {
@@ -268,6 +232,7 @@ const waiting = object({
                 optional: true,
                 since: 5,
               },
+              interruptions: { rule: { kind: 'count' }, optional: true, since: 19 },
             }),
           ),
         },
@@ -429,6 +394,11 @@ const observeSessionFrame = {
       projection: modelOutput,
       value: { rule: json },
       anchor: { rule: anyText, optional: true, since: 14 },
+      part: {
+        rule: object({ text: { rule: anyText }, last: { rule: boolean } }),
+        optional: true,
+        since: 18,
+      },
     }),
     projected('delta'),
     object({
@@ -959,6 +929,12 @@ export const sessionProtocol = defineProtocol({
       },
       countsAsAccess: true,
       since: 11,
+    },
+    'read-history-entry': {
+      ...loginRead,
+      body: ruleCodec(readHistoryEntry),
+      outcomes: { succeeded: ruleCodec(historyEntryPart), 'not-found': empty, invalid: empty },
+      since: 18,
     },
     'read-session-defaults': {
       ...loginRead,

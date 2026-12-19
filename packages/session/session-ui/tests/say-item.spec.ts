@@ -191,6 +191,10 @@ describe('说一句话', () => {
     const seen = vi.spyOn(SessionDriver.prototype, 'dispatch')
     minted = 100
     void hand()
+    await vi.waitFor(
+      () => expect(seen.mock.calls.some(([event]) => event.kind === 'say')).toBe(true),
+      { timeout: 5000 },
+    )
     await settle()
     const events = seen.mock.calls.map(([event]) => event).filter(event => event.kind === 'say')
     seen.mockRestore()

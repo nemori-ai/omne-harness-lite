@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { decodeSessionForkCall } from '../src/participants.ts'
 import readForkCall from '../src/worker/read-fork-call.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 const message = (seq: number, role: string, call?: string) =>
   JSON.stringify({
@@ -24,7 +25,7 @@ function scene(fork?: Readonly<{ upper: bigint }>, kept = 6) {
   ]
   for (const [index, [role, call]] of rows.slice(0, kept).entries())
     port.execute(
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         't',
         'r',
@@ -34,6 +35,7 @@ function scene(fork?: Readonly<{ upper: bigint }>, kept = 6) {
         1n,
         'd',
         message(index + 1, role, call),
+        shapeOf(message(index + 1, role, call)),
       ],
     )
   if (fork !== undefined)

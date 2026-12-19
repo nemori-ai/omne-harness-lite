@@ -44,12 +44,14 @@ export type CommandCallRejection =
   | Readonly<{ kind: 'intent-invalid'; command: string; fault: IntentFault }>
 
 const EMPTY: JsonObject = Object.freeze({ kind: 'object', entries: Object.freeze([]) })
+export const COMMAND_CALL_MAX_BYTES = 4_194_304
+
 const CALL_LIMITS: JsonLimits = {
-  maxBytes: 4194304,
+  maxBytes: COMMAND_CALL_MAX_BYTES,
   maxDepth: 64,
   maxItems: 65536,
   maxMembers: 8192,
-  maxStringLength: 4194304,
+  maxStringLength: COMMAND_CALL_MAX_BYTES,
   maxNumberLength: 64,
 }
 

@@ -93,8 +93,12 @@ export type ModelFault = Readonly<{
         replayCarried?: true
       }>
   )
+export type TruncationSource = 'output-budget' | 'buffer-budget'
+export type CompletedTermination =
+  | Readonly<{ kind: 'completed'; reason: 'stop' | 'tool-suggestions' }>
+  | Readonly<{ kind: 'completed'; reason: 'limit'; truncation: TruncationSource }>
 export type Termination =
-  | Readonly<{ kind: 'completed'; reason: 'stop' | 'limit' | 'tool-suggestions' }>
+  | CompletedTermination
   | Readonly<{ kind: 'failed'; fault: ModelFault }>
   | Readonly<{ kind: 'interrupted'; control: ModelOperationId }>
 /** The replay range of a completed result: what its reasoning state belongs to, and on what prefix. */

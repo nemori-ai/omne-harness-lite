@@ -9,7 +9,7 @@ import type {
   Supplier,
 } from './root.ts'
 import type { CallAccount } from '@omne-harness/call-account'
-import type { ModelFault, Reply } from './result.ts'
+import type { CompletedTermination, ModelFault, Reply } from './result.ts'
 import type { DispatchInstants, DispatchRecord } from './call-surface.ts'
 import type { CostLookupState } from './cost-lookup.ts'
 import type { CacheAccount } from './cache-account.ts'
@@ -31,7 +31,7 @@ export type ModelDispatchFact = Readonly<{
   send: 'not-sent' | 'sent' | 'unknown'
   outcome:
     | Readonly<{ kind: 'pending' }>
-    | Readonly<{ kind: 'completed'; reason: 'stop' | 'limit' | 'tool-suggestions' }>
+    | CompletedTermination
     | Readonly<{ kind: 'interrupted' }>
     | Readonly<{ kind: 'failed'; cause: ModelFault['cause']; upstreamStatus: string | null }>
   connectRetries: number

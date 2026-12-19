@@ -36,7 +36,6 @@ function workers(names: readonly string[], holder: () => Holder | Promise<Holder
       asked.push(unit)
       return holder()
     },
-    heldBefore: async () => undefined,
   })
   return { peersOf, names, asked }
 }

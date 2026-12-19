@@ -17,12 +17,14 @@ import type {
   RetryDecision,
   RetryPosition,
   RetryResolution,
+  CompletedTermination,
   ReadId,
   Reply,
   ResultVersion,
   Settlement,
   Snapshot,
   Termination,
+  TruncationSource,
   TransportFailure,
   FixedModelRequest,
 } from '@omne-harness/model-contract'
@@ -156,6 +158,25 @@ it('TransportTermination replaces the control with a confirmed stop', () => {
   const managed: TransportTermination = { kind: 'interrupted', control: operation }
   void [stopped, done, managed]
   expectTypeOf<Termination>().not.toEqualTypeOf<TransportTermination>()
+})
+
+it('a reply completed at its limit names what truncated it; no other completion does', () => {
+  const upstream: CompletedTermination = {
+    kind: 'completed',
+    reason: 'limit',
+    truncation: 'output-budget',
+  }
+  const local: Termination = { kind: 'completed', reason: 'limit', truncation: 'buffer-budget' }
+  // @ts-expect-error a reply at its limit says which budget cut it
+  const unnamed: CompletedTermination = { kind: 'completed', reason: 'limit' }
+  const whole: CompletedTermination = {
+    kind: 'completed',
+    reason: 'stop',
+    // @ts-expect-error a reply that stopped by itself was not truncated
+    truncation: 'output-budget',
+  }
+  void [upstream, local, unnamed, whole]
+  expectTypeOf<TruncationSource>().toEqualTypeOf<'output-budget' | 'buffer-budget'>()
 })
 
 it('a materialization receipt names the supplier, the representation and the payload digest, and no budget', () => {
@@ -349,7 +370,6 @@ it('ProviderDiagnostic is the closed set of diagnostics without a payload', () =
       reason: 'scope',
     },
     { kind: 'reasoning-disabled', reason: 'foreign-prefix' },
-    { kind: 'reasoning-state-dropped', reason: 'payload-too-long', length: 9 },
     { kind: 'usage-inconsistent', field: 'completion_tokens' },
     {
       kind: 'upstream-transformed',
@@ -363,7 +383,6 @@ it('ProviderDiagnostic is the closed set of diagnostics without a payload', () =
   expectTypeOf<ProviderDiagnostic['kind']>().toEqualTypeOf<
     | 'replay-omitted'
     | 'reasoning-disabled'
-    | 'reasoning-state-dropped'
     | 'usage-inconsistent'
     | 'upstream-transformed'
     | 'replay-refused'
@@ -384,14 +403,7 @@ it('ProviderDiagnostic is the closed set of diagnostics without a payload', () =
     content: 'x',
   }
   void transformed
-  const payload: ProviderDiagnostic = {
-    kind: 'reasoning-state-dropped',
-    reason: 'payload-too-long',
-    length: 1,
-    // @ts-expect-error a dropped state carries its length, never its payload
-    payload: 'x',
-  }
-  void [diagnostics, payload, skipped]
+  void [diagnostics, skipped]
 })
 
 it('TransportFact is the closed set of eight facts that a transport hands over', () => {

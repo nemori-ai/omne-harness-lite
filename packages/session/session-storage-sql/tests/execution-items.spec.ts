@@ -454,4 +454,35 @@ describe('the content blocks by digest', () => {
       body: { item: 'm1', open: false },
     })
   })
+  it('keeps a content above the chunk budget as a block of the execution and gives it back whole', async () => {
+    const a = await session()
+    const payload = JSON.stringify({ request: 'r'.repeat(5000) })
+    const digest = blobDigest(payload)
+    await publish(a, {
+      ...nth(1, [opened('material', 'm1')]),
+      blobs: [{ digest, media: 'application/json', payload }],
+      contents: [{ family: 'material', item: 'm1', payload: digest }],
+    })
+    const stored = a.provider.select('dom_0', 'SELECT payload FROM er_item_content').rows[0]?.[0]
+    const bytes = Buffer.from(stored as Uint8Array)
+    expect(bytes.length).toBeLessThan(100)
+    expect(bytes.toString('utf8')).toContain(digest)
+    expect(await itemsOf(a, [{ family: 'material', item: 'm1' }])).toMatchObject({
+      items: [{ family: 'material', item: 'm1', content: payload }],
+    })
+    expect(await openItems(a)).toMatchObject({ items: [{ item: 'm1', content: payload }] })
+  })
+
+  it('answers the content missing when an item names a block the execution does not hold', async () => {
+    const a = await session()
+    const digest = blobDigest('{"request":"absent"}')
+    const written = await publish(a, {
+      ...nth(1, [opened('material', 'm1')]),
+      contents: [{ family: 'material', item: 'm1', payload: digest }],
+    })
+    expect(written).toEqual({
+      kind: 'rolled_back',
+      reply: { kind: 'content-missing', missing: [digest] },
+    })
+  })
 })

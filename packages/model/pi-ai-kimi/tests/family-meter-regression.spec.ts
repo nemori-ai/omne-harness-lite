@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { writeJsonText } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type {
   LlmModelRequest,
   MediaMeasurementFact,
@@ -272,11 +272,17 @@ it.each(KIMI_RECORDS)(
           join(root, encodeURIComponent(record.name), record.revision, 'facts.json'),
           'utf8',
         ),
-      ) as { kind: string; block?: { kind: string; payload?: string; callId?: string } }[]
+      ) as {
+        kind: string
+        block?: { kind: string; payload?: JsonValue; callId?: string; text?: string }
+      }[]
       const blocks = facts.filter(x => x.kind === 'block-seal').map(x => x.block)
       const state = blocks.find(x => x?.kind === 'reasoning_state')
       const call = blocks.find(x => x?.kind === 'tool_call')
-      if (!state?.payload || !call?.callId) throw Error('fixture has no sealed reasoning/tool call')
+      const thinking = blocks.find(x => x?.kind === 'thinking')
+      if (!state?.payload || !call?.callId || thinking?.text === undefined)
+        throw Error('fixture has no sealed reasoning/tool call')
+      const native = { ...JSON.parse(writeJsonText(state.payload)), text: thinking.text }
       const next = checked({
         ...request,
         messages: [
@@ -321,7 +327,9 @@ it.each(KIMI_RECORDS)(
       expect(
         countedAssistant.content.find((part: { type: string }) => part.type === 'tool_call'),
       ).toMatchObject({ id: call.callId, type: 'tool_call', name: 'get_weather' })
-      expect(writeJsonText(countPlan.representation.tokenInput)).not.toContain(state.payload)
+      expect(writeJsonText(countPlan.representation.tokenInput)).not.toContain(
+        JSON.stringify(native),
+      )
       expect(await measured(binding, next)).toMatchObject({
         failure: { kind: 'unavailable', diagnostic: 'reasoning-not-countable' },
       })
@@ -334,7 +342,7 @@ it.each(KIMI_RECORDS)(
       if (!('ok' in encoded)) throw Error(JSON.stringify(encoded.failure))
       const body = JSON.parse(writeJsonText(encoded.ok.body))
       const assistant = body.messages.find((m: { role: string }) => m.role === 'assistant')
-      expect(assistant.reasoning_details).toEqual([JSON.parse(state.payload)])
+      expect(assistant.reasoning_details).toEqual([native])
       expect(assistant.tool_calls[0].id).toBe(call.callId)
       expect(body.messages.find((m: { role: string }) => m.role === 'tool').tool_call_id).toBe(
         call.callId,
@@ -361,7 +369,7 @@ it.each(KIMI_RECORDS)(
         JSON.parse(writeJsonText(after.ok.body)).messages.find(
           (m: { role: string }) => m.role === 'assistant',
         ).reasoning_details,
-      ).toEqual([JSON.parse(state.payload)])
+      ).toEqual([native])
       const foreign = checked({
         ...next,
         messages: next.messages.map(m =>

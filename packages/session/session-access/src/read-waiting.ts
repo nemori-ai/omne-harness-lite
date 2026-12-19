@@ -32,8 +32,13 @@ async function causeOf(
       run,
     })
     if (reading.kind !== 'cause' || reading.cause.kind === '') return null
-    const { kind, detail, fault } = reading.cause
-    return { kind, detail: detail === '' ? null : detail, fault }
+    const { kind, detail, fault, interruptions } = reading.cause
+    return {
+      kind,
+      detail: detail === '' ? null : detail,
+      fault,
+      ...(interruptions === undefined ? {} : { interruptions }),
+    }
   } catch {
     return null
   }

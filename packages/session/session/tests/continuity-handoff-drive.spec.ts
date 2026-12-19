@@ -122,6 +122,8 @@ function fixture(options: Options = {}) {
     async serial(_key, work) {
       await work()
     },
+    pausing: (_ref, work) => work(),
+    paused: () => false,
   }
   const work = {
     async readWork(access: SessionAccess<string>) {

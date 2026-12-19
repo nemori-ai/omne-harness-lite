@@ -16,6 +16,14 @@ const MAX_COMMAND_BYTES = 1_048_576
 const argumentsOf = (bytes: number) =>
   JSON.stringify({ text: randomBytes(bytes / 2).toString('hex') })
 
+const argumentBytes = (app: Awaited<ReturnType<typeof openApp>>): number =>
+  Number(
+    app.sqlite.inspect(
+      domainNameOf(TENANT_A),
+      "SELECT COALESCE(SUM(length(data)), 0) AS bytes FROM tl_body_chunk WHERE body LIKE '#arguments/%'",
+    )[0]?.['bytes'],
+  )
+
 async function withApp<T>(run: (app: Awaited<ReturnType<typeof openApp>>) => Promise<T>) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'tool-request-once-')))
   const app = await openApp({ directory: root, maxCommandBytes: MAX_COMMAND_BYTES, keep: true })
@@ -40,7 +48,8 @@ it(
       )
       expect(fixed).toHaveLength(1)
       expect(fixed[0]?.['key']).toBe('call')
-      expect(Number(fixed[0]?.['bytes'])).toBeGreaterThan(400_000)
+      expect(Number(fixed[0]?.['bytes'])).toBeLessThan(8192)
+      expect(argumentBytes(app)).toBe(Buffer.byteLength(text))
       const largest = app.sqlite.inspect(
         domainNameOf(TENANT_A),
         'SELECT MAX(length(record)) AS bytes FROM tl_record',
@@ -56,17 +65,31 @@ it(
 )
 
 it(
-  'refuses at admission a request that one command cannot carry, and stores nothing of it',
+  'admits a request whose arguments one command cannot carry: the text is stored once, in chunks, and reads back the same',
   () =>
     withApp(async app => {
-      const world = await ledgerWorld(TENANT_A, undefined, argumentsOf(600_000))
+      const text = argumentsOf(3_000_000)
+      const world = await ledgerWorld(TENANT_A, undefined, text)
       const ledger = world.ledgerOver(app.store)
-      expect(await ledger.admissions.admit(world.input)).toMatchObject({
-        failure: { kind: 'invalid', field: 'storage' },
-      })
-      expect(
-        app.sqlite.inspect(domainNameOf(TENANT_A), 'SELECT COUNT(*) AS n FROM tl_record'),
-      ).toEqual([{ n: 0n }])
+      expect(await ledger.admissions.admit(world.input)).toHaveProperty('ok')
+      const fixed = app.sqlite.inspect(
+        domainNameOf(TENANT_A),
+        'SELECT length(fixed) AS bytes FROM tl_record WHERE fixed IS NOT NULL',
+      )
+      expect(fixed).toHaveLength(1)
+      expect(Number(fixed[0]?.['bytes'])).toBeLessThan(8192)
+      expect(argumentBytes(app)).toBe(Buffer.byteLength(text))
+      const largest = app.sqlite.inspect(
+        domainNameOf(TENANT_A),
+        "SELECT MAX(length(data)) AS bytes FROM tl_body_chunk WHERE body LIKE '#arguments/%'",
+      )
+      expect(Number(largest[0]?.['bytes'])).toBeLessThanOrEqual(256 * 1024)
+      const read = await app.store.read({ kind: 'call', tenant: TENANT_A, call: world.access.call })
+      if (read.kind !== 'complete') throw new Error('ledger read incomplete')
+      const call = read.records.find(record => record.kind === 'call')
+      if (call?.kind !== 'call') throw new Error('missing call record')
+      expect(call.call.request.arguments.effective).toBe(text)
+      expect(call.call.request.arguments.original).toBe(text)
     }),
   60_000,
 )

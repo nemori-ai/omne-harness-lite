@@ -546,7 +546,7 @@ export class ModelSteps<P, B extends ContentBlock> {
   private async backoff(read: LoopRecordRead, call: number): Promise<Failure | null> {
     if (this.backedOff.has(call)) return null
     this.backedOff.add(call)
-    if (rejectedInARow(read.entries) === 0) return null
+    if (!lastReplyRejected(read.entries)) return null
     const waited = await waitOn(this.host.deps.clock, this.host.backoffMs, this.host.signal).catch(
       clockDefect,
     )
@@ -603,23 +603,18 @@ export class ModelSteps<P, B extends ContentBlock> {
         call,
         entry.consumption,
         produced,
-        callFailed
-          ? { kind: 'no-reply', call: producer.call, fault: termination.fault, truncated: false }
-          : {
-              kind: 'no-reply',
-              call: producer.call,
-              fault: null,
-              truncated: reason === 'model-truncated',
-            },
+        { kind: 'no-reply', call: producer.call, fault: callFailed ? termination.fault : null },
         callFailed
           ? `the model call failed (${termination.fault.cause}): ${termination.fault.diagnostic}${unformed}`
           : `the model call gave no usable reply (${reason})`,
       )
     }
+    const said =
+      result.ok.kind === 'reply' || result.ok.kind === 'truncated' ? result.ok.reply : null
     const message =
-      !stopped && result.ok.kind === 'reply' && producer.kind === 'model'
+      !stopped && said !== null && producer.kind === 'model'
         ? {
-            message: result.ok.reply,
+            message: said,
             at: {
               call,
               slot: 'reply',
@@ -633,18 +628,30 @@ export class ModelSteps<P, B extends ContentBlock> {
             },
           }
         : null
-    return this.host.results.present(read, call, entry.consumption, result.ok.produced, message)
+    const { consumption } = entry
+    const { produced } = result.ok
+    return this.host.results.present(
+      read,
+      call,
+      consumption,
+      produced,
+      message,
+      result.ok.kind === 'truncated'
+        ? { cut: { source: result.ok.source, dropped: result.ok.dropped } }
+        : {},
+    )
   }
 }
 
-function rejectedInARow(entries: readonly LoopRecordEntry[]): number {
-  const replies = entries.flatMap(entry =>
-    entry.kind === 'fed' && (entry.answer.kind === 'rejected' || entry.answer.kind === 'received')
-      ? [entry.answer.kind]
-      : [],
+function lastReplyRejected(entries: readonly LoopRecordEntry[]): boolean {
+  const last = entries.findLast(
+    entry =>
+      entry.kind === 'fed' &&
+      (entry.answer.kind === 'rejected' ||
+        entry.answer.kind === 'received' ||
+        entry.answer.kind === 'truncated'),
   )
-  const kept = replies.findLastIndex(kind => kind !== 'rejected')
-  return replies.length - 1 - kept
+  return last?.kind === 'fed' && last.answer.kind === 'rejected'
 }
 
 function onlyCompacts(read: LoopRecordRead): boolean {

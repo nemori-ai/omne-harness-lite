@@ -5,7 +5,7 @@ import { configuration, createExampleAssembly, operation } from '../tests/exampl
 
 const example = createExampleAssembly({
   facts: [],
-  termination: { kind: 'completed', reason: 'limit' },
+  termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
 })
 const { runtime } = createModelRuntime(example.dependencies, configuration)
 const admission = operation('admit')

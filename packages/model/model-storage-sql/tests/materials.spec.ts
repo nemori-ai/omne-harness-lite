@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 import {
   CALL_HANDLER,
   BINDING_RELEASE_MIGRATION,
+  STAGED_PART,
+  STAGED_PART_MIGRATION,
   CHUNK_MIGRATION,
   CUSTODY_MIGRATION,
   DIAGNOSTICS_HANDLER,
@@ -49,6 +51,7 @@ describe('the materials of the Model records', () => {
       ...QUOTA_TABLES,
       DISPATCH_FACT.name,
       REQUEST_CHUNK.name,
+      STAGED_PART.name,
     ])
     for (const table of materials.participants[0]?.ownedTables ?? []) expect(table).toMatch(/^md_/u)
     expect(materials.migrations.map(item => [item.owner, item.id, item.requires])).toEqual([
@@ -61,6 +64,11 @@ describe('the materials of the Model records', () => {
       [
         CUSTODY_MIGRATION.owner,
         CUSTODY_MIGRATION.id,
+        [{ owner: MIGRATION.owner, id: MIGRATION.id }],
+      ],
+      [
+        STAGED_PART_MIGRATION.owner,
+        STAGED_PART_MIGRATION.id,
         [{ owner: MIGRATION.owner, id: MIGRATION.id }],
       ],
     ])
@@ -102,7 +110,7 @@ describe('the materials of the Model records', () => {
       ...materials.migrations.map(item => [item.moduleUrl, item.checksum] as const),
       ...materials.readHandlers.map(item => [item.moduleUrl, item.codeDigest] as const),
     ]
-    expect(new Set(modules.map(([url]) => url)).size).toBe(13)
+    expect(new Set(modules.map(([url]) => url)).size).toBe(14)
     for (const [url, digest] of modules) {
       expect(url.startsWith('file:')).toBe(true)
       expect(sha256(url)).toBe(digest)

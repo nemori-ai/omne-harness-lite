@@ -21,6 +21,12 @@ export type HistoryPages = Readonly<{
     operation: string,
     read: Promise<Outcome<HistoryPage, SessionFailure>>,
   ): Promise<Outcome<HistoryPage, SessionFailure>>
+  expandedEntry<P>(
+    view: SessionTransactionPort<P>,
+    access: SessionAccess<P>,
+    operation: string,
+    read: Promise<Outcome<HistoryEntry | null, SessionFailure>>,
+  ): Promise<Outcome<HistoryEntry | null, SessionFailure>>
 }>
 
 export function createHistoryPages(): HistoryPages {
@@ -46,23 +52,33 @@ export function createHistoryPages(): HistoryPages {
     }
     return { ok: value }
   }
+  const expandedRows = async <P>(
+    view: SessionTransactionPort<P>,
+    access: SessionAccess<P>,
+    operation: string,
+    rows: readonly HistoryEntry[],
+  ): Promise<Outcome<readonly HistoryEntry[], SessionFailure>> => {
+    let expanded = expandHistoryEntries(rows, null)
+    if ('missing' in expanded) {
+      const created = await initialAdoption(view, access, operation)
+      if ('failure' in created) return created
+      expanded = expandHistoryEntries(rows, created.ok)
+    }
+    if ('missing' in expanded)
+      return fail(
+        unavailable(OWNERS.session, `${operation}: the snapshot keeps no initial adoption`),
+      )
+    if ('malformed' in expanded)
+      return fail(unavailable(OWNERS.session, `${operation}: ${expanded.malformed}`))
+    return { ok: expanded.ok }
+  }
   return {
     expanded: async (view, access, operation, read) => {
       const page = await read
       if ('failure' in page) return page
       const rows: readonly HistoryEntry[] = [...page.ok.entries, ...page.ok.annotations]
-      let expanded = expandHistoryEntries(rows, null)
-      if ('missing' in expanded) {
-        const created = await initialAdoption(view, access, operation)
-        if ('failure' in created) return created
-        expanded = expandHistoryEntries(rows, created.ok)
-      }
-      if ('missing' in expanded)
-        return fail(
-          unavailable(OWNERS.session, `${operation}: the snapshot keeps no initial adoption`),
-        )
-      if ('malformed' in expanded)
-        return fail(unavailable(OWNERS.session, `${operation}: ${expanded.malformed}`))
+      const expanded = await expandedRows(view, access, operation, rows)
+      if ('failure' in expanded) return expanded
       if (expanded.ok === rows) return page
       const count = page.ok.entries.length
       return {
@@ -72,6 +88,13 @@ export function createHistoryPages(): HistoryPages {
           annotations: expanded.ok.slice(count),
         },
       }
+    },
+    expandedEntry: async (view, access, operation, read) => {
+      const entry = await read
+      if ('failure' in entry || entry.ok === null) return entry
+      const expanded = await expandedRows(view, access, operation, [entry.ok])
+      if ('failure' in expanded) return expanded
+      return { ok: expanded.ok[0] ?? null }
     },
   }
 }

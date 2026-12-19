@@ -12,6 +12,7 @@ import { initializationReceipts } from '../src/worker/command-reads.ts'
 import { resultOf } from '../src/worker/results.ts'
 import { maintainModelView } from '../src/worker/commit-write.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 const receipt = {
   operation: 'op',
@@ -113,8 +114,18 @@ describe('a bounded read inside the commit', () => {
     const { port } = migratedPort()
     for (let i = 1; i <= rows; i += 1)
       port.execute(
-        'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        ['t', 's', 'epoch:0', BigInt(i), String(i), 1n, 'p', JSON.stringify({ role: 'user' })],
+        'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          't',
+          's',
+          'epoch:0',
+          BigInt(i),
+          String(i),
+          1n,
+          'p',
+          JSON.stringify({ role: 'user' }),
+          shapeOf(JSON.stringify({ role: 'user' })),
+        ],
       )
     return port
   }

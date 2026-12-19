@@ -441,7 +441,9 @@ describe('the bridge of the wait of a Models call', () => {
   })
 
   it('says when the model stopped at its output limit, and keeps the text it gave so far', async () => {
-    const cut = world({ termination: { kind: 'completed', reason: 'limit' } })
+    const cut = world({
+      termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+    })
     cut.state.pages = ['two']
     const answered = JSON.stringify(await resolve(cut))
     expect(answered).toContain('{"key":"limit","value":{"kind":"boolean","value":true}}')

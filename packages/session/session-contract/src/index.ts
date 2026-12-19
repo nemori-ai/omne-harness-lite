@@ -112,6 +112,7 @@ export type {
   StartAdoption,
   NotedStart,
   ReloadOutcome,
+  PausedRunOutcome,
   CompactionRequestOutcome,
   StartedRun,
 } from './faces.ts'

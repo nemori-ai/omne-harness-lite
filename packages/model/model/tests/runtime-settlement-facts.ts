@@ -1,5 +1,5 @@
 import { writeJsonText } from '@omne-harness/json-text'
-import type { ResultPart } from '@omne-harness/model-contract'
+import { growingContentOf, type ResultPart } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 
 export function resultFacts(parts: readonly ResultPart[]): TransportFact[] {
@@ -7,7 +7,7 @@ export function resultFacts(parts: readonly ResultPart[]): TransportFact[] {
     const index = String(position)
     if (part.kind === 'partial')
       return [
-        { kind: 'block-open', index, mode: 'replace', content: part.content },
+        { kind: 'block-open', index, mode: 'replace', ...growingContentOf(part) },
         { kind: 'block-replace', index, value: part.value },
         ...part.trims.map(trim => ({ kind: 'trim' as const, index, ...trim })),
       ]
@@ -19,14 +19,12 @@ export function resultFacts(parts: readonly ResultPart[]): TransportFact[] {
         kind: 'block-open',
         index,
         mode: 'replace',
-        content:
-          block.kind === 'tool_call'
-            ? 'tool-arguments'
-            : block.kind === 'text'
-              ? 'text'
-              : block.kind === 'thinking'
-                ? 'thinking'
-                : 'voice',
+        ...(block.kind === 'tool_call'
+          ? { content: 'tool-arguments', tool: block.name }
+          : {
+              content:
+                block.kind === 'text' ? 'text' : block.kind === 'thinking' ? 'thinking' : 'voice',
+            }),
       },
       {
         kind: 'block-replace',

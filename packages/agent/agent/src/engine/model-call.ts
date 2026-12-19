@@ -122,10 +122,10 @@ function dataOf(tree: ActionToolCall['arguments']): LoopData {
 export function modelAnswer(result: ModelResult): LoopData {
   if (result.kind === 'interrupted')
     return { ok: false, interrupted: true, text: 'the model call was interrupted', actions: [] }
-  if (result.kind !== 'reply')
+  if (result.kind === 'unusable')
     return { ok: false, text: `the model gave no usable reply (${result.kind})`, actions: [] }
-  const { blocks } = result.reply
-  return {
+  const blocks = result.reply?.blocks ?? []
+  const said = {
     ok: true,
     text: blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n'),
     actions: blocks.flatMap(block =>
@@ -134,6 +134,9 @@ export function modelAnswer(result: ModelResult): LoopData {
         : [],
     ),
   }
+  if (result.kind === 'reply') return said
+  const dropped = result.dropped.map(block => ({ ...block }))
+  return { ...said, truncated: true, source: result.source, dropped }
 }
 
 type Dependencies<P> = AgentDependencies<P, ContentBlock>
@@ -192,8 +195,9 @@ export type ActCall = LoopToolCall & Readonly<{ action: ActionId; act: Action }>
 
 /** The action a model call proposed under this call id: its tool call as the reply holds it, numbered as the current loop numbers it. */
 export function proposedAction(result: ModelResult, model: number, id: string): ActCall | null {
-  if (result.kind !== 'reply') return null
-  const calls = result.reply.blocks.filter(block => block.kind === 'tool_call')
+  const reply = result.kind === 'reply' || result.kind === 'truncated' ? result.reply : null
+  if (reply === null) return null
+  const calls = reply.blocks.filter(block => block.kind === 'tool_call')
   const ordinal = calls.findIndex(block => block.callId === id)
   const original = calls[ordinal]
   if (original === undefined) return null

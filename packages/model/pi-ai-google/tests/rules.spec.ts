@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ReasoningDetail } from '@omne-harness/pi-ai-transport/chat-completions'
+import { jsonTree } from '@omne-harness/pi-ai-transport/testing'
 import { GOOGLE_RECORDS } from '../src/records.ts'
 import { googleHooks } from '../src/rules.ts'
 
@@ -39,28 +40,33 @@ describe('gemini-signature/1', () => {
 
   it('seals each signature as one payload and never a redacted, empty, foreign or visible item', () => {
     expect(
-      codec.seal([
-        detail({ type: 'reasoning.text', format: 'google-gemini-v1', text: 'visible' }),
-        detail({ ...SIGNED, data: '[REDACTED]' }),
-        detail({ ...SIGNED, data: '' }),
-        detail({ ...SIGNED, format: 'unknown' }),
-        detail(SIGNED),
-      ]),
+      codec.seal(
+        [
+          detail({ type: 'reasoning.text', format: 'google-gemini-v1', text: 'visible' }),
+          detail({ ...SIGNED, data: '[REDACTED]' }),
+          detail({ ...SIGNED, data: '' }),
+          detail({ ...SIGNED, format: 'unknown' }),
+          detail(SIGNED),
+        ],
+        [],
+      ),
     ).toEqual({
       ok: [
         {
-          payload: '{"data":"signature","format":"google-gemini-v1","type":"reasoning.encrypted"}',
+          payload: jsonTree(
+            '{"data":"signature","format":"google-gemini-v1","type":"reasoning.encrypted"}',
+          ),
         },
       ],
     })
   })
 
   it('replays carried parts as the sealed items, and refuses a payload that is not one', () => {
-    const [part] = okOf(codec.seal([detail(SIGNED)]))
+    const [part] = okOf(codec.seal([detail(SIGNED)], []))
     if (part === undefined) throw new Error('sealed nothing')
     expect(
       codec.replay(
-        [{ payload: part.payload, format: 'google-gemini-v1' }],
+        [{ payload: part.payload, format: 'google-gemini-v1', paired: [] }],
         ['ignored'],
         'continuable',
       ),
@@ -77,14 +83,14 @@ describe('gemini-signature/1', () => {
       },
     })
     for (const payload of [
-      'not json',
-      '[]',
-      JSON.stringify({ ...SIGNED, format: 'unknown' }),
-      JSON.stringify({ ...SIGNED, data: '[REDACTED]' }),
+      str('not a residue'),
+      jsonTree('[]'),
+      jsonTree(JSON.stringify({ ...SIGNED, format: 'unknown' })),
+      jsonTree(JSON.stringify({ ...SIGNED, data: '[REDACTED]' })),
     ])
-      expect(codec.replay([{ payload, format: 'google-gemini-v1' }], [], 'continuable')).toEqual(
-        REFUSED,
-      )
+      expect(
+        codec.replay([{ payload, format: 'google-gemini-v1', paired: [] }], [], 'continuable'),
+      ).toEqual(REFUSED)
   })
 
   it('writes thinking of a message without parts as plain reasoning, else nothing', () => {

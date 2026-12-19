@@ -13,6 +13,7 @@ import {
 } from '@omne-harness/session-contract/testing'
 import { childOf, messageText } from './fixtures/forked.ts'
 import { openRealApp, TENANT_A, textOf, type RealApp } from './fixtures/real-provider.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 // The fork on the real provider: a database file, its write-ahead log and the worker threads. What
 // is written and read is counted in rows and pages; the times are printed, never asserted.
@@ -74,7 +75,7 @@ function seed(a: RealApp, count: number): void {
       "INSERT INTO sl_entry (tenant, session, position, revision, kind, entry, bytes) VALUES (?, 'session-1', ?, 1, 'message.user', x'00', 1)",
     )
     const row = db.prepare(
-      "INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, 'session-1', 'epoch:0', ?, ?, 60, ?, ?)",
+      "INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, 'session-1', 'epoch:0', ?, ?, 60, ?, ?, ?)",
     )
     db.exec('BEGIN')
     for (let index = 1; index <= count; index += 1) {
@@ -85,6 +86,7 @@ function seed(a: RealApp, count: number): void {
         String(from + index),
         `digest-${String(index)}`,
         messageText('user', `row ${String(index)}`),
+        shapeOf(messageText('user', `row ${String(index)}`)),
       )
     }
     db.exec('COMMIT')

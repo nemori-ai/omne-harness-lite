@@ -4,6 +4,7 @@ import readPermissionMode from '../../src/worker/read-permission-mode.ts'
 import callLeftMigration from '../../src/worker/call-left-migration.ts'
 import callLeftPositionMigration from '../../src/worker/call-left-position-migration.ts'
 import forkMigration from '../../src/worker/fork-migration.ts'
+import modelViewShapeMigration from '../../src/worker/model-view-shape-migration.ts'
 import compactionIndexMigration from '../../src/worker/compaction-index-migration.ts'
 import readEntryMessage from '../../src/worker/read-entry-message.ts'
 import readCompactionContext from '../../src/worker/read-compaction-context.ts'
@@ -51,6 +52,7 @@ import itemMigration from '../../src/worker/item-migration.ts'
 import blockMigration from '../../src/worker/block-migration.ts'
 import adoptionMigration from '../../src/worker/adoption-migration.ts'
 import choiceMigration from '../../src/worker/request-choice-migration.ts'
+import pendingContentMigration from '../../src/worker/pending-content-migration.ts'
 import unsettledMigration from '../../src/worker/unsettled-migration.ts'
 import readSessionAdoption from '../../src/worker/read-session-adoption.ts'
 import readRequestChoices from '../../src/worker/read-request-choices.ts'
@@ -73,6 +75,7 @@ import readExecutionRunEnd from '../../src/worker/read-execution-run-end.ts'
 import readExecutionSession from '../../src/worker/read-execution-session.ts'
 import readHistoryRoot from '../../src/worker/read-history-root.ts'
 import readHistory from '../../src/worker/read-history.ts'
+import readHistoryEntry from '../../src/worker/read-history-entry.ts'
 import readInheritedHistory from '../../src/worker/read-inherited-history.ts'
 import readInput from '../../src/worker/read-input.ts'
 import readModelSelection from '../../src/worker/read-model-selection.ts'
@@ -122,6 +125,7 @@ const HANDLERS: readonly ReadHandlerModule[] = [
   readInput,
   readModelSelection,
   readHistory,
+  readHistoryEntry,
   readInheritedHistory,
   readForkPoint,
   readForkCall,
@@ -185,10 +189,12 @@ const MIGRATIONS: readonly MigrationModule[] = [
   adoptionMigration,
   unsettledMigration,
   choiceMigration,
+  pendingContentMigration,
   compactionIndexMigration,
   callLeftMigration,
   callLeftPositionMigration,
   forkMigration,
+  modelViewShapeMigration,
 ]
 
 export type StorageCall =

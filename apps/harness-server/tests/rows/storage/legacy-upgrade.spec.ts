@@ -282,9 +282,10 @@ describe('a state directory of the layout before', () => {
   )
 })
 
-// Columns a later migration of the slot's tables added: a row the move copies in takes their default.
-const ADDED: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+// Columns a later migration added: a row the move copies in takes their default.
+const ADDED: Readonly<Record<string, Readonly<Record<string, number | string>>>> = {
   md_call: { producer: 0 },
+  sl_model_view: { shape: '{}' },
 }
 const withAdded = (table: string, rows: readonly string[] | undefined) =>
   rows?.map(row => JSON.stringify({ ...JSON.parse(row), ...ADDED[table] }))
@@ -384,7 +385,7 @@ describe('every table the layout before kept in the tenant database', () => {
     const content = ['sl_blob', 'sl_resident_shape']
     for (const table of sessionTables.filter(name => !content.includes(name))) {
       const moved = Object.values(sessions).flatMap(rows => rows.get(table) ?? [])
-      expect(moved.toSorted(), table).toEqual(before.get(table))
+      expect(moved.toSorted(), table).toEqual(withAdded(table, before.get(table)))
       // A row that names s2 or its execution is in the domain of s2 and in no other.
       for (const [session, rows] of Object.entries(sessions))
         for (const row of rows.get(table) ?? []) {

@@ -245,7 +245,6 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
           connectTimeoutMs: sendStage.transportLimits.connectTimeoutMs,
           connectRetry: sendStage.transportLimits.connectRetry,
           maxErrorBodyBytes: sendStage.transportLimits.maxErrorBodyBytes,
-          maxEventBytes: sendStage.transportLimits.maxEventBytes,
           json: sendStage.transportLimits.json,
           ...(sendStage.transportLimits.streamStallTimeoutMs === undefined
             ? {}

@@ -39,14 +39,11 @@ const ADOPTION = { owner: 'wire-prefix-chain', name: 'test', revision: '1', dige
 const FAMILY = {
   limits: {
     toolArguments: {
-      maxBytes: 65_536,
       maxDepth: 32,
       maxItems: 1_024,
       maxMembers: 256,
-      maxStringLength: 65_536,
       maxNumberLength: 64,
     },
-    maxReasoningText: 65_536,
   },
   margin: { percent: '10', source: ADOPTION },
 }

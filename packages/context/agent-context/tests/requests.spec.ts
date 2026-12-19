@@ -846,7 +846,7 @@ describe('compaction assessment and resume', () => {
           kind: 'reasoning_state',
           id: 's1',
           visibility: { toModel: true, toHuman: false },
-          payload: 'p',
+          payload: { kind: 'string', value: 'p' },
           pairs: [],
         },
       ],

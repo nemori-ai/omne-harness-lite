@@ -98,7 +98,6 @@ function config(overrides: Partial<LocalModelConfig<Principal>> = {}): LocalMode
     transportLimits: {
       connectTimeoutMs: null,
       maxErrorBodyBytes: 1_024,
-      maxEventBytes: 1_024,
       json: {
         maxBytes: 1_024,
         maxDepth: 8,

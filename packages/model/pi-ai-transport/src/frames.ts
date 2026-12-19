@@ -2,6 +2,7 @@ import { readJsonBytes, readJsonText, type JsonLimits } from '@omne-harness/json
 import type { Outcome } from '@omne-harness/operation-result'
 import type { PiProtocolFrame } from './family.ts'
 import { closeIterable, closeSourceOnEarlyEnd } from './iteration.ts'
+import { OVERSIZED_EVENT, type SseEvent } from './sse.ts'
 
 export type FrameFailure = 'invalid-json' | 'event-after-end' | 'body-too-large'
 
@@ -12,21 +13,33 @@ export type FrameOptions = Readonly<{
 
 const END_MARKER: PiProtocolFrame = Object.freeze({ kind: 'end-marker' })
 
-export type ProtocolFrames = AsyncGenerator<Outcome<PiProtocolFrame, FrameFailure>, void, undefined>
+export type DroppedFrame = Readonly<{ kind: 'dropped' }>
+
+const DROPPED: DroppedFrame = Object.freeze({ kind: 'dropped' })
+
+export type ProtocolFrames = AsyncGenerator<
+  Outcome<PiProtocolFrame | DroppedFrame, FrameFailure>,
+  void,
+  undefined
+>
 
 export function readProtocolFrames(
-  events: AsyncIterable<string>,
+  events: AsyncIterable<SseEvent>,
   options: FrameOptions,
 ): ProtocolFrames {
   return closeSourceOnEarlyEnd(frameData(events, options), () => closeIterable(events))
 }
 
-async function* frameData(events: AsyncIterable<string>, options: FrameOptions): ProtocolFrames {
+async function* frameData(events: AsyncIterable<SseEvent>, options: FrameOptions): ProtocolFrames {
   let ended = false
   for await (const data of events) {
     if (ended) {
       yield { failure: 'event-after-end' }
       return
+    }
+    if (data === OVERSIZED_EVENT) {
+      yield { ok: DROPPED }
+      continue
     }
     if (options.endMarker !== null && data === options.endMarker) {
       ended = true

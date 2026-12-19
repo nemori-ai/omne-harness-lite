@@ -1,3 +1,4 @@
+import type { UnitPause } from './unit-interruptions.ts'
 import {
   encodeTenantText,
   readTenantText,
@@ -59,6 +60,7 @@ function tenantJsonText(value: unknown): string | undefined {
 type Headers = Readonly<Record<string, string | string[] | undefined>>
 
 export const OWNER_GONE_HEADER = 'x-omne-unit-owner-gone'
+export const UNIT_PAUSED_HEADER = 'x-omne-unit-paused'
 export const LAB_SLOT_HEADER = 'x-omne-lab-slot'
 
 function jsonOf(bytes: Buffer): unknown {
@@ -184,4 +186,29 @@ export function routesOf(contract: ProtocolContract): readonly RouteDeclaration[
     const route = routeOf(rule)
     return route === undefined ? [] : [{ address: `${base}/${name}`, ...route }]
   })
+}
+
+export function pauseNamed(value: unknown): UnitPause | undefined {
+  const interruptions: unknown = Reflect.get(Object(value), 'interruptions')
+  const traced: unknown = Reflect.get(Object(value), 'traced')
+  if (
+    typeof interruptions !== 'number' ||
+    !Number.isSafeInteger(interruptions) ||
+    interruptions < 1
+  )
+    return undefined
+  if (traced !== null && typeof traced !== 'string') return undefined
+  return { interruptions, traced }
+}
+
+export const pauseHeaderOf = (pause: UnitPause): string =>
+  Buffer.from(JSON.stringify(pause)).toString('base64url')
+
+export function pauseOfHeader(value: string | string[] | undefined): UnitPause | undefined {
+  if (typeof value !== 'string') return undefined
+  try {
+    return pauseNamed(JSON.parse(Buffer.from(value, 'base64url').toString('utf8')))
+  } catch {
+    return undefined
+  }
 }

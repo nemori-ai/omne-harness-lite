@@ -104,6 +104,7 @@ async function world(
     const history = port.history as unknown as SessionFaces<unknown>['history']
     return {
       readForkPoint: input => history.readForkPoint(input),
+      readEntry: input => history.readEntry(input),
       readCompactionContext: async input => {
         record('history.readCompactionContext', input)
         if (faults.compactionEpochChanged)

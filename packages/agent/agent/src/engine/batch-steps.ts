@@ -240,8 +240,7 @@ export class BatchSteps<P, B extends ContentBlock> {
       slot: { kind: 'received', consumption: entry.consumption },
     }
     return host.results.present(read, batch.call, entry.consumption, result, null, {
-      entry: slot,
-      index,
+      slot: { entry: slot, index },
     })
   }
 

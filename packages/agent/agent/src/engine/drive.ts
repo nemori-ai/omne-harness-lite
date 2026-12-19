@@ -98,6 +98,7 @@ import {
   handedOff,
   isAskedEnd,
   owedReminder,
+  owedTruncationReminder,
   type Aside,
   type OwedReminder,
 } from './reading.ts'
@@ -417,7 +418,8 @@ export class LoopDrive<P, B extends ContentBlock> {
       )
       if (settled !== 'idle') return settled
     }
-    const reminder = owedReminder(view, read.ok.entries)
+    const reminder =
+      owedReminder(view, read.ok.entries) ?? owedTruncationReminder(view, this.execution)
     if (reminder !== null) return this.remind(read.ok, reminder)
     if (this.stopped !== null) {
       const outcome = { kind: 'fail', failure: this.stopped } as const
@@ -754,21 +756,16 @@ export class LoopDrive<P, B extends ContentBlock> {
   }
 
   private async remind(read: LoopRecordRead, owed: OwedReminder): Promise<Step> {
-    const { call, point, action, index, message } = owed
-    const at = action === null ? point : `${point}/${action}`
-    const id = `${loopAction(call)}/${at}/${index}`
+    const { call, slot, message, written } = owed
+    const id = `${loopAction(call)}/${owed.passage}`
     const passage = minted(decodePassageId(id), id)
-    const slot = `remind-${at}-${index}`
     const said = await this.messages.say(
       read,
       { call, slot, source: { kind: 'reminder', passage } },
       message,
     )
     if (!isSaid(said)) return said
-    return this.commit(read, call, slot, {
-      append: [{ kind: 'reminded', call, point, action, index }],
-      ...said.parts,
-    })
+    return this.commit(read, call, slot, { append: [written], ...said.parts })
   }
 
   private async settle(

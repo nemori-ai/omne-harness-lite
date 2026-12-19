@@ -89,6 +89,21 @@ it('withdraws the value while it cannot be read, and gives it again once it can,
   expect(f.published).toEqual([{ holds: true }, { holds: true }])
 })
 
+it('withdraws once: a block that stays unreadable is not invalidated again at every settle', async () => {
+  const f = fixture(true)
+  await f.publisher.put(f.session, { kind: 'unavailable' })
+  expect(f.invalidated).toEqual([])
+  await f.publisher.put(f.session, f.ready(true))
+  for (let settle = 0; settle < 3; settle++)
+    expect(await f.publisher.put(f.session, { kind: 'unavailable' })).toEqual({
+      kind: 'unavailable',
+    })
+  expect(f.invalidated.length).toBe(1)
+  await f.publisher.put(f.session, f.ready(true))
+  await f.publisher.put(f.session, { kind: 'unavailable' })
+  expect(f.invalidated.length).toBe(2)
+})
+
 it('counts what a read was supplied with as given: the same value observed after it is not given again', async () => {
   const f = fixture(true)
   await f.publisher.refresh(f.session)

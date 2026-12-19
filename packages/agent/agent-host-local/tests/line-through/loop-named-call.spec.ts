@@ -423,7 +423,15 @@ describe('a node that calls a model by its name (C207)', () => {
   })
 })
 
-const ENDS = ['interrupted', 'no_reply', 'not_taken', 'rejected', 'needs_compaction', 'lost']
+const ENDS = [
+  'truncated',
+  'interrupted',
+  'no_reply',
+  'not_taken',
+  'rejected',
+  'needs_compaction',
+  'lost',
+]
 const talking = (model?: string) =>
   ({
     start: 'take',

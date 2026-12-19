@@ -34,6 +34,7 @@ import {
   testMeter,
   textBlock,
   tool,
+  TEST_BUDGET,
 } from './support/chat-record.ts'
 import { ITEMS_FORMAT, reasoningItem, responsesRecord, stream } from './support/responses-record.ts'
 
@@ -482,7 +483,7 @@ describe('encode: a reply that carries its video call back', () => {
       message(
         'a1',
         'assistant',
-        [call('c1', 'call-1', READ), stateBlock('s1', sealItems(entries))],
+        [call('c1', 'call-1', READ), stateBlock('s1', sealItems(entries, []))],
         {
           replay: { scope: SCOPE, format: ITEMS_FORMAT, at: [1] },
         },
@@ -496,7 +497,7 @@ describe('encode: a reply that carries its video call back', () => {
   })
 
   it('keeps a video entry through sealing and reading the reasoning state', () => {
-    expect(readItems(sealItems(entries))).toEqual(entries)
+    expect(readItems(sealItems(entries, []), [])).toEqual(entries)
   })
 
   const carried = (made: VideoReading | null, answer: readonly unknown[]) =>
@@ -508,7 +509,7 @@ describe('encode: a reply that carries its video call back', () => {
           'assistant',
           [
             made === null ? callBlock('c1', 'call-1', 'Files') : call('c1', 'call-1', made),
-            stateBlock('s1', sealItems(entries)),
+            stateBlock('s1', sealItems(entries, [])),
           ],
           { replay: { scope: SCOPE, format: ITEMS_FORMAT, at: [1] } },
         ),
@@ -608,7 +609,7 @@ type Run = Readonly<{ facts: readonly TransportFact[]; fault: ModelFault | null 
 
 function decode(frames: readonly PiProtocolFrame[], messages: readonly unknown[] = [asked]): Run {
   const request = fixedRequest(WATCHING, { messages, tools: TOOLS })
-  const decoder = bind().createDecoder({ request, accounting: ACCOUNTING })
+  const decoder = bind().createDecoder({ request, accounting: ACCOUNTING, budget: TEST_BUDGET })
   const facts: TransportFact[] = []
   for (const item of [...frames, stream.completed()]) {
     const accepted = decoder.accept(item)
@@ -743,7 +744,7 @@ describe('decode: a call of the native reader', () => {
     ])
     const state = sealedOf(run).find(block => block.kind === 'reasoning_state')
     if (state?.kind !== 'reasoning_state') throw new Error('no reasoning state')
-    expect(readItems(state.payload)?.map(entry => entry.type)).toEqual([
+    expect(readItems(state.payload, [])?.map(entry => entry.type)).toEqual([
       'reasoning',
       'video_read_call',
     ])
@@ -751,7 +752,11 @@ describe('decode: a call of the native reader', () => {
 
   it('is refused as out of place when no reader is bound', () => {
     const request = fixedRequest(WATCHING, { messages: [asked], tools: TOOLS })
-    const decoder = bind(WATCHING, null).createDecoder({ request, accounting: ACCOUNTING })
+    const decoder = bind(WATCHING, null).createDecoder({
+      request,
+      accounting: ACCOUNTING,
+      budget: TEST_BUDGET,
+    })
     decoder.accept(stream.created)
     expect(
       decoder.accept(stream.added(0, { type: 'video_read_call', id: 'vrc_up', call_id: 'call_9' })),

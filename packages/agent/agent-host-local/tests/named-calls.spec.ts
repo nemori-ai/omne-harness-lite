@@ -250,7 +250,11 @@ describe('what a node hears of a named call', () => {
 
   it('is the text of a chat and whether it stopped at its output limit', () => {
     expect(read(chat, done, [text('hello')])).toEqual({ ok: true, text: 'hello', limit: false })
-    expect(read(chat, { kind: 'completed', reason: 'limit' }, [text('hel')])).toEqual({
+    expect(
+      read(chat, { kind: 'completed', reason: 'limit', truncation: 'output-budget' }, [
+        text('hel'),
+      ]),
+    ).toEqual({
       ok: true,
       text: 'hel',
       limit: true,
@@ -283,7 +287,9 @@ describe('what a node hears of a named call', () => {
       text: 'the reply does not fit its schema: the value is not an object.',
     })
     expect(
-      read(asking, { kind: 'completed', reason: 'limit' }, [text('{"city": "Par')]),
+      read(asking, { kind: 'completed', reason: 'limit', truncation: 'output-budget' }, [
+        text('{"city": "Par'),
+      ]),
     ).toStrictEqual({
       ok: false,
       failed: true,

@@ -1,8 +1,9 @@
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
 import type { CallViewBounds } from './call-view.ts'
-import { REQUEST_READ_MAX_OUTPUT_BYTES } from './reads.ts'
+import { CALL_READ_MAX_OUTPUT_BYTES, REQUEST_READ_MAX_OUTPUT_BYTES } from './reads.ts'
 
 export const BODY_READ_RESERVE_BYTES = 64 * 1024
+export const CALL_READ_RESERVE_BYTES = 1024 * 1024
 export const DEFAULT_ATTEMPT_LIMIT = 8
 export const DEFAULT_UNRESOLVED_LIMIT = 1024
 const MAX_ATTEMPT_LIMIT = 64
@@ -47,6 +48,8 @@ export function checkOptions(options: SqlModelStorageOptions): Readonly<{
     positive(limits.requestChunkGraceMs, 'requestChunkGraceMs')
   if (limits.requestChunkBytes + BODY_READ_RESERVE_BYTES > REQUEST_READ_MAX_OUTPUT_BYTES)
     throw new RangeError('requestChunkBytes exceeds what one model.request read can carry')
+  if (limits.requestChunkBytes + CALL_READ_RESERVE_BYTES > CALL_READ_MAX_OUTPUT_BYTES)
+    throw new RangeError('requestChunkBytes exceeds what one model.call read can carry')
   if (typeof combination.combinationVersion !== 'string' || combination.combinationVersion === '')
     throw new TypeError('combinationVersion is empty')
   if (!DIGEST.test(combination.manifestDigest))

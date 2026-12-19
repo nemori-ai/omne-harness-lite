@@ -9,6 +9,7 @@ import {
 import { createAuthor, type CommandGates } from './author.ts'
 import { filesCommands } from './commands.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
+import { appendText } from './files-append.ts'
 import { editFiles, facilityFailure } from './files-edits.ts'
 import {
   openedResult,
@@ -356,6 +357,15 @@ async function executeCommand(
       )
     },
     write: async () => {
+      if (args.text('mode') === 'append')
+        return appendText(files, {
+          path,
+          header,
+          text: args.text('text'),
+          expectedVersion: args.optionalText('expected_version'),
+          pageBytes: READ_PAGE_MAX_BYTES,
+          parents,
+        })
       const unmade = await parents()
       if (unmade !== undefined) return unmade
       return answered(

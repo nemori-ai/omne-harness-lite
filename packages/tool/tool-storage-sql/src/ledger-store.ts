@@ -32,6 +32,7 @@ import {
   judgeToolDefinition,
   type ToolInstant,
 } from '@omne-harness/tool-contract/provider'
+import { discardArguments, readArguments, stageArguments } from './arguments-store.ts'
 import { commandBytes, definitionsByAdoption, stageDefinitions } from './definition-writes.ts'
 import type { DefinitionMemory } from './definition-memory.ts'
 import { NotJsonError } from './json.ts'
@@ -40,8 +41,11 @@ import {
   addressOf,
   assertsOf,
   joined,
+  lacksArguments,
   lacksDefinition,
   lacksFixed,
+  storedArgumentsOf,
+  withArguments,
   ledgerAnswer,
   notJson,
   sameTenant,
@@ -51,9 +55,14 @@ import {
   writesOf,
 } from './ledger-wire.ts'
 import type { SqlToolLedgerStoreOptions, SqlToolStorageOptions } from './options.ts'
-import { requestOf, resolveTenant, tenantText } from './tenant.ts'
+import { requestOf, resolveTenant, tenantText, type TenantDomain } from './tenant.ts'
 import { usageReadOver } from './usage-store.ts'
-import type { LedgerFacts, PendingReadInput, PendingReadOutput } from './worker/facts.ts'
+import {
+  argumentsAddressOf,
+  type LedgerFacts,
+  type PendingReadInput,
+  type PendingReadOutput,
+} from './worker/facts.ts'
 import {
   DUE_READ_ENTRIES,
   DUE_READ_HANDLER,
@@ -105,6 +114,28 @@ function recordsOf(rows: readonly StoredRecord[]): LedgerRecord[] | null {
   return records
 }
 
+async function rowsWithArguments(
+  options: SqlToolStorageOptions,
+  at: TenantDomain,
+  domain: LedgerDomain,
+  rows: JsonValue | undefined,
+): Promise<JsonValue | undefined> {
+  if (!Array.isArray(rows)) return rows
+  const address = addressOf(at.tenant, domain)
+  const out: JsonValue[] = []
+  for (const row of rows) {
+    const stored = isObject(row) ? storedArgumentsOf(row['fixed']) : null
+    if (!isObject(row) || stored === null || typeof row['key'] !== 'string') {
+      out.push(row)
+      continue
+    }
+    const read = await readArguments(options, at, argumentsAddressOf(address, row['key']), stored)
+    if ('diagnostic' in read) return { diagnostic: read.diagnostic }
+    out.push({ ...row, fixed: withArguments(row['fixed'] ?? null, read.text) })
+  }
+  return out
+}
+
 async function readStored(
   options: SqlToolStorageOptions,
   domain: LedgerDomain,
@@ -124,10 +155,13 @@ async function readStored(
   const output = answer.output
   const revisionText = isObject(output) ? (output['revision'] ?? null) : undefined
   const definitions = isObject(output) ? storedDefinitionsOf(output['definitions']) : null
+  const rows = isObject(output)
+    ? await rowsWithArguments(options, resolved.at, domain, output['records'])
+    : undefined
+  if (isObject(rows) && 'diagnostic' in rows)
+    return unavailable(`ledger read: ${String(rows['diagnostic'])}`)
   const records =
-    isObject(output) && definitions !== null
-      ? storedRecordsOf(output['records'], definitions)
-      : null
+    isObject(output) && definitions !== null ? storedRecordsOf(rows, definitions) : null
   const revision = decodeToolRevision(revisionText === null ? '0' : revisionText)
   if (records === 'definition-missing')
     return unavailable('ledger read: a request names a definition the store does not hold')
@@ -195,7 +229,11 @@ function ledgerCommitOver(options: SqlToolStorageOptions, memory: DefinitionMemo
           ? { pending: input.pending }
           : {}),
       }
+      const address = addressOf(resolved.at.tenant, input.domain)
       for (let attempt = 1; ; attempt += 1) {
+        const texts = await stageArguments(options, resolved.at, address, prepared.arguments)
+        if (texts.kind === 'failed')
+          return { kind: 'failed', commit: unavailable(texts.diagnostic) }
         const staged = await stageDefinitions(
           options,
           resolved.at,
@@ -206,15 +244,23 @@ function ledgerCommitOver(options: SqlToolStorageOptions, memory: DefinitionMemo
         if (staged.kind === 'failed')
           return { kind: 'failed', commit: unavailable(staged.diagnostic) }
         const answer = await options.storage.commit(
-          requestOf(options, resolved.at, { ...facts, definitions: staged.facts }),
+          requestOf(options, resolved.at, {
+            ...facts,
+            definitions: staged.facts,
+            ...(texts.facts.length === 0 ? {} : { arguments: texts.facts }),
+          }),
         )
         const attempted = prepared.definitions.map(item => item.digest)
         if (answer.kind === 'committed') {
           memory.noteHeld(resolved.at.tenant, attempted)
           for (const fact of staged.facts) memory.forgetAdoption(resolved.at.tenant, fact.adoption)
         } else if (answer.kind === 'unknown') memory.forget(resolved.at.tenant, attempted)
-        if (!lacksDefinition(answer) || attempt >= DEFINITION_ATTEMPTS)
+        const again = lacksDefinition(answer) || lacksArguments(answer)
+        if (!again || attempt >= DEFINITION_ATTEMPTS) {
+          if (answer.kind !== 'committed' && answer.kind !== 'unknown' && !lacksFixed(answer))
+            await discardArguments(options, resolved.at, address, prepared.arguments)
           return { kind: 'answered', answer }
+        }
         memory.forget(resolved.at.tenant, attempted)
       }
     }

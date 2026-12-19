@@ -43,12 +43,18 @@ export function keepFall(stateRoot: string, owner: FallOwner, fall: Fall): void 
   writeFileSync(join(stateRoot, fallFileOf(owner)), kept, { mode: 0o600 })
 }
 
-type Kept = Readonly<{ pid?: unknown; unit?: unknown }> | null
+type Kept = Readonly<{ pid?: unknown; unit?: unknown; error?: unknown }> | null
 
-export function tracedUnitOf(stateRoot: string, owner: FallOwner, pid: number): string | undefined {
+/** The unit the fall of this process was traced to, and the error it fell on, when it left them. */
+export function tracedFallOf(
+  stateRoot: string,
+  owner: FallOwner,
+  pid: number,
+): Readonly<{ unit: string; error: string }> | undefined {
   try {
     const kept = JSON.parse(readFileSync(join(stateRoot, fallFileOf(owner)), 'utf8')) as Kept
-    return kept?.pid === pid && typeof kept.unit === 'string' ? kept.unit : undefined
+    if (kept?.pid !== pid || typeof kept.unit !== 'string') return undefined
+    return { unit: kept.unit, error: typeof kept.error === 'string' ? kept.error : '' }
   } catch {
     return undefined
   }

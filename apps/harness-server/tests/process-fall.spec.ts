@@ -9,7 +9,7 @@ import {
   keptFall,
   PROCESS_FALL_FILE,
   takeLastFall,
-  tracedUnitOf,
+  tracedFallOf,
 } from '../src/process-fall.ts'
 import { onUnit } from '../src/unit-context.ts'
 
@@ -55,19 +55,19 @@ describe('what a process that went down left for the next one', () => {
     const owner = { role: 'worker', slot: 0 }
     onUnit('t/ses_1', () => keepFall(root, owner, { who: null, error: 'broke' }))
     expect(statSync(join(root, fallFileOf(owner))).mode & 0o777).toBe(0o600)
-    expect(tracedUnitOf(root, owner, process.pid)).toBe('t/ses_1')
+    expect(tracedFallOf(root, owner, process.pid)).toEqual({ unit: 't/ses_1', error: 'broke' })
     expect(takeLastFall(root, owner)).toEqual({ who: null, error: 'broke' })
   })
 
-  it('tells the daemon the unit only of the process that just ended, and stays for the next run to read', () => {
+  it('tells the daemon the unit and the error only of the process that just ended, and stays for the next run to read', () => {
     const root = fresh()
     const owner = { role: 'worker', slot: 1 }
     const file = join(root, fallFileOf(owner))
-    expect(tracedUnitOf(root, owner, 41)).toBeUndefined()
+    expect(tracedFallOf(root, owner, 41)).toBeUndefined()
     writeFileSync(file, JSON.stringify({ who: null, error: 'broke', unit: 't/ses_1', pid: 41 }))
-    expect(tracedUnitOf(root, owner, 42)).toBeUndefined()
-    expect(tracedUnitOf(root, { role: 'worker', slot: 0 }, 41)).toBeUndefined()
-    expect(tracedUnitOf(root, owner, 41)).toBe('t/ses_1')
+    expect(tracedFallOf(root, owner, 42)).toBeUndefined()
+    expect(tracedFallOf(root, { role: 'worker', slot: 0 }, 41)).toBeUndefined()
+    expect(tracedFallOf(root, owner, 41)).toEqual({ unit: 't/ses_1', error: 'broke' })
     expect(takeLastFall(root, owner)).toEqual({ who: null, error: 'broke' })
     for (const kept of [
       '{',
@@ -77,7 +77,7 @@ describe('what a process that went down left for the next one', () => {
       '41',
     ]) {
       writeFileSync(file, kept)
-      expect(tracedUnitOf(root, owner, 41)).toBeUndefined()
+      expect(tracedFallOf(root, owner, 41)).toBeUndefined()
     }
   })
 
@@ -129,7 +129,8 @@ describe('a process that falls on the work of a unit', () => {
       1,
       'serve: uncaught: boom; traced to nobody',
     ])
-    expect(tracedUnitOf(root, owner, ran.pid)).toBe('t/ses_1')
-    expect(tracedUnitOf(root, owner, ran.pid + 1)).toBeUndefined()
+    expect(tracedFallOf(root, owner, ran.pid)?.unit).toBe('t/ses_1')
+    expect(tracedFallOf(root, owner, ran.pid)?.error).toContain('boom')
+    expect(tracedFallOf(root, owner, ran.pid + 1)).toBeUndefined()
   })
 })

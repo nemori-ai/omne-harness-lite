@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { JsonValue } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { GatewayUsage, ReasoningDetail } from '@omne-harness/pi-ai-transport/chat-completions'
 import { recordAdoption } from '@omne-harness/pi-ai-transport'
 import { hooksOf, REASONING_RULES, TOOL_SCHEMA_RULES, USAGE_RULES } from '../src/rules.ts'
 import { LAB_CHAT as LAB, LAB_OWNER } from './support/lab.ts'
+import { tree } from './support/openai.ts'
 
 function str(value: string): JsonValue {
   return { kind: 'string', value }
@@ -33,41 +34,40 @@ describe('openai-encrypted/1', () => {
   const codec = REASONING_RULES['openai-encrypted/1']()
 
   it('seals each encrypted OpenAI item with ciphertext as one payload, in arrival order', () => {
-    const sealed = codec.seal([
-      detail({ type: 'reasoning.summary', format: 'openai-responses-v1', summary: 'visible' }),
-      detail({ ...ENCRYPTED, data: 'first', id: 'rs_1' }),
-      detail({ ...ENCRYPTED, data: 'second' }),
-    ])
-    expect(sealed).toEqual({
-      ok: [
-        {
-          payload:
-            '{"data":"first","format":"openai-responses-v1","id":"rs_1","type":"reasoning.encrypted"}',
-        },
-        {
-          payload: '{"data":"second","format":"openai-responses-v1","type":"reasoning.encrypted"}',
-        },
+    const sealed = codec.seal(
+      [
+        detail({ type: 'reasoning.summary', format: 'openai-responses-v1', summary: 'visible' }),
+        detail({ ...ENCRYPTED, data: 'first', id: 'rs_1' }),
+        detail({ ...ENCRYPTED, data: 'second' }),
       ],
-    })
+      [],
+    )
+    expect(okOf(sealed).map(({ payload }) => writeJsonText(payload))).toEqual([
+      '{"data":"first","format":"openai-responses-v1","id":"rs_1","type":"reasoning.encrypted"}',
+      '{"data":"second","format":"openai-responses-v1","type":"reasoning.encrypted"}',
+    ])
   })
 
   it('never seals redacted, empty, foreign-format or visible items', () => {
     expect(
-      codec.seal([
-        detail({ ...ENCRYPTED, data: '[REDACTED]' }),
-        detail({ ...ENCRYPTED, data: '' }),
-        detail({ ...ENCRYPTED, format: 'anthropic-claude-v1' }),
-        detail({ type: 'reasoning.encrypted', data: 'no format' }),
-        detail({ type: 'reasoning.text', format: 'openai-responses-v1', text: 'visible' }),
-      ]),
+      codec.seal(
+        [
+          detail({ ...ENCRYPTED, data: '[REDACTED]' }),
+          detail({ ...ENCRYPTED, data: '' }),
+          detail({ ...ENCRYPTED, format: 'anthropic-claude-v1' }),
+          detail({ type: 'reasoning.encrypted', data: 'no format' }),
+          detail({ type: 'reasoning.text', format: 'openai-responses-v1', text: 'visible' }),
+        ],
+        [],
+      ),
     ).toEqual({ ok: [] })
   })
 
   it('replays carried parts as the sealed items, and refuses a payload that is not one', () => {
-    const [part] = okOf(codec.seal([detail(ENCRYPTED)]))
+    const [part] = okOf(codec.seal([detail(ENCRYPTED)], []))
     if (part === undefined) throw new Error('sealed nothing')
     const replayed = codec.replay(
-      [{ payload: part.payload, format: 'openai-responses-v1' }],
+      [{ payload: part.payload, format: 'openai-responses-v1', paired: [] }],
       ['ignored'],
       'continuable',
     )
@@ -84,16 +84,16 @@ describe('openai-encrypted/1', () => {
       },
     })
     for (const payload of [
-      'not json',
-      '[]',
-      '{"type":"reasoning.summary","summary":"x"}',
-      JSON.stringify({ ...ENCRYPTED, data: '[REDACTED]' }),
+      str('not a residue'),
+      tree('[]'),
+      tree('{"type":"reasoning.summary","summary":"x"}'),
+      tree(JSON.stringify({ ...ENCRYPTED, data: '[REDACTED]' })),
     ])
-      expect(codec.replay([{ payload, format: 'openai-responses-v1' }], [], 'continuable')).toEqual(
-        {
-          failure: { kind: 'invalid', field: 'reasoning_state', reason: 'payload-not-replayable' },
-        },
-      )
+      expect(
+        codec.replay([{ payload, format: 'openai-responses-v1', paired: [] }], [], 'continuable'),
+      ).toEqual({
+        failure: { kind: 'invalid', field: 'reasoning_state', reason: 'payload-not-replayable' },
+      })
   })
 
   it('writes thinking of a message without parts as plain reasoning, else nothing, whatever its source', () => {

@@ -9,11 +9,7 @@ import {
   type CallerPorts,
 } from '../../call-crossing.ts'
 import { locating } from '../../call-location.ts'
-import {
-  sessionHeldBefore,
-  sessionHolderOf,
-  tenantOfText as tenantOf,
-} from '../../port-crossing.ts'
+import { sessionHolderOf, tenantOfText as tenantOf } from '../../port-crossing.ts'
 import { TOOL_RESULT_TOPIC, answerToolResults, crossingReceiver } from '../../result-crossing.ts'
 import type { OwnStanding, SlotStandings } from '../../slot-standing.ts'
 
@@ -57,18 +53,12 @@ function tellsStanding(
 }
 
 function foundAmong(standings: SlotStandings, peers: UnitPeers, local: CrossingLocal): Where {
-  const before = sessionHeldBefore(peers)
   return locating({
     self: peers.self,
     topic: TOOL_CALL_TOPIC,
-    heldBefore: async (tenant, session) => {
-      const held = await before(tenant, session)
-      if (held === undefined || !standings.placing()) return held
-      return [...new Set([...held, ...standings.others().map(each => each.slot)])]
-    },
+    others: () => (standings.placing() ? standings.others().map(each => each.slot) : []),
     ask: peers.ask,
     ...toolProbing(local.referenceOf),
-    placed: () => Promise.resolve(undefined),
   })
 }
 

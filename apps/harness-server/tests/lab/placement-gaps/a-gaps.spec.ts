@@ -475,7 +475,7 @@ describe('group a placement gaps (session and agent)', () => {
   )
 
   it(
-    'K3-3: archiving a parent session cascades archive to its child session held on another worker',
+    'K3-3: archiving a parent session cascades archive to its child session, also after the worker holding them fell and came back',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const spawnLoopJson = JSON.stringify({
@@ -498,7 +498,7 @@ describe('group a placement gaps (session and agent)', () => {
         },
       })
 
-      const runCascadeCheck = async (separateAcrossWorkers: boolean, tag: string) => {
+      const runCascadeCheck = async (holderFalls: boolean, tag: string) => {
         const world = await place(lab, 'together', `k33-${tag}`)
         const tenant = tenantOf(world.tenant)
         const sessionClient = world.clients().session
@@ -552,43 +552,10 @@ describe('group a placement gaps (session and agent)', () => {
           return true
         }, 'k33 spawned child session to appear')
 
-        if (separateAcrossWorkers) {
-          const [firstSorted, secondSorted] = [parentSession, childSession].sort() as [
-            string,
-            string,
-          ]
-          expect(firstSorted).not.toBe('')
-          const touchSlot3 = async (name: string) => {
-            await fetch(`${lab.at(3)}/api/session/v1/send-input`, {
-              method: 'POST',
-              headers: {
-                'content-type': 'application/json',
-                'omne-message-id': `m-${name}-${tag}`,
-                'omne-acting-tenant': world.tenant,
-              },
-              body: JSON.stringify({ session: name, text: 'x' }),
-            })
-          }
-          await touchSlot3(parentSession)
-          await touchSlot3(childSession)
-          if (firstSorted === parentSession) {
-            await touchSlot3(`0000-spacer-${tag}`)
-          }
+        if (holderFalls) {
           const beforeLines = parseDaemonLines(lab.out())
-          const pid3 = childPidOf(beforeLines, 'worker', 3)
           const beforeCount = beforeLines.length
-          process.kill(pid3, 'SIGKILL')
-          await until(async () => {
-            const pOwner = await lab.holderOf(
-              world.tenant,
-              sessionDomainOf(world.tenant, parentSession),
-            )
-            const cOwner = await lab.holderOf(
-              world.tenant,
-              sessionDomainOf(world.tenant, childSession),
-            )
-            return pOwner !== undefined && cOwner !== undefined && pOwner !== cOwner
-          }, 'parentSession and childSession to be held on different workers after slot 3 crash')
+          process.kill(childPidOf(beforeLines, 'worker', 3), 'SIGKILL')
           await until(() => {
             const after = parseDaemonLines(lab.out()).slice(beforeCount)
             return after.some(
@@ -598,7 +565,6 @@ describe('group a placement gaps (session and agent)', () => {
                 line['accepting'] === true,
             )
           }, 'worker slot 3 to restart for k33')
-          void secondSorted
         }
 
         const archived = await sessionClient['archive-session']({
@@ -631,8 +597,8 @@ describe('group a placement gaps (session and agent)', () => {
 
       const togetherRes = await runCascadeCheck(false, 'same')
       expect(togetherRes).toEqual({ childArchived: true })
-      const apartRes = await runCascadeCheck(true, 'split')
-      expect(apartRes).toEqual(togetherRes)
+      const fellRes = await runCascadeCheck(true, 'fell')
+      expect(fellRes).toEqual(togetherRes)
     },
   )
 
@@ -668,7 +634,7 @@ describe('group a placement gaps (session and agent)', () => {
   )
 
   it(
-    'K3-4 (with Ua-6): read-session-diagnostics returns model dispatch facts and tool diagnostics after a session moves to another worker slot',
+    'K3-4 (with Ua-6): read-session-diagnostics returns model dispatch facts and tool diagnostics after the worker holding the session falls and comes back',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const world = await place(lab, 'together', 'k34')
@@ -686,12 +652,12 @@ describe('group a placement gaps (session and agent)', () => {
       })
       if (cA.outcome !== 'succeeded' || cB.outcome !== 'succeeded')
         throw new Error('failed to create k34 sessions on slot 3')
-      const [staying, moving] = [cA.body.session, cB.body.session].sort() as [string, string]
+      const [first, second] = [cA.body.session, cB.body.session].sort() as [string, string]
 
-      await fastRoundOf(world, staying, 'k34-diag-round')
-      await fastRoundOf(world, moving, 'k34-diag-round')
+      await fastRoundOf(world, first, 'k34-diag-round')
+      await fastRoundOf(world, second, 'k34-diag-round')
 
-      for (const s of [staying, moving]) {
+      for (const s of [first, second]) {
         await fetch(`${lab.at(3)}/api/session/v1/send-input`, {
           method: 'POST',
           headers: {
@@ -707,13 +673,8 @@ describe('group a placement gaps (session and agent)', () => {
       const pid3 = childPidOf(beforeLines, 'worker', 3)
       if (!(pid3 > 0)) throw new Error('missing pid of worker slot 3')
       const beforeCount = beforeLines.length
-      const stayingHeld = holdersOver(lab, world.tenant, sessionDomainOf(world.tenant, staying))
+      const firstHeld = holdersOver(lab, world.tenant, sessionDomainOf(world.tenant, first))
       process.kill(pid3, 'SIGKILL')
-
-      await until(async () => {
-        const owner = await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, moving))
-        return owner !== undefined && owner !== 'worker-3'
-      }, 'moving session to be adopted by another worker for k34')
 
       await until(() => {
         const after = parseDaemonLines(lab.out()).slice(beforeCount)
@@ -739,29 +700,27 @@ describe('group a placement gaps (session and agent)', () => {
         return res.body
       }
 
-      const stayingDiag = await readDiag(staying)
-      const movingDiag = await readDiag(moving)
+      const firstDiag = await readDiag(first)
+      const secondDiag = await readDiag(second)
       expect(
-        await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, staying)),
-        `staying held since the fall: ${(await stayingHeld()).join(', ')}`,
+        await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, first)),
+        `first held since the fall: ${(await firstHeld()).join(', ')}`,
       ).toBe('worker-3')
-      expect(await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, moving))).not.toBe(
+      expect(await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, second))).toBe(
         'worker-3',
       )
 
-      const stayingDispatches = stayingDiag.runs[0]?.modelCalls[0]?.dispatches.length ?? 0
-      const movingDispatches = movingDiag.runs[0]?.modelCalls[0]?.dispatches.length ?? 0
-      const stayingModelGaps = stayingDiag.gaps.filter(gap => gap.source === 'model')
-      const movingModelGaps = movingDiag.gaps.filter(gap => gap.source === 'model')
-      expect(stayingModelGaps).toEqual([])
-      expect(stayingDispatches).toBeGreaterThan(0)
-      expect(movingModelGaps).toEqual(stayingModelGaps)
-      expect(movingDispatches).toBe(stayingDispatches)
+      const firstDispatches = firstDiag.runs[0]?.modelCalls[0]?.dispatches.length ?? 0
+      const secondDispatches = secondDiag.runs[0]?.modelCalls[0]?.dispatches.length ?? 0
+      expect(firstDiag.gaps.filter(gap => gap.source === 'model')).toEqual([])
+      expect(secondDiag.gaps.filter(gap => gap.source === 'model')).toEqual([])
+      expect(firstDispatches).toBeGreaterThan(0)
+      expect(secondDispatches).toBe(firstDispatches)
     },
   )
 
   it(
-    'K6-1: query-send-input does not report not-committed for a request queued in the old slot journal after the session moves slots',
+    'K6-1: query-send-input does not report not-committed for a request queued in the slot journal when the worker falls and comes back',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const world = await place(lab, 'together', 'k61')
@@ -788,8 +747,8 @@ describe('group a placement gaps (session and agent)', () => {
         }
         return sessionA !== '' && sessionB !== ''
       }, 'create k61 sessions on slot 3')
-      const [staying, moving] = [sessionA, sessionB].sort() as [string, string]
-      for (const s of [staying, moving]) {
+      const sessions = [sessionA, sessionB].sort()
+      for (const s of sessions) {
         await fetch(`${lab.at(3)}/api/session/v1/send-input`, {
           method: 'POST',
           headers: {
@@ -839,23 +798,12 @@ describe('group a placement gaps (session and agent)', () => {
         })
       appendFileSync(
         journal3,
-        `${makeRecord(staying, 'k61-in-stay', 'k61-queued-msg')}\n${makeRecord(moving, 'k61-in-move', 'k61-queued-msg')}\n`,
+        sessions
+          .map((s, i) => `${makeRecord(s, `k61-in-${String(i)}`, 'k61-queued-msg')}\n`)
+          .join(''),
       )
-
-      await until(async () => {
-        const owner = await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, moving))
-        return owner !== undefined && owner !== 'worker-3'
-      }, 'moving session to be adopted by another worker for k61')
 
       const frontSession = world.clients().session
-      const movingAns = await frontSession['query-send-input']({
-        tenant,
-        session: sessionRef(moving),
-        acceptId: 'k61-queued',
-      })
-      expect(await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, moving))).not.toBe(
-        'worker-3',
-      )
 
       await until(() => {
         const after = parseDaemonLines(lab.out()).slice(beforeCount)
@@ -867,21 +815,22 @@ describe('group a placement gaps (session and agent)', () => {
         )
       }, 'worker slot 3 to restart for k61')
 
-      let stayingQuery = ''
-      await until(async () => {
-        const ans = await frontSession['query-send-input']({
-          tenant,
-          session: sessionRef(staying),
-          acceptId: 'k61-queued',
-        })
-        stayingQuery = ans.outcome
-        return stayingQuery === 'succeeded' || stayingQuery === 'unknown'
-      }, 'staying session queued input on slot 3 to answer unknown or succeeded (never not-committed)')
-
-      expect(['unknown', 'succeeded']).toContain(stayingQuery)
-      expect(['unknown', 'succeeded']).toContain(movingAns.outcome)
-      await until(async () => !(await isRunActive(world, staying)), 'k61 staying session to settle')
-      await until(async () => !(await isRunActive(world, moving)), 'k61 moving session to settle')
+      for (const s of sessions) {
+        let answered = ''
+        await until(async () => {
+          const ans = await frontSession['query-send-input']({
+            tenant,
+            session: sessionRef(s),
+            acceptId: 'k61-queued',
+          })
+          answered = ans.outcome
+          return answered === 'succeeded' || answered === 'unknown'
+        }, `queued input of ${s} on slot 3 to answer unknown or succeeded (never not-committed)`)
+        expect(['unknown', 'succeeded']).toContain(answered)
+        expect(await lab.holderOf(world.tenant, sessionDomainOf(world.tenant, s))).toBe('worker-3')
+      }
+      for (const s of sessions)
+        await until(async () => !(await isRunActive(world, s)), `k61 session ${s} to settle`)
     },
   )
 })

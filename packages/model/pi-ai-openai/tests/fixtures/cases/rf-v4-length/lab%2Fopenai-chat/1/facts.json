@@ -80,7 +80,8 @@
     "kind": "ended",
     "termination": {
       "kind": "completed",
-      "reason": "limit"
+      "reason": "limit",
+      "truncation": "output-budget"
     }
   }
 ]

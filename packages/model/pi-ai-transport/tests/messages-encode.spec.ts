@@ -97,7 +97,10 @@ function effort(record: MessagesRecord, value: string) {
   }
 }
 
-const SIGNED = sealThinking([{ type: 'thinking', thinking: 'plan the call', signature: 'sig-1' }])
+const SIGNED = sealThinking(
+  [{ type: 'thinking', thinking: 'plan the call', signature: 'sig-1' }],
+  [],
+)
 
 function answered(record: MessagesRecord): readonly unknown[] {
   return [

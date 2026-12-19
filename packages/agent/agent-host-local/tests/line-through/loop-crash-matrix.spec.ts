@@ -71,13 +71,16 @@ function readingModel(
   asked: { count: number },
   calls: readonly string[],
   long = false,
+  cut = false,
 ): ModelScript {
   return () => {
     asked.count += 1
     const said = long ? [replyText('long', 'memo '.repeat(1_200))] : []
-    return asked.count === 1
-      ? { parts: [...said, ...calls.map(call => toolCallBlock(call))], reason: 'tool-suggestions' }
-      : { parts: [replyText('said', README)], reason: 'stop' }
+    const parts = [...said, ...calls.map(call => toolCallBlock(call))]
+    if (asked.count > 1) return { parts: [replyText('said', README)], reason: 'stop' }
+    return cut
+      ? { parts, reason: 'limit', cutCall: { tool: 'Files', value: '{"path":' } }
+      : { parts, reason: 'tool-suggestions' }
   }
 }
 
@@ -93,6 +96,8 @@ type Process = Readonly<{
   compacting?: Compacting
   /** Tool answers the call the loop makes for itself with a background placeholder first, its result after. */
   background?: boolean
+  /** The first reply stops at a limit: its sealed call is whole, a second call arrived only in part. */
+  cut?: boolean
 }>
 
 const RELEASE: DecisionCardDraft = {
@@ -108,7 +113,7 @@ async function openProcess(process: Process) {
     worker: compacting === undefined ? worker : compactingWorker,
   })
   const w = await openW2World({
-    model: readingModel(asked, calls, compacting !== undefined),
+    model: readingModel(asked, calls, compacting !== undefined, process.cut === true),
     ...(compacting === undefined
       ? {}
       : {
@@ -207,12 +212,14 @@ async function straightRun(
   calls?: readonly string[],
   compaction = false,
   background = false,
+  cut = false,
 ) {
   const asked = { count: 0 }
   const compacting = compaction ? scriptedCompaction(() => 'summary') : undefined
   const w = await openProcess({
     asked,
     background,
+    cut,
     ...(person === undefined ? {} : { person }),
     ...(calls === undefined ? {} : { calls }),
     ...(compacting === undefined ? {} : { compacting }),
@@ -238,6 +245,7 @@ async function lostAfter(
   calls?: readonly string[],
   compaction = false,
   background = false,
+  cut = false,
 ) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-crash-')))
   roots.push(root)
@@ -245,6 +253,7 @@ async function lostAfter(
   const compacting = compaction ? scriptedCompaction(() => 'summary') : undefined
   const seated = {
     background,
+    cut,
     ...(person === undefined ? {} : { person }),
     ...(calls === undefined ? {} : { calls }),
     ...(compacting === undefined ? {} : { compacting }),
@@ -303,7 +312,10 @@ function unvoided<R extends Readonly<{ entries: readonly LoopRecordEntry[]; comm
   const calls = new Set([...resent.values()].map(entry => entry.call))
   const entries = run.entries.flatMap((entry): LoopRecordEntry[] => {
     if (entry.kind === 'voided' && entry.again !== null) return []
-    if (entry.kind === 'fed' && entry.answer.kind === 'received' && calls.has(entry.call)) {
+    const replied =
+      entry.kind === 'fed' &&
+      (entry.answer.kind === 'received' || entry.answer.kind === 'truncated')
+    if (replied && calls.has(entry.call)) {
       const consumption = entry.answer.consumption.replace(/\/main-a\d+\//, '/main/')
       return [{ ...entry, answer: { ...entry.answer, consumption: consumption as ConsumptionId } }]
     }
@@ -338,6 +350,22 @@ describe('C7: a loop execution loses its live drive after any commit', () => {
         ...same,
         settled: true,
       })
+  }, 900_000)
+})
+
+describe('AG-68: a loop execution whose reply was cut at a limit loses its live drive after any commit', () => {
+  it('writes the truncation reminder once in all, after the result of the sealed call, and goes on from its record the same', async () => {
+    const straight = await straightRun(undefined, undefined, false, false, true)
+    expect(straight).toMatchObject({ outcome: 'completed', models: 2, tools: 2, presents: 0 })
+    const reminded = (entries: readonly LoopRecordEntry[]) =>
+      entries.filter(entry => entry.kind === 'truncation-reminded')
+    expect(reminded(straight.entries)).toHaveLength(1)
+    const { processed: _once, ...same } = straight
+    for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
+      expect({
+        freezeAfter,
+        ...unvoided(await lostAfter(freezeAfter, undefined, undefined, false, false, true)),
+      }).toEqual({ freezeAfter, ...same, settled: true })
   }, 900_000)
 })
 

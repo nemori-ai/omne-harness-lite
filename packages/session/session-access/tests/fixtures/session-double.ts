@@ -44,6 +44,7 @@ type FaceMethod =
   | 'recordCommand'
   | 'history.begin'
   | 'history.next'
+  | 'history.readEntry'
   | 'readWaiting'
   | 'readPending'
   | 'readWaitingCalls'
@@ -517,7 +518,7 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
     }
   }
 
-  const history: Pick<SessionHistory<P>, 'begin' | 'next'> = {
+  const history: Pick<SessionHistory<P>, 'begin' | 'next' | 'readEntry'> = {
     async begin(input) {
       const asked = { kinds: input.kinds, pageBytes: input.pageBytes }
       record(
@@ -542,6 +543,15 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
       const match = /^cursor:(\d+)$/.exec(input.cursor)
       if (match === null) return fail({ kind: 'invalid', field: 'cursor', reason: 'foreign' })
       return succeed(page(session, Number(match[1]), 1024))
+    },
+    async readEntry(input) {
+      record('history.readEntry', input, { entry: input.entry, kinds: input.kinds })
+      if (accessDenied(input)) return fail({ kind: 'denied', action: 'history.readEntry' })
+      const session = existing(input)
+      if (session === undefined) return fail({ kind: 'denied', action: 'history.readEntry' })
+      const at = session.entries.findIndex(entry => entry.id === input.entry)
+      const found = at === -1 ? undefined : page(session, at, 64).entries[0]
+      return succeed(found !== undefined && input.kinds.includes(found.kind) ? found : null)
     },
   }
 

@@ -26,6 +26,7 @@ import type {
   ProjectedPart,
   ProjectedTurn,
 } from '../chat-completions/vocabulary.ts'
+import { pairedTexts, type PairedText } from '../reasoning-residue.ts'
 import { readThinking, thinkingJson } from './reasoning.ts'
 import type { MessagesRecord, ThinkingBlock } from './vocabulary.ts'
 
@@ -247,15 +248,22 @@ function addUser(
 
 type AssistantBlock = Extract<ChatMessage, { role: 'assistant' }>['blocks'][number]
 
+type Residue = Readonly<{ payload: JsonValue; paired: readonly PairedText[] }>
+
 type AssistantParts = {
-  payloads: string[]
+  residues: Residue[]
   thoughts: string[]
   content: JsonValue[]
   blocks: ProjectedPart[]
 }
 
 type AssistantContext = MessageContext &
-  Readonly<{ treatment: ReplayTreatment; carry: ReadonlySet<number>; pending: Built['pending'] }>
+  Readonly<{
+    treatment: ReplayTreatment
+    carry: ReadonlySet<number>
+    pending: Built['pending']
+    message: readonly AssistantBlock[]
+  }>
 
 function thinkingPart(
   parts: AssistantParts,
@@ -279,7 +287,11 @@ function assistantPart(
 ): Outcome<void, TransportFailure> {
   switch (block.kind) {
     case 'reasoning_state':
-      if (context.carry.has(at.index)) parts.payloads.push(block.payload)
+      if (context.carry.has(at.index))
+        parts.residues.push({
+          payload: block.payload,
+          paired: pairedTexts(block.pairs, context.message),
+        })
       return { ok: undefined }
     case 'thinking':
       thinkingPart(parts, block, context.treatment.thinking)
@@ -317,17 +329,22 @@ function addAssistant(
 ): Outcome<void, TransportFailure> {
   const { treatment, input } = context
   const carry = new Set(treatment.continuable ? treatment.carry : [])
-  const parts: AssistantParts = { payloads: [], thoughts: [], content: [], blocks: [] }
-  const full: AssistantContext = { ...context, carry, pending: built.pending }
+  const parts: AssistantParts = { residues: [], thoughts: [], content: [], blocks: [] }
+  const full: AssistantContext = {
+    ...context,
+    carry,
+    pending: built.pending,
+    message: message.blocks,
+  }
   for (const [index, block] of message.blocks.entries()) {
     if (!block.visibility.toModel) continue
     const added = assistantPart(parts, block, { index, path: `${path}/blocks/${index}` }, full)
     if (!('ok' in added)) return added
   }
-  const thinking = replayedThinking(parts.payloads, parts.thoughts, treatment, path, input)
+  const thinking = replayedThinking(parts.residues, parts.thoughts, treatment, path, input)
   if (!('ok' in thinking)) return thinking
   if (thinking.ok.length === 0 && parts.content.length === 0) return { ok: undefined }
-  if (parts.payloads.length > 0)
+  if (parts.residues.length > 0)
     for (const index of thinking.ok.keys())
       built.carried.push({
         message: message.id,
@@ -372,19 +389,19 @@ function detailOf(block: ThinkingBlock): Readonly<Record<string, JsonValue>> {
 }
 
 function replayedThinking(
-  payloads: readonly string[],
+  residues: readonly Residue[],
   thoughts: readonly string[],
   treatment: ReplayTreatment,
   path: string,
   input: MessagesProjectionInput,
 ): Outcome<readonly ThinkingBlock[], TransportFailure> {
-  if (payloads.length === 0)
+  if (residues.length === 0)
     return treatment.continuable || thoughts.every(thought => thought.length === 0)
       ? { ok: [] }
       : unsupported(path, input.adapter)
   const blocks: ThinkingBlock[] = []
-  for (const payload of payloads) {
-    const read = readThinking(payload)
+  for (const { payload, paired } of residues) {
+    const read = readThinking(payload, paired)
     if (read === null) return invalid('reasoning_state', 'payload-not-replayable')
     blocks.push(...read)
   }

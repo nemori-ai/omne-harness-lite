@@ -13,6 +13,7 @@ export type {
   PiProtocolFrame,
   PiResponseDecoder,
 } from './family.ts'
+export type { ReplyBudget } from './reply-budget.ts'
 export {
   composeFamilies,
   defineFamily,

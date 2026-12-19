@@ -1204,6 +1204,82 @@ describe('a batch of actions on a loop execution record', () => {
     expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
   })
 
+  it('takes a truncated reply as the answer of a model call only, with where it was cut and what was left out', () => {
+    const consumption = (call: number) => `c-${call}` as ConsumptionId
+    const truncated = (call: number): LoopRecordEntry => ({
+      kind: 'fed',
+      call,
+      answer: {
+        kind: 'truncated',
+        consumption: consumption(call),
+        source: 'output-budget',
+        dropped: [{ kind: 'thinking' }, { kind: 'tool-call', name: 'Files' }],
+      },
+    })
+    expect(view([ADOPTED, ...model(1), truncated(1)]).fed).toEqual([1])
+    expect(breaks([ADOPTED, ...tool(1), truncated(1)])).toEqual({ at: 5, rule: 'answer-shape' })
+    const entry = truncated(1)
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    const none: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: {
+        kind: 'truncated',
+        consumption: consumption(1),
+        source: 'buffer-budget',
+        dropped: [],
+      },
+    }
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(none)))).toEqual({ ok: none })
+  })
+
+  it('owes a truncation reminder for each truncated answer until the record says it was written, once', () => {
+    const dropped = [{ kind: 'tool-call', name: 'Files' }] as const
+    const fed = (call: number, kind: 'truncated' | 'received'): LoopRecordEntry => ({
+      kind: 'fed',
+      call,
+      answer:
+        kind === 'received'
+          ? { kind, consumption: `c-${call}` as ConsumptionId }
+          : { kind, consumption: `c-${call}` as ConsumptionId, source: 'buffer-budget', dropped },
+    })
+    const written = (call: number): LoopRecordEntry => ({ kind: 'truncation-reminded', call })
+    const cut = [ADOPTED, ...model(1), fed(1, 'truncated')]
+    expect(view(cut).cuts).toEqual([{ call: 1, source: 'buffer-budget', dropped, reminded: false }])
+    expect(view([...cut, written(1)]).cuts).toEqual([
+      { call: 1, source: 'buffer-budget', dropped, reminded: true },
+    ])
+    expect(view([ADOPTED, ...model(1), fed(1, 'received')]).cuts).toEqual([])
+    expect(breaks([...cut, written(1), written(1)])).toEqual({
+      at: cut.length + 1,
+      rule: 'settled',
+    })
+    const whole = [ADOPTED, ...model(1), fed(1, 'received')]
+    expect(breaks([...whole, written(1)])).toEqual({ at: whole.length, rule: 'not-truncated' })
+    const open = [ADOPTED, ...model(1)]
+    expect(breaks([...open, written(1)])).toEqual({ at: open.length, rule: 'not-truncated' })
+    expect(breaks([...cut, written(2)])).toEqual({ at: cut.length, rule: 'not-truncated' })
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(written(1))))).toEqual({
+      ok: written(1),
+    })
+    expect(decodeLoopRecordEntry({ ...written(1), index: 0 })).toHaveProperty('failure')
+  })
+
+  it.each([
+    ['a source that is no budget', { source: 'length' }],
+    ['a dropped block of an unknown kind', { dropped: [{ kind: 'image' }] }],
+    ['a dropped tool call without its name', { dropped: [{ kind: 'tool-call' }] }],
+    [
+      'a name on a dropped block that is no tool call',
+      { dropped: [{ kind: 'text', name: 'Files' }] },
+    ],
+    ['dropped blocks that are no list', { dropped: 'thinking' }],
+  ])('refuses a truncated answer with %s', (_, wrong) => {
+    const answer = { kind: 'truncated', consumption: 'c-1', source: 'output-budget', dropped: [] }
+    const entry = { kind: 'fed', call: 1, answer: { ...answer, ...wrong } }
+    expect(decodeLoopRecordEntry(entry)).toHaveProperty('failure')
+  })
+
   // ObligationsClosed: no end while an action is out without a slot or a card is open.
   it('owes each sent action without a slot and each open card, and ends only once they are settled', () => {
     const going = [ADOPTED, act(1, 'a'), ...beforeAct(1, 'a'), allowed(1, 'a'), sent(1, 'a')]
@@ -1559,7 +1635,6 @@ describe('compaction on a loop execution record', () => {
             kind: 'no-reply',
             call: 'mcall_3' as ModelCallId,
             fault: FAULT,
-            truncated: false,
           },
           diagnostic: 'unavailable',
         },
@@ -1570,7 +1645,7 @@ describe('compaction on a loop execution record', () => {
         answer: {
           kind: 'failed',
           consumption: null,
-          cause: { kind: 'no-reply', call: 'mcall_4' as ModelCallId, fault: null, truncated: true },
+          cause: { kind: 'no-reply', call: 'mcall_4' as ModelCallId, fault: null },
           diagnostic: 'cut off',
         },
       },
@@ -1620,7 +1695,7 @@ describe('compaction on a loop execution record', () => {
     for (const cause of [
       'unavailable',
       { kind: 'no-reply', call: 'mcall_3', fault: { ...FAULT, cause: 'no-such-cause' } },
-      { kind: 'no-reply', call: 'mcall_3', fault: null },
+      { kind: 'no-reply', call: 'mcall_3', fault: null, truncated: true },
       { kind: 'cannot-fit', reason: 'too-big' },
       { kind: 'compaction-failed' },
       { kind: 'compaction-failed', reason: 'it broke' },

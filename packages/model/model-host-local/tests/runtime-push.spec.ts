@@ -129,7 +129,7 @@ const ANSWER: readonly Exclude<TransportFact, { kind: 'ended' }>[] = [
   { kind: 'block-delta', index: '0', delta: 'kept' },
   { kind: 'account', event: 'stream', value: report('1') },
 ]
-const ENDING = { kind: 'completed', reason: 'limit' } as const
+const ENDING = { kind: 'completed', reason: 'limit', truncation: 'output-budget' } as const
 
 async function until(check: () => boolean | Promise<boolean>, label: string): Promise<void> {
   for (let tries = 0; tries < 1000; tries += 1) {

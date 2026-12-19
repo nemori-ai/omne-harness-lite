@@ -10,7 +10,7 @@ const ADMITTED = { canHandoff: true, protected: [], barriers: [] }
 describe('a compaction that advises a handoff', () => {
   it('keeps the two official loop graphs as they were: no node or edge speaks of a handoff', () => {
     expect(OFFICIAL_LOOP.version).toBe(
-      'sha256:e772ec8fd0c478eb9a6fbe8c13b0a48ba771914536a05c78b6e1b2b071eead6b',
+      'sha256:6ffe54ab2ae796f6fb32a739a3c382def57fc657246a75bcc01bb08ed97ee4f8',
     )
     const text = JSON.stringify(OFFICIAL_GRAPH)
     expect(text).not.toMatch(/handoff|handed/i)

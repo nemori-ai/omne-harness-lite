@@ -43,6 +43,7 @@ import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-s
 import { defineRow } from '../../row.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
 import { agentJournalCombination, combinationConfig, type CombinationConfig } from './config.ts'
+import { writerGenerationOf } from '../session-storage/writer-generation.ts'
 
 export { agentJournalCombination, COMBINATION_VERSION } from './config.ts'
 
@@ -128,6 +129,7 @@ export function createAgentJournalRow(input: SessionAgentJournalPluginInput = {}
 // Before each step the release settles the working directory, then tells the model the context.
 export const agentJournalRow = createAgentJournalRow({
   reminders: { descriptors: sessionContextBlocks },
+  writerGeneration: writerGenerationOf,
   workingDirectory: ctx => ({
     inspectHistory: async (input, scopes) =>
       (await ctx.get(sessionWorkingDirectoryKey)?.inspectHistory(input, scopes)) ?? {

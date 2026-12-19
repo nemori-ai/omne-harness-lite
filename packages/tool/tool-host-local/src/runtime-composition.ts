@@ -74,6 +74,7 @@ export type LocalToolRuntimeInput = Readonly<{
     reader?: LocalExecutionEnvironmentInput<unknown>['reader']
   }>
   capacity: number
+  argumentBytes?: number
   observersPerCall: number
   observerQueueFrames: number
   observerResidenceMs: number

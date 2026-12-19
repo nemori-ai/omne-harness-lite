@@ -1,7 +1,9 @@
 import { judgeMessage } from '@omne-harness/message'
 import type { EntryId, HistoryEntry, ModelViewRow } from '@omne-harness/session-contract'
 import { z } from 'zod'
-import { readEntryText } from '../entry-codec.ts'
+import { writeEntryText } from '../entry-codec.ts'
+import { readViewShape } from './model-view-shape.ts'
+import { readSharedEntry, viewMessageText } from './shared-messages.ts'
 import { FIRST_EPOCH, viewOf } from './fork.ts'
 import { MAX_COMPACTION_ROWS } from './compaction-window.ts'
 import { big, packed, rowsOf, text, PAGE_ROWS, type Executor, type Scope } from './support.ts'
@@ -47,10 +49,10 @@ export function readModelOriginals(
         if (!isEntryId(entry)) return null
         const bytes = Number(row['bytes'])
         if (!charge(bytes)) return null
-        const encoded = text(row['message'])
-        // A shared summary needs originals outside this session; neither its body nor its parent
-        // log grants those originals to this recovery read.
-        if (!encoded.startsWith('{')) return null
+        // A summary needs originals outside this session; neither its body nor its parent log grants
+        // those originals to this recovery read.
+        if (readViewShape(text(row['shape'])).role === 'compaction') return null
+        const encoded = viewMessageText(port, scope.tenant, text(row['message']))
         if (Buffer.byteLength(encoded) !== bytes) return null
         const message = judgeMessage(JSON.parse(encoded))
         if (!('ok' in message) || message.ok.role === 'compaction') return null
@@ -90,9 +92,8 @@ export function readModelOriginals(
         if (position <= after || position >= before) return null
         const bytes = Number(row['bytes'])
         if (!charge(bytes)) return null
-        const encoded = packed(row['entry'])
-        if (Buffer.byteLength(encoded) !== bytes) return null
-        const entry = readEntryText(encoded)
+        const entry = readSharedEntry(port, scope.tenant, packed(row['entry']))
+        if (Buffer.byteLength(writeEntryText(entry)) !== bytes) return null
         if (entry.id !== String(position) || entry.kind !== text(row['kind'])) return null
         entries.push(entry)
         after = position

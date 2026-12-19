@@ -83,6 +83,7 @@ type SessionSuccessBodies = {
       readonly revision: string
       readonly kind: string
       readonly payload: JsonValue
+      readonly withheld?: { readonly bytes: number }
     }[]
     readonly next: string | null
     readonly exhausted: boolean
@@ -155,7 +156,7 @@ type SessionOutcomes = {
     | 'unsupported'
 }
 
-test('the operations are exactly the thirty-two of session/v1', () => {
+test('the operations are exactly the thirty-three of session/v1', () => {
   expectTypeOf<Name>().toEqualTypeOf<
     | 'create-session'
     | 'query-create-session'
@@ -164,6 +165,7 @@ test('the operations are exactly the thirty-two of session/v1', () => {
     | 'query-send-input'
     | 'withdraw-input'
     | 'read-history'
+    | 'read-history-entry'
     | 'read-waiting'
     | 'read-pending'
     | 'list-delivered-files'
@@ -360,6 +362,7 @@ test('read-waiting names a session and answers the waiting Run, the pending coun
           readonly upstreamStatus: string | null
           readonly throttled: boolean
         } | null
+        readonly interruptions?: number
       } | null
     } | null
   }>()
@@ -406,6 +409,7 @@ test('observe-session opens on a tenant and a session and has five frame kinds',
         readonly projection: 'model-output-v1'
         readonly value: JsonValue
         readonly anchor?: string
+        readonly part?: { readonly text: string; readonly last: boolean }
       }
     | { readonly kind: 'delta'; readonly projection: 'model-output-v1'; readonly value: JsonValue }
     | { readonly kind: 'gap'; readonly reason: 'buffer' | 'source-history' }

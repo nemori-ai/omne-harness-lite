@@ -9,7 +9,12 @@ export type RetryAnswer = Awaited<ReturnType<Client['retry-run']>>
 
 export type Fault = Readonly<{ cause: string; upstreamStatus: string | null; throttled: boolean }>
 
-export type Cause = Readonly<{ kind: string; detail: string | null; fault: Fault | null }>
+export type Cause = Readonly<{
+  kind: string
+  detail: string | null
+  fault: Fault | null
+  interruptions?: number
+}>
 
 /** `unread` is before any answer; `unreadable` is an answer that did not say (not available, refused, not there). */
 export type WaitingFact =
@@ -62,7 +67,14 @@ export function readWaiting(waiting: Waiting, session: string): WaitingStep {
 type Found = NonNullable<Extract<WaitingAnswer, { outcome: 'succeeded' }>['body']['waiting']>
 
 const causeOf = (cause: Found['cause']): Cause | null =>
-  cause === null ? null : { kind: cause.kind, detail: cause.detail, fault: cause.fault ?? null }
+  cause === null
+    ? null
+    : {
+        kind: cause.kind,
+        detail: cause.detail,
+        fault: cause.fault ?? null,
+        ...(cause.interruptions === undefined ? {} : { interruptions: cause.interruptions }),
+      }
 
 function factOf(answer: WaitingAnswer): WaitingFact {
   if (answer.outcome !== 'succeeded') return { kind: 'unreadable' }
@@ -149,9 +161,19 @@ const CAUSES: Readonly<Record<string, string>> = {
 
 const CALL_FAILED = '模型调用没有成功，这一轮没有得到回复。'
 
+/** The holder's process kept going down on this session's work; a traced error goes under 详情, an untraced one is said. */
+function pausedSentence(cause: Cause): string {
+  const said =
+    cause.interruptions === undefined
+      ? '这个会话的工作接连让服务进程意外退出，已经停止自动继续。'
+      : `这个会话的工作连续 ${String(cause.interruptions)} 次让服务进程意外退出，已经停止自动继续。`
+  return cause.detail === null ? `${said}原因没有查明。` : said
+}
+
 /** The reason in words a person reads, not repeating that it failed; the diagnosis goes under 详情. */
 export function causeSentence(cause: Cause | null): string {
   if (cause === null) return '没有记下失败的原因。'
+  if (cause.kind === 'unit-paused') return pausedSentence(cause)
   if (cause.kind === 'no-reply' && cause.fault !== null) return CALL_FAILED
   return CAUSES[cause.kind] ?? '失败的原因这里显示不了。'
 }

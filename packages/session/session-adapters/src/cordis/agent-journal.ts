@@ -35,7 +35,6 @@ import {
   decodeExecutionRecordReply,
   decodeSessionHistoryRoot,
   decodeSessionReply,
-  executionRecordBlobFacts,
   executionRecordFacts,
   planPublishedCount,
   publishedCountsOf,
@@ -44,7 +43,6 @@ import {
   sessionCheckFacts,
   sessionCommandFacts,
   type ExecutionAdmissionRecord,
-  type ExecutionBlobRecord,
   type SessionCheck,
 } from '@omne-harness/session-storage-sql/participants'
 import type {
@@ -53,7 +51,8 @@ import type {
   SessionDomainLookup,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
-import { reportPublication, reportUnstored, unstoredText } from './unstored-blocks.ts'
+import { createBlocksAhead, DEFAULT_CONTENT_CHUNK_BYTES } from './blocks-ahead.ts'
+import { reportPublication } from './unstored-blocks.ts'
 import {
   commitJournal,
   heardJournal,
@@ -137,6 +136,8 @@ import {
   JOURNAL_PROVIDER,
   publicationRetries,
   type Settled,
+  messageBodyOf,
+  withMessages,
   preparePublication,
   unavailable,
   type Prepared,
@@ -174,6 +175,8 @@ export type SessionLogJournalOptions<P> = Readonly<{
   report?: (report: JournalPublicationReport) => void
   published?: (tenant: TenantId, session: SessionId, execution: AgentExecutionId) => void
   derived?: SessionDerivedInputs
+  contentChunkBytes?: number
+  writerGeneration?: string
 }> &
   StepOpening<P>
 
@@ -249,7 +252,6 @@ type Book<P> = {
 
 const PARTICIPANTS = ['message', 'context-transition', 'custody', 'processed'] as const
 const OWNER = JOURNAL_PROVIDER
-const BLOBS_WITH_BATCH_BYTES = 256 * 1024
 
 const scopeOf = <P>(book: Book<P>) => ({ tenant: book.tenantText, session: book.session })
 const mintOf = <P>(book: Book<P>) => ({
@@ -383,10 +385,10 @@ function publicationOf<P>(
     written: Written
     scratch: Scratch
   }>,
-  fault: Fault | undefined,
+  options: Readonly<{ fault?: Fault | undefined; contentChunkBytes?: number | undefined }>,
 ) {
   const { before, after, own, appended, written, scratch } = write
-  return preparePublication({
+  const prepared = preparePublication({
     closedBefore: before.agent.closed,
     view: book.view,
     published: book.published ?? 0,
@@ -396,8 +398,12 @@ function publicationOf<P>(
     appended,
     method: written.method,
     kinds: kindsOf(scratch),
-    project: (owner, event) => projectionOf(after, owner, event, fault),
+    project: (owner, event) => projectionOf(after, owner, event, options.fault),
+    contentChunkBytes: options.contentChunkBytes ?? DEFAULT_CONTENT_CHUNK_BYTES,
   })
+  return 'ok' in prepared
+    ? succeed({ ...prepared.ok, blobs: withMessages(prepared.ok.blobs, scratch.commands) })
+    : prepared
 }
 
 function kindsOf(scratch: Scratch): ParticipationKind[] {
@@ -459,12 +465,18 @@ function conflicting<P, T>(job: Settling<P, T>, digest: string): Settled<T> {
     : { kind: 'answer', value: fail({ kind: 'conflict', operation: job.agentOperation }) }
 }
 
+const refusedFor = <T>(settled: Settled<T>): boolean =>
+  settled.kind === 'answer' &&
+  'failure' in settled.value &&
+  settled.value.failure.kind !== 'commit-unknown'
+
 function settleRecordStop<P, T>(
   job: Settling<P, T>,
   reply: ReturnType<typeof decodeExecutionRecordReply>,
 ): Settled<T> {
   switch (reply.kind) {
     case 'revision-conflict':
+    case 'content-missing':
       return { kind: 'again' }
     case 'operation-conflict':
       return recalled(job, reply.digest)
@@ -985,62 +997,11 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     }))
   }
 
-  async function storeBlobsFirst(
-    book: Book<P>,
-    domain: DomainRef,
-    execution: string,
-    blobs: readonly ExecutionBlobRecord[],
-  ): Promise<Outcome<readonly ExecutionBlobRecord[], Failure>> {
-    const sizeOf = (blob: ExecutionBlobRecord) => Buffer.byteLength(blob.payload, 'utf8')
-    const total = blobs.reduce((sum, blob) => sum + sizeOf(blob), 0)
-    if (total <= BLOBS_WITH_BATCH_BYTES) return succeed(blobs)
-    const largest = [...blobs].sort((left, right) => sizeOf(right) - sizeOf(left))
-    const withBatch: ExecutionBlobRecord[] = []
-    let chunk: ExecutionBlobRecord[] = []
-    let chunkBytes = 0
-    let kept = 0
-    const flush = async (): Promise<Failure | null> => {
-      if (chunk.length === 0) return null
-      const digests = chunk.map(blob => blob.digest).join(',')
-      const operation = storageOperation(
-        execution,
-        `blobs\0${createHash('sha256').update(digests).digest('hex')}`,
-      )
-      const outcome = await commitJournal({
-        storage: options.storage,
-        domain,
-        combination: options.combination,
-        operation,
-        recall: 'never',
-        commands: [executionRecordBlobFacts({ tenant: book.tenant, execution, blobs: chunk })],
-        generations,
-      })
-      const stored = { execution, storageOperation: operation, bytes: chunkBytes }
-      chunk = []
-      chunkBytes = 0
-      if (outcome.kind === 'committed') return null
-      reportUnstored(options.report, book, stored, outcome)
-      if (outcome.kind === 'refused') return refusalFailure(outcome)
-      return unavailable(`the content blocks were not stored: ${unstoredText(outcome)}`)
-    }
-    for (const blob of largest) {
-      const bytes = sizeOf(blob)
-      if (kept + bytes <= BLOBS_WITH_BATCH_BYTES) {
-        withBatch.push(blob)
-        kept += bytes
-        continue
-      }
-      if (chunkBytes + bytes > BLOBS_WITH_BATCH_BYTES) {
-        const failed = await flush()
-        if (failed !== null) return fail(failed)
-      }
-      chunk.push(blob)
-      chunkBytes += bytes
-    }
-    const failed = await flush()
-    if (failed !== null) return fail(failed)
-    return succeed(withBatch)
-  }
+  const blocksAhead = createBlocksAhead({
+    ...options,
+    generations,
+    generation: () => sweep.generation,
+  })
 
   async function publish<T>(
     book: Book<P>,
@@ -1078,11 +1039,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     )
     let prepared: Prepared
     try {
-      const made = publicationOf(
-        book,
-        { before, after, own, appended, written, scratch },
-        options.fault,
-      )
+      const made = publicationOf(book, { before, after, own, appended, written, scratch }, options)
       if ('failure' in made) return { kind: 'answer', value: made }
       prepared = made.ok
     } catch (error) {
@@ -1097,7 +1054,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
         kind: 'answer',
         value: fail(unavailable('more than one Session participation in one write')),
       }
-    const blobs = await storeBlobsFirst(book, domain, execution, prepared.blobs)
+    const blobs = await blocksAhead.store(book, domain, execution, prepared.blobs)
     if ('failure' in blobs) return { kind: 'answer', value: blobs }
     const settles = settledView(prepared.view.executions.get(execution as AgentExecutionId))
     const adoption = adoptionRows(after, prepared, execution, settles)
@@ -1113,7 +1070,8 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
         operation,
         digest: written.digest,
         facts: prepared.records,
-        blobs: blobs.ok,
+        blobs: blobs.ok.withBatch,
+        claims: blobs.ok.claims,
         ...prepared.itemRows,
         boundaries: boundariesOf(changed, heads),
         admissions: admissionsOf(written, own, own && heads.get(own.id), scratch),
@@ -1121,7 +1079,9 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
         ...adoption.ok,
       }),
       ...scratch.checks.map(check => sessionCheckFacts(check)),
-      ...scratch.commands.map(command => sessionCommandFacts(command, [])),
+      ...scratch.commands.map(command =>
+        sessionCommandFacts(command, [], undefined, null, messageBodyOf(command)),
+      ),
     ])
     let settled: Settled<T> | undefined
     const outcome = await throughSessionLog(
@@ -1166,6 +1126,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     )
     await telling.afterCompaction(book, domain, input, scratch, outcome)
     if (settled === undefined) throw new Error('a publication settled nothing')
+    if (refusedFor(settled)) await blocksAhead.discard(book, domain, execution, blobs.ok.sent)
     return settled
   }
 

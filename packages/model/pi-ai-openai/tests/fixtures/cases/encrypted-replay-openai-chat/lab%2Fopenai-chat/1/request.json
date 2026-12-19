@@ -76,7 +76,46 @@
               "toHuman": false,
               "toModel": true
             },
-            "payload": "{\"data\":\"ENCRYPTED_NEVER_TOKENIZE\",\"format\":\"openai-responses-v1\",\"id\":\"rs-local\",\"index\":0,\"type\":\"reasoning.encrypted\"}",
+            "payload": {
+              "kind": "object",
+              "entries": [
+                {
+                  "key": "data",
+                  "value": {
+                    "kind": "string",
+                    "value": "ENCRYPTED_NEVER_TOKENIZE"
+                  }
+                },
+                {
+                  "key": "format",
+                  "value": {
+                    "kind": "string",
+                    "value": "openai-responses-v1"
+                  }
+                },
+                {
+                  "key": "id",
+                  "value": {
+                    "kind": "string",
+                    "value": "rs-local"
+                  }
+                },
+                {
+                  "key": "index",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "0"
+                  }
+                },
+                {
+                  "key": "type",
+                  "value": {
+                    "kind": "string",
+                    "value": "reasoning.encrypted"
+                  }
+                }
+              ]
+            },
             "pairs": []
           }
         ],

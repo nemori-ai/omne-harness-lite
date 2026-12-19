@@ -229,7 +229,7 @@ describe('what the conformance suite asks of the hooks', () => {
       'block-seal',
     ])
     expect(played).toContainEqual([
-      { kind: 'block-open', index: '0', mode: 'append', content: 'tool-arguments' },
+      { kind: 'block-open', index: '0', mode: 'append', content: 'tool-arguments', tool: 'lookup' },
       { kind: 'block-delta', index: '0', delta: '{"city":"Pa' },
     ])
     expect(trimmed?.map(fact => ('index' in fact ? fact.index : null))).toEqual([

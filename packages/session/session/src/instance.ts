@@ -33,6 +33,7 @@ import { createReload } from './reload.ts'
 import { createCompacting } from './compacting.ts'
 import { OWNERS, unavailable } from './failures.ts'
 import { fail } from '@omne-harness/operation-result'
+import { createPausing, type Pausing } from './pause.ts'
 import { createResolution } from './resolution.ts'
 import { createRecovery } from './recover.ts'
 import { createScan, type MaintenanceHandle } from './scan.ts'
@@ -109,6 +110,27 @@ const ENTRY_WAKES: readonly (readonly [
 
 const CALLERS: readonly SessionCallerClass[] = ['intake', 'coordinator', 'maintainer', 'reader']
 
+function cachedFaces<P>(
+  made: (caller: SessionCallerClass) => SessionFacesWithDirectory<P>,
+): (caller: SessionCallerClass) => SessionFacesWithDirectory<P> {
+  const facesOf = new Map(CALLERS.map(caller => [caller, made(caller)] as const))
+  return caller => facesOf.get(caller) ?? made(caller)
+}
+
+type CallerWork<P> = Pick<SessionWork<P>, 'reloadSession' | 'compactSession' | 'pauseRun'>
+
+function withCallerWork<P>(
+  faces: SessionFacesWithDirectory<P>,
+  caller: SessionCallerClass,
+  { reloadSession, compactSession, pauseRun }: CallerWork<P>,
+): SessionFacesWithDirectory<P> {
+  if (caller === 'intake')
+    return { ...faces, work: Object.freeze({ ...faces.work, reloadSession, compactSession }) }
+  if (caller === 'coordinator')
+    return { ...faces, work: Object.freeze({ ...faces.work, pauseRun }) }
+  return faces
+}
+
 /** The drive of the tasks an archive saves: the cascade to its children and the release of its scope. */
 function createArchiveTasks<P>(
   input: Readonly<{
@@ -180,17 +202,16 @@ export function createSessionInstance<P>(
       ? Promise.resolve(fail(unavailable(OWNERS.session, 'the session is not wired yet')))
       : reloading(value)
   const compactSession = createCompacting({ reads, handle })
-  const withReload = (faces: SessionFacesWithDirectory<P>, caller: SessionCallerClass) =>
-    caller === 'intake'
-      ? { ...faces, work: Object.freeze({ ...faces.work, reloadSession: reload, compactSession }) }
-      : faces
+  let paused: Pausing<P> | undefined
+  const pauseRun: SessionWork<P>['pauseRun'] = value =>
+    paused?.pauseRun(value) ?? Promise.resolve(fail(unavailable(OWNERS.session, 'not wired yet')))
   const made = (caller: SessionCallerClass): SessionFacesWithDirectory<P> =>
-    withReload(createFaces({ caller, handle, reads, dependencies }), caller)
-  const facesOf = new Map<SessionCallerClass, SessionFacesWithDirectory<P>>(
-    CALLERS.map(caller => [caller, made(caller)]),
-  )
-  const facesFor = (caller: SessionCallerClass): SessionFacesWithDirectory<P> =>
-    facesOf.get(caller) ?? made(caller)
+    withCallerWork(createFaces({ caller, handle, reads, dependencies }), caller, {
+      reloadSession: reload,
+      compactSession,
+      pauseRun,
+    })
+  const facesFor = cachedFaces(made)
   const faces = { coordinator: facesFor('coordinator'), maintainer: facesFor('maintainer') }
   const scheduling = createScheduling(dependencies, lifecycle)
   const resolution = createResolution({
@@ -200,6 +221,11 @@ export function createSessionInstance<P>(
     maintainer: faces.maintainer,
   })
   const known = createKnownHandovers()
+  paused = createPausing({
+    scheduling,
+    coordinator: faces.coordinator,
+    ended: ref => advance?.trigger(ref),
+  })
   const recovery = createRecovery({
     dependencies,
     lifecycle,

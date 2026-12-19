@@ -294,6 +294,20 @@ describe('重试', () => {
 })
 
 describe('成因的一句话', () => {
+  it('单元被暂停说连续几次让服务进程意外退出；依据只是在办时如实说原因没有查明，带着错误首行的收进「详情」', () => {
+    expect(
+      causeSentence({ kind: 'unit-paused', detail: null, fault: null, interruptions: 3 }),
+    ).toBe('这个会话的工作连续 3 次让服务进程意外退出，已经停止自动继续。原因没有查明。')
+    expect(
+      causeSentence({
+        kind: 'unit-paused',
+        detail: 'RangeError: Maximum call stack size exceeded',
+        fault: null,
+        interruptions: 3,
+      }),
+    ).toBe('这个会话的工作连续 3 次让服务进程意外退出，已经停止自动继续。')
+  })
+
   it('表里有的照表；诊断不在这句话里，它收进「详情」', () => {
     expect(causeSentence({ kind: 'compaction-failed', detail: null, fault: null })).toBe(
       '压缩前面的对话时，压缩服务执行失败。',

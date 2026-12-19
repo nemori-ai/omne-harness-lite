@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { writeJsonText } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
 import type { PiChatBinding } from '@omne-harness/pi-ai-transport'
 import {
@@ -13,7 +13,7 @@ import {
   withBinding,
 } from './support/requests.ts'
 
-type Block = { kind: string; payload?: string; callId?: string }
+type Block = { kind: string; id?: string; payload?: JsonValue; callId?: string; text?: string }
 
 function bodyOf(binding: PiChatBinding, request: LlmModelRequest) {
   const encoded = binding.encode({
@@ -42,8 +42,16 @@ it.each(RECORDS)(
       )
       const state = blocks.find(block => block.kind === 'reasoning_state')
       const call = blocks.find(block => block.kind === 'tool_call')
-      if (state?.payload === undefined || call?.callId === undefined)
+      const thinking = blocks.find(block => block.kind === 'thinking')
+      if (
+        state?.payload === undefined ||
+        call?.callId === undefined ||
+        thinking?.text === undefined
+      )
         throw new Error('the recording has no sealed reasoning and tool call')
+      const residue = JSON.parse(writeJsonText(state.payload))
+      expect(residue.text).toMatchObject({ block: thinking.id, start: 0 })
+      const native = { ...residue, text: thinking.text }
       const shown = { toModel: true, toHuman: true }
       const next = checked({
         ...request,
@@ -71,7 +79,7 @@ it.each(RECORDS)(
         ],
       })
       const sent = bodyOf(binding, next).body
-      expect(assistantOf(sent)?.reasoning_details).toEqual([JSON.parse(state.payload)])
+      expect(assistantOf(sent)?.reasoning_details).toEqual([native])
       expect(sent.messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: call.callId })
       expect(await measured(binding, next)).toMatchObject({
         failure: { kind: 'unavailable', diagnostic: 'reasoning-not-countable' },
@@ -80,9 +88,7 @@ it.each(RECORDS)(
         ...next,
         system: [{ kind: 'text', id: 'changed', visibility: shown, text: 'A different prefix.' }],
       })
-      expect(assistantOf(bodyOf(binding, reprefixed).body)?.reasoning_details).toEqual([
-        JSON.parse(state.payload),
-      ])
+      expect(assistantOf(bodyOf(binding, reprefixed).body)?.reasoning_details).toEqual([native])
       const foreign = checked({
         ...next,
         messages: next.messages.map(message =>

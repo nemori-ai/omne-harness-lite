@@ -30,7 +30,7 @@ import {
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { decodeValue, encodeValue } from './codec.ts'
-import { readEntryTexts, StoredEntryMalformed } from './entry-codec.ts'
+import { readEntryText, readEntryTexts, StoredEntryMalformed } from './entry-codec.ts'
 import { open, OWNER, seal, type CursorBinding } from './cursor.ts'
 import {
   domainOf,
@@ -387,6 +387,20 @@ export function historyFace<P>(context: Context<P>): SessionHistory<P> {
       })
     },
     begin: input => beginHistory(context, input),
+    readEntry: async input => {
+      const read = await sessionRead(context, input, 'history.readEntry', 'session.history-entry', {
+        entry: input.entry,
+        kinds: [...input.kinds],
+      })
+      if ('failure' in read) return read
+      if (read.ok.out['kind'] !== 'entry') return succeed(null)
+      try {
+        return succeed(readEntryText(read.ok.out['entry'] as string))
+      } catch (error) {
+        if (!(error instanceof StoredEntryMalformed)) throw error
+        return failure(unavailable(`read session.history-entry: ${error.message}`))
+      }
+    },
     since: input =>
       historyRead(
         context,

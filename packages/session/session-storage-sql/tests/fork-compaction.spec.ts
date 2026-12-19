@@ -10,6 +10,7 @@ import readEntryMessage from '../src/worker/read-entry-message.ts'
 import readModelView from '../src/worker/read-model-view.ts'
 import { tree } from './fixtures/session-scenario.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { shapeOf } from './fixtures/view-shape.ts'
 
 // A source `r` in a step (a call answered, a second call asked) and `c` forked before that second
 // call, with a step of its own. Entry positions go on along the chain: r up to 45, c from 46.
@@ -75,7 +76,7 @@ function scene() {
     } as unknown as HistoryEntry
     expect(writeEntries(port, 't', session, [entry])).toBeNull()
     port.execute(
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         't',
         session,
@@ -85,6 +86,7 @@ function scene() {
         1n,
         `d-${session}-${seq}`,
         JSON.stringify(message),
+        shapeOf(JSON.stringify(message)),
       ],
     )
   }

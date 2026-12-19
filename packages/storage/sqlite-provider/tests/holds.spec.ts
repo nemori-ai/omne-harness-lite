@@ -15,9 +15,9 @@ async function request() {
 }
 
 function asked(answers: OpenAnswer[]) {
-  const calls: unknown[][] = []
-  const ask = (domain: string, owner: string, moving?: boolean): Promise<OpenAnswer> => {
-    calls.push(moving === undefined ? [domain, owner] : [domain, owner, moving])
+  const calls: [string, string][] = []
+  const ask = (domain: string, owner: string): Promise<OpenAnswer> => {
+    calls.push([domain, owner])
     return Promise.resolve(answers.shift() ?? { kind: 'unavailable', diagnostic: 'no answer left' })
   }
   return { calls, ask }
@@ -92,20 +92,6 @@ describe('the holds of one connection', () => {
     })
   })
 
-  it('asks for a domain that moves by saying so, and for any other without a word', async () => {
-    const { calls, ask } = asked([
-      { kind: 'opened', epoch: 2, took: 'worker-1' },
-      { kind: 'opened', epoch: 1 },
-    ])
-    const holds = new Holds({ owner: 'worker-2', claims: () => false }, ask)
-    expect(await holds.hold(KEY, true)).toEqual({ kind: 'opened', epoch: 2, took: 'worker-1' })
-    expect(await holds.hold(KEY, true)).toEqual({ kind: 'opened', epoch: 2 })
-    expect(await holds.hold('tenant-a/slot', false)).toEqual({ kind: 'opened', epoch: 1 })
-    expect(calls).toEqual([
-      [KEY, 'worker-2', true],
-      ['tenant-a/slot', 'worker-2', false],
-    ])
-  })
   it('takes what the ledger just said over what it remembered: held forgets the epoch, opened keeps the new one', async () => {
     const { calls, ask } = asked([{ kind: 'opened', epoch: 4 }])
     const holds = new Holds({ owner: 'worker-2', claims: () => true }, ask)

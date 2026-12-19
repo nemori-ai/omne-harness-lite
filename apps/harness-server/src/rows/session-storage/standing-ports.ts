@@ -49,6 +49,7 @@ export function unregisteredTenantIsAbsent<P>(
       begin: guard('history.begin', view.history.begin),
       next: guard('history.next', view.history.next),
       since: guard('history.since', view.history.since),
+      readEntry: guard('history.readEntry', view.history.readEntry),
       readModelView: guard('history.readModelView', view.history.readModelView),
       readForkPoint: guard('history.readModelView', view.history.readForkPoint),
       readCompactionContext: guard(

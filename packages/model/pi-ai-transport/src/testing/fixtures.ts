@@ -8,8 +8,14 @@ import { judgeFixedModelRequest, type SentFact } from '@omne-harness/model-contr
 import { sorted } from '../chat-completions/json.ts'
 import { decodeBody, type Progress } from '../fact-stream.ts'
 import { composeFamilies, familyRecords, recordProvider, type PiFamily } from '../family-table.ts'
-import { chatBindingsOf, type PiChatBinding, type PiMaterializedMedia } from '../family.ts'
+import {
+  chatBindingsOf,
+  type PiChatBinding,
+  type PiFamilyContributions,
+  type PiMaterializedMedia,
+} from '../family.ts'
 import { terminationOf } from '../termination.ts'
+import { frameLimitsOf, replyBudgetOf, type ReplyBudget } from '../reply-budget.ts'
 
 export const GATEWAY_END_MARKER = '[DONE]'
 
@@ -33,6 +39,26 @@ function endMarkerOf(endpoint: PiChatBinding['endpoint']): string | null {
 export const FIXTURE_FILES = ['request.json', 'stream.sse', 'facts.json'] as const
 
 export type FixtureReport = Readonly<{ problems: readonly string[] }>
+
+/** The binding a recording's route acquires from the composed families, or why it does not. */
+export async function acquireRecorded(
+  contributions: PiFamilyContributions,
+  { adoption, record }: ReturnType<typeof familyRecords>[number],
+): Promise<Readonly<{ ok: PiChatBinding }> | Readonly<{ failed: string }>> {
+  const supplier: Supplier = {
+    adoption,
+    provider: recordProvider(record),
+    model: record.route.model,
+    credential: { layer: 'official' },
+  }
+  const acquired = await chatBindingsOf(contributions).acquire(
+    supplier,
+    new AbortController().signal,
+  )
+  return 'ok' in acquired
+    ? { ok: acquired.ok }
+    : { failed: `acquire failed: ${JSON.stringify(acquired.failure)}` }
+}
 
 export function fixtureDirectory(record: Readonly<{ name: string; revision: string }>): string {
   return join(encodeURIComponent(record.name), encodeURIComponent(record.revision))
@@ -58,18 +84,9 @@ export async function checkRecordFixtures(
       problems.push(...files.missing.map(file => `${label}: missing ${file}`))
       continue
     }
-    const supplier: Supplier = {
-      adoption,
-      provider: recordProvider(record),
-      model: record.route.model,
-      credential: { layer: 'official' },
-    }
-    const acquired = await chatBindingsOf(contributions).acquire(
-      supplier,
-      new AbortController().signal,
-    )
+    const acquired = await acquireRecorded(contributions, { adoption, record })
     if (!('ok' in acquired)) {
-      problems.push(`${label}: acquire failed: ${JSON.stringify(acquired.failure)}`)
+      problems.push(`${label}: ${acquired.failed}`)
       continue
     }
     try {
@@ -227,6 +244,12 @@ async function checkDecode(
   ]
 }
 
+function budgetOf(request: LlmModelRequest): ReplyBudget {
+  const budget = replyBudgetOf(request)
+  if (budget === null) throw new Error('a request needs an output limit or a window')
+  return budget
+}
+
 export async function replayStream(
   binding: PiChatBinding,
   stream: Uint8Array,
@@ -235,12 +258,13 @@ export async function replayStream(
 ): Promise<readonly SentFact[]> {
   const facts: SentFact[] = []
   const progress: Progress = { bodyComplete: false }
+  const budget = budgetOf(request)
   const decoding = decodeBody({
     body: oneChunk(stream),
-    decoder: binding.createDecoder({ request, accounting }),
+    decoder: binding.createDecoder({ request, accounting, budget }),
     url: new URL('https://api.test.example/v1/'),
     endMarker: endMarkerOf(binding.endpoint),
-    limits: { maxEventBytes: Math.max(1, stream.length), json: budgetsOf(stream.length) },
+    limits: frameLimitsOf(budget, budgetsOf(stream.length)),
     received: () => true,
     progress,
   })

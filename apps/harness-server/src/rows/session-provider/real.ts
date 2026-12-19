@@ -29,7 +29,9 @@ import type { LifecycleHandle } from '../../types.ts'
 import { SESSION_CONTINUITY_HANDOFF_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { processInstance } from '../telemetry/instance.ts'
+import { UNIT_OPEN_RUN_KEY, UNIT_PAUSE_KEY } from '../../unit-gate.ts'
 import { answerCascadeControls, cascadeRelayOver } from './cascade-relay.ts'
+import { openRunReaderOf, pausedRunEndOf } from './paused-run.ts'
 import { SessionContinuityProvider } from './continuity.ts'
 import {
   SESSION_HANDOFF_SOURCE_DECLARATION,
@@ -124,6 +126,8 @@ export const sessionProviderRealRow = defineRow({
     ctx.plugin(SessionContinuityProvider)
     if (sink.handle === undefined)
       throw new Error('the session provider registered no shutdown handle')
+    ctx.provide(UNIT_PAUSE_KEY, pausedRunEndOf(ctx))
+    ctx.provide(UNIT_OPEN_RUN_KEY, openRunReaderOf(ctx))
     return {
       start: async () => {
         await sink.handle?.start?.()

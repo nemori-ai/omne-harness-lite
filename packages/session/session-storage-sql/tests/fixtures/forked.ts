@@ -8,6 +8,7 @@ import type {
 import { evidence, operationId, sessionId } from '@omne-harness/session-contract/testing'
 import { modelViewPrefix } from '../../src/model-view-identity.ts'
 import { TENANT_A, textOf, type App } from './app.ts'
+import { shapeOf } from './view-shape.ts'
 
 // What the fork specs share: a source whose view is seeded row by row, the point of its whole view,
 // and the reads of a session as its callers make them.
@@ -112,7 +113,7 @@ function seedTexts(
     )
     a.provider.seed(
       DOMAIN,
-      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         T,
         session,
@@ -122,6 +123,7 @@ function seedTexts(
         40n,
         `digest-${session}-${position}`,
         texts[index - 1]!(position),
+        shapeOf(texts[index - 1]!(position)),
       ],
     )
   }
