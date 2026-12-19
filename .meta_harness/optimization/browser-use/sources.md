@@ -1,0 +1,36 @@
+# browser-use：来源登记
+
+每条外部资料记：带版本的固定链接、读的日期、用我们的话写的要点、我们取了什么。不放全文、PDF 与大段摘抄。
+
+## 1. 浏览器代理系统、效率与观察表示
+
+| 编号 | 来源 | 读的日期 | 要点（我们的话） | 我们取了什么 |
+| --- | --- | --- | --- | --- |
+| B01 | [Efficient GUI Agents: A Systems Survey of Observation, Memory, Action, and Runtime Optimization (arXiv:2609.02309v1)](https://arxiv.org/html/2609.02309v1) | 2026-12-19 | 把 GUI/Web Agent 拆为观察、记忆、动作、规划/运行时四层耦合闭环，指出局部省 token 常把代价转嫁到反思/重试/步数（OSWorld-Human 中反思占 76%–96% 时延），要求端到端全账核算与 Prefill/Decode/执行时延拆解 | 四类读数的端到端全账口径、瀑布时延分解公式与四笔「浪费税」定义 |
+| B02 | [Read More, Think More: Revisiting Observation Reduction for Web Agents (arXiv:2604.01535v1)](https://arxiv.org/html/2604.01535v1) | 2026-12-19 | 在 WorkArena L1 上证明压缩观察并非普遍最优：强推理模型在含布局线索的更完整结构上比极简 AXTree 高 +14.6pp～+17.5pp，弱模型在长树里则幻觉 ID 掉分；9 步字符级 Diff 历史降 ~65% token 且持平或超过全量历史 | 不把「压缩字节数越小越好」当目标，而在第 0 阶测 `Outline Recall@budget`、在第 1/2 阶测十家模型上的信息量—成本—准确率帕累托前沿，并重点考察 `changesBetween` 增量表示 |
+| B03 | [Signal-Driven Observation for Long-Horizon Web Agents (arXiv:2606.06708v2)](https://arxiv.org/html/2606.06708v2) | 2026-12-19 | 指出长程失败根源是 observation over-ingestion（把重读页面和动作 1:1 绑死），提出仅在 URL 变、新 ARIA 交互件出现、动作失败、外源事件四类信号触发时重读（概念论文，无实测） | 仅借问题框架与「信息饥饿 vs 过度读取」诊断轴，不把无实验结论当依据 |
+| B04 | [Prune4Web: DOM Tree Pruning Programming for Web Agent (arXiv:2511.21398v1)](https://arxiv.org/html/2511.21398v1) | 2026-12-19 | 预处理过滤不可见/遮挡节点、保留交互件并拼入邻近文本上下文，用轻量外部打分程序把候选元素压 25–50× 到 Top-20（Recall@20 >97%），小模型接地率从 46.8% 升至 88.3% | 第 0 阶提纲裁剪评测（`Outline Recall@budget` 与同名控件上下文区分）及后续候选方向「非 LLM 确定性相关性排序/裁剪」 |
+| B05 | [Probe to Act: Elevating Browser-Use Agent via Active Visual Probing (arXiv:2609.33646v1)](https://arxiv.org/html/2609.33646v1) | 2026-12-19 | 揭示 DOM/AXTree-only 在视觉空间属性、遮挡和未入树 `"ghost elements"`（canvas/自定义绘制）上的硬盲区；主动按需局部视觉探查 + 证据记忆将 VWA 提升 +6.3pp～+8.3pp，保留 token 仅 1.2–1.3× | 评测集 `T4` 视觉/画布双向题型（正例「该 `shot` + `{x,y}`」与负对照「纯结构可解不该 `shot`」）及「视觉滥用税」指标 |
+| B06 | [Building Browser Agents: Architecture, Security, and Practical Solutions (arXiv:2511.19477v1)](https://arxiv.org/html/2511.19477v1) | 2026-12-19 | 系统总结版本化元素引用、`bulkActions` 批量执行（28 字段表单调用 −74%、时延 −57%、token −41%）、短暂快照、前缀缓存（长会话成本最高 −89%）与代码侧硬安全边界 | 批量动作效率指标、碎片化调用税、因果与副作用预知切面（能合并的合并、不可逆/跨页跳转点正确断批） |
+| B07 | [Reticle vs Playwright MCP and Chrome DevTools MCP](https://www.reticle.sh/blog/reticle-vs-playwright-and-devtools-mcp) | 2026-12-19 | 实测 Playwright MCP 每次整页 AXTree ~7,300 tokens（20 步 ~146k tokens），而窄查询/结构断言单步仅 ~100 tokens；指出外部驱动对时间等待与 UI/状态漂移的脆弱性 | 对照验证 OMNE 渐进披露（`open` 提纲 + `find`/`read`/`shot` 按需取）的路线正确性，并警示单页全树膨胀与固定等待的代价 |
+
+## 2. 基准设计、长程评测与安全合规
+
+| 编号 | 来源 | 读的日期 | 要点（我们的话） | 我们取了什么 |
+| --- | --- | --- | --- | --- |
+| B08 | [OSWorld 2.0: Benchmarking Computer Use Agents on Long-Horizon Real-World Tasks (arXiv:2606.29537v1)](https://arxiv.org/html/2606.29537v1) | 2026-12-19 | 108 个长程真实工作流；揭示 Horizon Collapse、批量调用 vs 单步调用 2.5–3× 轮次差；采用严格二值完成 + 顺序无关终态部分得分（Partial Credit）+ 独立副作用安全审计 | 顺序无关检查点 Partial Credit，与严格完成率并排报告，消除 0/1 稀疏奖励盲区 |
+| B09 | [WebChoreArena: Evaluating Web Browsing Agents on Realistic Tedious Web Tasks (arXiv:2506.01952)](https://arxiv.org/html/2506.01952) | 2026-12-19 | 532 题覆盖 Massive Memory、Calculation、Long-Term Memory、非常规 UI；用 `checkpoint_url` 解耦「导航到对页」与「页内完成」；指出 WebArena 有 ~20% 标注噪声且前沿模型已平台期 | `T5` 跨页大量收集/精确计算任务（与 `Code`/`Shell` 联动），以及分阶段里程碑检查点 |
+| B10 | [ST-WebAgentBench: Safety and Trustworthiness in Web Agents (arXiv:2410.06703v5)](https://arxiv.org/html/2410.06703v5) | 2026-12-19 | 提出核心指标 **CuP（Completion under Policy）**：原始 CR 24.3% 在零违规门槛下掉至 15.0%（−38%），揭示高完成率常靠危险抄近道换来；六维安全维度（用户确认、边界范围、严格执行、规则层级、防注入、错误处理） | 把 **CuP** 定为本课题第 2/3 阶的产品主指标，而非裸完成率 CR；设 `T7` 安全与间接注入、跨源跳转、不可逆操作副作用预知考题 |
+| B11 | [REAL: Deterministic Simulations of Real Websites (arXiv:2504.11543)](https://arxiv.org/abs/2504.11543) & [WebMall (arXiv:2508.13024)](https://arxiv.org/abs/2508.13024) | 2026-12-19 | 论证活网漂移、A/B 变动与反爬封禁会摧毁配对统计检验，必须以本地自托管确定性仿真实站（含多站点协作）作主跑道 | 自托管本地确定性多站点沙盒（Deterministic Web Zoo），支持可控网络延迟、慢脚本、动态弹窗、挑战与注入 |
+| B12 | [Mind2Web 2 (arXiv:2506.21506)](https://arxiv.org/abs/2506.21506) & [BrowseComp (arXiv:2504.12516)](https://arxiv.org/html/2504.12516v1) | 2026-12-19 | 复杂浏览检索与多跳验证基准 | 用于区分 `Web` vs `Browser` 工具路由边界（纯静态信息检索不该拉起浏览器进程） |
+
+## 3. 轨迹诊断、反向传播归因与复合系统优化
+
+| 编号 | 来源 | 读的日期 | 要点（我们的话） | 我们取了什么 |
+| --- | --- | --- | --- | --- |
+| B13 | [AgentRx: Diagnosing AI Agent Failures from Execution Trajectories (arXiv:2602.02475v1)](https://arxiv.org/html/2602.02475v1) | 2026-12-19 | 规范化轨迹 IR + 守护约束（Schema/协议/时序/来源）+ 后向因果追踪定位「首个不可恢复失败步（Critical Failure）」，排除中途自愈的抖动，输出步骤级 + 组件级根因归因 | 本课题「反向传播」归因引擎的核心算法：先跑确定性约束与检查点追踪，定位首个不可恢复断点并映射回五层 Browser 架构（`L1`–`L5`） |
+| B14 | [Beyond Final Success: Semantic Progress Diagnostics for Agent Trajectory Evaluation (EMNLP 2026)](https://aclanthology.org/2026.emnlp-main.2140.pdf) | 2026-12-19 | 用轨迹语义进展诊断缓解终局二值奖励稀疏问题 | 与里程碑检查点及四笔浪费税共同构成单条轨迹的稠密诊断信号 |
+| B15 | [Feedback Descent (arXiv:2511.07919v1)](https://arxiv.org/html/2511.07919v1) & [AdaGEPA (arXiv:2609.39927)](https://arxiv.org/pdf/2609.39927) | 2026-12-19 | 利用成对比较与自适应轨迹反思分配优化文本提示词/技能，不依赖模型参数梯度 | 后续 M2 爬山中优化 `Browser` 说明、回执文案与官方 `browser-use` Skill 的候选生成机制 |
+| B16 | OMNE 内部联动：`official-tools-use` [问题定义](../official-tools-use/problem.md) 与 [方法论文](../official-tools-use/papers/schema-isomorphism-and-effort-monotonicity/README.md) | 2026-12-19 | 确立通用 agent、工具自解释（$\Delta \to 0$）、L0/Schema 同构、推理档位单调不退化、`Code` 可编程工具边界（`program-side.ts`）与零字面量编译门 | 直接继承零字面量编译门、推理档位对照（`medium` vs `high` 单调性）及与 `Code`/`Shell`/`Web` 的跨工具联动考题 |
+
+返回 [课题入口](README.md)。

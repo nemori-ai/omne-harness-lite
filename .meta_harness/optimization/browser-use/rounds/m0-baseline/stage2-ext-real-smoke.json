@@ -1,0 +1,72 @@
+{
+  "scorer_version": "browser-use-v1.0",
+  "track": "external-real-v2-react-spas",
+  "source": "agi-inc/agisdk@97a245dc (Apache-2.0)",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "effort": "medium",
+  "n": 3,
+  "finish_protocol_ok_rate": 0.6667,
+  "eval_pass_rate": 0,
+  "total_cost_usd": 0.00707,
+  "results": [
+    {
+      "id": "real-v2-dashdish-1",
+      "website": "dashdish",
+      "similar_to": "DoorDash",
+      "e2e_ms": 15477.9,
+      "turns": 10,
+      "calls": 11,
+      "schema_rejects": 1,
+      "help_hedges": 1,
+      "starve_finds": 3,
+      "cost_usd": 0.00214,
+      "finish_parsed": false,
+      "eval": {
+        "evaluated": false,
+        "passed": false,
+        "stdout": "finish_json_unparsed"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-gomail-1",
+      "website": "gomail",
+      "similar_to": "Gmail",
+      "e2e_ms": 15296.5,
+      "turns": 10,
+      "calls": 16,
+      "schema_rejects": 1,
+      "help_hedges": 1,
+      "starve_finds": 7,
+      "cost_usd": 0.00309,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-omnizon-13",
+      "website": "omnizon",
+      "similar_to": "Amazon",
+      "e2e_ms": 12371.9,
+      "turns": 10,
+      "calls": 10,
+      "schema_rejects": 1,
+      "help_hedges": 1,
+      "starve_finds": 2,
+      "cost_usd": 0.00185,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    }
+  ]
+}

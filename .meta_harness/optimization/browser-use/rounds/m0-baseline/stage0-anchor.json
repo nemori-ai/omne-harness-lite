@@ -1,0 +1,231 @@
+{
+  "scorer_version": "browser-use-v1.0",
+  "stage": 0,
+  "tree": "/Users/ec2-user/code/omne-harness-lite",
+  "commit": "801c1f67683fdf5991ee358b28fe7e7e20c880d6",
+  "measuredAt": "2026-12-19T15:03:28.272Z",
+  "policy": {
+    "tabsPerTenant": 8,
+    "queuePerTab": 4,
+    "idleStopMs": 300000,
+    "waitMs": 5000,
+    "outlineBytes": 1000,
+    "changeBytes": 400,
+    "readChars": 8000
+  },
+  "zeroLiteralViolations": [],
+  "latencyMs": {
+    "coldStartPlusFirstOpen": {
+      "n": 1,
+      "p50": 3509.04,
+      "p95": 3509.04,
+      "mean": 3509.04,
+      "min": 3509.04,
+      "max": 3509.04
+    },
+    "openCleanForm": {
+      "n": 3,
+      "p50": 8.41,
+      "p95": 8.41,
+      "mean": 17.02,
+      "min": 8.08,
+      "max": 34.57
+    },
+    "openHeavyNav14Form": {
+      "n": 3,
+      "p50": 12.86,
+      "p95": 12.86,
+      "mean": 99.23,
+      "min": 11.92,
+      "max": 272.91
+    },
+    "openStressDom2000": {
+      "n": 3,
+      "p50": 35.88,
+      "p95": 35.88,
+      "mean": 36.21,
+      "min": 35.15,
+      "max": 37.59
+    },
+    "openStressDom6000": {
+      "n": 3,
+      "p50": 95.92,
+      "p95": 95.92,
+      "mean": 95.38,
+      "min": 93.56,
+      "max": 96.65
+    },
+    "openSlowScript1500ms": {
+      "n": 3,
+      "p50": 1512.63,
+      "p95": 1512.63,
+      "mean": 1512.84,
+      "min": 1512.3,
+      "max": 1513.58
+    },
+    "findElement": {
+      "n": 3,
+      "p50": 22.91,
+      "p95": 22.91,
+      "mean": 22.96,
+      "min": 22.86,
+      "max": 23.13
+    },
+    "readText": {
+      "n": 3,
+      "p50": 0.53,
+      "p95": 0.53,
+      "mean": 0.56,
+      "min": 0.47,
+      "max": 0.67
+    },
+    "readStructure": {
+      "n": 3,
+      "p50": 23.7,
+      "p95": 23.7,
+      "mean": 23.7,
+      "min": 23.38,
+      "max": 24
+    },
+    "act1StepClick": {
+      "n": 3,
+      "p50": 164.39,
+      "p95": 164.39,
+      "mean": 164.28,
+      "min": 163.89,
+      "max": 164.57
+    },
+    "act5StepBatchForm": {
+      "n": 3,
+      "p50": 596.36,
+      "p95": 596.36,
+      "mean": 623.06,
+      "min": 595.72,
+      "max": 677.1
+    },
+    "act10StepBatchForm": {
+      "n": 3,
+      "p50": 1173.02,
+      "p95": 1173.02,
+      "mean": 1170.48,
+      "min": 1164.91,
+      "max": 1173.52
+    },
+    "shotViewport": {
+      "n": 3,
+      "p50": 55.36,
+      "p95": 55.36,
+      "mean": 159.45,
+      "min": 40.88,
+      "max": 382.09
+    }
+  },
+  "outlineRecall": [
+    {
+      "page": "/form/onboarding?nav=0",
+      "outlineItems": 12,
+      "truncatedMore": 7,
+      "targetCount": 10,
+      "targetsInOutline": 10,
+      "recall": 1,
+      "missing": []
+    },
+    {
+      "page": "/form/onboarding?nav=14",
+      "outlineItems": 13,
+      "truncatedMore": 20,
+      "targetCount": 10,
+      "targetsInOutline": 0,
+      "recall": 0,
+      "missing": [
+        "Company Name",
+        "Contact Name",
+        "Work Email",
+        "Tax ID",
+        "Country",
+        "Contract Tier",
+        "Billing City",
+        "Postal Code",
+        "Accept NDA",
+        "Submit Onboarding"
+      ]
+    },
+    {
+      "page": "/stress/dom?nodes=2000&nav=24",
+      "outlineItems": 13,
+      "truncatedMore": 347,
+      "targetCount": 2,
+      "targetsInOutline": 0,
+      "recall": 0,
+      "missing": [
+        "Filter SKU",
+        "Approve Final Batch"
+      ]
+    }
+  ],
+  "avgOutlineRecall": 0.3333,
+  "signIn7Lang": {
+    "rows": [
+      {
+        "lang": "en",
+        "kind": "form",
+        "userDetected": true,
+        "passDetected": true,
+        "submitDetected": true
+      },
+      {
+        "lang": "zh",
+        "kind": "form",
+        "userDetected": true,
+        "passDetected": true,
+        "submitDetected": true
+      },
+      {
+        "lang": "fr",
+        "kind": "form",
+        "userDetected": true,
+        "passDetected": true,
+        "submitDetected": false
+      },
+      {
+        "lang": "ru",
+        "kind": "form",
+        "userDetected": false,
+        "passDetected": true,
+        "submitDetected": false
+      },
+      {
+        "lang": "ar",
+        "kind": "form",
+        "userDetected": false,
+        "passDetected": true,
+        "submitDetected": false
+      },
+      {
+        "lang": "ja",
+        "kind": "form",
+        "userDetected": false,
+        "passDetected": true,
+        "submitDetected": false
+      },
+      {
+        "lang": "ko",
+        "kind": "form",
+        "userDetected": false,
+        "passDetected": true,
+        "submitDetected": false
+      }
+    ],
+    "userRecall": 0.4286,
+    "passRecall": 1,
+    "submitRecall": 0.2857,
+    "fullFormRecall": 0.2857
+  },
+  "diagnostics": {
+    "challengeDetected": "turnstile",
+    "canvasFlagged": false,
+    "spaCookieDismissed": true,
+    "spaAsyncImmediateAppearedCount": 0,
+    "spaAsyncImmediateUnchanged": false
+  }
+}
