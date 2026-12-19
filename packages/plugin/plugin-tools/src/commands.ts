@@ -358,7 +358,13 @@ function cutTo(lines: readonly string[], room: number, more: (left: number) => s
   return kept
 }
 
-const WHOLE = [/^plugins: /u, /^plugin\.json: /u, /^how to try one: /u, /^your code gives back: /u]
+const WHOLE = [
+  /^plugins: /u,
+  /^plugin\.json: /u,
+  /^how to try one: /u,
+  /^your code gives back: /u,
+  /^a plugin asks for a port/u,
+]
 const FIELDS = 'what a member is, to every field:'
 const WHOLE_BLOCKS = ['exemplars using ', 'ports lent now']
 const bytesOf = (lines: readonly string[]): number =>

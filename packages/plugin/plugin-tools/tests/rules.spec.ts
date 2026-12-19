@@ -236,6 +236,7 @@ describe('show a point: both trees in one form', () => {
       name: 'plugin.ports',
     })
     expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(4096)
+    expect(text).toContain('under needs on its server side')
     expect(text).toContain('fetch — the call of port00')
     expect(text).toContain('more lines. Ask for one place on its own')
     expect(text).not.toContain('field0: text')
