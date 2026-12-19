@@ -1,6 +1,10 @@
 import { defineSettings, type SettingDefinitions } from '@omne-harness/settings'
 import { definePermission } from './definition.ts'
-import type { PermissionDefinition, PermissionInputFailure } from './schema.ts'
+import {
+  PERMISSION_TARGET_LIMITS,
+  type PermissionDefinition,
+  type PermissionInputFailure,
+} from './schema.ts'
 
 export type PermissionSettingsProjection =
   | { kind: 'projected'; definition: SettingDefinitions; permission: PermissionDefinition }
@@ -60,6 +64,27 @@ export function permissionSettingsDefinition(
                 },
               ],
             },
+            ...(permission.targeted === true
+              ? {
+                  targets: {
+                    type: 'array',
+                    maxItems: PERMISSION_TARGET_LIMITS.perRule,
+                    items: {
+                      type: 'object',
+                      additionalProperties: false,
+                      required: ['target', 'pick'],
+                      properties: {
+                        target: {
+                          type: 'string',
+                          minLength: 1,
+                          maxLength: PERMISSION_TARGET_LIMITS.length,
+                        },
+                        pick: { type: 'string', enum: ids },
+                      },
+                    },
+                  },
+                }
+              : {}),
           },
         },
         default: { kind: 'value', value: permission.defaultRule },

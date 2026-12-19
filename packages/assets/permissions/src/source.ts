@@ -15,6 +15,7 @@ export const PermissionBasisRequestSchema = z.strictObject({
   capabilityId: id,
   enforcementKey: id,
   definition: PermissionDefinitionRefSchema,
+  target: PermissionEvaluationSchema.shape.target,
 })
 export const PermissionCurrentBasisSchema = z
   .strictObject({
@@ -27,7 +28,8 @@ export const PermissionCurrentBasisSchema = z
       JSON.stringify(request.scope) === JSON.stringify(evaluation.scope) &&
       JSON.stringify(request.definition) === JSON.stringify(evaluation.definition) &&
       request.capabilityId === evaluation.capabilityId &&
-      request.enforcementKey === evaluation.enforcementKey,
+      request.enforcementKey === evaluation.enforcementKey &&
+      request.target === evaluation.target,
     { message: 'Permission basis must match the requested scope, definition and enforcement' },
   )
 export type PermissionBasisRequest = z.infer<typeof PermissionBasisRequestSchema>

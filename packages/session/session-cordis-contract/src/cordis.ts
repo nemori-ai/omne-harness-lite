@@ -8,8 +8,6 @@ import type {
 import type {
   AgentDrivePort,
   SessionAdoptionSource,
-  SessionCustodySource,
-  SessionProductionSource,
   SessionDelegatedTransactions,
   SessionPrincipalBindingSource,
   SessionScopeOwnerSource,
@@ -359,29 +357,6 @@ export abstract class SessionAdoptionSourceService<P = unknown>
 }
 export const sessionAdoptionSourceKey = SessionAdoptionSourceService.provide
 
-/** @owner packages/session/session-contract */
-export abstract class SessionProductionSourceService
-  extends Service
-  implements SessionProductionSource
-{
-  static readonly provide = 'sessionProductionSource'
-  constructor(ctx: Context) {
-    super(ctx, SessionProductionSourceService.provide)
-  }
-  abstract readonly prepare: SessionProductionSource['prepare']
-}
-export const sessionProductionSourceKey = SessionProductionSourceService.provide
-
-/** @owner packages/session/session-contract */
-export abstract class SessionCustodySourceService extends Service implements SessionCustodySource {
-  static readonly provide = 'sessionCustodySource'
-  constructor(ctx: Context) {
-    super(ctx, SessionCustodySourceService.provide)
-  }
-  abstract readonly prepare: SessionCustodySource['prepare']
-}
-export const sessionCustodySourceKey = SessionCustodySourceService.provide
-
 /**
  * The replay facts of the context holder: what its durable facts say about the checkpointed
  * blocks of a scope. Trusted: the `session-ad03` row provides it, and only the assembly entry of
@@ -526,8 +501,6 @@ declare module '@deepseek-ai/cordis' {
     sessionCallStates: SessionCallStatesService
     sessionTenants: SessionTenantSourceService
     sessionAdoptionSource: SessionAdoptionSourceService<unknown>
-    sessionProductionSource: SessionProductionSourceService
-    sessionCustodySource: SessionCustodySourceService
     sessionCursorSigning: SessionCursorSigningService
     sessionReplayFacts: SessionReplayFactsService
     sessionScopeLookup: SessionScopeLookupService

@@ -199,8 +199,8 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
           : { attach: input.releaseDetails.attach }),
       })
       class ReleaseDetails extends ToolReleaseDetailsService<P> {
-        readonly describe: ToolReleaseDetailsService<P>['describe'] = request =>
-          details.describe(request)
+        readonly describe = details.describe
+        override readonly target = details.target
       }
       new ReleaseDetails(ctx)
       const bindings = createLocalToolBindings({ ...input, registry, catalog: exposed })

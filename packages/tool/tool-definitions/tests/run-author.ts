@@ -2,6 +2,7 @@ import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
   markProgramCall,
+  type ToolExecutionScope,
   type ToolImplementation,
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
@@ -38,6 +39,7 @@ export async function runRaw<E>(
   environment: E,
   signal = new AbortController().signal,
   fromProgram = false,
+  attached: (scope: ToolExecutionScope) => ToolExecutionScope = scope => scope,
 ) {
   const registration = readToolRegistration(implementation)
   if (registration?.kind !== 'commands') throw new Error('Expected commands')
@@ -63,7 +65,12 @@ export async function runRaw<E>(
   })
   if ('failure' in scope) throw new Error(JSON.stringify(scope.failure))
   if (fromProgram) markProgramCall(scope.ok)
-  const answer = await executeTool(parsed.ok, operation.author.executor, environment, scope.ok)
+  const answer = await executeTool(
+    parsed.ok,
+    operation.author.executor,
+    environment,
+    attached(scope.ok),
+  )
   if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
   return answer.ok as unknown
 }

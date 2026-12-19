@@ -58,12 +58,29 @@ export type {
   BoundBackgroundCalls,
 } from './background-calls-port.ts'
 export {
+  attachWebReleaseSource,
   createWebAuthor,
   webToolModule,
   DEFAULT_WEB_SEARCH_RESULTS,
   webSearchTarget,
+  type WebDestinationRead,
 } from './web.ts'
 export { attachWebAccess, webAccessOf } from './web-port.ts'
+export { attachReleaseTarget, releaseTargetOf } from './release-target-port.ts'
+export {
+  attachBrowserHandoff,
+  browserHandoffOf,
+  type BrowserHandoffPort,
+  type CardWaits,
+} from './browser-handoff.ts'
+export {
+  attachBrowserKeeping,
+  BROWSER_SHARED_LOGIN,
+  browserKeepingOf,
+  type BrowserKeepingPort,
+  type PersonStanding,
+  type RememberedField,
+} from './browser-keeping.ts'
 export type { FetchedPage, SearchHit, WebAccess, WebFailure } from './web-port.ts'
 export type {
   BoundTodoItems,
@@ -83,6 +100,12 @@ export {
   askToolModule,
   createAskAuthor,
 } from './ask.ts'
+export {
+  ASK_REMEMBERED_ANSWERS,
+  askRememberingOf,
+  attachAskRemembering,
+  type AskRememberingPort,
+} from './ask-remembering.ts'
 export type { AskArguments, AskCommand, AskCommandEntry } from './ask-protocol.ts'
 export {
   drawToolPortrait,

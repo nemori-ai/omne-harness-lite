@@ -58,6 +58,7 @@ const consumer = z.strictObject({ owner: text, work: text, position: text })
 /** The row and, by key, the authorizations in force for it: the gate's, and the named action's. */
 export const SessionPermissionCurrentRequestSchema = SessionPermissionReadSchema.extend({
   consumer: consumer.nullable().optional(),
+  target: text.exactOptional(),
 })
 export const SessionAuthorizationsSchema = z.strictObject({
   revision: count,
@@ -65,8 +66,16 @@ export const SessionAuthorizationsSchema = z.strictObject({
     .strictObject({ consumer, target: text, argumentsDigest: text, source: evidence })
     .nullable(),
   session: z
-    .strictObject({ capabilityId: text, enforcementKey: text, basis: text, source: evidence })
-    .nullable(),
+    .array(
+      z.strictObject({
+        capabilityId: text,
+        enforcementKey: text,
+        basis: text,
+        source: evidence,
+        target: text.exactOptional(),
+      }),
+    )
+    .max(2),
 })
 export type SessionAuthorizations = z.infer<typeof SessionAuthorizationsSchema>
 /** What `session.permission-current` answers: the permission row with those authorizations. */

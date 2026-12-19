@@ -66,8 +66,9 @@ export class SettingsDriver {
     this.dispatch({ kind: 'set-secret', key, secret, operation: this.#newId() })
   }
 
-  clear(key: string): void {
-    this.dispatch({ kind: 'clear', key, operation: this.#newId() })
+  clear(key: string, target?: string): void {
+    const aimed = target === undefined ? {} : { target }
+    this.dispatch({ kind: 'clear', key, operation: this.#newId(), ...aimed })
   }
 
   confirm(key: string): void {
@@ -133,7 +134,10 @@ export class SettingsDriver {
                 options,
               )
             case 'clear':
-              return client['clear-setting'](body, options)
+              return client['clear-setting'](
+                request.target === undefined ? body : { ...body, target: request.target },
+                options,
+              )
           }
         }
         void notSent(call).then(answer =>

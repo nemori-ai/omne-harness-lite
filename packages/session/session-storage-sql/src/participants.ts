@@ -32,7 +32,12 @@ import type {
   SessionId,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
-import type { FactCommandV2, JsonValue, RecordedReply } from '@omne-harness/sql-contract'
+import type {
+  CommittedV2,
+  FactCommandV2,
+  JsonValue,
+  RecordedReply,
+} from '@omne-harness/sql-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { blobFacts, decodeValue, encodeValue, itemContent } from './codec.ts'
 import type { ExecutionItemContentRecord, ExecutionItemKeyRecord } from './codec.ts'
@@ -90,6 +95,27 @@ export function decodeExecutionRecordRetired(output: JsonValue): ExecutionRecord
   })
   return value?.['kind'] === 'retired' && typeof settled === 'boolean' && waiting !== null
     ? { kind: 'retired', settled, waiting }
+    : null
+}
+
+export type SessionLookupAnswer =
+  | Readonly<{
+      kind: 'operation'
+      digest: string
+      form: string
+      receipt: JsonValue
+      result: JsonValue
+      evidence: JsonValue
+    }>
+  | Readonly<{ kind: 'unknown' | 'no-session' }>
+
+export function sessionLookupAnswer(
+  responses: CommittedV2['responses'],
+): SessionLookupAnswer | null {
+  const entry = responses.find(item => item.participant === SESSION_PARTICIPANT)
+  const answer = entry?.reply.kind === 'participated' ? entry.reply.response : null
+  return typeof answer === 'object' && answer !== null && 'kind' in answer
+    ? (answer as SessionLookupAnswer)
     : null
 }
 
@@ -934,6 +960,7 @@ export {
   SessionCommitBasisSchema,
   sessionCommitCommands,
   sessionCommitDigest,
+  sessionLookupCommands,
   type SessionCommitBasis,
 } from './commit-basis.ts'
 import {

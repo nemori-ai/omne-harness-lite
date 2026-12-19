@@ -6,6 +6,7 @@ import { builtBin, builtDist } from './support/cli-process.ts'
 
 const allowed = [
   '@omne-harness/assets-protocol',
+  '@omne-harness/browser-protocol',
   '@omne-harness/calendar-protocol',
   '@omne-harness/human-intervention-protocol',
   '@omne-harness/identity-protocol',
@@ -32,6 +33,7 @@ const forbidden = [
   '@omne-harness/json-text',
   '@omne-harness/server-entry',
   '@omne-harness/assets-access',
+  '@omne-harness/browser-access',
   '@omne-harness/human-intervention-access',
   '@omne-harness/identity-access',
   '@omne-harness/mcp-access',

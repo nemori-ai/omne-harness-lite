@@ -466,6 +466,7 @@ export declare abstract class ToolReleaseDetailsService<P> extends Service imple
     static readonly provide = "toolReleaseDetails";
     constructor(ctx: Context);
     abstract readonly describe: ToolReleaseDetails<P>['describe'];
+    readonly target?: NonNullable<ToolReleaseDetails<P>['target']>;
 }
 export declare const toolReleaseDetailsKey = "toolReleaseDetails";
 export declare abstract class ToolStartAuthorityService<P> extends Service implements ToolStartAuthority<P> {

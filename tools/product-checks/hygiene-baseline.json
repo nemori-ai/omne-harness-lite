@@ -158,7 +158,7 @@
       },
       "packages/assets/settings/src/tenant-settings.ts": {
         "count": 1,
-        "longest": 229
+        "longest": 202
       },
       "packages/common/json-text/src/read.ts": {
         "count": 1,
@@ -254,7 +254,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-provider.ts": {
         "count": 1,
-        "longest": 420
+        "longest": 419
       },
       "packages/execution/execution-environment-host-local/src/host-retained-processes.ts": {
         "count": 1,

@@ -33,6 +33,7 @@ export const releasedGateSchema = z.strictObject({
   title: z.string().min(1),
   default: z.enum(['deny', 'ask', 'auto']),
   ceiling: z.enum(['ask', 'deny']).optional(),
+  targeted: z.literal(true).exactOptional(),
   commands: z.array(z.string().min(1)),
 })
 export type ReleasedGate = z.infer<typeof releasedGateSchema>
@@ -69,6 +70,7 @@ function gatePolicy(name: string, gate: ReleasedGate) {
     description: `管 ${name} 的${covers}。`,
     default: gate.default,
     ...(gate.ceiling === undefined ? {} : { ceiling: gate.ceiling }),
+    ...(gate.targeted === undefined ? {} : { targeted: gate.targeted }),
   })
 }
 
@@ -90,7 +92,7 @@ function valuesUnder(ceiling: ReleasedGate['ceiling']) {
 }
 
 export function gateRules(
-  gate: Pick<ReleasedGate, 'title' | 'default' | 'ceiling'> & { description: string },
+  gate: Pick<ReleasedGate, 'title' | 'default' | 'ceiling' | 'targeted'> & { description: string },
 ) {
   const values = valuesUnder(gate.ceiling)
   const ids = values.map(value => value.id)
@@ -110,6 +112,7 @@ export function gateRules(
       distances: ids.map((_, row) => ids.map((_, column) => Math.abs(row - column))),
     },
     defaultRule: { pick: gate.default, allowedSet: null },
+    ...(gate.targeted === undefined ? {} : { targeted: gate.targeted }),
     effects: ids.map(value => ({ value, effect: GATE_EFFECTS[value] })),
     interpretationRef: PERMISSION_INTERPRETATION,
   } satisfies Pick<
@@ -122,6 +125,7 @@ export function gateRules(
     | 'values'
     | 'comparison'
     | 'defaultRule'
+    | 'targeted'
   > & {
     effects: z.infer<typeof permissionInterpretationSchema>['effects']
     interpretationRef: string

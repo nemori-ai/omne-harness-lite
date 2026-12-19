@@ -4,7 +4,9 @@ import { createBrowserInstance, type BrowserInstance, type Timers } from '@omne-
 import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
+  NO_SECRETS,
   type FakeBrowserBackend,
+  NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
 
 // The judge is docs/architecture/verification/browser-instance: after every step the fake backend is read
@@ -97,6 +99,10 @@ function broken(property: string, ok: boolean, detail: unknown): void {
   if (!ok) throw new Error(`${property} is broken: ${JSON.stringify(detail)}`)
 }
 
+/** The scope a page of the browser belongs to, from the name of its identity. */
+const scopeOf = (identity: string): string | undefined =>
+  identity.startsWith('session:') ? identity.slice('session:'.length) : undefined
+
 /** The ten properties of the model, on the state read back from the backend. */
 function judge(world: World, caller: Scope | undefined, performed: readonly string[]): void {
   const seen = world.fake.observe()
@@ -106,7 +112,7 @@ function judge(world: World, caller: Scope | undefined, performed: readonly stri
   broken('TabsNeedProcess', seen.openPages.length === 0 || seen.live === 1, seen)
   broken(
     'ReleasedHasNoTabs',
-    seen.openPages.every(owner => !world.released.has(owner as Scope)),
+    seen.openPages.every(owner => !world.released.has(scopeOf(owner) as Scope)),
     [...world.released, seen.openPages],
   )
   broken('CapHeld', seen.openPages.length <= TAB_CAP, seen.openPages)
@@ -114,7 +120,7 @@ function judge(world: World, caller: Scope | undefined, performed: readonly stri
   broken(
     'Clean',
     !['stale', 'idle-cut', 'start-after-trip'].some(rule => seen.bad.has(rule)) &&
-      performed.every(owner => owner === caller),
+      performed.every(owner => scopeOf(owner) === caller),
     { bad: [...seen.bad], caller, performed },
   )
   broken('TrippedMeansNone', !world.tripped || seen.live === 0, seen)
@@ -188,7 +194,13 @@ async function step(world: World, each: Command): Promise<Scope | undefined> {
       if (known === undefined) return undefined
       await instance.act(each.scope, {
         tab: known.tab,
-        steps: [{ do: 'fill', on: { by: 'name', role: 'textbox', name: 'Name' }, text: 'x' }],
+        steps: [
+          {
+            do: 'fill',
+            on: { by: 'name', role: 'textbox', name: 'Name' },
+            value: { kind: 'text', text: 'x' },
+          },
+        ],
       })
       return each.scope
     }
@@ -229,48 +241,53 @@ async function step(world: World, each: Command): Promise<Scope | undefined> {
 
 it('keeps the ten properties of the model on any sequence of operations', async () => {
   await fc.assert(
-    fc.asyncProperty(fc.array(command, { minLength: 1, maxLength: 30 }), async commands => {
-      const fake = createFakeBrowserBackend()
-      const timers = fakeTimers()
-      const world: World = {
-        fake,
-        timers,
-        instance: createBrowserInstance({
-          backend: fake.backend,
-          lease: fake.lease,
+    fc.asyncProperty(
+      fc.array(command, { minLength: 1, maxLength: 30, size: 'max' }),
+      async commands => {
+        const fake = createFakeBrowserBackend()
+        const timers = fakeTimers()
+        const world: World = {
+          fake,
           timers,
-          clock: () => '2026-12-15T00:00:00.000Z',
-          incarnation: 'model',
-          policy: {
-            tabsPerTenant: TAB_CAP,
-            queuePerTab: 2,
-            idleStopMs: 1,
-            waitMs: 1,
-            outlineBytes: 2000,
-            changeBytes: 600,
-            readChars: 4000,
-          },
-        }),
-        tabs: [],
-        refs: [],
-        released: new Set(),
-        tripped: false,
-      }
-      for (const each of commands) {
-        const caller = await step(world, each)
+          instance: createBrowserInstance({
+            tenantIdentity: NO_TENANT_IDENTITY,
+            backend: fake.backend,
+            lease: fake.lease,
+            timers,
+            clock: () => '2026-12-15T00:00:00.000Z',
+            incarnation: 'model',
+            secrets: NO_SECRETS,
+            policy: {
+              tabsPerTenant: TAB_CAP,
+              queuePerTab: 2,
+              idleStopMs: 1,
+              waitMs: 1,
+              outlineBytes: 2000,
+              changeBytes: 600,
+              readChars: 4000,
+            },
+          }),
+          tabs: [],
+          refs: [],
+          released: new Set(),
+          tripped: false,
+        }
+        for (const each of commands) {
+          const caller = await step(world, each)
+          await settle()
+          judge(world, caller, fake.performed())
+          count(each.do)
+        }
+        await world.instance.stop()
         await settle()
-        judge(world, caller, fake.performed())
-        count(each.do)
-      }
-      await world.instance.stop()
-      await settle()
-      judge(world, undefined, fake.performed())
-      broken(
-        'NothingLeft',
-        fake.observe().live === 0 && fake.observe().leaseHeld === 0,
-        fake.observe(),
-      )
-    }),
+        judge(world, undefined, fake.performed())
+        broken(
+          'NothingLeft',
+          fake.observe().live === 0 && fake.observe().leaseHeld === 0,
+          fake.observe(),
+        )
+      },
+    ),
     { numRuns: Number(process.env['BROWSER_MODEL_RUNS'] ?? 300) },
   )
   for (const [key, value] of [...stats].sort()) console.log(`${key} ${String(value)}`)

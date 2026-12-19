@@ -42,17 +42,28 @@ const PASTEBOARD = 'ObjC.import("AppKit"); var p = $.NSPasteboard.generalPastebo
 
 export const pasteboardCount = (): number => Number(jxa(`${PASTEBOARD} p.changeCount`))
 
+/** Puts plain text on the pasteboard, handed over standard input, never on a command line. */
+export const setPasteboardText = (text: string): void => {
+  jxa(
+    `${PASTEBOARD} var d = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile; p.clearContents; p.setStringForType($.NSString.alloc.initWithDataEncoding(d, $.NSUTF8StringEncoding), $.NSPasteboardTypeString)`,
+    text,
+  )
+}
+
 /**
  * Runs `work` and puts the person's pasteboard back if it changed. Plain text is kept in this process
  * alone and handed back over standard input, never on a command line or in a log.
  */
-export async function keepingPasteboard<T>(work: () => Promise<T>): Promise<T> {
+/** Whether the pasteboard holds nothing but plain text, the only kind a case may touch and put back. */
+export function pasteboardIsPlainText(): boolean {
   const types = JSON.parse(
     jxa(`${PASTEBOARD} JSON.stringify(ObjC.deepUnwrap(p.types) || [])`),
   ) as string[]
-  const plain = types.every(
-    type => type === 'public.utf8-plain-text' || type === 'NSStringPboardType',
-  )
+  return types.every(type => type === 'public.utf8-plain-text' || type === 'NSStringPboardType')
+}
+
+export async function keepingPasteboard<T>(work: () => Promise<T>): Promise<T> {
+  const plain = pasteboardIsPlainText()
   const before = pasteboardCount()
   const text = plain
     ? (JSON.parse(
@@ -62,10 +73,6 @@ export async function keepingPasteboard<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work()
   } finally {
-    if (text !== undefined && pasteboardCount() !== before)
-      jxa(
-        `${PASTEBOARD} var d = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile; p.clearContents; p.setStringForType($.NSString.alloc.initWithDataEncoding(d, $.NSUTF8StringEncoding), $.NSPasteboardTypeString)`,
-        text,
-      )
+    if (text !== undefined && pasteboardCount() !== before) setPasteboardText(text)
   }
 }

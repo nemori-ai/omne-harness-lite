@@ -864,6 +864,7 @@ export type ReleaseTree = Readonly<{
     filter?: Readonly<{ sessionRef?: string; states?: readonly string[] }>,
   ): Promise<readonly PoolItem[]>
   archive(session: string): ReturnType<SessionService['work']['control']>
+  work(session: string): ReturnType<SessionService['work']['readWork']>
 }>
 
 export type ReleaseTreeOptions = Readonly<{
@@ -1230,21 +1231,27 @@ async function serveOnce(
       return page.kind === 'page' ? page.items : []
     }
     const issueWork = sessionWorkIssuerOf(env)
-    const archive: ReleaseTree['archive'] = async session => {
+    const workAccess = (session: string, caller: 'intake' | 'coordinator') => {
       const { tenant } = registrar()
       const principal = issueWork({ tenant, session })
       if ('failure' in principal) throw new Error('no session work principal')
-      const service = scope.intercept(sessionKey, { caller: 'intake' }).get(sessionKey) as
+      const service = scope.intercept(sessionKey, { caller }).get(sessionKey) as
         | SessionService
         | undefined
       if (service === undefined) throw new Error('no Session service')
+      return { service, access: { principal: principal.ok, tenant, session: session as SessionId } }
+    }
+    const archive: ReleaseTree['archive'] = async session => {
+      const { service, access } = workAccess(session, 'intake')
       return service.work.control({
-        principal: principal.ok,
-        tenant,
-        session: session as SessionId,
+        ...access,
         operation: `sop_release-tree-archive-${session}` as SessionOperationId,
         intent: { kind: 'archive' },
       })
+    }
+    const work: ReleaseTree['work'] = async session => {
+      const { service, access } = workAccess(session, 'coordinator')
+      return service.work.readWork(access)
     }
     await body({
       port,
@@ -1264,6 +1271,7 @@ async function serveOnce(
       registrar,
       cards,
       archive,
+      work,
     })
   } catch (error) {
     if (serverErrors.length > 0)

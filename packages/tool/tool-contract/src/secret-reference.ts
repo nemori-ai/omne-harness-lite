@@ -14,6 +14,10 @@ export function secretReference({ keeper, body }: SecretReferenceParts): SecretR
   return `${PREFIX}:${keeper}:${body}` as SecretReference
 }
 
+export function startsAsSecretReference(text: string): boolean {
+  return text.startsWith(`${PREFIX}:`)
+}
+
 /** Reads a token. Text of any other shape is not a secret reference. */
 export function readSecretReference(text: string): SecretReferenceParts | undefined {
   const [prefix, keeper, body, ...rest] = text.split(':')

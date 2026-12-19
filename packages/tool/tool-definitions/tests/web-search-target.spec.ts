@@ -1,14 +1,16 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import { commandArguments, deriveDefinition } from '@omne-harness/tool-contract/provider'
 import {
+  attachWebReleaseSource,
   createWebAuthor,
   DEFAULT_WEB_SEARCH_RESULTS,
   webSearchTarget,
   webToolModule,
 } from '@omne-harness/tool-definitions'
 
+const TENANT = { organization: { text: 'org' }, account: { text: 'acc' } } as never
 const target = (call: unknown) =>
   webSearchTarget(typeof call === 'string' ? call : JSON.stringify(call))
 
@@ -34,8 +36,7 @@ const CALLS: readonly (readonly [string, unknown])[] = [
   ['help with the fields of a search', { command: 'help', params: { query: 'omne' } }],
 ]
 
-// The tool at run time: the definition its author derives, the cut to search, its parameter codec.
-function executed(call: unknown): boolean {
+function webAuthor() {
   const construction = readJsonText(
     JSON.stringify({ resultMaxBytes: 1024, maxSearchResults: 10 }),
     {
@@ -50,6 +51,12 @@ function executed(call: unknown): boolean {
   if (construction.kind !== 'ok') throw new Error('construction')
   const created = createWebAuthor(construction.value)
   if ('failure' in created) throw new Error(JSON.stringify(created.failure))
+  return created.ok
+}
+
+// The tool at run time: the definition its author derives, the cut to search, its parameter codec.
+function executed(call: unknown): boolean {
+  const created = { ok: webAuthor() }
   const registration = readToolRegistration(created.ok)
   if (registration?.kind !== 'commands') throw new Error('commands')
   const search = registration.operations.find(([name]) => name === 'search')?.[1]
@@ -79,3 +86,65 @@ it.each([
   ['help with the fields of a search', { command: 'help', params: { query: 'omne' } }],
   ['text that is not JSON', '{"command":"search","params":'],
 ])('has no search target for %s', (_name, call) => expect(target(call)).toBeNull())
+
+describe('a search lands on the destination the server reads for the tenant', () => {
+  const author = webAuthor()
+  const operations = (() => {
+    const registration = readToolRegistration(author)
+    if (registration?.kind !== 'commands') throw new Error('commands')
+    return registration.operations
+  })()
+  const read = (signal: AbortSignal, title: Record<string, unknown> = { query: 'omne' }) => {
+    const search = operations.find(([name]) => name === 'search')?.[1]
+    if (search?.releaseTarget === undefined) throw new Error('search reads no target')
+    return search.releaseTarget({
+      principal: null,
+      tenant: TENANT,
+      arguments: { kind: 'search', ...title },
+      signal,
+    })
+  }
+  const unread = {
+    kind: 'unavailable',
+    reason: 'The selected search configuration is unavailable.',
+  } as const
+
+  it('declares the search, and only the search, as landing on a target', () => {
+    const shape = author.facts.implements
+    if (shape.kind !== 'commands') throw new Error('commands')
+    expect(shape.commands.map(command => [command.name, command.release])).toEqual([
+      ['help', { gate: 'read' }],
+      ['search', { gate: 'fetch', target: true }],
+      ['fetch', { gate: 'fetch' }],
+    ])
+    expect(
+      operations.filter(([, slot]) => slot.releaseTarget !== undefined).map(([name]) => name),
+    ).toEqual(['search'])
+  })
+
+  it('cannot be judged when nothing reads the destination or the configuration is unavailable', async () => {
+    expect(await read(new AbortController().signal)).toEqual(unread)
+    const signal = new AbortController().signal
+    const detach = attachWebReleaseSource(signal, async () => undefined)
+    expect(await read(signal)).toEqual(unread)
+    detach()
+  })
+
+  it('is the destination the attached source reads for the search the tool would run', async () => {
+    const asked: unknown[] = []
+    const signal = new AbortController().signal
+    const rows = [{ label: '接收地址', value: 'https://a.test/search' }] as const
+    const detach = attachWebReleaseSource(signal, async input => {
+      asked.push(input)
+      return { key: 'fingerprint-A', rows }
+    })
+    expect(await read(signal)).toEqual({ kind: 'target', key: 'fingerprint-A', rows })
+    expect(await read(signal, { query: 'omne', limit: 8 })).toMatchObject({ kind: 'target' })
+    expect(asked).toEqual([
+      { tenant: TENANT, requested: { query: 'omne', limit: DEFAULT_WEB_SEARCH_RESULTS } },
+      { tenant: TENANT, requested: { query: 'omne', limit: 8 } },
+    ])
+    detach()
+    expect(await read(signal)).toEqual(unread)
+  })
+})

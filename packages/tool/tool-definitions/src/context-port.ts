@@ -1,15 +1,20 @@
-import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import {
+  callContextOf,
+  type ToolExecutionContext,
+  type ToolExecutionScope,
+  type ToolSegmentContext,
+} from '@omne-harness/tool-contract/provider'
 
 export type ContextPort<T> = Readonly<{
-  of(context: ToolExecutionContext): T | undefined
+  of(context: ToolExecutionContext | ToolSegmentContext): T | undefined
   /** Attach after other context-producing attachments. Finish removes the port before delegation. */
   attach(scope: ToolExecutionScope, value: T): ToolExecutionScope
 }>
 
 export function contextPort<T extends object>(): ContextPort<T> {
-  const attachments = new WeakMap<ToolExecutionContext, T>()
+  const attachments = new WeakMap<object, T>()
   return {
-    of: context => attachments.get(context),
+    of: context => attachments.get(callContextOf(context)),
     attach(scope, value) {
       const context = scope.context
       attachments.set(context, value)

@@ -8,7 +8,6 @@ import type {
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { Advance } from './advance.ts'
-import type { CascadeDrive } from './cascade.ts'
 import type { ContinuityHandoffDrive } from './continuity-handoff.ts'
 import type { ControlPropagation } from './control.ts'
 import { OWNERS, unavailable } from './failures.ts'
@@ -23,6 +22,7 @@ import {
   type SessionRef,
   type TenantId,
 } from './scheduling.ts'
+import { hasDrivenTask, type TaskDrive } from './task-drive.ts'
 
 export type MaintenanceHandle = Readonly<{
   release(): Promise<void>
@@ -57,7 +57,7 @@ type Drive = Readonly<{ trigger(ref: SessionRef): void }>
 
 /** What a snapshot owes each drive; recovery and unresolved operations are judged apart, in the dispatch. */
 function drivesOf(
-  drive: Readonly<{ controls: Drive; advance: Drive; cascade: Drive; handoffs: Drive }>,
+  drive: Readonly<{ controls: Drive; advance: Drive; tasks: Drive; handoffs: Drive }>,
 ): readonly (readonly [(snapshot: WorkSnapshot) => boolean, Drive])[] {
   return [
     [
@@ -65,7 +65,7 @@ function drivesOf(
       drive.controls,
     ],
     [snapshot => runStartInputs(snapshot).length > 0, drive.advance],
-    [snapshot => snapshot.tasks.some(task => task.kind === 'cascade'), drive.cascade],
+    [hasDrivenTask, drive.tasks],
     [snapshot => snapshot.tasks.some(task => task.kind === 'continuity-handoff'), drive.handoffs],
   ]
 }
@@ -81,14 +81,14 @@ export function createScan<P>(
     resolution: Resolution
     controls: ControlPropagation
     recovery: Recovery
-    cascade: CascadeDrive
+    tasks: TaskDrive
     handoffs: ContinuityHandoffDrive
   }>,
 ): Scan {
   const { lifecycle, policy, scheduling, principals, maintainer } = input
-  const { advance, resolution, controls, recovery, cascade, handoffs } = input
+  const { advance, resolution, controls, recovery, tasks, handoffs } = input
   const scanners = new Map<string, Scanner>()
-  const drives = drivesOf({ controls, advance, cascade, handoffs })
+  const drives = drivesOf({ controls, advance, tasks, handoffs })
 
   const page = (tenant: TenantId, after: string | null, reason?: PendingReason) =>
     maintainer.reconciliation.pending({

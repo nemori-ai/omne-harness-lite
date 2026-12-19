@@ -7,8 +7,10 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { instanceFacility } from '@omne-harness/browser'
+import { memoryTenantIdentity, NO_SECRETS, secretsFrom } from '@omne-harness/browser/testing'
 import {
   originRef,
+  type BrowserIdentity,
   type BrowserTarget,
   type PageEvent,
 } from '@omne-harness/execution-environment-contract'
@@ -16,7 +18,7 @@ import {
   browserFacilityConformance,
   runConformanceCase,
 } from '@omne-harness/execution-environment-contract/testing'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { macosSeatProbe } from '../src/macos-seat.ts'
 import { diagnoseBrowser } from '../src/platforms.ts'
 import { seatMarkAt } from '../src/seat-mark.ts'
@@ -24,6 +26,7 @@ import {
   SEAT_PATHS,
   alive,
   appType,
+  filesHolding,
   hostProcesses,
   listeningPorts,
   packagedHost,
@@ -57,11 +60,27 @@ const facilityRequest = () => ({
 describe('the facility contract over the real backend', () => {
   const cases = browserFacilityConformance({
     async subject() {
-      const world = await realWorld()
+      const secret = { reference: 'secret-ref:test:cmVhbA', text: 'hunter2-real' }
+      const remembered = { reference: 'secret-ref:test:a2VwdA', text: 'kept-real' }
+      const world = await realWorld(
+        undefined,
+        undefined,
+        undefined,
+        secretsFrom({
+          [secret.reference]: { text: secret.text, destination: site.origin },
+          [remembered.reference]: {
+            text: remembered.text,
+            destination: site.origin,
+            remembered: true,
+          },
+        }),
+      )
       return {
         facility: instanceFacility(world.instance, 'scope'),
         request: facilityRequest,
         site: path => `${site.origin}${path}`,
+        secret,
+        remembered,
         control: {
           crash() {
             for (const pid of hostProcesses()) if (alive(pid)) process.kill(pid, 'SIGKILL')
@@ -109,6 +128,7 @@ const SEAT_CASES: Readonly<
   '/seat/external': { control: byName('link', 'Mail'), heard: 'permission-refused' },
   '/seat/sound': { control: byName('button', 'Sound'), heard: null },
   '/seat/copy': { control: byName('button', 'Copy'), heard: 'copy-refused' },
+  '/seat/closer': { control: byName('button', 'Close'), heard: null },
 }
 
 describe('the person keeps their seat while the agent browses', () => {
@@ -152,7 +172,7 @@ describe('the person keeps their seat while the agent browses', () => {
     const acted = await world.instance.act('a', {
       tab,
       steps: [
-        { do: 'fill', on: byName('textbox', 'Name'), text: 'Ada' },
+        { do: 'fill', on: byName('textbox', 'Name'), value: { kind: 'text', text: 'Ada' } },
         { do: 'click', on: byName('button', 'Go') },
       ],
     })
@@ -163,7 +183,7 @@ describe('the person keeps their seat while the agent browses', () => {
       kind: 'done',
       value: { content: expect.stringContaining('plain page') },
     })
-    const shot = await world.instance.shot('a', { tab, scope: null })
+    const shot = await world.instance.shot('a', { tab, scope: null, longSide: 1568 })
     expect(shot.kind === 'done' && shot.value.image.bytes.length > 1000).toBe(true)
     unchanged()
   })
@@ -184,6 +204,7 @@ describe('the person keeps their seat while the agent browses', () => {
     if (acted.kind === 'done') events.push(...acted.value.events)
     await sleep(500)
     const later = await world.instance.act('a', { tab, steps: [{ do: 'press', key: 'Shift' }] })
+    expect(later.kind).toBe('done')
     if (later.kind === 'done') events.push(...later.value.events)
     if (expected.heard !== null) expect(events.map(each => each.kind)).toContain(expected.heard)
     unchanged()
@@ -228,12 +249,12 @@ describe('a picture of a page', () => {
       const acted = await world.instance.act('a', {
         tab,
         steps: [
-          { do: 'fill', on: byName('textbox', field), text },
+          { do: 'fill', on: byName('textbox', field), value: { kind: 'text', text } },
           { do: 'click', on: byName('heading', 'Profile') },
         ],
       })
       if (acted.kind !== 'done') throw new Error(JSON.stringify(acted))
-      const shot = await world.instance.shot('a', { tab, scope: null })
+      const shot = await world.instance.shot('a', { tab, scope: null, longSide: 1568 })
       await world.instance.tabs('a', { close: tab })
       if (shot.kind !== 'done') throw new Error(JSON.stringify(shot))
       return Buffer.from(shot.value.image.bytes).toString('base64')
@@ -241,6 +262,45 @@ describe('a picture of a page', () => {
     try {
       expect(await pictureWith('Secret', 'ab12cd3')).toBe(await pictureWith('Secret', 'zz98yx7'))
       expect(await pictureWith('Name', 'ab12cd3')).not.toBe(await pictureWith('Name', 'zz98yx7'))
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('a click at a point of a picture', () => {
+  it('lands on the page where the picture shows it, at whatever size the picture was taken', async () => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/board` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const tab = opened.value.tab
+      for (const longSide of [1568, 400]) {
+        const shot = await world.instance.shot('a', { tab, scope: null, longSide })
+        if (shot.kind !== 'done') throw new Error(JSON.stringify(shot))
+        const { width, height } = shot.value.image
+        const [x, y] = [Math.floor(width / 3), Math.floor((height * 3) / 4)]
+        const acted = await world.instance.act('a', {
+          tab,
+          steps: [{ do: 'click', on: { by: 'point', x, y } }],
+        })
+        expect(acted).toMatchObject({ kind: 'done' })
+        const read = await world.instance.read('a', {
+          tab,
+          what: 'text',
+          scope: null,
+          cursor: null,
+        })
+        if (read.kind !== 'done') throw new Error(JSON.stringify(read))
+        const clicked = /Clicked (\d+),(\d+) in (\d+),(\d+)/.exec(read.value.content)
+        if (clicked === null) throw new Error(read.value.content)
+        const [px, py, vw, vh] = clicked.slice(1).map(Number) as [number, number, number, number]
+        expect(Math.abs(px - (x / width) * vw)).toBeLessThanOrEqual(vw / width + 1)
+        expect(Math.abs(py - (y / height) * vh)).toBeLessThanOrEqual(vh / height + 1)
+      }
     } finally {
       await world.dispose()
     }
@@ -341,8 +401,85 @@ describe('a scope released at the instance', () => {
       expect(
         await world.instance.find('a', { tab: kept.tab, query: 'cookie', role: null }),
       ).toMatchObject({ kind: 'rejected', reason: 'closed' })
-      expect(await cookieOf('a')).toBe('cookie:')
+      expect(await cookieOf('session:a')).toBe('cookie:')
+      expect(await cookieOf('session:b')).toBe('cookie:mark=2')
       expect((await visit('b')).shown).toContain('cookie:mark=2')
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('the login state the sessions of a tenant share', () => {
+  it('is there in another session and after the browser stopped, and none of it is on the disk', async () => {
+    const kept = memoryTenantIdentity()
+    const state = realpathSync(mkdtempSync(join(tmpdir(), 'omne-browser-identity-')))
+    const visit = async (
+      world: RealWorld,
+      scope: string,
+      identity: BrowserIdentity,
+      query = '',
+    ) => {
+      const opened = await world.instance.open(scope, {
+        tab: null,
+        destination: { url: `${site.origin}/seat/cookie${query}` },
+        identity,
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const read = await world.instance.read(scope, {
+        tab: opened.value.tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+      if (read.kind !== 'done') throw new Error(JSON.stringify(read))
+      return read.value.content
+    }
+    try {
+      const first = await realWorld('run-identity', state, undefined, NO_SECRETS, kept.keep)
+      await visit(first, 'a', 'tenant', '?set=identity-41')
+      expect(await visit(first, 'b', 'tenant')).toContain('cookie:mark=identity-41')
+      expect(await visit(first, 'c', 'session')).not.toContain('identity-41')
+      await first.instance.stop()
+      expect([...kept.entries.keys()]).toHaveLength(1)
+      expect(filesHolding(state, 'identity-41')).toEqual([])
+      const second = await realWorld('run-identity', state, undefined, NO_SECRETS, kept.keep)
+      try {
+        expect(await visit(second, 'd', 'tenant')).toContain('cookie:mark=identity-41')
+        expect(await second.instance.clearTenantIdentity()).toBe('cleared')
+        expect(await visit(second, 'e', 'tenant')).not.toContain('identity-41')
+      } finally {
+        await second.instance.stop()
+      }
+    } finally {
+      rmSync(state, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('the cookies of an identity through the driver', () => {
+  it('go out whole, come into another identity, and each change of them is told', async () => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/cookie?set=7` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const driver = world.driver()!
+      const told: string[] = []
+      driver.onCookies(identity => told.push(identity))
+      const page = await driver.open('a')
+      expect(await page.go({ url: `${site.origin}/seat/cookie?set=8` })).toBe('arrived')
+      await page.close()
+      await vi.waitFor(() => expect(told).toContain('a'), { timeout: 5_000 })
+      const out = await driver.export('a')
+      expect(out).toMatchObject([{ name: 'mark', value: '8', hostOnly: true }])
+      await driver.import('b', out)
+      const other = await driver.open('b')
+      expect(await other.go({ url: `${site.origin}/seat/cookie` })).toBe('arrived')
+      expect((await other.text(null)).trim()).toBe('cookie:mark=8')
+      await other.close()
     } finally {
       await world.dispose()
     }

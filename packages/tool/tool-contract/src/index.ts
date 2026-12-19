@@ -208,8 +208,11 @@ export type {
   ReleaseDetailAnswer,
   ReleaseDetailPolicy,
   ReleaseRow,
+  ReleaseTarget,
+  ReleaseTargetReading,
   ToolReleaseDescriber,
   ToolReleaseDetails,
+  ToolReleaseTargeter,
 } from './release-detail.ts'
 export type { ToolActionGate } from './gates.ts'
 export type { ToolCallLabel } from './call-label.ts'
@@ -243,6 +246,7 @@ export { unmetConditions } from './conditions.ts'
 export {
   readSecretReference,
   secretReference,
+  startsAsSecretReference,
   type SecretReference,
   type SecretReferenceParts,
 } from './secret-reference.ts'

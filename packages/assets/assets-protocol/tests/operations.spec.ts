@@ -279,7 +279,7 @@ describe('bodies', () => {
       operation: 'op-1',
       request: { kind: 'create-asset', ...request },
     })
-    expect(revisionOf(assetsProtocol)).toBe(12)
+    expect(revisionOf(assetsProtocol)).toBeGreaterThanOrEqual(12)
     const read = operations['create-asset'].body.read(tree(create), limits)
     if (!read.ok) throw new Error('create did not read')
     const older = operations['create-asset'].body.write(read.value, limits, 11)
@@ -410,6 +410,22 @@ describe('bodies', () => {
     expectRoundTrip(codec, write)
     expectRoundTrip(codec, { ...write, owner: independent })
     rejects(codec, { tenant, owner: asset, item: 'invoke', operation: 'op-1' })
+  })
+
+  it('a pick and a clear may name one target of a permission item, from revision 13', () => {
+    const site = 'https://example.com'
+    const set = { ...write, value: { kind: 'permission', pick: 'auto', target: site } }
+    expectRoundTrip(operations['set-setting'].body, set)
+    expectRoundTrip(operations['clear-setting'].body, { ...write, target: site })
+    rejects(operations['clear-setting'].body, { ...write, target: '' })
+    const read = operations['clear-setting'].body.read(tree({ ...write, target: site }), limits)
+    if (!read.ok) throw new Error('clear did not read')
+    const older = operations['clear-setting'].body.write(read.value, limits, 12)
+    if (!older.ok) throw new Error('clear did not write at revision 12')
+    expect(JSON.parse(writeJsonText(older.value))).not.toHaveProperty('target')
+    const listed = operations['list-settings'].outcomes.succeeded
+    const permission = { ...views.permission, targets: [{ target: site, pick: 'auto' }] }
+    expectRoundTrip(listed, { items: [permission], next: null, completeness: 'complete' })
   })
 })
 

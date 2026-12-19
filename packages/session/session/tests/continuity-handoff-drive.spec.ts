@@ -48,6 +48,7 @@ function taskOf(successor: string, name: string): Task {
     createOperation: operationId(`create-${name}`),
     baton: BATON,
     forwarded: [inputId(`in-${name}`)],
+    held: [],
     basis: evidence(`basis-${name}`),
     state: 'pending',
   }
@@ -360,6 +361,25 @@ describe('the continuity handoff drive', () => {
     await drain()
     expect(f.calls.create).toHaveLength(1)
     expect(f.calls.readWork).toEqual([origin.session, origin.session])
+    expect(f.calls.waits).toEqual([10])
+  })
+
+  it('creates the successor while the Run that handed off holds inputs, and forwards and settles once it ends', async () => {
+    const task = taskOf('session-next', 'one')
+    const holding: Task = { ...task, held: task.forwarded }
+    const f = fixture({
+      maxDrives: 1,
+      readWork: (access, call) =>
+        access.session === origin.session
+          ? succeed(snapshot([call === 1 ? holding : task], handoffRelation()))
+          : undefined,
+      waits: ['elapsed', 'cancelled'],
+    })
+    f.drive.trigger(origin)
+    await drain()
+    expect(f.calls.create).toHaveLength(2)
+    expect(f.calls.forward).toHaveLength(1)
+    expect(f.calls.receive).toHaveLength(1)
     expect(f.calls.waits).toEqual([10])
   })
 

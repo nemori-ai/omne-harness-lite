@@ -2,7 +2,7 @@ import type { DurableEvidence } from '@omne-harness/exchange-refs'
 import { canonicalText } from './evidence.ts'
 
 export type GrantLayer = 'tenant' | 'session'
-export type GateRef = Readonly<{ capability: string; key: string }>
+export type GateRef = Readonly<{ capability: string; key: string; target?: string }>
 
 export type GrantRef =
   | Readonly<{ via: 'verdict'; layer: GrantLayer; holder: string; gate: GateRef; revision: string }>
@@ -42,7 +42,9 @@ const shaped =
     return keys.length === names.length && names.every(name => shape[name]!(value[name]))
   }
 
-const gate = shaped({ capability: text, key: text })
+const plainGate = shaped({ capability: text, key: text })
+const targetGate = shaped({ capability: text, key: text, target: text })
+const gate: Check = value => plainGate(value) || targetGate(value)
 const evidence = shaped({ owner: text, record: text, revision: text, digest: text })
 const GRANTS: Readonly<Record<GrantRef['via'], Check>> = {
   verdict: shaped({

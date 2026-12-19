@@ -1,0 +1,118 @@
+// @module-tag slow
+import { describe, expect, it } from 'vitest'
+import { faceOf } from '../../governance/tenant-settings-support.ts'
+import { loginAccess } from '../../model/public-stream-support.ts'
+import { BROWSER_HOST, browsable, serveTestSite } from '../../support/lab-browser.ts'
+import {
+  onReleaseTree,
+  toolCallsByRequest,
+  toolResults,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
+import {
+  answerCard,
+  endedRuns,
+  pendingCard,
+  setGate,
+} from '../authorization/release-flow-support.ts'
+
+const BROWSER = { kind: 'asset', category: 'tool', name: 'Browser' } as const
+const GO = /act on (http:\/\/127[.]0[.]0[.]1:[0-9]+) as ([a-z]+)/u
+const tabIn = (text: string) => /tab=([0-9a-z]+[.][0-9]+[.][0-9]+)/u.exec(text)?.[1] ?? ''
+const REFUSED = 'The tool call did not run: the person did not allow it this time.'
+
+/** The agent opens the form of the site the message names and fills in the name it gives. */
+const acting = toolCallsByRequest(body => {
+  const go = GO.exec(body)
+  if (go === null) return []
+  const [, site = '', name = ''] = go
+  const results = (body.match(/"role":"tool"/gu) ?? []).length
+  const call = (id: string, command: string, params: object) => [
+    { id, tool: 'Browser', arguments: JSON.stringify({ command, params }) },
+  ]
+  if (results === 0) return call('call_open', 'open', { url: `${site}/form` })
+  if (results === 1)
+    return call('call_act', 'act', {
+      tab: tabIn(body),
+      steps: [{ do: 'fill', on: { role: 'textbox', name: 'Name' }, text: name }],
+    })
+  return []
+})
+
+/** The tenant's own value of the act gate of Browser. */
+async function actGate(tree: ReleaseTree) {
+  const { principal, tenant } = await loginAccess(tree)
+  const item = { principal, tenant, owner: BROWSER, item: 'act' }
+  const read = await faceOf(tree).describe(item)
+  if (read.kind !== 'described' || read.item.kind !== 'permission')
+    throw new Error(JSON.stringify(read))
+  return { item, view: read.item }
+}
+
+describe('always releasing Browser for one site on the release tree', () => {
+  it(
+    'asks once on a site, then not again there; another site still asks; withdrawn, the site asks again',
+    { tags: ['slow'], timeout: 600_000 },
+    async ({ skip }) => {
+      skip(!browsable, 'the browser host is packaged on macOS only')
+      const [a, b] = [await serveTestSite(), await serveTestSite()]
+      try {
+        const options = { script: acting, permission: 'auto_permission', hostBrowser: BROWSER_HOST }
+        const exitCode = await onReleaseTree(options, async tree => {
+          await setGate(tree, BROWSER, 'network', 'auto', 'op-network')
+          const round = async (site: string, name: string, answer: string | null) => {
+            const session = await tree.startSession(`act on ${site} as ${name}`)
+            if (answer !== null) {
+              const card = await pendingCard(tree, session, `act on ${name}`)
+              expect(card.question).toMatchObject({
+                kind: 'release',
+                gateTitle: '在页面上动作',
+                boundTarget: site,
+                detail: {
+                  state: 'given',
+                  rows: [
+                    { label: '网站', value: site },
+                    { label: '步骤', value: [`在 textbox "Name" 里填 "${name}"`] },
+                  ],
+                },
+              })
+              await answerCard(tree, card, ['--option', answer], `reply-${name}`)
+            }
+            const results = toolResults(await endedRuns(tree, session, 1))
+            expect(await tree.cards({ sessionRef: session, states: ['pending'] })).toEqual([])
+            return { session, results }
+          }
+
+          const first = await round(a.origin, 'first', 'allow-always')
+          expect(first.results[1]).toMatch(/^done Browser act tab=\S+ steps=1\n/u)
+          expect((await actGate(tree)).view).toMatchObject({
+            targets: [{ target: a.origin, pick: 'auto' }],
+            effective: { kind: 'value', value: 'ask' },
+          })
+
+          const again = await round(a.origin, 'again', null)
+          expect(again.results[1]).toMatch(/^done Browser act tab=\S+ steps=1\n/u)
+          expect(await tree.cards({ sessionRef: again.session })).toEqual([])
+
+          const other = await round(b.origin, 'other', 'deny-once')
+          expect(other.results[1]).toBe(REFUSED)
+
+          const { item, view } = await actGate(tree)
+          const target = view.targets[0]?.target ?? ''
+          const withdrawn = await faceOf(tree).clear({
+            ...item,
+            operation: 'op-withdraw',
+            expectedRevision: view.revision,
+            target,
+          })
+          expect(withdrawn).toMatchObject({ kind: 'written' })
+          const after = await round(a.origin, 'after', 'deny-once')
+          expect(after.results[1]).toBe(REFUSED)
+        })
+        expect(exitCode).toBe(0)
+      } finally {
+        await Promise.all([a.close(), b.close()])
+      }
+    },
+  )
+})

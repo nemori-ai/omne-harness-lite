@@ -24,6 +24,7 @@ import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
 import { toolHitlHolder } from '../rows/tool-hitl/holder.ts'
 import { toolRuntimeHolder, witnessed } from '../rows/tool-runtime/holder.ts'
+import { sessionScopesOf } from './execution-wiring.ts'
 import { hitlCardAudience } from './hitl-entry-principals.ts'
 import { personCallIssuerOf, toolDecisionsIssuerOf } from './principals.ts'
 import type { EntryObjectModule } from '../types.ts'
@@ -105,6 +106,7 @@ export const toolClock: EntryObjectModule = {
       return reservations
     }
     hitl.registrar = toolDecisionsIssuerOf(env)
+    hitl.scopeOwners = () => sessionScopesOf(env).scopeOwners
     hitl.audience = hitlCardAudience
   },
 }

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Protocol contract of the public protocol human-intervention/v2: the operations on a tenant's cards",
+  "description": "Protocol contract of the public protocol human-intervention/v3: the operations on a tenant's cards",
   "engines": {
     "node": ">=24"
   },

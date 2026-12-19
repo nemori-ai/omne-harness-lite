@@ -145,6 +145,8 @@ describe('the ./participants entry', () => {
       'sessionCommandFacts',
       'sessionCommitCommands',
       'sessionCommitDigest',
+      'sessionLookupAnswer',
+      'sessionLookupCommands',
       'sessionPermissionGuardFacts',
       'throughSessionLog',
     ])

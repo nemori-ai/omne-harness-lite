@@ -90,6 +90,7 @@ function observedSource(
     !validRule(
       rule.data,
       input.definition.values.map(value => value.id),
+      input.definition.targeted === true,
     )
   )
     return invalid('rule')

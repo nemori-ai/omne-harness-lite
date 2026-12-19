@@ -802,9 +802,6 @@ async function installedWorld(extraParticipants: SqlMaterialCatalog['participant
   return { w, sources, prepare, registry, categories, independent, tenantAssets, warnings }
 }
 
-// Ask declares no gate, so it has no settings to select.
-const selectable = (definitionId: string) => definitionId !== 'tool.Ask'
-
 it('installs the actual Tool release and adopts its original holdings before exposing the tenant backend', async () => {
   const { w, prepare } = await installedWorld()
   const prepared = prepare()
@@ -848,13 +845,14 @@ it('installs the actual Tool release and adopts its original holdings before exp
     'tool.SwitchWorkspace',
     'tool.TodoItems',
     'tool.Tools',
+    'tool.Usage',
     'tool.Web',
   ])
   for (const item of catalog.items)
     expect(
       [item.availability, item.selectedTargets.length],
       item.declaration.reference.definitionId,
-    ).toEqual(['available', selectable(item.declaration.reference.definitionId) ? 1 : 0])
+    ).toEqual(['available', 1])
   const settings = await prepared.readSettings({
     deploymentRef: w.options.scope.deploymentId,
     mode: 'management',
@@ -872,6 +870,7 @@ it('installs the actual Tool release and adopts its original holdings before exp
       ...[
         'Agents',
         'AppView',
+        'Ask',
         'BkgToolCalls',
         'Browser',
         'Calendar',
@@ -1069,9 +1068,7 @@ it.each([false, true])(
     if (catalog.kind !== 'page') throw new Error(JSON.stringify(catalog))
     expect(catalog.items).toHaveLength(w.release.manifest.entries.length)
     for (const item of catalog.items) {
-      expect(item.selectedTargets).toHaveLength(
-        !disabled && selectable(item.declaration.reference.definitionId) ? 1 : 0,
-      )
+      expect(item.selectedTargets).toHaveLength(disabled ? 0 : 1)
       if (!disabled) expect(item.availability).toBe('available')
     }
     const after = await Promise.all(
@@ -2164,7 +2161,12 @@ it('lists the settings of a holding whose category exists only in this test, bes
   const gates = w.release.manifest.entries.flatMap(entry =>
     entry.gates.map(gate => `tool/${entry.asset.name}/${gate.id}`),
   )
-  const tools = [...gates, 'tool/Web/searchConfiguration'].sort()
+  const tools = [
+    ...gates,
+    'tool/Ask/rememberedAnswers',
+    'tool/Browser/sharedLogin',
+    'tool/Web/searchConfiguration',
+  ].sort()
   const first = await listed()
   expect(first).toEqual(['gadget/one/enabled', ...tools])
 

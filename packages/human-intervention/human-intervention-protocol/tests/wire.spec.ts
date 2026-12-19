@@ -259,6 +259,8 @@ const successBodies: Readonly<Record<Name, readonly object[]>> = {
     },
     { item: item({ ...pending, question: { ...release, detail: largest } }) },
     { item: item({ ...pending, question: { ...release, detail: { state: 'unavailable' } } }) },
+    { item: item({ ...pending, question: { ...release, boundTarget: 'https://example.com' } }) },
+    { item: item({ ...pending, question: { ...asking, detail: given } }) },
     { item: item({ ...pending, question: form }) },
     { item: item({ ...pending, question: plainForm }) },
     { item: item({ ...decided, question: form, decision: { ...decision, reply: formReply } }) },
@@ -294,6 +296,9 @@ const invalidSuccess: Readonly<Record<Name, readonly object[]>> = {
       }),
     },
     { item: item({ ...pending, question: { ...release, detail: { ...given, rows: [] } } }) },
+    { item: item({ ...pending, question: { ...release, boundTarget: '' } }) },
+    { item: item({ ...pending, question: { ...extension, detail: given } }) },
+    { item: item({ ...pending, question: { ...asking, detail: { state: 'unavailable' } } }) },
     { item: item({ ...pending, question: { ...release, detail: { state: 'shown' } } }) },
     {
       item: item({

@@ -52,20 +52,27 @@ interface HitlCommand {
 }
 
 type Row = Readonly<{ label: string; value: string | readonly string[] }>
+type GivenDetail = Readonly<{ state: 'given'; rows: readonly Row[] }>
 type ReleaseQuestion = Readonly<{
   kind: 'release'
   target: Readonly<{ tool: string; command: string | null }>
   gateTitle: string
   origin?: Readonly<{ program?: true }>
   options: readonly Readonly<{ label: string; description: string; offered: boolean }>[]
-  detail?: Readonly<{ state: 'given'; rows: readonly Row[] }> | Readonly<{ state: 'unavailable' }>
+  detail?: GivenDetail | Readonly<{ state: 'unavailable' }>
 }>
+type DetailedQuestion = Readonly<{ kind: 'question'; title: string; detail: GivenDetail }>
 
 const questionOf = (item: unknown): unknown =>
   (item as Readonly<{ card: Readonly<{ question: unknown }> }>).card.question
 
 function isRelease(question: unknown): question is ReleaseQuestion {
   return (question as Readonly<{ kind: string }>).kind === 'release'
+}
+
+function isDetailed(question: unknown): question is DetailedQuestion {
+  const asked = question as Readonly<{ kind: string; detail?: unknown }>
+  return asked.kind === 'question' && asked.detail !== undefined
 }
 
 function isForm(question: unknown): question is FormQuestion {
@@ -111,14 +118,21 @@ function releaseLines(question: ReleaseQuestion): string {
     lines.push(`  ${option.label}：${option.description}${option.offered ? '' : '（现在不能选）'}`)
   const { detail } = question
   if (detail?.state === 'unavailable') lines.push('工具没能给出这次调用的详情')
-  if (detail?.state === 'given') {
-    lines.push('详情：')
-    for (const row of detail.rows)
-      lines.push(
-        `  ${row.label}：${typeof row.value === 'string' ? row.value : row.value.join('、')}`,
-      )
-  }
+  if (detail?.state === 'given') lines.push(...detailLines(detail))
   return `${lines.join('\n')}\n`
+}
+
+function detailLines(detail: GivenDetail): readonly string[] {
+  return [
+    '详情：',
+    ...detail.rows.map(
+      row => `  ${row.label}：${typeof row.value === 'string' ? row.value : row.value.join('、')}`,
+    ),
+  ]
+}
+
+function inquiryLines(question: DetailedQuestion): string {
+  return `${[`问询卡：${question.title}`, ...detailLines(question.detail)].join('\n')}\n`
 }
 
 async function runHitl(
@@ -152,12 +166,13 @@ async function runHitl(
   return code
 }
 
-// The human channel also gets every release card and every form card the answer holds; the machine result stays as it was.
+// The human channel also gets every release card, form card and inquiry card with a detail the answer holds; the machine result stays as it was.
 function printCards(command: HitlCommand, result: CallResult, output: CliOutput): void {
   if (command.cards === undefined || result.kind !== 'response' || result.outcome !== 'succeeded')
     return
   for (const question of command.cards(result.body).map(questionOf)) {
     if (isRelease(question)) output.stderr(releaseLines(question))
+    if (isDetailed(question)) output.stderr(inquiryLines(question))
     if (isForm(question)) output.stderr(formLines(question))
   }
 }

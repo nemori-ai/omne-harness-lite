@@ -35,7 +35,8 @@ import {
   readToolWaitOpen,
   toolWaitOpenGuardFacts,
 } from '@omne-harness/tool-storage-sql'
-import { formSecretKeeper, type FormCustody } from './form-keeper.ts'
+import type { TrustedCustody } from '../secret-custody/trusted.ts'
+import { formSecretKeeper } from './form-keeper.ts'
 
 export const HITL_DESTINATION = 'harness.hitl'
 export const HITL_LOCATION = 'local'
@@ -129,7 +130,7 @@ export type ToolHitlHostInput = Readonly<{
   reservations: () => StandingReservations | undefined
   /** The moment a batch of cards is registered; a clock that cannot answer leaves the moment out. */
   now: () => string
-  custody?: () => FormCustody | undefined
+  custody?: () => TrustedCustody | undefined
   decided?: (
     input: Readonly<{
       application: HitlApplication

@@ -2,7 +2,8 @@ import { AGENT_CONSUMER_OWNER } from '@omne-harness/agent'
 import {
   canonicalText,
   effectiveArgumentsOf,
-  type DurableEvidence,
+  sessionGrantOf,
+  type SessionGrant,
 } from '@omne-harness/authorization'
 import type { PermissionBasisRequest } from '@omne-harness/permissions'
 import type { AuthorizationConsumer, OnceAuthorization } from '@omne-harness/session-contract'
@@ -36,15 +37,24 @@ export function onceAuthorizationFor(
     : null
 }
 
-// A release for the session counts for the gate it names; whether its basis is current is judged.
 export function sessionGrantFor(
   request: PermissionBasisRequest,
   { authorizations = null }: CurrentPermissionRead,
-): Readonly<{ basis: string; source: DurableEvidence }> | null {
-  const found = authorizations?.session ?? null
-  return found !== null &&
-    found.capabilityId === request.capabilityId &&
-    found.enforcementKey === request.enforcementKey
-    ? { basis: found.basis, source: found.source }
-    : null
+  revision: string,
+): SessionGrant | null {
+  const grants = (authorizations?.session ?? []).flatMap(found =>
+    found.capabilityId === request.capabilityId && found.enforcementKey === request.enforcementKey
+      ? [
+          {
+            basis: found.basis,
+            source: found.source,
+            ...(found.target === undefined ? {} : { target: found.target }),
+          },
+        ]
+      : [],
+  )
+  return sessionGrantOf(grants, {
+    ...(request.target === undefined ? {} : { target: request.target }),
+    revision,
+  })
 }

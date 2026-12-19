@@ -5,9 +5,10 @@ import type {
   DriverPage,
   NodeId,
   Picture,
+  Point,
   TreeNode,
 } from '@omne-harness/browser'
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageChallenge, PageEvent } from '@omne-harness/execution-environment-contract'
 import type { CDPSession, KeyInput, Page } from 'puppeteer-core'
 
 export const NAVIGATION_MS = 30_000
@@ -41,7 +42,10 @@ const text = (value: AxValue | undefined): string =>
       : String(value.value)
 
 /** The tree of the main frame, one node per element the browser exposes, parents by element. */
-export function treeOf(nodes: readonly AxNode[]): TreeNode[] {
+export function treeOf(
+  nodes: readonly AxNode[],
+  passwords: ReadonlySet<NodeId> = new Set(),
+): TreeNode[] {
   const byId = new Map(nodes.map(node => [node.nodeId, node]))
   const element = (id: string | undefined): NodeId | null => {
     for (
@@ -71,11 +75,36 @@ export function treeOf(nodes: readonly AxNode[]): TreeNode[] {
         name: text(node.name),
         states,
         value,
-        secret: value !== null && MASKED.test(value),
+        secret: passwords.has(node.backendDOMNodeId) || (value !== null && MASKED.test(value)),
         parent: element(node.parentId),
       },
     ]
   })
+}
+
+// An empty password input shows no dots in the tree, so the inputs are found by their type, one call each.
+async function passwordInputs(raw: CDPSession): Promise<ReadonlySet<NodeId>> {
+  try {
+    const { result } = await raw.send('Runtime.evaluate', {
+      expression: "[...document.querySelectorAll('input[type=password]')]",
+    })
+    if (result.objectId === undefined) return new Set()
+    const { result: items } = await raw.send('Runtime.getProperties', {
+      objectId: result.objectId,
+      ownProperties: true,
+    })
+    const ids = await Promise.all(
+      items.flatMap(item =>
+        /^\d+$/u.test(item.name) && item.value?.objectId !== undefined
+          ? [raw.send('DOM.describeNode', { objectId: item.value.objectId })]
+          : [],
+      ),
+    )
+    await raw.send('Runtime.releaseObject', { objectId: result.objectId }).catch(() => undefined)
+    return new Set(ids.map(({ node }) => node.backendNodeId))
+  } catch {
+    return new Set()
+  }
 }
 
 async function onElement<T>(raw: CDPSession, node: NodeId, body: string): Promise<T | undefined> {
@@ -174,6 +203,27 @@ async function obscuredBy(raw: CDPSession, by: NodeId | null): Promise<DriverOut
   }
 }
 
+const ACTIONABLE =
+  'a[href],button,input,select,textarea,[contenteditable],[role=button],[role=link],[role=checkbox],[role=tab],[role=menuitem]'
+const CANVAS_SHARE = `(() => {
+  const view = innerWidth * innerHeight
+  if (view === 0) return 0
+  let covered = 0
+  for (const canvas of document.querySelectorAll('canvas')) {
+    const box = canvas.getBoundingClientRect()
+    const wide = Math.max(0, Math.min(box.right, innerWidth) - Math.max(box.left, 0))
+    const high = Math.max(0, Math.min(box.bottom, innerHeight) - Math.max(box.top, 0))
+    covered += wide * high
+  }
+  return Math.min(1, covered / view)
+})()`
+const CHALLENGE = `(() => {
+  if (document.querySelector('.cf-turnstile,[name="cf-turnstile-response"],script[src*="challenges.cloudflare.com"]')) return 'turnstile'
+  if (document.querySelector('.g-recaptcha,[name="g-recaptcha-response"]')) return 'recaptcha'
+  if (document.querySelector('.h-captcha,[name="h-captcha-response"]')) return 'hcaptcha'
+  return null
+})()`
+
 const KIND_OF = `function () {
   if (this.disabled === true || this.getAttribute('aria-disabled') === 'true') return 'disabled'
   if (this instanceof HTMLSelectElement) return 'select'
@@ -182,6 +232,7 @@ const KIND_OF = `function () {
   return 'other'
 }`
 
+const HIDE_TYPED = `function () { this.style.setProperty('-webkit-text-security', 'disc') }`
 const SELECT_ALL = `function () {
   if (typeof this.select === 'function') this.select()
   else { const range = document.createRange(); range.selectNodeContents(this); const chosen = getSelection(); chosen.removeAllRanges(); chosen.addRange(range) }
@@ -196,22 +247,33 @@ const CHOOSE = `function (option) {
   return true
 }`
 
+export type PageWindow = {
+  readonly show: () => Promise<boolean>
+  readonly hide: () => Promise<void>
+  readonly close: () => Promise<void>
+}
+
 export class PuppeteerPage implements DriverPage {
   readonly #page: Page
   readonly #raw: CDPSession
   readonly #around: AroundAction
-  readonly #close: () => Promise<void>
+  readonly #window: PageWindow
+  readonly #hidden: (() => void)[] = []
   #events: PageEvent[] = []
 
-  constructor(page: Page, raw: CDPSession, around: AroundAction, close: () => Promise<void>) {
+  constructor(page: Page, raw: CDPSession, around: AroundAction, window: PageWindow) {
     this.#page = page
     this.#raw = raw
     this.#around = around
-    this.#close = close
+    this.#window = window
   }
 
   heard(happened: PageEvent): void {
     this.#events.push(happened)
+  }
+
+  hiddenByPerson(): void {
+    for (const listener of this.#hidden) listener()
   }
 
   async document(): Promise<DocumentId> {
@@ -244,8 +306,11 @@ export class PuppeteerPage implements DriverPage {
   }
 
   async tree(): Promise<readonly TreeNode[]> {
-    const { nodes } = await this.#raw.send('Accessibility.getFullAXTree')
-    return treeOf(nodes as unknown as AxNode[])
+    const [{ nodes }, passwords] = await Promise.all([
+      this.#raw.send('Accessibility.getFullAXTree'),
+      passwordInputs(this.#raw),
+    ])
+    return treeOf(nodes as unknown as AxNode[], passwords)
   }
 
   async alive(node: NodeId): Promise<boolean> {
@@ -255,12 +320,29 @@ export class PuppeteerPage implements DriverPage {
     )
   }
 
+  async frameOriginOf(node: NodeId): Promise<string | undefined> {
+    return onElement<string>(
+      this.#raw,
+      node,
+      'function () { return this.ownerDocument.location.origin }',
+    )
+  }
+
   perform(action: DriverAction): Promise<DriverOutcome> {
     return this.#around(() => this.#perform(action))
   }
 
   async #perform(action: DriverAction): Promise<DriverOutcome> {
     if (action.do === 'press') return this.#press(action.key)
+    if (action.do === 'point') {
+      const { clientWidth, clientHeight } = await this.#viewport()
+      try {
+        await this.#page.mouse.click(action.fx * clientWidth, action.fy * clientHeight)
+        return { kind: 'done' }
+      } catch {
+        return { kind: 'unknown' }
+      }
+    }
     const kind = await onElement<string>(this.#raw, action.node, KIND_OF)
     if (kind === undefined) return { kind: 'obscured', by: null }
     if (kind === 'disabled') return { kind: 'disabled' }
@@ -275,7 +357,7 @@ export class PuppeteerPage implements DriverPage {
   }
 
   async #dispatch(
-    action: Exclude<DriverAction, { do: 'press' }>,
+    action: Exclude<DriverAction, { do: 'press' | 'point' }>,
     point: { readonly x: number; readonly y: number },
   ): Promise<DriverOutcome> {
     switch (action.do) {
@@ -286,6 +368,7 @@ export class PuppeteerPage implements DriverPage {
         await this.#raw.send('DOM.focus', { backendNodeId: action.node })
         await onElement(this.#raw, action.node, SELECT_ALL)
         await this.#raw.send('Input.insertText', { text: action.text })
+        if (action.secret) await onElement(this.#raw, action.node, HIDE_TYPED)
         return { kind: 'done' }
       case 'select': {
         const chosen = await onElement<boolean>(
@@ -344,14 +427,49 @@ export class PuppeteerPage implements DriverPage {
     )
   }
 
-  async picture(scope: NodeId | null): Promise<Picture> {
-    const clip = scope === null ? undefined : await this.#box(scope)
+  async picture(scope: NodeId | null, longSide: number): Promise<Picture> {
+    const clip = scope === null ? await this.#visible() : await this.#box(scope)
+    const ratio = await this.#evaluate<number>('window.devicePixelRatio')
+    const scale = Math.min(1, longSide / (Math.max(clip.width, clip.height) * (ratio ?? 1)))
     const shot = await this.#raw.send('Page.captureScreenshot', {
       format: 'png',
-      ...(clip === undefined ? {} : { clip: { ...clip, scale: 1 } }),
+      clip: { ...clip, scale },
     })
     const bytes = new Uint8Array(Buffer.from(shot.data, 'base64'))
     return { ...pngSize(bytes), bytes }
+  }
+
+  async hit({ fx, fy }: Point): Promise<NodeId | null> {
+    const { clientWidth, clientHeight } = await this.#viewport()
+    const { result } = await this.#raw.send('Runtime.evaluate', {
+      expression: `document.elementFromPoint(${fx * clientWidth}, ${fy * clientHeight})?.closest(${JSON.stringify(ACTIONABLE)}) ?? null`,
+    })
+    if (result.objectId === undefined) return null
+    const { node } = await this.#raw.send('DOM.describeNode', { objectId: result.objectId })
+    return node.backendNodeId
+  }
+
+  async canvasShare(): Promise<number> {
+    return (await this.#evaluate<number>(CANVAS_SHARE)) ?? 0
+  }
+
+  async challenge(): Promise<PageChallenge | null> {
+    return (await this.#evaluate<PageChallenge | null>(CHALLENGE)) ?? null
+  }
+
+  async #evaluate<T>(expression: string): Promise<T | undefined> {
+    const { result } = await this.#raw.send('Runtime.evaluate', { expression, returnByValue: true })
+    return result.value as T | undefined
+  }
+
+  async #viewport() {
+    const { cssLayoutViewport } = await this.#raw.send('Page.getLayoutMetrics')
+    return cssLayoutViewport
+  }
+
+  async #visible() {
+    const { pageX, pageY, clientWidth, clientHeight } = await this.#viewport()
+    return { x: pageX, y: pageY, width: clientWidth, height: clientHeight }
   }
 
   async #box(node: NodeId) {
@@ -373,7 +491,19 @@ export class PuppeteerPage implements DriverPage {
     return events
   }
 
+  show(): Promise<boolean> {
+    return this.#window.show()
+  }
+
+  hide(): Promise<void> {
+    return this.#window.hide()
+  }
+
+  onHidden(listener: () => void): void {
+    this.#hidden.push(listener)
+  }
+
   close(): Promise<void> {
-    return this.#close()
+    return this.#window.close()
   }
 }

@@ -21,6 +21,10 @@ export type ReleaseCardDetail =
     }>
   | Readonly<{ state: 'unavailable' }>
 
+export type ReleaseCardLanding =
+  | Readonly<{ kind: 'target'; key: string }>
+  | Readonly<{ kind: 'unread' }>
+
 /** What the card is about: the action as the system resolved it, never text the model wrote. */
 export type ReleaseCardAction = Readonly<{
   tool: string
@@ -32,6 +36,7 @@ export type ReleaseCardAction = Readonly<{
   agent: string
   program?: true
   detail?: ReleaseCardDetail
+  landing?: ReleaseCardLanding
 }>
 
 /** Which options the card offers now; one that cannot take effect is shown and not offered. */
@@ -67,18 +72,23 @@ const LABELS: Readonly<Record<ReleaseOption, string>> = {
   'deny-always': '始终禁止',
 }
 
-function scopeOf(option: ReleaseOption, gate: string): string {
+function scopeOf(option: ReleaseOption, gate: string, target: string | undefined): string {
+  const at = target === undefined ? gate : `${gate}在 ${target} 上`
+  const lasting = (pick: string) =>
+    target === undefined
+      ? `把${gate}在你的租户里设成${pick}，所有会话下一次起生效`
+      : `把${at}设成${pick}，你的租户里所有会话下一次起生效`
   switch (option) {
     case 'deny-once':
       return '这一次调用不执行'
     case 'allow-once':
       return '只执行这一次调用，参数不变'
     case 'allow-session':
-      return `这个会话里${gate}不再问你；设置变了会重新问`
+      return `这个会话里${at}不再问你；设置变了会重新问`
     case 'allow-always':
-      return `把${gate}在你的租户里设成自动，所有会话下一次起生效`
+      return lasting('自动')
     case 'deny-always':
-      return `把${gate}在你的租户里设成禁止，所有会话下一次起生效`
+      return lasting('禁止')
   }
 }
 
@@ -97,14 +107,19 @@ export function releaseCard(action: ReleaseCardAction, offer: ReleaseOffer): Rel
   const target = { tool: action.tool, command: action.command, preview: action.preview }
   const call = action.command === null ? action.tool : `${action.tool} ${action.command}`
   const gate = `「${action.tool}：${action.gateTitle}」`
-  const optionOf = (id: ReleaseOption): ReleaseCardOption => ({
-    id,
-    label: LABELS[id],
-    scope: scopeOf(id, gate),
-    offered: offer[id],
-    lasting: id !== 'deny-once' && id !== 'allow-once',
-    role: id === 'deny-once' || id === 'deny-always' ? 'reject' : 'approve',
-  })
+  const landsOn = action.landing?.kind === 'target' ? action.landing.key : undefined
+  const unread = action.landing?.kind === 'unread'
+  const optionOf = (id: ReleaseOption): ReleaseCardOption => {
+    const lasting = id !== 'deny-once' && id !== 'allow-once'
+    return {
+      id,
+      label: LABELS[id],
+      scope: scopeOf(id, gate, landsOn),
+      offered: offer[id] && !(lasting && unread),
+      lasting,
+      role: id === 'deny-once' || id === 'deny-always' ? 'reject' : 'approve',
+    }
+  }
   const [first, ...rest] = RELEASE_OPTIONS
   return {
     title: `要执行 ${call}，放行吗？`,

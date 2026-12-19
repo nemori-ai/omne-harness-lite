@@ -23,7 +23,14 @@ import {
   type ToolOperation,
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
-import { askClosedResult, askResult, formClosedResult, readAskState } from './ask-result.ts'
+import { askSettings, keptFor, rememberedFor } from './ask-remembering.ts'
+import {
+  askClosedResult,
+  askResult,
+  formClosedResult,
+  readAskState,
+  rememberedResult,
+} from './ask-result.ts'
 import { parseConstruction, tree } from './protocol.ts'
 import { textReturns } from './returns.ts'
 
@@ -37,7 +44,7 @@ export const askGuide = [
   'Do not use Ask to ask for permission, such as "May I delete these files?" or "Can I run this command?". You do not decide whether an action needs the approval of the person; the system does. When an action needs approval, the system asks the person itself before the action starts. An answer to Ask grants no permission for any action.',
   'Put all questions that you need now into one call, at most 7. Each question must stand on its own: the person may see only the card, without the conversation. Name the items that you ask about. Give 2 to 4 options. Each option has a short label and one sentence about its effect. If you recommend an option, put it first and add "(Recommended)" to its label. Do not add an "Other" option. The person can always write a free answer or skip the question.',
   'The call returns when the person has handled all questions. There is no timeout and no default answer. When a question has no answer, continue with the safest choice and say which choice you made, or stop that part of the work. Do not ask the same question again right away.',
-  'Use form when the answer is several values to fill in, such as an address or the account of a website. Use ask when the answer is a choice. List only the fields that you will use. Mark as required the fields that you cannot continue without. Mark a field secret when you must not read its value, such as a password: you get a token in place of the value, and you give the token to a command that takes a secret reference. A form with a secret field must name the website where the values will be typed in. The person can make any field secret, write a free answer in place of the form, or not answer.',
+  'Use form when the answer is several values to fill in, such as an address or the account of a website. Use ask when the answer is a choice. List only the fields that you will use. Mark as required the fields that you cannot continue without. Mark a field secret when you must not read its value, such as a password: you get a token in place of the value, and you give the token to a command that takes a secret reference. A form with a secret field must name the website where the values will be typed in. The person can make any field secret, write a free answer in place of the form, or not answer. Set remember=true for values the person gives again and again, such as an address: the fields they chose to remember before are filled without asking.',
 ].join('\n\n')
 
 export const askDescription =
@@ -51,10 +58,16 @@ export const askExecutor: CheckpointedToolExecutor<AskArguments, string, null> =
     codec: askStateAdoption,
     maxBytes: ASK_STATE_MAX_BYTES,
   },
-  async initial(args) {
+  async initial(args, _environment, context) {
     // 参数编解码已经校验过一次。这里再核一次，因为执行者不能假定调用方用了同一个编解码器。
-    const batch = askBatch(args)
+    const remembering = args.command === 'form' && args.remember
+    const batch = askBatch(
+      args,
+      remembering ? await rememberedFor(args.destination, context) : undefined,
+    )
     if ('failure' in batch) return fail({ kind: 'invalid', reason: batch.failure })
+    if (batch.ok.cards.length === 0 && 'form' in batch.ok.state)
+      return succeed({ kind: 'completed', value: rememberedResult(batch.ok.state.form) })
     const state = encoder.encode(JSON.stringify(batch.ok.state))
     if (state.byteLength > ASK_STATE_MAX_BYTES)
       return fail({ kind: 'too-large', reason: 'ask-state-too-large' })
@@ -70,12 +83,13 @@ export const askExecutor: CheckpointedToolExecutor<AskArguments, string, null> =
       },
     })
   },
-  async resume({ checkpoint, response }) {
+  async resume({ checkpoint, response }, _environment, context) {
     const state = readAskState(checkpoint)
     if ('failure' in state) return fail({ kind: 'invalid', reason: state.failure })
     const result = askResult(state.ok, response)
     if ('failure' in result) return fail({ kind: 'invalid', reason: result.failure })
-    return succeed({ kind: 'completed', value: result.ok })
+    const kept = 'form' in state.ok ? await keptFor(state.ok.form, response, context) : []
+    return succeed({ kind: 'completed', value: [result.ok, ...kept].join('\n') })
   },
 }
 
@@ -165,7 +179,7 @@ export function createAskAuthor(
         attachments: [],
         inputModalities: ['text'],
         outputModalities: ['text'],
-        settings: null,
+        settings: askSettings,
       },
     },
     encoding: 'wrapped',
@@ -181,8 +195,9 @@ export const askToolModule: ToolImplementationModule<null, ToolMessageContentBlo
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Ask',
-    revision: '3',
-    changes: 'ask and form as one checkpointed executor that suspends on one Ask wait.',
+    revision: '4',
+    changes:
+      'ask and form as one checkpointed executor that suspends on one Ask wait; a form that offers to remember fills the remembered fields and keeps what the person ticks.',
   }),
   createAuthor: createAskAuthor,
 }

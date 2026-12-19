@@ -5,8 +5,12 @@ export { createHostFilesProvider } from './host-provider.ts'
 export {
   browserTabWhere,
   createBrowserFacility,
+  personBrowser,
   releaseBrowserScope,
   type BrowserOperation,
+  type PersonBrowser,
+  type PersonCall,
+  type Reach,
   type BrowserPrerequisites,
   type BrowserSeat,
   type HostBrowser,

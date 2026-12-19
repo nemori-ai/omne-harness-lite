@@ -4,6 +4,8 @@ import { SettingsReferenceSchema } from '@omne-harness/settings'
 const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$/)
 const text = z.string().trim().min(1).max(2048)
 const values = z.array(id).max(64)
+export const PERMISSION_TARGET_LIMITS = { length: 2048, perRule: 256 } as const
+const releaseTarget = z.string().min(1).max(PERMISSION_TARGET_LIMITS.length)
 export const PermissionUpperBoundSchema = z
   .strictObject({
     capabilityId: id,
@@ -30,6 +32,10 @@ export const PermissionDefinitionRefSchema = z.strictObject({
 export const PermissionRuleSchema = z.strictObject({
   pick: id.nullable(),
   allowedSet: values.nullable(),
+  targets: z
+    .array(z.strictObject({ target: releaseTarget, pick: id }))
+    .max(PERMISSION_TARGET_LIMITS.perRule)
+    .exactOptional(),
 })
 export const PermissionDefinitionSchema = z.strictObject({
   reference: PermissionDefinitionRefSchema,
@@ -59,6 +65,7 @@ export const PermissionDefinitionSchema = z.strictObject({
     })
     .nullable(),
   defaultRule: PermissionRuleSchema,
+  targeted: z.literal(true).exactOptional(),
   settings: z
     .strictObject({
       providerId: id,
@@ -125,6 +132,7 @@ export const PermissionEvaluationSchema = z.strictObject({
   constraints: z.array(PermissionConstraintSchema).max(64),
   adoptionRevision: id,
   targetRevision: id,
+  target: releaseTarget.exactOptional(),
 })
 export type PermissionDefinition = z.infer<typeof PermissionDefinitionSchema>
 export type PermissionDefinitionRef = z.infer<typeof PermissionDefinitionRefSchema>

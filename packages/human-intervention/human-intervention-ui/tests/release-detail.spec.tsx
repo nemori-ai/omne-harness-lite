@@ -7,7 +7,7 @@ import { Component, type ReactNode } from 'react'
 import { CardsHub, DecisionsPage } from '../src/index.ts'
 import { releaseDetail } from '../src/cordis.ts'
 import { DetailHost } from '../src/view/release-detail.tsx'
-import { page, releaseItem } from './fixtures/cards.ts'
+import { page, questionItem, releaseItem } from './fixtures/cards.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 
@@ -99,7 +99,10 @@ function withDetail(detail: Detail | undefined): HumanInterventionCardItem {
   } as HumanInterventionCardItem
 }
 
-async function shown(detail: Detail | undefined, drawing: Drawing) {
+const shown = (detail: Detail | undefined, drawing: Drawing) =>
+  shownItem(withDetail(detail), drawing)
+
+async function shownItem(item: HumanInterventionCardItem, drawing: Drawing) {
   const fake = createFakeClient()
   render(
     <DetailHost.Provider value={shellDrawing(drawing)}>
@@ -107,7 +110,7 @@ async function shown(detail: Detail | undefined, drawing: Drawing) {
     </DetailHost.Provider>,
   )
   const call = await fake.next('list-cards')
-  call.answer(page([withDetail(detail)]))
+  call.answer(page([item]))
   await act(async () => {
     for (let round = 0; round < 5; round += 1) await Promise.resolve()
     await new Promise(resolve => setTimeout(resolve, 0))
@@ -198,5 +201,27 @@ describe('the detail part of a release card, by what the server holds and what t
   it('lists the items of a row that holds a list', async () => {
     const card = await shown(DETAILS.rows, 'none')
     expect(card.getAllByRole('listitem').map(item => item.textContent)).toEqual(['a', 'b'])
+  })
+})
+
+function askingWith(detail: Extract<Detail, { state: 'given' }> | undefined) {
+  const item = questionItem()
+  const question = item.card.question
+  if (question.kind !== 'question') throw new Error('question fixture')
+  const asked = detail === undefined ? question : { ...question, detail }
+  return { ...item, card: { ...item.card, question: asked } } as HumanInterventionCardItem
+}
+
+describe('the detail of an inquiry card, drawn by the means a release card uses', () => {
+  it.each([
+    ['none', 'draws', { rows: false, drawn: false }],
+    ['rows', 'none', { rows: true, drawn: false }],
+    ['typed', 'draws', { rows: false, drawn: true }],
+    ['typed', 'none', { rows: true, drawn: false }],
+  ] as const)('with the detail %s and a client that %s', async (held, drawing, expected) => {
+    const given = DETAILS[held]
+    if (given?.state === 'unavailable') throw new Error('an inquiry card has no such detail')
+    const card = await shownItem(askingWith(given), drawing)
+    expect(looksAt(card)).toMatchObject({ ...expected, broken: false })
   })
 })

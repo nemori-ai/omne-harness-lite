@@ -318,7 +318,13 @@ describe('the Agents tool on the release tree', () => {
       const exitCode = await onReleaseTree({ ...OPTIONS, script }, async tree => {
         const parent = await tree.startSession('agents: delegate late')
         await settled(tree, parent)
-        const [dispatch] = await (await registryAs(tree, parent)).made()
+        const registry = await registryAs(tree, parent)
+        // A dispatch makes its session only once it leaves `accepted`; before that there is none to list.
+        const [dispatch] = await pollUntil(
+          'the session of the dispatch to be made',
+          () => registry.made(),
+          made => made[0] !== undefined && made[0].state !== 'accepted',
+        )
         if (dispatch === undefined) throw new Error('no dispatch')
         const child = dispatch.session
         const rows = async (args: readonly string[]) => {

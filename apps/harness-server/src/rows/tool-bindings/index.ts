@@ -42,7 +42,7 @@ import { createReleaseProgramCalls } from './program-capability.ts'
 import { bindReleaseSkills } from './skills.ts'
 import { bindReleaseTodoItems } from './todo-items.ts'
 import { bindReleaseBackgroundCalls } from './background-calls.ts'
-import { bindReleaseWeb, webBindingConfig, type WebBindingConfig } from './web.ts'
+import { attachReleaseWeb, bindReleaseWeb, webBindingConfig, type WebBindingConfig } from './web.ts'
 import { bindReleaseCalendar } from './calendar.ts'
 import { attachReleaseScheduleReads, bindReleaseJobs, bindReleaseSchedules } from './schedules.ts'
 import { bindReleaseNotifications } from './notifications.ts'
@@ -58,10 +58,11 @@ import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
 import { attachReleaseDrb, bindReleaseDrb } from './drb.ts'
-import { attachReleaseBrowser } from './browser.ts'
+import { attachReleaseBrowser, attachReleaseBrowserHandoff } from './browser.ts'
+import { attachReleaseAsk } from './ask.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
-import { attachScriptHost } from '@omne-harness/tool-definitions'
+import { attachReleaseTarget, attachScriptHost } from '@omne-harness/tool-definitions'
 import { heldScriptHost } from '../tool-host/script-host.ts'
 
 const positive = z.number().int().positive().max(2_147_483_647)
@@ -113,6 +114,21 @@ export function releaseCapability(
   ctx: Context,
   attachments: Attachments,
 ): NonNullable<Input['capability']> {
+  const bound = boundCapability(ctx, attachments)
+  return (input, scope) => {
+    const key = input.request.releaseTarget
+    const done = bound(input, scope)
+    const targeted = key === undefined ? done : attachReleaseTarget(done, key)
+    const release = releaseOf(ctx)
+    if (isReleaseToolRequest(release, input.request, 'Browser'))
+      return attachReleaseBrowserHandoff(ctx, input, targeted)
+    if (isReleaseToolRequest(release, input.request, 'Ask'))
+      return attachReleaseAsk(ctx, input, targeted)
+    return targeted
+  }
+}
+
+function boundCapability(ctx: Context, attachments: Attachments): NonNullable<Input['capability']> {
   return (input, scope) => {
     const release = releaseOf(ctx)
     const { start } = input
@@ -267,6 +283,7 @@ const bindingsPlugin: Plugin.Object = {
             attachReleaseExtensions(ctx, input),
             attachReleaseDrb(ctx, input),
             attachReleaseBrowser(ctx, input),
+            attachReleaseWeb(ctx, input),
           ]
           return () => detached.forEach(detach => detach())
         },

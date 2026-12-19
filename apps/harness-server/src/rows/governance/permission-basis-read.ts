@@ -113,7 +113,7 @@ async function qualified(
     readSession: (value: PermissionBasisRequest, consumer: AuthorizationConsumer | null) =>
       sessionOnce(
         consumer === null
-          ? passKey('session', value.capabilityId, value.enforcementKey)
+          ? passKey('session', value.capabilityId, value.enforcementKey, value.target ?? null)
           : undefined,
         () =>
           readSessionPermissionForCapture(
@@ -271,6 +271,7 @@ export function createPermissionBasisRead(options: PermissionBasisReadOptions) {
       evaluation: {
         ...basis.evaluation,
         sources: { ...basis.evaluation.sources, organization: gate.organization },
+        ...(request.target === undefined ? {} : { target: request.target }),
       },
     })
     if (evaluatePermission(current.evaluation).kind === 'invalid-input')

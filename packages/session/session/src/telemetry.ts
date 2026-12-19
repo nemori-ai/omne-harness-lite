@@ -42,6 +42,7 @@ const DIAGNOSTIC_REASONS = [
   'run-active',
   'not-ready',
   'login-required',
+  'not-authorized',
   'other',
 ] as const
 
@@ -78,6 +79,7 @@ export const sessionDiagnosticEvent = defineEvent({
         'claim',
         'resume',
         'close',
+        'release',
       ],
     },
     reason: { kind: 'enum', values: DIAGNOSTIC_REASONS },

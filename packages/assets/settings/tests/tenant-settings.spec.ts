@@ -68,6 +68,19 @@ function definitionOf(withNote = false): SettingDefinitions {
                 { type: 'array', items: { enum: ['deny', 'ask', 'auto'] }, uniqueItems: true },
               ],
             },
+            targets: {
+              type: 'array',
+              maxItems: 256,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['target', 'pick'],
+                properties: {
+                  target: { type: 'string', minLength: 1, maxLength: 2048 },
+                  pick: { enum: ['deny', 'ask', 'auto'] },
+                },
+              },
+            },
           },
         },
         default: { kind: 'value', value: { pick: 'ask', allowedSet: null } },
@@ -284,6 +297,7 @@ function world(
         })),
         default: 'ask',
         own: pick,
+        targets: [],
         effective:
           prohibitedAbove || pick === 'deny'
             ? { kind: 'prohibited', by: prohibitedAbove ? 'organization' : 'tenant' }
@@ -292,17 +306,24 @@ function world(
         editable: prohibitedAbove ? { kind: 'no', reason: 'prohibited-above' } : { kind: 'yes' },
       }
     },
-    compose: ({ itemId, pick }) => {
+    compose: ({ itemId, pick, target }) => {
       const allowedSet = own(itemId)?.allowedSet ?? null
-      return pick in PERMITS
-        ? {
+      const kept = allowedSet === null ? null : [...allowedSet]
+      if (!(pick in PERMITS)) return { kind: 'invalid' }
+      return target === undefined
+        ? { kind: 'value', value: { pick, allowedSet: kept } }
+        : {
             kind: 'value',
-            value: { pick, allowedSet: allowedSet === null ? null : [...allowedSet] },
+            value: {
+              pick: own(itemId)?.pick ?? null,
+              allowedSet: kept,
+              targets: [{ target, pick }],
+            },
           }
-        : { kind: 'invalid' }
     },
-    cleared: ({ itemId }) => {
+    cleared: ({ itemId, target }) => {
       const allowedSet = own(itemId)?.allowedSet ?? null
+      if (target !== undefined) return { kind: 'clear' }
       return allowedSet === null
         ? { kind: 'clear' }
         : { kind: 'value', value: { pick: null, allowedSet: [...allowedSet] } }
@@ -640,6 +661,33 @@ describe('clear', () => {
     w.assign('tenant', 'invoke', { pick: 'deny', allowedSet: ['deny', 'ask'] })
     expect(await w.face.clear(clear('clear', '1'))).toEqual({ kind: 'written', revision: '2' })
     expect(w.own('invoke')).toEqual({ pick: null, allowedSet: ['deny', 'ask'] })
+  })
+
+  it('a pick for one target, and the clear of that target, reach the permission port with the target', async () => {
+    const w = world()
+    const site = 'https://example.com'
+    const set = {
+      ...pick('auto'),
+      value: { kind: 'permission' as const, pick: 'auto', target: site },
+    }
+    expect(await w.face.set(set)).toEqual({ kind: 'written', revision: '1' })
+    expect(w.own('invoke')).toEqual({
+      pick: null,
+      allowedSet: null,
+      targets: [{ target: site, pick: 'auto' }],
+    })
+    expect(await w.face.clear({ ...clear('clear-site', '1'), target: site })).toEqual({
+      kind: 'written',
+      revision: '2',
+    })
+    expect(w.own('invoke')).toBeNull()
+  })
+
+  it('refuses a target on an ordinary item', async () => {
+    const w = world()
+    expect(
+      await w.face.clear({ ...clear('c', '0', 'verbose'), target: 'https://example.com' }),
+    ).toEqual({ kind: 'invalid' })
   })
 
   it('the layer has no value: no-change, nothing written', async () => {

@@ -8,7 +8,7 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
 import { systemTime } from '@omne-harness/time-source'
 import { readInstantText } from '../../../src/entry/time.ts'
-import type { FormCustody } from '../../../src/rows/tool-hitl/form-keeper.ts'
+import type { TrustedCustody } from '../../../src/rows/secret-custody/trusted.ts'
 import {
   createToolHitlHost,
   toolOriginWork,
@@ -120,7 +120,7 @@ describe('whether the work a card belongs to still goes on', () => {
 })
 
 describe('the form secrets of a tenant on the HITL host', () => {
-  const hostOf = (custody?: () => FormCustody | undefined) =>
+  const hostOf = (custody?: () => TrustedCustody | undefined) =>
     createToolHitlHost({
       storage: {} as never,
       domains: {
@@ -148,7 +148,7 @@ describe('the form secrets of a tenant on the HITL host', () => {
       path: join(realpathSync(mkdtempSync(join(tmpdir(), 'host-forms-'))), 'vault.json'),
     })
     if (created.kind !== 'open') throw new Error(`vault: ${created.kind}`)
-    let custody: FormCustody | undefined
+    let custody: TrustedCustody | undefined
     const forms = await formsOf(hostOf(() => custody))
     expect(await forms.sweepFormSecrets(entry())).toEqual({
       kind: 'unavailable',
