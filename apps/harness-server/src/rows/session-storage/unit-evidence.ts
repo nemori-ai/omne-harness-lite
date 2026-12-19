@@ -8,14 +8,11 @@ import {
 import {
   sessionDomainOf,
   type DomainRef,
-  type HeldEpoch,
-  type HeldFile,
-  type HoldDomain,
   type SqlStorage,
   type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import { unitEvidenceOf } from '../../contact-evidence.ts'
-import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
+import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import { announceToParent } from '../../parent-channel.ts'
 
 /** The unit of one execution slot: a worker holds it for as long as it reaches the storage service. */
@@ -30,12 +27,8 @@ export async function bindUnitEvidence(
   input: Readonly<{ storage: SqlStorage; slot: string; tenantDomains: TenantDomainLookup }>,
 ): Promise<void> {
   const evidence = unitEvidenceOf(ctx)
-  const { hold, holding, heldFile } = input.storage as {
-    hold?: HoldDomain
-    holding?: HeldEpoch
-    heldFile?: HeldFile
-  }
-  if (evidence === undefined || hold === undefined || holding === undefined) return
+  const { hold, holding, heldFile } = unitsOf(input.storage)
+  if (evidence === undefined) return
   const slot = slotUnitOf(input.slot)
   const logger = ctx.logger('session-storage')
   const claim = async (): Promise<void> => {
@@ -98,8 +91,8 @@ export function tellingUnheld<
     ? null
     : (units, owners) => announceToParent({ announce: 'unheld', units, owners }),
 ): Pending<I, T> {
-  const { holding } = storage as { holding?: HeldEpoch }
-  if (holding === undefined || tell === null) return pending
+  const { holding, peers } = unitsOf(storage)
+  if (tell === null) return pending
   return async input => {
     const answer = await pending(input)
     const tenant = tenantCodec.encode(input.tenant)
@@ -112,7 +105,7 @@ export function tellingUnheld<
       if (holding(domain) !== undefined) continue
       const unit = `${tenant.value.toLowerCase()}/${session}`
       units.push(unit)
-      const kept = await unitPeersOf(storage)?.holderOf(domain)
+      const kept = await peers.holderOf(domain)
       if (typeof kept?.owner === 'string') owners[unit] = kept.owner
     }
     if (units.length > 0) tell(units, owners)

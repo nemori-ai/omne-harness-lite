@@ -17,22 +17,19 @@ type Cancel = Readonly<{ tenant: string; id: string }>
 type Cancelled = Readonly<{ kind: 'cancelled' }>
 
 /** A look goes to the worker that holds the tenant unit: the clients of the tenant observe there. Where nobody holds it,
- *  or its holder cannot be asked, this one asks its own clients. */
-function askingPeers(peers: Peers | undefined) {
-  return () =>
-    peers === undefined
-      ? undefined
-      : {
-          self: peers.self,
-          holderOf: (domain: Parameters<Peers['holderOf']>[0]) => peers.holderOf(domain),
-          answer: () => () => undefined,
-          ask: async (owner: string, topic: string, asking: unknown) => {
-            const told = await peers.ask(owner, topic, asking)
-            return told.kind === 'answered'
-              ? ({ kind: 'answered', answer: { kind: 'answered', answer: told.answer } } as const)
-              : told
-          },
-        }
+ *  or it is this worker, this one asks its own clients. */
+function askingPeers(peers: Peers) {
+  return () => ({
+    self: peers.self,
+    holderOf: (domain: Parameters<Peers['holderOf']>[0]) => peers.holderOf(domain),
+    answer: () => () => undefined,
+    ask: async (owner: string, topic: string, asking: unknown) => {
+      const told = await peers.ask(owner, topic, asking)
+      return told.kind === 'answered'
+        ? ({ kind: 'answered', answer: { kind: 'answered', answer: told.answer } } as const)
+        : told
+    },
+  })
 }
 
 const stoppedBy = (signal: AbortSignal | undefined): Promise<'stopped'> =>
@@ -41,7 +38,7 @@ const stoppedBy = (signal: AbortSignal | undefined): Promise<'stopped'> =>
     else signal?.addEventListener('abort', () => done('stopped'), { once: true })
   })
 
-export function meetingInspect(peers: Peers | undefined, here: InspectHere): InspectHere {
+export function meetingInspect(peers: Peers, here: InspectHere): InspectHere {
   const body = createBody<Asking, Answer>(
     askingPeers(peers),
     new Set(),
@@ -62,7 +59,6 @@ export function meetingInspect(peers: Peers | undefined, here: InspectHere): Ins
     { answer: async () => ABSENT, read: () => ({ kind: 'cancelled' }), drop: () => undefined },
   )
   return async (tenant, asked, signal) => {
-    if (peers === undefined) return here(tenant, asked, signal)
     const id = randomUUID()
     const withdraw = () => void cancel.ask({ tenant, id }).catch(() => undefined)
     signal?.addEventListener('abort', withdraw, { once: true })

@@ -25,7 +25,7 @@ const ON_THIS_MACHINE: Pick<OwnStanding, 'resources' | 'executions'> = {
 
 export type ToolCrossingDeps = Readonly<{
   standings: SlotStandings
-  /** The unit port of this process; a process that has none puts nothing between. */
+  /** Absent until the records row laid its ground: until then a call stays in this process. */
   peers: UnitPeers | undefined
   sessionOf(principal: unknown): string | undefined
   issue(tenant: TenantId, session: string): Promise<unknown>

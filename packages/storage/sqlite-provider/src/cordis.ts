@@ -15,7 +15,7 @@ import {
 } from '@omne-harness/sql-contract'
 import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordis'
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
-import { CARRIED_NOTICES, noticesOf } from './notices.ts'
+import { CARRIED_NOTICES } from './notices.ts'
 import {
   createSqliteStorage,
   type CreateSqliteStorageResult,
@@ -41,6 +41,8 @@ export type Units = Readonly<{
   leftBy: (owner: string) => Promise<readonly string[]>
   peers: UnitPeers
   workers: WorkerSlots
+  /** What committed: this process's own commits carry `own`, the rest came from other processes. */
+  notices: StorageNotices
 }>
 
 class SqliteStorageService extends StorageService {
@@ -65,7 +67,7 @@ class SqliteStorageService extends StorageService {
     this.commit = (input, options) => storage.commit(input, options)
     this.query = identity => storage.query(identity)
     this.read = (input, options) => storage.read(input, options)
-    this[CARRIED_NOTICES] = noticesOf(storage)
+    this[CARRIED_NOTICES] = units.notices
     this[UNITS] = units
   }
 }
@@ -95,7 +97,7 @@ const configSchema: StandardSchema<SqliteStorageConfig> = {
 export const ALONE = 'alone'
 
 function alone(created: Created): Units {
-  const committed = (scope: StorageScope): CommitPosition => created.positions.positionOf(scope)
+  const committed = (scope: StorageScope): CommitPosition => created.notices.positionOf(scope)
   return {
     hold: async () => ({ kind: 'opened', epoch: 1 }),
     holding: () => 1,
@@ -112,6 +114,12 @@ function alone(created: Created): Units {
     leftBy: async () => [],
     peers: alonePeers(ALONE),
     workers: created.workers,
+    notices: {
+      subscribe: onNotice =>
+        created.notices.subscribe(notice =>
+          onNotice('domain' in notice ? { ...notice, own: true } : notice),
+        ),
+    },
   }
 }
 
@@ -274,6 +282,7 @@ async function applyUnitHolder(ctx: Context, config: StorageServiceConfig): Prom
     leftBy: storage.leftBy,
     workers: created.workers,
     peers: unit.peers,
+    notices: storage.notices,
   })
   const closeLinks = (): void => {
     unit.close()

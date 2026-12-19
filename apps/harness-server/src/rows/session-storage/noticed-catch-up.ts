@@ -4,7 +4,7 @@ import {
   type SqlStorage,
   type StorageNotices,
 } from '@omne-harness/sql-contract'
-import { noticesOf } from '@omne-harness/sqlite-provider'
+import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 
 /** The keys of the domains whose last seq this process merged; a resubscription empties it. */
 const domainMark = (
@@ -18,9 +18,8 @@ const domainMark = (
 export function catchUpOnNotices(
   storage: SqlStorage,
   round: () => void,
-  notices: StorageNotices | undefined = noticesOf(storage),
+  notices: StorageNotices = unitsOf(storage).notices,
 ): Readonly<{ close(): void }> {
-  if (notices === undefined) return { close: () => undefined }
   const merged = new Map<string, number>()
   const unsubscribe = notices.subscribe(notice => {
     if ('kind' in notice) {
@@ -44,7 +43,7 @@ export function keepCaughtUp(
   storage: SqlStorage,
   round: () => Promise<unknown>,
   everyMs: number,
-  notices: StorageNotices | undefined = noticesOf(storage),
+  notices: StorageNotices = unitsOf(storage).notices,
 ): Readonly<{ close(): void }> {
   let running = false
   let asked = false

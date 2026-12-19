@@ -10,7 +10,7 @@ import { markOf } from './held-tenants.ts'
 export const NOTICED_AFTER_MS = 200
 
 export type NoticedPorts = Readonly<{
-  notices: StorageNotices | undefined
+  notices: StorageNotices
   after(ms: number, run: () => void): () => void
 }>
 
@@ -31,7 +31,7 @@ export function noticedTenants(
 ): () => void {
   const waiting = new Map<string, () => void>()
   const heard = new Map<string, CommitPosition>()
-  const unsubscribe = ports.notices?.subscribe(notice => {
+  const unsubscribe = ports.notices.subscribe(notice => {
     if ('kind' in notice) return lost()
     const tenant = committedElsewhere(notice)
     if (tenant === undefined) return
@@ -47,7 +47,7 @@ export function noticedTenants(
     waiting.set(tenant, ports.after(NOTICED_AFTER_MS, fire))
   })
   return () => {
-    unsubscribe?.()
+    unsubscribe()
     for (const cancel of waiting.values()) cancel()
   }
 }

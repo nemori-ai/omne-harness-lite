@@ -28,7 +28,7 @@ import {
   toolStartAuthorityKey,
   toolStartFenceKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
-import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
+import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import { createSqlToolBodyStore, createSqlToolLedgerStore } from '@omne-harness/tool-storage-sql'
 import {
   closeEnvironmentSchemaProvider,
@@ -93,21 +93,18 @@ function mountSql(ctx: Context, config: ToolRuntimeConfig): void {
       permitKey,
       clock,
     },
-    peers: unitPeersOf(storage),
+    peers: unitsOf(storage).peers,
   })
   holder.sql = sql
   const { peers } = sql
-  if (peers !== undefined)
-    ctx.effect(
-      () =>
-        answerInspections(peers, async (...asked) => {
-          const inspections = ctx.get(interfaceInspectionsKey)
-          return inspections === undefined
-            ? { kind: 'client-absent' }
-            : inspections.inspect(...asked)
-        }),
-      'tool-records.looks',
-    )
+  ctx.effect(
+    () =>
+      answerInspections(peers, async (...asked) => {
+        const inspections = ctx.get(interfaceInspectionsKey)
+        return inspections === undefined ? { kind: 'client-absent' } : inspections.inspect(...asked)
+      }),
+    'tool-records.looks',
+  )
   mountToolHitl(ctx, {
     storage,
     domains,

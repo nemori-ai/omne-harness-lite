@@ -43,6 +43,7 @@ export type UnitStorage = ServiceStorage &
     present: DomainPresence
     heldFile: HeldFile
     letGo: LetUnitGo
+    notices: StorageNotices
   }>
 
 export const UNIT_HELD_ELSEWHERE = 'epoch_not_current'
@@ -240,6 +241,7 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     heldFile,
     letGo: letting.letGo,
     present: (domain: DomainRef) => local.presence(domain.transactionDomain),
+    notices,
   })
   attachNotices(unit, notices)
   return unit

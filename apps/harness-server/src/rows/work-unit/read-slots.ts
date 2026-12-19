@@ -13,7 +13,7 @@ const ROLL_CALL = 'work-unit.roll-call'
 export function readSlots(
   peers: UnitPeers,
   workers: number,
-  leftBy: LeftBy | undefined,
+  leftBy: LeftBy,
   want: (owners: readonly string[]) => void = owners =>
     announceToParent({ announce: 'wanted', owners }),
 ): Readonly<{ slots(): readonly string[]; learn(): Promise<void>; peers: UnitPeers }> {
@@ -25,7 +25,7 @@ export function readSlots(
       if (known.has(owner)) continue
       const answer = await peers.ask(owner, ROLL_CALL, null)
       const reached = answer.kind !== 'unknown' || answer.diagnostic !== UNIT_HOLDER_UNREACHABLE
-      const left = reached ? [] : await leftBy?.(owner).catch(() => undefined)
+      const left = reached ? [] : await leftBy(owner).catch(() => undefined)
       if (reached || left === undefined || left.length > 0) known.add(owner)
     }
   }

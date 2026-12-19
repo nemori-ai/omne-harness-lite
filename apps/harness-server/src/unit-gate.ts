@@ -1,12 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
-import {
-  sessionDomainOf,
-  type DomainPresence,
-  type HoldDomain,
-  type SqlStorage,
-  type StandAnswer,
-  type StandDomain,
-} from '@omne-harness/sql-contract'
+import { sessionDomainOf, type SqlStorage, type StandAnswer } from '@omne-harness/sql-contract'
+import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 
 /** The gate a worker's session storage provides: the entry of the same worker asks for it by this name. */
 export const UNIT_GATE_KEY = 'harness-server.unitGate'
@@ -22,16 +16,15 @@ export type UnitGate = Readonly<{
 }>
 
 /** The gate of a worker: a session never written is refused; else it is this process's once its storage holds it. */
-export function gateOf(storage: SqlStorage): UnitGate | undefined {
-  const { hold, present } = storage as { hold?: HoldDomain; present?: DomainPresence }
-  if (hold === undefined) return undefined
+export function gateOf(storage: SqlStorage): UnitGate {
+  const { hold, present } = unitsOf(storage)
   return {
     async hold({ tenant, session }) {
       const domain = {
         scope: { kind: 'tenant', tenant },
         transactionDomain: sessionDomainOf(tenant, session),
       } as const
-      const there = await present?.(domain)
+      const there = await present(domain)
       if (there === 'missing') return { kind: 'refused' }
       if (there === 'unknown') return { kind: 'unavailable', diagnostic: 'unit_presence_unknown' }
       const answer = await hold(domain)
@@ -53,9 +46,8 @@ export const TENANT_UNIT_DOMAIN = 'unit/tenant'
 export type TenantUnitGate = Readonly<{ hold(tenant: string): Promise<UnitHold> }>
 
 /** The tenant unit of a worker: whether this process is the one that runs the tenant-wide work. */
-export function tenantUnitOf(storage: SqlStorage): TenantUnitGate | undefined {
-  const hold = (storage as { hold?: HoldDomain }).hold
-  if (hold === undefined) return undefined
+export function tenantUnitOf(storage: SqlStorage): TenantUnitGate {
+  const { hold } = unitsOf(storage)
   return {
     async hold(tenant) {
       const answer = await hold({
@@ -69,22 +61,19 @@ export function tenantUnitOf(storage: SqlStorage): TenantUnitGate | undefined {
   }
 }
 
-export function ownsTenantOf(storage: SqlStorage | undefined) {
-  const gate = storage === undefined ? undefined : tenantUnitOf(storage)
-  return async (tenant: string): Promise<boolean> => {
-    if (gate === undefined) return true
-    return gate.hold(tenant).then(
+export function ownsTenantOf(storage: SqlStorage) {
+  const gate = tenantUnitOf(storage)
+  return async (tenant: string): Promise<boolean> =>
+    gate.hold(tenant).then(
       answer => answer.kind === 'held',
       () => false,
     )
-  }
 }
 
 export type TenantStand = (tenant: string, ownerGone: boolean) => Promise<StandAnswer>
 
-export function tenantStandOf(storage: SqlStorage): TenantStand | undefined {
-  const stand = (storage as { stand?: StandDomain }).stand
-  if (stand === undefined) return undefined
+export function tenantStandOf(storage: SqlStorage): TenantStand {
+  const { stand } = unitsOf(storage)
   return (tenant, ownerGone) =>
     stand({ scope: { kind: 'tenant', tenant }, transactionDomain: TENANT_UNIT_DOMAIN }, ownerGone)
 }
@@ -102,9 +91,8 @@ export const SYSTEM_UNIT_DOMAIN = 'unit/system'
 export type SystemUnitGate = Readonly<{ hold(): Promise<UnitHold> }>
 
 /** The system unit of a worker: whether this process is the one that runs the work of the system scope. */
-export function systemUnitOf(storage: SqlStorage): SystemUnitGate | undefined {
-  const hold = (storage as { hold?: HoldDomain }).hold
-  if (hold === undefined) return undefined
+export function systemUnitOf(storage: SqlStorage): SystemUnitGate {
+  const { hold } = unitsOf(storage)
   return {
     async hold() {
       const answer = await hold({
@@ -120,11 +108,9 @@ export function systemUnitOf(storage: SqlStorage): SystemUnitGate | undefined {
 
 export function ownsSystemOf(storage: SqlStorage): () => Promise<boolean> {
   const gate = systemUnitOf(storage)
-  return async () => {
-    if (gate === undefined) return true
-    return gate.hold().then(
+  return async () =>
+    gate.hold().then(
       answer => answer.kind === 'held',
       () => false,
     )
-  }
 }

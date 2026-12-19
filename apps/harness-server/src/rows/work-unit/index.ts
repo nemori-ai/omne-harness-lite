@@ -5,8 +5,7 @@ import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SqlStorage, TenantDomains } from '@omne-harness/sql-contract'
 import { storageKey, tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
-import { noticesOf } from '@omne-harness/sqlite-provider'
-import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
+import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import { every } from '@omne-harness/time-source'
 import { z } from 'zod'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
@@ -165,29 +164,28 @@ export const workUnitRow = defineRow({
       const claims = claiming(runs, tenant => units.claimed(tenant), beat)
       const owns = ownsTenantOf(storage)
       const stand = tenantStandOf(storage)
-      const held = unitPeersOf(storage)
-      const { leftBy } = storage as { leftBy?: (owner: string) => Promise<readonly string[]> }
-      const read = held === undefined ? undefined : readSlots(held, workers ?? 1, leftBy)
-      const peers = read?.peers
+      const { peers: held, leftBy, notices } = unitsOf(storage)
+      const read = readSlots(held, workers ?? 1, leftBy)
+      const { peers } = read
       const runtime = createLocality({
         jobs,
         unit: async tenant => claims(tenant, await owns(tenant)),
         system: ownsSystemOf(storage),
-        stand: stand === undefined ? undefined : standClaiming(stand, claims),
+        stand: standClaiming(stand, claims),
         tenants: async () => ((await tenantsOf(directory, scanner)) ?? []).map(textOf),
-        notices: noticesOf(storage),
+        notices,
         peers: () => peers,
-        slots: () => read?.slots() ?? [],
+        slots: () => read.slots(),
         workers: workers ?? 1,
         after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
       })
       new LocalityService(ctx, runtime)
       ctx.effect(() => () => runtime.close(), 'work-unit.locality')
       const gate: TenantGate = (tenant, ownerGone) => runtime.standFor(tenant, ownerGone)
-      if (stand !== undefined) ctx.provide(TENANT_GATE_KEY, gate)
+      ctx.provide(TENANT_GATE_KEY, gate)
       ctx.effect(() => {
         const time = runTimeOf(ctx)
-        const learnt = (): void => void read?.learn().catch(() => undefined)
+        const learnt = (): void => void read.learn().catch(() => undefined)
         const first = time.after(0, beat, { background: true })
         const periodic = every(time, tickMs, beat, { background: true })
         const slots = every(time, tickMs, learnt, { background: true })

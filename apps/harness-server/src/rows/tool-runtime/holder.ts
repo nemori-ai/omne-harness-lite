@@ -39,8 +39,8 @@ export type ToolRuntimeBundle = ReturnType<typeof createLocalToolRuntimePlugins>
 export type ToolSqlPorts = Readonly<{
   store: ToolLedgerStore
   bodies: NonNullable<LocalToolRuntimeInput['bodies']>
-  /** The unit port of the storage this row was given; none in a process that holds no units of its own. */
-  peers: UnitPeers | undefined
+  /** The unit port of the storage this row was given. */
+  peers: UnitPeers
 }>
 
 type Witnessed = { execution: string; sources: Set<string> }
