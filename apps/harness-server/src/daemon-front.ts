@@ -381,6 +381,12 @@ export class Front {
     relay.outgoing.writeHead(status, answer.headers)
     answer.pipe(relay.outgoing)
     answer.once('end', () => relay.outgoing.end())
+    const broken = (): void => {
+      if (!answer.complete && !relay.outgoing.destroyed) relay.outgoing.destroy()
+    }
+    answer.once('aborted', broken)
+    answer.once('error', broken)
+    answer.once('close', broken)
   }
 
   #send(relay: Relay, slot: number, at: Tried): void {
@@ -413,7 +419,8 @@ export class Front {
     forwarded.once('error', () => {
       if (outgoing.destroyed) return
       this.#options.stderr('daemon: the worker did not answer')
-      if (!outgoing.headersSent) outgoing.writeHead(502)
+      if (outgoing.headersSent) return void outgoing.destroy()
+      outgoing.writeHead(502)
       outgoing.end()
     })
     forwarded.end(body)
