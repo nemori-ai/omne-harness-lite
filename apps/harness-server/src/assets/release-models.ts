@@ -23,7 +23,7 @@ export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'xiaomi/mimo-v2.6-flash-mopd',
   'google/gemini-4-argon',
   'google/gemini-4-carbon',
-  'google/gemini-4-hydrogen',
+  'google/gemini-helium',
   'google/gemini-4-neon',
   'x-ai/grok-4.7',
   'openai/gpt-6-luna-decisions',

@@ -4,6 +4,7 @@ import {
   ConversationIcon,
   EmptyState,
   IconButton,
+  OpenIcon,
   LoadingState,
   OutOfTouch,
   RetryIcon,
@@ -55,6 +56,8 @@ import {
   type Item,
 } from '../model/conversation.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
+import type { SessionPlaces } from '../model/session-place.ts'
+import { EarlierSessionContext, usePlace } from './use-place.ts'
 import { sessionName, shownBy, type ListedSession } from '../model/session-list.ts'
 import type { Older } from '../model/older-pages.ts'
 import { underWay, type Open, type PendingInput, type State } from '../model/session-machine.ts'
@@ -94,6 +97,7 @@ type WaitingCalls = Readonly<{
 export type ConversationPageProps = Readonly<{
   workspaces: SessionWorkspaces
   scope: string | undefined
+  belonging?: SessionPlaces
   dock: (session: string) => ReactNode
   side: (session: string, preview?: AttachedEntry, definition?: string) => ReactNode
   status?: (session: string) => ReactNode
@@ -147,6 +151,7 @@ export function ConversationPage({
   waitingCalls,
   archived,
   webPreview,
+  belonging,
   main = (_state, _driver, conversation) => conversation,
 }: ConversationPageProps) {
   const handle = useSession(workspaces, scope)
@@ -188,6 +193,7 @@ export function ConversationPage({
           waitingCalls={waitingCalls}
           archived={archived}
           webPreview={webPreview}
+          {...(belonging === undefined ? {} : { belonging })}
         />
       )
   }
@@ -195,6 +201,7 @@ export function ConversationPage({
 
 type Parts = Readonly<{
   scope: string | undefined
+  belonging?: SessionPlaces
   dock: (session: string) => ReactNode
   status: (session: string) => ReactNode
   call: Reader<SessionCallFace> | undefined
@@ -246,6 +253,7 @@ function Page({
   const known = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const open = state.kind === 'open' ? state.session : null
   const listed = shownBy(list)?.sessions.find(item => item.session === known)
+  const place = usePlace(parts.belonging, parts.scope, known, list.issued)
   const frame = useSideFrame(page, JSON.stringify([parts.scope, open]))
   const title = useTitle(state, listed)
   const fold = useHeadingFold(frame.header, title)
@@ -263,6 +271,15 @@ function Page({
   const header = () => (
     <header className="omne-session-bar" ref={frame.header} {...sessionHeader.props}>
       <h2 className="omne-session-title" ref={fold.title} {...sessionHeaderTitle.props}>
+        {place?.parent == null ? null : (
+          <IconButton
+            label="回到上级对话"
+            size="icon-compact"
+            onClick={() => driver.openSession(place.parent as string)}
+          >
+            <BackIcon aria-hidden="true" />
+          </IconButton>
+        )}
         {title}
       </h2>
       <FigureControl frame={frame} definition={listed?.definition} />
@@ -318,7 +335,9 @@ function Page({
               {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
               <div className="omne-session-body">
                 <div className="omne-session-main">
-                  <Body state={state} made={made} driver={driver} {...parts} />
+                  <EarlierSessionContext.Provider value={place?.earlier ?? null}>
+                    <Body state={state} made={made} driver={driver} {...parts} />
+                  </EarlierSessionContext.Provider>
                   {outOfTouch ? null : <ConnectionLine state={state} />}
                 </div>
                 {state.kind === 'open' ? side(state.session, preview, listed?.definition) : null}
@@ -810,7 +829,10 @@ function Conversation({
   })
   const shown = useShownOnce(loaded)
   const notice = noticeOf(waiting, driver, shown, retried, queue, failure)
+  const earlier = useContext(EarlierSessionContext)
   const rows: ReactNode[] = []
+  if (earlier !== null && loaded && !further)
+    rows.push(<HandedFrom key="handed-from" from={earlier} open={openSession} />)
   for (const item of committed) {
     const key = rowKey(item)
     rows.push(
@@ -889,6 +911,24 @@ const rowKey = (item: Item): string =>
     : item.key
 
 /** Words the log does not hold yet, drawn as the log will draw them, in the row the log's will keep. */
+/** Where the history of a session handed off to starts: it says so, and opens the session it came from. */
+function HandedFrom({
+  from,
+  open,
+}: {
+  readonly from: string
+  readonly open: (session: string) => void
+}) {
+  return (
+    <div className="omne-marker">
+      这段会话是交接而来的
+      <IconButton label="打开来源会话" size="icon-compact" onClick={() => open(from)}>
+        <OpenIcon aria-hidden="true" />
+      </IconButton>
+    </div>
+  )
+}
+
 function pendingInputView(input: PendingInput, driver: SessionDriver): ReactNode {
   const key = sentKey(input.messageId)
   const item: Item = {

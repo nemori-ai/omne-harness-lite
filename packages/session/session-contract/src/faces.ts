@@ -554,6 +554,7 @@ export type SessionListItem = Readonly<{
   toReference: RelationToReference | null
 }>
 export type SessionListFilter = Readonly<{
+  conversations?: true
   kind?: SessionListRelation['kind']
   parent?: SessionId
   root?: SessionId

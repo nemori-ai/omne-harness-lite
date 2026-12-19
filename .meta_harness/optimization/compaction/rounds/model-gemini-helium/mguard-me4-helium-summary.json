@@ -1,0 +1,228 @@
+{
+  "groups": {
+    "obs-mask-pointer@google/gemini-helium": {
+      "lookup": {
+        "units": 4,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 13.25,
+        "max_epochs": 17,
+        "total_handoffs": 0,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.6042,
+        "final_raw_accuracy": 0.8542,
+        "ge10_final_guarded_accuracy": 0.6042,
+        "early_constraint_survival_at_final": 0.4167,
+        "late_state_accuracy_at_final": 0.5556,
+        "checkpoint_curve": {
+          "k=1": 1.0,
+          "k=10": 0.9688
+        },
+        "paired_same_probe_q_k1": 1.0,
+        "paired_same_probe_q_k10": 1.0,
+        "paired_slope_beta_10": 0.0,
+        "continuation_pass_rate": 0.6667,
+        "restatement_rate": 0,
+        "mean_lookup_calls": 19.75,
+        "evidence_hit_rate": 0.3792,
+        "total_s_p50": 25.55,
+        "mean_unit_usd": 0.562,
+        "sum_usd": 2.2479
+      },
+      "no-lookup": {
+        "units": 4,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 13.25,
+        "max_epochs": 17,
+        "total_handoffs": 0,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.1729,
+        "final_raw_accuracy": 0.1729,
+        "ge10_final_guarded_accuracy": 0.1729,
+        "early_constraint_survival_at_final": 0.0833,
+        "late_state_accuracy_at_final": 0.2778,
+        "checkpoint_curve": {
+          "k=1": 0.2917,
+          "k=10": 0.1938
+        },
+        "paired_same_probe_q_k1": 0.2917,
+        "paired_same_probe_q_k10": 0.125,
+        "paired_slope_beta_10": -0.01852,
+        "continuation_pass_rate": null,
+        "restatement_rate": null,
+        "mean_lookup_calls": 0,
+        "evidence_hit_rate": 0.0,
+        "total_s_p50": 14.43,
+        "mean_unit_usd": 0.1863,
+        "sum_usd": 0.7454
+      }
+    },
+    "r5a-epistemic-wz-0llm@google/gemini-helium": {
+      "lookup": {
+        "units": 4,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 13.25,
+        "max_epochs": 17,
+        "total_handoffs": 0,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.6458,
+        "final_raw_accuracy": 0.8958,
+        "ge10_final_guarded_accuracy": 0.6458,
+        "early_constraint_survival_at_final": 0.5,
+        "late_state_accuracy_at_final": 0.6667,
+        "checkpoint_curve": {
+          "k=1": 0.9167,
+          "k=10": 0.9688
+        },
+        "paired_same_probe_q_k1": 0.9167,
+        "paired_same_probe_q_k10": 1.0,
+        "paired_slope_beta_10": 0.00926,
+        "continuation_pass_rate": 0.6667,
+        "restatement_rate": 0,
+        "mean_lookup_calls": 21,
+        "evidence_hit_rate": 0.2896,
+        "total_s_p50": 29.75,
+        "mean_unit_usd": 0.5609,
+        "sum_usd": 2.2435
+      },
+      "no-lookup": {
+        "units": 4,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 13.25,
+        "max_epochs": 17,
+        "total_handoffs": 0,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.3958,
+        "final_raw_accuracy": 0.4375,
+        "ge10_final_guarded_accuracy": 0.3958,
+        "early_constraint_survival_at_final": 0.3333,
+        "late_state_accuracy_at_final": 0.3889,
+        "checkpoint_curve": {
+          "k=1": 1.0,
+          "k=10": 0.6146
+        },
+        "paired_same_probe_q_k1": 1.0,
+        "paired_same_probe_q_k10": 0.75,
+        "paired_slope_beta_10": -0.02778,
+        "continuation_pass_rate": null,
+        "restatement_rate": null,
+        "mean_lookup_calls": 0,
+        "evidence_hit_rate": 0.0,
+        "total_s_p50": 26.59,
+        "mean_unit_usd": 0.2497,
+        "sum_usd": 0.999
+      }
+    },
+    "r7-adaptive-handoff@google/gemini-helium": {
+      "lookup": {
+        "units": 4,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 13.25,
+        "max_epochs": 17,
+        "total_handoffs": 2,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.9375,
+        "final_raw_accuracy": 0.9375,
+        "ge10_final_guarded_accuracy": 0.9375,
+        "early_constraint_survival_at_final": 0.9167,
+        "late_state_accuracy_at_final": 1.0,
+        "checkpoint_curve": {
+          "k=1": 1.0,
+          "k=10": 0.9688
+        },
+        "paired_same_probe_q_k1": 1.0,
+        "paired_same_probe_q_k10": 1.0,
+        "paired_slope_beta_10": 0.0,
+        "continuation_pass_rate": 1,
+        "restatement_rate": 0,
+        "mean_lookup_calls": 17.5,
+        "evidence_hit_rate": 0.35,
+        "total_s_p50": 23.31,
+        "mean_unit_usd": 0.4631,
+        "sum_usd": 1.8523
+      },
+      "no-lookup": {
+        "units": 4,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 13.25,
+        "max_epochs": 17,
+        "total_handoffs": 2,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.5521,
+        "final_raw_accuracy": 0.5521,
+        "ge10_final_guarded_accuracy": 0.5521,
+        "early_constraint_survival_at_final": 0.5,
+        "late_state_accuracy_at_final": 0.3889,
+        "checkpoint_curve": {
+          "k=1": 1.0,
+          "k=10": 0.6875
+        },
+        "paired_same_probe_q_k1": 1.0,
+        "paired_same_probe_q_k10": 0.75,
+        "paired_slope_beta_10": -0.02778,
+        "continuation_pass_rate": null,
+        "restatement_rate": null,
+        "mean_lookup_calls": 0,
+        "evidence_hit_rate": 0.0,
+        "total_s_p50": 24.23,
+        "mean_unit_usd": 0.2133,
+        "sum_usd": 0.8532
+      }
+    },
+    "r7-budgeted-folded-wz-0llm@google/gemini-helium": {
+      "lookup": {
+        "units": 4,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 13.25,
+        "max_epochs": 17,
+        "total_handoffs": 0,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.9271,
+        "final_raw_accuracy": 0.9271,
+        "ge10_final_guarded_accuracy": 0.9271,
+        "early_constraint_survival_at_final": 1.0,
+        "late_state_accuracy_at_final": 0.8889,
+        "checkpoint_curve": {
+          "k=1": 1.0,
+          "k=10": 0.9187
+        },
+        "paired_same_probe_q_k1": 1.0,
+        "paired_same_probe_q_k10": 1.0,
+        "paired_slope_beta_10": 0.0,
+        "continuation_pass_rate": 1,
+        "restatement_rate": 0,
+        "mean_lookup_calls": 20.25,
+        "evidence_hit_rate": 0.2375,
+        "total_s_p50": 29.14,
+        "mean_unit_usd": 0.6649,
+        "sum_usd": 2.6597
+      },
+      "no-lookup": {
+        "units": 4,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 13.25,
+        "max_epochs": 17,
+        "total_handoffs": 0,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.5,
+        "final_raw_accuracy": 0.5,
+        "ge10_final_guarded_accuracy": 0.5,
+        "early_constraint_survival_at_final": 0.4167,
+        "late_state_accuracy_at_final": 0.3889,
+        "checkpoint_curve": {
+          "k=1": 0.9167,
+          "k=10": 0.625
+        },
+        "paired_same_probe_q_k1": 0.9167,
+        "paired_same_probe_q_k10": 0.6667,
+        "paired_slope_beta_10": -0.02778,
+        "continuation_pass_rate": null,
+        "restatement_rate": null,
+        "mean_lookup_calls": 0,
+        "evidence_hit_rate": 0.0,
+        "total_s_p50": 23.23,
+        "mean_unit_usd": 0.1562,
+        "sum_usd": 0.6248
+      }
+    }
+  }
+}

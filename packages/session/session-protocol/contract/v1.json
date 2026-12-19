@@ -16,12 +16,13 @@
     "14": "sha256:d8dd2238f387fdff4a631caca1653609dff5230ce236f4aa6e04c220d7c98aa2",
     "15": "sha256:51c28e519028324aaa15a225441af0f66d9099108147e51de15a3d51dd27864e",
     "16": "sha256:6cd03188e26021f678af30487b341f5e695db0d79846455550cefe35b1981e88",
-    "17": "sha256:1f1f17e60ef45a0d4bdf04f78e3283b16524c3aaba3968a61f3e04537cd7a764",
-    "18": "sha256:7718f32df9b59309c042546675655d49fb2df8c7d2045e826457957a42e18b67"
+    "17": "sha256:4c7cb9e25e9e6757c2bd91d37dd09d3dc540f6c658e552998be6f3898504ae50",
+    "18": "sha256:7cfe6d2e828c81e4567aa979411cf4b5b287eb8df99841d56840c70fd20a7f39",
+    "19": "sha256:c9f9c4909e0292777a0a8691120f5f14a15c2f664345f631038d8d7824aa0d95"
   },
   "major": 1,
   "name": "session",
-  "revision": 18,
+  "revision": 19,
   "rules": {
     "observations": {
       "observe-session": {
@@ -197,7 +198,7 @@
                     },
                     "kind": "object"
                   },
-                  "since": 17
+                  "since": 18
                 },
                 "projection": {
                   "rule": {
@@ -1261,6 +1262,13 @@
                 ]
               }
             },
+            "conversations": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 17
+            },
             "cursor": {
               "rule": {
                 "kind": "one-of",
@@ -1871,6 +1879,13 @@
                 ]
               }
             },
+            "conversations": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 17
+            },
             "cursor": {
               "rule": {
                 "kind": "one-of",
@@ -2363,7 +2378,7 @@
                           },
                           "kind": "object"
                         },
-                        "since": 17
+                        "since": 18
                       }
                     },
                     "kind": "object"
@@ -2481,7 +2496,7 @@
             "kind": "object"
           }
         },
-        "since": 17
+        "since": 18
       },
       "read-input-fate": {
         "body": {
@@ -3146,6 +3161,69 @@
         },
         "since": 16
       },
+      "read-session-place": {
+        "body": {
+          "fields": {
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "conversation": {
+                "rule": {
+                  "kind": "session"
+                }
+              },
+              "earlier": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "session"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "parent": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "session"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 17
+      },
       "read-waiting": {
         "body": {
           "fields": {
@@ -3246,7 +3324,7 @@
                                     "rule": {
                                       "kind": "count"
                                     },
-                                    "since": 18
+                                    "since": 19
                                   },
                                   "kind": {
                                     "rule": {

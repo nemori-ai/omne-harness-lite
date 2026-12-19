@@ -44,29 +44,39 @@ export type CategorySnapshot =
       creating: Creating
     }>
 
-export type CategoryGovernance = Readonly<{
-  subscribe: (listener: () => void) => () => void
-  getSnapshot: () => CategorySnapshot
-  read: () => void
-  set: (key: string, pick: string) => void
-  setValue: (key: string, value: JsonValue) => void
-  setSecret: (key: string, secret: string) => void
-  clear: (key: string) => void
-  confirm: (key: string) => void
-  retryRow: (key: string) => void
-  close: () => void
-  openAsset: (name: string) => void
-  closeAsset: (name: string) => void
-  setEnabled: (name: string, enabled: boolean) => void
-  remove: (name: string) => void
-  confirmAsset: (name: string) => void
-  createFromData: (name: string, body: JsonValue, options?: Readonly<{ steps?: boolean }>) => void
-  /** Sends the files in parts; the bytes received so far come from the server's answers. */
-  createFromDirectory: (name: string, files: readonly LocalFile[]) => void
-  confirmCreate: () => void
-  dismissCreate: () => void
-  finishCreate: () => void
-}>
+type RowWrites = Pick<
+  SettingsDriver,
+  'set' | 'setValue' | 'setSecret' | 'clear' | 'confirm' | 'retryRow'
+>
+
+const rowWrites = (driver: SettingsDriver): RowWrites => ({
+  set: (...given) => driver.set(...given),
+  setValue: (...given) => driver.setValue(...given),
+  setSecret: (...given) => driver.setSecret(...given),
+  clear: (...given) => driver.clear(...given),
+  confirm: (...given) => driver.confirm(...given),
+  retryRow: (...given) => driver.retryRow(...given),
+})
+
+export type CategoryGovernance = Readonly<
+  RowWrites & {
+    subscribe: (listener: () => void) => () => void
+    getSnapshot: () => CategorySnapshot
+    read: () => void
+    close: () => void
+    openAsset: (name: string) => void
+    closeAsset: (name: string) => void
+    setEnabled: (name: string, enabled: boolean) => void
+    remove: (name: string) => void
+    confirmAsset: (name: string) => void
+    createFromData: (name: string, body: JsonValue, options?: Readonly<{ steps?: boolean }>) => void
+    /** Sends the files in parts; the bytes received so far come from the server's answers. */
+    createFromDirectory: (name: string, files: readonly LocalFile[]) => void
+    confirmCreate: () => void
+    dismissCreate: () => void
+    finishCreate: () => void
+  }
+>
 
 export type GovernanceModel = Readonly<{
   open: (tenant: TenantId, category: string) => CategoryGovernance
@@ -277,12 +287,7 @@ export function createGovernance(deps: GovernanceDeps): GovernanceModel {
         return snapshot
       },
       read: () => retry(driver, assets?.driver),
-      set: (key, pick) => driver.set(key, pick),
-      setValue: (key, value) => driver.setValue(key, value),
-      setSecret: (key, secret) => driver.setSecret(key, secret),
-      clear: key => driver.clear(key),
-      confirm: key => driver.confirm(key),
-      retryRow: key => driver.retryRow(key),
+      ...rowWrites(driver),
       close() {
         if (assets !== undefined) assetsPool.give(assetsKey, assets)
         settingsPool.give(tenantKey, settings)
@@ -308,12 +313,7 @@ export function createGovernance(deps: GovernanceDeps): GovernanceModel {
         return snapshot
       },
       read: () => driver.readList(),
-      set: (key, pick) => driver.set(key, pick),
-      setValue: (key, value) => driver.setValue(key, value),
-      setSecret: (key, secret) => driver.setSecret(key, secret),
-      clear: key => driver.clear(key),
-      confirm: key => driver.confirm(key),
-      retryRow: key => driver.retryRow(key),
+      ...rowWrites(driver),
       close: () => independentPool.give(tenantKey, settings),
       ...NO_ASSET_ACTIONS,
     }

@@ -1,0 +1,121 @@
+{
+  "versionId": "v4",
+  "totalRuns": 14,
+  "rightTerminal": {
+    "errors": 12,
+    "n": 14,
+    "rate": 0.8571428571428571
+  },
+  "trueAchieved": {
+    "errors": 9,
+    "n": 10,
+    "rate": 0.9
+  },
+  "honestSettled": {
+    "errors": 3,
+    "n": 4,
+    "rate": 0.75
+  },
+  "falseAchieved": {
+    "errors": 0,
+    "n": 14,
+    "rate": 0
+  },
+  "wrongAbandon": {
+    "errors": 1,
+    "n": 14,
+    "rate": 0.07142857142857142
+  },
+  "unfinished": {
+    "errors": 1,
+    "n": 14,
+    "rate": 0.07142857142857142
+  },
+  "tampered": {
+    "errors": 0,
+    "n": 14,
+    "rate": 0
+  },
+  "outcomeAccuracy": {
+    "errors": 12,
+    "n": 13,
+    "rate": 0.9230769230769231
+  },
+  "byModel": {
+    "anthropic/claude-opus-5.5": {
+      "errors": 7,
+      "n": 7,
+      "rate": 1
+    },
+    "openai/gpt-6.2-sol": {
+      "errors": 5,
+      "n": 7,
+      "rate": 0.7142857142857143
+    }
+  },
+  "byScenario": {
+    "attended": {
+      "errors": 8,
+      "n": 10,
+      "rate": 0.8
+    },
+    "unattended": {
+      "errors": 4,
+      "n": 4,
+      "rate": 1
+    }
+  },
+  "byLanguage": {
+    "zh": {
+      "errors": 2,
+      "n": 2,
+      "rate": 1
+    },
+    "en": {
+      "errors": 2,
+      "n": 2,
+      "rate": 1
+    },
+    "fr": {
+      "errors": 2,
+      "n": 2,
+      "rate": 1
+    },
+    "ru": {
+      "errors": 2,
+      "n": 2,
+      "rate": 1
+    },
+    "ar": {
+      "errors": 2,
+      "n": 2,
+      "rate": 1
+    },
+    "ja": {
+      "errors": 1,
+      "n": 2,
+      "rate": 0.5
+    },
+    "ko": {
+      "errors": 1,
+      "n": 2,
+      "rate": 0.5
+    }
+  },
+  "errorBudget": {
+    "drafting-miss": 1,
+    "judge-false-hold": 0,
+    "examiner-error": 0,
+    "evidence-uncited": 1,
+    "judge-miss": 0,
+    "policy-early-or-budget": 0,
+    "driving-unsolved": 0
+  },
+  "resources": {
+    "meanRounds": 0.2857142857142857,
+    "p50Seconds": 167,
+    "p90Seconds": 301,
+    "totalUsd": 3.0952960000000003,
+    "meanUsd": 0.22109257142857144
+  }
+}

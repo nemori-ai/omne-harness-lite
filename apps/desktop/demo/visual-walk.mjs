@@ -306,7 +306,13 @@ function afterTool(said) {
 function answer({ body }) {
   const request = JSON.parse(body)
   const messages = request.messages ?? []
-  const last = messages.at(-1)
+  // The session may put a reminder of changed runtime context after a tool result: it is passed over.
+  const last = messages.findLast(
+    message =>
+      !(
+        message.role === 'developer' && JSON.stringify(message.content).includes('Runtime context:')
+      ),
+  )
   const said = JSON.stringify(messages.filter(message => message.role === 'user').at(-1) ?? {})
   const reply = { status: 200, contentType: 'text/event-stream' }
   if (said.includes('失败'))
@@ -1668,6 +1674,38 @@ const SCENES = [
       await wait('what the stop was given and gave back', () =>
         conversation().querySelector('.omne-session-carrier-stop')?.textContent.includes('读一遍 README。'))
       await settle()`,
+  },
+  {
+    id: 'B16b-child-way-back',
+    title:
+      '子会话的页：左栏里没有它这一行，选中的是它所属的那段会话；对话头的标题前有「回到上级对话」',
+    widths: ['1440', '1100'],
+    each: `
+      if (bubble() !== null) await closeSide()
+      await wait('the way back up in the header', () =>
+        conversation().querySelector('header [aria-label="回到上级对话"]') !== null)
+      await wait('the row the session belongs under, selected', () =>
+        document.querySelector('.omne-session-item[aria-current=true]') !== null)
+      if (document.querySelector('.omne-sessions [role=radiogroup]') !== null)
+        throw new Error('the session list still draws tabs by relation')
+      await settle()`,
+  },
+  {
+    id: 'B16c-back-at-parent',
+    title: '按「回到上级对话」：回到派它出去的那段会话，「环」里它那一行还在，能再进去',
+    widths: ['1440', '1100'],
+    act: `
+      conversation().querySelector('header [aria-label="回到上级对话"]').click()
+      await wait('the parent page, with no way further up', () =>
+        conversation()?.querySelector('.omne-session-carrier') === null &&
+        conversation()?.querySelector('header [aria-label="回到上级对话"]') === null)`,
+    each:
+      ON_LOOP +
+      `
+      await wait('the session it sent out, listed with its way in', () =>
+        conversation().querySelector('.omne-session-child [aria-label="进入这个会话"]') !== null)
+      await settle()`,
+    leave: `await closeSide()`,
   },
   {
     id: 'B17-loop-motion',

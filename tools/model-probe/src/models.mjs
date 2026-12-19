@@ -24,7 +24,13 @@ export const models = Object.freeze(
       family: 'deepseek',
       reminderRole: 'user',
     })),
-    ...['gemini-3.8-flash', 'gemini-3.7-flash'].map(name => ({
+    ...[
+      'gemini-helium',
+      'gemini-4-neon',
+      'gemini-4-hydrogen',
+      'gemini-4-carbon',
+      'gemini-4-argon',
+    ].map(name => ({
       id: `google/${name}`,
       family: 'google',
       reminderRole: 'user',

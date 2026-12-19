@@ -192,7 +192,13 @@ describe('list-archived-sessions', () => {
 
   it('hands the relation filters of both lists through, each missing one as null', async () => {
     const world = createWorld()
-    const any = { relation: null, parent: null, attendance: null, definition: null }
+    const any = {
+      relation: null,
+      parent: null,
+      attendance: null,
+      definition: null,
+      conversations: false,
+    }
     const parent = 'b'.repeat(64)
     await ops(world)['list-sessions'](as(loginIdentity(ALICE)), body)
     await ops(world)['list-sessions'](as(loginIdentity(ALICE)), {
@@ -206,10 +212,17 @@ describe('list-archived-sessions', () => {
       ...body,
       relation: 'handoff',
     })
+    await ops(world)['list-sessions'](as(loginIdentity(ALICE)), { ...body, conversations: true })
+    await ops(world)['list-archived-sessions'](as(loginIdentity(ALICE)), {
+      ...body,
+      conversations: true,
+    })
     expect(world.listing.calls().map(call => call.filter)).toEqual([
       any,
-      { relation: 'child', parent, attendance: 'unattended', definition: 'coding' },
+      { ...any, relation: 'child', parent, attendance: 'unattended', definition: 'coding' },
       { ...any, relation: 'handoff' },
+      { ...any, conversations: true },
+      { ...any, conversations: true },
     ])
   })
 

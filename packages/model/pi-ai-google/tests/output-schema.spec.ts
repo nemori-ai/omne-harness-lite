@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { GOOGLE_RECORDS } from '../src/records.ts'
 
-// What each route did with a request that carried an output schema, measured 2026-12-04.
+// What each route did with a request that carried an output schema.
 const MEASURED: Readonly<Record<string, 'supported' | 'unsupported'>> = {
+  'google/gemini-helium': 'supported',
   'google/gemini-4-argon': 'supported',
   'google/gemini-4-carbon': 'supported',
   'google/gemini-4-hydrogen': 'supported',
@@ -21,15 +22,16 @@ it('offers an output schema on the routes measured to hold a reply to it, and on
 
 it('keeps the requests and replies of that measurement for every record it was made on', () => {
   const file = new URL(`../../../../${EVIDENCE}`, import.meta.url)
-  const kept: { records: Record<string, { attempts: readonly unknown[] }> } = JSON.parse(
-    readFileSync(file, 'utf8'),
-  )
+  const kept: {
+    observedOn: string
+    records: Record<string, { measuredAt?: string; attempts: readonly unknown[] }>
+  } = JSON.parse(readFileSync(file, 'utf8'))
   expect(Object.keys(kept.records).toSorted()).toEqual(Object.keys(MEASURED).toSorted())
   for (const name of Object.keys(MEASURED))
     expect(kept.records[name]?.attempts.length, name).toBeGreaterThan(0)
   for (const record of GOOGLE_RECORDS)
     expect(record.provenance['output-schema'], record.name).toMatchObject({
-      measuredAt: '2026-12-04',
+      measuredAt: kept.records[record.name]?.measuredAt ?? kept.observedOn,
       evidence: EVIDENCE,
     })
 })

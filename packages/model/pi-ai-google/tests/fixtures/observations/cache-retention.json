@@ -412,6 +412,186 @@
       "read": 4343,
       "written": 0,
       "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g1-write",
+      "at": "2026-12-19T08:02:37.690Z",
+      "status": 200,
+      "input": 6880,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g3-write",
+      "at": "2026-12-19T08:02:39.188Z",
+      "status": 200,
+      "input": 6880,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g5-write",
+      "at": "2026-12-19T08:02:40.688Z",
+      "status": 200,
+      "input": 6880,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g10-write",
+      "at": "2026-12-19T08:02:42.193Z",
+      "status": 200,
+      "input": 6882,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g20-write",
+      "at": "2026-12-19T08:02:43.688Z",
+      "status": 200,
+      "input": 6881,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g40-write",
+      "at": "2026-12-19T08:02:45.188Z",
+      "status": 200,
+      "input": 6882,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g1-confirm",
+      "at": "2026-12-19T08:02:59.190Z",
+      "status": 200,
+      "input": 6895,
+      "read": 4825,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g3-confirm",
+      "at": "2026-12-19T08:03:00.536Z",
+      "status": 200,
+      "input": 6895,
+      "read": 4825,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g5-confirm",
+      "at": "2026-12-19T08:03:01.990Z",
+      "status": 200,
+      "input": 6895,
+      "read": 4825,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g10-confirm",
+      "at": "2026-12-19T08:03:03.276Z",
+      "status": 200,
+      "input": 6897,
+      "read": 4827,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g20-confirm",
+      "at": "2026-12-19T08:03:05.046Z",
+      "status": 200,
+      "input": 6896,
+      "read": 4826,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g40-confirm",
+      "at": "2026-12-19T08:03:06.661Z",
+      "status": 200,
+      "input": 6897,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g1-read",
+      "at": "2026-12-19T08:04:00.344Z",
+      "status": 200,
+      "input": 6911,
+      "read": 4848,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g3-read",
+      "at": "2026-12-19T08:06:01.561Z",
+      "status": 200,
+      "input": 6911,
+      "read": 4848,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g5-read",
+      "at": "2026-12-19T08:08:03.262Z",
+      "status": 200,
+      "input": 6911,
+      "read": 4848,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g10-read",
+      "at": "2026-12-19T08:13:04.315Z",
+      "status": 200,
+      "input": 6913,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g20-read",
+      "at": "2026-12-19T08:23:05.734Z",
+      "status": 200,
+      "input": 6912,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-helium",
+      "id": "g40-read",
+      "at": "2026-12-19T08:43:08.038Z",
+      "status": 200,
+      "input": 6913,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
     }
   ]
 }
