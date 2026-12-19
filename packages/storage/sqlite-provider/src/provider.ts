@@ -12,7 +12,7 @@ import { createCore, type Core } from './core.ts'
 import { Domains } from './domains.ts'
 import { syncLog, type SyncLog } from './durability.ts'
 import { checkMaterials } from './materials.ts'
-import { attachNotices, Notices, storageGeneration } from './notices.ts'
+import { attachNotices, Notices, storageGeneration, type ScopePositions } from './notices.ts'
 import { createQuery } from './query.ts'
 import { createRead } from './read.ts'
 import { createRegister } from './register.ts'
@@ -51,6 +51,7 @@ export type CreateSqliteStorageResult =
       control: StorageControl
       owned: OwnerDomains
       workers: WorkerSlots
+      positions: ScopePositions
     }>
   | Readonly<{
       kind: 'rejected'
@@ -140,6 +141,7 @@ export async function createSqliteStorage(
     kind: 'created',
     storage,
     owned,
+    positions: notices,
     workers: {
       state: () => core.domains.workerState(),
       limit: most => core.domains.limitWorkers(most),

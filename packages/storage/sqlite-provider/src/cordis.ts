@@ -7,8 +7,10 @@ import {
   type HeldEpoch,
   type HeldFile,
   type HoldDomain,
+  type CommitPosition,
   type ScopePosition,
   type SqlStorage,
+  type StorageScope,
   type StandDomain,
   type StorageNotices,
   type LetUnitGo,
@@ -16,13 +18,14 @@ import {
 import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordis'
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
 import { leaseKeyOf } from './leases.ts'
-import { CARRIED_NOTICES, noticesOf } from './notices.ts'
+import { CARRIED_NOTICES, noticesOf, type ScopePositions } from './notices.ts'
 import {
   createSqliteStorage,
   type CreateSqliteStorageResult,
+  type OwnerDomains,
   type WorkerSlots,
 } from './provider.ts'
-import { unitPeers, type UnitPeers } from './peers.ts'
+import { alonePeers, unitPeers, type UnitPeers } from './peers.ts'
 import { connectStorage, serveStorage, type ServiceStorage } from './service.ts'
 import { unitStorage } from './unit-storage.ts'
 import { rmSync } from 'node:fs'
@@ -109,6 +112,29 @@ const configSchema: StandardSchema<SqliteStorageConfig> = {
   },
 }
 
+/** The provider as the one process there is: it holds every unit at the first epoch, and no other process commits. */
+export const ALONE = 'alone'
+
+function alone(
+  created: Readonly<{ owned: OwnerDomains; workers: WorkerSlots; positions: ScopePositions }>,
+): Holding {
+  const committed = (scope: StorageScope): CommitPosition => created.positions.positionOf(scope)
+  return {
+    hold: async () => ({ kind: 'opened', epoch: 1 }),
+    holding: () => 1,
+    stand: async domain => ({
+      kind: 'opened',
+      epoch: 1,
+      committed: committed(domain.scope),
+      lastByOthers: 0,
+    }),
+    position: async scope => ({ kind: 'at', position: committed(scope) }),
+    present: domain => created.owned.presence(domain.transactionDomain),
+    peers: alonePeers(ALONE),
+    workers: created.workers,
+  }
+}
+
 export const SqliteStoragePlugin = definePlugin({
   name: 'sqlite-storage',
   Config: configSchema,
@@ -122,7 +148,7 @@ export const SqliteStoragePlugin = definePlugin({
     })
     if (created.kind === 'rejected')
       throw new Error(`sqlite storage rejected (${created.reason}): ${created.problems.join('; ')}`)
-    new SqliteStorageService(ctx, created.storage)
+    new SqliteStorageService(ctx, created.storage, alone(created))
     host.attachControl(created.control)
     ctx.effect(() => () => created.control.close({ initiator: 'disposal' }))
   },
