@@ -30,7 +30,12 @@ import {
   savedTenant,
   serverBin,
 } from '../r9/support.ts'
-import { protocolTransport, savedCredentials, tenantOf } from '../support/protocol-clients.ts'
+import {
+  protocolTransport,
+  savedClients,
+  savedCredentials,
+  tenantOf,
+} from '../support/protocol-clients.ts'
 import { doorTo } from '../support/worker-door.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
@@ -137,24 +142,25 @@ const SCRIPT = {
   ],
 }
 
-const HOLDS = {
-  steps: [
-    {
-      when: { has: [WORDS], lacks: ['call_lab_hold'] },
-      call: [
-        {
-          id: 'call_lab_hold',
-          tool: 'Shell',
-          arguments: {
-            command: 'execute',
-            intent: 'hold the run open',
-            params: { script: 'sleep 20' },
-          },
-        },
-      ],
+/** A run that does not end by itself: every model call answers with one more call of a tool that holds it open. */
+const KEEPS_OPEN = {
+  steps: Array.from({ length: 40 }, (_, index) => index + 1).map(at => ({
+    when: {
+      has: at === 1 ? [WORDS] : [WORDS, `call_keep_${String(at - 1)}`],
+      lacks: [`call_keep_${String(at)}`],
     },
-    { when: { has: [WORDS, 'call_lab_hold'] }, say: '好了。' },
-  ],
+    call: [
+      {
+        id: `call_keep_${String(at)}`,
+        tool: 'Shell',
+        arguments: {
+          command: 'execute',
+          intent: 'hold the run open',
+          params: { script: 'sleep 30' },
+        },
+      },
+    ],
+  })),
 }
 
 describe('the lab assembly under the daemon profile', () => {
@@ -655,21 +661,17 @@ describe('the lab assembly under the daemon profile', () => {
   )
 
   it(
-    'has a fall of a worker put on the unit the worker said it was at work on, though the door sent that unit nothing for many beats',
-    { tags: ['slow'], timeout: 300_000 },
+    'pauses a session whose open run was cut off three times in a row: the run ends as paused, and the session is read as before (C23 of #2381)',
+    { tags: ['slow'], timeout: 600_000 },
     async () => {
-      const home = join(root, 'home-beat')
-      const workspace = join(root, 'workspace-beat')
+      const home = join(root, 'home-paused')
+      const workspace = join(root, 'workspace-paused')
       mkdirSync(workspace, { recursive: true })
-      const script = join(root, 'script-beat.json')
-      writeFileSync(script, JSON.stringify(HOLDS))
-      const distribution = join(root, 'beat.distribution.json')
-      const once = { unitPause: { falls: 1, withinSeconds: 600 } }
+      const script = join(root, 'script-paused.json')
+      writeFileSync(script, JSON.stringify(KEEPS_OPEN))
+      const distribution = join(root, 'paused.distribution.json')
       const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
-      writeFileSync(
-        distribution,
-        JSON.stringify({ ...bundled, profile: 'daemon', workers: 2, ...once }),
-      )
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 2 }))
       const port = await freePort()
       const setup = lab(
         ['setup', '--port', String(port), '--workspace', workspace],
@@ -690,12 +692,15 @@ describe('the lab assembly under the daemon profile', () => {
       )
       let gone: number | null | undefined
       void serving.ended.then(code => (gone = code))
+      const alive = () => {
+        if (gone !== undefined)
+          throw new Error(
+            `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+          )
+      }
       await until(
         () => {
-          if (gone !== undefined)
-            throw new Error(
-              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
-            )
+          alive()
           return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
         },
         'the lab daemon to accept',
@@ -703,10 +708,11 @@ describe('the lab assembly under the daemon profile', () => {
       )
       const server = `http://127.0.0.1:${String(port)}`
       const credential = `pw-${randomBytes(8).toString('hex')}`
+      const cli = join(root, 'omne-paused')
       const omne = (args: readonly string[]) =>
-        runOmne({ args, home: join(root, 'omne-beat'), server, cwd: root, credential })
+        runOmne({ args, home: cli, server, cwd: root, credential })
       for (const step of ['register', 'login'])
-        expect((await omne([step, '--login-identifier', 'beat'])).status).toBe(0)
+        expect((await omne([step, '--login-identifier', 'paused'])).status).toBe(0)
       const created = await omne(['create-session', '--definition', 'coding'])
       const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
       expect(session, created.stdout + created.stderr).not.toBe('')
@@ -716,23 +722,78 @@ describe('the lab assembly under the daemon profile', () => {
           String(line['unit']).endsWith(`/${session}`),
         )
       await until(() => routed() !== undefined, 'the session to be routed')
-      const slot = routed()?.['slot']
-      const children = linesOf(serving.out(), 'startup-result')[0]?.['children']
-      const holder = (children as readonly { slot?: number; pid?: number }[] | undefined)?.find(
-        child => child.slot === slot,
-      )
-      const pid = Number(holder?.pid)
-      if (!(pid > 0)) throw new Error('no pid of the worker that holds the session')
-      // The run is held open by its tool call; the door remembers what it sent a worker for two beats only.
-      await new Promise(done => setTimeout(done, 6_000))
-      process.kill(pid, 'SIGKILL')
+      const restartsOf = (slot: unknown) =>
+        linesOf(serving.out(), 'child-restarted').filter(line => line['slot'] === slot)
+      const routesOf = () =>
+        linesOf(serving.out(), 'route').filter(line => String(line['unit']).endsWith(`/${session}`))
+      const holderPid = (slot: unknown) => {
+        const first = (
+          linesOf(serving.out(), 'startup-result')[0]?.['children'] as
+            | readonly { slot?: number; pid?: number }[]
+            | undefined
+        )?.find(child => child.slot === slot)?.pid
+        return Number(restartsOf(slot).at(-1)?.['pid'] ?? first)
+      }
+      // The holder is killed while the run waits on its Shell call: a kill during a model call leaves that call's
+      // outcome unknown, the run fails when it is taken up again, and an idle session is not counted.
+      const inShell = async () => {
+        const entries = (await omne(['read-history', '--session', session])).stdout
+          .split('\n')
+          .filter(line => /^#\d+ /u.test(line))
+        return /call\.bound: .*\/tool\/0\/result/u.test(entries.at(-1) ?? '')
+      }
+      for (let round = 1; round <= 3; round += 1) {
+        await until(inShell, 'the run to wait on its Shell call', 90_000)
+        await new Promise(done => setTimeout(done, 2_000))
+        alive()
+        const slot = routed()?.['slot']
+        const pid = holderPid(slot)
+        if (!(pid > 0)) throw new Error('no pid of the worker that holds the session')
+        const restarts = restartsOf(slot).length
+        const held = routesOf().length
+        process.kill(pid, 'SIGKILL')
+        await until(() => restartsOf(slot).length > restarts, 'the worker to start again')
+        if (round === 3) break
+        // A person who watches the session reads it: the worker of the slot claims it again and takes up the
+        // open Run, which is at work again when its holder is killed the next time.
+        expect((await omne(['read-history', '--session', session])).status).toBe(0)
+        await until(() => routesOf().length > held, 'the session to be held again')
+      }
+      const told = () =>
+        ['route', 'child-restarted', 'unit-paused', 'unit-isolated']
+          .flatMap(kind => linesOf(serving.out(), kind))
+          .map(line => JSON.stringify(line))
+          .join('\n')
       await until(
-        () => linesOf(serving.out(), 'child-restarted').some(line => line['slot'] === slot),
-        'the worker to start again',
-      )
+        () => linesOf(serving.out(), 'unit-paused').length > 0,
+        'the unit to be paused',
+      ).catch(async (failure: unknown) => {
+        const history = await omne(['read-history', '--session', session])
+        throw new Error(
+          `${String(failure)}\n${told()}\n${serving.err().slice(-2000)}\n${history.stdout.slice(-6000)}`,
+        )
+      })
       expect(
-        linesOf(serving.out(), 'unit-poisoned').map(line => [line['unit'], line['falls']]),
-      ).toEqual([[routed()?.['unit'], 1]])
+        linesOf(serving.out(), 'unit-paused').map(line => [line['unit'], line['interruptions']]),
+      ).toEqual([[routed()?.['unit'], 3]])
+      const clients = savedClients(port, cli)
+      const tenant = tenantOf(savedTenant(cli))
+      const waiting = async () =>
+        clients.session['read-waiting']({ tenant, session: session as never }).catch(
+          () => undefined,
+        )
+      await until(async () => {
+        const read = await waiting()
+        return read?.outcome === 'succeeded' && read.body.waiting !== null
+      }, 'the session to wait for a person')
+      const read = await waiting()
+      expect(read?.outcome === 'succeeded' ? read.body.waiting?.cause : undefined).toMatchObject({
+        kind: 'unit-paused',
+        interruptions: 3,
+      })
+      const history = await omne(['read-history', '--session', session])
+      expect(history.status, history.stderr).toBe(0)
+      expect(linesOf(serving.out(), 'unit-isolated')).toEqual([])
       serving.child.stdin?.end()
       expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
     },

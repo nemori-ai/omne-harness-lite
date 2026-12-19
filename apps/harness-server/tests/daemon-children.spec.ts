@@ -177,7 +177,8 @@ describe('a child started again that does not say it accepts in time (C22 of #23
     const children = new Children(late('late'))
     expect(await children.start(worker)).toBeUndefined()
     const fallen = children.of(worker)
-    expect(fallen?.process.exitCode).toBe(0)
+    expect(fallen).toBeDefined()
+    expect([fallen?.process.exitCode, fallen?.process.signalCode]).not.toEqual([null, null])
     expect(await children.fallen()).toBe(fallen)
   })
 

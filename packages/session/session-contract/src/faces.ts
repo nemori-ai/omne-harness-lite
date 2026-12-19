@@ -109,6 +109,9 @@ export type ReloadOutcome =
   | Readonly<{ kind: 'adopted'; receipt: CommitReceipt }>
   | Readonly<{ kind: 'no-change' }>
   | Readonly<{ kind: 'handed-over'; receipt: CommitReceipt }>
+export type PausedRunOutcome =
+  | Readonly<{ kind: 'ended'; receipt: CommitReceipt; terminal: RunTerminal }>
+  | Readonly<{ kind: 'no-open-run' }>
 export type CompactionRequestOutcome =
   | Readonly<{
       kind: 'accepted'
@@ -220,6 +223,9 @@ export interface SessionWork<P> {
       }>,
   ): Reply<Readonly<{ receipt: CommitReceipt; advance: AdvanceRef | null }>>
   reloadSession(input: Mutation<P>): Reply<ReloadOutcome>
+  pauseRun(
+    input: SessionAccess<P> & Readonly<{ interruptions: number; traced: string | null }>,
+  ): Reply<PausedRunOutcome>
   compactSession(input: Mutation<P>): Reply<CompactionRequestOutcome>
   recordMessage(
     input: Mutation<P> &

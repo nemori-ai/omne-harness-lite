@@ -733,7 +733,7 @@ export function createAdvance<P>(
     )
     if ('failure' in snapshot) return reportFailure(ref, 'replay', null, snapshot)
     const run = grantedNotInvoked(snapshot.ok, known.of(ref, snapshot.ok))
-    if (run === null) return
+    if (run === null || scheduling.paused(ref)) return
     const started = await start(ref, run.initial[0], predecessorOf(snapshot.ok, run.run), {
       candidate: run.adoption,
     })
@@ -774,7 +774,7 @@ export function createAdvance<P>(
     closeRefused: (ref, advance, refusal) =>
       closeRefused(ref, { advance }, driveRefused(refusal, [])),
     trigger: ref => {
-      if (lifecycle.closed) return
+      if (lifecycle.closed || scheduling.paused(ref)) return
       const key = sessionKey(ref)
       const inFlight = triggers.get(key)
       if (inFlight !== undefined) {

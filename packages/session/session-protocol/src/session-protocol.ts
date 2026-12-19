@@ -225,6 +225,7 @@ const waiting = object({
                 optional: true,
                 since: 5,
               },
+              interruptions: { rule: { kind: 'count' }, optional: true, since: 16 },
             }),
           ),
         },

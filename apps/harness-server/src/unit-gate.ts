@@ -7,6 +7,7 @@ import {
   type StandAnswer,
   type StandDomain,
 } from '@omne-harness/sql-contract'
+import type { UnitPause } from './unit-interruptions.ts'
 
 /** The gate a worker's session storage provides: the entry of the same worker asks for it by this name. */
 export const UNIT_GATE_KEY = 'harness-server.unitGate'
@@ -20,6 +21,29 @@ export type UnitHold =
 export type UnitGate = Readonly<{
   hold(unit: Readonly<{ tenant: string; session: string }>): Promise<UnitHold>
 }>
+
+export const UNIT_PAUSE_KEY = 'harness-server.pausedRunEnd'
+
+export type PausedRunEnd =
+  | Readonly<{ kind: 'ended' | 'no-open-run' }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+export type EndPausedRun = (
+  unit: Readonly<{ tenant: string; session: string }>,
+  pause: UnitPause,
+) => Promise<() => Promise<PausedRunEnd>>
+
+export function endPausedRunOf(ctx: Context): EndPausedRun | undefined {
+  return ctx.get(UNIT_PAUSE_KEY, false) as EndPausedRun | undefined
+}
+
+export const UNIT_OPEN_RUN_KEY = 'harness-server.unitOpenRun'
+
+export type OpenRunOf = (unit: Readonly<{ tenant: string; session: string }>) => Promise<boolean>
+
+export function openRunOf(ctx: Context): OpenRunOf | undefined {
+  return ctx.get(UNIT_OPEN_RUN_KEY, false) as OpenRunOf | undefined
+}
 
 /** The gate of a worker: a session never written is refused; else it is this process's once its storage holds it. */
 export function gateOf(storage: SqlStorage): UnitGate | undefined {

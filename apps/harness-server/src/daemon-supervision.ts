@@ -87,7 +87,11 @@ export async function supervise(
   children: Children,
   stop: AbortSignal,
   write: (record: S0Record) => void,
-  forgot?: (slot: number, pid: number) => void,
+  forgot?: (
+    slot: number,
+    pid: number,
+    end: Readonly<{ code: number | null; signal: string | null }>,
+  ) => void,
   returned?: (name: ChildName, accepting: boolean) => void,
 ): Promise<CrashLoop | undefined> {
   const log = new RestartLog(() =>
@@ -98,9 +102,9 @@ export async function supervise(
     const woken = await Promise.race([asked, children.fallen()])
     if (woken === 'stop') return undefined
     const name = nameOf(woken)
-    if (name.slot !== undefined) forgot?.(name.slot, woken.pid)
-    const fell = whoOf(name)
     const { exitCode: code, signalCode: signal } = woken.process
+    if (name.slot !== undefined) forgot?.(name.slot, woken.pid, { code, signal })
+    const fell = whoOf(name)
     write({ kind: 'child-exited', ...fell, code, signal })
     if (!log.allows(name)) return crashLoopOf(name)
     const again = await Promise.race([asked, children.start(name)])

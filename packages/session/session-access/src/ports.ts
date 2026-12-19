@@ -200,6 +200,7 @@ export type RunFailureCause = Readonly<{
   kind: string
   detail: string | null
   fault: RunFailureFault | null
+  interruptions?: number
 }>
 
 export type RunFailureReading =

@@ -23,7 +23,7 @@ import { forwardedCalls } from './forwarded.ts'
 import { accessIdentityOfCall } from './identity.ts'
 import { entryAccess } from './access.ts'
 import { unitActivity } from '../../unit-activity.ts'
-import { tenantGateOf, unitGateOf } from '../../unit-gate.ts'
+import { endPausedRunOf, openRunOf, tenantGateOf, unitGateOf } from '../../unit-gate.ts'
 import { callerTokenKey } from './caller-token-key.ts'
 
 const LOOPBACK = '127.0.0.1'
@@ -53,7 +53,11 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
       beforeOutbound: () => pass(),
       // The storage this process holds units through is the worker's, assembled after this row: ask it then.
       unitHold: holdForRequest(
-        { unit: () => unitGateOf(ctx), tenant: () => tenantGateOf(ctx) },
+        {
+          unit: () => unitGateOf(ctx),
+          tenant: () => tenantGateOf(ctx),
+          pause: () => endPausedRunOf(ctx),
+        },
         () => declarations,
         activity,
       ),
@@ -72,7 +76,12 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
   if (process.send !== undefined) {
     const adopting = answerParent(
       UNIT_TOPIC,
-      adoptWhenAsked(() => unitGateOf(ctx), activity),
+      adoptWhenAsked(
+        () => unitGateOf(ctx),
+        activity,
+        () => endPausedRunOf(ctx),
+        () => openRunOf(ctx),
+      ),
     )
     noteCommits(ctx, unitActivity)
     ctx.effect(() => () => void adopting.close(), 'server-entry.unit-adoption')

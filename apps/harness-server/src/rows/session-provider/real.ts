@@ -23,7 +23,9 @@ import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-s
 import { defineRow, S0_ASSEMBLY_LIFECYCLE_KEY } from '../../row.ts'
 import type { LifecycleHandle } from '../../types.ts'
 import { processInstance } from '../telemetry/instance.ts'
+import { UNIT_OPEN_RUN_KEY, UNIT_PAUSE_KEY } from '../../unit-gate.ts'
 import { answerCascadeControls, cascadeRelayOver } from './cascade-relay.ts'
+import { openRunReaderOf, pausedRunEndOf } from './paused-run.ts'
 
 type Registered = Pick<LifecycleHandle, 'phase' | 'row' | 'start' | 'stop'>
 
@@ -102,6 +104,8 @@ export const sessionProviderRealRow = defineRow({
     await scope.plugin(Plugin, config as SessionProviderConfig | undefined)
     if (sink.handle === undefined)
       throw new Error('the session provider registered no shutdown handle')
+    ctx.provide(UNIT_PAUSE_KEY, pausedRunEndOf(ctx))
+    ctx.provide(UNIT_OPEN_RUN_KEY, openRunReaderOf(ctx))
     return {
       start: async () => {
         await sink.handle?.start?.()

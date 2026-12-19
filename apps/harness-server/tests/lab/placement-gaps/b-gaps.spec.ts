@@ -11,6 +11,7 @@ import {
   until,
   type LabDaemon,
   type Placed,
+  type Placement,
 } from '../../support/lab-placement.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
@@ -74,8 +75,8 @@ async function k23ProviderPreferencesScenario(world: Placed): Promise<unknown> {
   }
 }
 
-async function k311StreamAfterCrash(lab: LabDaemon, moveSession: boolean, tag: string) {
-  const world = await place(lab, moveSession ? 'apart' : 'together', `k311-${tag}`)
+async function k311StreamAfterCrash(lab: LabDaemon, placement: Placement) {
+  const world = await place(lab, placement, 'k311')
   const stop = new AbortController()
   const sawLiveProjection: string[] = []
   let ended = false
@@ -88,7 +89,7 @@ async function k311StreamAfterCrash(lab: LabDaemon, moveSession: boolean, tag: s
       return attempts >= 1
     }, 'first dispatch attempt to fail on slot 1')
     restoreBaseScript(lab)
-    await crashSlot1(world, world.first, moveSession)
+    await crashSlot1(world)
     const watching = (async () => {
       const stream = world
         .clients()
@@ -258,12 +259,12 @@ async function k53HostQuotaScenario(world: Placed): Promise<unknown> {
   }
 }
 
-async function k62PreviousDispatchAfterCrash(lab: LabDaemon, moveSession: boolean, tag: string) {
-  const world = await place(lab, moveSession ? 'apart' : 'together', `k62-${tag}`)
+async function k62PreviousDispatchAfterCrash(lab: LabDaemon, placement: Placement) {
+  const world = await place(lab, placement, 'k62')
   try {
     const firstTurn = await roundWithModel(world, world.first, DEFAULT_CHAT_MODEL, '第一轮推理 k62')
     expect(firstTurn).toContain('第一轮完成。')
-    await crashSlot1(world, world.first, moveSession)
+    await crashSlot1(world)
     const beforeOutLen = lab.out().length
     await startInput(world, world.first, '第二轮续写 k62')
     let finishedSecondTurn = false
@@ -276,7 +277,7 @@ async function k62PreviousDispatchAfterCrash(lab: LabDaemon, moveSession: boolea
         .filter(line => /run\.terminal: .* ended: /u.test(line)).length
       finishedSecondTurn = endedCount >= 2 && history.includes('第二轮完成。')
       return finishedSecondTurn || waitedOnSourceUnreadable
-    }, 'second turn after slot move to either finish or stall on source-unreadable')
+    }, 'second turn after the holder came back to either finish or stall on source-unreadable')
     return {
       finishedSecondTurn,
       waitedOnSourceUnreadable,
@@ -373,24 +374,24 @@ describe('group b placement gaps across model, tool, execution-host and usage', 
   )
 
   it(
-    'K3-11: after a session moves to another worker, session observation still receives live model stream output from the original slot',
+    'K3-11: after the worker holding a session falls and comes back, session observation still receives the live model stream',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const stayed = await k311StreamAfterCrash(lab!, false, 'stayed')
-      expect(stayed).toEqual({ ended: true, sawLiveStream: true })
-      const moved = await k311StreamAfterCrash(lab!, true, 'moved')
-      expect(moved).toEqual(stayed)
+      const together = await k311StreamAfterCrash(lab!, 'together')
+      expect(together).toEqual({ ended: true, sawLiveStream: true })
+      const apart = await k311StreamAfterCrash(lab!, 'apart')
+      expect(apart).toEqual(together)
     },
   )
 
   it(
-    'K6-2 (#2305): after a session moves to another worker following a reasoning turn, the next turn completes instead of waiting forever on source-unreadable',
+    'K6-2 (#2305): after the worker holding a session falls following a reasoning turn, the next turn completes instead of waiting forever on source-unreadable',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const stayed = await k62PreviousDispatchAfterCrash(lab!, false, 'stayed')
-      expect(stayed).toEqual({ finishedSecondTurn: true, waitedOnSourceUnreadable: false })
-      const moved = await k62PreviousDispatchAfterCrash(lab!, true, 'moved')
-      expect(moved).toEqual(stayed)
+      const together = await k62PreviousDispatchAfterCrash(lab!, 'together')
+      expect(together).toEqual({ finishedSecondTurn: true, waitedOnSourceUnreadable: false })
+      const apart = await k62PreviousDispatchAfterCrash(lab!, 'apart')
+      expect(apart).toEqual(together)
     },
   )
 })

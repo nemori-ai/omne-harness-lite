@@ -23,6 +23,7 @@ import { createReload } from './reload.ts'
 import { createCompacting } from './compacting.ts'
 import { OWNERS, unavailable } from './failures.ts'
 import { fail } from '@omne-harness/operation-result'
+import { createPausing, type Pausing } from './pause.ts'
 import { createResolution } from './resolution.ts'
 import { createRecovery } from './recover.ts'
 import { createScan, type MaintenanceHandle } from './scan.ts'
@@ -112,10 +113,15 @@ export function createSessionInstance<P>(
       ? Promise.resolve(fail(unavailable(OWNERS.session, 'the session is not wired yet')))
       : reloading(value)
   const compactSession = createCompacting({ reads, handle })
+  let paused: Pausing<P> | undefined
+  const pauseRun: SessionWork<P>['pauseRun'] = value =>
+    paused?.pauseRun(value) ?? Promise.resolve(fail(unavailable(OWNERS.session, 'not wired yet')))
   const withReload = (faces: SessionFacesWithDirectory<P>, caller: SessionCallerClass) =>
     caller === 'intake'
       ? { ...faces, work: Object.freeze({ ...faces.work, reloadSession: reload, compactSession }) }
-      : faces
+      : caller === 'coordinator'
+        ? { ...faces, work: Object.freeze({ ...faces.work, pauseRun }) }
+        : faces
   const made = (caller: SessionCallerClass): SessionFacesWithDirectory<P> =>
     withReload(createFaces({ caller, handle, reads, dependencies }), caller)
   const facesOf = new Map<SessionCallerClass, SessionFacesWithDirectory<P>>(
@@ -132,6 +138,11 @@ export function createSessionInstance<P>(
     maintainer: faces.maintainer,
   })
   const known = createKnownHandovers()
+  paused = createPausing({
+    scheduling,
+    coordinator: faces.coordinator,
+    ended: ref => advance?.trigger(ref),
+  })
   const recovery = createRecovery({
     dependencies,
     lifecycle,

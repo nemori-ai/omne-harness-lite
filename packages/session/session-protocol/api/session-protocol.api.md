@@ -813,6 +813,7 @@ export declare const sessionProtocol: {
                                 readonly throttled: boolean;
                                 readonly upstreamStatus: string | null;
                             } | null;
+                            readonly interruptions?: number;
                             readonly kind: string;
                         } | null;
                         readonly pending: number;

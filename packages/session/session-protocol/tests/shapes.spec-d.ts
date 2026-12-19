@@ -357,6 +357,7 @@ test('read-waiting names a session and answers the waiting Run, the pending coun
           readonly upstreamStatus: string | null
           readonly throttled: boolean
         } | null
+        readonly interruptions?: number
       } | null
     } | null
   }>()

@@ -111,7 +111,6 @@
 - `inputDigestV2` · `digest.d.ts`
 - `inputDigestV2Written` · `digest.d.ts`
 - `isOwnerDomain` · `owner-domains.d.ts`
-- `isSessionDomain` · `owner-domains.d.ts`
 - `manifestDigest` · `manifest.d.ts`
 - `noticeIsNewer` · `types.d.ts`
 - `sessionDomainOf` · `owner-domains.d.ts`
@@ -302,7 +301,7 @@ export { noticeIsNewer } from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
 export { inputDigestV2, inputDigestV2Written } from './digest.ts';
 export { commitRejectionNature, type RejectionNature } from './rejection.ts';
-export { isOwnerDomain, isSessionDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
+export { isOwnerDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
 export { commandTextBytes, textChunks } from './text-chunks.ts';
 export type { OwnerDomainAccess } from './owner-domains.ts';
 export type { DurableFiles, DurableProbe, DraftWriter } from './durable-files.ts';
@@ -326,7 +325,6 @@ import type { TenantDomainLookupResult } from './types.ts';
 export declare function sessionDomainOf(tenant: string, session: string): string;
 export declare function slotDomainOf(tenant: string, slot: string): string;
 export declare function isOwnerDomain(domain: string): boolean;
-export declare function isSessionDomain(domain: string): boolean;
 export interface OwnerDomainAccess {
     session(input: Readonly<{
         tenant: string;
@@ -525,7 +523,6 @@ export type StorageScope = Readonly<{
 export type HoldAnswer = Readonly<{
     kind: 'opened';
     epoch: number;
-    took?: string;
 }> | Readonly<{
     kind: 'held';
     epoch: number;

@@ -1,6 +1,5 @@
 import {
   isOwnerDomain,
-  isSessionDomain,
   type CommitOptions,
   type DomainPresence,
   type DomainRef,
@@ -57,12 +56,10 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
   const claiming = new Map<string, Promise<HoldAnswer>>()
 
   const claim = async (domain: DomainRef): Promise<HoldAnswer> => {
-    const key = keyOf(domain)
-    const lease = await service.hold(key, isSessionDomain(domain.transactionDomain))
+    const lease = await service.hold(keyOf(domain))
     if (lease.kind !== 'opened') return lease
     const opened = await local.open(domain.transactionDomain)
     if (opened.kind === 'ready' || opened.kind === 'absent') return lease
-    if (lease.took !== undefined) await service.release(key, lease.took)
     return { kind: 'unavailable', diagnostic: opened.diagnostic ?? `unit_${opened.kind}` }
   }
 
@@ -184,13 +181,12 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     sync,
     ask: service.ask,
     open: service.open,
-    release: async (key: string, to?: string) => service.release(key, to),
+    release: async (key: string) => service.release(key),
     hold: service.hold,
     stand: service.stand,
     position: service.position,
     holding: service.holding,
     ownerOf: service.ownerOf,
-    holders: service.holders,
     leftBy: service.leftBy,
     close: service.close,
     holdDomain,

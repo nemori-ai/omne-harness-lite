@@ -52,6 +52,9 @@ export type Scheduling<P> = Readonly<{
   principal(actor: Actor, ref: SessionRef): Promise<Outcome<P, SessionFailure>>
   wait(milliseconds: number, stop?: AbortSignal): Promise<WaitResult>
   serial(key: string, work: () => Promise<void>): Promise<void>
+  /** Marks the session while its paused Run is ended: recovery, advance and reload leave it alone meanwhile. */
+  pausing<T>(ref: SessionRef, work: () => Promise<T>): Promise<T>
+  paused(ref: SessionRef): boolean
 }>
 
 export function createScheduling<P>(
@@ -59,6 +62,7 @@ export function createScheduling<P>(
   lifecycle: Lifecycle,
 ): Scheduling<P> {
   const lanes = new Map<string, Promise<void>>()
+  const marks = new Map<string, number>()
   return {
     principal: async (actor, ref) => {
       try {
@@ -90,5 +94,17 @@ export function createScheduling<P>(
       })
       return next
     },
+    pausing: async (ref, work) => {
+      const key = sessionKey(ref)
+      marks.set(key, (marks.get(key) ?? 0) + 1)
+      try {
+        return await work()
+      } finally {
+        const left = (marks.get(key) ?? 1) - 1
+        if (left === 0) marks.delete(key)
+        else marks.set(key, left)
+      }
+    },
+    paused: ref => marks.has(sessionKey(ref)),
   }
 }

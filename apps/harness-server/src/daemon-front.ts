@@ -1,17 +1,19 @@
 import { request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { socketOf } from './daemon-supervision.ts'
-import { Suspects } from './fall-suspects.ts'
-import { UNIT_POISON, UNIT_RETURN } from './local/operator-defaults.ts'
+import { UNIT_PAUSE, UNIT_RETURN } from './local/operator-defaults.ts'
 import {
   addressOf,
   LAB_SLOT_HEADER,
   OWNER_GONE_HEADER,
+  pauseHeaderOf,
   routeKeyOf,
   tenantCallOf,
+  UNIT_PAUSED_HEADER,
   type RouteDeclaration,
 } from './route-request.ts'
 import { RouteTable } from './route-table.ts'
 import type { S0Record } from './run.ts'
+import { UnitInterruptions, type DoorAnswer, type UnitPause } from './unit-interruptions.ts'
 import type { ChildName } from './workers.ts'
 
 export const DEFAULT_ROUTE_BYTES = 1 << 20
@@ -22,8 +24,8 @@ export type FrontOptions = Readonly<{
   live: (slot: number) => boolean
   write: (record: S0Record) => void
   stderr: (line: string) => void
-  adopt?: (slot: number, unit: string) => void
-  poison?: Readonly<{ max: number; withinMs: number }>
+  adopt?: (slot: number, unit: string, pause: UnitPause | undefined) => void
+  pauseAfter?: number
   returning?: Readonly<{ everyMs: number; withinMs: number }>
   named?: boolean
 }>
@@ -37,6 +39,7 @@ type Relay = Readonly<{
   unit: string | undefined
   tenant: string | undefined
   ownerGone?: true
+  pause?: UnitPause
   stop: (status: number) => void
 }>
 
@@ -60,12 +63,20 @@ export class Front {
   readonly #starting = new Map<number, ReadonlySet<string>>()
   readonly #owners = new Map<string, number>()
   readonly #hints = new Map<string, number>()
+  readonly #statements = new Map<number, readonly string[] | 'too-many'>()
+  readonly #judged = new Set<number>()
+  readonly #units: UnitInterruptions
   #bytes = DEFAULT_ROUTE_BYTES
   #turn = 0
 
   constructor(options: FrontOptions) {
     this.#options = options
     this.#table = new RouteTable(options.slots.map(slot => slot.slot as number))
+    this.#units = new UnitInterruptions({
+      limit: options.pauseAfter ?? UNIT_PAUSE.after,
+      write: record => options.write(record as S0Record),
+      stderr: options.stderr,
+    })
   }
 
   announced(from: ChildName, message: Readonly<Record<string, unknown>>): void {
@@ -84,35 +95,36 @@ export class Front {
   }
 
   beat(slot: number, pong: unknown): void {
-    this.#suspects.beat(slot, pong)
+    const working: unknown = Reflect.get(Object(pong), 'working')
+    if (Reflect.get(Object(pong), 'more') === true)
+      return void this.#statements.set(slot, 'too-many')
+    if (!Array.isArray(working)) return
+    const said = working.filter(each => typeof each === 'string')
+    this.#statements.set(slot, said)
+    this.#units.heard(said, unit => this.#table.of(unit)?.slot === slot)
   }
 
-  fell(slot: number, traced?: string): void {
-    const slotUnits = [...this.#table.unitsOn(slot), ...(this.#gone.get(slot) ?? [])]
-    this.#gone.delete(slot)
-    const blamed = this.#suspects.fell(slot, { traced, slotUnits })
-    for (const unit of blamed) this.#noteFall(unit)
-    this.#table.fell(slot)
-    this.#part(
+  judged(slot: number): void {
+    this.#judged.add(slot)
+  }
+
+  fell(
+    slot: number,
+    end: Readonly<{ pid: number; code: number | null; signal: string | null }>,
+    traced?: Readonly<{ unit: string; error: string }>,
+  ): void {
+    const said = this.#statements.get(slot)
+    this.#units.fell(said === undefined || said === 'too-many' ? [] : said, {
       slot,
-      blamed.filter(unit => !this.#poisoned.has(unit)),
-    )
+      ...end,
+      traced: traced ?? null,
+      judged: this.#judged.has(slot),
+    })
+    this.#statements.delete(slot)
+    this.#judged.delete(slot)
+    this.#table.fell(slot)
     this.#declared.delete(slot)
     for (const [owner, each] of this.#owners) if (each === slot) this.#owners.delete(owner)
-  }
-
-  #part(slot: number, blamed: readonly string[]): void {
-    const others = this.#table
-      .slots()
-      .filter(each => each !== slot && this.#options.live(each))
-      .sort((left, right) => this.#table.unitsOf(left) - this.#table.unitsOf(right))
-    const ring = [slot, ...others]
-    for (const [at, unit] of [...blamed].sort().entries()) {
-      const to = ring[at % ring.length] as number
-      if (to === slot) continue
-      this.#table.belongs(unit, to)
-      this.#orphans.add(unit)
-    }
   }
 
   /** A worker saw pending work of units it does not hold: one the table does not know gets a holder. */
@@ -140,20 +152,15 @@ export class Front {
   }
 
   #adopt(slot: number, unit: string): void {
-    this.#suspects.given(slot, unit)
-    this.#options.adopt?.(slot, unit)
-  }
-
-  #seenGone(slot: number): void {
-    this.#gone.set(slot, [...(this.#gone.get(slot) ?? []), ...this.#table.unitsOn(slot)])
-    this.#table.fell(slot)
+    this.#units.handed(unit)
+    this.#options.adopt?.(slot, unit, this.#units.pauseOf(unit))
   }
 
   /** Gives every unit a worker reported pending and unheld to a live worker, which takes its work up again:
    *  a unit whose worker fell goes back to that slot and waits; a unit with nothing pending is not brought back. */
   reassign(): void {
     for (const unit of this.#orphans) {
-      if (this.#poisoned.has(unit) || this.#table.of(unit) !== undefined) {
+      if (this.#units.isolated(unit) || this.#table.of(unit) !== undefined) {
         this.#orphans.delete(unit)
         continue
       }
@@ -213,14 +220,24 @@ export class Front {
     const { incoming, unit, tenant, stop } = relay
     const named = tries === 0 ? this.#named(incoming) : undefined
     if (named === 'nowhere') return stop(503)
-    const slot = named ?? this.#choose(unit, incoming.url ?? '/', tenant)
-    if (slot === 'poisoned') return this.#paused(relay.outgoing)
-    if (slot === 'returning') return this.#awaitReturn(relay, tries, waited)
+    const door = this.#door(unit, incoming.url ?? '/')
+    if (door.kind === 'isolated') return this.#isolated(relay.outgoing, door)
+    const paused = door.pause === undefined ? relay : { ...relay, pause: door.pause }
+    const slot = named ?? this.#choose(unit, tenant)
+    if (slot === 'returning') return this.#awaitReturn(paused, tries, waited)
     if (slot === undefined) {
       this.#options.stderr('daemon: no worker takes this request')
       return stop(503)
     }
-    this.#send(relay, slot, { tries, waited })
+    this.#send(paused, slot, { tries, waited })
+  }
+
+  #door(unit: string | undefined, url: string): DoorAnswer {
+    if (unit === undefined) return { kind: 'forward' }
+    return this.#units.answer(
+      unit,
+      addressOf(url)?.endsWith('/retry-run') === true ? 'retry' : 'read',
+    )
   }
 
   #named(incoming: IncomingMessage): number | 'nowhere' | undefined {
@@ -231,11 +248,15 @@ export class Front {
     return this.#table.slots().includes(slot) && this.#options.live(slot) ? slot : 'nowhere'
   }
 
-  #paused(outgoing: ServerResponse): void {
-    this.#options.stderr('daemon: the unit is paused after its holders fell too often')
+  #isolated(outgoing: ServerResponse, door: Extract<DoorAnswer, { kind: 'isolated' }>): void {
+    this.#options.stderr('daemon: the unit is isolated; no worker is given it')
     const payload = JSON.stringify({
-      outcome: 'paused',
-      reason: 'the unit stopped its workers too many times; retry-run resumes it',
+      outcome: 'isolated',
+      interruptions: door.interruptions,
+      last: door.last,
+      run: 'unknown',
+      reason:
+        'no process can open this unit now: its work was cut off again while its holder wrote the outcome; the outcome of its open run is not known',
     })
     if (!outgoing.headersSent)
       outgoing.writeHead(503, {
@@ -284,15 +305,19 @@ export class Front {
 
   #send(relay: Relay, slot: number, at: Tried): void {
     const { incoming, outgoing, body } = relay
-    this.#suspects.given(slot, relay.unit)
     const socketPath = socketOf(this.#options.stateRoot, { role: 'worker', slot })
     const {
       'transfer-encoding': _chunked,
       [OWNER_GONE_HEADER]: _claimed,
       [LAB_SLOT_HEADER]: _named,
+      [UNIT_PAUSED_HEADER]: _paused,
       ...kept
     } = incoming.headers
-    const headers = relay.ownerGone === true ? { ...kept, [OWNER_GONE_HEADER]: '1' } : kept
+    const gone = relay.ownerGone === true ? { ...kept, [OWNER_GONE_HEADER]: '1' } : kept
+    const headers =
+      relay.pause === undefined
+        ? gone
+        : { ...gone, [UNIT_PAUSED_HEADER]: pauseHeaderOf(relay.pause) }
     const forwarded = request(
       {
         socketPath,
@@ -325,25 +350,6 @@ export class Front {
   }
 
   readonly #orphans = new Set<string>()
-  readonly #poison = new Map<string, number[]>()
-  readonly #poisoned = new Set<string>()
-  readonly #suspects = new Suspects()
-  readonly #gone = new Map<number, readonly string[]>()
-
-  #noteFall(unit: string): void {
-    if (this.#poisoned.has(unit)) return
-    const { max, withinMs } = this.#options.poison ?? UNIT_POISON
-    const now = /* wall-clock: observation-time -- falls over the poison window */ Date.now()
-    const kept = (this.#poison.get(unit) ?? []).filter(at => at > now - withinMs)
-    kept.push(now)
-    if (kept.length < max) {
-      this.#poison.set(unit, kept)
-      return
-    }
-    this.#poison.delete(unit)
-    this.#poisoned.add(unit)
-    this.#options.write({ kind: 'unit-poisoned', unit, falls: kept.length, withinMs })
-  }
 
   #unitOf(incoming: IncomingMessage, body: Buffer): string | undefined {
     const address = addressOf(incoming.url ?? '/')
@@ -351,13 +357,8 @@ export class Front {
     return declaration === undefined ? undefined : routeKeyOf(declaration, incoming.headers, body)
   }
 
-  #choose(
-    unit: string | undefined,
-    url: string,
-    tenant: string | undefined,
-  ): number | 'poisoned' | 'returning' | undefined {
-    if (unit !== undefined)
-      return this.#slotOf(unit, addressOf(url)?.endsWith('/retry-run') === true)
+  #choose(unit: string | undefined, tenant: string | undefined): number | 'returning' | undefined {
+    if (unit !== undefined) return this.#slotOf(unit)
     const running = this.#table.slots().filter(slot => this.#options.live(slot))
     if (running.length === 0) return undefined
     const hinted = tenant === undefined ? undefined : this.#hints.get(tenant)
@@ -366,16 +367,13 @@ export class Front {
     return running[this.#turn % running.length]
   }
 
-  #slotOf(unit: string, retry: boolean): number | 'poisoned' | 'returning' | undefined {
-    if (this.#poisoned.has(unit)) {
-      if (!retry) return 'poisoned'
-      this.#poisoned.delete(unit)
-    }
+  #slotOf(unit: string): number | 'returning' | undefined {
     const before = this.#table.of(unit)
-    if (before !== undefined && !this.#options.live(before.slot)) this.#seenGone(before.slot)
+    if (before !== undefined && !this.#options.live(before.slot)) this.#table.fell(before.slot)
     const assignment = this.#table.claim(unit, slot => this.#options.live(slot))
     if (assignment === undefined)
       return this.#table.home(unit) === undefined ? undefined : 'returning'
+    if (before?.epoch !== assignment.epoch) this.#units.handed(unit)
     if (before === undefined)
       this.#options.write({ kind: 'route', unit, slot: assignment.slot, epoch: assignment.epoch })
     return assignment.slot

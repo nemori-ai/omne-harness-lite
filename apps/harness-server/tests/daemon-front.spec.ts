@@ -2,10 +2,13 @@ import { createServer } from 'node:http'
 import type { IncomingHttpHeaders, Server } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { Front } from '../src/daemon-front.ts'
 import { socketOf } from '../src/daemon-supervision.ts'
-import { LAB_SLOT_HEADER } from '../src/route-request.ts'
+import { LAB_SLOT_HEADER, pauseOfHeader, UNIT_PAUSED_HEADER } from '../src/route-request.ts'
+import type { UnitPause } from '../src/unit-interruptions.ts'
+
+const ENDED = { pid: 1, code: 1, signal: null } as const
 
 const tops: string[] = []
 const servers: Server[] = []
@@ -190,7 +193,7 @@ describe('the units of a worker that fell', () => {
       { kind: 'route', unit: '/ses_idle', slot: 2, epoch: 2 },
     ])
     live.delete(1)
-    front.fell(1)
+    front.fell(1, ENDED)
     front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: ['/ses_fell'] })
     expect(adopted).toEqual([])
     expect(written).toHaveLength(2)
@@ -209,7 +212,7 @@ describe('the units of a worker that fell', () => {
     const { url } = await door(front)
     expect((await send(url, 'ses_quiet')).status).toBe(200)
     live.delete(1)
-    front.fell(1)
+    front.fell(1, ENDED)
     live.add(1)
     front.reassign()
     expect(adopted).toEqual([])
@@ -225,7 +228,7 @@ describe('the units of a worker that fell', () => {
     const { url } = await door(front)
     expect(await (await send(url, 'ses_held')).text()).toBe('one')
     live.delete(1)
-    front.fell(1)
+    front.fell(1, ENDED)
     const waiting = send(url, 'ses_held')
     await new Promise(done => setTimeout(done, 500))
     expect(seen).toEqual(['one'])
@@ -242,7 +245,7 @@ describe('the units of a worker that fell', () => {
     for (const session of ['ses_wait', 'ses_asked'])
       expect((await send(url, session)).status).toBe(200)
     live.delete(1)
-    front.fell(1)
+    front.fell(1, ENDED)
     front.announced(
       { role: 'worker', slot: 1 },
       { announce: 'unheld', units: ['/ses_wait', '/ses_asked'] },
@@ -303,7 +306,7 @@ describe('a unit a worker saw pending work of and does not hold', () => {
     expect(adopted).toHaveLength(2)
   })
 
-  it('counts as given to the worker told to claim it: a fall right after is put on the unit, also where nobody listens to the telling', () => {
+  it('is not counted on a fall of the worker told to claim it before that worker said it is at work on it', () => {
     const written: unknown[] = []
     const front = new Front({
       stateRoot: sharedRoot(),
@@ -311,196 +314,11 @@ describe('a unit a worker saw pending work of and does not hold', () => {
       live: () => true,
       write: record => written.push(record),
       stderr: () => undefined,
-      poison: { max: 1, withinMs: 1000 },
+      pauseAfter: 1,
     })
     front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: ['t/ses_p'] })
-    front.fell(1)
-    expect(written).toEqual([
-      { kind: 'route', unit: 't/ses_p', slot: 1, epoch: 1 },
-      { kind: 'unit-poisoned', unit: 't/ses_p', falls: 1, withinMs: 1000 },
-    ])
-  })
-})
-
-describe('the units a fall is put on, when they are more than one', () => {
-  const three = [1, 2, 3].map(slot => ({ role: 'worker', slot }) as const)
-  const routeOf = (written: readonly unknown[], unit: string) =>
-    written.flatMap(each => {
-      const record = each as { kind: string; unit: string; slot: number }
-      return record.kind === 'route' && record.unit === unit ? [record.slot] : []
-    })
-
-  /** Every unit named starts on slot 1, where the worker says it is at work on the ones in `working`. */
-  function standing(
-    slots: readonly Readonly<{ role: 'worker'; slot: number }>[],
-    units: readonly string[],
-    options: Readonly<{
-      poison?: { max: number; withinMs: number }
-      working?: readonly string[]
-    }> = {},
-  ) {
-    const written: unknown[] = []
-    const adopted: [number, string][] = []
-    const live = new Set(slots.map(each => each.slot))
-    const front = new Front({
-      stateRoot: sharedRoot(),
-      slots,
-      live: slot => live.has(slot),
-      write: record => written.push(record),
-      stderr: () => undefined,
-      adopt: (slot, unit) => adopted.push([slot, unit]),
-      ...(options.poison === undefined ? {} : { poison: options.poison }),
-    })
-    for (const { slot } of slots)
-      front.announced(
-        { role: 'worker', slot },
-        { announce: 'routes', routes, owner: `worker-${String(slot)}`, maxBytes: 1 << 20 },
-      )
-    for (const unit of units) {
-      front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: [unit] })
-      front.heldBy(unit, 'worker-1')
-    }
-    for (const { slot } of slots) for (const _beat of [1, 2]) front.beat(slot, { working: [] })
-    front.beat(1, { working: options.working ?? units })
-    const falls = (slot: number, traced?: string): void => {
-      live.delete(slot)
-      front.fell(slot, traced)
-      front.reassign()
-    }
-    const mark = (): number => {
-      adopted.length = 0
-      return written.length
-    }
-    return { front, written, adopted, live, falls, mark }
-  }
-
-  it('parts two: the first by name waits for its own slot, the other goes to the other worker, which is told to claim it', () => {
-    const made = standing(three.slice(0, 2), ['t/ses_b', 't/ses_a'])
-    const from = made.mark()
-    made.falls(1)
-    expect(made.adopted).toEqual([[2, 't/ses_b']])
-    expect(made.written.slice(from)).toEqual([
-      { kind: 'route', unit: 't/ses_b', slot: 2, epoch: expect.any(Number) },
-    ])
-    made.live.add(1)
-    made.front.reassign()
-    expect(made.adopted).toEqual([[2, 't/ses_b']])
-    made.front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: ['t/ses_a'] })
-    expect(made.adopted).toEqual([
-      [2, 't/ses_b'],
-      [1, 't/ses_a'],
-    ])
-  })
-
-  it('deals more of them out in turn, the own slot first, then the others by how few units each has', () => {
-    const made = standing(three, ['t/a', 't/b', 't/c', 't/d', 't/e'])
-    made.front.announced({ role: 'worker', slot: 1 }, { announce: 'unheld', units: ['t/on2'] })
-    made.front.heldBy('t/on2', 'worker-2')
-    made.mark()
-    made.falls(1)
-    expect(made.adopted).toEqual([
-      [3, 't/b'],
-      [2, 't/c'],
-      [3, 't/e'],
-    ])
-    expect([routeOf(made.written, 't/a').at(-1), routeOf(made.written, 't/d').at(-1)]).toEqual([
-      1, 1,
-    ])
-  })
-
-  it.each([
-    ['only one of them was at work', { working: ['t/ses_a'] }, undefined],
-    ['the fall is traced to one of them', {}, 't/ses_b'],
-    ['none of them was at work', { working: [] }, undefined],
-  ] as const)('moves nothing when %s', (_, options, traced) => {
-    const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'], options)
-    made.mark()
-    made.falls(1, traced)
-    expect(made.adopted).toEqual([])
-  })
-
-  it('moves nothing when no other worker runs, and nothing that this fall paused', () => {
-    const alone = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'])
-    alone.live.delete(2)
-    alone.mark()
-    alone.falls(1)
-    expect(alone.adopted).toEqual([])
-    const paused = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'], {
-      poison: { max: 1, withinMs: 1000 },
-    })
-    paused.mark()
-    paused.falls(1)
-    expect(paused.adopted).toEqual([])
-  })
-
-  it('deals them out by slot number where the other workers have as many units each', () => {
-    const made = standing(three, ['t/a', 't/b', 't/c'])
-    made.mark()
-    made.falls(1)
-    expect(made.adopted).toEqual([
-      [2, 't/b'],
-      [3, 't/c'],
-    ])
-  })
-
-  it('does not count a unit this fall paused among them: the one that is left stays where it was', () => {
-    const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'], {
-      poison: { max: 2, withinMs: 60_000 },
-      working: ['t/ses_a'],
-    })
-    made.falls(1)
-    made.live.add(1)
-    made.front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: ['t/ses_a'] })
-    for (const _beat of [1, 2]) made.front.beat(1, { working: [] })
-    made.front.beat(1, { working: ['t/ses_a', 't/ses_b'] })
-    made.mark()
-    made.falls(1)
-    expect(made.adopted).toEqual([])
-  })
-
-  it('parts them also when the door is told of the fall while the worker still counts as running', () => {
-    const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'])
-    made.mark()
-    made.front.fell(1)
-    made.front.reassign()
-    expect(made.adopted).toEqual([[2, 't/ses_b']])
-  })
-
-  it('takes no word about a unit the table does not know', () => {
-    const made = standing(three.slice(0, 2), ['t/ses_a'])
-    made.mark()
-    expect(() => made.front.heldBy('t/never-routed', 'nobody')).not.toThrow()
-    made.front.reassign()
-    expect(made.adopted).toEqual([])
-  })
-
-  it('puts the next fall on the one that makes its worker fall alone: the one it was parted from is not counted again', () => {
-    const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'], {
-      poison: { max: 2, withinMs: 60_000 },
-    })
-    made.falls(1)
-    made.falls(2)
-    expect(
-      made.written.flatMap(each => {
-        const record = each as { kind: string; unit: string }
-        return record.kind === 'unit-poisoned' ? [record.unit] : []
-      }),
-    ).toEqual(['t/ses_b'])
-  })
-
-  it("tries again, at the same worker, a unit that worker could not claim because it is still the fallen one's", () => {
-    const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'])
-    made.mark()
-    made.falls(1)
-    made.front.heldBy('t/ses_b', 'worker-1')
-    expect(made.adopted).toEqual([[2, 't/ses_b']])
-    made.front.reassign()
-    expect(made.adopted).toEqual([
-      [2, 't/ses_b'],
-      [2, 't/ses_b'],
-    ])
-    made.front.reassign()
-    expect(made.adopted).toHaveLength(2)
+    front.fell(1, ENDED)
+    expect(written).toEqual([{ kind: 'route', unit: 't/ses_p', slot: 1, epoch: 1 }])
   })
 })
 
@@ -520,15 +338,17 @@ describe('the front door, case by case', () => {
   async function standing(
     up: readonly number[],
     told: Readonly<Record<string, unknown>> = {},
-    poison?: Readonly<{ max: number; withinMs: number }>,
+    pauseAfter?: number,
   ) {
     root = sharedRoot()
     const seen: string[] = []
+    const pauses: (UnitPause | undefined)[] = []
     const written: Record<string, unknown>[] = []
     const said: string[] = []
     for (const slot of up)
-      await workerAt(root, slot, () => {
+      await workerAt(root, slot, (_body, headers) => {
         seen.push(`worker-${String(slot)}`)
+        pauses.push(pauseOfHeader(headers[UNIT_PAUSED_HEADER]))
         return { status: 200, text: `served by ${String(slot)}` }
       })
     const live = new Set(up)
@@ -538,7 +358,7 @@ describe('the front door, case by case', () => {
       live: slot => live.has(slot),
       write: record => written.push(record as Record<string, unknown>),
       stderr: line => said.push(line),
-      ...(poison === undefined ? {} : { poison }),
+      ...(pauseAfter === undefined ? {} : { pauseAfter }),
     })
     for (const { slot } of both)
       front.announced(
@@ -552,46 +372,17 @@ describe('the front door, case by case', () => {
         },
       )
     const { url } = await door(front)
-    return { front, url, seen, written, said, live }
+    return { front, url, seen, pauses, written, said, live }
   }
 
-  it('pauses a unit whose holders fell three times, tells the client why, and takes it up again on a retry', async () => {
-    const { front, url, seen, written, said } = await standing([1, 2])
-    expect((await post(url, 'session/v1/send-input', { session: 'ses_p' })).status).toBe(200)
-    expect((await post(url, 'session/v1/send-input', { session: 'ses_q' })).status).toBe(200)
-    expect(seen).toEqual(['worker-1', 'worker-2'])
-    for (let fall = 0; fall < 3; fall += 1) {
-      front.fell(1)
-      front.announced(
-        { role: 'worker', slot: 1 },
-        { announce: 'routes', routes: withRetry, owner: 'worker-1' },
-      )
-      if (fall < 2)
-        expect((await post(url, 'session/v1/send-input', { session: 'ses_p' })).status).toBe(200)
-    }
-    expect(written.filter(record => record['kind'] === 'unit-poisoned')).toEqual([
-      { kind: 'unit-poisoned', unit: '/ses_p', falls: 3, withinMs: 600_000 },
-    ])
-    const paused = await post(url, 'session/v1/send-input', { session: 'ses_p' })
-    expect(paused.status).toBe(503)
-    expect(paused.headers.get('content-type')).toBe('application/json')
-    expect(await paused.json()).toEqual({
-      outcome: 'paused',
-      reason: 'the unit stopped its workers too many times; retry-run resumes it',
-    })
-    expect(said).toContain('daemon: the unit is paused after its holders fell too often')
-    expect((await post(url, 'session/v1/send-input', { session: 'ses_q' })).status).toBe(200)
-    expect((await post(url, 'session/v1/retry-run', { session: 'ses_p' })).status).toBe(200)
-    expect((await post(url, 'session/v1/send-input', { session: 'ses_p' })).status).toBe(200)
-  })
-
   const send = (url: string, session: string) => post(url, 'session/v1/send-input', { session })
-  const poisoned = (written: readonly Record<string, unknown>[]) =>
-    written.flatMap(record => (record['kind'] === 'unit-poisoned' ? [record['unit']] : []))
+  const recorded = (written: readonly Record<string, unknown>[], kind: string) =>
+    written.flatMap(record => (record['kind'] === kind ? [record['unit']] : []))
+  const paused = (written: readonly Record<string, unknown>[]) => recorded(written, 'unit-paused')
   const pong = (...working: string[]) => ({ control: 'pong', working })
   /** Two units on the first worker, one on the second, and two beats since the door sent anything. */
-  async function settled(poison?: Readonly<{ max: number; withinMs: number }>) {
-    const made = await standing([1, 2], {}, poison)
+  async function settled(pauseAfter?: number) {
+    const made = await standing([1, 2], {}, pauseAfter)
     for (const session of ['ses_p', 'ses_q', 'ses_idle'])
       expect((await send(made.url, session)).status).toBe(200)
     expect(made.seen).toEqual(['worker-1', 'worker-2', 'worker-1'])
@@ -610,47 +401,99 @@ describe('the front door, case by case', () => {
     for (const session of ['ses_p', 'ses_idle']) expect((await send(url, session)).status).toBe(200)
     for (const _beat of [1, 2]) front.beat(1, pong())
   }
-
-  it('a worker that falls while it is at work on nothing blames none of the units it holds, however often', async () => {
-    const made = await settled()
-    for (let fall = 0; fall < 4; fall += 1) {
-      made.front.fell(1)
+  /** The first worker falls while it said it was at work on the unit, as often as given. */
+  async function cutOff(made: Made, times: number, unit = '/ses_p') {
+    for (let fall = 0; fall < times; fall += 1) {
+      made.front.beat(1, pong(unit))
+      made.front.fell(1, ENDED)
       await returned(made)
     }
-    expect(poisoned(made.written)).toEqual([])
-  })
+  }
 
-  it('blames only the unit the worker said it was at work on: the idle one beside it goes on being served', async () => {
+  it('pauses a unit whose work in hand was cut off three times in a row: its holder is told to write only the outcome', async () => {
     const made = await settled()
-    for (let fall = 0; fall < 3; fall += 1) {
-      made.front.beat(1, pong('/ses_p'))
-      made.front.fell(1)
-      if (fall < 2) await returned(made)
-    }
-    back(made.front)
-    expect(poisoned(made.written)).toEqual(['/ses_p'])
-    expect((await send(made.url, 'ses_p')).status).toBe(503)
+    await cutOff(made, 3)
+    expect(paused(made.written)).toEqual(['/ses_p'])
+    expect(made.written.find(record => record['kind'] === 'unit-paused')).toMatchObject({
+      interruptions: 3,
+      falls: [1, 2, 3].map(() =>
+        expect.objectContaining({ slot: 1, basis: 'busy', judged: false }),
+      ),
+    })
+    expect(made.said.some(line => line.includes('/ses_p') && line.includes('3 times'))).toBe(true)
+    made.pauses.length = 0
+    expect((await send(made.url, 'ses_p')).status).toBe(200)
     expect((await send(made.url, 'ses_idle')).status).toBe(200)
+    expect(made.pauses).toEqual([{ interruptions: 3, traced: null }, undefined])
   })
 
-  it('blames only the unit the fall is traced to, whatever else the worker was at work on', async () => {
+  it('is normal again once its holder said it was at work on it and then no longer', async () => {
+    const made = await settled()
+    await cutOff(made, 3)
+    made.front.beat(1, pong('/ses_p'))
+    made.front.beat(1, pong())
+    made.pauses.length = 0
+    expect((await send(made.url, 'ses_p')).status).toBe(200)
+    expect(made.pauses).toEqual([undefined])
+  })
+
+  it('isolates a unit whose holder fell again while it wrote the outcome: the door answers it, and a retry lets one attempt through', async () => {
+    const made = await settled()
+    await cutOff(made, 3)
+    made.front.beat(1, pong('/ses_p'))
+    made.front.fell(1, ENDED)
+    back(made.front)
+    expect(recorded(made.written, 'unit-isolated')).toEqual(['/ses_p'])
+    const answered = await send(made.url, 'ses_p')
+    expect(answered.status).toBe(503)
+    expect(answered.headers.get('content-type')).toBe('application/json')
+    expect(await answered.json()).toMatchObject({
+      outcome: 'isolated',
+      interruptions: 4,
+      run: 'unknown',
+      last: { slot: 1, basis: 'busy' },
+    })
+    expect((await send(made.url, 'ses_idle')).status).toBe(200)
+    made.pauses.length = 0
+    expect((await post(made.url, 'session/v1/retry-run', { session: 'ses_p' })).status).toBe(200)
+    expect(made.pauses).toEqual([{ interruptions: 4, traced: null }])
+  })
+
+  it('a worker that falls while it is at work on nothing counts none of the units it holds, however often', async () => {
+    const made = await settled()
+    for (let fall = 0; fall < 4; fall += 1) {
+      made.front.fell(1, ENDED)
+      await returned(made)
+    }
+    expect(paused(made.written)).toEqual([])
+  })
+
+  it('counts only the unit the worker said it was at work on: the idle one beside it is served as before', async () => {
+    const made = await settled()
+    await cutOff(made, 3)
+    made.pauses.length = 0
+    expect((await send(made.url, 'ses_idle')).status).toBe(200)
+    expect(made.pauses).toEqual([undefined])
+  })
+
+  it('counts only the unit the fall is traced to, with the first line of its error', async () => {
     const made = await settled()
     for (let fall = 0; fall < 3; fall += 1) {
       made.front.beat(1, pong('/ses_p', '/ses_idle'))
-      made.front.fell(1, '/ses_idle')
-      if (fall < 2) await returned(made)
+      made.front.fell(1, ENDED, { unit: '/ses_idle', error: 'RangeError: deep\n    at x' })
+      await returned(made)
     }
-    expect(poisoned(made.written)).toEqual(['/ses_idle'])
+    expect(paused(made.written)).toEqual(['/ses_idle'])
+    made.pauses.length = 0
+    expect((await send(made.url, 'ses_idle')).status).toBe(200)
+    expect(made.pauses).toEqual([{ interruptions: 3, traced: 'RangeError: deep' }])
   })
 
-  it('blames a unit the door had just sent a request of when the worker fell before it told of it', async () => {
-    const made = await settled()
-    for (let fall = 0; fall < 3; fall += 1) {
-      expect((await send(made.url, 'ses_p')).status).toBe(200)
-      made.front.fell(1)
-      if (fall < 2) await returned(made)
-    }
-    expect(poisoned(made.written)).toEqual(['/ses_p'])
+  it('does not count a unit the door had just sent a request of when the worker had not said it was at work on it', async () => {
+    const made = await settled(1)
+    expect((await send(made.url, 'ses_p')).status).toBe(200)
+    made.front.fell(1, ENDED)
+    expect(paused(made.written)).toEqual([])
   })
 
   it('counts a fall once even where the door saw the worker gone before its end was told', async () => {
@@ -661,80 +504,53 @@ describe('the front door, case by case', () => {
       live.delete(1)
       const held = send(url, 'ses_idle')
       await new Promise(resolve => setTimeout(resolve, 20))
-      front.fell(1)
+      front.fell(1, ENDED)
       live.add(1)
       back(front)
       expect((await held).status).toBe(200)
       if (fall < 2) await returned(made)
     }
-    expect(poisoned(made.written)).toEqual(['/ses_p'])
+    expect(paused(made.written)).toEqual(['/ses_p'])
   })
 
-  it('blames every unit of the slot when the worker said only that it was at work on more than it can tell', async () => {
-    const made = await settled({ max: 1, withinMs: 60_000 })
+  it('counts no unit when the worker said only that it was at work on more than it can tell', async () => {
+    const made = await settled(1)
     made.front.beat(1, { control: 'pong', working: [], more: true })
-    made.front.fell(1)
-    expect(poisoned(made.written).sort()).toEqual(['/ses_idle', '/ses_p'])
+    made.front.fell(1, ENDED)
+    expect(paused(made.written)).toEqual([])
   })
 
-  it('blames the units a worker had when the door saw it gone before its end was told, where the worker had said only that there was more; and not again once they are no longer its own', async () => {
-    const made = await settled({ max: 2, withinMs: 60_000 })
-    const { front, url, live, written } = made
-    const more = { control: 'pong', working: [], more: true }
-    front.beat(1, more)
-    live.delete(2)
-    live.delete(1)
-    const held = send(url, 'ses_p')
-    await new Promise(resolve => setTimeout(resolve, 20))
-    front.fell(1)
-    live.add(1)
-    back(front)
-    expect((await held).status).toBe(200)
-    for (const _beat of [1, 2]) front.beat(1, pong())
-    front.beat(1, more)
-    front.fell(1)
-    expect(poisoned(written)).toEqual(['/ses_p'])
+  it('starts over for a unit whose holder finished its work between two falls', async () => {
+    const made = await settled(2)
+    await cutOff(made, 1)
+    made.front.beat(1, pong('/ses_p'))
+    made.front.beat(1, pong())
+    await cutOff(made, 1)
+    expect(paused(made.written)).toEqual([])
+    await cutOff(made, 1)
+    expect(paused(made.written)).toEqual(['/ses_p'])
   })
 
-  it('blames exactly the units the worker had when the door saw it gone, where the worker had said only that there was more', async () => {
-    const made = await settled({ max: 1, withinMs: 60_000 })
-    made.front.beat(1, { control: 'pong', working: [], more: true })
-    made.live.delete(1)
-    const held = send(made.url, 'ses_p')
-    await new Promise(resolve => setTimeout(resolve, 20))
-    made.front.fell(1)
-    expect(poisoned(made.written).sort()).toEqual(['/ses_idle', '/ses_p'])
-    made.live.add(1)
+  it('keeps the count of a unit not counted on the last fall until its new holder said it took it up', async () => {
+    const made = await settled(2)
+    await cutOff(made, 1)
+    made.front.beat(1, pong('/ses_p', '/ses_idle'))
+    made.front.fell(1, ENDED, { unit: '/ses_idle', error: 'Error: elsewhere' })
     back(made.front)
-    expect((await held).status).toBe(503)
+    expect((await send(made.url, 'ses_p')).status).toBe(200)
+    made.front.beat(1, pong())
+    await cutOff(made, 1)
+    expect(paused(made.written)).toEqual(['/ses_p'])
   })
 
-  afterEach(() => void vi.useRealTimers())
-
-  it('forgets a fall once it is as old as the window, and still counts one a millisecond younger', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    const start = 1_800_000_000_000
-    vi.setSystemTime(start)
-    const made = await settled({ max: 2, withinMs: 1000 })
-    for (const at of [start, start + 1000, start + 1999]) {
-      vi.setSystemTime(at)
-      made.front.beat(1, pong('/ses_p'))
-      made.front.fell(1)
-      expect(poisoned(made.written)).toEqual(at === start + 1999 ? ['/ses_p'] : [])
-      if (at !== start + 1999) await returned(made)
-    }
-  })
-
-  it('pauses after as many falls, within as long, as it was told', async () => {
-    const made = await settled({ max: 2, withinMs: 1000 })
-    for (let fall = 0; fall < 2; fall += 1) {
-      made.front.beat(1, pong('/ses_p'))
-      made.front.fell(1)
-      if (fall < 1) await returned(made)
-    }
-    expect(made.written.filter(record => record['kind'] === 'unit-poisoned')).toEqual([
-      { kind: 'unit-poisoned', unit: '/ses_p', falls: 2, withinMs: 1000 },
-    ])
+  it('says a fall was the one the heartbeat judged', async () => {
+    const made = await settled(1)
+    made.front.beat(1, pong('/ses_p'))
+    made.front.judged(1)
+    made.front.fell(1, { pid: 7, code: null, signal: 'SIGKILL' })
+    expect(made.written.find(record => record['kind'] === 'unit-paused')).toMatchObject({
+      falls: [{ slot: 1, pid: 7, signal: 'SIGKILL', judged: true, basis: 'busy' }],
+    })
   })
 
   it('sends a request that names no unit to the live workers in turn', async () => {
@@ -868,7 +684,7 @@ describe('the front door and the calls of a tenant that name no session', () => 
   async function gated(
     up: readonly number[],
     options: Readonly<{
-      poison?: Readonly<{ max: number; withinMs: number }>
+      pauseAfter?: number
       returning?: Readonly<{ everyMs: number; withinMs: number }>
     }> = {},
     ring = false,
@@ -960,7 +776,7 @@ describe('the front door and the calls of a tenant that name no session', () => 
     expect(await servedBy(call(url, T1))).toBe(1)
     expect(await servedBy(call(url, T2))).toBe(2)
     live.delete(1)
-    front.fell(1)
+    front.fell(1, ENDED)
     connected.delete('worker-1')
     seen.length = 0
     expect(await servedBy(call(url, T2))).toBe(2)
@@ -970,22 +786,20 @@ describe('the front door and the calls of a tenant that name no session', () => 
   })
 
   it('never pauses a tenant, however often the slot that holds it falls, and still pauses the session that fell with it', async () => {
-    const { front, url, written, ledger, tell } = await gated([1, 2, 3], {
-      poison: { max: 3, withinMs: 600_000 },
-    })
-    expect((await send(url, 'ses_poison')).status).toBe(200)
+    const { front, url, written, ledger, tell } = await gated([1, 2, 3], { pauseAfter: 3 })
+    expect((await send(url, 'ses_cut')).status).toBe(200)
     const holder = Number(String(written.find(record => record['kind'] === 'route')?.['slot']))
     ledger.set(T1.account, `worker-${String(holder)}`)
     for (let fall = 0; fall < 3; fall += 1) {
       expect(await servedBy(call(url, T1))).toBe(holder)
-      if (fall > 0) expect((await send(url, 'ses_poison')).status).toBe(200)
-      front.fell(holder)
+      if (fall > 0) expect((await send(url, 'ses_cut')).status).toBe(200)
+      front.beat(holder, { control: 'pong', working: ['/ses_cut'] })
+      front.fell(holder, ENDED)
       tell(holder)
     }
-    expect(written.filter(record => record['kind'] === 'unit-poisoned')).toEqual([
-      { kind: 'unit-poisoned', unit: '/ses_poison', falls: 3, withinMs: 600_000 },
-    ])
-    expect((await send(url, 'ses_poison')).status).toBe(503)
+    expect(
+      written.flatMap(record => (record['kind'] === 'unit-paused' ? [record['unit']] : [])),
+    ).toEqual(['/ses_cut'])
     const again = await call(url, T1)
     expect(again.status).toBe(200)
     expect(await again.text()).not.toContain('paused')
@@ -997,7 +811,7 @@ describe('the front door and the calls of a tenant that name no session', () => 
     })
     const holder = await servedBy(call(url, T1))
     live.delete(holder)
-    front.fell(holder)
+    front.fell(holder, ENDED)
     connected.delete(`worker-${String(holder)}`)
     seen.length = 0
     const began = Date.now()

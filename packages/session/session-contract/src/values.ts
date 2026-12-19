@@ -126,6 +126,7 @@ export type RunFailure =
       throttled?: true
     }>
   | Readonly<{ kind: 'cannot-fit'; reason: string }>
+  | Readonly<{ kind: 'unit-paused'; interruptions: number; traced: string | null }>
   | Readonly<{
       kind:
         | 'request-rejected'
@@ -298,6 +299,7 @@ export type BoundedClose =
       reason: string | null
       inputs: readonly InputId[]
     }>
+  | Readonly<{ kind: 'unit-paused'; interruptions: number; traced: string | null }>
 export type ModelProvenance = Readonly<{ owner: string; key: string; blocks: readonly string[] }>
 
 export type DerivedMessage =

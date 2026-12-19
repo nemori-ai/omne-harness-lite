@@ -237,6 +237,11 @@ function reconciliationOf<P>(
 const notReloading = () =>
   Promise.resolve(fail(unavailable(OWNERS.session, 'only a person reloads')))
 
+const notPausing = () =>
+  Promise.resolve(
+    fail(unavailable(OWNERS.session, 'only the holder of the unit ends a paused Run')),
+  )
+
 export function createFaces<P>(
   input: Readonly<{
     caller: SessionCallerClass
@@ -275,6 +280,7 @@ export function createFaces<P>(
     claim: mutation('claim'),
     reload: mutation('reload'),
     reloadSession: notReloading,
+    pauseRun: notPausing,
     compactSession: notReloading,
     recordMessage: mutation('recordMessage'),
     preserveResult: mutation('preserveResult'),
