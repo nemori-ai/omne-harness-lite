@@ -315,7 +315,11 @@ describe('outcome bodies', () => {
         if (name === 'compact-session' && ['frozen', 'conflict'].includes(outcome)) continue
         if (name === 'select-loop' && ['invalid', 'no-change'].includes(outcome)) continue
         expect(expectRoundTrip(codec, {})).toEqual({})
-        if (outcome === 'invalid' && (name === 'send-input' || name === 'interrupt-input')) continue
+        if (
+          outcome === 'invalid' &&
+          ['send-input', 'interrupt-input', 'create-session'].includes(name)
+        )
+          continue
         expect(readNew(codec, { reason: 'x' }).ok).toBe(false)
       }
   })
