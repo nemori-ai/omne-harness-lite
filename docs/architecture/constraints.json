@@ -994,6 +994,14 @@
       "source": "packages/usage/SPEC.md"
     },
     {
+      "id": "packages/usage/usage-tools",
+      "paths": ["packages/usage/usage-tools/src/**"],
+      "layer": "contract",
+      "domains": ["usage"],
+      "status": "candidate",
+      "source": "packages/usage/SPEC.md"
+    },
+    {
       "id": "packages/notification/notification-protocol",
       "paths": ["packages/notification/notification-protocol/src/**"],
       "layer": "contract",
@@ -2011,6 +2019,7 @@
         "packages/usage/usage-contract",
         "packages/usage/usage-cordis-contract",
         "packages/usage/usage-protocol",
+        "packages/usage/usage-tools",
         "packages/usage/usage-ui"
       ],
       "source": "packages/usage/SPEC.md"
