@@ -130,6 +130,11 @@
               "tool": "Models"
             },
             {
+              "id": "usage",
+              "effect": "allow",
+              "tool": "Usage"
+            },
+            {
               "id": "goal",
               "effect": "allow",
               "tool": "Goal"
@@ -554,7 +559,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:d366ec41e55f355c8e6c056b3200aa8b85c692d78b4619f7622ee01a7023c879"
+              "digest": "sha256:6fe0f67e62bbf5c31836134a999f2c0a96107a35f3e45264241d267b42f1411a"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -773,6 +778,13 @@
                   "capability": {
                     "category": "tool",
                     "name": "Loops"
+                  },
+                  "resident": false
+                },
+                {
+                  "capability": {
+                    "category": "tool",
+                    "name": "Usage"
                   },
                   "resident": false
                 },

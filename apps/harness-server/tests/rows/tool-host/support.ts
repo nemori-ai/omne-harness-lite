@@ -110,6 +110,7 @@ export const TEST_CONSTRUCTION = Object.freeze({
   Agents: { resultMaxBytes: 4096 },
   DynamicWorkflow: { resultMaxBytes: 4096 },
   Models: { resultMaxBytes: 4096 },
+  Usage: { resultMaxBytes: 4096 },
   Goal: { resultMaxBytes: 4096 },
   SwitchWorkspace: { resultMaxBytes: 4096 },
   Loops: { resultMaxBytes: 4096 },
