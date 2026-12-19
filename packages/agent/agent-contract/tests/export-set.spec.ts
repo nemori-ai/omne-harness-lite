@@ -135,6 +135,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'openingInstructions',
     'parseLoopGraph',
     'pointObjectProblem',
+    'refusalText',
     'stepOfToolAction',
     'toolActionOf',
     'unattendedLoopGraph',

@@ -5,8 +5,8 @@ import {
   closeCheckDomain,
   copyPlain,
   isRecord,
-  jsonTextWithinBudget,
   openCheckDomain,
+  textRefusal,
 } from './check.ts'
 import {
   POWERS,
@@ -18,7 +18,13 @@ import {
   type NeedDeclaration,
   type Power,
 } from './extensions.ts'
-import { refused, type BatchJudgment, type Judgment, type RefusalReason } from './judgment.ts'
+import {
+  refused,
+  refusedAt,
+  type BatchJudgment,
+  type Judgment,
+  type RefusalReason,
+} from './judgment.ts'
 import { LOOP_POINT_POSITION, isLoopPointPosition } from './loop-definition.ts'
 import { AGENT_POINTS, type AgentPoint } from './loop-record.ts'
 
@@ -244,7 +250,7 @@ async function judgeLoopExtension<Where extends ExtensionPosition>(
   const checked = await checkJson<ParsedAt<string>>(schema.id, schema.shape, value, domain)
   switch (checked.kind) {
     case 'local-refusal':
-      return refused(checked.reason)
+      return refused(checked.reason, checked.detail)
     case 'invalid':
       return refused(issueReason(checked.issues[0].path, value))
     case 'valid': {
@@ -264,16 +270,17 @@ export async function judgeLoopExtensions(
   value: unknown,
 ): Promise<BatchJudgment<LoopExtensionDeclaration>> {
   const copied = copyPlain(value)
-  if (!copied.ok) return { kind: 'refused', reason: copied.reason, index: copied.index }
-  if (!Array.isArray(copied.value)) return { kind: 'refused', reason: 'malformed', index: 0 }
-  if (!jsonTextWithinBudget(copied.value)) return { kind: 'refused', reason: 'malformed', index: 0 }
+  if (!copied.ok) return refusedAt(copied.index, copied.reason, copied.detail)
+  if (!Array.isArray(copied.value)) return refusedAt(0, 'malformed')
+  const unfit = textRefusal(copied.value)
+  if (unfit !== undefined) return refusedAt(0, unfit.reason, unfit.detail)
   const items = copied.value
   const domain = openCheckDomain()
   try {
     const accepted: LoopExtensionDeclaration[] = []
     for (let index = 0; index < items.length; index += 1) {
       const judged = await judgeLoopExtension(AT_AGENT, items[index], domain)
-      if (judged.kind === 'refused') return { kind: 'refused', reason: judged.reason, index }
+      if (judged.kind === 'refused') return refusedAt(index, judged.reason, judged.detail)
       accepted.push(judged.value)
     }
     return { kind: 'accepted', value: Object.freeze(accepted) }
@@ -287,7 +294,8 @@ export async function judgeExtensionDeclaration(
   value: unknown,
 ): Promise<Judgment<LoopExtensionDeclaration<ExtensionPosition>>> {
   const copied = copyPlain(value)
-  if (!copied.ok) return refused(copied.reason)
-  if (!jsonTextWithinBudget(copied.value)) return refused('malformed')
+  if (!copied.ok) return refused(copied.reason, copied.detail)
+  const unfit = textRefusal(copied.value)
+  if (unfit !== undefined) return refused(unfit.reason, unfit.detail)
   return judgeLoopExtension(ANYWHERE, copied.value)
 }

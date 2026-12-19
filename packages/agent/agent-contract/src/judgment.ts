@@ -1,5 +1,6 @@
 export type RefusalReason =
   | 'malformed'
+  | 'over-limit'
   | 'duplicate-capability'
   | 'unknown-attribute'
   | 'unknown-position'
@@ -32,8 +33,28 @@ export type Judgment<T, Reason extends string = RefusalReason> =
 
 export type BatchJudgment<T> =
   | { readonly kind: 'accepted'; readonly value: readonly T[] }
-  | { readonly kind: 'refused'; readonly reason: RefusalReason; readonly index: number }
+  | {
+      readonly kind: 'refused'
+      readonly reason: RefusalReason
+      readonly index: number
+      readonly detail?: string
+    }
 
 export function refused<T>(reason: RefusalReason, detail?: string): Judgment<T> {
   return detail === undefined ? { kind: 'refused', reason } : { kind: 'refused', reason, detail }
+}
+
+export function refusedAt<T>(
+  index: number,
+  reason: RefusalReason,
+  detail?: string,
+): BatchJudgment<T> {
+  return detail === undefined
+    ? { kind: 'refused', reason, index }
+    : { kind: 'refused', reason, index, detail }
+}
+
+/** A refusal as one text: the reason, then what the judge said of it. */
+export function refusalText(judged: { readonly reason: string; readonly detail?: string }): string {
+  return judged.detail === undefined ? judged.reason : `${judged.reason}: ${judged.detail}`
 }

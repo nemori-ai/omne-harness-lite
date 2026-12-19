@@ -1,5 +1,6 @@
 import {
   judgeExtensionDeclaration,
+  refusalText,
   type ExtensionPosition,
   type LoopExtensionDeclaration,
 } from '@omne-harness/agent-contract'
@@ -67,7 +68,7 @@ async function inspect(pkg: PackageReader): Promise<Outcome<JsonValue, PackageRe
     return invalid('declaration-not-json')
   }
   const judged = await judgeExtensionDeclaration(parsed)
-  if (judged.kind === 'refused') return invalid(`declaration-refused: ${judged.reason}`)
+  if (judged.kind === 'refused') return invalid(`declaration-refused: ${refusalText(judged)}`)
   const declaration = judged.value
   const refusal = commandRefusal(declaration, digests)
   if (refusal !== null) return invalid(refusal)

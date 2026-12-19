@@ -527,6 +527,7 @@
 - `openingInstructions` · `request.d.ts`
 - `parseLoopGraph` · `loop-check.d.ts`
 - `pointObjectProblem` · `loop-definition.d.ts`
+- `refusalText` · `judgment.d.ts`
 - `stepOfToolAction` · `identity.d.ts`
 - `toolActionOf` · `identity.d.ts`
 - `unattendedLoopGraph` · `loop-unattended.d.ts`
@@ -601,7 +602,7 @@ export declare function agentBodyContract(): SyncBodyContract;
 ## 声明文件 `check.d.ts`
 
 ```ts
-import { type JsonLimits } from '@omne-harness/json-text';
+import { type JsonBudgetName, type JsonLimits } from '@omne-harness/json-text';
 import { type SchemaIssue, type SchemaProvider } from '@omne-harness/schema-provider';
 import { z } from 'zod';
 export declare const adoptionShape: z.ZodObject<{
@@ -610,6 +611,7 @@ export declare const adoptionShape: z.ZodObject<{
     revision: z.ZodString;
     digest: z.ZodString;
 }, z.core.$strict>;
+export declare const DECLARATION_LIMITS: JsonLimits;
 export declare const RUNTIME_DATA_LIMITS: JsonLimits;
 export type Checked<T> = {
     readonly kind: 'valid';
@@ -622,17 +624,23 @@ export type Checked<T> = {
     ];
 } | {
     readonly kind: 'local-refusal';
-    readonly reason: 'executable' | 'malformed' | 'checker-failed';
+    readonly reason: 'executable' | 'malformed' | 'checker-failed' | 'over-limit';
+    readonly detail?: string;
 };
 type Plain = {
     readonly ok: true;
     readonly value: unknown;
 } | {
     readonly ok: false;
-    readonly reason: 'executable' | 'malformed';
+    readonly reason: 'executable' | 'malformed' | 'over-limit';
     readonly index: number;
+    readonly detail?: string;
 };
-export declare function jsonTextWithinBudget(value: unknown, limits?: JsonLimits): boolean;
+export declare function boundText(name: JsonBudgetName, limits: JsonLimits): string;
+export declare function textRefusal(value: unknown, limits?: JsonLimits): {
+    readonly reason: 'malformed' | 'over-limit';
+    readonly detail?: string;
+} | undefined;
 export declare function isRecord(value: unknown): value is Record<string, unknown>;
 export declare function openCheckDomain(): SchemaProvider;
 export declare function closeCheckDomain(provider: SchemaProvider): void;
@@ -2301,6 +2309,7 @@ export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
 export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts';
+export { refusalText } from './judgment.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
 export { definitionImpact, definitionPlaces, type DefinitionFacts, type ResidentTool, } from './effect.ts';
@@ -2562,7 +2571,7 @@ export {};
 ## 声明文件 `judgment.d.ts`
 
 ```ts
-export type RefusalReason = 'malformed' | 'duplicate-capability' | 'unknown-attribute' | 'unknown-position' | 'unknown-power' | 'dimension-missing' | 'dimension-not-allowed' | 'power-above-ceiling' | 'needs-not-allowed' | 'implementation-missing' | 'error-policy-not-allowed' | 'unavailability-not-allowed' | 'executable' | 'checker-failed';
+export type RefusalReason = 'malformed' | 'over-limit' | 'duplicate-capability' | 'unknown-attribute' | 'unknown-position' | 'unknown-power' | 'dimension-missing' | 'dimension-not-allowed' | 'power-above-ceiling' | 'needs-not-allowed' | 'implementation-missing' | 'error-policy-not-allowed' | 'unavailability-not-allowed' | 'executable' | 'checker-failed';
 export type OutputRefusalReason = 'malformed' | 'position_unknown' | 'power_unknown' | 'dimension_missing' | 'dimension_not_allowed' | 'output_not_allowed_for_power' | 'output_not_allowed_at_position' | 'ask_at_forbidden_position' | 'rewrite_touches_immutable' | 'inject_source_mismatch';
 export type Judgment<T, Reason extends string = RefusalReason> = {
     readonly kind: 'accepted';
@@ -2579,8 +2588,14 @@ export type BatchJudgment<T> = {
     readonly kind: 'refused';
     readonly reason: RefusalReason;
     readonly index: number;
+    readonly detail?: string;
 };
 export declare function refused<T>(reason: RefusalReason, detail?: string): Judgment<T>;
+export declare function refusedAt<T>(index: number, reason: RefusalReason, detail?: string): BatchJudgment<T>;
+export declare function refusalText(judged: {
+    readonly reason: string;
+    readonly detail?: string;
+}): string;
 ```
 
 ## 声明文件 `layout.d.ts`

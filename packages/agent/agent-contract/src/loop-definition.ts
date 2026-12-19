@@ -4,6 +4,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { checkJsonSchema, RUNTIME_DATA_LIMITS } from './check.ts'
 import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
+import { refusalText } from './judgment.ts'
 import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
 import { loopGraphBrief, loopGraphPlaces } from './loop-authoring.ts'
 import { parseLoopGraph } from './loop-check.ts'
@@ -282,7 +283,7 @@ export async function pointObjectProblem(
       return `the object does not fit the shape at /${issue.path.join('/')}: ${issue.code}`
     }
     case 'local-refusal':
-      return `the object cannot be checked against the shape: ${checked.reason}`
+      return `the object cannot be checked against the shape: ${refusalText(checked)}`
   }
 }
 

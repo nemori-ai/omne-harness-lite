@@ -3,6 +3,7 @@ import {
   definitionListing,
   judgeAgentDefinition,
   judgeLoopExtensions,
+  refusalText,
 } from '@omne-harness/agent-contract'
 import {
   canonicalText,
@@ -71,13 +72,13 @@ export async function buildTable(config: AgentAdoptionsConfig): Promise<MappingT
     const at = `mappings.${index}`
     const definition = await judgeAgentDefinition(item.definition)
     if (definition.kind === 'refused')
-      throw new Error(`${at}.definition: refused (${definition.reason})`)
+      throw new Error(`${at}.definition: refused (${refusalText(definition)})`)
     if (definition.value.name !== item.name)
       throw new Error(`${at}.definition.name: must equal the definition name "${item.name}"`)
     const residents = officialResidentsOf(definition.value, at)
     const extensions = await judgeLoopExtensions(item.extensions)
     if (extensions.kind === 'refused')
-      throw new Error(`${at}.extensions.${extensions.index}: refused (${extensions.reason})`)
+      throw new Error(`${at}.extensions.${extensions.index}: refused (${refusalText(extensions)})`)
     entries.push(
       Object.freeze({
         name: item.name,

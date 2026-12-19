@@ -1,5 +1,5 @@
 // A function placed right after the value that sits on a limit is the probe: it is refused as
-// executable only if the copy went past the limit, otherwise the input is malformed.
+// executable only if the copy went past the limit, otherwise the refusal names the limit.
 import { describe, expect, it } from 'vitest'
 import {
   judgeAgentDefinition,
@@ -30,6 +30,12 @@ const extension = {
 
 const executable = { kind: 'refused', reason: 'executable' }
 const malformed = { kind: 'refused', reason: 'malformed' }
+const over = (detail: string) => ({ kind: 'refused', reason: 'over-limit', detail })
+const TEXT = over('a text of more than 10000 characters')
+const DEPTH = over('nested deeper than 20 levels')
+const VALUES = over('more than 50000 values')
+const MEMBERS = over('an object of more than 80 members')
+const BYTES = over('more than 100000 bytes')
 
 function nested(wrappers: number, leaf: unknown): unknown {
   let value = leaf
@@ -38,11 +44,11 @@ function nested(wrappers: number, leaf: unknown): unknown {
 }
 
 describe('the declaration limits of a definition', () => {
-  it('accepts a string of exactly 10000 units and refuses one of 10001 as malformed', async () => {
+  it('accepts a string of exactly 10000 units and refuses one of 10001, naming the limit', async () => {
     expect(await judgeAgentDefinition(definition({ name: 'a'.repeat(10_000) }))).toMatchObject({
       kind: 'accepted',
     })
-    expect(await judgeAgentDefinition(definition({ name: 'a'.repeat(10_001) }))).toEqual(malformed)
+    expect(await judgeAgentDefinition(definition({ name: 'a'.repeat(10_001) }))).toEqual(TEXT)
   })
 
   it('stops at a string of 10001 units before it reaches what follows, and goes past one of 10000', async () => {
@@ -51,19 +57,34 @@ describe('the declaration limits of a definition', () => {
     ).toEqual(executable)
     expect(
       await judgeAgentDefinition(definition({ extra: 'a'.repeat(10_001), run: probe })),
-    ).toEqual(malformed)
+    ).toEqual(TEXT)
   })
 
   it('stops at a value deeper than 20 levels and goes past a value on level 20', async () => {
     expect(await judgeAgentDefinition(definition({ extra: nested(19, probe) }))).toEqual(executable)
-    expect(await judgeAgentDefinition(definition({ extra: nested(20, probe) }))).toEqual(malformed)
+    expect(await judgeAgentDefinition(definition({ extra: nested(20, probe) }))).toEqual(DEPTH)
   })
 
-  it('stops at the 251st JSON value and goes past the 250th', async () => {
+  it('stops at the 50001st JSON value and goes past the 50000th', async () => {
     const nodeAt = (position: number) =>
       definition({ extra: [...Array<number>(position - 9).fill(0), probe] })
-    expect(await judgeAgentDefinition(nodeAt(250))).toEqual(executable)
-    expect(await judgeAgentDefinition(nodeAt(251))).toEqual(malformed)
+    expect(await judgeAgentDefinition(nodeAt(50_000))).toEqual(executable)
+    expect(await judgeAgentDefinition(nodeAt(50_001))).toEqual(VALUES)
+  })
+
+  it('accepts as many references as the bytes hold, and names the bytes when they do not', async () => {
+    const referring = (count: number) =>
+      definition({
+        references: Array.from({ length: count }, (_, index) => ({
+          capability: { category: 'Tool', name: `t${index}` },
+        })),
+      })
+    const bytesOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length
+    expect(bytesOf(referring(1500))).toBeLessThan(100_000)
+    const judged = await judgeAgentDefinition(referring(1500))
+    expect(judged.kind === 'accepted' && judged.value.references.length).toBe(1500)
+    expect(bytesOf(referring(2500))).toBeGreaterThan(100_000)
+    expect(await judgeAgentDefinition(referring(2500))).toEqual(BYTES)
   })
 
   it('stops at an object of 81 members and goes past one of 80', async () => {
@@ -73,7 +94,7 @@ describe('the declaration limits of a definition', () => {
         ['run', probe] as const,
       ])
     expect(await judgeAgentDefinition(definition({ extra: members(80) }))).toEqual(executable)
-    expect(await judgeAgentDefinition(definition({ extra: members(81) }))).toEqual(malformed)
+    expect(await judgeAgentDefinition(definition({ extra: members(81) }))).toEqual(MEMBERS)
   })
 
   it('refuses a number that has no JSON text before it reaches what follows', async () => {
@@ -94,7 +115,7 @@ describe('the declaration limits of a definition', () => {
     const refused = await judgeAgentDefinition(
       definition({ name: wide, references: [reference], attributes: [], extra: [wide] }),
     )
-    expect(refused).toEqual(malformed)
+    expect(refused).toEqual(BYTES)
     const fits = await judgeAgentDefinition(definition({ name: wide, references: [reference] }))
     expect(fits).toMatchObject({ kind: 'accepted' })
   })
@@ -106,35 +127,42 @@ describe('the declaration limits of an extension batch', () => {
   it('reports the batch member that holds a value over a limit, and 0 for a limit of the whole text', async () => {
     const ok = item()
     expect(await judgeLoopExtensions([ok, ok, item({ extra: 'a'.repeat(10_001) })])).toEqual({
-      ...malformed,
+      ...TEXT,
       index: 2,
     })
     expect(await judgeLoopExtensions([ok, ok, item({ extra: nested(20, 0) })])).toEqual({
-      ...malformed,
+      ...DEPTH,
       index: 2,
     })
     const wide = Object.fromEntries(Array.from({ length: 81 }, (_, index) => [`k${index}`, 0]))
     expect(await judgeLoopExtensions([ok, ok, item({ extra: wide })])).toEqual({
-      ...malformed,
+      ...MEMBERS,
       index: 2,
     })
     expect(
-      await judgeLoopExtensions([ok, ok, item({ extra: [...Array<number>(240).fill(0), probe] })]),
-    ).toEqual({ ...malformed, index: 0 })
+      await judgeLoopExtensions([
+        ok,
+        ok,
+        item({ extra: [...Array<number>(50_000).fill(0), probe] }),
+      ]),
+    ).toEqual({ ...VALUES, index: 0 })
+    expect(
+      await judgeLoopExtensions(Array.from({ length: 4 }, () => item({ name: '中'.repeat(9000) }))),
+    ).toEqual({ ...BYTES, index: 0 })
   })
 
   it('reports the batch member whose 21st container is empty, as for a deeper one', async () => {
     const ok = item()
     expect(await judgeLoopExtensions([ok, item({ extra: nested(18, []) })])).toEqual({
-      ...malformed,
+      ...DEPTH,
       index: 1,
     })
     expect(await judgeLoopExtensions([ok, item({ needs: nested(18, {}) })])).toEqual({
-      ...malformed,
+      ...DEPTH,
       index: 1,
     })
     expect(await judgeLoopExtensions([ok, item({ extra: nested(18, []), run: probe })])).toEqual({
-      ...malformed,
+      ...DEPTH,
       index: 1,
     })
     expect(await judgeLoopExtensions([ok, item({ extra: nested(17, []), run: probe })])).toEqual({

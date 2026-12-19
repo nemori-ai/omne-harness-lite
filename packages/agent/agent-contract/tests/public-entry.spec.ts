@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { judgeAgentDefinition, judgeLoopExtensions } from '@omne-harness/agent-contract'
+import {
+  judgeAgentDefinition,
+  judgeLoopExtensions,
+  refusalText,
+} from '@omne-harness/agent-contract'
 
 const implementation = { kind: 'builtin', builtinName: 'format' } as const
 
@@ -344,7 +348,11 @@ it('refuses a very deep extra field instead of throwing', async () => {
     attributes: [],
     extra: nested,
   })
-  expect(judged).toEqual({ kind: 'refused', reason: 'malformed' })
+  expect(judged).toEqual({
+    kind: 'refused',
+    reason: 'over-limit',
+    detail: 'nested deeper than 20 levels',
+  })
 })
 
 it('does not reread a batch item after the copy is taken', async () => {
@@ -403,27 +411,28 @@ it('reports a shared capability as a duplicate and ignores later mutation of the
   expect(reads).toBe(0)
 })
 
-it('applies the JSON value count and UTF-8 byte budget to a whole extension batch', async () => {
+it('applies the UTF-8 byte budget to a whole extension batch, and no count of values under it', async () => {
   const shortest = {
     name: 'n',
     position: 'execution_started',
     power: 'observe',
     implementation: { kind: 'builtin', builtinName: 'f' },
   }
-  const accepted = await judgeLoopExtensions(Array.from({ length: 35 }, () => ({ ...shortest })))
+  const accepted = await judgeLoopExtensions(Array.from({ length: 100 }, () => ({ ...shortest })))
   expect(accepted).toEqual({
     kind: 'accepted',
-    value: Array.from({ length: 35 }, () => ({ ...shortest })),
+    value: Array.from({ length: 100 }, () => ({ ...shortest })),
   })
-  expect(await judgeLoopExtensions(Array.from({ length: 36 }, () => ({ ...shortest })))).toEqual({
+  const bytes = {
     kind: 'refused',
-    reason: 'malformed',
+    reason: 'over-limit',
+    detail: 'more than 100000 bytes',
     index: 0,
-  })
+  }
   const zhong = '中'.repeat(9000)
   expect(
     await judgeLoopExtensions(Array.from({ length: 4 }, () => ({ ...shortest, name: zhong }))),
-  ).toEqual({ kind: 'refused', reason: 'malformed', index: 0 })
+  ).toEqual(bytes)
   expect(
     await judgeLoopExtensions(
       Array.from({ length: 28 }, () => ({ ...shortest, name: 'a'.repeat(3400) })),
@@ -433,12 +442,12 @@ it('applies the JSON value count and UTF-8 byte budget to a whole extension batc
     await judgeLoopExtensions(
       Array.from({ length: 28 }, () => ({ ...shortest, name: 'a'.repeat(3500) })),
     ),
-  ).toEqual({ kind: 'refused', reason: 'malformed', index: 0 })
+  ).toEqual(bytes)
 })
 
-it('accepts a definition of 250 JSON values and refuses 61 capabilities', async () => {
+it('accepts a definition that references 100 capabilities, three of them resident', async () => {
   const references = [
-    ...Array.from({ length: 57 }, (_, index) => ({
+    ...Array.from({ length: 97 }, (_, index) => ({
       capability: { category: 'Tool', name: `t${index}` },
     })),
     ...Array.from({ length: 3 }, (_, index) => ({
@@ -456,25 +465,20 @@ it('accepts a definition of 250 JSON values and refuses 61 capabilities', async 
   })
   expect(accepted.kind).toBe('accepted')
   if (accepted.kind === 'accepted') {
-    expect(accepted.value.references).toHaveLength(60)
+    expect(accepted.value.references).toHaveLength(100)
     expect(accepted.value.references[0]).toEqual({ capability: { category: 'Tool', name: 't0' } })
-    expect(accepted.value.references[57]).toEqual({
+    expect(accepted.value.references[97]).toEqual({
       capability: { category: 'Tool', name: 'r0' },
       resident: true,
     })
   }
-  expect(
-    await judgeAgentDefinition({
-      category: 'AgentDefinition',
-      type: 'master',
-      summary: 'Works on what the person asks for.',
-      name: 'coding',
-      references: Array.from({ length: 61 }, (_, index) => ({
-        capability: { category: 'Tool', name: `t${index}` },
-      })),
-      attributes: [],
-    }),
-  ).toEqual({ kind: 'refused', reason: 'malformed' })
+})
+
+it('writes a refusal as one text: the reason, then what the judge said of it', () => {
+  expect(refusalText({ reason: 'malformed' })).toBe('malformed')
+  expect(refusalText({ reason: 'over-limit', detail: 'more than 100000 bytes' })).toBe(
+    'over-limit: more than 100000 bytes',
+  )
 })
 
 it('classifies illegal dimensions separately from a missing required field', async () => {

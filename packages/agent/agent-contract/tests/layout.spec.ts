@@ -264,6 +264,26 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
     )
   })
 
+  it('keeps a definition that references 100 capabilities', async () => {
+    const references = Array.from(
+      { length: 100 },
+      (_, index) => `  - { category: tool, name: t${index} }`,
+    )
+    const judged = await judge({ 'AGENT.md': fields([...NAMED, 'references:', ...references]) })
+    if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
+    expect(plain(judged.ok.body)['references']).toHaveLength(100)
+  })
+
+  it('refuses a definition over the bytes of a declaration, and names the limit', async () => {
+    const references = Array.from(
+      { length: 2500 },
+      (_, index) => `  - { category: tool, name: t${index} }`,
+    )
+    expect(await refusal(fields([...NAMED, 'references:', ...references]))).toBe(
+      'AGENT.md: the definition is over a limit: more than 100000 bytes',
+    )
+  })
+
   it('refuses a directory without AGENT.md, one with another file, and bytes that are not UTF-8', async () => {
     const reasonOf = async (files: Readonly<Record<string, string | Uint8Array>>) => {
       const judged = await judge(files)
