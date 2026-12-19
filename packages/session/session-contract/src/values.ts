@@ -45,11 +45,22 @@ export type ResidentSegment = Readonly<{
 }>
 export type ResidentSegmentSource = Readonly<{ category: string; name: string; digest: string }>
 export type AdoptionNote = Readonly<{ kind: 'kept' | 'waiting'; reason: string }>
+export type HandoffBaton = Readonly<{
+  text: string
+  archive: string | null
+  originChain: readonly string[]
+  diagnostic: string
+}>
 export type CompactionEnded = Readonly<{
-  ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit'
   calledFor: 'budget' | 'requested' | 'before-prefix-change'
   reason: string
-}>
+}> &
+  (
+    | Readonly<{
+        ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit'
+      }>
+    | Readonly<{ ending: 'handoff-advised'; baton: HandoffBaton }>
+  )
 export type SessionFrozen = Readonly<{
   cause: 'tool-shape-lost'
   capability: string
@@ -289,6 +300,15 @@ export type RecoveryTask =
       state: 'pending' | 'unknown'
       last: readonly ScopeReleaseDisposition[]
     }>
+  | Readonly<{
+      kind: 'continuity-handoff'
+      successor: SessionId
+      createOperation: SessionOperationId
+      baton: HandoffBaton
+      forwarded: readonly InputId[]
+      basis: DurableEvidence
+      state: 'pending'
+    }>
 export type BoundedClose =
   | Readonly<{ kind: 'uninterpretable'; evidence: DurableEvidence }>
   | Readonly<{ kind: 'admission-rejected'; input: InputId; rejection: DurableEvidence }>
@@ -439,7 +459,12 @@ export type DeclarationChange =
 export type Relation =
   | Readonly<{ kind: 'main' }>
   | Readonly<{ kind: 'child'; parent: SessionId; basis: DurableEvidence }>
-  | Readonly<{ kind: 'handoff'; origin: SessionId; basis: DurableEvidence }>
+  | Readonly<{
+      kind: 'handoff'
+      origin: SessionId
+      basis: DurableEvidence
+      chain?: readonly SessionId[]
+    }>
 export type Attendance = 'attended' | 'unattended'
 
 export type ClosingDisposition = 'custody' | 'withdraw'
@@ -518,6 +543,7 @@ export type WorkSnapshot = Readonly<{
   unanswered?: readonly InputId[]
   awaitingPerson?: true
   compactionRequest?: SessionOperationId
+  handedOffRun?: RunId
   backgroundPlaceholders?: readonly ConsumptionId[]
   /** The calls in the background, with their short numbers; the last number given so far. */
   backgroundCalls?: readonly BackgroundCallRecord[]

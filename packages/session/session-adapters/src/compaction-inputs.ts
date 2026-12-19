@@ -67,6 +67,9 @@ const manifestSchema = z
         logOrder: z.array(z.string()),
         barriers: z.array(z.string()),
         protected: z.array(z.string()),
+        archive: z.string().optional(),
+        originChain: z.array(z.string()).optional(),
+        canHandoff: z.boolean().optional(),
         entries: z.array(
           z
             .object({

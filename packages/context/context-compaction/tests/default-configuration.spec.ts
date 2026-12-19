@@ -3,37 +3,73 @@ import {
   DEFAULT_COMPACTION_CONFIGURATION,
   isDefaultCompactionConfiguration,
 } from '../src/default-configuration.ts'
-import { readDefaultState } from '../src/default-state.ts'
+import { encodeFoldCheckpoint, readFoldCheckpoint } from '../src/default-state.ts'
+
+it('ships the bounded state-folded-wz default configuration', () => {
+  expect(DEFAULT_COMPACTION_CONFIGURATION).toEqual({
+    trajectoryRetainPercent: 8.5,
+    dialogueRetainPercent: 3.0,
+    postCompactionMaxPercent: 13.8,
+    mapMaxPercent: 2.0,
+    receiptMaxShare: 0.14,
+    handoffDistortionThreshold: 0.05,
+  })
+  expect(Object.isFrozen(DEFAULT_COMPACTION_CONFIGURATION)).toBe(true)
+  expect(isDefaultCompactionConfiguration(DEFAULT_COMPACTION_CONFIGURATION)).toBe(true)
+})
 
 it.each([
-  { retainPercent: -1 },
-  { retainPercent: 101 },
-  { retainPercent: 0.5 },
-  { summaryAttempts: 0 },
-  { summaryAttempts: 4 },
-  { summaryAttempts: Infinity },
-  { maxToolTextBytes: 0 },
-  { maxToolTextBytes: 65537 },
-  { trimToolText: 'yes' },
-  { unknown: true },
-])('rejects invalid algorithm configuration %j in a restored task', patch => {
+  ['negative trajectory retain', { trajectoryRetainPercent: -0.1 }],
+  ['trajectory retain at the guard', { trajectoryRetainPercent: 15 }],
+  ['dialogue retain above the guard', { dialogueRetainPercent: 15.1 }],
+  ['zero post-compaction share', { postCompactionMaxPercent: 0 }],
+  ['post-compaction share at the guard', { postCompactionMaxPercent: 15 }],
+  ['negative map share', { mapMaxPercent: -1 }],
+  ['map share above the guard', { mapMaxPercent: 16 }],
+  ['zero receipt share', { receiptMaxShare: 0 }],
+  ['receipt share above one', { receiptMaxShare: 1.01 }],
+  ['zero threshold', { handoffDistortionThreshold: 0 }],
+  ['threshold at one', { handoffDistortionThreshold: 1 }],
+  ['non-finite retain', { trajectoryRetainPercent: Number.POSITIVE_INFINITY }],
+  ['NaN threshold', { handoffDistortionThreshold: Number.NaN }],
+  ['string receipt share', { receiptMaxShare: '0.14' }],
+  ['missing field', { dialogueRetainPercent: undefined }],
+  ['extra field', { summaryAttempts: 3 }],
+])('rejects invalid configuration %s', (_case, patch) => {
   const configuration = { ...DEFAULT_COMPACTION_CONFIGURATION, ...patch }
   expect(isDefaultCompactionConfiguration(configuration)).toBe(false)
   expect(
-    readDefaultState(JSON.stringify({ version: 1, phase: 'preparing', configuration })),
+    readFoldCheckpoint(JSON.stringify({ version: 2, phase: 'folded', configuration })),
   ).toMatchObject({ failure: { kind: 'invalid', field: 'execution' } })
 })
 
-it('restores configuration before a Model intent exists', () => {
-  const state = {
-    version: 1,
-    phase: 'preparing',
-    configuration: {
-      retainPercent: 0,
-      trimToolText: false,
-      maxToolTextBytes: 1,
-      summaryAttempts: 1,
-    },
-  }
-  expect(readDefaultState(JSON.stringify(state))).toEqual({ ok: state })
+it.each([null, [], 'config', 42])('rejects non-object configuration %j', value => {
+  expect(isDefaultCompactionConfiguration(value)).toBe(false)
+})
+
+it('round-trips the frozen configuration checkpoint and refuses corrupted text', () => {
+  const encoded = encodeFoldCheckpoint(DEFAULT_COMPACTION_CONFIGURATION)
+  expect(readFoldCheckpoint(encoded)).toEqual({ ok: DEFAULT_COMPACTION_CONFIGURATION })
+  expect(readFoldCheckpoint('not json')).toMatchObject({
+    failure: { kind: 'invalid', field: 'execution' },
+  })
+  expect(
+    readFoldCheckpoint(
+      JSON.stringify({
+        version: 1,
+        phase: 'folded',
+        configuration: DEFAULT_COMPACTION_CONFIGURATION,
+      }),
+    ),
+  ).toMatchObject({ failure: { kind: 'invalid', field: 'execution' } })
+  expect(
+    readFoldCheckpoint(
+      JSON.stringify({
+        version: 2,
+        phase: 'folded',
+        configuration: DEFAULT_COMPACTION_CONFIGURATION,
+        extra: true,
+      }),
+    ),
+  ).toMatchObject({ failure: { kind: 'invalid', field: 'execution' } })
 })

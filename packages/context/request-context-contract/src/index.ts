@@ -94,6 +94,7 @@ export type {
   HistoryPage,
   HistoryReadResult,
   CompactionContextResult,
+  CompactionContextValue,
   HistorySource,
   CompactionPolicy,
   CompactionPolicyPort,

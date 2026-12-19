@@ -95,6 +95,7 @@ import { WarmthSteps } from './warmth-steps.ts'
 import { PointSteps } from './point-steps.ts'
 import {
   asideOf,
+  handedOff,
   isAskedEnd,
   owedReminder,
   owedTruncationReminder,
@@ -424,6 +425,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       const outcome = { kind: 'fail', failure: this.stopped } as const
       return this.ends.close(read.ok, view, { kind: 'fault', outcome })
     }
+    if (handedOff(read.ok.entries)) return this.handedOffEnd(read.ok, view)
     const started = await this.started(read.ok, view)
     if (started !== null) return started
     const passing = view.calls.find(call => call.kind === 'pass' && !call.fed && !call.held)
@@ -730,6 +732,14 @@ export class LoopDrive<P, B extends ContentBlock> {
     if ('unprepared' in prepared) return released.unjudged(prepared.unprepared)
     const issued: LoopRecordEntry = { kind: 'issued', call, target }
     return this.life.intend(read, call, 'issue', target.action, prepared.request, issued)
+  }
+
+  private handedOffEnd(read: LoopRecordRead, view: LoopRecordView): Promise<Step> {
+    const finish = view.calls.find(isAskedEnd)
+    if (finish === undefined)
+      return this.ends.ask(read, view, { kind: 'complete' }, view.calls.length + 1)
+    const outcome = { kind: 'complete' } as const
+    return this.ends.close(read, view, { kind: 'handoff', call: finish.call, outcome })
   }
 
   private async started(read: LoopRecordRead, view: LoopRecordView): Promise<Step | null> {

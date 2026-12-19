@@ -20,6 +20,21 @@ import { toolAnswer } from './reading.ts'
 import { namedCallAt } from './requests.ts'
 
 type Fed = Extract<LoopRecordEntry, { kind: 'fed' }>
+type InlineAnswer = Exclude<Fed['answer'], Readonly<{ kind: 'slots' | 'received' | 'truncated' }>>
+
+/** What the decider hears of an answer the record holds in itself. */
+export function inlineHeard(answer: InlineAnswer): LoopData {
+  switch (answer.kind) {
+    case 'inline':
+      return answer.value
+    case 'rejected':
+      return { ok: false, rejected: 'reply', text: answer.reason }
+    case 'failed':
+      return { ok: false, failed: true, text: answer.cause }
+    case 'handed-off':
+      return { ok: false, handedOff: true, text: answer.diagnostic }
+  }
+}
 
 const foldedOf = ({ revision }: LoopRecordRead, { fed, calls }: LoopRecordView): LoopFolded => {
   return { revision, fed, calls }
@@ -56,21 +71,13 @@ export class Answers<P, B extends ContentBlock> {
   /** What the decider hears of one answer the record feeds; a person reads the same value in the call's record. */
   async heard(view: LoopRecordView, entry: Fed): Promise<Outcome<LoopData, Failure>> {
     const { call, answer } = entry
-    switch (answer.kind) {
-      case 'inline':
-        return succeed(answer.value)
-      case 'rejected':
-        return succeed({ ok: false, rejected: 'reply', text: answer.reason })
-      case 'failed':
-        return succeed({ ok: false, failed: true, text: answer.cause })
-      case 'slots':
-        return this.once(`${String(call)}\u0000`, () => this.host.batches.answer(view, call))
-      case 'received':
-      case 'truncated':
-        return this.once(`${String(call)}\u0000${answer.consumption}`, () =>
-          this.received(view, call, answer.consumption),
-        )
-    }
+    if (answer.kind === 'slots')
+      return this.once(`${String(call)}\u0000`, () => this.host.batches.answer(view, call))
+    if (answer.kind === 'received' || answer.kind === 'truncated')
+      return this.once(`${String(call)}\u0000${answer.consumption}`, () =>
+        this.received(view, call, answer.consumption),
+      )
+    return succeed(inlineHeard(answer))
   }
 
   private async once(

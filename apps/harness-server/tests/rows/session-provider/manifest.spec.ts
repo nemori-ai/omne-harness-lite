@@ -30,7 +30,7 @@ describe('session-provider row: the export', () => {
     })
   })
 
-  it('the double provides and injects what the table row gives except the three injects of the real provider, with the same provider group, and has no shutdown phase', () => {
+  it('the double provides and injects what the table row gives except the injects only the real provider uses, with the same provider group, and has no shutdown phase', () => {
     const declaration = rowDeclarationOf(createSessionProviderRow())
     const table = serveProfile().stubManifests.get('session-provider' as RowId)
     if (declaration === undefined || table === undefined) throw new Error('unreachable')
@@ -38,13 +38,20 @@ describe('session-provider row: the export', () => {
     expect(sorted(declaration.manifest.injects)).toEqual(
       sorted(
         table.injects.filter(
-          name => !['telemetry', 'tenantDomains', 'tenantDomainScannerPrincipal'].includes(name),
+          name =>
+            ![
+              'telemetry',
+              'tenantDomains',
+              'tenantDomainScannerPrincipal',
+              'principalIssuer',
+              'continuityHandoffPrincipal',
+            ].includes(name),
         ),
       ),
     )
     expect(declaration.manifest.sameProviderGroup).toBe(table.sameProviderGroup)
     expect(declaration.manifest.phase).toBeNull()
-    expect(sorted(declaration.manifest.provides)).toEqual(['session'])
+    expect(sorted(declaration.manifest.provides)).toEqual(['session', 'sessionContinuity'])
     expect(sorted(declaration.manifest.injects)).toEqual([
       'sessionAccessCheck',
       'sessionDelegatedTransactions',

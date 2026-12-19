@@ -4,7 +4,7 @@ import {
   type ModelFault,
   type TruncationSource,
 } from '@omne-harness/model-contract'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import type { Failure } from './evaluation.ts'
 import {
   decodeActionId,
@@ -46,9 +46,17 @@ import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { DenialCategory } from './passages.ts'
 import { COMPACTION_FAILURES } from './compaction.ts'
 import { judgeNeededCompaction } from './compaction-codec.ts'
-
-type Plain = Readonly<Record<string, unknown>>
-type Read<T> = Outcome<T, string>
+import {
+  each,
+  fields,
+  identity,
+  isPlain,
+  oneOf,
+  text,
+  whole,
+  type Plain,
+  type Read,
+} from './loop-record-reading.ts'
 
 const CATEGORIES = ['exception', 'invariant', 'rejected'] as const
 const CAUSES = [
@@ -83,37 +91,6 @@ const FAILURE_KINDS = [
   'unavailable',
   'unsupported',
 ] as const satisfies readonly Failure['kind'][]
-
-function isPlain(value: unknown): value is Plain {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function fields(value: unknown, keys: readonly string[], what: string): Read<Plain> {
-  if (!isPlain(value)) return fail(`${what} is not an object`)
-  const extra = Object.keys(value).find(key => !keys.includes(key))
-  return extra === undefined ? succeed(value) : fail(`${what} has the field "${extra}"`)
-}
-
-function text(value: unknown, what: string): Read<string> {
-  return typeof value === 'string' && value !== '' ? succeed(value) : fail(`${what} is not text`)
-}
-
-function whole(value: unknown, least: number, what: string): Read<number> {
-  return Number.isSafeInteger(value) && (value as number) >= least
-    ? succeed(value as number)
-    : fail(`${what} is not a whole number from ${least}`)
-}
-
-function each<T>(value: unknown, read: (item: unknown) => Read<T>, what: string): Read<T[]> {
-  if (!Array.isArray(value)) return fail(`${what} is not a list`)
-  const items: T[] = []
-  for (const item of value) {
-    const one = read(item)
-    if (!('ok' in one)) return one
-    items.push(one.ok)
-  }
-  return succeed(items)
-}
 
 function exitCount(value: unknown): Read<LoopExitCount> {
   const read = fields(value, ['node', 'exit', 'to', 'times'], 'an exit count')
@@ -165,15 +142,6 @@ function finalStanding(value: unknown): Read<LoopFinalStanding> {
   return 'ok' in stopped
     ? succeed({ exits: exits.ok, shares: shares.ok, stopped: stopped.ok })
     : stopped
-}
-
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], what: string): Read<T> {
-  return allowed.includes(value as T) ? succeed(value as T) : fail(`${what} is unknown`)
-}
-
-function identity<T>(read: (value: unknown) => Outcome<T, unknown>, value: unknown, what: string) {
-  const decoded = read(value)
-  return 'ok' in decoded ? succeed(decoded.ok) : fail(`${what} is not an identity`)
 }
 
 export function isLoopData(value: unknown): value is LoopData {
@@ -421,6 +389,17 @@ function droppedBlock(value: unknown): Read<LoopDroppedBlock> {
   return 'ok' in kind ? succeed({ kind: kind.ok }) : kind
 }
 
+function handedOffAnswer(value: Plain): Read<LoopAnswer> {
+  const read = fields(value, ['kind', 'consumption', 'diagnostic'], 'the answer')
+  if (!('ok' in read)) return read
+  const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
+  if (!('ok' in consumption)) return consumption
+  const { diagnostic } = value
+  return typeof diagnostic === 'string'
+    ? succeed({ kind: 'handed-off', consumption: consumption.ok, diagnostic })
+    : fail('the diagnostic is not text')
+}
+
 function answer(value: unknown): Read<LoopAnswer> {
   if (!isPlain(value)) return fail('the answer is not an object')
   if (value['kind'] === 'slots') {
@@ -466,6 +445,7 @@ function answer(value: unknown): Read<LoopAnswer> {
       dropped: dropped.ok,
     })
   }
+  if (value['kind'] === 'handed-off') return handedOffAnswer(value)
   if (value['kind'] === 'rejected') {
     const read = fields(value, ['kind', 'consumption', 'reason'], 'the answer')
     if (!('ok' in read)) return read

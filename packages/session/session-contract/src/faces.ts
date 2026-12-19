@@ -391,6 +391,12 @@ export type ProducerFact =
       source: DurableEvidence
     }>
   | Readonly<{
+      kind: 'continuity-handoff'
+      successor: SessionId
+      createOperation: SessionOperationId
+      source: DurableEvidence
+    }>
+  | Readonly<{
       kind: 'scope-release'
       archive: SessionOperationId
       scope: string

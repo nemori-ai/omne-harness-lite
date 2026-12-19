@@ -34,6 +34,32 @@ function evidence(name: string, value: unknown) {
   writeFileSync(join(directory, name), JSON.stringify(value, null, 2) + '\n')
 }
 
+type WireMessage = Readonly<{ role?: string; content?: unknown }>
+
+function messagesOf(body: string): readonly WireMessage[] {
+  return (JSON.parse(body) as { messages?: readonly WireMessage[] }).messages ?? []
+}
+
+function contentText(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  return content
+    .map(part =>
+      typeof part === 'object' && part !== null && 'text' in part && typeof part.text === 'string'
+        ? part.text
+        : '',
+    )
+    .join('\n')
+}
+
+/** The workspace guidance a request carries, apart from the terms a folded map indexes with coordinates. */
+function guidanceOf(body: string): string {
+  return messagesOf(body)
+    .filter(message => message.role === 'developer')
+    .map(message => contentText(message.content))
+    .join('\n')
+}
+
 async function processRestart(guidance: boolean, compacted = false) {
   const scratch = newScratch('guidance-serve-os-')
   const home = join(scratch.base, 'cli-home')
@@ -112,10 +138,12 @@ async function processRestart(guidance: boolean, compacted = false) {
   })
   const port = await freePort()
   const operatorPath = join(scratch.base, 'operator.json')
+  // One result may be unacknowledged while the next turn asks for the model.
   const layer = operatorLayer({
     storageRoot: scratch.storageRoot,
     port,
     modelRoute: gateway.url,
+    unacknowledgedResults: 8,
   }) as { ops: { id: string; config?: Record<string, unknown> }[] }
   for (const op of layer.ops)
     if (op.id === 'session-access')
@@ -283,13 +311,23 @@ async function processRestart(guidance: boolean, compacted = false) {
       expect(first.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
       expect(
         requests.filter(request => request.phase === 'a' && request.purpose === 'summary'),
-      ).toHaveLength(1)
-      const last = requests
-        .filter(request => request.phase === 'a' && request.purpose === 'work')
-        .at(-1)!
-      expect(last.body).toContain('SUMMARY_OS_936')
-      expect(last.body).toContain(processFillerText(7))
-      expect(last.body).not.toContain('FILLER_OS_1_START')
+      ).toHaveLength(0)
+      const work = requests.filter(request => request.phase === 'a' && request.purpose === 'work')
+      const last = messagesOf(work.at(-1)!.body)
+        .map(message => contentText(message.content))
+        .join('\n')
+      expect(last).toContain('[OMNE_WZ_SPINE_V3]')
+      expect(last).toMatch(/\[OMNE_FOLD_META epoch=1 /)
+      expect(last).not.toContain('SUMMARY_OS_936')
+      expect(last).toContain('FILLER_OS_7_START')
+      expect(last).not.toContain(processFillerText(7))
+      expect(last).not.toContain(processFillerText(1))
+      expect(last.split('\n').filter(line => line.includes('FILLER_OS_1_START'))).toEqual([
+        expect.stringMatching(/session="[0-9a-f]{64}", after="\d+"/),
+      ])
+      expect(Buffer.byteLength(work.at(-1)!.body)).toBeLessThan(
+        Buffer.byteLength(work.at(-2)!.body) / 4,
+      )
     }
     if (guidance) {
       expect(requests.at(-1)?.body).toContain('PAY_OS_ORIGINAL_485')
@@ -310,14 +348,14 @@ async function processRestart(guidance: boolean, compacted = false) {
     expect(requests.filter(request => request.phase === 'b')).toHaveLength(guidance ? 2 : 1)
     if (compacted)
       for (const request of requests.filter(request => request.phase === 'b')) {
-        expect(request.body.split('SUMMARY_OS_936').length - 1).toBe(1)
-        expect(request.body).toContain(processFillerText(7))
-        expect(request.body).not.toContain('FILLER_OS_1_START')
+        expect(request.body.split('[OMNE_WZ_SPINE_V3]').length - 1).toBe(1)
+        expect(request.body).toContain('FILLER_OS_7_START')
+        expect(request.body).not.toContain(processFillerText(7))
       }
     if (guidance) {
       for (const request of requests.filter(request => request.phase === 'b'))
         for (const marker of ['ROOT_OS_RETAINED_711', 'PAY_OS_ORIGINAL_485', 'PAY_OS_REVISED_862'])
-          expect(request.body.split(marker).length - 1, marker).toBe(1)
+          expect(guidanceOf(request.body).split(marker).length - 1, marker).toBe(1)
       const revised = second.filter(
         entry =>
           entry.kind === 'message.system_reminder' &&
@@ -361,7 +399,7 @@ async function processRestart(guidance: boolean, compacted = false) {
           'Real production serve/CLI binaries and local TLS model endpoint.',
           'Clean terminal completion and graceful process exit; no SIGKILL/power loss.',
           compacted
-            ? 'Production default budget and compaction provider are unchanged. Long scripted replies fill the history; actual summary model calls return a short scripted summary.'
+            ? 'Production default budget and compaction provider are unchanged. Long scripted replies fill the history; the default provider folds without a model call, and a summary request, if one came, would get a short scripted summary.'
             : 'No injected compaction provider; post-compaction restart is not covered by this case.',
         ],
       },

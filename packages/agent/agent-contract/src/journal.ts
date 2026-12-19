@@ -1,4 +1,4 @@
-import type { PreparedCompactionCommit } from './compaction.ts'
+import type { CompactionBaton, PreparedCompactionCommit } from './compaction.ts'
 import type { CompactionSource } from './compaction-ending.ts'
 import type { ToolOperationRef } from '@omne-harness/tool-contract'
 import type { Message } from '@omne-harness/message'
@@ -61,10 +61,15 @@ export type CallerCommit =
       compaction?: UnadoptedCompaction
     }>
 export type UnadoptedCompaction = Readonly<{
-  ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit'
   calledFor: CompactionSource
   reason: string
-}>
+}> &
+  (
+    | Readonly<{
+        ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit'
+      }>
+    | Readonly<{ ending: 'handoff-advised'; baton: CompactionBaton }>
+  )
 export type EffectIntent = Readonly<{
   action: ActionId
   pending: PendingCall

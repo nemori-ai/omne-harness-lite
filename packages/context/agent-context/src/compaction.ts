@@ -52,6 +52,17 @@ function representationOf(candidate: RequestCandidate) {
   }
 }
 
+export function handoffStandingOf(
+  window: Readonly<{ archive?: string; originChain?: readonly string[]; canHandoff?: boolean }>,
+  asksNothing: boolean,
+): Readonly<{ archive?: string; originChain?: readonly string[]; canHandoff?: boolean }> {
+  return {
+    ...(window.archive === undefined ? {} : { archive: window.archive }),
+    ...(window.originChain === undefined ? {} : { originChain: window.originChain }),
+    ...(window.canHandoff === undefined ? {} : { canHandoff: window.canHandoff && !asksNothing }),
+  }
+}
+
 async function freezeCompaction<P>(
   input: Prepare<P>,
   history: HistoryEvidence,
@@ -128,6 +139,7 @@ async function freezeCompaction<P>(
         logOrder: [...window.covered, ...window.after].map(e => e.ref),
         barriers: window.open.filter(ref => !visible.has(ref)),
         protected: window.open.filter(ref => visible.has(ref)),
+        ...handoffStandingOf(window, input.asksNothing === true),
       },
       frame: frameOf(need) ?? representation.frame,
       ...continuesOf(need.candidate.assembled, followed),

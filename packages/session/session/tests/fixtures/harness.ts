@@ -52,6 +52,7 @@ import {
   type SessionMeasure,
   type SessionInstance,
   type CascadeRelay,
+  type ContinuityHandoffPort,
 } from '../../src/index.ts'
 import type { Backend, BackendFactory, InitializationCommand } from './backends.ts'
 
@@ -106,6 +107,7 @@ export type HarnessOptions = Readonly<{
   drive?: boolean
   measure?: SessionMeasure
   relay?: CascadeRelay<unknown>
+  continuityHandoff?: ContinuityHandoffPort
 }>
 
 export async function harness(options: HarnessOptions) {
@@ -280,6 +282,9 @@ export async function harness(options: HarnessOptions) {
     {
       ...(options.measure === undefined ? {} : { measure: options.measure }),
       ...(options.relay === undefined ? {} : { relay: options.relay }),
+      ...(options.continuityHandoff === undefined
+        ? {}
+        : { continuityHandoff: options.continuityHandoff }),
       diagnose: diagnostic => {
         diagnostics.push(diagnostic)
       },

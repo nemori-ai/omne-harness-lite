@@ -4,6 +4,7 @@ export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change'
 /** How a compaction ended, as the loop sees it. */
 export type CompactionEnding =
   | 'adopted'
+  | 'handoff-advised'
   | 'nothing-to-compact'
   | 'failed'
   | 'cancelled'
@@ -24,6 +25,7 @@ export type CompactionDisposition = Readonly<{
     | 'recall'
     | 'record-refusal'
     | 'record-refusal-then-go-on'
+    | 'end-handed-off'
   /** A note for the person that does not enter the view of the model; null: none. */
   note: 'compacted' | 'nothing-to-compact' | 'failed' | null
 }>
@@ -36,6 +38,7 @@ const BUDGET: Readonly<Record<CompactionEnding, CompactionDisposition>> = {
   unavailable: { next: 'retry', note: null },
   unknown: { next: 'recall', note: null },
   'adoption-refused': { next: 'record-refusal', note: null },
+  'handoff-advised': { next: 'end-handed-off', note: null },
 }
 
 // A compaction not called for by the budget never ends the execution: what came to nothing is noted and the request goes on.
@@ -47,6 +50,7 @@ const OTHER: Readonly<Record<CompactionEnding, CompactionDisposition>> = {
   unavailable: { next: 'cancel-then-go-on', note: null },
   unknown: { next: 'recall', note: null },
   'adoption-refused': { next: 'record-refusal-then-go-on', note: null },
+  'handoff-advised': { next: 'end-handed-off', note: null },
 }
 
 const REQUESTED: Readonly<Record<CompactionEnding, CompactionDisposition>> = {

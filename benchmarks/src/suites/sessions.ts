@@ -7,7 +7,7 @@ import {
   type Suite,
 } from '@omne-harness/perf-harness'
 import { coverageGate } from '../coverage.ts'
-import { BACKGROUND, LIST, readOf, SUMMARY_WORDS, type RoundShape } from '../script.ts'
+import { BACKGROUND, LIST, readOf, type RoundShape } from '../script.ts'
 import {
   runRounds,
   type Opening,
@@ -419,12 +419,11 @@ const LONG_INPUT = 100_000
 const TRIGGER = '20'
 const longRounds = (count: number): RoundShape[] =>
   Array.from({ length: count }, () => ({ steps: [[LIST]], inputBytes: LONG_INPUT }))
-const SUMMARY = { when: { has: [SUMMARY_WORDS] }, text: { seed: 9, bytes: 2000 } }
 
-function compactionsOf(trajectory: Trajectory): Opening[] {
+export function compactionsOf(trajectory: Pick<Trajectory, 'openings'>): Opening[] {
   let ordinal = 0
   return trajectory.openings
-    .filter(opening => opening.otherRequests > 0)
+    .filter(opening => opening.compactions > 0)
     .map(opening => ({ ...opening, round: (ordinal += 1) }))
 }
 
@@ -440,12 +439,12 @@ export const COMPACTION = suiteOf({
     short: {
       rounds: longRounds(14),
       scales: [1, 2, 4],
-      setup: { compactionTrigger: TRIGGER, rules: [SUMMARY] },
+      setup: { compactionTrigger: TRIGGER },
     },
     full: {
       rounds: longRounds(24),
       scales: [1, 2, 4, 8],
-      setup: { compactionTrigger: TRIGGER, rules: [SUMMARY] },
+      setup: { compactionTrigger: TRIGGER },
     },
   },
   judge: (trajectory, tier) => {

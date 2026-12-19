@@ -31,6 +31,7 @@
 - `CandidateRef` · `refs.d.ts`
 - `CommitOrder` · `refs.d.ts`
 - `CompactionContextResult` · `ports.d.ts`
+- `CompactionContextValue` · `ports.d.ts`
 - `CompactionPolicy` · `ports.d.ts`
 - `CompactionPolicyPort` · `ports.d.ts`
 - `CompactionSettingsValue` · `blocks.d.ts`
@@ -515,7 +516,7 @@ export { createAssemblyOperations } from './operations.js';
 export type { AssemblyReuse, CachedAssemblyMaterial, ContentControl } from './reuse.js';
 export type { SourceRead, SourceGroupValue, GroupSource, ContextGroupSources, AdoptedRead, AdoptedRequestSource, FixedLayersKeeper, SourceDecision, ContextReadEligibility, PrincipalBinding, ContextSources, SourceRegistrationAuthority, SourceSettlement, ContextRegistration, RegistrationResult, ContextSourceRegistry, ContextRegistryOptions, } from './sources.js';
 export type { HistoryResolution, HistoryEvidenceResolver } from './history-resolution.js';
-export type { HistoryRow, HistoryPage, HistoryReadResult, CompactionContextResult, HistorySource, CompactionPolicy, CompactionPolicyPort, RepresentationPolicyConfig, RepresentationPolicyPort, } from './ports.js';
+export type { HistoryRow, HistoryPage, HistoryReadResult, CompactionContextResult, CompactionContextValue, HistorySource, CompactionPolicy, CompactionPolicyPort, RepresentationPolicyConfig, RepresentationPolicyPort, } from './ports.js';
 export type { BudgetInput } from './budget.js';
 export { judgeBudget } from './budget.js';
 export type { ContributionRejection, ContributionResult, ContributionsResult, PromptContributionRegistry, } from './registry.js';
@@ -918,9 +919,14 @@ export type HistoryReadResult = Readonly<{
     kind: 'unavailable';
     diagnostic: string;
 }>;
+export type CompactionContextValue = CompactionContext & Readonly<{
+    archive?: string;
+    originChain?: readonly string[];
+    canHandoff?: boolean;
+}>;
 export type CompactionContextResult = Readonly<{
     kind: 'context';
-    value: CompactionContext;
+    value: CompactionContextValue;
     evidence: HistoryEvidence;
 }> | Readonly<{
     kind: 'epoch-changed';

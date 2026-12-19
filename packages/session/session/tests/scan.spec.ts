@@ -13,7 +13,7 @@ afterEach(async () => {
 })
 
 const PERIOD = 30000
-const PERIODIC = ['execution', 'inputs', 'unresolved', 'controls', 'run']
+const PERIODIC = ['execution', 'inputs', 'unresolved', 'controls', 'run', 'tasks']
 
 async function service(options: Partial<HarnessOptions> = {}): Promise<Harness> {
   const h = await harness({ backend: memoryBackend, ...options })
@@ -165,7 +165,7 @@ describe('a tenant without work keeps no scanner', () => {
 })
 
 describe('a tenant with work', () => {
-  it('is scanned each period by the five periodic reasons, the unsettled execution records first', async () => {
+  it('is scanned each period by the six periodic reasons, the unsettled execution records first', async () => {
     const h = await service()
     const pending = watchPending(h)
     await h.create()

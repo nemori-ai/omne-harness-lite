@@ -11,9 +11,19 @@ export const toolsCall = (id: string, command: string, params: unknown) => ({
 
 type Message = Readonly<{ role: string; content: unknown }>
 
-/** The last message of a model request. */
+const textOf = (content: unknown): string =>
+  typeof content === 'string' ? content : JSON.stringify(content)
+
+/**
+ * The last message of a model request that a model answers: a tool result or a person's words. The
+ * reminders of changed runtime context the session puts after it are passed over.
+ */
 export function lastMessageOf(body: string): Message | undefined {
-  return (JSON.parse(body) as { messages?: Message[] }).messages?.at(-1)
+  const messages = (JSON.parse(body) as { messages?: Message[] }).messages ?? []
+  return messages.findLast(
+    message =>
+      !(message.role === 'developer' && textOf(message.content).startsWith('Runtime context:')),
+  )
 }
 
 export type NextCall = Readonly<{ command: string; params: Record<string, unknown> }>

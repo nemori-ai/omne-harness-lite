@@ -68,6 +68,7 @@ it('exports exactly the declared root runtime surface', () => {
     'decideControlConsequences',
     'deliveryReads',
     'deriveDriveOperation',
+    'deriveHandoffSessionId',
     'deriveIngressOperation',
     'deriveSessionOperation',
     'digestSessionEntries',

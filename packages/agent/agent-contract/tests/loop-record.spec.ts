@@ -1583,6 +1583,33 @@ describe('compaction on a loop execution record', () => {
     expect(breaks([ADOPTED, ...tool(1), failed(1)])).toEqual({ at: 5, rule: 'answer-shape' })
   })
 
+  it('takes a handoff as the answer of a compact call only, and reads it back as written', () => {
+    const handed = (call: number): LoopRecordEntry => ({
+      kind: 'fed',
+      call,
+      answer: {
+        kind: 'handed-off',
+        consumption: 'compaction/c1' as ConsumptionId,
+        diagnostic: 'hot-state-saturation(D=0.244,k=14)',
+      },
+    })
+    expect(breaks([ADOPTED, ...needs(1), ...compact(2), handed(2)])).toBeNull()
+    expect(breaks([ADOPTED, asked(1, MODEL(1)), blockedFor(1), handed(1)])).toEqual({
+      at: 3,
+      rule: 'answer-shape',
+    })
+    expect(breaks([ADOPTED, ...tool(1), handed(1)])).toEqual({ at: 5, rule: 'answer-shape' })
+    const entry = handed(2)
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    for (const answer of [
+      { kind: 'handed-off', consumption: 'compaction/c1' },
+      { kind: 'handed-off', consumption: 'compaction/c1', diagnostic: 7 },
+      { kind: 'handed-off', consumption: 12, diagnostic: 'x' },
+      { kind: 'handed-off', consumption: 'compaction/c1', diagnostic: 'x', extra: true },
+    ])
+      expect(decodeLoopRecordEntry({ kind: 'fed', call: 2, answer })).toHaveProperty('failure')
+  })
+
   it('reads back the saved preparation, the adopted transition and a failure as written', () => {
     const entries: LoopRecordEntry[] = [
       saved(1),

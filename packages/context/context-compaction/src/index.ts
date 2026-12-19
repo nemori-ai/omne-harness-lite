@@ -13,8 +13,21 @@ export type {
   SummaryCompletionInput,
 } from './default-executor.ts'
 export { DEFAULT_COMPACTION_CONSUMER } from './default-identities.ts'
-export { DEFAULT_COMPACTION_CONFIGURATION } from './default-configuration.ts'
-export type { DefaultCompactionConfiguration } from './default-configuration.ts'
+export {
+  DEFAULT_COMPACTION_CONFIGURATION,
+  isDefaultCompactionConfiguration,
+} from './default-configuration.ts'
+export type {
+  DefaultCompactionConfiguration,
+  StateFoldedWzConfiguration,
+} from './default-configuration.ts'
+export { evaluateOnlineHandoffSensor } from './handoff-sensor.ts'
+export type {
+  HandoffSensorReason,
+  HandoffSensorVerdict,
+  OnlineHandoffSensorInput,
+  OnlineHandoffSensorReading,
+} from './handoff-sensor.ts'
 export type {
   CompactionExecution,
   CompactionExecutor,
