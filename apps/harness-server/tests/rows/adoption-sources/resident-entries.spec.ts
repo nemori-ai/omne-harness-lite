@@ -69,6 +69,8 @@ afterEach(async () => {
 
 type Source = Readonly<{
   prefix?: string
+  /** The time the tool-bindings row gives a source to list; 5000 unless given. */
+  listTimeoutMs?: number
   listing?: (asker: Access<unknown>) => Listing | Promise<Listing>
   list?: 'fails' | 'throws'
 }>
@@ -76,7 +78,9 @@ type Source = Readonly<{
 /** Release tools loaded, a tenant that holds no tool, and one source of tool entries under `fix__` unless left out. */
 async function sourceWith(config: Plain, given: Source | null = {}) {
   const fixture = await releaseFixture()
-  const bindings = fixture.root.plugin(toolBindingsRow)
+  const bindings = fixture.root.plugin(toolBindingsRow, {
+    sources: { resultMaxBytes: 65_536, listTimeoutMs: given?.listTimeoutMs ?? 5000 },
+  })
   await bindings
   disposers.push(() => bindings.dispose())
   const host = fixture.root.plugin(createToolHostPlugin(), { construction: TEST_CONSTRUCTION })
@@ -250,6 +254,19 @@ describe('a definition that keeps a tool of a source of tool entries resident', 
       expect(reported).toEqual([said])
     },
   )
+
+  it('waits for the source as long as the tool-bindings row is configured to, and no longer', async () => {
+    const slow = () =>
+      new Promise<Listing>(resolve => setTimeout(() => resolve(listingOf(LOOKUP)), 300))
+    const { source, reported } = await sourceWith(naming('fix__lookup'), {
+      listing: slow,
+      listTimeoutMs: 50,
+    })
+    const made = await created(source)
+    reported.length = 0
+    expect((await firstRun(source, madeWith(made)))?.residents ?? []).toEqual([])
+    expect(reported).toEqual(['resident tool fix__lookup: its source cannot be read now (timeout)'])
+  })
 
   it('an entry the session keeps already is not asked for again', async () => {
     const { source, asked } = await sourceWith(naming('fix__lookup'))

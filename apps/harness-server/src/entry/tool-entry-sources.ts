@@ -5,17 +5,17 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { canonicalDigest } from '@omne-harness/tool'
 import type { Access, SourceLayer, ToolAvailability } from '@omne-harness/tool-contract'
 import {
-  judgeToolSourceListing,
   sameSourceLayer,
   type ToolEntrySource,
   type ToolMessageContentBlock,
   type ToolSourceEntry,
 } from '@omne-harness/tool-contract/provider'
 import {
+  toolBindingsKey,
   toolEntrySourcesKey,
   type ToolEntrySourcesService,
 } from '@omne-harness/tool-cordis-contract/cordis'
-import { DEFAULT_ENTRY_SOURCE_POLICY } from '@omne-harness/tool-host-local'
+import type { LocalToolBindingsService } from '@omne-harness/tool-host-local/cordis'
 
 /** The scope the point of entry sources is read with for one who asks: the layer of the tenant it acts for. */
 export function entrySourceScope(access: Access<unknown>): Scope {
@@ -97,37 +97,15 @@ export function sourcedEntriesOf(ctx: Context): SourcedEntries {
   })
 }
 
-async function listingOf(source: Source, access: Access<unknown>) {
-  let timer: NodeJS.Timeout | undefined
-  const bound = new Promise<'timeout'>(resolve => {
-    timer = setTimeout(() => resolve('timeout'), DEFAULT_ENTRY_SOURCE_POLICY.listTimeoutMs)
-  })
-  try {
-    const answer = await Promise.race([source.list(access), bound])
-    if (answer === 'timeout' || 'failure' in answer)
-      return answer === 'timeout' ? 'timeout' : answer.failure.kind
-    const judged = judgeToolSourceListing(source.prefix, answer.ok)
-    return 'failure' in judged ? `breach ${judged.failure.reason}` : judged.ok
-  } catch {
-    return 'threw'
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
 export async function listedEntry(
   ctx: Context,
   access: Access<unknown>,
   name: string,
 ): Promise<ToolSourceEntry | string> {
-  const source = claimingSource(ctx, access, name)
-  if (source === undefined) return 'no source of tool entries claims it now'
-  const listing = await listingOf(source, access)
-  if (typeof listing === 'string') return `its source cannot be read now (${listing})`
-  const entry = listing.entries.find(item => item.definition.name === name)
-  if (entry !== undefined) return entry
-  const withheld = listing.withheld.find(item => item.name === name)
-  return withheld === undefined
-    ? 'its source does not list it to this session'
-    : `it is withheld (${withheld.reason})`
+  const bindings = ctx.get(toolBindingsKey, false) as
+    | LocalToolBindingsService<unknown, unknown, ToolMessageContentBlock>
+    | undefined
+  if (bindings === undefined || typeof bindings.sourcedEntry !== 'function')
+    return 'its source cannot be read now (the tool bindings are not in service)'
+  return bindings.sourcedEntry(access, name)
 }

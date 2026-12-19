@@ -21,7 +21,11 @@ import { createLocalToolBindingRegistry, type ToolBindingHolding } from './bindi
 import { createLocalToolCatalog, type LocalToolCatalogInput } from './catalog.ts'
 import { createLocalToolBindings, type LocalToolBindingsInput } from './executor-binding.ts'
 import { captureToolCaller, checkEmptyToolConfig } from './cordis-host.ts'
-import { createLocalEntrySources, type LocalEntrySourcesInput } from './entry-sources.ts'
+import {
+  createLocalEntrySources,
+  type LocalEntrySourcesInput,
+  type LocalToolSourcedEntries,
+} from './entry-sources.ts'
 import { createLocalArgumentsCheck, type LocalProgramCallsInput } from './program-calls.ts'
 import { createLocalReleaseDetails, type ReleaseDetailAttach } from './release-details.ts'
 
@@ -51,7 +55,37 @@ export type LocalToolBindingsPluginInput<P, E, B extends ContentBlock> = Omit<
 
 /** The bindings service of this host: it also reads the arguments of a program call before it is placed. */
 export type LocalToolBindingsService<P, E, B extends ContentBlock> = ToolBindingsService<P, B, E> &
-  Readonly<{ programArguments: LocalProgramCallsInput<P>['checkArguments'] }>
+  Readonly<{
+    programArguments: LocalProgramCallsInput<P>['checkArguments']
+    sourcedEntry: LocalToolSourcedEntries<P>['entry']
+  }>
+
+function entrySourcesOf<P, E, B extends ContentBlock>(
+  ctx: Context,
+  given: LocalToolBindingsPluginInput<P, E, B>['entrySources'],
+  live: () => boolean,
+) {
+  if (given === undefined) return null
+  const point = () => ctx.get(toolEntrySourcesKey) as ToolEntrySourcesService<P, B> | undefined
+  return createLocalEntrySources<P, E, B>({
+    codec: given.codec,
+    ...(given.policy === undefined ? {} : { policy: given.policy }),
+    sources: access => (live() ? (point()?.sources(given.scope(access)) ?? []) : []),
+    hold: prefix => point()?.hold(prefix) ?? (() => {}),
+  })
+}
+
+function sourcedEntryOf<P>(
+  live: () => boolean,
+  entries: LocalToolSourcedEntries<P> | null,
+): LocalToolSourcedEntries<P>['entry'] {
+  return (access, name) =>
+    !live()
+      ? Promise.resolve('its source cannot be read now (the tool bindings are retired)')
+      : entries === null
+        ? Promise.resolve('no source of tool entries claims it now')
+        : entries.entry(access, name)
+}
 
 export type LocalToolBindingsPlugin<P, E, B extends ContentBlock> = {
   new (ctx: Context, config?: Readonly<Record<string, never>>): LocalToolBindingsService<P, E, B>
@@ -106,6 +140,7 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
     readonly resolve: ToolBindingsService<P, B, E>['resolve']
     readonly recover: ToolBindingsService<P, B, E>['recover']
     readonly programArguments: LocalProgramCallsInput<P>['checkArguments']
+    readonly sourcedEntry: LocalToolSourcedEntries<P>['entry']
     private readonly changed: (key: ToolBindingKey, change: Change) => void
 
     constructor(ctx: Context, config?: Readonly<Record<string, never>>) {
@@ -124,20 +159,9 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
         holding: bindingsOn(tree, () => this.callers.getStore()),
       }))
       const changed = (this.changed = announcer(ctx))
-      const point = () => ctx.get(toolEntrySourcesKey) as ToolEntrySourcesService<P, B> | undefined
-      const sourced =
-        input.entrySources === undefined
-          ? null
-          : createLocalEntrySources<P, E, B>({
-              codec: input.entrySources.codec,
-              ...(input.entrySources.policy === undefined
-                ? {}
-                : { policy: input.entrySources.policy }),
-              sources: access =>
-                live() ? (point()?.sources(input.entrySources!.scope(access)) ?? []) : [],
-              hold: prefix => point()?.hold(prefix) ?? (() => {}),
-            })
+      const sourced = entrySourcesOf<P, E, B>(ctx, input.entrySources, live)
       const registry = sourced === null ? registered : sourced.registry(registered)
+      this.sourcedEntry = sourcedEntryOf(live, sourced?.entries ?? null)
       const unavailable = () =>
         fail({
           kind: 'unavailable' as const,
