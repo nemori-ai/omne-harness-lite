@@ -1,8 +1,8 @@
 ---
 topic: compaction
 piece: compaction 策略
-status: 2026-12-16，完成 r03 多轮无损（K ≥ 10）与内核 Session 领域服务自适应 Handoff 无限流六阶段爬山（$348.57 / $400.00，Holdout View 4/5）：全时间轴十分位分层预算折叠 + 定量微回执方案 r7-budgeted-folded-wz-0llm 在 1M 窗口达 87.67%（同题 10 轮退化斜率 β_10 = 0.00pp/轮，早期红线留存 93.33%），配合内核在线传感器与原生 Session.handoff（r7-adaptive-handoff）在 1M K≥10 达 91.87%（续作 100%）、500K Grok 17–38 轮达 83.61%（续作 100%）；通过五大家族双卷护栏（80 配对单元 / 260 次评测）与封存留出集 View 4/5 终验（多轮留出 45 配对单元 / 180 次评测 89.14%，5/5 家族全升；12 场景留出 48 配对单元 98.03% 零回归）。待负责人审阅拍板接入产品。
-anchor: 联调轨道 50ba16e359（2026-12-10）上的默认提供者
+status: 2026-12-18，r03 已接入产品（卡 #2379，切片 05）：零模型确定性分层折叠提供者 `state-folded-wz/1` 与内核级自适应 `Session Handoff` 随发行树合入 `integration/mainline`。研究依据：六阶段爬山（$348.57 / $400.00，Holdout View 4/5）中 r7-budgeted-folded-wz-0llm 在 1M 窗口达 87.67%（同题 10 轮退化斜率 β_10 = 0.00pp/轮，早期红线留存 93.33%），r7-adaptive-handoff 在 1M K≥10 达 91.87%（续作 100%）、500K Grok 17–38 轮达 83.61%（续作 100%）；五大家族双卷护栏 5/5 全胜，封存留出集多轮留出 45 配对单元 89.14%（5/5 家族全升）、12 场景留出 48 配对单元 98.03%。产品编译树真实模型实测 12 次压缩 0 摘要调用、1 次交接、压后占比 8.03%–13.66%。
+anchor: 联调轨道 50ba16e359（2026-12-10）上的锚点提供者（已换下，归档在 report/archive/）
 ---
 
 # 课题：compaction
@@ -33,12 +33,14 @@ anchor: 联调轨道 50ba16e359（2026-12-10）上的默认提供者
 要点：
 
 - 触发线缺省是窗口的 95%。人可以用 `/compact` 要求压缩。系统提示词、工具集合或型号要变，而上一次调用的缓存还没过期、它的输入又不低于窗口的 40% 时，也会先压一次。
-- 默认提供者从近往远留下完整的调用与结果，留到窗口的 16% 为止，未结工作必留；其余交给模型写一条摘要。
-- 摘要请求先沿用主回路的前缀，好让缓存读得到。
+- 默认提供者是零模型调用的确定性分层折叠 `state-folded-wz/1`：跨轮保留用户原话账本、全时间轴等距分层保底保留推理脊柱、提取动作微回执与可回读的锚点地图，压后上限 13.8%（至多，不是补满目标）。
+- 热区不可压核占比、状态丢弃率、同名符号碰撞与压缩轮次估算的失真超过阈值 0.05 时，默认提供者交回 `handoff-advised` 与接续交接棒，由 Session 原子创建「交接而来」的后继会话并转交未取走的输入。
 
 细节见[技术报告](report/README.md#现在用的是什么)。
 
 ## 最近一次读数
+
+2026-12-18（产品实测，切片 05，`r03` 采纳后的编译发行树）：真实模型 `moonshotai/kimi-k2.7-code`（窗口 262144，触发线 20%）单会话连续 12 次压缩、1 次自适应交接、0 次摘要模型调用，压后历史占 W 8.03%–13.66%（全部低于 15%），早期红线 12/12 次折叠保留，花费 $1.0827；桌面客户端连续截图走查见卡 #2379。原件 `/data/compaction-prod/slice-05/real/full4/compaction.json`。采纳依据仍是下一条 `r03` 研究读数：
 
 2026-12-16（`r03`，Dataset v3 `f2fbdd3899` 连续 `10–38` 轮链式压缩 + 三墙率失真 $K_{\max}$ 实测 + 内核 `Session` 领域业务服务自适应 `Session Handoff` 无限流，13,711 次真实 API 调用实付 `$348.57 / $400.00`，详见 [r03 台账](rounds/r03/README.md)与 [r03 方法论文](papers/state-folded-multiepoch-handoff/README.md)）：
 
@@ -86,13 +88,13 @@ anchor: 联调轨道 50ba16e359（2026-12-10）上的默认提供者
 | [sources.md](sources.md) | 本课题的来源登记 |
 | [papers/state-folded-multiepoch-handoff/](papers/state-folded-multiepoch-handoff/README.md) | 方法论文（r03）：跨十轮以上连续压缩的三墙率失真理论、全时间轴分层预算折叠与内核 `Session Handoff` 无限流 |
 | [papers/wyner-ziv-reasoning-spine/](papers/wyner-ziv-reasoning-spine/README.md) | 方法论文（r02）：带解码端 `Sessions` 旁路信息的零模型调用推理脊柱、全用户账本与分层锚点地图压缩 |
-| [report/README.md](report/README.md) | 技术报告的这一章：产品现行线上版本仍为锚点版本 |
+| [report/README.md](report/README.md) | 技术报告的这一章：系统现在用的版本（`state-folded-wz/1` + 自适应 `Session Handoff`）与吸收表 |
 | [rounds/](rounds/README.md) | 台账；`r00` 旧一程，[r01](rounds/r01/README.md) 首版基线，`hc-20261212` 缩窗 103 轮归档，[r02](rounds/r02/README.md) 百万窗口首程七轮爬山，[r03-multiepoch-upgrade](rounds/r03-multiepoch-upgrade/README.md) 多轮基建升级，[r03](rounds/r03/README.md) `10+` 次连续压缩无损与无限流六阶段爬山 |
 | [prereg/](prereg/r03-multiepoch.md) | [r01.md](prereg/r01.md)、[r02-scale.md](prereg/r02-scale.md) 与 [r03-multiepoch.md](prereg/r03-multiepoch.md) 预先登记 |
 | [data-pin.json](data-pin.json) | 钉住私有数据仓库里数据集的那一版（`f2fbdd3899c7a639a54f20c5a59a1973d0aa8c44`） |
 | [bench/](bench/collect.py) | 取数、本机多轮轨迹脱敏转换、挑选、切片与写数据集卡的脚本；`bench/eval/` 是真实窗口、多轮率失真与评测脚本 |
 
-`report/archive/` 还没有，待首次产品采纳换下锚点版本时再建。
+`report/archive/` 存换下的锚点版本说明（`anchor-50ba16e359.md`）。
 
 ## 还没做的
 

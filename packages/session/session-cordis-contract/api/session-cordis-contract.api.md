@@ -51,6 +51,7 @@
 - `CommittedBinding` · 包 `@omne-harness/session-contract`
 - `CompactionCommitState` · 包 `@omne-harness/session-contract`
 - `CompactionContextRead` · 包 `@omne-harness/session-contract`
+- `CompactionEnded` · 包 `@omne-harness/session-contract`
 - `CompactionRequestAnswer` · 包 `@omne-harness/session-contract`
 - `CompactionRequestOutcome` · 包 `@omne-harness/session-contract`
 - `CompactionRequestQuestion` · 包 `@omne-harness/session-contract`
@@ -101,6 +102,7 @@
 - `ForkRow` · 包 `@omne-harness/session-contract`
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
+- `HandoffBaton` · 包 `@omne-harness/session-contract`
 - `HeldOperation` · 包 `@omne-harness/session-contract`
 - `HistoryEntry` · 包 `@omne-harness/session-contract`
 - `HistoryPage` · 包 `@omne-harness/session-contract`
@@ -424,6 +426,7 @@
 - `decideControlConsequences` · 包 `@omne-harness/session-contract`
 - `deliveryReads` · 包 `@omne-harness/session-contract`
 - `deriveDriveOperation` · 包 `@omne-harness/session-contract`
+- `deriveHandoffSessionId` · 包 `@omne-harness/session-contract`
 - `deriveIngressOperation` · 包 `@omne-harness/session-contract`
 - `deriveSessionOperation` · 包 `@omne-harness/session-contract`
 - `digestSessionEntries` · 包 `@omne-harness/session-contract`

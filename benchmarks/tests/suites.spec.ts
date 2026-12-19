@@ -26,7 +26,7 @@ import {
   UNSWEPT_READS,
   type Axis,
 } from '../src/suites/scale.ts'
-import { digestsOf, stepsOf, type Step, type Trajectory } from '../src/trajectory.ts'
+import { compactionsIn, digestsOf, stepsOf, type Step, type Trajectory } from '../src/trajectory.ts'
 
 const step = (round: number, at: number, over: Partial<Step> = {}): Step => ({
   round,
@@ -763,6 +763,13 @@ describe('what a run leaves at the edge of the measurement', () => {
     expect(digestsOf(other).digests).toEqual(digests)
   })
 
+  it('counts the compactions a session took from the history alone, the summary request of none among them', () => {
+    const compacted = `${history}\n#80 message.compaction: [compaction message]\n#81 history.annotated: 4 targets`
+    expect(compactionsIn(history)).toBe(0)
+    expect(compactionsIn(compacted)).toBe(1)
+    expect(compactionsIn(`${compacted}\n#90 message.compaction: [compaction message]`)).toBe(2)
+  })
+
   it('moves when the work differs: another call, another input', () => {
     const { digests } = digestsOf(history)
     expect(
@@ -984,6 +991,7 @@ describe('what taking an input comes to', () => {
     round,
     cold: false,
     otherRequests: 0,
+    compactions: 0,
     reads: 380,
     commits,
     commitBytes: 60_000,

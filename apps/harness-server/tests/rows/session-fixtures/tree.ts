@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { ScriptedSessionAccessCheck } from '@omne-harness/session-contract/testing'
+import { continuityHandoffPrincipal } from '../../../src/entry/continuity-handoff-principal.ts'
 import { cursorSigning } from '../../../src/entry/cursor-signing.ts'
 import { servedDefinitions } from '../../../src/entry/served-definitions.ts'
 import {
@@ -55,6 +56,7 @@ export const BASE_ENTRY_OBJECTS: readonly EntryObjectModule[] = [
   sessionPrincipals,
   sessionWorkPrincipals,
   tenantDomainScannerPrincipal,
+  continuityHandoffPrincipal,
 ]
 
 export type Base = Readonly<{ stateRoot: string; storageRoot: string; directoryFile: string }>

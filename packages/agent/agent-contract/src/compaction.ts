@@ -44,6 +44,13 @@ export type VisibleHistoryEntry = Readonly<{
   represented: readonly M.AssembledModelInput['messages'][number][]
 }>
 
+export type CompactionBaton = Readonly<{
+  text: string
+  archive: string | null
+  originChain: readonly string[]
+  diagnostic: string
+}>
+
 export type CompactionHistory = Readonly<{
   source: DurableEvidence
   origin: RecordEntryRef
@@ -54,6 +61,9 @@ export type CompactionHistory = Readonly<{
   logOrder: readonly RecordEntryRef[]
   barriers: readonly RecordEntryRef[]
   protected: readonly RecordEntryRef[]
+  archive?: string
+  originChain?: readonly string[]
+  canHandoff?: boolean
 }>
 
 export type CompactionTarget = Readonly<{
@@ -176,6 +186,7 @@ export const COMPACTION_FAILURES = [
 
 export type CompactionOutcome =
   | Readonly<{ kind: 'completed'; message: CompactionMessage }>
+  | Readonly<{ kind: 'handoff-advised'; baton: CompactionBaton; diagnostic: string }>
   | Readonly<{
       kind: 'cannot-fit'
       reason: 'protected-floor' | 'after-compaction'
@@ -236,7 +247,7 @@ export type CompactionHandoff = Readonly<{ consumer: ConsumerRef }> &
     | Readonly<{ kind: 'retained'; custody: DurableEvidence }>
     | Readonly<{
         kind: 'processed'
-        disposition: 'adopted' | 'excluded' | 'failed'
+        disposition: 'adopted' | 'handed-off' | 'excluded' | 'failed'
         completion: DurableEvidence
       }>
   )

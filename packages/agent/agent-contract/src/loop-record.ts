@@ -715,6 +715,22 @@ export function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTar
   return AT_ONCE.has(target.kind)
 }
 
+function outsideTarget(found: Exclude<LoopCall, Readonly<{ kind: 'withdrawal' }>>): string | null {
+  if (found.kind === 'pass' || found.kind === 'taken') return null
+  return found.target.kind === 'act' ? null : found.target.kind
+}
+
+function endsOutside(
+  answer: LoopAnswer,
+  found: Exclude<LoopCall, Readonly<{ kind: 'withdrawal' }>>,
+  batched: boolean,
+): boolean {
+  if (answer.kind !== 'failed' && answer.kind !== 'handed-off') return false
+  const target = outsideTarget(found)
+  if (answer.kind === 'handed-off') return target !== 'compact'
+  return !batched && target !== 'model' && target !== 'compact'
+}
+
 function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
   return settle(draft, call, found => {
     if (found.fed) return 'settled'
@@ -728,13 +744,7 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (batched && answer.kind !== 'slots' && answer.kind !== 'failed') return 'answer-shape'
     const model = found.kind === 'issued' && found.target.kind === 'model'
     if (answer.kind === 'rejected' && !model) return 'answer-shape'
-    const outside = found.kind !== 'pass' && found.kind !== 'taken' && found.target.kind !== 'act'
-    if (
-      answer.kind === 'failed' &&
-      !batched &&
-      !(outside && ['model', 'compact'].includes(found.target.kind))
-    )
-      return 'answer-shape'
+    if (endsOutside(answer, found, batched)) return 'answer-shape'
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
     if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'

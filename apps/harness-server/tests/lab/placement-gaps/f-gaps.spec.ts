@@ -364,31 +364,34 @@ describe('group f placement gaps', () => {
   )
 
   it(
-    'K4-1 sends the compaction summary model request only once even when another worker runs its compaction pump',
+    'K4-1 compacts a session only once even when another worker runs its compaction pump',
     { tags: ['slow'], timeout: 360_000 },
     async () => {
+      const historyOf = async (world: Placed, session: string) =>
+        (await world.omne(['read-history', '--session', session])).stdout.split('\n')
       const waitCliRuns = async (world: Placed, session: string, expectedRuns: number) =>
         until(
           async () =>
-            (await world.omne(['read-history', '--session', session])).stdout
-              .split('\n')
-              .filter(line => /run\.terminal: .* ended: /u.test(line)).length >= expectedRuns,
+            (await historyOf(world, session)).filter(line =>
+              /run\.terminal: .* ended: /u.test(line),
+            ).length >= expectedRuns,
           `session ${session} to reach ${String(expectedRuns)} terminal runs`,
           120_000,
         )
-      const runOne = async (
-        placement: 'together' | 'apart',
-        seedWord: string,
-        summaryStep: number,
-      ) => {
+      const compactionsOf = async (world: Placed, session: string) =>
+        (await historyOf(world, session)).filter(line => /message\.compaction:/u.test(line)).length
+      const runOne = async (placement: 'together' | 'apart', seedWord: string) => {
         const activeLab = lab!
         const world = await place(activeLab, placement, 'compact')
-        const beforeCount = stepCountOf(activeLab.out(), summaryStep)
         const tenant = tenantOf(world.tenant)
         for (let idx = 0; idx < 4; idx += 1) await roundOf(world, world.first, seedWord)
         await roundOf(world, world.first, COMPACT_TAIL)
         for (let idx = 0; idx < 4; idx += 1) await roundOf(world, world.second, COMPACT_OTHER)
         await roundOf(world, world.second, COMPACT_TAIL)
+        const before = [
+          await compactionsOf(world, world.first),
+          await compactionsOf(world, world.second),
+        ]
 
         const [compactFirst, compactSecond] = await Promise.all([
           world.clients().session['compact-session']({
@@ -406,13 +409,14 @@ describe('group f placement gaps', () => {
         expect(compactSecond.outcome, JSON.stringify(compactSecond)).toBe('succeeded')
 
         await Promise.all([waitCliRuns(world, world.first, 6), waitCliRuns(world, world.second, 6)])
-        return stepCountOf(activeLab.out(), summaryStep) - beforeCount
+        return [
+          (await compactionsOf(world, world.first)) - (before[0] ?? 0),
+          (await compactionsOf(world, world.second)) - (before[1] ?? 0),
+        ]
       }
 
-      const togetherCalls = await runOne('together', COMPACT_SEED_TOGETHER, 0)
-      const apartCalls = await runOne('apart', COMPACT_SEED_APART, 1)
-      expect(togetherCalls).toBe(1)
-      expect(apartCalls).toBe(1)
+      expect(await runOne('together', COMPACT_SEED_TOGETHER)).toEqual([1, 1])
+      expect(await runOne('apart', COMPACT_SEED_APART)).toEqual([1, 1])
     },
   )
 

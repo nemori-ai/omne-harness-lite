@@ -479,6 +479,11 @@
               "pending": false
             },
             {
+              "name": "CompactionContextValue",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "HistorySource",
               "kind": "type",
               "pending": false

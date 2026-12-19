@@ -25,8 +25,15 @@ export type HistoryReadResult =
   | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
+export type CompactionContextValue = CompactionContext &
+  Readonly<{
+    archive?: string
+    originChain?: readonly string[]
+    canHandoff?: boolean
+  }>
+
 export type CompactionContextResult =
-  | Readonly<{ kind: 'context'; value: CompactionContext; evidence: HistoryEvidence }>
+  | Readonly<{ kind: 'context'; value: CompactionContextValue; evidence: HistoryEvidence }>
   | Readonly<{ kind: 'epoch-changed'; current: HistoryEvidence }>
   | Readonly<{ kind: 'denied' }>
   | PortInvalid

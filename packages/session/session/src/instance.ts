@@ -9,6 +9,11 @@ import type {
 } from '@omne-harness/session-contract'
 import { createAdvance, type Advance } from './advance.ts'
 import { createCascadeDrive, type CascadeDrive, type CascadeRelay } from './cascade.ts'
+import {
+  createContinuityHandoffDrive,
+  type ContinuityHandoffDrive,
+  type ContinuityHandoffPort,
+} from './continuity-handoff.ts'
 import { ADVANCE_KINDS, createCommandHandler } from './command.ts'
 import { createControlPropagation, type ControlPropagation } from './control.ts'
 import { checkStartConditions, type SessionDependencies } from './dependencies.ts'
@@ -34,6 +39,7 @@ export type SessionInstanceOptions = Readonly<{
   measure?: SessionMeasure
   diagnose?: SessionDiagnose
   relay?: CascadeRelay<unknown>
+  continuityHandoff?: ContinuityHandoffPort
 }>
 
 export type SessionInstance<P> = Readonly<{
@@ -90,6 +96,7 @@ export function createSessionInstance<P>(
   let advance: Advance | null = null
   let controls: ControlPropagation | null = null
   let cascade: CascadeDrive | null = null
+  let handoffs: ContinuityHandoffDrive | null = null
   const handle = createCommandHandler({
     dependencies,
     policy,
@@ -102,6 +109,8 @@ export function createSessionInstance<P>(
         controls?.trigger({ tenant: command.input.tenant, session: command.input.session })
       if (ARCHIVES.has(command.kind))
         cascade?.trigger({ tenant: command.input.tenant, session: command.input.session })
+      if (command.kind === 'endCompaction')
+        handoffs?.trigger({ tenant: command.input.tenant, session: command.input.session })
       if (WAKES_ADVANCE.has(command.kind))
         advance?.trigger({ tenant: command.input.tenant, session: command.input.session })
     },
@@ -175,6 +184,14 @@ export function createSessionInstance<P>(
     relay: options.relay as CascadeRelay<P> | undefined,
   })
   cascade = cascading
+  const handingOff = createContinuityHandoffDrive({
+    lifecycle,
+    policy,
+    scheduling,
+    maintainer: faces.maintainer,
+    port: options.continuityHandoff,
+  })
+  handoffs = handingOff
   const scan = createScan({
     lifecycle,
     policy,
@@ -186,6 +203,7 @@ export function createSessionInstance<P>(
     controls: controlPropagation,
     recovery,
     cascade: cascading,
+    handoffs: handingOff,
   })
 
   return Object.freeze({
@@ -201,6 +219,8 @@ export function createSessionInstance<P>(
       if (control) controlPropagation.trigger({ tenant: notice.tenant, session: notice.session })
       if (notice.kinds.includes('session.archived'))
         cascading.trigger({ tenant: notice.tenant, session: notice.session })
+      if (notice.kinds.includes('session.handed-off'))
+        handingOff.trigger({ tenant: notice.tenant, session: notice.session })
       if (interrupted || notice.kinds.some(kind => ADVANCE_KINDS.has(kind)))
         wired.trigger({ tenant: notice.tenant, session: notice.session })
     },

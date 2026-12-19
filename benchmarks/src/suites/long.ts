@@ -7,7 +7,6 @@ import {
   type Reading,
 } from '@omne-harness/perf-harness'
 import { playedOf, replayOf, type Replay } from '../replay.ts'
-import { SUMMARY_WORDS } from '../script.ts'
 import type { Shape } from '../shape.ts'
 import { syntheticShape } from '../synthetic.ts'
 import type { Step, Trajectory } from '../trajectory.ts'
@@ -146,7 +145,7 @@ export function longJudged(trajectory: Trajectory, tier: Tier, held: Held = COAR
   const known = tier.known ?? {}
   const scaled = measuredOf(trajectory, axisOf(tier.scales, known, held))
   const slowed = slowedOf(trajectory.steps, tier.scales, known, held)
-  const compactions = trajectory.steps.reduce((sum, step) => sum + step.otherRequests, 0)
+  const compactions = trajectory.kinds['message.compaction'] ?? 0
   return {
     readings: [
       ...scaled.readings,
@@ -180,7 +179,6 @@ export function tierOf(
       follow: true,
       files: played.files,
       compactionTrigger: String(replay.triggerPercent),
-      rules: [{ when: { has: [SUMMARY_WORDS] }, text: { seed: 9, bytes: replay.summaryBytes } }],
     },
   }
 }

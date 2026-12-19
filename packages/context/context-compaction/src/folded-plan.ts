@@ -1,0 +1,451 @@
+import {
+  coverablePrefix,
+  type CompactionInput,
+  type CompactionOutcome,
+  type CompactionReply,
+} from '@omne-harness/agent-contract'
+import type { Message, RecordEntryRef } from '@omne-harness/message'
+import { succeed } from '@omne-harness/operation-result'
+import type { StateFoldedWzConfiguration } from './default-configuration.ts'
+import {
+  foldEntryOf,
+  genreOf,
+  isPriorFolded,
+  type FoldEntry,
+  type FoldGenre,
+} from './folded-entries.ts'
+
+export type FoldedPlan = Readonly<{
+  kind: 'planned'
+  coverTo: RecordEntryRef
+  retained: readonly RecordEntryRef[]
+  genre: FoldGenre
+  retainedTokens: bigint
+}>
+
+export type CannotFit = Extract<CompactionOutcome, { kind: 'cannot-fit' }>
+export type Unit = {
+  indexes: number[]
+  refs: RecordEntryRef[]
+  forced: boolean
+  blocked: boolean
+  tokens: number
+  entry: FoldEntry | null
+}
+export type Selection = { kept: Set<number>; used: number; budget: number }
+
+export const floor = (diagnostic: string): CannotFit => ({
+  kind: 'cannot-fit',
+  reason: 'protected-floor',
+  diagnostic,
+})
+export const afterCompaction = (diagnostic: string): CannotFit => ({
+  kind: 'cannot-fit',
+  reason: 'after-compaction',
+  diagnostic,
+})
+
+export function windowTokensOf(input: CompactionInput): number {
+  const provided = input.target.profile.profile.definition.context.window.provided
+  return Number(BigInt(provided))
+}
+
+export function messagesOf(refs: readonly RecordEntryRef[], input: CompactionInput): Message[] {
+  const byRef = new Map(input.history.entries.map(entry => [entry.ref, entry] as const))
+  return refs.flatMap(ref => byRef.get(ref)?.represented ?? [])
+}
+
+export function unite(parent: number[], left: number, right: number): void {
+  let leftRoot = left
+  while (parent[leftRoot] !== leftRoot) leftRoot = parent[leftRoot] as number
+  let rightRoot = right
+  while (parent[rightRoot] !== rightRoot) rightRoot = parent[rightRoot] as number
+  parent[leftRoot] = rightRoot
+}
+
+export function linkPairings(
+  input: CompactionInput,
+  index: ReadonlyMap<RecordEntryRef | undefined, number>,
+  parent: number[],
+  blocked: Set<number>,
+): void {
+  for (const { result, call } of input.history.base.pairings) {
+    const at = index.get(result)
+    if (at === undefined || call === null) continue
+    const callAt = index.get(call)
+    if (callAt === undefined) blocked.add(at)
+    else unite(parent, at, callAt)
+  }
+}
+
+export function forcedIndexes(
+  input: CompactionInput,
+  index: ReadonlyMap<RecordEntryRef | undefined, number>,
+): Set<number> {
+  const forced = new Set<number>()
+  for (const ref of input.history.protected) {
+    const at = index.get(ref)
+    if (at !== undefined) forced.add(at)
+  }
+  return forced
+}
+
+export function aggregateUnits(
+  covered: readonly (FoldEntry | null)[],
+  parent: readonly number[],
+  forced: ReadonlySet<number>,
+  blocked: ReadonlySet<number>,
+): Unit[] {
+  const groups = new Map<number, Unit>()
+  for (const [at, entry] of covered.entries()) {
+    const root = parent[at] ?? at
+    const unit = groups.get(root) ?? {
+      indexes: [],
+      refs: [],
+      forced: false,
+      blocked: false,
+      tokens: 0,
+      entry: null,
+    }
+    unit.indexes.push(at)
+    if (entry !== null) {
+      unit.refs.push(entry.ref)
+      unit.tokens += entry.tokens
+    } else {
+      unit.tokens += 1200
+    }
+    unit.forced ||= forced.has(at)
+    unit.blocked ||= blocked.has(at) || entry === null || isPriorFolded(entry)
+    unit.entry = entry
+    groups.set(root, unit)
+  }
+  return [...groups.values()]
+}
+
+export function unitsOf(
+  covered: readonly (FoldEntry | null)[],
+  input: CompactionInput,
+): { units: Unit[]; error: CannotFit | null } {
+  const index = new Map(covered.map((entry, at) => [entry?.ref, at] as const))
+  const parent = covered.map((_, at) => at)
+  const blocked = new Set<number>()
+  linkPairings(input, index, parent, blocked)
+  const forced = forcedIndexes(input, index)
+  const units = aggregateUnits(covered, parent, forced, blocked)
+  if (units.some(unit => unit.forced && unit.blocked))
+    return {
+      units,
+      error: floor('a protected retention unit has no model-visible representation'),
+    }
+  return { units, error: null }
+}
+
+export function isSingleUser(unit: Unit): boolean {
+  return unit.indexes.length === 1 && unit.entry?.role === 'user'
+}
+
+export function isSingleAssistant(unit: Unit): boolean {
+  return unit.indexes.length === 1 && unit.entry?.role === 'assistant'
+}
+
+export function dropRank(unit: Unit): number {
+  if (isSingleAssistant(unit) && unit.tokens <= 2400) return 0
+  if (!isSingleUser(unit)) return 1
+  return 2
+}
+
+export function initialSelection(units: readonly Unit[], targetBudget: number): Selection {
+  const kept = new Set<number>()
+  let used = 0
+  for (const [at, unit] of units.entries()) {
+    if (!unit.forced) continue
+    kept.add(at)
+    used += unit.tokens
+  }
+  return { kept, used, budget: targetBudget }
+}
+
+export function adjustedBudget(units: readonly Unit[], targetBudget: number): number {
+  const total = units.reduce((sum, unit) => sum + unit.tokens, 0)
+  const firstTokens = units[0]?.tokens ?? 0
+  if (total > targetBudget || units.length <= 1) return targetBudget
+  return Math.max(
+    Math.min(512, targetBudget),
+    Math.min(targetBudget, Math.floor((total - firstTokens) * 0.9)),
+  )
+}
+
+export function selectTail(units: readonly Unit[], selection: Selection, tailCap: number): void {
+  for (let at = units.length - 1; at >= 0; at -= 1) {
+    const unit = units[at]
+    if (unit === undefined || selection.kept.has(at) || unit.blocked) continue
+    const fits = selection.used + unit.tokens <= tailCap
+    const seed = selection.kept.size === 0 && unit.tokens < 14_000
+    if (!fits && !seed) break
+    selection.kept.add(at)
+    selection.used += unit.tokens
+  }
+}
+
+export function userCandidateOrder(count: number): number[] {
+  const order = [0]
+  for (let at = count - 1; at >= 0; at -= 1) order.push(at)
+  return [...new Set(order)]
+}
+
+export function skipUserCandidate(unit: Unit): boolean {
+  const text = (unit.entry?.text ?? '').trim()
+  if (text === '[Request interrupted by user]') return true
+  return text.startsWith('<task-notification>')
+}
+
+export function userCandidateFits(
+  at: number,
+  unit: Unit,
+  selection: Selection,
+  userCap: number,
+): boolean {
+  if (at === 0 && unit.tokens <= Math.floor(selection.budget * 0.25)) return true
+  return unit.tokens <= 6500 && selection.used + unit.tokens <= userCap
+}
+
+export function selectUsers(units: readonly Unit[], selection: Selection): void {
+  const userCap = Math.floor(selection.budget * 0.82)
+  for (const at of userCandidateOrder(units.length)) {
+    if (selection.kept.has(at)) continue
+    const unit = units[at]
+    if (unit === undefined || unit.blocked || !isSingleUser(unit)) continue
+    if (skipUserCandidate(unit)) continue
+    if (!userCandidateFits(at, unit, selection, userCap)) continue
+    selection.kept.add(at)
+    selection.used += unit.tokens
+  }
+}
+
+export function assistantDensity(unit: Unit, at: number, count: number): number {
+  const text = unit.entry?.text ?? ''
+  const recency = 0.65 + 0.35 * (at / Math.max(1, count))
+  const structural = text.includes('=') || text.includes('`') || text.includes(':')
+  return (recency * (structural ? 1.25 : 1)) / Math.sqrt(Math.max(40, unit.tokens))
+}
+
+export function densityCandidate(
+  units: readonly Unit[],
+  at: number,
+): { score: number; at: number; tokens: number } | null {
+  const unit = units[at]
+  if (unit === undefined || unit.blocked || !isSingleAssistant(unit)) return null
+  if (unit.tokens < 35 || unit.tokens > 2400) return null
+  return { score: assistantDensity(unit, at, units.length), at, tokens: unit.tokens }
+}
+
+export function densityCandidates(
+  units: readonly Unit[],
+  kept: ReadonlySet<number>,
+): { score: number; at: number; tokens: number }[] {
+  const candidates: { score: number; at: number; tokens: number }[] = []
+  for (let at = units.length - 1; at >= 0; at -= 1) {
+    if (kept.has(at)) continue
+    const candidate = densityCandidate(units, at)
+    if (candidate !== null) candidates.push(candidate)
+  }
+  return candidates
+}
+
+export function selectAssistantDensity(units: readonly Unit[], selection: Selection): void {
+  if (selection.used >= selection.budget) return
+  const candidates = densityCandidates(units, selection.kept)
+  candidates.sort((left, right) => right.score - left.score)
+  for (const candidate of candidates) {
+    if (selection.used + candidate.tokens > selection.budget) continue
+    selection.kept.add(candidate.at)
+    selection.used += candidate.tokens
+  }
+}
+
+export function dropIfAllKept(units: readonly Unit[], kept: Set<number>): void {
+  if (units.length === 0 || kept.size !== units.length) return
+  const droppable = units.findIndex((unit, at) => kept.has(at) && !unit.forced)
+  if (droppable >= 0) kept.delete(droppable)
+}
+
+export function selectByDensity(
+  units: readonly Unit[],
+  targetBudget: number,
+  genre: FoldGenre,
+): Set<number> {
+  const selection = initialSelection(units, targetBudget)
+  selection.budget = adjustedBudget(units, targetBudget)
+  const tailFraction = genre === 'trajectory' ? 0.56 : 0.9
+  selectTail(units, selection, Math.floor(selection.budget * tailFraction))
+  selectUsers(units, selection)
+  if (genre === 'trajectory') selectAssistantDensity(units, selection)
+  dropIfAllKept(units, selection.kept)
+  return selection.kept
+}
+
+export function prepareCovered(
+  input: CompactionInput,
+  refs: readonly RecordEntryRef[],
+): { covered: (FoldEntry | null)[]; genre: FoldGenre } {
+  const byRef = new Map(input.history.entries.map(entry => [entry.ref, entry] as const))
+  const visible = input.history.logOrder.map((ref, index) => {
+    const entry = byRef.get(ref)
+    return entry === undefined ? null : foldEntryOf(entry, index)
+  })
+  const covered = visible.slice(0, refs.length)
+  const genre = genreOf(visible.filter((entry): entry is FoldEntry => entry !== null))
+  return { covered, genre }
+}
+
+export function retainedRefsOf(
+  units: readonly Unit[],
+  kept: ReadonlySet<number>,
+): RecordEntryRef[] {
+  return units.filter((_, at) => kept.has(at)).flatMap(unit => unit.refs)
+}
+
+export function droppableOrder(units: readonly Unit[], kept: ReadonlySet<number>): number[] {
+  return [...kept]
+    .filter(at => !units[at]?.forced && !units[at]?.blocked)
+    .sort((left, right) => {
+      const l = units[left]
+      const r = units[right]
+      if (l === undefined || r === undefined) return left - right
+      return dropRank(l) - dropRank(r) || (l.indexes.at(-1) ?? 0) - (r.indexes.at(-1) ?? 0)
+    })
+}
+
+export function keptTokenEstimate(units: readonly Unit[], kept: ReadonlySet<number>): number {
+  return units.filter((_, at) => kept.has(at)).reduce((sum, unit) => sum + unit.tokens, 0)
+}
+
+export function dropTargetEstimate(
+  budget: bigint,
+  measuredTokens: bigint,
+  estimate: number,
+): number {
+  const ratio = Number(budget) / Math.max(1, Number(measuredTokens))
+  return Math.floor(estimate * Math.min(0.98, ratio) * 0.98)
+}
+
+export function dropToTarget(
+  units: readonly Unit[],
+  kept: Set<number>,
+  droppable: number[],
+  estimate: number,
+  estimateTarget: number,
+): number {
+  let remaining = estimate
+  let dropped = 0
+  while (droppable.length > 0 && remaining > estimateTarget) {
+    const at = droppable.shift()
+    if (at === undefined) break
+    kept.delete(at)
+    remaining -= units[at]?.tokens ?? 0
+    dropped += 1
+  }
+  return dropped
+}
+
+export function dropUnderBudget(
+  units: readonly Unit[],
+  kept: Set<number>,
+  budget: bigint,
+  measuredTokens: bigint,
+  droppable: number[],
+): void {
+  const estimate = keptTokenEstimate(units, kept)
+  const target = dropTargetEstimate(budget, measuredTokens, estimate)
+  if (dropToTarget(units, kept, droppable, estimate, target) > 0) return
+  const at = droppable.shift()
+  if (at !== undefined) kept.delete(at)
+}
+
+export async function measureForced(
+  units: readonly Unit[],
+  input: CompactionInput,
+  measure: (messages: readonly Message[]) => CompactionReply<bigint>,
+  targetBudget: number,
+): Promise<bigint | CompactionReply<CannotFit>> {
+  const forcedRefs = units.filter(unit => unit.forced).flatMap(unit => unit.refs)
+  const forcedMessages = messagesOf(forcedRefs, input)
+  if (forcedMessages.length === 0) return 0n
+  const measured = await measure(forcedMessages)
+  if ('failure' in measured) return measured
+  if (measured.ok > BigInt(targetBudget))
+    return succeed(floor('protected retention exceeds the configured window share'))
+  return measured.ok
+}
+
+export async function shrinkToBudget(
+  units: readonly Unit[],
+  input: CompactionInput,
+  measure: (messages: readonly Message[]) => CompactionReply<bigint>,
+  kept: Set<number>,
+  targetBudget: number,
+): Promise<bigint | CompactionReply<CannotFit>> {
+  const budget = BigInt(targetBudget)
+  const droppable = droppableOrder(units, kept)
+  let retainedRefs = retainedRefsOf(units, kept)
+  let measuredTokens = 0n
+  for (let round = 0; round < 8; round += 1) {
+    const messages = messagesOf(retainedRefs, input)
+    if (messages.length === 0) {
+      measuredTokens = 0n
+      break
+    }
+    const measured = await measure(messages)
+    if ('failure' in measured) return measured
+    measuredTokens = measured.ok
+    if (measuredTokens <= budget) break
+    if (droppable.length === 0)
+      return succeed(floor('protected retention exceeds the configured window share'))
+    dropUnderBudget(units, kept, budget, measuredTokens, droppable)
+    retainedRefs = retainedRefsOf(units, kept)
+  }
+  if (measuredTokens > budget)
+    return succeed(floor('protected retention exceeds the configured window share'))
+  return measuredTokens
+}
+
+export async function planFoldedCompaction(
+  input: CompactionInput,
+  measure: (messages: readonly Message[]) => CompactionReply<bigint>,
+  configuration: StateFoldedWzConfiguration,
+  retainScale = 1,
+): Promise<Awaited<CompactionReply<FoldedPlan | CannotFit>>> {
+  const history = input.history
+  const refs = coverablePrefix(history)
+  const last = refs.at(-1)
+  if (
+    last === undefined ||
+    (history.base.kind === 'previous' && !refs.includes(history.base.record))
+  )
+    return succeed(floor('no complete prefix before the current work barrier'))
+  const { covered, genre } = prepareCovered(input, refs)
+  const { units, error } = unitsOf(covered, input)
+  if (error !== null) return succeed(error)
+  const windowTokens = windowTokensOf(input)
+  const retainPercent =
+    genre === 'dialogue'
+      ? configuration.dialogueRetainPercent
+      : configuration.trajectoryRetainPercent
+  const targetBudget = Math.max(0, Math.floor((windowTokens * retainPercent * retainScale) / 100))
+  const forcedTokens = await measureForced(units, input, measure, targetBudget)
+  if (typeof forcedTokens !== 'bigint') return forcedTokens
+  const kept = selectByDensity(units, targetBudget, genre)
+  const measuredTokens = await shrinkToBudget(units, input, measure, kept, targetBudget)
+  if (typeof measuredTokens !== 'bigint') return measuredTokens
+  const retainedSet = new Set(retainedRefsOf(units, kept))
+  const summarizedCount = refs.filter(ref => !retainedSet.has(ref)).length
+  if (summarizedCount === 0)
+    return succeed(afterCompaction('the retention policy leaves no material to summarize'))
+  return succeed({
+    kind: 'planned',
+    coverTo: last,
+    retained: retainedRefsOf(units, kept),
+    genre,
+    retainedTokens: measuredTokens,
+  })
+}

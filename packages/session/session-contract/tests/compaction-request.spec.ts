@@ -121,7 +121,10 @@ describe('the compaction request a session holds', () => {
       kind: 'requestCompaction',
       input: { ...s.base, operation: operationId(operation) },
     })
-  const ended = (ending: CompactionEnded['ending'], calledFor: CompactionEnded['calledFor']) => ({
+  const ended = (
+    ending: Exclude<CompactionEnded['ending'], 'handoff-advised'>,
+    calledFor: CompactionEnded['calledFor'],
+  ): CompactionEnded => ({
     ending,
     calledFor,
     reason: 'the summarizer broke',

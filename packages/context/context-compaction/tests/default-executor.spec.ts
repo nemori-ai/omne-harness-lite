@@ -1,817 +1,644 @@
 import { describe, expect, it } from 'vitest'
-import { compactionGeneration, type CompactionRequest } from '@omne-harness/agent-contract'
-import { judgeMessage, judgePart, parseRecordEntryRef } from '@omne-harness/message'
+import { coverablePrefix, type CompactionRequest } from '@omne-harness/agent-contract'
 import {
-  chainOf,
-  decodeModelCallId,
-  decodeOutputCursor,
-  decodeResultVersion,
-  decodeRevision,
-  encodeModelInvocationRef,
-  resolveModelInvocationRef,
-  type AssembledContent,
-  type AssembledModelInput,
-  type CallState,
-  type ModelPreparationResources,
-  type ModelRuntime,
-  type Settlement,
-} from '@omne-harness/model-contract'
-import { decodeReadId, type ModelRequestPreparation } from '@omne-harness/model-contract/provider'
+  judgeCompaction,
+  judgeMessage,
+  type CompactionContext,
+  type CompactionMessage,
+} from '@omne-harness/message'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { createDefaultCompactionExecutor } from '../src/default-executor.ts'
-import {
-  DEFAULT_COMPACTION_CONFIGURATION,
-  type DefaultCompactionConfiguration,
-} from '../src/default-configuration.ts'
-import { readDefaultState } from '../src/default-state.ts'
+import { assembledFor, inputTokens, measureDefaultInput } from '../src/default-measurement.ts'
 import {
   createContextCompaction,
   type CompactionRecord,
   type CompactionStore,
 } from '../src/provider.ts'
-import { compactionRequestDigest } from '../src/evidence.ts'
-import { access, adoption, ok, operation, request } from './request-fixture.ts'
+import { createDefaultCompactionExecutor } from '../src/default-executor.ts'
+import {
+  DEFAULT_COMPACTION_CONFIGURATION,
+  type StateFoldedWzConfiguration,
+} from '../src/default-configuration.ts'
+import {
+  access,
+  assistantMessage,
+  compactionEntryMessage,
+  createMeter,
+  entry,
+  makeInput,
+  ok,
+  reminderMessage,
+  runCompaction,
+  toolMessage,
+  userMessage,
+  type Entry,
+} from './folded-fixture.ts'
 
-function fixture(
-  options: {
-    request?: CompactionRequest
-    resultAmount?: (input: AssembledContent) => string
-    configuration?: DefaultCompactionConfiguration
-    tooLarge?: boolean
-    summaryInputTooLarge?: boolean
-    loseAdmission?: boolean
-    loseAck?: boolean
-    invalidPreparation?: boolean
-    meter?: 'deferred-media' | Readonly<{ fail: 'invalid' | 'unsupported' | 'unavailable' }>
-    admit?: 'denied' | 'invalid'
-    originalTooLarge?: boolean
-    firstCallsTool?: boolean
-    originalUnmeasured?: boolean
-    originalUnprepared?: boolean | 'unavailable'
-    originalAmount?: string
-  } = {},
-) {
-  const input = options.request ?? request()
-  let record: CompactionRecord | null = null
-  const store: CompactionStore = {
-    read: async () => succeed(record),
-    async change(_ref, decide) {
-      const result = decide(record)
-      if ('failure' in result) return result
-      record = result.ok.record
-      return succeed(result.ok.value)
-    },
-    pending: async () => succeed({ refs: [input.ref], next: null }),
-  }
-  const calls = new Map<string, CallState>()
-  let admissions = 0
-  let acks = 0
-  let cancellations = 0
-  let preparations = 0
-  const admitted: unknown[] = []
-  let loseAdmission = options.loseAdmission ?? false
-  let loseAck = options.loseAck ?? false
-  let measurements = 0
-  const plans: { sent: boolean; left: boolean; unfinished: boolean }[] = []
-  const supplier = input.input.target.profile.profile.definition.suppliers[0]
-  const basis = {
-    supplier,
-    meter: adoption,
-    tokenization: { kind: 'not-used' as const, method: adoption },
-    prompt: { kind: 'provider-private' as const, estimation: adoption },
-    projection: adoption,
-    mediaTransform: adoption,
-    replay: adoption,
-    evidence: adoption,
-  }
-  const resources: ModelPreparationResources<string> = {
-    continued: async () => ({ ok: null }),
-    acquire: async () =>
-      succeed({
-        release: async () => ({}),
-        bindings: [
-          {
-            supplier: { ...supplier, credential: { layer: 'official' } },
-            rules: {
-              plan: given => {
-                const { messages } = given.assembled
-                plans.push({
-                  sent: messages.some(message =>
-                    message.blocks.some(block => block.id === 'compaction-summary-instruction'),
-                  ),
-                  left: messages.some(message => message.role === 'compaction'),
-                  unfinished: given.unfinished === true,
-                })
-                return succeed({
-                  parameters: [],
-                  representation: {
-                    kind: 'materialized',
-                    requestBytes: '100',
-                    adoption,
-                    tokenInput: { kind: 'null' },
-                    media: [],
-                  },
-                })
-              },
-            },
-            meter: {
-              basis,
-              async measure(given) {
-                measurements++
-                const meter = options.meter
-                if (typeof meter === 'object')
-                  return meter.fail === 'unavailable'
-                    ? fail({ kind: 'unavailable', dependency: 'meter', diagnostic: 'meter away' })
-                    : meter.fail === 'invalid'
-                      ? fail({ kind: 'invalid', field: 'tokenInput', reason: 'schema' })
-                      : fail({ kind: 'unsupported', field: 'representation', adapter: adoption })
-                const compacted = given.assembled.messages.some(
-                  message => message.role === 'compaction',
-                )
-                const summary = given.assembled.messages.some(message =>
-                  message.blocks.some(block => block.id === 'compaction-summary-instruction'),
-                )
-                const original = summary && given.assembled.tools.length > 0
-                if (original && options.originalUnmeasured)
-                  return fail({
-                    kind: 'unavailable',
-                    dependency: 'meter',
-                    diagnostic: 'meter away',
-                  })
-                return succeed({
-                  ...(meter === 'deferred-media'
-                    ? {
-                        kind: 'deferred-media' as const,
-                        references: [
-                          {
-                            storage: 'media',
-                            key: 'screenshot',
-                            mediaType: 'image/png',
-                            bytes: '2048',
-                            digest: 'f'.repeat(64),
-                          },
-                        ] as const,
-                      }
-                    : { kind: 'complete' as const }),
-                  inputDigest: 'fixture',
-                  counting: [basis],
-                  checks: [
-                    {
-                      supplier: supplier.adoption,
-                      metric: 'input-tokens',
-                      subject: 'request',
-                      measurement: {
-                        kind: 'exact',
-                        amount:
-                          (summary && options.summaryInputTooLarge) ||
-                          (original && options.originalTooLarge)
-                            ? '1001'
-                            : original && options.originalAmount !== undefined
-                              ? options.originalAmount
-                              : compacted
-                                ? (options.resultAmount?.(given.assembled) ??
-                                  (options.tooLarge ? '900' : '50'))
-                                : '200',
-                        method: adoption,
-                      },
-                      limit: '990',
-                      constraint: { profile: adoption, upstream: { kind: 'unknown' } },
-                    },
-                  ],
-                })
-              },
-            },
-          },
-        ],
-      }),
-  }
-  const contentOf = (assembled: AssembledModelInput) => {
-    const { followUp: _followUp, change: _change, continues: _continues, ...content } = assembled
-    return content
-  }
-  const prepared: Parameters<ModelRequestPreparation<string>['prepare']>[0][] = []
-  const preparation: ModelRequestPreparation<string> = {
-    prepare: async given => {
-      preparations++
-      prepared.push(given)
-      if (options.originalUnprepared === 'unavailable' && given.assembled.tools.length > 0)
-        return fail({ kind: 'unavailable', dependency: 'catalog', diagnostic: 'catalog away' })
-      return options.invalidPreparation ||
-        (options.originalUnprepared === true && given.assembled.tools.length > 0)
-        ? fail({ kind: 'invalid', field: '/source/digest', reason: 'adoption' })
-        : succeed({
-            ...contentOf(given.assembled),
-            chain: chainOf(given.assembled),
-            kind: 'llm',
-            profile: given.profile.adoption,
-            suppliers: [{ ...supplier, credential: { layer: 'official' } }],
-            fallback: false,
-            retryPolicy: adoption,
-            parameterAdoptions: [],
-            declarations: [
-              { produces: 'test/test', accepts: ['test/test'], foreignThinking: 'omit' },
-            ],
-          })
-    },
-  }
-  const settlement: Settlement = {
-    version: ok(decodeResultVersion('mrver_summary')),
-    termination: { kind: 'completed', reason: 'stop' },
-    cursor: ok(decodeOutputCursor('1')),
-    source: { owner: 'model', record: 'summary', revision: '1', digest: 'summary' },
-  }
-  const part = judgePart({
-    kind: 'text',
-    id: 'summary',
-    text: 'Keep the unfinished work.',
-    visibility: { toHuman: true, toModel: true },
-  })
-  if ('rejected' in part || part.ok.kind !== 'text') throw new Error('summary fixture')
-  const block = part.ok
-  const model: ModelRuntime<string> = {
-    calls: {
-      async admit(given) {
-        admissions++
-        if (options.admit === 'denied') return fail({ kind: 'denied', action: 'admit' })
-        if (options.admit === 'invalid')
-          return fail({ kind: 'invalid', field: '/request/toolChoice', reason: 'unsupported' })
-        admitted.push(given.request)
-        // Either shape of the summary request says that no request will begin with it.
-        expect(given.request).toMatchObject({ kind: 'llm', chain: { followUp: 'none' } })
-        const tool = options.firstCallsTool === true && admissions === 1
-        calls.set(given.call, {
-          call: given.call,
-          revision: ok(decodeRevision('1')),
-          consumer: given.consumer,
-          control: { kind: 'none' },
-          custody: { kind: 'producer' },
-          phase: 'settled',
-          settlement: tool
-            ? { ...settlement, termination: { kind: 'completed', reason: 'tool-suggestions' } }
-            : settlement,
-        })
-        if (loseAdmission) {
-          loseAdmission = false
-          return fail({ kind: 'commit-unknown', operation: given.operation })
-        }
-        return succeed({
-          call: given.call,
-          revision: ok(decodeRevision('1')),
-          recovered: false,
-          reference: ok(
-            encodeModelInvocationRef({
-              tenant: given.tenant,
-              call: given.call,
-              admission: given.operation,
-            }),
-          ),
-        })
-      },
-      async inspect(given) {
-        const ref = ok(resolveModelInvocationRef(given.reference, given.tenant))
-        const state = calls.get(ref.call)
-        return succeed(
-          state === undefined
-            ? { kind: 'not-accepted', operation: ref.admission }
-            : { kind: 'found', state },
-        )
-      },
-      contact: async () => succeed({ kind: 'settled' }),
-      dispatches: async () => succeed([]),
-      cancel: async () => {
-        cancellations++
-        return succeed({ kind: 'none' })
-      },
-    },
-    consumption: {
-      beginRead: async given => {
-        const ref = ok(resolveModelInvocationRef(given.reference, given.tenant))
-        const state = calls.get(ref.call)
-        const own = state?.phase === 'settled' ? state.settlement : settlement
-        return succeed({
-          kind: 'started',
-          read: ok(decodeReadId('mread_summary')),
-          value: {
-            kind: 'reading',
-            page: { parts: [{ kind: 'sealed', block, trims: [] }], next: null, settlement: own },
-          },
-        })
-      },
-      readNext: async () => {
-        throw new Error('no further pages')
-      },
-      closeRead: async () => succeed({ kind: 'ended', reason: 'closed' }),
-      async acknowledge(given) {
-        acks++
-        const call = calls.get(given.call)
-        if (call === undefined) throw new Error('missing call')
-        const state = ok(readDefaultState(record?.execution ?? ''))
-        if (state.phase !== 'running') throw new Error('summary acknowledged before intent')
-        expect(state.processed.some(item => item.result === given.result)).toBe(true)
-        const ids = await import('../src/default-identities.ts')
-        const reference = ids.summaryIdentities(input, state.attempt).reference
-        ok(await executor.verifyCompletion({ ...given, consumer: call.consumer, reference }))
-        if (loseAck) {
-          loseAck = false
-          return fail({ kind: 'commit-unknown', operation: given.operation })
-        }
-        return succeed({
-          call: given.call,
-          result: given.result,
-          custody: {
-            kind: 'acknowledged',
-            operation: given.operation,
-            receipt: settlement.source,
-            cleanup: 'released',
-            diagnostic: null,
-          },
-        })
-      },
-    },
-    instances: { connect: async () => succeed({ kind: 'no-live-route' }) },
-  }
-  const create = (configuration = options.configuration ?? DEFAULT_COMPACTION_CONFIGURATION) =>
-    createDefaultCompactionExecutor({
-      configuration,
-      store,
-      resources,
-      requests: preparation,
-      model,
-      access: async () => succeed(access),
-    })
-  let executor = create()
-  const provider = createContextCompaction({
-    authority: input.ref.authority,
-    adoption: input.provider,
-    store,
-    executor: {
-      get initialState() {
-        return executor.initialState
-      },
-      advance: (...args) => executor.advance(...args),
-      cancel: (...args) => executor.cancel(...args),
-    },
-    authorize: async () => succeed(undefined),
-    custody: async () => succeed(undefined),
-  })
+function textOf(message: CompactionMessage): string {
+  return message.blocks
+    .filter(block => block.kind === 'text')
+    .map(block => (block.kind === 'text' ? block.text : ''))
+    .join('\n')
+}
+
+function contextOf(request: CompactionRequest): CompactionContext {
+  const history = request.input.history
+  const byRef = new Map(history.entries.map(item => [item.ref, item.message] as const))
+  const ordered = history.logOrder.map(ref => ({ ref, message: byRef.get(ref) ?? null }))
+  const coveredCount = coverablePrefix(history).length
   return {
-    input,
-    provider,
-    store,
-    create,
-    counts: () => ({ admissions, acks, cancellations }),
-    admitted: () => admitted,
-    preparations: () => preparations,
-    prepared: () => prepared,
-    measurements: () => measurements,
-    plans: () => plans,
-    restart(configuration?: DefaultCompactionConfiguration) {
-      executor = create(configuration)
-    },
-    async drive(limit = 25) {
-      for (let step = 0; step < limit; step++) {
-        const result = await provider.reconcile(input.ref)
-        if ('failure' in result) {
-          if (result.failure.kind !== 'unavailable') throw new Error(JSON.stringify(result.failure))
-          continue
-        }
-        if (result.ok.phase === 'terminal' && result.ok.physical === 'settled') return result.ok
-      }
-      throw new Error('did not settle')
-    },
+    origin: history.origin,
+    base: history.base,
+    covered: ordered.slice(0, coveredCount),
+    after: ordered.slice(coveredCount),
+    open: [...history.protected, ...history.barriers],
   }
 }
 
-it('sends the summary instruction as the last message, in the user role', async () => {
-  const f = fixture()
-  ok(await f.provider.service.admit({ ...access, request: f.input }))
-  await f.drive()
-  const [sent] = f.admitted() as readonly {
-    system: readonly unknown[]
-    tools: readonly unknown[]
-    messages: readonly { role: string; blocks: { id: string }[] }[]
-  }[]
-  if (sent === undefined) throw new Error('no summary call')
-  expect(sent.system).toEqual([])
-  expect(sent.tools).toEqual([])
-  const last = sent.messages.at(-1)
-  expect(last?.role).toBe('user')
-  expect(last?.blocks.map(block => block.id)).toEqual(['compaction-summary-instruction'])
-})
+async function measuredFinal(
+  request: CompactionRequest,
+  message: CompactionMessage,
+  inflation = 1,
+): Promise<number> {
+  const input = request.input
+  const byRef = new Map(input.history.entries.map(item => [item.ref, item.represented] as const))
+  const messages = [
+    ...message.retained.flatMap(ref => byRef.get(ref) ?? []),
+    message,
+    ...input.history.logOrder
+      .slice(input.history.logOrder.indexOf(message.covers.to) + 1)
+      .flatMap(ref => byRef.get(ref) ?? []),
+  ]
+  const meter = createMeter(input, { inflation })
+  const measured = await measureDefaultInput(
+    meter.resources,
+    access,
+    input,
+    assembledFor(input, messages, true),
+    'unfinished',
+  )
+  return Number(inputTokens(ok(measured)))
+}
 
-it('plans what it keeps and what it leaves as unfinished, and the requests it sends as requests', async () => {
-  const f = fixture()
-  ok(await f.provider.service.admit({ ...access, request: f.input }))
-  await f.drive()
-  const of = (sent: boolean, left: boolean) =>
-    f.plans().filter(plan => plan.sent === sent && plan.left === left)
-  // The sets it tries to keep and the history a summary leaves end where the conversation stood: no request is made of them.
-  expect(of(false, false).length).toBeGreaterThan(0)
-  expect(of(false, false).map(plan => plan.unfinished)).not.toContain(false)
-  expect(of(false, true).map(plan => plan.unfinished)).toEqual([true])
-  expect(of(true, false).length).toBeGreaterThan(0)
-  expect(of(true, false).map(plan => plan.unfinished)).not.toContain(true)
-})
-
-it('recovers unknown admission and ACK without issuing a second summary call', async () => {
-  const f = fixture({ loseAdmission: true, loseAck: true })
-  ok(await f.provider.service.admit({ ...access, request: f.input }))
-  ok(await f.provider.reconcile(f.input.ref))
-  expect(await f.provider.reconcile(f.input.ref)).toMatchObject({
-    failure: { kind: 'unavailable' },
-  })
-  f.restart()
-  const result = await f.drive()
-  expect(result.outcome).toMatchObject({
-    kind: 'completed',
-    message: {
-      id: f.input.input.outputMessageId,
-      derivation: compactionGeneration(f.input.ref),
-    },
-  })
-  expect(f.counts()).toEqual({ admissions: 1, acks: 2, cancellations: 0 })
-})
-
-it.each([0, 1])(
-  'freezes configured allowance at admission across restart after %i preparations',
-  async preparations => {
-    const f = fixture({
-      tooLarge: true,
-      configuration: { ...DEFAULT_COMPACTION_CONFIGURATION, summaryAttempts: 1 },
-    })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    for (let i = 0; i < preparations; i++) ok(await f.provider.reconcile(f.input.ref))
-    f.restart({ ...DEFAULT_COMPACTION_CONFIGURATION, summaryAttempts: 3 })
-    expect((await f.drive()).outcome).toMatchObject({
-      kind: 'cannot-fit',
-      reason: 'after-compaction',
-    })
-    expect(f.counts().admissions).toBe(1)
-  },
-)
-
-it('terminates an invalid frozen summary request without repeatedly preparing or admitting it', async () => {
-  const f = fixture({ invalidPreparation: true })
-  ok(await f.provider.service.admit({ ...access, request: f.input }))
-  expect((await f.drive()).outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
-  f.restart()
-  expect((await f.drive()).outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
-  expect(f.preparations()).toBe(1)
-  expect(f.counts().admissions).toBe(0)
-})
-
-// Model SPEC, measurement: while referenced bytes are unread the estimate counts the images from
-// their media facts and answers that media are pending; the byte limits are checked at materialization.
-it('summarizes a history whose media are still unread, as every other measurement consumer does', async () => {
-  const f = fixture({ meter: 'deferred-media' })
-  ok(await f.provider.service.admit({ ...access, request: f.input }))
-  expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
-  expect(f.counts().admissions).toBe(1)
-})
-
-it.each(['invalid', 'unsupported'] as const)(
-  'ends the task when the meter answers %s, since the same frozen input answers it again',
-  async refusal => {
-    const f = fixture({ meter: { fail: refusal } })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    const result = await f.drive(1)
-    expect(result.outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
-    expect(result.outcome).toHaveProperty('diagnostic', expect.stringContaining(refusal))
-    const measured = f.measurements()
-    f.restart()
-    expect(await f.drive(1)).toEqual(result)
-    expect(f.measurements()).toBe(measured)
-    expect(f.counts().admissions).toBe(0)
-  },
-)
-
-// A refused admission leaves no call behind, so the task can end without claiming more than it knows.
-it.each(['denied', 'invalid'] as const)(
-  'ends the task when Model refuses to admit the summary call (%s)',
-  async refusal => {
-    const f = fixture({ admit: refusal })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    const result = await f.drive(3)
-    expect(result.outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
-    expect(result.outcome).toHaveProperty('diagnostic', expect.stringContaining(refusal))
-    expect(result.physical).toBe('settled')
-    f.restart()
-    expect(await f.drive(1)).toEqual(result)
-    expect(f.counts().admissions).toBe(1)
-  },
-)
-
-it('keeps the task pending while the meter is unavailable, and answers why', async () => {
-  const f = fixture({ meter: { fail: 'unavailable' } })
-  ok(await f.provider.service.admit({ ...access, request: f.input }))
-  for (let i = 0; i < 3; i++)
-    expect(await f.provider.reconcile(f.input.ref)).toMatchObject({
-      failure: { kind: 'unavailable', diagnostic: expect.stringContaining('meter away') },
-    })
-  expect(ok(await f.store.read(f.input.ref))?.state).toMatchObject({ phase: 'pending' })
-})
-
-it('reports an internal summary input limit without a model call or recursive task after restart', async () => {
-  const f = fixture({ summaryInputTooLarge: true })
-  ok(await f.provider.service.admit({ ...access, request: f.input }))
-  const result = await f.drive()
-  expect(result.outcome).toMatchObject({ kind: 'failed', reason: 'execution-limit' })
-  expect(result.ref).toEqual(f.input.ref)
-  f.restart()
-  expect(await f.drive()).toEqual(result)
-  expect(f.preparations()).toBe(0)
-  expect(f.counts()).toEqual({ admissions: 0, acks: 0, cancellations: 0 })
-})
-
-it('persists and exhausts the three-attempt allowance for summaries that do not fit', async () => {
-  const f = fixture({ tooLarge: true })
-  ok(await f.provider.service.admit({ ...access, request: f.input }))
-  for (let i = 0; i < 8; i++) {
-    ok(await f.provider.reconcile(f.input.ref))
-    f.restart()
+function trajectory(): Entry[] {
+  const callRead = {
+    callId: 'call-read-1',
+    name: 'read_file',
+    arguments: { file_path: '/repo/app/src/server.ts' },
   }
-  expect((await f.drive()).outcome).toMatchObject({
-    kind: 'cannot-fit',
-    reason: 'after-compaction',
+  const callEdit = {
+    callId: 'call-edit-2',
+    name: 'edit_file',
+    arguments: { file_path: '/repo/app/src/config.ts' },
+  }
+  return [
+    entry(
+      'ref_a9f_01',
+      1,
+      userMessage('Never rename the public token key `sk-alpha`; keep /etc/hosts untouched.'),
+    ),
+    entry(
+      'ref_a9f_02',
+      2,
+      assistantMessage('Root cause found in /repo/app/src/server.ts; decided to set timeout=2500.'),
+    ),
+    entry('ref_a9f_03', 3, assistantMessage('', [callRead])),
+    entry(
+      'ref_a9f_04',
+      4,
+      toolMessage('call-read-1', 'export function load() { return 1 }\n120 lines'),
+    ),
+    entry('ref_a9f_05', 5, assistantMessage('', [callEdit])),
+    entry(
+      'ref_a9f_06',
+      6,
+      toolMessage(
+        'call-edit-2',
+        'Exit code: 1\nERR_CONFIG_PARSE failed after 3200 ms in /repo/app/src/config.ts',
+      ),
+    ),
+    entry(
+      'ref_a9f_07',
+      7,
+      assistantMessage('Fixed the config parser: exit code=0, tests passed 12 items.'),
+    ),
+    entry('ref_a9f_08', 8, userMessage('I have never used Redis in this project.')),
+    entry('ref_a9f_09', 9, assistantMessage('I used Redis last week in a spike, remember?')),
+    entry('ref_a9f_10', 10, userMessage('I used Redis last week in a spike.')),
+    ...Array.from({ length: 40 }, (_, index) => {
+      const callId = `filler-call-${index}`
+      return [
+        entry(
+          `ref_fill_${index}_call`,
+          100 + index * 2,
+          assistantMessage('', [
+            {
+              callId,
+              name: 'read_file',
+              arguments: { file_path: `/repo/app/src/module_${index}.ts` },
+            },
+          ]),
+        ),
+        entry(
+          `ref_fill_${index}_res`,
+          101 + index * 2,
+          toolMessage(
+            callId,
+            `module_${index}.ts exported helper_${index} with exit code: 0 and ${index + 1} passing checks across /repo/app/src/module_${index}.ts.`,
+          ),
+        ),
+      ]
+    }).flat(),
+  ]
+}
+
+describe('state-folded-wz default executor', () => {
+  it('compacts with zero model calls, passes judgeCompaction and stays below 15% of the window', async () => {
+    const { request, input } = makeInput({
+      entries: trajectory(),
+      window: 20_000,
+      archive: 'ses_0',
+    })
+    const result = await runCompaction(request, { inflation: 1.17 })
+    expect(result.failure).toBeNull()
+    expect(result.outcome).toMatchObject({ kind: 'completed' })
+    if (result.outcome?.kind !== 'completed') throw new Error('expected completed')
+    const message = result.outcome.message
+    expect('ok' in judgeCompaction(message, contextOf(request))).toBe(true)
+    const text = textOf(message)
+    const retainedText = message.retained
+      .flatMap(ref => input.history.entries.find(item => item.ref === ref)?.represented ?? [])
+      .flatMap(item =>
+        item.blocks
+          .filter(block => block.kind === 'text')
+          .map(block => (block.kind === 'text' ? block.text : '')),
+      )
+      .join('\n')
+    expect(text).toContain('[OMNE_WZ_SPINE_V3]')
+    expect(text).toContain('[OMNE_FOLD_META epoch=1')
+    expect(`${text}\n${retainedText}`).toContain('Never rename the public token key `sk-alpha`')
+    expect(text).toContain('explicitly report BOTH conflicting statements')
+    expect(text).toContain('[e')
+    expect(text).toContain('ERR_CONFIG_PARSE')
+    expect(text).toContain('session="ses_0"')
+    const tokens = await measuredFinal(request, message, 1.17)
+    expect(tokens).toBeLessThan(20_000 * 0.15)
+    expect(tokens).toBeLessThanOrEqual(Math.floor(20_000 * 0.138))
   })
-  expect(f.counts().admissions).toBe(3)
-})
 
-it('finishes a recorded original intent after cancellation without starting another attempt', async () => {
-  const f = fixture({ tooLarge: true })
-  ok(await f.provider.service.admit({ ...access, request: f.input }))
-  ok(await f.provider.reconcile(f.input.ref))
-  ok(await f.provider.service.cancel({ ...access, ref: f.input.ref, operation }))
-  f.restart()
-  expect((await f.drive()).outcome).toMatchObject({ kind: 'cancelled' })
-  expect(f.counts()).toEqual({ admissions: 1, acks: 1, cancellations: 1 })
-})
+  it('keeps opaque non-numeric refs and pairs out-of-order async tool results by call id', async () => {
+    const callA = { callId: 'call-a', name: 'edit_file', arguments: { file_path: '/repo/a.ts' } }
+    const callB = { callId: 'call-b', name: 'edit_file', arguments: { file_path: '/repo/b.ts' } }
+    const pairs = Array.from({ length: 80 }, (_, index) => {
+      const callId = `call-filler-${index}`
+      return [
+        entry(
+          `zz_pair_${index}_call`,
+          100 + index * 2,
+          assistantMessage('', [
+            { callId, name: 'read_file', arguments: { file_path: `/repo/src/module_${index}.ts` } },
+          ]),
+        ),
+        entry(
+          `aa_pair_${index}_res`,
+          101 + index * 2,
+          toolMessage(
+            callId,
+            `module_${index}.ts output: exit code: 0, tests passed ${index + 1} items across /repo/src/module_${index}.ts and related helpers.`,
+          ),
+        ),
+      ]
+    }).flat()
+    const entries = [
+      entry('zz_first_ref', 10, userMessage('Apply both edits and report the exit codes.')),
+      entry('zz_second_ref', 11, assistantMessage('', [callA, callB])),
+      entry('aa_result_b', 12, toolMessage('call-b', 'Exit code: 2 at /repo/b.ts')),
+      entry('aa_result_a', 13, toolMessage('call-a', 'Exit code: 0 at /repo/a.ts')),
+      ...pairs,
+    ]
+    const { request } = makeInput({ entries, window: 40_000 })
+    const result = await runCompaction(request)
+    expect(result.outcome).toMatchObject({ kind: 'completed' })
+    if (result.outcome?.kind !== 'completed') throw new Error('expected completed')
+    const text = textOf(result.outcome.message)
+    expect(text).toContain('edit_file(/repo/a.ts)->exit=0')
+    expect(text).toContain('edit_file(/repo/b.ts)->exit=2')
+    expect('ok' in judgeCompaction(result.outcome.message, contextOf(request))).toBe(true)
+  })
 
-it.each(['system', 'tools'] as const)(
-  'refuses a summary that fits alone but exceeds the target with the frozen %s',
-  async component => {
-    const original = request()
-    const reminder = judgeMessage({
-      id: 'msg_zzzzzzzzzzzzzzzzzzzzzz',
-      role: 'system_reminder',
+  it('keeps every user turn and both contradictory user claims across repeated compactions', async () => {
+    const first = entry('r_01', 1, userMessage('I have never used Redis in this project.'))
+    const second = entry('r_02', 2, userMessage('I used Redis last week in a spike, remember?'))
+    const third = entry('r_03', 3, userMessage('Do not change the deployment region eu-west-1.'))
+    const fillers = Array.from({ length: 30 }, (_, index) =>
+      entry(
+        `filler_${index}`,
+        10 + index,
+        assistantMessage(
+          `Filler step ${index}: reviewed the parser path_${index}.ts and confirmed behavior=same for case_${index} with the usual checks.`,
+        ),
+      ),
+    )
+    const { request } = makeInput({
+      entries: [first, second, third, ...fillers],
+      window: 30_000,
+    })
+    const result = await runCompaction(request)
+    expect(result.outcome).toMatchObject({ kind: 'completed' })
+    if (result.outcome?.kind !== 'completed') throw new Error('expected completed')
+    const text = textOf(result.outcome.message)
+    const retainedText = result.outcome.message.retained
+      .flatMap(
+        ref => request.input.history.entries.find(item => item.ref === ref)?.represented ?? [],
+      )
+      .flatMap(message =>
+        message.blocks
+          .filter(block => block.kind === 'text')
+          .map(block => (block.kind === 'text' ? block.text : '')),
+      )
+      .join('\n')
+    const finalView = `${text}\n${retainedText}`
+    expect(finalView).toContain('I have never used Redis in this project.')
+    expect(finalView).toContain('I used Redis last week in a spike, remember?')
+    expect(finalView).toContain('Do not change the deployment region eu-west-1.')
+    expect(text).toContain('I used Redis last week in a spike, remember?')
+    expect(text).toContain('Do not change the deployment region eu-west-1.')
+  })
+
+  it('emits a budgeted same-session message and advises handoff with an isomorphic baton', async () => {
+    const origin = 'ref_origin_0'
+    const priorText = [
+      '[OMNE_WZ_SPINE_V3]',
+      '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
+      '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+      '### session="ses_0"',
+      'e1: Never touch /etc/hosts and keep sk-alpha intact.',
+    ].join('\n')
+    const prior = {
+      ref: 'cmp_prev',
+      sequence: '20',
+      message: compactionEntryMessage(priorText, { from: origin as never, to: origin as never }),
+    }
+    const entries = [
+      entry('cmp_prev', 20, prior.message),
+      entry(
+        'new_user_1',
+        21,
+        userMessage('Continue the migration; keep the red line about sk-alpha.'),
+      ),
+      entry(
+        'new_asst_1',
+        22,
+        assistantMessage('The migration step finished: tests passed 12 items.'),
+      ),
+    ]
+    const base = { kind: 'previous' as const, record: 'cmp_prev' as never, pairings: [] }
+    const { request } = makeInput({
+      entries,
+      origin: origin as never,
+      archive: 'ses_0',
+      originChain: ['ses_a'],
+      canHandoff: true,
+      base,
+      window: 200_000,
+    })
+    const result = await runCompaction(request, { inflation: 1.17 })
+    expect(result.failure).toBeNull()
+    expect(result.outcome).toMatchObject({ kind: 'handoff-advised' })
+    if (result.outcome?.kind !== 'handoff-advised') throw new Error('expected handoff-advised')
+    const baton = result.outcome.baton
+    expect(baton.archive).toBe('ses_0')
+    expect(baton.originChain).toEqual(['ses_a', 'ses_0'])
+    expect(baton.text).toContain('[OMNE_CONTINUITY_BATON_V1]')
+    expect(baton.text).toContain('[OMNE_WZ_SPINE_V3]')
+    expect(baton.text).toContain('[OMNE_FOLD_META epoch=0')
+    expect(baton.text).toContain('origin_chain=`ses_a -> ses_0`')
+    expect(baton.text).toContain('Never touch /etc/hosts and keep sk-alpha intact.')
+    expect(baton.text).toContain('session="ses_0"')
+    expect(baton.text).toContain('after="new_user_1"')
+    expect(baton.diagnostic).toContain('hot-state-saturation')
+    const message = judgeMessage({
+      id: request.input.outputMessageId,
+      role: 'user',
       blocks: [
         {
           kind: 'text',
-          id: 'expensive-frame',
-          text: 'large frozen frame',
-          visibility: { toHuman: true, toModel: true },
+          id: 'continuity-baton',
+          visibility: { toModel: true, toHuman: true },
+          text: baton.text,
         },
       ],
     })
-    if ('rejected' in reminder || reminder.ok.role !== 'system_reminder')
-      throw new Error('frame fixture')
-    const frame = {
-      ...original.input.frame,
-      ...(component === 'system' ? { system: reminder.ok.blocks } : {}),
-      ...(component === 'tools'
-        ? {
-            tools: [
-              {
-                name: 'large_schema',
-                description: 'large frozen frame',
-                argumentsSchema: { kind: 'null' as const },
-              },
-            ],
-          }
+    if ('rejected' in message) throw new Error(message.rejected)
+    const meter = createMeter(request.input, { inflation: 1.17 })
+    const measured = await measureDefaultInput(
+      meter.resources,
+      access,
+      request.input,
+      assembledFor(request.input, [message.ok], true),
+      'unfinished',
+    )
+    expect(Number(inputTokens(ok(measured)))).toBeLessThanOrEqual(Math.floor(200_000 * 0.138))
+  })
+
+  it.each([
+    ['canHandoff is false', { canHandoff: false }],
+    ['the turn is protected', { protected: ['new_user_1'] }],
+    ['a work barrier exists', { barriers: ['new_user_1'] }],
+  ] as const)('suppresses handoff when %s', async (_case, patch) => {
+    const origin = 'ref_origin_0'
+    const priorText = [
+      '[OMNE_WZ_SPINE_V3]',
+      '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
+    ].join('\n')
+    const entries = [
+      entry(
+        'cmp_prev',
+        20,
+        compactionEntryMessage(priorText, { from: origin as never, to: origin as never }),
+      ),
+      entry('new_user_1', 21, userMessage('Continue the migration.')),
+      entry('new_asst_1', 22, assistantMessage('Tests passed 12 items.')),
+    ]
+    const base = { kind: 'previous' as const, record: 'cmp_prev' as never, pairings: [] }
+    const { request } = makeInput({
+      entries,
+      origin: origin as never,
+      archive: 'ses_0',
+      originChain: ['ses_a'],
+      base,
+      window: 200_000,
+      ...('canHandoff' in patch ? { canHandoff: patch.canHandoff } : { canHandoff: true }),
+      ...('protected' in patch
+        ? { protected: [entry('new_user_1', 21, userMessage('')).ref] }
         : {}),
-    }
-    const candidate = { ...original, input: { ...original.input, frame } }
-    const given = {
-      ...candidate,
-      ref: { ...candidate.ref, requestDigest: compactionRequestDigest(candidate) },
-    }
-    const f = fixture({
-      request: given,
-      resultAmount: assembled => {
-        const present =
-          component === 'system'
-            ? assembled.system.some(block => block.id === 'expensive-frame')
-            : component === 'tools'
-              ? assembled.tools.some(tool => tool.name === 'large_schema')
-              : assembled.messages.some(message => message.id === reminder.ok.id)
-        return present ? '900' : '50'
-      },
+      ...('barriers' in patch ? { barriers: [entry('new_user_1', 21, userMessage('')).ref] } : {}),
     })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    expect((await f.drive()).outcome).toMatchObject({
+    const result = await runCompaction(request, { inflation: 1.17 })
+    expect(result.outcome).toMatchObject({ kind: 'completed' })
+  })
+
+  it('ends cannot-fit when the advised handoff baton never fits the frozen target', async () => {
+    const origin = 'ref_origin_0'
+    const priorText = [
+      '[OMNE_WZ_SPINE_V3]',
+      '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
+      '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+      '### session="ses_0"',
+      'e1: Never touch /etc/hosts and keep sk-alpha intact.',
+    ].join('\n')
+    const prior = compactionEntryMessage(priorText, { from: origin as never, to: origin as never })
+    const entries = [
+      entry('cmp_prev', 20, prior),
+      entry(
+        'new_user_1',
+        21,
+        userMessage('Continue the migration; keep the red line about sk-alpha.'),
+      ),
+      entry(
+        'new_asst_1',
+        22,
+        assistantMessage('The migration step finished: tests passed 12 items.'),
+      ),
+    ]
+    const base = { kind: 'previous' as const, record: 'cmp_prev' as never, pairings: [] }
+    const { request } = makeInput({
+      entries,
+      origin: origin as never,
+      canHandoff: true,
+      base,
+      window: 200_000,
+    })
+    const result = await runCompaction(request, { inflation: 50 })
+    expect(result.outcome).toEqual({
       kind: 'cannot-fit',
       reason: 'after-compaction',
+      diagnostic: 'the continuity handoff baton exceeds the frozen target',
     })
-    expect(f.counts().admissions).toBe(3)
-  },
-)
+  })
 
-describe('the shape of the summary request', () => {
-  const MAIN = ok(decodeModelCallId('mcall_main'))
-  const EARLIER = ok(decodeModelCallId('mcall_earlier'))
-  function framed(
-    continues: CompactionRequest['input']['continues'] | null = { call: MAIN, change: 'none' },
-  ): CompactionRequest {
-    const base = request()
-    const message = (id: string, role: 'user' | 'assistant', text: string) => {
-      const judged = judgeMessage({
-        id: `msg_${id.padEnd(22, 'x')}`,
-        role,
-        blocks: [
-          { kind: 'text', id: `b-${id}`, visibility: { toHuman: true, toModel: true }, text },
-        ],
-      })
-      if (!('ok' in judged)) throw new Error('fixture message')
-      return judged.ok
-    }
-    const [first] = base.input.history.entries
-    if (first === undefined) throw new Error('fixture history')
-    const entry = (
-      ref: string,
-      sequence: string,
-      value: ReturnType<typeof message>,
-      call?: typeof MAIN,
-    ) => {
-      const parsed = parseRecordEntryRef(ref)
-      if (parsed === null) throw new Error('fixture ref')
-      return {
-        ref: parsed,
-        sequence,
-        message: value,
-        represented: [value],
-        ...(call === undefined ? {} : { sourceCall: call }),
-      }
-    }
-    // The reply names an earlier call in its replay mark; the request continues the main loop's last call.
-    const answer = entry('visible-8', '8', message('a1', 'assistant', 'Done half.'), EARLIER)
-    const again = entry('visible-9', '9', message('u2', 'user', 'Go on.'))
-    const system = judgePart({
-      kind: 'text',
-      id: 'sys',
-      text: 'Be brief.',
-      visibility: { toHuman: false, toModel: true },
+  it('never advises handoff on the first compaction even when canHandoff is declared', async () => {
+    const entries = [
+      entry(
+        'r_1',
+        1,
+        reminderMessage('[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]'),
+      ),
+      entry('r_2', 2, userMessage('Continue the migration.')),
+      entry('r_3', 3, assistantMessage('Tests passed 12 items.')),
+    ]
+    const { request } = makeInput({
+      entries,
+      archive: 'ses_0',
+      canHandoff: true,
+      window: 200_000,
     })
-    if ('rejected' in system || system.ok.kind !== 'text') throw new Error('fixture system')
-    const candidate: CompactionRequest = {
-      ...base,
-      input: {
-        ...base.input,
-        frame: {
-          system: [system.ok] as never,
-          tools: [
-            {
-              name: 'lookup',
-              description: 'Looks up.',
-              argumentsSchema: { kind: 'object', entries: [] },
-            },
-          ],
-        },
-        history: {
-          ...base.input.history,
-          upper: again.ref,
-          entries: [first, answer, again],
-          logOrder: [first.ref, answer.ref, again.ref],
-        },
-        ...(continues === null || continues === undefined ? {} : { continues }),
-      },
-    }
-    return {
-      ...candidate,
-      ref: { ...candidate.ref, requestDigest: compactionRequestDigest(candidate) },
-    }
-  }
-  type Sent = Readonly<{
-    system: readonly unknown[]
-    tools: readonly unknown[]
-    toolChoice: unknown
-    messages: readonly Readonly<{ id: string }>[]
-    chain?: unknown
-  }>
-  const instructionLast = (sent: Sent | undefined) => sent?.messages.at(-1)
-
-  it('is the original request with the instruction after it, continuing the last call of the main loop', async () => {
-    const f = fixture({ request: framed() })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    const result = await f.drive()
+    const result = await runCompaction(request, { inflation: 1.17 })
     expect(result.outcome).toMatchObject({ kind: 'completed' })
-    const [sent] = f.admitted() as readonly Sent[]
-    expect(sent?.system).toEqual(f.input.input.frame.system)
-    expect(sent?.tools).toEqual(f.input.input.frame.tools)
-    expect(sent?.toolChoice).toBe('auto')
-    expect(sent?.messages.map(message => message.id)).toEqual([
-      ...f.input.input.history.entries.map(entry => entry.message.id),
-      f.input.input.outputMessageId,
-    ])
-    expect(sent?.chain).toEqual({
-      followUp: 'none',
-      change: 'none',
-      continues: MAIN,
-      basis: { kind: 'unreadable' },
+  })
+
+  it('returns cannot-fit protected-floor when the protected lower bound exceeds retention', async () => {
+    const big = 'protected detail '.repeat(400)
+    const entries = [
+      entry('p_1', 1, userMessage(big)),
+      entry('p_2', 2, assistantMessage('Summary of the work.')),
+    ]
+    const { request } = makeInput({
+      entries,
+      protected: [entry('p_1', 1, userMessage('')).ref],
+      window: 10_000,
     })
-    expect(instructionLast(sent)).toMatchObject({ role: 'user' })
+    const result = await runCompaction(request)
+    expect(result.outcome).toMatchObject({ kind: 'cannot-fit', reason: 'protected-floor' })
   })
 
-  it('carries the change the main loop declared, and continues no call when the main loop had none', async () => {
-    const changed = fixture({ request: framed({ call: MAIN, change: 'tool-set' }) })
-    ok(await changed.provider.service.admit({ ...access, request: changed.input }))
-    expect((await changed.drive()).outcome).toMatchObject({ kind: 'completed' })
-    expect((changed.admitted() as readonly Sent[])[0]?.chain).toEqual({
-      followUp: 'none',
-      change: 'tool-set',
-      continues: MAIN,
-      basis: { kind: 'unreadable' },
-    })
-    const none = fixture({ request: framed(null) })
-    ok(await none.provider.service.admit({ ...access, request: none.input }))
-    expect((await none.drive()).outcome).toMatchObject({ kind: 'completed' })
-    expect((none.admitted() as readonly Sent[])[0]?.chain).toEqual({
-      followUp: 'none',
-      change: 'none',
-    })
+  it('returns cannot-fit after-compaction when the frozen frame cannot hold any folded state', async () => {
+    const entries = [
+      entry('t_1', 1, userMessage('One short request about the build.')),
+      entry('t_2', 2, assistantMessage('A short answer about the build.')),
+    ]
+    const { request } = makeInput({ entries, window: 600, goalLimit: 600 })
+    const result = await runCompaction(request)
+    expect(result.outcome).toMatchObject({ kind: 'cannot-fit', reason: 'after-compaction' })
   })
 
-  it('is the material alone, with no tools, when the original request does not fit', async () => {
-    const f = fixture({ request: framed(), originalTooLarge: true })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
-    const sent = f.admitted() as readonly Sent[]
-    expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({
-      system: [],
-      tools: [],
-      toolChoice: 'none',
-      chain: { followUp: 'none', change: 'none' },
-    })
-    expect(sent[0]?.chain).not.toHaveProperty('continues')
+  it('keeps the task pending while the meter is unavailable and ends it on meter refusal', async () => {
+    const { request } = makeInput({ entries: trajectory(), window: 20_000 })
+    const pending = await runCompaction(request, { meterFailure: 'unavailable' })
+    expect(pending.outcome).toBeNull()
+    expect(pending.failure).toMatchObject({ kind: 'unavailable' })
+    const refused = await runCompaction(request, { meterFailure: 'invalid' })
+    expect(refused.outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
+    expect(refused.failure).toBeNull()
   })
 
-  it('is the material alone in the next attempt when the model called a tool on the original request', async () => {
-    const f = fixture({ request: framed(), firstCallsTool: true })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
-    const sent = f.admitted() as readonly Sent[]
-    expect(sent.map(each => each.toolChoice)).toEqual(['auto', 'none'])
-    expect(sent[1]).toMatchObject({ system: [], tools: [] })
-  })
-
-  it('names a tool call on the material alone as such, and does not try again', async () => {
-    const f = fixture({ request: framed(), originalTooLarge: true, firstCallsTool: true })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    expect((await f.drive()).outcome).toMatchObject({
-      kind: 'failed',
-      reason: 'invalid-output',
-      diagnostic: 'the no-tools summary call returned tool suggestions',
-    })
-    expect(f.counts().admissions).toBe(1)
-  })
-
-  it('waits, with no call, while the original request cannot be measured', async () => {
-    const f = fixture({ request: framed(), originalUnmeasured: true })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    for (let i = 0; i < 3; i++)
-      expect(await f.provider.reconcile(f.input.ref)).toMatchObject({
-        failure: { kind: 'unavailable', diagnostic: expect.stringContaining('meter away') },
-      })
-    expect(f.counts().admissions).toBe(0)
-  })
-
-  it('fails with no call when the original request cannot be prepared', async () => {
-    const f = fixture({ request: framed(), originalUnprepared: true })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    expect((await f.drive()).outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
-    expect(f.preparations()).toBe(2)
-    expect(f.counts().admissions).toBe(0)
-  })
-
-  it('waits, with no call, while the original request cannot be prepared for now', async () => {
-    const f = fixture({ request: framed(), originalUnprepared: 'unavailable' })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    expect(await f.provider.reconcile(f.input.ref)).toMatchObject({
-      failure: {
-        kind: 'unavailable',
-        dependency: 'compaction-model-preparation',
-        diagnostic: expect.stringContaining('catalog away'),
+  it('cancels a pending task without executing any model call', async () => {
+    const { request } = makeInput({ entries: trajectory(), window: 20_000 })
+    const records = new Map<string, CompactionRecord>()
+    const key = JSON.stringify([request.ref.authority, request.ref.tenant, request.ref.task])
+    const store: CompactionStore = {
+      read: async ref =>
+        succeed(records.get(JSON.stringify([ref.authority, ref.tenant, ref.task])) ?? null),
+      async change(ref, decide) {
+        const k = JSON.stringify([ref.authority, ref.tenant, ref.task])
+        const result = decide(records.get(k) ?? null)
+        if ('failure' in result) return result
+        if (result.ok.record !== null) records.set(k, result.ok.record)
+        return succeed(result.ok.value)
       },
-    })
-    expect(f.counts().admissions).toBe(0)
-  })
-
-  it('keeps the original shape that fits the model though not the target goal', async () => {
-    const f = fixture({ request: framed(), originalAmount: '850' })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
-    expect(f.preparations()).toBe(2)
-    expect(f.prepared()[1]?.assembled.tools.length).toBeGreaterThan(0)
-  })
-
-  it('prepares both shapes for the input the target takes and the source of the history', async () => {
-    const f = fixture({ request: framed() })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
-    const required = {
-      modalities: f.input.input.target.profile.profile.definition.input,
-      source: f.input.input.history.source,
+      pending: async () => succeed({ refs: [], next: null }),
     }
-    expect(f.prepared().map(given => given.required)).toEqual([required, required])
+    const meter = createMeter(request.input)
+    const executor = createDefaultCompactionExecutor({
+      store,
+      resources: meter.resources,
+      access: async () => succeed(access),
+    })
+    const provider = createContextCompaction({
+      authority: request.ref.authority,
+      adoption: request.provider,
+      store,
+      executor,
+      authorize: async () => succeed(undefined),
+      custody: async () => succeed(undefined),
+    })
+    ok(await provider.service.admit({ ...access, request }))
+    const operation = ok(
+      (await import('@omne-harness/agent-contract')).decodeCompactionOperationId('cancel-1'),
+    )
+    ok(await provider.service.cancel({ ...access, ref: request.ref, operation }))
+    const settled = await provider.reconcile(request.ref)
+    expect(settled).toMatchObject({ ok: { phase: 'terminal', outcome: { kind: 'cancelled' } } })
+    expect(records.get(key)?.state.phase).toBe('terminal')
+  })
+
+  it('rejects an invalid configuration on construction and verifies no completion', async () => {
+    const { request } = makeInput({ entries: trajectory(), window: 20_000 })
+    const store: CompactionStore = {
+      read: async () => succeed(null),
+      change: async () => fail({ kind: 'not-found' }),
+      pending: async () => succeed({ refs: [], next: null }),
+    }
+    expect(() =>
+      createDefaultCompactionExecutor({
+        configuration: {
+          ...DEFAULT_COMPACTION_CONFIGURATION,
+          postCompactionMaxPercent: 16,
+        } as StateFoldedWzConfiguration,
+        store,
+        resources: createMeter(request.input).resources,
+        access: async () => succeed(access),
+      }),
+    ).toThrow(TypeError)
+  })
+
+  it('re-encodes with the measured inflation until the whole request stays under the configured share', async () => {
+    const entries: Entry[] = [
+      entry(
+        'tight_userx',
+        100,
+        userMessage('Keep the tight budget red line must remain value=100.'),
+      ),
+    ]
+    let seq = 101
+    for (let index = 0; index < 120; index += 1) {
+      const callId = `tight-call-${index}`
+      entries.push(
+        entry(
+          `tight_call_${index}x`,
+          seq++,
+          assistantMessage(
+            `Milestone ${index}: decided fix_${index} in /repo/src/tight_${index}.ts with tests passed ${index + 1} items and value=${index * 3}.`,
+            [
+              {
+                callId,
+                name: 'edit_file',
+                arguments: { file_path: `/repo/src/tight_${index}.ts` },
+              },
+            ],
+          ),
+        ),
+        entry(
+          `tight_res_${index}x`,
+          seq++,
+          toolMessage(
+            callId,
+            `Exit code: ${index % 2}\nERR_TIGHT_${index} failed after ${index * 13} ms in /repo/src/tight_${index}.ts with ${index + 2} checks passed`,
+          ),
+        ),
+      )
+      if (index % 3 === 0)
+        entries.push(
+          entry(
+            `tight_user_${index}x`,
+            seq++,
+            userMessage(
+              `Round redline ${index}: must keep constraint_${index} and limit=${index * 7} unchanged forever.`,
+            ),
+          ),
+        )
+    }
+    const { request } = makeInput({
+      entries,
+      window: 40_000,
+      goalLimit: 6_000,
+    })
+    const result = await runCompaction(request, { inflation: 1.17 })
+    expect(result.failure).toBeNull()
+    expect(result.outcome).toMatchObject({ kind: 'completed' })
+    if (result.outcome?.kind !== 'completed') throw new Error('expected completed')
+    const tokens = await measuredFinal(request, result.outcome.message, 1.17)
+    expect(tokens).toBeLessThanOrEqual(Math.floor(40_000 * 0.138))
+    expect(result.measurements).toBeGreaterThanOrEqual(3)
+  })
+
+  it('keeps the compacted block bounded regardless of the number of prior epochs', async () => {
+    const build = (epoch: number) => {
+      const origin = 'ref_origin_0'
+      const priorText = [
+        '[OMNE_WZ_SPINE_V3]',
+        `[OMNE_FOLD_META epoch=${epoch} inv=${epoch * 1200} mut=400 dup=1]`,
+        '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+        '### session="ses_0"',
+        'e1: Never touch /etc/hosts and keep sk-alpha intact.',
+      ].join('\n')
+      const entries = [
+        entry(
+          'cmp_prev',
+          epoch * 10,
+          compactionEntryMessage(priorText, { from: origin as never, to: origin as never }),
+        ),
+        entry('u_next', epoch * 10 + 1, userMessage('Continue the migration carefully.')),
+        entry(
+          'a_next',
+          epoch * 10 + 2,
+          assistantMessage('Migration step finished: tests passed 12 items.'),
+        ),
+      ]
+      return makeInput({
+        entries,
+        origin: origin as never,
+        archive: 'ses_0',
+        canHandoff: false,
+        base: { kind: 'previous', record: 'cmp_prev' as never, pairings: [] },
+        window: 60_000,
+      })
+    }
+    const early = build(1)
+    const late = build(60)
+    const a = await runCompaction(early.request)
+    const b = await runCompaction(late.request)
+    expect(a.outcome).toMatchObject({ kind: 'completed' })
+    expect(b.outcome).toMatchObject({ kind: 'completed' })
+    if (a.outcome?.kind !== 'completed' || b.outcome?.kind !== 'completed')
+      throw new Error('expected completed')
+    const sizeA = textOf(a.outcome.message).length
+    const sizeB = textOf(b.outcome.message).length
+    expect(Math.abs(sizeA - sizeB)).toBeLessThan(200)
+    expect(sizeB).toBeLessThan(60_000 * 2)
+    expect(
+      Math.abs(
+        JSON.stringify(early.request.input).length - JSON.stringify(late.request.input).length,
+      ),
+    ).toBeLessThan(60)
   })
 })

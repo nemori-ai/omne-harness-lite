@@ -709,6 +709,26 @@ function WayToEnd({
   )
 }
 
+function noticeOf(
+  waiting: Waiting | null,
+  driver: SessionDriver,
+  shown: boolean,
+  retried: boolean,
+  queue: ReactNode | undefined,
+  failure: ((cause: Cause) => ReactNode) | undefined,
+): ReactNode {
+  return (
+    <WaitingNotice
+      waiting={waiting}
+      driver={driver}
+      still={!shown}
+      retried={retried}
+      queue={queue}
+      {...(failure === undefined ? {} : { failure })}
+    />
+  )
+}
+
 function Conversation({
   epoch,
   content,
@@ -752,6 +772,7 @@ function Conversation({
     lastTerminalFailed(content) && waitsUnread(waiting),
   )
   const loaded = content.readThrough !== null && !holding
+  const openSession = useCallback((session: string) => driver.openSession(session), [driver])
   const shownInputs = runActive ? inputs.filter(input => !waitsInLine(input)) : inputs
   const follow = useFollowBottom(sentLast(inputs), committed, live, shownInputs, waiting, holding)
   const { scroller, onScroll: followScroll, onClickCapture } = follow
@@ -788,16 +809,7 @@ function Conversation({
     load: loadOlder,
   })
   const shown = useShownOnce(loaded)
-  const notice = (
-    <WaitingNotice
-      waiting={waiting}
-      driver={driver}
-      still={!shown}
-      retried={retried}
-      queue={queue}
-      {...(failure === undefined ? {} : { failure })}
-    />
-  )
+  const notice = noticeOf(waiting, driver, shown, retried, queue, failure)
   const rows: ReactNode[] = []
   for (const item of committed) {
     const key = rowKey(item)
@@ -813,6 +825,7 @@ function Conversation({
           item={item}
           failed={weights.get(item.key) === 'failed'}
           receipt={weights.get(item.key) === 'receipt'}
+          onOpenSession={openSession}
         />
       </TranscriptRow>,
     )
