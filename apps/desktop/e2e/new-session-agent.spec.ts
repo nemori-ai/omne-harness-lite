@@ -25,6 +25,16 @@ function sceneWriter(): string {
   return folder
 }
 
+/** A definition that keeps a tool resident which nothing the tenant has brings: no session can be made with it. */
+function faxWriter(): string {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'fax-writer-')))
+  writeFileSync(
+    join(folder, 'AGENT.md'),
+    `---\nname: fax-writer\nsummary: Sends what it writes by fax.\nreferences:\n  - { category: tool, name: Fax, resident: true }\n---\nYou write and send it by fax.\n`,
+  )
+  return folder
+}
+
 /** The definitions of the sessions this login has, in the order of their names. */
 async function definitionsOf(origin: string, name: string): Promise<readonly string[]> {
   const identity = createClient(identityProtocol, createHttpProtocolTransport({ origin }))
@@ -103,5 +113,20 @@ test('新建会话时选 Agent：列出发行自带的与租户自己带来的�
     await expect
       .poll(() => definitionsOf(server, name), { timeout: 30_000 })
       .toEqual(['coding', 'scene-writer'])
+  })
+
+  await publish(assets, tenant, 'AgentDefinition', 'fax-writer', faxWriter())
+
+  await test.step('a definition no session can be made with is in the menu, not to be picked, saying why under its name', async () => {
+    await picker(page).click()
+    const row = option(page, /^fax-writer/u)
+    await expect(row).toHaveAttribute('aria-disabled', 'true', { timeout: 30_000 })
+    await expect(row).toContainText('用不了')
+    await expect(row).toContainText('the resident tool Fax is not a tool of the trusted release')
+    await page.screenshot({ path: test.info().outputPath('unusable-definition.png') })
+    await row.click({ force: true })
+    await expect(option(page, /^coding/u)).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('Escape')
+    await expect(said(page)).toHaveCount(0)
   })
 })

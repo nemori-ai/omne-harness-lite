@@ -146,6 +146,26 @@ function recordedTools(kept: KeptResidents): readonly RecordedTool[] {
 
 type Sorted = Readonly<{ definitions: Map<string, AdoptionDefinition>; claimed: string[] }>
 
+const unclaimed = (capability: string) =>
+  `the resident tool ${capability} is not a tool of the trusted release, nor one this tenant holds in force, nor under the prefix of a source of tool entries`
+
+export async function residentToolsProblem(
+  ctx: Context,
+  tenant: TenantId,
+  capabilities: readonly string[],
+): Promise<string | undefined> {
+  const release = releaseOf(ctx)
+  if (release.kind !== 'trusted') return undefined
+  const asker = { tenant } as SessionAccess<unknown>
+  const sources = sourcedEntriesOf(ctx)
+  for (const capability of capabilities) {
+    if (releaseDefinitionOf(release, capability) !== undefined) continue
+    if ((await heldDefinitionOf(ctx, asker, capability, null)) !== undefined) continue
+    if (!sources.owns(asker, capability)) return unclaimed(capability)
+  }
+  return undefined
+}
+
 /** Each one as it stands now, so a newer version can win; a kept one not to be read now is judged without it. A name neither source has goes to the source of tool entries that claims it. A name no source has is not a wait: the definition asks for what is not here, and the answer says which. */
 async function definitionsOf<P>(
   ctx: Context,
@@ -164,12 +184,7 @@ async function definitionsOf<P>(
     if (typeof definition === 'string') return unavailable(definition)
     if (definition !== undefined) sorted.definitions.set(capability, definition)
     else if (sources.owns(access, capability)) sorted.claimed.push(capability)
-    else
-      return fail({
-        kind: 'invalid',
-        field: 'definition',
-        reason: `the resident tool ${capability} is not a tool of the trusted release, nor one this tenant holds in force, nor under the prefix of a source of tool entries`,
-      })
+    else return fail({ kind: 'invalid', field: 'definition', reason: unclaimed(capability) })
   }
   for (const { capability } of recorded) {
     const definition = await load(capability)

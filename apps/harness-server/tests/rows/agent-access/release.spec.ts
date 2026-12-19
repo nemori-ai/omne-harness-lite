@@ -167,6 +167,25 @@ describe('the definitions port over the catalog (AG-70)', () => {
     expect(asked).toEqual([[TENANT]])
   })
 
+  it('lists a definition no session can be made with now among those it cannot use, with the reason the creation gives', async () => {
+    const why = 'the resident tool Fax is not a tool of the trusted release'
+    const asked: unknown[][] = []
+    const port = agentDefinitionsOf(
+      never,
+      () => ({ visibleTo: all, unusableTo: async () => [{ ...BROKEN, held: true } as never] }),
+      async (...input) => {
+        asked.push(input)
+        return new Map([['reviewer', why]])
+      },
+    )
+    expect(await port.visible(TENANT)).toEqual({
+      kind: 'listed',
+      definitions: [CODING],
+      unusable: [BROKEN, { name: 'reviewer', reason: why }],
+    })
+    expect(asked).toEqual([[TENANT]])
+  })
+
   it.each([
     ['a catalog that cannot know', () => ({ visibleTo: none, unusableTo: async () => [] })],
     [
@@ -215,14 +234,18 @@ async function stranger(tree: ReleaseTree) {
   return clientsOf(tree.port, home)
 }
 
-async function publishReviewer(c: ReturnType<typeof clientsOf>) {
-  const bytes = new TextEncoder().encode(AGENT_MD)
-  const operation = 'publish-reviewer'
+async function publishReviewer(
+  c: ReturnType<typeof clientsOf>,
+  name = 'reviewer',
+  text = AGENT_MD,
+) {
+  const bytes = new TextEncoder().encode(text)
+  const operation = `publish-${name}`
   const begun = await c.assets['begin-asset-upload']({
     tenant: c.tenant,
     operation,
     category: 'AgentDefinition',
-    name: 'reviewer',
+    name,
     manifest: [{ path: 'AGENT.md', bytes: bytes.length }],
   })
   if (begun.outcome !== 'succeeded') throw new Error(`begin: ${JSON.stringify(begun)}`)
@@ -307,6 +330,31 @@ describe('agent/v1 on the release tree (C15)', () => {
         expect(await read(other, 'reviewer')).toEqual({ outcome: 'not-found', body: {} })
         expect((await read(other, 'coding')).outcome).toBe('succeeded')
         expect(await read(other, 'reviewer', me.tenant)).toEqual({ outcome: 'denied' })
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'a held definition whose resident tool nothing claims is listed as one the tenant cannot use, with the reason create-session answers it with',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
+        const me = clientsOf(tree.port, tree.home)
+        const faxer = AGENT_MD.replace('name: reviewer', 'name: faxer').replace(
+          'summary:',
+          'references:\n  - { category: tool, name: Fax, resident: true }\nsummary:',
+        )
+        await publishReviewer(me, 'faxer', faxer)
+        const made = await tree.cli(['create-session', '--definition', 'faxer'])
+        const refused = JSON.parse(made.stdout) as { outcome: string; body: { reason?: string } }
+        expect(refused.outcome).toBe('invalid')
+        const reason = refused.body.reason ?? ''
+        expect(reason).toContain('the resident tool Fax is not')
+        const answer = await me.agent['list-agent-definitions']({ tenant: me.tenant })
+        if (answer.outcome !== 'succeeded') throw new Error(JSON.stringify(answer))
+        expect(answer.body.definitions.map(one => one.name)).not.toContain('faxer')
+        expect(answer.body.unusable).toContainEqual({ name: 'faxer', reason })
       })
       expect(exitCode).toBe(0)
     },

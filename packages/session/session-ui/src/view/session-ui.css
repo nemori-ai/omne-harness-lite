@@ -60,13 +60,18 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
-  /* Why a definition the tenant holds cannot be picked: under its name, in the server's words, wrapped
-     to the width a menu row of a name takes. */
-  [role='menuitemradio']:has(.omne-sessions-new-agent-why) {
-    flex-wrap: wrap;
+  /* Why a definition cannot be picked: under its name, in the server's words. The row is not dimmed
+     as a whole, so the reason stays readable; the name is faint instead. */
+  [role='menuitemradio'][data-disabled]:has(.omne-sessions-new-agent-named) {
+    opacity: 1;
+  }
+  .omne-sessions-new-agent-named {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    color: var(--omne-ink-faint);
   }
   .omne-sessions-new-agent-why {
-    flex-basis: 100%;
     max-width: calc(var(--spacing) * 72);
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
