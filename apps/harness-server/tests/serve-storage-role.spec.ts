@@ -88,6 +88,8 @@ describe('the one process of a state directory', () => {
     const run = await serveOnce({
       distribution: release,
       operator: await operator(),
+      // The whole release tree starts here, as in serve.spec.ts; the fixture's 5 s is for small trees.
+      readinessTimeoutMs: 15_000,
       serving: async ({ stateRoot }) => {
         seen['stamp'] = existsSync(join(stateRoot, STATE_STAMP_FILE))
         seen['socket'] = existsSync(rolePaths({ stateRoot, role: 'storage' }).socket)
