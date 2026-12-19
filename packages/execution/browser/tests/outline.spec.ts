@@ -67,16 +67,16 @@ const bytes = (value: unknown) =>
 const ref = (id: number) => `1.1~1~${String(id)}`
 
 describe.each(Object.entries(PAGES))('the %s page', (_name, tree) => {
-  it('outlines within 1.5 KB and says how much it left out', () => {
+  it('outlines within 3.5 KB and says how much it left out', () => {
     const outline = outlineOf(tree, ref, DEFAULT_BROWSER_POLICY.outlineBytes)
-    expect(bytes(outline)).toBeLessThanOrEqual(1500)
+    expect(bytes(outline)).toBeLessThanOrEqual(3500)
     expect(outline.more).toBeGreaterThan(0)
   })
   it('would be far past the budget as the whole structure, or as the outline without a budget', () => {
     expect(bytes(structureOf(tree, null))).toBeGreaterThan(5 * 1500)
-    expect(bytes(outlineOf(tree, ref, Number.MAX_SAFE_INTEGER))).toBeGreaterThan(1500)
+    expect(bytes(outlineOf(tree, ref, Number.MAX_SAFE_INTEGER))).toBeGreaterThan(3500)
   })
-  it('keeps a typical change within 600 bytes', () => {
+  it('keeps a typical change within 1.5 KB', () => {
     const dialog = [
       node('dialog', 'Saved'),
       node('button', 'Close'),
@@ -84,7 +84,7 @@ describe.each(Object.entries(PAGES))('the %s page', (_name, tree) => {
     ]
     const after = [...tree.filter((_, i) => i !== 3), ...dialog]
     const change = changesBetween(tree, after, ref, DEFAULT_BROWSER_POLICY.changeBytes)
-    expect(bytes(change)).toBeLessThanOrEqual(600)
+    expect(bytes(change)).toBeLessThanOrEqual(1500)
     expect(change.appeared.map(item => item.name)).toEqual([
       'Saved',
       'Close',
@@ -130,6 +130,8 @@ it('outlines what an agent acts on and the headings that say where it is, and no
     'slider',
     'spinbutton',
     'dialog',
+    'alert',
+    'status',
   ]
   const tree = [...listed, 'paragraph', 'generic', 'img', 'list', 'listitem', 'none'].map(role =>
     node(role, `a ${role}`),

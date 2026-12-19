@@ -1,0 +1,133 @@
+{
+  "scorer_version": "browser-use-v1.0",
+  "track": "external-real-v2-react-spas",
+  "source": "agi-inc/agisdk@97a245dc (Apache-2.0)",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "effort": "medium",
+  "n": 6,
+  "finish_protocol_ok_rate": 1,
+  "eval_pass_rate": 0.1667,
+  "total_cost_usd": 0.04737,
+  "results": [
+    {
+      "id": "real-v2-dashdish-1",
+      "website": "dashdish",
+      "similar_to": "DoorDash",
+      "e2e_ms": 28637.9,
+      "turns": 20,
+      "calls": 22,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 3,
+      "cost_usd": 0.00572,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-gocalendar-10",
+      "website": "gocalendar",
+      "similar_to": "Google Calendar",
+      "e2e_ms": 60617.5,
+      "turns": 20,
+      "calls": 20,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 4,
+      "cost_usd": 0.00734,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-gomail-1",
+      "website": "gomail",
+      "similar_to": "Gmail",
+      "e2e_ms": 67227.3,
+      "turns": 20,
+      "calls": 30,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 15,
+      "cost_usd": 0.01534,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-networkin-1",
+      "website": "networkin",
+      "similar_to": "LinkedIn",
+      "e2e_ms": 25020.5,
+      "turns": 20,
+      "calls": 22,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 4,
+      "cost_usd": 0.00556,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-omnizon-13",
+      "website": "omnizon",
+      "similar_to": "Amazon",
+      "e2e_ms": 15179.5,
+      "turns": 20,
+      "calls": 20,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 2,
+      "cost_usd": 0.00526,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-opendining-1",
+      "website": "opendining",
+      "similar_to": "OpenTable",
+      "e2e_ms": 31762,
+      "turns": 20,
+      "calls": 20,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 3,
+      "cost_usd": 0.00815,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    }
+  ]
+}

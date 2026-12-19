@@ -489,11 +489,34 @@ const TAB_FIELD: Field = {
   description: 'A tab of this session, as open or tabs gives it.',
 }
 
+const BROWSER_ITEM_SCHEMA = {
+  type: 'object',
+  required: ['ref', 'role', 'name', 'states'],
+  properties: {
+    ref: text,
+    role: text,
+    name: text,
+    states: { type: 'array', items: text },
+  },
+}
+const browserData = (required: readonly string[], properties: object): Data => ({
+  kind: 'data',
+  external: true,
+  schema: { type: 'object', required, properties },
+})
+
 export const browserCommands: readonly Command[] = withHelp([
   {
     name: 'open',
-    summary:
-      'Open an address in a new tab, or in a tab; or go back, forward or reload a tab. Returns the outline of the page.',
+    summary: 'Open url or go back/forward/reload; returns page outline.',
+    program: browserData(['tab', 'url', 'title', 'outline', 'more'], {
+      tab: text,
+      url: text,
+      title: text,
+      outline: { type: 'array', items: BROWSER_ITEM_SCHEMA },
+      more: integer,
+      challenge: { type: ['string', 'null'] },
+    }),
     fields: [
       { name: 'url', kind: 'string', description: 'An http or https address. Give url or go.' },
       {
@@ -508,8 +531,12 @@ export const browserCommands: readonly Command[] = withHelp([
   {
     name: 'find',
     readOnly: true,
-    summary:
-      'Find elements of a page by words of their name, optionally of one role; returns references to act on.',
+    summary: 'Find elements by name words (optional role); returns refs.',
+    program: browserData(['tab', 'items', 'more'], {
+      tab: text,
+      items: { type: 'array', items: BROWSER_ITEM_SCHEMA },
+      more: integer,
+    }),
     fields: [
       TAB_FIELD,
       {
@@ -529,7 +556,13 @@ export const browserCommands: readonly Command[] = withHelp([
   {
     name: 'read',
     readOnly: true,
-    summary: 'Read the text or the structure of a page or of one element, in parts.',
+    summary: 'Read text or structure (with ref= on controls) of a page/element via cursor.',
+    program: browserData(['tab', 'what', 'content', 'cursor'], {
+      tab: text,
+      what: text,
+      content: text,
+      cursor: { type: ['string', 'null'] },
+    }),
     fields: [
       TAB_FIELD,
       {
@@ -553,7 +586,18 @@ export const browserCommands: readonly Command[] = withHelp([
   {
     name: 'act',
     summary:
-      'Do steps on a page in order: click, fill, select, press, wait. A step that does not happen stops the rest.',
+      'Run 1-20 steps: {do:"click",on}, {do:"fill",on,text:"str"}, {do:"select",on,option:"str"}, {do:"press",key}, {do:"wait",text}; on is {ref}, {role,name} or {x,y}. Batch same-page steps up to navigation/irreversible action.',
+    program: browserData(['tab', 'url', 'title', 'done', 'appeared', 'gone', 'unchanged'], {
+      tab: text,
+      url: text,
+      title: text,
+      done: flag,
+      appeared: { type: 'array', items: BROWSER_ITEM_SCHEMA },
+      gone: integer,
+      unchanged: flag,
+      canvas: flag,
+      challenge: { type: ['string', 'null'] },
+    }),
     fields: [
       TAB_FIELD,
       {
@@ -568,7 +612,8 @@ export const browserCommands: readonly Command[] = withHelp([
   {
     name: 'shot',
     readOnly: true,
-    summary: 'Take a picture of the page, or of one element, so the model sees it.',
+    summary: 'Capture a screenshot of the page or one element.',
+    program: CLOSED,
     fields: [
       TAB_FIELD,
       { name: 'scope', kind: 'string', description: 'A reference: take only that element.' },
@@ -576,13 +621,23 @@ export const browserCommands: readonly Command[] = withHelp([
   },
   {
     name: 'tabs',
-    summary: 'List the tabs of this session, after closing one when close names it.',
+    summary: 'List session tabs (closing close first if given).',
+    program: browserData(['tabs'], {
+      tabs: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['tab', 'url', 'title'],
+          properties: { tab: text, url: text, title: text },
+        },
+      },
+    }),
     fields: [{ name: 'close', kind: 'string', description: 'A tab to close first.' }],
   },
   {
     name: 'handoff',
-    summary:
-      'Give a tab to the person when you cannot go on, such as at a check for humans, and wait until they answer. Returns their answer and the page as it is then.',
+    summary: 'Give tab to the person for human-only checks and wait for their reply.',
+    program: CLOSED,
     fields: [
       { name: 'tab', kind: 'string', required: true, description: 'The tab to give.' },
       {
@@ -595,8 +650,8 @@ export const browserCommands: readonly Command[] = withHelp([
   },
   {
     name: 'signin',
-    summary:
-      'Sign in on the page of a tab: with the account remembered for its site, or else by asking the person on a form card.',
+    summary: 'Sign in using remembered credentials or a secret form card.',
+    program: CLOSED,
     fields: [
       { name: 'tab', kind: 'string', required: true, description: 'The tab to sign in on.' },
     ],

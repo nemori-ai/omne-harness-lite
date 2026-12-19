@@ -1,6 +1,6 @@
 {
   "repo": "nemori-ai/omne-harness-benchmarks",
   "path": "browser-use",
-  "commit": "406fe1d6b24180964b68226f6b271e79d2f35dec",
-  "note": "第二版双轨（2026-12-19，M1.5 加固）：共 271 条——内轨 204 条（tier0 48 + tier1 112 + tier2 44，7 语种×8 类）+ 外轨 67 条（ext-mind2web-dom 40 真实脏 HTML 快照来自 osunlp/Mind2Web@17ece8eb CC-BY-4.0 + ext-real-v2 27 现代 React 克隆站任务来自 agi-inc/agisdk@97a245dc Apache-2.0），按家族/网站严格隔离，通过 load_check.py 12/12 切片离线全检。"
+  "commit": "c76149e9ff9987b7e6db584e3ff63aa2db1a2602",
+  "note": "第二版修订（2026-12-19，scorer browser-use-v1.1）：共 271 条——内轨 204 条（tier0 48 + tier1 112 + tier2 44，修正 t2-19 真值 5/1499）+ 外轨 67 条（ext-mind2web-dom 40 真实脏 HTML + ext-real-v2 27 现代 React 克隆站），通过 load_check.py 12/12 切片离线全检。"
 }

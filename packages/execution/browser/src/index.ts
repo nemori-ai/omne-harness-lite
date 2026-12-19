@@ -36,9 +36,14 @@ export { facilityResultOf, instanceFacility } from './facility.ts'
 export { QUIET_MS, type TenantIdentityKeep } from './tenant-identity.ts'
 export {
   changesBetween,
+  currentOutlineOperator,
   matchesFor,
   OUTLINE_ROLES,
   outlineOf,
   sameTree,
+  setOutlineOperator,
   structureOf,
+  TS_OUTLINE_OPERATOR,
+  type OutlineOperator,
+  type RefFor,
 } from './outline.ts'

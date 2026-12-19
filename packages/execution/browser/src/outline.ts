@@ -8,7 +8,7 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import type { NodeId, TreeNode } from './backend.ts'
 
-/** The roles an outline lists: what an agent acts on, and the headings that say where it is. */
+/** The roles an outline lists: what an agent acts on, the headings that say where it is, and live status/alerts. */
 export const OUTLINE_ROLES: ReadonlySet<string> = new Set([
   'heading',
   'button',
@@ -26,6 +26,8 @@ export const OUTLINE_ROLES: ReadonlySet<string> = new Set([
   'slider',
   'spinbutton',
   'dialog',
+  'alert',
+  'status',
 ])
 const NAME_CHARS = 80
 const encoder = new TextEncoder()
@@ -37,7 +39,30 @@ const clipped = (text: string, chars: number) => {
 
 export type RefFor = (node: NodeId) => ElementRef
 
-/** The first input of each kind a sign-in form has, in the order of the page; none when it has no such input. */
+const CHROME_LANDMARKS: ReadonlySet<string> = new Set(['navigation', 'banner', 'contentinfo'])
+
+function isUnderChrome(
+  node: TreeNode,
+  byNode: ReadonlyMap<NodeId, TreeNode>,
+  cache: Map<NodeId, boolean>,
+): boolean {
+  const hit = cache.get(node.node)
+  if (hit !== undefined) return hit
+  let result = false
+  for (let at = node.parent; at !== null;) {
+    const ancestor = byNode.get(at)
+    if (ancestor === undefined) break
+    if (CHROME_LANDMARKS.has(ancestor.role)) {
+      result = true
+      break
+    }
+    if (ancestor.role === 'main' || ancestor.role === 'dialog') break
+    at = ancestor.parent
+  }
+  cache.set(node.node, result)
+  return result
+}
+
 export function signInFieldsOf(
   tree: readonly TreeNode[],
 ): readonly { readonly name: SignInFieldName; readonly node: NodeId }[] {
@@ -83,9 +108,34 @@ function within(
 
 const listed = (tree: readonly TreeNode[]) => tree.filter(node => OUTLINE_ROLES.has(node.role))
 
+function prioritized(tree: readonly TreeNode[]): readonly TreeNode[] {
+  const nodes = listed(tree)
+  const byNode = new Map(tree.map(node => [node.node, node]))
+  const chromeCache = new Map<NodeId, boolean>()
+  const primary: TreeNode[] = []
+  const chrome: TreeNode[] = []
+  const unnamed: TreeNode[] = []
+  for (const node of nodes) {
+    const named = node.name.trim().length > 0
+    if (
+      !named &&
+      node.role !== 'textbox' &&
+      node.role !== 'searchbox' &&
+      node.role !== 'combobox'
+    ) {
+      unnamed.push(node)
+    } else if (isUnderChrome(node, byNode, chromeCache) && node.role === 'link') {
+      chrome.push(node)
+    } else {
+      primary.push(node)
+    }
+  }
+  return [...primary, ...chrome, ...unnamed]
+}
+
 export function outlineOf(tree: readonly TreeNode[], ref: RefFor, budget: number) {
   return within(
-    listed(tree).map(node => itemOf(node, ref)),
+    prioritized(tree).map(node => itemOf(node, ref)),
     budget,
   )
 }
@@ -97,15 +147,22 @@ export function matchesFor(
   ref: RefFor,
   budget: number,
 ) {
-  const wanted = query.trim().toLowerCase()
-  const found = tree.filter(
-    node =>
-      (role === null || node.role === role) &&
-      node.role !== 'none' &&
-      node.name.toLowerCase().includes(wanted),
-  )
+  const normalized = query.trim().toLowerCase().replace(/\s+/g, ' ')
+  const tokens = normalized.split(' ').filter(Boolean)
+  const haystackOf = (node: TreeNode) => {
+    const val = node.secret || node.value === null ? '' : ` ${node.value}`
+    return `${node.name}${val}`.toLowerCase().replace(/\s+/g, ' ')
+  }
+  const exact: TreeNode[] = []
+  const multiToken: TreeNode[] = []
+  for (const node of tree) {
+    if ((role !== null && node.role !== role) || node.role === 'none') continue
+    const hay = haystackOf(node)
+    if (hay.includes(normalized)) exact.push(node)
+    else if (tokens.length > 1 && tokens.every(token => hay.includes(token))) multiToken.push(node)
+  }
   return within(
-    found.map(node => itemOf(node, ref)),
+    [...exact, ...multiToken].map(node => itemOf(node, ref)),
     budget,
   )
 }
@@ -151,27 +208,87 @@ function valueOf(node: TreeNode): string {
   return ` value="${node.secret ? PASSWORD_MASK : clipped(node.value, NAME_CHARS)}"`
 }
 
-/** The tree as indented lines; under a scope, only that node and what lies under it. */
-export function structureOf(tree: readonly TreeNode[], scope: NodeId | null): string {
-  const parentOf = new Map(tree.map(node => [node.node, node.parent]))
-  const ancestors = (from: NodeId | null) => {
-    let depth = 0
-    for (let at = from; at !== null && at !== undefined; at = parentOf.get(at) ?? null) depth += 1
-    return depth
+export type OutlineOperator = Readonly<{
+  outline(
+    tree: readonly TreeNode[],
+    ref: RefFor,
+    budget: number,
+  ): { items: OutlineItem[]; more: number }
+  matches(
+    tree: readonly TreeNode[],
+    query: string,
+    role: string | null,
+    ref: RefFor,
+    budget: number,
+  ): { items: OutlineItem[]; more: number }
+  changes(
+    before: readonly TreeNode[],
+    after: readonly TreeNode[],
+    ref: RefFor,
+    budget: number,
+  ): { appeared: OutlineItem[]; gone: number }
+}>
+
+export const TS_OUTLINE_OPERATOR: OutlineOperator = {
+  outline: outlineOf,
+  matches: matchesFor,
+  changes: changesBetween,
+}
+
+let activeOperator: OutlineOperator = TS_OUTLINE_OPERATOR
+export function setOutlineOperator(operator: OutlineOperator): () => void {
+  const previous = activeOperator
+  activeOperator = operator
+  return () => {
+    activeOperator = previous
   }
-  const base = scope === null ? 0 : ancestors(parentOf.get(scope) ?? null)
-  const depthOf = (node: TreeNode) => ancestors(node.parent) - base
+}
+export const currentOutlineOperator = (): OutlineOperator => activeOperator
+
+/** Indented tree skipping empty wrappers; adds ref= on clickable controls when ref is given. */
+export function structureOf(tree: readonly TreeNode[], scope: NodeId | null, ref?: RefFor): string {
+  const byNode = new Map(tree.map(node => [node.node, node]))
+  const meaningful = (node: TreeNode) =>
+    node.role !== 'InlineTextBox' &&
+    (node.node === scope ||
+      OUTLINE_ROLES.has(node.role) ||
+      node.name.trim().length > 0 ||
+      (node.value !== null && node.value !== '') ||
+      node.states.length > 0)
   const under = (node: TreeNode) => {
     if (scope === null || node.node === scope) return true
-    for (let at = node.parent; at !== null && at !== undefined; at = parentOf.get(at) ?? null)
+    for (let at = node.parent; at !== null && at !== undefined; at = byNode.get(at)?.parent ?? null)
       if (at === scope) return true
     return false
   }
+  const depthOf = (node: TreeNode) => {
+    if (scope !== null && node.node === scope) return 0
+    let depth = 0
+    for (let at = node.parent; at !== null && at !== undefined;) {
+      const parent = byNode.get(at)
+      if (parent === undefined) break
+      if (meaningful(parent)) depth += 1
+      if (scope !== null && parent.node === scope) break
+      at = parent.parent
+    }
+    return depth
+  }
+  const clickableInStructure = (node: TreeNode) =>
+    OUTLINE_ROLES.has(node.role) ||
+    (node.role !== 'RootWebArea' &&
+      node.role !== 'paragraph' &&
+      node.role !== 'main' &&
+      node.role !== 'navigation' &&
+      node.role !== 'complementary' &&
+      node.role !== 'banner' &&
+      node.role !== 'contentinfo' &&
+      node.name.trim().length > 0)
   return tree
-    .filter(under)
+    .filter(node => under(node) && meaningful(node))
     .map(node => {
       const states = node.states.length === 0 ? '' : ` [${node.states.join(', ')}]`
-      return `${'  '.repeat(depthOf(node))}${node.role} "${clipped(node.name, NAME_CHARS)}"${valueOf(node)}${states}`
+      const tag = ref !== undefined && clickableInStructure(node) ? ` ref=${ref(node.node)}` : ''
+      return `${'  '.repeat(depthOf(node))}${node.role} "${clipped(node.name, NAME_CHARS)}"${valueOf(node)}${states}${tag}`
     })
     .join('\n')
 }

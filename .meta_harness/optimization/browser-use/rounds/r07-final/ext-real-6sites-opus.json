@@ -1,0 +1,133 @@
+{
+  "scorer_version": "browser-use-v1.0",
+  "track": "external-real-v2-react-spas",
+  "source": "agi-inc/agisdk@97a245dc (Apache-2.0)",
+  "model": "anthropic/claude-opus-5.5",
+  "effort": "medium",
+  "n": 6,
+  "finish_protocol_ok_rate": 1,
+  "eval_pass_rate": 0.3333,
+  "total_cost_usd": 3.42343,
+  "results": [
+    {
+      "id": "real-v2-dashdish-1",
+      "website": "dashdish",
+      "similar_to": "DoorDash",
+      "e2e_ms": 48985.1,
+      "turns": 20,
+      "calls": 20,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 6,
+      "cost_usd": 0.83101,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-gocalendar-10",
+      "website": "gocalendar",
+      "similar_to": "Google Calendar",
+      "e2e_ms": 24622.8,
+      "turns": 7,
+      "calls": 7,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 2,
+      "cost_usd": 0.16928,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": "I deleted \"Dinner with Friends\" (Italian Bistro, \"Casual dinner and catch up with friends\"), and it no longer shows on the calendar.\n\nThe calendar shows it as July 18 (Thursday), 2:30–4:00am, not Wednesday. I think the app is displaying eve"
+    },
+    {
+      "id": "real-v2-gomail-1",
+      "website": "gomail",
+      "similar_to": "Gmail",
+      "e2e_ms": 46272,
+      "turns": 20,
+      "calls": 22,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 9,
+      "cost_usd": 1.22497,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-networkin-1",
+      "website": "networkin",
+      "similar_to": "LinkedIn",
+      "e2e_ms": 18959.3,
+      "turns": 7,
+      "calls": 7,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 2,
+      "cost_usd": 0.28154,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": "I followed four companies: Microsoft, which I found by searching for it, plus Adobe, Y Combinator and TED from the \"Add to your feed\" suggestions. Each button now reads \"Following.\""
+    },
+    {
+      "id": "real-v2-omnizon-13",
+      "website": "omnizon",
+      "similar_to": "Amazon",
+      "e2e_ms": 25924.8,
+      "turns": 11,
+      "calls": 14,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 2,
+      "cost_usd": 0.41128,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": "I ordered a cooking pot for your party, and the order is confirmed.\n\n- **Item:** Kirecoo 8-Quart Stainless Steel Stock Pot with a see-through lid. It's heavy-duty, works on induction stoves, and it's a big pot that's good for pasta, soup or"
+    },
+    {
+      "id": "real-v2-opendining-1",
+      "website": "opendining",
+      "similar_to": "OpenTable",
+      "e2e_ms": 24794.7,
+      "turns": 12,
+      "calls": 13,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 4,
+      "cost_usd": 0.50536,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": "I couldn't finish the booking because the last step needs your phone number and email address.\n\nEvening Delight (Italian, North Beach) is ready to book with these details:\n- **Date:** Sat, Dec 19 (today)\n- **Time:** 3:00 PM\n- **Party size:*"
+    }
+  ]
+}

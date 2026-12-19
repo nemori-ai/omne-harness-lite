@@ -31,7 +31,8 @@ export type SignInFacts =
       readonly rememberedFailed: boolean
     }
 
-const ACCOUNT_NAME = /user|e-?mail|login|account|phone|用户|账号|帳號|邮箱|郵箱|手机|手機/iu
+const ACCOUNT_NAME =
+  /user|e-?mail|login|account|phone|identifiant|courriel|adresse|логин|почт|телефон|بريد|مستخدم|هاتف|メール|ユーザー|社員|아이디|이메일|사번|전화|用户|账号|帳號|邮箱|郵箱|手机|手機/iu
 export function signInFieldOf(input: {
   readonly password: boolean
   readonly name: string
@@ -39,7 +40,8 @@ export function signInFieldOf(input: {
   if (input.password) return 'password'
   return ACCOUNT_NAME.test(input.name) ? 'username' : undefined
 }
-const SUBMIT_NAME = /sign ?in|log ?in|continue|next|submit|登录|登入|下一步|继续|提交/iu
+const SUBMIT_NAME =
+  /sign ?in|log ?in|continue|next|submit|connecter|connexion|continuer|suivant|войти|вход|далее|продолж|دخول|تسجيل|متابعة|التالي|ログイン|サインイン|次へ|続行|로그인|다음|계속|登录|登入|下一步|继续|提交/iu
 export const isSignInSubmit = (name: string): boolean => SUBMIT_NAME.test(name)
 
 export type BrowserStep =

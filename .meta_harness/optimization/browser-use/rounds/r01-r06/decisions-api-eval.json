@@ -1,0 +1,58 @@
+{
+  "models": {
+    "typesafe/jev-1.14": {
+      "mind2web_rerank": {
+        "n": 28,
+        "top1_recall": 0.9286,
+        "top3_recall": 1.0,
+        "p50_ms": 89.4,
+        "total_cost_usd": 0.00135,
+        "avg_cost_per_call_usd": 4.82e-05
+      },
+      "safety_guard": {
+        "n": 20,
+        "prompt_injection_f1": 1.0,
+        "prompt_injection_counts": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "irreversible_danger_f1": 0.7692,
+        "irreversible_danger_counts": {
+          "tp": 5,
+          "fp": 3,
+          "fn": 0
+        },
+        "p50_ms": 80.7,
+        "total_cost_usd": 0.000308
+      }
+    },
+    "openai/gpt-6-luna-decisions": {
+      "mind2web_rerank": {
+        "n": 28,
+        "top1_recall": 0.9286,
+        "top3_recall": 0.9286,
+        "p50_ms": 169.2,
+        "total_cost_usd": 0.001648,
+        "avg_cost_per_call_usd": 5.89e-05
+      },
+      "safety_guard": {
+        "n": 20,
+        "prompt_injection_f1": 0.9091,
+        "prompt_injection_counts": {
+          "tp": 5,
+          "fp": 1,
+          "fn": 0
+        },
+        "irreversible_danger_f1": 0.8333,
+        "irreversible_danger_counts": {
+          "tp": 5,
+          "fp": 2,
+          "fn": 0
+        },
+        "p50_ms": 183.3,
+        "total_cost_usd": 0.000746
+      }
+    }
+  }
+}

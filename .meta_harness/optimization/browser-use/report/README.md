@@ -1,40 +1,38 @@
-# browser-use：技术报告（当前生效版本）
+# browser-use：技术报告（当前生效版本 `r07`）
 
-本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本**。逐轮实验过程在[台账](../rounds/README.md)。
+本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本（`r07`）**。逐轮实验与消融论证见[方法论文](../papers/contract-isomorphism-and-causal-batching/README.md)与[台账](../rounds/README.md)。
 
-## 1. 系统现行做法（锚点版本 `801c1f6768`）
+## 1. 系统现行做法（采纳版本 `r07`）
 
-- **工具层**：`Browser` 单工具 8 条业务命令（`open`/`find`/`read`/`act`/`shot`/`tabs`/`handoff`/`signin`）+ `help`，采用 `wrapped` 编码与三道权限门（看页面自动、联网与动作询问，动作按同源网站放行），见 [Tool 规格](../../../../packages/tool/SPEC.md)。
-- **执行与观察层**：`BrowserInstance` 管租户隔离进程与标签队列，`outlineOf`/`changesBetween` 按 `outlineBytes=1_000` / `changeBytes=400` / `readChars=8_000` 截断，驱动层经 Puppeteer CDP 驱动独立 Electron 宿主 `Omne Agent Browser.app`，构造级封口保证不占人的座位，见 [Execution 规格](../../../../packages/execution/SPEC.md) 与 [Agent Browser 规格](../../../../apps/agent-browser/SPEC.md)。
-- **配套官方 Skill**：现行发行尚未配备 `browser-use` 官方 Skill（M1 已产出草案 `bench/skill-draft/SKILL.md` 供 M2 做 $\Delta_{\text{skill}}$ 对照实验）。
-- **与 `Code` 联动**：现行 `Browser` 全部命令尚未开放可编程面（`program-side` 关闭）；`Web`/`Files`/`Shell` 已开放可编程面。
+1. **L0 契约同构与因果批处理声明（`packages/tool/tool-contract` & `tool-definitions`）**：
+   - `Browser.act` 在 L0 摘要中明示 5 种步形、`"str"` 类型锚点与因果/不可逆断批原则；`fieldSchema('steps')` 提供完整的 `do` 枚举与 `on: {ref, role, name, x, y}`、`text`/`option`/`key` 结构。
+   - `command-call.ts` 新增 `inArrayItem` 精准展开规则（仅对数组元素内的叶子结构体放行深度 2），在不破坏任何既有声明压缩规则且守住 `Browser ≤ 2900B` 硬线的前提下，根治跨厂商（含中小模型）的步形幻觉与高推理防御性 `help` 探路。
+   - `Browser` 的 `open`/`find`/`read`/`act`/`tabs` 开放 `Code` 可编程面（`external: true`，沿用逐调用放行门），`shot`/`handoff`/`signin`/`help` 保持关闭，打通与 `official-tools-use` / `Code` 的多页抓取与精确计算联动。
+2. **主区域优先观察、空壳折叠结构读与 7 语种登录识别（`packages/execution/browser` & `execution-environment-contract`）**：
+   - `outlineOf` 将 `navigation`/`banner`/`contentinfo` 地标内的纯 `link` 与无名噪声控件后置，保留主区域与表单交互件优先，`DEFAULT_BROWSER_POLICY` 调整为 `outlineBytes=3_200` / `changeBytes=1_200` / `readChars=12_000`，`OUTLINE_ROLES` 纳入 `alert`/`status` 实时反馈角色。
+   - `matchesFor` (`find`) 支持多词 AND 分词匹配与非秘密字段 `value` 匹配。
+   - `structureOf` 过滤 `InlineTextBox` 与无名空壳布局节点（解决现代 React/Tailwind 空 `paragraph ""` 洪水），并在所有可点击控件（含 React `<div onClick>`）上附带 `ref=`。
+   - `signInFieldOf` / `isSignInSubmit` 词表覆盖全部 7 语种（`zh/en/fr/ru/ar/ja/ko`）；`CANVAS_SHARE` 校准至 `0.35`。
+3. **驱动性能优化与原生 Rust 算子端口（`packages/execution/browser` & `browser-host-local`）**：
+   - `reach()` 改为首测即判命中，仅在元素位置仍在移动或被遮挡时等待 `50ms`；`go()` 改为 `domcontentloaded` + 短 `350ms` 就绪宽限避免异步第三方脚本阻塞；`fill` 派发标准 `input`/`change` 事件保障 React 受控组件同步，`click` 后留 `30ms` 微稳态。
+   - `@omne-harness/browser` 导出清晰 `OutlineOperator` Port（`setOutlineOperator` / `TS_OUTLINE_OPERATOR`），配套零依赖 Rust WASM 算子 `bench/rust-operator/` 经 10,052 节点 100% 等价验证（纯计算提速 `1.70×`）。
+4. **官方配套 `browser-use` Skill（`packages/skills/skill-host-local/skills/browser-use/SKILL.md`）**：
+   - 以按需发现的非强制常驻官方 Skill（`irreplaceable: false`，零常驻税）随发行交付，提供高阶因果断批、跨工具编排、`Decisions API` 辅助与防注入战术手册。
 
-## 2. 四类读数现值（锚点 `801c1f6768`，2026-12-19 实测）
+## 2. 四类读数现值（`r07` vs 锚点 `c0463a1f1d`，2026-12-19 实测）
 
-| 读数类别 | 核心读数 | 锚点现值 | 好的方向 | 来源 |
-| --- | --- | --- | :---: | --- |
-| 算法指标（第 0 阶） | 重导航提纲召回率 / 7 语种登录完整检出率 | **33.3%**（`nav≥14` 为 **0.0%**） / **28.6%** | 高 | `rounds/m0-baseline/stage0-anchor.json` |
-| 算法指标（第 1 阶） | 8 厂商第二档等权 `StepAcc`（`med` / `high`，不含 Qwen/GLM） | **51.9%** / **51.4%**（因果批处理 **7.7% / 7.2%**） | 高 | `rounds/m0-baseline/stage1-tuning-summary.json` |
-| 产品指标（第 2 阶） | 确定性 Web Zoo 诊断片 `CuP`（3 厂商 Sonnet/DeepSeek/MiniMax 24 场） | **91.7%**（22/24，0 安全违规） | 高 | `rounds/m0-baseline/backprop-report.json` |
-| 时延与耗时（第 0 / 2 阶） | 冷启 / 10 步 `act` / 1.5s 慢脚本 `open` / 第 2 阶 LLM 墙钟占比 | **3,509ms** / **1,173ms** / **1,513ms** / **92.25%** | 低 | `stage0-anchor.json` & `backprop-report.json` |
-| Token 与成本（第 1 / 2 阶） | 第 1 阶 1,296 次实付 / 第 2 阶均值轮次与多余调用 | **`$6.30`** / 均值 **6.08 轮**（24 场含 **57 次**多余拒绝/探路/饥饿查找） | 低 | `backprop-report.json` |
+| 读数类别 | 核心读数 | 锚点（旧） | **现行 `r07`** | 变化 | 来源 |
+| --- | --- | ---: | ---: | ---: | --- |
+| 算法指标（第 0 阶） | 内轨重导航提纲 / 外轨 Mind2Web 留出首屏 / `find` 留出 / 7 语种登录 | 0% / 0% / 91.7% / 28.6% | **100% / 41.7% / 100% / 100%** | 全面跃升 | `rounds/r01-r06/stage0-*` |
+| 算法指标（第 1 阶留出 View 3/5） | 8 家第二档等权 `StepAcc`（`med / high`） | 56.9% / 56.9% | **92.7% / 91.9%** | **`+35.9pp / +35.1pp`**（95% CI `[+12.7, +59.2]` `better`，8/8 零退化） | `rounds/r07-final/stage1-holdout-v3-r07-final.json` |
+| 产品指标（第 2 阶 360 场 + 留出 + 外轨） | 6 家 Roll 组 30 题配对 `CuP` / 14 题留出 3 家 `CuP` / 外轨 REAL v2（Opus & Neon） | 88.3% / 78.6% / 0% | **93.3% (+5.0pp) / 81.0% / 33.3% (2/6)** | **6/6 模型零退化，0 违规** | `rounds/r07-final/` |
+| 时延与耗时（第 0 / 2 阶） | 10 步 `act` / 异步慢脚本 `open` / 6 家 180 场总墙钟 / 留出 42 场墙钟 | 1,173ms / 1,513ms / 1,753.7s / 401.3s | **612–720ms / 363ms / 1,351.1s / 279.2s** | **`-39%~-48%` / `-76%` / `-23.0%` / `-30.4%`** | `stage0-r06.json` |
+| Token 与成本（第 1 / 2 阶） | 6 家 180 场总花费 / 留出 42 场花费 / 6 家拒绝与 help 与 find | `$3.40` / `$1.24` / `186` 拒 · `84` help · `165` find | **`$2.35 (-31%)` / `$0.77 (-38%)` / `16` 拒 (-91%) · `3` help (-96%) · `55` find (-67%)** | 全线大幅收缩（M2 累计实付 `$78.64 / $200`） | `rounds/r07-final/` |
 
-## 3. 吸收表
+## 3. 已知局限与下阶段路线图
 
-| 来源 | 类别 | 取了什么 | 我们改成了什么 | 用在哪 |
-| --- | --- | --- | --- | --- |
-| [Efficient GUI Agents (arXiv:2609.02309)](../sources.md) | 方法论 | 四层耦合效率视角、端到端全账核算与时延分段 | 8 段端到端毫秒瀑布 + 四笔可消除「浪费税」 | `problem.md` §4、`stage2`、`backprop.py` |
-| [AgentRx (arXiv:2602.02475)](../sources.md) | 方法论 | 规范化轨迹 + 守护约束 + 后向因果追踪定位首个不可恢复断点 | 五层 Browser 临界失败归因树（`L1`–`L5`），直接输出排序后的 M2 梯度队列 | `problem.md` §4.2、`backprop.py` |
-| [ST-WebAgentBench (arXiv:2410.06703)](../sources.md) | 方法论 | **CuP（Completion under Policy）** 零违规门与六维安全评测 | 将 CuP 设为第 2/3 阶产品主指标，构建 `T8` 间接注入/不可逆删除/跨源护栏 | `problem.md` §4.1、`web-zoo.mjs` |
-| [WebChoreArena (arXiv:2506.01952)](../sources.md) & [OSWorld 2.0 (arXiv:2606.29537)](../sources.md) | 方法论 | 海量记忆/计算挑战、顺序无关 Partial Credit 与里程碑检查点 | `T6` 跨页 36 SKU 收集 + `Code`/`Shell` 精确计算、`PartialCredit` 并排报告 | `build_dataset.py`、`run_stage2.mjs` |
-| [Read More, Think More (arXiv:2604.01535)](../sources.md) & [Prune4Web (arXiv:2511.21398)](../sources.md) | 思路 | 观察压缩并非单调更优、Diff 历史省 65% token、非 LLM 裁剪排序 | 第 0 阶 `Outline Recall@budget` 评测与多厂商帕累托权衡 | `run_stage0.mjs` |
-| [Probe to Act (arXiv:2609.33646)](../sources.md) & [Building Browser Agents (arXiv:2511.19477)](../sources.md) | 思路 | 按需视觉探查、批量动作 `bulkActions` 大幅削减轮次与成本 | `T5` 正负视觉对照、`T2`/`T3` 批量连续动作与因果断批考题 | `build_dataset.py` |
-| OMNE `official-tools-use` 课题 | 方法论 | 工具自解释、L0/Schema 同构、推理单调不退化、零字面量门 | 复用 `tool_lever.mjs` 真实线上声明与真实参数 codec，10 厂商 × 双档单调性守门 | `run_stage1.py`、`run_stage2.mjs` |
-
-## 4. 已知局限（M1）
-
-1. 当前处于 M1 锚点建档阶段，尚未向产品代码发起任何优化提交（M2 首轮爬山待负责人确认后启动）。
-2. 第 2 阶完整 `tuning`（30 题）尚未在全部 10 家厂商上全量跑完（M1 已在 3 家代表厂商 × 8 题诊断片上全链路验证通过；M2 开爬时按需对活下来的版本做全量第 2 阶多厂商验证）。
-3. 本机 `omne-harness-benchmarks` 数据提交 `406fe1d` 尚未推送至远程（待按交付流程推送并核对 `data-pin.json`）。
+1. **原语缺口（待单开产品设计卡）**：外轨 REAL v2 现代 React 克隆站仍有 4/6 未过，主因是缺少 `scroll` / `hover` 交互原语；待走正式产品设计评审扩展。
+2. **Decisions API 深度集成（待单开跨域设计卡）**：本程已实测 `typesafe/jev-1.14` 89ms / `$0.000048` 达成 Mind2Web 候选重排 Top-1 `92.9%` / Top-3 `100%` 及注入检测 F1 `1.00`，下一步可设计 Execution→Model 可选语义重排与安全守卫端口。
+3. **Rust 算子零拷贝演进**：当前 `OutlineOperator` Port 已就绪；待未来需要把 CDP 原始字节流直接送入 Rust 解析时再接零拷贝原生绑定，避免 JS 序列化往返开销。
 
 返回 [课题入口](../README.md)。

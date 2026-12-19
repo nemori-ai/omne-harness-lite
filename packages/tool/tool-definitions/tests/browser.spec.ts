@@ -295,7 +295,26 @@ describe('the declaration', () => {
       type: 'array',
       minItems: 1,
       maxItems: 20,
-      items: { type: 'object' },
+      items: {
+        type: 'object',
+        required: ['do'],
+        properties: {
+          do: { type: 'string', enum: ['click', 'fill', 'select', 'press', 'wait'] },
+          on: {
+            type: 'object',
+            properties: {
+              ref: { type: 'string' },
+              role: { type: 'string' },
+              name: { type: 'string' },
+              x: { type: 'integer', minimum: 0 },
+              y: { type: 'integer', minimum: 0 },
+            },
+          },
+          text: { type: 'string' },
+          option: { type: 'string' },
+          key: { type: 'string' },
+        },
+      },
     })
   })
 
