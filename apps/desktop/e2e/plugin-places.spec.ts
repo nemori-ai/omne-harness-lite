@@ -9,7 +9,9 @@ const RED = 'rgb(185, 28, 28)'
 
 /** Opens the session again and its side area, folded until asked for. */
 async function backToTheSession(page: Page): Promise<void> {
+  // The row of the session in the list: the row of 新建会话 has controls whose names begin the same way.
   await page
+    .getByRole('navigation', { name: '会话列表' })
     .getByRole('button', { name: /新会话/u })
     .first()
     .click()

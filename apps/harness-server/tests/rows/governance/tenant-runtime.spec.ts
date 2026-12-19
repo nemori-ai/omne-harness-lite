@@ -895,6 +895,7 @@ it('installs the actual Tool release and adopts its original holdings before exp
         'SwitchWorkspace',
         'TodoItems',
         'Tools',
+        'Usage',
         'Web',
       ].map(name => ['asset', `harness.preinstalled.tool.${name}`]),
     ]

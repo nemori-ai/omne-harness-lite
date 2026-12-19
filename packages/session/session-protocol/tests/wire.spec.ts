@@ -33,6 +33,7 @@ type Name = Exclude<
   | 'read-resource-selection'
   | 'read-permission-mode'
   | 'change-permission-mode'
+  | 'read-session-defaults'
 >
 type Samples = Readonly<Record<Name, readonly Record<string, unknown>[]>>
 
@@ -306,6 +307,9 @@ describe('outcome bodies', () => {
     }
   })
 
+  // A refused input says its field and reason from revision 3, a refused creation from revision 15.
+  const SAYS_WHY: readonly string[] = ['send-input', 'interrupt-input', 'create-session']
+
   it('every other outcome with a codec has an empty body, as before', () => {
     for (const name of operations)
       for (const [outcome, codec] of Object.entries(sessionProtocol.operations[name].outcomes)) {
@@ -315,11 +319,7 @@ describe('outcome bodies', () => {
         if (name === 'compact-session' && ['frozen', 'conflict'].includes(outcome)) continue
         if (name === 'select-loop' && ['invalid', 'no-change'].includes(outcome)) continue
         expect(expectRoundTrip(codec, {})).toEqual({})
-        if (
-          outcome === 'invalid' &&
-          ['send-input', 'interrupt-input', 'create-session'].includes(name)
-        )
-          continue
+        if (outcome === 'invalid' && SAYS_WHY.includes(name)) continue
         expect(readNew(codec, { reason: 'x' }).ok).toBe(false)
       }
   })

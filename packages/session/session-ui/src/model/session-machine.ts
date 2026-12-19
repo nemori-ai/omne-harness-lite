@@ -141,6 +141,7 @@ type CreateBody = Parameters<ClientOf<SessionProtocol>['create-session']>[0]
 
 /** What a new session is created with; a part left out is the definition's own. */
 export type CreateChoice = Readonly<{
+  definition?: string
   model?: string
   resource?: NonNullable<CreateBody['resource']>
 }>

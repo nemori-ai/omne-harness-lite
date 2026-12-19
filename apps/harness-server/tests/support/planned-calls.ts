@@ -1,5 +1,5 @@
 import type { GatewayScript } from '../fixtures/model-gateway.ts'
-import { nextCallOf } from './tools-flow.ts'
+import { lastMessageOf, nextCallOf } from './tools-flow.ts'
 import {
   historyOf,
   pollUntil,
@@ -120,7 +120,8 @@ function recoveryOf(message: ChatMessage | undefined): unknown {
 // with the recovery call before the next step, and those reads are not steps of the plan.
 export const plannedFollowing: GatewayScript = request => {
   const body = JSON.parse(request.body) as { messages: readonly ChatMessage[] }
-  const next = recoveryOf(body.messages.at(-1))
+  // The session may put a reminder of changed runtime context after the answer of Tools.
+  const next = recoveryOf(lastMessageOf(request.body) as ChatMessage | undefined)
   if (next !== undefined) {
     const id = `recover_${String(body.messages.length)}`
     return toolCallsByRequest(() => [{ id, tool: 'Tools', arguments: JSON.stringify(next) }])(

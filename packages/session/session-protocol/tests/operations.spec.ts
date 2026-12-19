@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sessionProtocol } from '@omne-harness/session-protocol'
+import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
 
 const table = {
   'create-session': { identity: 'acting-tenant', effect: 'commit', limit: 'small' },
@@ -36,6 +37,7 @@ const table = {
   'read-call-record': { identity: 'login', effect: 'read', limit: 'small' },
   'read-permission-mode': { identity: 'login', effect: 'read', limit: 'small' },
   'change-permission-mode': { identity: 'login', effect: 'commit', limit: 'small' },
+  'read-session-defaults': { identity: 'login', effect: 'read', limit: 'small' },
 } as const
 
 const outcomes = {
@@ -73,13 +75,14 @@ const outcomes = {
   'read-call-record': ['not-found'],
   'read-permission-mode': ['invalid'],
   'change-permission-mode': ['invalid', 'no-change', 'conflict', 'unknown'],
+  'read-session-defaults': [],
 } as const
 const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
 const operations = sessionProtocol.operations
 
 describe('session/v1', () => {
-  it('is session major 1 with exactly the thirty-three operations and one observation', () => {
+  it('is session major 1 with exactly the thirty-five operations and one observation', () => {
     expect(sessionProtocol.name).toBe('session')
     expect(sessionProtocol.major).toBe(1)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
@@ -123,6 +126,20 @@ describe('list-sessions', () => {
     expect(Object.keys(operation.outcomes).filter(name => !always.includes(name))).toEqual([
       'invalid',
     ])
+  })
+})
+
+describe('read-session-defaults', () => {
+  it('names the definition a creation without a name takes, or null, since minor 16', () => {
+    const operation = operations['read-session-defaults']
+    expect(operation.since).toBe(16)
+    expectRoundTrip(operation.body, { tenant })
+    expect(readSample(operation.body, {}).ok).toBe(false)
+    expect(readSample(operation.body, { tenant, extra: 1 }).ok).toBe(false)
+    expectRoundTrip(operation.outcomes.succeeded, { definition: 'coding' })
+    expectRoundTrip(operation.outcomes.succeeded, { definition: null })
+    expect(readSample(operation.outcomes.succeeded, {}).ok).toBe(false)
+    expect(readSample(operation.outcomes.succeeded, { definition: '' }).ok).toBe(false)
   })
 })
 

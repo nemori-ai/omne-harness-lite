@@ -24,6 +24,7 @@ const READ_ONLY: Readonly<Record<string, readonly string[]>> = {
   Agents: ['help', 'targets', 'show', 'list'],
   DynamicWorkflow: ['help'],
   Models: ['help', 'providers', 'search', 'inspect'],
+  Usage: ['help', 'query', 'records'],
   Goal: ['help', 'show', 'brief'],
   Notifications: ['help', 'sent', 'inbox', 'read', 'sources', 'subscriptions'],
   DRB: ['show', 'find', 'history', 'impact', 'help'],

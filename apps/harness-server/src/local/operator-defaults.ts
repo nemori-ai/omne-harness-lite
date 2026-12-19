@@ -652,6 +652,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Agents: { resultMaxBytes: 1_048_576 },
   DynamicWorkflow: { resultMaxBytes: 1_048_576 },
   Models: { resultMaxBytes: 131_072 },
+  Usage: { resultMaxBytes: 131_072 },
   Goal: { resultMaxBytes: 1_048_576 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },
   Loops: { resultMaxBytes: 65_536 },

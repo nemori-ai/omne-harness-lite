@@ -3724,12 +3724,29 @@ export interface ResultRepresentations<P> {
 ## 声明文件 `loop-record-codec.d.ts`
 
 ```ts
-import { type Outcome } from '@omne-harness/operation-result';
 import { type LoopData, type LoopRecordEntry } from './loop-record.ts';
-type Read<T> = Outcome<T, string>;
+import { type Read } from './loop-record-reading.ts';
 export declare function isLoopData(value: unknown): value is LoopData;
 export declare function decodeLoopRecordEntry(value: unknown): Read<LoopRecordEntry>;
-export {};
+```
+
+## 声明文件 `loop-record-reading.d.ts`
+
+```ts
+import { type Outcome } from '@omne-harness/operation-result';
+export type Plain = Readonly<Record<string, unknown>>;
+export type Read<T> = Outcome<T, string>;
+export declare function isPlain(value: unknown): value is Plain;
+export declare function fields(value: unknown, keys: readonly string[], what: string): Read<Plain>;
+export declare function text(value: unknown, what: string): Read<string>;
+export declare function whole(value: unknown, least: number, what: string): Read<number>;
+export declare function each<T>(value: unknown, read: (item: unknown) => Read<T>, what: string): Read<T[]>;
+export declare function oneOf<T extends string>(value: unknown, allowed: readonly T[], what: string): Read<T>;
+export declare function identity<T>(read: (value: unknown) => Outcome<T, unknown>, value: unknown, what: string): {
+    ok: T;
+} | {
+    failure: string;
+};
 ```
 
 ## 声明文件 `loop-record-rules.d.ts`

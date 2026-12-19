@@ -1,0 +1,40 @@
+{
+  "name": "@omne-harness/usage-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Usage tool: what a session used and cost, summed or one by one, through an injected read port",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@omne-harness/json-text": "workspace:*",
+    "@omne-harness/operation-result": "workspace:*",
+    "@omne-harness/tool-contract": "workspace:*",
+    "@omne-harness/usage-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@omne-harness/tool": "workspace:*"
+  }
+}

@@ -15,12 +15,13 @@
     "13": "sha256:053dd477cc99393fd4ddf5370131e96653b60723fe87071eb04607b78a95d0bc",
     "14": "sha256:d8dd2238f387fdff4a631caca1653609dff5230ce236f4aa6e04c220d7c98aa2",
     "15": "sha256:51c28e519028324aaa15a225441af0f66d9099108147e51de15a3d51dd27864e",
-    "16": "sha256:7dd0906bea8202fee81e7afb7d33bddd8a29586b7d9fbcf994efecae8c9232f6",
-    "17": "sha256:dc5f5f915c8b3595ff14d1b9fcb3eb487c83cf1eb2cac8752a127e3f3982c3f8"
+    "16": "sha256:6cd03188e26021f678af30487b341f5e695db0d79846455550cefe35b1981e88",
+    "17": "sha256:1f1f17e60ef45a0d4bdf04f78e3283b16524c3aaba3968a61f3e04537cd7a764",
+    "18": "sha256:7718f32df9b59309c042546675655d49fb2df8c7d2045e826457957a42e18b67"
   },
   "major": 1,
   "name": "session",
-  "revision": 17,
+  "revision": 18,
   "rules": {
     "observations": {
       "observe-session": {
@@ -196,7 +197,7 @@
                     },
                     "kind": "object"
                   },
-                  "since": 16
+                  "since": 17
                 },
                 "projection": {
                   "rule": {
@@ -2362,7 +2363,7 @@
                           },
                           "kind": "object"
                         },
-                        "since": 16
+                        "since": 17
                       }
                     },
                     "kind": "object"
@@ -2480,7 +2481,7 @@
             "kind": "object"
           }
         },
-        "since": 16
+        "since": 17
       },
       "read-input-fate": {
         "body": {
@@ -3105,6 +3106,46 @@
           }
         }
       },
+      "read-session-defaults": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "definition": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "text"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 16
+      },
       "read-waiting": {
         "body": {
           "fields": {
@@ -3205,7 +3246,7 @@
                                     "rule": {
                                       "kind": "count"
                                     },
-                                    "since": 17
+                                    "since": 18
                                   },
                                   "kind": {
                                     "rule": {
