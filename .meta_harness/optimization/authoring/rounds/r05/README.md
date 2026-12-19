@@ -50,6 +50,14 @@
 
 `22e0f2be49` 给「now」留出 1 KB，挤掉了 `show` 第一眼里照抄的成员、怎样试一次、代码交回什么与用到它的范例。剥除之后 `every-point-release` 在 `assets.categories` 上露出来。`firstLook` 现在按三档截：头、开关判定、交回什么、怎样试一次、范例、照抄的成员与「now」整段保留；其余放得下就留；字段最先截，因为每个字段都能单独 `show`。两条新用例在旧代码上红、改后绿。
 
+合了轨道头之后跑服务端慢层，又露出本线前几段的两处缺陷。四份发行树用例在轨道头上过、在本线上红：
+
+- **口的入参写成一句话时调用答 unknown**（`822cd7f09c`）。外接的行借口时 `takes` 写的是一句话，`misfit` 拿到的不是形状；`portMisfit` 把 `undefined` 当成不合交回，读它的地方抛出。现在只核读得成形状的 `takes`。露出它的是 `public-gaps`、`f-gaps` K8-2。
+- **关口写了 `default` 整份 Plugin 装不上**（`46f3584fd7`）。规格写明它写的缺省不读、Plugin 照常装上；`b3faf9fd4d` 让数据成员照形状核之后，形状里没有这一栏。现在形状带上可选的 `default`，写明不读。露出它的是 `xin-release`。
+- **show plugin.ports 的总览丢了方法自己的那句话、口的清单会被截掉**（`816a6e54e6`）。露出它的是 `web-port-release`。
+
+服务端慢层全量（451 个有慢层用例的文件）在本线头上跑过一遍，与轨道头 `44c1865b23` 的干净检出逐条比：轨道头上本来就红的照记；只在本线上红的 22 份里，13 份在 3 个工作进程下过（负载敏感，没证明无关），上面三处修掉了 3 份，余下 5 份仍红、没修：`loop-help-release`（类别 help 的 4 KB 首屏截掉了节点种类，与另一条线的 C211 冲突）、`gui-release`、`outbound-settings-release`、`plugin-held-members-release`、`slash-command-access/catalog`。
+
 ## 5. 留出集的瑕疵（照实记，本轮修不了）
 
 1. 写者 2 读过开发集的运行结果。
