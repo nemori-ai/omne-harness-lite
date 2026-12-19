@@ -165,15 +165,23 @@ export async function createEnvironment(options: {
   )
   if (setup.status !== 0) throw new Error(`setup failed: ${setup.stderr}`)
   const distribution: unknown = JSON.parse(readFileSync(distributionPath, 'utf8'))
-  const local = localServeInputs({
-    platform: process.platform,
-    env: { OMNE_SERVER_HOME: home },
-    home: base,
-    needOperator: true,
-    needStateRoot: true,
-    distribution,
-    shutdownDeadlineMs: DEFAULT_SHUTDOWN_DEADLINE_MS,
-  })
+  const previousHome = process.env['HOME']
+  process.env['HOME'] = base
+  let local: ReturnType<typeof localServeInputs>
+  try {
+    local = localServeInputs({
+      platform: process.platform,
+      env: { OMNE_SERVER_HOME: home },
+      home: base,
+      needOperator: true,
+      needStateRoot: true,
+      distribution,
+      shutdownDeadlineMs: DEFAULT_SHUTDOWN_DEADLINE_MS,
+    })
+  } finally {
+    if (previousHome === undefined) delete process.env['HOME']
+    else process.env['HOME'] = previousHome
+  }
   if (local.kind !== 'ready' || local.operator === undefined)
     throw new Error(`no local operator layer: ${JSON.stringify(local)}`)
   const layer: unknown = JSON.parse(JSON.stringify(local.operator))

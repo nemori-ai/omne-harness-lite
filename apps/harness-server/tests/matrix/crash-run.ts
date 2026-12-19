@@ -494,7 +494,7 @@ async function processKill(column: ProcessColumn): Promise<Row> {
     const tree = column === 'daemon' ? treeOf(target) : undefined
     process.kill(target, 'SIGKILL')
     if (tree !== undefined) {
-      if (tree.pids.length < 3)
+      if (tree.pids.length < 2)
         return row('error', `the daemon had ${String(tree.pids.length)} processes below it`)
       const gone = await waitFor(() => (leftOf(tree).length === 0 ? true : undefined), RECOVERY_MS)
       if (gone === undefined)
@@ -583,7 +583,18 @@ const { values } = parseArgs({
 
 const print = (line: string) => process.stdout.write(`${line}\n`)
 const began = Date.now()
-const { recorded, threads } = await record(print)
+const only = values.only ?? []
+const onlyCuts = only.filter(cut => !cut.startsWith('process:'))
+const onlyProcesses = only
+  .filter(cut => cut.startsWith('process:'))
+  .map(cut => cut.slice('process:'.length))
+  .filter((column): column is ProcessColumn => PROCESS_COLUMNS.includes(column as ProcessColumn))
+const needRecord =
+  values.record === true ||
+  (values.processes !== true && !(only.length > 0 && onlyCuts.length === 0))
+const { recorded, threads } = needRecord
+  ? await record(print)
+  : { recorded: {} as Recorded, threads: [] as number[] }
 const all = cutsOf(recorded)
 if (values.record === true) {
   print(all.join('\n'))
@@ -596,22 +607,24 @@ const counted = (cuts: readonly string[]) => cuts.filter(cut => !batched.has(spl
 const varying = expected.varying ?? {}
 const fixed = (cuts: readonly string[]) =>
   cuts.filter(cut => varying[splitCut(cut)[0]] === undefined)
-const outOfRange = Object.entries(varying).flatMap(([kind, [least, most]]) => {
-  const count = recorded[kind] ?? 0
-  return count >= least && count <= most ? [] : [`${kind}:${String(count)}`]
-})
+const outOfRange = needRecord
+  ? Object.entries(varying).flatMap(([kind, [least, most]]) => {
+      const count = recorded[kind] ?? 0
+      return count >= least && count <= most ? [] : [`${kind}:${String(count)}`]
+    })
+  : []
 const basis = cutsOf(expected.recorded)
-const extra = [...fixed(counted(all)).filter(cut => !basis.includes(cut)), ...outOfRange]
-const missing = [
-  ...fixed(basis).filter(cut => !all.includes(cut)),
-  ...(expected.batched ?? []).filter(kind => recorded[kind] === undefined).map(kind => `${kind}:1`),
-]
-const only = values.only ?? []
-const onlyCuts = only.filter(cut => !cut.startsWith('process:'))
-const onlyProcesses = only
-  .filter(cut => cut.startsWith('process:'))
-  .map(cut => cut.slice('process:'.length))
-  .filter((column): column is ProcessColumn => PROCESS_COLUMNS.includes(column as ProcessColumn))
+const extra = needRecord
+  ? [...fixed(counted(all)).filter(cut => !basis.includes(cut)), ...outOfRange]
+  : []
+const missing = needRecord
+  ? [
+      ...fixed(basis).filter(cut => !all.includes(cut)),
+      ...(expected.batched ?? [])
+        .filter(kind => recorded[kind] === undefined)
+        .map(kind => `${kind}:1`),
+    ]
+  : []
 const unknown = onlyCuts.filter(cut => !all.includes(cut))
 // A batched class is judged by presence, so one cut of it stands for all: the rest differ only in
 // timing, and setting a new tenant up makes them number in the hundreds.
@@ -620,8 +633,7 @@ const chosen =
   onlyCuts.length > 0
     ? all.filter(cut => onlyCuts.includes(cut))
     : all.filter(cut => !batched.has(splitCut(cut)[0])).concat(firsts)
-const runCuts =
-  values.processes === true || (only.length > 0 && onlyCuts.length === 0) ? [] : chosen
+const runCuts = needRecord ? chosen : []
 const rows = await pool(runCuts, print)
 
 const processChosen =

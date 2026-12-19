@@ -25,7 +25,7 @@ import { digestsOf } from '../trajectory.ts'
 const GENERATOR = 1
 const SHAPE: RoundShape = { steps: [[LIST], [LIST]] }
 const ROUND_MS = 600_000
-const POLL_MS = 50
+const RETRY_MS = 50
 const STEPS_PER_ROUND = SHAPE.steps.length
 
 export type Arrangement = 'one tenant' | 'spread'
@@ -41,6 +41,7 @@ export type Level = Readonly<{
   refused: number
   processorMs: number | null
   writers: WriterStarts | null
+  runningSlots?: number
 }>
 
 export type SwarmRun = Readonly<{ levels: readonly Level[]; digests: readonly string[] }>
@@ -49,7 +50,7 @@ type Tier = Readonly<{ levels: readonly number[]; rounds: number; tenants: numbe
 
 const TIERS: Readonly<Record<string, Tier>> = {
   short: { levels: [1, 4, 8], rounds: 3, tenants: 4 },
-  full: { levels: [1, 4, 8, 16, 32], rounds: 5, tenants: 4 },
+  full: { levels: [1, 4, 8, 16, 32, 64], rounds: 5, tenants: 4 },
 }
 
 const tierOf = (name: string): Tier => {
@@ -140,6 +141,16 @@ function readingsOf(run: SwarmRun): Reading[] {
               kind: 'ratio' as const,
               unit: 'x',
               value: level.processorMs / level.wallMs,
+            },
+          ]),
+      ...(level.runningSlots === undefined
+        ? []
+        : [
+            {
+              name: `running worker slots, ${where}`,
+              kind: 'clocked' as const,
+              unit: 'slots',
+              value: level.runningSlots,
             },
           ]),
       ...writerReadings(level.writers, steps, where),
@@ -324,9 +335,161 @@ async function created(of: Tenant): Promise<string> {
 
 type Tally = { calls: number; refused: number }
 
-async function roundOf(of: Tenant, session: string, round: number, tally: Tally): Promise<number> {
+export type StateFrame = Readonly<{ kind: 'state'; run: string | null; revision: string }>
+export type ObservedFrame = StateFrame | Readonly<{ kind: string }>
+export type ObservedEnd = Readonly<{ kind: string; reason?: string; outcome?: string }>
+export type SessionStream = AsyncGenerator<ObservedFrame, ObservedEnd, void>
+
+export type SessionWatch = Readonly<{
+  ready: Promise<void>
+  begin(): RoundTurn
+  close(): Promise<void>
+}>
+
+export type RoundTurn = Readonly<{
+  ended(checkFate: () => Promise<boolean>, deadline: number): Promise<void>
+}>
+
+function revisionAfter(next: string, before: string | undefined): boolean {
+  if (before === undefined) return false
+  try {
+    return BigInt(next) > BigInt(before)
+  } catch {
+    return next !== before
+  }
+}
+
+export function watchSession(
+  open: (signal: AbortSignal) => SessionStream,
+  tally: Tally,
+): SessionWatch {
+  const stop = new AbortController()
+  let latestRevision: string | undefined
+  let readyDone: (() => void) | undefined
+  const ready = new Promise<void>(resolve => {
+    readyDone = resolve
+  })
+  const listeners = new Set<(event: 'state' | 'reopened', frame?: StateFrame) => void>()
+  const emit = (event: 'state' | 'reopened', frame?: StateFrame): void => {
+    for (const listener of listeners) listener(event, frame)
+  }
+  const loop = (async () => {
+    let opens = 0
+    while (!stop.signal.aborted) {
+      tally.calls += 1
+      opens += 1
+      const stream = open(stop.signal)
+      let hadFrame = false
+      let refused = false
+      try {
+        for (;;) {
+          const step = await stream.next()
+          if (step.done === true) {
+            if (step.value?.kind === 'refused') refused = true
+            break
+          }
+          hadFrame = true
+          if (step.value.kind === 'state') {
+            const frame = step.value as StateFrame
+            latestRevision = frame.revision
+            if (readyDone !== undefined) {
+              readyDone()
+              readyDone = undefined
+            }
+            emit('state', frame)
+          }
+        }
+      } catch {
+        if (stop.signal.aborted) break
+      }
+      if (stop.signal.aborted) break
+      if (refused) tally.refused += 1
+      if (opens > 1 && hadFrame) emit('reopened')
+      await new Promise(resolve => setTimeout(resolve, RETRY_MS))
+      if (!stop.signal.aborted) emit('reopened')
+    }
+    readyDone?.()
+  })()
+
+  return {
+    ready,
+    begin() {
+      const revBefore = latestRevision
+      let sawRun = false
+      let settled = false
+      let shouldCheck = false
+      let wake: (() => void) | undefined
+      const notify = (): void => {
+        const fn = wake
+        wake = undefined
+        fn?.()
+      }
+      const onEvent = (event: 'state' | 'reopened', frame?: StateFrame): void => {
+        if (event === 'reopened') {
+          shouldCheck = true
+          notify()
+          return
+        }
+        if (frame === undefined) return
+        if (frame.run !== null) {
+          sawRun = true
+          return
+        }
+        if (sawRun) {
+          settled = true
+          notify()
+          return
+        }
+        if (revisionAfter(frame.revision, revBefore)) {
+          shouldCheck = true
+          notify()
+        }
+      }
+      listeners.add(onEvent)
+      return {
+        async ended(checkFate, deadline) {
+          try {
+            while (!settled) {
+              if (shouldCheck) {
+                shouldCheck = false
+                if (await checkFate()) return
+              }
+              const left = deadline - performance.now()
+              if (left <= 0) throw new Error('round did not end')
+              await new Promise<void>(resolve => {
+                const timer = setTimeout(() => {
+                  wake = undefined
+                  resolve()
+                }, left)
+                wake = () => {
+                  clearTimeout(timer)
+                  resolve()
+                }
+              })
+            }
+          } finally {
+            listeners.delete(onEvent)
+          }
+        },
+      }
+    },
+    async close() {
+      stop.abort()
+      await loop.catch(() => undefined)
+    },
+  }
+}
+
+async function roundOf(
+  of: Tenant,
+  session: string,
+  watcher: SessionWatch,
+  round: number,
+  tally: Tally,
+): Promise<number> {
   const inputId = randomUUID()
   const target = { tenant: of.tenant, session }
+  const turn = watcher.begin()
   const from = performance.now()
   for (;;) {
     tally.calls += 1
@@ -338,21 +501,25 @@ async function roundOf(of: Tenant, session: string, round: number, tally: Tally)
     } as never)
     if (sent.outcome === 'succeeded') break
     tally.refused += 1
-    await new Promise(resolve => setTimeout(resolve, POLL_MS))
+    await new Promise(resolve => setTimeout(resolve, RETRY_MS))
   }
-  const deadline = from + ROUND_MS
-  while (performance.now() < deadline) {
+  const checkFate = async (): Promise<boolean> => {
     tally.calls += 1
     const read = await of.protocol['read-input-fate']({ ...target, inputId } as never)
-    if (read.outcome !== 'succeeded') tally.refused += 1
-    else {
-      const fate = (read as unknown as Readonly<{ body: { fate: Parameters<typeof runEnded>[0] } }>)
-        .body.fate
-      if (runEnded(fate)) return performance.now() - from
+    if (read.outcome !== 'succeeded') {
+      tally.refused += 1
+      return false
     }
-    await new Promise(resolve => setTimeout(resolve, POLL_MS))
+    const fate = (read as unknown as Readonly<{ body: { fate: Parameters<typeof runEnded>[0] } }>)
+      .body.fate
+    return runEnded(fate)
   }
-  throw new Error(`round ${String(round)} of session ${session} did not end`)
+  try {
+    await turn.ended(checkFate, from + ROUND_MS)
+  } catch {
+    throw new Error(`round ${String(round)} of session ${session} did not end`)
+  }
+  return performance.now() - from
 }
 
 async function levelOf(
@@ -362,6 +529,7 @@ async function levelOf(
   rounds: number,
   processorMs: () => number | null,
   readings: () => Promise<Readings>,
+  runningSlots: () => number,
 ): Promise<Level> {
   const used = arrangement === 'spread' ? tenants : tenants.slice(0, 1)
   const placed: { of: Tenant; session: string }[] = []
@@ -370,34 +538,69 @@ async function levelOf(
     placed.push({ of, session: await created(of) })
   }
   const warm: Tally = { calls: 0, refused: 0 }
-  await Promise.all(placed.map(({ of, session }) => roundOf(of, session, 1, warm)))
   const tally: Tally = { calls: 0, refused: 0 }
-  const roundMs: number[] = []
-  const startsBefore = startsIn(await readings())
-  const cpuBefore = processorMs()
-  const from = performance.now()
-  const sessionMs = await Promise.all(
-    placed.map(async ({ of, session }) => {
-      const began = performance.now()
-      for (let round = 2; round <= rounds + 1; round += 1)
-        roundMs.push(await roundOf(of, session, round, tally))
-      return performance.now() - began
-    }),
-  )
-  const wallMs = performance.now() - from
-  const cpuAfter = processorMs()
-  const startsAfter = startsIn(await readings())
-  return {
-    sessions,
-    arrangement,
-    tenants: used.length,
-    wallMs,
-    roundMs,
-    sessionMs,
-    calls: tally.calls,
-    refused: tally.refused,
-    processorMs: cpuBefore === null || cpuAfter === null ? null : cpuAfter - cpuBefore,
-    writers: startsBetween(startsBefore, startsAfter),
+  let activeTally = warm
+  const watchTally: Tally = {
+    get calls() {
+      return activeTally.calls
+    },
+    set calls(value) {
+      activeTally.calls = value
+    },
+    get refused() {
+      return activeTally.refused
+    },
+    set refused(value) {
+      activeTally.refused = value
+    },
+  }
+  const watched = placed.map(({ of, session }) => ({
+    of,
+    session,
+    watcher: watchSession(
+      signal =>
+        of.protocol.observe['observe-session']({ tenant: of.tenant, session } as never, {
+          signal,
+        }) as unknown as SessionStream,
+      watchTally,
+    ),
+  }))
+  try {
+    await Promise.all(watched.map(({ watcher }) => watcher.ready))
+    await Promise.all(
+      watched.map(({ of, session, watcher }) => roundOf(of, session, watcher, 1, warm)),
+    )
+    activeTally = tally
+    const roundMs: number[] = []
+    const startsBefore = startsIn(await readings())
+    const cpuBefore = processorMs()
+    const from = performance.now()
+    const sessionMs = await Promise.all(
+      watched.map(async ({ of, session, watcher }) => {
+        const began = performance.now()
+        for (let round = 2; round <= rounds + 1; round += 1)
+          roundMs.push(await roundOf(of, session, watcher, round, tally))
+        return performance.now() - began
+      }),
+    )
+    const wallMs = performance.now() - from
+    const cpuAfter = processorMs()
+    const startsAfter = startsIn(await readings())
+    return {
+      sessions,
+      arrangement,
+      tenants: used.length,
+      wallMs,
+      roundMs,
+      sessionMs,
+      calls: tally.calls,
+      refused: tally.refused,
+      processorMs: cpuBefore === null || cpuAfter === null ? null : cpuAfter - cpuBefore,
+      writers: startsBetween(startsBefore, startsAfter),
+      runningSlots: runningSlots(),
+    }
+  } finally {
+    await Promise.all(watched.map(({ watcher }) => watcher.close()))
   }
 }
 
@@ -423,7 +626,15 @@ async function runSwarm(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
       for (const arrangement of ['one tenant', 'spread'] as const) {
         if (arrangement === 'spread' && sessions === 1) continue
         levels.push(
-          await levelOf(tenants, sessions, arrangement, tier.rounds, lab.processorMs, lab.readings),
+          await levelOf(
+            tenants,
+            sessions,
+            arrangement,
+            tier.rounds,
+            lab.processorMs,
+            lab.readings,
+            lab.runningSlots,
+          ),
         )
       }
     const first = tenants[0]!
@@ -451,7 +662,7 @@ export const SWARM: Suite = {
   ],
   limits: [
     'Every session steps through the same short rounds: two steps, one listing call each. A swarm whose sessions run long commands or read large files is not here.',
-    'Each session waits for its round by reading the fate of its input every 50 milliseconds, which adds reads a desktop client watching the session does not make, and up to 50 milliseconds to a round.',
+    'Each session waits for its round through observe-session (as a desktop client does), falling back to read-input-fate only when a state transition coalesces or the stream reconnects.',
     'The model is a script on this machine: nothing here says what a provider costs or how it limits a tenant.',
     'Times are those of one run on one machine and gate nothing: a change is judged only by comparing runs.',
   ],
