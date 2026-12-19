@@ -15,8 +15,8 @@ export interface HostTabs {
   close(target: string): void
   forget(identity: string): Promise<void>
   seat(): SeatReading
-  /** False when no tab has this target. */
-  show(target: string): boolean
+  /** False when no tab has this target; true once the window is on the screen and in front. */
+  show(target: string): Promise<boolean>
   hide(target: string): void
   export(identity: string): Promise<readonly BrowserCookie[]>
   import(identity: string, cookies: readonly BrowserCookie[]): Promise<void>
@@ -35,7 +35,7 @@ async function perform(command: HostCommand, tabs: HostTabs): Promise<HostReply>
     case 'seat':
       return { to: 'seat', ...tabs.seat() }
     case 'show':
-      return { to: 'show', shown: tabs.show(command.target) }
+      return { to: 'show', shown: await tabs.show(command.target) }
     case 'hide':
       tabs.hide(command.target)
       return { to: 'hide' }

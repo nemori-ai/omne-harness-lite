@@ -1,3 +1,5 @@
+import { once } from 'node:events'
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   BrowserWindow,
   app,
@@ -16,6 +18,21 @@ import { SESSION_SEAL, TAB_SEAL, tabWindow, type Report } from './seal.ts'
 export const partitionOf = (identity: string): string => `omne:${identity}`
 
 type Tab = { readonly window: BrowserWindow; readonly identity: string }
+
+const LANDING_MS = 2_000
+
+/** The system shows windows and moves the front after the call that asks for it, and says so in an event. */
+async function landed(emitter: NodeJS.EventEmitter, event: string): Promise<void> {
+  const stop = new AbortController()
+  try {
+    await Promise.race([
+      once(emitter, event, { signal: stop.signal }),
+      sleep(LANDING_MS, undefined, { signal: stop.signal }),
+    ])
+  } finally {
+    stop.abort()
+  }
+}
 
 export type HostNotices = {
   readonly report: Report
@@ -70,6 +87,8 @@ export class WindowTabs implements HostTabs {
   readonly #sealed = new WeakSet<Session>()
   /** The windows the person has now because a command showed them: the only ones that touch no seat. */
   readonly #onCommand = new WeakSet<BrowserWindow>()
+  /** The front this host gave back that the system has not yet moved away; a show waits for it first. */
+  #givingBack: Promise<void> | undefined
 
   constructor(preload: string, notices: HostNotices) {
     this.#preload = preload
@@ -139,15 +158,22 @@ export class WindowTabs implements HostTabs {
     await session.clearAuthCache()
   }
 
-  show(target: string): boolean {
+  async show(target: string): Promise<boolean> {
     const window = this.#byTarget.get(target)?.window
     if (window === undefined || window.isDestroyed()) return false
+    await this.#givingBack
+    if (window.isDestroyed()) return false
+    const landing = Promise.all([
+      window.isVisible() ? undefined : landed(window, 'show'),
+      app.isActive() ? undefined : landed(app, 'did-become-active'),
+    ])
     this.#onCommand.add(window)
     this.#pasteboard(window.webContents, false)
     if (window.isMinimized()) window.restore()
     window.show()
     app.focus({ steal: true })
     window.focus()
+    await landing
     return true
   }
 
@@ -160,7 +186,9 @@ export class WindowTabs implements HostTabs {
     if (!this.#onCommand.delete(window)) return
     this.#pasteboard(window.webContents, true)
     window.hide()
-    if (!this.anyShownOnCommand()) app.hide()
+    if (this.anyShownOnCommand()) return
+    this.#givingBack = app.isActive() ? landed(app, 'did-resign-active') : undefined
+    app.hide()
   }
 
   #hiddenByPerson(target: string, window: BrowserWindow): void {

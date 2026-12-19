@@ -21,7 +21,7 @@ class RecordedTabs implements HostTabs {
   seat() {
     return { visible: 0, unmuted: 0 }
   }
-  show(target: string): boolean {
+  async show(target: string): Promise<boolean> {
     this.done.push(`show ${target}`)
     return target === 't'
   }

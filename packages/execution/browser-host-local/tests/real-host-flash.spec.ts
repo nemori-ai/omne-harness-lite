@@ -1,5 +1,5 @@
 /** @module-tag slow */
-// Slow, and shown on the screen for a moment: these three are run once, after the person was told, with
+// Slow, and shown on the screen for a moment: these are run once, after the person was told, with
 // OMNE_BROWSER_FLASH=1. Without it every case here says why it did not run.
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
@@ -204,6 +204,31 @@ describe('a window the person asked for', () => {
       await until(() => readSeat(hosts).front === before, 'the front back to where it was')
       expect(readSeat(hosts).windows).toBe(0)
       expect(world.log.filter(line => line.includes('the seat was touched'))).toEqual([])
+    } finally {
+      await world.dispose()
+    }
+  })
+
+  it('hidden before it came to the front, gives the front back and touches no seat', async () => {
+    const world = await realWorld()
+    try {
+      const before = readSeat([]).front
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/plain` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const tab = opened.value.tab
+      const hosts = hostProcesses()
+      expect(await world.instance.show(tab, 'yes')).toBe('shown')
+      expect(await world.instance.hide(tab)).toBe('hidden')
+      // The activation the show asked for may land after the hide; a second is long past it.
+      await sleep(1_000)
+      expect(readSeat(hosts)).toMatchObject({ front: before, windows: 0 })
+      expect(world.log.filter(line => line.includes('the seat was touched'))).toEqual([])
+      expect(await world.instance.giveBack(tab, null)).toBe('returned')
+      const read = await world.instance.read('a', { tab, what: 'text', scope: null, cursor: null })
+      expect(read.kind).toBe('done')
     } finally {
       await world.dispose()
     }
