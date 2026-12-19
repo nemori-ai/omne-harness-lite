@@ -24,6 +24,7 @@ type Refresh = Readonly<{ kind: 'refreshed' | 'unavailable' | 'refused' | 'close
 export type SessionBlockObservation<V> =
   | Readonly<{ kind: 'ready'; value: V; scopes: readonly ContextScopeBinding[] }>
   | Readonly<{ kind: 'refused' | 'unavailable' }>
+  | Readonly<{ kind: 'none' }>
 
 export type SessionBlockPublisherInput<K extends ContextBlockKey, V, P> = Readonly<{
   block: Readonly<{
@@ -188,8 +189,10 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
   }
 
   async function withdraw(session: SessionId, why: Refresh): Promise<Refresh> {
+    const scopes = known.get(session) ?? []
+    known.delete(session)
     given.forget(session)
-    await invalidate(known.get(session) ?? [])
+    await invalidate(scopes)
     return why
   }
 
@@ -198,24 +201,21 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
     observed: SessionBlockObservation<V>,
   ): Promise<Refresh> {
     if (closed) return { kind: 'closed' }
-    const scopes = observed.kind === 'ready' ? openScopes(observed) : undefined
-    if (observed.kind !== 'ready' || scopes === undefined || handle === undefined)
-      return withdraw(session, observed.kind === 'ready' ? { kind: 'unavailable' } : observed)
+    if (observed.kind !== 'ready')
+      return withdraw(session, observed.kind === 'none' ? { kind: 'refreshed' } : observed)
+    const scopes = openScopes(observed)
+    if (scopes === undefined || handle === undefined)
+      return withdraw(session, { kind: 'unavailable' })
+    if (scopes.length === 0) return withdraw(session, { kind: 'refreshed' })
     if (given.same(session, observed.value, scopes)) return { kind: 'refreshed' }
     await invalidate(
       (known.get(session) ?? []).filter(old => !scopes.some(scope => scope.ref === old.ref)),
     )
-    if (scopes.length === 0) known.delete(session)
-    else known.set(session, scopes)
-    if (scopes.length === 0) given.forget(session)
+    known.set(session, scopes)
     for (const scope of scopes) {
       if (closed) return { kind: 'closed' }
       const result = await handle.publish({ scope, tenant: input.tenant, value: observed.value })
-      if (result.kind !== 'published') {
-        given.forget(session)
-        await invalidate(scopes)
-        return { kind: 'unavailable' }
-      }
+      if (result.kind !== 'published') return withdraw(session, { kind: 'unavailable' })
     }
     return { kind: 'refreshed' }
   }
@@ -234,8 +234,7 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
             : await input.source.read({ principal: principal.ok, tenant: input.tenant, session })
         return await publish(session, observed)
       } catch {
-        await invalidate(known.get(session) ?? [])
-        return { kind: closed ? 'closed' : 'unavailable' }
+        return withdraw(session, { kind: closed ? 'closed' : 'unavailable' })
       }
     })
   }

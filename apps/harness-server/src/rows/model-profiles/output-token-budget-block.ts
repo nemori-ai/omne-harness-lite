@@ -36,7 +36,7 @@ export const MODEL_OUTPUT_TOKEN_BUDGET_BLOCK: Adoption = Object.freeze({
 export async function outputTokenBudgetFor(
   ctx: Context,
   access: SessionAccess<unknown>,
-): Promise<OutputTokenBudget | undefined> {
+): Promise<OutputTokenBudget | null | undefined> {
   const session = ctx.intercept(sessionKey, { caller: 'maintainer' }).get(sessionKey, false)
   const saved = await session?.work.readModelSelection(access)
   if (saved === undefined || !('ok' in saved)) return undefined
@@ -46,8 +46,8 @@ export async function outputTokenBudgetFor(
     route: saved.ok.selection.name,
     required: chatNeedOf({ modalities: ['text'], source: saved.ok.source }),
   })
-  if (resolved === undefined || !('ok' in resolved) || resolved.ok.kind !== 'resolved')
-    return undefined
+  if (resolved === undefined || !('ok' in resolved)) return undefined
+  if (resolved.ok.kind !== 'resolved') return null
   return outputTokenBudgetOf(resolved.ok.profile.definition.context, REPLY_CAPACITY_BYTES)
 }
 

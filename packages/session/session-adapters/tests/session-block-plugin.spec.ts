@@ -56,7 +56,7 @@ async function mounted(name: string) {
   }
   const asked: unknown[] = []
   const coordinated: unknown[] = []
-  let value: Fact | undefined | 'throw' = { holds: true }
+  let value: Fact | null | undefined | 'throw' = { holds: true }
   let coordinator: 'ok' | 'denied' = 'ok'
   const plugin = createSessionBlockPlugin<typeof KEY, Fact>({
     name: 'other-fact-block',
@@ -154,6 +154,19 @@ it('withdraws the value while the other domain cannot give it, throws, or the co
   expect(m.published).toEqual([{ holds: true }, { holds: true }, { holds: true }])
   expect(m.invalidated).toHaveLength(3)
   expect(m.asked).toHaveLength(5)
+})
+
+it('answers that the block has no value when the other domain says there is none, withdrawn once, and supplies none on demand', async () => {
+  const m = await mounted('block-plugin-none')
+  await m.start()
+  await m.plugin.settle(m.work.session, m.work)
+  m.set(null)
+  expect(await m.plugin.settle(m.work.session, m.work)).toEqual({ kind: 'refreshed' })
+  expect(await m.plugin.settle(m.work.session, m.work)).toEqual({ kind: 'refreshed' })
+  expect(m.invalidated).toHaveLength(1)
+  const binding = m.work.contextScopes?.find(each => each.ended === null)
+  if (binding === undefined) throw new Error('the session has no open context scope')
+  expect(await m.supplied(ok(decodeScopeRef({ ref: binding.scope })))).toEqual({ kind: 'none' })
 })
 
 it('supplies a scope on demand with the value read from the session as it stands, and refuses a reader the session refuses', async () => {

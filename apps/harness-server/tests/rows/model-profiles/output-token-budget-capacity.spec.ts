@@ -4,7 +4,7 @@ import { BYTES_PER_OUTPUT_TOKEN } from '@omne-harness/model-contract'
 import { REPLY_CAPACITY_BYTES } from '../../../src/reply-limits.ts'
 import { outputTokenBudgetFor } from '../../../src/rows/model-profiles/output-token-budget-block.ts'
 
-function contextWithOutput(provided: string): Context {
+function contextResolving(resolution: unknown): Context {
   const session = {
     work: {
       readModelSelection: async () => ({
@@ -12,16 +12,17 @@ function contextWithOutput(provided: string): Context {
       }),
     },
   }
-  const profiles = {
-    resolve: async () => ({
-      ok: { kind: 'resolved', profile: { definition: { context: { output: { provided } } } } },
-    }),
-  }
+  const profiles = { resolve: async () => resolution }
   return {
     intercept: () => ({ get: () => session }),
     get: () => profiles,
   } as unknown as Context
 }
+
+const contextWithOutput = (provided: string): Context =>
+  contextResolving({
+    ok: { kind: 'resolved', profile: { definition: { context: { output: { provided } } } } },
+  })
 
 const access = { tenant: 'tenant', principal: 'principal' } as never
 
@@ -36,4 +37,17 @@ it('tells the model the output limit of its profile when the reply fits the capa
   expect(await outputTokenBudgetFor(contextWithOutput('32768'), access)).toEqual({
     tokens: 32_768,
   })
+})
+
+it('has no budget to tell while the selected model is off, withdrawn or unknown, and cannot tell it while profiles cannot be read', async () => {
+  for (const reason of ['excluded', 'withdrawn', 'unknown-name'])
+    expect(
+      await outputTokenBudgetFor(contextResolving({ ok: { kind: 'absent', reason } }), access),
+    ).toBeNull()
+  expect(
+    await outputTokenBudgetFor(
+      contextResolving({ failure: { kind: 'unavailable', owner: 'modelProfiles' } }),
+      access,
+    ),
+  ).toBeUndefined()
 })
