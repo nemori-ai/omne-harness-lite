@@ -81,7 +81,7 @@
       "returned": "这一次驱动结束时 `packages/model/model-host-local/src/plugins/host.ts#running.delete(key)`：驱动的结果与抛出都被收成一个布尔，成功、失败、抛出都走这里；驱动答可再试时隔 scanIntervalMs 再唤醒；进程退出时内存表清空，启动扫描重新唤醒",
       "whenFull": "唤醒留在队列里（`packages/model/model-host-local/src/plugins/host.ts#if (running.size >= settings.concurrencyLimit) return`），有驱动结束时出队",
       "guard": "`packages/model/model-host-local/tests/plugins-host.spec.ts#runs at most the concurrency limit of drives and starts the next one when one hands back`",
-      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly-profiles.md「本机缺省的上限」）"
+      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly.md「本机缺省的上限」）"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
@@ -120,7 +120,7 @@
       "returned": "custody 离开 producer 时还：消费者确认（`packages/model/model/src/commands/commands.ts#if (call.state.custody.kind === 'producer') {`）或确定拒收后放弃（`packages/model/model/src/commands/custody.ts#abandonment(input, bump(call))`）。确认与放弃都要调用已收场：成功、失败、取消照常收场；发送未知的，同一进程里发送边界放掉之后记 runtime-lost 收场（`packages/model/model/src/driver.ts#return lostSend(active, demand, await sentLost(commands, demand)) ?? blocked(sent.diagnostic)`），换进程接手时同样记 runtime-lost（`packages/model/model/src/driver.ts#ending ?? RUNTIME_LOST,`）；交给作业续收的照续收收场；进程退出时持有数在 SQL 里不丢，启动扫描接着推进。升级前按留着请求计、已被占掉的名额由迁移 006 结案（`packages/model/model-storage-sql/src/custody-schema.ts#UPDATE md_call SET producer = 1 WHERE tenant = ? AND call = ?`）",
       "whenFull": "受理答 unavailable（`packages/model/model/src/commands/admitted.ts#the tenant share is full: unacknowledged results`），不排队；Agent 当作依赖不可用，按核对的间隔（1 到 30 秒）再来",
       "guard": "`packages/model/model/tests/runtime-send-unknown.spec.ts#ends a call whose sending stayed unknown as runtime-lost in the same process, sends nothing again, and gives its place back once acknowledged`；`packages/model/model/tests/memory-admission.spec.ts#admits the next call while the acknowledged one before it is kept warm`；`packages/model/model-storage-sql/tests/tenant-share.spec.ts#counts a call whose sending stayed unknown no more once it ended as lost and its result was acknowledged`",
-      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly-profiles.md「本机缺省的上限」）；对话轮、生成作业与每个 run 的暖存共用这一份"
+      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly.md「本机缺省的上限」）；对话轮、生成作业与每个 run 的暖存共用这一份"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
@@ -212,7 +212,7 @@
       "returned": "交换物理结束、预留释放时 `packages/model/pi-ai-transport/src/capacity.ts#granted -= 1`，并授给下一个等待者；重复释放只还一次",
       "whenFull": "按先来后到排队等席位，等待可以取消；关闭时等待者都答没拿到",
       "guard": "`packages/model/pi-ai-transport/tests/capacity.spec.ts#makes the waiter beyond the maximum wait, then grants waiters in FIFO order`",
-      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly-profiles.md「本机缺省的上限」）"
+      "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：本机一个进程的模型在途调用数，不小于热会话数（apps/harness-server/docs/specs/assembly.md「本机缺省的上限」）"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
@@ -401,7 +401,7 @@
       "returned": "退役、外来执行或拒绝受理时 `packages/tool/tool-host-local/src/runtime-executor.ts#calls.delete(key)`；完成或休眠的调用退役时，观察清理的 dispose 抛出也照样退役，只记警告（`packages/tool/tool-host-local/src/runtime-executor.ts#'Instance observation cleanup is unconfirmed; the call leaves the local index.'`）；进程退出时清空",
       "whenFull": "答 unavailable（`packages/tool/tool-host-local/src/runtime-executor.ts#calls.size >= settings.capacity) return false`）；启动扫描停在游标，有空位再接着扫",
       "guard": "`packages/tool/tool-host-local/tests/executor-retirement.spec.ts#a full executor stops the scan at its cursor and goes on when room is made`",
-      "derivedFrom": "STORAGE_WORKERS × TOOL_CONCURRENCY：不小于热会话数乘一轮的工具并发（assembly-profiles「本机缺省的上限」）"
+      "derivedFrom": "STORAGE_WORKERS × TOOL_CONCURRENCY：不小于热会话数乘一轮的工具并发（assembly「本机缺省的上限」）"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
