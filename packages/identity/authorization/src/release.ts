@@ -12,6 +12,21 @@ export type GateVerdict =
   | Readonly<{ kind: 'prohibited' | 'decision-required'; revision: string }>
   | Readonly<{ kind: 'unavailable' }>
 
+export type SessionGrant = Readonly<{ basis: string; source: DurableEvidence; target?: string }>
+
+export function sessionGrantOf(
+  grants: readonly SessionGrant[],
+  action: Readonly<{ target?: string; revision: string }>,
+): SessionGrant | null {
+  return (
+    grants.find(
+      grant =>
+        grant.basis === action.revision &&
+        (grant.target === undefined || grant.target === action.target),
+    ) ?? null
+  )
+}
+
 export type SessionFacts =
   | Readonly<{
       kind: 'read'
@@ -21,7 +36,7 @@ export type SessionFacts =
       /** The source of a once authorization that matches this action item by item. */
       once: DurableEvidence | null
       /** A session authorization of this gate, with the verdict revision it was given under. */
-      sessionGrant: Readonly<{ basis: string; source: DurableEvidence }> | null
+      sessionGrant: SessionGrant | null
     }>
   | Readonly<{ kind: 'unavailable' }>
 
@@ -81,7 +96,9 @@ export function decideRelease(facts: ReleaseFacts): ReleaseDecision {
     }
   const granted = facts.ceiling === 'ask' ? null : session.sessionGrant
   if (granted !== null && granted.basis === verdict.revision) {
-    const grant = { via: 'session-grant', holder, gate, source: granted.source } as const
+    const { target: _landing, ...whole } = gate
+    const held = granted.target === undefined ? whole : { ...whole, target: granted.target }
+    const grant = { via: 'session-grant', holder, gate: held, source: granted.source } as const
     return { kind: 'release', by: 'session', basis, grant }
   }
   switch (session.policy.onAsk) {

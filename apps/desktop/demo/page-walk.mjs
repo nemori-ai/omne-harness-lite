@@ -571,6 +571,23 @@ async function walk(browser, origin, proofs, elsewhere) {
     await wait('the third reply', () => transcript().includes(${JSON.stringify(REPLY[2])}))
     return transcript().slice(-120)`,
   )
+  await step(
+    '会话旁的浏览器：这个会话没开过网页，那一栏说没有',
+    `
+    const open = 'section[data-page=conversation]:not([hidden])'
+    const control = await wait('the side control', () =>
+      [...document.querySelectorAll(open + ' header button[aria-controls]')].find(button => button.textContent.trim() === 'Agent'))
+    if (control.getAttribute('aria-expanded') !== 'true') control.click()
+    const side = await wait('the side area', () => document.querySelector(open + ' .omne-session-side'))
+    const tab = await wait('the browser segment', () =>
+      [...side.querySelectorAll('[data-segment]')].find(item => item.textContent.trim() === '浏览器'))
+    if (tab.getAttribute('aria-pressed') !== 'true') tab.click()
+    const tabs = await wait('the tabs of the session', () => {
+      const found = side.querySelector('.browser-session-tabs')
+      return found?.textContent.includes('这个会话还没有打开网页') ? found : undefined
+    })
+    return tabs.textContent.slice(0, 80)`,
+  )
   phase = 'workflow'
   await step(
     '承载工作流的会话：点进去这一页是那张图，没有输入框；做完之后点一站，看交给它的与它交回的',
@@ -976,6 +993,20 @@ async function walk(browser, origin, proofs, elsewhere) {
     })
     if (settled === 'failed') throw new Error('the pending decisions did not read: ' + page.innerText)
     return { state: settled, cards: page.querySelectorAll('.hitl-section').length }`,
+  )
+  await step(
+    '「浏览器」页读得出：还没有记住的账号，登录状态可以清除',
+    `
+    await press('.shell-nav-link', '浏览器')
+    const page = await wait('the browser page', () => document.querySelector('[data-omne-part="browser.page"]'))
+    await wait('the remembered accounts to settle', () => {
+      if ([...page.querySelectorAll('button')].some(button => button.textContent.trim() === '重试'))
+        throw new Error('the remembered accounts did not read: ' + page.innerText)
+      return page.textContent.includes('你让它记住的账号会出现在这里') ? true : undefined
+    })
+    const clear = [...page.querySelectorAll('button')].find(button => button.textContent.trim() === '清除登录状态')
+    if (clear === undefined) throw new Error('no way to clear the login state: ' + page.innerText)
+    return page.innerText.slice(0, 120)`,
   )
   await step(
     '切回对话，退出登录',

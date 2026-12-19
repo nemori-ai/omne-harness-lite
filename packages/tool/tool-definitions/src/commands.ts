@@ -553,7 +553,7 @@ export const browserCommands: readonly Command[] = withHelp([
         kind: 'json',
         required: true,
         description:
-          'A list of steps. A step is {do:"click",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key} or {do:"wait",text}; on is {ref} with a reference from open, find or act, or {role,name} with the exact role and name.',
+          'A list of steps. A step is {do:"click",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key} or {do:"wait",text}; on is {ref} with a reference from open, find or act, {role,name} with the exact role and name, or {x,y}: a pixel of the last whole-page shot of the tab, as the first step of an act only, while nothing has acted on, scrolled or changed the page since that shot.',
       },
     ],
   },
@@ -570,5 +570,27 @@ export const browserCommands: readonly Command[] = withHelp([
     name: 'tabs',
     summary: 'List the tabs of this session, after closing one when close names it.',
     fields: [{ name: 'close', kind: 'string', description: 'A tab to close first.' }],
+  },
+  {
+    name: 'handoff',
+    summary:
+      'Give a tab to the person when you cannot go on, such as at a check for humans, and wait until they answer. Returns their answer and the page as it is then.',
+    fields: [
+      { name: 'tab', kind: 'string', required: true, description: 'The tab to give.' },
+      {
+        name: 'reason',
+        kind: 'string',
+        required: true,
+        description: 'What the person should do on the page, in one sentence.',
+      },
+    ],
+  },
+  {
+    name: 'signin',
+    summary:
+      'Sign in on the page of a tab: with the account remembered for its site, or else by asking the person on a form card.',
+    fields: [
+      { name: 'tab', kind: 'string', required: true, description: 'The tab to sign in on.' },
+    ],
   },
 ])

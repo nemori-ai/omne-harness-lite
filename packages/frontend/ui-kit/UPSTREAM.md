@@ -40,7 +40,7 @@
 - 字号档的控制器与一档一档调的函数（`src/size/`）是本成员写的：偏好的读写由调用者注入，自己不碰存储；四档的名字与系数是来源 `tokens.css` 里的那四档。
 - 去掉的死代码：`brush.ts` 里只给来源的脚本用的函数。
 - `styles.css` 里 `main.list-reading` 一类业务版式、壳与设置的类不取。
-- 状态词表多五个来源没有的词（R6）：`initializing`（正在初始化）、`outputOpen`（输出还在写）与 `background`（在后台）算作 `in-progress`，`frozen`（已冻结）与 `refused`（被拒）算作 `released`，都是中性。前两个给会话列表的生命周期与调用的输出，`frozen` 给会话列表，后两个给一次调用之下的子调用。
+- 状态词表多七个来源没有的词（R6）：`initializing`（正在初始化）、`outputOpen`（输出还在写）、`background`（在后台）与 `withAgent`（agent 在用）算作 `in-progress`，`frozen`（已冻结）与 `refused`（被拒）算作 `released`，`withYou`（在你手里）算作 `accepted`，都是中性。前两个给会话列表的生命周期与调用的输出，`frozen` 给会话列表，`background` 与 `refused` 给一次调用之下的子调用，`withAgent` 与 `withYou` 给浏览器标签此刻归谁。
 
 ## 重新对齐
 

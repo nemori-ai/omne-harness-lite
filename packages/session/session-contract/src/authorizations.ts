@@ -10,8 +10,14 @@ export type AuthorizationScope =
       target: string
       argumentsDigest: string
     }>
-  /** The gate is named as a permission assignment names it: a capability and its enforcement key. */
-  | Readonly<{ kind: 'session'; capabilityId: string; enforcementKey: string; basis: string }>
+  /** The gate is named as a permission assignment names it; a target narrows it to one release target. */
+  | Readonly<{
+      kind: 'session'
+      capabilityId: string
+      enforcementKey: string
+      basis: string
+      target?: string
+    }>
 
 /** What a person said about authorizing: Session keeps and reduces it, Authorization interprets it. */
 export type AuthorizationExpression = Readonly<{
@@ -51,7 +57,10 @@ export function incompleteAuthorization(expression: AuthorizationExpression): st
   if (expression.direction !== 'grant' && expression.direction !== 'revoke') return 'direction'
   if (!evidenceIn(expression.source)) return 'source'
   if (scope.kind === 'session')
-    return [scope.capabilityId, scope.enforcementKey, scope.basis].every(filled) ? null : 'scope'
+    return [scope.capabilityId, scope.enforcementKey, scope.basis].every(filled) &&
+      (scope.target === undefined || filled(scope.target))
+      ? null
+      : 'scope'
   const { consumer } = scope
   return [
     consumer.owner,
@@ -82,7 +91,9 @@ export function reduceAuthorizations(
   const { kind: _kind, ...row } = scope
   const others = context.session.filter(
     item =>
-      item.capabilityId !== scope.capabilityId || item.enforcementKey !== scope.enforcementKey,
+      item.capabilityId !== scope.capabilityId ||
+      item.enforcementKey !== scope.enforcementKey ||
+      item.target !== scope.target,
   )
   const session = direction === 'grant' ? [...others, { ...row, source }] : others
   return { ...context, revision: next(context), session }

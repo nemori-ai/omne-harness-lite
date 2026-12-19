@@ -12,7 +12,7 @@ type ValueOf<C> = C extends Codec<infer T> ? T : never
 type BodyOf<N extends Name> = Operations[N] extends { readonly body: infer B } ? ValueOf<B> : never
 type Outcomes<N extends Name> = Operations[N]['outcomes']
 
-test('the operations are exactly the six of human-intervention/v2', () => {
+test('the operations are exactly the six of human-intervention/v3', () => {
   expectTypeOf<Name>().toEqualTypeOf<
     | 'list-cards'
     | 'read-card'
@@ -22,7 +22,7 @@ test('the operations are exactly the six of human-intervention/v2', () => {
     | 'query-submit-form'
   >()
   expectTypeOf(humanInterventionProtocol.name).toEqualTypeOf<'human-intervention'>()
-  expectTypeOf(humanInterventionProtocol.major).toEqualTypeOf<2>()
+  expectTypeOf(humanInterventionProtocol.major).toEqualTypeOf<3>()
 })
 
 test('a form is submitted with its values and asked about without its secret values', () => {

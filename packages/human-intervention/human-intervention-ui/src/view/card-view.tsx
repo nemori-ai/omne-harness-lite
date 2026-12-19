@@ -27,7 +27,7 @@ import { EMPTY_FORM } from '../model/form-draft.ts'
 import { givenRows } from '../model/given-rows.ts'
 import { exposedOf, type Exposed } from '../model/verdict.ts'
 import { FormFields } from './form-fields.tsx'
-import { ReleaseDetailView } from './release-detail.tsx'
+import { CardDetailView } from './release-detail.tsx'
 import {
   humanInterventionPaperCard,
   humanInterventionPaperCardAnswer,
@@ -146,6 +146,9 @@ export function CardView({
           <Prose text={question.description} unlinked />
         </div>
       )}
+      {question.kind === 'question' && question.detail !== undefined ? (
+        <CardDetailView detail={question.detail} />
+      ) : null}
       {release ? <ReleaseCall question={question} /> : null}
       <Answer
         key={cancels}
@@ -360,7 +363,7 @@ function ReleaseCall({ question }: Readonly<{ question: ReleaseQuestion }>): JSX
         <FactRow term="动作类别">{`${target.tool}：${question.gateTitle}`}</FactRow>
         {question.origin.program === true ? <FactRow term="来源">由程序发起</FactRow> : null}
       </FactList>
-      {detail?.state === 'given' ? <ReleaseDetailView detail={detail} /> : null}
+      {detail?.state === 'given' ? <CardDetailView detail={detail} /> : null}
       {rows === null ? null : (
         <FactList className="hitl-detail-rows hitl-given-rows" aria-label="这次调用给的参数">
           {rows.map(row => (

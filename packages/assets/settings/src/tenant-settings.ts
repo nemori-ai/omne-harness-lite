@@ -21,9 +21,14 @@ export type SettingListScope =
   | Readonly<{ kind: 'independent' }>
 export type TenantSettingsAction = 'list' | 'describe' | 'set' | 'clear'
 
+const ReleaseTargetSchema = z.string().min(1).max(2048)
 export const SettingInputSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ordinary'), value: z.json() }),
-  z.strictObject({ kind: z.literal('permission'), pick: SettingsIdSchema }),
+  z.strictObject({
+    kind: z.literal('permission'),
+    pick: SettingsIdSchema,
+    target: ReleaseTargetSchema.exactOptional(),
+  }),
   z.strictObject({ kind: z.literal('secret'), secret: z.string() }),
 ])
 export type SettingInput = z.infer<typeof SettingInputSchema>
@@ -51,6 +56,8 @@ export type PermissionItemView = Readonly<{
   choices: readonly PermissionChoice[]
   default: string
   own: string | null
+  /** The tenant's own picks for single targets of a targeted item. */
+  targets: readonly Readonly<{ target: string; pick: string }>[]
   effective: PermissionEffective
   bound: readonly string[] | null
   editable: Editable
@@ -139,7 +146,7 @@ export interface TenantSettings<P> {
     input: TenantSettingsItemInput<P>,
   ): Promise<Readonly<{ kind: 'described'; item: SettingView }> | ReadRefusal>
   set(input: TenantSettingsWriteInput<P> & Readonly<{ value: SettingInput }>): Promise<WriteOutcome>
-  clear(input: TenantSettingsWriteInput<P>): Promise<WriteOutcome>
+  clear(input: TenantSettingsWriteInput<P> & Readonly<{ target?: string }>): Promise<WriteOutcome>
 }
 
 export interface TenantSettingsPrincipals<P> {
@@ -157,11 +164,14 @@ export interface TenantSettingsPermissions {
     input: Readonly<{ tenant: TenantId; view: SettingsTargetView; itemId: string }>,
   ): Promise<PermissionItemView | 'unavailable'>
   compose(
-    input: Readonly<{ view: SettingsTargetView; itemId: string; pick: string }>,
+    input: Readonly<{ view: SettingsTargetView; itemId: string; pick: string; target?: string }>,
   ): Readonly<{ kind: 'value'; value: SettingJson }> | Readonly<{ kind: 'invalid' }>
   cleared(
-    input: Readonly<{ view: SettingsTargetView; itemId: string }>,
-  ): Readonly<{ kind: 'clear' }> | Readonly<{ kind: 'value'; value: SettingJson }>
+    input: Readonly<{ view: SettingsTargetView; itemId: string; target?: string }>,
+  ):
+    | Readonly<{ kind: 'clear' }>
+    | Readonly<{ kind: 'value'; value: SettingJson }>
+    | Readonly<{ kind: 'invalid' }>
   judge(
     input: Readonly<{ tenant: TenantId; view: SettingsTargetView; itemId: string; pick: string }>,
   ): Promise<'within' | 'out-of-bound' | 'unavailable'>
@@ -360,9 +370,10 @@ type Parsed = Readonly<{
   operation: string
   item: string
   value: SettingInput | null
+  target?: string
 }>
 function parseWrite(
-  input: TenantSettingsWriteInput<unknown>,
+  input: TenantSettingsWriteInput<unknown> & Readonly<{ target?: string }>,
   value: SettingInput | null,
 ): Parsed | Extract<WriteOutcome, { kind: 'invalid' }> {
   const operation = SettingsIdSchema.safeParse(input.operation)
@@ -371,11 +382,14 @@ function parseWrite(
     return { kind: 'invalid' }
   const parsedValue = value === null ? null : SettingInputSchema.safeParse(value)
   if (parsedValue !== null && !parsedValue.success) return { kind: 'invalid' }
+  const target = input.target === undefined ? null : ReleaseTargetSchema.safeParse(input.target)
+  if (target !== null && !target.success) return { kind: 'invalid' }
   return {
     kind: 'parsed',
     operation: operation.data,
     item: item.data,
     value: parsedValue === null ? null : parsedValue.data,
+    ...(target === null ? {} : { target: target.data }),
   }
 }
 
@@ -447,6 +461,48 @@ function permissionRow(
     kind: 'permission',
     ...rest,
   }
+}
+
+type Planned =
+  | Readonly<{ kind: 'invalid' }>
+  | Readonly<{ kind: 'planned'; action: SettingsChange['action']; pick: string | null }>
+function plan(
+  permissions: TenantSettingsPermissions,
+  entry: Entry,
+  isPermission: boolean,
+  { value, target: aimed }: Parsed,
+): Planned {
+  const target = { view: entry.view, itemId: entry.item.id }
+  if (aimed !== undefined && !isPermission) return { kind: 'invalid' }
+  if (value === null) {
+    if (!isPermission) return { kind: 'planned', action: { kind: 'clear' }, pick: null }
+    const cleared = permissions.cleared({
+      ...target,
+      ...(aimed === undefined ? {} : { target: aimed }),
+    })
+    if (cleared.kind === 'invalid') return cleared
+    return {
+      kind: 'planned',
+      action: cleared.kind === 'clear' ? cleared : { kind: 'set', value: cleared.value },
+      pick: null,
+    }
+  }
+  if (isPermission) {
+    if (value.kind !== 'permission') return { kind: 'invalid' }
+    const { pick, target: aimedPick } = value
+    const composed = permissions.compose({
+      ...target,
+      pick,
+      ...(aimedPick === undefined ? {} : { target: aimedPick }),
+    })
+    return composed.kind === 'invalid'
+      ? composed
+      : { kind: 'planned', action: { kind: 'set', value: composed.value }, pick: value.pick }
+  }
+  if (value.kind !== 'ordinary') return { kind: 'invalid' }
+  const validate = valueValidator(entry.item)
+  if (validate === undefined || !validate(value.value)) return { kind: 'invalid' }
+  return { kind: 'planned', action: { kind: 'set', value: value.value }, pick: null }
 }
 
 export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSettings<P> {
@@ -551,7 +607,7 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
       return { kind: 'not-writable', reason: 'locked' }
     const isPermission =
       permissions.kindOf({ view: entry.view, itemId: entry.item.id }) === 'permission'
-    const planned = plan(entry, isPermission, parsed.value)
+    const planned = plan(permissions, entry, isPermission, parsed)
     if (planned.kind === 'invalid') return planned
     const command: SettingsChange = {
       protocol: 'settings/1',
@@ -590,7 +646,7 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
   }
 
   async function write(
-    input: TenantSettingsWriteInput<P>,
+    input: TenantSettingsWriteInput<P> & Readonly<{ target?: string }>,
     action: 'set' | 'clear',
     value: SettingInput | null,
   ): Promise<WriteOutcome> {
@@ -611,33 +667,6 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
     } catch {
       return { kind: 'unknown' }
     }
-  }
-
-  type Planned =
-    | Readonly<{ kind: 'invalid' }>
-    | Readonly<{ kind: 'planned'; action: SettingsChange['action']; pick: string | null }>
-  function plan(entry: Entry, isPermission: boolean, value: SettingInput | null): Planned {
-    const target = { view: entry.view, itemId: entry.item.id }
-    if (value === null) {
-      if (!isPermission) return { kind: 'planned', action: { kind: 'clear' }, pick: null }
-      const cleared = permissions.cleared(target)
-      return {
-        kind: 'planned',
-        action: cleared.kind === 'clear' ? cleared : { kind: 'set', value: cleared.value },
-        pick: null,
-      }
-    }
-    if (isPermission) {
-      if (value.kind !== 'permission') return { kind: 'invalid' }
-      const composed = permissions.compose({ ...target, pick: value.pick })
-      return composed.kind === 'invalid'
-        ? composed
-        : { kind: 'planned', action: { kind: 'set', value: composed.value }, pick: value.pick }
-    }
-    if (value.kind !== 'ordinary') return { kind: 'invalid' }
-    const validate = valueValidator(entry.item)
-    if (validate === undefined || !validate(value.value)) return { kind: 'invalid' }
-    return { kind: 'planned', action: { kind: 'set', value: value.value }, pick: null }
   }
 
   const face: TenantSettings<P> = {

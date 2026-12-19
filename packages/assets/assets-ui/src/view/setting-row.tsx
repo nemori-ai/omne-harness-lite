@@ -1,12 +1,14 @@
 import type { SettingView } from '@omne-harness/assets-protocol'
 import {
   Button,
+  DeleteIcon,
   Disclosure,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   FactList,
+  FactRow,
   IconButton,
   InlineConfirm,
   Input,
@@ -161,6 +163,7 @@ function ShownRow({ row, driver }: Props): JSX.Element {
             <SetPresent.Provider value={setPressable}>
               <Controls row={row} driver={driver} />
             </SetPresent.Provider>
+            <Targets row={row} driver={driver} />
             <div className="assets-setting-foot">
               {pressable ? <WriteReceipt write={row.write} /> : null}
               <Source row={row} />
@@ -192,6 +195,31 @@ function ShownRow({ row, driver }: Props): JSX.Element {
         </div>
       </div>
     </li>
+  )
+}
+
+function Targets({ row, driver }: Props): JSX.Element | null {
+  const { view } = row
+  if (view.kind !== 'permission' || view.targets === undefined || view.targets.length === 0)
+    return null
+  const labelOf = (pick: string) =>
+    view.choices.find(choice => choice.value === pick)?.label ?? pick
+  return (
+    <FactList aria-label="逐个目标的设定">
+      {view.targets.map(entry => (
+        <FactRow key={entry.target} term={entry.target}>
+          {labelOf(entry.pick)}
+          <IconButton
+            label={`撤回 ${entry.target}`}
+            size="icon-compact"
+            aria-busy={busyOf(row)}
+            onClick={() => driver.clear(row.key, entry.target)}
+          >
+            <DeleteIcon />
+          </IconButton>
+        </FactRow>
+      ))}
+    </FactList>
   )
 }
 

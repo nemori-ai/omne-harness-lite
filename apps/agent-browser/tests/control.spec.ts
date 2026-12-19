@@ -1,4 +1,4 @@
-import type { HostCommand } from '@omne-harness/browser-host-local/host-protocol'
+import type { BrowserCookie, HostCommand } from '@omne-harness/browser-host-local/host-protocol'
 import { describe, expect, it } from 'vitest'
 import { answer, type HostPhase, type HostTabs } from '../src/control.ts'
 import { readRendererReport } from '../src/page-report.ts'
@@ -21,6 +21,32 @@ class RecordedTabs implements HostTabs {
   seat() {
     return { visible: 0, unmuted: 0 }
   }
+  async show(target: string): Promise<boolean> {
+    this.done.push(`show ${target}`)
+    return target === 't'
+  }
+  hide(target: string): void {
+    this.done.push(`hide ${target}`)
+  }
+  async export(identity: string): Promise<readonly BrowserCookie[]> {
+    this.done.push(`export ${identity}`)
+    return [SID]
+  }
+  async import(identity: string, cookies: readonly BrowserCookie[]): Promise<void> {
+    this.done.push(`import ${identity} ${cookies.map(cookie => cookie.name).join(',')}`)
+  }
+}
+
+const SID: BrowserCookie = {
+  name: 'sid',
+  value: 'v',
+  domain: 'a.test',
+  hostOnly: true,
+  path: '/',
+  secure: false,
+  httpOnly: true,
+  sameSite: 'lax',
+  expires: null,
 }
 
 const COMMANDS: readonly HostCommand[] = [
@@ -28,6 +54,11 @@ const COMMANDS: readonly HostCommand[] = [
   { do: 'close', target: 't' },
   { do: 'forget', identity: 'a' },
   { do: 'seat' },
+  { do: 'show', target: 't' },
+  { do: 'show', target: 'gone' },
+  { do: 'hide', target: 't' },
+  { do: 'export', identity: 'a' },
+  { do: 'import', identity: 'a', cookies: [SID] },
 ]
 
 describe('what the host answers, for each phase and command', () => {
@@ -51,7 +82,21 @@ describe('what the host answers, for each phase and command', () => {
       visible: 0,
       unmuted: 0,
     })
-    expect(tabs.done).toEqual(['open a', 'close t', 'forget a'])
+    expect(await answer(ready, COMMANDS[4]!, tabs)).toEqual({ to: 'show', shown: true })
+    expect(await answer(ready, COMMANDS[5]!, tabs)).toEqual({ to: 'show', shown: false })
+    expect(await answer(ready, COMMANDS[6]!, tabs)).toEqual({ to: 'hide' })
+    expect(await answer(ready, COMMANDS[7]!, tabs)).toEqual({ to: 'export', cookies: [SID] })
+    expect(await answer(ready, COMMANDS[8]!, tabs)).toEqual({ to: 'import' })
+    expect(tabs.done).toEqual([
+      'open a',
+      'close t',
+      'forget a',
+      'show t',
+      'show gone',
+      'hide t',
+      'export a',
+      'import a sid',
+    ])
   })
 
   it('answers failed when a window cannot be made', async () => {

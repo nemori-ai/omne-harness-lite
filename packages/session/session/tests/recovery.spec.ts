@@ -101,12 +101,13 @@ describe('the recovery of an active Run', () => {
     await h.accept('input-1')
     await vi.waitFor(async () => expect((await read(h)).run.kind).toBe('active'))
     const run = await activeRun(h)
-    const bridge = h.evidence as { prepare: Harness['evidence']['prepare'] }
-    const prepare = bridge.prepare
-    bridge.prepare = async (command, access) =>
-      command.kind === 'receive'
-        ? { failure: { kind: 'unavailable', owner: 'evidence', diagnostic: 'no source' } }
-        : prepare(command, access)
+    h.view.onCommit((input, next) =>
+      input.command.kind === 'receive'
+        ? Promise.resolve({
+            failure: { kind: 'unavailable', owner: 'storage', diagnostic: 'down' },
+          })
+        : next(),
+    )
     h.drive.invoke = async () => ({
       ok: { revision: 'revision-1', evidence: evidence('accepted') },
     })

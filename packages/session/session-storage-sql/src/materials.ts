@@ -266,8 +266,8 @@ export const HANDLERS: readonly Handler[] = [
     file: 'read-permission-current',
     tables: [...PERMISSION_CURRENT_TABLES, ...AUTHORIZATION_CONTEXT_TABLES],
     migrations: [PERMISSION_CURRENT_MIGRATION, AUTHORIZATION_CONTEXT_MIGRATION],
-    // The permission row and its assignment; the authorization revision and the two rows asked for.
-    maxRowsRead: 5,
+    // The permission row and its assignment; the authorization revision, the once row, and the rows of the gate and of its target.
+    maxRowsRead: 6,
   },
   {
     handler: 'session.work',

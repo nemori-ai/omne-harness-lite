@@ -1,7 +1,8 @@
-import type { BrowserDriver, DriverPage, ScopeKey } from '@omne-harness/browser'
+import type { BrowserCookie, BrowserDriver, DriverPage, ScopeKey } from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/execution-environment-contract'
 import puppeteer, { type Browser, type CDPSession, type Target } from 'puppeteer-core'
 import type { HostProcess } from './host-process.ts'
+import type { HostCommand, HostReply } from './host-protocol.ts'
 import { type AroundAction, NAVIGATION_MS, PuppeteerPage } from './page.ts'
 
 export const FIND_PAGE_MS = 10_000
@@ -19,6 +20,7 @@ export class HostDriver implements BrowserDriver {
   readonly #around: AroundAction
   readonly #known = new WeakSet<Target>()
   readonly #pages = new Map<string, PuppeteerPage>()
+  readonly #cookies: ((identity: ScopeKey) => void)[] = []
 
   private constructor(host: HostProcess, browser: Browser, around: AroundAction) {
     this.#host = host
@@ -41,20 +43,44 @@ export class HostDriver implements BrowserDriver {
     this.#pages.get(target)?.heard(happened)
   }
 
+  /** The person hid the shown window of a page themselves. */
+  hidden(target: string): void {
+    this.#pages.get(target)?.hiddenByPerson()
+  }
+
+  cookiesChanged(identity: ScopeKey): void {
+    for (const listener of this.#cookies) listener(identity)
+  }
+
+  /** The host's reply to a command; anything else, the host gone included, rejects. */
+  async #reply<K extends HostReply['to']>(
+    command: HostCommand,
+    to: K,
+  ): Promise<Extract<HostReply, { readonly to: K }>> {
+    const answer = await this.#host.ask(command)
+    if (answer === undefined || typeof answer === 'string' || answer.to !== to)
+      throw new Error(`the host did not ${command.do}: ${String(answer)}`)
+    return answer as Extract<HostReply, { readonly to: K }>
+  }
+
   async open(identity: ScopeKey): Promise<DriverPage> {
-    const opened = await this.#host.ask({ do: 'open', identity })
-    if (opened === undefined || typeof opened === 'string' || opened.to !== 'open')
-      throw new Error(`the host did not open a page: ${String(opened)}`)
-    const { page, raw } = await this.#find(opened.target)
+    const { target } = await this.#reply({ do: 'open', identity }, 'open')
+    const { page, raw } = await this.#find(target)
     await raw.send('Page.enable')
     await raw.send('DOM.enable')
     await raw.send('Accessibility.enable')
     await raw.send('Emulation.setFocusEmulationEnabled', { enabled: true })
-    const tab = new PuppeteerPage(page, raw, this.#around, async () => {
-      this.#pages.delete(opened.target)
-      await this.#host.ask({ do: 'close', target: opened.target })
+    const tab = new PuppeteerPage(page, raw, this.#around, {
+      show: async () => (await this.#reply({ do: 'show', target }, 'show')).shown,
+      hide: async () => {
+        await this.#reply({ do: 'hide', target }, 'hide')
+      },
+      close: async () => {
+        this.#pages.delete(target)
+        await this.#host.ask({ do: 'close', target })
+      },
     })
-    this.#pages.set(opened.target, tab)
+    this.#pages.set(target, tab)
     return tab
   }
 
@@ -80,6 +106,18 @@ export class HostDriver implements BrowserDriver {
 
   async forget(identity: ScopeKey): Promise<void> {
     await this.#host.ask({ do: 'forget', identity })
+  }
+
+  async export(identity: ScopeKey): Promise<readonly BrowserCookie[]> {
+    return (await this.#reply({ do: 'export', identity }, 'export')).cookies
+  }
+
+  async import(identity: ScopeKey, cookies: readonly BrowserCookie[]): Promise<void> {
+    await this.#reply({ do: 'import', identity, cookies }, 'import')
+  }
+
+  onCookies(listener: (identity: ScopeKey) => void): void {
+    this.#cookies.push(listener)
   }
 
   async stop(): Promise<void> {

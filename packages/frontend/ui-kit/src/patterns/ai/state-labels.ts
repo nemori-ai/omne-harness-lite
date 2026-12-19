@@ -49,6 +49,8 @@ export const STATE_LABELS = {
   outputOpen: '输出还在写',
   background: '在后台',
   refused: '被拒',
+  withAgent: 'agent 在用',
+  withYou: '在你手里',
 } as const
 
 export type StateLabel = keyof typeof STATE_LABELS
@@ -102,4 +104,6 @@ export const STATE_FACT: Record<StateLabel, Fact> = {
   outputOpen: 'in-progress',
   background: 'in-progress',
   refused: 'released',
+  withAgent: 'in-progress',
+  withYou: 'accepted',
 }

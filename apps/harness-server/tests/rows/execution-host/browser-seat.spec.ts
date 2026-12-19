@@ -5,15 +5,26 @@ import { originRef, type BrowserFacility } from '@omne-harness/execution-environ
 import {
   browserTabWhere,
   createBrowserFacility,
+  personBrowser,
   releaseBrowserScope,
   type HostBrowser,
 } from '@omne-harness/execution-environment-host-local'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { encodeFormSecretRef, FormSecretRefSchema } from '@omne-harness/human-intervention'
+import type { SessionId } from '@omne-harness/session-contract'
 import type { AskAnswer } from '@omne-harness/sqlite-provider'
+import { secretReference } from '@omne-harness/tool-contract'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createLocality, LocalityService, type BodyPeers } from '../../../src/locality/index.ts'
 import { PROCESSES_TOPIC } from '../../../src/rows/execution-host/browser-processes.ts'
-import { hostBrowserSeat, offerBrowser } from '../../../src/rows/execution-host/browser.ts'
+import {
+  hostBrowserOffer,
+  hostBrowserSeat,
+  offerBrowser,
+  offerNoBrowser,
+} from '../../../src/rows/execution-host/browser.ts'
+import { FORM_SECRET_KEEPER } from '../../../src/rows/tool-hitl/bridge.ts'
+import { toolHitlHolder } from '../../../src/rows/tool-hitl/holder.ts'
 
 function tenantOf(account: string): TenantId {
   const parsed = tenantCodec.parse(
@@ -286,7 +297,7 @@ describe('the four ways an ask of the holder can go', () => {
       await world.facility('worker-2', A, 'scope-1').act({
         ...request(),
         tab: page.tab,
-        steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+        steps: [{ do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } }],
       }),
     ).toMatchObject({ kind: 'unknown' })
     expect(world.at('worker-1').fake.performed()).toEqual([])
@@ -302,7 +313,7 @@ describe('when the holder goes', () => {
     const acting = world.facility('worker-2', A, 'scope-1').act({
       ...request(),
       tab: page.tab,
-      steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+      steps: [{ do: 'fill', on: { by: 'ref', ref: name }, value: { kind: 'text', text: 'x' } }],
     })
     await held.reached
     await world.kill('worker-1')
@@ -345,7 +356,7 @@ describe('releasing a scope from a worker that is not the holder', () => {
     const first = await opened(world.facility('worker-1', A, 'scope-1'))
     const second = await opened(world.facility('worker-1', A, 'scope-2'))
     expect(await releaseBrowserScope(world.at('worker-2').host.seat, A, 'scope-1')).toBeUndefined()
-    expect(world.at('worker-1').fake.observe().openPages).toEqual(['scope-2'])
+    expect(world.at('worker-1').fake.observe().openPages).toEqual(['session:scope-2'])
     expect(await readTab(world.facility('worker-1', A, 'scope-1'), first.tab)).toMatchObject({
       kind: 'rejected',
       reason: 'closed',
@@ -380,10 +391,83 @@ describe('the release detail of an action', () => {
     const world = await cluster()
     const page = await opened(world.facility('worker-1', A, 'scope-1'))
     const seat = world.at('worker-2').host.seat
-    expect(await browserTabWhere(seat, A, page.tab)).toBe(new URL(page.url).origin)
-    expect(await browserTabWhere(seat, A, 'nonsense')).toBeUndefined()
-    expect(await browserTabWhere(seat, B, page.tab)).toBeUndefined()
+    const save = page.outline.find(item => item.name === 'Save')?.ref ?? ''
+    expect(await browserTabWhere(seat, A, page.tab, [save])).toEqual({
+      site: new URL(page.url).origin,
+      elements: [{ role: 'button', name: 'Save' }],
+    })
+    expect(await browserTabWhere(seat, A, 'nonsense', [])).toBeUndefined()
+    expect(await browserTabWhere(seat, B, page.tab, [])).toBeUndefined()
     expect(world.holders.has(textOf(B))).toBe(false)
+  })
+})
+
+describe("what the person asks of a tenant's browser", () => {
+  it('starts no browser for a tenant that has none, and claims no tenant', async () => {
+    const world = await cluster()
+    const person = personBrowser(world.at('worker-2').host.seat)
+    expect(await person.tabs(A, 'scope-1')).toEqual({ kind: 'absent' })
+    expect(await person.show(A, 'first.1.1', 'yes')).toEqual({ kind: 'absent' })
+    expect(world.holders.has(textOf(A))).toBe(false)
+    expect(
+      world.at('worker-1').fake.observe().live + world.at('worker-2').fake.observe().live,
+    ).toBe(0)
+  })
+
+  it('clears the login state a tenant keeps without starting a browser, and says so when the custody is not there', async () => {
+    const world = await cluster()
+    const person = personBrowser(world.at('worker-2').host.seat)
+    expect(await person.clearIdentity(A)).toEqual({ kind: 'answered', value: 'unavailable' })
+    expect(world.holders.has(textOf(A))).toBe(false)
+    expect(
+      world.at('worker-1').fake.observe().live + world.at('worker-2').fake.observe().live,
+    ).toBe(0)
+  })
+
+  it('is answered at the holder from a worker that is not the holder, as at the holder', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    for (const id of ['worker-2', 'worker-1']) {
+      const person = personBrowser(world.at(id).host.seat)
+      expect(await person.tabs(A, 'scope-1')).toMatchObject({
+        kind: 'answered',
+        value: [{ tab: page.tab, hold: { holder: 'agent' } }],
+      })
+      expect(await person.tabs(A, 'scope-2')).toEqual({ kind: 'answered', value: [] })
+      expect(await person.show(A, page.tab, 'yes')).toEqual({ kind: 'answered', value: 'shown' })
+      expect(await person.picture(A, page.tab)).toMatchObject({
+        kind: 'answered',
+        value: {
+          info: { tab: page.tab, hold: { holder: 'person' } },
+          frame: { tab: page.tab, image: { mediaType: 'image/png' } },
+        },
+      })
+      expect(await person.giveBack(A, page.tab, null)).toEqual({
+        kind: 'answered',
+        value: 'returned',
+      })
+      expect(await person.hide(B, page.tab)).toEqual({ kind: 'absent' })
+    }
+    expect(world.at('worker-1').fake.windows()).toBe(0)
+  })
+
+  it('tells who listens at the holder that the tabs of the tenant may have changed', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    const heard = { holder: 0, other: 0 }
+    const changesAt = (id: string) => {
+      const offer = hostBrowserOffer(world.at(id).root)
+      return offer === undefined || offer === 'none' ? undefined : offer.changes
+    }
+    changesAt('worker-1')?.subscribe(textOf(A), () => (heard.holder += 1))
+    changesAt('worker-2')?.subscribe(textOf(A), () => (heard.other += 1))
+    const stop = changesAt('worker-1')?.subscribe(textOf(B), () => {
+      throw new Error('another tenant changed nothing')
+    })
+    await personBrowser(world.at('worker-2').host.seat).show(A, page.tab, 'yes')
+    expect(heard.holder).toBeGreaterThan(0)
+    expect(heard.other).toBe(0)
+    stop?.()
   })
 })
 
@@ -527,5 +611,85 @@ describe('the seat other rows of the tree read', () => {
     expect(hostBrowserSeat(worker.root)).toBe(worker.host.seat)
     await world.kill('worker-1')
     expect(hostBrowserSeat(worker.root)).toBeUndefined()
+  })
+
+  it('says the host offers none when it has no browser, until the row unloads', async () => {
+    const root = new Context()
+    roots.push(root)
+    expect(hostBrowserOffer(root)).toBeUndefined()
+    await root.plugin({ name: 'browser', apply: child => offerNoBrowser(child) })
+    expect(hostBrowserOffer(root)).toBe('none')
+    expect(hostBrowserSeat(root)).toBeUndefined()
+    await root.fiber.dispose()
+    expect(hostBrowserOffer(root)).toBeUndefined()
+  })
+})
+
+describe('a fill with the secret of a form', () => {
+  it('is resolved at the holder, for the session of its scope and the origin of the input, and only typed', async () => {
+    const world = await cluster()
+    const asked: unknown[] = []
+    const hitl = toolHitlHolder(world.at('worker-1').root)
+    hitl.registrar = () => 'registrar' as never
+    hitl.scopeOwners = () => ({
+      lookup: async () => ({
+        kind: 'bound',
+        tenant: A,
+        session: 'ses_1' as SessionId,
+        generation: 'g',
+      }),
+    })
+    hitl.host = {
+      tenant: async () => ({
+        kind: 'ready',
+        tenant: {
+          forms: {
+            takeFormSecret: async (_principal: unknown, asking: unknown) => {
+              asked.push(asking)
+              return { kind: 'secret', text: 'hunter2' }
+            },
+          },
+        },
+      }),
+    } as never
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    const ref = FormSecretRefSchema.parse({
+      card: { request: { tenantRef: 'tenant-a', requestId: 'request-a' }, cardId: 'card-a' },
+      field: 'password',
+      submission: 'answer-a',
+    })
+    const fill = (reference: string) =>
+      world.facility('worker-2', A, 'scope-1').act({
+        ...request(),
+        tab: page.tab,
+        steps: [
+          {
+            do: 'fill',
+            on: { by: 'name', role: 'textbox', name: 'Secret' },
+            value: { kind: 'secret', reference },
+          },
+        ],
+      })
+    const typed = await fill(
+      secretReference({ keeper: FORM_SECRET_KEEPER, body: encodeFormSecretRef(ref) }),
+    )
+    expect(typed).toMatchObject({ kind: 'done', value: { outcomes: [{ kind: 'done' }] } })
+    expect(JSON.stringify(typed)).not.toContain('hunter2')
+    expect(asked).toEqual([
+      {
+        ref,
+        sessionRef: 'ses_1',
+        destination: { kind: 'browser-origin', origin: FAKE_SITE_ORIGIN },
+      },
+    ])
+    expect(world.at('worker-1').fake.typed()).toEqual([
+      { scope: expect.any(String), text: 'hunter2', secret: true },
+    ])
+    expect(await fill(secretReference({ keeper: 'browser', body: 'abc' }))).toMatchObject({
+      kind: 'done',
+      value: { outcomes: [{ kind: 'refused', reason: 'no-secret' }] },
+    })
+    expect(world.at('worker-1').fake.typed()).toEqual([])
+    expect(world.at('worker-2').fake.typed()).toEqual([])
   })
 })

@@ -151,6 +151,69 @@ describe('the packaged host as released', () => {
   })
 })
 
+/** Opens a tab of an identity, goes to a url, and reads an expression there; the tab is closed after. */
+async function inTab(host: LaunchedHost, identity: string, url: string, expression: string) {
+  const opened = await host.ask({ do: 'open', identity })
+  if (typeof opened === 'string' || opened.to !== 'open') throw new Error(JSON.stringify(opened))
+  const session = String(
+    (await host.cdp!.send('Target.attachToTarget', { targetId: opened.target, flatten: true }))
+      .sessionId,
+  )
+  await host.cdp!.send('Page.enable', {}, session)
+  const loaded = host.cdp!.waitFor(
+    e => e.method === 'Page.loadEventFired' && e.sessionId === session,
+    10_000,
+  )
+  await host.cdp!.send('Page.navigate', { url }, session)
+  await loaded
+  const read = await host.cdp!.send(
+    'Runtime.evaluate',
+    { expression, returnByValue: true },
+    session,
+  )
+  await host.ask({ do: 'close', target: opened.target })
+  return (read.result as { value: unknown }).value
+}
+
+describe('the cookies of an identity', () => {
+  it('are exported whole, taken back by another host, and the site knows the person again', async () => {
+    const site = await serveSite()
+    try {
+      const first = launch(packagedHost().executable)
+      await first.ready
+      await inTab(first, 'carry', `${site.origin}/sign-in`, 'document.title')
+      await until(
+        () => first.events.find(e => e.event === 'cookies' && e.identity === 'carry'),
+        5_000,
+        'a cookies event',
+      )
+      const exported = await first.ask({ do: 'export', identity: 'carry' })
+      if (typeof exported === 'string' || exported.to !== 'export')
+        throw new Error(JSON.stringify(exported))
+      const byName = [...exported.cookies].sort((a, b) => a.name.localeCompare(b.name))
+      expect(byName).toMatchObject([
+        { name: 'pref', value: 'dark', hostOnly: true, httpOnly: false },
+        { name: 'sid', value: 'good', hostOnly: true, httpOnly: true, expires: null },
+      ])
+      expect(byName[0]!.expires).toBeGreaterThan(Date.now() / 1000)
+
+      const second = launch(packagedHost().executable)
+      await second.ready
+      expect(await inTab(second, 'carry', `${site.origin}/me`, 'document.title')).toBe('signed out')
+      expect(
+        await second.ask({ do: 'import', identity: 'carry', cookies: exported.cookies }),
+      ).toEqual({ to: 'import' })
+      expect(await inTab(second, 'carry', `${site.origin}/me`, 'document.title')).toBe('signed in')
+      expect(await inTab(second, 'other', `${site.origin}/me`, 'document.title')).toBe('signed out')
+      const again = await second.ask({ do: 'export', identity: 'carry' })
+      if (typeof again === 'string' || again.to !== 'export') throw new Error(JSON.stringify(again))
+      expect([...again.cookies].sort((a, b) => a.name.localeCompare(b.name))).toEqual(byName)
+    } finally {
+      await site.close()
+    }
+  })
+})
+
 describe('what a page cannot do from inside the host', () => {
   let host: LaunchedHost
   let site: Site

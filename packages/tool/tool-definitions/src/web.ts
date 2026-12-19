@@ -2,9 +2,11 @@ import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail } from '@omne-harness/operation-result'
 import type {
   CommandTable,
+  ReleaseTarget,
   ToolCommandRelease,
   ToolGate,
   ToolProgramAccess,
+  ToolReleaseTargeter,
   ToolSettingsDeclaration,
 } from '@omne-harness/tool-contract'
 import { decodeCommandCallText } from '@omne-harness/tool-contract'
@@ -43,9 +45,36 @@ const WEB_GATE_OF: Readonly<Record<string, string>> = {
 function webRelease(name: string): ToolCommandRelease {
   const gate = WEB_GATE_OF[name]
   if (gate === undefined) throw new TypeError(`The command ${name} names no gate`)
-  return { gate }
+  return name === 'search' ? { gate, target: true } : { gate }
 }
 export const DEFAULT_WEB_SEARCH_RESULTS = 5
+
+/** Where a search of a tenant lands: the server reads it from the tenant's search configuration, on the signal of one read. */
+type Tenant = Parameters<ToolReleaseTargeter<unknown>>[0]['tenant']
+export type WebDestinationRead = (input: {
+  readonly tenant: Tenant
+  readonly requested: Readonly<{ query: string; limit: number }>
+}) => Promise<ReleaseTarget | undefined>
+const destinations = new WeakMap<AbortSignal, WebDestinationRead>()
+export function attachWebReleaseSource(signal: AbortSignal, read: WebDestinationRead): () => void {
+  destinations.set(signal, read)
+  return () => destinations.delete(signal)
+}
+const UNREAD = {
+  kind: 'unavailable',
+  reason: 'The selected search configuration is unavailable.',
+} as const
+const searchTarget: ToolReleaseTargeter<WebArguments> = async ({
+  tenant,
+  arguments: args,
+  signal,
+}) => {
+  if (args.kind !== 'search') return { kind: 'none' }
+  const read = destinations.get(signal)
+  const requested = { query: args.query, limit: args.limit ?? DEFAULT_WEB_SEARCH_RESULTS }
+  const destination = read === undefined ? undefined : await read({ tenant, requested })
+  return destination === undefined ? UNREAD : { kind: 'target', ...destination }
+}
 
 /** What a Web call searches for, read the way the tool reads it; null for every other call. */
 export function webSearchTarget(
@@ -264,6 +293,7 @@ export function createWebAuthor(
       side: command.program,
       maximum,
       run: (args, _environment, execution) => execute(args, execution, maxSearchResults),
+      ...(name === 'search' ? { releaseTarget: searchTarget } : {}),
     })
     if ('failure' in operation)
       return fail({ field: 'commands', reason: JSON.stringify(operation.failure) })

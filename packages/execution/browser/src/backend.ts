@@ -1,4 +1,4 @@
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageChallenge, PageEvent } from '@omne-harness/execution-environment-contract'
 
 export type ScopeKey = string
 export type DocumentId = string
@@ -16,9 +16,12 @@ export type TreeNode = {
 
 export type SeatTrip = 'became-active' | 'window-shown' | 'pasteboard-changed' | 'self-check-failed'
 
+export type Point = { readonly fx: number; readonly fy: number }
+
 export type DriverAction =
   | { readonly do: 'click'; readonly node: NodeId }
-  | { readonly do: 'fill'; readonly node: NodeId; readonly text: string }
+  | ({ readonly do: 'point' } & Point)
+  | { readonly do: 'fill'; readonly node: NodeId; readonly text: string; readonly secret: boolean }
   | { readonly do: 'select'; readonly node: NodeId; readonly option: string }
   | { readonly do: 'press'; readonly key: string }
 
@@ -29,6 +32,20 @@ export type DriverOutcome =
   | { readonly kind: 'no-option' }
   | { readonly kind: 'obscured'; readonly by: TreeNode | null }
   | { readonly kind: 'unknown' }
+
+type EpochSeconds = number
+
+export type BrowserCookie = {
+  readonly name: string
+  readonly value: string
+  readonly domain: string
+  readonly hostOnly: boolean
+  readonly path: string
+  readonly secure: boolean
+  readonly httpOnly: boolean
+  readonly sameSite: 'unspecified' | 'no_restriction' | 'lax' | 'strict'
+  readonly expires: EpochSeconds | null
+}
 
 export type Picture = {
   readonly width: number
@@ -46,11 +63,18 @@ export interface DriverPage {
   tree(): Promise<readonly TreeNode[]>
   /** The node resolves and is still in the current document. */
   alive(node: NodeId): Promise<boolean>
+  frameOriginOf(node: NodeId): Promise<string | undefined>
   perform(action: DriverAction): Promise<DriverOutcome>
   appears(text: string, withinMs: number): Promise<boolean>
   text(scope: NodeId | null): Promise<string>
-  picture(scope: NodeId | null): Promise<Picture>
+  picture(scope: NodeId | null, longSide: number): Promise<Picture>
+  hit(point: Point): Promise<NodeId | null>
+  canvasShare(): Promise<number>
+  challenge(): Promise<PageChallenge | null>
   drain(): readonly PageEvent[]
+  show(): Promise<boolean>
+  hide(): Promise<void>
+  onHidden(listener: () => void): void
   close(): Promise<void>
 }
 
@@ -59,6 +83,9 @@ export interface BrowserDriver {
   /** A tab in the identity of a scope; identities do not see each other's state. */
   open(identity: ScopeKey): Promise<DriverPage>
   forget(identity: ScopeKey): Promise<void>
+  export(identity: ScopeKey): Promise<readonly BrowserCookie[]>
+  import(identity: ScopeKey, cookies: readonly BrowserCookie[]): Promise<void>
+  onCookies(listener: (identity: ScopeKey) => void): void
   stop(): Promise<void>
 }
 

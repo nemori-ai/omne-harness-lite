@@ -381,9 +381,10 @@ const provider: Decoder<EnvironmentProvider> = (value, path) => {
     const extra = hasFunctions(value, path, ['listRecoveryResources', 'recover'])
     if (!extra.ok) return extra
   }
-  if (value['retainedProcesses'] !== undefined) {
-    const retained = hasFunctions(value, path, ['retainedProcesses'])
-    if (!retained.ok) return retained
+  for (const optional of ['retainedProcesses', 'releaseScopeHoldings']) {
+    if (value[optional] === undefined) continue
+    const given = hasFunctions(value, path, [optional])
+    if (!given.ok) return given
   }
   return accept(value as unknown as EnvironmentProvider)
 }

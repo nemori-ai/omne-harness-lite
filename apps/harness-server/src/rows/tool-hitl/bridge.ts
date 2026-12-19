@@ -137,7 +137,7 @@ function batchEvidence(registered: Registered, batch: readonly Decided[]): Durab
 }
 
 /** The name under which a token of a form's secret value says who resolves it. */
-const FORM_SECRET_KEEPER = 'human-intervention'
+export const FORM_SECRET_KEEPER = 'human-intervention'
 
 // The tool gets the token here, where the card and the submission that made the decision are both known.
 function secretToken({ card, submission }: Decision['ref'], field: string) {
@@ -153,7 +153,7 @@ function decisionOf(batch: readonly Decided[]): Outcome<DecisionValue, ToolFailu
       selection: chosen => ({ cardId, kind: 'selection', optionId: chosen.optionId }),
       text: written => ({ cardId, kind: 'text', text: written.text }),
       decline: () => ({ cardId, kind: 'no-answer' }),
-      form: ({ fields }) => ({
+      form: ({ fields, remember }) => ({
         cardId,
         kind: 'form',
         fields: fields.map(({ name, value }) => ({
@@ -161,6 +161,7 @@ function decisionOf(batch: readonly Decided[]): Outcome<DecisionValue, ToolFailu
           value:
             value.kind === 'secret' ? { kind: 'secret', reference: secretToken(ref, name) } : value,
         })),
+        remember,
       }),
     }),
   )

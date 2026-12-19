@@ -476,7 +476,7 @@
     },
     {
       "id": "session-ad15",
-      "plugin": "stubPlugin",
+      "plugin": "sessionScopeReleaseRow",
       "config": {}
     },
     {
@@ -1505,6 +1505,11 @@
     {
       "id": "canvas-access",
       "plugin": "canvasAccessRow",
+      "config": {}
+    },
+    {
+      "id": "browser-access",
+      "plugin": "browserAccessRow",
       "config": {}
     },
     {

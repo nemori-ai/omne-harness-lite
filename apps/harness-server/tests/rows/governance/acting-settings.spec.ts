@@ -105,6 +105,7 @@ const PERMISSION: SettingView = {
   choices: [{ value: 'auto', label: '自动', description: 'd', permitsOperation: true }],
   default: 'ask',
   own: 'auto',
+  targets: [],
   effective: { kind: 'value', value: 'auto', source: 'tenant' },
   bound: null,
   editable: { kind: 'yes' },

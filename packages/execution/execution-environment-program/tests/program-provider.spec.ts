@@ -43,6 +43,11 @@ it('declares the sandbox layer, the two isolation claims and one facility', asyn
   expect(lease.facility('command')).toBeUndefined()
 })
 
+it('lists no resource of a scope for its recovery: a program lives only as long as its acquisition', async () => {
+  const provider = createProgramProvider()
+  expect(await provider.listRecoveryResources?.(scope)).toEqual({ kind: 'listed', resources: [] })
+})
+
 it('refuses a binding of another layer', async () => {
   const provider = createProgramProvider()
   const input = acquireInput(provider)

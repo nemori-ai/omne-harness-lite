@@ -1,4 +1,8 @@
-import { SESSION_ORDINARY_BASIS, sessionCommitCommands } from './commit-basis.ts'
+import {
+  SESSION_ORDINARY_BASIS,
+  sessionCommitCommands,
+  sessionLookupCommands,
+} from './commit-basis.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { tenantEquals } from '@omne-harness/legal-identity'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
@@ -39,6 +43,8 @@ import {
   decodeSessionReply,
   executionRecordBlobFacts,
   sessionCommandFacts,
+  sessionLookupAnswer,
+  type SessionLookupAnswer,
 } from './participants.ts'
 import type { PrefixRow } from './worker/prefix-rows.ts'
 import { heardOf, throughSessionLog } from './committed.ts'
@@ -60,14 +66,7 @@ import type { DomainRef } from '@omne-harness/sql-contract'
 import { handOver, type Handed } from './related-handover.ts'
 
 export type Expected = Readonly<{ operation: SessionOperationId; digest: string }>
-type Found = Readonly<{
-  kind: 'operation'
-  digest: string
-  form: string
-  receipt: JsonValue
-  result: JsonValue
-  evidence: JsonValue
-}>
+type Found = Extract<SessionLookupAnswer, { kind: 'operation' }>
 type Rest =
   | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'not-committed'; exclusion: DurableEvidence }>
@@ -570,18 +569,15 @@ async function lookup<P>(
   }
   const result = await context.options.storage.commit({
     identity,
-    ...ordinaryOf(context, [
-      sessionFacts({ intent: 'query', tenant: domain.text, session, operation }),
-    ]),
+    ...context.options.combination,
+    commands: sessionLookupCommands(domain.text, session, operation),
   })
   if (result.kind !== 'committed')
     return failure(unavailable(`the receipt lookup did not commit: ${result.kind}`))
-  const entry = result.responses.find(item => item.participant === SESSION_PARTICIPANT)
-  const answer = entry?.reply.kind === 'participated' ? entry.reply.response : null
-  if (typeof answer !== 'object' || answer === null || !('kind' in answer))
-    return failure(unavailable('the receipt lookup has no Session answer'))
+  const answer = sessionLookupAnswer(result.responses)
+  if (answer === null) return failure(unavailable('the receipt lookup has no Session answer'))
   if (answer.kind === 'no-session') return failure({ kind: 'denied', action })
-  return succeed(answer.kind === 'operation' ? (answer as Found) : null)
+  return succeed(answer.kind === 'operation' ? answer : null)
 }
 
 type Looked = Readonly<{ found: Found | null; rest: Rest | null }>

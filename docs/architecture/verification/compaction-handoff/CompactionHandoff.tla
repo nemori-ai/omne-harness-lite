@@ -17,14 +17,20 @@
        handoff task is recorded are forwarded into S1 under derived operation ids.
      - SettleAfterRead: S0 settles its handoff recovery task only after reading
        back S1 created with the continuity baton and all captured pending inputs
-       accepted in S1. *)
+       accepted in S1.
+     - ForwardStillHeld: inputs already handed to S0's Run when the handoff is
+       recorded stay with that Run; the ones it still holds when it ends are
+       captured too, and leave S0.
+     - SettleAfterRunEnds: S0 settles its handoff task only after the Run that
+       handed off has ended, when the captured set is final. *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS GuardOpenWork, DeriveSuccessorId, ForwardPending, SettleAfterRead,
-          MaxInputs, MaxDrives, MaxCrashes
+          ForwardStillHeld, SettleAfterRunEnds, MaxInputs, MaxDrives, MaxCrashes
 
 ASSUME /\ GuardOpenWork \in BOOLEAN /\ DeriveSuccessorId \in BOOLEAN
        /\ ForwardPending \in BOOLEAN /\ SettleAfterRead \in BOOLEAN
+       /\ ForwardStillHeld \in BOOLEAN /\ SettleAfterRunEnds \in BOOLEAN
        /\ MaxInputs \in 1..2 /\ MaxDrives \in 2..4 /\ MaxCrashes \in 0..2
 
 SuccIds == 1..MaxDrives
@@ -33,6 +39,8 @@ Inputs == 1..MaxInputs
 VARIABLES standing,     \* "main" | "handoff" | "child"
           openWork,     \* 0..1: unclosed background work or barrier in S0
           pendingS0,    \* subset of Inputs accepted in S0 and not yet taken
+          handedS0,     \* subset of pendingS0 handed to S0's Run and not taken by it
+          takenS0,      \* subset of Inputs S0's Run took
           compOutcome,  \* "none" | "completed" | "handoff-advised"
           s0Run,        \* "running" | "completed"
           taskState,    \* "none" | "open" | "settled"
@@ -45,8 +53,10 @@ VARIABLES standing,     \* "main" | "handoff" | "child"
           live,         \* BOOLEAN: worker process alive
           crashes       \* 0..MaxCrashes
 
-vars == <<standing, openWork, pendingS0, compOutcome, s0Run, taskState,
+vars == <<standing, openWork, pendingS0, handedS0, takenS0, compOutcome, s0Run, taskState,
           captured, created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+
+held == <<handedS0, takenS0>>
 
 CanHandoff == /\ standing \in {"main", "handoff"}
               /\ openWork = 0
@@ -54,6 +64,8 @@ CanHandoff == /\ standing \in {"main", "handoff"}
 Init == /\ standing \in {"main", "handoff", "child"}
         /\ openWork \in {0, 1}
         /\ pendingS0 \in SUBSET Inputs
+        /\ handedS0 = {}
+        /\ takenS0 = {}
         /\ compOutcome = "none"
         /\ s0Run = "running"
         /\ taskState = "none"
@@ -69,10 +81,28 @@ Init == /\ standing \in {"main", "handoff", "child"}
 (* Late user input arrives at S0 while its Run is still active before handoff. *)
 ArrivePending(i) ==
   /\ live /\ s0Run = "running" /\ taskState = "none"
-  /\ i \notin pendingS0
+  /\ i \notin pendingS0 /\ i \notin takenS0
   /\ pendingS0' = pendingS0 \cup {i}
   /\ UNCHANGED <<standing, openWork, compOutcome, s0Run, taskState, captured,
                  created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+  /\ UNCHANGED held
+
+(* S0's Run is handed a pending input; it may take it at a later step, or never. *)
+HandOver(i) ==
+  /\ live /\ s0Run = "running"
+  /\ i \in pendingS0 \ handedS0
+  /\ handedS0' = handedS0 \cup {i}
+  /\ UNCHANGED <<standing, openWork, pendingS0, takenS0, compOutcome, s0Run, taskState,
+                 captured, created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+
+TakeInput(i) ==
+  /\ live /\ s0Run = "running"
+  /\ i \in handedS0
+  /\ handedS0' = handedS0 \ {i}
+  /\ takenS0' = takenS0 \cup {i}
+  /\ pendingS0' = pendingS0 \ {i}
+  /\ UNCHANGED <<standing, openWork, compOutcome, s0Run, taskState,
+                 captured, created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
 
 (* ContextCompaction evaluates online distortion sensor when k >= 1. *)
 AdviseHandoff ==
@@ -81,6 +111,7 @@ AdviseHandoff ==
   /\ compOutcome' = "handoff-advised"
   /\ UNCHANGED <<standing, openWork, pendingS0, s0Run, taskState, captured,
                  created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+  /\ UNCHANGED held
 
 CompactInSession ==
   /\ live /\ compOutcome = "none"
@@ -88,14 +119,28 @@ CompactInSession ==
   /\ s0Run' = "completed"
   /\ UNCHANGED <<standing, openWork, pendingS0, taskState, captured,
                  created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+  /\ UNCHANGED held
 
-(* Agent joint commit endCompaction(handoff-advised) + clean Run completion in S0. *)
+(* Agent joint commit endCompaction(handoff-advised): the inputs not handed to the Run leave S0 now. *)
 RecordHandoffTask ==
   /\ live /\ compOutcome = "handoff-advised" /\ taskState = "none"
   /\ taskState' = "open"
+  /\ captured' = pendingS0 \ handedS0
+  /\ pendingS0' = handedS0
+  /\ UNCHANGED <<standing, openWork, compOutcome, s0Run,
+                 created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+  /\ UNCHANGED held
+
+(* The Run that handed off ends: what it still holds goes with the handoff. *)
+EndHandedOffRun ==
+  /\ live /\ taskState # "none" /\ s0Run = "running"
   /\ s0Run' = "completed"
-  /\ captured' = pendingS0
-  /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome,
+  /\ handedS0' = {}
+  /\ IF ForwardStillHeld
+       THEN /\ captured' = captured \cup handedS0
+            /\ pendingS0' = pendingS0 \ handedS0
+       ELSE UNCHANGED <<captured, pendingS0>>
+  /\ UNCHANGED <<standing, openWork, takenS0, compOutcome, taskState,
                  created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
 
 (* Drive step 1: create successor main session S1 with continuity baton as initial wake input. *)
@@ -109,6 +154,7 @@ DriveCreateSuccessor ==
      /\ drives' = drives + 1
   /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome, s0Run, taskState,
                  captured, acceptedS1, live, crashes>>
+  /\ UNCHANGED held
 
 (* Drive step 2: forward captured untaken pending inputs from S0 into S1 idempotently. *)
 DriveForwardInput(id, i) ==
@@ -117,6 +163,7 @@ DriveForwardInput(id, i) ==
   /\ acceptedS1' = [acceptedS1 EXCEPT ![id] = @ \cup {i}]
   /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome, s0Run, taskState,
                  captured, created, batonIn, s1Awake, drives, live, crashes>>
+  /\ UNCHANGED held
 
 SuccessorReady(id) ==
   /\ id \in created
@@ -127,10 +174,11 @@ SuccessorReady(id) ==
 SettleHandoffTask ==
   /\ live /\ taskState = "open"
   /\ ((\E id \in SuccIds : SuccessorReady(id)) \/ ~SettleAfterRead)
+  /\ (s0Run = "completed" \/ ~SettleAfterRunEnds)
   /\ taskState' = "settled"
-  /\ pendingS0' = pendingS0 \ captured
-  /\ UNCHANGED <<standing, openWork, compOutcome, s0Run, captured,
+  /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome, s0Run, captured,
                  created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+  /\ UNCHANGED held
 
 Crash ==
   /\ live /\ crashes < MaxCrashes
@@ -138,12 +186,14 @@ Crash ==
   /\ crashes' = crashes + 1
   /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome, s0Run, taskState,
                  captured, created, batonIn, acceptedS1, s1Awake, drives>>
+  /\ UNCHANGED held
 
 Recover ==
   /\ ~live
   /\ live' = TRUE
   /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome, s0Run, taskState,
                  captured, created, batonIn, acceptedS1, s1Awake, drives, crashes>>
+  /\ UNCHANGED held
 
 Done ==
   /\ (compOutcome = "completed" \/ taskState = "settled")
@@ -151,9 +201,12 @@ Done ==
 
 Next ==
   \/ (\E i \in Inputs : ArrivePending(i))
+  \/ (\E i \in Inputs : HandOver(i))
+  \/ (\E i \in Inputs : TakeInput(i))
   \/ AdviseHandoff
   \/ CompactInSession
   \/ RecordHandoffTask
+  \/ EndHandedOffRun
   \/ DriveCreateSuccessor
   \/ (\E id \in SuccIds, i \in Inputs : DriveForwardInput(id, i))
   \/ SettleHandoffTask
@@ -169,6 +222,7 @@ FairSpec ==
   /\ WF_vars(AdviseHandoff)
   /\ WF_vars(CompactInSession)
   /\ WF_vars(RecordHandoffTask)
+  /\ WF_vars(EndHandedOffRun)
   /\ WF_vars(DriveCreateSuccessor)
   /\ (\A id \in SuccIds, i \in Inputs : WF_vars(DriveForwardInput(id, i)))
   /\ WF_vars(SettleHandoffTask)
@@ -177,6 +231,8 @@ TypeOK ==
   /\ standing \in {"main", "handoff", "child"}
   /\ openWork \in {0, 1}
   /\ pendingS0 \subseteq Inputs
+  /\ handedS0 \subseteq pendingS0
+  /\ takenS0 \subseteq Inputs
   /\ compOutcome \in {"none", "completed", "handoff-advised"}
   /\ s0Run \in {"running", "completed"}
   /\ taskState \in {"none", "open", "settled"}
@@ -205,6 +261,14 @@ BatonAnchoredToOrigin ==
 NoDroppedPendingInputs ==
   (taskState = "settled") =>
     (\E id \in created : id \in batonIn /\ captured \subseteq acceptedS1[id])
+
+(* I-6d: an input S0's Run took is never forwarded into S1 as well. *)
+NoInputTwice ==
+  \A id \in SuccIds : acceptedS1[id] \cap takenS0 = {}
+
+(* I-6e: once the handoff settles and its Run has ended, no input accepted before it waits in S0. *)
+NoInputLeftBehind ==
+  (taskState = "settled" /\ s0Run = "completed") => pendingS0 = {}
 
 (* Liveness: every advised handoff eventually settles cleanly with S0 completed and S1 ready. *)
 EventuallyHandedOff ==

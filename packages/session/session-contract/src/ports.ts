@@ -287,14 +287,6 @@ export type AdoptionEvidenceCommand = Extract<
   SessionCommand,
   { kind: 'create' | 'startRun' | 'reload' | 'completeInitialization' | 'change' | 'freeze' }
 >
-export type ProductionEvidenceCommand = Extract<
-  SessionCommand,
-  { kind: 'receive' | 'preserveResult' | 'completeInitialization' }
->
-export type CustodyEvidenceCommand = Extract<
-  SessionCommand,
-  { kind: 'preserveResult' | 'completeConsumption' | 'completeExternalConsumption' }
->
 export type SessionAdoptionRecorded = Readonly<{
   capability: string
   key: string
@@ -318,12 +310,6 @@ export interface SessionAdoptionSource<P = unknown> {
     input: SessionAdoptionPlanInput,
   ) => Promise<Outcome<SessionAdoptionPlanAnswer, Readonly<{ kind: 'unavailable' }>>>
   forRun?(access: SessionAccess<P>, input: RunAdoptionInput): Reply<RunAdoption>
-}
-export interface SessionProductionSource {
-  prepare(command: ProductionEvidenceCommand): Reply<readonly GuardCommand[]>
-}
-export interface SessionCustodySource {
-  prepare(command: CustodyEvidenceCommand): Reply<readonly GuardCommand[]>
 }
 export interface SessionTransactionPort<P> {
   commit<K extends MutationName>(

@@ -1,8 +1,8 @@
 {
   "digests": {
-    "1": "sha256:a506e0c065b29a948d233d438d3f2ab449f24785e76e05a46eac24a7cf850268"
+    "1": "sha256:130826e6bf903fa7d06d5949ff8926c98763578e23eaf87c0537e337728bff25"
   },
-  "major": 2,
+  "major": 3,
   "name": "human-intervention",
   "revision": 1,
   "rules": {
@@ -201,11 +201,145 @@
                                               "kind": "text"
                                             }
                                           },
+                                          "detail": {
+                                            "optional": true,
+                                            "rule": {
+                                              "fields": {
+                                                "rows": {
+                                                  "rule": {
+                                                    "item": {
+                                                      "fields": {
+                                                        "label": {
+                                                          "rule": {
+                                                            "kind": "text"
+                                                          }
+                                                        },
+                                                        "value": {
+                                                          "rule": {
+                                                            "kind": "one-of",
+                                                            "rules": [
+                                                              {
+                                                                "kind": "text"
+                                                              },
+                                                              {
+                                                                "item": {
+                                                                  "kind": "text"
+                                                                },
+                                                                "kind": "array",
+                                                                "nonempty": true
+                                                              }
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "kind": "object"
+                                                    },
+                                                    "kind": "array",
+                                                    "nonempty": true
+                                                  }
+                                                },
+                                                "state": {
+                                                  "rule": {
+                                                    "kind": "literal",
+                                                    "values": [
+                                                      "given"
+                                                    ]
+                                                  }
+                                                },
+                                                "typed": {
+                                                  "optional": true,
+                                                  "rule": {
+                                                    "fields": {
+                                                      "kind": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      },
+                                                      "value": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      }
+                                                    },
+                                                    "kind": "object"
+                                                  }
+                                                }
+                                              },
+                                              "kind": "object"
+                                            }
+                                          },
                                           "kind": {
                                             "rule": {
                                               "kind": "literal",
                                               "values": [
-                                                "question",
+                                                "question"
+                                              ]
+                                            }
+                                          },
+                                          "options": {
+                                            "rule": {
+                                              "item": {
+                                                "fields": {
+                                                  "description": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "id": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "label": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "role": {
+                                                    "optional": true,
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "approve",
+                                                        "reject"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              "kind": "array"
+                                            }
+                                          },
+                                          "title": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      {
+                                        "fields": {
+                                          "cardId": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "declineConsequence": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "description": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
                                                 "extension"
                                               ]
                                             }
@@ -275,6 +409,12 @@
                                                 }
                                               },
                                               "kind": "object"
+                                            }
+                                          },
+                                          "boundTarget": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
                                             }
                                           },
                                           "cardId": {
@@ -1109,11 +1249,145 @@
                                               "kind": "text"
                                             }
                                           },
+                                          "detail": {
+                                            "optional": true,
+                                            "rule": {
+                                              "fields": {
+                                                "rows": {
+                                                  "rule": {
+                                                    "item": {
+                                                      "fields": {
+                                                        "label": {
+                                                          "rule": {
+                                                            "kind": "text"
+                                                          }
+                                                        },
+                                                        "value": {
+                                                          "rule": {
+                                                            "kind": "one-of",
+                                                            "rules": [
+                                                              {
+                                                                "kind": "text"
+                                                              },
+                                                              {
+                                                                "item": {
+                                                                  "kind": "text"
+                                                                },
+                                                                "kind": "array",
+                                                                "nonempty": true
+                                                              }
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "kind": "object"
+                                                    },
+                                                    "kind": "array",
+                                                    "nonempty": true
+                                                  }
+                                                },
+                                                "state": {
+                                                  "rule": {
+                                                    "kind": "literal",
+                                                    "values": [
+                                                      "given"
+                                                    ]
+                                                  }
+                                                },
+                                                "typed": {
+                                                  "optional": true,
+                                                  "rule": {
+                                                    "fields": {
+                                                      "kind": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      },
+                                                      "value": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      }
+                                                    },
+                                                    "kind": "object"
+                                                  }
+                                                }
+                                              },
+                                              "kind": "object"
+                                            }
+                                          },
                                           "kind": {
                                             "rule": {
                                               "kind": "literal",
                                               "values": [
-                                                "question",
+                                                "question"
+                                              ]
+                                            }
+                                          },
+                                          "options": {
+                                            "rule": {
+                                              "item": {
+                                                "fields": {
+                                                  "description": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "id": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "label": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "role": {
+                                                    "optional": true,
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "approve",
+                                                        "reject"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              "kind": "array"
+                                            }
+                                          },
+                                          "title": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      {
+                                        "fields": {
+                                          "cardId": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "declineConsequence": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "description": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
                                                 "extension"
                                               ]
                                             }
@@ -1183,6 +1457,12 @@
                                                 }
                                               },
                                               "kind": "object"
+                                            }
+                                          },
+                                          "boundTarget": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
                                             }
                                           },
                                           "cardId": {
@@ -1672,11 +1952,145 @@
                                               "kind": "text"
                                             }
                                           },
+                                          "detail": {
+                                            "optional": true,
+                                            "rule": {
+                                              "fields": {
+                                                "rows": {
+                                                  "rule": {
+                                                    "item": {
+                                                      "fields": {
+                                                        "label": {
+                                                          "rule": {
+                                                            "kind": "text"
+                                                          }
+                                                        },
+                                                        "value": {
+                                                          "rule": {
+                                                            "kind": "one-of",
+                                                            "rules": [
+                                                              {
+                                                                "kind": "text"
+                                                              },
+                                                              {
+                                                                "item": {
+                                                                  "kind": "text"
+                                                                },
+                                                                "kind": "array",
+                                                                "nonempty": true
+                                                              }
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "kind": "object"
+                                                    },
+                                                    "kind": "array",
+                                                    "nonempty": true
+                                                  }
+                                                },
+                                                "state": {
+                                                  "rule": {
+                                                    "kind": "literal",
+                                                    "values": [
+                                                      "given"
+                                                    ]
+                                                  }
+                                                },
+                                                "typed": {
+                                                  "optional": true,
+                                                  "rule": {
+                                                    "fields": {
+                                                      "kind": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      },
+                                                      "value": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      }
+                                                    },
+                                                    "kind": "object"
+                                                  }
+                                                }
+                                              },
+                                              "kind": "object"
+                                            }
+                                          },
                                           "kind": {
                                             "rule": {
                                               "kind": "literal",
                                               "values": [
-                                                "question",
+                                                "question"
+                                              ]
+                                            }
+                                          },
+                                          "options": {
+                                            "rule": {
+                                              "item": {
+                                                "fields": {
+                                                  "description": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "id": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "label": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "role": {
+                                                    "optional": true,
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "approve",
+                                                        "reject"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              "kind": "array"
+                                            }
+                                          },
+                                          "title": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      {
+                                        "fields": {
+                                          "cardId": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "declineConsequence": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "description": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
                                                 "extension"
                                               ]
                                             }
@@ -1746,6 +2160,12 @@
                                                 }
                                               },
                                               "kind": "object"
+                                            }
+                                          },
+                                          "boundTarget": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
                                             }
                                           },
                                           "cardId": {
@@ -3655,11 +4075,145 @@
                                             "kind": "text"
                                           }
                                         },
+                                        "detail": {
+                                          "optional": true,
+                                          "rule": {
+                                            "fields": {
+                                              "rows": {
+                                                "rule": {
+                                                  "item": {
+                                                    "fields": {
+                                                      "label": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      },
+                                                      "value": {
+                                                        "rule": {
+                                                          "kind": "one-of",
+                                                          "rules": [
+                                                            {
+                                                              "kind": "text"
+                                                            },
+                                                            {
+                                                              "item": {
+                                                                "kind": "text"
+                                                              },
+                                                              "kind": "array",
+                                                              "nonempty": true
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    },
+                                                    "kind": "object"
+                                                  },
+                                                  "kind": "array",
+                                                  "nonempty": true
+                                                }
+                                              },
+                                              "state": {
+                                                "rule": {
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "given"
+                                                  ]
+                                                }
+                                              },
+                                              "typed": {
+                                                "optional": true,
+                                                "rule": {
+                                                  "fields": {
+                                                    "kind": {
+                                                      "rule": {
+                                                        "kind": "text"
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "rule": {
+                                                        "kind": "text"
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                }
+                                              }
+                                            },
+                                            "kind": "object"
+                                          }
+                                        },
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
                                             "values": [
-                                              "question",
+                                              "question"
+                                            ]
+                                          }
+                                        },
+                                        "options": {
+                                          "rule": {
+                                            "item": {
+                                              "fields": {
+                                                "description": {
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  }
+                                                },
+                                                "id": {
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  }
+                                                },
+                                                "label": {
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  }
+                                                },
+                                                "role": {
+                                                  "optional": true,
+                                                  "rule": {
+                                                    "kind": "literal",
+                                                    "values": [
+                                                      "approve",
+                                                      "reject"
+                                                    ]
+                                                  }
+                                                }
+                                              },
+                                              "kind": "object"
+                                            },
+                                            "kind": "array"
+                                          }
+                                        },
+                                        "title": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "cardId": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "declineConsequence": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "description": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
                                               "extension"
                                             ]
                                           }
@@ -3729,6 +4283,12 @@
                                               }
                                             },
                                             "kind": "object"
+                                          }
+                                        },
+                                        "boundTarget": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "text"
                                           }
                                         },
                                         "cardId": {
@@ -4563,11 +5123,145 @@
                                             "kind": "text"
                                           }
                                         },
+                                        "detail": {
+                                          "optional": true,
+                                          "rule": {
+                                            "fields": {
+                                              "rows": {
+                                                "rule": {
+                                                  "item": {
+                                                    "fields": {
+                                                      "label": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      },
+                                                      "value": {
+                                                        "rule": {
+                                                          "kind": "one-of",
+                                                          "rules": [
+                                                            {
+                                                              "kind": "text"
+                                                            },
+                                                            {
+                                                              "item": {
+                                                                "kind": "text"
+                                                              },
+                                                              "kind": "array",
+                                                              "nonempty": true
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    },
+                                                    "kind": "object"
+                                                  },
+                                                  "kind": "array",
+                                                  "nonempty": true
+                                                }
+                                              },
+                                              "state": {
+                                                "rule": {
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "given"
+                                                  ]
+                                                }
+                                              },
+                                              "typed": {
+                                                "optional": true,
+                                                "rule": {
+                                                  "fields": {
+                                                    "kind": {
+                                                      "rule": {
+                                                        "kind": "text"
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "rule": {
+                                                        "kind": "text"
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                }
+                                              }
+                                            },
+                                            "kind": "object"
+                                          }
+                                        },
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
                                             "values": [
-                                              "question",
+                                              "question"
+                                            ]
+                                          }
+                                        },
+                                        "options": {
+                                          "rule": {
+                                            "item": {
+                                              "fields": {
+                                                "description": {
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  }
+                                                },
+                                                "id": {
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  }
+                                                },
+                                                "label": {
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  }
+                                                },
+                                                "role": {
+                                                  "optional": true,
+                                                  "rule": {
+                                                    "kind": "literal",
+                                                    "values": [
+                                                      "approve",
+                                                      "reject"
+                                                    ]
+                                                  }
+                                                }
+                                              },
+                                              "kind": "object"
+                                            },
+                                            "kind": "array"
+                                          }
+                                        },
+                                        "title": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "cardId": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "declineConsequence": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "description": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
                                               "extension"
                                             ]
                                           }
@@ -4637,6 +5331,12 @@
                                               }
                                             },
                                             "kind": "object"
+                                          }
+                                        },
+                                        "boundTarget": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "text"
                                           }
                                         },
                                         "cardId": {
@@ -5126,11 +5826,145 @@
                                             "kind": "text"
                                           }
                                         },
+                                        "detail": {
+                                          "optional": true,
+                                          "rule": {
+                                            "fields": {
+                                              "rows": {
+                                                "rule": {
+                                                  "item": {
+                                                    "fields": {
+                                                      "label": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      },
+                                                      "value": {
+                                                        "rule": {
+                                                          "kind": "one-of",
+                                                          "rules": [
+                                                            {
+                                                              "kind": "text"
+                                                            },
+                                                            {
+                                                              "item": {
+                                                                "kind": "text"
+                                                              },
+                                                              "kind": "array",
+                                                              "nonempty": true
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    },
+                                                    "kind": "object"
+                                                  },
+                                                  "kind": "array",
+                                                  "nonempty": true
+                                                }
+                                              },
+                                              "state": {
+                                                "rule": {
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "given"
+                                                  ]
+                                                }
+                                              },
+                                              "typed": {
+                                                "optional": true,
+                                                "rule": {
+                                                  "fields": {
+                                                    "kind": {
+                                                      "rule": {
+                                                        "kind": "text"
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "rule": {
+                                                        "kind": "text"
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                }
+                                              }
+                                            },
+                                            "kind": "object"
+                                          }
+                                        },
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
                                             "values": [
-                                              "question",
+                                              "question"
+                                            ]
+                                          }
+                                        },
+                                        "options": {
+                                          "rule": {
+                                            "item": {
+                                              "fields": {
+                                                "description": {
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  }
+                                                },
+                                                "id": {
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  }
+                                                },
+                                                "label": {
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  }
+                                                },
+                                                "role": {
+                                                  "optional": true,
+                                                  "rule": {
+                                                    "kind": "literal",
+                                                    "values": [
+                                                      "approve",
+                                                      "reject"
+                                                    ]
+                                                  }
+                                                }
+                                              },
+                                              "kind": "object"
+                                            },
+                                            "kind": "array"
+                                          }
+                                        },
+                                        "title": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "cardId": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "declineConsequence": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "description": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
                                               "extension"
                                             ]
                                           }
@@ -5200,6 +6034,12 @@
                                               }
                                             },
                                             "kind": "object"
+                                          }
+                                        },
+                                        "boundTarget": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "text"
                                           }
                                         },
                                         "cardId": {

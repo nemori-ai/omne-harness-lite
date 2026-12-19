@@ -76,6 +76,7 @@ export async function readSessionPermissionForCapture(
       capabilityId,
       enforcementKey,
       consumer,
+      ...(request.target === undefined ? {} : { target: request.target }),
     },
   })
   if (read.kind !== 'read') return undefined

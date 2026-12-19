@@ -560,3 +560,27 @@ it('edits ordinary array settings without changing scalar or secret controls', a
     value: { kind: 'ordinary', value: { kind: 'array', items: [text('example.com')] } },
   })
 })
+
+it('R20 a targeted permission lists each target with its pick, and withdraws one target at a time', async () => {
+  const site = 'https://example.com'
+  const fake = await opened([
+    permission({
+      targets: [
+        { target: site, pick: 'auto' },
+        { target: 'https://other.test', pick: 'deny' },
+      ],
+    }),
+  ])
+  const listed = within(within(row('调用权限')).getByLabelText('逐个目标的设定'))
+  expect(listed.getByText(site)).toBeTruthy()
+  expect(listed.getByText('自动')).toBeTruthy()
+  expect(listed.getByText('拒绝')).toBeTruthy()
+  fireEvent.click(listed.getByRole('button', { name: `撤回 ${site}` }))
+  const clear = await fake.next('clear-setting')
+  expect(clear.body).toMatchObject({ item: 'call-permission', expectedRevision: '1', target: site })
+})
+
+it('R21 a permission without targets shows no list of targets', async () => {
+  await opened([permission()])
+  expect(within(row('调用权限')).queryByLabelText('逐个目标的设定')).toBeNull()
+})

@@ -18,11 +18,20 @@ function immutable<T>(value: T): T {
 export function unique(values: readonly string[]): boolean {
   return new Set(values).size === values.length
 }
-export function validRule(rule: PermissionRule, values: readonly string[]): boolean {
+export function validRule(
+  rule: PermissionRule,
+  values: readonly string[],
+  targeted = false,
+): boolean {
+  const targets = rule.targets
   return (
     (rule.pick === null || values.includes(rule.pick)) &&
     (rule.allowedSet === null ||
-      (unique(rule.allowedSet) && rule.allowedSet.every(value => values.includes(value))))
+      (unique(rule.allowedSet) && rule.allowedSet.every(value => values.includes(value)))) &&
+    (targets === undefined ||
+      (targeted &&
+        unique(targets.map(entry => entry.target)) &&
+        targets.every(entry => values.includes(entry.pick))))
   )
 }
 function validComparison(definition: PermissionDefinition): boolean {

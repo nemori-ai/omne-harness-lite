@@ -187,6 +187,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'usage-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'page-bundle-access': { injects: ['accessRegistry'] },
   'canvas-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'browser-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'agent-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'drb-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'live-access': { injects: ['accessRegistry', 'principalIssuer'] },
@@ -426,7 +427,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'session-ad09': { provides: ['sessionIdentity'], injects: ['principalVerifier'] },
   'session-ad10': {
     provides: ['sessionEvidence'],
-    injects: ['sessionAdoptionSource', 'sessionProductionSource', 'sessionCustodySource'],
+    injects: ['sessionAdoptionSource'],
   },
   'session-ad11': {
     provides: ['sessionIdleInput'],
@@ -448,7 +449,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'session-ad15': {
     provides: ['sessionScopeRelease'],
-    injects: ['executionEnvironment', 'session'],
+    injects: [],
   },
   'session-handoff': {
     provides: ['agentMessageHandoff'],

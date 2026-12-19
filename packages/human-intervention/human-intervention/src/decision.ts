@@ -21,7 +21,7 @@ export const DecisionAnswerSchema = z
     answerOf({ kind: z.literal('selection'), optionId: HitlIdentifierSchema }),
     answerOf({ kind: z.literal('text'), text: HitlTextSchema }),
     answerOf({ kind: z.literal('no-answer') }),
-    answerOf({ kind: z.literal('form'), fields: DecisionFormFieldsSchema }),
+    answerOf({ kind: z.literal('form'), fields: DecisionFormFieldsSchema, remember: z.boolean() }),
   ])
   .readonly()
 export const DecisionResponseSchema = z
@@ -42,20 +42,46 @@ const optionDocument = {
   required: ['id', 'label', 'description'],
   properties: { id: identifier, label: textOf(256), description: textOf(4096) },
 } as const
-const cardDocument = <K extends string>(kind: K) =>
-  ({
-    type: 'object',
-    additionalProperties: false,
-    required: ['cardId', 'kind', 'title', 'description', 'options', 'declineConsequence'],
-    properties: {
-      cardId: identifier,
-      kind: { const: kind },
-      title: textOf(256),
-      description: textOf(4096),
-      options: { type: 'array', minItems: 1, maxItems: 64, items: optionDocument },
-      declineConsequence: textOf(4096),
+const detailRow = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['label', 'value'],
+  properties: {
+    label: textOf(40),
+    value: {
+      oneOf: [textOf(500), { type: 'array', minItems: 1, maxItems: 12, items: textOf(200) }],
     },
-  }) as const
+  },
+} as const
+const detailDocument = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['state', 'rows'],
+  properties: {
+    state: { const: 'given' },
+    rows: { type: 'array', minItems: 1, maxItems: 24, items: detailRow },
+    typed: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['kind', 'value'],
+      properties: { kind: textOf(128), value: { type: 'string', maxLength: 16_384 } },
+    },
+  },
+} as const
+const questionDocument = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['cardId', 'kind', 'title', 'description', 'options', 'declineConsequence'],
+  properties: {
+    cardId: identifier,
+    kind: { const: 'question' },
+    title: textOf(256),
+    description: textOf(4096),
+    detail: detailDocument,
+    options: { type: 'array', minItems: 1, maxItems: 64, items: optionDocument },
+    declineConsequence: textOf(4096),
+  },
+} as const
 const closed = <P extends Readonly<Record<string, unknown>>>(properties: P) =>
   ({
     type: 'object',
@@ -90,7 +116,7 @@ const formCardDocument = closed({
   destination: {
     oneOf: [{ type: 'null' }, closed({ kind: { const: 'browser-origin' }, origin: textOf(2048) })],
   },
-  remember: { const: false },
+  remember: { type: 'boolean' },
   options: { type: 'array', maxItems: 64, items: optionDocument },
   declineConsequence: textOf(4096),
 })
@@ -138,7 +164,7 @@ export const decisionRequestDocument = {
       type: 'array',
       minItems: 1,
       maxItems: DECISION_CARD_LIMIT,
-      items: { oneOf: [cardDocument('question'), formCardDocument] },
+      items: { oneOf: [questionDocument, formCardDocument] },
     },
   },
 } as const
@@ -158,7 +184,7 @@ export const decisionResponseDocument = {
           answerDocument('selection', { optionId: identifier }),
           answerDocument('text', { text: textOf(8192) }),
           answerDocument('no-answer', {}),
-          answerDocument('form', { fields: formFieldsDocument }),
+          answerDocument('form', { fields: formFieldsDocument, remember: { type: 'boolean' } }),
         ],
       },
     },

@@ -126,6 +126,12 @@ describe('command catalog', () => {
       'query-usage',
       'list-usage-records',
       'read-context-occupancy',
+      'list-browser-tabs',
+      'show-browser-tab',
+      'hide-browser-tab',
+      'return-browser-tab',
+      'list-browser-accounts',
+      'delete-browser-account',
     ])
   })
 

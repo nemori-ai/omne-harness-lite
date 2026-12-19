@@ -291,6 +291,7 @@ describe('边界', () => {
     expect(modules).toEqual([
       '@omne-harness/agent-ui/cordis',
       '@omne-harness/assets-ui/cordis',
+      '@omne-harness/browser-ui/cordis',
       '@omne-harness/calendar-ui/cordis',
       '@omne-harness/canvas-ui/cordis',
       '@omne-harness/drb-ui/cordis',

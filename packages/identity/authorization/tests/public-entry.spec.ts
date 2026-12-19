@@ -26,6 +26,7 @@ it('publishes the authorization shapes: the decision, the system action decision
       'referenceAdmissionCheck',
       'releaseCard',
       'referenceSystemActionAuthorization',
+      'sessionGrantOf',
       'targetEquals',
     ].sort(),
   )

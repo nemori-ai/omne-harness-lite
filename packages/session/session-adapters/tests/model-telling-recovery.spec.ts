@@ -9,7 +9,7 @@ import { evidence, ok } from './fixtures/common-journal.ts'
 import { sqlScene } from './fixtures/sql-scene.ts'
 
 it.each(['committed', 'not-submitted'] as const)(
-  'C6 recognises %s unknown reminder by its original SQL identity before preparing again',
+  'C6 recognises %s unknown reminder by its own record before preparing again, and keeps no receipt',
   async standing => {
     const s = await sqlScene('reminder-original-identity', { storage: 'real' })
     try {
@@ -81,8 +81,11 @@ it.each(['committed', 'not-submitted'] as const)(
       })
       expect(prepares).toBe(1)
       ok(await journals.ensureModelHistory(input))
-      expect(identities).toHaveLength(2)
-      expect(identities[1]).toEqual(identities[0])
+      expect(identities).toHaveLength(standing === 'committed' ? 1 : 2)
+      expect(identities.at(-1)).toEqual(identities[0])
+      const { recall, ...recallable } = identities[0]!
+      expect(recall).toBe('never')
+      expect(await s.storage.query(recallable)).toMatchObject({ kind: 'not_committed' })
       expect(prepares).toBe(2)
       const view = ok(
         await s.port.history.readModelView({
@@ -306,11 +309,14 @@ it.each(['definite', 'unknown'] as const)(
       expect((await firstCommit).kind).toBe('unknown')
       await secondCommit
       const beforeRecovery = identities.length
+      const sentAgain = () =>
+        identities.slice(beforeRecovery).filter(identity => identity.operation !== 'session.lookup')
       expect(await steps.recover(book, s.domain)).toEqual({ kind: 'again' })
-      expect(identities[beforeRecovery]).toEqual(identities[0])
+      expect(sentAgain()).toEqual([identities[0]])
       if (secondResult === 'unknown') {
+        // The second landed: its own record says so, and it is not sent again.
         expect(await steps.recover(book, s.domain)).toEqual({ kind: 'again' })
-        expect(identities.at(-1)).toEqual(identities[1])
+        expect(sentAgain()).toEqual([identities[0]])
       }
       expect(await steps.recover(book, s.domain)).toBeNull()
     } finally {

@@ -3,7 +3,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { CHECKPOINT_STATE_MAX_BYTES, type CheckpointedToolExecutor } from './checkpointed-author.ts'
 import type { ToolExecutor } from './execution.ts'
-import type { ToolReleaseDescriber } from './release-detail.ts'
+import type { ToolReleaseDescriber, ToolReleaseTargeter } from './release-detail.ts'
 import type {
   ToolAuthor,
   ToolImplementation,
@@ -171,7 +171,7 @@ const operationSpec = record(
     returns: returnDeclaration,
     author,
   },
-  { describeRelease: fn },
+  { describeRelease: fn, releaseTarget: fn },
 )
 
 type Program = AnyAuthor['program']
@@ -217,6 +217,7 @@ export type ToolOperationSlot = Readonly<{
   returns: ToolReturnDeclaration
   segments: AnyCheckpointed | null
   describeRelease: ToolReleaseDescriber<unknown> | null
+  releaseTarget?: ToolReleaseTargeter<unknown>
 }>
 
 const runsInSegments: ToolExecutor<unknown, unknown, unknown> = Object.freeze({
@@ -297,6 +298,9 @@ export function defineToolOperation<
     returns: spec.returns,
     segments,
     describeRelease: (input.describeRelease as ToolReleaseDescriber<unknown> | undefined) ?? null,
+    ...(input.releaseTarget === undefined
+      ? {}
+      : { releaseTarget: input.releaseTarget as ToolReleaseTargeter<unknown> }),
   }
   const handle = marked(
     { parameters: spec.parameters, returns: spec.returns },
@@ -339,6 +343,8 @@ export function defineFunctionTool<E, B extends ContentBlock>(
   const { implementation, operation, conditions, program, readOnly } = checked.ok
   if (operation.parameters.kind !== 'declared')
     return reject('operation.parameters.kind', 'executor-owned')
+  if (operation.releaseTarget !== undefined)
+    return reject('input.operation', 'release-target-undeclared')
   const { value: parameters } = operation.parameters
   const shape = {
     kind: 'function',
@@ -443,6 +449,15 @@ export function defineCommandTool<E, B extends ContentBlock>(
     return reject(
       `input.commands[${JSON.stringify(commands[unknown.index]![0])}].release.${unknown.field}`,
       unknown.reason,
+    )
+  const unread = commands.find(
+    ([, entry]) =>
+      (entry.release?.target === true) !== (entry.operation.releaseTarget !== undefined),
+  )
+  if (unread !== undefined)
+    return reject(
+      `input.commands[${JSON.stringify(unread[0])}].release.target`,
+      unread[1].release?.target === true ? 'release-target-missing' : 'release-target-undeclared',
     )
   return implement(
     implementation,

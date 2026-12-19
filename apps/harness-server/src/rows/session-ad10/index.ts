@@ -1,9 +1,7 @@
 import { SessionEvidenceBridgeProvider } from '@omne-harness/session-adapters/cordis'
 import {
   sessionAdoptionSourceKey,
-  sessionCustodySourceKey,
   sessionEvidenceKey,
-  sessionProductionSourceKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
 
@@ -13,7 +11,7 @@ export const sessionAd10Row = defineRow({
   swap: 'rerun',
   manifest: {
     provides: [sessionEvidenceKey],
-    injects: [sessionAdoptionSourceKey, sessionProductionSourceKey, sessionCustodySourceKey],
+    injects: [sessionAdoptionSourceKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },

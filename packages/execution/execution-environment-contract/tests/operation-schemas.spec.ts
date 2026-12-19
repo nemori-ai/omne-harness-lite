@@ -824,6 +824,16 @@ it('requires authentic recovery authority and complete paired provider recovery 
       { ...provider, retainedProcesses: [] },
     ]),
   ).toHaveProperty('issues')
+  expect(
+    await contract.registerProviderParamsSchema['~standard'].validate([
+      { ...provider, releaseScopeHoldings: async () => 'released' },
+    ]),
+  ).toHaveProperty('value')
+  expect(
+    await contract.registerProviderParamsSchema['~standard'].validate([
+      { ...provider, releaseScopeHoldings: 'released' },
+    ]),
+  ).toHaveProperty('issues')
   for (const field of [
     'name',
     'generation',

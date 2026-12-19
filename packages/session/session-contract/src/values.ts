@@ -305,6 +305,8 @@ export type RecoveryTask =
       createOperation: SessionOperationId
       baton: HandoffBaton
       forwarded: readonly InputId[]
+      /** Handed to the Run that handed off: forwarded if it still holds them when it ends. */
+      held: readonly InputId[]
       basis: DurableEvidence
       state: 'pending'
     }>

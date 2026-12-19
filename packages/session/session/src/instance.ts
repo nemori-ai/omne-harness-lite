@@ -6,9 +6,10 @@ import type {
   SessionId,
   SessionRevision,
   DurableEvidence,
+  SessionFaces,
 } from '@omne-harness/session-contract'
 import { createAdvance, type Advance } from './advance.ts'
-import { createCascadeDrive, type CascadeDrive, type CascadeRelay } from './cascade.ts'
+import { cascadeTasks, type CascadeRelay } from './cascade.ts'
 import {
   createContinuityHandoffDrive,
   type ContinuityHandoffDrive,
@@ -22,7 +23,11 @@ import { createFaces, type SessionFacesWithDirectory } from './faces.ts'
 import { createKnownHandovers } from './known-handovers.ts'
 import { Lifecycle } from './lifecycle.ts'
 import { createSessionMeasurer, type SessionMeasure } from './measure.ts'
-import { checkSessionConfiguration, type SessionConfiguration } from './policy.ts'
+import {
+  checkSessionConfiguration,
+  type SchedulingPolicy,
+  type SessionConfiguration,
+} from './policy.ts'
 import { createReads } from './reads.ts'
 import { createReload } from './reload.ts'
 import { createCompacting } from './compacting.ts'
@@ -31,7 +36,9 @@ import { fail } from '@omne-harness/operation-result'
 import { createResolution } from './resolution.ts'
 import { createRecovery } from './recover.ts'
 import { createScan, type MaintenanceHandle } from './scan.ts'
-import { createScheduling, type SessionRef, type TenantId } from './scheduling.ts'
+import { createScheduling, type Scheduling, type SessionRef, type TenantId } from './scheduling.ts'
+import { scopeReleaseTasks } from './scope-release.ts'
+import { createTaskDrive, type TaskDrive } from './task-drive.ts'
 
 export type { MaintenanceHandle } from './scan.ts'
 
@@ -78,28 +85,62 @@ const WAKES_ADVANCE: ReadonlySet<MutationName> = new Set([
 ])
 
 /** The drives a commit can wake: an interrupt of the advance, or a trigger of one of the drives. */
-type Wake = 'interrupt' | 'controls' | 'cascade' | 'handoffs' | 'advance'
+type Wake = 'interrupt' | 'controls' | 'tasks' | 'handoffs' | 'advance'
 
 /** Which commands wake which drive, in the order they are woken: the advance is interrupted first, triggered last. */
 const COMMAND_WAKES: readonly (readonly [ReadonlySet<MutationName>, Wake])[] = [
   [new Set(['cancelRun', 'control', 'interrupt', 'finishRun']), 'interrupt'],
   [new Set(['cancelRun', 'stopCall', 'control', 'interrupt']), 'controls'],
-  [new Set(['control', 'considerAutoArchive']), 'cascade'],
+  [new Set(['control', 'considerAutoArchive']), 'tasks'],
   [new Set(['endCompaction']), 'handoffs'],
   [WAKES_ADVANCE, 'advance'],
 ]
 
-/** Which committed entries wake which drive; whether the advance goes on is judged apart, by what it interrupted. */
+/** Which committed entries wake which drive; whether the advance goes on is judged apart, by what it interrupted.
+ *  A scope release waits for its archive to reach every producer, which a control progress commits. */
 const ENTRY_WAKES: readonly (readonly [
   ReadonlySet<string>,
   Exclude<Wake, 'interrupt' | 'advance'>,
 ])[] = [
   [new Set(['control.requested', 'control.progress']), 'controls'],
-  [new Set(['session.archived']), 'cascade'],
+  [new Set(['control.requested', 'control.progress', 'session.archived']), 'tasks'],
   [new Set(['session.handed-off']), 'handoffs'],
 ]
 
 const CALLERS: readonly SessionCallerClass[] = ['intake', 'coordinator', 'maintainer', 'reader']
+
+/** The drive of the tasks an archive saves: the cascade to its children and the release of its scope. */
+function createArchiveTasks<P>(
+  input: Readonly<{
+    dependencies: SessionDependencies<P>
+    lifecycle: Lifecycle
+    policy: SchedulingPolicy
+    scheduling: Scheduling<P>
+    maintainer: SessionFaces<P>
+    relay: CascadeRelay<P> | undefined
+  }>,
+): TaskDrive {
+  const { dependencies, lifecycle, scheduling, maintainer, relay } = input
+  return createTaskDrive({
+    ...input,
+    kinds: [
+      cascadeTasks({ scheduling, maintainer, relay }),
+      scopeReleaseTasks({
+        release: dependencies.scopeRelease,
+        notAuthorized: (ref, task) =>
+          lifecycle.diagnose({
+            owner: 'C2',
+            step: 'release',
+            tenant: ref.tenant,
+            session: ref.session,
+            run: null,
+            reason: 'not-authorized',
+            detail: task.scope,
+          }),
+      }),
+    ],
+  })
+}
 
 export function createSessionInstance<P>(
   dependencies: SessionDependencies<P>,
@@ -114,12 +155,12 @@ export function createSessionInstance<P>(
   // Bound below; the handler calls it only after a commit, never during construction.
   let advance: Advance | null = null
   let controls: ControlPropagation | null = null
-  let cascade: CascadeDrive | null = null
+  let tasks: TaskDrive | null = null
   let handoffs: ContinuityHandoffDrive | null = null
   const wakes: Readonly<Record<Wake, (ref: SessionRef) => void>> = {
     interrupt: ref => void advance?.interrupt(ref),
     controls: ref => controls?.trigger(ref),
-    cascade: ref => cascade?.trigger(ref),
+    tasks: ref => tasks?.trigger(ref),
     handoffs: ref => handoffs?.trigger(ref),
     advance: ref => advance?.trigger(ref),
   }
@@ -194,14 +235,15 @@ export function createSessionInstance<P>(
     coordinator: faces.coordinator,
   })
   const controlPropagation = controls
-  const cascading = createCascadeDrive({
+  const taskDrive = createArchiveTasks({
+    dependencies,
     lifecycle,
     policy,
     scheduling,
     maintainer: faces.maintainer,
     relay: options.relay as CascadeRelay<P> | undefined,
   })
-  cascade = cascading
+  tasks = taskDrive
   const handingOff = createContinuityHandoffDrive({
     lifecycle,
     policy,
@@ -220,7 +262,7 @@ export function createSessionInstance<P>(
     resolution,
     controls: controlPropagation,
     recovery,
-    cascade: cascading,
+    tasks: taskDrive,
     handoffs: handingOff,
   })
 

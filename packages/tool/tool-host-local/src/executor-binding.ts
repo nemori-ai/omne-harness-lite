@@ -18,6 +18,7 @@ import {
   commandArguments,
   describeCommandArgumentsRejection,
   markProgramCall,
+  segmentContextOf,
   type AuthorWait,
   type AuthorSegment,
   type CallAccess,
@@ -168,8 +169,8 @@ function declaredWait(operation: ToolOperationSlot, wait: AuthorWait): boolean {
 }
 
 // The executor of a source entry reads who calls from the context, in the first segment and in each resumed one.
-function segmentContextOf(full: ToolExecutionContext): ToolSegmentContext {
-  const context: ToolSegmentContext = { emit: update => full.emit(update), signal: full.signal }
+function segmentOf(full: ToolExecutionContext): ToolSegmentContext {
+  const context = segmentContextOf(full)
   carryCallFacts(full, context)
   return context
 }
@@ -380,7 +381,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       scope = dependencies.scope({ ...input, execution })
       scope = withCapability(input, scope)
       const { context: full } = scope
-      const context = segmentContextOf(full)
+      const context = segmentOf(full)
       const segment = await enter(segments, parsed, context)
       closing = closeScope(scope, 'failure' in segment ? 'failed' : 'returned')
       if ('failure' in segment) throw new Error(segment.failure.reason)

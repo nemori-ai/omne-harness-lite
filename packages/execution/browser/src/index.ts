@@ -1,6 +1,7 @@
 export {
   DEFAULT_BROWSER_POLICY,
   type BrowserBackend,
+  type BrowserCookie,
   type BrowserDriver,
   type BrowserPolicy,
   type DocumentId,
@@ -9,6 +10,7 @@ export {
   type DriverPage,
   type NodeId,
   type Picture,
+  type Point,
   type ProcessLease,
   type ScopeKey,
   type SeatTrip,
@@ -18,8 +20,25 @@ export {
 export {
   createBrowserInstance,
   type BrowserInstance,
+  type ElementName,
   type InstanceAnswer,
+  type SecretAnswer,
+  type SecretResolver,
   type InstanceRefusal,
+  type Knowing,
+  type Shown,
+  type CardAnswer,
+  type GivenBack,
+  type TabPicture,
+  type TabWhere,
 } from './instance.ts'
 export { facilityResultOf, instanceFacility } from './facility.ts'
-export { changesBetween, matchesFor, OUTLINE_ROLES, outlineOf, structureOf } from './outline.ts'
+export { QUIET_MS, type TenantIdentityKeep } from './tenant-identity.ts'
+export {
+  changesBetween,
+  matchesFor,
+  OUTLINE_ROLES,
+  outlineOf,
+  sameTree,
+  structureOf,
+} from './outline.ts'

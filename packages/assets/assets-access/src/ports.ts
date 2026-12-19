@@ -85,6 +85,7 @@ export type SettingView = Readonly<{
         }>[]
         default: string
         own: string | null
+        targets: readonly Readonly<{ target: string; pick: string }>[]
         effective:
           | Readonly<{ kind: 'value'; value: string; source: Layer }>
           | Readonly<{ kind: 'prohibited'; by: 'organization' | 'tenant' }>
@@ -97,7 +98,7 @@ export type SettingView = Readonly<{
 
 export type SettingInput =
   | Readonly<{ kind: 'ordinary'; value: SettingJson }>
-  | Readonly<{ kind: 'permission'; pick: string }>
+  | Readonly<{ kind: 'permission'; pick: string; target?: string }>
   | Readonly<{ kind: 'secret'; secret: string }>
 
 export type ReadRefusal =
@@ -161,5 +162,5 @@ export interface TenantSettingsPort {
     input: ItemInput,
   ): Promise<Readonly<{ kind: 'described'; item: SettingView }> | ReadRefusal>
   set(input: WriteInput & Readonly<{ value: SettingInput }>): Promise<WriteOutcome>
-  clear(input: WriteInput): Promise<WriteOutcome>
+  clear(input: WriteInput & Readonly<{ target?: string }>): Promise<WriteOutcome>
 }

@@ -101,15 +101,21 @@ describe('which system has a browser backend, and what it needs', () => {
     )
   })
 
-  it('has none when the host program speaks another host protocol, and says both', async () => {
-    const host = bundle()
-    const { given, logged } = sources(() => host, true, HOST_PROTOCOL + 1)
-    expect(await browserBackendFor('darwin', given)).toBeUndefined()
-    expect(await browserPrerequisites('darwin', given)).toBe('unsatisfied')
-    const said = `${host.executable.replace(/\/Contents\/MacOS\/Host$/u, '')} speaks host protocol ${String(HOST_PROTOCOL + 1)}; this server speaks ${String(HOST_PROTOCOL)}`
-    expect(logged).toEqual([`browser: ${said}`])
-    expect((await diagnoseBrowser('darwin', given)).problem).toBe(said)
-  })
+  it.each([
+    ['a newer', HOST_PROTOCOL + 1],
+    ['an older', HOST_PROTOCOL - 1],
+  ])(
+    'has none when the host program speaks %s host protocol, and says both',
+    async (_name, spoken) => {
+      const host = bundle()
+      const { given, logged } = sources(() => host, true, spoken)
+      expect(await browserBackendFor('darwin', given)).toBeUndefined()
+      expect(await browserPrerequisites('darwin', given)).toBe('unsatisfied')
+      const said = `${host.executable.replace(/\/Contents\/MacOS\/Host$/u, '')} speaks host protocol ${String(spoken)}; this server speaks ${String(HOST_PROTOCOL)}`
+      expect(logged).toEqual([`browser: ${said}`])
+      expect((await diagnoseBrowser('darwin', given)).problem).toBe(said)
+    },
+  )
 
   it('has none when the host program declares no host protocol', async () => {
     const host = bundle()

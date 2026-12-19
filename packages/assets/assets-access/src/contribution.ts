@@ -151,6 +151,7 @@ function viewOf(view: SettingView): WireView {
         })),
         default: view.default,
         own: view.own,
+        targets: view.targets.map(({ target, pick }) => ({ target, pick })),
         effective: view.effective,
         bound: view.bound,
         editable: view.editable,
@@ -171,7 +172,11 @@ function inputOf(value: WireInput): SettingInput {
     case 'ordinary':
       return { kind: 'ordinary', value: plainOf(value.value) }
     case 'permission':
-      return { kind: 'permission', pick: value.pick }
+      return {
+        kind: 'permission',
+        pick: value.pick,
+        ...(value.target === undefined ? {} : { target: value.target }),
+      }
     case 'secret':
       return { kind: 'secret', secret: value.secret }
   }
@@ -319,6 +324,7 @@ export function createAssetsContribution(
               item: body.item,
               operation: body.operation,
               expectedRevision: body.expectedRevision,
+              ...(body.target === undefined ? {} : { target: body.target }),
             }),
           ),
         )

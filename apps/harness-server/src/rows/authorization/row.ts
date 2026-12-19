@@ -1,4 +1,3 @@
-import { currentSearchDestination } from '../web-search/target.ts'
 import type { Access } from '@omne-harness/legal-identity'
 import { currentHeldTool } from '../tool-host/held-current.ts'
 import { rememberAdmittedTarget } from './admitted-targets.ts'
@@ -156,12 +155,12 @@ const plugin: Plugin.Object = {
       ctx,
       createActionAdmission({
         actionRules,
-        searchDestination: (tenant, requested) => currentSearchDestination(ctx, tenant, requested),
         warn: line => ctx.logger('authorization').warn(line),
         readAdmission: () => (active ? ports.admission : undefined),
         readPermission,
         readResolution: () => (active ? resolution : undefined),
         readLabeling: () => (active ? labeling : undefined),
+        readTargets: () => (active ? labeling : undefined),
         readAuthorizations: () => (active ? authorizations : undefined),
         readPicks: () => (active ? picks : undefined),
         carried: (action, target) => rememberAdmittedTarget(ctx, action, target),

@@ -8,18 +8,21 @@ import type {
   ToolProgramAccess,
   ToolProgramDeclaration,
   ToolReleaseDescriber,
+  ToolReleaseTargeter,
   ToolReturnDeclaration,
 } from '@omne-harness/tool-contract'
 import {
   defineToolOperation,
   describedAdoption,
   isProgramCall,
+  type CheckpointedToolExecutor,
   type ParameterCodec,
   type ToolExecutionContext,
   type ToolMessageContentBlock,
   type ToolOperation,
   type ToolOperationParameters,
   type ToolProgramOutput,
+  type ToolWaitContract,
 } from '@omne-harness/tool-contract/provider'
 import { adoption as vocabulary, tree } from './protocol.ts'
 import { textBody, textReturns } from './returns.ts'
@@ -209,6 +212,7 @@ export type CommandOperationSpec<A, E> = Readonly<{
   maximum: number
   run(args: A, environment: E, execution: ToolExecutionContext): Promise<Answer>
   describeRelease?: ToolReleaseDescriber<A>
+  releaseTarget?: ToolReleaseTargeter<A>
 }>
 
 export function commandReturns(entry: string, text: Adoption, side: ProgramSide | undefined) {
@@ -225,8 +229,10 @@ export function commandOperation<A, E>(
   const { entry, side, maximum, run } = spec
   const parameters = { kind: 'declared', value: spec.parameters } as const
   const common = { kind: 'ordinary', parameters: spec.arguments, waits: [] } as const
-  const release =
-    spec.describeRelease === undefined ? {} : { describeRelease: spec.describeRelease }
+  const release = {
+    ...(spec.describeRelease === undefined ? {} : { describeRelease: spec.describeRelease }),
+    ...(spec.releaseTarget === undefined ? {} : { releaseTarget: spec.releaseTarget }),
+  }
   const bound = async (args: A, environment: E, execution: ToolExecutionContext) => {
     const { text, data, failure } = await run(args, environment, execution)
     const shown = bounded(text, maximum)
@@ -250,6 +256,31 @@ export function commandOperation<A, E>(
       ...common,
       executor: { execute: async (...call) => (await bound(...call)).text },
       ...textParts(spec.text, maximum),
+    },
+  })
+}
+
+export function checkpointedCommandOperation<A, E>(
+  spec: Pick<
+    CommandOperationSpec<A, E>,
+    'parameters' | 'arguments' | 'text' | 'maximum' | 'describeRelease' | 'releaseTarget'
+  > &
+    Readonly<{
+      executor: CheckpointedToolExecutor<A, string, E>
+      waits: readonly ToolWaitContract<unknown, 'ask' | 'resource'>[]
+    }>,
+): Outcome<ToolOperation<E, ToolMessageContentBlock, Declared>, Rejected> {
+  return defineToolOperation<A, string, E, ToolMessageContentBlock, Declared>({
+    parameters: { kind: 'declared', value: spec.parameters },
+    ...(spec.describeRelease === undefined ? {} : { describeRelease: spec.describeRelease }),
+    ...(spec.releaseTarget === undefined ? {} : { releaseTarget: spec.releaseTarget }),
+    returns: textReturns(spec.text),
+    author: {
+      kind: 'ordinary',
+      parameters: spec.arguments,
+      waits: spec.waits,
+      executor: spec.executor,
+      ...textParts(spec.text, spec.maximum),
     },
   })
 }

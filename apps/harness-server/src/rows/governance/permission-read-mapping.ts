@@ -78,6 +78,7 @@ export function createPermissionReadMapping(options: PermissionReadMappingOption
           implementationRef: binding.implementationRef,
           capabilityId: binding.capabilityId,
           enforcementKey: binding.enforcementKey,
+          ...(input.target === undefined ? {} : { target: input.target }),
         }),
         target: structuredClone(mapped.target),
         source: structuredClone(mapped.source),

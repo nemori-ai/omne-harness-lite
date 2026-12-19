@@ -1,0 +1,67 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+@layer omne-builtin {
+.browser-tab-card,
+.browser-session-tabs,
+.browser-page-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--omne-space-block);
+  color: var(--omne-ink-primary);
+}
+.browser-session-tabs {
+  padding: var(--omne-space-block);
+}
+.browser-tab-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--omne-space-block);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.browser-tab-row,
+.browser-tab-card > * {
+  min-width: 0;
+}
+.browser-tab-head,
+.browser-tab-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+}
+.browser-tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--omne-text-ui);
+}
+.browser-tab-site {
+  color: var(--omne-ink-faint);
+  font-size: var(--omne-text-caption);
+  overflow-wrap: anywhere;
+}
+.browser-tab-card .browser-tab-title,
+.browser-tab-card .browser-tab-site {
+  margin: 0;
+}
+.browser-tab-card > button {
+  align-self: flex-start;
+}
+.browser-page-title {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  font-weight: var(--omne-weight-strong);
+}
+.browser-page-hint {
+  margin: 0;
+  color: var(--omne-ink-faint);
+  font-size: var(--omne-text-caption);
+}
+.browser-page-replace {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+}
+}

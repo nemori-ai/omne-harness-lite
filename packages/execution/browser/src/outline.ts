@@ -1,7 +1,10 @@
 import {
+  isSignInSubmit,
   PASSWORD_MASK,
+  signInFieldOf,
   type ElementRef,
   type OutlineItem,
+  type SignInFieldName,
 } from '@omne-harness/execution-environment-contract'
 import type { NodeId, TreeNode } from './backend.ts'
 
@@ -33,6 +36,25 @@ const clipped = (text: string, chars: number) => {
 }
 
 export type RefFor = (node: NodeId) => ElementRef
+
+/** The first input of each kind a sign-in form has, in the order of the page; none when it has no such input. */
+export function signInFieldsOf(
+  tree: readonly TreeNode[],
+): readonly { readonly name: SignInFieldName; readonly node: NodeId }[] {
+  const fields: { name: SignInFieldName; node: NodeId }[] = []
+  for (const node of tree) {
+    const name =
+      node.role === 'textbox'
+        ? signInFieldOf({ password: node.secret, name: node.name })
+        : undefined
+    if (name !== undefined && !fields.some(field => field.name === name))
+      fields.push({ name, node: node.node })
+  }
+  return fields
+}
+
+export const signInSubmitOf = (tree: readonly TreeNode[]): NodeId | undefined =>
+  tree.find(node => node.role === 'button' && isSignInSubmit(node.name))?.node
 
 export function itemOf(node: TreeNode, ref: RefFor): OutlineItem {
   return {
@@ -89,6 +111,23 @@ export function matchesFor(
 }
 
 const keyOf = (item: Pick<OutlineItem, 'role' | 'name'>) => `${item.role}\u0000${item.name}`
+
+/** Focus follows any click, so it says nothing of whether the page answered. */
+const contentOf = (tree: readonly TreeNode[]) =>
+  JSON.stringify(
+    tree.map(({ node, role, name, states, value, secret, parent }) => [
+      node,
+      role,
+      name,
+      states.filter(state => state !== 'focused'),
+      value,
+      secret,
+      parent,
+    ]),
+  )
+
+export const sameTree = (before: readonly TreeNode[], after: readonly TreeNode[]): boolean =>
+  contentOf(before) === contentOf(after)
 
 export function changesBetween(
   before: readonly TreeNode[],

@@ -375,7 +375,17 @@
               "pending": false
             },
             {
+              "name": "isSignInSubmit",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "PASSWORD_MASK",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "signInFieldOf",
               "kind": "value",
               "pending": false
             },
@@ -391,6 +401,11 @@
             },
             {
               "name": "BrowserFacility",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "BrowserIdentity",
               "kind": "type",
               "pending": false
             },
@@ -415,6 +430,11 @@
               "pending": false
             },
             {
+              "name": "FillValue",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "Matches",
               "kind": "type",
               "pending": false
@@ -426,6 +446,11 @@
             },
             {
               "name": "PageBrief",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "PageChallenge",
               "kind": "type",
               "pending": false
             },
@@ -445,12 +470,27 @@
               "pending": false
             },
             {
+              "name": "SignInFacts",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "SignInFieldName",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "StepOutcome",
               "kind": "type",
               "pending": false
             },
             {
               "name": "StepRefusal",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "TabHold",
               "kind": "type",
               "pending": false
             },
@@ -1450,6 +1490,11 @@
             },
             {
               "name": "ScriptedBrowserFacility",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ScriptedSecrets",
               "kind": "type",
               "pending": false
             },
