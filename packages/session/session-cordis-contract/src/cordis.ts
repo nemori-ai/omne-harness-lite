@@ -11,6 +11,7 @@ import type {
   SessionDelegatedTransactions,
   SessionPrincipalBindingSource,
   SessionScopeOwnerSource,
+  SessionContinuitySource,
   SessionWorkPrincipals,
   DurableEvidence,
   ScopeReleasePort,
@@ -150,6 +151,22 @@ export abstract class SessionWorkPrincipalsService<P = unknown>
   abstract readonly forSession: SessionWorkPrincipals<P>['forSession']
 }
 export const sessionWorkPrincipalsKey = SessionWorkPrincipalsService.provide
+
+/**
+ * Whether a session continues another by continuity handoffs (`sessionContinuity/1`), lent to
+ * external rows: a row that judges by session asks it when its caller is not the session it knows.
+ * Three answers and nothing else. The `session-provider` row provides it.
+ *
+ * @owner packages/session/session-contract
+ */
+export abstract class SessionContinuityService extends Service implements SessionContinuitySource {
+  static readonly provide = 'sessionContinuity'
+  constructor(ctx: Context) {
+    super(ctx, SessionContinuityService.provide)
+  }
+  abstract readonly read: SessionContinuitySource['read']
+}
+export const sessionContinuityKey = SessionContinuityService.provide
 
 /**
  * The tenant ownership read of established sessions. Trusted: the `session-storage` row provides
@@ -469,6 +486,7 @@ declare module '@deepseek-ai/cordis' {
     sessionPrincipals: SessionInternalPrincipalsService<unknown>
     sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>
     sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>
+    sessionContinuity: SessionContinuityService
     sessionPrincipalBindings: SessionPrincipalBindingsService
     sessionScopeOwners: SessionScopeOwnersService
     sessionIdentity: SessionIdentityBridgeService<unknown>

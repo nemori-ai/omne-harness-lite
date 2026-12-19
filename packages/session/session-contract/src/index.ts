@@ -238,6 +238,8 @@ export {
   type DirectoryStanding,
   type RelationToReference,
 } from './directory-relation.ts'
+export { continuesFrom } from './continuity.ts'
+export type { SessionContinuity, SessionContinuitySource } from './continuity.ts'
 export {
   MAX_SESSION_DEPTH,
   atDeepestLayer,
