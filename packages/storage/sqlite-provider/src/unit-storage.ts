@@ -33,7 +33,7 @@ export type LocalUnits = Readonly<{
 export type UnitStorageInput = Readonly<{
   local: LocalUnits
   service: ServiceStorage
-  peer?(owner: string): Pick<SqlStorage, 'read'> | undefined
+  peer(owner: string): Pick<SqlStorage, 'read'> | undefined
 }>
 
 export type UnitStorage = ServiceStorage &
@@ -194,7 +194,7 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
       const owner = await service.ownerOf(key)
       if (owner === undefined) return notHeld(request.requestKey, 'storage_service_gone')
       if (owner === null || !owner.live) return notHeld(request.requestKey, 'unit_not_held')
-      const holder = input.peer?.(owner.owner)
+      const holder = input.peer(owner.owner)
       if (holder === undefined) return notHeld(request.requestKey, 'unit_held_elsewhere')
       return holder.read(request, options)
     },
