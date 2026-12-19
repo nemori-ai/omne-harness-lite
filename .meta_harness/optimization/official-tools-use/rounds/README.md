@@ -22,6 +22,8 @@
 
 量具自检（不是一轮）：[r00-instrument](r00-instrument/README.md)——ρ 的区分度与七家的单价时延，2026-12-10，花费约 1.13 美元。
 
+新型号读数（不是一轮）：[model-gemini-helium](model-gemini-helium/README.md)——Gemini Helium 与 Hydrogen 在同一棵树上配对跑调优集五档，2026-12-19，花费 27.49 美元。
+
 接手从哪里开始、还有哪些已知缺口，见[课题入口的「怎样爬与一键核验」](../README.md#怎样爬与一键核验)。
 
 ## 问题定义的改动
