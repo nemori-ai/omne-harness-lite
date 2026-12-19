@@ -389,7 +389,7 @@ async function openWorldStage(input: {
     for (const step of ['register', 'login'] as const) {
       mustRun(step, cliBin, [step, '--login-identifier', 'bench'], options.credentialFile)
     }
-    const efforts = Object.fromEntries(PANEL_MODELS.map(m => [m, 'high']))
+    const efforts = Object.fromEntries([...new Set([...PANEL_MODELS, model])].map(m => [m, 'high']))
     runCli(cliBin, [
       'setting',
       'set',
