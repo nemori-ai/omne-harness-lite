@@ -350,6 +350,13 @@
       ]
     },
     {
+      "row": "session-search",
+      "names": [
+        "principalVerifier",
+        "principalIssuer"
+      ]
+    },
+    {
       "row": "session-ad12",
       "names": [
         "sessionWorkPrincipals"
@@ -640,7 +647,9 @@
       "names": [
         "storage",
         "tenantDomainLookup",
-        "tenantDomainRegistration"
+        "tenantDomainRegistration",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -771,6 +780,13 @@
       "names": [
         "principalIssuer",
         "tenantStanding"
+      ]
+    },
+    {
+      "row": "media",
+      "names": [
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -1290,6 +1306,12 @@
           "scenario": "—"
         },
         {
+          "name": "base",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "calls",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1356,6 +1378,12 @@
           "scenario": "—"
         },
         {
+          "name": "local",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "modules",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1404,6 +1432,12 @@
           "scenario": "—"
         },
         {
+          "name": "stops",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "supported",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1435,6 +1469,18 @@
         },
         {
           "name": "validItemCounts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waking",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "watching",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -1620,7 +1666,14 @@
     },
     {
       "row": "media",
-      "states": []
+      "states": [
+        {
+          "name": "leaving",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "d-gaps"
+        }
+      ]
     },
     {
       "row": "media-storage-local",
@@ -3182,7 +3235,14 @@
     },
     {
       "row": "context-compaction",
-      "states": []
+      "states": [
+        {
+          "name": "wakes",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
     },
     {
       "row": "loop-extension",

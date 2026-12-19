@@ -20,7 +20,10 @@ import {
 import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import { canonicalDigest } from '@omne-harness/tool'
 import { templateNamed, type CategoryGateTemplate } from '../../entry/category-gates.ts'
-import type { PermissionDeclaration } from '../../entry/permission-declarations.ts'
+import type {
+  DeclarationStateRead,
+  PermissionDeclaration,
+} from '../../entry/permission-declarations.ts'
 import {
   GOVERNED_PARTICIPANT,
   governedCategoryCapabilitiesSchema,
@@ -190,6 +193,7 @@ function registrations(
     }
   }
   return {
+    unknown: () => new Set([...pending.values()].flatMap(each => each.capabilities.map(keyOf))),
     async again({ service }: Opened) {
       const asked = [...pending.values()]
       const declined: GovernedCategoryCapability[] = []
@@ -268,6 +272,45 @@ async function settleAdopted(
 }
 
 const UNREADABLE = 'the held capabilities of gated categories could not be read'
+const refusalsBegun = (
+  before: readonly RefusedCapability[],
+  next: readonly RefusedCapability[],
+) => {
+  const known = new Set(before.map(canonicalText))
+  return next.filter(each => !known.has(canonicalText(each)))
+}
+
+type Named = Parameters<DeclarationStateRead>[0]
+type Judgement = Readonly<{
+  declared(key: string): boolean
+  on: ReadonlySet<string> | undefined
+  refused: readonly RefusedCapability[]
+}>
+
+function stateAmong(
+  wanted: readonly GovernedCategoryCapability[],
+  named: Parameters<DeclarationStateRead>[0],
+  judgement: Judgement,
+): Awaited<ReturnType<DeclarationStateRead>> {
+  const held = wanted.find(
+    ({ publication: { reference } }) =>
+      reference.category === named.category && reference.name === named.name,
+  )
+  if (held === undefined) return { kind: 'not-held' }
+  if (judgement.declared(keyOf(held))) return { kind: 'registered' }
+  const { on } = judgement
+  const onThese = on?.size === wanted.length && wanted.every(each => on.has(keyOf(each)))
+  const lost = onThese
+    ? judgement.refused.find(each => each.category === named.category && each.name === named.name)
+    : undefined
+  return lost === undefined ? { kind: 'pending' } : { kind: 'refused', reason: lost.reason }
+}
+const refusalText = ({ category, name, reason }: RefusedCapability) =>
+  `the gated capability ${category}/${name} is not registered: ${
+    reason === 'lease-budget'
+      ? `the ${String(MAX_SCOPE_LEASES)} leases of the scope are all taken`
+      : 'its registration was refused'
+  }`
 const declarationsOf = (
   capabilities: readonly GovernedCategoryCapability[],
   tenantRef: string,
@@ -286,6 +329,77 @@ const declarationsOf = (
         ],
   )
 
+function adoptLeased(
+  options: CategoryCapabilitiesOptions,
+  leased: ReadonlyMap<string, Leased>,
+  current: Opened,
+  wanted: ReadonlySet<string>,
+) {
+  const members = [...leased].map(
+    ([key, { capability, contribution }]): GovernanceCollectionMember => ({
+      contribution,
+      definition: capability.declaration.reference,
+      selectedTargets: wanted.has(key) ? [capability.target] : [],
+    }),
+  )
+  return adoptMembers({ ...current, scope: options.scope, principal: options.principal }, [
+    ...current.tools,
+    ...members,
+  ])
+}
+
+const ownersOf = (
+  options: CategoryCapabilitiesOptions,
+  desired: readonly GovernedCategoryCapability[],
+): ContributeOwners =>
+  options.templates.map(template => ({
+    ownerId: template.ownerId,
+    enforcementBindings: desired
+      .filter(capability => capability.template.ownerId === template.ownerId)
+      .flatMap(capability => capability.declaration.enforcementBindings),
+  }))
+
+async function releaseLease(
+  options: CategoryCapabilitiesOptions,
+  counts: Readonly<{ released: Map<string, number>; unsettled: Set<string> }>,
+  { service }: Opened,
+  lease: Leased,
+): Promise<boolean> {
+  const command = { contribution: lease.contribution }
+  const result = await service.withdraw(whoOf(options), {
+    ...command,
+    operationId: canonicalDigest({ withdraw: command }),
+  })
+  if (result.kind !== 'released' && result.kind !== 'already-released') return false
+  const key = keyOf(lease.capability)
+  counts.released.set(key, (counts.released.get(key) ?? 0) + 1)
+  counts.unsettled.delete(key)
+  return true
+}
+
+function pendingWakes() {
+  const waking = new Map<string, Readonly<{ named: Named; wake: PromiseWithResolvers<void> }>>()
+  return {
+    none: () => waking.size === 0,
+    of(named: Named): Promise<void> {
+      const key = canonicalText([named.category, named.name])
+      const held = waking.get(key) ?? {
+        named: { category: named.category, name: named.name },
+        wake: Promise.withResolvers<void>(),
+      }
+      waking.set(key, held)
+      return held.wake.promise
+    },
+    settle(left: (named: Named) => boolean) {
+      for (const [key, { named, wake }] of waking) {
+        if (!left(named)) continue
+        waking.delete(key)
+        wake.resolve()
+      }
+    },
+  }
+}
+
 export function createCategoryCapabilities(options: CategoryCapabilitiesOptions) {
   const templates = new Map(options.templates.map(template => [template.category, template]))
   let desired: readonly GovernedCategoryCapability[] = []
@@ -294,30 +408,32 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   const unsettled = new Set<string>()
   const released = new Map<string, number>()
   let refused: readonly RefusedCapability[] = []
+  let judged: ReadonlySet<string> | undefined
   let declared: (() => void)[] = []
   let opened: Opened | undefined
   let running: Promise<void> = Promise.resolve()
   let again = false
   let following = false
   let closed = false
+  const wakes = pendingWakes()
+  const judgement = (): Judgement => ({
+    declared: key => (following ? desired.some(each => keyOf(each) === key) : adopted.has(key)),
+    on: judged,
+    refused,
+  })
+
+  async function wake() {
+    const read = wakes.none() || closed ? undefined : await heldBy(options)
+    if (read === undefined || closed) return
+    const wanted = namedBy(templates, read)
+    wakes.settle(named => stateAmong(wanted, named, judgement()).kind !== 'pending')
+  }
+  const followed = () => follow().then(wake)
 
   const registering = registrations(options, released, (capability, contribution) => {
     leased.set(keyOf(capability), { capability, contribution })
     unsettled.add(keyOf(capability))
   })
-
-  async function release({ service }: Opened, lease: Leased): Promise<boolean> {
-    const command = { contribution: lease.contribution }
-    const result = await service.withdraw(whoOf(options), {
-      ...command,
-      operationId: canonicalDigest({ withdraw: command }),
-    })
-    if (result.kind !== 'released' && result.kind !== 'already-released') return false
-    const key = keyOf(lease.capability)
-    released.set(key, (released.get(key) ?? 0) + 1)
-    unsettled.delete(key)
-    return true
-  }
 
   function declare(capabilities: readonly GovernedCategoryCapability[]) {
     for (const withdraw of declared) withdraw()
@@ -334,27 +450,14 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     if (closed) return
     if (read === undefined) return options.warn(UNREADABLE)
     declare((desired = namedBy(templates, read)))
-  }
-
-  function adoptLeased(current: Opened, wanted: ReadonlySet<string>) {
-    const members = [...leased].map(
-      ([key, { capability, contribution }]): GovernanceCollectionMember => ({
-        contribution,
-        definition: capability.declaration.reference,
-        selectedTargets: wanted.has(key) ? [capability.target] : [],
-      }),
-    )
-    return adoptMembers({ ...current, scope: options.scope, principal: options.principal }, [
-      ...current.tools,
-      ...members,
-    ])
+    judged = new Set(desired.map(keyOf))
   }
 
   async function reconcile(current: Opened): Promise<ToolInstallationResult> {
     const read = await heldBy(options)
     if (read === undefined) {
       options.warn(UNREADABLE)
-      return adoptLeased(current, new Set(desired.map(keyOf)))
+      return adoptLeased(options, leased, current, new Set(desired.map(keyOf)))
     }
     const wanted = namedBy(templates, read)
     const budget = Math.max(0, MAX_SCOPE_LEASES - current.tools.length)
@@ -366,16 +469,21 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     for (const [key, lease] of leased) {
       if (keys.has(key)) continue
       adopted.delete(key)
-      if (await release(current, lease)) leased.delete(key)
+      if (await releaseLease(options, { released, unsettled }, current, lease)) leased.delete(key)
     }
     publish()
     const skip = (key: string) => leased.has(key) || retried.asked.has(key)
     const fresh = await registering.register(current, within, skip)
     const declined = new Set([...retried.declined, ...fresh].map(keyOf))
-    for (const capability of within)
-      if (declined.has(keyOf(capability))) over.push(refusal(capability, 'registration'))
+    const unknown = registering.unknown()
+    for (const capability of within) {
+      const key = keyOf(capability)
+      if (declined.has(key) && !unknown.has(key)) over.push(refusal(capability, 'registration'))
+    }
+    for (const each of refusalsBegun(refused, over)) options.warn(refusalText(each))
     refused = over
-    const result = await adoptLeased(current, keys)
+    judged = new Set(wanted.map(keyOf))
+    const result = await adoptLeased(options, leased, current, keys)
     if (result.kind === 'installed') {
       for (const key of leased.keys()) if (keys.has(key)) adopted.add(key)
       publish()
@@ -385,8 +493,8 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   }
 
   function schedule() {
-    if (following && !closed) running = running.then(follow).catch(() => undefined)
-    if (opened === undefined || closed) return
+    if (following && !closed) running = running.then(followed).catch(() => undefined)
+    if (opened === undefined || closed || again) return
     again = true
     running = running.then(async () => {
       if (!again || opened === undefined || closed) return
@@ -398,32 +506,34 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
       } catch {
         options.warn('the reconciliation of gated capabilities threw')
       }
+      await wake().catch(() => undefined)
     })
+  }
+
+  const stateOf: DeclarationStateRead = async named => {
+    if (options.read === undefined) return { kind: 'unsupported' }
+    const read = closed ? undefined : await heldBy(options)
+    if (read === undefined || closed) return { kind: 'unreadable' }
+    const state = stateAmong(namedBy(templates, read), named, judgement())
+    if (state.kind !== 'pending') return state
+    schedule()
+    return { kind: 'pending', settled: wakes.of(named) }
   }
 
   return {
     definitions: definitionsOf(() => desired),
-    owners(): ContributeOwners {
-      return options.templates.map(template => ({
-        ownerId: template.ownerId,
-        enforcementBindings: desired
-          .filter(capability => capability.template.ownerId === template.ownerId)
-          .flatMap(capability => capability.declaration.enforcementBindings),
-      }))
-    },
+    owners: () => ownersOf(options, desired),
     refused: () => refused,
+    stateOf,
     async open(current: Opened): Promise<ToolInstallationResult> {
       opened = current
       const first = running.then(() => reconcile(current))
-      running = first.then(
-        () => undefined,
-        () => undefined,
-      )
+      running = first.then(wake, wake).catch(() => undefined)
       return first
     },
     follow(): Promise<void> {
       following = true
-      running = running.then(follow).catch(() => undefined)
+      running = running.then(followed).catch(() => undefined)
       return running
     },
     changed: schedule,
@@ -432,6 +542,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
       closed = true
       for (const withdraw of declared) withdraw()
       declared = []
+      wakes.settle(() => true)
     },
   }
 }

@@ -108,6 +108,7 @@ it('the root entry exports exactly the runtime values of the consumer face', asy
       'isReasoningEffort',
       'supportedReasoningEfforts',
       'judgeModelDelivery',
+      'receiptMismatch',
       'judgeModelParameters',
       'judgeToolDeclarations',
       'profileResolutionValue',

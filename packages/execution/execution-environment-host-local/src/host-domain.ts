@@ -47,7 +47,13 @@ export interface HostFilesDomain {
   readonly instance: string
   readonly durability: 'process'
   maintain(): Promise<Readonly<{ pending: number }>>
+  /** The acquisitions not yet settled in this process: of one tenant, or of every tenant with `null`. */
+  unsettled(tenant: string | null): number
+  /** What other processes hold, counted with this one's when a quota is checked; the answer takes it back. */
+  beside(elsewhere: (tenant: string | null) => Promise<number>): () => void
 }
+
+export type Elsewhere = Readonly<{ tenant: number; all: number }>
 
 const defaultPerTenant = 64
 
@@ -107,6 +113,7 @@ export type DomainInternals = Readonly<{
     diagnose: ((diagnostic: HostFileDiagnostic) => void) | undefined,
   ): EngineMembership
   quota(tenant: TenantId): ProviderQuota | undefined
+  elsewhere(tenant: TenantId): Promise<Elsewhere>
   registerGeneration(generation: string): void
   knowsGeneration(generation: string): boolean
   admit(
@@ -116,6 +123,7 @@ export type DomainInternals = Readonly<{
     engine: HostFilesEngine,
     commands: () => HostCommands,
     terminals: () => HostTerminals,
+    others: Elsewhere,
   ): AdmitResult
   find(original: OriginalAcquisition): DomainRecord | undefined
   records(): Iterable<DomainRecord>
@@ -302,6 +310,7 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
     options.quota ?? (() => ({ perTenant: defaultPerTenant, global: null }))
   const generations = new Set<string>()
   const records = new Map<string, DomainRecord>()
+  let beside: ((tenant: string | null) => Promise<number>) | undefined
   const retainedTerminals = createRetainedTerminalIndex()
   const retainedProcesses = new Map<string, RetainedProcessIndex>()
   let windowsCapacity: WindowsTerminalCapacity | undefined
@@ -367,6 +376,13 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
         if (record.state === 'releasing' && (await drain(record, 0)).kind === 'pending') pending++
       return { pending }
     },
+    unsettled: tenant => unsettled(tenant ?? undefined),
+    beside(elsewhere) {
+      beside = elsewhere
+      return () => {
+        if (beside === elsewhere) beside = undefined
+      }
+    },
   }
 
   internals.set(domain, {
@@ -382,11 +398,19 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
     windowsCapacity: () => (windowsCapacity ??= createWindowsTerminalCapacity()),
     joinEngine: createEngineRegistry(),
     quota,
+    async elsewhere(tenant) {
+      const text = tenantText(tenant)
+      const look = beside
+      if (look === undefined || text === undefined) return { tenant: 0, all: 0 }
+      const global = quota(tenant)?.global ?? null
+      const [mine, all] = await Promise.all([look(text), global === null ? 0 : look(null)])
+      return { tenant: mine, all }
+    },
     registerGeneration: generation => {
       generations.add(generation)
     },
     knowsGeneration: generation => generations.has(generation),
-    admit(original, fingerprint, generation, engine, commands, terminals) {
+    admit(original, fingerprint, generation, engine, commands, terminals, others) {
       const key = slotKey(original.tenant, original.acquisition)
       if (key === undefined) return { kind: 'unknown' }
       const existing = records.get(key)
@@ -397,8 +421,8 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
       const tenant = tenantText(original.tenant)
       const declared = quota(original.tenant)
       if (declared === undefined || tenant === undefined) return { kind: 'unknown' }
-      if (unsettled(tenant) >= declared.perTenant) return { kind: 'quotaExceeded' }
-      if (declared.global !== null && unsettled() >= declared.global)
+      if (unsettled(tenant) + others.tenant >= declared.perTenant) return { kind: 'quotaExceeded' }
+      if (declared.global !== null && unsettled() + others.all >= declared.global)
         return { kind: 'globalCapacityExceeded' }
       const owner = `acquisition-${nextOwner++}`
       const record: DomainRecord = {

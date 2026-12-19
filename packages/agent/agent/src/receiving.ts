@@ -33,6 +33,7 @@ import type {
 } from './receiving-types.ts'
 
 import { createReceptionMaintenance } from './receiving-maintenance.ts'
+import { settledSaved } from './settled-receipt.ts'
 import {
   bindingKey,
   diagnose as recordDiagnostic,
@@ -348,8 +349,7 @@ export function createAgentModelReceiver<P>(
         : fail({ kind: 'denied' })
     const before = await admit(input.access, delivery, maintenance ? input.signal : undefined)
     if ('failure' in before) return before
-    if ('kind' in before.ok)
-      return succeed(structuredClone({ key: delivery.key, evidence: before.ok.evidence }))
+    if ('kind' in before.ok) return settledSaved(delivery, before.ok.evidence)
     if (maintenance && input.signal.aborted) return unknown()
     const target = before.ok
     const key = receptionKey(input.access, delivery),

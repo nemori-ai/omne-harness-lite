@@ -197,4 +197,41 @@ describe('a run that waits on a dependency', () => {
     expect(admission).toHaveLength(1)
     expect(admission[0]).toContain('owner=agentActionAdmission diagnostic=admission is down')
   })
+
+  it('asks admission again as soon as its wake settles, long before the next check instant (#2419)', async () => {
+    const w = await openW2World({
+      // Ten minutes between checks: only the wake can bring the second question within the round.
+      reconciliationDelaysMs: [600_000],
+      model: a =>
+        a.index === 0
+          ? { parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }
+          : answered('read it'),
+      tool: () => ({ content: [replyText('readme', 'the readme')] }),
+    })
+    worlds.push(w)
+    const registered = Promise.withResolvers<void>()
+    let done = false
+    void registered.promise.then(() => (done = true))
+    const unavailable: number[] = []
+    let allowedAt = 0
+    w.admission.always(async input => {
+      if (done) {
+        allowedAt ||= Date.now()
+        return succeed({ kind: 'allow', evidence: testEvidence(`allow/${input.action}`) })
+      }
+      // The registration ends 300 ms after the first question, whatever is asked in between.
+      if (unavailable.push(Date.now()) === 1) setTimeout(registered.resolve, 300)
+      return succeed({
+        kind: 'unavailable',
+        diagnostic: 'the declaration is being registered',
+        wake: registered.promise,
+      })
+    })
+    await w.createSession('admission-wakes')
+    await w.runRound(1, 'read the readme', 10_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(unavailable.length).toBeGreaterThan(0)
+    // Asked again within a second of the registration ending, not at the next check ten minutes on.
+    expect(allowedAt - unavailable[0]! - 300).toBeLessThan(1_000)
+  })
 })

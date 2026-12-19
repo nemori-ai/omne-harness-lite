@@ -93,7 +93,11 @@ function held(
 type Contribution = GovernanceCollectionMember['contribution']
 type Lease = { contribution: Contribution; reference: unknown; state: 'active' | 'released' }
 
-function world(tools: readonly GovernanceCollectionMember[] = [], templates = [TEMPLATE]) {
+function world(
+  tools: readonly GovernanceCollectionMember[] = [],
+  templates = [TEMPLATE],
+  over: Partial<CategoryCapabilitiesOptions> = {},
+) {
   let holdings: readonly GovernedCategoryCapability[] | 'unreadable' = []
   const calls: string[] = []
   const operations = new Map<string, Lease[]>()
@@ -117,6 +121,7 @@ function world(tools: readonly GovernanceCollectionMember[] = [], templates = [T
   const settled: string[] = []
   let settling: 'done' | 'throws' = 'done'
   let sourcesReadable = true
+  let adoptionTurns = 0
   let onRead = () => {}
 
   const service = {
@@ -201,6 +206,8 @@ function world(tools: readonly GovernanceCollectionMember[] = [], templates = [T
     },
     async adopt(_access: unknown, command: { complete: readonly GovernanceCollectionMember[] }) {
       calls.push(`adopt:${String(command.complete.length)}`)
+      for (let turn = 0; turn < adoptionTurns; turn++)
+        await new Promise(resolve => setImmediate(resolve))
       const forced = answers.adopt.shift()
       if (forced !== undefined) return { kind: forced }
       selected = command.complete.map(member => ({
@@ -262,6 +269,7 @@ function world(tools: readonly GovernanceCollectionMember[] = [], templates = [T
       if (settling === 'throws') throw new Error('fixture: settle')
     },
     warn: message => calls.push(`warn:${message}`),
+    ...over,
   }
   const capabilities = createCategoryCapabilities(options)
   const opened = (epoch = 'epoch-1') =>
@@ -278,6 +286,7 @@ function world(tools: readonly GovernanceCollectionMember[] = [], templates = [T
       capabilities.changed()
       await capabilities.settled()
     },
+    stateOf: (name: string, category = 'probe') => capabilities.stateOf({ category, name }),
     declaredNames: () =>
       [...declared].map(entry => `${entry.asset.category}.${entry.asset.name}`).sort(),
     activeLeases: () => leases.filter(lease => lease.state === 'active').length,
@@ -289,6 +298,10 @@ function world(tools: readonly GovernanceCollectionMember[] = [], templates = [T
     },
     sourcesUnreadable() {
       sourcesReadable = false
+    },
+    /** One adoption takes this many turns of the loop, so that askings arrive while it runs. */
+    adoptionTakes(turns: number) {
+      adoptionTurns = turns
     },
     whenReading(then: () => void) {
       onRead = then
@@ -541,7 +554,12 @@ describe('one contribution for each registrar', () => {
     w.hold([held('alpha'), held('beta'), held('gamma')])
     w.answers.contribute.push({ kind: 'conflict', reason: 'definition', member: 1 })
     expect(await w.opened()).toEqual({ kind: 'installed' })
-    expect(w.take()).toEqual(['contribute', 'contribute', 'adopt:2'])
+    expect(w.take()).toEqual([
+      'contribute',
+      'contribute',
+      'warn:the gated capability probe/beta is not registered: its registration was refused',
+      'adopt:2',
+    ])
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.gamma'])
     expect(w.capabilities.refused()).toEqual([
       { category: 'probe', name: 'beta', reason: 'registration' },
@@ -554,7 +572,11 @@ describe('one contribution for each registrar', () => {
     w.answers.contribute.push({ kind: 'limited', resource: 'contributions' })
     expect(await w.opened()).toEqual({ kind: 'installed' })
     const asked = w.calls.filter(call => call.startsWith('contribute:'))
-    expect(w.take()).toEqual(['contribute'])
+    expect(w.take()).toEqual([
+      'contribute',
+      'warn:the gated capability probe/alpha is not registered: its registration was refused',
+      'warn:the gated capability probe/beta is not registered: its registration was refused',
+    ])
     const both = [
       { category: 'probe', name: 'alpha', reason: 'registration' },
       { category: 'probe', name: 'beta', reason: 'registration' },
@@ -604,7 +626,10 @@ describe('answers that register less than was asked', () => {
     w.hold([held('alpha')])
     w.answers.contribute.push({ kind: 'conflict', reason: 'definition', member: 0 })
     expect(await w.opened()).toEqual({ kind: 'installed' })
-    expect(w.take()).toEqual(['contribute'])
+    expect(w.take()).toEqual([
+      'contribute',
+      'warn:the gated capability probe/alpha is not registered: its registration was refused',
+    ])
     expect(w.capabilities.refused()).toEqual(refusedAs('alpha'))
   })
 
@@ -623,7 +648,10 @@ describe('answers that register less than was asked', () => {
     w.hold([held('alpha')])
     w.answers.contribute.push(answer)
     expect(await w.opened()).toEqual({ kind: 'installed' })
-    expect(w.take()).toEqual(['contribute'])
+    expect(w.take()).toEqual([
+      'contribute',
+      'warn:the gated capability probe/alpha is not registered: its registration was refused',
+    ])
     expect(w.capabilities.refused()).toEqual(refusedAs('alpha'))
     expect(w.declaredNames()).toEqual([])
   })
@@ -633,7 +661,9 @@ describe('answers that register less than was asked', () => {
     w.sourcesUnreadable()
     w.hold([held('alpha')])
     expect(await w.opened()).toEqual({ kind: 'installed' })
-    expect(w.take()).toEqual([])
+    expect(w.take()).toEqual([
+      'warn:the gated capability probe/alpha is not registered: its registration was refused',
+    ])
     expect(w.capabilities.refused()).toEqual(refusedAs('alpha'))
   })
 
@@ -665,24 +695,28 @@ describe('answers that register less than was asked', () => {
     expect(w.declaredNames()).toEqual(['probe.alpha'])
   })
 
-  it('a registration still not known is asked again alone and refused meanwhile; once known it is asked no more', async () => {
+  it('a registration still not known is asked again alone and is pending meanwhile, refused by nobody; once known it is asked no more', async () => {
     const w = world()
     await w.opened()
     w.take()
     w.hold([held('alpha')])
     w.answers.contribute.push('unknown')
     await w.changed()
-    expect(w.capabilities.refused()).toEqual(refusedAs('alpha'))
+    expect(w.capabilities.refused()).toEqual([])
     const [asked] = w.calls.filter(call => call.startsWith('contribute:'))
     w.calls.splice(0)
     w.answers.contribute.push('unknown')
     await w.changed()
     expect(w.calls.filter(call => call.startsWith('contribute:'))).toEqual([asked])
-    expect(w.capabilities.refused()).toEqual(refusedAs('alpha'))
+    expect(w.capabilities.refused()).toEqual([])
     w.calls.splice(0)
-    await w.changed()
+    // Asking for its state is what asks the registration again: no change event is needed.
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
+    await w.capabilities.settled()
     expect(w.calls.filter(call => call.startsWith('contribute:'))).toEqual([asked])
+    expect(w.calls.filter(call => call.startsWith('warn:'))).toEqual([])
     expect(w.declaredNames()).toEqual(['probe.alpha'])
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
     w.calls.splice(0)
     await w.changed()
     expect(w.calls.filter(call => call.startsWith('contribute:'))).toEqual([])
@@ -877,5 +911,297 @@ describe('in a process that does not hold the tenant unit', () => {
     expect(w.declaredNames()).toEqual([])
     await w.changed()
     expect(w.declaredNames()).toEqual([])
+  })
+})
+
+const scopeTools = (count: number): GovernanceCollectionMember[] =>
+  Array.from({ length: count }, (_, index) => ({
+    contribution: {
+      scope,
+      contributorId: 'tools',
+      generation: 'epoch-1',
+      registrationId: `tool-${String(index)}`,
+    },
+    definition: {
+      ownerId: 'tools',
+      definitionId: `tool-${String(index)}`,
+      version: '1',
+      digest: 'b'.repeat(64),
+    },
+    selectedTargets: [],
+  }))
+
+// Asked about one capability, governance answers from what the tenant holds at that moment, never from which events reached it.
+describe('the state of the declaration of one capability', () => {
+  it('is not held when the tenant holds no enabled capability of that name under a gated category', async () => {
+    const w = world()
+    w.hold([held('beta', { enabled: false }), held('gamma', { template: OTHER })])
+    await w.opened()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'not-held' })
+    expect(await w.stateOf('beta')).toEqual({ kind: 'not-held' })
+    expect(await w.stateOf('gamma')).toEqual({ kind: 'not-held' })
+  })
+
+  it('is registered once it is adopted and declared', async () => {
+    const w = world()
+    w.hold([held('alpha')])
+    await w.opened()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  it('is pending for a holding no change event told of yet, and asking starts the reconciliation', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
+    await w.capabilities.settled()
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  // #2419: whoever waits on a pending declaration is woken when it is pending no longer, not at its next check.
+  const settledOf = async (w: ReturnType<typeof world>, name: string) => {
+    const state = await w.stateOf(name)
+    if (state.kind !== 'pending' || state.settled === undefined)
+      throw new Error(`expected a pending state with a wake, got ${state.kind}`)
+    let done = false
+    void state.settled.then(() => (done = true))
+    return { settled: state.settled, done: () => done }
+  }
+
+  it('gives a wake with a pending state, settled once the reconciliation registered the capability', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    const wake = await settledOf(w, 'alpha')
+    expect(wake.done()).toBe(false)
+    await wake.settled
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  it('gives the same wake to every question about one pending capability', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    const [first, second] = await Promise.all([w.stateOf('alpha'), w.stateOf('alpha')])
+    if (first.kind !== 'pending' || second.kind !== 'pending') throw new Error('expected pending')
+    expect(first.settled).toBeInstanceOf(Promise)
+    expect(second.settled).toBe(first.settled)
+  })
+
+  it('keeps the wake while a reconciliation leaves the capability pending: its registration is still not known', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    w.answers.contribute.push('unknown')
+    const wake = await settledOf(w, 'alpha')
+    await w.capabilities.settled()
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
+    expect(wake.done()).toBe(false)
+    await w.capabilities.settled()
+    await wake.settled
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  it('settles the wake when the capability is refused or held no longer, and when the tenant closes', async () => {
+    const refusedWorld = world(scopeTools(MAX_SCOPE_LEASES - 1))
+    refusedWorld.hold([held('alpha'), held('beta')])
+    await refusedWorld.opened()
+    refusedWorld.hold([held('beta'), held('gamma')])
+    const refused = await settledOf(refusedWorld, 'gamma')
+    await refused.settled
+    expect((await refusedWorld.stateOf('gamma')).kind).not.toBe('pending')
+
+    const gone = world()
+    await gone.opened()
+    gone.hold([held('alpha')])
+    const left = await settledOf(gone, 'alpha')
+    gone.hold([])
+    await left.settled
+    expect(await gone.stateOf('alpha')).toEqual({ kind: 'not-held' })
+
+    const closing = world()
+    closing.hold([held('alpha')])
+    const waiting = await settledOf(closing, 'alpha')
+    expect(waiting.done()).toBe(false)
+    closing.capabilities.close()
+    await waiting.settled
+  })
+
+  it('is pending while the reconciliation that registers it runs', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    w.capabilities.changed()
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
+    await w.capabilities.settled()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  it('is refused for want of a lease, and the warning names the capability and the budget', async () => {
+    const w = world(scopeTools(MAX_SCOPE_LEASES - 1))
+    w.hold([held('alpha'), held('beta')])
+    await w.opened()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+    expect(await w.stateOf('beta')).toEqual({ kind: 'refused', reason: 'lease-budget' })
+    expect(w.take().filter(call => call.startsWith('warn:'))).toEqual([
+      `warn:the gated capability probe/beta is not registered: the ${String(MAX_SCOPE_LEASES)} leases of the scope are all taken`,
+    ])
+  })
+
+  it('a refusal is warned of once, not at every reconciliation that leaves it standing', async () => {
+    const w = world(scopeTools(MAX_SCOPE_LEASES - 1))
+    w.hold([held('alpha'), held('beta')])
+    await w.opened()
+    w.take()
+    await w.changed()
+    expect(w.take().filter(call => call.startsWith('warn:'))).toEqual([])
+  })
+
+  it('a refusal stands no longer than the holdings it was judged on: a lease another holding gave back is asked for', async () => {
+    const w = world(scopeTools(MAX_SCOPE_LEASES - 1))
+    w.hold([held('alpha'), held('beta')])
+    await w.opened()
+    w.hold([held('beta')])
+    expect(await w.stateOf('beta')).toMatchObject({ kind: 'pending' })
+    await w.capabilities.settled()
+    expect(await w.stateOf('beta')).toEqual({ kind: 'registered' })
+  })
+
+  it('is refused when its registration was refused', async () => {
+    const w = world()
+    w.sourcesUnreadable()
+    w.hold([held('alpha')])
+    await w.opened()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'refused', reason: 'registration' })
+  })
+
+  it('is pending when its adoption did not happen, and asking tries the adoption again', async () => {
+    const w = world()
+    w.hold([held('alpha')])
+    w.answers.adopt.push('conflict')
+    expect(await w.opened()).toEqual({ kind: 'unavailable', phase: 'adopt' })
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
+    await w.capabilities.settled()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  it('is unreadable when what the tenant holds cannot be read now', async () => {
+    const w = world()
+    w.hold([held('alpha')])
+    await w.opened()
+    w.hold('unreadable')
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'unreadable' })
+  })
+
+  it('is unreadable after closing: the instance that answers for the tenant is another one by then', async () => {
+    const w = world()
+    w.hold([held('alpha')])
+    await w.opened()
+    w.capabilities.close()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'unreadable' })
+  })
+
+  it('is unsupported where the deployment has no read of held capabilities at all', async () => {
+    const w = world([], [TEMPLATE], { read: undefined })
+    await w.opened()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'unsupported' })
+  })
+
+  it('in a process that does not hold the tenant unit, is registered once declared and pending before', async () => {
+    const w = world()
+    await w.capabilities.follow()
+    w.hold([held('alpha')])
+    expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
+    await w.capabilities.settled()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+    expect(await w.stateOf('beta')).toEqual({ kind: 'not-held' })
+  })
+
+  // An Agent asks again at its own pace, which may be faster than one reconciliation takes.
+  it.each([
+    ['registered', 2, { kind: 'registered' }],
+    ['refused', 1, { kind: 'refused', reason: 'lease-budget' }],
+  ] as const)(
+    'asked over and over without waiting, a pending one comes to %s, and the askings do not keep the reconciliation running',
+    async (_end, free, end) => {
+      const w = world(scopeTools(MAX_SCOPE_LEASES - free))
+      await w.opened()
+      w.take()
+      w.adoptionTakes(8)
+      w.hold([held('alpha'), held('beta')])
+      const seen: string[] = []
+      for (let asked = 0; asked < 200 && seen.at(-1) !== end.kind; asked++)
+        seen.push((await w.stateOf('beta')).kind)
+      expect(seen.at(-1)).toBe(end.kind)
+      expect(new Set(seen.slice(0, -1))).toEqual(new Set(['pending']))
+      expect(await w.stateOf('beta')).toEqual(end)
+      await w.capabilities.settled()
+      const adoptions = w.take().filter(call => call.startsWith('adopt:')).length
+      for (let asked = 0; asked < 20; asked++) await w.stateOf('beta')
+      await w.capabilities.settled()
+      expect(w.take().filter(call => !call.startsWith('warn:'))).toEqual([])
+      expect(adoptions).toBeLessThanOrEqual(3)
+    },
+  )
+
+  it('every state is one of the six, whatever was held, changed and asked in whatever order', async () => {
+    const kinds = new Set([
+      'registered',
+      'pending',
+      'refused',
+      'not-held',
+      'unreadable',
+      'unsupported',
+    ])
+    const names = ['alpha', 'beta', 'gamma']
+    let seed = 20261218
+    const next = (below: number) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648
+      return seed % below
+    }
+    for (let run = 0; run < 40; run++) {
+      const w = world(scopeTools(MAX_SCOPE_LEASES - 2))
+      await w.opened()
+      for (let step = 0; step < 12; step++) {
+        const action = next(4)
+        if (action === 0) w.hold(names.filter(() => next(2) === 1).map(name => held(name)))
+        else if (action === 1) w.capabilities.changed()
+        else if (action === 2) await w.capabilities.settled()
+        else expect(kinds.has((await w.stateOf(names[next(3)]!)).kind)).toBe(true)
+      }
+      // Once nothing is in flight and nothing changes, no capability stays pending: every wait ends.
+      const last = names.filter(() => next(2) === 1)
+      w.hold(last.map(name => held(name)))
+      for (const name of names) {
+        let state = await w.stateOf(name)
+        for (let asked = 0; asked < 4 && state.kind === 'pending'; asked++) {
+          await w.capabilities.settled()
+          state = await w.stateOf(name)
+        }
+        expect(state.kind, `${name} in run ${String(run)}`).toBe(
+          !last.includes(name)
+            ? 'not-held'
+            : last.toSorted().indexOf(name) < 2
+              ? 'registered'
+              : 'refused',
+        )
+      }
+    }
+  })
+})
+
+describe('more held capabilities than the scope has leases', () => {
+  it('are read all the same: those beyond the budget are refused by name, the others registered', async () => {
+    const w = world()
+    const all = Array.from({ length: MAX_SCOPE_LEASES + 1 }, (_, index) =>
+      held(`n${String(index).padStart(3, '0')}`),
+    )
+    w.hold(all)
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.declaredNames()).toHaveLength(MAX_SCOPE_LEASES)
+    expect(w.capabilities.refused()).toEqual([
+      { category: 'probe', name: `n${String(MAX_SCOPE_LEASES)}`, reason: 'lease-budget' },
+    ])
   })
 })

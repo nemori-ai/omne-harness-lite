@@ -1,5 +1,8 @@
 import type { AssetsLocal } from '@omne-harness/assets-local'
-import type { PermissionDeclaration } from '../../entry/permission-declarations.ts'
+import type {
+  DeclarationStateRead,
+  PermissionDeclaration,
+} from '../../entry/permission-declarations.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { createPermissionBasisRead, type PermissionOrigins } from './permission-basis-read.ts'
 import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
@@ -311,6 +314,7 @@ export type TenantSettingsAccess = Readonly<{
   writer: TenantSettingsWriter
   /** One signal after each committed change of a tenant setting. */
   changes: ChangeSignal<SettingsTarget>
+  secretWritten(): Promise<void>
 }>
 
 export type TenantAssetsAccess = Pick<AssetsLocal, 'readHolding'>
@@ -321,7 +325,7 @@ export type TenantGovernanceAssembly = Readonly<{
   settings?: TenantSettingsAccess
   assets?: TenantAssetsAccess
   open(mode?: TenantGovernanceMode): Promise<
-    | Awaited<ReturnType<typeof open>>
+    | (Awaited<ReturnType<typeof open>> & Readonly<{ declarationState?: DeclarationStateRead }>)
     | Readonly<{
         kind: 'unavailable'
         owner: 'harness.tenant-governance'

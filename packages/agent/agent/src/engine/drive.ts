@@ -895,6 +895,14 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.endedFailed(outcome.failure)
   }
 
+  /** Asks again as soon as the source of an unavailable answer says it may answer otherwise; the check instant stays. */
+  wakesOn(wake: Promise<void> | undefined): void {
+    wake?.then(
+      () => this.poke(),
+      () => undefined,
+    )
+  }
+
   waits(failure: Unavailable): void {
     const wait = `${this.reached}|${failure.owner}|${failure.diagnostic}`
     if (wait === this.reportedWait) return

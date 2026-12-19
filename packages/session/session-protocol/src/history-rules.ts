@@ -35,7 +35,7 @@ export const historyPage = object({
         revision: { rule: anyText },
         kind: { rule: anyText },
         payload: { rule: json },
-        withheld: { rule: object({ bytes: { rule: count } }), optional: true, since: 15 },
+        withheld: { rule: object({ bytes: { rule: count } }), optional: true, since: 16 },
       }),
     },
   },

@@ -87,11 +87,26 @@ export const drbNotificationRow = defineRow({
     ctx.inject([drbChangesKey], child => {
       const services = () => child.get(drbKey) as DrbServices | undefined
       const changes = child.get(drbChangesKey) as DrbChangesService
-      publishStandingItems(child, unsettledContribution(services), changed =>
-        changes.subscribe((tenant, write) => {
+      publishStandingItems(child, unsettledContribution(services), changed => {
+        const offChanges = changes.subscribe((tenant, write) => {
           if (write === undefined || write === 'close' || write === 'pending') changed(tenant)
-        }),
-      )
+        })
+        const fork = child.inject([localityKey], local => {
+          local.effect(() => {
+            const locality = local.get(localityKey) as Locality
+            const signal = locality.signal('drb.noticed')
+            const unsub = signal.subscribe(tenant => changed(tenant))
+            return () => {
+              unsub()
+              signal.withdraw()
+            }
+          }, 'drb-notification.noticed')
+        })
+        return () => {
+          offChanges()
+          void fork.dispose()
+        }
+      })
     })
     ctx.inject([...keys], child => {
       const services = () => child.get(drbKey) as DrbServices | undefined

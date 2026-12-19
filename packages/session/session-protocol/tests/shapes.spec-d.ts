@@ -293,12 +293,14 @@ test('each succeeded body is the old success body', () => {
 
 type LoopRefusal = 'unknown-name' | 'disabled' | 'not-allowed' | 'unfit'
 
-test('limited carries the resource and its limit; a refused creation says which loop or what of the model it could not start with; the other non-fixed outcomes are empty', () => {
+test('limited carries the resource and its limit; a refused creation says which loop or what of the model it could not start with, or which field Session refuses and why; the other non-fixed outcomes are empty', () => {
   expectTypeOf<ResultBody<'create-session', 'limited'>>().toEqualTypeOf<Limited>()
   expectTypeOf<ResultBody<'send-input', 'limited'>>().toEqualTypeOf<Limited>()
   expectTypeOf<ResultBody<'create-session', 'invalid'>>().toEqualTypeOf<{
     readonly loop?: { readonly reason: LoopRefusal; readonly detail: string | null }
     readonly model?: { readonly reason: 'unsupported-effort' | 'effort-without-model' }
+    readonly field?: string
+    readonly reason?: string
   }>()
   expectTypeOf<ResultBody<'send-input', 'frozen'>>().toExtend<Empty>()
   expectTypeOf<ResultBody<'query-send-input', 'not-committed'>>().toExtend<Empty>()

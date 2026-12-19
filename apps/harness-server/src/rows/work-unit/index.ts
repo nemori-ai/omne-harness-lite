@@ -48,7 +48,11 @@ export const workUnitConfig = z.strictObject({
   workers: z.number().int().min(1).max(1024).optional(),
 })
 
-export function withClaimed(listed: readonly TenantId[], claimed: readonly string[]): TenantId[] {
+export function withClaimed(
+  listed: readonly TenantId[] | undefined,
+  claimed: readonly string[],
+): TenantId[] | undefined {
+  if (listed === undefined) return undefined
   const known = new Set(listed.map(textOf))
   const added = claimed.flatMap(text => {
     const parsed = tenantCodec.parse(text)
@@ -69,10 +73,13 @@ const INJECTS = [
   storageKey,
 ]
 
-/** The tenants the directory lists now; none when it cannot say. */
-export async function tenantsOf(directory: TenantDomains<unknown>, scanner: unknown) {
+/** The tenants the directory lists now; undefined when it cannot say, which is not listing none. */
+export async function tenantsOf(
+  directory: TenantDomains<unknown>,
+  scanner: unknown,
+): Promise<TenantId[] | undefined> {
   const listing = await directory.enumerate({ principal: scanner }).catch(() => null)
-  if (listing?.kind !== 'ready') return []
+  if (listing?.kind !== 'ready') return undefined
   return listing.entries.flatMap(({ tenant, domain }): TenantId[] => {
     const parsed = tenantCodec.parse(tenant)
     return domain.scope.kind === 'tenant' && parsed.ok ? [parsed.value] : []
@@ -80,7 +87,7 @@ export async function tenantsOf(directory: TenantDomains<unknown>, scanner: unkn
 }
 
 type GovernanceUnits = Readonly<{
-  provider(tenantRef: string): Promise<boolean>
+  provider(tenantRef: string): Promise<'provider' | 'reader' | 'unknown'>
   claimed(tenantRef: string): void
 }>
 
@@ -90,11 +97,9 @@ export function tenantHold(units: Pick<GovernanceUnits, 'provider'>): TenantJobP
   return async tenant => {
     const encoded = tenantCodec.encode(tenant)
     if (!encoded.ok) return 'unavailable'
-    try {
-      return (await units.provider(encoded.value)) ? 'held' : 'elsewhere'
-    } catch {
-      return 'unavailable'
-    }
+    const opened = await units.provider(encoded.value).catch(() => 'unknown' as const)
+    if (opened === 'unknown') return 'unavailable'
+    return opened === 'provider' ? 'held' : 'elsewhere'
   }
 }
 
@@ -175,7 +180,7 @@ export const workUnitRow = defineRow({
         unit: async tenant => claims(tenant, await owns(tenant)),
         system: ownsSystemOf(storage),
         stand: stand === undefined ? undefined : standClaiming(stand, claims),
-        tenants: async () => (await tenantsOf(directory, scanner)).map(textOf),
+        tenants: async () => ((await tenantsOf(directory, scanner)) ?? []).map(textOf),
         notices: noticesToHolder(storage, othersCommit),
         peers: () => peers,
         slots,

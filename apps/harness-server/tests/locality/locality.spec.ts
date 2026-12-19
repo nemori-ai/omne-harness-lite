@@ -155,6 +155,7 @@ function buildCluster(rules: Rules = DESIGN_RULES) {
       tenants: async () => [TENANT_TEXT],
       notices,
       peers: () => peers,
+      slots: ['worker-1', 'worker-2', 'worker-3'],
       after: (_ms, run) => {
         let cancelled = false
         pendingTimers.push(() => {
@@ -442,7 +443,27 @@ describe('locality constructs against Locality.tla properties and totalization t
     expect(badLocalWake.violations.some(v => v.includes('Paid'))).toBe(true)
   })
 
-  it('covers matchAsked, UnitRef domains, wire edge cases, systemJob, signal, views, LocalityService and localityUnavailable', async () => {
+  it('counts a bound where each holding is and adds what the other processes say they hold', async () => {
+    const cluster = buildCluster()
+    const held: Readonly<Record<string, number>> = { 'worker-1': 2, 'worker-2': 1, 'worker-3': 0 }
+    const limits = new Map(
+      [...cluster.nodes.entries()].map(([id, n]) => [
+        id,
+        n.runtime.limit('transcribe', key => (key === TENANT_TEXT ? held[id]! : 0)),
+      ]),
+    )
+    expect(await limits.get('worker-3')!.elsewhere(TENANT_TEXT)).toBe(3)
+    expect(await limits.get('worker-1')!.elsewhere(TENANT_TEXT)).toBe(1)
+    expect(await limits.get('worker-1')!.elsewhere('another')).toBe(0)
+    cluster.nodes.get('worker-2')!.up = false
+    expect(await limits.get('worker-3')!.elsewhere(TENANT_TEXT)).toBe(2)
+    cluster.nodes.get('worker-2')!.up = true
+    limits.get('worker-1')!.withdraw()
+    expect(await limits.get('worker-3')!.elsewhere(TENANT_TEXT)).toBe(1)
+    for (const limit of limits.values()) limit.withdraw()
+  })
+
+  it('covers matchAsked, UnitRef domains, wire edge cases, systemJob, signal, views, limits, LocalityService and localityUnavailable', async () => {
     const arms = {
       answered: (n: number) => `ok:${String(n)}`,
       absent: () => 'none',
@@ -486,6 +507,9 @@ describe('locality constructs against Locality.tla properties and totalization t
     })
     unavailBody.withdraw()
     localityUnavailable.dropUnit({ kind: 'system' })
+    const unavailLim = localityUnavailable.limit('l', () => 1)
+    expect(await unavailLim.elsewhere('k')).toBe(0)
+    unavailLim.withdraw()
     expect(await localityUnavailable.ownsTenant(TENANT_TEXT)).toBe(false)
     expect(await localityUnavailable.ownsSystem()).toBe(false)
 
@@ -508,6 +532,7 @@ describe('locality constructs against Locality.tla properties and totalization t
     const handlers = new Map<string, PeerAnswerer>()
     let currentPeers: BodyPeers | undefined
     const holderOwner = 'worker-2'
+    let customAsk: (() => Promise<AskAnswer>) | undefined
     let askMode:
       | 'normal'
       | 'throw-error'
@@ -523,6 +548,7 @@ describe('locality constructs against Locality.tla properties and totalization t
         return () => void handlers.delete(topic)
       },
       async ask(_owner, topic, asking) {
+        if (customAsk !== undefined) return customAsk()
         if (askMode === 'throw-error') throw new Error('boom')
         if (askMode === 'throw-string') throw 'plain-boom'
         if (askMode === 'failed') return { kind: 'failed', diagnostic: 'peer_failed' }
@@ -579,6 +605,7 @@ describe('locality constructs against Locality.tla properties and totalization t
         },
       },
       peers: () => currentPeers,
+      slots: ['worker-1', 'worker-2'],
       after: (_ms, run) => {
         const entry = { run, cancelled: false }
         timers.push(entry)
@@ -861,6 +888,25 @@ describe('locality constructs against Locality.tla properties and totalization t
     v1.withdraw()
     v2.withdraw()
 
+    currentPeers = peersA
+    const tenLim = svc.limit('ten', key => (key === TENANT_TEXT ? 1 : 0))
+    const limHandler = handlers.get('locality.limit.ten')!
+    for (const badAsk of [null, 'str', { slot: 'worker-1' }, { key: 'k' }, { slot: 1, key: 'k' }]) {
+      await expect(limHandler(badAsk)).rejects.toThrow('malformed asking')
+    }
+    expect(await limHandler({ slot: 'worker-1', key: TENANT_TEXT })).toEqual({
+      kind: 'answered',
+      answer: 1,
+    })
+    const counted: number[] = []
+    for (const told of [2, -1, 1.5, '3', null]) {
+      customAsk = async () => ({ kind: 'answered', answer: { kind: 'answered', answer: told } })
+      counted.push(await tenLim.elsewhere(TENANT_TEXT))
+    }
+    expect(counted).toEqual([2, 0, 0, 0, 0])
+    customAsk = undefined
+
+    tenLim.withdraw()
     rt.close()
   })
 })

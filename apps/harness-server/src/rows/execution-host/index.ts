@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { ConfigError } from '../../config-schema.ts'
 import { instantTextOf } from '../../entry/time.ts'
 import type { HostFilesRuntime } from '../../host-files.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { offerBrowser, systemBrowser, type BrowserSource } from './browser.ts'
 import { recordHostOffers } from './offers.ts'
@@ -48,6 +49,23 @@ export const systemSources = (front: number): HostSources => ({
   screen: () => hostScreen(),
   browser: systemBrowser(front),
 })
+
+/** A tenant's quota holds for the whole tenant: each worker counts its own and adds what the others hold. */
+function countedAcrossWorkers(ctx: Context, runtime: HostFilesRuntime): void {
+  ctx.inject([localityKey], child => {
+    const locality = child.get(localityKey) as Locality
+    child.effect(() => {
+      const limit = locality.limit('execution-host.unsettled', key =>
+        runtime.domain.unsettled(key === '' ? null : key),
+      )
+      const undo = runtime.domain.beside(tenant => limit.elsewhere(tenant ?? ''))
+      return () => {
+        undo()
+        limit.withdraw()
+      }
+    }, 'execution-host.quota')
+  })
+}
 
 export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: HostSources) {
   const factory = createHostFilesPlugin(runtime.domain)
@@ -112,6 +130,7 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
           ...Object.keys(screen),
           ...Object.keys(browser),
         ])
+        countedAcrossWorkers(ctx, runtime)
         runtime.start(config.maintainIntervalMs)
       },
     },

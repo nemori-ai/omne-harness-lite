@@ -130,7 +130,7 @@ export declare const historyPage: {
                                 };
                             };
                             readonly optional: true;
-                            readonly since: 15;
+                            readonly since: 16;
                         };
                     };
                 };
@@ -493,7 +493,7 @@ declare const observeSessionFrame: {
                         };
                     };
                     readonly optional: true;
-                    readonly since: 15;
+                    readonly since: 16;
                 };
             };
         },
@@ -575,6 +575,7 @@ export declare const sessionProtocol: {
                     readonly resource: "input-bytes" | "pending-inputs";
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly field?: string;
                     readonly loop?: {
                         readonly detail: string | null;
                         readonly reason: "disabled" | "not-allowed" | "unfit" | "unknown-name";
@@ -582,6 +583,7 @@ export declare const sessionProtocol: {
                     readonly model?: {
                         readonly reason: "effort-without-model" | "unsupported-effort";
                     };
+                    readonly reason?: string;
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;
@@ -1679,7 +1681,7 @@ export declare const sessionProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
             readonly countsAsAccess: true;
-            readonly since: 15;
+            readonly since: 16;
         };
     };
     readonly name: "session";

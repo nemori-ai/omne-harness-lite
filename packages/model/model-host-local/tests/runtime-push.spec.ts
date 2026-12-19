@@ -16,6 +16,7 @@ import {
 } from '@omne-harness/model'
 import { createTestModelDependencies, testLiveHosting } from '@omne-harness/model/testing'
 import {
+  costLookupOf,
   decodeModelCallId,
   decodeDispatchId,
   decodeModelInstanceId,
@@ -752,7 +753,20 @@ it.each(['foreign-key', 'foreign-owner'] as const)(
     expect(scripted.pushes[1]).toEqual(scripted.pushes[0])
     expect(w.handoffs).toHaveLength(1)
     expect(await w.custody('one')).toMatchObject({ kind: 'acknowledged' })
-    expect(w.messages.some(text => text.includes('receipt-mismatch'))).toBe(true)
+    // The warning names what differed and who gave the receipt, so the receiver at fault can be found from the log.
+    const differs = kind === 'foreign-key' ? 'another key' : 'another owner'
+    expect(
+      w.messages
+        .filter(text => text.includes('receipt-mismatch'))
+        .map(text => text.split('): ')[1]),
+    ).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^the result for \\S+ was answered with a receipt of ${differs}, given by \\S+$`,
+          'u',
+        ),
+      ),
+    ])
     expect(await w.tryAdmit('second')).toMatchObject({ ok: { call: callOf('second') } })
   },
 )
@@ -1403,13 +1417,17 @@ it('cleans up after a restart that lost the ledger a result the last process aba
   expect(await w.tryAdmit('second')).toMatchObject({ ok: { call: callOf('second') } })
 })
 
-it('looks up the cost of a keep-alive too, and the call is let go only once it has one (C14, C24)', async () => {
+it('looks up the cost of a keep-alive too: asks again after a miss, and records it late once found (C14, C24)', async () => {
   const asked: string[] = []
+  const kept = unbox(decodeDispatchId('mdisp_kept'))
   const w = world({
     limits: { ...LIMITS, delaysMs: [5, 5, 5] },
-    answer: [{ kind: 'response', request: 'gen-push-1' }, ...ANSWER.slice(0, 2)],
+    // The upstream named no request for the real dispatch, so the keep-alive is the only one that owes a lookup.
     lookup: input => {
       asked.push(String(input.dispatch))
+      // The first question about the keep-alive finds nothing yet: the call stays owed and is asked again.
+      if (input.dispatch === kept && asked.filter(each => each === String(kept)).length === 1)
+        return Promise.resolve({ kind: 'missed' as const })
       return Promise.resolve({
         kind: 'found' as const,
         cost: [
@@ -1437,7 +1455,6 @@ it('looks up the cost of a keep-alive too, and the call is let go only once it h
   }, 'the call to settle')
   const recovery = unbox(await w.raw.loadRecovery(call))
   if (recovery.execution === null) throw new Error('the call has no execution')
-  const kept = unbox(decodeDispatchId('mdisp_kept'))
   unbox(
     await w.raw.prepareDispatch({
       ...recovery.execution,
@@ -1449,22 +1466,52 @@ it('looks up the cost of a keep-alive too, and the call is let go only once it h
       keepAlive: true,
     }),
   )
+  // The keep-alive went out, the upstream named the request, and its stream ended without a cost.
+  const write = async (name: string) => ({
+    ...recovery.execution!,
+    expected: unbox(await w.raw.loadRecovery(call)).state.revision,
+    operation: op(name),
+    dispatch: kept,
+  })
   unbox(
-    await w.raw.recordSend({
-      ...recovery.execution,
-      expected: unbox(await w.raw.loadRecovery(call)).state.revision,
-      operation: op('warm-send'),
-      dispatch: kept,
-      state: 'started',
+    await w.raw.recordMaterialization({
+      ...(await write('warm-material')),
+      receipt: {
+        supplier: request.suppliers[0]!.adoption,
+        representation: requestRepresentation(request),
+        payloadDigest: 'a'.repeat(64),
+      },
+      window: 'w-kept',
     }),
+  )
+  unbox(await w.raw.recordSend({ ...(await write('warm-send')), state: 'started' }))
+  unbox(
+    await w.raw.preserve({
+      ...(await write('warm-read')),
+      window: 'w-kept',
+      facts: [
+        { kind: 'response', request: 'gen-kept-1' },
+        { kind: 'ended', termination: ENDING },
+      ],
+    }),
+  )
+  expect(costLookupOf((await w.dispatches('one')).find(record => record.dispatch === kept)!)).toBe(
+    'pending',
   )
   made = true
 
   await until(
-    async () => (await w.dispatches('one')).every(record => record.account?.receipt === 'late'),
-    'the cost of every dispatch, the keep-alive among them',
+    async () =>
+      (await w.dispatches('one')).find(record => record.dispatch === kept)?.account?.receipt ===
+      'late',
+    'the cost of the keep-alive, found on the second question',
   )
-  expect(asked).toContain(String(kept))
+  expect(asked).toEqual([String(kept), String(kept)])
+  expect((await w.dispatches('one')).find(record => record.dispatch === kept)).toMatchObject({
+    keepAlive: true,
+    lookup: { misses: 1, exhausted: false },
+    account: { receipt: 'late', cost: [{ lexeme: '0.0000916' }] },
+  })
 })
 
 it('looks a cost the stream did not carry up again on later wakes, and records it late once found (C14)', async () => {
@@ -2049,4 +2096,45 @@ it('stops scanning again when the plugin is unloaded, without waiting for the pa
   expect(unloaded).toBe(true)
   await vi.advanceTimersByTimeAsync(120000)
   expect(scan.attempts).toBe(1)
+})
+
+// results.maxConcurrentCalls is a held limit: the push of one call takes a place from its start to its end.
+it('pushes the results of no more calls at once than the limit, and a call that ends gives its place to one that waits', async () => {
+  const w = world({ limits: { ...LIMITS, maxConcurrentCalls: 1 }, share: 3 })
+  await w.services()
+  await w.load()
+  const scripted = scriptedReceiver()
+  const held = Promise.withResolvers<void>()
+  let inFlight = 0
+  let most = 0
+  const started: string[] = []
+  await w.register({
+    async push(input) {
+      inFlight += 1
+      most = Math.max(most, inFlight)
+      started.push(input.delivery.key.reference)
+      try {
+        if (started.length === 1) await held.promise
+        return await scripted.receiver.push(input)
+      } finally {
+        inFlight -= 1
+      }
+    },
+  })
+  const names = ['one', 'two', 'three']
+  for (const name of names) await w.admit(name)
+
+  await until(() => started.length === 1, 'the first push')
+  await quiet()
+  // The place is taken: the two other calls have settled results and wait, pushed to nobody.
+  expect(new Set(started).size).toBe(1)
+  expect(inFlight).toBe(1)
+  held.resolve()
+  await until(
+    () => names.every(name => w.record(name)?.cleanup === 'released'),
+    'every call pushed, acknowledged and cleaned up',
+  )
+  expect(new Set(started).size).toBe(3)
+  expect(most).toBe(1)
+  expect(await w.tryAdmit('fourth')).toMatchObject({ ok: { call: callOf('fourth') } })
 })

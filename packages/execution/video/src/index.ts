@@ -111,7 +111,8 @@ export function videoReader(tools: VideoTools, budget: VideoBudget): VideoReader
   ): Promise<VideoAnswer<T>> => {
     if (bytes.byteLength > budget.maxVideoBytes)
       return refused({ kind: 'too-large', reason: `over ${String(budget.maxVideoBytes)} bytes` })
-    const release = await gate()
+    const release = await gate(signal)
+    if (release === null) return refused({ kind: 'cancelled' })
     const dir = await mkdtemp(join(tmpdir(), 'omne-video-'))
     try {
       const source = join(dir, 'source')
@@ -398,7 +399,8 @@ function exec(
   })
 }
 
-function slots(count: number): () => Promise<() => void> {
+/** Places taken one for each caller; a caller that is cancelled before it has one leaves the line and takes none. */
+function slots(count: number): (signal?: AbortSignal) => Promise<(() => void) | null> {
   let free = count
   const waiting: (() => void)[] = []
   const release = () => {
@@ -406,11 +408,22 @@ function slots(count: number): () => Promise<() => void> {
     if (next === undefined) free += 1
     else next()
   }
-  return () =>
+  return signal =>
     new Promise(resolve => {
+      if (signal?.aborted === true) return resolve(null)
       if (free > 0) {
         free -= 1
+        return resolve(release)
+      }
+      const taken = () => {
+        signal?.removeEventListener('abort', left)
         resolve(release)
-      } else waiting.push(() => resolve(release))
+      }
+      const left = () => {
+        waiting.splice(waiting.indexOf(taken), 1)
+        resolve(null)
+      }
+      signal?.addEventListener('abort', left, { once: true })
+      waiting.push(taken)
     })
 }

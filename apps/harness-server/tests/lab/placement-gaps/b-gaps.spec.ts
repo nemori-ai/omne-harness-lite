@@ -311,7 +311,7 @@ describe('group b placement gaps across model, tool, execution-host and usage', 
     expect(await lab.stop(), lab.err().slice(-2000)).toBe(0)
   }, 60_000)
 
-  it.fails(
+  it(
     'K2-3: a session on another worker sees updated provider reasoning-effort preferences on its next turn and in list-models',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -338,7 +338,7 @@ describe('group b placement gaps across model, tool, execution-host and usage', 
     },
   )
 
-  it.fails(
+  it(
     'K3-12 (mcp): read-endpoint reflects the live MCP connection state after a session on another worker loses the peer',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -348,7 +348,7 @@ describe('group b placement gaps across model, tool, execution-host and usage', 
     },
   )
 
-  it.fails(
+  it(
     'K5-3: the per-tenant limit of 64 unsettled host acquisitions holds across the whole tenant rather than per worker process',
     { tags: ['slow'], timeout: 300_000 },
     async () => {

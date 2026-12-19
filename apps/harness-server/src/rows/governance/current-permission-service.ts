@@ -2,6 +2,7 @@ import { Service, type Context } from '@deepseek-ai/cordis'
 import { noArguments, referenceAdmissionCheck } from '@omne-harness/authorization'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import type { DeclarationState, DeclarationStateRead } from '../../entry/permission-declarations.ts'
 import type {
   CurrentPermissionRead,
   CurrentPermissionSource,
@@ -12,9 +13,13 @@ import { capturedInquirySchema } from './permission-inquiry.ts'
 
 type Options = Readonly<{
   identity: Readonly<{ verifier: PrincipalVerifier; standing: TenantStandingSource }>
-  runtime(
-    tenant: string,
-  ): Promise<Readonly<{ permissionBasis: CurrentPermissionSource | undefined }> | undefined>
+  runtime(tenant: string): Promise<
+    | Readonly<{
+        permissionBasis: CurrentPermissionSource | undefined
+        declarationState?: DeclarationStateRead
+      }>
+    | undefined
+  >
 }>
 
 function snapshot(input: ToolPermissionAction): ToolPermissionAction {
@@ -29,6 +34,8 @@ const unavailable = (): CurrentPermissionRead => ({
 export class CurrentPermissionService extends Service implements CurrentPermissionSource {
   static readonly provide = 'currentToolPermission'
   readonly readCurrent: CurrentPermissionSource['readCurrent']
+  /** Where the declaration of the capability an action names stands, as the governance of its tenant tells it now. */
+  readonly declarationState: (input: ToolPermissionAction) => Promise<DeclarationState>
 
   constructor(ctx: Context, options: Options) {
     super(ctx, CurrentPermissionService.provide)
@@ -56,6 +63,17 @@ export class CurrentPermissionService extends Service implements CurrentPermissi
       if (!active || checked.kind !== 'allowed') return undefined
       const runtime = await options.runtime(tenant.value)
       return active ? runtime : undefined
+    }
+    this.declarationState = async raw => {
+      try {
+        const runtime = await runtimeFor(snapshot(raw))
+        if (runtime === undefined) return { kind: 'unreadable' }
+        if (runtime.declarationState === undefined) return { kind: 'unsupported' }
+        const state = await runtime.declarationState({ ...raw.capability })
+        return active ? state : { kind: 'unreadable' }
+      } catch {
+        return { kind: 'unreadable' }
+      }
     }
     this.readCurrent = async raw => {
       try {

@@ -90,7 +90,7 @@
       "taken": "开始推送时 `packages/model/model-host-local/src/plugins/runtime.ts#running.set(key, task)`",
       "returned": "推送的 finally 里 `packages/model/model-host-local/src/plugins/runtime.ts#running.delete(key)`；成功、失败与抛出都走 finally；进程退出时随进程清空",
       "whenFull": "留在待推的表里，有推送做完时出队；之后按 1、5、30 秒重推",
-      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/model/model-host-local/tests/runtime-push.spec.ts#pushes the frozen result to the registered receiver and then acknowledges it through the retained handoff`，它只用这个上限的缺省值",
+      "guard": "`packages/model/model-host-local/tests/runtime-push.spec.ts#pushes the results of no more calls at once than the limit, and a call that ends gives its place to one that waits`",
       "derivedFrom": "等于 LOCAL_CONCURRENT_MODEL_CALLS：每个在途调用至多一次推送在跑"
     },
     {
@@ -202,7 +202,7 @@
       "taken": "绑定时 `packages/model/model/src/commands/initial.ts#this.#bindings.set(instance, binding)`",
       "returned": "关通道时 `packages/model/model/src/commands/initial.ts#this.#bindings.delete(instance)`；按实例计，进程退出时清空",
       "whenFull": "答 `packages/model/model/src/commands/initial.ts#return { failure: failure('binding-capacity') }`",
-      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/model/model/tests/confirmation-order.spec.ts#initial confirmation and a throwing diagnostic cannot replace the committed outcome`，它只用这个上限的缺省值"
+      "guard": "`packages/model/model/tests/initial-execution-refusals.spec.ts#takes a binding for each open channel up to the limit, refuses one more, and takes one again after a close`"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
@@ -410,7 +410,7 @@
       "taken": "订阅时 `packages/tool/tool-host-local/src/runtime-publication.ts#subscriptions.add(subscriber)`",
       "returned": "订阅结束时 `packages/tool/tool-host-local/src/runtime-publication.ts#subscriptions.delete(subscriber)`；没有逐行核每条结束路径",
       "whenFull": "新订阅以 capacity 结束（`packages/tool/tool-host-local/src/runtime-publication.ts#subscriber.end = { kind: 'ended', reason: 'capacity' }`），不挡执行",
-      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/tool/tool-host-local/tests/runtime-composition/lifecycle.spec.ts#refuses a runtime whose %s is no positive safe integer, and takes the least legal one`，它只用这个上限的缺省值"
+      "guard": "`packages/tool/tool-host-local/tests/runtime-composition/publication.spec.ts#takes an observer for each subscription up to the limit, ends one more with capacity, and takes one again after a return and after an abort`"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
@@ -419,7 +419,7 @@
       "taken": "入队时 `packages/tool/tool-host-local/src/runtime-publication.ts#subscriber.queue.push({`",
       "returned": "送出时 `packages/tool/tool-host-local/src/runtime-publication.ts#const next = subscriber.queue.shift()`；订阅结束时整个丢掉",
       "whenFull": "以缺口结束这个订阅（reason buffer），客户端从游标重新观察",
-      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/tool/tool-host-local/tests/runtime-composition/lifecycle.spec.ts#refuses a runtime whose %s is no positive safe integer, and takes the least legal one`，它只用这个上限的缺省值"
+      "guard": "`packages/tool/tool-host-local/tests/runtime-composition/publication.spec.ts#ends an observation that leaves more frames unread than its queue holds with a gap, and the observer it held is free for another`"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
@@ -447,7 +447,7 @@
       "taken": "起这么多个装的协程（`apps/harness-server/src/rows/governance/tool-installation.ts#await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))`）",
       "returned": "每一项成功或失败都结清（`apps/harness-server/src/rows/governance/tool-installation.ts#const [result] = await Promise.allSettled([run(item)])`）之后，协程取下一项；安装结束时都还",
       "whenFull": "其余的项等一个协程空出，不失败",
-      "guard": "缺：没有用例把它设小、撞到它。最近的是 `apps/harness-server/tests/rows/governance/unmapped-installation.spec.ts#installs and adopts a real asset without inventing an organization Settings source`，它只用这个上限的缺省值"
+      "guard": "`apps/harness-server/tests/rows/governance/tool-installation.spec.ts#prepares the tools of a release side by side, at most %i at a time, and registers all their declarations in one contribution once every one is ready`"
     },
     {
       "file": "apps/harness-server/src/rows/governance/index.ts",
@@ -456,7 +456,7 @@
       "taken": "同上 `apps/harness-server/src/rows/governance/tool-installation.ts#await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))`",
       "returned": "同上 `apps/harness-server/src/rows/governance/tool-installation.ts#const [result] = await Promise.allSettled([run(item)])`",
       "whenFull": "其余的项等一个协程空出，不失败",
-      "guard": "缺：没有用例把它设小、撞到它。最近的是 `apps/harness-server/tests/rows/governance/unmapped-installation.spec.ts#installs and adopts a real asset without inventing an organization Settings source`，它只用这个上限的缺省值",
+      "guard": "`apps/harness-server/tests/rows/governance/tool-installation.spec.ts#prepares the tools of a release side by side, at most %i at a time, and registers all their declarations in one contribution once every one is ready`",
       "derivedFrom": "缺省取 LOCAL_GOVERNANCE_OPENING.installationConcurrency，与运维层给的是同一个数"
     },
     {
@@ -492,8 +492,8 @@
       "holds": "同时在跑的视频解码（ffmpeg 与 ffprobe）",
       "taken": "开始时 `packages/execution/video/src/index.ts#free -= 1`",
       "returned": "解码的 finally 里交给下一个等待者，没有等待者才 `packages/execution/video/src/index.ts#if (next === undefined) free += 1`",
-      "whenFull": "排队等（`packages/execution/video/src/index.ts#} else waiting.push(() => resolve(release))`），等待者不能取消",
-      "guard": "缺：没有用例把它设小、撞到它。最近的是 `packages/execution/video/tests/public-entry.spec.ts#refuses to build a reader without both paths or with a budget that is not positive`，它只用这个上限的缺省值"
+      "whenFull": "排队等（`packages/execution/video/src/index.ts#waiting.push(taken)`），前面的读取做完时被叫到；排队时被取消就离队并答已取消，不占位（`packages/execution/video/src/index.ts#waiting.splice(waiting.indexOf(taken), 1)`）",
+      "guard": "`packages/execution/video/tests/read.spec.ts#runs no more reads at once than %i, and a read that ends gives its place to one that waits`；取消排队中的读取由 `packages/execution/video/tests/read.spec.ts#a read cancelled while it waits for a place answers cancelled at once, starts nothing, and leaves the place to the next` 守"
     },
     {
       "file": "apps/harness-server/src/rows/execution-host/index.ts",

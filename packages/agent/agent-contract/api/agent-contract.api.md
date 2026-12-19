@@ -4558,6 +4558,7 @@ export type AdmissionDecision = Readonly<{
 }> | Readonly<{
     kind: 'unavailable';
     diagnostic: string;
+    wake?: Promise<void>;
 }> | Readonly<{
     kind: 'undecidable';
     diagnostic: string;

@@ -22,6 +22,7 @@ import { createSettingsGuard, type CardsReader } from '../authorization/settings
 import { actingAdmit, createActingSettings, type ActingSettings } from './acting-settings.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
 import { createTenantSettingsPermissions } from './tenant-settings-permissions.ts'
+import { createSettingsRevisions, type SettingsRevisions } from './settings-revisions.ts'
 
 type Face = TenantSettings<unknown>
 export type SettingsChanges = (tenantRef: string, listener: () => void) => () => void
@@ -37,6 +38,7 @@ export abstract class TenantSettingsService extends Service implements Face {
   abstract readonly set: Face['set']
   abstract readonly clear: Face['clear']
   abstract readonly changes: SettingsChanges
+  abstract readonly noteSecretWrite: (tenant: TenantId) => Promise<void>
 }
 export const tenantSettingsKey = TenantSettingsService.provide
 
@@ -59,25 +61,10 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-// A write whose outcome is not known counts: what a row kept may be stale after it.
-function writeCounts() {
-  const counts = new Map<string, number>()
-  const keyOf = (tenant: TenantId) => {
-    const encoded = tenantCodec.encode(tenant)
-    return encoded.ok ? encoded.value : undefined
-  }
-  return {
-    of: (tenant: TenantId) => counts.get(keyOf(tenant) ?? '') ?? 0,
-    async counted(tenant: TenantId, write: Promise<Awaited<ReturnType<Face['set']>>>) {
-      const outcome = await write
-      const key = keyOf(tenant)
-      if (key !== undefined && (outcome.kind === 'written' || outcome.kind === 'unknown'))
-        counts.set(key, (counts.get(key) ?? 0) + 1)
-      return outcome
-    },
-  }
+function tenantRefOf(tenant: TenantId): string | undefined {
+  const encoded = tenantCodec.encode(tenant)
+  return encoded.ok ? encoded.value : undefined
 }
-type WriteCounts = ReturnType<typeof writeCounts>
 
 class TenantSettingsImpl extends TenantSettingsService {
   readonly list: Face['list']
@@ -85,23 +72,53 @@ class TenantSettingsImpl extends TenantSettingsService {
   readonly set: Face['set']
   readonly clear: Face['clear']
   readonly changes: SettingsChanges
-  constructor(ctx: Context, face: Face, writes: WriteCounts, changes: SettingsChanges) {
+  readonly noteSecretWrite: TenantSettingsService['noteSecretWrite']
+  constructor(
+    ctx: Context,
+    face: Face,
+    host: Pick<TenantGovernanceHost, 'settings'>,
+    revisions: SettingsRevisions,
+  ) {
     super(ctx)
     this.list = input => face.list(input)
     this.describe = input => face.describe(input)
-    this.set = input => writes.counted(input.tenant, face.set(input))
-    this.clear = input => writes.counted(input.tenant, face.clear(input))
-    this.changes = changes
+    this.set = input => noted(revisions, input.tenant, face.set(input))
+    this.clear = input => noted(revisions, input.tenant, face.clear(input))
+    this.changes = (tenantRef, listener) => revisions.changes(tenantRef, listener)
+    this.noteSecretWrite = async tenant => {
+      const tenantRef = tenantRefOf(tenant)
+      if (tenantRef === undefined) return
+      try {
+        const settings = await host.settings(tenantRef)
+        await settings?.secretWritten()
+      } catch {
+        // A revision that failed to land leaves other processes until their next read.
+      }
+      revisions.local(tenantRef)
+    }
   }
+}
+
+async function noted<T extends Readonly<{ kind: string }>>(
+  revisions: SettingsRevisions,
+  tenant: TenantId,
+  write: Promise<T>,
+): Promise<T> {
+  const outcome = await write
+  if (outcome.kind === 'written' || outcome.kind === 'unknown') {
+    const tenantRef = tenantRefOf(tenant)
+    if (tenantRef !== undefined) revisions.local(tenantRef)
+  }
+  return outcome
 }
 
 class TenantActingSettingsImpl extends TenantActingSettingsService {
   readonly list: ActingSettings['list']
   readonly write: ActingSettings['write']
-  constructor(ctx: Context, acting: ActingSettings, writes: WriteCounts) {
+  constructor(ctx: Context, acting: ActingSettings, revisions: SettingsRevisions) {
     super(ctx)
     this.list = input => acting.list(input)
-    this.write = input => writes.counted(input.tenant, acting.write(input))
+    this.write = input => noted(revisions, input.tenant, acting.write(input))
   }
 }
 
@@ -114,9 +131,9 @@ export type TenantSettingsServiceOptions = Readonly<{
   categoryGates?: readonly CategoryGateTemplate[]
   identity: Readonly<{ verifier: PrincipalVerifier; standing: TenantStandingSource }>
   active(): boolean
-  /** Where a card answer is read back; absent, no session work sets a tenant setting. */
   cards?: CardsReader
   validateWrite?: (tenant: TenantId, command: SettingsChange) => Promise<WriteOutcome | null>
+  readRevision?(tenantRef: string): Promise<string | undefined>
 }>
 
 const unavailable = { kind: 'rejected', reason: 'unavailable' } as const
@@ -188,24 +205,6 @@ export function createTenantSettingsFace(
   })
 }
 
-export function settingsChangesOf(host: Pick<TenantGovernanceHost, 'settings'>): SettingsChanges {
-  return (tenantRef, listener) => {
-    let left = false
-    let leave = () => {}
-    void host.settings(tenantRef).then(
-      settings => {
-        if (!left && settings !== undefined) leave = settings.changes.subscribe(() => listener())
-      },
-      () => {},
-    )
-    return () => {
-      left = true
-      leave()
-    }
-  }
-}
-
-/** Provides the settings face people use, and the read of an asset's settings the release's rows use. */
 export function provideTenantSettings(ctx: Context, given: TenantSettingsServiceOptions) {
   const options: TenantSettingsServiceOptions = {
     ...given,
@@ -228,25 +227,24 @@ export function provideTenantSettings(ctx: Context, given: TenantSettingsService
       }
     },
   }
-  const writes = writeCounts()
-  new TenantSettingsImpl(
-    ctx,
-    createTenantSettingsFace(options),
-    writes,
-    settingsChangesOf(options.host),
-  )
+  const revisions = createSettingsRevisions({
+    host: options.host,
+    read: options.readRevision ?? (() => Promise.resolve(undefined)),
+  })
+  new TenantSettingsImpl(ctx, createTenantSettingsFace(options), options.host, revisions)
   new TenantAssetSettingsImpl(
     ctx,
     createTenantSettingsFace(options, async () => (options.active() ? 'allowed' : 'unavailable')),
-    writes,
+    revisions,
     declaredOf(options),
   )
   const acting = actingAdmit(options.identity, options.active)
   new TenantActingSettingsImpl(
     ctx,
     createActingSettings(createTenantSettingsFace(options, input => acting(input))),
-    writes,
+    revisions,
   )
+  return revisions
 }
 
 export type AssetSettingsQuery =
@@ -259,13 +257,11 @@ export abstract class TenantAssetSettingsService extends Service {
   constructor(ctx: Context) {
     super(ctx, TenantAssetSettingsService.provide)
   }
-  /** Every setting of the tenant's assets of one category, or its independent settings, in one read; `unknown` when not read whole. */
   abstract readonly items: (
     query: AssetSettingsQuery,
   ) => Promise<readonly SettingView[] | 'unknown'>
-  /** Moves at each write of the tenant's settings through this process. */
-  abstract readonly writes: (tenant: TenantId) => number
-  /** The assets the tenant holds, each with the settings definition governance installed for it. */
+  /** Moves whenever a setting or secret of the tenant changes, here or in another process. */
+  abstract readonly revision: (tenant: TenantId) => string | undefined
   abstract readonly declared: (tenant: TenantId) => Promise<readonly DeclaredAsset[] | 'unknown'>
 }
 
@@ -306,12 +302,12 @@ const ITEMS_PAGE = 100
 
 class TenantAssetSettingsImpl extends TenantAssetSettingsService {
   readonly items: TenantAssetSettingsService['items']
-  readonly writes: TenantAssetSettingsService['writes']
+  readonly revision: TenantAssetSettingsService['revision']
   readonly declared: TenantAssetSettingsService['declared']
   constructor(
     ctx: Context,
     face: Face,
-    writes: WriteCounts,
+    revisions: SettingsRevisions,
     declared: TenantAssetSettingsService['declared'],
   ) {
     super(ctx)
@@ -337,7 +333,10 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
       } while (after !== null)
       return found
     }
-    this.writes = tenant => writes.of(tenant)
+    this.revision = tenant => {
+      const tenantRef = tenantRefOf(tenant)
+      return tenantRef === undefined ? undefined : revisions.stamp(tenantRef)
+    }
     this.declared = declared
   }
 }

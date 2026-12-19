@@ -31,9 +31,6 @@ export type DoorAnswer =
 
 const firstLine = (text: string): string => text.split('\n')[0] ?? ''
 
-/** What the daemon keeps of each session unit: how often in a row its work in hand was cut off by its holder's
- *  fall, and whether it is normal, paused until its holder writes the outcome, or isolated. All of it is soft:
- *  a daemon that starts again knows none of it, and a paused session still waits in its own log. */
 export class UnitInterruptions {
   readonly #limit: number
   readonly #write: (record: Record<string, unknown>) => void
@@ -81,7 +78,6 @@ export class UnitInterruptions {
     }
   }
 
-  /** The unit went to a holder that has not yet said it took it up. */
   handed(unit: string): void {
     this.#seen.delete(unit)
   }
@@ -97,7 +93,6 @@ export class UnitInterruptions {
       }
   }
 
-  /** Isolated and not let through by a retry: no worker is given the unit. */
   isolated(unit: string): boolean {
     return this.#kept.get(unit)?.state === 'isolated'
   }

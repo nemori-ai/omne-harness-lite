@@ -1,6 +1,6 @@
 // @module-tag slow
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -268,4 +268,77 @@ describe('what a read refuses', () => {
     const stopped = AbortSignal.abort()
     expect(await reader.metadata(voiced, stopped)).toMatchObject({ refusal: { kind: 'cancelled' } })
   })
+})
+
+// maxConcurrent is a held limit: a read takes a place before it spools the video and gives it back when its work ends.
+describe('the places of concurrent reads', () => {
+  // An ffprobe that writes when it starts and ends, and takes a moment, so that overlapping runs show in the log.
+  function logged(name: string) {
+    const log = join(dir, `${name}.log`)
+    const probe = join(dir, `${name}-ffprobe.sh`)
+    writeFileSync(log, '')
+    writeFileSync(
+      probe,
+      `#!/bin/sh\necho start >> "${log}"\nsleep 0.3\n"${FFPROBE}" "$@"\ncode=$?\necho end >> "${log}"\nexit $code\n`,
+    )
+    chmodSync(probe, 0o755)
+    const lines = () => readFileSync(log, 'utf8').split('\n').filter(Boolean)
+    return { probe, lines }
+  }
+  const most = (lines: readonly string[]) => {
+    let open = 0
+    let peak = 0
+    for (const line of lines) {
+      open += line === 'start' ? 1 : -1
+      peak = Math.max(peak, open)
+    }
+    return peak
+  }
+
+  it.each([1, 2])(
+    'runs no more reads at once than %i, and a read that ends gives its place to one that waits',
+    async limit => {
+      const { probe, lines } = logged(`fill-${String(limit)}`)
+      const few = videoReader(
+        { ffmpeg: FFMPEG, ffprobe: probe },
+        { ...BUDGET, maxConcurrent: limit },
+      )
+      const answers = await Promise.all(Array.from({ length: 5 }, () => few.metadata(voiced)))
+      expect(answers.map(answer => answer.kind)).toEqual(Array.from({ length: 5 }, () => 'ok'))
+      expect(lines().filter(line => line === 'start')).toHaveLength(5)
+      expect(most(lines())).toBe(limit)
+      // A read that fails gives its place back too: the next ones still run.
+      const broken = await Promise.all([
+        few.metadata(new Uint8Array([1, 2, 3, 4])),
+        few.metadata(voiced),
+        few.metadata(voiced),
+      ])
+      expect(broken.map(answer => answer.kind)).toEqual(['refused', 'ok', 'ok'])
+    },
+    60_000,
+  )
+
+  it('a read cancelled while it waits for a place answers cancelled at once, starts nothing, and leaves the place to the next', async () => {
+    const { probe, lines } = logged('cancel')
+    const one = videoReader({ ffmpeg: FFMPEG, ffprobe: probe }, { ...BUDGET, maxConcurrent: 1 })
+    const order: string[] = []
+    const first = one.metadata(voiced).then(answer => {
+      order.push('first')
+      return answer
+    })
+    const stop = new AbortController()
+    const waiting = one.metadata(voiced, stop.signal).then(answer => {
+      order.push('cancelled')
+      return answer
+    })
+    const third = one.metadata(voiced)
+    stop.abort()
+    expect(await waiting).toMatchObject({ refusal: { kind: 'cancelled' } })
+    expect((await first).kind).toBe('ok')
+    expect((await third).kind).toBe('ok')
+    // It did not wait for the read ahead of it, and it never ran: two reads started, one after the other.
+    expect(order).toEqual(['cancelled', 'first'])
+    expect(lines().filter(line => line === 'start')).toHaveLength(2)
+    expect(most(lines())).toBe(1)
+  }, 60_000)
 })

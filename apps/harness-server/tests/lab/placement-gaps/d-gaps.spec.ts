@@ -81,11 +81,18 @@ async function k1_10_mediaWatchAcrossWorkers(
     const running = fastRoundOf(world, world.first, `in-${tag}`, 'go-k1-10')
     await until(() => gate.arrived() === 1, `transcribe arrival for ${tag}`)
     const waitMs = world.placement === 'together' ? 5000 : 1800
-    const sawStart = await tryUntil(() => frames.length > 0, waitMs)
+    const sawStartFrame = await tryUntil(() => frames.length > 0, waitMs)
+    const started = sawStartFrame ? await media['describe-media']({ tenant, ref }) : undefined
+    const sawStart = started?.outcome === 'succeeded' && started.body.preprocess.kind === 'running'
     frames.length = 0
     gate.release(500, 'upstream down')
     await running
-    const sawFail = await tryUntil(() => frames.length > 0, waitMs)
+    const sawFailFrame = await tryUntil(() => frames.length > 0, waitMs)
+    const failed = sawFailFrame ? await media['describe-media']({ tenant, ref }) : undefined
+    const sawFail =
+      failed?.outcome === 'succeeded' &&
+      failed.body.preprocess.kind === 'failed' &&
+      failed.body.preprocess.reason === 'engine-unavailable'
     return { sawStart, sawFail }
   } finally {
     gate.release(500, 'cleanup')
@@ -245,21 +252,23 @@ async function k4_8_drbSubscriptionSettleAcrossWorkers(world: Placed): Promise<u
   const drbs = drbsOf(world)
   const notifications = notificationsOf(world)
   const pileIds = Array.from({ length: 60 }, (_, i) => `pile-uf6-${String(i)}`)
-  const firstRef = await uploadWav(world, `up-uf6-${world.placement}`, `uf6-${world.placement}`)
-  const refText = JSON.stringify({
-    storage: firstRef.storage,
-    key: firstRef.key,
-    mediaType: firstRef.mediaType,
-    bytes: firstRef.bytes,
-    digest: firstRef.digest,
-  })
-  const placed = await canvas.place({
-    tenant,
-    canvas: 'main',
-    reference: { kind: 'media.object', ref: refText },
-  })
-  if (placed.outcome !== 'succeeded') throw new Error(`canvas place: ${placed.outcome}`)
+  // A pile goes when its last item leaves, and a reference is on the canvas once: one medium for each pile.
   for (let i = 0; i < pileIds.length; i += 1) {
+    const tag = `uf6-${world.placement}-${String(i)}`
+    const ref = await uploadWav(world, `up-${tag}`, tag)
+    const refText = JSON.stringify({
+      storage: ref.storage,
+      key: ref.key,
+      mediaType: ref.mediaType,
+      bytes: ref.bytes,
+      digest: ref.digest,
+    })
+    const placed = await canvas.place({
+      tenant,
+      canvas: 'main',
+      reference: { kind: 'media.object', ref: refText },
+    })
+    if (placed.outcome !== 'succeeded') throw new Error(`canvas place: ${placed.outcome}`)
     const madePile = await canvas.pile({
       tenant,
       canvas: 'main',
@@ -301,7 +310,7 @@ async function k4_8_drbSubscriptionSettleAcrossWorkers(world: Placed): Promise<u
       })),
     },
   })
-  if (adjusted.outcome !== 'succeeded') throw new Error(`drb adjust: ${adjusted.outcome}`)
+  if (adjusted.outcome !== 'succeeded') throw new Error(`drb adjust: ${JSON.stringify(adjusted)}`)
 
   await fastRoundOf(world, world.first, 'in-uf6-unsub', UNSUBSCRIBE_WORDS)
 
@@ -399,7 +408,7 @@ describe('placement gaps group d: media and DRB', () => {
     await transcribe.close()
   }, 60_000)
 
-  it.fails(
+  it(
     'K1-10: an observer of a medium hears when a conversion on another worker starts and fails',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -423,7 +432,7 @@ describe('placement gaps group d: media and DRB', () => {
     },
   )
 
-  it.fails(
+  it(
     'K4-2: prepare-media and a session loop convert the same medium once across workers (ME-11)',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -435,7 +444,7 @@ describe('placement gaps group d: media and DRB', () => {
     },
   )
 
-  it.fails(
+  it(
     'K4-3: reconciling which DRB a session uses runs serially across workers without duplicate marks',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -450,7 +459,7 @@ describe('placement gaps group d: media and DRB', () => {
     },
   )
 
-  it.fails(
+  it(
     'K4-8 (Uf-6): unsubscribing in a session waits for an in-flight subscription pass on the tenant holder so no forgotten subscription remains',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -460,7 +469,7 @@ describe('placement gaps group d: media and DRB', () => {
     },
   )
 
-  it.fails(
+  it(
     'K5-4a (Uf-5): remote transcription engine concurrency cap holds across the whole deployment rather than per worker',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -472,7 +481,7 @@ describe('placement gaps group d: media and DRB', () => {
     },
   )
 
-  it.fails(
+  it(
     'K7-2: a failed conversion on one worker is reported as failed rather than not-started or unended on another worker',
     { tags: ['slow'], timeout: 240_000 },
     async () => {

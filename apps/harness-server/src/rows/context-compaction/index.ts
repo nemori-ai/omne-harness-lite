@@ -16,9 +16,11 @@ import {
   type CompactionStore,
 } from '@omne-harness/context-compaction'
 import { createContextCompactionPlugin } from '@omne-harness/context-compaction/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 
 export type ContextCompactionRowInput = Readonly<{
@@ -27,6 +29,36 @@ export type ContextCompactionRowInput = Readonly<{
   provides?: readonly string[]
   executor(ctx: Context, store: CompactionStore): Promise<CompactionExecutor> | CompactionExecutor
 }>
+
+/** A task is reconciled by the process that holds its tenant; that process looks again when another commits. */
+export function heldTenants(ctx: Context) {
+  const held: { locality: Locality | undefined } = { locality: undefined }
+  const wakes = new Set<() => void>()
+  ctx.inject([localityKey], child => {
+    const locality = child.get(localityKey) as Locality
+    if (locality.selfSlot() === undefined) return
+    child.effect(() => {
+      const job = locality.job('context-compaction', () => {
+        for (const wake of wakes) wake()
+      })
+      held.locality = locality
+      return () => {
+        held.locality = undefined
+        job.withdraw()
+      }
+    }, 'context-compaction.held')
+  })
+  return {
+    async mine(ref: Readonly<{ tenant: Parameters<typeof tenantCodec.encode>[0] }>) {
+      const tenant = tenantCodec.encode(ref.tenant)
+      return held.locality === undefined || !tenant.ok || held.locality.ownsTenant(tenant.value)
+    },
+    follow(wake: () => void) {
+      wakes.add(wake)
+      return () => void wakes.delete(wake)
+    },
+  }
+}
 
 export function createContextCompactionRow(input: ContextCompactionRowInput) {
   const inject = [
@@ -44,6 +76,7 @@ export function createContextCompactionRow(input: ContextCompactionRowInput) {
     lifecycle: { kind: 'none' },
     plugin: createContextCompactionPlugin({
       inject,
+      holding: heldTenants,
       async create(ctx) {
         const storage = ctx.get(storageKey) as SqlStorage
         const access = ctx.get(agentAccessCheckKey) as AgentAccessCheck<unknown>

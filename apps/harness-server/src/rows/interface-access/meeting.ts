@@ -72,8 +72,8 @@ export function meetingInspect(peers: Peers | undefined, here: InspectHere): Ins
     return matchAsked<Answer, Promise<Answer>>(reply, {
       answered: async answer => answer,
       absent: () => here(tenant, asked, signal),
-      unavailable: () => here(tenant, asked, signal),
-      unknown: () => here(tenant, asked, signal),
+      unavailable: async () => ({ kind: 'unavailable', why: 'holder-away' }),
+      unknown: async () => ({ kind: 'unavailable', why: 'no-reply' }),
     })
   }
 }

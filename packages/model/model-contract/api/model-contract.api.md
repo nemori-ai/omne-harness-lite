@@ -327,6 +327,7 @@
 - `readOutputSchema` · `output-schema.d.ts`
 - `readProfileResolution` · `profile-codec.d.ts`
 - `readVideoReadBlocks` · `video-read.d.ts`
+- `receiptMismatch` · `result-delivery-judge.d.ts`
 - `replaySourceCall` · `replay-values.d.ts`
 - `resolveModelInvocationRef` · `reference.d.ts`
 - `supportedReasoningEfforts` · `profile.d.ts`
@@ -1878,7 +1879,7 @@ export { dispatchSend } from './dispatch-facts.ts';
 export type * from './result-delivery-values.ts';
 export type * from './result-delivery.ts';
 export type * from './result-delivery-judge.ts';
-export { judgeModelDelivery } from './result-delivery-judge.ts';
+export { judgeModelDelivery, receiptMismatch } from './result-delivery-judge.ts';
 export type * from './model-stream-values.ts';
 export type * from './model-stream.ts';
 export { diffModelStream, applyModelStreamDelta } from './model-stream-values.ts';
@@ -3904,6 +3905,7 @@ export {};
 ```ts
 import type { TenantId } from '@omne-harness/legal-identity';
 import { type Outcome } from '@omne-harness/operation-result';
+import type { ModelSavedReceipt } from './result-delivery.ts';
 import type { ModelDelivery } from './result-delivery-values.ts';
 export type ModelDeliveryRejection = Readonly<{
     field: 'tenant';
@@ -3927,6 +3929,7 @@ export type ModelDeliveryRejection = Readonly<{
     field: 'frames';
     reason: 'range-mismatch';
 }>;
+export declare function receiptMismatch(delivery: ModelDelivery, receipt: ModelSavedReceipt): 'key' | 'owner' | null;
 export declare function judgeModelDelivery(input: Readonly<{
     tenant: TenantId;
     delivery: ModelDelivery;
@@ -4955,7 +4958,8 @@ export type ScriptedResultPusherOptions<P> = Readonly<{
 export type PushFailure = Readonly<{
     kind: 'no-receiver';
 }> | Readonly<{
-    kind: 'receipt-key-mismatch';
+    kind: 'receipt-mismatch';
+    differs: 'key' | 'owner';
     receipt: ModelSavedReceipt;
 }> | Readonly<{
     kind: 'rejected';

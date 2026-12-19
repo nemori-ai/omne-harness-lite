@@ -210,7 +210,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     const fault = mode === 'provider' ? await installRelease(runtime) : undefined
     if (fault !== undefined) await close()
     return fault === undefined
-      ? { ...runtime, close }
+      ? { ...runtime, close, declarationState: capabilities.stateOf }
       : {
           kind: 'unavailable',
           owner: 'harness.tenant-governance',

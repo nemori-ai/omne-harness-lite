@@ -56,7 +56,6 @@ import {
   type TenantAssetSettingsService,
 } from '../governance/tenant-settings-service.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
-import { settingsSecretItemsKey } from '../settings/index.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { CREDENTIAL_ITEM, createCredentialUse, credentialKey } from './credential.ts'
 import { placedGovernance, placedSecretKey } from './placed-governed.ts'
@@ -216,8 +215,7 @@ function stampOf(ctx: Context): AdoptionStamp {
       })
       ctx.effect(() => stop, 'mcp.adoption-watch')
     }
-    const secrets = ctx.get(settingsSecretItemsKey, false)?.writes(tenant) ?? 0
-    return `${String(changed.get(tenantRef) ?? 0)}/${String(settings.writes(tenant))}/${String(secrets)}`
+    return `${String(changed.get(tenantRef) ?? 0)}/${settings.revision(tenant) ?? ''}`
   }
 }
 

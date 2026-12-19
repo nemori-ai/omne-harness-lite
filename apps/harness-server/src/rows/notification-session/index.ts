@@ -12,16 +12,13 @@ import {
   sessionInputChannel,
   type SessionIntake,
 } from '@omne-harness/notification-session'
-import {
-  sessionInputSourcesKey,
-  sessionKey,
-  type SessionService,
-} from '@omne-harness/session-cordis-contract/cordis'
+import { sessionInputSourcesKey } from '@omne-harness/session-cordis-contract/cordis'
 import { NOTIFICATION_PRINCIPAL_KEY } from '../../entry/notification-principal.ts'
 import { defineRow } from '../../row.ts'
 import { NOTIFICATION_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { notificationSessionSide } from '../notification/session-side.ts'
+import { sessionsPortDeps } from '../session-input-sources/port.ts'
 import { runningOf, sessionOfTenantOf } from './running.ts'
 
 export const notificationSessionConfig = z.strictObject({
@@ -29,13 +26,13 @@ export const notificationSessionConfig = z.strictObject({
   minIntervalMs: z.number().int().min(0).max(86_400_000),
 })
 
-/** Session's intake as the system principal of notifications, read at each delivery; `unknown` when it throws. */
+/** Session's intake as the system principal of notifications, read at each delivery where the session is held; `unknown` when it throws. */
 function intakeOf(ctx: Context, system: unknown): SessionIntake {
-  const scope = ctx.intercept(sessionKey, { caller: 'intake' })
+  const accept = sessionsPortDeps(ctx).accept
   return {
     async accept({ tenant, session, operation, value }) {
-      const service = scope.get(sessionKey, false) as SessionService | undefined
-      if (service === undefined)
+      const here = accept()
+      if (here === undefined)
         return {
           failure: {
             kind: 'unavailable',
@@ -44,7 +41,7 @@ function intakeOf(ctx: Context, system: unknown): SessionIntake {
           },
         }
       try {
-        return await service.work.accept({ principal: system, tenant, session, operation, value })
+        return await here({ principal: system, tenant, session, operation, value })
       } catch {
         return 'unknown'
       }

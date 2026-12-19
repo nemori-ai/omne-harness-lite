@@ -14,12 +14,13 @@
     "12": "sha256:bc099f8419c63d7135b3596df109e3c3b7812a07da6f052c93bef6a7834fc640",
     "13": "sha256:053dd477cc99393fd4ddf5370131e96653b60723fe87071eb04607b78a95d0bc",
     "14": "sha256:d8dd2238f387fdff4a631caca1653609dff5230ce236f4aa6e04c220d7c98aa2",
-    "15": "sha256:a16d02c7af52f68b92b37db653b1ac6c1336dca42292634e129a75c46c13f1ff",
-    "16": "sha256:40b5d2e8b824626af400d43652fe91bb1d345022e158aca73439b36c0ce93cb8"
+    "15": "sha256:51c28e519028324aaa15a225441af0f66d9099108147e51de15a3d51dd27864e",
+    "16": "sha256:7dd0906bea8202fee81e7afb7d33bddd8a29586b7d9fbcf994efecae8c9232f6",
+    "17": "sha256:dc5f5f915c8b3595ff14d1b9fcb3eb487c83cf1eb2cac8752a127e3f3982c3f8"
   },
   "major": 1,
   "name": "session",
-  "revision": 16,
+  "revision": 17,
   "rules": {
     "observations": {
       "observe-session": {
@@ -195,7 +196,7 @@
                     },
                     "kind": "object"
                   },
-                  "since": 15
+                  "since": 16
                 },
                 "projection": {
                   "rule": {
@@ -939,6 +940,13 @@
           "denied": true,
           "invalid": {
             "fields": {
+              "field": {
+                "optional": true,
+                "rule": {
+                  "kind": "text"
+                },
+                "since": 15
+              },
               "loop": {
                 "optional": true,
                 "rule": {
@@ -989,6 +997,13 @@
                   "kind": "object"
                 },
                 "since": 9
+              },
+              "reason": {
+                "optional": true,
+                "rule": {
+                  "kind": "string"
+                },
+                "since": 15
               }
             },
             "kind": "object"
@@ -2347,7 +2362,7 @@
                           },
                           "kind": "object"
                         },
-                        "since": 15
+                        "since": 16
                       }
                     },
                     "kind": "object"
@@ -2465,7 +2480,7 @@
             "kind": "object"
           }
         },
-        "since": 15
+        "since": 16
       },
       "read-input-fate": {
         "body": {
@@ -3190,7 +3205,7 @@
                                     "rule": {
                                       "kind": "count"
                                     },
-                                    "since": 16
+                                    "since": 17
                                   },
                                   "kind": {
                                     "rule": {

@@ -163,3 +163,36 @@ it('binds every first call a channel prepares and keeps refusing once the bindin
     failure: { kind: 'denied', action: 'execution-channel' },
   })
 })
+
+// maxBindings is a held limit: a channel takes one binding when it opens and gives it back when it closes.
+it('takes a binding for each open channel up to the limit, refuses one more, and takes one again after a close', () => {
+  const f = fixture()
+  const run = createModelInitialRun<typeof f.principal>({
+    limits: { maxBindings: 2 },
+    checkOriginRead: () => ({ ok: undefined }),
+  })
+  const memory = new MemoryState(f.options)
+  const bridge = createModelObservationStorage({
+    storage: memory,
+    authority: f.options.authority,
+    initialRun: run,
+    report: () => {},
+  })
+  const core = createModelCommandsCore({ ...f.options, initialRun: run }, bridge.storage)
+  const initial = createModelInitialExecution({ core, run })
+  const full = { failure: { kind: 'unavailable', diagnostic: 'binding-capacity' } }
+  const one = unbox(initial.openHost({ instance: instance('one') }))
+  const two = unbox(initial.openHost({ instance: instance('two') }))
+  expect(initial.openHost({ instance: instance('three') })).toMatchObject(full)
+  one.close()
+  // A second close of the same channel gives nothing more back.
+  one.close()
+  const three = unbox(initial.openHost({ instance: instance('three') }))
+  expect(initial.openHost({ instance: instance('four') })).toMatchObject(full)
+  two.close()
+  three.close()
+  // Every binding is back: the limit can be filled again, by an instance that was bound before too.
+  unbox(initial.openHost({ instance: instance('one') }))
+  unbox(initial.openHost({ instance: instance('four') }))
+  expect(initial.openHost({ instance: instance('five') })).toMatchObject(full)
+})
