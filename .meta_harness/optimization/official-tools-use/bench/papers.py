@@ -67,7 +67,7 @@ def svg_style_block() -> str:
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
-      :root:where(:not([data-theme="light"])) .viz {
+      :root:where(:not([data-theme="light"])) .viz, .viz:root {
         --bg: #1a1a19;
         --card: #232321;
         --ink1: #f0efec;

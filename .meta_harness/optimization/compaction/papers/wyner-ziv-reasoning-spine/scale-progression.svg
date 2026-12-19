@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 538" width="860" height="538" role="img" aria-labelledby="comp-wz-title comp-wz-desc">
-  <title id="comp-wz-title">真实百万窗口下各轮压缩策略的守线答对率（<15% W 硬门禁 + Sessions 按需查回，向右越高越好）</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 538" width="980" height="538" role="img" aria-labelledby="comp-wz-title comp-wz-desc">
+  <title id="comp-wz-title">真实百万窗口下各轮压缩策略的守线答对率（&lt;15% W 硬门禁 + Sessions 按需查回，向右越高越好）</title>
   <desc id="comp-wz-desc">横轴为守线探针答对率（0% 至 100%），对比产品默认 anchor、0-LLM 机械基线 obs-mask、LLM 摘要+指针 tool-evict 与 0-LLM Wyner-Ziv 推理脊柱及认知归因账本（r1c/r4a/r5a）在五套递进严苛评测卷上的实测表现。</desc>
   <style>
     .bg { fill: #fcfcfb; }
@@ -12,16 +12,16 @@
       .s0 { fill: #3987e5; } .s1 { fill: #d95926; } .s2 { fill: #199e70; } .s3 { fill: #c98500; }
     }
   </style>
-  <rect class="bg" x="0" y="0" width="860" height="538" rx="8" />
-  <text class="ink1" x="20" y="26" font-size="14" font-weight="600">真实百万窗口下各轮压缩策略的守线答对率（<15% W 硬门禁 + Sessions 按需查回，向右越高越好）</text>
+  <rect class="bg" x="0" y="0" width="980" height="538" rx="8" />
+  <text class="ink1" x="20" y="26" font-size="14" font-weight="600">真实百万窗口下各轮压缩策略的守线答对率（&lt;15% W 硬门禁 + Sessions 按需查回，向右越高越好）</text>
   <rect class="s0" x="20" y="38" width="12" height="12" rx="2" />
   <text class="ink2" x="37" y="48" font-size="12">anchor 默认 16%</text>
-  <rect class="s1" x="225" y="38" width="12" height="12" rx="2" />
-  <text class="ink2" x="242" y="48" font-size="12">obs-mask 0-LLM 基线</text>
-  <rect class="s2" x="430" y="38" width="12" height="12" rx="2" />
-  <text class="ink2" x="447" y="48" font-size="12">tool-evict LLM 摘要</text>
-  <rect class="s3" x="635" y="38" width="12" height="12" rx="2" />
-  <text class="ink2" x="652" y="48" font-size="12">0-LLM Wyner-Ziv 脊柱/归因 (r1c→r5a)</text>
+  <rect class="s1" x="255" y="38" width="12" height="12" rx="2" />
+  <text class="ink2" x="272" y="48" font-size="12">obs-mask 0-LLM 基线</text>
+  <rect class="s2" x="490" y="38" width="12" height="12" rx="2" />
+  <text class="ink2" x="507" y="48" font-size="12">tool-evict LLM 摘要</text>
+  <rect class="s3" x="725" y="38" width="12" height="12" rx="2" />
+  <text class="ink2" x="742" y="48" font-size="12">0-LLM Wyner-Ziv 脊柱/归因 (r1c→r5a)</text>
   <line class="grid" x1="206.0" y1="64" x2="206.0" y2="504" />
   <text class="ink2" x="206.0" y="522" font-size="11" text-anchor="middle">0%</text>
   <line class="grid" x1="298.0" y1="64" x2="298.0" y2="504" />
