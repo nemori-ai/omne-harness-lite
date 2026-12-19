@@ -158,13 +158,13 @@ describe('the release assistant definition has an initial model selection', () =
   )
 
   it(
-    'without the initial model selection the same tree refuses create-session as basis-unavailable, before Session reads anything',
+    'without the initial model selection the same tree refuses create-session as invalid, before Session reads anything',
     { timeout: 120_000 },
     async () => {
       expect(await firstConditionsRead(withoutInitialSelection())).toEqual({
         created: false,
-        status: 4,
-        outcome: 'basis-unavailable',
+        status: 3,
+        outcome: 'invalid',
         reads: [],
       })
     },
