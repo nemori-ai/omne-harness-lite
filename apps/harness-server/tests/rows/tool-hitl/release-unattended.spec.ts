@@ -176,6 +176,11 @@ describe('the commands a session is given do not follow the conditions they decl
             command: 'ask',
             reason: 'no person can be asked for an answer in this session now',
           },
+          {
+            tool: 'Ask',
+            command: 'form',
+            reason: 'no person can be asked for an answer in this session now',
+          },
           { tool: 'Notifications', command: 'send', reason: 'no person attends this session' },
           {
             tool: 'Agents',
