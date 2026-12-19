@@ -732,7 +732,6 @@ export class LoopDrive<P, B extends ContentBlock> {
     return this.life.intend(read, call, 'issue', target.action, prepared.request, issued)
   }
 
-  /** A Run whose history was handed off to a successor completes: it asks its end once, then closes on it. */
   private handedOffEnd(read: LoopRecordRead, view: LoopRecordView): Promise<Step> {
     const finish = view.calls.find(isAskedEnd)
     if (finish === undefined)
