@@ -256,6 +256,8 @@
 - `SessionContentRead` · `adopted-request.d.ts`
 - `SessionContextInput` · 包 `@omne-harness/session-contract`
 - `SessionContextScope` · 包 `@omne-harness/session-contract`
+- `SessionContinuity` · 包 `@omne-harness/session-contract`
+- `SessionContinuitySource` · 包 `@omne-harness/session-contract`
 - `SessionControlAnswer` · 包 `@omne-harness/session-contract`
 - `SessionControlDecisionInput` · 包 `@omne-harness/session-contract`
 - `SessionControlEntryReferences` · 包 `@omne-harness/session-contract`
@@ -416,6 +418,7 @@
 - `consumptionIdOf` · 包 `@omne-harness/session-contract`
 - `contextScopeOf` · 包 `@omne-harness/session-contract`
 - `contextScopesOf` · 包 `@omne-harness/session-contract`
+- `continuesFrom` · 包 `@omne-harness/session-contract`
 - `controlAnswer` · 包 `@omne-harness/session-contract`
 - `controlRoutes` · 包 `@omne-harness/session-contract`
 - `createBeforeIntakeRegistry` · 包 `@omne-harness/session-contract`
@@ -553,6 +556,7 @@
 - `SessionCallStatesService` · `cordis.d.ts`
 - `SessionClockService` · `cordis.d.ts`
 - `SessionContextInputService` · `cordis.d.ts`
+- `SessionContinuityService` · `cordis.d.ts`
 - `SessionCursorSigningService` · `cordis.d.ts`
 - `SessionCustodySourceService` · `cordis.d.ts`
 - `SessionDelegatedTransactionsService` · `cordis.d.ts`
@@ -592,6 +596,7 @@
 - `sessionCallStatesKey` · `cordis.d.ts`
 - `sessionClockKey` · `cordis.d.ts`
 - `sessionContextInputKey` · `cordis.d.ts`
+- `sessionContinuityKey` · `cordis.d.ts`
 - `sessionCursorSigningKey` · `cordis.d.ts`
 - `sessionCustodySourceKey` · `cordis.d.ts`
 - `sessionDelegatedTransactionsKey` · `cordis.d.ts`
@@ -750,7 +755,7 @@ export interface SessionScopeLookup {
 import { type Context, Service } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { DerivedAdmission, DerivedInputKind, SessionDerivedInputs } from '@omne-harness/session-contract';
-import type { AgentDrivePort, SessionAdoptionSource, SessionCustodySource, SessionProductionSource, SessionDelegatedTransactions, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionWorkPrincipals, DurableEvidence, ScopeReleasePort, SessionAccessCheck, SessionCallControl, SessionCallStates, SessionCallerClass, SessionClock, SessionContextInput, SessionDirectory, SessionEvidenceBridge, SessionFaces, SessionId, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionRevision, SessionTransactionPort } from '@omne-harness/session-contract';
+import type { AgentDrivePort, SessionAdoptionSource, SessionCustodySource, SessionProductionSource, SessionDelegatedTransactions, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionContinuitySource, SessionWorkPrincipals, DurableEvidence, ScopeReleasePort, SessionAccessCheck, SessionCallControl, SessionCallStates, SessionCallerClass, SessionClock, SessionContextInput, SessionDirectory, SessionEvidenceBridge, SessionFaces, SessionId, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionRevision, SessionTransactionPort } from '@omne-harness/session-contract';
 import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-request.ts';
 import type { SessionExecutionLog } from './execution-log.ts';
 import type { SessionCursorSigning } from './cursor-signing.ts';
@@ -815,6 +820,12 @@ export declare abstract class SessionWorkPrincipalsService<P = unknown> extends 
     abstract readonly forSession: SessionWorkPrincipals<P>['forSession'];
 }
 export declare const sessionWorkPrincipalsKey = "sessionWorkPrincipals";
+export declare abstract class SessionContinuityService extends Service implements SessionContinuitySource {
+    static readonly provide = "sessionContinuity";
+    constructor(ctx: Context);
+    abstract readonly read: SessionContinuitySource['read'];
+}
+export declare const sessionContinuityKey = "sessionContinuity";
 export declare abstract class SessionPrincipalBindingsService extends Service implements SessionPrincipalBindingSource {
     static readonly provide = "sessionPrincipalBindings";
     constructor(ctx: Context);
@@ -993,6 +1004,7 @@ declare module '@deepseek-ai/cordis' {
         sessionPrincipals: SessionInternalPrincipalsService<unknown>;
         sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>;
         sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>;
+        sessionContinuity: SessionContinuityService;
         sessionPrincipalBindings: SessionPrincipalBindingsService;
         sessionScopeOwners: SessionScopeOwnersService;
         sessionIdentity: SessionIdentityBridgeService<unknown>;

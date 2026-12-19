@@ -252,6 +252,8 @@
 - `SessionCommand` · `ports.d.ts`
 - `SessionContextInput` · `ports.d.ts`
 - `SessionContextScope` · `context-scopes.d.ts`
+- `SessionContinuity` · `continuity.d.ts`
+- `SessionContinuitySource` · `continuity.d.ts`
 - `SessionControlAnswer` · `control-values.d.ts`
 - `SessionControlDecisionInput` · `control-normalization.d.ts`
 - `SessionControlEntryReferences` · `work-entry-values.d.ts`
@@ -398,6 +400,7 @@
 - `consumptionIdOf` · `decide-results.d.ts`
 - `contextScopeOf` · `context-scopes.d.ts`
 - `contextScopesOf` · `context-scopes.d.ts`
+- `continuesFrom` · `continuity.d.ts`
 - `controlAnswer` · `call-control.d.ts`
 - `controlRoutes` · `call-control.d.ts`
 - `createBeforeIntakeRegistry` · `before-intake.d.ts`
@@ -1283,6 +1286,24 @@ type Holder = Readonly<{
 }>;
 export declare function contextScopesOf(session: Holder, entries: readonly Pick<HistoryEntry, 'kind' | 'payload'>[]): Outcome<readonly SessionContextScope[], string>;
 export {};
+```
+
+## 声明文件 `continuity.d.ts`
+
+```ts
+import type { SessionId } from './identity.ts';
+import type { Relation } from './values.ts';
+export declare function continuesFrom(relation: Relation | undefined, origin: SessionId): boolean;
+export type SessionContinuity = Readonly<{
+    kind: 'continues' | 'not' | 'unavailable';
+}>;
+export type SessionContinuitySource = Readonly<{
+    read(input: Readonly<{
+        tenant: string;
+        origin: string;
+        session: string;
+    }>): Promise<SessionContinuity>;
+}>;
 ```
 
 ## 声明文件 `control-normalization.d.ts`
@@ -3029,6 +3050,8 @@ export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judge
 export { decide, commandDigest, runIdOf } from './decide.ts';
 export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
+export { continuesFrom } from './continuity.ts';
+export type { SessionContinuity, SessionContinuitySource } from './continuity.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { workspaceGeneration, selectedResource, workspaceSelection, type SelectedResource, type WorkspaceSelection, } from './workspace-selection.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';

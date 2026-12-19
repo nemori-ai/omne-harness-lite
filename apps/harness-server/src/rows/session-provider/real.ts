@@ -11,6 +11,7 @@ import {
 import {
   SessionTenantSourceService,
   sessionAccessCheckKey,
+  sessionContinuityKey,
   sessionDelegatedTransactionsKey,
   sessionKey,
   sessionPrincipalsKey,
@@ -29,6 +30,7 @@ import { SESSION_CONTINUITY_HANDOFF_COMPONENT } from '../authorization/grants.ts
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { processInstance } from '../telemetry/instance.ts'
 import { answerCascadeControls, cascadeRelayOver } from './cascade-relay.ts'
+import { SessionContinuityProvider } from './continuity.ts'
 import {
   SESSION_HANDOFF_SOURCE_DECLARATION,
   createContinuityHandoffPort,
@@ -81,7 +83,7 @@ export const sessionProviderRealRow = defineRow({
   implementation: 'real',
   swap: { way: 'restart', why: "the one writer of each session's log" },
   manifest: {
-    provides: [sessionKey],
+    provides: [sessionKey, sessionContinuityKey],
     injects: [
       sessionAccessCheckKey,
       sessionDelegatedTransactionsKey,
@@ -95,6 +97,8 @@ export const sessionProviderRealRow = defineRow({
     ],
     sameProviderGroup: null,
   },
+  contracts: { [sessionContinuityKey]: `${sessionContinuityKey}/1` },
+  forExternalRows: [sessionContinuityKey],
   lifecycle: { kind: 'body', phase: 'business' },
   Config: SessionProvider.Config,
   async body(ctx, config) {
@@ -117,6 +121,7 @@ export const sessionProviderRealRow = defineRow({
     await scope.plugin(collector(sink))
     await scope.plugin(tenantSource(deployedTenants(directory, scanner)))
     await scope.plugin(Plugin, config as SessionProviderConfig | undefined)
+    ctx.plugin(SessionContinuityProvider)
     if (sink.handle === undefined)
       throw new Error('the session provider registered no shutdown handle')
     return {
