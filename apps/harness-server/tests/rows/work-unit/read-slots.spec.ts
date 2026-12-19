@@ -15,7 +15,6 @@ function peersOf(up: readonly string[]): UnitPeers & { asked: string[] } {
     asked,
     answer: () => () => undefined,
     holderOf: async () => null,
-    heldBefore: async () => [],
     ask: async (owner, topic) => {
       asked.push(`${owner} ${topic}`)
       return up.includes(owner) ? { kind: 'answered', answer: null } : unreachable
