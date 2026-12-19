@@ -5,6 +5,7 @@ import type {
   Reply,
   SessionFaces,
   SessionInternalPrincipals,
+  WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { Advance } from './advance.ts'
 import type { CascadeDrive } from './cascade.ts'
@@ -52,6 +53,23 @@ type Scanner = {
   demand: boolean
 }
 
+type Drive = Readonly<{ trigger(ref: SessionRef): void }>
+
+/** What a snapshot owes each drive; recovery and unresolved operations are judged apart, in the dispatch. */
+function drivesOf(
+  drive: Readonly<{ controls: Drive; advance: Drive; cascade: Drive; handoffs: Drive }>,
+): readonly (readonly [(snapshot: WorkSnapshot) => boolean, Drive])[] {
+  return [
+    [
+      snapshot => snapshot.controls.some(control => control.state === 'propagating'),
+      drive.controls,
+    ],
+    [snapshot => runStartInputs(snapshot).length > 0, drive.advance],
+    [snapshot => snapshot.tasks.some(task => task.kind === 'cascade'), drive.cascade],
+    [snapshot => snapshot.tasks.some(task => task.kind === 'continuity-handoff'), drive.handoffs],
+  ]
+}
+
 export function createScan<P>(
   input: Readonly<{
     lifecycle: Lifecycle
@@ -70,6 +88,7 @@ export function createScan<P>(
   const { lifecycle, policy, scheduling, principals, maintainer } = input
   const { advance, resolution, controls, recovery, cascade, handoffs } = input
   const scanners = new Map<string, Scanner>()
+  const drives = drivesOf({ controls, advance, cascade, handoffs })
 
   const page = (tenant: TenantId, after: string | null, reason?: PendingReason) =>
     maintainer.reconciliation.pending({
@@ -85,12 +104,9 @@ export function createScan<P>(
     if ('failure' in principal) return
     const snapshot = await maintainer.work.readWork({ principal: principal.ok, ...ref })
     if ('failure' in snapshot) return
-    if (snapshot.ok.controls.some(control => control.state === 'propagating')) controls.trigger(ref)
-    if (runStartInputs(snapshot.ok).length > 0) advance.trigger(ref)
+    for (const [owes, drive] of drives) if (owes(snapshot.ok)) drive.trigger(ref)
     if (snapshot.ok.run.kind === 'active') recovery.trigger(ref)
     else if (reason === undefined || reason === 'execution') recovery.close(ref)
-    if (snapshot.ok.tasks.some(task => task.kind === 'cascade')) cascade.trigger(ref)
-    if (snapshot.ok.tasks.some(task => task.kind === 'continuity-handoff')) handoffs.trigger(ref)
     for (const operation of snapshot.ok.unresolved)
       resolution.watch(ref, operation, () => {
         advance.trigger(ref)
