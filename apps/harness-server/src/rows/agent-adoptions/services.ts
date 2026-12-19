@@ -23,6 +23,7 @@ import {
   type DefinitionMappingEntry,
   type DefinitionMappings,
   type DefinitionReading,
+  type DefinitionLookup,
 } from './definition-mappings.ts'
 import { DEFINITION_CATEGORY, type DefinitionReadingInput } from './held-definitions.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
@@ -30,7 +31,11 @@ import { inWorkspace, type AssetLayers } from '../tenant-assets/layers.ts'
 import { turnOfAccess } from '../tenant-assets/turn.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import type { Adoption } from '@omne-harness/session-contract'
-import { AgentDefinitionCatalogService, type DefinitionReferences } from './definition-catalog.ts'
+import {
+  AgentDefinitionCatalogService,
+  type DefinitionReferences,
+  type UnusableDefinition,
+} from './definition-catalog.ts'
 import { officialAssetRef } from '../../assets/official-holdings.ts'
 import type { MappingTable } from './table.ts'
 
@@ -56,6 +61,26 @@ async function heldNames(layers: AssetLayers): Promise<readonly string[] | undef
     after = answer.page.next
   } while (after !== null)
   return [...names]
+}
+
+export type Held = Readonly<{
+  usable: readonly AgentDefinitionListing[]
+  unusable: readonly UnusableDefinition[]
+}>
+
+export async function sortedHeld(
+  names: readonly string[],
+  read: (name: string) => Promise<DefinitionLookup>,
+): Promise<Held | undefined> {
+  const usable: AgentDefinitionListing[] = []
+  const unusable: UnusableDefinition[] = []
+  for (const name of names) {
+    const found = await read(name)
+    if (found.kind === 'unavailable') return undefined
+    if (found.kind === 'found') usable.push(definitionListing(found.side.definition))
+    else if (found.held === true) unusable.push({ name, reason: found.reason })
+  }
+  return { usable, unusable }
 }
 
 /** What a tenant can hand work to now: the definitions of the table in force for it, and the ones it holds or its turn's workspace carries. */
@@ -92,7 +117,16 @@ export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
       if (answer.kind === 'winner' && answer.candidate.asset === official) seen.push(listing)
     }
     const held = await this.heldBy({ tenant, ...(turn === undefined ? {} : { turn }) })
-    return held === undefined ? undefined : [...seen, ...held]
+    return held === undefined ? undefined : [...seen, ...held.usable]
+  }
+
+  async unusableTo(tenant: TenantId): Promise<readonly UnusableDefinition[] | undefined> {
+    const encoded = tenantCodec.encode(tenant)
+    const assets = this.ctx.get(tenantAssetsKey)
+    if (!encoded.ok || assets === undefined) return undefined
+    if ((await assets.open(encoded.value)) === undefined)
+      return (await assets.standing(encoded.value)) === 'unregistered' ? [] : undefined
+    return (await this.heldBy({ tenant }))?.unusable
   }
 
   async definitionReferences(
@@ -119,21 +153,15 @@ export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
     return read.kind === 'found' ? definitionLoopStanding(read.side.definition) : null
   }
 
-  private async heldBy(
-    asker: DefinitionAsker,
-  ): Promise<readonly AgentDefinitionListing[] | undefined> {
+  private async heldBy(asker: DefinitionAsker): Promise<Held | undefined> {
     const layers = await this.layers(asker)
     const names = layers === undefined ? undefined : await heldNames(layers)
     if (names === undefined) return undefined
-    const official = new Set(this.listings.map(listing => listing.name))
-    const seen: AgentDefinitionListing[] = []
-    for (const name of names) {
-      if (official.has(name)) continue
-      const read = await this.reading.named(asker, name)
-      if (read.kind === 'unavailable') return undefined
-      if (read.kind === 'found') seen.push(definitionListing(read.side.definition))
-    }
-    return seen
+    const official = this.listings.map(listing => listing.name)
+    return sortedHeld(
+      names.filter(name => !official.includes(name)),
+      name => this.reading.named(asker, name),
+    )
   }
 }
 

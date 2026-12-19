@@ -84,8 +84,9 @@ describe('list-agent-definitions, in the fixed order of an access handler (AG-70
   it('asks the definitions for the tenant the login was let act for, and gives each its name, type and summary', async () => {
     const w = world()
     const answer = await list(w)
-    expect(answer).toEqual({ outcome: 'succeeded', body: { definitions: LISTED } })
-    expect(wire(answer, operation)).toEqual({ outcome: 'succeeded', body: { definitions: LISTED } })
+    const body = { definitions: LISTED, unusable: [] }
+    expect(answer).toEqual({ outcome: 'succeeded', body })
+    expect(wire(answer, operation)).toEqual({ outcome: 'succeeded', body })
     expect(w.actedFor).toEqual([TENANT])
     expect(w.listedFor).toEqual([tenant])
   })
@@ -93,7 +94,19 @@ describe('list-agent-definitions, in the fixed order of an access handler (AG-70
   it('a tenant that sees none is answered an empty list, not an absence', async () => {
     const w = world()
     w.state.listed = { kind: 'listed', definitions: [] }
-    expect(await list(w)).toEqual({ outcome: 'succeeded', body: { definitions: [] } })
+    expect(await list(w)).toEqual({
+      outcome: 'succeeded',
+      body: { definitions: [], unusable: [] },
+    })
+  })
+
+  it('gives the definitions the tenant holds and cannot use, each with why, beside the ones it can', async () => {
+    const w = world()
+    const unusable = [{ name: 'broken', reason: 'the definition broken is not used: no summary' }]
+    w.state.listed = { kind: 'listed', definitions: LISTED, unusable }
+    const answer = await list(w)
+    expect(answer).toEqual({ outcome: 'succeeded', body: { definitions: LISTED, unusable } })
+    expect(wire(answer, operation)).toEqual(answer)
   })
 
   it.each([

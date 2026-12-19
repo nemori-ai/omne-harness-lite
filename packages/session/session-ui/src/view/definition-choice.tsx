@@ -23,6 +23,16 @@ export function useUsualDefinition(store: DefinitionChoiceStore, tenant: string)
   return useSyncExternalStore(subscribe, () => store.usualOf(tenant))
 }
 
+// A definition the tenant holds and cannot use: the row is not to be picked, and says why under the name.
+function Unusable({ why }: { readonly why: string }) {
+  return (
+    <>
+      <span className="omne-sessions-new-agent-usual">用不了</span>
+      <span className="omne-sessions-new-agent-why">{why}</span>
+    </>
+  )
+}
+
 /** The Agent definition the next new session is of: the deployment's own, marked 默认, until another on offer is picked.
  * The pick is said on the row of 新建会话 and kept for the tenant; one no longer on offer falls back. */
 export function useNewSessionDefinition(
@@ -35,8 +45,9 @@ export function useNewSessionDefinition(
   if (listing.kind !== 'listed' || listing.choices.length === 0)
     return { definition: undefined, picker: null, name: null }
   const kept = picks[tenant] ?? store.picks?.read(tenant) ?? USUAL
-  const marked = listing.choices.some(choice => choice.name === usual)
-  const offered = listing.choices.find(choice => choice.name === kept && choice.name !== usual)
+  const usable = listing.choices.filter(choice => choice.unusable === undefined)
+  const marked = usable.some(choice => choice.name === usual)
+  const offered = usable.find(choice => choice.name === kept && choice.name !== usual)
   const pick = (name: string) => {
     const next = name === usual ? USUAL : name
     setPicks(before => ({ ...before, [tenant]: next }))
@@ -67,11 +78,13 @@ export function useNewSessionDefinition(
               value={choice.name}
               textValue={choice.name}
               title={choice.summary}
+              disabled={choice.unusable !== undefined}
             >
               <span>{choice.name}</span>
               {choice.name === usual ? (
                 <span className="omne-sessions-new-agent-usual">默认</span>
               ) : null}
+              {choice.unusable === undefined ? null : <Unusable why={choice.unusable} />}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

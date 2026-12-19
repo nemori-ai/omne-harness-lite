@@ -1058,6 +1058,10 @@ export declare const agentProtocol: {
                         readonly summary: string;
                         readonly type: "master" | "non-master";
                     }[];
+                    readonly unusable?: readonly {
+                        readonly name: string;
+                        readonly reason: string;
+                    }[];
                 }>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
