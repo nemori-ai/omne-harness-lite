@@ -22,6 +22,7 @@ process.stdout.write('not a record\\n')
 process.stderr.write('a word on stderr\\n')
 process.send({ announce: 'routes', routes: [] })
 process.on('message', said => { if (said.control === 'ping') process.send({ control: 'pong', working: ['t/ses_1'] }) })
+process.once('disconnect', () => process.exit(0))
 process.on('SIGTERM', () => {
   if (act === 'stays' || act === 'late-stays') return
   say({ kind: 'shutdown-result', overall: 'settled' })
