@@ -363,6 +363,30 @@ describe('the seats of Domains under SlotSeats', () => {
     await made.closeAll()
   }, 60_000)
 
+  it('does not take back a busy new seat before its least stay when no idle new seat is there', async () => {
+    await registered()
+    const made = await table()
+    const [a, b, c] = names as [string, string, string]
+    expect((await made.ensure(a, null)).kind).toBe('ready')
+    advance(1)
+    expect((await made.ensure(b, null)).kind).toBe('ready')
+    const ha = made.hold(a)
+    const hb = made.hold(b)
+    const asked = made.ensure(c, null)
+    await chance()
+    expect(made.seatState().leaving).toEqual([])
+    expect(marks(made)).toEqual([
+      [a, 0],
+      [b, 0],
+    ])
+    hb()
+    await until(() => made.seatState().seated.includes(c))
+    ha()
+    expect((await asked).kind).toBe('ready')
+    tables.splice(tables.indexOf(made), 1)
+    await made.closeAll()
+  }, 60_000)
+
   it('keeps a domain that came back within its least stay in its seat that long, then takes the seat used least lately, not one seated longer', async () => {
     await registered()
     const made = await table()
@@ -429,18 +453,30 @@ describe('the seats of Domains under SlotSeats', () => {
   }, 60_000)
 
   it('negative control: taking back only idle seats leaves a waiter without one (Served)', async () => {
-    const result = await fixed(
-      async (made, ask, hold) => {
-        await Promise.all([ask(0), ask(1)])
-        await tick(5)
-        hold(0)
-        hold(1)
-        ask(2)
-      },
-      { yieldRule: 'idle' },
-    )
-    expect(result.served).toBe(false)
-    expect(result.violations).toContainEqual(expect.stringContaining('served session/tenant-a/c'))
+    await registered()
+    const made = await table({ yieldRule: 'idle' })
+    const [a, b, c] = names as [string, string, string]
+    expect((await made.ensure(a, null)).kind).toBe('ready')
+    expect((await made.ensure(b, null)).kind).toBe('ready')
+    const ha = made.hold(a)
+    const hb = made.hold(b)
+    const asked = made.ensure(c, null).then(outcome => outcome.kind)
+    advance(Q * 3)
+    await tick(20)
+    // Without marking, a held domain starts its next operation before the waiter can take the seat.
+    expect(made.seatState().leaving).toEqual([])
+    const ha2 = made.hold(a)
+    ha()
+    const hb2 = made.hold(b)
+    hb()
+    advance(Q)
+    await tick(20)
+    expect(await Promise.race([asked, tick(200).then(() => 'pending')])).toBe('pending')
+    ha2()
+    hb2()
+    expect(await asked).toBe('ready')
+    tables.splice(tables.indexOf(made), 1)
+    await made.closeAll()
   }, 60_000)
 
   it('negative control: handing a freed seat to anyone waiting breaks first-come order', async () => {

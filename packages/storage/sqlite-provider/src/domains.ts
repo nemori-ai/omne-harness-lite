@@ -255,7 +255,10 @@ export class Domains {
     if (left > 0) return void this.holds.set(domain, left)
     this.holds.delete(domain)
     if (this.seats.isLeaving(domain)) void this.takeBackSeat(domain)
-    else this.restUntilIdle(domain)
+    else {
+      if (isOwnerDomain(domain)) this.seats.wake(this.heldNow())
+      if (!this.seats.isLeaving(domain)) this.restUntilIdle(domain)
+    }
   }
 
   opens(domain: string): number {

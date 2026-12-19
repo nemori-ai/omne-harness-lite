@@ -283,6 +283,28 @@ describe('what the session commits left for the tenant view', () => {
     expect(w.commits).toEqual([[pending('inputs')]])
   })
 
+  test('an operation returning to an earlier value while an opposite write is in flight is not dropped', async () => {
+    const w = world()
+    w.projector.project({ kind: 'projection', ops: [unpending('inputs')] })
+    await settledTwice(w)
+    expect(w.commits.map(kinds)).toEqual([['pending-remove:inputs']])
+
+    const release = Promise.withResolvers<void>()
+    w.gate.hold = release.promise
+    w.projector.project({ kind: 'projection', ops: [pending('inputs')] })
+    const first = w.projector.settled(TENANT, SESSION)
+    w.projector.project({ kind: 'projection', ops: [unpending('inputs')] })
+    w.gate.hold = null
+    release.resolve()
+    await first
+    await settledTwice(w)
+    expect(w.commits.map(kinds)).toEqual([
+      ['pending-remove:inputs'],
+      ['pending:inputs'],
+      ['pending-remove:inputs'],
+    ])
+  })
+
   test('a commit that does not land is said and not written twice', async () => {
     const w = world(() => 'rolled_back')
     w.projector.project({ kind: 'projection', ops: [pending('inputs')] })
