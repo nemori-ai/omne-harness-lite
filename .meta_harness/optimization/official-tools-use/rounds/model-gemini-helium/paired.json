@@ -1,0 +1,107 @@
+{
+ "low": {
+  "n": 119,
+  "helium_pass": 119,
+  "hydrogen_pass": 119,
+  "helium_pct": 100.0,
+  "hydrogen_pct": 100.0,
+  "diff_pp": 0.0,
+  "ci95_pp": [
+   0.0,
+   0.0
+  ],
+  "only_helium": 0,
+  "only_hydrogen": 0,
+  "hard_n": 34,
+  "helium_hard_pct": 100.0,
+  "hydrogen_hard_pct": 100.0,
+  "helium_usd": 2.3347,
+  "hydrogen_usd": 3.2109,
+  "helium_p50_s": 1.43,
+  "hydrogen_p50_s": 2.05
+ },
+ "medium": {
+  "n": 119,
+  "helium_pass": 114,
+  "hydrogen_pass": 117,
+  "helium_pct": 95.8,
+  "hydrogen_pct": 98.3,
+  "diff_pp": -2.5,
+  "ci95_pp": [
+   -5.9,
+   0.0
+  ],
+  "only_helium": 0,
+  "only_hydrogen": 3,
+  "hard_n": 34,
+  "helium_hard_pct": 97.1,
+  "hydrogen_hard_pct": 97.1,
+  "helium_usd": 3.093,
+  "hydrogen_usd": 3.4735,
+  "helium_p50_s": 1.6,
+  "hydrogen_p50_s": 2.29
+ },
+ "high": {
+  "n": 119,
+  "helium_pass": 110,
+  "hydrogen_pass": 109,
+  "helium_pct": 92.4,
+  "hydrogen_pct": 91.6,
+  "diff_pp": 0.8,
+  "ci95_pp": [
+   -4.2,
+   6.7
+  ],
+  "only_helium": 6,
+  "only_hydrogen": 5,
+  "hard_n": 34,
+  "helium_hard_pct": 88.2,
+  "hydrogen_hard_pct": 88.2,
+  "helium_usd": 3.1571,
+  "hydrogen_usd": 3.417,
+  "helium_p50_s": 1.7,
+  "hydrogen_p50_s": 2.41
+ },
+ "xhigh": {
+  "n": 119,
+  "helium_pass": 105,
+  "hydrogen_pass": 84,
+  "helium_pct": 88.2,
+  "hydrogen_pct": 70.6,
+  "diff_pp": 17.6,
+  "ci95_pp": [
+   10.9,
+   25.2
+  ],
+  "only_helium": 22,
+  "only_hydrogen": 1,
+  "hard_n": 34,
+  "helium_hard_pct": 79.4,
+  "hydrogen_hard_pct": 50.0,
+  "helium_usd": 3.0837,
+  "hydrogen_usd": 3.6433,
+  "helium_p50_s": 1.85,
+  "hydrogen_p50_s": 3.16
+ },
+ "max": {
+  "n": 119,
+  "helium_pass": 110,
+  "hydrogen_pass": 85,
+  "helium_pct": 92.4,
+  "hydrogen_pct": 71.4,
+  "diff_pp": 21.0,
+  "ci95_pp": [
+   13.4,
+   28.6
+  ],
+  "only_helium": 26,
+  "only_hydrogen": 1,
+  "hard_n": 34,
+  "helium_hard_pct": 82.4,
+  "hydrogen_hard_pct": 47.1,
+  "helium_usd": 0.8814,
+  "hydrogen_usd": 1.1944,
+  "helium_p50_s": 1.74,
+  "hydrogen_p50_s": 2.96
+ }
+}

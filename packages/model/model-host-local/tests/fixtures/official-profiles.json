@@ -7113,6 +7113,172 @@
     "suppliers": [
       {
         "adoption": {
+          "owner": "@omne-harness/pi-ai-google",
+          "name": "google/gemini-helium",
+          "revision": "1",
+          "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+        },
+        "provider": "openrouter",
+        "model": "google/gemini-helium",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "1048576",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-google",
+              "name": "google/gemini-helium",
+              "revision": "1",
+              "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "1048576",
+              "source": {
+                "owner": "@omne-harness/pi-ai-google",
+                "name": "google/gemini-helium#evidence",
+                "revision": "1",
+                "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "65536",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-google",
+              "name": "google/gemini-helium",
+              "revision": "1",
+              "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "65536",
+              "source": {
+                "owner": "@omne-harness/pi-ai-google",
+                "name": "google/gemini-helium#evidence",
+                "revision": "1",
+                "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-google",
+              "name": "google/gemini-helium",
+              "revision": "1",
+              "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      },
+      {
+        "metric": "image-count",
+        "provided": "3600",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-google",
+              "name": "google/gemini-helium",
+              "revision": "1",
+              "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "3600",
+              "source": {
+                "owner": "@omne-harness/pi-ai-google",
+                "name": "google/gemini-helium#evidence",
+                "revision": "1",
+                "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "metric": "request-bytes",
+        "provided": "31000000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-google",
+              "name": "google/gemini-helium",
+              "revision": "1",
+              "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "31457280",
+              "source": {
+                "owner": "@omne-harness/pi-ai-google",
+                "name": "google/gemini-helium#evidence",
+                "revision": "1",
+                "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-google",
+      "name": "google/gemini-helium#representation",
+      "revision": "1",
+      "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-google",
+      "name": "google/gemini-helium#meter",
+      "revision": "1",
+      "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
           "owner": "@omne-harness/pi-ai-xai",
           "name": "x-ai/grok-4.6",
           "revision": "3",
