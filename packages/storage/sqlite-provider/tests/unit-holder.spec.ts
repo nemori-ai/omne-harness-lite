@@ -155,7 +155,7 @@ describe('the storage plugin of a worker that holds units', () => {
       diagnostic: 'unit_holder_unreachable',
     })
     expect(u.heldFile(unit)).toBeUndefined()
-    expect(u.letGo(unit, () => true)()).toBeUndefined()
+    expect(u.letGo({ may: async () => true, gone: () => undefined })()).toBeUndefined()
     const heard: unknown[] = []
     const stop = u.notices.subscribe(notice => heard.push(notice))
     await storage.registerCombination(registration(built, { transactionDomain: UNIT }))
