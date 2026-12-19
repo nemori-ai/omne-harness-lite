@@ -78,11 +78,13 @@ function historyBody(
 
 const CALLS: Calls = {
   'list-sessions': ({ token, cursor }, { client, tenant }) =>
-    notSent(() => client['list-sessions']({ tenant, cursor })).then(answer => ({
-      kind: 'list-read',
-      token,
-      answer,
-    })),
+    notSent(() => client['list-sessions']({ tenant, cursor, conversations: true })).then(
+      answer => ({
+        kind: 'list-read',
+        token,
+        answer,
+      }),
+    ),
   'create-session': ({ createCallId, definition, model, resource }, { client }) =>
     notSent(() =>
       client['create-session']({

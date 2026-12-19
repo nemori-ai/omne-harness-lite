@@ -14,6 +14,15 @@ import { useOffered } from './use-offered.ts'
 
 const USUAL = ''
 
+/** The definition a creation that names none takes, once the server said it; null until then. */
+export function useUsualDefinition(store: DefinitionChoiceStore, tenant: string): string | null {
+  const subscribe = useCallback(
+    (listener: () => void) => store.subscribeUsual(tenant, listener),
+    [store, tenant],
+  )
+  return useSyncExternalStore(subscribe, () => store.usualOf(tenant))
+}
+
 /** The Agent definition the next new session is of: the deployment's own, marked 默认, until another on offer is picked.
  * The pick is said on the row of 新建会话 and kept for the tenant; one no longer on offer falls back. */
 export function useNewSessionDefinition(
@@ -21,11 +30,7 @@ export function useNewSessionDefinition(
   tenant: string,
 ): Readonly<{ definition: string | undefined; picker: ReactNode; name: string | null }> {
   const listing = useOffered(store, tenant)
-  const subscribe = useCallback(
-    (listener: () => void) => store.subscribeUsual(tenant, listener),
-    [store, tenant],
-  )
-  const usual = useSyncExternalStore(subscribe, () => store.usualOf(tenant))
+  const usual = useUsualDefinition(store, tenant)
   const [picks, setPicks] = useState<Readonly<Record<string, string>>>({})
   if (listing.kind !== 'listed' || listing.choices.length === 0)
     return { definition: undefined, picker: null, name: null }

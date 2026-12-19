@@ -3,6 +3,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import { sessionProtocol } from '@omne-harness/session-protocol'
 import {
   expectRoundTrip,
+  limits,
   readSample as readNew,
   session,
   tenant,
@@ -34,6 +35,7 @@ type Name = Exclude<
   | 'read-permission-mode'
   | 'change-permission-mode'
   | 'read-session-defaults'
+  | 'read-session-place'
 >
 type Samples = Readonly<Record<Name, readonly Record<string, unknown>[]>>
 
@@ -383,8 +385,19 @@ describe('list-sessions', () => {
     [{ tenant, cursor: null, relation: 'child', parent: session, attendance: 'unattended' }],
     [{ tenant, cursor: null, relation: null, parent: null, attendance: null, definition: null }],
     [{ tenant, cursor: null, definition: 'coding' }],
+    [{ tenant, cursor: null, conversations: true }],
+    [{ tenant, cursor: null, conversations: false }],
   ])('reads a body and writes it back as it was', sample => {
     expectRoundTrip(listing.body, sample)
+  })
+
+  it('narrows to the conversations a person returns to from revision 17; an earlier caller cannot ask for it', () => {
+    const asked = tree({ tenant, cursor: null, conversations: true })
+    expect(listing.body.read(asked, limits, 17).ok).toBe(true)
+    expect(listing.body.read(asked, limits, 16).ok).toBe(false)
+    expect(readNew(listing.body, { tenant, cursor: null, conversations: 'yes' }).ok).toBe(false)
+    const archived = sessionProtocol.operations['list-archived-sessions'].body
+    expectRoundTrip(archived, { tenant, cursor: null, conversations: true })
   })
 
   it.each([

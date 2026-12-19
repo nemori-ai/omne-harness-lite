@@ -191,6 +191,7 @@ test('the operations are exactly the thirty-two of session/v1', () => {
     | 'read-loop-selection'
     | 'read-call-record'
     | 'read-session-defaults'
+    | 'read-session-place'
   >()
   expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<'observe-session'>()
   expectTypeOf(sessionProtocol.name).toEqualTypeOf<'session'>()
@@ -219,6 +220,7 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
     readonly parent?: string | null
     readonly attendance?: 'attended' | 'unattended' | null
     readonly definition?: string | null
+    readonly conversations?: boolean
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'succeeded'>>().toEqualTypeOf<{
     readonly sessions: readonly {

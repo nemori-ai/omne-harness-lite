@@ -70,9 +70,14 @@ export type SessionListPage = Readonly<{
 
 type ArchivedBody = BodyOf<SessionProtocol['operations']['list-archived-sessions']>
 /** What both lists narrow by, as the protocol reads it: each one given, or null for any. */
-export type ListFilters = Readonly<{
-  [K in 'relation' | 'parent' | 'attendance' | 'definition']-?: Exclude<ArchivedBody[K], undefined>
-}>
+export type ListFilters = Readonly<
+  {
+    [K in 'relation' | 'parent' | 'attendance' | 'definition']-?: Exclude<
+      ArchivedBody[K],
+      undefined
+    >
+  } & { conversations: boolean }
+>
 type ListingInput = Readonly<{
   principal: Principal
   tenant: TenantId
@@ -89,9 +94,18 @@ type ListingAnswer = Promise<
   | { readonly refused: 'invalid' | 'denied' | 'basis-unavailable' }
 >
 
+export type SessionPlace = Readonly<{
+  conversation: SessionId
+  earlier: SessionId | null
+  parent: SessionId | null
+}>
+
 export interface SessionListing {
   list(input: ListingInput): ListingAnswer
   listArchived(input: ListingInput & ArchiveFilters): ListingAnswer
+  place(
+    input: Readonly<{ principal: Principal; tenant: TenantId; session: SessionId }>,
+  ): Promise<{ readonly ok: SessionPlace } | { readonly refused: 'denied' | 'basis-unavailable' }>
 }
 
 export type PermissionModeReading =

@@ -117,6 +117,64 @@ describe('every row of the directory carries its standing', () => {
   })
 })
 
+describe('the conversations a person returns to', () => {
+  it('lists no session an agent sent out; one handed off, and the one it was handed from, are rows like any other', async () => {
+    const a = await app()
+    await tree(a)
+    expect(await sessions(a, { filter: { conversations: true } })).toEqual(['h', 'r', 'x'])
+    expect(await sessions(a)).toHaveLength(TREE.length)
+  })
+
+  it('goes with the other filters, and a page of it holds as many rows as asked', async () => {
+    const a = await app()
+    await tree(a)
+    expect(await sessions(a, { filter: { conversations: true, kind: 'handoff' } })).toEqual(['h'])
+    expect(await sessions(a, { filter: { conversations: true, kind: 'child' } })).toEqual([])
+    const first = await list(a, { filter: { conversations: true }, limit: 2 })
+    if (!('ok' in first)) throw new Error(JSON.stringify(first))
+    expect(first.ok.items).toHaveLength(2)
+    const rest = await list(a, { filter: { conversations: true }, limit: 2, after: first.ok.next })
+    if (!('ok' in rest)) throw new Error(JSON.stringify(rest))
+    expect(rest.ok.items).toHaveLength(1)
+    expect(rest.ok.next).toBeNull()
+  })
+
+  it('the archived list follows the same rule: an archived child is not a row', async () => {
+    const a = await app()
+    await tree(a)
+    for (const session of ['a1', 'x']) {
+      const archive: SessionCommand = {
+        kind: 'control',
+        input: {
+          tenant: TENANT_A,
+          session: sessionId(session),
+          operation: operationId(`archive-${session}`),
+          intent: { kind: 'archive' },
+        },
+      }
+      await a.port.commit({ access: a.access(TENANT_A, session), command: archive, guards: [] })
+    }
+    const archived = async (filter: SessionListFilter) => {
+      const page = await directoryOf(a).listArchived({
+        principal: 'tester',
+        tenant: TENANT_A,
+        after: null,
+        limit: 10,
+        from: null,
+        to: null,
+        by: null,
+        titleContains: null,
+        filter,
+      })
+      if (!('ok' in page)) throw new Error(JSON.stringify(page))
+      return page.ok.items.map(item => item.session as string).sort()
+    }
+    expect(await archived({ conversations: true })).toEqual(['x'])
+    expect(await archived({})).toEqual(['a1', 'x'])
+    expect(await sessions(a, { filter: { conversations: true } })).toEqual(['h', 'r'])
+  })
+})
+
 describe('what each row is to a reference', () => {
   it('answers on every row the value the two rows give, for every reference', async () => {
     const a = await app()
@@ -246,6 +304,15 @@ describe('the filters land on the indexes', () => {
     await tree(a)
     for (const plan of plans(a, filter, reference)) {
       expect(plan).toContain(`USING INDEX ${index}`)
+      expect(plan).not.toMatch(/\bSCAN\b|SUBQUERY/u)
+    }
+  })
+
+  it('reads the conversations along the activity index, never the whole table', async () => {
+    const a = await app()
+    await tree(a)
+    for (const plan of plans(a, { conversations: true }, null)) {
+      expect(plan).toContain('USING INDEX sl_session_list_activity_idx')
       expect(plan).not.toMatch(/\bSCAN\b|SUBQUERY/u)
     }
   })

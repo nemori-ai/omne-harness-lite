@@ -17,6 +17,12 @@ const nullable = <const R extends Rule>(rule: R) =>
   ({ kind: 'one-of', rules: [rule, nothing] }) as const
 
 const target = { tenant: { rule: tenant }, session: { rule: session } } as const
+const loginRead = {
+  identity: 'login',
+  effect: 'read',
+  limit: 'small',
+  countsAsAccess: true,
+} as const
 const seen = object({
   command: { rule: nullable(text) },
   references: { rule: { kind: 'array', item: text, max: 64 } },
@@ -124,6 +130,7 @@ const page = {
   parent: { rule: nullable(session), optional: true },
   attendance: { rule: nullable(attendance), optional: true },
   definition: { rule: nullable(text), optional: true },
+  conversations: { rule: boolean, optional: true, since: 17 },
 } as const
 const listSessions = object(page)
 // The archived list narrows by archive time (from inclusive, to exclusive), by how, by title text.
@@ -583,20 +590,14 @@ export const sessionProtocol = defineProtocol({
       countsAsAccess: true,
     },
     'read-waiting': {
-      identity: 'login',
-      effect: 'read',
-      limit: 'small',
+      ...loginRead,
       body: ruleCodec(object(target)),
       outcomes: { succeeded: ruleCodec(waiting), invalid: empty },
-      countsAsAccess: true,
     },
     'read-pending': {
-      identity: 'login',
-      effect: 'read',
-      limit: 'small',
+      ...loginRead,
       body: ruleCodec(readPending),
       outcomes: { succeeded: ruleCodec(pendingPage), invalid: empty },
-      countsAsAccess: true,
     },
     'list-delivered-files': {
       identity: 'login',
@@ -608,20 +609,14 @@ export const sessionProtocol = defineProtocol({
       since: 12,
     },
     'read-waiting-calls': {
-      identity: 'login',
-      effect: 'read',
-      limit: 'small',
+      ...loginRead,
       body: ruleCodec(object(target)),
       outcomes: { succeeded: ruleCodec(waitingCalls), invalid: empty },
-      countsAsAccess: true,
     },
     'read-input-fate': {
-      identity: 'login',
-      effect: 'read',
-      limit: 'small',
+      ...loginRead,
       body: ruleCodec(object({ ...target, inputId: { rule: text } })),
       outcomes: { succeeded: ruleCodec(inputFate), invalid: empty },
-      countsAsAccess: true,
     },
     'search-history': {
       identity: 'login',
@@ -636,20 +631,14 @@ export const sessionProtocol = defineProtocol({
       countsAsAccess: true,
     },
     'list-sessions': {
-      identity: 'login',
-      effect: 'read',
-      limit: 'small',
+      ...loginRead,
       body: ruleCodec(listSessions),
       outcomes: { succeeded: ruleCodec(sessionList), invalid: empty },
-      countsAsAccess: true,
     },
     'list-archived-sessions': {
-      identity: 'login',
-      effect: 'read',
-      limit: 'small',
+      ...loginRead,
       body: ruleCodec(listArchivedSessions),
       outcomes: { succeeded: ruleCodec(archivedList), invalid: empty },
-      countsAsAccess: true,
     },
     'archive-session': {
       identity: 'login',
@@ -972,13 +961,24 @@ export const sessionProtocol = defineProtocol({
       since: 11,
     },
     'read-session-defaults': {
-      identity: 'login',
-      effect: 'read',
-      limit: 'small',
+      ...loginRead,
       body: ruleCodec(object({ tenant: { rule: tenant } })),
       outcomes: { succeeded: ruleCodec(object({ definition: { rule: nullable(text) } })) },
-      countsAsAccess: true,
       since: 16,
+    },
+    'read-session-place': {
+      ...loginRead,
+      body: ruleCodec(object(target)),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            conversation: { rule: session },
+            earlier: { rule: nullable(session) },
+            parent: { rule: nullable(session) },
+          }),
+        ),
+      },
+      since: 17,
     },
   },
   observations: {

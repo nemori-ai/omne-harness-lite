@@ -18,7 +18,13 @@ const call = {
   tenant: {} as TenantId,
   after: null,
   limit: 5,
-  filter: { relation: null, parent: null, attendance: null, definition: null },
+  filter: {
+    relation: null,
+    parent: null,
+    attendance: null,
+    definition: null,
+    conversations: false,
+  },
 }
 const archivedCall = { ...call, from: null, to: null, by: null, titleContains: null }
 const asDirectory = <T extends typeof call>({ filter: _filter, ...rest }: T) => ({
@@ -137,14 +143,18 @@ describe('sessionListingOf', () => {
       parent,
       attendance: 'unattended',
       definition: 'coding',
+      conversations: false,
     } as const
     const answer = await listing.list({ ...call, filter })
     await listing.listArchived({ ...archivedCall, filter: { ...call.filter, relation: 'handoff' } })
+    await listing.list({ ...call, filter: { ...call.filter, conversations: true } })
     expect(asked).toMatchObject([
       { filter: { kind: 'child', parent, attendance: 'unattended', definition: 'coding' } },
       { filter: { kind: 'handoff' } },
+      { filter: { conversations: true } },
     ])
     expect((asked[1] as { filter: object }).filter).toEqual({ kind: 'handoff' })
+    expect((asked[2] as { filter: object }).filter).toEqual({ conversations: true })
     if (!('ok' in answer)) throw new Error('the page was refused')
     expect(
       answer.ok.items.map(({ relation, parent: of, origin: from, root, depth, attendance }) => ({
@@ -241,5 +251,79 @@ describe('the request queue of the configuration', () => {
     expect(sessionAccessConfig.safeParse({ ...journal, requestRetryDelaysMs: [] }).success).toBe(
       false,
     )
+  })
+})
+
+describe('where a session belongs', () => {
+  const id = (name: string) => name.padEnd(64, '0') as SessionId
+  type Standing = Pick<SessionListItem, 'relation' | 'root'>
+  // p handed off to q; c is a child of p and g a child of c; m stands alone.
+  const ROWS: Readonly<Record<string, Standing>> = {
+    p: { relation: { kind: 'main' }, root: id('p') },
+    q: { relation: { kind: 'handoff', origin: id('p') }, root: id('q') },
+    c: { relation: { kind: 'child', parent: id('p') }, root: id('p') },
+    g: { relation: { kind: 'child', parent: id('c') }, root: id('p') },
+    m: { relation: { kind: 'main' }, root: id('m') },
+  }
+  function placed(fault?: SessionFailure['kind']) {
+    const asked: unknown[] = []
+    const directory = {
+      list: async (input: Parameters<SessionDirectory<Principal>['list']>[0]) => {
+        asked.push({ reference: input.reference, filter: input.filter, limit: input.limit })
+        if (fault !== undefined) return { failure: { kind: fault } as SessionFailure }
+        const found = Object.entries(ROWS).filter(([name]) => id(name) === input.reference)
+        return {
+          ok: {
+            items: found.map(([name, row]) => item({ session: id(name), ...row })),
+            next: null,
+            completeness: 'complete' as const,
+          },
+        }
+      },
+      listArchived: async () => ({ failure: { kind: 'unavailable' } as SessionFailure }),
+    } as unknown as SessionDirectory<Principal>
+    const { place } = sessionListingOf(directory)
+    return {
+      asked,
+      of: (name: string) =>
+        place({ principal: call.principal, tenant: call.tenant, session: id(name) }),
+    }
+  }
+
+  it.each([
+    ['a main session', 'm', { conversation: 'm', earlier: null, parent: null }],
+    ['a session that handed off', 'p', { conversation: 'p', earlier: null, parent: null }],
+    ['a session handed off to', 'q', { conversation: 'q', earlier: 'p', parent: null }],
+    ['a child', 'c', { conversation: 'p', earlier: null, parent: 'p' }],
+    ['a child of a child', 'g', { conversation: 'p', earlier: null, parent: 'c' }],
+  ] as const)(
+    '%s is placed by its own row: under the root of its tree',
+    async (_case, name, expected) => {
+      const read = placed()
+      expect(await read.of(name)).toEqual({
+        ok: {
+          conversation: id(expected.conversation),
+          earlier: expected.earlier === null ? null : id(expected.earlier),
+          parent: expected.parent === null ? null : id(expected.parent),
+        },
+      })
+      expect(read.asked).toEqual([
+        { reference: id(name), filter: { toReference: 'self' }, limit: 1 },
+      ])
+    },
+  )
+
+  it('a session the list does not hold, an archived one, is its own place', async () => {
+    expect(await placed().of('z')).toEqual({
+      ok: { conversation: id('z'), earlier: null, parent: null },
+    })
+  })
+
+  it.each([
+    ['denied', 'denied'],
+    ['unavailable', 'basis-unavailable'],
+    ['invalid', 'basis-unavailable'],
+  ] as const)('a directory that answers %s refuses the place as %s', async (fault, refused) => {
+    expect(await placed(fault).of('m')).toEqual({ refused })
   })
 })
