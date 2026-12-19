@@ -14,7 +14,7 @@ import { uploadAsset } from '../../support/plugin-packages.ts'
 import {
   entriesOf,
   protocolTransport,
-  readHistoryPage,
+  readWholeHistory,
   savedCredentials,
   sessionRef,
   tenantOf,
@@ -344,7 +344,7 @@ export async function fastRoundOf(
 ): Promise<void> {
   const clients = world.clients()
   const countTerminals = async () =>
-    entriesOf(await readHistoryPage(clients, world.tenant, session)).filter(
+    entriesOf(await readWholeHistory(clients, world.tenant, session)).filter(
       e => e.kind === 'run.terminal',
     ).length
   const before = await countTerminals()

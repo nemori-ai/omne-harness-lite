@@ -20,6 +20,7 @@ import { socketDirectory } from '../../src/control-path.ts'
 import { socketOf } from '../../src/daemon-supervision.ts'
 import { TENANT_UNIT_DOMAIN } from '../../src/unit-gate.ts'
 import { MALFORMED_MODEL_CROSSING, MALFORMED_MODEL_RESULT } from '../../src/model-crossing.ts'
+import { SLOT_SPAWN_AT_BUSY } from '../../src/local/operator-defaults.ts'
 import { keptFall } from '../../src/process-fall.ts'
 import { MALFORMED_RESULT } from '../../src/result-crossing.ts'
 import { onUnit } from '../../src/unit-context.ts'
@@ -192,6 +193,27 @@ function daemonDistribution(name: string, workers: number, more: object = {}): s
   return path
 }
 
+/** The pid that runs a slot now: the last child the daemon started for it, at startup or after. */
+function pidOf(served: Daemon, slot: number): number {
+  const started = served.all().flatMap(r => {
+    if (r['kind'] === 'startup-result') return (r['children'] as Record_[] | undefined) ?? []
+    return r['kind'] === 'child-started' || r['kind'] === 'child-restarted' ? [r] : []
+  })
+  return Number(started.filter(child => Number(child['slot']) === slot).at(-1)?.['pid'])
+}
+
+/** A daemon starts its first slot only; load starts the others. Puts as many units on each slot as a slot takes
+ *  before the next one starts, until every slot runs, so later units are placed as on slots that hold alike. */
+async function loadedUp(port: number, served: Daemon, workers: number): Promise<void> {
+  for (let at = 0; at < workers * SLOT_SPAWN_AT_BUSY; at += 1)
+    await fetch(`http://127.0.0.1:${String(port)}/api/session/v1/read-history`, {
+      method: 'POST',
+      body: JSON.stringify({ session: `ses_load_${String(at)}` }),
+    }).then(answer => answer.arrayBuffer())
+  const last = (r: Record_) => r['kind'] === 'child-started' && r['slot'] === workers
+  expect(await served.waitFor(last, 60_000), served.stderr.join('\n')).toBeDefined()
+}
+
 /** Asks the storage service of a daemon, as a process that holds nothing, about the domain of a session. */
 async function storageProbe(stateRoot: string) {
   const storage = await connectStorage(socketOf(stateRoot, { role: 'storage' }))
@@ -236,7 +258,7 @@ async function omneWith(
 }
 
 describe('N workers under one daemon', () => {
-  it('starts every slot, answers through the front door, and reports each slot on shutdown', async () => {
+  it('starts the first slot only, answers through the front door, and reports each started child on shutdown', async () => {
     const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('two', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
@@ -245,8 +267,8 @@ describe('N workers under one daemon', () => {
     expect(children.map(c => `${String(c['role'])}:${String(c['slot'] ?? '')}`)).toEqual([
       'storage:',
       'worker:1',
-      'worker:2',
     ])
+    expect(started).toMatchObject({ workers: 2, running: 1 })
     const answered = await probe(port)
     expect(answered.status).toBeLessThan(500)
     served.child.stdin?.end()
@@ -256,7 +278,7 @@ describe('N workers under one daemon', () => {
     const reported = ((shutdown?.['children'] as Record_[]) ?? []).map(
       c => `${String(c['role'])}:${String(c['slot'] ?? '')}:${String(c['overall'])}`,
     )
-    expect(reported).toEqual(['storage::settled', 'worker:1:settled', 'worker:2:settled'])
+    expect(reported).toEqual(['storage::settled', 'worker:1:settled'])
   }, 240_000)
 
   it('restarts a worker that went down, and keeps answering', async () => {
@@ -264,12 +286,12 @@ describe('N workers under one daemon', () => {
     const served = daemon(env, daemonDistribution('restart', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
-    const second = ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === 2)
-    const firstPid = Number(second?.['pid'])
-    if (!(firstPid > 0)) throw new Error('no pid of the second worker')
+    const first = ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === 1)
+    const firstPid = Number(first?.['pid'])
+    if (!(firstPid > 0)) throw new Error('no pid of the first worker')
     process.kill(firstPid, 'SIGKILL')
     const again = await served.waitFor(
-      r => r['kind'] === 'child-restarted' && r['slot'] === 2,
+      r => r['kind'] === 'child-restarted' && r['slot'] === 1,
       60_000,
     )
     expect(again).toBeDefined()
@@ -285,9 +307,9 @@ describe('N workers under one daemon', () => {
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
     const pid = Number(
-      ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === 2)?.['pid'],
+      ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === 1)?.['pid'],
     )
-    if (!(pid > 0)) throw new Error('no pid of the second worker')
+    if (!(pid > 0)) throw new Error('no pid of the first worker')
     // What a worker assembles is no longer readable: every start of it from now on ends at once.
     writeFileSync(join(String(env['OMNE_SERVER_HOME']), 'state', 'daemon-distribution.json'), '{')
     process.kill(pid, 'SIGKILL')
@@ -295,18 +317,18 @@ describe('N workers under one daemon', () => {
     expect(loop).toEqual({
       kind: 'crash-loop',
       role: 'worker',
-      slot: 2,
+      slot: 1,
       falls: 6,
       stableMs: 10_000,
     })
-    expect(served.all().filter(r => r['kind'] === 'child-exited' && r['slot'] === 2).length).toBe(6)
+    expect(served.all().filter(r => r['kind'] === 'child-exited' && r['slot'] === 1).length).toBe(6)
     expect(await served.closed).toBe(3)
     const shutdown = served.all().find(r => r['kind'] === 'shutdown-result')
     expect(shutdown).toMatchObject({ overall: 'incomplete' })
     const ended = ((shutdown?.['children'] as Record_[]) ?? []).map(
       c => `${String(c['role'])}:${String(c['slot'] ?? '')}:${String(c['overall'])}`,
     )
-    expect(ended).toEqual(['storage::settled', 'worker:1:settled', 'worker:2:incomplete'])
+    expect(ended).toEqual(['storage::settled', 'worker:1:incomplete'])
   }, 240_000)
 
   it('starts the storage service again when it went down, and the workers reach the new one', async () => {
@@ -343,10 +365,11 @@ describe('N workers under one daemon', () => {
   }, 240_000)
 
   it('answers on the unit port of each worker what crosses between workers: tool and model calls, and their results', async () => {
-    const { env } = await setUpPort()
+    const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('crossing', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toMatchObject({ profile: 'daemon', accepting: true })
+    await loadedUp(port, served, 2)
     const sockets = socketDirectory(join(String(env['OMNE_SERVER_HOME']), 'state'))
     const topics = ['tool.call', 'tool.result', 'model.call', 'model.result', 'no.such']
     const answers: unknown[] = []
@@ -377,13 +400,14 @@ describe('N workers under one daemon', () => {
   ])(
     'has each worker tell how full its slot is, and hear of the other and of the placing rule through the daemon within a few beats: a release that %s',
     async (_name, more, placing) => {
-      const { env } = await setUpPort()
+      const { env, port } = await setUpPort()
       const served = daemon(env, daemonDistribution(`standing-${String(placing)}`, 2, more))
       const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
       expect(started, served.stderr.join('\n')).toMatchObject({
         profile: 'daemon',
         accepting: true,
       })
+      await loadedUp(port, served, 2)
       const sockets = socketDirectory(join(String(env['OMNE_SERVER_HOME']), 'state'))
       const standingOf = async (worker: string) => {
         const port = await connectStorage(join(sockets, `${worker}.unit`))
@@ -459,9 +483,7 @@ describe('N workers under one daemon', () => {
       'control.sock',
       'storage.sock',
       'worker-0.sock',
-      'worker-1.sock',
       'worker-1.unit',
-      'worker-2.unit',
     ])
     served.child.stdin?.end()
     expect(await served.closed).toBe(0)
@@ -469,11 +491,13 @@ describe('N workers under one daemon', () => {
   }, 240_000)
 
   it('takes its children with it when the daemon itself goes down', async () => {
-    const { env } = await setUpPort()
+    const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('lifeline', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
-    const pids = ((started?.['children'] as Record_[]) ?? [])
+    await loadedUp(port, served, 2)
+    const later = served.all().filter(r => r['kind'] === 'child-started')
+    const pids = [...((started?.['children'] as Record_[]) ?? []), ...later]
       .map(c => Number(c['pid']))
       .filter(pid => pid > 0)
     expect(pids.length).toBe(3)
@@ -487,6 +511,7 @@ describe('N workers under one daemon', () => {
     const served = daemon(env, daemonDistribution('directory', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
+    await loadedUp(port, served, 2)
     const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
     const first = `http://127.0.0.1:${String(port)}`
     const second = await doorTo(socketOf(stateRoot, { role: 'worker', slot: 2 }))
@@ -536,6 +561,7 @@ describe('N workers under one daemon', () => {
     const served = daemon(env, daemonDistribution('routes', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
+    await loadedUp(port, served, 2)
     const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
     const front = `http://127.0.0.1:${String(port)}`
     const doors = [
@@ -662,6 +688,7 @@ describe('N workers under one daemon', () => {
     const served = daemon(env, daemonDistribution('stuck', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
+    await loadedUp(port, served, 2)
     const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
     const front = `http://127.0.0.1:${String(port)}`
     const home = join(root, 'cli-stuck')
@@ -686,9 +713,7 @@ describe('N workers under one daemon', () => {
     expect(await settle(() => routes().length >= 1, 30_000), served.stderr.join(' | ')).toBe(true)
     const held = routes().at(-1) ?? {}
     const slot = Number(held['slot'])
-    const pid = Number(
-      ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === slot)?.['pid'],
-    )
+    const pid = pidOf(served, slot)
     if (!(pid > 0)) throw new Error('no pid of the holder')
     process.kill(pid, 'SIGSTOP')
     // The daemon must stop sending work to it, kill it, and only then let the slot's next worker claim the session.
@@ -868,6 +893,7 @@ describe('N workers under one daemon', () => {
     const served = daemon(env, daemonDistribution('tenant-calls', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
+    await loadedUp(port, served, 2)
     const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
     const front = `http://127.0.0.1:${String(port)}`
     const doors = [
@@ -939,8 +965,7 @@ describe('N workers under one daemon', () => {
         owner: `worker-${String(holder)}`,
       })
 
-      const children = (started?.['children'] as Record_[] | undefined) ?? []
-      const pid = Number(children.find(child => child['slot'] === holder)?.['pid'])
+      const pid = pidOf(served, Number(holder))
       if (!(pid > 0)) throw new Error('no pid of the worker that holds the tenant')
       const from = served.all().length
       const jobsBefore = jobsStartedOn(other)
@@ -990,6 +1015,7 @@ describe('N workers under one daemon', () => {
     const served = daemon(env, daemonDistribution('tenant-source', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
+    await loadedUp(port, served, 2)
     const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
     const front = `http://127.0.0.1:${String(port)}`
     const doors = [

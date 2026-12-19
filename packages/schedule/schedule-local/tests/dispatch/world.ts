@@ -82,7 +82,7 @@ export async function dispatchWorld(options: DispatchWorldOptions = {}) {
   })
   const time = simulatedTime({ wall: options.wall ?? START + 10_000 })
   const local = localOptions(world)
-  const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 4 })
+  const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 4, idleMs: 60_000 })
   const base = localOptions(world)
   const prediction = createSchedulePredictionService({
     ...base.prediction,

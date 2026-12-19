@@ -84,6 +84,20 @@ describe('a writer that was not used for the idle time', () => {
     })
   })
 
+  it('tells a listener instead of leaving, with the scope of the domain, and leaves when told to rest', async () => {
+    const provider = await readyProvider(workspace, built, HELD, 0, OWNED)
+    const owned = ownedOf(provider)
+    const told: string[] = []
+    owned.idle((domain, scope) => told.push(`${domain} ${scope.kind}`))
+    expect((await provider.storage.commit(note('a', OWNED))).kind).toBe('committed')
+    advance(IDLE_MS)
+    await until(() => told.length === 1)
+    await chance()
+    expect([told, owned.locked(OWNED)]).toEqual([[`${OWNED} tenant`], true])
+    expect(await owned.rest(OWNED)).toBe(true)
+    expect(owned.locked(OWNED)).toBe(false)
+  })
+
   it('answers a read as unavailable while another process holds the file, and reads again once it let go', async () => {
     const provider = await readyProvider(workspace, built, { ...HELD, lockWaitMs: 100 }, 0, OWNED)
     const owned = ownedOf(provider)

@@ -21,6 +21,7 @@ export const socketOf = (stateRoot: string, name: ChildName): string =>
 export class Children {
   readonly #running = new Map<string, Child>()
   readonly #setting: ChildSetting
+  #grown = Promise.withResolvers<'grew'>()
 
   constructor(setting: ChildSetting) {
     this.#setting = setting
@@ -32,6 +33,8 @@ export class Children {
     rmSync(socketOf(this.#setting.stateRoot, name), { force: true })
     const started = startChild(name, this.#setting)
     this.#running.set(labelOf(name), started.child)
+    this.#grown.resolve('grew')
+    this.#grown = Promise.withResolvers<'grew'>()
     const ready = await withDeadline(started.ready, this.#setting.readinessTimeoutMs)
     if (ready === true) return started.child
     await stopChild(started.child, this.#setting.shutdownDeadlineMs)
@@ -50,9 +53,12 @@ export class Children {
     for (const child of this.all()) child.process.kill('SIGKILL')
   }
 
-  /** Resolves with the first child that ends by itself. */
-  fallen(): Promise<Child> {
-    return Promise.race(this.all().map(child => child.exited.then(() => child)))
+  /** Resolves with the first child that ends by itself, or once another child is started. */
+  fallen(): Promise<Child | 'grew'> {
+    return Promise.race([
+      this.#grown.promise,
+      ...this.all().map(child => child.exited.then(() => child)),
+    ])
   }
 }
 
@@ -92,7 +98,7 @@ export async function supervise(
     pid: number,
     end: Readonly<{ code: number | null; signal: string | null }>,
   ) => void,
-  returned?: (name: ChildName, accepting: boolean) => void,
+  returned?: (name: ChildName, accepting: boolean) => void | Promise<void>,
 ): Promise<CrashLoop | undefined> {
   const log = new RestartLog(() =>
     /* wall-clock: operation-timing -- how long a child served before it fell, for the restart limit */ performance.now(),
@@ -101,6 +107,7 @@ export async function supervise(
   for (;;) {
     const woken = await Promise.race([asked, children.fallen()])
     if (woken === 'stop') return undefined
+    if (woken === 'grew') continue
     const name = nameOf(woken)
     const { exitCode: code, signalCode: signal } = woken.process
     if (name.slot !== undefined) forgot?.(name.slot, woken.pid, { code, signal })
@@ -112,7 +119,7 @@ export async function supervise(
     const accepting = again !== undefined
     if (accepting) log.ready(name)
     write({ kind: 'child-restarted', ...fell, pid: children.of(name)?.pid ?? 0, accepting })
-    returned?.(name, accepting)
+    await returned?.(name, accepting)
   }
 }
 

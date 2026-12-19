@@ -11,7 +11,7 @@ import {
   UNIT_PAUSED_HEADER,
   type RouteDeclaration,
 } from './route-request.ts'
-import { RouteTable } from './route-table.ts'
+import { RouteTable, type SlotStatus } from './route-table.ts'
 import type { S0Record } from './run.ts'
 import { UnitInterruptions, type DoorAnswer, type UnitPause } from './unit-interruptions.ts'
 import type { ChildName } from './workers.ts'
@@ -28,7 +28,17 @@ export type FrontOptions = Readonly<{
   pauseAfter?: number
   returning?: Readonly<{ everyMs: number; withinMs: number }>
   named?: boolean
+  status?: (slot: number) => SlotStatus
+  start?: (slot: number) => Promise<boolean>
+  busyAt?: number
 }>
+
+type Waited = Readonly<{ until: Promise<boolean> }>
+
+const slotOfOwner = (owner: string): number | undefined => {
+  const named = /^worker-(\d+)$/.exec(owner)
+  return named === null ? undefined : Number(named[1])
+}
 
 type Tried = Readonly<{ tries: number; waited: number }>
 
@@ -81,7 +91,9 @@ export class Front {
 
   announced(from: ChildName, message: Readonly<Record<string, unknown>>): void {
     if (from.role !== 'worker' || from.slot === undefined) return
-    if (message['announce'] === 'unheld') return this.#unheld(message['units'])
+    if (message['announce'] === 'unheld') return this.#unheld(message['units'], message['owners'])
+    if (message['announce'] === 'released') return this.#released(from.slot, message['units'])
+    if (message['announce'] === 'wanted') return this.#wanted(message['owners'])
     if (message['announce'] !== 'routes' || !Array.isArray(message['routes'])) return
     this.#declared.set(from.slot, routesOf(message['routes']))
     const starts: unknown = message['starts']
@@ -128,16 +140,43 @@ export class Front {
   }
 
   /** A worker saw pending work of units it does not hold: one the table does not know gets a holder. */
-  #unheld(units: unknown): void {
+  #unheld(units: unknown, owners?: unknown): void {
     if (!Array.isArray(units)) return
-    for (const unit of units)
-      if (typeof unit === 'string' && this.#table.of(unit) === undefined) this.#orphans.add(unit)
+    const kept = (typeof owners === 'object' && owners !== null ? owners : {}) as Record<
+      string,
+      unknown
+    >
+    for (const unit of units) {
+      if (typeof unit !== 'string' || this.#table.of(unit) !== undefined) continue
+      const owner = kept[unit]
+      const home = typeof owner === 'string' ? this.#slotOfOwner(owner) : undefined
+      if (home !== undefined && this.#unstarted(home)) this.#table.belongs(unit, home)
+      this.#orphans.add(unit)
+    }
     this.reassign()
   }
 
+  #wanted(owners: unknown): void {
+    if (!Array.isArray(owners)) return
+    for (const owner of owners) {
+      const slot = typeof owner === 'string' ? slotOfOwner(owner) : undefined
+      if (slot !== undefined && this.#status(slot) === 'cold') void this.#start(slot)
+    }
+  }
+
+  #released(slot: number, units: unknown): void {
+    if (!Array.isArray(units)) return
+    for (const unit of units) if (typeof unit === 'string') this.#table.released(slot, unit)
+  }
+
   heldBy(unit: string, owner: string): void {
-    const slot = this.#owners.get(owner)
+    const slot = this.#slotOfOwner(owner)
     if (slot === undefined) return this.#askAgain(unit)
+    if (this.#unstarted(slot)) {
+      this.#table.belongs(unit, slot)
+      this.#orphans.add(unit)
+      return this.reassign()
+    }
     const moved = this.#table.redirect(unit, slot)
     if (moved === undefined) return
     this.#options.write({ kind: 'route', unit, ...moved })
@@ -164,8 +203,11 @@ export class Front {
         this.#orphans.delete(unit)
         continue
       }
-      const assignment = this.#table.claim(unit, slot => this.#options.live(slot))
-      if (assignment === undefined) continue
+      const placed = this.#table.place(unit, this.#status, this.#busyAt)
+      if (placed.kind === 'start' || placed.kind === 'coming')
+        void this.#start(placed.slot).then(() => this.reassign())
+      if (placed.kind !== 'sent') continue
+      const { assignment } = placed
       this.#orphans.delete(unit)
       this.#options.write({ kind: 'route', unit, slot: assignment.slot, epoch: assignment.epoch })
       this.#adopt(assignment.slot, unit)
@@ -225,6 +267,7 @@ export class Front {
     const paused = door.pause === undefined ? relay : { ...relay, pause: door.pause }
     const slot = named ?? this.#choose(unit, tenant)
     if (slot === 'returning') return this.#awaitReturn(paused, tries, waited)
+    if (typeof slot === 'object') return this.#awaitStart(paused, slot, tries, waited)
     if (slot === undefined) {
       this.#options.stderr('daemon: no worker takes this request')
       return stop(503)
@@ -240,12 +283,38 @@ export class Front {
     )
   }
 
-  #named(incoming: IncomingMessage): number | 'nowhere' | undefined {
+  #named(incoming: IncomingMessage): number | Waited | 'nowhere' | undefined {
     if (this.#options.named !== true) return undefined
     const said = incoming.headers[LAB_SLOT_HEADER]
     if (said === undefined) return undefined
     const slot = Number(said)
-    return this.#table.slots().includes(slot) && this.#options.live(slot) ? slot : 'nowhere'
+    if (!this.#table.slots().includes(slot)) return 'nowhere'
+    if (this.#options.live(slot)) return slot
+    const at = this.#status(slot)
+    return at === 'cold' || at === 'starting' ? { until: this.#start(slot) } : 'nowhere'
+  }
+
+  readonly #status = (slot: number): SlotStatus =>
+    this.#options.status?.(slot) ?? (this.#options.live(slot) ? 'up' : 'down')
+
+  get #busyAt(): number {
+    return this.#options.busyAt ?? Infinity
+  }
+
+  #start(slot: number): Promise<boolean> {
+    return this.#options.start?.(slot) ?? Promise.resolve(false)
+  }
+
+  #awaitStart(relay: Relay, waited: Waited, tries: number, already: number): void {
+    let gone = false
+    relay.outgoing.once('close', () => {
+      gone = true
+    })
+    void waited.until.then(up => {
+      if (gone) return
+      if (!up) return relay.stop(503)
+      this.#forward(relay, tries, already)
+    })
   }
 
   #isolated(outgoing: ServerResponse, door: Extract<DoorAnswer, { kind: 'isolated' }>): void {
@@ -274,8 +343,19 @@ export class Front {
     relay.outgoing.once('close', () => clearTimeout(again))
   }
 
+  #unstarted(slot: number): boolean {
+    const at = this.#status(slot)
+    return at === 'cold' || at === 'starting'
+  }
+
+  #slotOfOwner(owner: string): number | undefined {
+    const named = slotOfOwner(owner)
+    const unstarted = named !== undefined && this.#unstarted(named)
+    return this.#owners.get(owner) ?? (unstarted ? named : undefined)
+  }
+
   #sentOn(relay: Relay, said: Readonly<{ slot: number; owner: string }>, at: Tried): boolean {
-    const ownerSlot = this.#owners.get(said.owner)
+    const ownerSlot = this.#slotOfOwner(said.owner)
     const runs = ownerSlot !== undefined && this.#options.live(ownerSlot)
     if (relay.tenant !== undefined && runs) this.#hints.set(relay.tenant, ownerSlot)
     if (at.tries >= 2) return false
@@ -342,7 +422,7 @@ export class Front {
   /** The worker asked says the unit is another worker's: the table follows a live owner, waits for one that fell. */
   #heldElsewhere(unit: string | undefined, owner: string): void {
     if (unit === undefined) return
-    const ownerSlot = this.#owners.get(owner)
+    const ownerSlot = this.#slotOfOwner(owner)
     if (ownerSlot === undefined) return this.#table.refused(unit, this.#table.of(unit)?.epoch ?? 0)
     if (!this.#options.live(ownerSlot)) return this.#table.belongs(unit, ownerSlot)
     const moved = this.#table.redirect(unit, ownerSlot)
@@ -357,7 +437,10 @@ export class Front {
     return declaration === undefined ? undefined : routeKeyOf(declaration, incoming.headers, body)
   }
 
-  #choose(unit: string | undefined, tenant: string | undefined): number | 'returning' | undefined {
+  #choose(
+    unit: string | undefined,
+    tenant: string | undefined,
+  ): number | Waited | 'returning' | undefined {
     if (unit !== undefined) return this.#slotOf(unit)
     const running = this.#table.slots().filter(slot => this.#options.live(slot))
     if (running.length === 0) return undefined
@@ -367,12 +450,15 @@ export class Front {
     return running[this.#turn % running.length]
   }
 
-  #slotOf(unit: string): number | 'returning' | undefined {
+  #slotOf(unit: string): number | Waited | 'returning' | undefined {
     const before = this.#table.of(unit)
     if (before !== undefined && !this.#options.live(before.slot)) this.#table.fell(before.slot)
-    const assignment = this.#table.claim(unit, slot => this.#options.live(slot))
-    if (assignment === undefined)
-      return this.#table.home(unit) === undefined ? undefined : 'returning'
+    const placed = this.#table.place(unit, this.#status, this.#busyAt)
+    if (placed.kind === 'start' || placed.kind === 'coming')
+      return { until: this.#start(placed.slot) }
+    if (placed.kind === 'wait') return 'returning'
+    if (placed.kind === 'none') return undefined
+    const { assignment } = placed
     if (before?.epoch !== assignment.epoch) this.#units.handed(unit)
     if (before === undefined)
       this.#options.write({ kind: 'route', unit, slot: assignment.slot, epoch: assignment.epoch })

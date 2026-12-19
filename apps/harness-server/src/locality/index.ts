@@ -63,7 +63,8 @@ export type LocalityPorts = Readonly<{
   tenants(): Promise<readonly string[]>
   notices: StorageNotices | undefined
   peers: () => BodyPeers | undefined
-  slots?: readonly string[]
+  slots?: () => readonly string[]
+  workers?: number
   after(ms: number, run: () => void): () => void
 }>
 
@@ -268,8 +269,10 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
     signal: () => makeSignal(ports),
     body: (topic, of, here) => createBody(ports.peers, drops, topic, of, here),
     dropUnit,
-    limit: (name, count) => createLimit(ports.peers, () => ports.slots ?? [], drops, name, count),
-    slots: () => ports.slots ?? [],
+    limit: (name, count) =>
+      createLimit(ports.peers, () => ports.slots?.() ?? [], drops, name, count),
+    slots: () => ports.slots?.() ?? [],
+    workers: () => ports.workers ?? 1,
     selfSlot: () => ports.peers()?.self,
     ownsTenant,
     ownsSystem,
@@ -335,6 +338,10 @@ export class LocalityService extends Service implements Locality {
     return this.runtime.slots()
   }
 
+  workers(): number {
+    return this.runtime.workers()
+  }
+
   selfSlot(): string | undefined {
     return this.runtime.selfSlot()
   }
@@ -375,6 +382,7 @@ export const localityUnavailable: Locality = Object.freeze({
   dropUnit: () => undefined,
   limit: () => ({ elsewhere: async () => 0, withdraw: () => undefined }),
   slots: () => [],
+  workers: () => 1,
   selfSlot: () => undefined,
   ownsTenant: nowhere,
   ownsSystem: nowhere,

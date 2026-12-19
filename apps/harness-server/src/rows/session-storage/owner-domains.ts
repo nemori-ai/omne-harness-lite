@@ -31,12 +31,16 @@ function digestOf(participants: readonly string[]): string {
 
 /** Derives each owner's transaction domain and registers its combination once per domain, so a
  *  retried commit keeps the identity it was accepted under and pays for registration only once. */
-export function createOwnerDomains(options: OwnerDomainOptions): OwnerDomainAccess {
+export type OwnerDomains = OwnerDomainAccess &
+  Readonly<{ sessionOf(domain: string): Readonly<{ tenant: string; session: string }> | undefined }>
+
+export function createOwnerDomains(options: OwnerDomainOptions): OwnerDomains {
   const digests = {
     session: digestOf(SESSION_DOMAIN_PARTICIPANTS),
     slot: digestOf(SLOT_DOMAIN_PARTICIPANTS),
   }
   const known = new Map<string, Promise<TenantDomainLookupResult>>()
+  const sessions = new Map<string, Readonly<{ tenant: string; session: string }>>()
   // A domain another process holds is that holder's to register: it has its name here, and is asked about again.
   const elsewhere = new Set<string>()
 
@@ -104,8 +108,10 @@ export function createOwnerDomains(options: OwnerDomainOptions): OwnerDomainAcce
       } catch {
         return { kind: 'unavailable', diagnostic: 'a session domain needs an owner' }
       }
+      sessions.set(text, { tenant: input.tenant, session: input.session })
       return ensure(input.tenant, text, SESSION_DOMAIN_PARTICIPANTS, digests.session)
     },
+    sessionOf: domain => sessions.get(domain),
     slot: input => {
       let text: string
       try {

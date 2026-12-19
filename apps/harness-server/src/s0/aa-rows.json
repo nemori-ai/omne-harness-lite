@@ -974,6 +974,12 @@
           "scenario": "—"
         },
         {
+          "name": "came",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "claiming",
           "kind": "进程自己的",
           "scope": "进程",
@@ -993,6 +999,12 @@
         },
         {
           "name": "epochs",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "goers",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -1034,6 +1046,12 @@
           "scenario": "—"
         },
         {
+          "name": "letting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "links",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1053,6 +1071,12 @@
         },
         {
           "name": "ops",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "parked",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -1206,6 +1230,12 @@
         },
         {
           "name": "merged",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "sessions",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

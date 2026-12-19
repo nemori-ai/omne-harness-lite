@@ -54,8 +54,10 @@ export type SqliteStorageConfig = Readonly<{
   writerIdleMs?: number
   /** Slots writers leave to readers. Absent or 0: writers may take every slot. */
   reservedReaderSlots?: number
-  /** How long after it was last held a writer is not given away for a slot. Absent or 0: the longest unheld goes first. */
-  writerPinMs?: number
+  /** How long a writer keeps its seat before it may be marked leaving for a waiting domain. Absent or 0: no minimum stay. */
+  writerMinStayMs?: number
+  /** How long a domain waits for a seat before it is told there is no slot. Absent or 0: until a seat is granted. */
+  slotWaitMs?: number
 }>
 
 export type ConfigProblem = Readonly<{ field: string; rule: string }>
@@ -72,7 +74,8 @@ type NumericField = Exclude<
   | 'exclusiveOwnerDomains'
   | 'writerIdleMs'
   | 'reservedReaderSlots'
-  | 'writerPinMs'
+  | 'writerMinStayMs'
+  | 'slotWaitMs'
 >
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
@@ -196,7 +199,6 @@ function integerOk(value: unknown, field: NumericField): value is number {
   return ZERO_ALLOWED.has(field) ? value >= 0 : value > 0
 }
 
-/** The fields a config may leave out: each is judged only when it is given. */
 function optionalProblems(input: Readonly<Record<string, unknown>>): ConfigProblem[] {
   const given = (field: string): boolean => input[field] !== undefined
   const whole = (value: unknown): boolean =>
@@ -205,10 +207,22 @@ function optionalProblems(input: Readonly<Record<string, unknown>>): ConfigProbl
     ...['statementReadings', 'exclusiveOwnerDomains']
       .filter(field => given(field) && typeof input[field] !== 'boolean')
       .map(field => ({ field, rule: 'must be a boolean when given' })),
-    ...['writeSetLingerMs', 'writerIdleMs', 'reservedReaderSlots', 'writerPinMs']
+    ...['writeSetLingerMs', 'writerIdleMs', 'reservedReaderSlots', 'writerMinStayMs', 'slotWaitMs']
       .filter(field => given(field) && !whole(input[field]))
       .map(field => ({ field, rule: 'must be a finite integer, 0 or more, when given' })),
   ]
+}
+
+function slotWaitProblems(
+  input: Record<string, unknown>,
+  bad: ReadonlySet<string>,
+): ConfigProblem[] {
+  const wait = input['slotWaitMs']
+  if (wait === undefined || bad.has('lockWaitMs')) return []
+  if (typeof wait !== 'number' || !Number.isSafeInteger(wait) || wait < 0) return []
+  return wait < (input['lockWaitMs'] as number)
+    ? [{ field: 'slotWaitMs', rule: 'slotWaitMs >= lockWaitMs' }]
+    : []
 }
 
 function readerSlotsProblems(
@@ -263,6 +277,7 @@ export function validateConfig(input: unknown): ConfigJudgement {
       })
   }
   problems.push(...readerSlotsProblems(input, bad))
+  problems.push(...slotWaitProblems(input, bad))
   if (problems.length > 0) return { kind: 'invalid', problems }
   return { kind: 'valid', config: input as unknown as SqliteStorageConfig }
 }

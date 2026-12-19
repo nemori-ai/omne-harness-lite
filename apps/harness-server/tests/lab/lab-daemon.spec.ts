@@ -36,6 +36,7 @@ import {
   savedCredentials,
   tenantOf,
 } from '../support/protocol-clients.ts'
+import { startSlots } from '../support/lab-placement.ts'
 import { doorTo } from '../support/worker-door.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
@@ -871,6 +872,7 @@ describe('the lab assembly under the daemon profile', () => {
         'the lab daemon to accept',
         120_000,
       )
+      await startSlots(`http://127.0.0.1:${String(port)}`, [1, 2])
       const sockets = socketDirectory(join(home, 'state'))
       type Standing = Readonly<{
         own: { slot: string; queued: number } | null
@@ -984,6 +986,7 @@ describe('the lab assembly under the daemon profile', () => {
         120_000,
       )
       const server = `http://127.0.0.1:${String(port)}`
+      await startSlots(server, [1, 2])
       const cli = join(root, 'omne-look')
       const credential = `pw-${randomBytes(8).toString('hex')}`
       const omne = (args: readonly string[], at = server) =>
@@ -1233,6 +1236,7 @@ describe('the Worker slots of the machine, under the daemon profile', () => {
         'the lab daemon to accept',
         120_000,
       )
+      await startSlots(`http://127.0.0.1:${String(port)}`, [1, 2])
       const sockets = socketDirectory(join(home, 'state'))
       type Told = Readonly<{ seq: number; limit: number; used: number; wants: number }>
       const toldBy = async (worker: string): Promise<Told | null> => {
@@ -1262,11 +1266,12 @@ describe('the Worker slots of the machine, under the daemon profile', () => {
 
       const server = `http://127.0.0.1:${String(port)}`
       const credential = `pw-${randomBytes(8).toString('hex')}`
-      const omne = (args: readonly string[]) =>
-        runOmne({ args, home: join(root, 'omne-slots'), server, cwd: root, credential })
+      const omne = (args: readonly string[], at = server) =>
+        runOmne({ args, home: join(root, 'omne-slots'), server: at, cwd: root, credential })
       for (const step of ['register', 'login'])
         expect((await omne([step, '--login-identifier', 'slots'])).status).toBe(0)
-      const read = (session: string) => omne(['read-history', '--session', session])
+      const read = (session: string, at = server) =>
+        omne(['read-history', '--session', session], at)
       const sessions: string[] = []
       for (let made = 0; made < 24; made += 1) {
         const created = await omne(['create-session', '--definition', 'coding'])
@@ -1283,11 +1288,16 @@ describe('the Worker slots of the machine, under the daemon profile', () => {
       const held = (slot: number): string[] => sessions.filter(each => slotOf(each) === slot)
       expect([held(1).length, held(2).length], serving.err().slice(-800)).toEqual([12, 12])
       /** Reads each session in turn until what the workers tell holds: a session read is a session held, and its writer stays for a while. */
-      const readUntil = async (those: readonly string[], holds: () => boolean, what: string) => {
+      const readUntil = async (
+        those: readonly string[],
+        holds: () => boolean,
+        what: string,
+        at = server,
+      ) => {
         const deadline = Date.now() + 150_000
-        for (let at = 0; !holds(); at += 1) {
+        for (let turn = 0; !holds(); turn += 1) {
           if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`)
-          await read(those[at % those.length] as string)
+          await read(those[turn % those.length] as string, at)
           await both()
         }
       }
@@ -1304,13 +1314,16 @@ describe('the Worker slots of the machine, under the daemon profile', () => {
       const other = raised === 1 ? 2 : 1
       expect([limitOf(raised), limitOf(other)]).toEqual([SHARE + 1, SHARE])
 
+      // A session at rest is let go and goes where the door puts it next: the reads go to the other worker itself.
+      const door = await doorTo(socketOf(join(home, 'state'), { role: 'worker', slot: other }))
       await shown(
         readUntil(
-          held(other),
+          sessions,
           () => limitOf(raised) <= SHARE && limitOf(other) > SHARE,
           'slots to be taken back from the worker at rest and granted to the other',
+          door.origin,
         ),
-      )
+      ).finally(() => door.close())
       const sums = samples.map(([one, two]) => (one?.limit ?? SHARE) + (two?.limit ?? SHARE))
       expect(Math.max(...sums), JSON.stringify(samples.slice(-6))).toBeLessThanOrEqual(TOTAL)
       expect(Math.min(...samples.flat().map(each => each?.limit ?? 5))).toBeGreaterThanOrEqual(5)

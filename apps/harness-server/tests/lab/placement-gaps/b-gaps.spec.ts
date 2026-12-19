@@ -7,6 +7,7 @@ import {
   place,
   roundOf,
   startLabDaemon,
+  stopped,
   underBoth,
   until,
   type LabDaemon,
@@ -308,7 +309,7 @@ describe('group b placement gaps across model, tool, execution-host and usage', 
   afterAll(async () => {
     if (lab === undefined) return
     restoreBaseScript(lab)
-    expect(await lab.stop(), lab.err().slice(-2000)).toBe(0)
+    expect(await lab.stop(), stopped(lab)).toBe(0)
   }, 60_000)
 
   it(

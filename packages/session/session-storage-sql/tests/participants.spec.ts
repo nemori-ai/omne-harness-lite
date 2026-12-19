@@ -140,6 +140,7 @@ describe('the ./participants entry', () => {
       'readSessionExecution',
       'registerSessionNotifier',
       'runLiveGuardFacts',
+      'sessionAtRest',
       'sessionCheckDigest',
       'sessionCheckFacts',
       'sessionCommandFacts',

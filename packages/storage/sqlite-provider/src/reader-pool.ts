@@ -494,6 +494,7 @@ export class ReaderPool {
     this.readerCount -= 1
     this.domains.releaseLease(reader.lease)
     this.pumpAll()
+    this.domains.readerLeft()
   }
 
   private async run(d: DomainReaders, task: Task, reader: PoolReader): Promise<void> {

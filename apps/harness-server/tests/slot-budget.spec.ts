@@ -524,3 +524,15 @@ describe('the budget of a daemon', () => {
     expect(budgetFor(RULE, [1, 2]).turn().get(2)).toEqual({ seq: 1, grant: 3, floor: 3, most: 10 })
   })
 })
+
+describe('the worker slots of slots that start as they are needed', () => {
+  it('grant a slot that never ran nothing and keep its floor for it, so the total holds once it starts', () => {
+    const budget = new SlotBudget(RULE, [1, 2, 3], [1])
+    expect([...budget.turn().keys()]).toEqual([1])
+    budget.said(1, pong(1, 3, 3, 7))
+    expect(budget.turn().get(1)?.grant).toBe(6)
+    budget.started(2)
+    const grants = budget.turn()
+    expect([grants.get(1)?.grant, grants.get(2)?.grant, grants.has(3)]).toEqual([6, 3, false])
+  })
+})

@@ -300,7 +300,7 @@ describe('the daemon profile', () => {
     expect(left.map(each => each.role)).toEqual([])
   }, 180_000)
 
-  it('runs as many workers as the machine holds when the distribution names none, and tells its children that count', async () => {
+  it('may run as many workers as the machine holds when the distribution names none, starts the first only, and tells its children that count', async () => {
     const home = join(root, 'omne-default-workers')
     const env = envFor(home)
     const port = await freePort()
@@ -318,8 +318,8 @@ describe('the daemon profile', () => {
     expect(served.duringError).toBeUndefined()
     expect(served.code, served.stderr).toBe(0)
     const started = records(served.stdout).find(r => r['kind'] === 'startup-result')
-    expect(started).toMatchObject({ profile: 'daemon', accepting: true, workers: held })
-    expect(((started?.['children'] as unknown[]) ?? []).length).toBe(held + 1)
+    expect(started).toMatchObject({ profile: 'daemon', accepting: true, workers: held, running: 1 })
+    expect(((started?.['children'] as unknown[]) ?? []).length).toBe(2)
     expect(told).toBe(held)
   })
 

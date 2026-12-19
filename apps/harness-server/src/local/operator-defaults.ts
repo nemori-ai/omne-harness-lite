@@ -25,6 +25,7 @@ export const WORKER_HEARTBEAT = { everyMs: 1_000, unanswered: 30 } as const
 export const UNIT_PAUSE = { after: 3 } as const
 /** How long a request waits at the front door for the worker of its unit to come back, and how often it looks. */
 export const UNIT_RETURN = { everyMs: 200, withinMs: 30_000 } as const
+export const SLOT_SPAWN_AT_BUSY = 2
 export const STORAGE_RESTART_LIMIT = { max: 3, stableMs: 60_000 } as const
 
 export const WORKER_COUNT_RULE = {
@@ -124,6 +125,10 @@ const PROFILES = {
   updatedAt: '2026-11-02T00:00:00Z',
 } as const
 
+export const THREAD_IDLE_MS = 30_000
+
+const historyIndexOf = (root: string) => ({ root, idleMs: THREAD_IDLE_MS })
+
 export const LOCAL_TOKENIZERS = {
   workers: 2,
   maxLeases: 256,
@@ -140,6 +145,7 @@ export const LOCAL_TOKENIZERS = {
   maxWorkerOldSpaceMb: 768,
   maxReplacementsPerMinute: 2,
   cancellationGraceMs: 1_000,
+  idleMs: THREAD_IDLE_MS,
 } as const
 
 const FAMILY = {
@@ -178,6 +184,7 @@ export const LOCAL_CONCURRENT_MODEL_CALLS = 20
 export const LIVE_OPEN_MS = 15_000
 
 const STORAGE_LOCK_WAIT_MS = 5000
+export const STORAGE_WRITER_MIN_STAY_MS = 60_000
 const STORAGE_WORKERS = 32
 const TOOL_CONCURRENCY = 8
 const MAX_OPERATION_RESPONSE_BYTES = 1_048_576
@@ -336,7 +343,9 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     globalReadResultBytes: 268_435_456,
     readObservationMs: 2000,
     readerIdleMs: 30_000,
-    writerIdleMs: 30_000,
+    writerIdleMs: THREAD_IDLE_MS,
+    writerMinStayMs: STORAGE_WRITER_MIN_STAY_MS,
+    slotWaitMs: Math.max(STORAGE_LOCK_WAIT_MS, 2 * STORAGE_WRITER_MIN_STAY_MS),
     queryQueuePerDomain: 16,
     queryQueueGlobal: 64,
     controlQueuePerDomain: 8,
@@ -702,7 +711,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ['governance', LOCAL_GOVERNANCE_OPENING],
     ['session-provider', { policy: SESSION_POLICY }],
     ...(rows.has('session-history-index')
-      ? ([['session-history-index', { root: locations.historyIndexRoot }]] as const)
+      ? ([['session-history-index', historyIndexOf(locations.historyIndexRoot)]] as const)
       : []),
     ...(rows.has('secret-custody')
       ? ([['secret-custody', { path: locations.vaultFile, keys: 'platform' }]] as const)

@@ -9,7 +9,7 @@ import {
   type LabDaemon,
   type Placed,
 } from '../../support/lab-placement.ts'
-import { entriesOf, pageLimit, readHistoryPage, tenantOf } from '../../support/protocol-clients.ts'
+import { entriesOf, pageLimit, readWholeHistory, tenantOf } from '../../support/protocol-clients.ts'
 import {
   canvasOf,
   drbsOf,
@@ -142,7 +142,7 @@ async function k4_2_singleConversionAcrossWorkers(
   await sendTextInput(world, world.first, `in-${tag}`, 'go-k4-2')
   await until(
     async () =>
-      entriesOf(await readHistoryPage(clients, world.tenant, world.first)).some(
+      entriesOf(await readWholeHistory(clients, world.tenant, world.first)).some(
         e => e.kind === 'run.started',
       ),
     `run.started for ${tag}`,
@@ -152,7 +152,7 @@ async function k4_2_singleConversionAcrossWorkers(
   const prepared = await preparing
   await until(
     async () =>
-      entriesOf(await readHistoryPage(clients, world.tenant, world.first)).some(
+      entriesOf(await readWholeHistory(clients, world.tenant, world.first)).some(
         e => e.kind === 'run.terminal',
       ),
     `run.terminal for ${tag}`,

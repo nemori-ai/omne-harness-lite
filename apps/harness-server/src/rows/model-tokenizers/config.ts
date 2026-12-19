@@ -18,4 +18,5 @@ export const modelTokenizersConfig = z.strictObject({
   cancellationGraceMs: z.number().int().nonnegative().max(2147483647),
   maxWorkerOldSpaceMb: count,
   maxReplacementsPerMinute: count,
+  idleMs: z.number().int().nonnegative().max(2147483647).optional(),
 })

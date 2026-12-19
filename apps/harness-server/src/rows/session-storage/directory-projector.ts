@@ -43,6 +43,7 @@ function opKey(op: SessionDirectoryOperation): string {
 
 type Slot = Readonly<{ tenant: string; session: string }> & {
   ops: Map<string, SessionDirectoryOperation>
+  sending: Map<string, SessionDirectoryOperation>
   written: Map<string, SessionDirectoryOperation>
   due: boolean
   timer: ReturnType<typeof setTimeout> | undefined
@@ -51,14 +52,14 @@ type Slot = Readonly<{ tenant: string; session: string }> & {
 
 function hold(slot: Slot, op: SessionDirectoryOperation): void {
   const key = opKey(op)
-  const written = slot.written.get(key)
-  if (written !== undefined && JSON.stringify(written) === JSON.stringify(op)) {
+  const latest = slot.sending.get(key) ?? slot.written.get(key)
+  if (latest !== undefined && JSON.stringify(latest) === JSON.stringify(op)) {
     slot.ops.delete(key)
     return
   }
   slot.ops.set(key, op)
   const waits =
-    op.kind === 'directory' && written?.kind === 'directory' && shownOf(written) === shownOf(op)
+    op.kind === 'directory' && latest?.kind === 'directory' && shownOf(latest) === shownOf(op)
   if (!waits) slot.due = true
 }
 
@@ -83,6 +84,43 @@ export type DirectoryProjector = Readonly<{
   close(): Promise<void>
 }>
 
+async function attempt(
+  options: DirectoryProjectorOptions,
+  tenant: string,
+  ops: readonly SessionDirectoryOperation[],
+): Promise<'landed' | 'dropped' | 'again'> {
+  const found = await options.domains.lookup({ tenant })
+  if (found.kind === 'unregistered') {
+    options.warn(`session directory: tenant ${tenant} has no registered domain`)
+    return 'dropped'
+  }
+  if (found.kind === 'unavailable') {
+    options.warn(`session directory: ${found.diagnostic}`)
+    return 'dropped'
+  }
+  if (!(await options.onDisk(tenant))) {
+    options.warn('session directory: what the session committed is not on disk')
+    return 'again'
+  }
+  const result = await options.storage.commit({
+    identity: {
+      scope: { kind: 'tenant', tenant },
+      transactionDomain: found.domain.transactionDomain,
+      operation: 'session.directory',
+      protocolVersion: '2',
+      operationKey: randomUUID(),
+      recall: 'never',
+    },
+    combinationVersion: options.combination.combinationVersion,
+    manifestDigest: options.combination.manifestDigest,
+    commands: [{ participant: SESSION_DIRECTORY, facts: { kind: 'projection', ops } }],
+  })
+  if (result.kind === 'committed') return 'landed'
+  if (result.kind === 'unknown') return 'again'
+  options.warn(`session directory: the projection commit did not land (${result.kind})`)
+  return 'dropped'
+}
+
 export function createDirectoryProjector(options: DirectoryProjectorOptions): DirectoryProjector {
   const slots = new Map<string, Slot>()
   let closed = false
@@ -93,12 +131,18 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
   async function drain(slot: Slot): Promise<void> {
     while (slot.ops.size > 0) {
       const ops = [...slot.ops.values()].slice(0, MAX_OPS)
-      for (const op of ops) slot.ops.delete(opKey(op))
+      for (const op of ops) {
+        const key = opKey(op)
+        slot.ops.delete(key)
+        slot.sending.set(key, op)
+      }
       slot.due = slot.ops.size > 0
       const landed = await commit(slot, ops)
       for (const op of ops) {
-        if (!landed) slot.written.delete(opKey(op))
-        else if (op.kind !== 'execution') slot.written.set(opKey(op), op)
+        const key = opKey(op)
+        slot.sending.delete(key)
+        if (!landed) slot.written.delete(key)
+        else if (op.kind !== 'execution') slot.written.set(key, op)
       }
       if (!landed) options.dropped?.(slot.tenant, slot.session)
     }
@@ -115,46 +159,10 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
     return slot.flight
   }
 
-  async function attempt(
-    slot: Slot,
-    ops: readonly SessionDirectoryOperation[],
-  ): Promise<'landed' | 'dropped' | 'again'> {
-    const found = await options.domains.lookup({ tenant: slot.tenant })
-    if (found.kind === 'unregistered') {
-      options.warn(`session directory: tenant ${slot.tenant} has no registered domain`)
-      return 'dropped'
-    }
-    if (found.kind === 'unavailable') {
-      options.warn(`session directory: ${found.diagnostic}`)
-      return 'dropped'
-    }
-    if (!(await options.onDisk(slot.tenant))) {
-      options.warn('session directory: what the session committed is not on disk')
-      return 'again'
-    }
-    const result = await options.storage.commit({
-      identity: {
-        scope: { kind: 'tenant', tenant: slot.tenant },
-        transactionDomain: found.domain.transactionDomain,
-        operation: 'session.directory',
-        protocolVersion: '2',
-        operationKey: randomUUID(),
-        recall: 'never',
-      },
-      combinationVersion: options.combination.combinationVersion,
-      manifestDigest: options.combination.manifestDigest,
-      commands: [{ participant: SESSION_DIRECTORY, facts: { kind: 'projection', ops } }],
-    })
-    if (result.kind === 'committed') return 'landed'
-    if (result.kind === 'unknown') return 'again'
-    options.warn(`session directory: the projection commit did not land (${result.kind})`)
-    return 'dropped'
-  }
-
   async function commit(slot: Slot, ops: readonly SessionDirectoryOperation[]): Promise<boolean> {
     for (let tried = 1; tried <= ATTEMPTS; tried += 1) {
       try {
-        const outcome = await attempt(slot, ops)
+        const outcome = await attempt(options, slot.tenant, ops)
         if (outcome !== 'again') return outcome === 'landed'
       } catch (error) {
         options.warn(`session directory: ${String(error)}`)
@@ -182,6 +190,7 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
         tenant,
         session,
         ops: new Map(),
+        sending: new Map(),
         written: new Map(),
         due: false,
         timer: undefined,

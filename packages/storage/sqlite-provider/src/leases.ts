@@ -26,6 +26,7 @@ export type LeaseBook = Readonly<{
 export type LeaseRules = Readonly<{
   book?: LeaseBook
   serves?: (owner: string) => boolean
+  lock?: (domain: string) => boolean
 }>
 
 /** The leases of one storage service: a domain is held by one holder, and its epoch is that hold's write
@@ -35,6 +36,7 @@ export class Leases {
   readonly #kept: Map<string, KeptLease>
   readonly #rules: LeaseRules
 
+  readonly #came = new Set<string>()
   constructor(rules: LeaseRules = {}) {
     this.#rules = rules
     this.#kept = new Map(rules.book?.read() ?? [])
@@ -51,11 +53,13 @@ export class Leases {
   }
 
   #claim(domain: string, owner: string, holder: object, moving: boolean): OpenAnswer {
+    this.#came.add(owner)
     const held = this.#held.get(domain)
     if (held !== undefined) return { kind: 'held', epoch: held.epoch, owner: held.owner }
     const kept = this.#kept.get(domain)
-    const theirs = this.#keptByAnother(kept, owner)
-    if (theirs !== undefined && !moving) return { kind: 'held', ...theirs }
+    const theirs = this.#keptByAnother(domain, kept, owner)
+    if (theirs !== undefined && (!moving || !this.#came.has(theirs.owner)))
+      return { kind: 'held', ...theirs }
     const next = { epoch: (kept?.epoch ?? 0) + 1, owner }
     const failed = this.#write(domain, next)
     if (failed !== undefined) return { kind: 'unavailable', diagnostic: failed }
@@ -64,12 +68,15 @@ export class Leases {
   }
 
   #keptByAnother(
+    domain: string,
     kept: KeptLease | undefined,
     owner: string,
   ): Readonly<{ epoch: number; owner: string }> | undefined {
     const theirs = kept?.owner ?? null
     if (kept === undefined || theirs === null || theirs === owner) return undefined
-    return this.#rules.serves?.(theirs) === false ? undefined : { epoch: kept.epoch, owner: theirs }
+    if (this.#rules.serves?.(theirs) === false) return undefined
+    if (this.#rules.lock?.(domain) === true && !this.#came.has(theirs)) return undefined
+    return { epoch: kept.epoch, owner: theirs }
   }
 
   #write(domain: string, kept: KeptLease): string | undefined {

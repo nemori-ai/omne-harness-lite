@@ -13,15 +13,18 @@ type RunOptions = Parameters<ScheduleRecurrenceCalculator['enumerate']>[1]
 const monotonicMs = () =>
   /* wall-clock: operation-timing -- Bound queued and running calculation time. */ performance.now()
 
+/** Threads start as calculations come, up to `maxConcurrent`, and each exits once idle for `idleMs`. */
 export function createScheduleCalculationWorker(options: {
   maxConcurrent: number
   maxQueued: number
+  idleMs: number
 }): { calculator: ScheduleRecurrenceCalculator; dispose(): Promise<void> } {
   const capacity = calculationCapacity(options)
   const pool = new Piscina<ScheduleEnumerationInput, ScheduleEnumerationResult>({
     filename: new URL('../../dist/calculation-worker/entry.js', import.meta.url).href,
-    minThreads: options.maxConcurrent,
+    minThreads: 0,
     maxThreads: options.maxConcurrent,
+    idleTimeout: options.idleMs,
     maxQueue: capacity,
     concurrentTasksPerWorker: 1,
     recordTiming: false,

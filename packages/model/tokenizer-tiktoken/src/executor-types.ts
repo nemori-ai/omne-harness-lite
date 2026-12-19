@@ -19,6 +19,8 @@ export type TiktokenExecutorLimits = Readonly<{
   jobTimeoutMs: number
   maxWorkerOldSpaceMb: number
   maxReplacementsPerMinute: number
+  /** How long a worker with no lease and nothing queued stays; absent or 0, it stays. */
+  idleMs?: number
 }>
 export type TiktokenLease = Readonly<{
   tokenizer: ModelTextTokenizer

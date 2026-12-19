@@ -26,6 +26,7 @@ import {
   LOCAL_HISTORY_KINDS,
   WINDOWS_POWERSHELL_PRELUDE,
   LocalProfileError,
+  THREAD_IDLE_MS,
   externalRowInserts,
   localOperatorLayer,
   shellArguments,
@@ -206,6 +207,16 @@ describe('localOperatorLayer over the bundled distribution', () => {
         ),
       ).toEqual({ maxWorkers: 8, reservedWriterSlots: 0, maxReadWorkersPerDomain: 3 })
     })
+
+    it('seat a write thread for at least 60 seconds before another domain may take it, and let a waiting domain wait 120', () => {
+      const storage = configOf(withStorage(), 'storage') as Record<string, unknown>
+      expect({
+        minStay: storage['writerMinStayMs'],
+        wait: storage['slotWaitMs'],
+        lockWait: storage['lockWaitMs'],
+      }).toEqual({ minStay: 60_000, wait: 120_000, lockWait: 5000 })
+      expect(storage).not.toHaveProperty('writerPinMs')
+    })
   })
 
   describe('the limits of one worker process, against the sessions its storage threads keep hot', () => {
@@ -351,6 +362,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(configOf(layer, 'skills')).toEqual({ ranking: SEARCH_RANKING })
     expect(configOf(layer, 'session-history-index')).toEqual({
       root: input('linux').locations.historyIndexRoot,
+      idleMs: THREAD_IDLE_MS,
     })
     expect(configOf(layer, 'media-storage-local')).toEqual({
       root: input('linux').locations.mediaRoot,

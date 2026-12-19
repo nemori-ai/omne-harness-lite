@@ -25,7 +25,7 @@ const run = (over: Partial<SwarmRun> = {}): SwarmRun => ({
       roundMs: [3000, 4000, 4000, 5000, 4000, 4000, 4000, 4000],
       sessionMs: [7000, 8000, 8000, 8000],
       processorMs: 7600,
-      writers: { opened: 8, yielded: 4, idled: 1 },
+      writers: { opened: 8, yielded: 4, idled: 1, marked: 0 },
     }),
     level({
       sessions: 4,
@@ -66,11 +66,12 @@ describe('what the swarm reports', () => {
     ).toBeUndefined()
   })
 
-  it('reports how often a step had a write Worker started or made one give its slot away, only where the storage was read', () => {
+  it('reports how often a step had a write Worker started, made one give its slot away or marked one leaving, only where the storage was read', () => {
     expect(valueOf('write Workers started a step, 4 sessions, one tenant')).toBe(0.5)
     expect(valueOf('write Workers that gave their slot away a step, 4 sessions, one tenant')).toBe(
       0.25,
     )
+    expect(valueOf('write Workers marked leaving a step, 4 sessions, one tenant')).toBe(0)
     expect(valueOf('write Workers started a step, 1 sessions, one tenant')).toBeUndefined()
     expect(
       valueOf('write Workers that gave their slot away a step, 4 sessions, spread over 4 tenants'),
@@ -112,5 +113,70 @@ describe('what the swarm reports', () => {
       arrangements: ['one tenant', 'spread'],
     })
     expect(() => SWARM.plan('huge')).toThrow('swarm has no tier huge')
+  })
+})
+
+const spread = (sessions: number, over: Partial<Level> = {}): Level =>
+  level({
+    sessions,
+    arrangement: 'spread',
+    tenants: 4,
+    wallMs: 10_000,
+    roundMs: Array(10).fill(2000),
+    sessionMs: Array(sessions).fill(20_000),
+    writers: { opened: 1, yielded: 1, idled: 0, marked: 1 },
+    ...over,
+  })
+
+const wide = (over: Partial<Level> = {}, sixteen: Partial<Level> = {}): SwarmRun =>
+  run({ levels: [level(), spread(16, sixteen), spread(32, over)] })
+
+const gateOf = (name: string, of: SwarmRun) => measuredOf(of).gates.find(gate => gate.name === name)
+
+describe('the swarm gates past the design point', () => {
+  const ratio =
+    'steps a second, 32 sessions, spread over 4 tenants, over 16 sessions, spread over 4 tenants'
+  const takeBack =
+    'write Workers that gave their slot away a step, 32 sessions, spread over 4 tenants, within 0.5'
+
+  it('passes when 32 sessions keep at least 0.8 of the steps a second of 16 and take back under half a seat a step', () => {
+    const measured = measuredOf(
+      wide({ wallMs: 12_000, writers: { opened: 2, yielded: 2, idled: 0, marked: 2 } }),
+    )
+    expect(measured.gates.find(gate => gate.name === ratio)?.state).toBe('pass')
+    expect(measured.gates.find(gate => gate.name === takeBack)?.state).toBe('pass')
+    expect(outcomeOf(measured)).toBe('pass')
+    expect(
+      measured.controls
+        .filter(control => control.gate === ratio || control.gate === takeBack)
+        .map(control => [
+          control.gate === ratio ? 'ratio' : 'take-back',
+          control.expected,
+          control.state,
+        ]),
+    ).toEqual([
+      ['ratio', 'fail', 'fail'],
+      ['ratio', 'pass', 'pass'],
+      ['take-back', 'fail', 'fail'],
+      ['take-back', 'pass', 'pass'],
+    ])
+  })
+
+  it('fails when 32 sessions fall below 0.8 of 16, and when seats are taken back more than half a time a step', () => {
+    const measured = measuredOf(
+      wide({ wallMs: 20_000, writers: { opened: 2, yielded: 20, idled: 0, marked: 2 } }),
+    )
+    expect(measured.gates.find(gate => gate.name === ratio)?.state).toBe('fail')
+    expect(measured.gates.find(gate => gate.name === takeBack)?.state).toBe('fail')
+  })
+
+  it('gates neither when the run has no 32-session level, and blocks the take-back gate without storage readings', () => {
+    expect(measuredOf(run()).gates.map(gate => gate.name)).toEqual([
+      'calls of the sessions refused, 4 sessions, one tenant',
+      'calls of the sessions refused, 4 sessions, spread over 4 tenants',
+    ])
+    const unread = measuredOf(wide({ writers: null }))
+    expect(gateOf(takeBack, wide({ writers: null }))?.state).toBe('blocked')
+    expect(unread.gates.find(gate => gate.name === ratio)?.state).toBe('pass')
   })
 })

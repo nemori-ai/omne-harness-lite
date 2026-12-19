@@ -204,8 +204,7 @@ it('rejects invalid query configuration and cleans the owned worker', async () =
       query: { ...options.query, limits: { ...options.query.limits, maxAgendaRows: 5001 } },
     }
     await expect(createScheduleLocalApplication(invalid)).rejects.toThrow()
-    expect(threads.length).toBeGreaterThan(0)
-    expect(threads.every(worker => worker.threadId === -1)).toBe(true)
+    expect(threads.filter(worker => worker.threadId !== -1)).toEqual([])
     await world.configure()
   } finally {
     process.off('worker', observeWorker)

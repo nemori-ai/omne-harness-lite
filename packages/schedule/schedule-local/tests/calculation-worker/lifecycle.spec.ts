@@ -35,11 +35,40 @@ async function observeBusy(worker: Worker) {
 
 describe('real calculation lifecycle', () => {
   it(
+    'starts no thread until a calculation comes, and lets each go once it was idle for the idle time',
+    { timeout: 15000 },
+    async () => {
+      const observed = observeThreads()
+      const worker = createScheduleCalculationWorker({
+        maxConcurrent: 2,
+        maxQueued: 0,
+        idleMs: 100,
+      })
+      try {
+        await delay(200)
+        expect(observed.threads).toHaveLength(0)
+        await warm(worker.calculator)
+        expect(observed.threads).toHaveLength(1)
+        await vi.waitFor(() => expect(observed.exited.size).toBe(1), { timeout: 5000 })
+        await warm(worker.calculator)
+        expect(observed.threads).toHaveLength(2)
+      } finally {
+        await worker.dispose()
+        observed.stop()
+      }
+    },
+  )
+
+  it(
     'runs at the configured parallelism without admitting beyond total capacity',
     { timeout: 15000 },
     async () => {
       const observed = observeThreads()
-      const worker = createScheduleCalculationWorker({ maxConcurrent: 2, maxQueued: 0 })
+      const worker = createScheduleCalculationWorker({
+        maxConcurrent: 2,
+        maxQueued: 0,
+        idleMs: 60_000,
+      })
       const controller = new AbortController()
       try {
         await warm(worker.calculator)
@@ -71,7 +100,11 @@ describe('real calculation lifecycle', () => {
     { timeout: 15000 },
     async () => {
       const observed = observeThreads()
-      const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 1 })
+      const worker = createScheduleCalculationWorker({
+        maxConcurrent: 1,
+        maxQueued: 1,
+        idleMs: 60_000,
+      })
       const runningController = new AbortController()
       const queuedController = new AbortController()
       try {
@@ -120,7 +153,11 @@ describe('real calculation lifecycle', () => {
     { timeout: 15000 },
     async () => {
       const observed = observeThreads()
-      const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 0 })
+      const worker = createScheduleCalculationWorker({
+        maxConcurrent: 1,
+        maxQueued: 0,
+        idleMs: 60_000,
+      })
       try {
         await warm(worker.calculator)
         const thread = observed.threads[0]
@@ -159,7 +196,11 @@ describe('real calculation lifecycle', () => {
     { timeout: 15000 },
     async () => {
       const observed = observeThreads()
-      const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 1 })
+      const worker = createScheduleCalculationWorker({
+        maxConcurrent: 1,
+        maxQueued: 1,
+        idleMs: 60_000,
+      })
       try {
         await warm(worker.calculator)
         const thread = observed.threads[0]
@@ -188,7 +229,11 @@ describe('real calculation lifecycle', () => {
     { timeout: 15000 },
     async () => {
       const observed = observeThreads()
-      const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 0 })
+      const worker = createScheduleCalculationWorker({
+        maxConcurrent: 1,
+        maxQueued: 0,
+        idleMs: 60_000,
+      })
       const controller = new AbortController()
       try {
         await warm(worker.calculator)
@@ -212,23 +257,20 @@ describe('real calculation lifecycle', () => {
   )
 
   it(
-    'does not replace an aborted worker after its replacement has exited during disposal',
+    'does not replace an aborted worker: the next calculation starts a thread when it comes',
     { timeout: 15000 },
     async () => {
       const observed = observeThreads()
-      const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 0 })
-      const exitGate = Promise.withResolvers<void>()
+      const worker = createScheduleCalculationWorker({
+        maxConcurrent: 1,
+        maxQueued: 0,
+        idleMs: 60_000,
+      })
       const controller = new AbortController()
-      let terminateSpy: ReturnType<typeof vi.spyOn> | undefined
       try {
         await warm(worker.calculator)
         const thread = observed.threads[0]
         if (!thread) throw new Error('The calculation worker was not created')
-        const terminate = thread.terminate.bind(thread)
-        terminateSpy = vi.spyOn(thread, 'terminate').mockImplementation(async () => {
-          await exitGate.promise
-          return terminate()
-        })
         const running = worker.calculator.enumerate(blockingInput(), {
           timeoutMs: 10000,
           signal: controller.signal,
@@ -236,23 +278,12 @@ describe('real calculation lifecycle', () => {
         await observeBusy(thread)
         controller.abort()
         await expect(running).resolves.toEqual({ kind: 'unavailable', reason: 'aborted' })
-        await expect
-          .poll(() => observed.threads.length, { timeout: 5000 })
-          .toBeGreaterThanOrEqual(2)
-        const replacement = observed.threads[1]
-        if (!replacement) throw new Error('The replacement worker was not created')
-        const disposal = worker.dispose()
-        await replacement.terminate()
-        await delay(10)
-        exitGate.resolve()
-        await disposal
-        expect(observed.exited.size).toBe(observed.threads.length)
-        const count = observed.threads.length
-        await delay(20)
-        expect(observed.threads).toHaveLength(count)
+        await vi.waitFor(() => expect(observed.exited.has(thread)).toBe(true), { timeout: 5000 })
+        await delay(50)
+        expect(observed.threads).toHaveLength(1)
+        await warm(worker.calculator)
+        expect(observed.threads).toHaveLength(2)
       } finally {
-        exitGate.resolve()
-        terminateSpy?.mockRestore()
         await worker.dispose()
         observed.stop()
       }
@@ -264,7 +295,11 @@ describe('real calculation lifecycle', () => {
     { timeout: 15000 },
     async () => {
       const observed = observeThreads()
-      const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 0 })
+      const worker = createScheduleCalculationWorker({
+        maxConcurrent: 1,
+        maxQueued: 0,
+        idleMs: 60_000,
+      })
       try {
         await warm(worker.calculator)
         const thread = observed.threads[0]

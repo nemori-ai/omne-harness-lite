@@ -3,6 +3,7 @@ import type {
   SqlMaterialCatalog,
   SqlStorage,
   StorageControl,
+  StorageScope,
 } from '@omne-harness/sql-contract'
 import { ReportLatch, createControl } from './close.ts'
 import { createCommit } from './commit.ts'
@@ -25,6 +26,10 @@ export type SqliteStorageInput = Readonly<{
 
 /** The domains of one owner in a provider that opens them under the exclusive lock. */
 export type OwnerDomains = Readonly<{
+  /** Told when the writer of an owner's domain was idle for its time, instead of it leaving by itself. */
+  idle(listener: (domain: string, scope: StorageScope) => void): void
+  /** The writer of an idle domain leaves, as one that was idle for its time: false when it is in use again. */
+  rest(domain: string): Promise<boolean>
   locked(domain: string): boolean
   open(domain: string): Promise<Readonly<{ kind: string; diagnostic?: string }>>
   release(domain: string): Promise<boolean>
@@ -124,6 +129,8 @@ export async function createSqliteStorage(
         : { kind: outcome.kind }
     },
     release: domain => core.domains.release(domain),
+    idle: listener => core.domains.onIdle(listener),
+    rest: domain => core.domains.release(domain, 'idled'),
     presence: domain => core.domains.presenceOf(domain),
     opens: domain => core.domains.opens(domain),
     fileOf: domain =>

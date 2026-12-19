@@ -192,6 +192,8 @@ describe('the leases of transaction domains', () => {
         },
       },
     })
+    leases.open('elsewhere', 'worker-2', a)
+    written.length = 0
     expect(leases.stand(session, 'worker-3', b, true)).toMatchObject({ kind: 'opened', epoch: 5 })
     expect(written).toEqual([[session, { epoch: 5, owner: 'worker-3' }]])
     leases.drop(b)
@@ -243,5 +245,48 @@ describe('the leases of transaction domains', () => {
     })
     expect(leases.admits(session, b, 2)).toBe(true)
     expect(leases.admits(session, back, 1)).toBe(false)
+  })
+})
+
+describe('a domain moved from an owner that left', () => {
+  const kept = {
+    read: () => new Map([[session, { epoch: 2, owner: 'worker-2' }]]),
+    write: () => undefined,
+  }
+
+  it('stays with an owner that has not come to this service since it started, and moves once it came and went', () => {
+    const leases = new Leases({ book: kept })
+    expect(leases.stand(session, 'worker-3', b, true)).toEqual({
+      kind: 'held',
+      epoch: 2,
+      owner: 'worker-2',
+    })
+    leases.open('elsewhere', 'worker-2', a)
+    leases.drop(a)
+    expect(leases.stand(session, 'worker-3', b, true)).toEqual({
+      kind: 'opened',
+      epoch: 3,
+    })
+  })
+})
+
+describe('a domain that is only a lock, after the service started again', () => {
+  const lock = 'tenant-a/unit/tenant'
+  const kept = (owner: string) => ({
+    read: () => new Map([[lock, { epoch: 3, owner }]]),
+    write: () => undefined,
+  })
+
+  it('is taken by the first that asks while its owner has not come since the start, and kept while it has', () => {
+    const fresh = new Leases({ book: kept('worker-3'), lock: domain => domain === lock })
+    expect(fresh.open(lock, 'worker-1', a)).toEqual({ kind: 'opened', epoch: 4 })
+    const back = new Leases({ book: kept('worker-3'), lock: domain => domain === lock })
+    back.open('tenant-a/slot/local-3', 'worker-3', b)
+    expect(back.open(lock, 'worker-1', a)).toEqual({ kind: 'held', epoch: 3, owner: 'worker-3' })
+  })
+
+  it('is no lock for a domain the rule does not name: an owner that has not come keeps it', () => {
+    const leases = new Leases({ book: kept('worker-3'), lock: () => false })
+    expect(leases.open(lock, 'worker-1', a)).toEqual({ kind: 'held', epoch: 3, owner: 'worker-3' })
   })
 })

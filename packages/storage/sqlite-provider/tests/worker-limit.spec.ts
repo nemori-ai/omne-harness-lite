@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { validateConfig } from '../src/config.ts'
 import type { WorkerSlots } from '../src/index.ts'
-import { advance, gate, stillPending } from './gate.ts'
+import { advance, gate, stillPending, until } from './gate.ts'
 import {
   buildReadMaterials,
   closeProviders,
@@ -189,7 +189,9 @@ describe('slots kept for readers', () => {
   it.each([
     ['as many as leave writers none', { reservedReaderSlots: 3 }, 'reservedReaderSlots'],
     ['a count below none', { reservedReaderSlots: -1 }, 'reservedReaderSlots'],
-    ['a pin that is no whole number', { writerPinMs: 1.5 }, 'writerPinMs'],
+    ['a minimum stay that is no whole number', { writerMinStayMs: 1.5 }, 'writerMinStayMs'],
+    ['a slot wait that is no whole number', { slotWaitMs: 1.5 }, 'slotWaitMs'],
+    ['a slot wait shorter than the lock wait', { slotWaitMs: 100, lockWaitMs: 5000 }, 'slotWaitMs'],
   ])('are refused in a config that states %s', (_name, stated, field) => {
     const judged = validateConfig({
       ...defaultConfig(workspace.storageRoot),
@@ -238,28 +240,90 @@ describe('the rule between the slots kept for readers, those kept for writers an
   })
 })
 
-describe('a writer held a moment ago', () => {
-  it('is not given away for a slot while it is pinned; what asked for the slot is counted as waiting once; the slot is given once the pin has passed', async () => {
-    const pinned = { ...roomy, maxWorkers: 2, writerPinMs: 600 }
-    const provider = await limited(pinned)
-    advance(650)
-    const first = await register(provider, 0)
-    advance(650)
-    const second = await register(provider, 1)
-    expect(kindOf(await provider.storage.commit(commit(first, 'pins')))).toBe('committed')
-    expect(kindOf(await provider.storage.commit(commit(second, 'pins')))).toBe('committed')
-    expect(provider.workers.state().waiting).toBe(1)
-    const refused = await provider.storage.registerCombination(
-      registration(built, { transactionDomain: domainOf(2) }),
-    )
-    expect(refused).toEqual({
+describe('a domain waiting for the seat of another', () => {
+  const owner = (name: string): string => `session/tenant-a/${name}`
+  const registerOwner = (provider: Provider, name: string) =>
+    provider.storage.registerCombination(registration(built, { transactionDomain: owner(name) }))
+  const marked = (provider: Provider): number =>
+    provider.control.readings().writers?.reduce((sum, item) => sum + item.marked, 0) ?? 0
+  /** Two seats, both held by a domain that came back within the least stay of being taken back; three is out. */
+  async function cameBack(provider: Provider): Promise<void> {
+    for (const name of ['one', 'two', 'three', 'one', 'two'])
+      expect((await registerOwner(provider, name)).kind).toBe('registered')
+    expect(marked(provider)).toBe(3)
+  }
+
+  it('gives a waiting domain the seat of one new here at once, however short its stay', async () => {
+    const provider = await limited({ ...roomy, maxWorkers: 3, writerMinStayMs: 600_000 })
+    expect((await registerOwner(provider, 'one')).kind).toBe('registered')
+    expect((await registerOwner(provider, 'two')).kind).toBe('registered')
+    expect((await registerOwner(provider, 'three')).kind).toBe('registered')
+    expect([marked(provider), provider.workers.state().waiting]).toEqual([1, 1])
+    expect(liveWorkers()).toBeLessThanOrEqual(3)
+  })
+
+  it('waits while the domains seated came back and have not stayed the least time, and gets a seat once one has', async () => {
+    const provider = await limited({ ...roomy, maxWorkers: 3, writerMinStayMs: 600 })
+    await cameBack(provider)
+    const waiting = registerOwner(provider, 'three')
+    await until(() => provider.workers.state().waiting === 1)
+    await stillPending(waiting)
+    expect(marked(provider)).toBe(3)
+    advance(600)
+    expect((await waiting).kind).toBe('registered')
+    expect(marked(provider)).toBe(4)
+    expect(liveWorkers()).toBeLessThanOrEqual(3)
+  })
+
+  it('keeps to a lowered limit however short the stays: a waiter takes the seat of one new here, and a raised limit seats the next with none taken', async () => {
+    const provider = await limited({ ...roomy, maxWorkers: 4, writerMinStayMs: 600_000 })
+    for (const name of ['one', 'two', 'three'])
+      expect((await registerOwner(provider, name)).kind).toBe('registered')
+    expect(liveWorkers()).toBe(4)
+    await provider.workers.limit(2)
+    expect([liveWorkers(), provider.workers.state().used]).toEqual([2, 2])
+    expect((await registerOwner(provider, 'four')).kind).toBe('registered')
+    expect([liveWorkers(), provider.workers.state().used]).toEqual([2, 2])
+    const before = marked(provider)
+    await provider.workers.limit(4)
+    expect((await registerOwner(provider, 'five')).kind).toBe('registered')
+    expect([liveWorkers(), provider.workers.state().used, marked(provider)]).toEqual([3, 3, before])
+  })
+
+  it('gives a waiting domain the slot a reader leaves when it idles out', async () => {
+    const staying = { ...roomy, maxWorkers: 3, writerMinStayMs: 600_000 }
+    const provider = await limited(staying)
+    const read = await held(provider)
+    for (const name of ['one', 'two', 'one'])
+      expect((await registerOwner(provider, name)).kind).toBe('registered')
+    expect([liveWorkers(), marked(provider)]).toEqual([3, 2])
+    const waiting = registerOwner(provider, 'two')
+    await stillPending(waiting)
+    read.gate.open()
+    expect(summary(await read.result)).toBe('read')
+    await stillPending(waiting)
+    advance(defaultConfig(workspace.storageRoot).readerIdleMs)
+    expect((await waiting).kind).toBe('registered')
+  })
+
+  it('answers domain_unavailable once the wait limit passes with no seat given', async () => {
+    const provider = await limited({
+      ...roomy,
+      maxWorkers: 3,
+      writerMinStayMs: 600_000,
+      lockWaitMs: 100,
+      slotWaitMs: 200,
+    })
+    await cameBack(provider)
+    const waiting = registerOwner(provider, 'three')
+    await stillPending(waiting)
+    advance(199)
+    await stillPending(waiting)
+    advance(1)
+    expect(await waiting).toEqual({
       kind: 'rejected_before_accept',
       reason: 'domain_unavailable',
       diagnostic: 'domain_unavailable',
     })
-    expect(provider.workers.state().waiting).toBe(1)
-    expect(provider.workers.state().waiting).toBe(0)
-    advance(600)
-    await register(provider, 2)
   })
 })

@@ -116,7 +116,7 @@ describe('slot fan-out totalization (W3-2 NoWrongDefinite)', () => {
       tenants: async () => [],
       notices: undefined,
       peers: () => peers,
-      slots: ['worker-1', 'worker-2'],
+      slots: () => ['worker-1', 'worker-2'],
       after: () => () => undefined,
     })
     const slotBody = locality.body<{ slot: string }, string>(

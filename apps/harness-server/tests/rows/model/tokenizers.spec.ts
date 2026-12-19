@@ -29,10 +29,11 @@ it('owns one bounded executor and waits for its workers on application shutdown'
       if ('failure' in first || 'failure' in second) throw new Error('two leases must fit')
       try {
         expect(provider.acquire(definition, signal)).toHaveProperty('failure.kind', 'unavailable')
-        expect(provider.snapshot()).toMatchObject({ workers: 1, leases: 2 })
+        expect(provider.snapshot()).toMatchObject({ workers: 0, leases: 2 })
         expect(await first.ok.tokenizer.count([{ kind: 'text', text: 'hello' }])).toEqual({
           ok: { tokens: '1' },
         })
+        expect(provider.snapshot()).toMatchObject({ workers: 1, leases: 2 })
       } finally {
         await first.ok.release()
         await second.ok.release()

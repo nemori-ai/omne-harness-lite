@@ -15,11 +15,15 @@ describe('calculation worker public factory', () => {
     { maxConcurrent: 1, maxQueued: NaN },
     { maxConcurrent: 1, maxQueued: Number.MAX_SAFE_INTEGER },
   ])('rejects invalid capacity synchronously: %j', options => {
-    expect(() => createScheduleCalculationWorker(options)).toThrow(TypeError)
+    expect(() => createScheduleCalculationWorker({ ...options, idleMs: 60_000 })).toThrow(TypeError)
   })
 
   it('rejects invalid timeout through the returned promise', async () => {
-    const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 0 })
+    const worker = createScheduleCalculationWorker({
+      maxConcurrent: 1,
+      maxQueued: 0,
+      idleMs: 60_000,
+    })
     try {
       for (const timeoutMs of [0, -1, 0.5, NaN, Infinity, 2147483648]) {
         const result = worker.calculator.enumerate(calculationInput(), { timeoutMs })
@@ -31,7 +35,11 @@ describe('calculation worker public factory', () => {
   })
 
   it('preserves the public enumeration and invalid result without modifying the input', async () => {
-    const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 0 })
+    const worker = createScheduleCalculationWorker({
+      maxConcurrent: 1,
+      maxQueued: 0,
+      idleMs: 60_000,
+    })
     const controller = new AbortController()
     try {
       for (const recurrence of [
@@ -59,7 +67,11 @@ describe('calculation worker public factory', () => {
   })
 
   it('distinguishes pre-aborted calls from disposed calls', async () => {
-    const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 0 })
+    const worker = createScheduleCalculationWorker({
+      maxConcurrent: 1,
+      maxQueued: 0,
+      idleMs: 60_000,
+    })
     try {
       await expect(
         worker.calculator.enumerate(calculationInput(), {
@@ -77,7 +89,11 @@ describe('calculation worker public factory', () => {
   })
 
   it('releases admission after a structured clone failure', async () => {
-    const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 0 })
+    const worker = createScheduleCalculationWorker({
+      maxConcurrent: 1,
+      maxQueued: 0,
+      idleMs: 60_000,
+    })
     try {
       const input = { ...calculationInput(), nonWireValue: () => 1 }
       await expect(worker.calculator.enumerate(input, { timeoutMs: 5000 })).resolves.toEqual({

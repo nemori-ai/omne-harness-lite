@@ -163,4 +163,18 @@ export function readHistoryFrom(
   })
 }
 
+export async function readWholeHistory(
+  clients: ProtocolClients,
+  tenant: string,
+  session: string,
+): Promise<HistoryAnswer> {
+  let answer = await readHistoryPage(clients, tenant, session)
+  const entries = [...answer.body.entries]
+  while (answer.outcome === 'succeeded' && !answer.body.exhausted && answer.body.next !== null) {
+    answer = await readHistoryFrom(clients, tenant, session, answer.body.next)
+    entries.push(...answer.body.entries)
+  }
+  return { outcome: answer.outcome, body: { ...answer.body, entries } }
+}
+
 export const entriesOf = (answer: HistoryAnswer): readonly HistoryEntry[] => answer.body.entries

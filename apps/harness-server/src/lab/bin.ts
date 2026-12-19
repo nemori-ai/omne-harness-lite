@@ -340,16 +340,22 @@ async function serve(argv: readonly string[]): Promise<number> {
   let ask: AskChild | undefined
   let workers = 1
   const askLab = (role: 'storage' | 'worker', line: string, slot?: number) =>
-    (ask as AskChild)(role, LAB_TOPIC, { line }, slot).then(lines => lines[0])
+    (ask as AskChild)(role, LAB_TOPIC, { line }, slot).then(lines => lines?.[0])
+  const running = async (line: string): Promise<unknown[]> => {
+    const told: unknown[] = []
+    for (let slot = 1; slot <= workers; slot += 1) {
+      const lines = await (ask as AskChild)('worker', LAB_TOPIC, { line }, slot)
+      if (lines !== null) told.push(lines[0])
+    }
+    return told
+  }
   const readings = async () => {
     if (ask === undefined) return storageLine(counted)
-    const slots = Array.from({ length: workers }, (_, index) => index + 1)
-    return everyStorage(
-      await Promise.all([
-        askLab('storage', 'readings'),
-        ...slots.map(slot => askLab('worker', 'readings', slot)),
-      ]),
-    )
+    const [storage, workersTold] = await Promise.all([
+      askLab('storage', 'readings'),
+      running('readings'),
+    ])
+    return everyStorage([storage, ...workersTold])
   }
   const onLine = async (line: string): Promise<void> => {
     if (line === '') return
@@ -360,9 +366,8 @@ async function serve(argv: readonly string[]): Promise<number> {
     persist()
     if (ask === undefined) return void recordWriter(reply)
     await askLab('storage', line)
-    const told = []
-    for (let slot = 1; slot <= workers; slot += 1) told.push(await askLab('worker', line, slot))
-    recordWriter(told[0] ?? reply)
+    const [first] = await running(line)
+    recordWriter(first ?? reply)
   }
   let lines = Promise.resolve()
   control.on('line', line => {

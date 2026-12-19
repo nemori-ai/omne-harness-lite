@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { openLeaseBook, type LeaseRules } from '@omne-harness/sqlite-provider'
 import { unitOwnerOf } from './roles.ts'
+import { SYSTEM_UNIT_DOMAIN, TENANT_UNIT_DOMAIN } from './unit-gate.ts'
 import { workersOf } from './workers.ts'
 
 export const UNIT_OWNERS_FILE = 'unit-owners.sqlite'
@@ -19,5 +20,7 @@ export function unitLeases(
   return {
     book: openLeaseBook(join(directory, UNIT_OWNERS_FILE)),
     serves: owner => owners.has(owner),
+    lock: domain =>
+      domain.endsWith(`/${TENANT_UNIT_DOMAIN}`) || domain.endsWith(`/${SYSTEM_UNIT_DOMAIN}`),
   }
 }

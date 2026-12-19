@@ -2,10 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  judgeBudget,
   judgeCount,
   median,
+  type BudgetVerdict,
+  type Control,
   type CountVerdict,
   type Expectation,
+  type Gate,
   type Measured,
   type Reading,
   type Suite,
@@ -71,6 +75,7 @@ function writerReadings(writers: WriterStarts | null, steps: number, where: stri
   return [
     a('write Workers started', writers.opened),
     a('write Workers that gave their slot away', writers.yielded),
+    a('write Workers marked leaving', writers.marked),
   ]
 }
 
@@ -82,8 +87,9 @@ const startsIn = (readings: Readings): WriterStarts | null =>
           opened: sum.opened + item.opened,
           yielded: sum.yielded + item.yielded,
           idled: sum.idled + item.idled,
+          marked: sum.marked + item.marked,
         }),
-        { opened: 0, yielded: 0, idled: 0 },
+        { opened: 0, yielded: 0, idled: 0, marked: 0 },
       )
 
 const startsBetween = (before: WriterStarts | null, after: WriterStarts | null) =>
@@ -93,6 +99,7 @@ const startsBetween = (before: WriterStarts | null, after: WriterStarts | null) 
         opened: after.opened - before.opened,
         yielded: after.yielded - before.yielded,
         idled: after.idled - before.idled,
+        marked: after.marked - before.marked,
       }
 
 function readingsOf(run: SwarmRun): Reading[] {
@@ -153,38 +160,127 @@ const detailOf = (verdict: CountVerdict): string =>
     ? `measured ${String(verdict.measured)}, expected ${String(verdict.expected)}`
     : verdict.reason
 
+const stepsOf = (level: Level): number =>
+  (level.roundMs.length * STEPS_PER_ROUND) / (level.wallMs / 1000)
+
+/** The design point is 16 hot sessions in one process: 32 must keep at least 0.8 of the steps a second. */
+export const DESIGN_RATIO = 0.8
+export const TAKE_BACK_BUDGET = 0.5
+const DESIGN_POINT = 16
+const PRESSED = 32
+
+const levelAt = (run: SwarmRun, sessions: number, arrangement: Arrangement): Level | undefined =>
+  run.levels.find(level => level.sessions === sessions && level.arrangement === arrangement)
+
+const ratioName = (small: Level, wide: Level): string =>
+  `steps a second, ${at(wide)}, over ${at(small)}`
+
+const takeBackName = (level: Level): string =>
+  `write Workers that gave their slot away a step, ${at(level)}, within ${String(TAKE_BACK_BUDGET)}`
+
+type RatioVerdict =
+  | Readonly<{ state: 'pass' | 'fail'; measured: number }>
+  | Readonly<{ state: 'blocked'; reason: string }>
+
+function judgeRatio(measured: number): RatioVerdict {
+  if (!Number.isFinite(measured)) return { state: 'blocked', reason: 'the ratio was not measured' }
+  return measured >= DESIGN_RATIO ? { state: 'pass', measured } : { state: 'fail', measured }
+}
+
+const ratioDetail = (verdict: RatioVerdict): string =>
+  verdict.state === 'blocked'
+    ? verdict.reason
+    : `measured ${verdict.measured.toFixed(3)}, at least ${String(DESIGN_RATIO)}`
+
+const budgetDetail = (verdict: BudgetVerdict): string =>
+  verdict.state === 'blocked'
+    ? verdict.reason
+    : `measured ${String(verdict.measured)}, budget ${String(verdict.budget)}`
+
 function gatesOf(run: SwarmRun): Pick<Measured, 'gates' | 'controls'> {
   const alone = run.levels.find(level => level.sessions === 1)
   const calm = judgeCount(alone === undefined ? Number.NaN : alone.refused, NOT_REFUSED)
   const pressed = run.levels.filter(level => level.sessions > 1)
-  return {
-    gates: pressed.map(level => {
-      const held = judgeCount(level.refused, NOT_REFUSED)
-      return {
-        name: refusedName(level),
-        from: NOT_REFUSED.from,
-        state: held.state,
-        detail: detailOf(held),
-      }
-    }),
-    controls: pressed.flatMap(level => {
-      const made = judgeCount(level.calls, NOT_REFUSED)
-      return [
-        {
-          gate: refusedName(level),
-          expected: 'fail' as const,
-          state: made.state,
-          detail: `the calls the sessions made at the same level, never none: ${detailOf(made)}`,
-        },
-        {
-          gate: refusedName(level),
-          expected: 'pass' as const,
-          state: calm.state,
-          detail: 'the refused calls of one session stepping alone',
-        },
-      ]
-    }),
+  const gates: Gate[] = pressed.map(level => {
+    const held = judgeCount(level.refused, NOT_REFUSED)
+    return {
+      name: refusedName(level),
+      from: NOT_REFUSED.from,
+      state: held.state,
+      detail: detailOf(held),
+    }
+  })
+  const controls: Control[] = pressed.flatMap(level => {
+    const made = judgeCount(level.calls, NOT_REFUSED)
+    return [
+      {
+        gate: refusedName(level),
+        expected: 'fail' as const,
+        state: made.state,
+        detail: `the calls the sessions made at the same level, never none: ${detailOf(made)}`,
+      },
+      {
+        gate: refusedName(level),
+        expected: 'pass' as const,
+        state: calm.state,
+        detail: 'the refused calls of one session stepping alone',
+      },
+    ]
+  })
+
+  const small = levelAt(run, DESIGN_POINT, 'spread')
+  const wide = levelAt(run, PRESSED, 'spread')
+  if (small !== undefined && wide !== undefined) {
+    const name = ratioName(small, wide)
+    const ratio = judgeRatio(stepsOf(wide) / stepsOf(small))
+    gates.push({
+      name,
+      from: `swarm: the design point is ${String(DESIGN_POINT)} hot sessions in one process; past it the server slows down and does not fall: ${String(PRESSED)} sessions keep at least ${String(DESIGN_RATIO)} of the steps a second of ${String(DESIGN_POINT)}`,
+      state: ratio.state,
+      detail: ratioDetail(ratio),
+    })
+    controls.push(
+      {
+        gate: name,
+        expected: 'fail' as const,
+        state: judgeRatio(DESIGN_RATIO / 2).state,
+        detail: 'a ratio of one half, below the floor',
+      },
+      {
+        gate: name,
+        expected: 'pass' as const,
+        state: judgeRatio(1).state,
+        detail: 'a ratio of one',
+      },
+    )
   }
+  if (wide !== undefined) {
+    const name = takeBackName(wide)
+    const steps = wide.roundMs.length * STEPS_PER_ROUND
+    const rate = wide.writers === null ? Number.NaN : wide.writers.yielded / steps
+    const held = judgeBudget(rate, TAKE_BACK_BUDGET)
+    gates.push({
+      name,
+      from: `swarm: a seat is taken back no more than once per two steps at ${String(PRESSED)} sessions; the shortest stay bounds how often a domain is reopened`,
+      state: held.state,
+      detail: budgetDetail(held),
+    })
+    controls.push(
+      {
+        gate: name,
+        expected: 'fail' as const,
+        state: judgeBudget(Number.isFinite(rate) ? rate + 1 : Number.NaN, TAKE_BACK_BUDGET).state,
+        detail: 'the take-backs of the same level plus one a step, above the budget',
+      },
+      {
+        gate: name,
+        expected: 'pass' as const,
+        state: judgeBudget(0, TAKE_BACK_BUDGET).state,
+        detail: 'a count that is zero',
+      },
+    )
+  }
+  return { gates, controls }
 }
 
 export const measuredOf = (run: SwarmRun): Measured => ({

@@ -1,0 +1,186 @@
+/** Seats of one storage provider: the rules of docs/architecture/verification/slot-seats/SlotSeats.tla. */
+export type SeatRules = Readonly<{
+  minStayMs: number
+  waitMs: number
+  yieldRule?: 'mark' | 'idle'
+  order?: 'fifo' | 'any'
+}>
+
+export type SeatHooks = Readonly<{
+  free: () => boolean
+  took: (domain: string) => void
+  busy: (domain: string) => boolean
+  usedAt: (domain: string) => number | undefined
+  takeBack: (domain: string) => Promise<void>
+}>
+
+type Seat = Readonly<{ at: number; cameBack: boolean }>
+
+type Waiter = Readonly<{
+  domain: string
+  grant: (taken: boolean) => void
+  timer: NodeJS.Timeout | undefined
+}>
+
+export class SeatTable {
+  private readonly rules: SeatRules
+  private readonly hooks: SeatHooks
+  private readonly seats = new Map<string, Seat>()
+  private readonly takenAt = new Map<string, number>()
+  private readonly leaving = new Map<string, PromiseWithResolvers<void>>()
+  private readonly queue: Waiter[] = []
+  private readonly marks = new Map<string, number>()
+  private readonly freed = new Set<() => void>()
+  private recheck: { due: number; timer: NodeJS.Timeout } | null = null
+
+  constructor(rules: SeatRules, hooks: SeatHooks) {
+    this.rules = rules
+    this.hooks = hooks
+  }
+
+  isLeaving(domain: string): boolean {
+    return this.leaving.has(domain)
+  }
+
+  marksOf(domain: string): number {
+    return this.marks.get(domain) ?? 0
+  }
+
+  unseat(domain: string, now: number): void {
+    if (!this.seats.delete(domain)) return
+    this.takenAt.delete(domain)
+    this.takenAt.set(domain, now)
+    this.leaving.get(domain)?.resolve()
+    this.leaving.delete(domain)
+    this.wake(now)
+  }
+
+  gave(domain: string): Promise<void> {
+    return this.leaving.get(domain)?.promise ?? Promise.resolve()
+  }
+
+  take(domain: string, now: number): true | Promise<boolean> {
+    if (this.queue.length === 0 && this.hooks.free()) {
+      this.hand(domain, now)
+      return true
+    }
+    return new Promise(grant => {
+      const expire = (): void => {
+        this.queue.splice(this.queue.indexOf(waiter), 1)
+        grant(false)
+      }
+      const timer = this.rules.waitMs > 0 ? setTimeout(expire, this.rules.waitMs) : undefined
+      const waiter: Waiter = { domain, grant, timer }
+      this.queue.push(waiter)
+      this.wake(now)
+    })
+  }
+
+  /** A claimant that is not a seat (a shared domain's writer, a reader) waits behind the queue for a free slot. */
+  claim(now: number): Promise<void> | null {
+    if (this.queue.length === 0 && this.hooks.free()) return Promise.resolve()
+    if (this.seats.size === 0) return null
+    return new Promise(resolve => {
+      this.freed.add(resolve)
+      this.wake(now)
+    })
+  }
+
+  /** Lowering the limit takes back the seat at rest used least lately, however short its stay. */
+  shrink(now: number): Promise<void> | null {
+    if (this.leaving.size > 0) return null
+    const seat = this.coldest(now, 'idle')
+    if (seat === null) return null
+    this.mark(seat.domain)
+    return this.hooks.takeBack(seat.domain)
+  }
+
+  close(): void {
+    if (this.recheck !== null) clearTimeout(this.recheck.timer)
+    this.recheck = null
+    for (const waiter of this.queue.splice(0)) {
+      clearTimeout(waiter.timer)
+      waiter.grant(false)
+    }
+    for (const resolve of this.freed) resolve()
+    this.freed.clear()
+  }
+
+  state(): Readonly<{
+    seated: readonly string[]
+    leaving: readonly string[]
+    waiting: readonly string[]
+  }> {
+    return {
+      seated: [...this.seats.keys()],
+      leaving: [...this.leaving.keys()],
+      waiting: this.queue.map(waiter => waiter.domain),
+    }
+  }
+
+  private hand(domain: string, now: number): void {
+    for (const [gone, at] of this.takenAt) {
+      if (at > now - this.rules.minStayMs) break
+      this.takenAt.delete(gone)
+    }
+    const cameBack = this.takenAt.delete(domain)
+    this.hooks.took(domain)
+    this.seats.set(domain, { at: now, cameBack })
+  }
+
+  private mark(domain: string): void {
+    this.leaving.set(domain, Promise.withResolvers<void>())
+    this.marks.set(domain, this.marksOf(domain) + 1)
+  }
+
+  /** Hands free slots to the queue in order, then to claimants; while anyone waits, marks the coldest seat to leave. */
+  wake(now: number): void {
+    while (this.queue.length > 0 && this.hooks.free()) {
+      const [waiter] = this.queue.splice(this.rules.order === 'any' ? -1 : 0, 1)
+      if (waiter === undefined) return
+      clearTimeout(waiter.timer)
+      this.hand(waiter.domain, now)
+      waiter.grant(true)
+    }
+    if (this.hooks.free()) {
+      for (const resolve of this.freed) resolve()
+      return this.freed.clear()
+    }
+    if ((this.queue.length === 0 && this.freed.size === 0) || this.leaving.size > 0) return
+    const loose = this.coldest(now, 'loose')
+    const seat = loose ?? this.coldest(now, this.rules.yieldRule === 'idle' ? 'idle' : 'any')
+    if (seat === null) return
+    const due = seat.at + this.rules.minStayMs
+    if (loose === null && due > now) return this.later(due, due - now)
+    if (this.rules.yieldRule !== 'idle') this.mark(seat.domain)
+    void this.hooks.takeBack(seat.domain)
+  }
+
+  /** A seat with work under way counts as used now; at a tie, the one seated first. Loose: idle, and not come back. */
+  private coldest(
+    now: number,
+    among: 'any' | 'idle' | 'loose',
+  ): { domain: string; at: number } | null {
+    let best: { domain: string; at: number; used: number } | null = null
+    for (const [domain, { at, cameBack }] of this.seats) {
+      const busy = this.hooks.busy(domain)
+      if ((busy && among !== 'any') || (cameBack && among === 'loose')) continue
+      const used = busy ? now : Math.max(at, this.hooks.usedAt(domain) ?? at)
+      if (best === null || used < best.used || (used === best.used && at < best.at))
+        best = { domain, at, used }
+    }
+    return best
+  }
+
+  /** The seat used least lately has not stayed its least stay: look again when it has, or sooner. */
+  private later(due: number, wait: number): void {
+    if (this.recheck !== null && this.recheck.due <= due) return
+    if (this.recheck !== null) clearTimeout(this.recheck.timer)
+    const timer = setTimeout(() => {
+      this.recheck = null
+      this.wake(due)
+    }, wait)
+    timer.unref()
+    this.recheck = { due, timer }
+  }
+}

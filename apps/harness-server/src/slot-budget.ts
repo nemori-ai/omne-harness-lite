@@ -60,16 +60,22 @@ export class SlotBudget {
   readonly #changed = new Map<number, number>()
   readonly #born = new Map<number, number>()
   readonly #calm = new Map<number, number>()
+  readonly #running = new Set<number>()
   #seq = 0
 
   static fits(rule: BudgetRule, workers: number): boolean {
     return rule.total >= workers * rule.floor
   }
 
-  constructor(rule: BudgetRule, slots: readonly number[]) {
+  constructor(rule: BudgetRule, slots: readonly number[], running: readonly number[] = slots) {
     this.#rule = rule
     this.#slots = [...slots].sort((left, right) => left - right)
-    for (const slot of this.#slots) this.fell(slot)
+    for (const slot of running) this.started(slot)
+  }
+
+  started(slot: number): void {
+    this.#running.add(slot)
+    this.fell(slot)
   }
 
   fell(slot: number): void {
@@ -90,7 +96,9 @@ export class SlotBudget {
   #free(): number {
     let held = 0
     for (const slot of this.#slots)
-      held += Math.max(this.#granted.get(slot) ?? 0, this.#told.get(slot)?.limit ?? 0)
+      held += this.#running.has(slot)
+        ? Math.max(this.#granted.get(slot) ?? 0, this.#told.get(slot)?.limit ?? 0)
+        : this.#rule.floor
     return this.#rule.total - held
   }
 
@@ -101,7 +109,7 @@ export class SlotBudget {
 
   #settled(): readonly (readonly [number, number, Told])[] {
     return this.#slots.flatMap(slot =>
-      this.#changed.has(slot)
+      this.#changed.has(slot) || !this.#running.has(slot)
         ? []
         : [[slot, this.#granted.get(slot) as number, this.#told.get(slot) as Told] as const],
     )
@@ -145,16 +153,20 @@ export class SlotBudget {
   }
 }
 
-export type Budget = Pick<SlotBudget, 'said' | 'fell' | 'turn'>
+export type Budget = Pick<SlotBudget, 'said' | 'fell' | 'started' | 'turn'>
 
 const NO_BUDGET: Budget = {
   said: () => undefined,
   fell: () => undefined,
+  started: () => undefined,
   turn: () => new Map(),
 }
 
-export const budgetFor = (rule: BudgetRule | undefined, slots: readonly number[]): Budget =>
-  rule === undefined ? NO_BUDGET : new SlotBudget(rule, slots)
+export const budgetFor = (
+  rule: BudgetRule | undefined,
+  slots: readonly number[],
+  running: readonly number[] = slots,
+): Budget => (rule === undefined ? NO_BUDGET : new SlotBudget(rule, slots, running))
 
 /** In a worker: the limit it keeps. It rises only when the daemon grants more, and it falls before the daemon hears that it fell. */
 export class WorkerLimit {

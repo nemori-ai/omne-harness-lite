@@ -28,6 +28,13 @@ export type StandAnswer =
 
 export type StandDomain = (domain: DomainRef, moving?: boolean) => Promise<StandAnswer>
 
+export type LetGo = Readonly<{
+  may(domain: DomainRef): Promise<boolean>
+  gone(domain: DomainRef): void
+}>
+
+export type LetUnitGo = (input: LetGo) => () => void
+
 export type DomainPresence = (domain: DomainRef) => Promise<'present' | 'missing' | 'unknown'>
 
 export type PositionAnswer =
@@ -472,6 +479,7 @@ export type StorageWriterCount = Readonly<{
   opened: number
   yielded: number
   idled: number
+  marked: number
 }>
 
 /** What a provider counted at its port since it was created. The counts only grow; a reader takes two and subtracts. */

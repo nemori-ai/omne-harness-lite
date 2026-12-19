@@ -5,6 +5,8 @@ import {
   type DomainRef,
   type HeldFile,
   type HoldAnswer,
+  type LetGo,
+  type LetUnitGo,
   type LockedFile,
   type ReadResult,
   type SqlStorage,
@@ -21,6 +23,8 @@ export type LocalUnits = Readonly<{
   locked(domain: string): boolean
   open(domain: string): Promise<Readonly<{ kind: string; diagnostic?: string }>>
   release(domain: string): Promise<boolean>
+  idle?(listener: (domain: string, scope: DomainRef['scope']) => void): void
+  rest?(domain: string): Promise<boolean>
   fileOf(domain: string): LockedFile | undefined
   presence(domain: string): Promise<'present' | 'missing' | 'unknown'>
 }>
@@ -37,6 +41,7 @@ export type UnitStorage = ServiceStorage &
     heldDomain(domain: DomainRef): number | undefined
     present: DomainPresence
     heldFile: HeldFile
+    letGo: LetUnitGo
   }>
 
 export const UNIT_HELD_ELSEWHERE = 'epoch_not_current'
@@ -49,11 +54,52 @@ const keyOf = (domain: DomainRef): string => leaseKeyOf(domain.scope, domain.tra
 const notHeld = (requestKey: ReadResult['requestKey'], diagnostic: string): ReadResult =>
   ({ kind: 'unavailable', requestKey, reason: 'domain_unavailable', diagnostic }) as ReadResult
 
+const withoutEpoch = (options: CommitOptions | undefined): CommitOptions | undefined => {
+  if (options?.epoch === undefined) return options
+  const { epoch: _epoch, ...rest } = options
+  return rest
+}
+
+/** A session unit whose writer idled out: the writer leaves, and the lease with it once every holder says it may. */
+function lettingGo(
+  local: LocalUnits,
+  service: ServiceStorage,
+): Readonly<{ going(key: string): Promise<void> | undefined; letGo: LetUnitGo }> {
+  const letting = new Map<string, Promise<void>>()
+  const goers = new Set<LetGo>()
+  const letGoOf = async (domain: DomainRef, key: string): Promise<void> => {
+    for (const goer of goers)
+      if (!(await goer.may(domain))) return void (await local.rest?.(domain.transactionDomain))
+    if (!(await local.rest?.(domain.transactionDomain))) return
+    if (local.locked(domain.transactionDomain) || service.holding(key) === undefined) return
+    if (await service.release(key)) for (const goer of goers) goer.gone(domain)
+  }
+  local.idle?.((transactionDomain, scope) => {
+    const domain = { scope, transactionDomain }
+    const key = keyOf(domain)
+    if (goers.size === 0 || !transactionDomain.startsWith('session/') || !isUnit(domain))
+      return void local.rest?.(transactionDomain)
+    if (letting.has(key)) return
+    const going = letGoOf(domain, key)
+      .catch(() => undefined)
+      .finally(() => letting.delete(key))
+    letting.set(key, going)
+  })
+  return {
+    going: key => letting.get(key),
+    letGo: goer => {
+      goers.add(goer)
+      return () => void goers.delete(goer)
+    },
+  }
+}
+
 /** The storage of a process that holds units: an owner's domain is kept here under the exclusive lock, every other
  *  domain is the storage service's. A domain this process does not hold is read through its holder, never written. */
 export function unitStorage(input: UnitStorageInput): UnitStorage {
   const { local, service } = input
   const claiming = new Map<string, Promise<HoldAnswer>>()
+  const letting = lettingGo(local, service)
 
   const claim = async (domain: DomainRef): Promise<HoldAnswer> => {
     const lease = await service.hold(keyOf(domain))
@@ -72,6 +118,8 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     }
     const running = claiming.get(key)
     if (running !== undefined) return running
+    const going = letting.going(key)
+    if (going !== undefined) return going.then(() => holdDomain(domain))
     const asked = claim(domain).finally(() => claiming.delete(key))
     claiming.set(key, asked)
     return asked
@@ -87,12 +135,6 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
 
   const refusal = (held: Exclude<HoldAnswer, { kind: 'opened' }>): string =>
     held.kind === 'held' ? UNIT_HELD_ELSEWHERE : held.diagnostic
-
-  const withoutEpoch = (options: CommitOptions | undefined): CommitOptions | undefined => {
-    if (options?.epoch === undefined) return options
-    const { epoch: _epoch, ...rest } = options
-    return rest
-  }
 
   const storage: SqlStorage = {
     database: service.database,
@@ -192,6 +234,7 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     holdDomain,
     heldDomain,
     heldFile,
+    letGo: letting.letGo,
     present: (domain: DomainRef) => local.presence(domain.transactionDomain),
   })
   attachNotices(unit, notices)

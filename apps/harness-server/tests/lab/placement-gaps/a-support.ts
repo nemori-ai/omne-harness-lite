@@ -7,11 +7,12 @@ import { createClient } from '@omne-harness/sdk/core'
 import { connectStorage } from '@omne-harness/sqlite-provider'
 import { socketOf } from '../../../src/daemon-supervision.ts'
 import { savedLoginProof } from '../../r9/support.ts'
-import { until, type LabDaemon, type Placed } from '../../support/lab-placement.ts'
+import { startSlots, until, type LabDaemon, type Placed } from '../../support/lab-placement.ts'
 import {
   entriesOf,
   protocolTransport,
   readHistoryPage,
+  readWholeHistory,
   savedCredentials,
   sessionRef,
   tenantOf,
@@ -346,6 +347,7 @@ export async function lastToolTexts(world: Placed, session: string): Promise<rea
 }
 
 export async function waitForStanding(lab: LabDaemon): Promise<void> {
+  await startSlots(lab.origin, lab.slots)
   const sockets = dirname(socketOf(lab.stateRoot, { role: 'storage' }))
   type Standing = Readonly<{
     placing: boolean
@@ -425,8 +427,8 @@ export function childPidOf(
       }
     }
     if (
-      line['kind'] === 'child-restarted' &&
-      line['accepting'] === true &&
+      (line['kind'] === 'child-started' ||
+        (line['kind'] === 'child-restarted' && line['accepting'] === true)) &&
       line['role'] === role &&
       (role === 'storage' || Number(line['slot']) === slot)
     )
@@ -436,7 +438,7 @@ export function childPidOf(
 }
 
 export async function isRunActive(world: Placed, session: string): Promise<boolean> {
-  const page = await readHistoryPage(world.clients(), world.tenant, session)
+  const page = await readWholeHistory(world.clients(), world.tenant, session)
   const entries = entriesOf(page)
   const started = entries.filter(entry => entry.kind === 'run.started').length
   const ended = entries.filter(entry => entry.kind === 'run.terminal').length
@@ -464,7 +466,7 @@ export async function setSessionMode(
 
 export async function fastRoundOf(world: Placed, session: string, words: string): Promise<void> {
   const clients = world.clients()
-  const before = entriesOf(await readHistoryPage(clients, world.tenant, session)).filter(
+  const before = entriesOf(await readWholeHistory(clients, world.tenant, session)).filter(
     entry => entry.kind === 'run.terminal',
   ).length
   const tag = randomUUID().replaceAll('-', '').slice(0, 16)
@@ -477,7 +479,7 @@ export async function fastRoundOf(world: Placed, session: string, words: string)
   })
   if (sent.outcome !== 'succeeded') throw new Error(`send-input ${words}: ${sent.outcome}`)
   await until(async () => {
-    const now = entriesOf(await readHistoryPage(clients, world.tenant, session)).filter(
+    const now = entriesOf(await readWholeHistory(clients, world.tenant, session)).filter(
       entry => entry.kind === 'run.terminal',
     ).length
     return now > before

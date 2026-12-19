@@ -77,16 +77,50 @@ export async function until(
 
 type Storage = Awaited<ReturnType<typeof connectStorage>>
 
+/** With OMNE_LAB_KEEP naming a directory, what a lab daemon said is kept there when it stops. */
+export function keepLabOutput(root: string, out: string, err: string): void {
+  const keep = process.env['OMNE_LAB_KEEP']
+  if (keep === undefined || keep === '') return
+  mkdirSync(keep, { recursive: true })
+  const name = root.split('/').at(-1) ?? 'lab'
+  writeFileSync(join(keep, `${name}.out`), out)
+  writeFileSync(join(keep, `${name}.err`), err)
+}
+
+/** Starts these slots as a request that names a slot does, and returns once each of them answered one. */
+export async function startSlots(origin: string, slots: readonly number[]): Promise<void> {
+  for (const slot of slots) {
+    const answer = await fetch(`${origin}/api/lab/v1/start-slot`, {
+      headers: { [LAB_SLOT_HEADER]: String(slot) },
+    })
+    await answer.text()
+    if (answer.status === 503) throw new Error(`slot ${String(slot)} did not start`)
+  }
+}
+
+/** Why a stop did not end clean: the shutdown record the daemon wrote, and the end of what it said on stderr. */
+export const stopped = (lab: Pick<LabDaemon, 'out' | 'err'>): string =>
+  `${
+    lab
+      .out()
+      .split('\n')
+      .findLast(line => line.includes('"shutdown-result"')) ?? 'no shutdown-result'
+  }\n${lab.err().slice(-2000)}`
+
 export type LabDaemon = Readonly<{
   root: string
   stateRoot: string
   origin: string
   /** An origin whose every request names the slot it goes to. */
   at(slot: number): string
+  /** The slots of this daemon, from one. */
+  slots: readonly number[]
   /** The worker the ledger says holds a tenant's domain now, such as `worker-2`. */
   holderOf(tenant: string, domain: string): Promise<string | undefined>
   out(): string
   err(): string
+  /** Stops the daemon and starts it again over the same state; what it wrote before is in `out` no more. */
+  restart?(): Promise<void>
   stop(): Promise<number | null>
 }>
 
@@ -204,23 +238,29 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
       throw new Error(`seed live provider key failed: ${seeded.stderr.toString()}`)
     }
   }
-  const serving = lab([
-    'serve',
-    '--distribution',
-    distribution,
-    '--stop-on-stdin-close',
-    '--model-script',
-    script,
-    ...(options.liveUpstreamUrl === undefined ? [] : ['--live-upstream', options.liveUpstreamUrl]),
-    ...(options.serveArgs ?? []),
-  ])
+  const serve = () =>
+    lab([
+      'serve',
+      '--distribution',
+      distribution,
+      '--stop-on-stdin-close',
+      '--model-script',
+      script,
+      ...(options.liveUpstreamUrl === undefined
+        ? []
+        : ['--live-upstream', options.liveUpstreamUrl]),
+      ...(options.serveArgs ?? []),
+    ])
+  let serving = serve()
   const accepting = (): boolean =>
     serving
       .out()
       .split('\n')
       .some(line => line.includes('"startup-result"') && line.includes('"accepting":true'))
+  const accepted = () =>
+    until(accepting, `the lab daemon to accept: ${serving.err().slice(-2000)}`, 300_000)
   try {
-    await until(accepting, `the lab daemon to accept: ${serving.err().slice(-2000)}`, 300_000)
+    await accepted()
   } catch (error) {
     for (const child of started) killTree(child)
     rmSync(root, { recursive: true, force: true })
@@ -236,6 +276,7 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
     root,
     stateRoot,
     origin: `http://127.0.0.1:${String(port)}`,
+    slots: [...doors.keys()],
     at: slot => {
       const door = doors.get(slot)
       if (door === undefined) throw new Error(`no slot ${String(slot)} in this lab daemon`)
@@ -245,8 +286,16 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
       const held = await (await ledger()).ownerOf(leaseKeyOf({ kind: 'tenant', tenant }, domain))
       return held?.live === true ? held.owner : undefined
     },
-    out: serving.out,
-    err: serving.err,
+    out: () => serving.out(),
+    err: () => serving.err(),
+    restart: async () => {
+      storage?.close()
+      storage = undefined
+      serving.child.stdin.end()
+      await serving.ended
+      serving = serve()
+      await accepted()
+    },
     stop: async () => {
       storage?.close()
       for (const { door } of doors.values()) door.close()
@@ -256,6 +305,7 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
         new Promise<null>(resolve => setTimeout(() => resolve(null), 30_000)),
       ])
       for (const child of started) killTree(child)
+      keepLabOutput(root, serving.out(), serving.err())
       rmSync(root, { recursive: true, force: true })
       return code
     },

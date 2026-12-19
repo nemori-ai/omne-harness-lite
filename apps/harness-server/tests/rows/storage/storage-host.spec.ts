@@ -291,7 +291,7 @@ describe('the readings of the host', () => {
 
   test('adds up how often each write Worker was started and let go, where a provider counts it', async () => {
     const { host } = await hostOn(expectedStorage)
-    const writer = { domain: 'session/t/s', opened: 2, yielded: 1, idled: 0 }
+    const writer = { domain: 'session/t/s', opened: 2, yielded: 1, idled: 0, marked: 0 }
     host.attachControl(fakeControl(closed, { ...NOTHING, writers: [writer] }))
     expect(host.readings().writers).toEqual([writer])
   })

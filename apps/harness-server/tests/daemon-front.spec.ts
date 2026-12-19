@@ -1039,3 +1039,99 @@ describe('a request that names the slot it goes to', () => {
     expect(carried).toEqual([undefined, undefined, undefined])
   })
 })
+
+describe('slots that start as the door needs them', () => {
+  const three = [1, 2, 3].map(slot => ({ role: 'worker' as const, slot }))
+
+  async function cold(busyAt: number, saysOwner: Readonly<Record<number, string>> = {}) {
+    root = sharedRoot()
+    const seen: string[] = []
+    for (const { slot } of three)
+      await workerAt(root, slot, () => {
+        seen.push(`worker-${String(slot)}`)
+        const owner = saysOwner[slot]
+        if (owner !== undefined) return { status: 409, owner, text: '' }
+        return { status: 200, text: `served by ${String(slot)}` }
+      })
+    const up = new Set([1])
+    const started: number[] = []
+    const front = new Front({
+      stateRoot: root,
+      slots: three,
+      live: slot => up.has(slot),
+      write: () => undefined,
+      stderr: () => undefined,
+      named: true,
+      busyAt,
+      status: slot => (up.has(slot) ? 'up' : started.includes(slot) ? 'starting' : 'cold'),
+      start: async slot => {
+        if (!started.includes(slot)) started.push(slot)
+        await new Promise(done => setTimeout(done, 20))
+        up.add(slot)
+        return true
+      },
+    })
+    front.announced(
+      { role: 'worker', slot: 1 },
+      { announce: 'routes', routes, owner: 'worker-1', maxBytes: 1 << 20 },
+    )
+    const { url } = await door(front)
+    const send = (session: string, slot?: string) =>
+      fetch(`${url}/api/session/v1/send-input`, {
+        method: 'POST',
+        headers: slot === undefined ? {} : { [LAB_SLOT_HEADER]: slot },
+        body: JSON.stringify({ session }),
+      }).then(answer => answer.text())
+    return { front, send, seen, started }
+  }
+
+  it('starts a cold slot for a free unit once the running one is busy, and the call waits for it there', async () => {
+    const { send, started } = await cold(1)
+    expect(await send('ses_a')).toBe('served by 1')
+    expect(await send('ses_b')).toBe('served by 2')
+    expect(started).toEqual([2])
+    expect(await send('ses_a')).toBe('served by 1')
+  })
+
+  it('starts the slot a request names, and the slot a worker wanted to reach', async () => {
+    const { front, send, started } = await cold(Infinity)
+    expect(await send('ses_a', '3')).toBe('served by 3')
+    front.announced({ role: 'worker', slot: 1 }, { announce: 'wanted', owners: ['worker-2'] })
+    await new Promise(done => setTimeout(done, 50))
+    expect(started).toEqual([3, 2])
+  })
+
+  it('sends a pending unit whose ledger owner has not started again back to that slot, which it starts', async () => {
+    const { front, started } = await cold(Infinity)
+    front.announced(
+      { role: 'worker', slot: 1 },
+      { announce: 'unheld', units: ['/ses_h'], owners: { '/ses_h': 'worker-3' } },
+    )
+    await new Promise(done => setTimeout(done, 80))
+    expect(started).toEqual([3])
+  })
+
+  it('starts the cold slot a worker says holds a unit, instead of handing it there unstarted', async () => {
+    const { front, send, started } = await cold(Infinity)
+    expect(await send('ses_x')).toBe('served by 1')
+    front.heldBy('/ses_x', 'worker-2')
+    await new Promise(done => setTimeout(done, 80))
+    expect(started).toEqual([2])
+  })
+
+  it('waits for the slot a worker says holds the unit when that slot is on its way, and serves the call there', async () => {
+    const { front, send, seen, started } = await cold(Infinity, { 1: 'worker-3' })
+    front.announced({ role: 'worker', slot: 1 }, { announce: 'wanted', owners: ['worker-3'] })
+    expect(await send('ses_w')).toBe('served by 3')
+    expect(started).toEqual([3])
+    expect(seen).toEqual(['worker-1', 'worker-3'])
+  })
+
+  it('places a unit its worker let go by the load of that moment', async () => {
+    const { front, send, started } = await cold(1)
+    expect(await send('ses_a')).toBe('served by 1')
+    front.announced({ role: 'worker', slot: 1 }, { announce: 'released', units: ['/ses_a'] })
+    expect(await send('ses_b')).toBe('served by 1')
+    expect(started).toEqual([])
+  })
+})
