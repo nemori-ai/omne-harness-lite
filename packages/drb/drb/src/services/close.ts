@@ -315,7 +315,7 @@ async function close(
     return refused({ ...result.refusal, ...detail })
   }
   const pending = result.wasOpen
-    ? (await settle(deps, asker, ready.before as Drb, action)).unfinished
+    ? (await settle(deps, asker, result.before, action)).unfinished
     : []
   return done({ drb: result.drb, pending })
 }

@@ -48,6 +48,7 @@ export class GovernanceScopeLifecycle {
     operation: string,
     request: ControlRequest,
     releases: readonly SqlIdentity[] = [],
+    pageKey?: unknown,
   ) {
     const { domain, metadata, scope, epoch } = this.options
     return submitSql(this.options.storage, {
@@ -55,7 +56,7 @@ export class GovernanceScopeLifecycle {
         ...domain,
         operation,
         protocolVersion: '2',
-        operationKey: digest({ scope, epoch }),
+        operationKey: digest(pageKey === undefined ? { scope, epoch } : { scope, epoch, pageKey }),
         recall: 'never',
       },
       ...metadata,
@@ -142,7 +143,8 @@ export class GovernanceScopeLifecycle {
     const pages = await this.releasable()
     if (pages === undefined) return unavailable()
     const input = { scope: this.options.scope, epoch: this.options.epoch }
-    for (const listed of pages) {
+    for (let index = 0; index < pages.length; index += 1) {
+      const listed = pages[index]!
       const page = await this.releaseStanding(listed)
       const released = page.map(item => item.key)
       const releases = page.flatMap(item =>
@@ -152,10 +154,16 @@ export class GovernanceScopeLifecycle {
         'governance.scope-close',
         { kind: 'close-scope', input, released },
         releases,
+        index === 0 ? undefined : { page: index, released },
       )
       if (result.kind !== 'applied') {
         const after = await this.isolation()
-        return after.kind === 'isolated' ? after : unavailable()
+        if (after.kind !== 'isolated') return unavailable()
+        if (index === pages.length - 1) return after
+        const remaining = await this.releasable()
+        return remaining !== undefined && remaining.every(each => each.length === 0)
+          ? after
+          : unavailable()
       }
       const parsed = closeScopeSchema
         .extend({ kind: z.enum(['closed', 'obsolete']) })

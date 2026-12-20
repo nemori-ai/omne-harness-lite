@@ -605,16 +605,16 @@ export function createAttemptRunner<P>(
     rejection: ModelFailure,
   ): Promise<Completion> {
     if (decision.fault !== undefined)
-      return { kind: 'complete', result: stopFinal(id, attempt, rejection) }
-    try {
-      await attempt.lifetime.close()
-    } catch {
-      return {
-        kind: 'complete',
-        result: refused(unavailable('model-send', 'resource-release-failed')),
-      }
+      return { kind: 'complete', result: await stopFinal(id, attempt, rejection) }
+    if (verdictOf(rejection) === 'outdated')
+      return { kind: 'complete', result: await stop(id, attempt, rejection) }
+    return {
+      kind: 'complete',
+      result: await attempt.lifetime.close().then(
+        () => refused(decision.failure),
+        () => refused(unavailable('model-send', 'resource-release-failed')),
+      ),
     }
-    return { kind: 'complete', result: refused(decision.failure) }
   }
   async function recordStarted(
     id: string,

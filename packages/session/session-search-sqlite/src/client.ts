@@ -52,6 +52,8 @@ function lane(options: StoreOptions, deadlineOf: (method: keyof Store) => number
     rest.unref()
   }
 
+  let closed = false
+
   function failAll(cause: Error): void {
     for (const call of waiting.values()) call.reject(cause)
     waiting.clear()
@@ -67,7 +69,9 @@ function lane(options: StoreOptions, deadlineOf: (method: keyof Store) => number
       if (reply.error === undefined) call?.resolve(reply.result)
       else call?.reject(new Error(reply.error))
     })
-    thread.on('error', cause => failAll(cause))
+    thread.on('error', cause => {
+      if (worker === thread) failAll(cause)
+    })
     thread.on('exit', () => {
       if (worker === thread) failAll(new Error('the index thread ended'))
     })
@@ -81,6 +85,7 @@ function lane(options: StoreOptions, deadlineOf: (method: keyof Store) => number
       method: M,
       ...args: Parameters<Store[M]>
     ): Promise<ReturnType<Store[M]>> {
+      if (closed) return Promise.reject(new Error('the index is closed'))
       return new Promise((resolve, reject) => {
         serial += 1
         const timer = setTimeout(() => {
@@ -105,11 +110,12 @@ function lane(options: StoreOptions, deadlineOf: (method: keyof Store) => number
       })
     },
     async close(): Promise<void> {
+      closed = true
       clearTimeout(rest)
       const thread = worker
       worker = null
-      await thread?.terminate()
       failAll(new Error('the index is closed'))
+      await thread?.terminate()
     },
   }
 }

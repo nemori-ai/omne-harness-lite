@@ -259,7 +259,7 @@ export function createToolPositions<P>(input: ToolPositionsInput<P>): ToolChildr
       transact(domain, null, decide, unknown),
     async unaccepted(context: CallInput<P>, position: ProgramPosition): Reply<boolean> {
       const { child: call, admission } = position
-      const looked = await input.lookup({ ...context, call, admission })
+      const looked = await input.lookup({ ...context, call, admission, permanent: true } as never)
       return 'failure' in looked ? looked : succeed(looked.ok.kind === 'not-accepted')
     },
   }

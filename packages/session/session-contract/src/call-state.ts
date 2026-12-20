@@ -168,6 +168,21 @@ export function unassociateCall(draft: Draft, consumption: ConsumptionId): null 
   draft.waiting = draft.waiting.filter(
     item => item.kind !== 'producer' || !equalValue(item.binding.producer, producer),
   )
+  const waited = (draft.callWaits ?? []).find(item => item.consumption === consumption)
+  draft.controls = draft.controls.map(control => {
+    if (!control.pending.some(item => equalValue(item, producer))) return control
+    const pending = control.pending.filter(item => !equalValue(item, producer))
+    const unassociated = control.pendingUnassociatedWaiting ?? []
+    const nextUnassociated =
+      waited !== undefined && !unassociated.some(item => item.consumption === consumption)
+        ? [...unassociated, waited]
+        : unassociated
+    return {
+      ...control,
+      pending,
+      ...(nextUnassociated.length > 0 ? { pendingUnassociatedWaiting: nextUnassociated } : {}),
+    }
+  })
   return null
 }
 

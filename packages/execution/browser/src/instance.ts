@@ -752,7 +752,7 @@ class TabbedInstance implements BrowserInstance {
     if (!('page' in found)) return found
     return this.turn(found, 'unknown', 'changes', async each => {
       const { hold } = each
-      if (hold.holder === 'person' && hold.why === 'card') return HELD
+      if (hold.holder === 'person' && hold.token !== null) return HELD
       each.hold =
         hold.holder === 'agent'
           ? { holder: 'person', window: 'hidden', why: 'card', token }
@@ -838,7 +838,7 @@ class TabbedInstance implements BrowserInstance {
       'changes',
       async (each): Promise<InstanceAnswer<GivenBack>> => {
         const { hold } = each
-        if (hold.holder === 'person' && hold.why === 'card') {
+        if (hold.holder === 'person' && hold.token !== null) {
           if (card === null) return done({ ask: hold.token })
           if (card.token !== hold.token || card.waits !== 'no') return done('card-waits')
         }

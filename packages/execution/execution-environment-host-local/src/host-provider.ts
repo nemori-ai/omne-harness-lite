@@ -459,6 +459,8 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
       }
       const engine = engines.under(input.placement.filesScope)
       if (engine === undefined) return { kind: 'rejected', reason: 'invalidInput' }
+      const elsewhere = await internals.elsewhere(input.tenant)
+      if (retired) return { kind: 'rejected', reason: 'providerUnavailable' }
       const admitted = internals.admit(
         original,
         fingerprintOf(original),
@@ -482,30 +484,28 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
                 acquisition: input.acquisition,
               }),
           }),
-        () => {
-          const terminalInput = {
-            ledger: input.ledger,
-            provider: name,
-            scope: input.scope,
-            settings: terminal,
-            unavailable: (missing: readonly (CommandPrerequisite | HostTerminalPrerequisite)[]) =>
-              report({
-                kind: 'terminalUnavailable',
-                provider: name,
-                generation,
-                missing,
-                acquisition: input.acquisition,
-              }),
-          }
-          return internals.retainedTerminals.facade({
+        () =>
+          internals.retainedTerminals.facade({
             acquisition: input,
             instance: domain.instance,
             generation,
             capacity: terminal.retainedCapacity,
-            ...execution.terminals(terminalInput),
-          })
-        },
-        await internals.elsewhere(input.tenant),
+            ...execution.terminals({
+              ledger: input.ledger,
+              provider: name,
+              scope: input.scope,
+              settings: terminal,
+              unavailable: (missing: readonly (CommandPrerequisite | HostTerminalPrerequisite)[]) =>
+                report({
+                  kind: 'terminalUnavailable',
+                  provider: name,
+                  generation,
+                  missing,
+                  acquisition: input.acquisition,
+                }),
+            }),
+          }),
+        elsewhere,
       )
       return answerAdmission(admitted, input.acquisition)
     },

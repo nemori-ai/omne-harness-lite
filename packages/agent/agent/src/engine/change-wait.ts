@@ -81,6 +81,7 @@ export class ChangeWait<P> {
   }
 
   async until(signal: AbortSignal): Promise<Failure | null> {
+    if (signal.aborted) return null
     if (this.missed) {
       this.missed = false
       return null

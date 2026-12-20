@@ -36,8 +36,8 @@ export function createWriting(deps: GoalsDependencies) {
   }
 
   /** Hands the reminder a record owes to its session, then clears the debt. An unknown send stays owed. */
-  async function deliver(tenant: string, record: GoalRecord): Promise<void> {
-    if (record.wake === null) return
+  async function deliver(tenant: string, record: GoalRecord): Promise<GoalRecord> {
+    if (record.wake === null) return record
     const { body, readings, state } = record
     const open = openGap(body, readings, state.rounds)
     const implied = isImpliedKey(record.session)
@@ -58,20 +58,34 @@ export function createWriting(deps: GoalsDependencies) {
     const answer = await Promise.resolve()
       .then(() => sessions.wake(tenant, wake))
       .catch(unknown)
-    if (answer === 'unknown') return deps.hints.wake(tenant)
+    if (answer === 'unknown') {
+      deps.hints.wake(tenant)
+      return record
+    }
     const next = { ...record, wake: null }
-    await store.commit(tenant, { session: record.session, expected: record.version, next })
+    const saved = await store.commit(tenant, {
+      session: record.session,
+      expected: record.version,
+      next,
+    })
+    return saved.kind === 'committed' && saved.value.kind === 'written'
+      ? saved.value.record
+      : record
   }
 
-  async function tellClosure(tenant: string, record: GoalRecord): Promise<void> {
+  async function tellClosure(tenant: string, record: GoalRecord): Promise<GoalRecord> {
     const closure = closureOf(record)
-    if (closure === null) return
+    if (closure === null) return record
     const unknown = () => ({ kind: 'unknown' }) as const
     const answer = await Promise.resolve()
       .then(() => deps.closures?.told(tenant, closure) ?? ({ kind: 'unavailable' } as const))
       .catch(unknown)
-    if (!settlesDebt(answer)) return deps.hints.wake(tenant)
+    if (!settlesDebt(answer)) {
+      deps.hints.wake(tenant)
+      return record
+    }
     await store.closureTold(tenant, record.session, record.state.generation)
+    return { ...record, closure: null }
   }
 
   function told(tenant: string, key: string): void {
@@ -94,10 +108,10 @@ export function createWriting(deps: GoalsDependencies) {
     const { record } = answer.value
     told(tenant, next.session)
     await handing.released(tenant, before, record)
-    await deliver(tenant, record)
-    await tellClosure(tenant, record)
-    if ((await deps.hands?.(tenant)) !== false) await handing.hand(tenant, record)
-    if (record.examination.arrived) deps.hints.wake(tenant)
+    const deliveredRecord = await deliver(tenant, record)
+    const latest = await tellClosure(tenant, deliveredRecord)
+    if ((await deps.hands?.(tenant)) !== false) await handing.hand(tenant, latest)
+    if (latest.examination.arrived) deps.hints.wake(tenant)
     return done(record)
   }
 

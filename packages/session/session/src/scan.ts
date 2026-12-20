@@ -188,7 +188,7 @@ export function createScan<P>(
     const scanner: Scanner = {
       handle: Object.freeze({
         release: () => {
-          end(key, scanner)
+          scanner.stop.abort()
           return Promise.resolve()
         },
         ended,

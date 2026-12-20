@@ -82,6 +82,7 @@ export class SlotBudget {
     this.#granted.set(slot, this.#rule.floor)
     this.#told.set(slot, { limit: this.#rule.floor, used: 0, wants: 0 })
     this.#changed.delete(slot)
+    this.#calm.delete(slot)
     this.#born.set(slot, this.#seq + 1)
   }
 

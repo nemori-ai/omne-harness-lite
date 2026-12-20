@@ -76,6 +76,34 @@ export async function queryOriginal(
   }
 }
 
+export async function releaseLeaseCleanup(lease: {
+  release(): Promise<{ readonly kind: string }>
+}): Promise<{ readonly kind: 'settled' | 'pending' | 'unknown' }> {
+  let release: { readonly kind: string }
+  try {
+    release = await lease.release()
+  } catch {
+    return { kind: 'unknown' }
+  }
+  if (release?.kind === 'released') return { kind: 'settled' }
+  if (release?.kind === 'pending') return { kind: 'pending' }
+  return { kind: 'unknown' }
+}
+
+export async function withinTimeout<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<undefined>(resolve => {
+        timer = setTimeout(() => resolve(undefined), ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function settleOriginal(
   route: DomainRoute,
   original: OriginalAcquisition,

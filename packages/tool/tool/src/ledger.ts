@@ -136,7 +136,7 @@ import {
 } from './ledger-environment-release.ts'
 import { settledResultValue } from './ledger-release-plan.ts'
 import { checkSettlement, decidePreserveResult } from './ledger-settlement.ts'
-import { excluded, excludedSince } from './ledger-exclusion.ts'
+import { excluded, excludedSince, exclusionRecord } from './ledger-exclusion.ts'
 import type { ToolLedgerAction, ToolLedgerGuards } from './ledger-guards.ts'
 import { createLedgerContent, fixResultInput } from './ledger-content.ts'
 import { createLedgerBodyFaces } from './ledger-body-reads.ts'
@@ -413,7 +413,7 @@ export function createToolLedger<P, B extends ContentBlock>(
       (snapshot, mint) => {
         const answer = project(snapshot, operation.ok)
         if (!fence.negative(answer)) return { kind: 'reply', outcome: succeed(answer) }
-        const exclusion = { operation: operation.ok, revision: mint.revision }
+        const exclusion = exclusionRecord(operation.ok, mint.revision, input as object)
         const clock = settlement.bodies?.clock
         return {
           kind: 'commit',

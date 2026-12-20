@@ -204,11 +204,20 @@ export function stepLedger(
       return leave(ledger, event)
     case 'arrive': {
       const { tenant, client, channel, revision } = event
-      const known = (ledger.clients.get(tenant) ?? []).filter(
+      const existed = (ledger.clients.get(tenant) ?? []).some(
+        each => each.client === client && each.channel === channel,
+      )
+      const base = existed
+        ? leave(ledger, { kind: 'leave', tenant, client, channel })
+        : { ledger, effects: [] }
+      const known = (base.ledger.clients.get(tenant) ?? []).filter(
         each => each.client !== client || each.channel !== channel,
       )
-      const clients = withEntry(ledger.clients, tenant, [...known, { client, channel, revision }])
-      return { ledger: { ...ledger, clients }, effects: [] }
+      const clients = withEntry(base.ledger.clients, tenant, [
+        ...known,
+        { client, channel, revision },
+      ])
+      return { ledger: { ...base.ledger, clients }, effects: base.effects }
     }
   }
 }

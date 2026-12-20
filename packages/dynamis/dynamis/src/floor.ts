@@ -48,9 +48,10 @@ export function sweep(floor: Floor, limit: number): Stepped {
   return moved(floorOf(true, floor.want, floor.want, floor.strikes))
 }
 
-export function settle(floor: Floor): Stepped {
+export function settle(floor: Floor, limit?: number): Stepped {
   if (!floor.up) return stayed(floor, 'down')
   if (!level(floor)) return stayed(floor, 'unsettled')
+  if (limit !== undefined && floor.strikes >= limit) return stayed(floor, 'held')
   return floor.strikes === 0
     ? stayed(floor, 'nothing')
     : moved(floorOf(true, floor.want, floor.live, 0))

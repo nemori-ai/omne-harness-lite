@@ -244,20 +244,30 @@ export function createReporter(
 ): Readonly<{ touch(): void; stop(): void }> {
   let taken: string | undefined
   let sending = false
+  let pending = false
   let stopped = false
   const touch = (): void => {
-    if (stopped || sending) return
+    if (stopped) return
+    if (sending) {
+      pending = true
+      return
+    }
     const reported = tell()
     const text = JSON.stringify(reported)
     if (text === taken) return
     sending = true
+    pending = false
     void send(reported)
       .catch(() => false)
       .then(took => {
         sending = false
-        if (!took) return
-        taken = text
-        touch()
+        if (took) {
+          taken = text
+          touch()
+        } else if (pending) {
+          pending = false
+          touch()
+        }
       })
   }
   return {

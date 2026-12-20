@@ -53,9 +53,14 @@ async function adoptRefresh(
     minted: cause === 'rejected' ? 'retry' : 'refresh',
     ...(issued.scopes === undefined ? {} : { scopes: issued.scopes }),
   }
-  return (await writeOver(deps, key, facts, mine))
-    ? { kind: 'refreshed', token: issued.access }
-    : UNKNOWN
+  const wrote = await writeOver(deps, key, facts, mine)
+  if (wrote) return { kind: 'refreshed', token: issued.access }
+  const after = await deps.records.read(key)
+  if ('ok' in after && after.ok === 'absent') {
+    await deps.secrets.remove({ kind: 'access', key }).catch(() => undefined)
+    await deps.secrets.remove({ kind: 'refresh', key }).catch(() => undefined)
+  }
+  return UNKNOWN
 }
 
 type Refreshable = Readonly<{ facts: GrantFacts; refresh: string; secret: string | undefined }>

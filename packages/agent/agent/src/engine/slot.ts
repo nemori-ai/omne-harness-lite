@@ -275,7 +275,9 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     if (held.kind === 'occupied') {
       const { operation, reason } = draining
       const answer = await held.drive.handExecutionOver({ operation, reason }, 'quiesce')
-      if ('ok' in answer || held.drive.ending) await held.left
+      if ('ok' in answer || held.drive.ending || this.held === held) {
+        if ('ok' in answer || held.drive.ending) await held.left
+      }
     }
     const after = this.held
     const remaining = after.kind === 'free' ? [] : [after.execution]

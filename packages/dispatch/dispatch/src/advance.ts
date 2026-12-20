@@ -158,8 +158,9 @@ export function createAdvance(deps: AdvanceDependencies) {
     let before: string | null = null
     for (;;) {
       const known = await current(tenant, id)
-      if (known === null || known.changedAt === before) return
-      before = known.changedAt
+      const stamp = known === null ? null : JSON.stringify(known)
+      if (known === null || stamp === before) return
+      before = stamp
       await stepOf(known)
     }
   }

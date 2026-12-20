@@ -131,8 +131,15 @@ export function createPullHost(deps: PullHostDependencies): PullHost {
       return wanted ? earliest([state.nextAt, demand.changesAt]) : demand.changesAt
     inFlight.add(slot)
     try {
-      const outcome = await pullOnce(tenant, source, state)
-      const next = afterPull(state, outcome, source.pullEveryMs ?? 0, deps.clock.now())
+      const freshRead = await deps.store.pullStates(tenant)
+      const latest =
+        freshRead.kind === 'read'
+          ? (freshRead.value.find(each => each.source === source.name) ?? state)
+          : state
+      if (!pullDue(latest, wanted, deps.clock.now()))
+        return wanted ? earliest([latest.nextAt, demand.changesAt]) : demand.changesAt
+      const outcome = await pullOnce(tenant, source, latest)
+      const next = afterPull(latest, outcome, source.pullEveryMs ?? 0, deps.clock.now())
       await deps.store.setPullState(tenant, { state: next })
       return earliest([next.nextAt, demand.changesAt])
     } finally {

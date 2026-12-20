@@ -254,10 +254,11 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
   /** Publishes what was observed of a session just now, in turn with its other publications. */
   function put(session: SessionId, observed: SessionBlockObservation<V>): Promise<Refresh> {
     if (closed) return Promise.resolve({ kind: 'closed' })
-    return serial(session, async () => {
-      if ((await start()).kind !== 'registered') return { kind: 'unavailable' as const }
-      return publish(session, observed)
-    }).catch(() => ({ kind: closed ? ('closed' as const) : ('unavailable' as const) }))
+    const run = async (): Promise<Refresh> =>
+      (await start()).kind === 'registered' ? publish(session, observed) : { kind: 'unavailable' }
+    return serial(session, () =>
+      run().catch(() => withdraw(session, { kind: closed ? 'closed' : 'unavailable' })),
+    )
   }
   return Object.freeze({ start, refresh, put, close })
 }

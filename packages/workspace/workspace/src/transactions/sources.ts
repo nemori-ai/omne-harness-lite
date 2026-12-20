@@ -33,13 +33,16 @@ export function adoptSources(txn: WorkspaceTxn, command: AdoptCommand): AdoptRes
   const { workspace, tenant, key, instance, read } = command
   if (txn.relation(workspace, tenant) === null) return { kind: 'not-permitted' }
   const recorded = txn.adoption(tenant, key)
-  if (recorded !== null)
+  if (recorded !== null) {
+    if (recorded.workspace !== workspace && txn.relation(recorded.workspace, tenant) === null)
+      return { kind: 'not-permitted' }
     return {
       kind: 'adopted',
       adoption: recorded,
       reading:
         recorded.revision === 0 ? null : txn.reading(recorded.workspace, tenant, recorded.revision),
     }
+  }
   const reading = readingFor(txn, command)
   const adoption: AdoptionRecord = {
     workspace,

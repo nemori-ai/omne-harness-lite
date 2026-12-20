@@ -103,7 +103,8 @@ const sessionCreated: Row<'session-created'> = {
   started: recalled,
   reported: unreachable,
   failed: unchanged,
-  withdrawn: unchanged,
+  withdrawn: (dispatch, _event, at) =>
+    dispatch.stop === 'not-needed' ? to(dispatch, at, { stop: 'requested' }) : UNCHANGED,
   'handed-off': recalled,
 }
 

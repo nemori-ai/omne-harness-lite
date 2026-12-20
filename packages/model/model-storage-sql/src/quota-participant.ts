@@ -74,7 +74,7 @@ export function quotaGive(
 ): ParticipantReply {
   const tenant = text(facts['tenant'], 'tenant')
   const slot = text(facts['slot'], 'slot')
-  const message = text(facts['message'], 'message')
+  const message = `give:${text(facts['message'], 'message')}`
   if (applied(port, tenant, slot, 'give', message))
     return { kind: 'participated', response: { applied: false } }
   port.execute(
@@ -96,7 +96,7 @@ export function quotaPromise(
 ): ParticipantReply {
   const tenant = text(facts['tenant'], 'tenant')
   const slot = text(facts['slot'], 'slot')
-  const message = text(facts['message'], 'message')
+  const message = `promise:${text(facts['message'], 'message')}`
   if (applied(port, tenant, slot, 'give', message))
     return { kind: 'participated', response: { applied: false } }
   const row = port.execute(

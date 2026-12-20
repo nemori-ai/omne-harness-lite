@@ -122,6 +122,8 @@ export class WindowTabs implements HostTabs {
     return session
   }
 
+  #closing = new Set<BrowserWindow>()
+
   async open(identity: string): Promise<string> {
     const window = new BrowserWindow(tabWindow(this.#session(identity), this.#preload))
     const contents = window.webContents
@@ -129,9 +131,16 @@ export class WindowTabs implements HostTabs {
       for (const seal of TAB_SEAL) seal(contents, this.#notices.report)
       await window.loadURL('about:blank')
       const target = await watchChooser(contents, this.#notices.report)
+      if (window.isDestroyed() || this.#closing.has(window)) {
+        if (!window.isDestroyed()) window.destroy()
+        throw new Error('tab closed during open')
+      }
       this.#targets.set(contents, target)
       this.#byTarget.set(target, { window, identity })
-      window.once('closed', () => this.#byTarget.delete(target))
+      window.once('closed', () => {
+        this.#byTarget.delete(target)
+        this.#onCommand.delete(window)
+      })
       window.on('close', event => {
         event.preventDefault()
         this.#hiddenByPerson(target, window)
@@ -139,7 +148,7 @@ export class WindowTabs implements HostTabs {
       window.on('minimize', () => this.#hiddenByPerson(target, window))
       return target
     } catch (failure) {
-      window.destroy()
+      if (!window.isDestroyed()) window.destroy()
       throw failure
     }
   }

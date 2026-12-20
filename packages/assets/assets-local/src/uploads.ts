@@ -275,18 +275,20 @@ async function begin(staging: Staging, request: BeginRequest): Promise<UploadBeg
   const dir = join(staging.base, place)
   const opened = await staging.queue(place, () => standing(staging, declaration, dir, true))
   if (opened.kind !== 'absent') return opened
-  const full = async () => (await places(staging.base)).length >= staging.policy.maxOpen
-  if (await full()) await sweepIdle(staging)
-  if (await full()) return { kind: 'busy' }
-  return staging.queue(place, async () => {
-    const made = await standing(staging, declaration, dir, true)
-    if (made.kind !== 'absent') return made
-    await make(staging, dir, declaration)
-    return {
-      kind: 'accepted',
-      partBytes: staging.policy.partBytes,
-      received: await received(dir, declaration.entries),
-    }
+  return staging.queue('__begin__', async () => {
+    const full = async () => (await places(staging.base)).length >= staging.policy.maxOpen
+    if (await full()) await sweepIdle(staging)
+    if (await full()) return { kind: 'busy' as const }
+    return staging.queue(place, async () => {
+      const made = await standing(staging, declaration, dir, true)
+      if (made.kind !== 'absent') return made
+      await make(staging, dir, declaration)
+      return {
+        kind: 'accepted' as const,
+        partBytes: staging.policy.partBytes,
+        received: await received(dir, declaration.entries),
+      }
+    })
   })
 }
 

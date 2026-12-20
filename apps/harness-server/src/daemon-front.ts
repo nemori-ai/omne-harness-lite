@@ -262,16 +262,21 @@ export class Front {
     const { incoming, unit, tenant, stop } = relay
     const named = tries === 0 ? this.#named(incoming) : undefined
     if (named === 'nowhere') return stop(503)
-    const door = this.#door(unit, incoming.url ?? '/')
-    if (door.kind === 'isolated') return this.#isolated(relay.outgoing, door)
-    const paused = door.pause === undefined ? relay : { ...relay, pause: door.pause }
+    const isRetry = addressOf(incoming.url ?? '/')?.endsWith('/retry-run') === true
+    if (unit !== undefined && !isRetry) {
+      const door = this.#units.answer(unit, 'read')
+      if (door.kind === 'isolated') return this.#isolated(relay.outgoing, door)
+    }
     const slot = named ?? this.#choose(unit, tenant)
-    if (slot === 'returning') return this.#awaitReturn(paused, tries, waited)
-    if (typeof slot === 'object') return this.#awaitStart(paused, slot, tries, waited)
+    if (slot === 'returning') return this.#awaitReturn(relay, tries, waited)
+    if (typeof slot === 'object') return this.#awaitStart(relay, slot, tries, waited)
     if (slot === undefined) {
       this.#options.stderr('daemon: no worker takes this request')
       return stop(503)
     }
+    const door = this.#door(unit, incoming.url ?? '/')
+    if (door.kind === 'isolated') return this.#isolated(relay.outgoing, door)
+    const paused = door.pause === undefined ? relay : { ...relay, pause: door.pause }
     this.#send(paused, slot, { tries, waited })
   }
 

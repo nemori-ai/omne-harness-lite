@@ -399,8 +399,25 @@ export function createCommandHost<P>(input: CommandHostInput<P>) {
     return commandResult(seen.observation)
   }
 
+  let active = 0
+  let drained: (() => void) | undefined
+
   const implementations: CommandImplementations<P> = async ({ access, member, declaration }) =>
-    succeed((call, signal, mode) => invoke(access, member, declaration, call, signal, mode))
+    succeed((call, signal, mode) => {
+      active += 1
+      const work = invoke(access, member, declaration, call, signal, mode)
+      void work.then(
+        () => {
+          active -= 1
+          if (active === 0) drained?.()
+        },
+        () => {
+          active -= 1
+          if (active === 0) drained?.()
+        },
+      )
+      return work
+    })
 
   return {
     implementations,
@@ -408,6 +425,10 @@ export function createCommandHost<P>(input: CommandHostInput<P>) {
     async close(): Promise<void> {
       closed = true
       await settled?.catch(() => undefined)
+      if (active > 0)
+        await new Promise<void>(resolve => {
+          drained = resolve
+        })
       for (const opening of ledgers.values()) {
         const ledger = await opening
         if (ledger !== 'unavailable') await ledger.close()

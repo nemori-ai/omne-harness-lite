@@ -21,6 +21,7 @@ import {
   isFailure,
   ownData,
   ownScope,
+  type Descriptor,
   type ReplaySession,
   type ScopeState,
   type Stored,
@@ -30,6 +31,7 @@ import { ownChange } from './holder.js'
 
 type Staged = {
   revision: number
+  declarations: Map<ContextBlockKey, Descriptor>
   registrations: Map<ContextBlockKey, Registration>
   values: Map<ContextBlockKey, Stored>
   ended: ReplayMaterial['end']
@@ -52,6 +54,48 @@ function materialSize(material: ReplayMaterial): number | undefined {
     size += group.blocks.length
   }
   return size
+}
+
+function stageDeclarations<P>(
+  world: World<P>,
+  s: ScopeState,
+  material: ReplayMaterial,
+  staged: Staged,
+): FinishReplayResult | null {
+  const descriptors = new Map(world.catalogOf(s))
+  for (const { change } of material.registrations) {
+    if (change.scope.ref !== s.scope.ref || !tenantEquals(change.tenant, s.tenant))
+      return { kind: 'invalid', reason: 'malformed-input' }
+    if (change.basedOn !== staged.revision) return { kind: 'invalid', reason: 'replay-incomplete' }
+    if (change.kind === 'add' && change.declaration && !descriptors.has(change.key)) {
+      staged.declarations.set(change.key, change.declaration)
+      descriptors.set(change.key, change.declaration)
+    }
+    const judged = judgeRegistration(change, {
+      descriptors,
+      scopeTenant: s.tenant,
+      existing: staged.registrations.get(change.key) ?? null,
+      creating: change.creating,
+    })
+    if ('failure' in judged)
+      return { kind: 'invalid', reason: 'registration', rejections: judged.failure }
+    staged.revision++
+    if (change.kind === 'remove') staged.registrations.delete(change.key)
+    else
+      staged.registrations.set(change.key, {
+        scope: s.scope,
+        tenant: s.tenant,
+        key: change.key,
+        bindings: change.bindings,
+        parameters: change.parameters,
+        required:
+          change.kind === 'add'
+            ? change.required
+            : (staged.registrations.get(change.key)?.required ?? false),
+        revision: staged.revision,
+      })
+  }
+  return null
 }
 
 function ownMaterial(material: ReplayMaterial): ReplayMaterial | undefined {
@@ -175,42 +219,13 @@ export function createReplay<P>(world: World<P>) {
   function stage(s: ScopeState, material: ReplayMaterial): Staged | FinishReplayResult {
     const staged: Staged = {
       revision: 0,
+      declarations: new Map(),
       registrations: new Map(),
       values: new Map(),
       ended: material.end,
     }
-    for (const { change } of material.registrations) {
-      if (change.scope.ref !== s.scope.ref || !tenantEquals(change.tenant, s.tenant))
-        return { kind: 'invalid', reason: 'malformed-input' }
-      if (change.basedOn !== staged.revision)
-        return { kind: 'invalid', reason: 'replay-incomplete' }
-      if (change.kind === 'add' && change.declaration && !world.descriptor(s, change.key))
-        world.declare(s, change.key, change.declaration)
-      const judged = judgeRegistration(change, {
-        descriptors: world.catalogOf(s),
-        scopeTenant: s.tenant,
-        existing: staged.registrations.get(change.key) ?? null,
-        creating: change.creating,
-      })
-      if ('failure' in judged)
-        return { kind: 'invalid', reason: 'registration', rejections: judged.failure }
-      staged.revision++
-      if (change.kind === 'remove') staged.registrations.delete(change.key)
-      else
-        staged.registrations.set(change.key, {
-          scope: s.scope,
-          tenant: s.tenant,
-          key: change.key,
-          bindings: change.bindings,
-          parameters: change.parameters,
-          required:
-            change.kind === 'add'
-              ? change.required
-              : (staged.registrations.get(change.key)?.required ?? false),
-          revision: staged.revision,
-        })
-    }
-    return stageCheckpoints(s, material, staged)
+    const failed = stageDeclarations(world, s, material, staged)
+    return failed ?? stageCheckpoints(s, material, staged)
   }
 
   function stageCheckpoints(
@@ -225,7 +240,7 @@ export function createReplay<P>(world: World<P>) {
         return { kind: 'invalid', reason: 'malformed-input' }
       steps.set(group.commit.commit, group.step.step)
       for (const block of group.blocks) {
-        const d = world.descriptor(s, block.key)
+        const d = staged.declarations.get(block.key) ?? world.descriptor(s, block.key)
         if (
           staged.values.has(block.key) ||
           !staged.registrations.has(block.key) ||
@@ -266,6 +281,8 @@ export function createReplay<P>(world: World<P>) {
     staged: Staged,
     fingerprint: string,
   ): FinishReplayResult {
+    for (const [key, declaration] of staged.declarations)
+      if (!world.descriptor(s, key)) world.declare(s, key, declaration)
     const changed =
       signature(s.registrations, s.values) !== signature(staged.registrations, staged.values)
     s.registrations = staged.registrations

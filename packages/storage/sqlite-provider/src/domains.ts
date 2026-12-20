@@ -562,6 +562,7 @@ export class Domains {
   }
 
   quarantine(entry: ReadyDomain, diagnostic: string): void {
+    if (entry.writeSet.open) this.hooks.durability.broke(entry.domain, WRITE_SET_LOST)
     if (this.entries.get(entry.domain) === entry)
       this.entries.set(entry.domain, { state: 'quarantined', diagnostic })
     this.verified.delete(entry.domain)
@@ -672,9 +673,16 @@ export class Domains {
       reply = await started.request<OpenReply>({ kind: 'open', create })
     } catch {
       dropSlot()
-      forget()
-      if (client !== null) await client.close()
-      else {
+      if (client !== null) {
+        const closing = client
+        const gone = closing.close().finally(() => {
+          if (this.departing.get(domain) === gone) this.departing.delete(domain)
+        })
+        this.departing.set(domain, gone)
+        forget()
+        await gone
+      } else {
+        forget()
         releaseWriter(claim)
         this.leases.release(lease)
       }
@@ -741,10 +749,22 @@ export class Domains {
     if (broken !== null) return this.openedBroken(domain, client, broken)
     if (reply.kind === 'ready' && client !== null) return this.readied(opened, client, reply)
     if (reply.kind === 'quarantined') return this.openedBroken(domain, client, reply.diagnostic)
-    this.entries.delete(domain)
-    if (seenMissing(before) && reply.kind === 'create_failed')
-      await this.discardCreated(before, client, reply.identity)
-    await client?.close()
+    if (client !== null) {
+      const gone = (
+        seenMissing(before) && reply.kind === 'create_failed'
+          ? this.discardCreated(before, client, reply.identity)
+          : Promise.resolve()
+      )
+        .then(() => client.close())
+        .finally(() => {
+          if (this.departing.get(domain) === gone) this.departing.delete(domain)
+        })
+      this.departing.set(domain, gone)
+      this.entries.delete(domain)
+      await gone
+    } else {
+      this.entries.delete(domain)
+    }
     return notOpened(reply)
   }
 

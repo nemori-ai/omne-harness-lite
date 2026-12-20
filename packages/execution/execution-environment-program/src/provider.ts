@@ -44,6 +44,7 @@ type Held = {
   readonly original: OriginalAcquisition
   readonly fingerprint: string
   readonly runs: Set<ProgramRun>
+  readonly starting: Set<Promise<void>>
   lease: EnvironmentLease | null
   state: 'open' | 'settled'
   invalidate(value: LeaseInvalidation): void
@@ -86,8 +87,10 @@ function fingerprintOf(original: OriginalAcquisition): string {
 
 async function drain(held: Held): Promise<void> {
   held.state = 'settled'
-  for (const run of held.runs) run.abort()
-  await Promise.all([...held.runs].map(run => run.outcome))
+  while (held.starting.size > 0 || held.runs.size > 0) {
+    for (const run of held.runs) run.abort()
+    await Promise.all([...held.starting, ...[...held.runs].map(run => run.outcome)])
+  }
 }
 
 /** The lease of one acquisition: `program` and nothing else, closed once the acquisition is settled. */
@@ -96,13 +99,23 @@ function leaseOf(held: Held, engine: ProgramEngine, generation: string, retired:
   const program: ProgramFacility<unknown> = {
     async run(request) {
       if (closed()) return { kind: 'rejected', requestId: request.requestId, reason: 'closed' }
-      const answer = await startProgram(request, engine)
-      if (answer.kind !== 'done') return answer
-      const run = answer.value
-      held.runs.add(run)
-      void run.outcome.then(() => held.runs.delete(run))
-      if (closed()) run.abort()
-      return answer
+      const pending = startProgram(request, engine)
+      const tracked = pending.then(
+        () => undefined,
+        () => undefined,
+      )
+      held.starting.add(tracked)
+      try {
+        const answer = await pending
+        if (answer.kind !== 'done') return answer
+        const run = answer.value
+        held.runs.add(run)
+        void run.outcome.then(() => held.runs.delete(run))
+        if (closed()) run.abort()
+        return answer
+      } finally {
+        held.starting.delete(tracked)
+      }
     },
   }
   const offered: Partial<EnvironmentFacilities> = { program }
@@ -152,6 +165,7 @@ function acquisitionBook(lease: (held: Held) => EnvironmentLease, evidence: Json
       original,
       fingerprint: fingerprintOf(original),
       runs: new Set(),
+      starting: new Set(),
       lease: null,
       state: 'open',
       invalidate: () => undefined,

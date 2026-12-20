@@ -57,7 +57,7 @@ const within = (only: readonly SendIdentity[]) => (entry: BoxEntry) =>
 function prefixCursor(cursor: number, pending: readonly BoxEntry[], members: readonly BoxEntry[]) {
   let reached = cursor
   for (const entry of [...pending].sort((a, b) => a.sequence - b.sequence)) {
-    if (!members.includes(entry)) break
+    if (!members.some(sameId(entry))) break
     reached = Math.max(reached, entry.sequence)
   }
   return reached
@@ -171,6 +171,17 @@ export function formBeatUnit(txn: NotificationTxn, command: FormBeatCommand): Fo
   if (plan.kind !== 'form') return plan
   const body = composeBody('beat', plan.members, command.listLimit, plan.standingOpen)
   const unit = insert(txn, destination, 'beat', key, body, plan.members, command.now)
+  const strongMembers = plan.members.filter(entry => entry.level === 'strong')
+  if (strongMembers.length > 0) {
+    const allStrong = strongPendingAt(txn, destination, command.now)
+    txn.putDestination({
+      ...destination,
+      strongCursor:
+        command.only === undefined
+          ? Math.max(destination.strongCursor, ...strongMembers.map(entry => entry.sequence))
+          : prefixCursor(destination.strongCursor, allStrong, strongMembers),
+    })
+  }
   return { kind: 'formed', unit: unitOf(unit) }
 }
 

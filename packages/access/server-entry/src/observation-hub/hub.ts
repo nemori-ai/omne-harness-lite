@@ -218,9 +218,13 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
 
   async function open(input: HubOpen): Promise<void> {
     const { entered, res, messageId } = input
+    let endedAlready = false
     let markEnded: () => void = () => {}
     const ended = new Promise<Step>(resolve => {
-      markEnded = () => resolve({ kind: 'ended' })
+      markEnded = () => {
+        endedAlready = true
+        resolve({ kind: 'ended' })
+      }
     })
     const claim = records.claim({
       key: input.key,
@@ -250,11 +254,13 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     stream.open(200, undefined, { 'omne-message-id': messageId })
     input.established?.()
     claim.attach(stream)
-    const onAbort = (): void => claim.end('unavailable')
-    entered.signal.addEventListener('abort', onAbort)
-    if (entered.signal.aborted) onAbort()
-    await pump(input, claim, stream, frames, ended)
-    entered.signal.removeEventListener('abort', onAbort)
+    if (!endedAlready) {
+      const onAbort = (): void => claim.end('unavailable')
+      entered.signal.addEventListener('abort', onAbort)
+      if (entered.signal.aborted) onAbort()
+      await pump(input, claim, stream, frames, ended)
+      entered.signal.removeEventListener('abort', onAbort)
+    }
     source.abort()
     void frames.return(undefined).catch(() => {})
     await drained(stream, res)

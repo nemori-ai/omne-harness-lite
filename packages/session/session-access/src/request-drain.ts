@@ -39,7 +39,7 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
   const landing = new Set<QueuedRequest>()
   const waiters = new Map<QueuedRequest, ((answer: Settled) => void)[]>()
   const draining = new Set<string>()
-  const timers = new Set<ReturnType<typeof setTimeout>>()
+  const timers = new Map<ReturnType<typeof setTimeout>, () => void>()
 
   function settled(request: QueuedRequest): Promise<Settled> {
     return new Promise(resolve => {
@@ -55,11 +55,13 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
 
   function pause(delayMs: number): Promise<void> {
     return new Promise(resolve => {
-      const timer = setTimeout(() => {
+      const done = () => {
+        clearTimeout(timer)
         timers.delete(timer)
         resolve()
-      }, delayMs)
-      timers.add(timer)
+      }
+      const timer = setTimeout(done, delayMs)
+      timers.set(timer, done)
     })
   }
 
@@ -73,10 +75,10 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
         await journal.append({ kind: 'left', tenant, session, acceptId: head.acceptId })
         settle(head, admitted.answer)
         failures = 0
-      } else {
-        failures += 1
-        await pause(delayAfter(retryDelaysMs, failures))
+        continue
       }
+      failures += 1
+      await pause(delayAfter(retryDelaysMs, failures))
     }
     draining.delete(lane)
   }
@@ -92,6 +94,7 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
 
   return {
     async enqueue(candidate) {
+      if (stopped) return UNAVAILABLE
       const decided = enqueue(queue, candidate, limit)
       if (decided.kind === 'limited')
         return { outcome: 'limited', body: { resource: 'pending-inputs', limit } }
@@ -104,13 +107,16 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
       const durable = await journal.append({ kind: 'enqueued', ...request })
       landing.delete(request)
       if (durable) push(request.tenant, request.session)
-      else settle(request, UNAVAILABLE)
+      else {
+        settle(request, UNAVAILABLE)
+        push(request.tenant, request.session)
+      }
       return answer
     },
     isQueued: (tenant, session, acceptId) => isQueued(queue, tenant, session, acceptId),
     stop() {
       stopped = true
-      for (const timer of timers) clearTimeout(timer)
+      for (const done of Array.from(timers.values())) done()
       timers.clear()
     },
   }

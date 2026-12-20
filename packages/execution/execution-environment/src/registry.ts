@@ -9,7 +9,6 @@ import {
   type AcquisitionSettlement,
   type AcquisitionState,
   type Acquired,
-  type AllocationCleanup,
   type AllocationFailed,
   type EnvironmentAdoption,
   type EnvironmentAuthority,
@@ -23,7 +22,6 @@ import {
   type FacilityGuard,
   type FacilityKey,
   type LeaseInvalidation,
-  type LeaseRelease,
   type LookupUnknown,
   type ManagedResource,
   type OriginalAcquisition,
@@ -57,7 +55,13 @@ import {
   tenantText,
 } from './compare.ts'
 import { createLeaseView, type StoredDescriptor } from './lease-view.ts'
-import { queryOriginal, routeFor, type DomainRoute } from './original.ts'
+import {
+  queryOriginal,
+  releaseLeaseCleanup,
+  routeFor,
+  withinTimeout,
+  type DomainRoute,
+} from './original.ts'
 import { driveRecovery, recoverGiven, sameOriginal } from './recovery.ts'
 import { registrations, type RegistryHolding } from './holding.ts'
 import type { RegistryDiagnostic } from './diagnostic.ts'
@@ -214,20 +218,6 @@ function queryAnswer(failure: AccessFailure): AcquisitionInspection {
   }
 }
 
-async function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<undefined>(resolve => {
-        timer = setTimeout(() => resolve(undefined), ms)
-      }),
-    ])
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
 async function quotaPreflight(
   entry: ProviderEntry,
   tenant: TenantId,
@@ -292,18 +282,6 @@ export function createEnvironmentRegistry<P>(
     record.version++
   }
 
-  const cleanupOf = async (receipt: ProviderReceipt): Promise<AllocationCleanup> => {
-    let release: LeaseRelease
-    try {
-      release = await receipt.lease.release()
-    } catch {
-      return { kind: 'unknown' }
-    }
-    if (release?.kind === 'released') return { kind: 'settled' }
-    if (release?.kind === 'pending') return { kind: 'pending' }
-    return { kind: 'unknown' }
-  }
-
   /** Seals the adoption in the same synchronous step that records the failure, then cleans up through
    *  the original receipt; a late answer still updates the cleanup state, never the reason. */
   const failAdoption = async (
@@ -313,7 +291,7 @@ export function createEnvironmentRegistry<P>(
   ): Promise<AllocationFailed> => {
     record.receipt = null
     transition(record, { kind: 'allocationFailed', reason, cleanup: { kind: 'pending' } })
-    const cleanup = cleanupOf(receipt).then(result => {
+    const cleanup = releaseLeaseCleanup(receipt.lease).then(result => {
       if (record.state.kind === 'allocationFailed' && record.state.cleanup.kind !== 'settled')
         transition(record, { kind: 'allocationFailed', reason, cleanup: result })
       if (result.kind !== 'settled')
@@ -324,8 +302,12 @@ export function createEnvironmentRegistry<P>(
         })
       return result
     })
-    const observed = await within(cleanup, cleanupWaitMs)
-    if (observed === undefined && record.state.kind === 'allocationFailed')
+    const observed = await withinTimeout(cleanup, cleanupWaitMs)
+    if (
+      observed === undefined &&
+      record.state.kind === 'allocationFailed' &&
+      record.state.cleanup.kind !== 'settled'
+    )
       transition(record, { kind: 'allocationFailed', reason, cleanup: { kind: 'unknown' } })
     const answer: AllocationFailed = failed(record) ?? {
       kind: 'allocationFailed',
@@ -436,8 +418,10 @@ export function createEnvironmentRegistry<P>(
         if (record.state.kind === 'acquired')
           transition(record, { kind: 'invalidated', adoption, invalidation })
       },
-      releasing: () => transition(record, { kind: 'releasing', adoption }),
+      releasing: () =>
+        record.state.kind !== 'released' && transition(record, { kind: 'releasing', adoption }),
       released: release =>
+        record.state.kind !== 'released' &&
         transition(
           record,
           release.kind === 'released'
@@ -497,6 +481,11 @@ export function createEnvironmentRegistry<P>(
     } catch {
       diagnose({ event: 'providerThrew', acquisition: original.acquisition })
       result = { kind: 'unknown', acquisition: original.acquisition }
+    }
+    if (record.state.kind === 'settled') {
+      record.inFlight = false
+      if (result?.kind === 'acquired') void result.lease.release().catch(() => undefined)
+      return rejected('allocationNotPerformed')
     }
     switch (result?.kind) {
       case 'rejected':

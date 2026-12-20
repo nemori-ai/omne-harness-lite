@@ -105,12 +105,15 @@ export function createSubmitting(
       if (found.value === null) return NO_LIVE
       const standing = await standingOf(tenant, found.value)
       if (standing === null) return UNAVAILABLE
-      const left: CriterionId[] = []
+      let left: CriterionId[] = []
       const settled = await settle(tenant, session, async current => {
         if (current === null) return NO_LIVE
-        const step = reran(current, { ...named, results: ran, ...standing })
+        left = []
+        const freshStanding = await standingOf(tenant, current)
+        if (freshStanding === null) return UNAVAILABLE
+        const step = reran(current, { ...named, results: ran, ...freshStanding })
         if (step.kind === 'dropped') return { kind: 'unchanged', record: current }
-        left.push(...step.examine)
+        left = [...step.examine]
         return { kind: 'next', record: step.record }
       })
       return settled.kind === 'done' ? done({ examine: left }) : (settled as Refused)

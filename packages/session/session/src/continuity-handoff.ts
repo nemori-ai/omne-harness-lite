@@ -180,7 +180,7 @@ export function createContinuityHandoffDrive<P>(
       }
       const started = { again: false }
       running.set(key, started)
-      void run(ref, started).finally(() => running.delete(key))
+      void lifecycle.track(run(ref, started).finally(() => running.delete(key)))
     },
   }
 }

@@ -270,7 +270,12 @@ class Executor implements TiktokenExecutor {
     const { phase, ready } = lease.slot
     if ((phase.kind === 'idle' || phase.kind === 'resting') && ready.length === 0) return true
     // The job a starting worker runs first is not queued: it is the one an idle worker would be running.
-    const next = phase.kind === 'starting' && ready[0] === lease ? 1 : 0
+    const next =
+      (phase.kind === 'starting' ||
+        (phase.kind === 'stopping' && phase.previous.kind === 'resting')) &&
+      (ready.length === 0 || ready[0] === lease)
+        ? 1
+        : 0
     return (
       lease.jobs.length - next < this.input.limits.maxLeaseQueuedJobs &&
       this.queuedJobs - next < this.input.limits.maxQueuedJobs &&

@@ -147,11 +147,16 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
     if ('failure' in claimed) return { ok: undefined }
     const execution = claimed.ok
     for (let round = 0; round < 2; round += 1) {
+      const refreshed = await commands.loadRecovery(input)
+      if ('failure' in refreshed) return { ok: undefined }
+      const freshRecovery: WarmthRecovery = refreshed.ok
+      if (freshRecovery.state.phase !== 'settled' || freshRecovery.state.warmth === undefined)
+        return { ok: undefined }
       const records = await commands.dispatches(input)
       if ('failure' in records) return { ok: undefined }
       const standing = warmthOf({
         dispatches: records.ok,
-        wish: recovery.state.warmth,
+        wish: freshRecovery.state.warmth,
         policy,
         now: clock.now(),
       })
@@ -161,7 +166,7 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
       }
       if (standing.kind !== 'send') return { ok: undefined }
       if (signal.aborted) return { ok: undefined }
-      const went = await sendOnce(input, recovery, execution, standing.carries, signal)
+      const went = await sendOnce(input, freshRecovery, execution, standing.carries, signal)
       if (went === 'stop') return { ok: undefined }
       if (went !== 'again') return went
     }

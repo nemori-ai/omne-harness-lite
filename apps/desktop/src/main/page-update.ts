@@ -153,6 +153,7 @@ export function pageUpdates(deps: PageUpdateDeps, started: Serving): PageUpdates
     versions.switchTo(version)
     await serve(version)
     note(told)
+    trial = true
     void onTrial(version).catch(failed)
   }
 

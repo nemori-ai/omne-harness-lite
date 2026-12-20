@@ -50,6 +50,8 @@ type Driven = {
   access: Access<unknown>
   execution: AgentExecutionId
   recovered: boolean
+  running: boolean
+  dirty: boolean
   delay: number
   timer: AbortController | null
 }
@@ -88,12 +90,15 @@ export function createReceptionDriver(
     const entry = driven.get(key)
     if (entry !== undefined) {
       entry.access = access
+      if (entry.running) entry.dirty = true
       return
     }
     const fresh: Driven = {
       access,
       execution,
       recovered: false,
+      running: false,
+      dirty: false,
       delay: settings.retryMs,
       timer: null,
     }
@@ -148,14 +153,25 @@ export function createReceptionDriver(
   }
 
   async function run(key: string, entry: Driven, signal: AbortSignal): Promise<void> {
+    entry.running = true
+    entry.dirty = false
     const receiver = input.receiver()
     const call = entry.recovered ? receiver.retry : receiver.recover
-    const answer = await call({ access: entry.access, execution: entry.execution, signal })
+    const answer = await call({ access: entry.access, execution: entry.execution, signal }).finally(
+      () => {
+        entry.running = false
+      },
+    )
     if (stopped || signal.aborted) return
     if ('ok' in answer) {
       entry.recovered = true
-      if (answer.ok.pending === 0) {
+      if (answer.ok.pending === 0 && !entry.dirty) {
         driven.delete(key)
+        return
+      }
+      if (answer.ok.pending === 0 && entry.dirty) {
+        entry.delay = settings.retryMs
+        schedule(key, entry)
         return
       }
     } else if (answer.failure.kind === 'denied') {

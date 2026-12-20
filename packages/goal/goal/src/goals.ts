@@ -169,11 +169,11 @@ export function createGoals(deps: GoalsDependencies): Goals & GoalChecking & Goa
       const owing = await store.owing(tenant)
       if (owing.kind === 'unavailable') return
       for (const record of owing.value) {
-        await deliver(tenant, record)
-        await tellClosure(tenant, record)
-        await hand(tenant, record)
-        await watch(tenant, record)
-        await settleOwed(tenant, record)
+        let current = await deliver(tenant, record)
+        current = await tellClosure(tenant, current)
+        current = await hand(tenant, current)
+        await watch(tenant, current)
+        await settleOwed(tenant, current)
       }
     },
   }

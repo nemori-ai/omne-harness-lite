@@ -79,14 +79,19 @@ export class SourceBoard {
     this.#set({ ...view, chosen: toggled(view.chosen, source, on), failed: null })
   }
 
+  #switchSeq = new Map<string, number>()
+
   /** In a call: turns one source on or off at once; a switch that did not land goes back, and says why. */
   async switch(leg: string, source: string, on: boolean): Promise<void> {
     const before = this.#view
     if (before.kind !== 'listed') return
+    const seq = (this.#switchSeq.get(source) ?? 0) + 1
+    this.#switchSeq.set(source, seq)
     this.#set({ ...before, chosen: toggled(before.chosen, source, on), failed: null })
     const answer = await this.#client
       .switch({ tenant: this.#tenant, session: this.#session, leg, source, on })
       .catch(() => ({ outcome: 'unknown' }) as const)
+    if (this.#switchSeq.get(source) !== seq) return
     const now = this.#view
     if (now.kind !== 'listed') return
     if (answer.outcome === 'succeeded') {

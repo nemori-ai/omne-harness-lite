@@ -28,6 +28,7 @@ export class SeatTable {
   private readonly seats = new Map<string, Seat>()
   private readonly takenAt = new Map<string, number>()
   private readonly leaving = new Map<string, PromiseWithResolvers<void>>()
+  private readonly takingBack = new Set<string>()
   private readonly queue: Waiter[] = []
   private readonly marks = new Map<string, number>()
   private readonly freed = new Set<() => void>()
@@ -66,7 +67,8 @@ export class SeatTable {
     }
     return new Promise(grant => {
       const expire = (): void => {
-        this.queue.splice(this.queue.indexOf(waiter), 1)
+        const index = this.queue.indexOf(waiter)
+        if (index >= 0) this.queue.splice(index, 1)
         grant(false)
       }
       const timer = this.rules.waitMs > 0 ? setTimeout(expire, this.rules.waitMs) : undefined
@@ -152,8 +154,10 @@ export class SeatTable {
     if (seat === null) return
     const due = seat.at + this.rules.minStayMs
     if (loose === null && due > now) return this.later(due, due - now)
+    if (this.takingBack.has(seat.domain)) return
     if (this.rules.yieldRule !== 'idle') this.mark(seat.domain)
-    void this.hooks.takeBack(seat.domain)
+    this.takingBack.add(seat.domain)
+    void this.hooks.takeBack(seat.domain).finally(() => this.takingBack.delete(seat.domain))
   }
 
   /** A seat with work under way counts as used now; at a tie, the one seated first. Loose: idle, and not come back. */

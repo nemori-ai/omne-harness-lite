@@ -75,10 +75,14 @@ export class KeyBindings {
     return () => void this.#listeners.delete(listener)
   }
 
+  #version = 0
+
   async load(): Promise<void> {
     const port = this.#portOf()
     if (port === undefined) return
+    const seq = (this.#version += 1)
     const read = await port.read(this.#name)
+    if (this.#version !== seq) return
     if (read.kind === 'failed')
       return void this.#tell({ kind: 'unsaved', why: `${read.why}${LOCAL_ONLY}` })
     this.#revision = read.revision
@@ -88,6 +92,7 @@ export class KeyBindings {
   }
 
   async change(next: Changes): Promise<SaveState> {
+    this.#version += 1
     this.#changes = next
     const port = this.#portOf()
     if (port === undefined) {

@@ -234,7 +234,12 @@ function ruledOn(
       state: next,
       readings: awaitedOver(body, record.readings, batches.examination, now),
       examination: { ...batches.examination, arrived },
-      wake: told === 'continue' ? wakeOf('continue', next) : record.wake,
+      wake:
+        told === 'continue'
+          ? wakeOf('continue', next)
+          : next.status === 'active'
+            ? record.wake
+            : null,
     },
   }
 }

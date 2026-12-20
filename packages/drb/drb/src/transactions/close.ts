@@ -28,7 +28,7 @@ export type CloseCommand = Readonly<{
   at: Instant
 }>
 export type CloseResult =
-  | Readonly<{ kind: 'closed'; drb: Drb; wasOpen: boolean; holders: readonly DrbId[] }>
+  | Readonly<{ kind: 'closed'; drb: Drb; before: Drb; wasOpen: boolean; holders: readonly DrbId[] }>
   | Readonly<{ kind: 'already' }>
   | Extract<Decision, { kind: 'refused' }>
 
@@ -88,7 +88,7 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
   if (action === 'release') {
     const released: Drb = { ...open, life, updatedAt: at }
     txn.putDrb(released)
-    return { kind: 'closed', drb: released, wasOpen, holders }
+    return { kind: 'closed', drb: released, before: open, wasOpen, holders }
   }
   const emptied = { ...open.definition, title: '', purpose: '', scope: '', members: [] }
   const deleted: Drb = { ...open, definition: emptied, life, updatedAt: at }
@@ -96,7 +96,7 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
   txn.dropAdoptions(id)
   txn.putDrb(deleted)
   txn.bumpGraph()
-  return { kind: 'closed', drb: deleted, wasOpen, holders }
+  return { kind: 'closed', drb: deleted, before: open, wasOpen, holders }
 }
 
 export type PendingCommand =

@@ -6,6 +6,16 @@ import { exclusionKey, type LedgerWrite } from './ledger-store.ts'
 
 const EXCLUDED_TEXT = ' was excluded by a negative answer; resubmit with the same identity'
 
+export function exclusionRecord(
+  operation: ToolOperationId,
+  revision: Snapshot['revision'],
+  input: object,
+) {
+  return Reflect.get(input, 'permanent') === true
+    ? { operation, revision, permanent: true as const }
+    : { operation, revision }
+}
+
 export function excludedSince(
   snapshot: Snapshot,
   operation: ToolOperationId,
@@ -13,7 +23,8 @@ export function excludedSince(
 ): boolean {
   if (snapshot.operations.has(operation)) return false
   const exclusion = snapshot.exclusions.get(operation)
-  return exclusion !== undefined && isLaterRevision(exclusion.revision, firstRead)
+  if (exclusion === undefined) return false
+  return exclusion.permanent === true || isLaterRevision(exclusion.revision, firstRead)
 }
 
 export function excluded(operation: ToolOperationId): Outcome<never, ToolFailure> {

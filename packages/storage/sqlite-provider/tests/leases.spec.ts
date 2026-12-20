@@ -129,14 +129,15 @@ describe('the leases of transaction domains', () => {
     expect(leases.admits(session, again, 2)).toBe(true)
   })
 
-  it('admits a commit that names no epoch to a domain nobody leased, and refuses one that names an epoch', () => {
+  it('admits a commit that names no epoch to an unowned domain, and refuses commits to a domain kept by an owner that dropped', () => {
     const leases = new Leases()
     expect(leases.admits('nobody-leased-this', a, undefined)).toBe(true)
     expect(leases.admits('nobody-leased-this', a, 7)).toBe(false)
     leases.open(session, 'worker-2', a)
     leases.drop(a)
     expect(leases.admits(session, a, 1)).toBe(false)
-    expect(leases.admits(session, a, undefined)).toBe(true)
+    expect(leases.admits(session, a, undefined)).toBe(false)
+    expect(leases.admits(session, b, undefined)).toBe(false)
   })
 
   it('only lets the holder close its own domain', () => {

@@ -128,13 +128,14 @@ export async function createDispatchLocalApplication(
   let still = lifetime.changes
 
   async function pass(tenant: TenantId): Promise<void> {
-    if (still !== lifetime.changes) quiet.clear()
-    still = lifetime.changes
+    const startChanges = lifetime.changes
+    if (still !== startChanges) quiet.clear()
+    still = startChanges
     const key = JSON.stringify(tenant)
     if (quiet.has(key)) return
     const open = await store.unfinished(tenant)
     if (open.kind !== 'read' || open.value.length > 0) return void (await reconcile(tenant))
-    quiet.add(key)
+    if (lifetime.changes === startChanges) quiet.add(key)
   }
 
   async function scan(): Promise<void> {

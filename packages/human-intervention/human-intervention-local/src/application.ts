@@ -23,7 +23,7 @@ import type { FactCommandV2 } from '@omne-harness/sql-contract'
 import { createIdentityQualifiedHitl, type IdentityHitlCommand } from './identity.ts'
 import { createIndependentHitlQueryRuntime, type IndependentHitlQueryOptions } from './queries.ts'
 import { CommandResultSchemas, RecoveryResultSchemas } from './operation-schema.ts'
-import { canonical } from './encoding.ts'
+import { canonical, digest } from './encoding.ts'
 import { AskedAtSchema, SqlCommandSchema, type SqlCommand } from './request-schema.ts'
 import { createIndependentRecoveryQueries } from './recovery-queries.ts'
 import { IndependentCommandSchema } from './independent-schema.ts'
@@ -87,6 +87,29 @@ function requestOf(
   }
 }
 
+async function endedAnswer<M extends HitlMethod>(
+  identity: ReturnType<typeof createIdentityQualifiedHitl>,
+  access: Access,
+  method: M,
+  command: SqlCommand,
+  operationRef: OperationRef,
+  closedAnswer: (
+    access: Access,
+    reply: HitlCommands['submitReply'],
+    operationRef: OperationRef,
+  ) => Promise<CommandResult<M> | undefined>,
+): Promise<CommandResult<M>> {
+  const prior = await identity.inspect(access, { operationRef, inputDigest: digest(command) })
+  if (prior.kind === 'committed') {
+    const recalled = CommandResultSchemas[method].safeParse(prior.result)
+    if (recalled.success) return recalled.data
+  }
+  const rejected = CommandResultSchemas[method].parse({ ...GUARD_REJECTED, operationRef })
+  return command.method === 'submitReply'
+    ? ((await closedAnswer(access, command.command, operationRef)) ?? rejected)
+    : rejected
+}
+
 export function createIndependentHitlApplication(
   options: HitlApplicationOptions,
 ): Application & { close(): Promise<void> } {
@@ -106,7 +129,7 @@ export function createIndependentHitlApplication(
     return pending
   }
   const unavailable = { kind: 'unavailable', reason: 'application-unavailable' } as const
-  async function route(access: Access, input: SqlCommand) {
+  const route = async (access: Access, input: SqlCommand) => {
     switch (input.method) {
       case 'registerRequest':
         return {
@@ -174,16 +197,15 @@ export function createIndependentHitlApplication(
         if (routed.kind !== 'routed') return { ...routed, operationRef }
         const gate = await gateOf(options, 'origin' in routed ? routed.origin : undefined)
         if (gate.kind === 'unavailable') return { ...gate, operationRef }
-        const answer =
-          gate.kind === 'ended'
-            ? CommandResultSchemas[method].parse({ ...GUARD_REJECTED, operationRef })
-            : await execute(
-                access,
-                requestOf(command, routed.wait, options.clock),
-                CommandResultSchemas[method],
-                operationRef,
-                gate.guards,
-              )
+        if (gate.kind === 'ended')
+          return endedAnswer(identity, access, method, command, operationRef, closedCardAnswer)
+        const answer = await execute(
+          access,
+          requestOf(command, routed.wait, options.clock),
+          CommandResultSchemas[method],
+          operationRef,
+          gate.guards,
+        )
         return command.method === 'submitReply' && guardRejected(answer)
           ? ((await closedCardAnswer(access, command.command, operationRef)) ?? answer)
           : answer

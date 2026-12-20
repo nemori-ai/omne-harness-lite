@@ -84,9 +84,6 @@ function factOf(answer: WaitingAnswer): WaitingFact {
     : { kind: 'waiting', run: found.run, pending: found.pending, cause: causeOf(found.cause) }
 }
 
-const retryInFlight = (retry: Retry): boolean =>
-  retry.kind === 'sending' || retry.kind === 'unknown'
-
 export function waitingRead(
   waiting: Waiting,
   session: string,
@@ -94,10 +91,14 @@ export function waitingRead(
   answer: WaitingAnswer,
 ): WaitingStep {
   if (waiting.reading !== token) return keep(waiting)
+  const fact = factOf(answer)
+  const keepRetry =
+    waiting.retry.kind === 'sending' ||
+    (waiting.retry.kind === 'unknown' && fact.kind === 'waiting' && fact.run === waiting.retry.run)
   const read: Waiting = {
     ...waiting,
-    fact: factOf(answer),
-    retry: retryInFlight(waiting.retry) ? waiting.retry : IDLE,
+    fact,
+    retry: keepRetry ? waiting.retry : IDLE,
     reading: null,
   }
   return waiting.again ? readWaiting(read, session) : keep(read)
