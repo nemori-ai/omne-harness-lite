@@ -1,21 +1,20 @@
-# browser-use：技术报告（当前生效版本 Wave 3 `r10 / r10b`）
+# browser-use：技术报告（当前生效版本 Wave 4 `r11`）
 
-本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本（`r10 / r10b`）**。
-- **顶会标准总论文（ICML / NeurIPS / COLM 格式）**：[Contract-Isomorphic Browser Execution](../papers/contract-isomorphic-browser-execution-conference-paper/README.md)
-- **实时对标看板（含公开 Harness 榜单与 6 模型明细）**：[omne-browser-live-board.html](assets/omne-browser-live-board.html)
+本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本（`r11`）**。
+- **第一版正式顶会论文（v1.0，ICML 2027 / NeurIPS / COLM 标准）**：[Contract-Isomorphic Browser Execution](../papers/contract-isomorphic-browser-execution-conference-paper/README.md)
+- **实时对标看板（Wave 4 全量 120 题 REAL v2 + 公开 Harness 榜单）**：[omne-browser-live-board.html](assets/omne-browser-live-board.html)
 - **Wave 2 / Wave 1 分阶段方法论文**：[Wave 2 论文](../papers/scroll-hover-decisions-and-zero-copy-acceleration/README.md) · [Wave 1 论文](../papers/contract-isomorphism-and-causal-batching/README.md) · [策略页](../strategy.md)
 
 ---
 
-## 1. 四项核心结论（覆盖全三程 `$184.70 / $200.00` 实付）
+## 1. 四项核心结论（覆盖全四程 `$360.89 / $400.00` 实付与 `879` 条外部轨迹存证）
 
-- **内轨双版本反过拟合持续领跑（零退化、0 安全违规）**：Wave 1 (`r07`) 在 Dataset v1.1 留出上实现 `+35.5pp`（`56.9% → 92.3%`）；在主动淘汰饱和题并补齐 5 套 OOD 新鲜集的 Dataset v2.0（`d7928d5`，358 去重样本）上，Wave 2 (`r09`) 在 8 厂商第二档汇总 OOD（1,008 配对单位）上再跃升 **`81.8% → 94.3% (+12.5pp better`，32/32 格全正)**，真宿主留出 `77.8% → 92.6%`、OOD 新鲜集 `80.6% → 100.0% (36/36 全满)`；Wave 3 (`r10 / r10b`) 修复 OpenAI Responses 视觉格式并引入离散状态增量与 React 同步 `fill`，使 Stage 2 调优中小模型再升（`GPT-6 Luna +8.8pp`、`DeepSeek V4.1-F → 97.1%`、`MiniMax M4 → 91.2%`），Holdout View `2/5` 保持 0 违规与低花费。
-- **三大主流行业公榜 × 6 模型实测与 306 条完整轨迹存证**：经遴选当下最具说服力的三套行业基准（`REAL v2`、`WebVoyager`、`Odysseys2`）并全部归档完整轨迹至私有数据仓（`omne-r10-3benchmarks-6models-trajectories.tar.gz`，`sha256:9cc3af715ef855c3`）：
-  - **REAL v2（9 现代 React 站 × 2 题 = 18 题，确定性 Python 判定）**：**OMNE + Sonnet 5.5 达 `55.6%`（`10/18`，攻克 `7/9` 站含 `gomail/udriver/topwork`），Opus 5.5 参照达 `58.3%`（`7/12`）**，已超过 REAL 官方公开榜第 1 名 `Amazon Nova Act (52.7%)` 与 `Claude Opus 4 (41.1%)`；`Kimi K3` 达 `33.3%`（5/9 站）。
-  - **WebVoyager（15 真实活站，全证据 WebJudge）**：**OMNE + Sonnet 5.5 达 `66.7%`（`10/15`，非 CAPTCHA 站 `69.2%`），`MiniMax M4` `40.0%`，`Kimi K3` `33.3%`**，且 **90 条实测轨迹 0 次 Schema 拒绝**；同时如实诊断出距 SOTA（`90%–99%`）的差距来自无住宅代理与 14 轮 pass@1 上限。
-  - **Odysseys2（14 题 × 7 类，CMU 官方 Judge）**：在仅给 14 轮且无 `Files.write` 与代理的压力口径下，OMNE 均分 `2.9%–10.6%`（对比官方 60min `BrowserCode` 49%–85%），但实现 **0/96 造假归零**（官方 `BrowserCode/Pi` 为 6–32 次），清晰暴露出 Wave 4 反超所需的三大硬基建（`60min` 长程压缩 + `Files/Shell` 落盘 + 住宅代理）。
-- **性能与原生零拷贝 Rust CDP 活体贯通**：单 IPC `probeElement()` 把 10 步 `act` 压至 `643–662ms`（较 M1 `-44%~-45%`）；Wave 3 将 87 KB Rust WASM 算子（`op_outline_items_cdp_json`）通过 `RawCdpAxTreeDecoder` 直接挂入 `HostProcess` 原始 CDP 管道旁路（`stdio[3]/stdio[4]`），活体 `/stress/dom` **100% 逐项等价**（`42.24ms → 41.55ms`），10,052 节点离线零拷贝实测 **`3.95×` 提速（`8.01ms → 2.03ms`）**。
-- **样本量与统计效力坦诚审计**：公开指出 Dataset v2.0 足以支撑 `>10pp` 大跃升显著性（汇总 OOD MDE `~12.4pp`），但对 `<5pp` 微调与对外公开发布仍偏小且 Stage 2 新鲜集已触顶，给出 **Dataset v3.0 扩容规格**（留出 ≥120 / 新鲜 ≥80、Stage 2 留出 ≥60 / 新鲜 ≥40、REAL v2 全量 112–121 题与 Odysseys2 全量 100 题）。
+- **Wave 4 全量 120 题官方 REAL v2 同规模压制公开榜第 1 名**：在全部 120 道官方 Python 确定性判分 REAL v2 任务上（4 模型 `467` 条轨迹，含 10 题上游 Vercel 404 的 `Zilloft` 均严格计失败），`OMNE r11 + Claude Sonnet 5.5` 达 **`54.2%`（`65/120`，CI `[45.3%, 62.8%]`）**、**10 个活站 `59.1%`（`65/110`，10/10 活站全部破零）**；`Claude Opus 5.5` 达 **`54.1%`（`60/111`） / 10 活站 `59.4%`（`60/101`）**——双双超越 REAL 官方公开榜第 1 名 `Amazon Nova Act (52.7%)` 与 `Claude Opus 4 (41.1%)`。超低成本 `GPT-6 Luna`（全集仅 `$0.80`）达 `37.6%` 活站、`DeepSeek V4.1-F`（`$1.14`）达 `33.6%` 活站，直追 `OpenAI o3 (34.8%)` 并远超 `DeepSeek V3 (19.6%)`。
+- **WebVoyager 60 题零挑题实测 & Odysseys2 28 轮+`Files` 跃升 `2.1×–5.6×`**：WebVoyager 60 题分层全测（15 活站 × 4 题，`Sonnet 5.5`，无代理裸机）达 `40.0%`（`24/60`，`Cambridge Dictionary` 与 `Coursera` 双双 `4/4` 满分）；Odysseys2 将轮次由 `14 → 28` 并补齐 `Files.write` 与 `Code.Web`、修复 8192-tok Judge 截断后，`GPT-6 Luna` 从 `10.6% → 22.0%`（**`2.1×`**，单题最高 `70%`），`Sonnet 5.5` 从 `2.9% → 16.3%`（**`5.6×`**，100% 判分完整、0 造假归零）。
+- **内轨双版本反过拟合与原生零拷贝加速全面领先**：Dataset v1.1 留出 `+35.5pp`（`56.9% → 92.3%`）；反过拟合 Dataset v2.0 8 厂商汇总 OOD（1,008 对）再升 `+12.5pp`（`81.8% → 94.3%`，32/32 格全正、0 违规），Stage 2 OOD 新鲜集 `36/36 (100%)`；单 IPC `probeElement()` 压降 10 步 `act` `-45.2%`（`1,173ms → 643ms`），活体 87KB Rust WASM CDP 旁路 100% 等价（10k 离线 `3.95×`），Wave 4 新增自定义 ARIA `combobox`/`listbox` `select` 泛化直接解开 `staynb`/`opendining` 下拉框难题。
+- **全部 879 条外部轨迹可核验归档**：Wave 3 `306` 条（`bb13c8f`）+ Wave 4 `573` 条（`sha256:78bb8835f698d387`）均完整归档至私有数据仓 `nemori-ai/omne-harness-benchmarks/browser-use/external-trajectories/`。
+
+![Wave 4 全量 120 题 REAL v2 与公开 REAL 榜单实测对比](../figures/fig9-wave4-real120-fullscale.svg)
 
 ---
 

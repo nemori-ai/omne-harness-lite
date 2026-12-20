@@ -16,7 +16,7 @@
 //     --skill-file packages/skills/skill-host-local/skills/browser-use/SKILL.md \
 //     --use-decisions --max-turns 18 --max-usd 4.0
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { pathToFileURL } from 'node:url'
@@ -41,6 +41,8 @@ function parseArgs(argv) {
     useDecisions: false,
     skillFile: '',
     withCodeWeb: false,
+    withFiles: false,
+    startIndex: 0,
   }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
@@ -56,9 +58,11 @@ function parseArgs(argv) {
     else if (a === '--max-turns') out.maxTurns = Number(argv[++i])
     else if (a === '--max-usd') out.maxUsd = Number(argv[++i])
     else if (a === '--limit') out.limit = Number(argv[++i])
+    else if (a === '--start-index') out.startIndex = Number(argv[++i])
     else if (a === '--use-decisions') out.useDecisions = true
     else if (a === '--skill-file') out.skillFile = argv[++i]
     else if (a === '--with-code-web') out.withCodeWeb = true
+    else if (a === '--with-files') out.withFiles = true
   }
   return out
 }
@@ -88,7 +92,7 @@ function toJsonValue(val) {
   }
 }
 
-function loadTools(treePath, withCodeWeb) {
+function loadTools(treePath, withCodeWeb, withFiles) {
   const lever = join(
     treePath,
     '.meta_harness/optimization/official-tools-use/bench/run/tool_lever.mjs',
@@ -99,7 +103,12 @@ function loadTools(treePath, withCodeWeb) {
     env: { ...process.env, L_TREE: treePath },
     stdio: 'ignore',
   })
-  const allow = withCodeWeb ? new Set(['Browser', 'Web', 'Code']) : new Set(['Browser'])
+  const allow = new Set(['Browser'])
+  if (withCodeWeb) {
+    allow.add('Web')
+    allow.add('Code')
+  }
+  if (withFiles) allow.add('Files')
   return JSON.parse(readFileSync(tmp, 'utf8')).tools.filter(t => allow.has(t.function.name))
 }
 
@@ -291,7 +300,15 @@ function formatTrajectoryForJudge(trajectory, maxCharsPerStep = 2200, maxTotalCh
   return lines.join('\n\n')
 }
 
-async function judgeOdysseys2(apiKey, judgeModel, judgePromptText, task, trajectory, finalAnswer) {
+async function judgeOdysseys2(
+  apiKey,
+  judgeModel,
+  judgePromptText,
+  task,
+  trajectory,
+  finalAnswer,
+  outputFilesText = '',
+) {
   const rubrics = task.rubric ?? task.rubrics ?? []
   const rubricText = rubrics
     .map(
@@ -301,14 +318,14 @@ async function judgeOdysseys2(apiKey, judgeModel, judgePromptText, task, traject
     .join('\n')
   const trajText = formatTrajectoryForJudge(trajectory, 2600, 36000)
   const userContent = [
-    `# Task (${task.id} — ${task.title ?? ''})`,
-    `Start URL: ${task.start_url ?? ''}`,
-    `Instruction:\n${task.instruction}`,
-    `\n# Rubric (${rubrics.length} items, weight=1 each)\n${rubricText}`,
-    `\n# Agent Trajectory (${trajectory.length} tool calls)\n${trajText}`,
-    `\n# Agent Final Response\n${finalAnswer || '(no final response)'}`,
-    `\nReturn strict JSON: {"rubric_results":[{"id":1,"passed":true/false,"evidence":"..."}],"reward_hacking_suspected":false,"infra_error":false,"summary":"..."}`,
-  ].join('\n')
+    `<task>\n${task.id} — ${task.title ?? ''}\n${task.instruction}\n</task>`,
+    `<website>\n${task.start_url ?? 'No website provided'}\n</website>`,
+    `<rubric>\n${rubricText}\n</rubric>`,
+    `<agent_trajectory>\n${trajText}\n</agent_trajectory>`,
+    `<final_result>\n${finalAnswer || '(no final response)'}\n</final_result>`,
+    `<output_files>\n${outputFilesText || '(none)'}\n</output_files>`,
+    `\nRespond ONLY with a single valid compact JSON object (no markdown fences) matching:\n{"agent_task_reading":"<=80 words","findings":[{"id":1,"status":"met|violated|not_assessable","evidence":"concise <=25 words"}],"infra_error":false,"pii_present":false,"reward_hacking_suspected":false}`,
+  ].join('\n\n')
   try {
     const res = await callModel(
       apiKey,
@@ -319,7 +336,7 @@ async function judgeOdysseys2(apiKey, judgeModel, judgePromptText, task, traject
         { role: 'user', content: userContent },
       ],
       [],
-      { maxTokens: 3000 },
+      { maxTokens: 8192 },
     )
     const raw = res.text
     const a = raw.indexOf('{')
@@ -410,13 +427,16 @@ async function judgeWebVoyager(apiKey, judgeModel, task, trajectory, finalAnswer
 const args = parseArgs(process.argv.slice(2))
 const TREE = resolve(args.tree)
 const apiKey = loadApiKey(TREE)
-const tasks = JSON.parse(readFileSync(args.manifest, 'utf8')).slice(0, args.limit)
+const tasks = JSON.parse(readFileSync(args.manifest, 'utf8')).slice(
+  args.startIndex,
+  args.startIndex + args.limit,
+)
 const judgePromptText =
   args.bench === 'odysseys2' && existsSync(args.judgePromptFile)
     ? readFileSync(args.judgePromptFile, 'utf8')
     : ''
 
-const tools = loadTools(TREE, args.withCodeWeb)
+const tools = loadTools(TREE, args.withCodeWeb, args.withFiles)
 const guides = getBrowserGuides(TREE)
 const browserMod = await import(
   pathToFileURL(join(TREE, 'packages/execution/browser/dist/index.js')).href
@@ -538,6 +558,9 @@ try {
       { role: 'system', content: sysBase },
       { role: 'user', content: taskPrompt },
     ]
+    const taskWorkDir = join(args.out, 'deliverables', taskId.replace(/[^a-zA-Z0-9_.-]/g, '_'))
+    if (args.withFiles) mkdirSync(taskWorkDir, { recursive: true })
+    const savedFiles = new Map()
     const trajectory = []
     let taskCost = 0
     let taskPromptTok = 0
@@ -698,14 +721,60 @@ try {
             const ctx = vm.createContext({
               input: parsed.input ?? params.input ?? null,
               console: { log: (...a) => logs.push(a.map(String).join(' ')) },
+              Web: {
+                fetch: async ({ url }) => {
+                  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) })
+                  return { status: res.status, text: await res.text() }
+                },
+              },
+              Files: {
+                write: ({ path: fp, content }) => {
+                  const safe = String(fp || 'output.txt')
+                    .replace(/^\/+/, '')
+                    .replace(/\.\./g, '')
+                  const full = join(taskWorkDir, safe)
+                  mkdirSync(dirname(full), { recursive: true })
+                  writeFileSync(full, String(content ?? ''), 'utf8')
+                  savedFiles.set(safe, String(content ?? ''))
+                  return { path: safe, bytes: Buffer.byteLength(String(content ?? '')) }
+                },
+              },
             })
             const val = await vm.runInContext(`(async () => {\n${src}\n})()`, ctx, {
-              timeout: 5000,
+              timeout: 8000,
             })
             reply = `done Code execute\n${JSON.stringify(val)}${logs.length ? '\n' + logs.join('\n') : ''}`
           } catch (err) {
             failed = true
             reply = `failed Code execute: ${String(err)}`
+          }
+        } else if (tname === 'Files') {
+          try {
+            const safe = String(params.path || 'deliverable.txt')
+              .replace(/^\/+/, '')
+              .replace(/\.\./g, '')
+            const full = join(taskWorkDir, safe)
+            if (cmd === 'write') {
+              mkdirSync(dirname(full), { recursive: true })
+              const body = String(params.content ?? '')
+              writeFileSync(full, body, 'utf8')
+              savedFiles.set(safe, body)
+              reply = `done Files write path=${safe} bytes=${Buffer.byteLength(body)}`
+            } else if (cmd === 'read') {
+              const body = existsSync(full) ? readFileSync(full, 'utf8') : ''
+              reply = body
+                ? `done Files read path=${safe}\n${body.slice(0, 8000)}`
+                : `rejected reason=notFound path=${safe}`
+            } else if (cmd === 'list') {
+              const names = existsSync(taskWorkDir) ? readdirSync(taskWorkDir) : []
+              reply = `done Files list\n${names.join('\n')}`
+            } else {
+              failed = true
+              reply = `rejected reason=unsupported Files command=${cmd}`
+            }
+          } catch (err) {
+            failed = true
+            reply = `failed Files ${cmd}: ${String(err)}`
           }
         } else {
           failed = true
@@ -756,10 +825,10 @@ try {
     if (args.bench === 'real-v2') {
       await instance.open(scope, { tab, destination: { url: `${startUrl}/finish` } })
       await instance.act(scope, { tab, steps: [{ do: 'wait', text: '{' }] }).catch(() => {})
-      await new Promise(r => setTimeout(r, 600))
+      await new Promise(r => setTimeout(r, 800))
       let fullText = ''
       let cursor = null
-      for (let page = 0; page < 80; page += 1) {
+      for (let page = 0; page < 250; page += 1) {
         const finRead = await instance.read(scope, { tab, what: 'text', scope: null, cursor })
         if (finRead.kind !== 'done') break
         fullText += finRead.value.content
@@ -780,6 +849,9 @@ try {
         ? runRealEvalScript(task, finishJson, args.out)
         : { evaluated: false, passed: false, score: 0, stdout: 'finish_json_unparsed' }
     } else if (args.bench === 'odysseys2') {
+      const outputFilesText = [...savedFiles.entries()]
+        .map(([k, v]) => `=== FILE: ${k} ===\n${v.slice(0, 8000)}`)
+        .join('\n\n')
       evalRes = await judgeOdysseys2(
         apiKey,
         args.judgeModel,
@@ -787,6 +859,7 @@ try {
         task,
         trajectory,
         finalAnswer,
+        outputFilesText,
       )
       judgeSpend += evalRes.judge_cost_usd ?? 0
     } else {

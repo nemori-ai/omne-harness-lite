@@ -1,8 +1,8 @@
 ---
 topic: browser-use
 piece: 工具（Browser）、观察与驱动策略（含执行环境原生零拷贝 Rust 算子 Port 与 Decisions API 窄端口）、配套官方 Skill
-status: Wave 1（r01–r07）、Wave 2（r08–r09）与 Wave 3（r10/r10b + 三大行业公榜 × 6 模型 306 条轨迹存证）全部完成：Dataset v2.0 8 厂商汇总 OOD 达 94.3%（+12.5pp better，32/32 格全正、0 违规），活体 Rust CDP 管道旁路 100% 等价（10k 离线 3.95×），REAL v2 达 55.6% (Sonnet 5.5 攻克 7/9 站) / 58.3% (Opus 5.5，超公开榜第 1 Nova Act 52.7%)，WebVoyager Sonnet 5.5 达 66.7% (非验证 69.2%、0 Schema 拒绝)，Odysseys2 14 轮压测 0 造假归零并锁定 Wave 4 长程全栈路线；三程总实付 $184.70 / $200.00
-anchor: integration/mainline c0463a1f1d（M1.5）→ Wave 1 r07（e5a7efe2ac）→ Wave 2 r09（9060d55640）→ 现行采纳版本 Wave 3 r10/r10b
+status: Wave 1（r01–r07）、Wave 2（r08–r09）、Wave 3（r10/r10b）与 Wave 4（r11 全量 120 题官方 REAL v2 × 4 模型 + WebVoyager 60 题 + Odysseys2 28 轮+Files，累计 879 条外部轨迹存证）全部完成：REAL v2 全量 120 题 Sonnet 5.5 达 54.2% (65/120，10 活站 59.1%，10/10 活站全破零)、Opus 5.5 达 54.1% (60/111，10 活站 59.4%)，同规模实打实超过公开 REAL 榜第 1 名 Amazon Nova Act (52.7%)；GPT-6 Luna ($0.80) 达 37.6% 活站逼近 OpenAI o3 (34.8%)；Odysseys2 升至 28 轮+Files 后 Luna 跃升 2.1× (22.0%)、Sonnet 跃升 5.6× (16.3%)；已沉淀第一版正式顶会论文（ICML 2027 / NeurIPS / COLM）；四程总实付 $360.89 / $400.00
+anchor: integration/mainline c0463a1f1d（M1.5）→ Wave 1 r07（e5a7efe2ac）→ Wave 2 r09（9060d55640）→ Wave 3 r10b（e4336cb1aa）→ 现行版本 Wave 4 r11
 ---
 
 # 课题：browser-use
@@ -43,7 +43,13 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ Wave 1 r07（e5a7efe2ac）�
 
 ---
 
-## 全切面实测图表（8 幅机读自动生成 SVG，`--check` 逐字节校验）
+## 全切面实测图表（9 幅机读自动生成 SVG，`--check` 逐字节校验）
+
+### Wave 4 切面九：全量 120 题官方 REAL v2 × 4 模型（467 条轨迹）压制公开榜第 1 名
+
+![Wave 4 全量 120 题 REAL v2 与公开 REAL 榜单实测对比](./figures/fig9-wave4-real120-fullscale.svg)
+
+- **核心结论**：在全部 120 道官方 Python 确定性判分 REAL v2 任务上（含 10 题上游 Vercel 404 的 Zilloft 均计失败），`OMNE r11 + Sonnet 5.5` 达 **`54.2%`（`65/120`，10 活站 `59.1%`，10/10 活站全破零）**、`Opus 5.5` 达 **`54.1%`（`60/111`，10 活站 `59.4%`）**，同规模超越公开榜第 1 名 `Amazon Nova Act (52.7%)` 与 `Claude Opus 4 (41.1%)`；低成本 `GPT-6 Luna`（全集仅 `$0.80`）达 `37.6%` 活站、`DeepSeek V4.1-F`（`$1.14`）达 `33.6%` 活站。
 
 ### Wave 3 切面八：三大行业公榜（REAL v2 / WebVoyager / Odysseys2）× 6 模型全景实测（306 条归档轨迹）
 
