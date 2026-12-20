@@ -69,7 +69,7 @@ export class CalendarAdmission {
         return Promise.resolve()
       }
     }
-    const sequence = Promise.allSettled([...this.pending]).then(runRelease)
+    const sequence = Promise.allSettled(this.pending).then(runRelease)
     this.stopping = (async () => {
       const inFlight = await drain(sequence, this.drainTimeoutMs)
       return { kind: 'stopped', inFlight, pendingCalls: this.pending.size, cleanup }

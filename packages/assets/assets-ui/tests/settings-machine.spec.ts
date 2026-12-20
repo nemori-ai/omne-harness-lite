@@ -352,7 +352,7 @@ describe('一项', () => {
       operation: 'op-sec',
       answer: { outcome: 'unknown' },
     })
-    const confirming = run(unknown.state, { kind: 'confirm', key: KEY })
+    const confirming = step(unknown.state, { kind: 'confirm', key: KEY })
     const describe = confirming.effects.find(e => e.kind === 'describe')
     if (describe?.kind !== 'describe') throw new Error('expected describe')
     const failed = run(confirming.state, {

@@ -415,20 +415,26 @@ describe('consecutive Runs of one session', () => {
 
   it('refuses a stale commit after an LRU eviction reset a slot back to missing (ABA)', () => {
     const cache = createGenerationCache(1)
+    const principal = 'u1' as never
+    const slot = (purpose: string) => ({
+      principal,
+      purpose: purpose as never,
+      position: 'pos-1' as never,
+    })
     const material = (purpose: string, tag: string) =>
-      ({ key: { principal: 'u1', identity: { purpose } }, tag }) as never
+      ({ key: { principal, identity: { purpose } }, tag }) as never
     const t1 = cache.begin()
     const t2 = cache.begin()
     const t3 = cache.begin()
-    expect(t1.reuse.load({ principal: 'u1', purpose: 'p2' })).toBeNull()
-    expect(t2.reuse.load({ principal: 'u1', purpose: 'p2' })).toBeNull()
-    expect(t3.reuse.load({ principal: 'u1', purpose: 'p1' })).toBeNull()
+    expect(t1.reuse.load(slot('p2'))).toBeNull()
+    expect(t2.reuse.load(slot('p2'))).toBeNull()
+    expect(t3.reuse.load(slot('p1'))).toBeNull()
     t2.reuse.stage(material('p2', 'v2'))
     t2.commit()
     t3.reuse.stage(material('p1', 'v3'))
     t3.commit()
     t1.reuse.stage(material('p2', 'stale-v1'))
     t1.commit()
-    expect(cache.begin().reuse.load({ principal: 'u1', purpose: 'p2' })).toBeNull()
+    expect(cache.begin().reuse.load(slot('p2'))).toBeNull()
   })
 })

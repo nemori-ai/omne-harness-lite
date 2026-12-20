@@ -20,48 +20,36 @@ export class Holds {
   readonly #ask: Open
   readonly #epochs = new Map<string, number>()
   readonly #claiming = new Map<string, Promise<HoldAnswer>>()
-  readonly #versions = new Map<string, number>()
-  #generation = 0
+  #version = 0
 
   constructor(holder: StorageHolder | undefined, ask: Open) {
     this.#holder = holder
     this.#ask = ask
   }
 
-  #bump(domain: string): number {
-    const next = (this.#versions.get(domain) ?? 0) + 1
-    this.#versions.set(domain, next)
-    return next
-  }
-
   async open(domain: string, owner: string): Promise<OpenAnswer> {
-    const generation = this.#generation
-    const version = this.#versions.get(domain) ?? 0
+    const version = this.#version
     const answer = await this.#ask(domain, owner)
-    if (
-      answer.kind === 'opened' &&
-      this.#generation === generation &&
-      (this.#versions.get(domain) ?? 0) === version
-    )
+    if (answer.kind === 'opened' && this.#version === version)
       this.#epochs.set(domain, answer.epoch)
     return answer
   }
 
   released(domain: string): void {
-    this.#bump(domain)
+    this.#version += 1
     this.#epochs.delete(domain)
     this.#claiming.delete(domain)
   }
 
   /** What the ledger just said of the domain replaces what this connection remembered. */
   stood(domain: string, answer: StandAnswer): void {
-    this.#bump(domain)
+    this.#version += 1
     if (answer.kind === 'opened') this.#epochs.set(domain, answer.epoch)
     if (answer.kind === 'held') this.#epochs.delete(domain)
   }
 
   lost(): void {
-    this.#generation += 1
+    this.#version += 1
     this.#epochs.clear()
     this.#claiming.clear()
   }

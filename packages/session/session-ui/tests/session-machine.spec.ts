@@ -771,7 +771,7 @@ describe('观察的帧', () => {
       kind: 'cancel-answered',
       session: S,
       controlId: 'c1',
-      answer: { outcome: 'succeeded', body: { kind: 'requested' } },
+      answer: { outcome: 'succeeded', body: { kind: 'requested', controlId: 'c1', run: 'run-1' } },
     }).state
     const forced = step(confirmed, { kind: 'cancel', controlId: 'c2', urgency: 'force' }).state
     const failed = step(forced, {

@@ -90,6 +90,13 @@ function admission<P, K extends ContextBlockKey>(
   return undefined
 }
 
+function resetScope<P>(world: World<P>, s: ScopeState, key: ContextBlockKey): void {
+  s.epoch++
+  s.values.delete(key)
+  world.nextSeq(s, key)
+  world.touch(s)
+}
+
 export function createSupplier<P>(world: World<P>) {
   function slot(tenant: Producer<P>['tenant'], key: ContextBlockKey): string | undefined {
     const text = tenantText(tenant)
@@ -287,10 +294,7 @@ export function createSupplier<P>(world: World<P>) {
     for (const s of world.scopes.values()) {
       if (!isCurrent(producer)) return
       if (!s.registrations.has(producer.key) || !tenantEquals(s.tenant, producer.tenant)) continue
-      s.epoch++
-      s.values.delete(producer.key)
-      world.nextSeq(s, producer.key)
-      world.touch(s)
+      resetScope(world, s, producer.key)
       if (world.incompatible.has(s.scope.ref + '\0' + producer.key)) continue
       if (drivesSupply(producer) && s.fence === 'open' && !s.ended)
         await supplyOnce(producer, s, true)
