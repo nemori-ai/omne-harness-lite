@@ -44,6 +44,12 @@ export class WaitingQueue<N extends Flow> {
   acquire(need: N, waitMs: number, signal?: AbortSignal): Acquired | Promise<Acquired> {
     if (this.closed) return { kind: 'closing' }
     if (signal?.aborted === true) return { kind: 'aborted' }
+    if (waitMs === 0) {
+      if (this.flows.size === 0 && this.resource.fit(need) === 'fits')
+        return { kind: 'granted', release: this.grant(need) }
+      if (!this.canAccept(need)) return { kind: 'full' }
+      return this.overtake(need) ?? { kind: 'expired' }
+    }
     if (!this.hasRoom(need)) return { kind: 'full' }
     let answer: Acquired | null = null
     const waiter: Waiter<N> = {
@@ -81,6 +87,21 @@ export class WaitingQueue<N extends Flow> {
     for (const waiters of this.flows.values())
       if (waiters[0]?.need.domain === domain) count += waiters.length
     return count
+  }
+
+  private overtake(need: N): Granted | null {
+    if (this.flows.has(keyOf(need))) return null
+    for (const turn of this.flows) if (this.resource.fit(turn[1][0]!.need) === 'global') return null
+    if (this.resource.fit(need) !== 'fits') return null
+    return { kind: 'granted', release: this.grant(need) }
+  }
+
+  private canAccept(need: N): boolean {
+    const domainFull = this.waitingIn(need.domain) >= this.limits.perDomain
+    if (!domainFull && this.waiting < this.limits.global) return true
+    const longest = this.longestIn(domainFull ? need.domain : null)
+    const own = this.flows.get(keyOf(need))?.length ?? 0
+    return own + 2 <= longest.length
   }
 
   /** A full list makes room for a flow that is two waiters shorter than the longest: its newest waiter leaves. */

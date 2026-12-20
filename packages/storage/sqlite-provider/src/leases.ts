@@ -92,8 +92,9 @@ export class Leases {
   close(domain: string, holder: object): boolean {
     const held = this.#held.get(domain)
     if (held === undefined || held.holder !== holder) return false
+    const failed = this.#write(domain, { epoch: held.epoch, owner: null })
+    if (failed !== undefined) return false
     this.#held.delete(domain)
-    this.#write(domain, { epoch: held.epoch, owner: null })
     return true
   }
 

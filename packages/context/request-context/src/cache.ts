@@ -20,12 +20,14 @@ function slotName(parts: Readonly<{ principal: string; purpose: string }>) {
 export function createGenerationCache(limit: number = CACHE_SLOT_LIMIT): GenerationCache {
   const slots = new Map<string, Slot>()
   let revisions = 0
-  // A cleared cache must not let a call that started before the clear commit afterwards.
+  // A cleared cache or evicted slot must not let an older transaction commit over a newer revision.
   let cleared = 0
+  let evictions = 0
 
   return {
     begin() {
       const startedAt = cleared
+      const startedEvictions = evictions
       const seen = new Map<string, number>()
       const staged = new Map<string, CachedAssemblyMaterial>()
       return {
@@ -48,12 +50,17 @@ export function createGenerationCache(limit: number = CACHE_SLOT_LIMIT): Generat
         commit() {
           if (cleared !== startedAt) return
           for (const [name, material] of staged) {
-            if ((slots.get(name)?.revision ?? 0) !== seen.get(name)) continue
+            const current = slots.get(name)?.revision ?? 0
+            const expected = seen.get(name) ?? 0
+            if (current !== expected || (expected === 0 && evictions !== startedEvictions)) continue
             slots.delete(name)
             slots.set(name, { revision: ++revisions, material })
             if (slots.size > limit) {
               const oldest = slots.keys().next()
-              if (oldest.done !== true) slots.delete(oldest.value)
+              if (oldest.done !== true) {
+                slots.delete(oldest.value)
+                evictions += 1
+              }
             }
           }
           staged.clear()

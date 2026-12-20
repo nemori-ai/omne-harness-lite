@@ -227,6 +227,23 @@ describe('the leases of transaction domains', () => {
     })
   })
 
+  it('keeps the live hold and returns false when the lease book refuses to record close', () => {
+    let fail = false
+    const leases = new Leases({
+      book: {
+        read: () => new Map(),
+        write: () => {
+          if (fail) throw new Error('disk full')
+        },
+      },
+    })
+    leases.open(session, 'worker-2', a)
+    fail = true
+    expect(leases.close(session, a)).toBe(false)
+    expect(leases.held(session)).toEqual({ epoch: 1, owner: 'worker-2' })
+    expect(leases.ownerOf(session)).toEqual({ owner: 'worker-2', live: true })
+  })
+
   it('stands on a domain kept for an owner that went away: held, unless it may move, then the next epoch', () => {
     const leases = new Leases()
     leases.stand(session, 'worker-2', a)

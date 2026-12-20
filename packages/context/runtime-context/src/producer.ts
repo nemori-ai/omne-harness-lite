@@ -285,6 +285,7 @@ export function createSupplier<P>(world: World<P>) {
 
   async function replaceInScopes(producer: Producer<P>) {
     for (const s of world.scopes.values()) {
+      if (!isCurrent(producer)) return
       if (!s.registrations.has(producer.key) || !tenantEquals(s.tenant, producer.tenant)) continue
       s.epoch++
       s.values.delete(producer.key)

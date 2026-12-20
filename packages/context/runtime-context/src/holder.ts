@@ -252,7 +252,9 @@ export function createHolder<P>(world: World<P>, supplier: Supplier<P>) {
     if (unbound) return unbound
     if (world.closed) return CLOSED
     if (!decided.current()) return { kind: 'refused', reason: 'unauthorized' }
-    world.eligibilities.set(id.eligibility, { ...e, state: { kind: 'revoked' } })
+    const current = world.eligibilities.get(id.eligibility)
+    if (!current || current.state.kind !== 'valid') return { kind: 'revoked' }
+    world.eligibilities.set(id.eligibility, { ...current, state: { kind: 'revoked' } })
     world.cache.dropEligibility(id.eligibility)
     return { kind: 'revoked' }
   }

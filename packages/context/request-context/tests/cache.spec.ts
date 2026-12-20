@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createContextSourceRegistry } from '@omne-harness/request-context'
+import { createGenerationCache } from '../src/cache.ts'
 import {
   decodeHistorySequence,
   type AssemblyResult,
@@ -410,5 +411,24 @@ describe('consecutive Runs of one session', () => {
     expect(after.coverage.history.epoch).toBe(epoch)
     const cold = candidateOf(await f.operations().assemble(runAt(f, 'run_2')))
     expect(after.layers).toEqual(cold.layers)
+  })
+
+  it('refuses a stale commit after an LRU eviction reset a slot back to missing (ABA)', () => {
+    const cache = createGenerationCache(1)
+    const material = (purpose: string, tag: string) =>
+      ({ key: { principal: 'u1', identity: { purpose } }, tag }) as never
+    const t1 = cache.begin()
+    const t2 = cache.begin()
+    const t3 = cache.begin()
+    expect(t1.reuse.load({ principal: 'u1', purpose: 'p2' })).toBeNull()
+    expect(t2.reuse.load({ principal: 'u1', purpose: 'p2' })).toBeNull()
+    expect(t3.reuse.load({ principal: 'u1', purpose: 'p1' })).toBeNull()
+    t2.reuse.stage(material('p2', 'v2'))
+    t2.commit()
+    t3.reuse.stage(material('p1', 'v3'))
+    t3.commit()
+    t1.reuse.stage(material('p2', 'stale-v1'))
+    t1.commit()
+    expect(cache.begin().reuse.load({ principal: 'u1', purpose: 'p2' })).toBeNull()
   })
 })

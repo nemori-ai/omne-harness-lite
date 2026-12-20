@@ -103,24 +103,26 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
   const letting = lettingGo(local, service)
 
   const claim = async (domain: DomainRef): Promise<HoldAnswer> => {
-    const lease = await service.hold(keyOf(domain))
+    const key = keyOf(domain)
+    const lease = await service.hold(key)
     if (lease.kind !== 'opened') return lease
     const opened = await local.open(domain.transactionDomain)
     if (opened.kind === 'ready' || opened.kind === 'absent') return lease
+    await service.release(key).catch(() => false)
     return { kind: 'unavailable', diagnostic: opened.diagnostic ?? `unit_${opened.kind}` }
   }
 
   const holdDomain = (domain: DomainRef): Promise<HoldAnswer> => {
     if (!isUnit(domain)) return service.hold(keyOf(domain))
     const key = keyOf(domain)
+    const going = letting.going(key)
+    if (going !== undefined) return going.then(() => holdDomain(domain))
     if (local.locked(domain.transactionDomain)) {
       const epoch = service.holding(key)
       if (epoch !== undefined) return Promise.resolve({ kind: 'opened', epoch })
     }
     const running = claiming.get(key)
     if (running !== undefined) return running
-    const going = letting.going(key)
-    if (going !== undefined) return going.then(() => holdDomain(domain))
     const asked = claim(domain).finally(() => claiming.delete(key))
     claiming.set(key, asked)
     return asked
@@ -185,7 +187,10 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
       if (!isUnit(request.domain)) return service.read(request, options)
       const key = keyOf(request.domain)
       // A read claims nothing: the unit this process holds is read here, another's through its holder.
-      if (service.holding(key) !== undefined || local.locked(request.domain.transactionDomain)) {
+      if (
+        letting.going(key) === undefined &&
+        (service.holding(key) !== undefined || local.locked(request.domain.transactionDomain))
+      ) {
         const held = await holdDomain(request.domain)
         if (held.kind === 'opened') return local.storage.read(request, options)
       }
