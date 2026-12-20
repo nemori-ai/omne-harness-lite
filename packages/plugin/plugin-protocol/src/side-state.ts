@@ -88,7 +88,11 @@ function ended(state: Loading, settled: SideState, fresh: string | undefined): S
   const older = unloads(state.over)
   if (state.next === 'unload') return { state: UNWANTED, effects: [...unloads(fresh), ...older] }
   if (state.next === 'keep') return { state: settled, effects: older }
-  if (fresh === undefined) return begin(state.next.load, state.over)
+  if (fresh === undefined) {
+    if (state.over !== undefined && state.next.load === state.over)
+      return stay({ kind: 'loaded', version: state.over })
+    return begin(state.next.load, state.over)
+  }
   const following = begin(state.next.load, fresh)
   return { state: following.state, effects: [...older, ...following.effects] }
 }

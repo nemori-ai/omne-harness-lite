@@ -281,6 +281,12 @@ describe('every cell of the progression table', () => {
     else expect(step).toEqual({ kind: 'move', next: { ...before, ...cell[0] }, effect: cell[1] })
   })
 
+  it('keeps stopState confirmed when a late stopSent or stopUnknown arrives', () => {
+    const confirmed = job('running', { executionRef: 'x', stopState: 'confirmed' })
+    expect(advanceJob(confirmed, { kind: 'stopSent' })).toEqual({ kind: 'same' })
+    expect(advanceJob(confirmed, { kind: 'stopUnknown' })).toEqual({ kind: 'same' })
+  })
+
   it('covers six states and fourteen events', () => {
     expect(cells).toHaveLength(6 * 14)
   })

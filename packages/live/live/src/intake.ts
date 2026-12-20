@@ -267,12 +267,13 @@ export class IntakeRunner implements LiveIntake, LegWatch {
   }
 
   async #start(call: Call, key: string, source: IntakeSource): Promise<void> {
+    const prior = call.items.get(key)
     const item: Item = {
       source,
       state: 'starting',
-      last: -Infinity,
-      sequence: 0,
-      given: new Map(),
+      last: prior?.last ?? -Infinity,
+      sequence: prior?.sequence ?? 0,
+      given: prior?.given ?? new Map(),
     }
     call.items.set(key, item)
     const { tenant, session } = call.ref

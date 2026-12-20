@@ -171,7 +171,10 @@ function shared(body: LiveBody): Shared {
 
 const running = (body: LiveBody) => body.phase === 'open' || body.phase === 'closing'
 
+const settledPhase = (body: LiveBody) => body.phase === 'settling' || body.phase === 'draining'
+
 function opened(body: LiveBody, at: string, expiresAt: string | null): LiveStep {
+  if (settledPhase(body)) return { body, effects: [] }
   if (body.phase !== 'connecting') return settle(body, PROTOCOL)
   const open: LiveBody = { ...push(body, at, { t: 'started', expiresAt }), phase: 'open' }
   const session: LiveEffect = { kind: 'deadline', which: 'session' }
@@ -183,6 +186,7 @@ function opened(body: LiveBody, at: string, expiresAt: string | null): LiveStep 
 }
 
 function outcome(body: LiveBody, at: string, id: ModelOperationId, result: LiveCommandOutcome) {
+  if (settledPhase(body)) return { body, effects: [] }
   if (!running(body) || !body.commands.has(id)) return settle(body, PROTOCOL)
   const commands = new Map(body.commands).set(id, result)
   return delivering(push({ ...body, commands }, at, { t: 'command', id, outcome: result }))
@@ -219,6 +223,7 @@ function upstream(body: LiveBody, input: LiveInput): LiveStep | null {
     case 'opened':
       return opened(body, input.at, input.expiresAt)
     case 'event':
+      if (settledPhase(body)) return { body, effects: [] }
       return running(body) ? delivering(push(body, input.at, input.event)) : settle(body, PROTOCOL)
     case 'outcome':
       return outcome(body, input.at, input.id, input.outcome)
@@ -313,7 +318,7 @@ function own(body: LiveBody, input: LiveInput): LiveStep {
     case 'answer':
       return answered(body, input.answer)
     case 'settled':
-      return draining(body)
+      return body.phase === 'settling' ? draining(body) : { body, effects: [] }
     case 'superseded':
       return { body: { ...body, phase: 'exited' }, effects: [{ kind: 'drop' }, { kind: 'exit' }] }
     default:

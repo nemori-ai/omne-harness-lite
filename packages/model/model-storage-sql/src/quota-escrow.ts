@@ -88,5 +88,10 @@ export function givenBack(quota: SlotQuota, message: QuotaMessage): SlotQuota {
   const key = `give:${message.number}`
   if (quota.applied.includes(key)) return quota
   if (quota.promised <= 0) throw new RangeError('no promise is outstanding')
-  return { ...quota, promised: quota.promised - 1, applied: [...quota.applied, key] }
+  return {
+    ...quota,
+    allocated: Math.max(0, quota.allocated - 1),
+    promised: quota.promised - 1,
+    applied: [...quota.applied, key],
+  }
 }

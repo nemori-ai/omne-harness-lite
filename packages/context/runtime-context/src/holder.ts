@@ -138,6 +138,13 @@ function commitTarget(input: CommitInput): { scope: ScopeRef; tenant: TenantId }
   return { scope: input.scope, tenant: input.tenant }
 }
 
+function revokeValid<P>(world: World<P>, id: string): void {
+  const current = world.eligibilities.get(id)
+  if (current?.state.kind === 'valid')
+    world.eligibilities.set(id, { ...current, state: { kind: 'revoked' } })
+  world.cache.dropEligibility(id)
+}
+
 export function createHolder<P>(world: World<P>, supplier: Supplier<P>) {
   async function prepareRegistration(
     principal: P,
@@ -252,8 +259,7 @@ export function createHolder<P>(world: World<P>, supplier: Supplier<P>) {
     if (unbound) return unbound
     if (world.closed) return CLOSED
     if (!decided.current()) return { kind: 'refused', reason: 'unauthorized' }
-    world.eligibilities.set(id.eligibility, { ...e, state: { kind: 'revoked' } })
-    world.cache.dropEligibility(id.eligibility)
+    revokeValid(world, id.eligibility)
     return { kind: 'revoked' }
   }
 

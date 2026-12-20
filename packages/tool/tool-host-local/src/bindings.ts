@@ -211,10 +211,8 @@ function selected<E, B extends ContentBlock>(
   }
   const shape = shapeOf(availability.definition)
   const same = visible.filter(row => sameShape(row.loaded.shape, shape))
-  return (
-    same.find(candidate => sameBindingKey(candidate.key, key)) ??
-    same.find(candidate => candidate.state === 'live')
-  )
+  const live = same.filter(candidate => candidate.state === 'live')
+  return live.find(candidate => sameBindingKey(candidate.key, key)) ?? live[0]
 }
 
 export function createLocalToolBindingRegistry<

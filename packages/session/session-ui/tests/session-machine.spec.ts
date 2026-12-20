@@ -753,6 +753,36 @@ describe('观察的帧', () => {
     generation: 1,
     frame: { kind: 'refreshing' },
   }
+  it('history-read 答 denied 离开 open 时发 stop-observing，不泄漏旧流', () => {
+    const opening = step(INITIAL, { kind: 'open-session', session: S })
+    const denied = step(opening.state, {
+      kind: 'history-read',
+      session: S,
+      token: 1,
+      answer: { outcome: 'denied' },
+    })
+    expect(denied.state.kind).toBe('unavailable')
+    expect(denied.effects).toEqual([{ kind: 'stop-observing', generation: 1 }])
+  })
+
+  it('已确立的 graceful 取消在 force 升级遇 unavailable 时保持 cancelling，不退回 running', () => {
+    const graceful = step(running(), { kind: 'cancel', controlId: 'c1', urgency: 'graceful' }).state
+    const confirmed = step(graceful, {
+      kind: 'cancel-answered',
+      session: S,
+      controlId: 'c1',
+      answer: { outcome: 'succeeded', body: { kind: 'requested', controlId: 'c1', run: 'run-1' } },
+    }).state
+    const forced = step(confirmed, { kind: 'cancel', controlId: 'c2', urgency: 'force' }).state
+    const failed = step(forced, {
+      kind: 'cancel-answered',
+      session: S,
+      controlId: 'c2',
+      answer: { outcome: 'unavailable' },
+    }).state
+    expect(asOpen(failed).run.kind).toBe('cancelling')
+  })
+
   it('refreshing：这一轮进行中标成「在等内容」；没有进行中的一轮时不标', () => {
     expect(asOpen(step(running(), refreshingFrame).state).content.liveStatus).toEqual({
       kind: 'refreshing',

@@ -71,6 +71,7 @@ function ended(job: JobFacts, event: Extract<JobEvent, { kind: 'ended' }>): JobS
 
 function stopEvent(job: JobFacts, kind: 'stopSent' | 'stopConfirmed' | 'stopUnknown'): JobStep {
   if (job.stopState === 'none') return refuse
+  if (job.stopState === 'confirmed') return same
   const stopState =
     kind === 'stopSent' ? 'pending' : kind === 'stopConfirmed' ? 'confirmed' : 'unknown'
   return job.stopState === stopState ? same : move({ ...job, stopState })

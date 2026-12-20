@@ -92,6 +92,19 @@ describe('the holds of one connection', () => {
     })
   })
 
+  it('does not cache an opened epoch when released or lost ran while open was in flight', async () => {
+    let resolve!: (answer: { kind: 'opened'; epoch: number }) => void
+    const holds = new Holds(
+      { owner: 'worker-2', claims: () => true },
+      () => new Promise(r => void (resolve = r)),
+    )
+    const opening = holds.hold(KEY)
+    holds.released(KEY)
+    resolve({ kind: 'opened', epoch: 9 })
+    await opening
+    expect(holds.epochOf(KEY)).toBeUndefined()
+  })
+
   it('takes what the ledger just said over what it remembered: held forgets the epoch, opened keeps the new one', async () => {
     const { calls, ask } = asked([{ kind: 'opened', epoch: 4 }])
     const holds = new Holds({ owner: 'worker-2', claims: () => true }, ask)

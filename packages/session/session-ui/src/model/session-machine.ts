@@ -81,7 +81,13 @@ export type Run =
   | Readonly<{ kind: 'unseen' }>
   | Readonly<{ kind: 'idle' }>
   | Readonly<{ kind: 'running'; run: string }>
-  | Readonly<{ kind: 'cancelling'; run: string; controlId: string; unknown: boolean }>
+  | Readonly<{
+      kind: 'cancelling'
+      run: string
+      controlId: string
+      unknown: boolean
+      requested?: boolean
+    }>
 
 export type Observation =
   | Readonly<{ kind: 'connecting'; generation: number }>
@@ -593,10 +599,17 @@ function onCancel(state: State, controlId: string, urgency: Urgency): Step {
   const again = run.kind === 'cancelling' && !run.unknown
   if (again && urgency === 'graceful') return same(state)
   const control = run.kind === 'cancelling' && !again ? run.controlId : controlId
+  const requested = run.kind === 'cancelling' && run.requested === true
   return {
     state: {
       ...state,
-      run: { kind: 'cancelling', run: run.run, controlId: control, unknown: false },
+      run: {
+        kind: 'cancelling',
+        run: run.run,
+        controlId: control,
+        unknown: false,
+        ...(requested ? { requested: true } : {}),
+      },
       notice: null,
     },
     effects: [
@@ -627,7 +640,9 @@ function onCancelAnswered(state: State, event: Extract<Event, { kind: 'cancel-an
 function cancelAnswered(state: Open, run: Cancelling, answer: CancelAnswer): Open {
   switch (answer.outcome) {
     case 'succeeded':
-      return answer.body.kind === 'ended' ? { ...state, run: { kind: 'idle' } } : state
+      return answer.body.kind === 'ended'
+        ? { ...state, run: { kind: 'idle' } }
+        : { ...state, run: { ...run, requested: true } }
     case 'unknown':
     case 'uncertain':
       return {
@@ -639,11 +654,15 @@ function cancelAnswered(state: Open, run: Cancelling, answer: CancelAnswer): Ope
         },
       }
     case 'unavailable':
-      return { ...state, run: { kind: 'running', run: run.run }, notice: NOT_SENT('取消') }
+      return {
+        ...state,
+        run: run.requested === true ? run : { kind: 'running', run: run.run },
+        notice: NOT_SENT('取消'),
+      }
     default:
       return {
         ...state,
-        run: { kind: 'running', run: run.run },
+        run: run.requested === true ? run : { kind: 'running', run: run.run },
         notice: refused(answer.outcome, '没有取消：'),
       }
   }
@@ -802,7 +821,10 @@ function onHistoryRead(state: State, event: Extract<Event, { kind: 'history-read
   if (state.history.reading !== event.token) return same(state)
   const answer = event.answer
   if (answer.outcome === 'succeeded') return historyPage(state, event.token, answer.body)
-  return same(historyRefused(state, answer))
+  return {
+    state: historyRefused(state, answer),
+    effects: answer.outcome === 'denied' ? leave(state) : [],
+  }
 }
 
 function historyRefused(
@@ -874,7 +896,8 @@ function onOlderRead(state: State, event: Extract<Event, { kind: 'older-read' }>
   if (state.kind !== 'open' || state.session !== event.session) return same(state)
   if (state.older.reading !== event.token) return same(state)
   const answer = event.answer
-  if (answer.outcome === 'denied') return same(historyRefused(state, answer))
+  if (answer.outcome === 'denied')
+    return { state: historyRefused(state, answer), effects: leave(state) }
   if (answer.outcome === 'invalid' && state.older.asked !== null)
     return onOlderWanted({ ...state, older: olderRestarted(state.older) }, state.session)
   if (answer.outcome !== 'succeeded') return same({ ...state, older: olderUnread(state.older) })

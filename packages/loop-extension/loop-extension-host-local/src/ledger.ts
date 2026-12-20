@@ -109,8 +109,11 @@ export async function openCommandLedger(file: string): Promise<CommandLedger | '
   }
   return {
     async intend(intent) {
-      const earlier = [...records.values()].filter(record => record.passage === intent.passage)
-      const ordinal = earlier.length + 1
+      let maxOrdinal = 0
+      for (const record of records.values())
+        if (record.passage === intent.passage && record.ordinal > maxOrdinal)
+          maxOrdinal = record.ordinal
+      const ordinal = maxOrdinal + 1
       const record: CallRecord = {
         ...intent,
         key: `${intent.passage}#${ordinal}`,

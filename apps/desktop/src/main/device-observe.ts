@@ -342,14 +342,21 @@ function give(lend: Lend): void {
 
 async function markUp(hub: Hub, lend: Lend): Promise<void> {
   const now = await targetNow(lend.target, await backendOf(hub), hub.deps.ownPid)
+  if (hub.lends.get(lend.id) !== lend) return
   if (now === 'gone' || lend.target === undefined) {
     take(hub, { kind: 'target-gone', lend: lend.id })
     return
   }
   lend.bounds = now.window.bounds
   lend.covering = now.covering
-  lend.mark = hub.deps.mark(lend.target, now.window.bounds, now.covering)
-  await lend.mark.up()
+  const mark = hub.deps.mark(lend.target, now.window.bounds, now.covering)
+  lend.mark = mark
+  await mark.up()
+  if (hub.lends.get(lend.id) !== lend) {
+    mark.down()
+    lend.mark = undefined
+    return
+  }
   take(hub, { kind: 'mark-drawn', lend: lend.id })
   if (lend.waiting !== undefined) take(hub, { kind: 'page-wants-frame', lend: lend.id })
 }

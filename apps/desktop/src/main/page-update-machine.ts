@@ -56,10 +56,11 @@ function onListed(update: Update, event: Extract<UpdateEvent, { kind: 'listed' }
   if (state.kind === 'unknown')
     return target === undefined ? { update, effects: [] } : download(target, [])
   const { offered } = state
-  const kept = event.versions.some(each => each.digest === offered.digest)
+  const alreadyServing = offered.digest === event.serving
+  const kept = !alreadyServing && event.versions.some(each => each.digest === offered.digest)
   const newer = target !== undefined && target.digest !== offered.digest ? target : undefined
   if (kept && newer === undefined) return { update, effects: [] }
-  const leave = LEAVING[state.kind](offered, newer !== undefined)
+  const leave = LEAVING[state.kind](offered, newer !== undefined || alreadyServing)
   if (leave === undefined) return { update, effects: [] }
   if (newer !== undefined) return download(newer, leave)
   return { update: { ...update, state: UNKNOWN }, effects: leave }

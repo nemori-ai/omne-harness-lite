@@ -19,6 +19,7 @@ export class Liveness {
   }
 
   ready(slot: number): void {
+    this.#judged.delete(slot)
     this.#beats.set(slot, { heard: false, probed: false, misses: 0 })
   }
 

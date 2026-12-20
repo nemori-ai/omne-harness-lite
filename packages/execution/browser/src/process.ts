@@ -158,7 +158,12 @@ export class BrowserProcess {
     }
     this.idle ??= this.timers.after(this.policy.idleStopMs, () => {
       this.idle = undefined
-      void quietly(this.settle(up.driver).then(() => up.driver.stop()))
+      void quietly(
+        this.settle(up.driver).then(() => {
+          if (this.phase === up && this.quiet()) return up.driver.stop()
+          return undefined
+        }),
+      )
     })
   }
 

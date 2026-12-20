@@ -20,6 +20,7 @@ export class Holds {
   readonly #ask: Open
   readonly #epochs = new Map<string, number>()
   readonly #claiming = new Map<string, Promise<HoldAnswer>>()
+  #version = 0
 
   constructor(holder: StorageHolder | undefined, ask: Open) {
     this.#holder = holder
@@ -27,23 +28,30 @@ export class Holds {
   }
 
   async open(domain: string, owner: string): Promise<OpenAnswer> {
+    const version = this.#version
     const answer = await this.#ask(domain, owner)
-    if (answer.kind === 'opened') this.#epochs.set(domain, answer.epoch)
+    if (answer.kind === 'opened' && this.#version === version)
+      this.#epochs.set(domain, answer.epoch)
     return answer
   }
 
   released(domain: string): void {
+    this.#version += 1
     this.#epochs.delete(domain)
+    this.#claiming.delete(domain)
   }
 
   /** What the ledger just said of the domain replaces what this connection remembered. */
   stood(domain: string, answer: StandAnswer): void {
+    this.#version += 1
     if (answer.kind === 'opened') this.#epochs.set(domain, answer.epoch)
     if (answer.kind === 'held') this.#epochs.delete(domain)
   }
 
   lost(): void {
+    this.#version += 1
     this.#epochs.clear()
+    this.#claiming.clear()
   }
 
   /** The epoch this connection holds the domain at now; asking claims nothing. */

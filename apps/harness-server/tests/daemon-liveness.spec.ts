@@ -220,6 +220,15 @@ describe('what the daemon knows of a worker by its messages', () => {
     return judged
   }
 
+  it('serves immediately when ready is called again after a worker was judged stopped', () => {
+    const { liveness, at } = clocked()
+    liveness.ready(1)
+    expect(ticked(liveness, at, 1_000_000, RULE.unanswered + 1)).toEqual([1])
+    expect(liveness.serves(1)).toBe(false)
+    liveness.ready(1)
+    expect(liveness.serves(1)).toBe(true)
+  })
+
   it('does not serve before the worker said it accepts, and never judges it then, whatever it sent', () => {
     const { liveness, at } = clocked()
     liveness.answered(SLOT)

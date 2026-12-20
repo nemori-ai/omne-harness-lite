@@ -505,7 +505,12 @@ export class ReaderPool {
       task.finish()
       return
     }
-    if (reader.state === 'closing' && !task.settled) {
+    if (task.settled) {
+      this.release(reader)
+      task.finish()
+      return
+    }
+    if (this.isClosing(reader)) {
       this.park(d, task, true)
       this.pump(job.domain)
       return
@@ -655,6 +660,10 @@ export class ReaderPool {
   private stopIdle(reader: PoolReader): void {
     if (reader.idleTimer !== null) clearTimeout(reader.idleTimer)
     reader.idleTimer = null
+  }
+
+  private isClosing(reader: PoolReader): boolean {
+    return reader.state === 'closing'
   }
 
   private retire(reader: PoolReader): Promise<void> {

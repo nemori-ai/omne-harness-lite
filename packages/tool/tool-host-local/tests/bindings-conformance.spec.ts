@@ -134,6 +134,24 @@ describe('G7 registry rules beyond the suite', () => {
     })
   })
 
+  it('G7 selectAndPin skips a draining generation even on an exact key match', () => {
+    const { registry, asFiber } = fiberedRegistry(scriptedVerifier([official]))
+    const loaded = loadedFor(official, 'digest-1')
+    const registered = asFiber('fiber-1', () =>
+      registry.register({ ...access, loaded, authority: official }),
+    )
+    if (!('ok' in registered)) throw new Error('register')
+    expect(registry.close(registered.ok.key)).toEqual({ ok: undefined })
+    const availability = {
+      kind: 'available' as const,
+      layer: official.layer,
+      definition: loaded.definition,
+    }
+    expect(
+      registry.selectAndPin(access, { availability } as never, call('call-draining')),
+    ).toMatchObject({ failure: { kind: 'unavailable' } })
+  })
+
   it('G7 a fiber that ended registers no more, and its contributions are gone', () => {
     const { registry, asFiber } = fiberedRegistry(scriptedVerifier([official]))
     asFiber('fiber-1', () => register(registry, access, official))

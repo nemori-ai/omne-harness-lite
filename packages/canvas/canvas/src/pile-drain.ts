@@ -53,6 +53,7 @@ export function createPileDrain(
         let more = true
         while (more) more = await page(tenant)
       } catch {
+        again.delete(tenant)
         return
       }
     } while (again.has(tenant))

@@ -14,8 +14,10 @@ type Held = HandoverPending & Readonly<{ waiters: ((answer: HandoverAnswer) => v
  * quiesce's each have a place; on one place the same operation joins and another one is busy. */
 export class Handover {
   private readonly held: Record<HandoverBy, Held | null> = { reload: null, quiesce: null }
+  private closedAnswer: HandoverAnswer | null = null
 
   ask(by: HandoverBy, asked: HandoverAsked, wake: () => void): Promise<HandoverAnswer> {
+    if (this.closedAnswer !== null) return Promise.resolve(this.closedAnswer)
     const held = this.held[by]
     if (held !== null && held.operation !== asked.operation)
       return Promise.resolve(fail({ kind: 'busy' }))
@@ -44,6 +46,7 @@ export class Handover {
   }
 
   close(answer: HandoverAnswer): void {
+    this.closedAnswer ??= answer
     this.settle('reload', answer)
     this.settle('quiesce', answer)
   }

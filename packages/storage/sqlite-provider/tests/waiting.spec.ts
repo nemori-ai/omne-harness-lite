@@ -229,8 +229,14 @@ function shared(places: Places, limits = { perDomain: places.perDomain, global: 
   const outcomes = new Map<string, Acquired['kind']>()
   const order: string[] = []
   const releases = new Map<string, () => void>()
-  const arrive = (name: string, share: string, domain = 'd1', signal?: AbortSignal) =>
-    Promise.resolve(queue.acquire({ domain, share, bytes: 1 }, 10_000, signal)).then(acquired => {
+  const arrive = (
+    name: string,
+    share: string,
+    domain = 'd1',
+    signal?: AbortSignal,
+    waitMs = 10_000,
+  ) =>
+    Promise.resolve(queue.acquire({ domain, share, bytes: 1 }, waitMs, signal)).then(acquired => {
       outcomes.set(name, acquired.kind)
       if (acquired.kind === 'granted') {
         order.push(name)
@@ -351,6 +357,19 @@ describe('WaitingQueue: a full list makes room for a short share', () => {
     w.release('a2')
     await settle()
     expect(w.order.slice(3)).toEqual(['a4', 'b1'])
+  })
+
+  it('a zero-wait request expires without evicting an existing waiter when full', async () => {
+    const w = full()
+    for (const name of ['a1', 'a2', 'a3']) await w.arrive(name, 'A')
+    for (const name of ['a4', 'a5', 'a6']) void w.arrive(name, 'A')
+    await settle()
+    expect((await w.arrive('b0', 'B', 'd1', undefined, 0)).kind).toBe('expired')
+    expect(['a4', 'a5', 'a6'].map(name => w.outcomes.get(name))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
   })
 
   it('refuses the newcomer of the share that fills the list', async () => {

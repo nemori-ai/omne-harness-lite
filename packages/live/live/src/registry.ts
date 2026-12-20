@@ -274,17 +274,21 @@ export class LegRegistry implements LiveLegs {
       () => ({ kind: 'unknown' }) as const,
     )
     if (this.#disposed) return
-    const now = this.#book.legs.get(leg.leg)
-    if (reply.kind === 'not-given' && now?.phase.state === 'ready') this.#regive(leg, login)
+    const original = this.#book.legs.get(leg.leg)
+    const now = original === undefined ? undefined : followIn(this.#book, original)
+    if (reply.kind === 'not-given' && now?.phase.state === 'ready') this.#regive(now.ref, login)
     if (reply.kind === 'refused' && now !== undefined)
       await this.#apply(decide(now, { op: 'session-refused', reason: reply.reason }))
   }
 
   /** Nothing was given: the same leg is given again after a pause, while it is still ready. */
   #regive(leg: LegRef, login: LoginRef): void {
+    this.#regives.get(leg.leg)?.()
     const cancel = this.#timers.after(LEG_REGIVE_MS, () => {
       this.#regives.delete(leg.leg)
-      if (this.#book.legs.get(leg.leg)?.phase.state === 'ready') void this.#deliver(leg, login)
+      const original = this.#book.legs.get(leg.leg)
+      const now = original === undefined ? undefined : followIn(this.#book, original)
+      if (now?.phase.state === 'ready') void this.#deliver(now.ref, login)
     })
     this.#regives.set(leg.leg, cancel)
   }

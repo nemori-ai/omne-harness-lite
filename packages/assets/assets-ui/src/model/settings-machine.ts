@@ -374,7 +374,15 @@ function describeAnswered(state: State, key: string, token: number, answer: Desc
       row.write.kind === 'unknown' ? { kind: 'unconfirmed', notice: SECRET_UNCONFIRMED } : row.write
     return put({ ...row, view: answer.body.item, read: { kind: 'read' }, write })
   }
-  return put({ ...row, read: { kind: 'failed', notice: notice(answer.outcome, READ_SENTENCES) } })
+  const write: Write =
+    row.write.kind === 'unknown' && row.write.confirming
+      ? { ...row.write, confirming: false, notice: SECRET_UNKNOWN }
+      : row.write
+  return put({
+    ...row,
+    read: { kind: 'failed', notice: notice(answer.outcome, READ_SENTENCES) },
+    write,
+  })
 }
 
 function retryRow(state: State, key: string): Step {
