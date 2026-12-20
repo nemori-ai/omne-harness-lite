@@ -289,7 +289,7 @@ const official = [
       engine: 'jina',
       protocolVersion: 1,
       target: 'https://s.jina.ai/',
-      options: { respondWith: 'no-content', excerptChars: 2000 },
+      options: { provider: 'bing', respondWith: 'no-content', excerptChars: 2000 },
       credentials: [{ item: 'apiKey', header: 'authorization', scheme: 'bearer' }],
     },
   },

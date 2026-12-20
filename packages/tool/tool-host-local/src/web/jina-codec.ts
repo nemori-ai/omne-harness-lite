@@ -10,6 +10,7 @@ import {
 
 export const jinaSearchConfigurationSchema = z
   .strictObject({
+    provider: z.enum(['bing', 'reader']).default('bing'),
     respondWith: z.enum(['no-content', 'content', 'markdown', 'text']).default('no-content'),
     site: z.array(z.string().min(1).max(253)).max(20).optional(),
     maxTokens: z.number().int().min(500).max(100_000).optional(),
@@ -36,6 +37,11 @@ const responseSchema = z.looseObject({
     }),
   ),
   error: z.unknown().optional(),
+})
+const noResultsSchema = z.looseObject({
+  code: z.literal(422),
+  status: z.literal(42206),
+  message: z.string().startsWith('No search results available'),
 })
 export const jinaSearchCodec: WebSearchCodec = Object.freeze<WebSearchCodec>({
   acceptsConfiguration: value => jinaSearchConfigurationSchema.safeParse(value).success,
@@ -70,4 +76,6 @@ export const jinaSearchCodec: WebSearchCodec = Object.freeze<WebSearchCodec>({
       input,
     )
   },
+  decodeStatus: (status, value) =>
+    status === 422 && noResultsSchema.safeParse(value).success ? succeed([]) : undefined,
 })

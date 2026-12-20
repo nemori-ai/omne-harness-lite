@@ -20,6 +20,16 @@ export interface WebSearchCodec {
     input: WebSearchInput,
     configuration: unknown,
   ): Outcome<readonly SearchHit[], WebFailure> | Promise<Outcome<readonly SearchHit[], WebFailure>>
+  /** Answers a non-2xx JSON reply the provider documents as a definite answer; undefined leaves it to its status. */
+  decodeStatus?(
+    status: number,
+    value: unknown,
+    input: WebSearchInput,
+    configuration: unknown,
+  ):
+    | Outcome<readonly SearchHit[], WebFailure>
+    | undefined
+    | Promise<Outcome<readonly SearchHit[], WebFailure> | undefined>
 }
 export const searchInputSchema = z.strictObject({
   query: z.string().min(1).max(16_384),

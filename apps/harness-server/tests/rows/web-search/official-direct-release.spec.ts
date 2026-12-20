@@ -110,7 +110,7 @@ it(
       {
         name: 'Jina',
         path: '/',
-        body: { q: 'native-search', num: 1 },
+        body: { provider: 'bing', q: 'native-search', num: 1 },
         excerpt: 'Jina native excerpt',
       },
       {
