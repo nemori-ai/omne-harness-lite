@@ -60,6 +60,7 @@ export function convertWithin(
   if (withdrawn.aborted) return Promise.resolve('withdrawn')
   if (stop.aborted) return Promise.resolve('cancelled')
   return new Promise<Converted>(resolve => {
+    const timedOut = new AbortController()
     const end = (answer: Converted): void => {
       cancelTimer()
       withdrawn.removeEventListener('abort', onWithdrawn)
@@ -68,10 +69,13 @@ export function convertWithin(
     }
     const onWithdrawn = (): void => end('withdrawn')
     const onStop = (): void => end('cancelled')
-    const cancelTimer = bounds.timer.after(bounds.timeoutMs, () => end('timeout'))
+    const cancelTimer = bounds.timer.after(bounds.timeoutMs, () => {
+      timedOut.abort()
+      end('timeout')
+    })
     withdrawn.addEventListener('abort', onWithdrawn)
     stop.addEventListener('abort', onStop)
-    const signal = AbortSignal.any([withdrawn, stop])
+    const signal = AbortSignal.any([withdrawn, stop, timedOut.signal])
     void Promise.resolve()
       .then(() => engine.convert({ ...input, signal }))
       .then(end, () => end('threw'))

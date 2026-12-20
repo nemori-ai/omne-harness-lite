@@ -31,7 +31,17 @@ export function clearClosure(txn: GoalTxn, { session, generation }: ClosureTold)
 export function commitGoal(txn: GoalTxn, command: CommitCommand): CommitResult {
   const current = txn.latest(command.session)
   if ((current?.version ?? 0) !== command.expected) return { kind: 'stale', current }
-  const record = { ...command.next, version: command.expected + 1 }
+  const cleared =
+    current !== null &&
+    current.state.generation === command.next.state.generation &&
+    current.state.status === 'settled' &&
+    current.closure === null &&
+    command.next.closure !== null
+  const record = {
+    ...command.next,
+    ...(cleared ? { closure: null } : {}),
+    version: command.expected + 1,
+  }
   if (current !== null && current.state.generation === record.state.generation) txn.replace(record)
   else txn.insert(record)
   return { kind: 'written', record }

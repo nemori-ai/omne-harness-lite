@@ -119,19 +119,20 @@ function createLaterWakes(
   { wakes, stop }: WakeQueue,
   pump: () => void,
 ) {
-  const owed = new Set<string>()
+  const owed = new Map<string, symbol>()
   const asked = new Map<string, AbortController>()
   const runs = new Map<string, number>()
   async function wake(key: string, target: Wake, at: string, taken?: AbortSignal) {
     if (owed.has(key)) return
-    owed.add(key)
+    const token = Symbol('wake')
+    owed.set(key, token)
     const ends = taken === undefined ? stop : AbortSignal.any([stop, taken])
     try {
       if ((await clock.waitUntil(at, ends)) !== 'elapsed') return
       wakes.set(key, target)
     } catch {
     } finally {
-      owed.delete(key)
+      if (owed.get(key) === token) owed.delete(key)
     }
     pump()
   }
@@ -147,6 +148,11 @@ function createLaterWakes(
     },
     owes: (key: string): boolean => owed.has(key),
     ask(key: string, target: Wake, at: string): void {
+      const previous = asked.get(key)
+      if (previous !== undefined) {
+        previous.abort()
+        owed.delete(key)
+      }
       const taken = new AbortController()
       asked.set(key, taken)
       void wake(key, target, at, taken.signal).finally(() => {
@@ -154,7 +160,10 @@ function createLaterWakes(
       })
     },
     forget(key: string | undefined): void {
-      if (key !== undefined) asked.get(key)?.abort()
+      if (key === undefined) return
+      asked.get(key)?.abort()
+      asked.delete(key)
+      owed.delete(key)
     },
   }
 }

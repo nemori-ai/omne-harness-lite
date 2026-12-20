@@ -170,6 +170,14 @@ class GuestRuntime implements GuestModulesHost {
         reason: 'reason' in reply ? reply.reason : 'the thread of this tenant stopped',
       }
     }
+    if (rec.draining || this.closed) {
+      if (thread.worker !== undefined && this.threads.get(tenant)?.worker === thread.worker)
+        await this.send(rec, { type: 'unload', unit: rec.key }).reply
+      this.units.delete(key)
+      if (![...this.units.values()].some(other => other.tenant === rec.tenant))
+        this.event(thread, 'last-unloaded')
+      return { kind: 'unavailable', reason: 'the guest modules are closed' }
+    }
     rec.worker = thread.worker
     const { value, paths } = this.bring(rec, reply.exports)
     rec.exports = paths
@@ -470,7 +478,6 @@ class GuestRuntime implements GuestModulesHost {
       return 'type' in reply && reply.type === 'load-refused'
         ? reply.reason
         : 'the thread of this tenant does not start'
-    rec.worker = thread.worker
     for (const [path, ref] of reply.exports.functions) {
       const stable = rec.exports.get(pathKey(path))
       if (stable !== undefined) rec.alias.set(stable, ref)
@@ -490,6 +497,7 @@ class GuestRuntime implements GuestModulesHost {
         if (stable !== undefined) rec.alias.set(stable, ref)
       }
     }
+    rec.worker = thread.worker
     return undefined
   }
 

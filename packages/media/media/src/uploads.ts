@@ -185,7 +185,11 @@ async function commit(
   if ('ok' in settled) return settled
   if (settled.failure.kind !== 'not-uploading') return fail(settled.failure)
   const again = await rowOf(row.tenant, input.upload)
-  return 'failure' in again ? again : succeed(objects.committed(again.ok))
+  if ('failure' in again) return again
+  if (again.ok.state === 'uploading') return notFound
+  return again.ok.digest === input.digest
+    ? succeed(objects.committed(again.ok))
+    : fail({ kind: 'digest-mismatch' })
 }
 
 export function createUploads(deps: MediaDependencies, objects: Objects): Uploads {

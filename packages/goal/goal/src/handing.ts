@@ -84,7 +84,7 @@ export function createHanding(deps: GoalsDependencies, commit: Commit) {
     record: GoalRecord,
     batch: Batch,
     answer: Exclude<HandAnswer, { kind: 'taking' | 'refused' }>,
-  ): Promise<void> {
+  ): Promise<GoalRecord> {
     const { examiner } = record.examination
     const taken = delivered(record.examination, batch.key, answer.kind)
     const to = answer.kind === 'handed' ? answer.examiner : examiner
@@ -92,22 +92,32 @@ export function createHanding(deps: GoalsDependencies, commit: Commit) {
     const { session, version: expected } = record
     const written = await store.commit(tenant, { session, expected, next })
     const stood = written.kind === 'committed' && written.value.kind !== 'stale'
-    if (stood && examiner !== null && to !== examiner) await letGo(tenant, record, examiner)
+    if (stood) {
+      if (examiner !== null && to !== examiner) await letGo(tenant, record, examiner)
+      return written.value.record
+    }
+    return record
   }
 
-  async function hand(tenant: string, record: GoalRecord): Promise<void> {
+  async function hand(tenant: string, record: GoalRecord): Promise<GoalRecord> {
     const { batch } = record.examination
-    if (batch === null || batch.delivery === 'handed') return
+    if (batch === null || batch.delivery === 'handed') return record
     const seen = await seenOf(tenant, record)
-    if (seen === null) return deps.hints.wake(tenant)
+    if (seen === null) {
+      deps.hints.wake(tenant)
+      return record
+    }
     const unknown = () => ({ kind: 'unknown' }) as const
     const answer = await Promise.resolve()
       .then(() => examining.hand(tenant, toHand(record, batch, seen)))
       .catch(unknown)
-    if (answer.kind === 'refused') return untaken(tenant, record, batch)
-    if (answer.kind === 'taking') return
+    if (answer.kind === 'refused') {
+      await untaken(tenant, record, batch)
+      return record
+    }
+    if (answer.kind === 'taking') return record
     if (answer.kind === 'unknown') deps.hints.wake(tenant)
-    await noted(tenant, record, batch, answer)
+    return noted(tenant, record, batch, answer)
   }
 
   /** A batch that was taken: once the round the examining side gave it is over with nothing handed in, what is left of it cannot be told. */

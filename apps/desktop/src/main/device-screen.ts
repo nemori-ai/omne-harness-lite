@@ -99,23 +99,29 @@ export function deviceScreenRoute(
     return png(choice.png, { 'x-omne-taken-at': String(takenAt) })
   }
 
+  let busy = false
+
   async function capture(): Promise<Response> {
-    if (choosing !== null) return json(409, { reason: 'busy' })
-    const screen = await backend()
-    if (screen === undefined) return json(404, { reason: 'unavailable' })
-    if ((await screen.permission()) === 'unsatisfied') {
-      await deps.requestAccess?.()
-      return json(403, { reason: 'not-authorized' })
-    }
-    await deps.window.hide()
+    if (busy || choosing !== null) return json(409, { reason: 'busy' })
+    busy = true
+    let hidden = false
     try {
+      const screen = await backend()
+      if (screen === undefined) return json(404, { reason: 'unavailable' })
+      if ((await screen.permission()) === 'unsatisfied') {
+        await deps.requestAccess?.()
+        return json(403, { reason: 'not-authorized' })
+      }
+      await deps.window.hide()
+      hidden = true
       return await choose(screen)
     } catch {
       return json(500, { reason: 'failed', detail: '截图没有成功' })
     } finally {
       if (choosing !== null) deps.overlays.close()
       choosing = null
-      deps.window.show()
+      if (hidden) deps.window.show()
+      busy = false
     }
   }
 

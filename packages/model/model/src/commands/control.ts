@@ -3,7 +3,7 @@
 import type { CallState, ControlState, Settlement, Termination } from '@omne-harness/model-contract'
 import type { ModelCommands } from '@omne-harness/model-contract/provider'
 import type { BoundCommandAccess } from './initial.ts'
-import { authFailure, missingReceipt, requestedControl } from './judge.ts'
+import { authFailure, expected, missingReceipt, requestedControl } from './judge.ts'
 import { bump, type ModelCommandCore } from './state.ts'
 import { invalid } from './value.ts'
 
@@ -78,10 +78,12 @@ export function controlCommands<P>(
           apply: draft => {
             const call = draft.call
             if (!call) return { failure: invalid('call', 'not-found') }
+            const conflict = expected(call, input.expected, input.operation)
+            if (conflict) return { failure: conflict }
             const control = call.state.control
             if (control.kind !== 'requested')
               return { failure: invalid('control', 'not-requested') }
-            if (control.propagation !== input.propagation) {
+            if (call.state.phase !== 'settled' && control.propagation === 'pending') {
               call.state = {
                 ...call.state,
                 control: { ...control, propagation: input.propagation },

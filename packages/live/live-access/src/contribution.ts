@@ -108,6 +108,7 @@ function legObservation(input: LiveContributionInput, held: HeldLegs): FrameSour
   return async (context, open) => {
     const ready = await prepare(input, context.principal, open.tenant)
     if (ready.outcome !== null) return ready
+    if (context.signal.aborted) return UNAVAILABLE
     const ref: LegRef = { tenant: ready.tenant, session: open.session, leg: open.leg }
     const queue: LegChange[] = []
     let wake: (() => void) | undefined
@@ -135,8 +136,12 @@ function legObservation(input: LiveContributionInput, held: HeldLegs): FrameSour
       release()
     }
     const { signal } = context
+    if (signal.aborted) {
+      stop()
+      return UNAVAILABLE
+    }
     signal.addEventListener('abort', rouse)
-    signal.addEventListener('abort', release, { once: true })
+    signal.addEventListener('abort', stop, { once: true })
 
     async function* frames(): AsyncGenerator<FrameOf<LegObservation>, EndOf<LegObservation>> {
       try {

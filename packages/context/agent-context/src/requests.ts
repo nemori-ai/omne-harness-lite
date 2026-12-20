@@ -241,6 +241,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
   let closed = false
 
   async function registered(access: Access<P>, target: ContextTarget): Promise<Failure | null> {
+    if (closed) return unavailable('agent-context-closed')
     const name = `${tenantText(target.tenant)}|${target.scope.ref}`
     let pending = registrations.get(name)
     if (pending === undefined) {
@@ -248,7 +249,12 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       registrations.set(name, pending)
     }
     const result = await pending
-    if ('ok' in result) return closed ? unavailable('agent-context-closed') : null
+    if ('ok' in result) {
+      if (!closed) return null
+      if (registrations.get(name) === pending) registrations.delete(name)
+      await result.ok.withdraw().settled
+      return unavailable('agent-context-closed')
+    }
     if (registrations.get(name) === pending) registrations.delete(name)
     return result.failure
   }

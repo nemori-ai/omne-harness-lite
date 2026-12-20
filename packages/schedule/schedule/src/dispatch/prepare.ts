@@ -298,10 +298,12 @@ export async function admitCommand(
     )
       return null
   } else if (state.block !== null) {
+    const keepReminder =
+      purpose.kind === 'reminder' && prepared.reminderClosed === false && dueOf(slot) < at
     const recovered: DispatchState = {
       ...state,
       block: null,
-      watchedFrom: at,
+      watchedFrom: keepReminder ? state.watchedFrom : at,
       watchedCause: 'recovered',
     }
     return {

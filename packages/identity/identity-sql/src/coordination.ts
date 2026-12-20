@@ -484,19 +484,26 @@ export function coordinationOver(core: Core) {
   }
 
   const drainReservations = async (organization: string, account: string): Promise<boolean> => {
-    const pending = await read({
-      query: 'reservations',
-      after: '',
-      limit: 100,
-      organization,
-      account,
-    })
-    if (pending === undefined || !Array.isArray(pending['rows'])) return false
-    for (const candidate of pending['rows']) {
-      const reservation = record(candidate) ? reservationOf(candidate) : undefined
-      if (reservation === undefined || (await settle(reservation)).kind !== 'terminal') return false
+    let after = ''
+    for (;;) {
+      const pending = await read({
+        query: 'reservations',
+        after,
+        limit: 100,
+        organization,
+        account,
+      })
+      if (pending === undefined || !Array.isArray(pending['rows'])) return false
+      let last = after
+      for (const candidate of pending['rows']) {
+        const reservation = record(candidate) ? reservationOf(candidate) : undefined
+        if (reservation === undefined || (await settle(reservation)).kind !== 'terminal')
+          return false
+        last = reservation.id
+      }
+      if (pending['more'] !== true || pending['rows'].length === 0 || last === after) return true
+      after = last
     }
-    return true
   }
 
   const applyAttempt = async (

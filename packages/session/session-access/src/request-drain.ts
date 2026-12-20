@@ -53,13 +53,19 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
     waiters.delete(request)
   }
 
+  const cancels = new Set<() => void>()
+
   function pause(delayMs: number): Promise<void> {
     return new Promise(resolve => {
-      const timer = setTimeout(() => {
+      const done = () => {
+        clearTimeout(timer)
         timers.delete(timer)
+        cancels.delete(done)
         resolve()
-      }, delayMs)
+      }
+      const timer = setTimeout(done, delayMs)
       timers.add(timer)
+      cancels.add(done)
     })
   }
 
@@ -73,10 +79,10 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
         await journal.append({ kind: 'left', tenant, session, acceptId: head.acceptId })
         settle(head, admitted.answer)
         failures = 0
-      } else {
-        failures += 1
-        await pause(delayAfter(retryDelaysMs, failures))
+        continue
       }
+      failures += 1
+      await pause(delayAfter(retryDelaysMs, failures))
     }
     draining.delete(lane)
   }
@@ -92,6 +98,7 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
 
   return {
     async enqueue(candidate) {
+      if (stopped) return UNAVAILABLE
       const decided = enqueue(queue, candidate, limit)
       if (decided.kind === 'limited')
         return { outcome: 'limited', body: { resource: 'pending-inputs', limit } }
@@ -104,12 +111,16 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
       const durable = await journal.append({ kind: 'enqueued', ...request })
       landing.delete(request)
       if (durable) push(request.tenant, request.session)
-      else settle(request, UNAVAILABLE)
+      else {
+        settle(request, UNAVAILABLE)
+        push(request.tenant, request.session)
+      }
       return answer
     },
     isQueued: (tenant, session, acceptId) => isQueued(queue, tenant, session, acceptId),
     stop() {
       stopped = true
+      for (const cancel of [...cancels]) cancel()
       for (const timer of timers) clearTimeout(timer)
       timers.clear()
     },

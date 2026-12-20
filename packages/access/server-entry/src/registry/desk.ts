@@ -145,7 +145,12 @@ export function createDesk(read: () => Registry, options: DeskOptions = {}): Pro
     drained(instance, key) {
       itemOf(read(), instance, key)?.controller.abort()
       return new Promise<void>(resolve => {
-        waiting.set(tagOf(instance, key), resolve)
+        const tag = tagOf(instance, key)
+        const prior = waiting.get(tag)
+        waiting.set(tag, () => {
+          prior?.()
+          resolve()
+        })
         settle(instance, key)
       })
     },

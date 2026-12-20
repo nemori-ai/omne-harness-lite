@@ -459,6 +459,8 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
       }
       const engine = engines.under(input.placement.filesScope)
       if (engine === undefined) return { kind: 'rejected', reason: 'invalidInput' }
+      const elsewhere = await internals.elsewhere(input.tenant)
+      if (retired) return { kind: 'rejected', reason: 'providerUnavailable' }
       const admitted = internals.admit(
         original,
         fingerprintOf(original),
@@ -505,7 +507,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
             ...execution.terminals(terminalInput),
           })
         },
-        await internals.elsewhere(input.tenant),
+        elsewhere,
       )
       return answerAdmission(admitted, input.acquisition)
     },
