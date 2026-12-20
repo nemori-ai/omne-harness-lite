@@ -41,7 +41,7 @@ describe('an image weighed before its bytes are read', () => {
     })
     if (!('ok' in judged) || !('ref' in judged.ok))
       throw new Error('the test built a refused block')
-    return { path: '/messages/0/blocks/0', block: judged.ok, reference }
+    return { path: '/messages/0/blocks/0', block: judged.ok, reference, role: 'user' }
   }
   const large = place({ kind: 'image', widthPixels: 4000, heightPixels: 3000 })
 
@@ -69,7 +69,7 @@ describe('the references of a request', () => {
       const judged = judgeContentBlock(pictureBlock(id, reference))
       if (!('ok' in judged) || !('ref' in judged.ok))
         throw new Error('the test built a refused block')
-      return { path: `/system/${id}`, block: judged.ok, reference }
+      return { path: `/system/${id}`, block: judged.ok, reference, role: 'system' }
     }
     expect(uniqueReferences([at(PICTURE, 'a'), at(other, 'b'), at(PICTURE, 'c')])).toEqual([
       PICTURE,

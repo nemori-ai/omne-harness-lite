@@ -105,16 +105,14 @@ function contentJson(
 ): Outcome<JsonValue | null, TransportFailure> {
   if (!block.visibility.toModel) return { ok: null }
   if (block.kind === 'text') return { ok: object({ type: text('text'), text: text(block.text) }) }
+  const left = 'ref' in block ? input.media.omitted(block) : null
+  if (left !== null) return { ok: object({ type: text('text'), text: text(left) }) }
   if (videoOfBlock(block) !== null) {
     const reader = declaredReader(input.reader, input.tools)
     if (reader === null) return unsupported(path, input.adapter)
     return { ok: object({ type: text('text'), text: text(videoHandle(reader)) }) }
   }
   if (block.kind === 'file') return documentJson(block, path, input)
-  if (block.kind === 'image' && 'ref' in block) {
-    const left = input.media.omitted(block)
-    if (left !== null) return { ok: object({ type: text('text'), text: text(left) }) }
-  }
   const sent = sentImage(block, input.record.wire.image?.mediaTypes, input.media)
   if (sent === null) return unsupported(path, input.adapter)
   const source = object({

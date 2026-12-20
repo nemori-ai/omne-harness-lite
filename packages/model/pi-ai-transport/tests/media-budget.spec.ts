@@ -6,7 +6,7 @@ import type { PreparedTransport } from '@omne-harness/model-contract/provider'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PiTransportLimits } from '../src/config.ts'
 import type { PiChatBinding, PiFamilyContributions } from '../src/family.ts'
-import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
+import { MEDIA_OMITTED_TEXT, SOUND_OMITTED_TEXT } from '../src/media-fit.ts'
 import type { PiMediaReader } from '../src/media.ts'
 import { openNetwork, type NetworkInternals } from '../src/network.ts'
 import { createPiTransport, type PiTransport } from '../src/transport.ts'
@@ -75,7 +75,9 @@ function binding(supplier: Supplier, probe: Probe): PiChatBinding {
     mediaLimits: reference =>
       reference.mediaType === 'application/pdf'
         ? { mediaTypes: ['application/pdf'], maxBytes: 10_000_000, image: null }
-        : IMAGE_LIMITS,
+        : reference.mediaType === 'audio/wav'
+          ? { mediaTypes: ['audio/wav'], maxBytes: 10_000_000, image: null }
+          : IMAGE_LIMITS,
     ...(probe.requestBytes === undefined ? {} : { requestBytes: probe.requestBytes }),
     ...(probe.imageCount === undefined ? {} : { imageCount: probe.imageCount }),
     counting,
@@ -91,11 +93,17 @@ function binding(supplier: Supplier, probe: Probe): PiChatBinding {
       probe.encoded += 1
       if (probe.refuseEncode === true) return { failure: refused }
       const { request, media, omitted = new Set() } = input
-      const shown: JsonValue[] = request.system.flatMap(block => {
+      const blocks = [
+        ...request.system,
+        ...request.messages.flatMap(message => message.blocks as readonly ContentBlock[]),
+      ]
+      const shown: JsonValue[] = blocks.flatMap(block => {
         if (!('ref' in block)) return []
         const read = media.find(each => each.reference.key === block.ref.key)
         const value = omitted.has(block)
-          ? MEDIA_OMITTED_TEXT
+          ? block.kind === 'voice'
+            ? SOUND_OMITTED_TEXT
+            : MEDIA_OMITTED_TEXT
           : read === undefined
             ? 'NOT READ'
             : Buffer.from(read.bytes).toString('base64')
@@ -160,7 +168,8 @@ function setup(
     reads.push(reference.key)
     if (reference.key === faults.unreadable) return { failure: { kind: 'material-unavailable' } }
     const pdf = reference.mediaType === 'application/pdf'
-    const bytes = new Uint8Array(pdf ? Number(reference.bytes) : ORIGINAL).fill(0x41)
+    const sound = reference.mediaType === 'audio/wav'
+    const bytes = new Uint8Array(pdf || sound ? Number(reference.bytes) : ORIGINAL).fill(0x41)
     const measured = { reference, bytes: String(bytes.byteLength), mediaType: reference.mediaType }
     return {
       ok: {
@@ -168,7 +177,9 @@ function setup(
         bytes,
         measurement: pdf
           ? { ...measured, kind: 'file' }
-          : { ...measured, kind: 'image', widthPixels: '100', heightPixels: '100' },
+          : sound
+            ? { ...measured, kind: 'voice', durationMs: '1000', sampleRate: '16000', channels: '1' }
+            : { ...measured, kind: 'image', widthPixels: '100', heightPixels: '100' },
       },
     }
   }
@@ -492,5 +503,83 @@ describe('the most images a model takes in one request', () => {
       before = left
     }
     expect(sizes).toEqual([3, 6, 9, 12, 15, 18])
+  })
+})
+
+function soundBlock(key: string, bytes = ORIGINAL): ContentBlock {
+  const judged = judgeContentBlock({
+    kind: 'voice',
+    id: `sound-${key}`,
+    visibility: { toHuman: true, toModel: true },
+    ref: {
+      storage: 'tests',
+      key,
+      mediaType: 'audio/wav',
+      bytes: String(bytes),
+      digest: key.padEnd(64, '0'),
+    },
+    transcript: null,
+  })
+  if (!('ok' in judged)) throw new Error(`the test built a refused block: ${judged.rejected}`)
+  return judged.ok
+}
+const said = (role: 'tool' | 'user', block: ContentBlock, n: number) =>
+  ({
+    id: `msg_sound_${String(n)}`,
+    role,
+    blocks: [block],
+  }) as unknown as LlmModelRequest['messages'][number]
+function heard(...takes: readonly (readonly [string, number, 'tool' | 'user'])[]): LlmModelRequest {
+  return {
+    ...REQUEST,
+    messages: takes.map(([key, bytes, role], n) => said(role, soundBlock(key, bytes), n)),
+  }
+}
+
+describe('sounds a tool gave back share the line of the images (#2483)', () => {
+  it('leaves out the oldest sounds a tool gave back, as it does images, and says what was left out', async () => {
+    const { prepare } = setup(16_000)
+    const sent = await materializeOf(
+      await prepare(
+        heard(['a', ORIGINAL, 'tool'], ['b', ORIGINAL, 'tool'], ['c', ORIGINAL, 'tool']),
+      ),
+    )
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(sent.receipt.media?.map(medium => medium.reference.key)).toEqual(['c'])
+    expect(
+      sent.receipt.omitted?.map(each => [each.reference.key, each.reason, each.placeholder]),
+    ).toEqual([
+      ['a', 'request-over-limit', SOUND_OMITTED_TEXT],
+      ['b', 'request-over-limit', SOUND_OMITTED_TEXT],
+    ])
+    await sent.close()
+  })
+
+  it('leaves out the newest sound a tool gave back when it alone does not fit, and still sends', async () => {
+    const { reads, prepare } = setup(16_000)
+    const sent = await materializeOf(await prepare(heard(['big', 20_000, 'tool'])))
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(sent.receipt.omitted?.map(each => each.reference.key)).toEqual(['big'])
+    expect(Object.hasOwn(sent.receipt, 'media')).toBe(false)
+    expect(reads).toEqual(['big'])
+    await sent.close()
+  })
+
+  it('never leaves out what a person sent: a sound of theirs that does not fit fails as before', async () => {
+    const { prepare } = setup(16_000)
+    const sent = await materializeOf(await prepare(heard(['said', 20_000, 'user'])))
+    if (!('failure' in sent)) throw new Error('expected a refusal, not a send')
+    expect(sent.failure).toMatchObject({ kind: 'over-limit', metric: 'request-bytes' })
+  })
+
+  it('counts images only against the image count', async () => {
+    const { prepare } = setup(20_000_000, undefined, { imageCount: 1 })
+    const sent = await materializeOf(
+      await prepare(heard(['a', ORIGINAL, 'tool'], ['b', ORIGINAL, 'tool'])),
+    )
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(sent.receipt.media?.map(medium => medium.reference.key)).toEqual(['a', 'b'])
+    expect(Object.hasOwn(sent.receipt, 'omitted')).toBe(false)
+    await sent.close()
   })
 })
