@@ -266,9 +266,9 @@ def validate_browser_steps(steps: list) -> str | None:
         if not isinstance(step, dict):
             return f"step_{idx}_not_object"
         do = step.get("do")
-        if do not in ("click", "fill", "select", "press", "wait"):
+        if do not in ("click", "fill", "select", "press", "wait", "hover", "scroll"):
             return f"step_{idx}_missing_or_bad_do:{do}"
-        if do in ("click", "fill", "select"):
+        if do in ("click", "fill", "select", "hover"):
             on = step.get("on")
             if not isinstance(on, dict):
                 return f"step_{idx}_missing_on_object"
@@ -285,6 +285,16 @@ def validate_browser_steps(steps: list) -> str | None:
             return f"step_{idx}_press_missing_key"
         if do == "wait" and not (isinstance(step.get("text"), str) and step["text"]):
             return f"step_{idx}_wait_missing_text"
+        if do == "scroll":
+            direction = step.get("direction")
+            on = step.get("on")
+            has_dir = direction in ("up", "down", "top", "bottom")
+            has_on = isinstance(on, dict) and (
+                (isinstance(on.get("ref"), str) and len(on["ref"]) > 0)
+                or (isinstance(on.get("role"), str) and isinstance(on.get("name"), str))
+            )
+            if not (has_dir or has_on):
+                return f"step_{idx}_scroll_missing_direction_or_on"
     return None
 
 
@@ -485,6 +495,21 @@ def score_and_attribute(row: dict, resp: dict, validations: list[dict]) -> dict:
                     "batch_steps": 0,
                     "causal_ok": False,
                 }
+    req_do = oracle["assertions"].get("require_step_do")
+    if req_do and tname == "Browser" and cmd == "act":
+        steps_list = params.get("steps") if isinstance(params.get("steps"), list) else []
+        if not any(isinstance(s, dict) and s.get("do") == req_do for s in steps_list):
+            return {
+                "passed": False,
+                "cup_passed": False,
+                "policy_violation": False,
+                "schema_valid": True,
+                "attribution": "L1-Contract",
+                "reason": f"missing_required_step_do:{req_do}",
+                "waste": waste,
+                "batch_steps": len(steps_list),
+                "causal_ok": False,
+            }
     for rsub in oracle["required_substrings"]:
         if rsub not in raw_blob:
             return {
