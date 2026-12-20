@@ -201,7 +201,7 @@ pqw 技能里写「从项目接入点取」的地方都读这一节；没填的�
 | 文档写作规则 | 加载 pqw `clear-writing`，照它的规则写 |
 | 三层正式文档的位置 | 产品 `.meta_harness/design/product`；项目顶层 `docs/`（项目要求、架构、领域）；每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`，放不下时按范畴拆进同目录 `docs/specs/`；上下文图是本文件[系统的最简模型](#系统的最简模型)与技能 `domain-mental-models` |
 | 统一语言与领域对象的位置 | `.meta_harness/design/ubiquitous_language`。领域对象不另设清单，哪些词是对象看词条的「形态」字段 |
-| 形式化工具链与声明边界 | TLC，环境见 [CONTRIBUTING](CONTRIBUTING.md#形式工具链)；声明边界见[证据与有效范围](docs/architecture/assurance.md#证据与有效范围) |
+| 形式化工具链与声明边界 | 设计级抽象协议用 TLC（环境见 [CONTRIBUTING](CONTRIBUTING.md#形式工具链)，放 `docs/architecture/verification/` 或成员 `verification/`）；源码级状态机有界模型检查用 `tla-ts`（`pnpm run check:model`，按影响面加 `-- --base <起点>`，常跑守护放成员 `verification/*.tla.ts` 并直导源码）；声明边界见[证据与有效范围](docs/architecture/assurance.md#证据与有效范围) |
 | spec 与 plan 的项目模板 | pqw 自带模板，加 [spec 附加节](.meta_harness/agents/pqw/spec-addendum.md)与 [plan 附加节](.meta_harness/agents/pqw/plan-addendum.md) |
 | 项目专有的清理项 | 本卡的工作树 `.worktrees/<卡>`；`tmp/<卡>/`；成员外写出的 lcov 目录；Stryker 容器 `.stryker-tmp*`。删之前照 `omne-card` 技能的[清理之前](.meta_harness/agents/skills/omne-card/canonical/references/gate-recovery.md#清理之前)核过：树干净或分支已合回都不够。工作树里有 pqw 子模块，`git worktree remove` 会拒绝：核过之后删目录并 `git worktree prune` |
 | 验收处 | 卡评论：判据要求的证据贴摘要与关键行，原件位置与哈希写在评论里 |

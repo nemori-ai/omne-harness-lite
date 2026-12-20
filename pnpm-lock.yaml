@@ -425,6 +425,9 @@ catalogs:
     tailwindcss:
       specifier: 4.3.3
       version: 4.3.3
+    tla:
+      specifier: 0.0.22
+      version: 0.0.22
     turbo:
       specifier: 2.11.7
       version: 2.11.7
@@ -488,6 +491,9 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.88.0
+      tla:
+        specifier: 'catalog:'
+        version: 0.0.22
       turbo:
         specifier: 'catalog:'
         version: 2.11.7
@@ -17992,6 +17998,10 @@ packages:
     resolution: {integrity: sha512-yau8yJdTt989Mm0Bd/236QnzEiPf2xLLTqUZRUJOo/3CB078LSwzei343DgtJVmfJKJE3TMINY1u42SQsP6mXw==}
     engines: {node: '>=14.0.0'}
 
+  tla@0.0.22:
+    resolution: {integrity: sha512-uQfnqeSJRuQrx47RytYnSRiyPpDk0AaV0y92c1+YB8H1eFX+PufhAMy5bCsnuogHrEtKE10LThpQFSq4l+pRKg==}
+    hasBin: true
+
   tmp-promise@3.0.3:
     resolution: {integrity: sha512-RwM7MoPojPxsOBYnyd2hy0bxtIlVrihNs9pj5SUvY8Zz1sQcQG2tG1hSr8PDxfgEB8RNKDhqbIlroIarSNDNsQ==}
 
@@ -25781,6 +25791,10 @@ snapshots:
   tinypool@2.2.0: {}
 
   tinyrainbow@3.1.1: {}
+
+  tla@0.0.22:
+    dependencies:
+      '@typescript/typescript6': 6.0.2
 
   tmp-promise@3.0.3:
     dependencies:
