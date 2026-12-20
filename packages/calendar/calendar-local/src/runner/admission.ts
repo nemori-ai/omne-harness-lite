@@ -53,10 +53,10 @@ export class CalendarAdmission {
     let cleanup: CalendarProviderStop['cleanup'] = release
       ? { kind: 'retained' }
       : { kind: 'borrowed' }
-    const runRelease = (): Promise<void> => {
-      if (!release) return Promise.resolve()
+    let releaseSettled: Promise<void> = Promise.resolve()
+    if (release) {
       try {
-        return Promise.resolve(release()).then(
+        releaseSettled = Promise.resolve(release()).then(
           value => {
             cleanup = { kind: 'returned', value }
           },
@@ -66,12 +66,13 @@ export class CalendarAdmission {
         )
       } catch (error) {
         cleanup = { kind: 'failed', message: String(error) }
-        return Promise.resolve()
       }
     }
-    const sequence = Promise.allSettled(this.pending).then(runRelease)
     this.stopping = (async () => {
-      const inFlight = await drain(sequence, this.drainTimeoutMs)
+      const inFlight = await drain(
+        Promise.allSettled([...this.pending, releaseSettled]),
+        this.drainTimeoutMs,
+      )
       return { kind: 'stopped', inFlight, pendingCalls: this.pending.size, cleanup }
     })()
     return this.stopping
