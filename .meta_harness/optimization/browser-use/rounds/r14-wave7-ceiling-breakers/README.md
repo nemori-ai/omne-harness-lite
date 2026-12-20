@@ -1,7 +1,7 @@
 # Wave 7 (`r14`)：花小钱办大事——四大天花板一次性击穿（Sonnet 首破 `93.3%` 超越 `Browser Use`，8 大厂商均分 `78.3%` / 非验证 `81.5%`）
 
-- **专项预算与实付**：授权上限 `$50.00`，**全部工程研发 `$0` + 全套靶向盲区与 6 调优/8 厂商终测总实付仅 `$36.61`（节省 `$13.39`）**；全七程累计实付 `$529.25 / $550.00`。
-- **归档存证**：新增 **`261`** 条完整轨迹归档私有数据仓 `nemori-ai/omne-harness-benchmarks@598b1ad`（`omne-r14-wave7-ceiling-breakers-trajectories.tar.gz`，`sha256:99c7d3b7bab93e69`；全七程累计归档 **`1,545`** 条外轨轨迹）。
+- **专项预算与实付**：授权上限 `$50.00`，**全部工程研发 `$0` + 全套靶向盲区、6 调优/8 厂商 WebVoyager 终测及 Odysseys2 `r14d` 修复重测总实付 `$42.93`（节省 `$7.07`）**；全七程累计实付 `$535.57 / $550.00`。
+- **归档存证**：新增 **`322`** 条完整轨迹归档私有数据仓 `nemori-ai/omne-harness-benchmarks@da052c2`（`omne-r14-wave7-ceiling-breakers-trajectories.tar.gz`，`sha256:d2aafe922f9c4ad9`；全七程累计归档 **`1,606`** 条外轨轨迹）。
 
 ## 1. 零模型花费落地的四大二阶机制（`packages/execution/browser*` + `SKILL.md` v5 + 评测器）
 
@@ -44,7 +44,13 @@
 ## 4. 顺带揪出的两个外部基准上游真相（为 Wave 8 指明唯一剩余靶点）
 
 1. **REAL v2 `staynb` 上游状态持久化 Bug**：取证 `final_state_diff.json` 证实，Sonnet 已 0 截图一步选对日期并在 Filters 弹窗点中 `Wifi/Parking/AC` + `"Show 2 places"`（页面顶部显示 `Filters 3` 且筛出正确 2 套房），但 Staynb React 克隆站只有在再次触发主搜索栏 `Search` 时才把 `state.filters.currentFilters` 拷入 `search.appliedFilters`——直接跳 `/finish` 会导致 `appliedFilters.amenities` 为空。
-2. **Odysseys2 剩余差距纯化**：接入 `Code.Browser` + Jina Search 后，`Luna` 在无 PDF 阻断的 `cmub-008`（学区合同表）单题直接从 **`40%` 跳至 `60%`**（整套 14 题均分 `22.4%`，148 次 `Code.execute` 循环，总花费仅 `$0.36`），剩余失分已 100% 收敛到「住宅代理突破 Cloudflare Turnstile（`cmub-005`）」与「60 分钟超长预算下逐页精校百行 CSV」。
+2. **Odysseys2 `r14b → r14d` 评测链路三大静默损耗根治与全线跃升**：
+   - 首次 `r14b` 排查揪出三处纯评测器机械损耗：① 终轮汇总 `max_output_tokens=4096` 在 `Code.Browser` 大上下文下被 `high` 推理思维链吃光，导致 **7/14 题 `final_answer` 为空字符串**；② `Code` VM 缺 `fetch`/`setTimeout`/`Browser.handoff`；③ `Code` 内发起的 `Browser.read`/`Web.fetch` 未记入裁判可见轨迹且固定 `36k` 预算截断后半程，触发防造假误杀（`zeroed=true`）。
+   - 修复为 `r14d`（终轮 `16,384` tokens + 完整 VM 全局函数 + 双层保真 `180k` 裁判轨迹）后，**Odysseys2 14 题全线大幅跃升**：
+     - **`GPT-6 Luna`**：`30.4% (r12)` → **`32.3%`（`14/14` 零截断、零误判归零，`$0.38`，几乎追平 60 分钟官方 `Browser Use Python xhigh 33.5%`！）**；
+     - **`MiniMax M4`**：`10.3% (r12)` → **`29.2%`（`+18.9pp`，`2.85×`，0 造假归零！）**；
+     - **`DeepSeek V4.1-F`**：`14.2% (r12)` → **`22.5%`（`+8.2pp`，原始细则得分高达 `27.5%`，单题 `cmub-046` `60%`、`cmub-032` `55.6%`！）**；
+     - **`MiMo V2.6-Flash`**：`12.0% (r12)` → **`20.7%`（`+8.7pp`，单题 `cmub-006` `70%`、`cmub-008` `50%`！）**。
 
 ![Wave 7 r14 破除四大天花板实测总览](../../figures/fig12-wave7-ceiling-breakers.svg)
 

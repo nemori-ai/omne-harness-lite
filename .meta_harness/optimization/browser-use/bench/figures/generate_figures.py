@@ -1111,8 +1111,8 @@ def build_fig12_wave7_ceiling_breakers(w7: dict) -> str:
     parts.append(f'<text class="sec-title" x="34" y="392">Wave 7 (r14)「花小钱办大事」$50 专项结账与全七程总览（累计归档 {w7["total_archived_trajectories"]:,} 条外轨轨迹）</text>')
     tiles = [
         ("WV15 · Sonnet 5.5", f"66.7% → {wv_t6[0]['r14_rate']*100:.1f}%", "+26.7pp (14/15 超 Browser Use!)"),
-        ("Wolfram 算式盲区", "0/3 → 3/3 (100%)", "[img: 11.2] + 多模态裁判"),
-        ("REAL udriver 盲区", "0/6 → 5/6 (83.3%)", "在途 Fetch Settle 根治"),
+        ("Odysseys2 全面跃升", f"Luna {w7['odysseys2_14_r14d']['luna']['mean_score']*100:.1f}% · M4 {w7['odysseys2_14_r14d']['minimax']['mean_score']*100:.1f}%", "MiniMax +18.9pp · DS +8.2pp"),
+        ("Wolfram & udriver", "100% & 83.3%", "0% 死角盲区成片击穿"),
         ("WV19 全败硬骨头", f"0/19 → {w7['wv19_union_passed']}/19 ({w7['wv19_union_rate']*100:.1f}%)", "Sonnet 36.8% · Luna 31.6%"),
         ("Stage 0 r14 性能", f"readText {w7['stage0_r14']['read_text_p50_ms']:.2f}ms", f"act10 {w7['stage0_r14']['act10_p50_ms']:.0f}ms 零回退"),
         ("Wave 7 专项实付", f"${led['wave7_usd']:.2f} / $50.00", f"省 ${led['remaining_usd']:.2f} · 七程共 ${led['seven_wave_total_usd']:.2f}"),
