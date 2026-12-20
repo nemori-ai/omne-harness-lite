@@ -128,6 +128,13 @@ describe('the quota escrow', () => {
     }
   })
 
+  test('givenBack reduces the slot allocation as well as its promise so the returned permit cannot be admitted twice', () => {
+    const promised = promise(slotQuotaOf(1))
+    const settled = givenBack(promised, { kind: 'give', number: 'g-1', slot: 'a' })
+    expect(settled).toEqual({ allocated: 0, promised: 0, inUse: 0, applied: ['give:g-1'] })
+    expect(admit(settled)).toEqual({ kind: 'full' })
+  })
+
   test('a second holder frees the permits its predecessor left in use', () => {
     let quota = slotQuotaOf(1)
     const admitted = admit(quota)

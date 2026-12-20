@@ -82,11 +82,12 @@ export function createObservationRecords<O extends string = never>(
   }
 
   const hasCapacity = (loginKey: string | undefined, key: string): boolean => {
-    const replacing = active.get(key) !== undefined
+    const previous = active.get(key)
+    const replacing = previous !== undefined
     const total = active.size - (replacing ? 1 : 0)
     if (total >= limits.perInstance) return false
     if (loginKey === undefined) return true
-    const mine = (perLogin.get(loginKey) ?? 0) - (replacing ? 1 : 0)
+    const mine = (perLogin.get(loginKey) ?? 0) - (previous?.loginKey === loginKey ? 1 : 0)
     return mine < limits.perLogin
   }
 

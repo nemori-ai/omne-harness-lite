@@ -517,6 +517,13 @@ describe('cancel and its retention', () => {
     expect(records.cancel('k', 'observer-cancelled')).toBe('not-found')
   })
 
+  it('refuses a claim replacing another login key when the incoming login is already at perLogin', () => {
+    const { records } = setup({ perLogin: 1, perInstance: 2 })
+    expect(records.claim(input('k1', { loginKey: 'u1' })[0])).toBeDefined()
+    expect(records.claim(input('k2', { loginKey: 'u2' })[0])).toBeDefined()
+    expect(records.claim(input('k2', { loginKey: 'u1' })[0])).toBeUndefined()
+  })
+
   it('retains no key at all when the retention is zero', () => {
     const { records } = setup({ cancelRetentionMs: 0 })
     records.claim(input('k')[0])!.attach(fakeStream().stream)
