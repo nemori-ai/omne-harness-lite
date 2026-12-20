@@ -440,13 +440,16 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
         : options.role === 'storage'
           ? await loadStorageEntryObjects()
           : await loadReleaseEntryObjects()
-    const useReleaseAllowlist = options.plugins === undefined
+    const extraAllowlist =
+      options.plugins === undefined
+        ? [...RELEASE_ALLOWLIST, ...Object.keys(options.extraPlugins ?? {})]
+        : []
     return await runServeWithHostFiles(
       { ...options, plugins: resolved, entryObjects: defaultEntries, write },
       hostFiles,
       lockState,
       units,
-      useReleaseAllowlist ? RELEASE_ALLOWLIST : [],
+      extraAllowlist,
     )
   } finally {
     await hostFiles.close()
