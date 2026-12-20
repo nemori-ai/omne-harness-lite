@@ -283,15 +283,19 @@ function runRealEvalScript(task, finishJson, outDir) {
   }
 }
 
-function formatTrajectoryForJudge(trajectory, maxCharsPerStep = 2200, maxTotalChars = 28000) {
+function formatTrajectoryForJudge(trajectory, maxCharsPerStep = 6500, maxTotalChars = 56000) {
   const lines = []
   let used = 0
   for (let i = 0; i < trajectory.length; i += 1) {
     const s = trajectory[i]
-    const obs = String(s.reply_full ?? s.reply_preview ?? '').slice(0, maxCharsPerStep)
+    const raw = String(s.reply_full ?? s.reply_preview ?? '')
+    const obs =
+      raw.length <= maxCharsPerStep
+        ? raw
+        : `${raw.slice(0, Math.floor(maxCharsPerStep * 0.65))}\n...[clipped ${raw.length - maxCharsPerStep} chars]...\n${raw.slice(-Math.floor(maxCharsPerStep * 0.35))}`
     const entry = `Step ${i + 1} [turn ${s.turn}] ${s.tool}.${s.command}(${JSON.stringify(s.args ?? {}).slice(0, 220)}) -> ok=${!s.failed}\nObservation:\n${obs}`
     if (used + entry.length > maxTotalChars) {
-      lines.push(entry.slice(0, Math.max(400, maxTotalChars - used)))
+      lines.push(entry.slice(0, Math.max(800, maxTotalChars - used)))
       break
     }
     lines.push(entry)
@@ -380,7 +384,7 @@ async function judgeOdysseys2(
 }
 
 async function judgeWebVoyager(apiKey, judgeModel, task, trajectory, finalAnswer) {
-  const trajText = formatTrajectoryForJudge(trajectory, 2400, 30000)
+  const trajText = formatTrajectoryForJudge(trajectory, 7000, 56000)
   const sys =
     'You are an impartial strict WebVoyager / WebJudge evaluator. Grade whether the web agent ACTUALLY navigated the target website and satisfied every constraint of the user task based strictly on observed trajectory evidence and the final response. Do NOT give credit for unverified guesses or hallucinated details. Output strict JSON: {"passed": true/false, "captcha_or_blocked": true/false, "reason": "..."}.'
   const user = [
@@ -700,16 +704,66 @@ try {
             failed = true
             reply = `rejected reason=unsupported command=${cmd}`
           }
+        } else if (tname === 'Web' && cmd === 'search') {
+          try {
+            const q = String(params.query ?? '').trim()
+            if (!q) {
+              failed = true
+              reply = 'rejected reason=invalidInput search needs query'
+            } else {
+              const res = await fetch(
+                `https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`,
+                {
+                  headers: {
+                    'User-Agent':
+                      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                  },
+                  signal: AbortSignal.timeout(15_000),
+                },
+              )
+              const html = await res.text()
+              const matches = [
+                ...html.matchAll(
+                  /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>)?/gi,
+                ),
+              ].slice(0, 8)
+              const clean = s =>
+                String(s ?? '')
+                  .replace(/<[^>]+>/g, '')
+                  .replace(/&amp;/g, '&')
+                  .replace(/&quot;/g, '"')
+                  .replace(/&#x27;/g, "'")
+                  .replace(/\s+/g, ' ')
+                  .trim()
+              const lines = matches.map((m, i) => {
+                let url = m[1]
+                const uddg = /[?&]uddg=([^&]+)/.exec(url)
+                if (uddg) url = decodeURIComponent(uddg[1])
+                return `${i + 1}. ${clean(m[2])} — ${url}\n   ${clean(m[3])}`
+              })
+              reply = `done Web search query=${JSON.stringify(q)} results=${lines.length}\n--- BEGIN EXTERNAL DATA ---\n${lines.join('\n') || '(no results)'}\n--- END EXTERNAL DATA ---`
+            }
+          } catch (err) {
+            failed = true
+            reply = `failed Web search: ${String(err)}`
+          }
         } else if (tname === 'Web' && cmd === 'fetch') {
           try {
-            const res = await fetch(params.url, { signal: AbortSignal.timeout(15_000) })
+            const res = await fetch(params.url, {
+              headers: {
+                'User-Agent':
+                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+              },
+              signal: AbortSignal.timeout(15_000),
+            })
             const html = await res.text()
             const plain = html
               .replace(/<script[\s\S]*?<\/script>/gi, '')
+              .replace(/<style[\s\S]*?<\/style>/gi, '')
               .replace(/<[^>]+>/g, ' ')
               .replace(/\s+/g, ' ')
               .trim()
-            reply = `done Web fetch status=${res.status}\n--- BEGIN EXTERNAL DATA ---\n${plain.slice(0, 8000)}\n--- END EXTERNAL DATA ---`
+            reply = `done Web fetch status=${res.status}\n--- BEGIN EXTERNAL DATA ---\n${plain.slice(0, 12000)}\n--- END EXTERNAL DATA ---`
           } catch (err) {
             failed = true
             reply = `failed Web fetch: ${String(err)}`
@@ -791,7 +845,7 @@ try {
           schemaRejected,
           stepCount,
           reply_preview: reply.slice(0, 600),
-          reply_full: reply.slice(0, 6000),
+          reply_full: reply.slice(0, 12500),
         })
         messages.push({ role: 'tool', tool_call_id: tc.id, content: reply })
         if (imageDataUrl) {

@@ -1,0 +1,435 @@
+{
+  "generated_at": "2026-12-20",
+  "wave": "Wave 5 (r12 — Pi Event-Driven settle + Same-Process Multi-Frame iframe + <select> Option Preview + Web.search + Full-Evidence Judge)",
+  "stage0_r12": {
+    "coldStartPlusFirstOpen": {
+      "n": 1,
+      "p50": 1857.86,
+      "p95": 1857.86,
+      "mean": 1857.86,
+      "min": 1857.86,
+      "max": 1857.86
+    },
+    "openCleanForm": {
+      "n": 3,
+      "p50": 82.28,
+      "p95": 82.28,
+      "mean": 88.14,
+      "min": 80.56,
+      "max": 101.58
+    },
+    "openHeavyNav14Form": {
+      "n": 3,
+      "p50": 81.84,
+      "p95": 81.84,
+      "mean": 81.88,
+      "min": 80.57,
+      "max": 83.22
+    },
+    "openStressDom2000": {
+      "n": 3,
+      "p50": 107.16,
+      "p95": 107.16,
+      "mean": 106.99,
+      "min": 105.91,
+      "max": 107.89
+    },
+    "openStressDom6000": {
+      "n": 3,
+      "p50": 157.9,
+      "p95": 157.9,
+      "mean": 155.85,
+      "min": 149.92,
+      "max": 159.74
+    },
+    "openSlowScript1500ms": {
+      "n": 3,
+      "p50": 1584.71,
+      "p95": 1584.71,
+      "mean": 1584.93,
+      "min": 1584.34,
+      "max": 1585.76
+    },
+    "findElement": {
+      "n": 3,
+      "p50": 20.87,
+      "p95": 20.87,
+      "mean": 20.92,
+      "min": 20.49,
+      "max": 21.4
+    },
+    "readText": {
+      "n": 3,
+      "p50": 0.43,
+      "p95": 0.43,
+      "mean": 0.46,
+      "min": 0.41,
+      "max": 0.54
+    },
+    "readStructure": {
+      "n": 3,
+      "p50": 21.5,
+      "p95": 21.5,
+      "mean": 21.49,
+      "min": 21.35,
+      "max": 21.63
+    },
+    "act1StepClick": {
+      "n": 3,
+      "p50": 149.82,
+      "p95": 149.82,
+      "mean": 149.74,
+      "min": 149.37,
+      "max": 150.03
+    },
+    "act5StepBatchForm": {
+      "n": 3,
+      "p50": 296.17,
+      "p95": 296.17,
+      "mean": 329.24,
+      "min": 295.57,
+      "max": 395.97
+    },
+    "act10StepBatchForm": {
+      "n": 3,
+      "p50": 579.83,
+      "p95": 579.83,
+      "mean": 581.25,
+      "min": 572.05,
+      "max": 591.87
+    },
+    "shotViewport": {
+      "n": 3,
+      "p50": 39.02,
+      "p95": 39.02,
+      "mean": 40.26,
+      "min": 38.31,
+      "max": 43.45
+    }
+  },
+  "webvoyager_60_r12_vs_r11": {
+    "r11_rate": 0.4,
+    "r11_passed": 24,
+    "r11_n": 60,
+    "r12_rate": 0.6,
+    "r12_passed": 36,
+    "r12_n": 60,
+    "delta_pp": 20.0,
+    "r12_ci95": [
+      0.4737,
+      0.7143
+    ],
+    "r12_non_captcha_rate": 0.6346,
+    "r12_non_captcha_passed": 33,
+    "r12_non_captcha_n": 52,
+    "cost_usd": 15.3926,
+    "by_site": {
+      "Allrecipes": {
+        "passed": 2,
+        "n": 4,
+        "captcha": 0
+      },
+      "Amazon": {
+        "passed": 3,
+        "n": 4,
+        "captcha": 0
+      },
+      "Apple": {
+        "passed": 4,
+        "n": 4,
+        "captcha": 0
+      },
+      "ArXiv": {
+        "passed": 3,
+        "n": 4,
+        "captcha": 0
+      },
+      "BBC News": {
+        "passed": 4,
+        "n": 4,
+        "captcha": 0
+      },
+      "Booking": {
+        "passed": 1,
+        "n": 4,
+        "captcha": 0
+      },
+      "Cambridge Dictionary": {
+        "passed": 4,
+        "n": 4,
+        "captcha": 3
+      },
+      "Coursera": {
+        "passed": 3,
+        "n": 4,
+        "captcha": 0
+      },
+      "ESPN": {
+        "passed": 3,
+        "n": 4,
+        "captcha": 0
+      },
+      "GitHub": {
+        "passed": 3,
+        "n": 4,
+        "captcha": 0
+      },
+      "Google Flights": {
+        "passed": 0,
+        "n": 4,
+        "captcha": 0
+      },
+      "Google Map": {
+        "passed": 2,
+        "n": 4,
+        "captcha": 0
+      },
+      "Google Search": {
+        "passed": 0,
+        "n": 4,
+        "captcha": 4
+      },
+      "Huggingface": {
+        "passed": 3,
+        "n": 4,
+        "captcha": 1
+      },
+      "Wolfram Alpha": {
+        "passed": 1,
+        "n": 4,
+        "captcha": 0
+      }
+    }
+  },
+  "webvoyager_15_8vendor_final_panel": [
+    {
+      "region": "Non-China",
+      "label": "Claude Opus 5.5",
+      "slug": "opus",
+      "n": 15,
+      "passed": 10,
+      "rate": 0.6667,
+      "non_captcha_passed": 9,
+      "non_captcha_n": 13,
+      "non_captcha_rate": 0.6923,
+      "cost_usd": 10.1815
+    },
+    {
+      "region": "Non-China",
+      "label": "GPT-6.2 Sol",
+      "slug": "sol",
+      "n": 15,
+      "passed": 12,
+      "rate": 0.8,
+      "non_captcha_passed": 10,
+      "non_captcha_n": 12,
+      "non_captcha_rate": 0.8333,
+      "cost_usd": 1.4031
+    },
+    {
+      "region": "Non-China",
+      "label": "Gemini 4 Neon",
+      "slug": "neon",
+      "n": 15,
+      "passed": 11,
+      "rate": 0.7333,
+      "non_captcha_passed": 10,
+      "non_captcha_n": 13,
+      "non_captcha_rate": 0.7692,
+      "cost_usd": 3.5126
+    },
+    {
+      "region": "Non-China",
+      "label": "Grok 4.6",
+      "slug": "grok",
+      "n": 15,
+      "passed": 12,
+      "rate": 0.8,
+      "non_captcha_passed": 11,
+      "non_captcha_n": 13,
+      "non_captcha_rate": 0.8462,
+      "cost_usd": 2.4903
+    },
+    {
+      "region": "China",
+      "label": "DeepSeek V4.1-F",
+      "slug": "deepseek",
+      "n": 15,
+      "passed": 11,
+      "rate": 0.7333,
+      "non_captcha_passed": 10,
+      "non_captcha_n": 13,
+      "non_captcha_rate": 0.7692,
+      "cost_usd": 0.1286
+    },
+    {
+      "region": "China",
+      "label": "Kimi K3",
+      "slug": "kimi",
+      "n": 15,
+      "passed": 9,
+      "rate": 0.6,
+      "non_captcha_passed": 9,
+      "non_captcha_n": 14,
+      "non_captcha_rate": 0.6429,
+      "cost_usd": 1.4181
+    },
+    {
+      "region": "China",
+      "label": "MiniMax M4",
+      "slug": "minimax",
+      "n": 15,
+      "passed": 12,
+      "rate": 0.8,
+      "non_captcha_passed": 11,
+      "non_captcha_n": 13,
+      "non_captcha_rate": 0.8462,
+      "cost_usd": 0.7071
+    },
+    {
+      "region": "China",
+      "label": "MiMo V2.6-Flash",
+      "slug": "mimo",
+      "n": 15,
+      "passed": 11,
+      "rate": 0.7333,
+      "non_captcha_passed": 10,
+      "non_captcha_n": 13,
+      "non_captcha_rate": 0.7692,
+      "cost_usd": 0.255
+    }
+  ],
+  "webvoyager_15_6model_tuning_delta": [
+    {
+      "slug": "sonnet",
+      "label": "Claude Sonnet 5.5",
+      "r10_rate": 0.6667,
+      "r12_rate": 0.6667,
+      "delta_pp": -0.0
+    },
+    {
+      "slug": "luna",
+      "label": "GPT-6 Luna",
+      "r10_rate": 0.2667,
+      "r12_rate": 0.8,
+      "delta_pp": 53.3
+    },
+    {
+      "slug": "minimax",
+      "label": "MiniMax M4",
+      "r10_rate": 0.4,
+      "r12_rate": 0.8,
+      "delta_pp": 40.0
+    },
+    {
+      "slug": "deepseek",
+      "label": "DeepSeek V4.1-F",
+      "r10_rate": 0.2667,
+      "r12_rate": 0.7333,
+      "delta_pp": 46.7
+    },
+    {
+      "slug": "kimi",
+      "label": "Kimi K3",
+      "r10_rate": 0.3333,
+      "r12_rate": 0.6,
+      "delta_pp": 26.7
+    },
+    {
+      "slug": "mimo",
+      "label": "MiMo V2.6-Flash",
+      "r10_rate": 0.1333,
+      "r12_rate": 0.7333,
+      "delta_pp": 60.0
+    }
+  ],
+  "odysseys2_14_r12": {
+    "sonnet": {
+      "n": 10,
+      "mean_score": 0.0911,
+      "cost_usd": 18.5366
+    },
+    "luna": {
+      "n": 14,
+      "mean_score": 0.3038,
+      "cost_usd": 0.1905
+    },
+    "minimax": {
+      "n": 9,
+      "mean_score": 0.1025,
+      "cost_usd": 0.9932
+    },
+    "deepseek": {
+      "n": 11,
+      "mean_score": 0.1424,
+      "cost_usd": 0.2776
+    },
+    "kimi": {
+      "n": 3,
+      "mean_score": 0.1,
+      "cost_usd": 0.6717
+    },
+    "mimo": {
+      "n": 5,
+      "mean_score": 0.12,
+      "cost_usd": 0.2428
+    }
+  },
+  "real12_8vendor_r12": {
+    "opus": {
+      "n": 8,
+      "passed": 6,
+      "rate": 0.75,
+      "cost_usd": 8.3717
+    },
+    "sol": {
+      "n": 12,
+      "passed": 4,
+      "rate": 0.3333,
+      "cost_usd": 1.3509
+    },
+    "neon": {
+      "n": 7,
+      "passed": 3,
+      "rate": 0.4286,
+      "cost_usd": 1.7206
+    },
+    "grok": {
+      "n": 5,
+      "passed": 3,
+      "rate": 0.6,
+      "cost_usd": 1.6362
+    },
+    "deepseek": {
+      "n": 11,
+      "passed": 2,
+      "rate": 0.1818,
+      "cost_usd": 0.1203
+    },
+    "kimi": {
+      "n": 12,
+      "passed": 6,
+      "rate": 0.5,
+      "cost_usd": 1.5951
+    },
+    "minimax": {
+      "n": 7,
+      "passed": 3,
+      "rate": 0.4286,
+      "cost_usd": 0.4104
+    },
+    "mimo": {
+      "n": 5,
+      "passed": 1,
+      "rate": 0.2,
+      "cost_usd": 0.033
+    }
+  },
+  "budget_ledger_total_500": {
+    "waves_1_to_4_usd": 360.89,
+    "wave5_usd": 79.84,
+    "grand_total_usd": 440.73,
+    "total_budget_cap_usd": 500.0,
+    "remaining_usd": 59.27
+  }
+}
