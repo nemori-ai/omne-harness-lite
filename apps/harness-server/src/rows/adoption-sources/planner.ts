@@ -199,7 +199,7 @@ export function createAdoptionPlanner<P>(options: AdoptionPlannerOptions<P>) {
   }
 
   async function collect(access: SessionAccess<P>, input: AdoptionPlannerInput): Promise<Answer> {
-    const recorded = structuredClone(input.recorded)
+    const recorded = input.recorded.map(item => ({ ...item }))
     const wanted = [...new Set([...recorded.map(item => item.capability), ...input.capabilities])]
     const residents: ResidentAdoption['residents'][number][] = []
     const keys: ResidentAdoption['keys'][number][] = []

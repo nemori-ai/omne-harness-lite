@@ -1,28 +1,75 @@
-// The four host rows take evidence only the entry holds: what this process may prove about work it does not run.
 import type { ContactEvidence } from '../contact-evidence.ts'
-import { enabledExtensionsOf } from '../rows/agent-host/enabled-extensions.ts'
-import { createAgentHostRow } from '../rows/agent-host/index.ts'
-import { createModelHostRow } from '../rows/model-host/index.ts'
-import { createModelRecordsRow } from '../rows/model-records/index.ts'
-import { createToolRecordsRow } from '../rows/tool-runtime/index.ts'
-import { releaseLoopCallSources } from './named-calls.ts'
-import { systemExtensionsOf } from '../rows/system-extensions/index.ts'
 
-export function entryHostRows(evidence: ContactEvidence): Readonly<Record<string, unknown>> {
-  return Object.freeze({
-    agentHostRow: createAgentHostRow({
-      ...releaseLoopCallSources,
-      enabledExtensionsOf,
-      systemExtensionsOf,
-      lostContact: (instance, about) => evidence.agent(instance, about),
-    }),
-    modelHostRow: createModelHostRow({ lostContact: call => evidence.call(call) }),
-    modelRecordsRow: createModelRecordsRow({ adopt: target => evidence.call(target.call) }),
-    toolRecordsRow: createToolRecordsRow({ lostContact: instance => evidence.tool(instance) }),
-  })
+export const HOST_ROW_NAMES = [
+  'agentHostRow',
+  'modelHostRow',
+  'modelRecordsRow',
+  'toolRecordsRow',
+] as const
+
+export async function loadEntryHostRows(
+  evidence: ContactEvidence,
+  names: ReadonlySet<string> = new Set(HOST_ROW_NAMES),
+): Promise<Readonly<Record<string, unknown>>> {
+  const entries = new Map<string, unknown>()
+  await Promise.all([
+    names.has('agentHostRow')
+      ? Promise.all([
+          import('../rows/agent-host/index.ts'),
+          import('../rows/agent-host/enabled-extensions.ts'),
+          import('../rows/system-extensions/index.ts'),
+          import('./named-calls.ts'),
+        ]).then(
+          ([
+            { createAgentHostRow },
+            { enabledExtensionsOf },
+            { systemExtensionsOf },
+            { releaseLoopCallSources },
+          ]) => {
+            entries.set(
+              'agentHostRow',
+              createAgentHostRow({
+                ...releaseLoopCallSources,
+                enabledExtensionsOf,
+                systemExtensionsOf,
+                lostContact: (instance, about) => evidence.agent(instance, about),
+              }),
+            )
+          },
+        )
+      : Promise.resolve(),
+    names.has('modelHostRow')
+      ? import('../rows/model-host/index.ts').then(({ createModelHostRow }) => {
+          entries.set(
+            'modelHostRow',
+            createModelHostRow({ lostContact: call => evidence.call(call) }),
+          )
+        })
+      : Promise.resolve(),
+    names.has('modelRecordsRow')
+      ? import('../rows/model-records/index.ts').then(({ createModelRecordsRow }) => {
+          entries.set(
+            'modelRecordsRow',
+            createModelRecordsRow({ adopt: target => evidence.call(target.call) }),
+          )
+        })
+      : Promise.resolve(),
+    names.has('toolRecordsRow')
+      ? import('../rows/tool-runtime/index.ts').then(({ createToolRecordsRow }) => {
+          entries.set(
+            'toolRecordsRow',
+            createToolRecordsRow({ lostContact: instance => evidence.tool(instance) }),
+          )
+        })
+      : Promise.resolve(),
+  ])
+  const ordered: Record<string, unknown> = {}
+  for (const name of HOST_ROW_NAMES) {
+    if (entries.has(name)) ordered[name] = entries.get(name)
+  }
+  return Object.freeze(ordered)
 }
 
-// Replaces the unbound instances that come with the release table; an instance a caller bound stays.
 export function withEntryRows(
   given: Readonly<Record<string, unknown>>,
   defaults: Readonly<Record<string, unknown>>,

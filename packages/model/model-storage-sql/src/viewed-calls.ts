@@ -68,6 +68,7 @@ export function viewedCalls(storage: SqlStorage, view: CallView): ViewedCalls {
       bound.delete(oldest)
     }
   }
+  const inFlight = new Map<string, Promise<Outcome<string, ModelFailure>>>()
   const viewed: ViewedCalls = {
     async read(domain, input) {
       if (domain.kind === 'unregistered' || input.operation !== null)
@@ -75,11 +76,24 @@ export function viewedCalls(storage: SqlStorage, view: CallView): ViewedCalls {
       const key = callKey(domain.domain.transactionDomain, input.tenant, input.call)
       let text = view.hit(key)
       if (text === undefined) {
-        const begun = view.begin()
-        const output = await readCallView(storage, domain.domain, input)
-        if ('failure' in output) return output
-        text = JSON.stringify(output.ok)
-        view.keep(key, text, begun)
+        let pending = inFlight.get(key)
+        if (pending === undefined) {
+          const begun = view.begin()
+          pending = readCallView(storage, domain.domain, input)
+            .then((output): Outcome<string, ModelFailure> => {
+              if ('failure' in output) return output
+              const serialized = JSON.stringify(output.ok)
+              view.keep(key, serialized, begun)
+              return { ok: serialized }
+            })
+            .finally(() => {
+              inFlight.delete(key)
+            })
+          inFlight.set(key, pending)
+        }
+        const resolved = await pending
+        if ('failure' in resolved) return resolved
+        text = resolved.ok
       }
       return parsedOf(text, input)
     },

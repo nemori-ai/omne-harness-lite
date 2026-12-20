@@ -323,14 +323,31 @@ function tenantCategory(
   return taken || declared ? undefined : shaped
 }
 
+const cachedCategoryReadings = new WeakMap<Registry, Map<string, CategoryReading>>()
+const cachedOfficialAssets = new WeakMap<Registry, readonly OfficialAsset[] | 'unavailable'>()
+
 function readingOf(registry: Registry, asker: CategoryAsker): CategoryReading {
+  let byAsker = cachedCategoryReadings.get(registry)
+  if (byAsker === undefined) {
+    byAsker = new Map()
+    cachedCategoryReadings.set(registry, byAsker)
+  }
+  const key = asker === null ? '' : `t:${asker}`
+  const hit = byAsker.get(key)
+  if (hit !== undefined) return hit
   const read = candidates<Contributed>(registry, ASSET_CATEGORIES_POINT, null, askerScope(asker))
-  if (read.kind !== 'read') return { kind: 'unavailable', detail: read.detail }
+  if (read.kind !== 'read') {
+    const failed: CategoryReading = { kind: 'unavailable', detail: read.detail }
+    byAsker.set(key, failed)
+    return failed
+  }
   const official = read.entries.filter(entry => entry.scope.length === 0).map(each => each.item)
   const tenants = read.entries
     .filter(entry => entry.scope.length > 0)
     .flatMap(entry => tenantCategory(registry, entry, official) ?? [])
-  return { kind: 'read', contributions: [...official, ...tenants] }
+  const succeeded: CategoryReading = { kind: 'read', contributions: [...official, ...tenants] }
+  byAsker.set(key, succeeded)
+  return succeeded
 }
 
 function tenantCategoryNames(registry: Registry): ReadonlySet<string> {
@@ -476,10 +493,15 @@ export class AssetCategoriesService extends Service {
 
   official(): readonly OfficialAsset[] | 'unavailable' {
     const registry = this.tree.registry()
+    const cached = cachedOfficialAssets.get(registry)
+    if (cached !== undefined) return cached
     const found: OfficialAsset[] = []
     for (const { category, point } of this.view.list(null)) {
       const read = candidates<HeldItem>(registry, point, null, scopeOfLayer('official'))
-      if (read.kind !== 'read') return 'unavailable'
+      if (read.kind !== 'read') {
+        cachedOfficialAssets.set(registry, 'unavailable')
+        return 'unavailable'
+      }
       const entries = [...read.entries].sort((left, right) => (left.key < right.key ? -1 : 1))
       for (const { key, item } of entries) {
         const hit = [...this.brought].find(each => broughtAs(each, point, key, item))
@@ -494,7 +516,9 @@ export class AssetCategoriesService extends Service {
         found.push(files === undefined ? at : { ...at, files })
       }
     }
-    return found
+    const frozen = Object.freeze(found)
+    cachedOfficialAssets.set(registry, frozen)
+    return frozen
   }
 }
 

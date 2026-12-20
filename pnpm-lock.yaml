@@ -983,6 +983,9 @@ importers:
       '@omne-harness/call-account':
         specifier: workspace:*
         version: link:../../packages/common/call-account
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../packages/common/canonical-json
       '@omne-harness/canvas-access':
         specifier: workspace:*
         version: link:../../packages/canvas/canvas-access
@@ -5554,6 +5557,9 @@ importers:
 
   packages/identity/authorization:
     dependencies:
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/exchange-refs':
         specifier: workspace:*
         version: link:../../common/exchange-refs
@@ -9318,6 +9324,9 @@ importers:
 
   packages/session/session-storage-sql:
     dependencies:
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
@@ -9947,6 +9956,9 @@ importers:
 
   packages/tool/tool:
     dependencies:
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block

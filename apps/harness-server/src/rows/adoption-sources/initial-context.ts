@@ -18,10 +18,10 @@ import {
 } from '../session-ad03/modes.ts'
 
 type Create = Extract<AdoptionEvidenceCommand, { kind: 'create' }>
-type Planned = ReturnType<typeof contextInitialization>['blocks'][number]
+type Planned = ReturnType<typeof contextInitialization>
 export type PreparedBlock = Readonly<{
   record: ContextPreparationRecord
-  outcome: Planned['outcome']
+  outcome: Planned['blocks'][number]['outcome']
 }>
 const unavailable = () =>
   fail({
@@ -33,7 +33,7 @@ const unavailable = () =>
 async function judged(
   installation: SessionModesInstallation,
   input: ContextCreation,
-  { block, preparation, outcome }: Planned,
+  { block, preparation, outcome }: Planned['blocks'][number],
 ): Promise<Outcome<PreparedBlock, SessionFailure>> {
   const prepared = await installation.prepareInitial(input, block)
   if ('failure' in prepared) return prepared
@@ -51,6 +51,7 @@ export async function prepareInitialContext<P>(
   ctx: Context,
   command: Create,
   access: SessionAccess<P> | undefined,
+  precomputed?: Planned,
 ): Promise<Outcome<readonly PreparedBlock[], SessionFailure>> {
   if (!command.input.creation.initialization?.sources.length) return succeed([])
   if (access === undefined) return unavailable()
@@ -59,9 +60,10 @@ export async function prepareInitialContext<P>(
   const mounted = await installation.ensure(command.input.tenant)
   if (mounted.kind !== 'ready') return unavailable()
   const input = { ...command.input, principal: access.principal }
+  const planned = precomputed ?? contextInitialization(input)
+  const results = await Promise.all(planned.blocks.map(item => judged(installation, input, item)))
   const blocks: PreparedBlock[] = []
-  for (const planned of contextInitialization(input).blocks) {
-    const block = await judged(installation, input, planned)
+  for (const block of results) {
     if ('failure' in block) return block
     blocks.push(block.ok)
   }

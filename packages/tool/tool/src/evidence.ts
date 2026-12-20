@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { canonicalRecordText } from '@omne-harness/canonical-json/record'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
   decodeToolOperationId,
@@ -19,35 +20,14 @@ import type { TenantId } from './ledger-store.ts'
 
 export const LEDGER_OWNER = '@omne-harness/tool'
 
+const STRICT_SCALARS = { strictScalars: true } as const
+
 export function canonicalJson(value: unknown): string {
-  return JSON.stringify(canonical(value))
+  return canonicalRecordText(value, STRICT_SCALARS)
 }
 
 export function sameFactValue(left: unknown, right: unknown): boolean {
   return canonicalJson(left) === canonicalJson(right)
-}
-
-function canonical(value: unknown): unknown {
-  if (typeof value === 'object' && value !== null)
-    return Array.isArray(value) ? value.map(canonical) : canonicalObject(value)
-  return canonicalScalar(value)
-}
-
-function canonicalScalar(value: unknown): unknown {
-  if (typeof value === 'function' || typeof value === 'symbol' || typeof value === 'bigint')
-    throw new TypeError(`a ${typeof value} has no canonical JSON`)
-  if (typeof value === 'number' && !Number.isFinite(value))
-    throw new TypeError('a non-finite number has no canonical JSON')
-  return value
-}
-
-function canonicalObject(value: object): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  for (const key of Object.keys(value).sort()) {
-    const member: unknown = Reflect.get(value, key)
-    if (member !== undefined) out[key] = canonical(member)
-  }
-  return out
 }
 
 export function digestOf(value: unknown): string {

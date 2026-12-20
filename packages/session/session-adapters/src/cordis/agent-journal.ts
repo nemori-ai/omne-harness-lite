@@ -1,5 +1,5 @@
 import { createJournalHistoryReadiness } from './agent-journal-history.ts'
-import { sessionCaller } from '../testing/factory-values.ts'
+import { sessionCaller } from '../session-caller.ts'
 import { jointCommandOf, joinsSession, type JointState } from '../joint-command.ts'
 import { sessionCommitCommands } from '@omne-harness/session-storage-sql/participants'
 import { createHash, randomUUID } from 'node:crypto'

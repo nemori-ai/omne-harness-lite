@@ -1,6 +1,5 @@
 import type { Plugin } from '@deepseek-ai/cordis'
 import type { Swap } from '@omne-harness/assembly'
-import * as cordisExports from './cordis.ts'
 import { rowDeclarationOf, type RowDeclaration } from './row.ts'
 import { trustedScopes, visibility as s0Visibility } from './s0/rows.ts'
 import { rowManifests as s0Manifests } from './s0/stubs.ts'
@@ -63,22 +62,36 @@ export const serveVisibility: Visibility = new Map(
   trustedScopes.map(scope => [scope.row, [...scope.names]]),
 )
 
-export function serveProfile(plugins: Readonly<Record<string, unknown>> = cordisExports): Profile {
+import { RELEASE_ALLOWLIST } from './release-plugins.ts'
+
+export function serveProfile(
+  plugins?: Readonly<Record<string, unknown>>,
+  extraAllowlist: readonly string[] = [],
+): Profile {
+  if (plugins === undefined) {
+    return {
+      mode: 'serve',
+      allowlist: RELEASE_ALLOWLIST,
+      stubManifests: serveManifests,
+      visibility: serveVisibility,
+      declarations: new Map(),
+    }
+  }
   const declarations = new Map<string, DeclaredExport>()
-  const allowlist: string[] = []
+  const allowlist = new Set<string>(extraAllowlist)
   for (const [name, plugin] of Object.entries(plugins)) {
     if (name === STUB_EXPORT) {
-      allowlist.push(name)
+      allowlist.add(name)
       continue
     }
     const declaration = rowDeclarationOf(plugin)
     if (declaration === undefined || !isPluginObject(plugin)) continue
     declarations.set(name, { plugin, declaration })
-    allowlist.push(name)
+    allowlist.add(name)
   }
   return {
     mode: 'serve',
-    allowlist,
+    allowlist: [...allowlist],
     stubManifests: serveManifests,
     visibility: serveVisibility,
     declarations,

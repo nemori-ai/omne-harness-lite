@@ -1,10 +1,19 @@
 import type { Tiktoken } from 'js-tiktoken/lite'
+import {
+  loadNativeTokenizerBinding,
+  type NativeTokenizerBinding,
+  type NativeTokenizerOperatorInstance,
+} from './native-operator.ts'
+import type { TiktokenRanks } from './resources.ts'
 
 type RankLookup = (bytes: Uint8Array, start: number, end: number) => number | undefined
 type EngineSnapshot = Readonly<{
   pattern: string
   lookup: RankLookup
   finite: boolean
+  flatBytes: Uint8Array
+  lengths: number[]
+  ranks: number[]
 }>
 type Part = {
   readonly start: number
@@ -37,15 +46,33 @@ function snapshotPinnedEngine(engine: unknown): EngineSnapshot {
   const entries: ReadonlyMap<unknown, unknown> = engine.rankMap
   let maxTokenBytes = 0
   let finite = true
+  let totalBytes = 0
+  const decoded: { readonly bytes: Uint8Array; readonly rank: number }[] = []
   for (const [key, rank] of entries) {
     if (typeof key !== 'string' || typeof rank !== 'number') throw incompatible()
-    maxTokenBytes = Math.max(maxTokenBytes, key === '' ? 0 : key.split(',').length)
+    const bytes = key === '' ? new Uint8Array(0) : Uint8Array.from(key.split(',').map(Number))
+    maxTokenBytes = Math.max(maxTokenBytes, bytes.length)
+    totalBytes += bytes.length
     finite &&= Number.isFinite(rank)
+    decoded.push({ bytes, rank })
+  }
+  const flatBytes = new Uint8Array(totalBytes)
+  const lengths: number[] = []
+  const rankList: number[] = []
+  let offset = 0
+  for (const item of decoded) {
+    flatBytes.set(item.bytes, offset)
+    offset += item.bytes.length
+    lengths.push(item.bytes.length)
+    rankList.push(item.rank)
   }
   const ranks = entries as ReadonlyMap<string, number>
   return {
     pattern: engine.patStr,
     finite,
+    flatBytes,
+    lengths,
+    ranks: rankList,
     lookup: (bytes, start, end) =>
       end - start > maxTokenBytes ? undefined : ranks.get(bytes.subarray(start, end).join(',')),
   }
@@ -54,38 +81,144 @@ function snapshotPinnedEngine(engine: unknown): EngineSnapshot {
 type PinnedEngine = {
   readonly snapshot: EngineSnapshot
   pattern: RegExp | undefined
+  nativeOperator: NativeTokenizerOperatorInstance | null | undefined
 }
 const pinned = new WeakMap<object, PinnedEngine>()
 const encoder = new TextEncoder()
+const defaultNativeBinding = loadNativeTokenizerBinding()
 
-type ReusePiece = (piece: Readonly<{ text: string; calculate: () => number }>) => number
+export type ReusePiece = (piece: Readonly<{ text: string; calculate: () => number }>) => number
+export type OrdinaryCounter = (
+  text: string,
+  reuse?: ReusePiece,
+  cancelled?: () => void,
+  cancellationBytes?: Uint8Array,
+) => number
+
 export function createOrdinaryCounter(
   engine: Tiktoken,
-): (text: string, reuse?: ReusePiece, cancelled?: () => void) => number {
+  nativeBinding: NativeTokenizerBinding | null = defaultNativeBinding,
+): OrdinaryCounter {
   const pinnedEngine = pinEngine(engine)
   const snapshot = pinnedEngine.snapshot
   if (!snapshot.finite) return text => (text === '' ? 0 : engine.encode(text, [], []).length)
-  return (text, reuse, cancelled = () => {}) => countOrdinary(pinnedEngine, text, reuse, cancelled)
+  return (text, reuse, cancelled = () => {}, cancellationBytes) =>
+    countOrdinary(pinnedEngine, nativeBinding, text, reuse, cancelled, cancellationBytes)
+}
+
+export function createRanksOrdinaryCounter(
+  ranks: TiktokenRanks,
+  fallbackEngine: () => Tiktoken,
+  nativeBinding: NativeTokenizerBinding | null = defaultNativeBinding,
+): OrdinaryCounter {
+  if (nativeBinding !== null) {
+    let operator: NativeTokenizerOperatorInstance | undefined
+    try {
+      operator = nativeBinding.NativeTokenizerOperator.fromBpeRanks(ranks.patStr, ranks.bpeRanks)
+    } catch {
+      operator = undefined
+    }
+    if (operator !== undefined) {
+      const active = operator
+      let compiledPattern: RegExp | undefined
+      return (text, reuse, cancelled = () => {}, cancellationBytes) => {
+        if (text === '') return 0
+        const pattern = (compiledPattern ??= new RegExp(ranks.patStr, 'ug'))
+        pattern.lastIndex = 0
+        if (reuse === undefined) {
+          let total = 0
+          for (const match of text.matchAll(pattern)) {
+            cancelled()
+            total += active.countPiece(match[0], cancellationBytes)
+          }
+          return total
+        }
+        return countWithNativePieceBatch(text, pattern, active, reuse, cancelled, cancellationBytes)
+      }
+    }
+  }
+  let lazyCounter: OrdinaryCounter | undefined
+  return (text, reuse, cancelled, cancellationBytes) => {
+    lazyCounter ??= createOrdinaryCounter(fallbackEngine(), null)
+    return lazyCounter(text, reuse, cancelled, cancellationBytes)
+  }
+}
+
+function countWithNativePieceBatch(
+  text: string,
+  pattern: RegExp,
+  operator: NativeTokenizerOperatorInstance,
+  reuse: ReusePiece,
+  cancelled: () => void,
+  cancellationBytes: Uint8Array | undefined,
+): number {
+  let count = 0
+  for (const match of text.matchAll(pattern)) {
+    cancelled()
+    const pieceText = match[0]
+    count += reuse({
+      text: pieceText,
+      calculate: () => operator.countPiece(pieceText, cancellationBytes),
+    })
+  }
+  return count
 }
 
 function pinEngine(engine: unknown): PinnedEngine {
   const known = typeof engine === 'object' && engine !== null ? pinned.get(engine) : undefined
   if (known !== undefined) return known
-  const created: PinnedEngine = { snapshot: snapshotPinnedEngine(engine), pattern: undefined }
+  const created: PinnedEngine = {
+    snapshot: snapshotPinnedEngine(engine),
+    pattern: undefined,
+    nativeOperator: undefined,
+  }
   if (typeof engine === 'object' && engine !== null) pinned.set(engine, created)
   return created
 }
 
+function nativeOperatorOf(
+  pinnedEngine: PinnedEngine,
+  binding: NativeTokenizerBinding | null,
+): NativeTokenizerOperatorInstance | null {
+  if (binding === null) return null
+  if (pinnedEngine.nativeOperator !== undefined) return pinnedEngine.nativeOperator
+  const { snapshot } = pinnedEngine
+  try {
+    pinnedEngine.nativeOperator = new binding.NativeTokenizerOperator(
+      snapshot.pattern,
+      snapshot.flatBytes,
+      snapshot.lengths,
+      snapshot.ranks,
+    )
+  } catch {
+    pinnedEngine.nativeOperator = null
+  }
+  return pinnedEngine.nativeOperator
+}
+
 function countOrdinary(
   pinnedEngine: PinnedEngine,
+  binding: NativeTokenizerBinding | null,
   text: string,
   reuse: ReusePiece | undefined,
   cancelled: () => void,
+  cancellationBytes: Uint8Array | undefined,
 ): number {
   if (text === '') return 0
   const snapshot = pinnedEngine.snapshot
   const pattern = (pinnedEngine.pattern ??= new RegExp(snapshot.pattern, 'ug'))
   pattern.lastIndex = 0
+  const nativeOp = nativeOperatorOf(pinnedEngine, binding)
+  if (nativeOp !== null) {
+    if (reuse !== undefined)
+      return countWithNativePieceBatch(text, pattern, nativeOp, reuse, cancelled, cancellationBytes)
+    let total = 0
+    for (const match of text.matchAll(pattern)) {
+      cancelled()
+      total += nativeOp.countPiece(match[0], cancellationBytes)
+    }
+    return total
+  }
   let count = 0
   for (const match of text.matchAll(pattern)) {
     cancelled()
@@ -97,6 +230,7 @@ function countOrdinary(
 
 function countPiece(snapshot: EngineSnapshot, bytes: Uint8Array, cancelled: () => void): number {
   if (snapshot.lookup(bytes, 0, bytes.length) !== undefined || bytes.length === 1) return 1
+  if (bytes.length === 0) return 0
   const state = newMergeState(bytes.length, cancelled)
   for (let part = state.head; part !== undefined; part = part.next) {
     cancelled()

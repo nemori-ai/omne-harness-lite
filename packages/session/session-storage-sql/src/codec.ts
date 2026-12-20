@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { canonicalRecordText } from '@omne-harness/canonical-json/record'
 import { tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
 import type { JsonValue } from '@omne-harness/sql-contract'
 
@@ -37,6 +38,46 @@ export function encodeValue(value: unknown): JsonValue {
   return out
 }
 
+export function stringifyEncodedValue(value: unknown): string {
+  if (value === null || value === undefined) return 'null'
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  if (typeof value === 'string') return JSON.stringify(value)
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new TypeError('a non-finite number is not JSON')
+    return String(value)
+  }
+  if (Array.isArray(value)) {
+    let out = '['
+    for (let index = 0; index < value.length; index += 1) {
+      if (index > 0) out += ','
+      out += stringifyEncodedValue(value[index])
+    }
+    return `${out}]`
+  }
+  if (!isRecord(value)) throw new TypeError(`a ${typeof value} is not JSON data`)
+  if (value['name'] === 'TenantId') {
+    const text = tenantCodec.encode(value as never)
+    if (!text.ok) throw new TypeError('a tenant that legal-identity did not mint')
+    return `{"${TENANT}":${JSON.stringify(text.value)}}`
+  }
+  if (value['name'] === 'WorkspaceId') {
+    const text = workspaceCodec.encode(value as never)
+    if (!text.ok) throw new TypeError('a workspace that legal-identity did not mint')
+    return `{"${WORKSPACE}":${JSON.stringify(text.value)}}`
+  }
+  let out = '{'
+  let first = true
+  for (const [key, member] of Object.entries(value)) {
+    if (key === TENANT || key === WORKSPACE)
+      throw new TypeError(`the member name ${key} is reserved`)
+    if (member === undefined) continue
+    if (!first) out += ','
+    first = false
+    out += `${JSON.stringify(key)}:${stringifyEncodedValue(member)}`
+  }
+  return `${out}}`
+}
+
 export function decodeValue(value: JsonValue): unknown {
   if (Array.isArray(value)) return value.map(item => decodeValue(item))
   if (!isRecord(value)) return value
@@ -56,15 +97,10 @@ export function decodeValue(value: JsonValue): unknown {
   return out
 }
 
+const UNDEF_AS_NULL = { undefinedAsNull: true } as const
+
 export function canonicalText(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(item => canonicalText(item)).join(',')}]`
-  if (isRecord(value))
-    return `{${Object.keys(value)
-      .sort()
-      .filter(key => value[key] !== undefined)
-      .map(key => `${JSON.stringify(key)}:${canonicalText(value[key])}`)
-      .join(',')}}`
-  return JSON.stringify(value) ?? 'null'
+  return canonicalRecordText(value, UNDEF_AS_NULL)
 }
 
 export const isCount = (value: unknown): value is string =>

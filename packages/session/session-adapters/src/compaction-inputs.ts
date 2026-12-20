@@ -134,7 +134,7 @@ export function createSessionCompactionInputs<P>(
         : succeed({ source: published.ok, schema, digest: hash(compactionInputText(checked.ok)) })
     },
     async read(input) {
-      const reference = structuredClone(input.reference)
+      const reference = input.reference
       if (canonical(reference.schema) !== canonical(schema))
         return fail(invalid('schema', 'unknown frozen input schema'))
       const opened = await bytes.open({ ...input, source: reference.source })

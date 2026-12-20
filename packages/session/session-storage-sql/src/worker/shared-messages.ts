@@ -74,6 +74,7 @@ export function readSharedEntry(port: Executor, tenant: string, encoded: string)
 
 /** The entry's text with its shared body read in; an entry that names no shared body keeps its text as stored. */
 export function readHistoryEntryText(port: Executor, tenant: string, encoded: string): string {
+  if (!encoded.includes('"messageBody"')) return encoded
   const entry = readEntryText(encoded)
   const expanded = expandedShared(port, tenant, entry)
   return expanded === null ? encoded : writeEntryText(expanded)

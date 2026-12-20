@@ -440,16 +440,31 @@ export const timesOf = (
       ]),
 ]
 
-export const sampleOf = (trajectory: Trajectory) => ({
-  digests: trajectory.digests,
-  measures: {
-    'wall ms': trajectory.wallMs,
-    ...(trajectory.processorMs === null ? {} : { 'server processor ms': trajectory.processorMs }),
-    'wall ms of a step': median(trajectory.steps.map(step => step.wallMs)),
-    'reads of a step': median(trajectory.steps.map(step => step.reads)),
-    'commit bytes of a step': median(trajectory.steps.map(step => step.commitBytes)),
-  },
-})
+export const sampleOf = (trajectory: Trajectory) => {
+  const cold = trajectory.openings.flatMap(opening =>
+    opening.cold && opening.wallMs !== undefined ? [opening.wallMs] : [],
+  )
+  const watched = trajectory.watchings.flatMap(watching =>
+    watching.wallMs === undefined ? [] : [watching.wallMs],
+  )
+  return {
+    digests: trajectory.digests,
+    measures: {
+      'wall ms': trajectory.wallMs,
+      ...(trajectory.processorMs === null ? {} : { 'server processor ms': trajectory.processorMs }),
+      'wall ms of a step': median(trajectory.steps.map(step => step.wallMs)),
+      ...(trajectory.startupMs === undefined || trajectory.startupMs.length === 0
+        ? {}
+        : { 'wall ms of starting the server': median(trajectory.startupMs) }),
+      ...(cold.length === 0
+        ? {}
+        : { 'wall ms of taking the first input after a restart': median(cold) }),
+      ...(watched.length === 0 ? {} : { 'wall ms of opening an observation': median(watched) }),
+      'reads of a step': median(trajectory.steps.map(step => step.reads)),
+      'commit bytes of a step': median(trajectory.steps.map(step => step.commitBytes)),
+    },
+  }
+}
 
 export const CHANGES: Readonly<Record<string, number>> = {
   'reads of a step': READ_ALLOWANCE,

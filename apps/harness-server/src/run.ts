@@ -1,8 +1,8 @@
 import { Context, type Plugin } from '@deepseek-ai/cordis'
 import { ConfigError } from './config-schema.ts'
-import * as releasePlugins from './cordis.ts'
+import { flushCompileCache } from './compile-cache.ts'
 import { createHostFilesRuntime, type HostFilesRuntime } from './host-files.ts'
-import { entryHostRows, withEntryRows } from './entry/host-rows.ts'
+import { loadReleaseEntryObjects, loadStorageEntryObjects } from './entry/lazy.ts'
 import type { BrowserSource } from './rows/execution-host/browser.ts'
 import {
   createExecutionHostBinding,
@@ -12,7 +12,8 @@ import {
 } from './rows/execution-host/index.ts'
 import { createTelemetryBinding } from './rows/telemetry/index.ts'
 import { installToolResultDisclosure } from './model/tool-result-disclosure.ts'
-import { entryObjects as releaseEntryObjects } from './entry/index.ts'
+import { RELEASE_ALLOWLIST } from './release-plugins.ts'
+import { recordLineWriter, lineWriter, type S0Record, type TextSink } from './record-writer.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
 import {
@@ -36,6 +37,7 @@ import {
   NO_MANIFEST,
   placeholderNames,
   type Probes,
+  resolveServePlugins,
   stubRowPlugin,
 } from './serve-support.ts'
 import {
@@ -85,21 +87,7 @@ import type {
 } from './types.ts'
 import { isDirectoryRow, pluginRows, type TreeRow } from './types.ts'
 
-export type S0Record = { readonly kind: string } & Readonly<Record<string, unknown>>
-
-export type TextSink = Readonly<{ write(text: string): unknown }>
-
-export function recordLineWriter(sink: TextSink): (record: unknown) => void {
-  return record => {
-    sink.write(`${JSON.stringify(record)}\n`)
-  }
-}
-
-export function lineWriter(sink: TextSink): (line: string) => void {
-  return line => {
-    sink.write(`${line}\n`)
-  }
-}
+export { recordLineWriter, lineWriter, type S0Record, type TextSink }
 
 function sealedAfterShutdownResult(
   write: (record: S0Record) => void,
@@ -423,13 +411,7 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
     lock = opened.lock
     return null
   }
-  // A worker of a daemon holds no lock on the directory: what it may prove is the units it holds.
   const units = options.role === 'worker' ? new UnitEvidence() : undefined
-  const plugins = withEntryRows(
-    options.plugins ?? { ...releasePlugins, ...options.extraPlugins },
-    releasePlugins,
-    entryHostRows(units ?? lockEvidence(() => lock)),
-  )
   const write: RunServeOptions['write'] = record => {
     if (
       options.role === undefined &&
@@ -440,7 +422,35 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
     options.write(record)
   }
   try {
-    return await runServeWithHostFiles({ ...options, plugins, write }, hostFiles, lockState, units)
+    const resolved = await resolveServePlugins(options, units ?? lockEvidence(() => lock))
+    if ('code' in resolved && 'message' in resolved && typeof resolved.code === 'string') {
+      options.stderr(`${SERVE_PREFIX}: ${resolved.code}: ${resolved.message}`)
+      return {
+        exitCode: 2,
+        accepting: false,
+        barrierCalls: 0,
+        startedRows: [],
+        appliedRows: [],
+        implementations: { real: 0, 'contract-double': 0, 's0-double': 0 },
+      }
+    }
+    const defaultEntries =
+      options.entryObjects !== undefined
+        ? options.entryObjects
+        : options.role === 'storage'
+          ? await loadStorageEntryObjects()
+          : await loadReleaseEntryObjects()
+    const extraAllowlist =
+      options.plugins === undefined
+        ? [...RELEASE_ALLOWLIST, ...Object.keys(options.extraPlugins ?? {})]
+        : []
+    return await runServeWithHostFiles(
+      { ...options, plugins: resolved, entryObjects: defaultEntries, write },
+      hostFiles,
+      lockState,
+      units,
+      extraAllowlist,
+    )
   } finally {
     await hostFiles.close()
     lock?.release()
@@ -683,6 +693,7 @@ async function runServeWithHostFiles(
   hostFiles: HostFilesRuntime,
   lockState: (rows: readonly TreeRow[]) => Promise<string | null>,
   units?: UnitEvidence,
+  extraAllowlist: readonly string[] = [],
 ): Promise<ServeResult> {
   const { stderr } = options
   const write = sealedAfterShutdownResult(options.write, stderr)
@@ -692,11 +703,10 @@ async function runServeWithHostFiles(
     stderr,
     summary: line => stderr(`${SERVE_PREFIX}: ${line}`),
   })
-  const profile = serveProfile({
-    ...(options.plugins ?? { ...releasePlugins, ...options.extraPlugins }),
-    executionHost: executionHost.plugin,
-    telemetry: telemetry.plugin,
-  })
+  const profile = serveProfile(
+    { ...options.plugins, executionHost: executionHost.plugin, telemetry: telemetry.plugin },
+    extraAllowlist,
+  )
   const probes: Probes = { started: [], applied: [] }
   let barrierCalls = 0
   let accepting = false
@@ -856,7 +866,7 @@ function announceEntries(
   modules: Parameters<typeof entryObjectsOf>[0]
   placeholders: readonly ServiceName[]
 }> {
-  const modules = options.entryObjects ?? releaseEntryObjects
+  const modules = options.entryObjects ?? []
   const placeholders = placeholderNames(
     rows,
     profile,
@@ -958,6 +968,7 @@ async function serveAndClose(
         }),
   })
   const accepting = startCode === 0
+  if (accepting) queueMicrotask(flushCompileCache)
   const control = {
     stateRoot: options.stateRoot,
     ...(options.controlStop === undefined ? {} : { stop: options.controlStop }),

@@ -6,7 +6,7 @@ import type {
 } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { adoptionProblem } from './adoption.ts'
-import { createOrdinaryCounter } from './ordinary-counter.ts'
+import { createRanksOrdinaryCounter } from './ordinary-counter.ts'
 import type { TiktokenResources } from './resources.ts'
 import type { PieceCache } from './piece-cache.ts'
 import { frozenDefinition } from './definition.ts'
@@ -20,6 +20,7 @@ export type WorkerTokenizer = Readonly<{
     lease: number,
     cache: PieceCache,
     cancelled: () => void,
+    cancellationBytes?: Uint8Array,
   ): Count
 }>
 
@@ -63,18 +64,27 @@ export function createWorkerTokenizer(
   const mismatch = adoptionProblem(resources)
   if (mismatch !== undefined) return unavailable(mismatch)
   const { patStr, specialTokens, bpeRanks } = resources.ranks
-  const engine = new Tiktoken({
-    pat_str: patStr,
-    special_tokens: { ...specialTokens },
-    bpe_ranks: bpeRanks,
-  })
-  const ordinary = createOrdinaryCounter(engine)
+  const ordinary = createRanksOrdinaryCounter(
+    resources.ranks,
+    () =>
+      new Tiktoken({
+        pat_str: patStr,
+        special_tokens: { ...specialTokens },
+        bpe_ranks: bpeRanks,
+      }),
+  )
   const allowed: ReadonlySet<string> = new Set(Object.keys(resources.specialTokens))
   const tokenizer: WorkerTokenizer = {
     definition: frozenDefinition(resources.definition),
-    count: (input, lease, cache, cancelled) =>
+    count: (input, lease, cache, cancelled, cancellationBytes) =>
       countSegments(
-        text => ordinary(text, piece => cache.count(lease, piece.text, piece.calculate), cancelled),
+        text =>
+          ordinary(
+            text,
+            piece => cache.count(lease, piece.text, piece.calculate),
+            cancelled,
+            cancellationBytes,
+          ),
         allowed,
         input,
       ),

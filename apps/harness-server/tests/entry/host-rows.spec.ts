@@ -1,7 +1,7 @@
 // The host rows the entry binds to its evidence, and which of the given rows they replace.
 import { describe, expect, it } from 'vitest'
 import type { ContactEvidence } from '../../src/contact-evidence.ts'
-import { entryHostRows, withEntryRows } from '../../src/entry/host-rows.ts'
+import { loadEntryHostRows, withEntryRows } from '../../src/entry/host-rows.ts'
 import { rowDeclarationOf } from '../../src/row.ts'
 
 describe('the rows the entry binds', () => {
@@ -25,9 +25,9 @@ describe('the rows the entry binds', () => {
     expect(Object.isFrozen(merged)).toBe(true)
   })
 
-  it('are the four host rows, each a declared row of its own name', () => {
+  it('are the four host rows, each a declared row of its own name', async () => {
     const none: ContactEvidence = { agent: () => null, call: () => null, tool: () => null }
-    const rows = entryHostRows(none)
+    const rows = await loadEntryHostRows(none)
     expect(Object.isFrozen(rows)).toBe(true)
     expect(
       Object.entries(rows).map(([name, plugin]) => [name, rowDeclarationOf(plugin)?.row]),

@@ -25,6 +25,7 @@ export type ChildSetting = Readonly<{
   dependencyDeadlineMs?: number
   files: ChildFiles
   forward: (record: S0Record) => void
+  forwardLine?: (rawJsonLine: string) => void
   stderr: (line: string) => void
   /** What a child announces about itself, by the child it came from. */
   announce?: (from: ChildName, message: Readonly<Record<string, unknown>>) => void
@@ -62,15 +63,31 @@ function argsOf(name: ChildName, setting: ChildSetting): string[] {
 function eachRecord(
   stream: NodeJS.ReadableStream | null,
   garbage: () => void,
-  given: (record: S0Record) => void,
+  given: (record: S0Record, rawLine: string) => void,
 ): void {
   let pending = ''
   stream?.setEncoding('utf8')
   stream?.on('data', (bytes: string) => {
     pending += bytes
-    const lines = pending.split('\n')
-    pending = lines.pop() ?? ''
-    for (const line of lines.filter(each => each !== '')) {
+    let start = 0
+    for (let nl = pending.indexOf('\n', start); nl !== -1; nl = pending.indexOf('\n', start)) {
+      const line = pending.slice(start, nl)
+      start = nl + 1
+      if (line === '') continue
+      if (
+        line.startsWith('{"') &&
+        !line.includes('"startup-result"') &&
+        !line.includes('"shutdown-result"')
+      ) {
+        try {
+          JSON.parse(line)
+        } catch {
+          garbage()
+          continue
+        }
+        given({ kind: 'forwarded' }, line)
+        continue
+      }
       let record: S0Record
       try {
         record = JSON.parse(line) as S0Record
@@ -78,8 +95,9 @@ function eachRecord(
         garbage()
         continue
       }
-      given(record)
+      given(record, line)
     }
+    pending = start === 0 ? pending : pending.slice(start)
   })
 }
 
@@ -120,11 +138,20 @@ export function startChild(
   })
   const told = (): void =>
     setting.stderr(`daemon: ${labelOf(name)} wrote a line that is not a record`)
-  eachRecord(spawned.stdout, told, record => {
+  const childEnvelopePrefix = `{"kind":"child-record","role":${JSON.stringify(name.role)},"slot":${name.slot === undefined ? 'null' : String(name.slot)},"record":`
+  eachRecord(spawned.stdout, told, (record, rawLine) => {
     setting.onAlive?.(name)
     if (record.kind === 'startup-result' && record['accepting'] === true) readySeen(true)
     else if (record.kind === 'shutdown-result') shutdownSeen(record)
-    else setting.forward({ kind: 'child-record', role: name.role, slot: name.slot ?? null, record })
+    else if (setting.forwardLine !== undefined)
+      setting.forwardLine(`${childEnvelopePrefix}${rawLine}}\n`)
+    else
+      setting.forward({
+        kind: 'child-record',
+        role: name.role,
+        slot: name.slot ?? null,
+        record: record.kind === 'forwarded' ? (JSON.parse(rawLine) as S0Record) : record,
+      })
   })
   spawned.stderr?.setEncoding('utf8')
   spawned.stderr?.on('data', (bytes: string) =>

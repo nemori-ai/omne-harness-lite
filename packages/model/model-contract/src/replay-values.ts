@@ -186,15 +186,36 @@ function createPrefix(input: ReplayProjectionInput) {
   }
 }
 
+const byCodeUnits = (left: string, right: string): number =>
+  left < right ? -1 : left > right ? 1 : 0
+
 function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
-  if (value !== null && typeof value === 'object')
-    return `{${Object.entries(value)
-      // The keys of one object are distinct, so no two compare equal.
-      .sort(([left], [right]) => (left < right ? -1 : 1))
-      .map(([key, member]) => `${JSON.stringify(key)}:${canonical(member)}`)
-      .join(',')}}`
-  return value === undefined ? 'null' : JSON.stringify(value)
+  if (value === null || value === undefined) return 'null'
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  if (typeof value === 'number') return Number.isFinite(value) ? JSON.stringify(value) : 'null'
+  if (typeof value === 'string') return JSON.stringify(value)
+  if (Array.isArray(value)) {
+    let out = '['
+    for (let index = 0; index < value.length; index += 1) {
+      if (index > 0) out += ','
+      out += canonical(value[index])
+    }
+    return `${out}]`
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value).sort(([left], [right]) => byCodeUnits(left, right))
+    let out = '{'
+    let first = true
+    for (let index = 0; index < entries.length; index += 1) {
+      const [key, member] = entries[index]!
+      if (member === undefined) continue
+      if (!first) out += ','
+      first = false
+      out += `${JSON.stringify(key)}:${canonical(member)}`
+    }
+    return `${out}}`
+  }
+  return 'null'
 }
 
 function digest(value: unknown): string {

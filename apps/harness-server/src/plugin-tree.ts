@@ -1,3 +1,4 @@
+import { canonicalRecordText } from '@omne-harness/canonical-json/record'
 import { ConfigError, distributionSchema, operatorSchema, parseBoundary } from './config-schema.ts'
 import {
   isDirectoryRow,
@@ -100,21 +101,12 @@ export function loadTree(
     : { ...tree, named: [...(listed ?? []), ...external] }
 }
 
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
-  if (value !== null && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
-    return `{${entries.join(',')}}`
-  }
-  return JSON.stringify(value)
-}
+const UNDEF_AS_NULL = { undefinedAsNull: true } as const
 
 export function printTree(tree: ResolvedTree): string {
   const lines = tree.rows.map(
     (row, index) =>
-      `${index} ${row.id} ${isDirectoryRow(row) ? `directory=${row.directory}` : `plugin=${row.plugin}`} source=${row.source} config=${canonicalJson(row.config)}`,
+      `${index} ${row.id} ${isDirectoryRow(row) ? `directory=${row.directory}` : `plugin=${row.plugin}`} source=${row.source} config=${canonicalRecordText(row.config, UNDEF_AS_NULL)}`,
   )
   for (const row of tree.disabled) lines.push(`- ${row.id} disabled source=${row.source}`)
   return `${lines.join('\n')}\n`

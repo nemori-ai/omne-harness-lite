@@ -1,6 +1,5 @@
-import { readEntryText } from '../entry-codec.ts'
+import { readEntrySchemaOnly } from '../entry-codec.ts'
 import { readHistoryEntryText } from './shared-messages.ts'
-import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import { big, handler, oneRow, packed, PAGE_ROWS, rowsOf, scopeOf } from './support.ts'
 
@@ -140,10 +139,7 @@ export default handler('session.history', (raw, port) => {
   return {
     kind: 'page',
     upper: String(upperRow?.['revision'] ?? journal['tail']),
-    interpreter:
-      sample === undefined
-        ? null
-        : (readEntryText(packed(sample['entry'])).schema as unknown as JsonValue),
+    interpreter: sample === undefined ? null : readEntrySchemaOnly(packed(sample['entry'])),
     entries: taken.map(row => readHistoryEntryText(port, scope.tenant, packed(row['entry']))),
     scannedThrough: String(lastPosition),
     next: exhausted

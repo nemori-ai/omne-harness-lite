@@ -1,8 +1,8 @@
 import type { DurableEvidence, HistoryEntry } from '@omne-harness/session-contract'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlCell, SqlValue } from '@omne-harness/sql-contract/worker'
-import { canonicalText, decodeValue, plainOf, sha256 } from '../codec.ts'
-import { readEntryText } from '../entry-codec.ts'
+import { canonicalText, decodeValue, sha256 } from '../codec.ts'
+import { readEntryWithPlainPayload } from '../entry-codec.ts'
 import { packed, rowsOf, text, type Executor, type Row } from './support.ts'
 
 const OWNER = '@omne-harness/session-storage-sql'
@@ -78,13 +78,13 @@ export const rowEvidence = (scope: Scope, row: Planted): DurableEvidence =>
 
 export function plant(row: Row, grants?: ReadonlyMap<string, DurableEvidence>): Planted {
   const id = text(row['position'])
-  const entry = readEntryText(packed(row['entry']), `sl_entry ${id}`)
+  const { entry, data } = readEntryWithPlainPayload(packed(row['entry']), `sl_entry ${id}`)
   const grant = grants?.get(id)
   return {
     id,
     revision: text(row['revision']),
     entry,
-    data: (plainOf(entry.payload) ?? {}) as Record<string, unknown>,
+    data,
     ...(grant === undefined ? {} : { grant }),
   }
 }

@@ -54,12 +54,19 @@ function count(current: WorkerState, command: Extract<WorkerCommand, { kind: 'co
   const tokenizer = current.tokenizers[command.resource]
   if (tokenizer === undefined) throw new Error('tokenizer resource is not initialized')
   const cancellation = new Int32Array(command.cancellation)
+  const cancellationBytes = new Uint8Array(command.cancellation)
   const cancelled = () => {
     if (Atomics.load(cancellation, 0) !== 0) throw new Error('tokenizer count cancelled')
   }
   try {
     cancelled()
-    const result = tokenizer.count(command.segments, command.lease, current.cache, cancelled)
+    const result = tokenizer.count(
+      command.segments,
+      command.lease,
+      current.cache,
+      cancelled,
+      cancellationBytes,
+    )
     cancelled()
     reply({
       kind: 'counted',

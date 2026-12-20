@@ -41,16 +41,35 @@ async function pinnedManifest(): Promise<ToolReleaseManifest | null> {
 }
 
 const manifest = await pinnedManifest()
+const manifestInterpretations =
+  manifest === null ? [] : manifest.entries.flatMap(entry => entry.governance.interpretations)
+const manifestPublications =
+  manifest === null
+    ? []
+    : manifest.entries.map(entry => ({
+        publication: {
+          kind: 'asset' as const,
+          reference: toolAssetPublication(entry).publicationRef,
+        },
+        declaration: entry.governance.declaration,
+      }))
 
 function heldCapabilities(
   publications: z.infer<typeof AssetsPublicationProjectionSchema>,
   settings: z.infer<typeof SettingsOwnerProjectionSchema>,
 ): GovernedCategoryCapability[] {
+  const settingsByTarget = new Map<string, typeof settings.views>()
+  for (const candidate of settings.views) {
+    const key = canonicalText(candidate.target)
+    const bucket = settingsByTarget.get(key)
+    if (bucket === undefined) settingsByTarget.set(key, [candidate])
+    else bucket.push(candidate)
+  }
   const held: GovernedCategoryCapability[] = []
   for (const view of publications.views) {
     if (view.publicationRef.source === TOOL_GOVERNANCE_OWNER) continue
     const target = canonicalText(view.target)
-    const stored = settings.views.filter(candidate => canonicalText(candidate.target) === target)
+    const stored = settingsByTarget.get(target) ?? []
     const [current] = stored
     if (stored.length !== 1 || current === undefined) continue
     const derived = storedCategoryGateRelease(view.publicationRef, current.definition)
@@ -83,19 +102,13 @@ export default {
       return { kind: 'unsupported', basis: { reason: 'held-assets-unavailable' } }
     const held = heldCapabilities(publications.data, settings.data)
     port.provideFact(PERMISSION_RELEASES, [
-      ...manifest.entries.flatMap(entry => entry.governance.interpretations),
+      ...manifestInterpretations,
       ...held.flatMap(capability => capability.interpretations),
     ])
-    port.provideFact(
-      GOVERNANCE_PUBLICATIONS,
-      z.json().parse([
-        ...manifest.entries.map(entry => ({
-          publication: { kind: 'asset', reference: toolAssetPublication(entry).publicationRef },
-          declaration: entry.governance.declaration,
-        })),
-        ...held.map(({ publication, declaration }) => ({ publication, declaration })),
-      ]),
-    )
-    return { kind: 'participated', response: z.json().parse(held) }
+    port.provideFact(GOVERNANCE_PUBLICATIONS, [
+      ...manifestPublications,
+      ...held.map(({ publication, declaration }) => ({ publication, declaration })),
+    ] as never)
+    return { kind: 'participated', response: held as never }
   },
 } satisfies ParticipantModule

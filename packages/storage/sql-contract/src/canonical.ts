@@ -14,32 +14,43 @@ function isPlainObject(value: object): boolean {
   return prototype === Object.prototype || prototype === null
 }
 
-function isDenseArray(value: readonly unknown[]): boolean {
-  const keys = Object.keys(value)
-  return keys.length === value.length && keys.every((key, index) => key === String(index))
-}
-
-function hasOnlyDataProperties(value: object): boolean {
-  return Reflect.ownKeys(value).every(key => {
-    if (typeof key !== 'string') return false
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    return descriptor !== undefined && 'value' in descriptor && descriptor.enumerable === true
-  })
-}
-
-function judge(value: unknown, ancestors: Set<object>): boolean {
+function isStrict(value: unknown, ancestors: Set<object>): boolean {
   if (value === null || typeof value === 'boolean') return true
   if (typeof value === 'number') return Number.isFinite(value)
   if (typeof value === 'string') return value.isWellFormed()
   if (typeof value !== 'object' || ancestors.has(value)) return false
   ancestors.add(value)
   try {
-    if (Array.isArray(value))
-      return isDenseArray(value) && value.every(item => judge(item, ancestors))
-    if (!isPlainObject(value) || !hasOnlyDataProperties(value)) return false
-    return Object.entries(value).every(
-      ([key, item]) => key.isWellFormed() && judge(item, ancestors),
-    )
+    if (Array.isArray(value)) {
+      if (Object.getOwnPropertySymbols(value).length > 0) return false
+      if (Object.getOwnPropertyNames(value).length !== value.length + 1) return false
+      for (let index = 0; index < value.length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, index)
+        if (
+          descriptor === undefined ||
+          descriptor.enumerable !== true ||
+          !('value' in descriptor) ||
+          !isStrict(descriptor.value, ancestors)
+        )
+          return false
+      }
+      return true
+    }
+    if (!isPlainObject(value) || Object.getOwnPropertySymbols(value).length > 0) return false
+    const keys = Object.keys(value)
+    if (Object.getOwnPropertyNames(value).length !== keys.length) return false
+    for (let index = 0; index < keys.length; index += 1) {
+      const key = keys[index]!
+      if (!key.isWellFormed()) return false
+      const descriptor = Object.getOwnPropertyDescriptor(value, key)
+      if (
+        descriptor === undefined ||
+        !('value' in descriptor) ||
+        !isStrict(descriptor.value, ancestors)
+      )
+        return false
+    }
+    return true
   } finally {
     ancestors.delete(value)
   }
@@ -47,28 +58,64 @@ function judge(value: unknown, ancestors: Set<object>): boolean {
 
 export function isStrictJson(value: unknown): value is JsonValue {
   try {
-    return judge(value, new Set())
+    return isStrict(value, new Set())
   } catch (error) {
     if (error instanceof RangeError) return false
     throw error
   }
 }
 
-function write(value: JsonValue): string {
+function fail(): never {
+  throw new TypeError('value is not strict JSON')
+}
+
+function checked(value: unknown, ancestors: Set<object>): string {
   if (value === null) return 'null'
   if (typeof value === 'boolean') return value ? 'true' : 'false'
-  if (typeof value === 'number') return String(value)
-  if (typeof value === 'string') return JSON.stringify(value)
-  if (Array.isArray(value)) return `[${(value as readonly JsonValue[]).map(write).join(',')}]`
-  const object = value as { readonly [key: string]: JsonValue }
-  // Default string comparison orders by UTF-16 code units, the order of RFC 8785.
-  const keys = Object.keys(object).sort()
-  return `{${keys.map(key => `${JSON.stringify(key)}:${write(object[key] as JsonValue)}`).join(',')}}`
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : fail()
+  if (typeof value === 'string') return value.isWellFormed() ? JSON.stringify(value) : fail()
+  if (typeof value !== 'object' || ancestors.has(value)) fail()
+  ancestors.add(value)
+  try {
+    if (Array.isArray(value)) {
+      if (Object.getOwnPropertySymbols(value).length > 0) fail()
+      if (Object.getOwnPropertyNames(value).length !== value.length + 1) fail()
+      let out = '['
+      for (let index = 0; index < value.length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, index)
+        if (descriptor === undefined || descriptor.enumerable !== true || !('value' in descriptor))
+          fail()
+        if (index > 0) out += ','
+        out += checked(descriptor.value, ancestors)
+      }
+      return `${out}]`
+    }
+    if (!isPlainObject(value) || Object.getOwnPropertySymbols(value).length > 0) fail()
+    const keys = Object.keys(value)
+    if (Object.getOwnPropertyNames(value).length !== keys.length) fail()
+    keys.sort()
+    let out = '{'
+    for (let index = 0; index < keys.length; index += 1) {
+      const key = keys[index]!
+      if (!key.isWellFormed()) fail()
+      const descriptor = Object.getOwnPropertyDescriptor(value, key)
+      if (descriptor === undefined || !('value' in descriptor)) fail()
+      if (index > 0) out += ','
+      out += `${JSON.stringify(key)}:${checked(descriptor.value, ancestors)}`
+    }
+    return `${out}}`
+  } finally {
+    ancestors.delete(value)
+  }
 }
 
 export function canonicalJson(value: unknown): string {
-  if (!isStrictJson(value)) throw new TypeError('value is not strict JSON')
-  return write(value)
+  try {
+    return checked(value, new Set())
+  } catch (error) {
+    if (error instanceof RangeError) throw new TypeError('value is not strict JSON')
+    throw error
+  }
 }
 
 export function jsonShape(value: JsonValue): Readonly<{ depth: number }> {

@@ -17,6 +17,7 @@ const TIERS: Readonly<Record<string, Readonly<{ sessions: number }>>> = {
 type Sample = Readonly<{ wallMs: number; reads: number; commits: number; commitBytes: number }>
 type Run = Readonly<{
   samples: readonly Sample[]
+  startupMs: readonly number[]
   wallMs: number
   processorMs: number | null
 }>
@@ -74,6 +75,7 @@ async function runNewSession(
     }
     return {
       samples,
+      startupMs: [lab.readyMs],
       wallMs: Number(process.hrtime.bigint() - from) / 1e6,
       processorMs: lab.processorMs(),
     }
@@ -170,6 +172,7 @@ export const NEW_SESSION: Suite = {
       measures: {
         'wall ms': run.wallMs,
         'wall ms of a new session': median(run.samples.map(sample => sample.wallMs)),
+        'wall ms of starting the server': median(run.startupMs),
       },
     }
   },
