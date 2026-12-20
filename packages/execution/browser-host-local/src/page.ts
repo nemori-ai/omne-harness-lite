@@ -287,6 +287,38 @@ const CHOOSE_POPUP_OPTION = `function (option) {
   return true
 }`
 
+const SETTLE_PROBE = `(() => {
+  if (!window.__omneSettle) {
+    const state = { lastMut: performance.now(), active: 0 }
+    new MutationObserver(() => { state.lastMut = performance.now() })
+      .observe(document.documentElement || document, { subtree: true, childList: true, attributes: true, characterData: true })
+    window.__omneSettle = state
+  }
+  return { ready: document.readyState, idle: performance.now() - window.__omneSettle.lastMut }
+})()`
+
+function collectChildFrameIds(tree: {
+  readonly frame?: { readonly id?: string }
+  readonly childFrames?: readonly unknown[]
+}): string[] {
+  const ids: string[] = []
+  const visit = (node: {
+    readonly frame?: { readonly id?: string }
+    readonly childFrames?: readonly unknown[]
+  }) => {
+    for (const child of node.childFrames ?? []) {
+      const c = child as {
+        readonly frame?: { readonly id?: string }
+        readonly childFrames?: readonly unknown[]
+      }
+      if (typeof c.frame?.id === 'string') ids.push(c.frame.id)
+      visit(c)
+    }
+  }
+  visit(tree)
+  return ids
+}
+
 export type PageWindow = {
   readonly show: () => Promise<boolean>
   readonly hide: () => Promise<void>
@@ -329,10 +361,32 @@ export class PuppeteerPage implements DriverPage {
     return frameTree.frame.loaderId
   }
 
+  async #settle(capMs: number, quietMs: number): Promise<void> {
+    const start =
+      /* wall-clock: operation-timing -- Bound adaptive DOM quiet settle wait. */ Date.now()
+    let limit = capMs
+    while (
+      /* wall-clock: operation-timing -- Bound adaptive DOM quiet settle wait. */ Date.now() -
+        start <
+      limit
+    ) {
+      const probe = await this.#evaluate<{ readonly ready: string; readonly idle: number }>(
+        SETTLE_PROBE,
+      ).catch(() => undefined)
+      if (probe === undefined) {
+        await new Promise(resolve => setTimeout(resolve, 40))
+        continue
+      }
+      if (probe.ready === 'loading') limit = Math.max(capMs, 1500)
+      else if (probe.idle >= quietMs) return
+      const wait = Math.min(80, Math.max(20, quietMs - Math.floor(probe.idle)))
+      await new Promise(resolve => setTimeout(resolve, wait))
+    }
+  }
+
   async go(
     destination: { readonly url: string } | { readonly go: 'back' | 'forward' | 'reload' },
   ): Promise<'arrived' | 'failed' | 'unknown'> {
-    const loadGraceMs = 350
     const options = { waitUntil: 'domcontentloaded' as const, timeout: NAVIGATION_MS }
     try {
       if ('url' in destination) await this.#page.goto(destination.url, options)
@@ -344,10 +398,7 @@ export class PuppeteerPage implements DriverPage {
             : await this.#page.goForward(options)
         if (moved === null) return 'failed'
       }
-      await Promise.race([
-        this.#page.waitForFunction('document.readyState === "complete"', { timeout: loadGraceMs }),
-        new Promise(resolve => setTimeout(resolve, loadGraceMs)),
-      ]).catch(() => undefined)
+      await this.#settle(650, 70)
       return 'arrived'
     } catch (failure) {
       return failure instanceof Error && failure.name === 'TimeoutError' ? 'unknown' : 'failed'
@@ -378,11 +429,33 @@ export class PuppeteerPage implements DriverPage {
         if (decoded !== null) return decoded
       }
     }
-    const [{ nodes }, passwords] = await Promise.all([
+    const [{ nodes }, passwords, frameTreeRes] = await Promise.all([
       this.#raw.send('Accessibility.getFullAXTree'),
       passwordInputs(this.#raw),
+      this.#raw.send('Page.getFrameTree').catch(() => null),
     ])
-    return treeOf(nodes as unknown as AxNode[], passwords)
+    const mainTree = treeOf(nodes as unknown as AxNode[], passwords)
+    const childIds = frameTreeRes === null ? [] : collectChildFrameIds(frameTreeRes.frameTree)
+    if (childIds.length === 0) return mainTree
+    const childTrees = await Promise.all(
+      childIds.slice(0, 6).map(frameId =>
+        this.#raw
+          .send('Accessibility.getFullAXTree', { frameId })
+          .then(res => treeOf(res.nodes as unknown as AxNode[], passwords))
+          .catch(() => [] as TreeNode[]),
+      ),
+    )
+    const seen = new Set(mainTree.map(n => n.node))
+    const merged: TreeNode[] = [...mainTree]
+    for (const sub of childTrees) {
+      for (const n of sub) {
+        if (!seen.has(n.node)) {
+          seen.add(n.node)
+          merged.push(n)
+        }
+      }
+    }
+    return merged
   }
 
   async alive(node: NodeId): Promise<boolean> {
@@ -440,7 +513,7 @@ export class PuppeteerPage implements DriverPage {
     switch (action.do) {
       case 'click':
         await this.#page.mouse.click(point.x, point.y)
-        await new Promise(resolve => setTimeout(resolve, 15))
+        await this.#settle(260, 45)
         return { kind: 'done' }
       case 'hover':
         await this.#page.mouse.move(point.x, point.y)

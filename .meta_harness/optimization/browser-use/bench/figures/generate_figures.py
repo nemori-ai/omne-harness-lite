@@ -19,6 +19,7 @@ DATA_PATH = ROOT / "rounds" / "r07-final" / "summary-data.json"
 DATA_W2_PATH = ROOT / "rounds" / "r08-r09-wave2" / "summary-data-w2.json"
 DATA_W3_PATH = ROOT / "rounds" / "r10-wave3-external" / "summary-data-w3.json"
 DATA_W4_PATH = ROOT / "rounds" / "r11-wave4-fullscale" / "summary-data-w4.json"
+DATA_W5_PATH = ROOT / "rounds" / "r12-wave5-pi-convergence" / "summary-data-w5.json"
 FIG_DIR = ROOT / "figures"
 
 CSS_COMMON = """
@@ -875,6 +876,85 @@ def build_fig9_wave4_real120_fullscale(w4: dict) -> str:
     return svg_wrap(w, h, "Wave 4 Full-Scale Official REAL v2 120-Task Results vs Public Leaderboard", "\n".join(parts))
 
 
+def build_fig10_wave5_pi_convergence(w5: dict) -> str:
+    w, h = 980, 490
+    wv60 = w5["webvoyager_60_r12_vs_r11"]
+    v8 = w5["webvoyager_15_8vendor_final_panel"]
+    d6 = w5["webvoyager_15_6model_tuning_delta"]
+    led = w5["budget_ledger_total_500"]
+    avg8 = sum(x["rate"] for x in v8) / max(1, len(v8)) * 100.0
+    avg8_nc = sum(x["non_captcha_rate"] for x in v8) / max(1, len(v8)) * 100.0
+
+    parts = [
+        '<text class="title" x="20" y="28">Wave 5 (r12) 吸收开源 SOTA 机制（Pi settle + 多帧 iframe + 下拉选项预览）实测跃升</text>',
+        '<text class="subtitle" x="20" y="47">左：6 模型调优组在 WebVoyager 15 站从 r10 → r12 的配对跃升（均涨 +37.8pp）；右：8 大主流厂商第二档终测组在 WebVoyager 15 站全景成绩（均分 73.3% / 非验证 77.1%）</text>',
+        '<rect class="muted-bar" x="20" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="34" y="67">Wave 3 r10 基线 (%)</text>',
+        '<rect class="c3" x="175" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="189" y="67">Wave 5 r12 实测 (%)</text>',
+        '<rect class="c1" x="340" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="354" y="67">8 厂商终测 · 整体通过率 (%)</text>',
+        '<rect class="c7" x="530" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="544" y="67">8 厂商终测 · 非 CAPTCHA 通过率 (%)</text>',
+    ]
+
+    # Left panel: 6-model tuning panel paired delta r10 -> r12
+    parts.append('<rect class="panel" x="20" y="78" width="465" height="276" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="99">6 模型调优组配对跃升（WebVoyager 15 活站 r10 → r12）</text>')
+    lx0, lx1 = 160, 415
+    for tick in (0, 20, 40, 60, 80, 100):
+        x = lx0 + (tick / 100.0) * (lx1 - lx0)
+        parts.append(f'<line class="grid" x1="{x:.1f}" y1="108" x2="{x:.1f}" y2="330"/>')
+        parts.append(f'<text class="tick" x="{x:.1f}" y="344" text-anchor="middle">{tick}%</text>')
+    for i, row in enumerate(d6):
+        y = 128 + i * 33
+        r10 = row["r10_rate"] * 100.0
+        r12 = row["r12_rate"] * 100.0
+        w10 = r10 / 100.0 * (lx1 - lx0)
+        w12 = r12 / 100.0 * (lx1 - lx0)
+        parts.append(f'<text class="axis-label" x="34" y="{y+5}">{esc(row["label"])}</text>')
+        parts.append(f'<rect class="muted-bar" x="{lx0}" y="{y-8}" width="{w10:.1f}" height="8" rx="3"/>')
+        parts.append(f'<rect class="c3" x="{lx0}" y="{y+2}" width="{w12:.1f}" height="10" rx="3"/>')
+        dtxt = f'+{row["delta_pp"]:.0f}pp' if row["delta_pp"] > 0 else '持平'
+        cls_d = 'delta-good' if row["delta_pp"] > 0 else 'val-muted'
+        parts.append(f'<text class="{cls_d}" x="474" y="{y+9}" text-anchor="end">{r12:.0f}% ({dtxt})</text>')
+
+    # Right panel: 8-vendor Tier-2 Final Panel on WebVoyager 15
+    parts.append('<rect class="panel" x="500" y="78" width="460" height="276" rx="6"/>')
+    parts.append('<text class="sec-title" x="514" y="99">8 大主流厂商第二档终测组（WebVoyager 15 · r12）</text>')
+    rx0, rx1 = 640, 890
+    for tick in (0, 20, 40, 60, 80, 100):
+        x = rx0 + (tick / 100.0) * (rx1 - rx0)
+        parts.append(f'<line class="grid" x1="{x:.1f}" y1="108" x2="{x:.1f}" y2="330"/>')
+        parts.append(f'<text class="tick" x="{x:.1f}" y="344" text-anchor="middle">{tick}%</text>')
+    for i, row in enumerate(v8):
+        y = 123 + i * 26.5
+        rt = row["rate"] * 100.0
+        nc = row["non_captcha_rate"] * 100.0
+        wt = rt / 100.0 * (rx1 - rx0)
+        wnc = nc / 100.0 * (rx1 - rx0)
+        parts.append(f'<text class="axis-label" x="514" y="{y+4}">{esc(row["label"])}</text>')
+        parts.append(f'<rect class="c1" x="{rx0}" y="{y-7}" width="{wt:.1f}" height="7" rx="3"/>')
+        parts.append(f'<rect class="c7" x="{rx0}" y="{y+1}" width="{wnc:.1f}" height="7" rx="3"/>')
+        parts.append(f'<text class="val" x="950" y="{y+4}" text-anchor="end">{rt:.0f}% / {nc:.0f}%</text>')
+
+    # Bottom KPI strip
+    parts.append('<rect class="panel" x="20" y="368" width="940" height="106" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="390">Wave 5 (r12) 关键突破与五程 $500 总账（累计 1,208 条外部轨迹归档私有数据仓）</text>')
+    tiles = [
+        ("WebVoyager 60 题", f"40.0% → {wv60['r12_rate']*100:.1f}%", f"+{wv60['delta_pp']:.1f}pp (非验证 {wv60['r12_non_captcha_rate']*100:.1f}%)"),
+        ("8 厂商终测均分", f"{avg8:.1f}% (非验证 {avg8_nc:.1f}%)", "Sol/Grok/MiniMax 80%"),
+        ("6 调优组暴涨", "Luna 80% · MiMo 73%", "6 家平均 +37.8pp"),
+        ("Odysseys2 14 题", "Luna 10.6→30.4% (2.9×)", "Web.search+Files 生效"),
+        ("10 步 act 新纪录", f"1173 → {w5['stage0_r12']['act10StepBatchForm']['p50']:.0f}ms", "-50.6% 较 M1 减半!"),
+        ("五程总实付 / $500", f"${led['grand_total_usd']:.2f} / $500", f"W5 ${led['wave5_usd']:.1f} · 余 ${led['remaining_usd']:.0f}"),
+    ]
+    for i, (lab, val, sub) in enumerate(tiles):
+        tx = 32 + i * 154
+        parts.append(f'<rect class="bg" x="{tx}" y="402" width="148" height="62" rx="5" stroke="rgba(11,11,11,0.08)"/>')
+        parts.append(f'<text class="axis-label" x="{tx+8}" y="418">{esc(lab)}</text>')
+        parts.append(f'<text class="val" x="{tx+8}" y="436">{esc(val)}</text>')
+        parts.append(f'<text class="delta-good" x="{tx+8}" y="453">{esc(sub)}</text>')
+
+    return svg_wrap(w, h, "Wave 5 r12 Pi Mechanisms Convergence across 6 Tuning Models and 8-Vendor Final Panel", "\n".join(parts))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Verify generated figures match committed files")
@@ -900,6 +980,9 @@ def main() -> int:
     if DATA_W4_PATH.exists():
         w4 = json.loads(DATA_W4_PATH.read_text(encoding="utf-8"))
         outputs[FIG_DIR / "fig9-wave4-real120-fullscale.svg"] = build_fig9_wave4_real120_fullscale(w4)
+    if DATA_W5_PATH.exists():
+        w5 = json.loads(DATA_W5_PATH.read_text(encoding="utf-8"))
+        outputs[FIG_DIR / "fig10-wave5-pi-convergence.svg"] = build_fig10_wave5_pi_convergence(w5)
 
     mismatches = []
     for path, content in outputs.items():

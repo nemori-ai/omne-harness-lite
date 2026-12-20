@@ -1,8 +1,8 @@
 ---
 topic: browser-use
 piece: 工具（Browser）、观察与驱动策略（含执行环境原生零拷贝 Rust 算子 Port 与 Decisions API 窄端口）、配套官方 Skill
-status: Wave 1（r01–r07）、Wave 2（r08–r09）、Wave 3（r10/r10b）与 Wave 4（r11 全量 120 题官方 REAL v2 × 4 模型 + WebVoyager 60 题 + Odysseys2 28 轮+Files，累计 879 条外部轨迹存证）全部完成：REAL v2 全量 120 题 Sonnet 5.5 达 54.2% (65/120，10 活站 59.1%，10/10 活站全破零)、Opus 5.5 达 54.1% (60/111，10 活站 59.4%)，同规模实打实超过公开 REAL 榜第 1 名 Amazon Nova Act (52.7%)；GPT-6 Luna ($0.80) 达 37.6% 活站逼近 OpenAI o3 (34.8%)；Odysseys2 升至 28 轮+Files 后 Luna 跃升 2.1× (22.0%)、Sonnet 跃升 5.6× (16.3%)；已沉淀第一版正式顶会论文（ICML 2027 / NeurIPS / COLM）；四程总实付 $360.89 / $400.00
-anchor: integration/mainline c0463a1f1d（M1.5）→ Wave 1 r07（e5a7efe2ac）→ Wave 2 r09（9060d55640）→ Wave 3 r10b（e4336cb1aa）→ 现行版本 Wave 4 r11
+status: Wave 1–5（r01–r12）全部完成并锁定现行版本 r12（五程实付 $440.73/$500，归档 1,208 条外轨轨迹）：吸收开源 Browser Use Pi 事件驱动 settle + 同进程多帧 iframe 合并 + <select> 选项内联预览 + Web.search 后，10 步 act 首破 600ms 降至 580ms（-50.6%），WebVoyager 60 题飙升 +20pp（40.0%→60.0%），15 站 6 调优组均涨 +37.8pp（Luna/MiniMax 80%，MiMo +60pp），8 大厂商终测均分 73.3%（非验证 77.1%，Sol/Grok/MiniMax 80%），Odysseys2 Luna 涨至 30.4%（2.9×），REAL v2 全量 120 题 54.2%/59.4% 活站压过公开 #1（52.7%）
+anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r11 → 现行版本 Wave 5 r12
 ---
 
 # 课题：browser-use
@@ -43,7 +43,13 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ Wave 1 r07（e5a7efe2ac）�
 
 ---
 
-## 全切面实测图表（9 幅机读自动生成 SVG，`--check` 逐字节校验）
+## 全切面实测图表（10 幅机读自动生成 SVG，`--check` 逐字节校验）
+
+### Wave 5 切面十：吸收开源 SOTA（Pi `settle` + 多帧 `iframe` + `<select>` 选项预览）与 8 厂商终测爆发
+
+![Wave 5 r12 吸收开源 SOTA 机制在 6 调优组与 8 厂商终测组上的实测跃升](./figures/fig10-wave5-pi-convergence.svg)
+
+- **核心结论**：WebVoyager 60 题飙升 **`+20.0pp`（`40.0% → 60.0%`，非验证 `63.5%`）**；15 活站 6 模型调优组平均暴涨 **`+37.8pp`**（`MiMo +60pp`、`Luna +53pp`、`DeepSeek +47pp`、`MiniMax +40pp`）；8 大厂商第二档终测均分 **`73.3%`（非验证 `77.1%`，`Sol`/`Grok`/`MiniMax` 均达 `80%`）**；Odysseys2 `Luna` 跃升至 **`30.4%`（`2.9×`）**；10 步 `act` 再破纪录压至 **`580ms`（`-50.6%` 减半）**。
 
 ### Wave 4 切面九：全量 120 题官方 REAL v2 × 4 模型（467 条轨迹）压制公开榜第 1 名
 
