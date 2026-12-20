@@ -8,6 +8,7 @@ import {
   secretItemTarget,
   type SecretBindingKey,
   type SecretCustodyManagement,
+  type SecretDescribeManyResult,
   type SecretPresence,
   type SecretRemoveResult,
   type SecretScope,
@@ -107,6 +108,11 @@ function memoryCustody(answers: Partial<{ bind: SecretWriteResult }> = {}) {
       (key: SecretBindingKey): SecretPresence | 'denied' | 'unavailable' =>
         bindings.get(keyText(key)) ?? { kind: 'unbound' },
     ),
+    describeMany: vi.fn((keys: readonly SecretBindingKey[]): SecretDescribeManyResult => {
+      const states = new Map<SecretBindingKey, SecretPresence>()
+      for (const key of keys) states.set(key, bindings.get(keyText(key)) ?? { kind: 'unbound' })
+      return { kind: 'states', states }
+    }),
     list: vi.fn(() => ({ entries: [], next: null })),
   }
   return { custody, bindings }

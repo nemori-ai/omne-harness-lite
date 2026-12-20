@@ -29,18 +29,22 @@ describe('WalMaintainer', () => {
   let reader: DatabaseSync | null
   let clock: number
   const emitted: WalState[] = []
+  let active: WalMaintainer | null = null
 
-  const maintainer = (): WalMaintainer =>
-    new WalMaintainer(
+  const maintainer = (): WalMaintainer => {
+    active = new WalMaintainer(
       { file: join(dir, 'm.sqlite'), lockWaitMs: 5000, ...THRESHOLDS },
       () => writer,
       state => emitted.push(state),
       () => clock,
     )
+    return active
+  }
 
   const grow = (rows: number): void => {
     for (let index = 0; index < rows; index += 1)
       writer.prepare('insert into t(v) values (?)').run('x'.repeat(3000))
+    active?.noteCommit()
   }
 
   beforeEach(async () => {
@@ -49,9 +53,11 @@ describe('WalMaintainer', () => {
     writer.exec('pragma journal_mode=WAL; pragma synchronous=FULL; pragma wal_autocheckpoint=0')
     writer.exec('create table t(id integer primary key, v text)')
     writer.prepare('insert into t(v) values (?)').run('seed')
+    writer.exec('pragma wal_checkpoint(TRUNCATE)')
     reader = null
     clock = 1_000_000
     emitted.length = 0
+    active = null
   })
 
   afterEach(async () => {
@@ -68,6 +74,13 @@ describe('WalMaintainer', () => {
 
   it('runs a PASSIVE checkpoint when the interval passed or the WAL is over checkpointWalBytes, and not before', () => {
     const wal = maintainer()
+    expect(wal.tick()).toEqual({ ran: null })
+    clock += THRESHOLDS.checkpointIntervalMs
+    expect(wal.tick()).toEqual({ ran: null })
+    wal.noteCommit()
+    expect(wal.tick()).toEqual({ ran: 'PASSIVE' })
+    expect(wal.tick()).toEqual({ ran: null })
+    wal.noteCommit()
     expect(wal.tick()).toEqual({ ran: null })
     clock += THRESHOLDS.checkpointIntervalMs
     expect(wal.tick()).toEqual({ ran: 'PASSIVE' })

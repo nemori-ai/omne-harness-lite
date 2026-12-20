@@ -161,52 +161,155 @@ function tenantText(text: string, limits: JsonLimits): boolean {
   )
 }
 
-function snapshotTree(input: unknown, maxItems: number): unknown {
-  let root: unknown
-  type Pending = { value: unknown; put: (value: unknown) => void } | { leave: object }
-  const pending: Pending[] = [
+const TREE_KEYS: Readonly<Record<JsonValue['kind'], readonly string[]>> = {
+  null: ['kind'],
+  boolean: ['kind', 'value'],
+  string: ['kind', 'value'],
+  number: ['kind', 'lexeme'],
+  array: ['kind', 'items'],
+  object: ['kind', 'entries'],
+}
+const JSON_NUMBER = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/
+type TreeVisit =
+  | { readonly action: 'visit'; readonly value: unknown; readonly place: (tree: JsonValue) => void }
+  | { readonly action: 'leave'; readonly node: object }
+
+function judgeTree(input: unknown, maxItems: number): JsonValue | undefined {
+  if (!Number.isSafeInteger(maxItems) || maxItems < 1)
+    throw new TypeError(
+      'limits.maxVisits must be an integer from 1 through Number.MAX_SAFE_INTEGER',
+    )
+  const maxObjects = Math.min(Number.MAX_SAFE_INTEGER, maxItems * 4 + 1)
+  let root: JsonValue = { kind: 'null' }
+  const pending: TreeVisit[] = [
     {
+      action: 'visit',
       value: input,
-      put: value => {
-        root = value
+      place: tree => {
+        root = tree
       },
     },
   ]
   const ancestors = new Set<object>()
+  const built: object[] = []
+  let visits = 0
+  let queued = 1
   let objects = 0
-  const maxObjects = Math.min(Number.MAX_SAFE_INTEGER, maxItems * 4 + 1)
-  while (pending.length > 0) {
-    const next = pending.pop()
-    if (next === undefined) break
-    if ('leave' in next) {
-      ancestors.delete(next.leave)
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (next.action === 'leave') {
+      ancestors.delete(next.node)
       continue
     }
-    if (typeof next.value !== 'object' || next.value === null) {
-      next.put(next.value)
-      continue
-    }
-    if (++objects > maxObjects || ancestors.has(next.value)) return undefined
-    const data = fields(next.value) ?? list(next.value)
+    queued -= 1
+    visits += 1
+    const value = next.value
+    if (typeof value !== 'object' || value === null) return undefined
+    if (++objects > maxObjects) return undefined
+    const data = fields(value) as Record<string, unknown> | undefined
     if (data === undefined) return undefined
-    const copy: Record<string, unknown> | unknown[] = Array.isArray(data) ? [] : Object.create(null)
-    next.put(copy)
-    ancestors.add(next.value)
-    pending.push({ leave: next.value })
-    for (const [key, value] of Object.entries(data)) {
-      pending.push({
-        value,
-        put: value => {
-          Object.defineProperty(copy, key, {
-            value,
-            enumerable: true,
-            configurable: true,
-            writable: true,
+    const rawKind = Object.hasOwn(data, 'kind') ? data.kind : undefined
+    if (typeof rawKind !== 'string' || !Object.hasOwn(TREE_KEYS, rawKind)) return undefined
+    const kind = rawKind as JsonValue['kind']
+    if (Object.keys(data).some(key => !TREE_KEYS[kind].includes(key))) return undefined
+    switch (kind) {
+      case 'null':
+        next.place(Object.freeze({ kind: 'null' }))
+        break
+      case 'boolean':
+      case 'string':
+      case 'number': {
+        const name = kind === 'number' ? 'lexeme' : 'value'
+        if (!Object.hasOwn(data, name)) return undefined
+        const field = data[name]
+        if (kind === 'boolean') {
+          if (typeof field !== 'boolean') return undefined
+          next.place(Object.freeze({ kind, value: field }))
+        } else if (kind === 'string') {
+          if (typeof field !== 'string') return undefined
+          next.place(Object.freeze({ kind, value: field }))
+        } else {
+          if (typeof field !== 'string' || !JSON_NUMBER.test(field)) return undefined
+          next.place(Object.freeze({ kind, lexeme: field }))
+        }
+        break
+      }
+      case 'array': {
+        if (ancestors.has(value)) return undefined
+        if (!Object.hasOwn(data, 'items') || ++objects > maxObjects) return undefined
+        const items = list(data.items)
+        if (items === undefined) return undefined
+        if (items.length > maxItems - visits - queued) return undefined
+        const values: JsonValue[] = items.map(() => ({ kind: 'null' }))
+        queued += items.length
+        ancestors.add(value)
+        pending.push({ action: 'leave', node: value })
+        for (let index = items.length - 1; index >= 0; index -= 1) {
+          pending.push({
+            action: 'visit',
+            value: items[index],
+            place: tree => {
+              values[index] = tree
+            },
           })
-        },
-      })
+        }
+        const tree: JsonValue = { kind: 'array', items: values }
+        built.push(values, tree)
+        next.place(tree)
+        break
+      }
+      case 'object': {
+        if (ancestors.has(value)) return undefined
+        if (!Object.hasOwn(data, 'entries') || ++objects > maxObjects) return undefined
+        const listed = list(data.entries)
+        if (listed === undefined) return undefined
+        if (listed.length > maxItems - visits - queued) return undefined
+        const entries: { key: string; value: JsonValue }[] = []
+        const raw: unknown[] = []
+        const keys = new Set<string>()
+        for (const element of listed) {
+          if (typeof element !== 'object' || element === null) return undefined
+          if (++objects > maxObjects) return undefined
+          const entry = fields(element) as Record<string, unknown> | undefined
+          if (entry === undefined) return undefined
+          if (Object.keys(entry).some(key => key !== 'key' && key !== 'value')) return undefined
+          if (
+            !Object.hasOwn(entry, 'key') ||
+            !Object.hasOwn(entry, 'value') ||
+            typeof entry.key !== 'string'
+          )
+            return undefined
+          if (keys.has(entry.key)) return undefined
+          keys.add(entry.key)
+          const placed: { key: string; value: JsonValue } = {
+            key: entry.key,
+            value: { kind: 'null' },
+          }
+          entries.push(placed)
+          raw.push(entry.value)
+          built.push(placed)
+        }
+        queued += entries.length
+        ancestors.add(value)
+        pending.push({ action: 'leave', node: value })
+        for (let index = entries.length - 1; index >= 0; index -= 1) {
+          const entry = entries[index]
+          if (entry === undefined) continue
+          pending.push({
+            action: 'visit',
+            value: raw[index],
+            place: tree => {
+              entry.value = tree
+            },
+          })
+        }
+        const tree: JsonValue = { kind: 'object', entries }
+        built.push(entries, tree)
+        next.place(tree)
+        break
+      }
     }
   }
+  for (const object of built) Object.freeze(object)
   return root
 }
 
@@ -248,14 +351,19 @@ function treeAccepts(kind: TreeKind, value: JsonValue): boolean {
   }
 }
 
+function decodeTree(input: unknown, maxItems: number): JsonValue | undefined {
+  const outcome = judgeJsonValue(input, { maxVisits: maxItems })
+  return 'ok' in outcome ? outcome.ok : undefined
+}
+
 function tree(kind: TreeKind): Leaf {
   return (input, direction, limits) => {
-    const judged = judgeJsonValue(
-      direction === 'encode' ? snapshotTree(input, limits.maxItems) : input,
-      { maxVisits: limits.maxItems },
-    )
-    return 'ok' in judged && treeAccepts(kind, judged.ok)
-      ? { local: judged.ok, wire: judged.ok }
+    const judged =
+      direction === 'encode'
+        ? judgeTree(input, limits.maxItems)
+        : decodeTree(input, limits.maxItems)
+    return judged !== undefined && treeAccepts(kind, judged)
+      ? { local: judged, wire: judged }
       : undefined
   }
 }

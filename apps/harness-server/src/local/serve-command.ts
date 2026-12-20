@@ -21,14 +21,8 @@ import { watchProcessFalls } from '../process-fall.ts'
 import { ownSlots } from '../slot-budget.ts'
 import { slotStandings } from '../slot-standing.ts'
 import { unitActivity } from '../unit-activity.ts'
-import { runDaemon, type DaemonOptions } from '../daemon.ts'
-import {
-  lineWriter,
-  recordLineWriter,
-  runServe,
-  type S0Record,
-  type RunServeOptions,
-} from '../run.ts'
+import type { DaemonOptions } from '../daemon.ts'
+import { lineWriter, recordLineWriter, type S0Record, type RunServeOptions } from '../run.ts'
 
 export class UsageError extends Error {}
 
@@ -297,8 +291,13 @@ export async function serveUntilStopped(
     }
     const result =
       inputs.role === undefined
-        ? await runDaemon({ ...common, port: port ?? 8787 })
-        : await runServe({ ...common, ...(port === undefined ? {} : { port }) })
+        ? await (await import('../daemon.ts')).runDaemon({ ...common, port: port ?? 8787 })
+        : await (
+            await import('../run.ts')
+          ).runServe({
+            ...common,
+            ...(port === undefined ? {} : { port }),
+          })
     return result.exitCode
   } finally {
     unwatch()

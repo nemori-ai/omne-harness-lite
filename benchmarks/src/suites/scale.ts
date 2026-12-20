@@ -408,7 +408,10 @@ export function floorOf(steps: readonly Step[]): Reading[] {
   }))
 }
 
-export const timesOf = (trajectory: Pick<Trajectory, 'wallMs' | 'processorMs'>): Reading[] => [
+export const timesOf = (
+  trajectory: Pick<Trajectory, 'wallMs' | 'processorMs'> &
+    Readonly<{ startupMs?: readonly number[] }>,
+): Reading[] => [
   {
     name: 'wall time of the trajectory',
     kind: 'time',
@@ -423,6 +426,16 @@ export const timesOf = (trajectory: Pick<Trajectory, 'wallMs' | 'processorMs'>):
           kind: 'time' as const,
           unit: 'ms',
           value: trajectory.processorMs,
+        },
+      ]),
+  ...(trajectory.startupMs === undefined || trajectory.startupMs.length === 0
+    ? []
+    : [
+        {
+          name: 'wall ms of starting the server',
+          kind: 'time' as const,
+          unit: 'ms',
+          value: median(trajectory.startupMs),
         },
       ]),
 ]

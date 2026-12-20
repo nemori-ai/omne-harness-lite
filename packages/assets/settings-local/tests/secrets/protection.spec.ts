@@ -2,9 +2,27 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileS
 import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { accountCodec, organizationCodec, tenant } from '@omne-harness/legal-identity'
+import {
+  accountCodec,
+  organizationCodec,
+  tenant,
+  type TenantId,
+} from '@omne-harness/legal-identity'
 import { parseSecretText, type SecretBindingKey, type SecretText } from '@omne-harness/settings'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+const fsReads = vi.hoisted(() => ({ count: 0 }))
+vi.mock('node:fs', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  const read = actual.readFileSync as (...args: unknown[]) => unknown
+  return {
+    ...actual,
+    readFileSync: ((...args: unknown[]) => {
+      fsReads.count += 1
+      return read(...args)
+    }) as unknown as typeof actual.readFileSync,
+  }
+})
 import {
   UNPROTECTED,
   createSecretVault,
@@ -48,8 +66,10 @@ type Fault = 'none' | 'read' | 'create' | 'remove'
 function memoryKeys() {
   const held = new Map<string, Uint8Array>()
   let fault: Fault = 'none'
+  let reads = 0
   const store: MasterKeyStore = {
     read(vaultId) {
+      reads += 1
       if (fault === 'read') return 'unavailable'
       const key = held.get(vaultId)
       return key === undefined ? 'absent' : { kind: 'key', key }
@@ -71,6 +91,7 @@ function memoryKeys() {
     fail(next: Fault) {
       fault = next
     },
+    reads: () => reads,
   }
 }
 
@@ -491,6 +512,108 @@ describe('the format before protection', () => {
       kind: 'unavailable',
       cause: 'corrupt',
     })
+  })
+})
+
+describe('reading many bindings in one pass', () => {
+  const KEY_C = keyOf('provider c')
+  const KEY_D = keyOf('provider d')
+  const account = accountCodec.parse('acc_abcdefghjkmnpqrstvwxyz2345')
+  const organization = organizationCodec.parse('org_abcdefghjkmnpqrstvwxyz2345')
+  if (!account.ok || !organization.ok) throw new Error('fixture identity')
+  const copied = { ...tenant(organization.value, account.value) } as TenantId
+
+  function protectedVault() {
+    const path = scratch()
+    const memory = memoryKeys()
+    const vault = created(path, memory.keys)
+    vault.bind(KEY_A, text(SECRET_A), null)
+    vault.bind(KEY_B, text(SECRET_B), null)
+    vault.bind(KEY_C, text(SECRET_A), null)
+    vault.revise(bindings =>
+      bindings.map(item => {
+        if (item.key.target.key === KEY_B.target.key) return { ...item, life: 'revoked' }
+        if (item.key.target.key === KEY_C.target.key) return { ...item, life: 'unreadable' }
+        return item
+      }),
+    )
+    return { path, memory, vault }
+  }
+
+  it('answers every key as the single-key calls do', () => {
+    const { vault } = protectedVault()
+    const keys = [KEY_A, KEY_B, KEY_C, KEY_D]
+    const described = vault.describeMany(keys)
+    if (typeof described === 'string') throw new Error(`describeMany: ${described}`)
+    const used = vault.useMany(keys)
+    if (typeof used === 'string') throw new Error(`useMany: ${used}`)
+    for (const key of keys) {
+      expect(described.states.get(key)).toEqual(vault.describe(key))
+      expect(used.items.get(key)).toEqual(vault.use(key))
+    }
+    expect(used.items.get(KEY_A)).toEqual({ kind: 'secret', value: SECRET_A })
+    expect(used.items.get(KEY_B)).toBe('denied')
+    expect(used.items.get(KEY_C)).toBe('unavailable')
+    expect(used.items.get(KEY_D)).toBe('missing')
+  })
+
+  it('reads the vault file and its master key once per batch call', () => {
+    const { memory, vault } = protectedVault()
+    const keys = [KEY_A, KEY_B, KEY_C, KEY_D]
+    const readsBefore = memory.reads()
+    fsReads.count = 0
+    expect(typeof vault.describeMany(keys)).toBe('object')
+    expect(fsReads.count).toBe(1)
+    expect(memory.reads() - readsBefore).toBe(1)
+
+    const usedBefore = memory.reads()
+    fsReads.count = 0
+    expect(typeof vault.useMany(keys)).toBe('object')
+    expect(fsReads.count).toBe(1)
+    expect(memory.reads() - usedBefore).toBe(1)
+  })
+
+  it('a missing master key makes the batch unavailable, and its return makes it readable again', () => {
+    const { memory, vault, path } = protectedVault()
+    const keys = [KEY_A, KEY_B]
+    const vaultId = fileOf(path).vaultId
+    const held = memory.held.get(vaultId)
+    if (held === undefined) throw new Error('fixture master key')
+    memory.held.clear()
+    expect(vault.describeMany(keys)).toBe('unavailable')
+    expect(vault.useMany(keys)).toBe('unavailable')
+    memory.held.set(vaultId, held)
+    expect(vault.describeMany(keys)).toEqual({
+      kind: 'states',
+      states: new Map([
+        [KEY_A, { kind: 'bound', life: 'active', configuredAt: null }],
+        [KEY_B, { kind: 'bound', life: 'revoked', configuredAt: null }],
+      ]),
+    })
+    const used = vault.useMany(keys)
+    if (typeof used === 'string') throw new Error(`useMany: ${used}`)
+    expect(used.items.get(KEY_A)).toEqual({ kind: 'secret', value: SECRET_A })
+    expect(used.items.get(KEY_B)).toBe('denied')
+  })
+
+  it('follows the single-key rules for empty keys, unminted keys and a closed vault', () => {
+    const { vault, path } = protectedVault()
+    expect(vault.describeMany([])).toEqual({ kind: 'states', states: new Map() })
+    expect(vault.useMany([])).toEqual({ kind: 'secrets', items: new Map() })
+
+    const unminted: SecretBindingKey = { ...KEY_A, scope: { layer: 'tenant', tenant: copied } }
+    expect(vault.describe(unminted)).toBe('denied')
+    expect(vault.describeMany([unminted])).toBe('denied')
+    const used = vault.useMany([unminted, KEY_A])
+    if (typeof used === 'string') throw new Error(`useMany: ${used}`)
+    expect(used.items.get(unminted)).toBe('denied')
+    expect(used.items.get(KEY_A)).toEqual({ kind: 'secret', value: SECRET_A })
+
+    const before = readFileSync(path, 'utf8')
+    vault.close()
+    expect(vault.describeMany([KEY_A])).toBe('denied')
+    expect(vault.useMany([KEY_A])).toBe('denied')
+    expect(readFileSync(path, 'utf8')).toBe(before)
   })
 })
 

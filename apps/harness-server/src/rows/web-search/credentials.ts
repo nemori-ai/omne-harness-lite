@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type {
   SecretBindingKey,
   SecretCustodyManagement,
+  SecretPresence,
   SettingView,
   SettingsHoldingRef,
 } from '@omne-harness/settings'
@@ -80,6 +81,23 @@ export function targetBoundSearchCustody(
     describe(key) {
       const fixed = mapped(key)
       return fixed === undefined ? 'unavailable' : custody.describe(fixed)
+    },
+    describeMany(keys) {
+      const pairs: { key: SecretBindingKey; fixed: SecretBindingKey }[] = []
+      for (const key of keys) {
+        const fixed = mapped(key)
+        if (fixed === undefined) return 'unavailable'
+        pairs.push({ key, fixed })
+      }
+      const described = custody.describeMany(pairs.map(pair => pair.fixed))
+      if (described === 'denied' || described === 'unavailable') return described
+      const states = new Map<SecretBindingKey, SecretPresence>()
+      for (const pair of pairs) {
+        const presence = described.states.get(pair.fixed)
+        if (presence === undefined) return 'unavailable'
+        states.set(pair.key, presence)
+      }
+      return { kind: 'states', states }
     },
     list: (scope, after, limit) => custody.list(scope, after, limit),
   }

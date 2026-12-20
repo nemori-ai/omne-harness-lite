@@ -42,11 +42,11 @@ export function heldMessage(port: Executor, tenant: string, payload: string): st
   return heldShared(port, tenant, digest) ? digest : null
 }
 
-export function readSharedEntry(port: Executor, tenant: string, encoded: string): HistoryEntry {
-  const entry = readEntryText(encoded)
-  if (entry.payload.kind !== 'object') return entry
+/** The entry with its shared body read in, or null when it names no shared body. */
+function expandedShared(port: Executor, tenant: string, entry: HistoryEntry): HistoryEntry | null {
+  if (entry.payload.kind !== 'object') return null
   const reference = entry.payload.entries.find(item => item.key === 'messageBody')
-  if (reference === undefined) return entry
+  if (reference === undefined) return null
   if (
     reference.value.kind !== 'string' ||
     entry.payload.entries.some(item => item.key === 'message')
@@ -65,6 +65,18 @@ export function readSharedEntry(port: Executor, tenant: string, encoded: string)
       ),
     },
   }
+}
+
+export function readSharedEntry(port: Executor, tenant: string, encoded: string): HistoryEntry {
+  const entry = readEntryText(encoded)
+  return expandedShared(port, tenant, entry) ?? entry
+}
+
+/** The entry's text with its shared body read in; an entry that names no shared body keeps its text as stored. */
+export function readHistoryEntryText(port: Executor, tenant: string, encoded: string): string {
+  const entry = readEntryText(encoded)
+  const expanded = expandedShared(port, tenant, entry)
+  return expanded === null ? encoded : writeEntryText(expanded)
 }
 
 export function viewMessageText(port: Executor, tenant: string, encoded: string): string {

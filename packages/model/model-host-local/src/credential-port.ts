@@ -23,7 +23,7 @@ export type CredentialProviderSource = Readonly<{
 }>
 
 export type SecretCredentialPortOptions = Readonly<{
-  custody: Pick<SecretCustodyManagement, 'describe'> & SecretCustodyUse
+  custody: Pick<SecretCustodyManagement, 'describeMany'> & Pick<SecretCustodyUse, 'useMany'>
   providers: ReadonlyMap<ProviderName, CredentialProviderSource>
 }>
 
@@ -32,31 +32,23 @@ export function createSecretCredentialPort<P = unknown>(
 ): CredentialPort<P> {
   const { custody, providers } = options
 
+  const keyedItems = (source: CredentialProviderSource, scope: SecretScope) =>
+    source.items.map(item => ({ item, key: source.keyOf(scope, item) }))
+
   function reading(
     source: CredentialProviderSource,
     scope: SecretScope,
   ): Outcome<CredentialLayerReading, CredentialFailure> {
+    const keyed = keyedItems(source, scope)
+    const described = custody.describeMany(keyed.map(entry => entry.key))
+    if (described === 'denied' || described === 'unavailable') return fail({ kind: described })
     const states = new Map<string, CredentialItemState>()
-    for (const item of source.items) {
-      const presence = custody.describe(source.keyOf(scope, item))
-      if (presence === 'denied' || presence === 'unavailable') return fail({ kind: presence })
-      states.set(item, presence.kind === 'unbound' ? 'unbound' : presence.life)
+    for (const entry of keyed) {
+      const presence = described.states.get(entry.key)
+      if (presence === undefined) return fail({ kind: 'unavailable' })
+      states.set(entry.item, presence.kind === 'unbound' ? 'unbound' : presence.life)
     }
     return succeed(states)
-  }
-
-  function secretsOf(
-    source: CredentialProviderSource,
-    scope: SecretScope,
-  ): Outcome<ReadonlyMap<string, string>, CredentialFailure> {
-    const secrets = new Map<string, string>()
-    for (const item of source.items) {
-      const used = custody.use(source.keyOf(scope, item))
-      if (used === 'denied' || used === 'unavailable') return fail({ kind: used })
-      if (used === 'missing') return fail({ kind: 'unavailable' })
-      secrets.set(item, used.value)
-    }
-    return succeed(secrets)
   }
 
   return {
@@ -89,10 +81,27 @@ export function createSecretCredentialPort<P = unknown>(
         layer.layer === 'official'
           ? { layer: 'official' }
           : { layer: 'tenant', tenant: access.tenant }
-      const read = reading(source, scope)
-      if ('failure' in read) return read
-      const usable = readCredentialLayer(source.items, read.ok)
-      return 'failure' in usable ? usable : secretsOf(source, scope)
+      const keyed = keyedItems(source, scope)
+      const used = custody.useMany(keyed.map(entry => entry.key))
+      if (used === 'denied' || used === 'unavailable') return fail({ kind: used })
+      const states = new Map<string, CredentialItemState>()
+      const secrets = new Map<string, string>()
+      for (const entry of keyed) {
+        const outcome = used.items.get(entry.key)
+        if (outcome === undefined) return fail({ kind: 'unavailable' })
+        if (outcome === 'missing') {
+          states.set(entry.item, 'unbound')
+        } else if (outcome === 'denied') {
+          states.set(entry.item, 'revoked')
+        } else if (outcome === 'unavailable') {
+          states.set(entry.item, 'unreadable')
+        } else {
+          states.set(entry.item, 'active')
+          secrets.set(entry.item, outcome.value)
+        }
+      }
+      const usable = readCredentialLayer(source.items, states)
+      return 'failure' in usable ? usable : succeed(secrets)
     },
   }
 }

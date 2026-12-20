@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { S0Record } from './run.ts'
 import { labelOf, type ChildName } from './workers.ts'
+import { childEnv } from './compile-cache.ts'
 
 export type ChildRole = ChildName['role']
 
@@ -100,6 +101,7 @@ export function startChild(
   if (entry === undefined) throw new Error('daemon: no entry script to start children with')
   const spawned = spawn(process.execPath, [entry, 'serve', ...argsOf(name, setting)], {
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    env: childEnv(),
   })
   let readySeen: (ready: boolean) => void = () => undefined
   const ready = new Promise<boolean>(resolve => {

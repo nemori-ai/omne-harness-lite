@@ -112,6 +112,7 @@ export {
   type SecretBindingKey,
   type SecretCustodyManagement,
   type SecretCustodyUse,
+  type SecretDescribeManyResult,
   type SecretLife,
   type SecretListCursor,
   type SecretListEntry,
@@ -123,5 +124,7 @@ export {
   type SecretText,
   type SecretTextParse,
   type SecretTextRejection,
+  type SecretUseManyResult,
+  type SecretUseOutcome,
   type SecretWriteResult,
 } from './secrets.ts'

@@ -22,6 +22,7 @@ import type {
   SecretListPage,
   SecretPresence,
   SecretText,
+  SecretUseOutcome,
   SecretWriteResult,
 } from '@omne-harness/settings'
 import type { Instant } from '@omne-harness/utc-instant'
@@ -392,6 +393,28 @@ function live(settings: Settings): SecretVault {
   }
   const find = (bindings: readonly SecretRecord[], key: SecretBindingKey) =>
     bindings.find(item => sameKey(item.key, key))
+  const useFrom = (
+    now: Readonly<{ state: SecretState; seals: Seals }>,
+    key: SecretBindingKey,
+  ): SecretUseOutcome => {
+    if (!isMintedScope(key.scope)) return 'denied'
+    const record = find(now.state.bindings, key)
+    if (record === undefined) return 'missing'
+    switch (record.life) {
+      case 'active': {
+        const value = now.seals.open(key, record.secret)
+        return value === undefined ? 'unavailable' : { kind: 'secret', value }
+      }
+      case 'revoked':
+        return 'denied'
+      case 'unreadable':
+        return 'unavailable'
+      default: {
+        const unhandled: never = record.life
+        throw new Error(`unhandled binding life ${String(unhandled)}`)
+      }
+    }
+  }
   const mutate = (change: Change): SecretWriteResult =>
     closed ? 'denied' : asWrite(attemptMutation(settings, change))
   const revise: SecretVault['revise'] = change =>
@@ -430,6 +453,16 @@ function live(settings: Settings): SecretVault {
       const now = current()
       return now === 'unavailable' ? now : presenceOf(find(now.state.bindings, key))
     },
+    describeMany(keys) {
+      if (closed) return 'denied'
+      if (keys.some(key => !isMintedScope(key.scope))) return 'denied'
+      const states = new Map<SecretBindingKey, SecretPresence>()
+      if (keys.length === 0) return { kind: 'states', states }
+      const now = current()
+      if (now === 'unavailable') return now
+      for (const key of keys) states.set(key, presenceOf(find(now.state.bindings, key)))
+      return { kind: 'states', states }
+    },
     list(scope, after, limit) {
       requireIntegerAtLeast(limit, 'limit', 1)
       const start = after === null ? undefined : decodeCursor(after)
@@ -458,22 +491,20 @@ function live(settings: Settings): SecretVault {
       if (!isMintedScope(key.scope) || closed) return 'denied'
       const now = current()
       if (now === 'unavailable') return now
-      const record = find(now.state.bindings, key)
-      if (record === undefined) return 'missing'
-      switch (record.life) {
-        case 'active': {
-          const value = now.seals.open(key, record.secret)
-          return value === undefined ? 'unavailable' : { kind: 'secret', value }
-        }
-        case 'revoked':
-          return 'denied'
-        case 'unreadable':
-          return 'unavailable'
-        default: {
-          const unhandled: never = record.life
-          throw new Error(`unhandled binding life ${String(unhandled)}`)
-        }
+      return useFrom(now, key)
+    },
+    useMany(keys) {
+      if (closed) return 'denied'
+      const items = new Map<SecretBindingKey, SecretUseOutcome>()
+      if (keys.length === 0) return { kind: 'secrets', items }
+      if (keys.every(key => !isMintedScope(key.scope))) {
+        for (const key of keys) items.set(key, 'denied')
+        return { kind: 'secrets', items }
       }
+      const now = current()
+      if (now === 'unavailable') return now
+      for (const key of keys) items.set(key, useFrom(now, key))
+      return { kind: 'secrets', items }
     },
     snapshot() {
       if (closed) return 'unavailable'

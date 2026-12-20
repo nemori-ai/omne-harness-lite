@@ -148,13 +148,6 @@ function bind(value: SqlValue): null | number | bigint | string | Uint8Array {
   throw new DataError('parameter type is not a SQL value')
 }
 
-function cell(value: unknown): SqlCell {
-  if (value === null || typeof value === 'bigint' || typeof value === 'string') return value
-  if (typeof value === 'number') return value
-  if (value instanceof Uint8Array) return new Uint8Array(value)
-  throw new DataError('unsupported SQLite value')
-}
-
 export class RowLimitError extends Error {}
 
 const WRITES: ReadonlySet<number> = new Set([C.SQLITE_INSERT, C.SQLITE_UPDATE, C.SQLITE_DELETE])
@@ -349,7 +342,16 @@ export class SqlGateway {
         this.rowLimitHit = true
         throw new RowLimitError('row ceiling')
       }
-      rows.push(row.map(cell))
+      const cells = Array.from({ length: row.length }, () => undefined as unknown as SqlCell)
+      for (let index = 0; index < row.length; index += 1) {
+        const value: unknown = row[index]
+        if (value === null || typeof value === 'bigint' || typeof value === 'string')
+          cells[index] = value
+        else if (typeof value === 'number') cells[index] = value
+        else if (value instanceof Uint8Array) cells[index] = new Uint8Array(value)
+        else throw new DataError('unsupported SQLite value')
+      }
+      rows.push(cells)
     }
     return rows
   }

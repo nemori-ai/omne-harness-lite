@@ -126,8 +126,16 @@ describe('装载期间的停止请求', () => {
   it('一行还在装载时请求停止：不等它，结局是 stopped，后面的行不再装', async () => {
     const stop = new AbortController()
     setTimeout(() => stop.abort('SIGTERM'), 30)
+    const stuck = {
+      ...row('stuck', hangs),
+      manifest: { ...manifest, provides: ['stuck-row'] as ServiceName[] },
+    }
+    const never = {
+      ...row('never-loaded', fine),
+      manifest: { ...manifest, injects: ['stuck-row'] as ServiceName[] },
+    }
     const { result, tookMs } = await start({
-      rows: [row('fine', fine), row('stuck', hangs), row('never-loaded', fine)],
+      rows: [row('fine', fine), stuck, never],
       stop: stop.signal,
     })
     expect(tookMs).toBeLessThan(5_000)

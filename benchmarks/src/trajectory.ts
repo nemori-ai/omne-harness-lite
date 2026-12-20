@@ -50,6 +50,7 @@ export type StatementCost = Readonly<{
 export type Opening = Readonly<{
   round: number
   cold: boolean
+  wallMs?: number
   otherRequests: number
   compactions: number
   reads: number
@@ -75,6 +76,7 @@ export type Trajectory = Readonly<{
   digests: readonly string[]
   kinds: Readonly<Record<string, number>>
   entryKinds: readonly string[]
+  startupMs?: readonly number[]
   wallMs: number
   processorMs: number | null
   requests: number
@@ -363,6 +365,7 @@ export type Setup = Readonly<{
 
 export type Watching = Readonly<{
   round: number
+  wallMs?: number
   reads: number
   commits: number
   commitBytes: number
@@ -404,7 +407,9 @@ async function watchingsOf(
   await settled(lab)
   for (let index = 0; index < WATCHES; index += 1) {
     const before = await lab.readings()
+    const from = performance.now()
     const kind = await open()
+    const wallMs = performance.now() - from
     if (kind !== 'state') throw new Error(`the first frame of an observation was ${kind}`)
     const after = await lab.readings()
     const names = domainNames(after)
@@ -412,6 +417,7 @@ async function watchingsOf(
     const b = flat(after, names)
     taken.push({
       round,
+      wallMs,
       reads: b.reads - a.reads,
       commits: b.commits - a.commits,
       commitBytes: b.bytes - a.bytes,
@@ -444,6 +450,7 @@ function openingOf(
   round: number,
   cold: boolean,
   compactions: number,
+  sentMs: number,
   before: Readonly<{ readings: Readings }>,
   lines: readonly StepLine[],
   places: Places,
@@ -457,6 +464,7 @@ function openingOf(
   return {
     round,
     cold,
+    ...(sentMs === undefined ? {} : { wallMs: first.receivedMs - sentMs }),
     otherRequests: at,
     compactions,
     reads: b.reads - a.reads,
@@ -492,6 +500,7 @@ export async function runRounds(
       ...(setup.profileTo === undefined ? {} : { profileTo: setup.profileTo }),
     })
     tables = whole === undefined ? [] : [{ from: 0, places: whole.places }]
+    startupMs.push(started.readyMs)
     return started
   }
   let lab = await start()
@@ -501,6 +510,7 @@ export async function runRounds(
   const openings: Opening[] = []
   const ends: RoundEnd[] = []
   const watchings: Watching[] = []
+  const startupMs: number[] = []
   let processorMs: number | null = 0
   let requests = 0
   let others = setup.resume?.othersBefore ?? 0
@@ -556,6 +566,7 @@ export async function runRounds(
           ? round
           : round - 1
       const sent = process.hrtime.bigint()
+      const sentMs = performance.now()
       marks.push(Date.now())
       const input = await client.send(
         session,
@@ -570,7 +581,7 @@ export async function runRounds(
         stateBytes: current.stateBytes(),
       })
       const took = await compactionsNow()
-      openings.push(openingOf(round, cold, took - compactions, before, ofRound(), places))
+      openings.push(openingOf(round, cold, took - compactions, sentMs, before, ofRound(), places))
       compactions = took
       if (setup.watchAfter?.includes(round) === true)
         watchings.push(
@@ -597,6 +608,7 @@ export async function runRounds(
       rounds: ends,
       ...digestsOf(history),
       entryKinds,
+      startupMs,
       wallMs,
       processorMs,
       requests,

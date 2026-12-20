@@ -37,7 +37,8 @@
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/kernel-basis": "workspace:*",
-    "@omne-harness/sql-contract": "workspace:*"
+    "@omne-harness/sql-contract": "workspace:*",
+    "@omne-harness/canonical-json": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",
