@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T13:45:58.717652+00:00",
+  "generated_at": "2026-12-20T14:48:26.004858+00:00",
   "wave": "Wave 7 (r14) — Ceiling Breakers (Code.Browser + DOM/Calendar Grafting + <img alt> + In-Flight Fetch Settle)",
   "stage0_r14": {
     "act10_p50_ms": 602.07,
@@ -306,18 +306,18 @@
   },
   "archive": {
     "file": "omne-r14-wave7-ceiling-breakers-trajectories.tar.gz",
-    "sha256_prefix": "d2aafe922f9c4ad9",
-    "new_trajectories": 322
+    "sha256_prefix": "3689f90cc729bb97",
+    "new_trajectories": 350
   },
-  "total_archived_trajectories": 1606,
+  "total_archived_trajectories": 1634,
   "budget_ledger_wave7_50": {
     "wave7_budget_cap_usd": 50.0,
-    "wave7_agent_usd": 42.26,
-    "wave7_judge_usd": 0.67,
-    "wave7_usd": 42.93,
-    "remaining_usd": 7.07,
+    "wave7_agent_usd": 44.53,
+    "wave7_judge_usd": 0.89,
+    "wave7_usd": 45.41,
+    "remaining_usd": 4.59,
     "prior_six_waves_usd": 492.64,
-    "seven_wave_total_usd": 535.57,
+    "seven_wave_total_usd": 538.05,
     "seven_wave_total_cap_usd": 550.0
   },
   "odysseys2_14_r14d": {
@@ -380,6 +380,36 @@
       "zeroed_count": 2,
       "empty_answers": 0,
       "cost_usd": 2.3321
+    }
+  },
+  "odysseys2_14_luna_max": {
+    "gpt6_luna_max": {
+      "slug": "gpt6_luna_max",
+      "label": "GPT-6 Luna (max, 45t)",
+      "n": 14,
+      "prev_score": 0.3038,
+      "mean_score": 0.3719,
+      "raw_score": 0.3878,
+      "delta_pp": 6.8,
+      "zeroed_count": 1,
+      "empty_answers": 0,
+      "peak_score": 0.8889,
+      "peak_task": "cmub-002",
+      "cost_usd": 0.7593
+    },
+    "gpt56_luna_max": {
+      "slug": "gpt56_luna_max",
+      "label": "GPT-5.6 Luna (max, 45t, Pi #1)",
+      "n": 14,
+      "prev_score": 0.2123,
+      "mean_score": 0.2768,
+      "raw_score": 0.284,
+      "delta_pp": 6.5,
+      "zeroed_count": 1,
+      "empty_answers": 0,
+      "peak_score": 0.6667,
+      "peak_task": "cmub-032",
+      "cost_usd": 1.5112
     }
   }
 }

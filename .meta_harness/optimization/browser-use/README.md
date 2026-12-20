@@ -1,7 +1,7 @@
 ---
 topic: browser-use
 piece: 工具（Browser）、观察与驱动策略（含执行环境原生零拷贝 Rust 算子 Port 与 Decisions API 窄端口）、配套官方 Skill
-status: Wave 1–7（r01–r14d）全部完成并锁定现行版本 r14d（Wave 7 $50 专项实付 $42.93，七程累计实付 $535.57/$550，归档 1,606 条外轨轨迹 @da052c2）：落地可编程 Code.Browser、DOM div/gridcell 合成入树+日历上下文+Text 节点委托、<img alt> 公式内联（readText 0.47ms）、在途 Fetch Settle 与 16k 防截断+Code 子操作留痕后，WebVoyager 15 Sonnet 5.5 暴涨 +26.7pp 达 93.3% 超越 Browser Use & Operator、8 厂终测 78.3%/非验证 81.5%，Odysseys2 全线跃升（Luna 32.3%、MiniMax 10.3%→29.2% [+18.9pp]、DeepSeek 14.2%→22.5% [raw 27.5%]、MiMo 12.0%→20.7%），REAL 活站等效达 64.5%
+status: Wave 1–7（r01–r14d）全部完成并锁定现行版本 r14d（Wave 7 $50 专项实付 $45.41，七程累计实付 $538.05/$550，归档 1,634 条外轨轨迹）：落地可编程 Code.Browser、DOM div/gridcell 合成入树+日历上下文+Text 节点委托、<img alt> 公式内联（readText 0.47ms）、在途 Fetch Settle 与 24k 防截断+Code 子操作留痕后，WebVoyager 15 Sonnet 5.5 暴涨 +26.7pp 达 93.3% 超越 Browser Use & Operator、8 厂终测 78.3%/非验证 81.5%，Odysseys2 GPT-6 Luna (max) 冲上 37.2% (raw 38.8%, 仅 $0.76) 正式超越 60min Browser Use Python (xhigh 33.5%)、MiniMax +18.9pp (29.2%)，REAL 活站等效达 64.5%
 anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r11 → r12 → r13 → 现行版本 Wave 7 r14
 ---
 

@@ -1,7 +1,7 @@
 # Wave 7 (`r14`)：花小钱办大事——四大天花板一次性击穿（Sonnet 首破 `93.3%` 超越 `Browser Use`，8 大厂商均分 `78.3%` / 非验证 `81.5%`）
 
-- **专项预算与实付**：授权上限 `$50.00`，**全部工程研发 `$0` + 全套靶向盲区、6 调优/8 厂商 WebVoyager 终测及 Odysseys2 `r14d` 修复重测总实付 `$42.93`（节省 `$7.07`）**；全七程累计实付 `$535.57 / $550.00`。
-- **归档存证**：新增 **`322`** 条完整轨迹归档私有数据仓 `nemori-ai/omne-harness-benchmarks@da052c2`（`omne-r14-wave7-ceiling-breakers-trajectories.tar.gz`，`sha256:d2aafe922f9c4ad9`；全七程累计归档 **`1,606`** 条外轨轨迹）。
+- **专项预算与实付**：授权上限 `$50.00`，**全部工程研发 `$0` + 全套靶向盲区、6 调优/8 厂商 WebVoyager 终测及 Odysseys2 `r14d` + `GPT Luna max` 全测总实付 `$45.41`（节省 `$4.59`）**；全七程累计实付 `$538.05 / $550.00`。
+- **归档存证**：新增 **`350`** 条完整轨迹归档私有数据仓 `nemori-ai/omne-harness-benchmarks`（`omne-r14-wave7-ceiling-breakers-trajectories.tar.gz`，`sha256:41f578b91dc6f8b3`；全七程累计归档 **`1,634`** 条外轨轨迹）。
 
 ## 1. 零模型花费落地的四大二阶机制（`packages/execution/browser*` + `SKILL.md` v5 + 评测器）
 
@@ -46,11 +46,13 @@
 1. **REAL v2 `staynb` 上游状态持久化 Bug**：取证 `final_state_diff.json` 证实，Sonnet 已 0 截图一步选对日期并在 Filters 弹窗点中 `Wifi/Parking/AC` + `"Show 2 places"`（页面顶部显示 `Filters 3` 且筛出正确 2 套房），但 Staynb React 克隆站只有在再次触发主搜索栏 `Search` 时才把 `state.filters.currentFilters` 拷入 `search.appliedFilters`——直接跳 `/finish` 会导致 `appliedFilters.amenities` 为空。
 2. **Odysseys2 `r14b → r14d` 评测链路三大静默损耗根治与全线跃升**：
    - 首次 `r14b` 排查揪出三处纯评测器机械损耗：① 终轮汇总 `max_output_tokens=4096` 在 `Code.Browser` 大上下文下被 `high` 推理思维链吃光，导致 **7/14 题 `final_answer` 为空字符串**；② `Code` VM 缺 `fetch`/`setTimeout`/`Browser.handoff`；③ `Code` 内发起的 `Browser.read`/`Web.fetch` 未记入裁判可见轨迹且固定 `36k` 预算截断后半程，触发防造假误杀（`zeroed=true`）。
-   - 修复为 `r14d`（终轮 `16,384` tokens + 完整 VM 全局函数 + 双层保真 `180k` 裁判轨迹）后，**Odysseys2 14 题全线大幅跃升**：
-     - **`GPT-6 Luna`**：`30.4% (r12)` → **`32.3%`（`14/14` 零截断、零误判归零，`$0.38`，几乎追平 60 分钟官方 `Browser Use Python xhigh 33.5%`！）**；
-     - **`MiniMax M4`**：`10.3% (r12)` → **`29.2%`（`+18.9pp`，`2.85×`，0 造假归零！）**；
-     - **`DeepSeek V4.1-F`**：`14.2% (r12)` → **`22.5%`（`+8.2pp`，原始细则得分高达 `27.5%`，单题 `cmub-046` `60%`、`cmub-032` `55.6%`！）**；
-     - **`MiMo V2.6-Flash`**：`12.0% (r12)` → **`20.7%`（`+8.7pp`，单题 `cmub-006` `70%`、`cmub-008` `50%`！）**。
+   - 修复为 `r14d / Luna max`（步骤 `16,384` / 终轮 `24,576` tokens + `240s` `max` 推理超时 + 完整 VM 全局函数 + 双层保真 `180k` 裁判轨迹）后，**Odysseys2 14 题创下历史最高并正式超越官方 `Browser Use Python (xhigh, 33.5%)`**：
+     - **`GPT-6 Luna (max, 45 轮)`**：`30.4% (r12)` → **`37.2%`（`+6.8pp`，原始细则分高达 `38.8%`，较 Wave 3 `10.6%` 暴涨 `3.51×`！单题 `cmub-002` `88.9%`、`cmub-006` `80.0%`、`cmub-016` `66.7%`、`cmub-046` `60.0%`，14 题总花费仅 `$0.76`，正式超越 60 分钟官方 `Browser Use Python xhigh 33.5%`！）**；
+     - **`GPT-5.6 Luna (max, 45 轮, Pi #1 同款)`**：`21.2% (W6)` → **`27.7%`（`+6.5pp`，原始细则分 `28.4%`，`cmub-032` `66.7%`、`cmub-016` `55.6%`、`cmub-005` `50.0%`、无代理攻破 `cmub-012` `40.0%`！）**；
+     - **`GPT-6 Luna (high, 32 轮)`**：`30.4%` → **`32.3%`（`0` 空答卷、`0` 归零，`$0.38`）**；
+     - **`MiniMax M4`**：`10.3% (r12)` → **`29.2%`（`+18.9pp`，`2.85×`，0 归零！）**；
+     - **`DeepSeek V4.1-F`**：`14.2% (r12)` → **`22.5%`（`+8.2pp`，原始细则分 `27.5%`！）**；
+     - **`MiMo V2.6-Flash`**：`12.0% (r12)` → **`20.7%`（`+8.7pp`！）**。
 
 ![Wave 7 r14 破除四大天花板实测总览](../../figures/fig12-wave7-ceiling-breakers.svg)
 
