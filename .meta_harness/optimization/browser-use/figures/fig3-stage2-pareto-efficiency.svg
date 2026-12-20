@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 440" width="980" height="440" role="img" aria-label="Stage 2 Real-Host 360-Trajectory Efficiency and Waste Collapse">
+<title>Stage 2 Real-Host 360-Trajectory Efficiency and Waste Collapse</title>
+
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+
+<rect class="bg" x="0" y="0" width="980" height="440" rx="8"/>
+<text class="title" x="24" y="32">切面三：第 2 阶真宿主 360 场全配对（6 家 Roll 组 × 30 题）——质量、轮次与浪费税全面收缩</text>
+<text class="subtitle" x="24" y="51">同题配对实测（medium 档，0 违规）：合计 CuP 88.3% → 93.3% (+5.0pp)、轮次 -29.8%、墙钟 -23.0%、美元 -31.0%</text>
+<rect class="panel" x="20" y="68" width="465" height="232" rx="6"/>
+<text class="sec-title" x="34" y="90">均值完成轮次（越低越好）：Anchor → r07</text>
+<rect class="c2" x="310" y="80" width="10" height="10" rx="2"/><text class="axis-label" x="324" y="89">Anchor</text>
+<rect class="c1" x="380" y="80" width="10" height="10" rx="2"/><text class="axis-label" x="394" y="89">r07</text>
+<line class="grid" x1="165.0" y1="102" x2="165.0" y2="278"/>
+<text class="tick" x="165.0" y="292" text-anchor="middle">0 轮</text>
+<line class="grid" x1="252.7" y1="102" x2="252.7" y2="278"/>
+<text class="tick" x="252.7" y="292" text-anchor="middle">3 轮</text>
+<line class="grid" x1="340.3" y1="102" x2="340.3" y2="278"/>
+<text class="tick" x="340.3" y="292" text-anchor="middle">6 轮</text>
+<line class="grid" x1="428.0" y1="102" x2="428.0" y2="278"/>
+<text class="tick" x="428.0" y="292" text-anchor="middle">9 轮</text>
+<text class="axis-label" x="34" y="121">Claude Sonnet 5.5</text>
+<rect class="c2" x="165" y="109" width="137.3" height="8" rx="3"/>
+<rect class="c1" x="165" y="119" width="84.7" height="8" rx="3"/>
+<text class="delta-good" x="475" y="121" text-anchor="end">-38%</text>
+<text class="axis-label" x="34" y="148">GPT-6 Luna</text>
+<rect class="c2" x="165" y="136" width="143.2" height="8" rx="3"/>
+<rect class="c1" x="165" y="146" width="109.0" height="8" rx="3"/>
+<text class="delta-good" x="475" y="148" text-anchor="end">-24%</text>
+<text class="axis-label" x="34" y="175">Gemini Helium</text>
+<rect class="c2" x="165" y="163" width="138.2" height="8" rx="3"/>
+<rect class="c1" x="165" y="173" width="93.5" height="8" rx="3"/>
+<text class="delta-good" x="475" y="175" text-anchor="end">-32%</text>
+<text class="axis-label" x="34" y="202">DeepSeek V4.1</text>
+<rect class="c2" x="165" y="190" width="199.6" height="8" rx="3"/>
+<rect class="c1" x="165" y="200" width="129.5" height="8" rx="3"/>
+<text class="delta-good" x="475" y="202" text-anchor="end">-35%</text>
+<text class="axis-label" x="34" y="229">MiMo V2.6</text>
+<rect class="c2" x="165" y="217" width="225.9" height="8" rx="3"/>
+<rect class="c1" x="165" y="227" width="146.1" height="8" rx="3"/>
+<text class="delta-good" x="475" y="229" text-anchor="end">-35%</text>
+<text class="axis-label" x="34" y="256">MiniMax M4</text>
+<rect class="c2" x="165" y="244" width="232.9" height="8" rx="3"/>
+<rect class="c1" x="165" y="254" width="192.9" height="8" rx="3"/>
+<text class="delta-good" x="475" y="256" text-anchor="end">-17%</text>
+<rect class="panel" x="500" y="68" width="460" height="232" rx="6"/>
+<text class="sec-title" x="514" y="90">真宿主合规完成率 CuP（%）：6/6 零退化</text>
+<rect class="c2" x="772" y="80" width="10" height="10" rx="2"/><text class="axis-label" x="786" y="89">Anchor</text>
+<rect class="c1" x="838" y="80" width="10" height="10" rx="2"/><text class="axis-label" x="852" y="89">r07</text>
+<rect class="c3" x="884" y="80" width="10" height="10" rx="2"/><text class="axis-label" x="898" y="89">+Skill</text>
+<line class="grid" x1="638.0" y1="102" x2="638.0" y2="278"/>
+<text class="tick" x="638.0" y="292" text-anchor="middle">50%</text>
+<line class="grid" x1="751.0" y1="102" x2="751.0" y2="278"/>
+<text class="tick" x="751.0" y="292" text-anchor="middle">75%</text>
+<line class="grid" x1="864.0" y1="102" x2="864.0" y2="278"/>
+<text class="tick" x="864.0" y="292" text-anchor="middle">100%</text>
+<text class="axis-label" x="514" y="121">Claude Sonnet 5.5</text>
+<line class="s1" x1="864.0" y1="118" x2="864.0" y2="118" stroke-width="3" stroke-opacity="0.4"/>
+<circle class="c2 ring" cx="864.0" cy="118" r="5"/>
+<circle class="c1 ring" cx="864.0" cy="118" r="5"/>
+<text class="val" x="950" y="122" text-anchor="end">100.0%</text>
+<text class="axis-label" x="514" y="148">GPT-6 Luna</text>
+<line class="s1" x1="788.7" y1="145" x2="788.7" y2="145" stroke-width="3" stroke-opacity="0.4"/>
+<circle class="c2 ring" cx="788.7" cy="145" r="5"/>
+<circle class="c1 ring" cx="788.7" cy="145" r="5"/>
+<text class="val" x="950" y="149" text-anchor="end">83.3%</text>
+<text class="axis-label" x="514" y="175">Gemini Helium</text>
+<line class="s1" x1="864.0" y1="172" x2="864.0" y2="172" stroke-width="3" stroke-opacity="0.4"/>
+<circle class="c2 ring" cx="864.0" cy="172" r="5"/>
+<circle class="c1 ring" cx="864.0" cy="172" r="5"/>
+<text class="val" x="950" y="176" text-anchor="end">100.0%</text>
+<text class="axis-label" x="514" y="202">DeepSeek V4.1</text>
+<line class="s1" x1="864.0" y1="199" x2="864.0" y2="199" stroke-width="3" stroke-opacity="0.4"/>
+<circle class="c2 ring" cx="864.0" cy="199" r="5"/>
+<circle class="c1 ring" cx="864.0" cy="199" r="5"/>
+<circle class="c3 ring" cx="833.9" cy="199" r="5"/>
+<text class="delta-good" x="950" y="203" text-anchor="end">100%/93%</text>
+<text class="axis-label" x="514" y="229">MiMo V2.6</text>
+<line class="s1" x1="758.5" y1="226" x2="833.9" y2="226" stroke-width="3" stroke-opacity="0.4"/>
+<circle class="c2 ring" cx="758.5" cy="226" r="5"/>
+<circle class="c1 ring" cx="833.9" cy="226" r="5"/>
+<text class="val" x="950" y="230" text-anchor="end">93.3%</text>
+<text class="axis-label" x="514" y="256">MiniMax M4</text>
+<line class="s1" x1="728.4" y1="253" x2="788.7" y2="253" stroke-width="3" stroke-opacity="0.4"/>
+<circle class="c2 ring" cx="728.4" cy="253" r="5"/>
+<circle class="c1 ring" cx="788.7" cy="253" r="5"/>
+<circle class="c3 ring" cx="818.8" cy="253" r="5"/>
+<text class="delta-good" x="950" y="257" text-anchor="end">83%/90%</text>
+<rect class="panel" x="20" y="314" width="940" height="112" rx="6"/>
+<text class="sec-title" x="34" y="336">四大浪费税与端到端资源全线收缩（180 场 Anchor vs 180 场 r07，含 14 题封存留出 84 场）</text>
+<rect class="bg" x="32" y="348" width="148" height="66" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="41" y="366">步形拒绝 schema_reject</text>
+<text class="val" x="41" y="385">186 → 16</text>
+<text class="delta-good" x="41" y="403">-91.4%</text>
+<rect class="bg" x="186" y="348" width="148" height="66" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="195" y="366">盲目 help 探路</text>
+<text class="val" x="195" y="385">84 → 3</text>
+<text class="delta-good" x="195" y="403">-96.4%</text>
+<rect class="bg" x="340" y="348" width="148" height="66" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="349" y="366">饥饿 find 查找</text>
+<text class="val" x="349" y="385">165 → 55</text>
+<text class="delta-good" x="349" y="403">-66.7%</text>
+<rect class="bg" x="494" y="348" width="148" height="66" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="503" y="366">360 场总美元花费</text>
+<text class="val" x="503" y="385">$3.40 → $2.35</text>
+<text class="delta-good" x="503" y="403">-31.0%</text>
+<rect class="bg" x="648" y="348" width="148" height="66" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="657" y="366">360 场总墙钟耗时</text>
+<text class="val" x="657" y="385">1754s → 1351s</text>
+<text class="delta-good" x="657" y="403">-23.0%</text>
+<rect class="bg" x="802" y="348" width="148" height="66" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="811" y="366">留出 84 场墙钟/花费</text>
+<text class="val-muted" x="811" y="385">401→279s · $1.24→$0.77</text>
+<text class="delta-good" x="811" y="403">-30% / -38%</text>
+</svg>

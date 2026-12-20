@@ -29,7 +29,7 @@
 | [compaction](compaction/README.md) | compaction 策略 | 开着，已完成 `r02` 百万窗口 + `Sessions` 查回七轮爬山（封存留出 `96.25%`）及 `r03` 系统性升级：确立单会话 `K ≥ 10` 无损目标、三墙率失真安全上限 $K_{\max}$ 模型与内核 `Session` 领域服务自适应 Handoff 无限流机制，钉扎 Dataset v3（`f2fbdd3899`，1,350 条，新增 24 条经零泄漏脱敏与同工作线家族隔离的本机 Claude Code `1.01M`–`12.65M` token 多次压缩与跨会话接续轨迹，单题最高 18–39 轮真实链式压缩） |
 | [goal](goal/README.md) | goal 策略：起草说明、驱动 Skill、续轮提醒、判定配置、查验配置、策略参数 | 开着，已完成五项系统根治与首轮四轮爬山：七语种 63 个多场景任务世界、98 份母本与 42 份成品、四模块与联合量具、新研究论文与技术报告齐备，第 4 轮多场景 + `dspy.GEPA` 方案 `v4` 已通过留出集与新 OOD 新鲜集终验进产品 |
 | [official-tools-use](official-tools-use/README.md) | 工具：名字与用途、菜单与签名、help、出错与未知/部分结果回执、同构 `params.anyOf` 类型契约、常驻与发现、组合与推理档位单调性 | 开着，已完成首轮八轮爬山与四次独立 `opus` 反过拟合盲审（`0 OVERFIT`）：七语种 2,546 条数据（`229ddf96a3`）、26 个官方工具确定性量具、5 幅全切面图表、两篇方法论文与技术报告齐备，锁定版本 `v8` 已通过封存留出集（View `2/5`）与全新七语种多轮 OOD 新鲜集（View `1/1`）全五档推理盲测终验 |
-| [browser-use](browser-use/README.md) | 工具（`Browser`）、观察与驱动策略（含执行环境原生 Rust 算子端口）、配套官方 `browser-use` Skill（与 `official-tools-use` 及 `Code`/`Shell`/`Web` 联动） | 开着，已完成 **M2 首程七轮爬山（`r01`–`r07`）与封存留出终验（`c76149e`，271 条双轨）**：定稿 `r07` 在 8 大主流厂商第二档 × `medium`/`high` 留出集（View `3/5`）达 **`92.7%/91.9%`**（`+35.5pp`，95% CI `[+12.7pp, +59.2pp]` `better`，8/8 零退化、`help` 探路 `-95.2%`），外轨 Mind2Web 留出首屏 `0% → 41.7%`、`find` `100%`，7 语种登录 `28.6% → 100%`，10 步 `act` 降 `-39%~-48%`，Stage 2 留出总墙钟 `-30.4%`、花费 `-37.7%`，REAL v2 现代 SPA 破零至 `33.3%`，官方 `browser-use` Skill 已入 `skill-host-local` |
+| [browser-use](browser-use/README.md) | 工具（`Browser`）、观察与驱动策略（含执行环境原生 Rust 算子端口与 Decisions API 协同）、配套官方 `browser-use` Skill（与 `official-tools-use` 及 `Code`/`Shell`/`Web` 联动） | 开着，已完成 **M2 Wave 1 七轮爬山（`r01`–`r07`）与封存留出终验（`c76149e`，271 条双轨）**：定稿 `r07`（`e5a7efe2ac`）在 8 大主流厂商第二档 × `medium`/`high` 留出集（View `3/5`）达 **`92.7%/91.9%`**（`+35.5pp`，95% CI `[+12.7pp, +59.2pp]` `better`，8/8 零退化、`help` 探路 `-95.2%`），Stage 2 360 场配对 `CuP 88.3% → 93.3%`、轮次 `-29.8%`、花费 `-31.0%`，外轨 Mind2Web 留出首屏 `0% → 41.7%`、`find` `100%`，REAL v2 现代 SPA 破零至 `33.3%`；5 幅自动生成全切面图表、策略页、方法论文与技术报告齐备（实付 `$78.63/$200`） |
 
 别的可调件开不开课题、什么时候开，由负责人定。
 
@@ -62,7 +62,8 @@ optimization/
 │   └── report/          技术报告的这一章；archive/ 归档换下的方法
 ├── compaction/          形状同上；数据钉在 `data-pin.json`，含 `bench/`、`papers/`、`prereg/`、`report/` 与 `rounds/`
 ├── goal/                形状同上；`bench/` 是工作区成员 `@omne-harness/goal-bench`
-└── official-tools-use/  形状同上；数据钉在 `data-pin.json`，含 `bench/`、`figures/`、`papers/`、`prereg/`、`report/` 与 `rounds/`
+├── official-tools-use/  形状同上；数据钉在 `data-pin.json`，含 `bench/`、`figures/`、`papers/`、`prereg/`、`report/` 与 `rounds/`
+└── browser-use/         形状同上；数据钉在 `data-pin.json`，含 `strategy.md`、`bench/`、`figures/`、`papers/`、`prereg/`、`report/` 与 `rounds/`
 ```
 
 课题的目录在有了第一份真实内容时再建，不先建空目录。
