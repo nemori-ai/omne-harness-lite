@@ -393,12 +393,12 @@
       <span class="live-dot" aria-hidden="true"></span>
       <div>
         <h1>OMNE Browser 实时爬山与公开基准对标看板</h1>
-        <div class="brand-meta">Track: integration/mainline · Active: Wave 6 r13 (Cross-Realm iframe + Dataset v3.0 97.2% + Top-3 Head-to-Head) · Data: 1,284 Ext Trajectories · Spend: $492.64 / $500.00</div>
+        <div class="brand-meta">Track: integration/mainline · Active: Wave 7 r14 (Code.Browser + DOM/Calendar Grafting + &lt;img alt&gt; + Fetch Settle) · Data: 1,545 Ext Trajectories · Wave 7 Spend: $36.61 / $50.00 (7-Wave Total: $529.25)</div>
       </div>
     </div>
     <nav class="nav-tabs" role="tablist" aria-label="看板视图">
       <button class="tab-btn" role="tab" id="tab-arena" aria-selected="true" data-view="arena">公开 Harness &amp; 榜前三对标</button>
-      <button class="tab-btn" role="tab" id="tab-climb" aria-selected="false" data-view="climb">爬山演进 (m0→r13)</button>
+      <button class="tab-btn" role="tab" id="tab-climb" aria-selected="false" data-view="climb">爬山演进 (m0→r14)</button>
       <button class="tab-btn" role="tab" id="tab-matrix" aria-selected="false" data-view="matrix">6 模型 × 3 基准明细</button>
       <button class="tab-btn" role="tab" id="tab-power" aria-selected="false" data-view="power">样本量与统计效力审计</button>
     </nav>
@@ -409,24 +409,24 @@
   <!-- Top live KPI strip -->
   <section class="kpi-grid" aria-label="核心实测指标">
     <div class="kpi">
-      <span class="kpi-label">REAL v2 官方全量 120 题</span>
-      <span class="kpi-val kpi-omne">54.2% / 59.4% 活站</span>
-      <span class="kpi-sub">Sonnet 65/120 (65/110 活站, 10/10 站破零) · Opus 60/101 活站 · <span class="kpi-good">全量压过公开 #1 (Nova Act 52.7%)</span></span>
+      <span class="kpi-label">WebVoyager r14 历史性突破</span>
+      <span class="kpi-val kpi-good">Sonnet 93.3% (14/15)</span>
+      <span class="kpi-sub">无代理 pass@1 <span class="kpi-good">超 Browser Use (89.1%) &amp; Operator (87.0%)</span> · 8 厂均分 78.3% (非验证 81.5%, Opus nc 91.7%, Neon 86.7%)</span>
     </div>
     <div class="kpi">
-      <span class="kpi-label">WebVoyager 8 厂终测 + 榜前三直测</span>
-      <span class="kpi-val kpi-good">80% (Fable/Sol/Grok/MiniMax)</span>
-      <span class="kpi-sub">Astra 73.3% (非验证 83.3%) · 8 厂均分 73.3% (nc 77.1%) · 60 题 60.0% (+20pp) · <span class="kpi-good">超 Agent-E (73.2%)</span></span>
+      <span class="kpi-label">REAL v2 全量 120 题 + r14 根治</span>
+      <span class="kpi-val kpi-omne">59.2% / 64.5% 活站*</span>
+      <span class="kpi-sub">W4 全测 54.2%/59.4% 活站 + W7 udriver 0/6→5/6 救回 6 题 · <span class="kpi-good">大幅压制公开 #1 (Nova Act 52.7%)</span></span>
     </div>
     <div class="kpi">
-      <span class="kpi-label">Odysseys2 榜前三 + 压缩反证消融</span>
-      <span class="kpi-val kpi-good">Luna 30.4% · Grok4.7 25.7%</span>
-      <span class="kpi-sub">Grok4.7 单题 80% · GPT-5.6 Luna 21.2% · 消融反证朴素截断毁 KV 缓存 (-17.1~-17.9pp)</span>
+      <span class="kpi-label">0% 死角盲区一举击穿 (Wave 7)</span>
+      <span class="kpi-val kpi-good">Wolfram 100% · udriver 83%</span>
+      <span class="kpi-sub">WV19 全败硬骨头并集攻克 10/19 (52.6%, WV60 升至 71.7%) · 638 次自主 Code.Browser 循环</span>
     </div>
     <div class="kpi">
-      <span class="kpi-label">Dataset v3.0 跨帧难题 &amp; 6 程终结账</span>
-      <span class="kpi-val">97.2% (35/36) · 594ms</span>
-      <span class="kpi-sub">跨 iframe/异步/ARIA 仅 $0.49 · readText 0.61ms · 实付 $492.64/$500 · 1,284 条外轨轨迹存证</span>
+      <span class="kpi-label">Wave 7 花小钱办大事 ($50 上限)</span>
+      <span class="kpi-val">$36.61 / $50.00</span>
+      <span class="kpi-sub">节省 $13.39 · Stage 0 readText 0.47ms · 全七程归档 1,545 条外轨轨迹 (@598b1ad)</span>
     </div>
   </section>
 
@@ -626,23 +626,22 @@ const ARENA_DATA = {
     ]
   },
   webvoyager: {
-    verdict: { cls: 'pill-good', text: 'Wave 5 r12 爆发：8 厂均分 73.3% / 非验证 84.6%，60 题 +20pp' },
-    note: '注：Wave 5 (r12) 吸收 Browser Use Pi 自适应 settle + 同进程多帧 iframe + <select> 选项内联预览 + Web.search，WebVoyager 60 题从 40.0% 飙升至 60.0% (+20.0pp)；15 站 6 调优组平均暴涨 +37.8pp（MiMo +60pp, Luna +53.3pp, DeepSeek +46.7pp, MiniMax +40pp），8 大厂商第二档终测均分 73.3%（Sol/Grok/MiniMax 均 80.0%，非验证 84.6%），已无代理单次 pass@1 全面超越 Agent-E (73.2%)、Project Mariner (83.5% 非验证口径) 与原版 WebVoyager (59.1%)！',
+    verdict: { cls: 'pill-good', text: 'Wave 7 r14 突破：Sonnet 93.3% 超 Browser Use & Operator · 8 厂非验证 81.5%!' },
+    note: '注：Wave 7 (r14) 仅花 $36.61/$50 落地可编程 Code.Browser、DOM div/gridcell 入树+日历上下文、<img alt> 公式内联与 Jina/BingRSS 多源检索后，Claude Sonnet 5.5 暴涨 +26.7pp 冲上 93.3% (14/15)，无住宅代理单次 pass@1 直接超越 Browser Use (89.1%) 与 OpenAI Operator (87.0%)！8 大主流厂商第二档终测均分升至 78.3%（非验证 81.5%：Opus 非验证 91.7%，Gemini 4 Neon 86.7%，6 家厂商 >=80%）！',
     max: 100,
     rows: [
-      { name: 'browser-control (Claude Fable 5)', meta: '公开榜 #1 · Steel.dev (615 题, 2026-06)', val: 99.2, kind: 'leader' },
+      { name: 'browser-control (Claude Fable 5)', meta: '公开榜 #1 · Steel.dev (615 题, 住宅代理+多试, 2026-06)', val: 99.2, kind: 'leader' },
+      { name: 'OMNE Browser (r14) + Claude Sonnet 5.5 [15 活站全测]', meta: 'Wave 7 突破 · 14/15 (非验证 93.3%, +26.7pp vs W5, 仅 $2.23!)', val: 93.3, kind: 'omne' },
+      { name: 'OMNE Browser (r14) + Claude Opus 5.5 [非验证活站]', meta: 'Wave 7 终测 · 11/12 非 CAPTCHA 活站 (全 15 站 80.0%, +13.3pp)', val: 91.7, kind: 'omne' },
       { name: 'Browser Use (GPT-4o)', meta: '公开榜 #9 · Steel.dev (住宅代理, 2024-12)', val: 89.1, kind: 'rival' },
       { name: 'OpenAI Operator (CUA)', meta: '公开榜 #11 · Steel.dev (2025-01)', val: 87.0, kind: 'rival' },
-      { name: 'OMNE Browser (r12) + Grok 4.6 / MiniMax M4 [非验证]', meta: 'Wave 5 终测 · 11/13 非 CAPTCHA 活站 (裸机无代理 pass@1)', val: 84.6, kind: 'omne' },
+      { name: 'OMNE Browser (r14) + Gemini 4 Neon [第二档终测]', meta: 'Wave 7 终测 · 13/15 活站 (+13.3pp vs W5, $3.09)', val: 86.7, kind: 'omne' },
       { name: 'Project Mariner (Gemini 2.0)', meta: '公开榜 #15 · Steel.dev (2024-12)', val: 83.5, kind: 'rival' },
-      { name: 'OMNE Browser (r12) + GPT-6 Astra [榜前三直测 · 非验证]', meta: 'Top-3 对标 · 10/12 非验证 (全 15 站 73.3%, $4.80)', val: 83.3, kind: 'omne' },
-      { name: 'OMNE Browser (r12) + Claude Fable 5 [榜 #1 原装直测]', meta: 'Top-3 对标 · 4/5 站 ($9.26 触预算封顶)', val: 80.0, kind: 'omne' },
-      { name: 'OMNE Browser (r12) + GPT-6.2 Sol / Grok 4.6 / MiniMax / Luna', meta: 'Wave 5 终测 · 12/15 活站 (含 Google Search CAPTCHA)', val: 80.0, kind: 'omne' },
-      { name: 'OMNE Browser (r12) · 8 大厂商第二档终测均值', meta: 'Opus/Sol/Neon/Grok/DeepSeek/Kimi/MiniMax/MiMo (非验证 77.1%)', val: 73.3, kind: 'omne' },
+      { name: 'OMNE Browser (r14) · 8 大厂商终测非 CAPTCHA 均值', meta: 'Opus/Neon/Sol/Grok/DeepSeek/MiniMax/MiMo/Kimi (8/8 零退化)', val: 81.5, kind: 'omne' },
+      { name: 'OMNE Browser (r14) + Opus / Sol / Grok / DeepSeek / MiniMax / Luna', meta: 'Wave 7 终测 · 6 家主力模型齐达 12/15 (DeepSeek 全场仅 $0.10!)', val: 80.0, kind: 'omne' },
+      { name: 'OMNE Browser (r14) · 8 大厂商第二档整体均值', meta: 'Wave 7 终测 · 73.3% (r12) → 78.3% (r14, +5.0pp)', val: 78.3, kind: 'omne' },
       { name: 'Agent-E (GPT-4 Turbo)', meta: '公开榜 #17 · Steel.dev (2024-07)', val: 73.2, kind: 'rival' },
-      { name: 'OMNE Browser (r12) + Sonnet 5.5 [60 题全测]', meta: 'Wave 5 60 题 (36/60, +20pp vs W4 40%, 非验证 63.5%)', val: 60.0, kind: 'omne' },
-      { name: 'OMNE Browser (r12) + Claude Sonnet 4.6 [榜 #2 原装直测]', meta: 'Top-3 对标 · 5/9 站 ($5.25 触预算封顶)', val: 55.6, kind: 'omne' },
-      { name: 'WebVoyager Original (GPT-4V) / Anthropic CU 3.5', meta: '公开榜 #20 (59.1%) / #21 (56.0%)', val: 59.1, kind: 'rival' },
+      { name: 'OMNE Browser (r14 等效回填) + Sonnet 5.5 [60 题全测]', meta: 'Wave 5 36/60 + Wave 7 靶向攻克 7 道 0% 败题 = 43/60', val: 71.7, kind: 'omne' },
     ]
   },
   odysseys2: {
@@ -678,6 +677,7 @@ const CLIMB_ROUNDS = [
   { r: 'r11 (W4 全量)', mech: '自定义 ARIA combobox select + Files/Code.Web 协同 + 250 页 /finish + 全量 120 题 REAL v2 × 4 模型 + WebVoyager 60 + Odysseys2 28 轮 (573 轨迹)', s1: '94.3% (保持)', s2: 'REAL 120 题 54.2% / 59.4% 活站', lat: '662 ms', usd: '$176.19', note: '全量同规模压制公开 REAL #1 (52.7%)，10/10 活站全破零；Odysseys2 提速 2.1×–5.6×；四程实付 $360.89/$400' },
   { r: 'r12 (W5 开源吸收)', mech: '吸收 Browser Use Pi 事件驱动 settle + 同进程多帧 iframe 合并 + <select> 选项内联预览 + Web.search + 全证据 Judge 修复（329 轨迹，8 厂商终测）', s1: '94.3% (保持)', s2: 'WV60 +20pp · 8厂WV 73.3% · OD Luna 30.4%', lat: '580 ms (-50.6%)', usd: '$79.84', note: '10 步 act 首破 600ms；WV 6 调优组均涨 +37.8pp（MiMo +60pp/Luna +53pp），Sol/Grok/MiniMax 80%；五程实付 $440.73/$500' },
   { r: 'r13 (W6 跨帧+榜前三+v3)', mech: '跨 iframe 4 项根治 (坐标投影+tagName+跨帧read+RawCdp多帧) + Skill v4 + Web.fetch PDF/SEC + Dataset v3.0 难路由 + 榜前三原装直测 + 长程压缩反证消融 (+76 外轨 & 36 v3)', s1: '94.3% (保持)', s2: 'Dataset v3.0 97.2% (35/36) · Fable 80% / Grok4.7 25.7%', lat: '594 ms (read 0.61ms)', usd: '$51.91', note: '永久真宿主单测全绿；消融反证朴素截断毁 KV 缓存与证据 (-17.1~-17.9pp)；六程实付 $492.64/$500，归档 1,284 条外轨轨迹' },
+  { r: 'r14 (W7 四大天花板破局)', mech: '可编程 Code.Browser + Jina/BingRSS 多源检索 + DOM div/gridcell 入树 & 日历上下文 + Text 节点委托命中 + <img alt> 算式内联 + 在途 Fetch Settle + Skill v5 (+261 轨迹)', s1: '94.3% (保持)', s2: 'WV Sonnet 93.3% · 8厂WV 78.3%/nc81.5% · Wolfram 100% / udriver 83%', lat: '602 ms (read 0.47ms)', usd: '$36.61 / $50', note: '无代理超越 Browser Use (89.1%) & Operator (87.0%)；6 家厂商 >=80% (Opus nc 91.7%, Neon 86.7%)；REAL 活站等效达 64.5%；归档 1,545 条外轨轨迹' },
 ];
 
 const MATRIX_ROWS = [

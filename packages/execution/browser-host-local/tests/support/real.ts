@@ -87,6 +87,8 @@ const EXTRA_PAGES: Readonly<Record<string, string>> = {
     '<input aria-label="Child Code" id="cc"><select aria-label="Child Tier" id="cs"><option value="std">Standard</option><option value="pro">Pro Annual</option></select><button id="cb" onclick="document.getElementById(\'cr\').textContent=\'DONE:\'+document.getElementById(\'cc\').value+\'-\'+document.getElementById(\'cs\').value">Apply</button><div id="cr">READY</div>',
   '/extra/combobox':
     '<button role="combobox" aria-label="Tier" aria-haspopup="listbox" aria-expanded="false" id="cb" onclick="const lb=document.getElementById(\'lb\');const open=lb.hidden;lb.hidden=!open;this.setAttribute(\'aria-expanded\',String(open))">Choose Tier</button><div role="listbox" id="lb" hidden><div role="option" onclick="document.getElementById(\'cb\').textContent=this.textContent;document.getElementById(\'lb\').hidden=true;document.getElementById(\'out\').textContent=\'TIER:\'+this.textContent">Standard</div><div role="option" onclick="document.getElementById(\'cb\').textContent=this.textContent;document.getElementById(\'lb\').hidden=true;document.getElementById(\'out\').textContent=\'TIER:\'+this.textContent">Enterprise</div></div><div id="out">NONE</div>',
+  '/extra/graft-and-alt':
+    '<div style="cursor:pointer;padding:6px;border:1px solid #333;width:180px" onclick="fetch(\'/extra/slow-json\').then(r=>r.text()).then(t=>{document.getElementById(\'res\').textContent=t})"><span>Thursday, July 18</span></div><img alt="d/dx(x^2) = 11.2" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="20"><div id="res">IDLE</div>',
 }
 
 export type Site = { readonly origin: string; close(): Promise<void> }
@@ -115,6 +117,13 @@ export async function serveSite(): Promise<Site> {
     if (path === '/seat/file') {
       response.writeHead(200, { 'content-disposition': 'attachment; filename="a.bin"' })
       response.end('not for the disk')
+      return
+    }
+    if (path === '/extra/slow-json') {
+      setTimeout(() => {
+        response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
+        response.end('FETCH-SETTLED:2024-07-18')
+      }, 130)
       return
     }
     const seat = SEAT_PAGES[path] ?? EXTRA_PAGES[path]

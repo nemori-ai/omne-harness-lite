@@ -108,6 +108,69 @@ async function passwordInputs(raw: CDPSession): Promise<ReadonlySet<NodeId>> {
   }
 }
 
+async function interactiveElements(raw: CDPSession): Promise<ReadonlySet<NodeId>> {
+  try {
+    const { result } = await raw.send('Runtime.evaluate', {
+      expression: `(() => {
+        const out = []
+        const seen = new Set()
+        const push = el => { if (el && !seen.has(el)) { seen.add(el); out.push(el) } }
+        for (const el of document.querySelectorAll('[role="gridcell"],[onclick],[tabindex="0"],[aria-haspopup],[data-testid*="date"],[class*="cursor-pointer"]')) {
+          const r = el.getBoundingClientRect()
+          if (r.width > 0 && r.height > 0 && (el.innerText || el.getAttribute('aria-label') || '').trim().length <= 80) push(el)
+        }
+        for (const el of document.querySelectorAll('div,span,td,li')) {
+          if (out.length >= 64) break
+          if (el.children.length > 4) continue
+          const txt = (el.innerText || el.getAttribute('aria-label') || '').trim()
+          if (!txt || txt.length > 60) continue
+          const r = el.getBoundingClientRect()
+          if (r.width <= 0 || r.height <= 0) continue
+          if (getComputedStyle(el).cursor === 'pointer') push(el)
+        }
+        return out.slice(0, 64)
+      })()`,
+    })
+    if (result.objectId === undefined) return new Set()
+    const { result: items } = await raw.send('Runtime.getProperties', {
+      objectId: result.objectId,
+      ownProperties: true,
+    })
+    const ids = await Promise.all(
+      items.flatMap(item =>
+        /^\d+$/u.test(item.name) && item.value?.objectId !== undefined
+          ? [raw.send('DOM.describeNode', { objectId: item.value.objectId })]
+          : [],
+      ),
+    )
+    await raw.send('Runtime.releaseObject', { objectId: result.objectId }).catch(() => undefined)
+    return new Set(ids.map(({ node }) => node.backendNodeId))
+  } catch {
+    return new Set()
+  }
+}
+
+function promoteInteractiveNodes(
+  tree: readonly TreeNode[],
+  interactive: ReadonlySet<NodeId>,
+): TreeNode[] {
+  if (interactive.size === 0) return [...tree]
+  const NON_SEMANTIC = new Set(['generic', 'gridcell', 'cell', 'StaticText', 'group'])
+  const textByParent = new Map<NodeId, string[]>()
+  for (const n of tree) {
+    if (n.parent !== null && n.name.trim().length > 0) {
+      const list = textByParent.get(n.parent) ?? []
+      if (list.length < 3) list.push(n.name.trim())
+      textByParent.set(n.parent, list)
+    }
+  }
+  return tree.map(n => {
+    if (!interactive.has(n.node) || !NON_SEMANTIC.has(n.role)) return n
+    const label = n.name.trim() || (textByParent.get(n.node) ?? []).join(' ').trim()
+    return label.length > 0 ? { ...n, role: 'button', name: label } : n
+  })
+}
+
 async function onElement<T>(raw: CDPSession, node: NodeId, body: string): Promise<T | undefined> {
   try {
     const { object } = await raw.send('DOM.resolveNode', { backendNodeId: node })
@@ -150,7 +213,8 @@ type ProbeResult = {
   readonly pageY: number
 }
 
-const PROBE_AND_REACH = `function () {
+const PROBE_AND_REACH = `function probe() {
+  if (this.nodeType === 3 && this.parentElement) return probe.call(this.parentElement)
   let kind = 'other'
   const tag = (this.tagName || '').toUpperCase()
   const role = (this.getAttribute && (this.getAttribute('role') || '')).toLowerCase()
@@ -171,8 +235,11 @@ const PROBE_AND_REACH = `function () {
     const win = doc.defaultView || window
     const localX = r.left + r.width / 2
     const localY = r.top + r.height / 2
+    const effW = r.width
+    const effH = r.height
+    const anchor = this
     const top = doc.elementFromPoint(localX, localY)
-    let clear = top !== null && (top === this || this.contains(top))
+    let clear = top !== null && (top === anchor || anchor.contains(top) || (top.contains(anchor) && (() => { const tr = top.getBoundingClientRect(); return tr.width <= Math.max(effW * 8, 360) && tr.height <= Math.max(effH * 4, 120) })()))
     let fx = localX
     let fy = localY
     let cur = win
@@ -188,17 +255,18 @@ const PROBE_AND_REACH = `function () {
       cur = cur.parent
     }
     const topWin = cur || window
-    return { kind, x: fx, y: fy, width: r.width, height: r.height, clear, pageX: Math.round(fx + topWin.scrollX), pageY: Math.round(fy + topWin.scrollY), topHeight: topWin.innerHeight }
+    return { kind, x: fx, y: fy, width: effW, height: effH, clear, pageX: Math.round(fx + topWin.scrollX), pageY: Math.round(fy + topWin.scrollY), topHeight: topWin.innerHeight }
   }
   let m = measure()
   const win = (this.ownerDocument && this.ownerDocument.defaultView) || window
+  const scrollEl = this.scrollIntoView ? this : this.parentElement
   if (m.width <= 0 || m.height <= 0 || !m.clear || m.y < 0 || m.y > m.topHeight) {
     let cur = win
     while (cur && cur.frameElement) {
       cur.frameElement.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
       cur = cur.parent
     }
-    this.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+    if (scrollEl && scrollEl.scrollIntoView) scrollEl.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
     m = measure()
   }
   return m
@@ -317,9 +385,32 @@ const SETTLE_PROBE = `(() => {
     const state = { lastMut: performance.now(), active: 0 }
     new MutationObserver(() => { state.lastMut = performance.now() })
       .observe(document.documentElement || document, { subtree: true, childList: true, attributes: true, characterData: true })
+    if (typeof window.fetch === 'function') {
+      const origFetch = window.fetch
+      window.fetch = function (...args) {
+        state.active += 1
+        state.lastMut = performance.now()
+        return Promise.resolve(origFetch.apply(this, args)).finally(() => {
+          state.active = Math.max(0, state.active - 1)
+          state.lastMut = performance.now()
+        })
+      }
+    }
+    if (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype) {
+      const origSend = XMLHttpRequest.prototype.send
+      XMLHttpRequest.prototype.send = function (...args) {
+        state.active += 1
+        state.lastMut = performance.now()
+        this.addEventListener('loadend', () => {
+          state.active = Math.max(0, state.active - 1)
+          state.lastMut = performance.now()
+        }, { once: true })
+        return origSend.apply(this, args)
+      }
+    }
     window.__omneSettle = state
   }
-  return { ready: document.readyState, idle: performance.now() - window.__omneSettle.lastMut }
+  return { ready: document.readyState, idle: performance.now() - window.__omneSettle.lastMut, active: window.__omneSettle.active }
 })()`
 
 function collectChildFrameIds(tree: {
@@ -395,15 +486,17 @@ export class PuppeteerPage implements DriverPage {
         start <
       limit
     ) {
-      const probe = await this.#evaluate<{ readonly ready: string; readonly idle: number }>(
-        SETTLE_PROBE,
-      ).catch(() => undefined)
+      const probe = await this.#evaluate<{
+        readonly ready: string
+        readonly idle: number
+        readonly active?: number
+      }>(SETTLE_PROBE).catch(() => undefined)
       if (probe === undefined) {
         await new Promise(resolve => setTimeout(resolve, 40))
         continue
       }
       if (probe.ready === 'loading') limit = Math.max(capMs, 1500)
-      else if (probe.idle >= quietMs) return
+      else if ((probe.active ?? 0) === 0 && probe.idle >= quietMs) return
       const wait = Math.min(80, Math.max(20, quietMs - Math.floor(probe.idle)))
       await new Promise(resolve => setTimeout(resolve, wait))
     }
@@ -446,32 +539,37 @@ export class PuppeteerPage implements DriverPage {
     const decoder = currentRawCdpAxTreeDecoder()
     let mainTree: TreeNode[] | null = null
     let passwords: ReadonlySet<NodeId> | null = null
+    let interactive: ReadonlySet<NodeId> | null = null
     let frameTreeRes: { readonly frameTree: Parameters<typeof collectChildFrameIds>[0] } | null =
       null
     if (decoder !== null && this.#readRawAxTree !== undefined) {
-      const [rawFrame, pw, ft] = await Promise.all([
+      const [rawFrame, pw, ft, ia] = await Promise.all([
         this.#readRawAxTree(),
         passwordInputs(this.#raw),
         this.#raw.send('Page.getFrameTree').catch(() => null),
+        interactiveElements(this.#raw),
       ])
       passwords = pw
       frameTreeRes = ft
+      interactive = ia
       if (rawFrame !== undefined && !rawFrame.includes('"error":')) {
         const decoded = decoder.decodeTree(utf8BytesOf(rawFrame), pw)
-        if (decoded !== null) mainTree = [...decoded]
+        if (decoded !== null) mainTree = promoteInteractiveNodes(decoded, ia)
       }
     }
     if (mainTree === null) {
-      const [{ nodes }, pw, ft] = await Promise.all([
+      const [{ nodes }, pw, ft, ia] = await Promise.all([
         this.#raw.send('Accessibility.getFullAXTree'),
         passwords === null ? passwordInputs(this.#raw) : Promise.resolve(passwords),
         frameTreeRes === null
           ? this.#raw.send('Page.getFrameTree').catch(() => null)
           : Promise.resolve(frameTreeRes),
+        interactive === null ? interactiveElements(this.#raw) : Promise.resolve(interactive),
       ])
       passwords = pw
       frameTreeRes = ft
-      mainTree = treeOf(nodes as unknown as AxNode[], pw)
+      interactive = ia
+      mainTree = promoteInteractiveNodes(treeOf(nodes as unknown as AxNode[], pw), ia)
     }
     const childIds = frameTreeRes === null ? [] : collectChildFrameIds(frameTreeRes.frameTree)
     if (childIds.length === 0) return mainTree
@@ -498,8 +596,11 @@ export class PuppeteerPage implements DriverPage {
 
   async alive(node: NodeId): Promise<boolean> {
     return (
-      (await onElement<boolean>(this.#raw, node, 'function () { return this.isConnected }')) ===
-      true
+      (await onElement<boolean>(
+        this.#raw,
+        node,
+        'function () { return this.isConnected || Boolean(this.parentElement && this.parentElement.isConnected) }',
+      )) === true
     )
   }
 
@@ -507,7 +608,7 @@ export class PuppeteerPage implements DriverPage {
     return onElement<string>(
       this.#raw,
       node,
-      'function () { return this.ownerDocument.location.origin }',
+      'function () { const d = this.ownerDocument || (this.parentElement && this.parentElement.ownerDocument); return d && d.location ? d.location.origin : undefined }',
     )
   }
 
@@ -671,7 +772,28 @@ export class PuppeteerPage implements DriverPage {
   async text(scope: NodeId | null): Promise<string> {
     if (scope === null) {
       const { result } = await this.#raw.send('Runtime.evaluate', {
-        expression: `(() => { const out = []; const walk = (d, n) => { if (!d || !d.body || n > 3) return; const t = d.body.innerText || ''; if (t.length > 0) out.push(t); for (const f of d.querySelectorAll('iframe')) { try { if (f.contentDocument) walk(f.contentDocument, n + 1) } catch {} } }; walk(document, 0); return out.join('\\n\\n') })()`,
+        expression: `(() => {
+          const out = []
+          const walk = (d, n) => {
+            if (!d || !d.body || n > 3) return
+            const t = d.body.innerText || ''
+            const alts = []
+            for (const img of d.querySelectorAll('img[alt]')) {
+              const a = (img.getAttribute('alt') || '').trim()
+              if (a && a.length <= 160 && !/^(logo|icon|avatar|image|photo|banner|decorative)$/i.test(a) && !t.includes(a)) {
+                const r = img.getBoundingClientRect()
+                if (r.width > 0 && r.height > 0 && alts.length < 24) alts.push('[img: ' + a + ']')
+              }
+            }
+            const chunk = alts.length > 0 ? (t + '\\n' + alts.join('\\n')).trim() : t
+            if (chunk.length > 0) out.push(chunk)
+            for (const f of d.querySelectorAll('iframe')) {
+              try { if (f.contentDocument) walk(f.contentDocument, n + 1) } catch {}
+            }
+          }
+          walk(document, 0)
+          return out.join('\\n\\n')
+        })()`,
         returnByValue: true,
       })
       return typeof result.value === 'string' ? result.value : ''

@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 495" width="980" height="495" role="img" aria-label="Wave 7 r14 Breaking the Four Harness Ceilings within a $50 Budget">
+<title>Wave 7 r14 Breaking the Four Harness Ceilings within a $50 Budget</title>
+
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+
+<rect class="bg" x="0" y="0" width="980" height="495" rx="8"/>
+<text class="title" x="20" y="28">Wave 7 (r14) 破除四大天花板：可编程 Code.Browser、DOM 指针/日历入树、&lt;img alt&gt; 与在途 Fetch Settle</text>
+<text class="subtitle" x="20" y="47">左：WebVoyager 15 站 6 模型调优组跃升（Sonnet 66.7%→93.3% 首破 90% 大关！）；右：此前 0% 死角盲区题（WV 19 败 &amp; REAL 16 败）击穿率与终测对标</text>
+<rect class="muted-bar" x="20" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="34" y="67">前序基线 (r12 / W4) (%)</text>
+<rect class="c3" x="195" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="209" y="67">Wave 7 r14 实测 (%)</text>
+<rect class="c1" x="355" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="369" y="67">此前 0% 全败盲区击穿率 (%)</text>
+<rect class="c7" x="565" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="579" y="67">非中国第二档终测组非 CAPTCHA 通过率 (%)</text>
+<rect class="panel" x="20" y="78" width="465" height="278" rx="6"/>
+<text class="sec-title" x="34" y="99">WebVoyager 15 · 6 调优组配对升级（均分 72.2% → 78.9%）</text>
+<line class="grid" x1="160.0" y1="108" x2="160.0" y2="334"/>
+<text class="tick" x="160.0" y="348" text-anchor="middle">0%</text>
+<line class="grid" x1="210.4" y1="108" x2="210.4" y2="334"/>
+<text class="tick" x="210.4" y="348" text-anchor="middle">20%</text>
+<line class="grid" x1="260.8" y1="108" x2="260.8" y2="334"/>
+<text class="tick" x="260.8" y="348" text-anchor="middle">40%</text>
+<line class="grid" x1="311.2" y1="108" x2="311.2" y2="334"/>
+<text class="tick" x="311.2" y="348" text-anchor="middle">60%</text>
+<line class="grid" x1="361.6" y1="108" x2="361.6" y2="334"/>
+<text class="tick" x="361.6" y="348" text-anchor="middle">80%</text>
+<line class="grid" x1="412.0" y1="108" x2="412.0" y2="334"/>
+<text class="tick" x="412.0" y="348" text-anchor="middle">100%</text>
+<text class="axis-label" x="34" y="133.0">Claude Sonnet 5.5</text>
+<rect class="muted-bar" x="160" y="120.0" width="168.0" height="8" rx="3"/>
+<rect class="c3" x="160" y="130.0" width="235.2" height="10" rx="3"/>
+<text class="delta-good" x="476" y="137.0" text-anchor="end">93.3% (+26.7pp)</text>
+<text class="axis-label" x="34" y="166.5">GPT-6 Luna</text>
+<rect class="muted-bar" x="160" y="153.5" width="201.6" height="8" rx="3"/>
+<rect class="c3" x="160" y="163.5" width="201.6" height="10" rx="3"/>
+<text class="val-muted" x="476" y="170.5" text-anchor="end">80.0% (持平)</text>
+<text class="axis-label" x="34" y="200.0">MiniMax M4</text>
+<rect class="muted-bar" x="160" y="187.0" width="201.6" height="8" rx="3"/>
+<rect class="c3" x="160" y="197.0" width="201.6" height="10" rx="3"/>
+<text class="val-muted" x="476" y="204.0" text-anchor="end">80.0% (持平)</text>
+<text class="axis-label" x="34" y="233.5">DeepSeek V4.1-F</text>
+<rect class="muted-bar" x="160" y="220.5" width="184.8" height="8" rx="3"/>
+<rect class="c3" x="160" y="230.5" width="201.6" height="10" rx="3"/>
+<text class="delta-good" x="476" y="237.5" text-anchor="end">80.0% (+6.7pp)</text>
+<text class="axis-label" x="34" y="267.0">MiMo V2.6-Flash</text>
+<rect class="muted-bar" x="160" y="254.0" width="184.8" height="8" rx="3"/>
+<rect class="c3" x="160" y="264.0" width="184.8" height="10" rx="3"/>
+<text class="val-muted" x="476" y="271.0" text-anchor="end">73.3% (持平)</text>
+<text class="axis-label" x="34" y="300.5">Kimi K3</text>
+<rect class="muted-bar" x="160" y="287.5" width="151.2" height="8" rx="3"/>
+<rect class="c3" x="160" y="297.5" width="168.0" height="10" rx="3"/>
+<text class="delta-good" x="476" y="304.5" text-anchor="end">66.7% (+6.7pp)</text>
+<rect class="panel" x="500" y="78" width="460" height="152" rx="6"/>
+<text class="sec-title" x="514" y="99">此前 0% 全败盲区靶向击穿（0% Baseline → Wave 7 r14）</text>
+<text class="axis-label" x="514" y="124">Wolfram 算式盲区 (Sonnet)</text>
+<rect class="c1" x="695" y="113" width="187.0" height="12" rx="3"/>
+<text class="delta-good" x="950" y="124" text-anchor="end">0% → 100.0% (3/3)</text>
+<text class="axis-label" x="514" y="150">REAL udriver 异步落库 (Sonnet)</text>
+<rect class="c1" x="695" y="139" width="155.8" height="12" rx="3"/>
+<text class="delta-good" x="950" y="150" text-anchor="end">0% → 83.3% (5/6)</text>
+<text class="axis-label" x="514" y="176">WV 19 败硬骨头 (Sonnet+Luna 并集)</text>
+<rect class="c1" x="695" y="165" width="98.4" height="12" rx="3"/>
+<text class="delta-good" x="950" y="176" text-anchor="end">0% → 52.6% (10/19)</text>
+<text class="axis-label" x="514" y="202">WV 19 败硬骨头 (Sonnet 单模)</text>
+<rect class="c1" x="695" y="191" width="68.9" height="12" rx="3"/>
+<text class="delta-good" x="950" y="202" text-anchor="end">0% → 36.8% (7/19)</text>
+<text class="axis-label" x="514" y="228">REAL 16 败硬骨头 (Sonnet 单模)</text>
+<rect class="c1" x="695" y="217" width="70.1" height="12" rx="3"/>
+<text class="delta-good" x="950" y="228" text-anchor="end">0% → 37.5% (6/16)</text>
+<rect class="panel" x="500" y="238" width="460" height="118" rx="6"/>
+<text class="sec-title" x="514" y="258">第二档主力厂商终测核验（WebVoyager 15 · r14 实测）</text>
+<text class="axis-label" x="514" y="282.0">Claude Opus 5.5 (n=15)</text>
+<rect class="c7" x="695" y="272.0" width="171.4" height="10" rx="3"/>
+<text class="val" x="950" y="282.0" text-anchor="end">80.0% (nc 91.7%)</text>
+<text class="axis-label" x="514" y="301.5">Gemini 4 Neon (n=15)</text>
+<rect class="c7" x="695" y="291.5" width="158.2" height="10" rx="3"/>
+<text class="val" x="950" y="301.5" text-anchor="end">86.7% (nc 84.6%)</text>
+<text class="axis-label" x="514" y="321.0">GPT-6.2 Sol (n=15)</text>
+<rect class="c7" x="695" y="311.0" width="158.2" height="10" rx="3"/>
+<text class="val" x="950" y="321.0" text-anchor="end">80.0% (nc 84.6%)</text>
+<text class="axis-label" x="514" y="340.5">Grok 4.6 (n=15)</text>
+<rect class="c7" x="695" y="330.5" width="158.2" height="10" rx="3"/>
+<text class="val" x="950" y="340.5" text-anchor="end">80.0% (nc 84.6%)</text>
+<rect class="panel" x="20" y="370" width="940" height="110" rx="6"/>
+<text class="sec-title" x="34" y="392">Wave 7 (r14)「花小钱办大事」$50 专项结账与全七程总览（累计归档 1,545 条外轨轨迹）</text>
+<rect class="bg" x="32" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="40" y="421">WV15 · Sonnet 5.5</text>
+<text class="val" x="40" y="439">66.7% → 93.3%</text>
+<text class="delta-good" x="40" y="456">+26.7pp (14/15 超 Browser Use!)</text>
+<rect class="bg" x="186" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="194" y="421">Wolfram 算式盲区</text>
+<text class="val" x="194" y="439">0/3 → 3/3 (100%)</text>
+<text class="delta-good" x="194" y="456">[img: 11.2] + 多模态裁判</text>
+<rect class="bg" x="340" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="348" y="421">REAL udriver 盲区</text>
+<text class="val" x="348" y="439">0/6 → 5/6 (83.3%)</text>
+<text class="delta-good" x="348" y="456">在途 Fetch Settle 根治</text>
+<rect class="bg" x="494" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="502" y="421">WV19 全败硬骨头</text>
+<text class="val" x="502" y="439">0/19 → 10/19 (52.6%)</text>
+<text class="delta-good" x="502" y="456">Sonnet 36.8% · Luna 31.6%</text>
+<rect class="bg" x="648" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="656" y="421">Stage 0 r14 性能</text>
+<text class="val" x="656" y="439">readText 0.47ms</text>
+<text class="delta-good" x="656" y="456">act10 602ms 零回退</text>
+<rect class="bg" x="802" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="810" y="421">Wave 7 专项实付</text>
+<text class="val" x="810" y="439">$36.61 / $50.00</text>
+<text class="delta-good" x="810" y="456">省 $13.39 · 七程共 $529.25</text>
+</svg>

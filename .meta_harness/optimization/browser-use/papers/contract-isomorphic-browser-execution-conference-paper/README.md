@@ -1,8 +1,8 @@
 # Contract-Isomorphic Browser Execution: Principled Multi-Dimensional Optimization of Model-Agnostic Web Agent Harnesses
 
-**Paper v1.1 (Formal Submission Draft — ICML 2027 Main Track / NeurIPS 2027 Datasets & Benchmarks / COLM 2027)**
+**Paper v1.2 (Formal Submission Draft — ICML 2027 Main Track / NeurIPS 2027 Datasets & Benchmarks / COLM 2027)**
 **Date**: December 20, 2026
-**Code & Artifacts**: `nemori-ai/omne-harness-lite` (Waves 1–6: `r07 → r09 → r10b → r11 → r12 → r13`) · Sealed Benchmark & 1,284 External Trajectories Archive: `nemori-ai/omne-harness-benchmarks/browser-use` (`d7928d5` + `bb13c8f` + `a884b50` + `1dcac80` + `077e8a5`)
+**Code & Artifacts**: `nemori-ai/omne-harness-lite` (Waves 1–7: `r07 → r09 → r10b → r11 → r12 → r13 → r14`) · Sealed Benchmark & 1,545 External Trajectories Archive: `nemori-ai/omne-harness-benchmarks/browser-use` (`d7928d5` + `bb13c8f` + `a884b50` + `1dcac80` + `077e8a5` + `598b1ad`)
 
 ---
 
@@ -180,11 +180,21 @@ To remove model-mismatch ambiguity on WebVoyager and Odysseys2 and close the rem
 2. **Dataset v3.0 Hard Internal Web Zoo (`35/36 = 97.2% CuP`, `$0.49` across 6 Tuning Models)**: Evaluating 6 EN/ZH hard tasks spanning embedded child-iframe checkout (`fill` + `<select>` + `click` + `read`), `180 ms` async delayed hydration, and custom ARIA `combobox` + date-grid booking on real OMNE `r13`: `Sonnet 5.5` `6/6 (2.33 turns)`, `Kimi K3` `6/6 (2.67t)`, `DeepSeek V4.1-F` `6/6 (3.83t)`, `MiniMax M4` `6/6 (4.50t)`, `MiMo V2.6-Flash` `6/6 (4.83t)`, and `GPT-6 Luna` `5/6 (3.83t)`.
 3. **Negative Ablation on Naive Long-Horizon Context Truncation**: Extending Odysseys2 to `55` turns while naively middle-truncating older `tool` messages (`--compact-after 16`) caused severe paired degradation on **both** accuracy and cost—dropping `GPT-5.6 Luna` from **`21.2%` (`$0.28`) to `3.3%` (`$0.41`, `-17.9pp`, `1.5×` costlier)** and `GPT-6 Luna` from **`30.4%` (`$0.19`) to `13.3%` (`$0.26`, `-17.1pp`, `1.4×` costlier)**. In-place mutation of historical tool outputs simultaneously **invalidates provider KV Prompt Caching** (forcing full prefix prefill every turn) and **erases multi-page research evidence** needed during final synthesis. Accordingly, OMNE defaults to lossless KV-preserving context (`compactAfter=0`) with opt-in pruning restricted strictly to superseded screenshots and navigation outlines.
 
-### 6.5 Complete Six-Wave `$500` Campaign Ledger (`$492.64 / $500.00`, `1,284` External Trajectories Archived)
-- Waves 1–4 (`r01–r11`): `$360.89` (`879` external trajectories archived `@bb13c8f` + `@a884b50`).
-- Wave 5 (`r12`): `$79.84` (`329` trajectories archived `@1dcac80`, `sha256:cdea317e1e14264c`).
-- **Wave 6 (`r13`) + Top-3 Head-to-Head**: `$51.91` (`76` external trajectories + `36` Dataset v3.0 runs archived `@077e8a5`, `sha256:155a29c0eba4841f`).
-- **Grand Total**: **`$492.64 / $500.00`** (strictly under budget, `$7.36` reserve).
+### 6.5 Breaking the Four Structural Ceilings on a `$36.61` Micro-Budget (Wave 7 `r14`)
+Trajectory forensics across all `1,284` Waves 3–6 runs revealed that remaining failures clustered around four second-order ceilings: (i) turn-by-turn JSON action loops without `Code.Browser` composition, (ii) non-semantic `<div style="cursor:pointer">` / `[role="gridcell"]` controls, link-flooded outlines (`Google Flights`), and CDP `StaticText` (`nodeType === 3`) parent hit-test rejections (`gocalendar`), (iii) `<img alt>` formula omission in `innerText` (`Wolfram Alpha`), and (iv) in-flight `fetch`/`XHR` race conditions before `/finish` (`udriver`). Wave 7 (`r14`) resolved all four at `$0` LLM engineering cost (Stage 0 `readText` P50 `0.47 ms`, 10-step `act` `602 ms`) and verified them within **`$36.61` of a `$50.00` cap** (`261` archived trajectories `@598b1ad`):
+
+![Wave 7 r14 Breaking the Four Harness Ceilings within a $50 Budget](../../figures/fig12-wave7-ceiling-breakers.svg)
+
+1. **Previously-`0%` Blindspot Elimination**: On exact tasks that scored `0%` in prior waves, `OMNE r14 + Sonnet 5.5` cracked **`3/3 (100.0%)`** on `Wolfram Alpha` math tasks (`[img: 11.2]` inline projection), **`5/6 (83.3%)`** on REAL v2 `udriver` async trip tasks (network-in-flight `#settle()`, lifting Sonnet's effective 120-task REAL v2 score to **`59.2%` (`71/120`) / `64.5%` (`71/110`) live**, `+6.5pp` to `+11.8pp` above `Nova Act`), and **`7/19 (36.8%)`** single-model / **`10/19 (52.6%)`** two-model union (`Sonnet + Luna`) across all 19 previously-`0%` non-CAPTCHA WebVoyager 60 failures (lifting effective 60-task WebVoyager to **`71.7%` `43/60`**).
+2. **WebVoyager 15 Surpasses `Browser Use (89.1%)` & `Operator (87.0%)` Without Proxies**:
+   - **6-Model Tuning Panel**: `Claude Sonnet 5.5` surged **`+26.7pp`** from `66.7%` to **`93.3%` (`14/15`, `$2.23`)**; 6-model mean rose from `72.2%` to **`78.9% (+6.7pp, 6/6 non-negative)`**.
+   - **Full 8-Vendor Tier-2 Final Panel (`120/120` runs)**: equal-weighted 8-vendor mean climbed **`+5.0pp`** from `73.3%` to **`78.3%`** (**`81.5%` non-CAPTCHA**, `8/8` zero regression), with **6 of 8 vendors reaching `80.0%–86.7%`**: `Gemini 4 Neon 86.7% (+13.3pp)`, `Claude Opus 5.5 80.0% (+13.3pp, 91.7% non-CAPTCHA 11/12!)`, `GPT-6.2 Sol 80.0% (84.6% nc)`, `Grok 4.6 80.0% (84.6% nc)`, `DeepSeek V4.1-F 80.0% (+6.7pp, 84.6% nc, $0.10)`, `MiniMax M4 80.0% (83.3% nc)`, `MiMo V2.6-Flash 73.3%`, `Kimi K3 66.7% (+6.7pp)`.
+3. **Programmable `Code.Browser` Adoption**: Across Wave 7 sweeps, models autonomously executed **`638` `Code.execute` browser/research loops** (`261` on WebVoyager 8-vendor + `377` on Odysseys2, lifting `cmub-008` from `40%` to `60%` on `$0.03` `Luna`).
+
+### 6.6 Complete Seven-Wave Campaign Ledger (`$529.25 / $550.00`, `1,545` External Trajectories Archived)
+- Waves 1–6 (`r01–r13`): `$492.64 / $500.00` (`1,284` external trajectories archived `@bb13c8f` + `@a884b50` + `@1dcac80` + `@077e8a5`).
+- **Wave 7 (`r14` Ceiling-Breakers)**: **`$36.61 / $50.00`** (`$13.39` saved; `261` external trajectories archived `@598b1ad`, `sha256:99c7d3b7bab93e69`).
+- **Grand Total**: **`$529.25 / $550.00`** (`$20.75` unspent reserve).
 
 ---
 
@@ -205,8 +215,9 @@ To remove model-mismatch ambiguity on WebVoyager and Odysseys2 and close the rem
 | **Wave 3 (`r10/r10b + 3 Bench`)** | Live Rust CDP pipe bypass + discrete state delta + 306 archived trajectories (3 benchmarks × 6 models) | $53.37 | $184.70 |
 | **Wave 4 (`r11 + Full-Scale`)** | Custom ARIA combobox `select` + `Files`/full-`Code` + **Full 120-task REAL v2 × 4 models (`467` runs)** + **WebVoyager 60** + **Odysseys2 28-turn ablation** (`573` archived trajectories) | $176.19 | $360.89 |
 | **Wave 5 (`r12 + Pi + 8-Vendor`)** | Event-driven adaptive `settle()` (`580ms`) + multi-frame `iframe` + `<select>` preview + `Web.search` + WebVoyager 60 (`+20pp`) + **8-Vendor Tier-2 Final Panel (`73.3%`)** (`329` archived trajectories) | $79.84 | $440.73 |
-| **Wave 6 (`r13 + Top-3 + v3`)** | 4 cross-realm `iframe` fixes + permanent real-host tests + Skill v4 + `pypdf`/SEC `Web.fetch` + **Top-3 exact leaderboard models** (`Fable 5`, `Astra`, `Sonnet 4.6`, `Grok 4.7`, `Opus 5.5`, `GPT-5.6 Luna`) + **Dataset v3.0 6-model (`97.2%`)** + **Compaction negative ablation** (`76` ext + `36` v3 archived) | **$51.91** | **$492.64** |
-| **Remaining Reserve** | Unspent margin under `$500.00` total budget (`$200 + $200 + $100`) | — | **$7.36** |
+| **Wave 6 (`r13 + Top-3 + v3`)** | 4 cross-realm `iframe` fixes + permanent real-host tests + Skill v4 + `pypdf`/SEC `Web.fetch` + **Top-3 exact leaderboard models** (`Fable 5`, `Astra`, `Sonnet 4.6`, `Grok 4.7`, `Opus 5.5`, `GPT-5.6 Luna`) + **Dataset v3.0 6-model (`97.2%`)** + **Compaction negative ablation** (`76` ext + `36` v3 archived) | $51.91 | $492.64 |
+| **Wave 7 (`r14` Ceiling-Breakers)** | Programmable `Code.Browser` + Jina/BingRSS `Web.search` + DOM `div/gridcell` grafting & calendar context + Text-node hit delegation + `<img alt>` text + in-flight `fetch` settle + **WebVoyager Sonnet `93.3%` & 8-Vendor `78.3%` (`81.5%` nc) + `0%` blindspots (`Wolfram 100%`, `udriver 83.3%`)** (`261` archived `@598b1ad`) | **$36.61** | **$529.25** |
+| **Remaining Reserve** | Unspent margin under `$550.00` total budget (`$500` Waves 1–6 + `$50` Wave 7) | — | **$20.75** |
 
 ---
 

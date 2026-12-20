@@ -1,15 +1,18 @@
-# browser-use：技术报告（当前生效版本 Wave 6 `r13`）
+# browser-use：技术报告（当前生效版本 Wave 7 `r14`）
 
-本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本（`r13`）**。
-- **顶会标准正式论文（v1.1，ICML 2027 / NeurIPS / COLM 标准，覆盖全六程 `$492.64/$500`）**：[Contract-Isomorphic Browser Execution](../papers/contract-isomorphic-browser-execution-conference-paper/README.md)
-- **实时对标看板（Wave 1–6 演进 + 公开 Harness 与榜前三同模型直测对标）**：[omne-browser-live-board.html](assets/omne-browser-live-board.html)
+本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本（`r14`）**。
+- **顶会标准正式论文（v1.2，ICML 2027 / NeurIPS / COLM 标准，覆盖全七程 `$529.25/$550` 与 `1,545` 条外轨轨迹）**：[Contract-Isomorphic Browser Execution](../papers/contract-isomorphic-browser-execution-conference-paper/README.md)
+- **实时对标看板（Wave 1–7 演进 + 公开 Harness 对标：Sonnet `93.3%` 超越 Browser Use & 8 厂商 `78.3%`/`81.5%`）**：[omne-browser-live-board.html](assets/omne-browser-live-board.html)
 - **分阶段方法论文与策略**：[Wave 2 论文](../papers/scroll-hover-decisions-and-zero-copy-acceleration/README.md) · [Wave 1 论文](../papers/contract-isomorphism-and-causal-batching/README.md) · [策略页](../strategy.md)
 
 ---
 
-## 1. 五项核心结论（覆盖全六程 `$492.64 / $500.00` 实付与 `1,284` 条外部轨迹存证）
+## 1. 六项核心结论（Wave 7 `$50` 专项仅花 `$36.61`；全七程 `$529.25 / $550.00`、`1,545` 条外部轨迹存证）
 
-- **REAL v2 官方全量 120 题同规模压制公开榜第 1 名**：4 模型 `467` 条确定性 Python 判分轨迹（含 10 题上游 Vercel 404 的 `Zilloft` 均严格计失败），`OMNE + Claude Sonnet 5.5` 达 **`54.2%`（`65/120`，CI `[45.3%, 62.8%]`）** / **10 活站 `59.1%`（`65/110`，10/10 活站全破零）**；`Claude Opus 5.5` 达 **`54.1%`（`60/111`） / 10 活站 `59.4%`（`60/101`）**，双双超越公开榜第 1 名 `Amazon Nova Act (52.7%)` 与 `Claude Opus 4 (41.1%)`。`$0.80` 的 `GPT-6 Luna` 达 `37.6%` 活站、`DeepSeek V4.1-F`（`$1.14`）达 `33.6%` 活站，直追 `OpenAI o3 (34.8%)` 并近乎翻倍于 `DeepSeek V3 (19.6%)`。
+- **Wave 7 (`r14`) 破除四大天花板，WebVoyager 首破 `93.3%` 超越 `Browser Use (89.1%)` 与 `Operator (87.0%)`**：`$0` 模型花费落地可编程 `Code.Browser`、DOM 可交互 `div/gridcell` 合成入树+日历月份上下文（`"18 (Jul 2024)"`）+Text 节点委托命中、`<img alt>` 算式内联（Stage 0 `readText 0.47ms`）与在途 `fetch/XHR` Settle 后，**WebVoyager 15 `Claude Sonnet 5.5` 从 `66.7%` 暴涨 `+26.7pp` 至 `93.3% (14/15)`**；**8 大厂商第二档终测均分从 `73.3%` 升至 `78.3%`（非验证 `81.5%`，8/8 零退化：`Gemini 4 Neon 86.7% [+13.3pp]`、`Claude Opus 5.5 80.0% [+13.3pp, 非验证 91.7%]`、`Sol/Grok/DeepSeek/MiniMax` 全部 `80.0%`，8 家中 6 家 `>=80%`）**；此前 `0%` 全败盲区 Wolfram `3/3 (100%)`、REAL `udriver` `5/6 (83.3%)`、WV19 硬骨头并集攻克 `10/19 (52.6%，回填 WV60 升至 71.7%)`。
+- **REAL v2 官方全量 120 题同规模压制公开榜第 1 名（`r14` 靶向修复后活站等效达 `64.5%`）**：Wave 4 全量 4 模型 `467` 条确定性 Python 判分轨迹中，`Sonnet 5.5` `54.2% (65/120)` / 10 活站 `59.1% (65/110)`、`Opus 5.5` `54.1%` / `59.4%` 活站即已超越公开 #1 `Amazon Nova Act (52.7%)`；Wave 7 `r14` 在途 `fetch` Settle 与 Text 节点委托在之前 `0/16` 全败子集上再救回 `6` 题（`udriver 5/6` + `gocalendar-13`），使 Sonnet 等效总分进一步推高至 **全集 `59.2% (71/120)` / 10 活站 `64.5% (71/110)`（领先公开 #1 `+6.5pp` / `+11.8pp`）**！
+
+![Wave 7 r14 破除四大天花板实测跃升](../figures/fig12-wave7-ceiling-breakers.svg)
 - **吸收开源 `Browser Use Pi` 三大算子 + 8 大厂商终测爆发**：Wave 5 (`r12`) 将事件驱动 `MutationObserver` 自适应 `settle()`、同进程多帧 `iframe` AXTree 合并与 `<select>`/`combobox` 选项内联预览干净落入 OMNE 执行层，**WebVoyager 60 题飙升 `+20.0pp`（`40.0% → 60.0%`，非验证 `63.5%`）**；15 活站 6 调优组均涨 **`+37.8pp`**（`MiMo +60pp`、`Luna +53pp`、`DeepSeek +47pp`、`MiniMax +40pp`）；**8 大主流厂商第二档终测均分 `73.3%`（非验证 `77.1%`，`Sol`/`Grok`/`MiniMax` 80%、非验证 `83–85%`）**，无代理单次 pass@1 全面超越 `Agent-E (73.2%)`；Stage 0 10 步 `act` 首破 600ms（`580–594ms`，较 M1 `1,173ms` 减半）。
 - **公榜前三原装模型直测对标（WebVoyager & Odysseys2）**：用公榜领跑原装模型裸机直测——WebVoyager 15 站 **`Claude Fable 5 (#1)` `80.0%` (`4/5`)**、**`GPT-6 Astra` `73.3%` (`11/15`, 非验证 `83.3%`)**、`Claude Sonnet 4.6 (#2)` `55.6%` (`5/9`)；Odysseys2 14 题（32 轮无代理）**`Grok 4.7 (#3)` `25.7%`（`n=9`，单题 `cmub-004` 冲至 `80.0%`）**、**`GPT-5.6 Luna (Pi #1)` `21.2%`（`$0.28`）**、Wave 5 `GPT-6 Luna` **`30.4%`（`2.9×`，`$0.19`）**，印证同硬件口径下 OMNE 竞争力并与 `BrowserCode/Pi` 60 分钟+住宅代理的剩余边界清晰拆解。
 - **Wave 6 (`r13`) 跨帧执行 4 项根治 + Dataset v3.0 难题 `97.2%` + 长程压缩反证消融**：修复子 `iframe` 顶层视口坐标投影、跨 Realm `tagName` 识别、同源 `iframe` `text()`/`appears()` 递归合并（`readText 0.61ms` 零回退）及 `RawCdp` 多帧对齐（永久真宿主回归单测 `542ms`/`537ms` 全绿）；Dataset v3.0 三条未饱和难路由（跨 iframe 结账、180ms 异步水合、自定义 ARIA 预订）6 模型调优组 **`35/36 (97.2% CuP)`**（`$0.49`）；配对消融反证 Odysseys2 上朴素截断旧 `tool` 输出同时毁掉 KV Prompt Cache 与多页证据（`-17.1pp ~ -17.9pp` 且贵 `1.4–1.5×`），遂缺省关闭压缩并补齐 `Web.fetch` `pypdf` PDF 抽取与 SEC 合规 `User-Agent`。

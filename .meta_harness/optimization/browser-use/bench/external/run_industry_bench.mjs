@@ -84,6 +84,102 @@ function loadApiKey(treePath) {
   throw new Error('OPENROUTER_API_KEY missing')
 }
 
+function loadOptionalEnvKey(treePath, name) {
+  if (process.env[name]) return process.env[name].trim()
+  const envPath = join(treePath, '.env')
+  if (!existsSync(envPath)) return ''
+  for (const line of readFileSync(envPath, 'utf8').split('\n')) {
+    if (line.startsWith(`${name}=`)) {
+      return line
+        .slice(name.length + 1)
+        .trim()
+        .replace(/^['"]|['"]$/g, '')
+    }
+  }
+  return ''
+}
+
+async function runMultiProviderSearch(query, jinaKey) {
+  const q = String(query ?? '').trim()
+  if (!q) return []
+  const clean = s =>
+    String(s ?? '')
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#x27;|&#39;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/\s+/g, ' ')
+      .trim()
+  if (jinaKey) {
+    try {
+      const res = await fetch(`https://s.jina.ai/${encodeURIComponent(q)}`, {
+        headers: {
+          Authorization: `Bearer ${jinaKey}`,
+          Accept: 'application/json',
+          'X-Respond-With': 'no-content',
+          'User-Agent': 'Mozilla/5.0',
+        },
+        signal: AbortSignal.timeout(12_000),
+      })
+      if (res.ok) {
+        const j = await res.json()
+        const rows = (j?.data ?? []).slice(0, 8).map(r => ({
+          title: clean(r.title),
+          url: String(r.url ?? ''),
+          snippet: clean(r.description || String(r.content ?? '').slice(0, 220)),
+        }))
+        if (rows.length > 0) return rows
+      }
+    } catch {}
+  }
+  try {
+    const res = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(q)}&format=rss`, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (res.ok) {
+      const xml = await res.text()
+      const items = [
+        ...xml.matchAll(
+          /<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>[\s\S]*?<description>([\s\S]*?)<\/description>[\s\S]*?<\/item>/gi,
+        ),
+      ].slice(0, 8)
+      if (items.length > 0) {
+        return items.map(m => ({ title: clean(m[1]), url: clean(m[2]), snippet: clean(m[3]) }))
+      }
+    }
+  } catch {}
+  try {
+    const res = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(10_000),
+    })
+    const html = await res.text()
+    const matches = [
+      ...html.matchAll(
+        /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>)?/gi,
+      ),
+    ].slice(0, 8)
+    return matches.map(m => {
+      let url = m[1]
+      const uddg = /[?&]uddg=([^&]+)/.exec(url)
+      if (uddg) url = decodeURIComponent(uddg[1])
+      return { title: clean(m[2]), url, snippet: clean(m[3]) }
+    })
+  } catch {
+    return []
+  }
+}
+
 function toJsonValue(val) {
   if (val === null || val === undefined) return { kind: 'null' }
   if (typeof val === 'string') return { kind: 'string', value: val }
@@ -387,16 +483,23 @@ async function judgeOdysseys2(
   }
 }
 
-async function judgeWebVoyager(apiKey, judgeModel, task, trajectory, finalAnswer) {
+async function judgeWebVoyager(apiKey, judgeModel, task, trajectory, finalAnswer, judgeShots = []) {
   const trajText = formatTrajectoryForJudge(trajectory, 7000, 56000)
   const sys =
-    'You are an impartial strict WebVoyager / WebJudge evaluator. Grade whether the web agent ACTUALLY navigated the target website and satisfied every constraint of the user task based strictly on observed trajectory evidence and the final response. Do NOT give credit for unverified guesses or hallucinated details. Output strict JSON: {"passed": true/false, "captcha_or_blocked": true/false, "reason": "..."}.'
-  const user = [
+    'You are an impartial strict WebVoyager / WebJudge evaluator. Grade whether the web agent ACTUALLY navigated the target website and satisfied every constraint of the user task based strictly on observed trajectory evidence (including any attached screenshots) and the final response. Do NOT give credit for unverified guesses or hallucinated details. Output strict JSON: {"passed": true/false, "captcha_or_blocked": true/false, "reason": "..."}.'
+  const userText = [
     `Website: ${task.web_name} (${task.web})`,
     `Task (${task.id}): ${task.ques}`,
     `\nObserved Trajectory (${trajectory.length} calls):\n${trajText}`,
     `\nAgent Final Response:\n${finalAnswer || '(no final response)'}`,
   ].join('\n')
+  const userContent =
+    judgeShots.length > 0
+      ? [
+          { type: 'text', text: userText },
+          ...judgeShots.slice(-2).map(url => ({ type: 'image_url', image_url: { url } })),
+        ]
+      : userText
   try {
     const res = await callModel(
       apiKey,
@@ -404,7 +507,7 @@ async function judgeWebVoyager(apiKey, judgeModel, task, trajectory, finalAnswer
       'medium',
       [
         { role: 'system', content: sys },
-        { role: 'user', content: user },
+        { role: 'user', content: userContent },
       ],
       [],
       { maxTokens: 1200 },
@@ -435,6 +538,7 @@ async function judgeWebVoyager(apiKey, judgeModel, task, trajectory, finalAnswer
 const args = parseArgs(process.argv.slice(2))
 const TREE = resolve(args.tree)
 const apiKey = loadApiKey(TREE)
+const jinaKey = loadOptionalEnvKey(TREE, 'JINA_API_KEY')
 const tasks = JSON.parse(readFileSync(args.manifest, 'utf8')).slice(
   args.startIndex,
   args.startIndex + args.limit,
@@ -499,8 +603,10 @@ const instance = createBrowserInstance({
 const sysBase =
   'You are an autonomous web agent operating inside the OMNE Browser harness. ' +
   'Complete the user task thoroughly, accurately, and efficiently using the Browser tool' +
-  (args.withCodeWeb ? ' (plus Web/Code when helpful for bulk parsing or calculation)' : '') +
-  '. Verify every claim from observed page content; never fabricate data; if blocked by a CAPTCHA or login wall after reasonable attempts, report the exact blocker honestly.' +
+  (args.withCodeWeb
+    ? ' and Code.execute (inside Code.execute you can write async JS loops calling `await Browser.open/find/read/act/tabs({...})`, `await Web.search({query})`, `await Web.fetch({url})`, and `Files.write/read/list({...})` to paginate, filter, compute, and persist evidence in one turn without flooding context)'
+    : '') +
+  '. Verify every claim and numeric inequality from observed page content; never fabricate data; if blocked by a CAPTCHA or login wall after reasonable attempts, report the exact blocker honestly.' +
   (args.skillFile && existsSync(args.skillFile)
     ? `\n\n---\nLoaded Official Skill:\n${readFileSync(args.skillFile, 'utf8')}`
     : '')
@@ -567,9 +673,10 @@ try {
       { role: 'user', content: taskPrompt },
     ]
     const taskWorkDir = join(args.out, 'deliverables', taskId.replace(/[^a-zA-Z0-9_.-]/g, '_'))
-    if (args.withFiles) mkdirSync(taskWorkDir, { recursive: true })
+    if (args.withFiles || args.withCodeWeb) mkdirSync(taskWorkDir, { recursive: true })
     const savedFiles = new Map()
     const trajectory = []
+    const judgeShots = []
     let taskCost = 0
     let taskPromptTok = 0
     let taskCompTok = 0
@@ -715,6 +822,7 @@ try {
               const { width, height, bytes } = r.value.image
               reply = `done Browser shot tab=${r.value.tab} image_pixels=${width}x${height}`
               imageDataUrl = `data:image/png;base64,${Buffer.from(bytes).toString('base64')}`
+              judgeShots.push(imageDataUrl)
             } else {
               failed = true
               reply = `rejected reason=${r.reason ?? r.kind}`
@@ -724,6 +832,14 @@ try {
             reply =
               r.kind === 'done'
                 ? `done Browser tabs count=${r.value.length}\n${r.value.map(t => `- tab=${t.tab} url=${t.url}`).join('\n')}`
+                : ((failed = true), `rejected reason=${r.reason ?? r.kind}`)
+          } else if (cmd === 'handoff') {
+            reply = `done Browser handoff tab=${params.tab ?? tab} status=recorded_headless_blocker (no human present in automated benchmark; try Web.search/Web.fetch fallback or report the exact verification blocker in your final deliverable)`
+          } else if (cmd === 'signin') {
+            const r = await instance.signInFacts(scope, { tab: params.tab ?? tab })
+            reply =
+              r.kind === 'done'
+                ? `done Browser signin ${JSON.stringify(r.value)}`
                 : ((failed = true), `rejected reason=${r.reason ?? r.kind}`)
           } else {
             failed = true
@@ -736,36 +852,8 @@ try {
               failed = true
               reply = 'rejected reason=invalidInput search needs query'
             } else {
-              const res = await fetch(
-                `https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`,
-                {
-                  headers: {
-                    'User-Agent':
-                      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-                  },
-                  signal: AbortSignal.timeout(15_000),
-                },
-              )
-              const html = await res.text()
-              const matches = [
-                ...html.matchAll(
-                  /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>)?/gi,
-                ),
-              ].slice(0, 8)
-              const clean = s =>
-                String(s ?? '')
-                  .replace(/<[^>]+>/g, '')
-                  .replace(/&amp;/g, '&')
-                  .replace(/&quot;/g, '"')
-                  .replace(/&#x27;/g, "'")
-                  .replace(/\s+/g, ' ')
-                  .trim()
-              const lines = matches.map((m, i) => {
-                let url = m[1]
-                const uddg = /[?&]uddg=([^&]+)/.exec(url)
-                if (uddg) url = decodeURIComponent(uddg[1])
-                return `${i + 1}. ${clean(m[2])} — ${url}\n   ${clean(m[3])}`
-              })
+              const rows = await runMultiProviderSearch(q, jinaKey)
+              const lines = rows.map((r, i) => `${i + 1}. ${r.title} — ${r.url}\n   ${r.snippet}`)
               reply = `done Web search query=${JSON.stringify(q)} results=${lines.length}\n--- BEGIN EXTERNAL DATA ---\n${lines.join('\n') || '(no results)'}\n--- END EXTERNAL DATA ---`
             }
           } catch (err) {
@@ -818,17 +906,105 @@ try {
           try {
             const src = parsed.code ?? params.code ?? ''
             const logs = []
+            let codeBrowserCalls = 0
+            const guardBrowserBudget = () => {
+              codeBrowserCalls += 1
+              if (codeBrowserCalls > 40) throw new Error('Code Browser call limit (40) exceeded')
+            }
+            const webSearchInCode = async ({ query: sq } = {}) => ({
+              results: await runMultiProviderSearch(sq, jinaKey),
+            })
+            const webFetchInCode = async ({ url } = {}) => {
+              const isSec = /sec\.gov/i.test(String(url ?? ''))
+              const res = await fetch(url, {
+                headers: {
+                  'User-Agent': isSec
+                    ? 'ResearchBot/1.0 (automated-benchmark-client)'
+                    : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                },
+                signal: AbortSignal.timeout(20_000),
+              })
+              const ct = String(res.headers.get('content-type') ?? '').toLowerCase()
+              if (ct.includes('application/pdf') || /\.pdf(\?|$)/i.test(String(url ?? ''))) {
+                const buf = Buffer.from(await res.arrayBuffer())
+                const ex = spawnSync(
+                  'python3',
+                  [
+                    '-I',
+                    '-c',
+                    'import io,sys,pypdf; r=pypdf.PdfReader(io.BytesIO(sys.stdin.buffer.read())); print("\\n".join((p.extract_text() or "") for p in r.pages[:40]))',
+                  ],
+                  { input: buf, maxBuffer: 8 * 1024 * 1024, timeout: 15_000 },
+                )
+                return {
+                  status: res.status,
+                  text: ex.status === 0 ? ex.stdout.toString('utf8').trim() : '',
+                }
+              }
+              return { status: res.status, text: await res.text() }
+            }
             const ctx = vm.createContext({
               input: parsed.input ?? params.input ?? null,
-              console: { log: (...a) => logs.push(a.map(String).join(' ')) },
-              Web: {
-                fetch: async ({ url }) => {
-                  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) })
-                  return { status: res.status, text: await res.text() }
+              currentTab: tab,
+              console: {
+                log: (...a) =>
+                  logs.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')),
+              },
+              Browser: {
+                open: async (p = {}) => {
+                  guardBrowserBudget()
+                  const dest = p.url ? { url: p.url } : { go: p.go ?? 'reload' }
+                  const r = await instance.open(scope, {
+                    tab: p.tab === null ? null : (p.tab ?? tab),
+                    destination: dest,
+                  })
+                  if (r.kind !== 'done') throw new Error(`Browser.open:${r.reason ?? r.kind}`)
+                  tab = r.value.tab
+                  return r.value
+                },
+                find: async (p = {}) => {
+                  guardBrowserBudget()
+                  const r = await instance.find(scope, {
+                    tab: p.tab ?? tab,
+                    query: String(p.query ?? ''),
+                    role: p.role ?? null,
+                  })
+                  if (r.kind !== 'done') throw new Error(`Browser.find:${r.reason ?? r.kind}`)
+                  return r.value
+                },
+                read: async (p = {}) => {
+                  guardBrowserBudget()
+                  const r = await instance.read(scope, {
+                    tab: p.tab ?? tab,
+                    what: p.what === 'structure' ? 'structure' : 'text',
+                    scope: p.scope ?? null,
+                    cursor: p.cursor ?? null,
+                  })
+                  if (r.kind !== 'done') throw new Error(`Browser.read:${r.reason ?? r.kind}`)
+                  return r.value
+                },
+                act: async (p = {}) => {
+                  guardBrowserBudget()
+                  const st = stepsOf(toJsonValue(p.steps ?? []))
+                  if (typeof st === 'string') throw new Error(`Browser.act:${st}`)
+                  stepCount += st.length
+                  const r = await instance.act(scope, { tab: p.tab ?? tab, steps: st })
+                  if (r.kind !== 'done') throw new Error(`Browser.act:${r.reason ?? r.kind}`)
+                  return r.value
+                },
+                tabs: async (p = {}) => {
+                  guardBrowserBudget()
+                  const r = await instance.tabs(scope, { close: p.close ?? null })
+                  if (r.kind !== 'done') throw new Error(`Browser.tabs:${r.reason ?? r.kind}`)
+                  return r.value
                 },
               },
+              Web: {
+                search: webSearchInCode,
+                fetch: webFetchInCode,
+              },
               Files: {
-                write: ({ path: fp, content }) => {
+                write: ({ path: fp, content } = {}) => {
                   const safe = String(fp || 'output.txt')
                     .replace(/^\/+/, '')
                     .replace(/\.\./g, '')
@@ -838,12 +1014,22 @@ try {
                   savedFiles.set(safe, String(content ?? ''))
                   return { path: safe, bytes: Buffer.byteLength(String(content ?? '')) }
                 },
+                read: ({ path: fp } = {}) => {
+                  const safe = String(fp || '')
+                    .replace(/^\/+/, '')
+                    .replace(/\.\./g, '')
+                  const full = join(taskWorkDir, safe)
+                  return existsSync(full) ? readFileSync(full, 'utf8') : null
+                },
+                list: () => (existsSync(taskWorkDir) ? readdirSync(taskWorkDir) : []),
               },
             })
             const val = await vm.runInContext(`(async () => {\n${src}\n})()`, ctx, {
-              timeout: 8000,
+              timeout: 45_000,
             })
-            reply = `done Code execute\n${JSON.stringify(val)}${logs.length ? '\n' + logs.join('\n') : ''}`
+            const serialized = val === undefined ? '' : JSON.stringify(val)
+            const combined = [serialized, ...logs].filter(Boolean).join('\n')
+            reply = `done Code execute (browser_calls=${codeBrowserCalls})\n${combined.slice(0, 14000)}`
           } catch (err) {
             failed = true
             reply = `failed Code execute: ${String(err)}`
@@ -963,7 +1149,14 @@ try {
       )
       judgeSpend += evalRes.judge_cost_usd ?? 0
     } else {
-      evalRes = await judgeWebVoyager(apiKey, args.judgeModel, task, trajectory, finalAnswer)
+      evalRes = await judgeWebVoyager(
+        apiKey,
+        args.judgeModel,
+        task,
+        trajectory,
+        finalAnswer,
+        judgeShots,
+      )
       judgeSpend += evalRes.judge_cost_usd ?? 0
     }
 

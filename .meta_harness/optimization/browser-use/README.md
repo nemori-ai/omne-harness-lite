@@ -1,8 +1,8 @@
 ---
 topic: browser-use
 piece: 工具（Browser）、观察与驱动策略（含执行环境原生零拷贝 Rust 算子 Port 与 Decisions API 窄端口）、配套官方 Skill
-status: Wave 1–6（r01–r13）全部完成并锁定现行版本 r13（六程实付 $492.64/$500，归档 1,284 条外轨轨迹）：跨 iframe 四项执行/读取根治与永久真宿主单测全绿（act 594ms / readText 0.61ms），Dataset v3.0 跨帧/异步/ARIA 难题 6 调优组达 97.2% (35/36)，WebVoyager 60 题 +20pp (60.0%)、8 厂商终测均分 73.3% (非验证 77.1%)、榜前三同模型 Fable 5 80% / Astra 73.3% (nc 83.3%)，Odysseys2 Grok 4.7 25.7% (单题 80%) / Luna 30.4% (2.9×) 且消融反证朴素截断毁 KV 缓存与证据 (-17.1~-17.9pp)，REAL v2 全量 120 题 54.2%/59.4% 活站压过公开 #1 (52.7%)
-anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r11 → r12 → 现行版本 Wave 6 r13
+status: Wave 1–7（r01–r14）全部完成并锁定现行版本 r14（Wave 7 $50 专项仅花 $36.61，七程累计实付 $529.25/$550，归档 1,545 条外轨轨迹 @598b1ad）：落地可编程 Code.Browser、DOM 可交互 div/gridcell 合成入树+日历月份上下文+Text 节点委托、<img alt> 公式内联（readText 0.47ms）与在途 Fetch Settle 后，WebVoyager 15 Sonnet 5.5 暴涨 +26.7pp 冲上 93.3% (14/15) 超越 Browser Use (89.1%) 与 Operator (87.0%)，8 大厂商终测均分升至 78.3%（非验证 81.5%：Neon 86.7%、Opus 非验证 91.7%、6 家厂商 >=80%），此前 0% 全败盲区 Wolfram 3/3 (100%)、REAL udriver 5/6 (83.3%，回填使 REAL 活站达 64.5%/全集 59.2%)、WV19 硬骨头攻克 52.6%
+anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r11 → r12 → r13 → 现行版本 Wave 7 r14
 ---
 
 # 课题：browser-use
@@ -26,7 +26,7 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r1
 
 ---
 
-## 现行做法（采纳锁定版本 Wave 6 `r13`）
+## 现行做法（采纳锁定版本 Wave 7 `r14`）
 
 1. **L0 契约同构 + 原生 `scroll`/`hover` 交互原语（`tool-contract`、`tool-definitions`、`execution-environment-contract`）**：
    - `Browser.act` 原生支持 7 种动作：`click`、`hover`、`fill`、`select`、`press`、`wait`、`scroll`（`direction: "up"|"down"|"top"|"bottom"` 与可选容器 `on`），`read` 明示 `cursor:"str"`，`WHY.obscured` 明示直接处理遮挡引用。
@@ -43,7 +43,13 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r1
 
 ---
 
-## 全切面实测图表（11 幅机读自动生成 SVG，`--check` 逐字节校验）
+## 全切面实测图表（12 幅机读自动生成 SVG，`--check` 逐字节校验）
+
+### Wave 7 切面十二：花小钱办大事（`$36.61 / $50`）破除四大天花板——Sonnet 首破 `93.3%`、8 厂商均分 `78.3%`（非验证 `81.5%`）
+
+![Wave 7 r14 破除四大天花板实测跃升](./figures/fig12-wave7-ceiling-breakers.svg)
+
+- **核心结论**：`$0` 模型花费落地可编程 `Code.Browser`、DOM `div/gridcell` 合成入树+日历月份上下文+Text 节点委托命中、`<img alt>` 算式内联（Stage 0 `readText 0.47ms`）与在途 `fetch/XHR` Settle 后，**WebVoyager 15 `Claude Sonnet 5.5` 从 `66.7%` 暴涨 `+26.7pp` 至 `93.3% (14/15)`**，裸机无代理单次 `pass@1` 超越 `Browser Use (89.1%)` 与 `OpenAI Operator (87.0%)`；**8 大厂商终测均分从 `73.3%` 升至 `78.3%`（非验证 `81.5%`，`Gemini 4 Neon 86.7%`、`Claude Opus 5.5` 非验证 `91.7%`，8/8 零退化、6 家 `>=80%`）**；此前 `0%` 全败盲区 Wolfram `3/3 (100%)`、REAL `udriver` `5/6 (83.3%)`、WV19 硬骨头并集攻克 `10/19 (52.6%)`；专项实付仅 **`$36.61 / $50.00`**，累计归档 **`1,545`** 条外轨轨迹（`598b1ad`）。
 
 ### Wave 6 切面十一：榜前三同模型直测、Dataset v3.0 跨帧难题（97.2%）与长程压缩反证消融
 

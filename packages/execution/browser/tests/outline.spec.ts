@@ -245,4 +245,27 @@ describe('whether a page answered an act', () => {
     expect(sameTree(page, changed(0, { states: ['disabled'] }))).toBe(false)
     expect(sameTree(page, [...page, node('StaticText', 'Saved.', { node: 4 })])).toBe(false)
   })
+
+  it('hoists form inputs ahead of bulk link lists and contextualizes calendar day buttons', () => {
+    const bulkLinks = Array.from({ length: 15 }, (_, i) => node('link', `City ${String(i)}`))
+    const tree = [
+      ...bulkLinks,
+      node('combobox', 'Where from?'),
+      node('textbox', 'Departure'),
+      node('StaticText', 'Jul 2024'),
+      node('StaticText', 'Mon'),
+      node('button', '18'),
+      node('StaticText', 'Aug 2024'),
+      node('button', '18'),
+    ]
+    const outlined = outlineOf(tree, ref, 3200).items.map(i => `${i.role}:${i.name}`)
+    expect(outlined.slice(0, 4)).toEqual([
+      'combobox:Where from?',
+      'textbox:Departure',
+      'button:18 (Jul 2024)',
+      'button:18 (Aug 2024)',
+    ])
+    const foundAug = matchesFor(tree, '18 Aug 2024', 'button', ref, 3200).items
+    expect(foundAug[0]?.name).toBe('18 (Aug 2024)')
+  })
 })
