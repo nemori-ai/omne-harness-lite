@@ -207,7 +207,7 @@
 
 ### WAL 与配置
 
-- 写 Worker 只在两个物理事务之间做维护：定时或 WAL 超过阈值时做 PASSIVE checkpoint。WAL 超过读暂停阈值且 checkpoint 没有进展时，域进入 `read-paused`：停止派发新读，等在途读事务结束，再做 RESTART 或 TRUNCATE checkpoint。仍超过写停止阈值且没有进展时进入 `write-stopped`：新写答 `domain_unavailable`，已预留的按真实结果结算。降回阈值以下即解除。
+- 写 Worker 只在两个物理事务之间做维护：有新提交且定时到或 WAL 超过阈值时做 PASSIVE checkpoint；没有新提交且未超过阈值时不做检查点。WAL 超过读暂停阈值且 checkpoint 没有进展时，域进入 `read-paused`：停止派发新读，等在途读事务结束，再做 RESTART 或 TRUNCATE checkpoint。仍超过写停止阈值且没有进展时进入 `write-stopped`：新写答 `domain_unavailable`，已预留的按真实结果结算。降回阈值以下即解除。
 - 共用的域（系统域、租户的域）用 `synchronous=FULL`，每次提交落盘才答。macOS 上另开 `fullfsync`：不开时 `FULL` 只等到驱动器，不等设备缓存。只属于一个拥有者的域（会话的域、执行槽的域）用 `synchronous=NORMAL`，提交生效即答，落盘在过闸时做，见[落盘与过闸](#落盘与过闸)。两类域的级别写在启动报告里。两种方式下进程被杀都不丢已答的提交。断电耐久只以相应的故障试验为证据。
 - 配置只含可序列化的数据，字段都必填（`statementReadings`、`writeSetLingerMs`、`writerIdleMs`、`reservedReaderSlots`、`writerMinStayMs` 与 `slotWaitMs` 除外，不给就是关），装配填写采用值；默认值只是初值，不是吞吐或延迟承诺。字段之间的关系（单条命令 ≤ 请求 ≤ 组输入、请求 ≤ 全局在途写字节；诊断 ≤ 回复 ≤ 操作回复 ≤ 组响应预留 ≤ 全局写响应；每份额值不大于每域值，每域值不大于全局值；读 handler 的 `maxOutputBytes` ≤ 单个读结果 ≤ 全局读结果预留；WAL 阈值单调）在构造期核对，配错时启动失败，不在运行时才发现。
 
