@@ -152,12 +152,13 @@ type ProbeResult = {
 
 const PROBE_AND_REACH = `function () {
   let kind = 'other'
+  const tag = (this.tagName || '').toUpperCase()
   const role = (this.getAttribute && (this.getAttribute('role') || '')).toLowerCase()
   const hasPopup = this.getAttribute && this.getAttribute('aria-haspopup')
   if (this.disabled === true || this.getAttribute('aria-disabled') === 'true') kind = 'disabled'
-  else if (this instanceof HTMLSelectElement) kind = 'select'
-  else if (this instanceof HTMLTextAreaElement || this.isContentEditable) kind = 'editable'
-  else if (this instanceof HTMLInputElement) {
+  else if (tag === 'SELECT') kind = 'select'
+  else if (tag === 'TEXTAREA' || this.isContentEditable) kind = 'editable'
+  else if (tag === 'INPUT') {
     kind = ['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color', 'hidden'].includes(this.type)
       ? 'other'
       : this.readOnly ? 'other' : 'editable'
@@ -166,14 +167,37 @@ const PROBE_AND_REACH = `function () {
   }
   const measure = () => {
     const r = this.getBoundingClientRect()
-    const x = r.left + r.width / 2
-    const y = r.top + r.height / 2
-    const top = document.elementFromPoint(x, y)
-    const clear = top !== null && (top === this || this.contains(top))
-    return { kind, x, y, width: r.width, height: r.height, clear, pageX: Math.round(x + window.scrollX), pageY: Math.round(y + window.scrollY) }
+    const doc = this.ownerDocument || document
+    const win = doc.defaultView || window
+    const localX = r.left + r.width / 2
+    const localY = r.top + r.height / 2
+    const top = doc.elementFromPoint(localX, localY)
+    let clear = top !== null && (top === this || this.contains(top))
+    let fx = localX
+    let fy = localY
+    let cur = win
+    while (cur && cur.frameElement) {
+      const fr = cur.frameElement.getBoundingClientRect()
+      fx += fr.left
+      fy += fr.top
+      const parentDoc = cur.frameElement.ownerDocument
+      if (clear && parentDoc) {
+        const pt = parentDoc.elementFromPoint(fx, fy)
+        clear = pt !== null && (pt === cur.frameElement || cur.frameElement.contains(pt))
+      }
+      cur = cur.parent
+    }
+    const topWin = cur || window
+    return { kind, x: fx, y: fy, width: r.width, height: r.height, clear, pageX: Math.round(fx + topWin.scrollX), pageY: Math.round(fy + topWin.scrollY), topHeight: topWin.innerHeight }
   }
   let m = measure()
-  if (m.width <= 0 || m.height <= 0 || !m.clear || m.y < 0 || m.y > window.innerHeight) {
+  const win = (this.ownerDocument && this.ownerDocument.defaultView) || window
+  if (m.width <= 0 || m.height <= 0 || !m.clear || m.y < 0 || m.y > m.topHeight) {
+    let cur = win
+    while (cur && cur.frameElement) {
+      cur.frameElement.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+      cur = cur.parent
+    }
     this.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
     m = measure()
   }
@@ -277,7 +301,8 @@ const CHOOSE = `function (option) {
 const CHOOSE_POPUP_OPTION = `function (option) {
   const norm = s => String(s || '').trim().toLowerCase()
   const want = norm(option)
-  const items = Array.from(document.querySelectorAll('[role="option"],[role="menuitem"],[role="menuitemradio"],li[data-value],button[role="option"]'))
+  const doc = (this && this.ownerDocument) || document
+  const items = Array.from(doc.querySelectorAll('[role="option"],[role="menuitem"],[role="menuitemradio"],li[data-value],button[role="option"]'))
     .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
   const hit =
     items.find(el => norm(el.innerText || el.textContent) === want || norm(el.getAttribute('aria-label')) === want) ||
@@ -419,29 +444,42 @@ export class PuppeteerPage implements DriverPage {
 
   async tree(): Promise<readonly TreeNode[]> {
     const decoder = currentRawCdpAxTreeDecoder()
+    let mainTree: TreeNode[] | null = null
+    let passwords: ReadonlySet<NodeId> | null = null
+    let frameTreeRes: { readonly frameTree: Parameters<typeof collectChildFrameIds>[0] } | null =
+      null
     if (decoder !== null && this.#readRawAxTree !== undefined) {
-      const [rawFrame, passwords] = await Promise.all([
+      const [rawFrame, pw, ft] = await Promise.all([
         this.#readRawAxTree(),
         passwordInputs(this.#raw),
+        this.#raw.send('Page.getFrameTree').catch(() => null),
       ])
+      passwords = pw
+      frameTreeRes = ft
       if (rawFrame !== undefined && !rawFrame.includes('"error":')) {
-        const decoded = decoder.decodeTree(utf8BytesOf(rawFrame), passwords)
-        if (decoded !== null) return decoded
+        const decoded = decoder.decodeTree(utf8BytesOf(rawFrame), pw)
+        if (decoded !== null) mainTree = [...decoded]
       }
     }
-    const [{ nodes }, passwords, frameTreeRes] = await Promise.all([
-      this.#raw.send('Accessibility.getFullAXTree'),
-      passwordInputs(this.#raw),
-      this.#raw.send('Page.getFrameTree').catch(() => null),
-    ])
-    const mainTree = treeOf(nodes as unknown as AxNode[], passwords)
+    if (mainTree === null) {
+      const [{ nodes }, pw, ft] = await Promise.all([
+        this.#raw.send('Accessibility.getFullAXTree'),
+        passwords === null ? passwordInputs(this.#raw) : Promise.resolve(passwords),
+        frameTreeRes === null
+          ? this.#raw.send('Page.getFrameTree').catch(() => null)
+          : Promise.resolve(frameTreeRes),
+      ])
+      passwords = pw
+      frameTreeRes = ft
+      mainTree = treeOf(nodes as unknown as AxNode[], pw)
+    }
     const childIds = frameTreeRes === null ? [] : collectChildFrameIds(frameTreeRes.frameTree)
     if (childIds.length === 0) return mainTree
     const childTrees = await Promise.all(
       childIds.slice(0, 6).map(frameId =>
         this.#raw
           .send('Accessibility.getFullAXTree', { frameId })
-          .then(res => treeOf(res.nodes as unknown as AxNode[], passwords))
+          .then(res => treeOf(res.nodes as unknown as AxNode[], passwords ?? new Set()))
           .catch(() => [] as TreeNode[]),
       ),
     )
@@ -538,7 +576,7 @@ export class PuppeteerPage implements DriverPage {
         const isNative = await onElement<boolean>(
           this.#raw,
           action.node,
-          'function () { return this instanceof HTMLSelectElement }',
+          'function () { return (this.tagName || "").toUpperCase() === "SELECT" }',
         )
         if (isNative === true) {
           const chosen = await onElement<boolean>(
@@ -552,8 +590,10 @@ export class PuppeteerPage implements DriverPage {
         }
         await this.#page.mouse.click(point.x, point.y)
         await new Promise(resolve => setTimeout(resolve, 120))
-        const picked = await this.#evaluate<boolean>(
-          `(${CHOOSE_POPUP_OPTION})(${JSON.stringify(action.option)})`,
+        const picked = await onElement<boolean>(
+          this.#raw,
+          action.node,
+          `function () { return (${CHOOSE_POPUP_OPTION}).call(this, ${JSON.stringify(action.option)}) }`,
         )
         return picked === true ? { kind: 'done' } : { kind: 'no-option' }
       }
@@ -619,10 +659,8 @@ export class PuppeteerPage implements DriverPage {
 
   async appears(wanted: string, withinMs: number): Promise<boolean> {
     try {
-      await this.#page.waitForFunction(
-        `document.body !== null && document.body.innerText.includes(${JSON.stringify(wanted)})`,
-        { timeout: withinMs, polling: APPEARS_POLL_MS },
-      )
+      const check = `(() => { const w = ${JSON.stringify(wanted)}; const walk = (d, n) => { if (!d || !d.body || n > 3) return false; if ((d.body.innerText || '').includes(w)) return true; for (const f of d.querySelectorAll('iframe')) { try { if (f.contentDocument && walk(f.contentDocument, n + 1)) return true } catch {} } return false }; return walk(document, 0) })()`
+      await this.#page.waitForFunction(check, { timeout: withinMs, polling: APPEARS_POLL_MS })
       return true
     } catch (failure) {
       if (failure instanceof Error && failure.name === 'TimeoutError') return false
@@ -633,7 +671,7 @@ export class PuppeteerPage implements DriverPage {
   async text(scope: NodeId | null): Promise<string> {
     if (scope === null) {
       const { result } = await this.#raw.send('Runtime.evaluate', {
-        expression: 'document.body?.innerText ?? ""',
+        expression: `(() => { const out = []; const walk = (d, n) => { if (!d || !d.body || n > 3) return; const t = d.body.innerText || ''; if (t.length > 0) out.push(t); for (const f of d.querySelectorAll('iframe')) { try { if (f.contentDocument) walk(f.contentDocument, n + 1) } catch {} } }; walk(document, 0); return out.join('\\n\\n') })()`,
         returnByValue: true,
       })
       return typeof result.value === 'string' ? result.value : ''

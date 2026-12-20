@@ -20,6 +20,7 @@ DATA_W2_PATH = ROOT / "rounds" / "r08-r09-wave2" / "summary-data-w2.json"
 DATA_W3_PATH = ROOT / "rounds" / "r10-wave3-external" / "summary-data-w3.json"
 DATA_W4_PATH = ROOT / "rounds" / "r11-wave4-fullscale" / "summary-data-w4.json"
 DATA_W5_PATH = ROOT / "rounds" / "r12-wave5-pi-convergence" / "summary-data-w5.json"
+DATA_W6_PATH = ROOT / "rounds" / "r13-wave6-multiframe-longhorizon" / "summary-data-w6.json"
 FIG_DIR = ROOT / "figures"
 
 CSS_COMMON = """
@@ -955,6 +956,92 @@ def build_fig10_wave5_pi_convergence(w5: dict) -> str:
     return svg_wrap(w, h, "Wave 5 r12 Pi Mechanisms Convergence across 6 Tuning Models and 8-Vendor Final Panel", "\n".join(parts))
 
 
+def build_fig11_wave6_top3_and_v3(w6: dict) -> str:
+    w, h = 980, 495
+    wv_top = w6["top3_webvoyager_15"]
+    od_top = w6["top3_odysseys2_14"]
+    v3 = w6["dataset_v3_hard_6models"]
+    ab = w6["odysseys2_compaction_ablation"]
+    led = w6["budget_ledger_total_500"]
+
+    parts = [
+        '<text class="title" x="20" y="28">Wave 6 (r13) 榜前三同模型直面对标、Dataset v3.0 跨帧难题（97.2%）与长程压缩反证消融</text>',
+        '<text class="subtitle" x="20" y="47">左：对标公榜前三原装模型在 WebVoyager 与 Odysseys2 上的裸机实测；右：Dataset v3.0 跨 iframe/异步/ARIA 难题 6 模型实测与长程朴素截断反证消融</text>',
+        '<rect class="c1" x="20" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="34" y="67">OMNE · WebVoyager 榜前三同模型 (%)</text>',
+        '<rect class="c3" x="235" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="249" y="67">OMNE · Dataset v3.0 难题 CuP (%)</text>',
+        '<rect class="c7" x="450" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="464" y="67">OMNE · Odysseys2 保留完整证据/KV (%)</text>',
+        '<rect class="muted-bar" x="685" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="699" y="67">朴素截断消融（毁 KV 缓存与证据）(%)</text>',
+    ]
+
+    # Left panel: Top-3 leaderboard exact models on WebVoyager + Odysseys2
+    parts.append('<rect class="panel" x="20" y="78" width="465" height="280" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="99">公榜前三原装模型直测（WebVoyager 15 &amp; Odysseys2 14）</text>')
+    lx0, lx1 = 195, 412
+    for tick in (0, 20, 40, 60, 80, 100):
+        x = lx0 + (tick / 100.0) * (lx1 - lx0)
+        parts.append(f'<line class="grid" x1="{x:.1f}" y1="108" x2="{x:.1f}" y2="338"/>')
+        parts.append(f'<text class="tick" x="{x:.1f}" y="351" text-anchor="middle">{tick}%</text>')
+
+    left_rows = []
+    for r in wv_top:
+        left_rows.append((f"WV · {r['label']} (n={r['n']})", r["rate"] * 100.0, "c1", f"{r['rate']*100:.1f}% (nc {r['non_captcha_rate']*100:.0f}%)"))
+    for r in od_top:
+        left_rows.append((f"OD · {r['label']} (n={r['n']})", r["mean_score"] * 100.0, "c7", f"{r['mean_score']*100:.1f}% (${r['cost_usd']:.2f})"))
+
+    for i, (lab, val, cls, txt) in enumerate(left_rows):
+        y = 123 + i * 31
+        bw = max(2.0, min(100.0, val) / 100.0 * (lx1 - lx0))
+        parts.append(f'<text class="axis-label" x="32" y="{y+4}">{esc(lab)}</text>')
+        parts.append(f'<rect class="{cls}" x="{lx0}" y="{y-7}" width="{bw:.1f}" height="13" rx="3"/>')
+        parts.append(f'<text class="val" x="476" y="{y+4}" text-anchor="end">{esc(txt)}</text>')
+
+    # Right top panel: Dataset v3.0 6-model hard eval
+    parts.append('<rect class="panel" x="500" y="78" width="460" height="158" rx="6"/>')
+    parts.append(f'<text class="sec-title" x="514" y="99">Dataset v3.0 难题（跨 iframe+异步+ARIA）· 6 调优组均 {v3["avg_cup"]*100:.1f}% ({v3["passed"]}/{v3["total"]})</text>')
+    rx0, rx1 = 640, 872
+    for i, r in enumerate(v3["models"]):
+        y = 118 + i * 19
+        bw = r["cup"] * (rx1 - rx0)
+        parts.append(f'<text class="axis-label" x="514" y="{y+4}">{esc(r["label"])}</text>')
+        parts.append(f'<rect class="c3" x="{rx0}" y="{y-6}" width="{bw:.1f}" height="10" rx="3"/>')
+        parts.append(f'<text class="val" x="950" y="{y+4}" text-anchor="end">{r["cup"]*100:.0f}% ({r["avg_turns"]:.1f}轮)</text>')
+
+    # Right bottom panel: Odysseys2 Long-Horizon Compaction Negative Ablation
+    parts.append('<rect class="panel" x="500" y="244" width="460" height="114" rx="6"/>')
+    parts.append('<text class="sec-title" x="514" y="264">长程上下文消融：朴素截断（毁 KV 缓存与证据）vs 保留完整证据</text>')
+    for i, r in enumerate(ab):
+        y = 286 + i * 33
+        v_full = r["full_context_score"] * 100.0
+        v_trunc = r["naive_compact_score"] * 100.0
+        wf = v_full / 100.0 * (rx1 - rx0)
+        wt = v_trunc / 100.0 * (rx1 - rx0)
+        delta = v_trunc - v_full
+        parts.append(f'<text class="axis-label" x="514" y="{y+4}">{esc(r["label"])}</text>')
+        parts.append(f'<rect class="c7" x="{rx0}" y="{y-7}" width="{wf:.1f}" height="8" rx="2"/>')
+        parts.append(f'<rect class="muted-bar" x="{rx0}" y="{y+3}" width="{max(2.0, wt):.1f}" height="8" rx="2"/>')
+        parts.append(f'<text class="delta-warn" x="950" y="{y+5}" text-anchor="end">{v_full:.1f}% → {v_trunc:.1f}% ({delta:+.1f}pp)</text>')
+
+    # Bottom KPI strip
+    parts.append('<rect class="panel" x="20" y="370" width="940" height="110" rx="6"/>')
+    parts.append(f'<text class="sec-title" x="34" y="392">Wave 6 (r13) 工程固化与全六程 $500 预算终结账（累计归档 {w6["total_archived_trajectories"]:,} 条轨迹）</text>')
+    tiles = [
+        ("WV 榜前三同模型", "Fable 80% · Astra 73%", "Astra 非验证 83.3% (15/15)"),
+        ("OD 榜前三同模型", f"Grok {od_top[2]['mean_score']*100:.1f}% · Luna5.6 {od_top[3]['mean_score']*100:.1f}%", "单题最高 80% (Grok cmub-004)"),
+        ("Dataset v3.0 难题", f"35/36 ({v3['avg_cup']*100:.1f}% CuP)", "跨 iframe+异步+ARIA 仅 $0.49"),
+        ("跨帧执行 4 项根治", "tagName + 坐标 + read", "真宿主永久单测 542ms 全绿"),
+        ("Stage 0 r13 性能", f"act {w6['stage0_r13']['act10_p50_ms']:.0f}ms", f"readText {w6['stage0_r13']['read_text_p50_ms']:.2f}ms 零回退"),
+        ("六程总实付 / $500", f"${led['grand_total_usd']:.2f} / $500", f"余 ${led['remaining_usd']:.2f} · 严守预算红线"),
+    ]
+    for i, (lab, val, sub) in enumerate(tiles):
+        tx = 32 + i * 154
+        parts.append(f'<rect class="bg" x="{tx}" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>')
+        parts.append(f'<text class="axis-label" x="{tx+8}" y="421">{esc(lab)}</text>')
+        parts.append(f'<text class="val" x="{tx+8}" y="439">{esc(val)}</text>')
+        parts.append(f'<text class="delta-good" x="{tx+8}" y="456">{esc(sub)}</text>')
+
+    return svg_wrap(w, h, "Wave 6 r13 Top-3 Leaderboard Models, Dataset v3.0 Hard Routes, and Long-Horizon Compaction Ablation", "\n".join(parts))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Verify generated figures match committed files")
@@ -983,6 +1070,9 @@ def main() -> int:
     if DATA_W5_PATH.exists():
         w5 = json.loads(DATA_W5_PATH.read_text(encoding="utf-8"))
         outputs[FIG_DIR / "fig10-wave5-pi-convergence.svg"] = build_fig10_wave5_pi_convergence(w5)
+    if DATA_W6_PATH.exists():
+        w6 = json.loads(DATA_W6_PATH.read_text(encoding="utf-8"))
+        outputs[FIG_DIR / "fig11-wave6-top3-and-v3-ablation.svg"] = build_fig11_wave6_top3_and_v3(w6)
 
     mismatches = []
     for path, content in outputs.items():

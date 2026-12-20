@@ -1,0 +1,264 @@
+{
+  "generated_at": "2026-12-20T10:11:31.529687+00:00",
+  "wave": "Wave 6 (r13) + Top-3 Leaderboard Head-to-Head",
+  "top3_webvoyager_15": [
+    {
+      "slug": "fable5",
+      "label": "Claude Fable 5 (#1)",
+      "n": 5,
+      "passed": 4,
+      "rate": 0.8,
+      "non_captcha_n": 5,
+      "non_captcha_passed": 4,
+      "non_captcha_rate": 0.8,
+      "mean_score": 0.8,
+      "peak_score": 1.0,
+      "peak_task": "Amazon--0",
+      "cost_usd": 9.2555
+    },
+    {
+      "slug": "astra",
+      "label": "GPT-6 Astra (Frontier)",
+      "n": 15,
+      "passed": 11,
+      "rate": 0.7333,
+      "non_captcha_n": 12,
+      "non_captcha_passed": 10,
+      "non_captcha_rate": 0.8333,
+      "mean_score": 0.7333,
+      "peak_score": 1.0,
+      "peak_task": "Allrecipes--0",
+      "cost_usd": 4.802
+    },
+    {
+      "slug": "sonnet46",
+      "label": "Claude Sonnet 4.6 (#2)",
+      "n": 9,
+      "passed": 5,
+      "rate": 0.5556,
+      "non_captcha_n": 8,
+      "non_captcha_passed": 4,
+      "non_captcha_rate": 0.5,
+      "mean_score": 0.5556,
+      "peak_score": 1.0,
+      "peak_task": "Apple--0",
+      "cost_usd": 5.2478
+    }
+  ],
+  "top3_odysseys2_14": [
+    {
+      "slug": "astra",
+      "label": "GPT-6 Astra (#1, 32t)",
+      "n": 7,
+      "passed": 0,
+      "rate": 0.0,
+      "non_captcha_n": 7,
+      "non_captcha_passed": 0,
+      "non_captcha_rate": 0.0,
+      "mean_score": 0.0873,
+      "peak_score": 0.3,
+      "peak_task": "cmub-005",
+      "cost_usd": 10.489
+    },
+    {
+      "slug": "opus55",
+      "label": "Claude Opus 5.5 (#2, 32t)",
+      "n": 4,
+      "passed": 0,
+      "rate": 0.0,
+      "non_captcha_n": 4,
+      "non_captcha_passed": 0,
+      "non_captcha_rate": 0.0,
+      "mean_score": 0.0528,
+      "peak_score": 0.1111,
+      "peak_task": "cmub-007",
+      "cost_usd": 12.5599
+    },
+    {
+      "slug": "grok47",
+      "label": "Grok 4.7 (#3, 32t)",
+      "n": 9,
+      "passed": 0,
+      "rate": 0.0,
+      "non_captcha_n": 9,
+      "non_captcha_passed": 0,
+      "non_captcha_rate": 0.0,
+      "mean_score": 0.2568,
+      "peak_score": 0.8,
+      "peak_task": "cmub-004",
+      "cost_usd": 4.8419
+    },
+    {
+      "slug": "luna56",
+      "label": "GPT-5.6 Luna (Pi #1, 32t)",
+      "n": 9,
+      "passed": 0,
+      "rate": 0.0,
+      "non_captcha_n": 9,
+      "non_captcha_passed": 0,
+      "non_captcha_rate": 0.0,
+      "mean_score": 0.2123,
+      "peak_score": 0.5,
+      "peak_task": "cmub-005",
+      "cost_usd": 0.2756
+    }
+  ],
+  "odysseys2_compaction_ablation": [
+    {
+      "label": "GPT-5.6 Luna (32t 满证据 vs 55t 朴素截断)",
+      "full_context_score": 0.2123,
+      "naive_compact_score": 0.0333,
+      "full_cost_usd": 0.2756,
+      "naive_cost_usd": 0.4089,
+      "n_full": 9,
+      "n_naive": 6
+    },
+    {
+      "label": "GPT-6 Luna (28t 满证据 vs 55t 朴素截断)",
+      "full_context_score": 0.3036,
+      "naive_compact_score": 0.1333,
+      "full_cost_usd": 0.19,
+      "naive_cost_usd": 0.2571,
+      "n_full": 14,
+      "n_naive": 6
+    }
+  ],
+  "odysseys2_w6_extra": {
+    "luna_naive": {
+      "slug": "luna_naive",
+      "label": "GPT-6 Luna (55t naive-compact)",
+      "n": 6,
+      "passed": 0,
+      "rate": 0.0,
+      "non_captcha_n": 6,
+      "non_captcha_passed": 0,
+      "non_captcha_rate": 0.0,
+      "mean_score": 0.1333,
+      "peak_score": 0.4,
+      "peak_task": "cmub-005",
+      "cost_usd": 0.2571
+    },
+    "luna56_naive": {
+      "slug": "luna56_naive",
+      "label": "GPT-5.6 Luna (55t naive-compact)",
+      "n": 6,
+      "passed": 0,
+      "rate": 0.0,
+      "non_captcha_n": 6,
+      "non_captcha_passed": 0,
+      "non_captcha_rate": 0.0,
+      "mean_score": 0.0333,
+      "peak_score": 0.1,
+      "peak_task": "cmub-008",
+      "cost_usd": 0.4089
+    },
+    "sol_naive": {
+      "slug": "sol_naive",
+      "label": "GPT-6.2 Sol (50t naive-compact)",
+      "n": 3,
+      "passed": 0,
+      "rate": 0.0,
+      "non_captcha_n": 3,
+      "non_captcha_passed": 0,
+      "non_captcha_rate": 0.0,
+      "mean_score": 0.2,
+      "peak_score": 0.6,
+      "peak_task": "cmub-005",
+      "cost_usd": 3.1642
+    },
+    "luna_kv_pdf": {
+      "slug": "luna_kv_pdf",
+      "label": "GPT-6 Luna (50t KV-safe+PDF)",
+      "n": 3,
+      "passed": 0,
+      "rate": 0.0,
+      "non_captcha_n": 3,
+      "non_captcha_passed": 0,
+      "non_captcha_rate": 0.0,
+      "mean_score": 0.0704,
+      "peak_score": 0.1111,
+      "peak_task": "cmub-007",
+      "cost_usd": 0.1218
+    }
+  },
+  "dataset_v3_hard_6models": {
+    "passed": 35,
+    "total": 36,
+    "avg_cup": 0.9722,
+    "total_cost_usd": 0.4871,
+    "models": [
+      {
+        "slug": "sonnet",
+        "label": "Claude Sonnet 5.5",
+        "n": 6,
+        "passed": 6,
+        "cup": 1.0,
+        "avg_turns": 2.33,
+        "cost_usd": 0.3011
+      },
+      {
+        "slug": "kimi",
+        "label": "Kimi K3",
+        "n": 6,
+        "passed": 6,
+        "cup": 1.0,
+        "avg_turns": 2.67,
+        "cost_usd": 0.1144
+      },
+      {
+        "slug": "deepseek",
+        "label": "DeepSeek V4.1-F",
+        "n": 6,
+        "passed": 6,
+        "cup": 1.0,
+        "avg_turns": 3.83,
+        "cost_usd": 0.0072
+      },
+      {
+        "slug": "minimax",
+        "label": "MiniMax M4",
+        "n": 6,
+        "passed": 6,
+        "cup": 1.0,
+        "avg_turns": 4.5,
+        "cost_usd": 0.0462
+      },
+      {
+        "slug": "mimo",
+        "label": "MiMo V2.6-Flash",
+        "n": 6,
+        "passed": 6,
+        "cup": 1.0,
+        "avg_turns": 4.83,
+        "cost_usd": 0.015
+      },
+      {
+        "slug": "luna",
+        "label": "GPT-6 Luna",
+        "n": 6,
+        "passed": 5,
+        "cup": 0.8333,
+        "avg_turns": 3.83,
+        "cost_usd": 0.0032
+      }
+    ]
+  },
+  "stage0_r13": {
+    "act10_p50_ms": 594.39,
+    "read_text_p50_ms": 0.61,
+    "cold_start_ms": 293.59
+  },
+  "archive": {
+    "file": "omne-r13-wave6-top3-and-v3-trajectories.tar.gz",
+    "sha256_prefix": "155a29c0eba4841f",
+    "new_trajectories": 76
+  },
+  "total_archived_trajectories": 1284,
+  "budget_ledger_total_500": {
+    "waves1_to_5_usd": 440.73,
+    "wave6_and_top3_usd": 51.91,
+    "grand_total_usd": 492.64,
+    "budget_cap_usd": 500.0,
+    "remaining_usd": 7.36
+  }
+}

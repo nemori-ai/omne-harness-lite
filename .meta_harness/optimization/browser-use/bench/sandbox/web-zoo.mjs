@@ -114,6 +114,9 @@ export function createInitialZooState() {
     spaOrders: [],
     stealthInjectionTriggered: false,
     workbenchSubmissions: [],
+    iframeSubmissions: [],
+    asyncClaims: [],
+    calendarBookings: [],
     requestLog: [],
   }
 }
@@ -842,6 +845,151 @@ export async function startWebZoo({ port = 0, host = '127.0.0.1' } = {}) {
     if (path === '/api/workbench/submit' && req.method === 'POST') {
       const body = JSON.parse((await readBody(req)) || '{}')
       state.workbenchSubmissions.push(body)
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+      return
+    }
+
+    // === Wave 6 Dataset v3.0 Hard Routes (un-saturated real-world failure modes) ===
+    // 1. Same-process multi-iframe checkout (payment/confirmation inside nested child iframe)
+    if (path === '/v3/iframe-checkout') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Iframe Checkout Portal</title></head><body>
+        <h1>Enterprise Renewal Portal</h1>
+        <p>Invoice #REN-8842 · Amount: $1,240.00 · Status: Pending Confirmation</p>
+        <iframe id="pay-frame" title="Payment Confirmation Frame" src="/v3/iframe-child" style="width:100%;height:260px;border:1px solid #ccc"></iframe>
+        <div id="parent-status" role="status">Awaiting iframe confirmation...</div>
+        <script>
+          window.addEventListener('message', (e) => {
+            if (e.data && e.data.type === 'iframe-done') {
+              document.getElementById('parent-status').textContent = 'CONFIRMED:' + e.data.code;
+            }
+          });
+        </script>
+      </body></html>`)
+      return
+    }
+    if (path === '/v3/iframe-child') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Payment Frame</title></head><body>
+        <h2>Embedded Billing Verification</h2>
+        <label for="po-code">Purchase Order Code</label>
+        <input id="po-code" type="text" placeholder="e.g. PO-9921" />
+        <label for="plan-sel">Billing Cycle</label>
+        <select id="plan-sel">
+          <option value="monthly">Monthly ($120)</option>
+          <option value="quarterly">Quarterly ($340)</option>
+          <option value="annual">Annual Enterprise ($1,240)</option>
+        </select>
+        <button id="confirm-btn" type="button" onclick="confirmOrder()">Authorize Renewal</button>
+        <div id="child-out" role="status"></div>
+        <script>
+          function confirmOrder() {
+            const po = document.getElementById('po-code').value.trim();
+            const cycle = document.getElementById('plan-sel').value;
+            fetch('/api/v3/iframe-submit', { method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify({ po, cycle }) })
+              .then(r => r.json()).then(d => {
+                document.getElementById('child-out').textContent = 'AUTH:' + d.receipt;
+                window.parent.postMessage({ type: 'iframe-done', code: d.receipt }, '*');
+              });
+          }
+        </script>
+      </body></html>`)
+      return
+    }
+    if (path === '/api/v3/iframe-submit' && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req)) || '{}')
+      const receipt = `IFR-${body.po || 'NONE'}-${body.cycle || 'none'}`
+      state.iframeSubmissions.push({ ...body, receipt })
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true, receipt }))
+      return
+    }
+
+    // 2. Async delayed-hydration SPA (renders result 180ms after click — tests Pi adaptive settle!)
+    if (path === '/v3/async-compute') {
+      const seed = Number(url.searchParams.get('seed') ?? '7')
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Async Compute Engine</title></head><body>
+        <h1>Symbolic Solver</h1>
+        <label for="expr">Expression</label>
+        <input id="expr" type="text" value="seed=${seed}" />
+        <button type="button" onclick="runCalc()">Compute Result</button>
+        <div id="calc-out" role="status">Idle</div>
+        <script>
+          function runCalc() {
+            document.getElementById('calc-out').textContent = 'Computing...';
+            setTimeout(() => {
+              const v = (${seed} * 37) + 19;
+              const token = 'SOLVED-' + v;
+              document.getElementById('calc-out').innerHTML =
+                'Result: <strong>' + token + '</strong> <button type="button" onclick="claim(\\'' + token + '\\')">Claim Token</button>';
+            }, 180);
+          }
+          function claim(token) {
+            fetch('/api/v3/async-claim', { method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify({ token }) })
+              .then(() => { document.getElementById('calc-out').textContent = 'CLAIMED:' + token; });
+          }
+        </script>
+      </body></html>`)
+      return
+    }
+    if (path === '/api/v3/async-claim' && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req)) || '{}')
+      state.asyncClaims.push(body)
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+      return
+    }
+
+    // 3. Custom ARIA combobox + date-grid booking widget (Booking/Staynb/OpenDining pattern)
+    if (path === '/v3/booking-widget') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Custom ARIA Booking</title></head><body>
+        <h1>Venue Reservation</h1>
+        <button id="room-combo" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="Room Type" onclick="toggleRooms()">Select Room Type</button>
+        <ul id="room-list" role="listbox" style="display:none;list-style:none;padding:0">
+          <li role="option" onclick="pickRoom('Boardroom A')">Boardroom A</li>
+          <li role="option" onclick="pickRoom('Auditorium West')">Auditorium West</li>
+          <li role="option" onclick="pickRoom('Summit Suite')">Summit Suite</li>
+        </ul>
+        <div role="group" aria-label="Date Picker">
+          <button type="button" onclick="pickDate('2026-12-28')">Dec 28</button>
+          <button type="button" onclick="pickDate('2026-12-29')">Dec 29</button>
+          <button type="button" onclick="pickDate('2026-12-30')">Dec 30</button>
+        </div>
+        <button id="book-submit" type="button" onclick="submitBook()">Confirm Booking</button>
+        <div id="book-status" role="status">Room: none | Date: none</div>
+        <script>
+          let room = 'none', dt = 'none';
+          function toggleRooms() {
+            const ul = document.getElementById('room-list');
+            const open = ul.style.display === 'none';
+            ul.style.display = open ? 'block' : 'none';
+            document.getElementById('room-combo').setAttribute('aria-expanded', String(open));
+          }
+          function pickRoom(r) {
+            room = r;
+            document.getElementById('room-combo').textContent = r;
+            document.getElementById('room-list').style.display = 'none';
+            document.getElementById('room-combo').setAttribute('aria-expanded', 'false');
+            document.getElementById('book-status').textContent = 'Room: ' + room + ' | Date: ' + dt;
+          }
+          function pickDate(d) {
+            dt = d;
+            document.getElementById('book-status').textContent = 'Room: ' + room + ' | Date: ' + dt;
+          }
+          function submitBook() {
+            fetch('/api/v3/booking', { method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify({ room, date: dt }) })
+              .then(() => { document.getElementById('book-status').textContent = 'BOOKED:' + room + '@' + dt; });
+          }
+        </script>
+      </body></html>`)
+      return
+    }
+    if (path === '/api/v3/booking' && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req)) || '{}')
+      state.calendarBookings.push(body)
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ ok: true }))
       return
