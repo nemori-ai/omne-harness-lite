@@ -42,6 +42,7 @@
     "release-run": "node --experimental-strip-types tools/dev-flow/src/integration/release-run-cli.ts",
     "check:journal-facts": "node scripts/check-journal-facts.mjs",
     "check:formal-tools": "uv run --locked omne-spec-tools-check",
+    "check:model": "node scripts/check-tla-ts.mjs",
     "check:declarations": "omne-declarations",
     "contract:api": "omne-contract-api",
     "lint:rules": "pnpm --filter @omne-harness/product-checks run scan",
@@ -69,6 +70,7 @@
     "knip": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
+    "tla": "catalog:",
     "turbo": "catalog:"
   }
 }

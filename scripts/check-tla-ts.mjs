@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const TLA_BIN = join(ROOT, 'node_modules', '.bin', 'tla')
+const SEARCH_ROOTS = ['packages', 'apps']
+
+function usage() {
+  console.log(`Usage: node scripts/check-tla-ts.mjs [options] [files...]
+Options:
+  --base <ref>    Run only *.tla.ts models belonging to members changed since <ref>
+  --list          Print matched *.tla.ts models without running them
+  --help          Show this help`)
+}
+
+function walkVerificationModels(dir, found) {
+  if (!existsSync(dir)) return
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'tmp') continue
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      walkVerificationModels(full, found)
+    } else if (entry.isFile() && entry.name.endsWith('.tla.ts') && dir.endsWith('/verification')) {
+      found.push(full)
+    }
+  }
+}
+
+function discoverAllModels() {
+  const found = []
+  for (const root of SEARCH_ROOTS) walkVerificationModels(join(ROOT, root), found)
+  return found.sort()
+}
+
+function memberRootOf(relPath) {
+  const parts = relPath.split('/')
+  if (parts[0] === 'packages' && parts.length >= 3) return `${parts[0]}/${parts[1]}/${parts[2]}`
+  if (parts[0] === 'apps' && parts.length >= 2) return `${parts[0]}/${parts[1]}`
+  return null
+}
+
+function changedMembersSince(base) {
+  const mergeBase = spawnSync('git', ['merge-base', 'HEAD', base], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+  const anchor = mergeBase.status === 0 ? mergeBase.stdout.trim() : base
+  const diff = spawnSync('git', ['diff', '--name-only', anchor], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+  if (diff.status !== 0) {
+    console.error(`git diff failed for base ${base}: ${diff.stderr.trim()}`)
+    process.exit(2)
+  }
+  const untracked = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+  const files = [...diff.stdout.split('\n'), ...(untracked.stdout ?? '').split('\n')].filter(
+    Boolean,
+  )
+  const members = new Set()
+  for (const file of files) {
+    const member = memberRootOf(file)
+    if (member !== null) members.add(member)
+  }
+  return members
+}
+
+function cleanupTraces(dir) {
+  for (const entry of readdirSync(dir)) {
+    if (entry.startsWith('Program_TTrace_')) rmSync(join(dir, entry), { force: true })
+  }
+}
+
+function runModel(modelPath) {
+  const rel = relative(ROOT, modelPath)
+  const expectFail = rel.includes('/bad-') || rel.endsWith('.bad.tla.ts')
+  const start = Date.now()
+  const result = spawnSync(TLA_BIN, [modelPath], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 60_000,
+    env: {
+      ...process.env,
+      NODE_OPTIONS: [process.env.NODE_OPTIONS, '--conditions=source'].filter(Boolean).join(' '),
+    },
+  })
+  cleanupTraces(dirname(modelPath))
+  const elapsedMs = Date.now() - start
+  const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`
+  const statesMatch = output.match(/(\d+)\s+distinct states found/)
+  const states = statesMatch ? statesMatch[1] : '?'
+  const violated =
+    output.includes('Invariant ') && output.includes('is violated')
+      ? true
+      : output.includes('Error: ')
+  const passed = expectFail ? result.status !== 0 && violated : result.status === 0 && !violated
+  return { rel, expectFail, passed, status: result.status, states, elapsedMs, output }
+}
+
+function parseArgs(argv) {
+  let base = null
+  let listOnly = false
+  const explicit = []
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg === '--') continue
+    if (arg === '--help' || arg === '-h') {
+      usage()
+      process.exit(0)
+    } else if (arg === '--list') {
+      listOnly = true
+    } else if (arg === '--base') {
+      base = argv[i + 1] ?? null
+      i += 1
+      if (!base) {
+        console.error('--base requires a git ref')
+        process.exit(2)
+      }
+    } else if (arg.startsWith('-')) {
+      console.error(`Unknown option: ${arg}`)
+      process.exit(2)
+    } else {
+      const full = resolve(ROOT, arg)
+      if (!existsSync(full) || !statSync(full).isFile()) {
+        console.error(`Model file not found: ${arg}`)
+        process.exit(2)
+      }
+      explicit.push(full)
+    }
+  }
+  return { base, listOnly, explicit }
+}
+
+function main() {
+  const { base, listOnly, explicit } = parseArgs(process.argv.slice(2))
+  if (!existsSync(TLA_BIN)) {
+    console.error(`tla binary not found at ${TLA_BIN}; run pnpm install first`)
+    process.exit(2)
+  }
+  let models = explicit.length > 0 ? explicit : discoverAllModels()
+  if (explicit.length === 0 && base !== null) {
+    const members = changedMembersSince(base)
+    models = models.filter(model => {
+      const member = memberRootOf(relative(ROOT, model))
+      return member !== null && members.has(member)
+    })
+  }
+  if (listOnly) {
+    for (const model of models) console.log(relative(ROOT, model))
+    return
+  }
+  if (models.length === 0) {
+    console.log('tla-ts: 0 models in scope')
+    return
+  }
+  let failures = 0
+  for (const model of models) {
+    const res = runModel(model)
+    const tag = res.expectFail ? 'NEG' : 'POS'
+    if (res.passed) {
+      console.log(`PASS [${tag}] ${res.rel} (${res.states} distinct states, ${res.elapsedMs}ms)`)
+    } else {
+      failures += 1
+      console.error(
+        `FAIL [${tag}] ${res.rel} (exit=${res.status}, states=${res.states}, ${res.elapsedMs}ms)`,
+      )
+      console.error(res.output.trim().split('\n').slice(-20).join('\n'))
+    }
+  }
+  if (failures > 0) {
+    console.error(`tla-ts: ${failures}/${models.length} model(s) failed`)
+    process.exit(1)
+  }
+  console.log(`tla-ts: ${models.length}/${models.length} model(s) passed`)
+}
+
+main()
