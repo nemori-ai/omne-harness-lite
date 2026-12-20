@@ -13,7 +13,8 @@ export function excludedSince(
 ): boolean {
   if (snapshot.operations.has(operation)) return false
   const exclusion = snapshot.exclusions.get(operation)
-  return exclusion !== undefined && isLaterRevision(exclusion.revision, firstRead)
+  if (exclusion === undefined) return false
+  return exclusion.permanent === true || isLaterRevision(exclusion.revision, firstRead)
 }
 
 export function excluded(operation: ToolOperationId): Outcome<never, ToolFailure> {

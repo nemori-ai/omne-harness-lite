@@ -413,7 +413,10 @@ export function createToolLedger<P, B extends ContentBlock>(
       (snapshot, mint) => {
         const answer = project(snapshot, operation.ok)
         if (!fence.negative(answer)) return { kind: 'reply', outcome: succeed(answer) }
-        const exclusion = { operation: operation.ok, revision: mint.revision }
+        const permanent = Reflect.get(input as object, 'permanent') === true
+        const exclusion = permanent
+          ? { operation: operation.ok, revision: mint.revision, permanent: true as const }
+          : { operation: operation.ok, revision: mint.revision }
         const clock = settlement.bodies?.clock
         return {
           kind: 'commit',

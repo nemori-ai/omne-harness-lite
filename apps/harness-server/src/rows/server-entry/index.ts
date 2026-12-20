@@ -21,7 +21,8 @@ import { NOTHING, reportRoutes, type Declarations } from './daemon-routes.ts'
 import { noteCommits } from './unit-notes.ts'
 import { adoptWhenAsked, holdForRequest } from './unit-requests.ts'
 import { forwardedCalls } from './forwarded.ts'
-import { accessIdentityOfCall } from './identity.ts'
+import { loginStateCodec } from '@omne-harness/legal-identity'
+import { accessIdentityOfCall, governanceOfCall } from './identity.ts'
 import { entryAccess } from './access.ts'
 import { unitActivity, unitKeyOf } from '../../unit-activity.ts'
 import { endPausedRunOf, openRunOf, tenantGateOf, unitGateOf } from '../../unit-gate.ts'
@@ -40,6 +41,13 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
     verifier: { verify: value => ctx.principalVerifier.verify(value) },
     key: callerTokenKey(callerTokenKeyFile),
     resume: identity.resumeLogin,
+    checkLogin: async loginText => {
+      const parsed = loginStateCodec.parse(loginText)
+      if (!parsed.ok) return 'denied'
+      const listed = await governanceOfCall(ctx).queryOwnValidLogins({ login: parsed.value })
+      if (listed.kind === 'basis-unavailable') return 'unavailable'
+      return listed.kind === 'succeeded' ? 'valid' : 'denied'
+    },
   })
   let made: ServerEntry | undefined
   const forward = forwardedCalls(ctx, () => made)

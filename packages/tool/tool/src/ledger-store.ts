@@ -247,7 +247,11 @@ export function factKey(start: ToolStartRecord, owner: string, identity?: string
   )
 }
 
-export type ExclusionRecord = Readonly<{ operation: ToolOperationId; revision: ToolRevision }>
+export type ExclusionRecord = Readonly<{
+  operation: ToolOperationId
+  revision: ToolRevision
+  permanent?: true
+}>
 
 export type SuspensionLedgerRecord = Readonly<{
   suspension: SuspensionRecord

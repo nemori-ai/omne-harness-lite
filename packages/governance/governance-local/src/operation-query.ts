@@ -25,6 +25,8 @@ async function observeOperation(sql: SqlOperationCoordinator, ref: GovernanceOpe
   if (found.kind === 'found')
     return originalOperation({ ref, requestDigest: found.record.requestDigest }, found.record)
   if (found.kind !== 'absent') return { kind: 'unknown' as const, operation: ref }
+  const accepted = await sql.uncommittedAcceptance(ref)
+  if (accepted.kind !== 'not-committed') return { kind: 'unknown' as const, operation: ref }
   const proof = await sql.uncommitted(ref)
   const latest = await sql.lookup(ref)
   if (latest.kind === 'found')

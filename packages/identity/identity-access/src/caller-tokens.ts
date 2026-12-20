@@ -9,6 +9,7 @@ export type CallerTokenDependencies = Readonly<{
   verifier: PrincipalVerifier
   key: () => Uint8Array | undefined
   resume: (loginText: string, tenant: string) => Promise<LoginResult>
+  checkLogin?: (loginText: string) => Promise<'valid' | 'denied' | 'unavailable'>
 }>
 
 const VERSION = 'ct1'
@@ -66,6 +67,16 @@ export function createCallerTokens(deps: CallerTokenDependencies): CallerTokens 
       if (sealing === undefined) return UNAVAILABLE
       const pair = opened(sealing, token)
       if (pair === undefined || pair[1] !== tenant) return DENIED
+      if (deps.checkLogin !== undefined) {
+        let standing: 'valid' | 'denied' | 'unavailable'
+        try {
+          standing = await deps.checkLogin(pair[0])
+        } catch {
+          return UNAVAILABLE
+        }
+        if (standing === 'unavailable') return UNAVAILABLE
+        if (standing === 'denied') return DENIED
+      }
       return resume(pair[0], tenant)
     },
   }

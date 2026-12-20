@@ -514,8 +514,9 @@ function rivalsOf(contract: Contract, entries: readonly Placed[], mine: Placed):
   const against = entries.filter(
     other =>
       other.id === mine.id &&
-      other.digest !== mine.digest &&
-      (!layered || other.scope.length === mine.scope.length),
+      (layered
+        ? other.digest !== mine.digest && other.scope.length === mine.scope.length
+        : other.digest !== mine.digest || other.scope.length !== mine.scope.length),
   )
   return [...new Set(against.map(other => other.instance.fiber))]
 }

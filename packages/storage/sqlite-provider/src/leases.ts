@@ -121,10 +121,15 @@ export class Leases {
     return held === undefined ? undefined : { epoch: held.epoch, owner: held.owner }
   }
 
-  /** Whether a commit may land: under a lease only from its holder at its epoch, with no lease only when it names no epoch. */
+  /** Whether a commit may land: under a lease only from its holder at its epoch; a domain kept by an owner that left refuses unowned commits; an unowned domain only admits commits naming no epoch. */
   admits(domain: string, holder: object, epoch: number | undefined): boolean {
     const held = this.#held.get(domain)
-    if (held === undefined) return epoch === undefined
+    if (held === undefined) {
+      const kept = this.#kept.get(domain)
+      if (kept !== undefined && kept.owner !== null && this.#rules.serves?.(kept.owner) !== false)
+        return false
+      return epoch === undefined
+    }
     return held.holder === holder && (epoch === undefined || epoch === held.epoch)
   }
 }
