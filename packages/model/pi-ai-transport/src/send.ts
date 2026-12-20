@@ -42,12 +42,12 @@ import {
 import {
   gatherGenerationMedia,
   gatherMedia,
+  fitPlaces,
   generationInputs,
-  imagePlaces,
   mediaPlaces,
   readOne,
   uniqueReferences,
-  type ImagePlace,
+  type FitPlace,
   type OmittedBlocks,
   type PiMediaReader,
 } from './media.ts'
@@ -65,14 +65,14 @@ export type PiRequestSend = Readonly<{
   requestBytes?: number
   imageCount?: number
   references: readonly ContentReference[]
-  images: readonly ImagePlace[]
+  places: readonly FitPlace[]
   media(
     read: PiMediaReader | undefined,
     signal: AbortSignal,
   ): Promise<Outcome<readonly PiMaterializedMedia[], MaterializeFailure>>
-  readImage(
+  readPlace(
     read: PiMediaReader,
-    image: ImagePlace,
+    place: FitPlace,
     signal: AbortSignal,
   ): Promise<Outcome<PiMaterializedMedia, MaterializeFailure>>
   encode(
@@ -168,9 +168,9 @@ function chatSend(
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
       ...(binding.imageCount === undefined ? {} : { imageCount: binding.imageCount }),
       references: uniqueReferences(mediaPlaces(request)),
-      images: imagePlaces(request, binding.mediaLimits),
+      places: fitPlaces(request, binding.mediaLimits),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
-      readImage: (read, image, signal) => readOne(read, image.reference, image.limits, signal),
+      readPlace: (read, place, signal) => readOne(read, place.reference, place.limits, signal),
       encode: (media, unaccepted, omitted, continued, keepAlive) =>
         binding.encode({
           request,
@@ -205,9 +205,9 @@ function decisionsSend(
       representation: DECISION_REPRESENTATION,
       replayFormat: null,
       references: [],
-      images: [],
+      places: [],
       media: async () => ({ ok: [] }),
-      readImage: async () => ({ failure: NOT_IN_REQUEST }),
+      readPlace: async () => ({ failure: NOT_IN_REQUEST }),
       ...codec,
       release: binding.release,
     },
@@ -256,9 +256,9 @@ function generationSend(
       representation: GENERATION_REPRESENTATION,
       replayFormat: null,
       references: inputs.map(input => input.reference),
-      images: [],
+      places: [],
       media: (read, signal) => gatherGenerationMedia(inputs, read, signal),
-      readImage: async () => ({ failure: NOT_IN_REQUEST }),
+      readPlace: async () => ({ failure: NOT_IN_REQUEST }),
       ...generationCodec(
         binding,
         request.parameters,

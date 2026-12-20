@@ -589,7 +589,7 @@ describe('a generation that gives images', () => {
       { name: 'prompt', value: 'put the boat in front' },
     ])
     expect(send.references).toEqual([BOAT, BIKE])
-    expect(send.images).toEqual([])
+    expect(send.places).toEqual([])
     expect(send.framing).toBe('whole')
     const small = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])
     const body = bodyOf(send.encode([materialized(BIKE, LARGE), materialized(BOAT, small)], []))

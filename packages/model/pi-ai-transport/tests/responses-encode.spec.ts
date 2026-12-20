@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { PiChatBinding } from '../src/index.ts'
 import { bindResponses, type ItemEntry, type ResponsesRecord } from '../src/responses/index.ts'
 import { sealItems } from '../src/responses/reasoning.ts'
-import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
+import { FILE_OMITTED_TEXT, MEDIA_OMITTED_TEXT, SOUND_OMITTED_TEXT } from '../src/media-fit.ts'
 import {
   LIMITS,
   SCOPE,
@@ -802,5 +802,25 @@ describe('encode: a file by reference, and words kept apart (Responses)', () => 
     expect(partsOf(body)).toContainEqual({ type: 'input_text', text: WORDS_TEXT })
     expect(body.plugins).toBeUndefined()
     expect(sent(plain, { messages }, [])).toMatchObject({ failure: { kind: 'unsupported' } })
+  })
+})
+
+describe('encode: a sound or a file left out for the size of the request (#2483)', () => {
+  it('is written as the line naming its kind, without reading a medium for it, whatever the wire takes', () => {
+    const record = responsesRecord()
+    const request: LlmModelRequest = fixedRequest(record, {
+      messages: [message('u1', 'user', [speechBlock('v1'), documentBlock('d1')])],
+    })
+    const outcome = bind(record).encode({
+      request,
+      media: [],
+      declaration: request.declarations[0],
+      unaccepted: [],
+      omitted: new Set(request.messages.flatMap(each => each.blocks as readonly ContentBlock[])),
+    })
+    expect((body(outcome).input as { content?: unknown }[]).at(-1)?.content).toEqual([
+      { type: 'input_text', text: SOUND_OMITTED_TEXT },
+      { type: 'input_text', text: FILE_OMITTED_TEXT },
+    ])
   })
 })

@@ -257,7 +257,7 @@ describe('encode: a video by reference', () => {
       })
   })
 
-  it('is never read: gathering media skips it, and reads the frames and sound around it', async () => {
+  it('is never read: gathering media skips it and the frames and sound a tool gave back, read where they fit', async () => {
     const request = fixedRequest(WATCHING, {
       messages: answered(READ, textBlock('h', READ_HEADER), frameBlock('f1'), soundBlock('a1')),
       tools: TOOLS,
@@ -272,8 +272,8 @@ describe('encode: a video by reference', () => {
       },
       signal: new AbortController().signal,
     })
-    expect(reads.map(each => each.key)).toEqual(['sound-1'])
-    expect(gathered).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(reads).toEqual([])
+    expect(gathered).toEqual({ ok: [] })
     const blindReads: ContentReference[] = []
     expect(
       await gatherMedia({

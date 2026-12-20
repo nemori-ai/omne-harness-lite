@@ -4,6 +4,20 @@ import type { ContentReference } from '@omne-harness/content-block'
 export const MEDIA_OMITTED_TEXT =
   '[An image from earlier in this conversation was left out because this request exceeds the size the model takes.]'
 
+export const SOUND_OMITTED_TEXT =
+  '[A sound a tool gave back was left out of this request because it does not fit the size the model takes; its content reference follows, so it can be heard again in shorter parts.]'
+
+export const FILE_OMITTED_TEXT =
+  '[A file a tool gave back was left out of this request because it does not fit the size the model takes; its content reference follows, so it can be read again in shorter parts.]'
+
+export function omittedTextOf(block: Readonly<{ kind: string }>): string {
+  return block.kind === 'voice'
+    ? SOUND_OMITTED_TEXT
+    : block.kind === 'file'
+      ? FILE_OMITTED_TEXT
+      : MEDIA_OMITTED_TEXT
+}
+
 /** The longest side an image is sent with: a larger one is sent as a version within it. */
 export const IMAGE_EDGE = 2000
 
