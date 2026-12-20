@@ -730,6 +730,42 @@ describe('the seat checks of the backend itself', () => {
       await world.dispose()
     }
   })
+
+  it('promotes clickable divs into the outline, settles in-flight fetches, and reads informative img alt text', async () => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/extra/graft-and-alt` },
+      })
+      expect(opened.kind).toBe('done')
+      if (opened.kind !== 'done') return
+      const tab = opened.value.tab
+      const promoted = opened.value.outline.find(i => i.name.includes('Thursday, July 18'))
+      expect(promoted?.role).toBe('button')
+      const acted = await world.instance.act('a', {
+        tab,
+        steps: [{ do: 'click', on: { by: 'ref', ref: promoted!.ref } }],
+      })
+      expect(acted.kind).toBe('done')
+      const read = await world.instance.read('a', {
+        tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+      expect(read).toMatchObject({
+        kind: 'done',
+        value: {
+          content: expect.stringMatching(
+            /FETCH-SETTLED:2024-07-18[\s\S]*\[img: d\/dx\(x\^2\) = 11\.2\]/u,
+          ),
+        },
+      })
+    } finally {
+      await world.dispose()
+    }
+  })
 })
 
 describe('what this machine has', () => {

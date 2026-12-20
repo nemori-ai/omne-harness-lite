@@ -21,6 +21,7 @@ DATA_W3_PATH = ROOT / "rounds" / "r10-wave3-external" / "summary-data-w3.json"
 DATA_W4_PATH = ROOT / "rounds" / "r11-wave4-fullscale" / "summary-data-w4.json"
 DATA_W5_PATH = ROOT / "rounds" / "r12-wave5-pi-convergence" / "summary-data-w5.json"
 DATA_W6_PATH = ROOT / "rounds" / "r13-wave6-multiframe-longhorizon" / "summary-data-w6.json"
+DATA_W7_PATH = ROOT / "rounds" / "r14-wave7-ceiling-breakers" / "summary-data-w7.json"
 FIG_DIR = ROOT / "figures"
 
 CSS_COMMON = """
@@ -1042,6 +1043,90 @@ def build_fig11_wave6_top3_and_v3(w6: dict) -> str:
     return svg_wrap(w, h, "Wave 6 r13 Top-3 Leaderboard Models, Dataset v3.0 Hard Routes, and Long-Horizon Compaction Ablation", "\n".join(parts))
 
 
+def build_fig12_wave7_ceiling_breakers(w7: dict) -> str:
+    w, h = 980, 495
+    wv_t6 = w7["webvoyager_15_tuning6_r14_vs_r12"]
+    wv_f = w7["webvoyager_15_final_vendors_r14"]
+    bs = w7["targeted_blindspot_breakthroughs"]
+    led = w7["budget_ledger_wave7_50"]
+
+    parts = [
+        '<text class="title" x="20" y="28">Wave 7 (r14) 破除四大天花板：可编程 Code.Browser、DOM 指针/日历入树、&lt;img alt&gt; 与在途 Fetch Settle</text>',
+        '<text class="subtitle" x="20" y="47">左：WebVoyager 15 站 6 模型调优组跃升（Sonnet 66.7%→93.3% 首破 90% 大关！）；右：此前 0% 死角盲区题（WV 19 败 &amp; REAL 16 败）击穿率与终测对标</text>',
+        '<rect class="muted-bar" x="20" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="34" y="67">前序基线 (r12 / W4) (%)</text>',
+        '<rect class="c3" x="195" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="209" y="67">Wave 7 r14 实测 (%)</text>',
+        '<rect class="c1" x="355" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="369" y="67">此前 0% 全败盲区击穿率 (%)</text>',
+        '<rect class="c7" x="565" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="579" y="67">非中国第二档终测组非 CAPTCHA 通过率 (%)</text>',
+    ]
+
+    # Left panel: 6-model tuning panel r12 -> r14 on WebVoyager 15
+    parts.append('<rect class="panel" x="20" y="78" width="465" height="278" rx="6"/>')
+    avg_r12 = sum(x["r12_rate"] for x in wv_t6) / max(1, len(wv_t6)) * 100.0
+    avg_r14 = sum(x["r14_rate"] for x in wv_t6) / max(1, len(wv_t6)) * 100.0
+    parts.append(f'<text class="sec-title" x="34" y="99">WebVoyager 15 · 6 调优组配对升级（均分 {avg_r12:.1f}% → {avg_r14:.1f}%）</text>')
+    lx0, lx1 = 160, 412
+    for tick in (0, 20, 40, 60, 80, 100):
+        x = lx0 + (tick / 100.0) * (lx1 - lx0)
+        parts.append(f'<line class="grid" x1="{x:.1f}" y1="108" x2="{x:.1f}" y2="334"/>')
+        parts.append(f'<text class="tick" x="{x:.1f}" y="348" text-anchor="middle">{tick}%</text>')
+    for i, row in enumerate(wv_t6):
+        y = 128 + i * 33.5
+        v12 = row["r12_rate"] * 100.0
+        v14 = row["r14_rate"] * 100.0
+        w12 = v12 / 100.0 * (lx1 - lx0)
+        w14 = v14 / 100.0 * (lx1 - lx0)
+        dpp = v14 - v12
+        parts.append(f'<text class="axis-label" x="34" y="{y+5}">{esc(row["label"])}</text>')
+        parts.append(f'<rect class="muted-bar" x="{lx0}" y="{y-8}" width="{w12:.1f}" height="8" rx="3"/>')
+        parts.append(f'<rect class="c3" x="{lx0}" y="{y+2}" width="{w14:.1f}" height="10" rx="3"/>')
+        dtxt = f'+{dpp:.1f}pp' if dpp > 0.05 else ('持平' if abs(dpp) <= 0.05 else f'{dpp:.1f}pp')
+        cls_d = 'delta-good' if dpp > 0.05 else 'val-muted'
+        parts.append(f'<text class="{cls_d}" x="476" y="{y+9}" text-anchor="end">{v14:.1f}% ({dtxt})</text>')
+
+    # Right top panel: Previously 0% Blindspot Breakthroughs
+    parts.append('<rect class="panel" x="500" y="78" width="460" height="152" rx="6"/>')
+    parts.append('<text class="sec-title" x="514" y="99">此前 0% 全败盲区靶向击穿（0% Baseline → Wave 7 r14）</text>')
+    rx0, rx1 = 695, 882
+    for i, row in enumerate(bs):
+        y = 120 + i * 26
+        val = row["r14_rate"] * 100.0
+        bw = max(2.0, val / 100.0 * (rx1 - rx0))
+        parts.append(f'<text class="axis-label" x="514" y="{y+4}">{esc(row["label"])}</text>')
+        parts.append(f'<rect class="c1" x="{rx0}" y="{y-7}" width="{bw:.1f}" height="12" rx="3"/>')
+        parts.append(f'<text class="delta-good" x="950" y="{y+4}" text-anchor="end">0% → {val:.1f}% ({row["passed"]}/{row["n"]})</text>')
+
+    # Right bottom panel: Tier-2 Final Vendors on WebVoyager 15 (r14)
+    parts.append('<rect class="panel" x="500" y="238" width="460" height="118" rx="6"/>')
+    parts.append('<text class="sec-title" x="514" y="258">第二档主力厂商终测核验（WebVoyager 15 · r14 实测）</text>')
+    for i, row in enumerate(wv_f[:4]):
+        y = 278 + i * 19.5
+        nc = row["non_captcha_rate"] * 100.0
+        bw = max(2.0, nc / 100.0 * (rx1 - rx0))
+        parts.append(f'<text class="axis-label" x="514" y="{y+4}">{esc(row["label"])} (n={row["n"]})</text>')
+        parts.append(f'<rect class="c7" x="{rx0}" y="{y-6}" width="{bw:.1f}" height="10" rx="3"/>')
+        parts.append(f'<text class="val" x="950" y="{y+4}" text-anchor="end">{row["rate"]*100:.1f}% (nc {nc:.1f}%)</text>')
+
+    # Bottom KPI strip
+    parts.append('<rect class="panel" x="20" y="370" width="940" height="110" rx="6"/>')
+    parts.append(f'<text class="sec-title" x="34" y="392">Wave 7 (r14)「花小钱办大事」$50 专项结账与全七程总览（累计归档 {w7["total_archived_trajectories"]:,} 条外轨轨迹）</text>')
+    tiles = [
+        ("WV15 · Sonnet 5.5", f"66.7% → {wv_t6[0]['r14_rate']*100:.1f}%", "+26.7pp (14/15 超 Browser Use!)"),
+        ("Wolfram 算式盲区", "0/3 → 3/3 (100%)", "[img: 11.2] + 多模态裁判"),
+        ("REAL udriver 盲区", "0/6 → 5/6 (83.3%)", "在途 Fetch Settle 根治"),
+        ("WV19 全败硬骨头", f"0/19 → {w7['wv19_union_passed']}/19 ({w7['wv19_union_rate']*100:.1f}%)", "Sonnet 36.8% · Luna 31.6%"),
+        ("Stage 0 r14 性能", f"readText {w7['stage0_r14']['read_text_p50_ms']:.2f}ms", f"act10 {w7['stage0_r14']['act10_p50_ms']:.0f}ms 零回退"),
+        ("Wave 7 专项实付", f"${led['wave7_usd']:.2f} / $50.00", f"省 ${led['remaining_usd']:.2f} · 七程共 ${led['seven_wave_total_usd']:.2f}"),
+    ]
+    for i, (lab, val, sub) in enumerate(tiles):
+        tx = 32 + i * 154
+        parts.append(f'<rect class="bg" x="{tx}" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>')
+        parts.append(f'<text class="axis-label" x="{tx+8}" y="421">{esc(lab)}</text>')
+        parts.append(f'<text class="val" x="{tx+8}" y="439">{esc(val)}</text>')
+        parts.append(f'<text class="delta-good" x="{tx+8}" y="456">{esc(sub)}</text>')
+
+    return svg_wrap(w, h, "Wave 7 r14 Breaking the Four Harness Ceilings within a $50 Budget", "\n".join(parts))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Verify generated figures match committed files")
@@ -1073,6 +1158,9 @@ def main() -> int:
     if DATA_W6_PATH.exists():
         w6 = json.loads(DATA_W6_PATH.read_text(encoding="utf-8"))
         outputs[FIG_DIR / "fig11-wave6-top3-and-v3-ablation.svg"] = build_fig11_wave6_top3_and_v3(w6)
+    if DATA_W7_PATH.exists():
+        w7 = json.loads(DATA_W7_PATH.read_text(encoding="utf-8"))
+        outputs[FIG_DIR / "fig12-wave7-ceiling-breakers.svg"] = build_fig12_wave7_ceiling_breakers(w7)
 
     mismatches = []
     for path, content in outputs.items():

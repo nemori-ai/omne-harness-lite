@@ -108,11 +108,65 @@ function within(
 
 const listed = (tree: readonly TreeNode[]) => tree.filter(node => OUTLINE_ROLES.has(node.role))
 
+const FORM_CONTROL_ROLES: ReadonlySet<string> = new Set([
+  'dialog',
+  'alert',
+  'status',
+  'textbox',
+  'searchbox',
+  'combobox',
+  'listbox',
+  'checkbox',
+  'radio',
+  'switch',
+  'spinbutton',
+  'slider',
+])
+
+const MONTH_HEADER =
+  /^(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4}|\d{4}\s*年\s*\d{1,2}\s*月)$/iu
+
+function contextualizeCalendarDays(tree: readonly TreeNode[]): readonly TreeNode[] {
+  let activeMonth: string | null = null
+  let nonCalendarSeen = 0
+  return tree.map(node => {
+    const trimmed = node.name.trim()
+    if (MONTH_HEADER.test(trimmed)) {
+      activeMonth = trimmed
+      nonCalendarSeen = 0
+      return node
+    }
+    if (activeMonth !== null) {
+      if ((node.role === 'button' || node.role === 'gridcell') && /^\d{1,2}$/u.test(trimmed)) {
+        nonCalendarSeen = 0
+        return { ...node, name: `${trimmed} (${activeMonth})` }
+      }
+      if (
+        /^(?:su|mo|tu|we|th|fr|sa|sun|mon|tue|wed|thu|fri|sat|日|一|二|三|四|五|六)$/iu.test(
+          trimmed,
+        )
+      ) {
+        return node
+      }
+      if (OUTLINE_ROLES.has(node.role) && trimmed.length > 0) {
+        nonCalendarSeen += 1
+        if (nonCalendarSeen > 2) activeMonth = null
+      }
+    }
+    return node
+  })
+}
+
 function prioritized(tree: readonly TreeNode[]): readonly TreeNode[] {
-  const nodes = listed(tree)
-  const byNode = new Map(tree.map(node => [node.node, node]))
+  const contextual = contextualizeCalendarDays(tree)
+  const nodes = listed(contextual)
+  const byNode = new Map(contextual.map(node => [node.node, node]))
   const chromeCache = new Map<NodeId, boolean>()
+  const linkCount = nodes.filter(node => node.role === 'link').length
+  const hoistForms = linkCount > 12
+  const forms: TreeNode[] = []
   const primary: TreeNode[] = []
+  const links: TreeNode[] = []
   const chrome: TreeNode[] = []
   const unnamed: TreeNode[] = []
   for (const node of nodes) {
@@ -126,11 +180,15 @@ function prioritized(tree: readonly TreeNode[]): readonly TreeNode[] {
       unnamed.push(node)
     } else if (isUnderChrome(node, byNode, chromeCache) && node.role === 'link') {
       chrome.push(node)
+    } else if (hoistForms && FORM_CONTROL_ROLES.has(node.role)) {
+      forms.push(node)
+    } else if (hoistForms && node.role === 'link') {
+      links.push(node)
     } else {
       primary.push(node)
     }
   }
-  return [...primary, ...chrome, ...unnamed]
+  return [...forms, ...primary, ...links, ...chrome, ...unnamed]
 }
 
 export function outlineOf(tree: readonly TreeNode[], ref: RefFor, budget: number) {
@@ -183,6 +241,7 @@ export function matchesFor(
   ref: RefFor,
   budget: number,
 ) {
+  const contextual = contextualizeCalendarDays(tree)
   const normalized = query.trim().toLowerCase().replace(/\s+/g, ' ')
   const tokens = normalized
     .split(/[\s\-_/]+/u)
@@ -195,7 +254,7 @@ export function matchesFor(
   const exact: TreeNode[] = []
   const multiToken: TreeNode[] = []
   const partial: TreeNode[] = []
-  for (const node of tree) {
+  for (const node of contextual) {
     if ((role !== null && node.role !== role) || node.role === 'none') continue
     const hay = haystackOf(node)
     if (hay.includes(normalized)) exact.push(node)
@@ -268,13 +327,13 @@ export function changesBetween(
   ref: RefFor,
   budget: number,
 ) {
-  const beforeListed = listed(before)
-  const afterListed = listed(after)
+  const beforeListed = listed(contextualizeCalendarDays(before))
+  const afterPrioritized = prioritized(after)
   const had = new Set(beforeListed.map(node => keyOf(node)))
   const hadState = new Set(beforeListed.map(node => visibleStateKeyOf(node)))
-  const has = new Set(afterListed.map(node => keyOf(node)))
-  const newlyMounted = afterListed.filter(node => !had.has(keyOf(node)))
-  const stateChanged = afterListed.filter(
+  const has = new Set(afterPrioritized.map(node => keyOf(node)))
+  const newlyMounted = afterPrioritized.filter(node => !had.has(keyOf(node)))
+  const stateChanged = afterPrioritized.filter(
     node => had.has(keyOf(node)) && !hadState.has(visibleStateKeyOf(node)),
   )
   const appeared = within(

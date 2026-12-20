@@ -729,9 +729,67 @@ try {
           const src = parsedArgs.code ?? params.code ?? ''
           try {
             const logs = []
+            let activeTab = null
+            let codeBrowserCalls = 0
+            const guard = () => {
+              codeBrowserCalls += 1
+              if (codeBrowserCalls > 32) throw new Error('Code Browser call limit (32) exceeded')
+            }
             const ctx = vm.createContext({
               input: parsedArgs.input ?? params.input ?? null,
-              console: { log: (...a) => logs.push(a.map(String).join(' ')) },
+              console: {
+                log: (...a) =>
+                  logs.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')),
+              },
+              Browser: {
+                open: async (p = {}) => {
+                  guard()
+                  const dest = p.url ? { url: p.url } : { go: p.go ?? 'reload' }
+                  const r = await instance.open(scope, {
+                    tab: p.tab ?? activeTab,
+                    destination: dest,
+                  })
+                  if (r.kind !== 'done') throw new Error(`Browser.open:${r.reason ?? r.kind}`)
+                  activeTab = r.value.tab
+                  return r.value
+                },
+                find: async (p = {}) => {
+                  guard()
+                  const r = await instance.find(scope, {
+                    tab: p.tab ?? activeTab,
+                    query: String(p.query ?? ''),
+                    role: p.role ?? null,
+                  })
+                  if (r.kind !== 'done') throw new Error(`Browser.find:${r.reason ?? r.kind}`)
+                  return r.value
+                },
+                read: async (p = {}) => {
+                  guard()
+                  const r = await instance.read(scope, {
+                    tab: p.tab ?? activeTab,
+                    what: p.what === 'structure' ? 'structure' : 'text',
+                    scope: p.scope ?? null,
+                    cursor: p.cursor ?? null,
+                  })
+                  if (r.kind !== 'done') throw new Error(`Browser.read:${r.reason ?? r.kind}`)
+                  return r.value
+                },
+                act: async (p = {}) => {
+                  guard()
+                  const st = stepsOf(toJsonValue(p.steps ?? []))
+                  if (typeof st === 'string') throw new Error(`Browser.act:${st}`)
+                  stepCount += st.length
+                  const r = await instance.act(scope, { tab: p.tab ?? activeTab, steps: st })
+                  if (r.kind !== 'done') throw new Error(`Browser.act:${r.reason ?? r.kind}`)
+                  return r.value
+                },
+                tabs: async (p = {}) => {
+                  guard()
+                  const r = await instance.tabs(scope, { close: p.close ?? null })
+                  if (r.kind !== 'done') throw new Error(`Browser.tabs:${r.reason ?? r.kind}`)
+                  return r.value
+                },
+              },
               Web: {
                 fetch: async ({ url }) => {
                   const res = await fetch(url)
@@ -740,7 +798,7 @@ try {
               },
             })
             const wrapped = `(async () => {\n${src}\n})()`
-            const val = await vm.runInContext(wrapped, ctx, { timeout: 5000 })
+            const val = await vm.runInContext(wrapped, ctx, { timeout: 30_000 })
             replyText = `done Code execute\n${JSON.stringify(val)}${logs.length ? '\nconsole:\n' + logs.join('\n') : ''}`
           } catch (err) {
             failed = true
