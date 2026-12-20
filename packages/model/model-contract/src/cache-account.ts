@@ -9,6 +9,7 @@ export const DECLARED_CHANGES = [
   'compaction',
   'extension',
   'withdrawn',
+  'media-heard',
 ] as const
 export type DeclaredChange = (typeof DECLARED_CHANGES)[number]
 /** What the caller of a request states for its cache account; a call it does not continue is the first of a chain. */

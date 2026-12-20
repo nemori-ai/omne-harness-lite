@@ -1775,7 +1775,7 @@ describe('what the model read of each block', () => {
   const oneCall = [uploaded, started('e1', 'r1'), bound('e2', 'model', 'm1')]
   const choice = (
     block: string,
-    kind: 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note',
+    kind: 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note' | 'heard-note',
     mediaType: string | null = 'image/png',
     message = 'msg-1',
   ) => ({ message, block, choice: kind, mediaType })
@@ -1883,12 +1883,14 @@ describe('what the model read of each block', () => {
         choice('b1', 'media-note'),
         choice('b2', 'slice-note', 'image/jpeg'),
         choice('b4', 'transcript', 'audio/wav'),
+        choice('b5', 'heard-note', 'audio/wav'),
       ]),
     )
     expect(call.reads).toEqual([
       { message: 'msg-1', block: 'b1', read: 'media-note' },
       { message: 'msg-1', block: 'b2', read: 'slice-note' },
       { message: 'msg-1', block: 'b4', read: 'transcript' },
+      { message: 'msg-1', block: 'b5', read: 'heard-note' },
     ])
     expect(page.gaps).toEqual([])
   })

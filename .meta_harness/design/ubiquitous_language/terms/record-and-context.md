@@ -593,15 +593,17 @@
 ### UL-media-note · 媒体说明 · Media Note
 
 > **中**：**一次模型请求里代替一块工具交回的媒体的一行文字：指出它是什么，说明这个模型为什么没拿到它。**
-> 原因只有两种：这个模型收不了它的[模态](#ul-modality--模态--modality)、它也没有这个模型收得了的表示；或者它是一份[媒体切片](#ul-media-slice--媒体切片--media-slice)，会话压缩之后模型已经回应过它。是媒体切片时，这行文字还指出它切自哪个媒体对象、哪一段，并说明可以再读。
+> 原因有三种：这个模型收不了它的[模态](#ul-modality--模态--modality)、它也没有这个模型收得了的表示；或者它是一份[媒体切片](#ul-media-slice--媒体切片--media-slice)，会话压缩之后模型已经回应过它；或者它是工具交回的一段声音，有证据表明模型已经听过它。是媒体切片时，这行文字还指出它切自哪个媒体对象、哪一段，并说明可以再读；是听过的声音时，这行文字保留它的内容引用，并说明点名这个引用就能再听。
 > 每次组装时从块现算，不另存，不进会话日志。
 >
 > **EN**: **One line of text that stands for one piece of tool-returned media in one model request:
-> it says what the media is and why this model did not get it.** There are only two reasons. The
+> it says what the media is and why this model did not get it.** There are three reasons. The
 > model does not take the media's modality and the media has no representation that the model
 > takes. Or the media is a media slice, the session was compacted, and the model already answered
-> after the slice. For a media slice, the line also names the media object and the interval the
-> slice was cut from, and says that it can be read again. Assembly computes the line from the block
+> after the slice. Or the media is a sound that a tool returned, and evidence shows that the model
+> already heard it. For a media slice, the line also names the media object and the interval the
+> slice was cut from, and says that it can be read again. For a sound already heard, the line keeps
+> its content reference and says that naming the reference hears it again. Assembly computes the line from the block
 > each time. It is not stored and does not go into the session log.
 
 - **形态**：视图

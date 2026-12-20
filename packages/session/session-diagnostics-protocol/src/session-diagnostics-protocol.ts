@@ -232,7 +232,15 @@ const modelCall = object({
         message: { rule: text },
         block: { rule: text },
         read: {
-          rule: literal('original', 'fitted', 'derived', 'transcript', 'slice-note', 'media-note'),
+          rule: literal(
+            'original',
+            'fitted',
+            'derived',
+            'transcript',
+            'slice-note',
+            'media-note',
+            'heard-note',
+          ),
         },
       }),
     ),
@@ -369,7 +377,7 @@ const diagnosticsPage = object({
 
 export const sessionDiagnosticsProtocol = defineProtocol({
   name: 'session-diagnostics',
-  major: 2,
+  major: 3,
   operations: {
     'read-session-diagnostics': {
       identity: 'login',

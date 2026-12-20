@@ -3,10 +3,10 @@ import { sessionDiagnosticsProtocol } from '@omne-harness/session-diagnostics-pr
 
 const operation = sessionDiagnosticsProtocol.operations['read-session-diagnostics']
 
-describe('session-diagnostics/v2', () => {
-  it('is session-diagnostics major 2 with exactly one operation and no observation', () => {
+describe('session-diagnostics/v3', () => {
+  it('is session-diagnostics major 3 with exactly one operation and no observation', () => {
     expect(sessionDiagnosticsProtocol.name).toBe('session-diagnostics')
-    expect(sessionDiagnosticsProtocol.major).toBe(2)
+    expect(sessionDiagnosticsProtocol.major).toBe(3)
     expect(Object.keys(sessionDiagnosticsProtocol.operations)).toEqual(['read-session-diagnostics'])
     expect(Object.keys(sessionDiagnosticsProtocol.observations)).toEqual([])
   })

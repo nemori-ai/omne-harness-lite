@@ -21,7 +21,7 @@ export type SessionAdoptedRequestRead =
 export type SessionRequestChoice = Readonly<{
   message: string
   block: string
-  choice: 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note'
+  choice: 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note' | 'heard-note'
   mediaType: string | null
 }>
 

@@ -596,7 +596,7 @@
 | [UL-media-staging](terms/record-and-context.md#ul-media-staging--媒体暂存--media-staging) | 媒体暂存 | Media Staging | 媒体对象上传完成、还没人引用的状态；到期清掉 |
 | [UL-media-hold](terms/record-and-context.md#ul-media-hold--媒体持有--media-hold) | 媒体持有 | Media Hold | 引用方对媒体对象的声明：我的事实引用了它；被持有的不到期，**不是资产持有** |
 | [UL-media-slice](terms/record-and-context.md#ul-media-slice--媒体切片--media-slice) | 媒体切片 | Media Slice | 从另一个媒体对象按一段时间切出来的媒体对象，记着切自哪一个、哪一段；**能照原样再切一次**；视频读取读出的帧与声音 |
-| [UL-media-note](terms/record-and-context.md#ul-media-note--媒体说明--media-note) | 媒体说明 | Media Note | 请求里代替一块工具交回的媒体的一行文字：是什么、这个模型为什么没拿到它；切片另写切自哪里、可以再读；**每次组装现算，不进日志** |
+| [UL-media-note](terms/record-and-context.md#ul-media-note--媒体说明--media-note) | 媒体说明 | Media Note | 请求里代替一块工具交回的媒体的一行文字：是什么、这个模型为什么没拿到它；切片另写切自哪里、可以再读；听过的声音另写可以点名再听；**每次组装现算，不进日志** |
 | [UL-representation-snapshot](terms/record-and-context.md#ul-representation-snapshot--表示快照--representation-snapshot) | 表示快照 | Representation Snapshot | 块进日志时写在块上的、这份媒体当时的表示；之后不变，请求只读它 |
 | [UL-request-version](terms/record-and-context.md#ul-request-version--请求版本--request-version) | 请求版本 | Request Version | 同一模态下按模型限额从原件做的适配版，如缩小的图；仍算原件，可重做 |
 | [UL-block-annotation](terms/record-and-context.md#ul-block-annotation--块标注--block-annotation) | 块标注 | Block Annotation | 给人看吗、给模型看吗——**标在块上不在消息上** |

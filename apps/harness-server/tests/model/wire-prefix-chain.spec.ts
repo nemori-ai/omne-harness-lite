@@ -143,6 +143,7 @@ const LAYERS_OF: Readonly<Record<DeclaredChange, readonly WireLayer[]>> = {
   compaction: ['history'],
   extension: ['history'],
   withdrawn: ['history'],
+  'media-heard': ['history'],
 }
 
 function next(seed: { value: number }, below: number): number {

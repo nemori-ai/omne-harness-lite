@@ -39,9 +39,9 @@ export async function assembleInputs<P>(
     ...(stable.fixed.kept === null ? {} : { layersContinued: true as const }),
     contentControl: contentControlOf(input),
   })
-  const represented = await representLayers(input, context, layers.history, stable.view.seen)
+  const represented = await representLayers(input, context, layers.history, stable.view)
   if (represented.kind !== 'chosen') return represented
-  const assembled = assembledInput(input, stable, represented.messages)
+  const assembled = assembledInput(input, stable, represented)
   const texts = messageTexts(assembled.messages)
   const facts = continuationFacts(
     input.history,

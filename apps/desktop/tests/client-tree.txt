@@ -209,8 +209,8 @@ system
           served:plugin/v1#1  [effective]
         schedule/v3
           served:schedule/v3#1  [effective]
-        session-diagnostics/v2
-          served:session-diagnostics/v2#1  [effective]
+        session-diagnostics/v3
+          served:session-diagnostics/v3#1  [effective]
         session/v1
           served:session/v1#1  [effective]
         slash-command/v1

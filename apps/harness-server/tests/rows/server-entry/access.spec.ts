@@ -336,7 +336,7 @@ describe('the serve process with the release', () => {
         'page-bundles/v1',
         'plugin/v1',
         'schedule/v3',
-        'session-diagnostics/v2',
+        'session-diagnostics/v3',
         'session/v1',
         'slash-command/v1',
         'tool/v1',

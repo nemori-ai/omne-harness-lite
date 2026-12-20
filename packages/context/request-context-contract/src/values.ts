@@ -214,6 +214,7 @@ export const PREFIX_BREAK_REASONS = Object.freeze([
   'compaction',
   'extension-altered',
   'content-withdrawn',
+  'media-heard',
   'model-changed',
   'unchanged',
 ] as const)
@@ -279,6 +280,7 @@ export type RepresentationOption =
   | 'transcript'
   | 'slice-note'
   | 'media-note'
+  | 'heard-note'
 export type RepresentationSource = Pick<RepresentationSnapshot, 'definition' | 'engine'>
 export type RepresentationChoice = Readonly<{
   message: import('@omne-harness/message').MessageId
