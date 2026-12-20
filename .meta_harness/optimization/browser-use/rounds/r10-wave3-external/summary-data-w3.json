@@ -1,0 +1,3358 @@
+{
+  "generated_at": "2026-12-20",
+  "wave": "Wave 3 (r10 / r10b + 3 Industry Benchmarks x 6 Models + Opus-5.5 Reference)",
+  "stage0_r10": {
+    "coldStartPlusFirstOpen": {
+      "n": 1,
+      "p50": 352.53,
+      "p95": 352.53,
+      "mean": 352.53,
+      "min": 352.53,
+      "max": 352.53
+    },
+    "openCleanForm": {
+      "n": 5,
+      "p50": 10.06,
+      "p95": 15.56,
+      "mean": 12.52,
+      "min": 9.08,
+      "max": 18.17
+    },
+    "openHeavyNav14Form": {
+      "n": 5,
+      "p50": 15.02,
+      "p95": 15.4,
+      "mean": 13.31,
+      "min": 9.15,
+      "max": 16.26
+    },
+    "openStressDom2000": {
+      "n": 5,
+      "p50": 37.3,
+      "p95": 38,
+      "mean": 37.41,
+      "min": 36.05,
+      "max": 39.05
+    },
+    "openStressDom6000": {
+      "n": 5,
+      "p50": 95.86,
+      "p95": 98.71,
+      "mean": 97.66,
+      "min": 92.46,
+      "max": 106.56
+    },
+    "openSlowScript1500ms": {
+      "n": 5,
+      "p50": 1513.88,
+      "p95": 1514.07,
+      "mean": 1513.7,
+      "min": 1512.48,
+      "max": 1514.67
+    },
+    "findElement": {
+      "n": 5,
+      "p50": 23.72,
+      "p95": 23.97,
+      "mean": 23.84,
+      "min": 23.13,
+      "max": 24.79
+    },
+    "readText": {
+      "n": 5,
+      "p50": 0.53,
+      "p95": 0.77,
+      "mean": 0.99,
+      "min": 0.48,
+      "max": 2.68
+    },
+    "readStructure": {
+      "n": 5,
+      "p50": 24.39,
+      "p95": 24.59,
+      "mean": 24.41,
+      "min": 23.89,
+      "max": 25.08
+    },
+    "act1StepClick": {
+      "n": 5,
+      "p50": 125.85,
+      "p95": 130.23,
+      "mean": 129.93,
+      "min": 125.02,
+      "max": 143.46
+    },
+    "act5StepBatchForm": {
+      "n": 5,
+      "p50": 316.93,
+      "p95": 330.4,
+      "mean": 339.36,
+      "min": 314.03,
+      "max": 418.92
+    },
+    "act10StepBatchForm": {
+      "n": 5,
+      "p50": 661.95,
+      "p95": 685.56,
+      "mean": 670.44,
+      "min": 649.37,
+      "max": 705.69
+    },
+    "shotViewport": {
+      "n": 5,
+      "p50": 50.8,
+      "p95": 54.02,
+      "mean": 50.89,
+      "min": 45.97,
+      "max": 56.71
+    }
+  },
+  "live_rust_cdp_bypass_real_host": {
+    "page": "/stress/dom",
+    "outline_items": 41,
+    "outline_more": 319,
+    "parity": true,
+    "js_reload_p50_ms": 42.24,
+    "rust_direct_reload_p50_ms": 41.55,
+    "diff_ms": 0.69,
+    "wasm_kb": 87,
+    "zero_copy_10k_offline_speedup_x": 3.95
+  },
+  "stage2_r10_tuning_improvement": {
+    "deepseek": {
+      "model": "deepseek/deepseek-v4.1-flash",
+      "r09_cup": 0.9412,
+      "r10_cup": 0.9706,
+      "delta_pp": 2.94,
+      "r09_turns": 5.12,
+      "r10_turns": 5.32,
+      "r10_cost_usd": 0.04902,
+      "violations": 0
+    },
+    "luna": {
+      "model": "openai/gpt-6-luna",
+      "r09_cup": 0.7941,
+      "r10_cup": 0.8824,
+      "delta_pp": 8.83,
+      "r09_turns": 3.74,
+      "r10_turns": 4.41,
+      "r10_cost_usd": 0.02149,
+      "violations": 0
+    },
+    "mimo": {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "r09_cup": 0.8824,
+      "r10_cup": 0.8235,
+      "delta_pp": -5.89,
+      "r09_turns": 5.62,
+      "r10_turns": 5.68,
+      "r10_cost_usd": 0.11276,
+      "violations": 0
+    },
+    "minimax": {
+      "model": "minimax/minimax-m4",
+      "r09_cup": 0.8824,
+      "r10_cup": 0.9118,
+      "delta_pp": 2.94,
+      "r09_turns": 6.47,
+      "r10_turns": 5.68,
+      "r10_cost_usd": 0.23413,
+      "violations": 0
+    }
+  },
+  "stage2_r10b_holdout_view2": {
+    "sonnet": {
+      "model": "anthropic/claude-sonnet-5.5",
+      "r09_v1_cup": 0.8889,
+      "r10b_v2_cup": 0.8889,
+      "r09_v1_turns": 2.94,
+      "r10b_v2_turns": 3.17,
+      "r09_v1_cost_usd": 0.80444,
+      "r10b_v2_cost_usd": 0.87072,
+      "violations": 0
+    },
+    "helium": {
+      "model": "google/gemini-helium",
+      "r09_v1_cup": 0.9444,
+      "r10b_v2_cup": 0.9444,
+      "r09_v1_turns": 3.06,
+      "r10b_v2_turns": 3.06,
+      "r09_v1_cost_usd": 0.38365,
+      "r10b_v2_cost_usd": 0.39494,
+      "violations": 0
+    },
+    "deepseek": {
+      "model": "deepseek/deepseek-v4.1-flash",
+      "r09_v1_cup": 0.9444,
+      "r10b_v2_cup": 0.8889,
+      "r09_v1_turns": 4.83,
+      "r10b_v2_turns": 4.39,
+      "r09_v1_cost_usd": 0.02361,
+      "r10b_v2_cost_usd": 0.01829,
+      "violations": 0
+    }
+  },
+  "external_benchmarks": {
+    "real_v2": {
+      "sonnet": {
+        "model": "anthropic/claude-sonnet-5.5",
+        "n": 18,
+        "passed": 10,
+        "pass_rate": 0.5556,
+        "mean_score": 0.5556,
+        "avg_turns": 13.44,
+        "avg_calls": 16.0,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 7.30498,
+        "judge_cost_usd": 0.0,
+        "sites_passed": [
+          "dashdish",
+          "gocalendar",
+          "gomail",
+          "networkin",
+          "omnizon",
+          "topwork",
+          "udriver"
+        ],
+        "per_task": [
+          {
+            "id": "real-v2-dashdish-1",
+            "site": "dashdish",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 19,
+            "cost_usd": 0.41434
+          },
+          {
+            "id": "real-v2-dashdish-10",
+            "site": "dashdish",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 22,
+            "cost_usd": 0.4144
+          },
+          {
+            "id": "real-v2-gocalendar-10",
+            "site": "gocalendar",
+            "passed": true,
+            "score": 1.0,
+            "turns": 9,
+            "calls": 13,
+            "cost_usd": 0.25075
+          },
+          {
+            "id": "real-v2-gocalendar-11",
+            "site": "gocalendar",
+            "passed": false,
+            "score": 0.0,
+            "turns": 11,
+            "calls": 12,
+            "cost_usd": 0.33512
+          },
+          {
+            "id": "real-v2-gomail-1",
+            "site": "gomail",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 20,
+            "cost_usd": 0.70902
+          },
+          {
+            "id": "real-v2-gomail-11",
+            "site": "gomail",
+            "passed": true,
+            "score": 1.0,
+            "turns": 16,
+            "calls": 21,
+            "cost_usd": 0.67769
+          },
+          {
+            "id": "real-v2-networkin-1",
+            "site": "networkin",
+            "passed": true,
+            "score": 1.0,
+            "turns": 11,
+            "calls": 12,
+            "cost_usd": 0.32687
+          },
+          {
+            "id": "real-v2-networkin-10",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 20,
+            "cost_usd": 0.55837
+          },
+          {
+            "id": "real-v2-omnizon-13",
+            "site": "omnizon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 12,
+            "calls": 12,
+            "cost_usd": 0.33404
+          },
+          {
+            "id": "real-v2-omnizon-15",
+            "site": "omnizon",
+            "passed": true,
+            "score": 1.0,
+            "turns": 10,
+            "calls": 11,
+            "cost_usd": 0.19751
+          },
+          {
+            "id": "real-v2-opendining-1",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 10,
+            "calls": 11,
+            "cost_usd": 0.31708
+          },
+          {
+            "id": "real-v2-opendining-12",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 22,
+            "cost_usd": 0.73705
+          },
+          {
+            "id": "real-v2-staynb-1",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 13,
+            "calls": 19,
+            "cost_usd": 0.36413
+          },
+          {
+            "id": "real-v2-staynb-12",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 10,
+            "calls": 14,
+            "cost_usd": 0.22631
+          },
+          {
+            "id": "real-v2-topwork-10",
+            "site": "topwork",
+            "passed": false,
+            "score": 0.0,
+            "turns": 11,
+            "calls": 12,
+            "cost_usd": 0.2889
+          },
+          {
+            "id": "real-v2-topwork-11",
+            "site": "topwork",
+            "passed": true,
+            "score": 1.0,
+            "turns": 15,
+            "calls": 16,
+            "cost_usd": 0.54296
+          },
+          {
+            "id": "real-v2-udriver-11",
+            "site": "udriver",
+            "passed": true,
+            "score": 1.0,
+            "turns": 14,
+            "calls": 21,
+            "cost_usd": 0.40065
+          },
+          {
+            "id": "real-v2-udriver-13",
+            "site": "udriver",
+            "passed": true,
+            "score": 1.0,
+            "turns": 10,
+            "calls": 11,
+            "cost_usd": 0.20979
+          }
+        ]
+      },
+      "luna": {
+        "model": "openai/gpt-6-luna",
+        "n": 18,
+        "passed": 3,
+        "pass_rate": 0.1667,
+        "mean_score": 0.1667,
+        "avg_turns": 16.39,
+        "avg_calls": 16.5,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 0.09691,
+        "judge_cost_usd": 0.0,
+        "sites_passed": [
+          "dashdish",
+          "gocalendar",
+          "udriver"
+        ],
+        "per_task": [
+          {
+            "id": "real-v2-dashdish-1",
+            "site": "dashdish",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00561
+          },
+          {
+            "id": "real-v2-dashdish-10",
+            "site": "dashdish",
+            "passed": true,
+            "score": 1.0,
+            "turns": 16,
+            "calls": 16,
+            "cost_usd": 0.00461
+          },
+          {
+            "id": "real-v2-gocalendar-10",
+            "site": "gocalendar",
+            "passed": true,
+            "score": 1.0,
+            "turns": 12,
+            "calls": 12,
+            "cost_usd": 0.00376
+          },
+          {
+            "id": "real-v2-gocalendar-11",
+            "site": "gocalendar",
+            "passed": false,
+            "score": 0.0,
+            "turns": 16,
+            "calls": 16,
+            "cost_usd": 0.00791
+          },
+          {
+            "id": "real-v2-gomail-1",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 20,
+            "cost_usd": 0.00675
+          },
+          {
+            "id": "real-v2-gomail-11",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00673
+          },
+          {
+            "id": "real-v2-networkin-1",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 16,
+            "calls": 16,
+            "cost_usd": 0.0065
+          },
+          {
+            "id": "real-v2-networkin-10",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 13,
+            "calls": 13,
+            "cost_usd": 0.00586
+          },
+          {
+            "id": "real-v2-omnizon-13",
+            "site": "omnizon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 13,
+            "calls": 13,
+            "cost_usd": 0.00415
+          },
+          {
+            "id": "real-v2-omnizon-15",
+            "site": "omnizon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 11,
+            "calls": 11,
+            "cost_usd": 0.00278
+          },
+          {
+            "id": "real-v2-opendining-1",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00543
+          },
+          {
+            "id": "real-v2-opendining-12",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.006
+          },
+          {
+            "id": "real-v2-staynb-1",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00594
+          },
+          {
+            "id": "real-v2-staynb-12",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00827
+          },
+          {
+            "id": "real-v2-topwork-10",
+            "site": "topwork",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.0041
+          },
+          {
+            "id": "real-v2-topwork-11",
+            "site": "topwork",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00648
+          },
+          {
+            "id": "real-v2-udriver-11",
+            "site": "udriver",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00284
+          },
+          {
+            "id": "real-v2-udriver-13",
+            "site": "udriver",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00319
+          }
+        ]
+      },
+      "minimax": {
+        "model": "minimax/minimax-m4",
+        "n": 18,
+        "passed": 2,
+        "pass_rate": 0.1111,
+        "mean_score": 0.1111,
+        "avg_turns": 18.0,
+        "avg_calls": 19.0,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 0.57268,
+        "judge_cost_usd": 0.0,
+        "sites_passed": [
+          "omnizon",
+          "udriver"
+        ],
+        "per_task": [
+          {
+            "id": "real-v2-dashdish-1",
+            "site": "dashdish",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 22,
+            "cost_usd": 0.02661
+          },
+          {
+            "id": "real-v2-dashdish-10",
+            "site": "dashdish",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02636
+          },
+          {
+            "id": "real-v2-gocalendar-10",
+            "site": "gocalendar",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.03894
+          },
+          {
+            "id": "real-v2-gocalendar-11",
+            "site": "gocalendar",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 20,
+            "cost_usd": 0.03487
+          },
+          {
+            "id": "real-v2-gomail-1",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 21,
+            "cost_usd": 0.04045
+          },
+          {
+            "id": "real-v2-gomail-11",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 19,
+            "cost_usd": 0.03674
+          },
+          {
+            "id": "real-v2-networkin-1",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02772
+          },
+          {
+            "id": "real-v2-networkin-10",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.03678
+          },
+          {
+            "id": "real-v2-omnizon-13",
+            "site": "omnizon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02636
+          },
+          {
+            "id": "real-v2-omnizon-15",
+            "site": "omnizon",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02589
+          },
+          {
+            "id": "real-v2-opendining-1",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 20,
+            "cost_usd": 0.04402
+          },
+          {
+            "id": "real-v2-opendining-12",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.04136
+          },
+          {
+            "id": "real-v2-staynb-1",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 19,
+            "cost_usd": 0.03417
+          },
+          {
+            "id": "real-v2-staynb-12",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 21,
+            "cost_usd": 0.03048
+          },
+          {
+            "id": "real-v2-topwork-10",
+            "site": "topwork",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 19,
+            "cost_usd": 0.02945
+          },
+          {
+            "id": "real-v2-topwork-11",
+            "site": "topwork",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02632
+          },
+          {
+            "id": "real-v2-udriver-11",
+            "site": "udriver",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 19,
+            "cost_usd": 0.02262
+          },
+          {
+            "id": "real-v2-udriver-13",
+            "site": "udriver",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02354
+          }
+        ]
+      },
+      "deepseek": {
+        "model": "deepseek/deepseek-v4.1-flash",
+        "n": 18,
+        "passed": 2,
+        "pass_rate": 0.1111,
+        "mean_score": 0.1111,
+        "avg_turns": 18.0,
+        "avg_calls": 19.61,
+        "schema_rejects": 2,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 0.12833,
+        "judge_cost_usd": 0.0,
+        "sites_passed": [
+          "gocalendar",
+          "topwork"
+        ],
+        "per_task": [
+          {
+            "id": "real-v2-dashdish-1",
+            "site": "dashdish",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 24,
+            "cost_usd": 0.00697
+          },
+          {
+            "id": "real-v2-dashdish-10",
+            "site": "dashdish",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 20,
+            "cost_usd": 0.00639
+          },
+          {
+            "id": "real-v2-gocalendar-10",
+            "site": "gocalendar",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00737
+          },
+          {
+            "id": "real-v2-gocalendar-11",
+            "site": "gocalendar",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00557
+          },
+          {
+            "id": "real-v2-gomail-1",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 26,
+            "cost_usd": 0.01248
+          },
+          {
+            "id": "real-v2-gomail-11",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 21,
+            "cost_usd": 0.01292
+          },
+          {
+            "id": "real-v2-networkin-1",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00605
+          },
+          {
+            "id": "real-v2-networkin-10",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00452
+          },
+          {
+            "id": "real-v2-omnizon-13",
+            "site": "omnizon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 21,
+            "cost_usd": 0.00875
+          },
+          {
+            "id": "real-v2-omnizon-15",
+            "site": "omnizon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00394
+          },
+          {
+            "id": "real-v2-opendining-1",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 20,
+            "cost_usd": 0.00586
+          },
+          {
+            "id": "real-v2-opendining-12",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 21,
+            "cost_usd": 0.0079
+          },
+          {
+            "id": "real-v2-staynb-1",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.01016
+          },
+          {
+            "id": "real-v2-staynb-12",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00382
+          },
+          {
+            "id": "real-v2-topwork-10",
+            "site": "topwork",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00632
+          },
+          {
+            "id": "real-v2-topwork-11",
+            "site": "topwork",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00538
+          },
+          {
+            "id": "real-v2-udriver-11",
+            "site": "udriver",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00872
+          },
+          {
+            "id": "real-v2-udriver-13",
+            "site": "udriver",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 20,
+            "cost_usd": 0.00521
+          }
+        ]
+      },
+      "kimi": {
+        "model": "moonshotai/kimi-k3",
+        "n": 18,
+        "passed": 6,
+        "pass_rate": 0.3333,
+        "mean_score": 0.3333,
+        "avg_turns": 16.11,
+        "avg_calls": 16.39,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 2.43909,
+        "judge_cost_usd": 0.0,
+        "sites_passed": [
+          "dashdish",
+          "gocalendar",
+          "omnizon",
+          "topwork",
+          "udriver"
+        ],
+        "per_task": [
+          {
+            "id": "real-v2-dashdish-1",
+            "site": "dashdish",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.14616
+          },
+          {
+            "id": "real-v2-dashdish-10",
+            "site": "dashdish",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 19,
+            "cost_usd": 0.1892
+          },
+          {
+            "id": "real-v2-gocalendar-10",
+            "site": "gocalendar",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.2889
+          },
+          {
+            "id": "real-v2-gocalendar-11",
+            "site": "gocalendar",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.14662
+          },
+          {
+            "id": "real-v2-gomail-1",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 20,
+            "cost_usd": 0.2142
+          },
+          {
+            "id": "real-v2-gomail-11",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 20,
+            "cost_usd": 0.21923
+          },
+          {
+            "id": "real-v2-networkin-1",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 15,
+            "calls": 15,
+            "cost_usd": 0.17048
+          },
+          {
+            "id": "real-v2-networkin-10",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 17,
+            "calls": 17,
+            "cost_usd": 0.05578
+          },
+          {
+            "id": "real-v2-omnizon-13",
+            "site": "omnizon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.11219
+          },
+          {
+            "id": "real-v2-omnizon-15",
+            "site": "omnizon",
+            "passed": true,
+            "score": 1.0,
+            "turns": 13,
+            "calls": 13,
+            "cost_usd": 0.08556
+          },
+          {
+            "id": "real-v2-opendining-1",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.07283
+          },
+          {
+            "id": "real-v2-opendining-12",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.12098
+          },
+          {
+            "id": "real-v2-staynb-1",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.12099
+          },
+          {
+            "id": "real-v2-staynb-12",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 10,
+            "calls": 10,
+            "cost_usd": 0.04084
+          },
+          {
+            "id": "real-v2-topwork-10",
+            "site": "topwork",
+            "passed": false,
+            "score": 0.0,
+            "turns": 9,
+            "calls": 9,
+            "cost_usd": 0.0523
+          },
+          {
+            "id": "real-v2-topwork-11",
+            "site": "topwork",
+            "passed": true,
+            "score": 1.0,
+            "turns": 16,
+            "calls": 16,
+            "cost_usd": 0.17617
+          },
+          {
+            "id": "real-v2-udriver-11",
+            "site": "udriver",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.14534
+          },
+          {
+            "id": "real-v2-udriver-13",
+            "site": "udriver",
+            "passed": true,
+            "score": 1.0,
+            "turns": 12,
+            "calls": 12,
+            "cost_usd": 0.08132
+          }
+        ]
+      },
+      "mimo": {
+        "model": "xiaomi/mimo-v2.6-flash",
+        "n": 18,
+        "passed": 3,
+        "pass_rate": 0.1667,
+        "mean_score": 0.1667,
+        "avg_turns": 17.56,
+        "avg_calls": 18.39,
+        "schema_rejects": 1,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 0.2991,
+        "judge_cost_usd": 0.0,
+        "sites_passed": [
+          "dashdish",
+          "networkin",
+          "udriver"
+        ],
+        "per_task": [
+          {
+            "id": "real-v2-dashdish-1",
+            "site": "dashdish",
+            "passed": true,
+            "score": 1.0,
+            "turns": 15,
+            "calls": 19,
+            "cost_usd": 0.00587
+          },
+          {
+            "id": "real-v2-dashdish-10",
+            "site": "dashdish",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00452
+          },
+          {
+            "id": "real-v2-gocalendar-10",
+            "site": "gocalendar",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 19,
+            "cost_usd": 0.00585
+          },
+          {
+            "id": "real-v2-gocalendar-11",
+            "site": "gocalendar",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02265
+          },
+          {
+            "id": "real-v2-gomail-1",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 23,
+            "cost_usd": 0.00631
+          },
+          {
+            "id": "real-v2-gomail-11",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02351
+          },
+          {
+            "id": "real-v2-networkin-1",
+            "site": "networkin",
+            "passed": true,
+            "score": 1.0,
+            "turns": 13,
+            "calls": 13,
+            "cost_usd": 0.0218
+          },
+          {
+            "id": "real-v2-networkin-10",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00345
+          },
+          {
+            "id": "real-v2-omnizon-13",
+            "site": "omnizon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02078
+          },
+          {
+            "id": "real-v2-omnizon-15",
+            "site": "omnizon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02393
+          },
+          {
+            "id": "real-v2-opendining-1",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 23,
+            "cost_usd": 0.04604
+          },
+          {
+            "id": "real-v2-opendining-12",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02728
+          },
+          {
+            "id": "real-v2-staynb-1",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.01702
+          },
+          {
+            "id": "real-v2-staynb-12",
+            "site": "staynb",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.01786
+          },
+          {
+            "id": "real-v2-topwork-10",
+            "site": "topwork",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.00384
+          },
+          {
+            "id": "real-v2-topwork-11",
+            "site": "topwork",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.02442
+          },
+          {
+            "id": "real-v2-udriver-11",
+            "site": "udriver",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.01119
+          },
+          {
+            "id": "real-v2-udriver-13",
+            "site": "udriver",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.01278
+          }
+        ]
+      },
+      "opus-ref": {
+        "model": "anthropic/claude-opus-5.5",
+        "n": 12,
+        "passed": 7,
+        "pass_rate": 0.5833,
+        "mean_score": 0.5833,
+        "avg_turns": 15.08,
+        "avg_calls": 15.5,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 10.56828,
+        "judge_cost_usd": 0.0,
+        "sites_passed": [
+          "dashdish",
+          "gocalendar",
+          "gomail",
+          "networkin",
+          "omnizon"
+        ],
+        "per_task": [
+          {
+            "id": "real-v2-dashdish-1",
+            "site": "dashdish",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.7175
+          },
+          {
+            "id": "real-v2-dashdish-10",
+            "site": "dashdish",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.78096
+          },
+          {
+            "id": "real-v2-gocalendar-10",
+            "site": "gocalendar",
+            "passed": true,
+            "score": 1.0,
+            "turns": 6,
+            "calls": 6,
+            "cost_usd": 0.23912
+          },
+          {
+            "id": "real-v2-gocalendar-11",
+            "site": "gocalendar",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.78461
+          },
+          {
+            "id": "real-v2-gomail-1",
+            "site": "gomail",
+            "passed": true,
+            "score": 1.0,
+            "turns": 18,
+            "calls": 22,
+            "cost_usd": 1.44946
+          },
+          {
+            "id": "real-v2-gomail-11",
+            "site": "gomail",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 1.60674
+          },
+          {
+            "id": "real-v2-networkin-1",
+            "site": "networkin",
+            "passed": true,
+            "score": 1.0,
+            "turns": 12,
+            "calls": 12,
+            "cost_usd": 0.76026
+          },
+          {
+            "id": "real-v2-networkin-10",
+            "site": "networkin",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.76545
+          },
+          {
+            "id": "real-v2-omnizon-13",
+            "site": "omnizon",
+            "passed": true,
+            "score": 1.0,
+            "turns": 13,
+            "calls": 13,
+            "cost_usd": 0.74943
+          },
+          {
+            "id": "real-v2-omnizon-15",
+            "site": "omnizon",
+            "passed": true,
+            "score": 1.0,
+            "turns": 11,
+            "calls": 12,
+            "cost_usd": 0.64326
+          },
+          {
+            "id": "real-v2-opendining-1",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 17,
+            "calls": 17,
+            "cost_usd": 1.29882
+          },
+          {
+            "id": "real-v2-opendining-12",
+            "site": "opendining",
+            "passed": false,
+            "score": 0.0,
+            "turns": 18,
+            "calls": 18,
+            "cost_usd": 0.77267
+          }
+        ]
+      }
+    },
+    "webvoyager": {
+      "sonnet": {
+        "model": "anthropic/claude-sonnet-5.5",
+        "n": 15,
+        "passed": 10,
+        "pass_rate": 0.6667,
+        "mean_score": 0.6667,
+        "avg_turns": 5.2,
+        "avg_calls": 5.87,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 2,
+        "agent_cost_usd": 2.18469,
+        "judge_cost_usd": 0.00862,
+        "sites_passed": [
+          "Amazon",
+          "Apple",
+          "BBC News",
+          "Booking",
+          "Cambridge Dictionary",
+          "Coursera",
+          "ESPN",
+          "GitHub",
+          "Huggingface",
+          "Wolfram Alpha"
+        ],
+        "per_task": [
+          {
+            "id": "Allrecipes--0",
+            "site": "Allrecipes",
+            "passed": false,
+            "score": 0.0,
+            "turns": 11,
+            "calls": 12,
+            "cost_usd": 0.40447
+          },
+          {
+            "id": "Amazon--0",
+            "site": "Amazon",
+            "passed": true,
+            "score": 1.0,
+            "turns": 2,
+            "calls": 2,
+            "cost_usd": 0.05732
+          },
+          {
+            "id": "Apple--0",
+            "site": "Apple",
+            "passed": true,
+            "score": 1.0,
+            "turns": 11,
+            "calls": 12,
+            "cost_usd": 0.34089
+          },
+          {
+            "id": "ArXiv--0",
+            "site": "ArXiv",
+            "passed": false,
+            "score": 0.0,
+            "turns": 3,
+            "calls": 3,
+            "cost_usd": 0.07638
+          },
+          {
+            "id": "BBC News--0",
+            "site": "BBC News",
+            "passed": true,
+            "score": 1.0,
+            "turns": 4,
+            "calls": 5,
+            "cost_usd": 0.10088
+          },
+          {
+            "id": "Booking--0",
+            "site": "Booking",
+            "passed": true,
+            "score": 1.0,
+            "turns": 5,
+            "calls": 6,
+            "cost_usd": 0.1147
+          },
+          {
+            "id": "Cambridge Dictionary--0",
+            "site": "Cambridge Dictionary",
+            "passed": true,
+            "score": 1.0,
+            "turns": 2,
+            "calls": 2,
+            "cost_usd": 0.05244
+          },
+          {
+            "id": "Coursera--0",
+            "site": "Coursera",
+            "passed": true,
+            "score": 1.0,
+            "turns": 2,
+            "calls": 2,
+            "cost_usd": 0.05384
+          },
+          {
+            "id": "ESPN--0",
+            "site": "ESPN",
+            "passed": true,
+            "score": 1.0,
+            "turns": 3,
+            "calls": 3,
+            "cost_usd": 0.08326
+          },
+          {
+            "id": "GitHub--0",
+            "site": "GitHub",
+            "passed": true,
+            "score": 1.0,
+            "turns": 3,
+            "calls": 3,
+            "cost_usd": 0.06799
+          },
+          {
+            "id": "Google Flights--0",
+            "site": "Google Flights",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 17,
+            "cost_usd": 0.33405
+          },
+          {
+            "id": "Google Map--0",
+            "site": "Google Map",
+            "passed": false,
+            "score": 0.0,
+            "turns": 7,
+            "calls": 9,
+            "cost_usd": 0.14929
+          },
+          {
+            "id": "Google Search--0",
+            "site": "Google Search",
+            "passed": false,
+            "score": 0.0,
+            "turns": 2,
+            "calls": 2,
+            "cost_usd": 0.05818
+          },
+          {
+            "id": "Huggingface--0",
+            "site": "Huggingface",
+            "passed": true,
+            "score": 1.0,
+            "turns": 6,
+            "calls": 7,
+            "cost_usd": 0.22908
+          },
+          {
+            "id": "Wolfram Alpha--0",
+            "site": "Wolfram Alpha",
+            "passed": true,
+            "score": 1.0,
+            "turns": 3,
+            "calls": 3,
+            "cost_usd": 0.06192
+          }
+        ]
+      },
+      "luna": {
+        "model": "openai/gpt-6-luna",
+        "n": 15,
+        "passed": 4,
+        "pass_rate": 0.2667,
+        "mean_score": 0.2667,
+        "avg_turns": 10.8,
+        "avg_calls": 10.8,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 3,
+        "agent_cost_usd": 0.04445,
+        "judge_cost_usd": 0.0107,
+        "sites_passed": [
+          "Apple",
+          "BBC News",
+          "Google Map",
+          "Huggingface"
+        ],
+        "per_task": [
+          {
+            "id": "Allrecipes--0",
+            "site": "Allrecipes",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00416
+          },
+          {
+            "id": "Amazon--0",
+            "site": "Amazon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 11,
+            "calls": 11,
+            "cost_usd": 0.00277
+          },
+          {
+            "id": "Apple--0",
+            "site": "Apple",
+            "passed": true,
+            "score": 1.0,
+            "turns": 9,
+            "calls": 9,
+            "cost_usd": 0.00147
+          },
+          {
+            "id": "ArXiv--0",
+            "site": "ArXiv",
+            "passed": false,
+            "score": 0.0,
+            "turns": 9,
+            "calls": 9,
+            "cost_usd": 0.00356
+          },
+          {
+            "id": "BBC News--0",
+            "site": "BBC News",
+            "passed": true,
+            "score": 1.0,
+            "turns": 10,
+            "calls": 10,
+            "cost_usd": 0.00401
+          },
+          {
+            "id": "Booking--0",
+            "site": "Booking",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00307
+          },
+          {
+            "id": "Cambridge Dictionary--0",
+            "site": "Cambridge Dictionary",
+            "passed": false,
+            "score": 0.0,
+            "turns": 7,
+            "calls": 7,
+            "cost_usd": 0.00122
+          },
+          {
+            "id": "Coursera--0",
+            "site": "Coursera",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00319
+          },
+          {
+            "id": "ESPN--0",
+            "site": "ESPN",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00528
+          },
+          {
+            "id": "GitHub--0",
+            "site": "GitHub",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00308
+          },
+          {
+            "id": "Google Flights--0",
+            "site": "Google Flights",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00412
+          },
+          {
+            "id": "Google Map--0",
+            "site": "Google Map",
+            "passed": true,
+            "score": 1.0,
+            "turns": 10,
+            "calls": 10,
+            "cost_usd": 0.0024
+          },
+          {
+            "id": "Google Search--0",
+            "site": "Google Search",
+            "passed": false,
+            "score": 0.0,
+            "turns": 10,
+            "calls": 10,
+            "cost_usd": 0.00252
+          },
+          {
+            "id": "Huggingface--0",
+            "site": "Huggingface",
+            "passed": true,
+            "score": 1.0,
+            "turns": 9,
+            "calls": 9,
+            "cost_usd": 0.0028
+          },
+          {
+            "id": "Wolfram Alpha--0",
+            "site": "Wolfram Alpha",
+            "passed": false,
+            "score": 0.0,
+            "turns": 3,
+            "calls": 3,
+            "cost_usd": 0.0008
+          }
+        ]
+      },
+      "minimax": {
+        "model": "minimax/minimax-m4",
+        "n": 15,
+        "passed": 6,
+        "pass_rate": 0.4,
+        "mean_score": 0.4,
+        "avg_turns": 11.67,
+        "avg_calls": 12.73,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 2,
+        "agent_cost_usd": 0.31807,
+        "judge_cost_usd": 0.01303,
+        "sites_passed": [
+          "Amazon",
+          "ArXiv",
+          "BBC News",
+          "Cambridge Dictionary",
+          "ESPN",
+          "GitHub"
+        ],
+        "per_task": [
+          {
+            "id": "Allrecipes--0",
+            "site": "Allrecipes",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.02798
+          },
+          {
+            "id": "Amazon--0",
+            "site": "Amazon",
+            "passed": true,
+            "score": 1.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.02712
+          },
+          {
+            "id": "Apple--0",
+            "site": "Apple",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 23,
+            "cost_usd": 0.02535
+          },
+          {
+            "id": "ArXiv--0",
+            "site": "ArXiv",
+            "passed": true,
+            "score": 1.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.02161
+          },
+          {
+            "id": "BBC News--0",
+            "site": "BBC News",
+            "passed": true,
+            "score": 1.0,
+            "turns": 9,
+            "calls": 13,
+            "cost_usd": 0.01718
+          },
+          {
+            "id": "Booking--0",
+            "site": "Booking",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.01662
+          },
+          {
+            "id": "Cambridge Dictionary--0",
+            "site": "Cambridge Dictionary",
+            "passed": true,
+            "score": 1.0,
+            "turns": 10,
+            "calls": 12,
+            "cost_usd": 0.01956
+          },
+          {
+            "id": "Coursera--0",
+            "site": "Coursera",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.01694
+          },
+          {
+            "id": "ESPN--0",
+            "site": "ESPN",
+            "passed": true,
+            "score": 1.0,
+            "turns": 10,
+            "calls": 10,
+            "cost_usd": 0.02764
+          },
+          {
+            "id": "GitHub--0",
+            "site": "GitHub",
+            "passed": true,
+            "score": 1.0,
+            "turns": 9,
+            "calls": 9,
+            "cost_usd": 0.0137
+          },
+          {
+            "id": "Google Flights--0",
+            "site": "Google Flights",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.0296
+          },
+          {
+            "id": "Google Map--0",
+            "site": "Google Map",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.01877
+          },
+          {
+            "id": "Google Search--0",
+            "site": "Google Search",
+            "passed": false,
+            "score": 0.0,
+            "turns": 7,
+            "calls": 7,
+            "cost_usd": 0.01472
+          },
+          {
+            "id": "Huggingface--0",
+            "site": "Huggingface",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.03528
+          },
+          {
+            "id": "Wolfram Alpha--0",
+            "site": "Wolfram Alpha",
+            "passed": false,
+            "score": 0.0,
+            "turns": 4,
+            "calls": 4,
+            "cost_usd": 0.006
+          }
+        ]
+      },
+      "deepseek": {
+        "model": "deepseek/deepseek-v4.1-flash",
+        "n": 15,
+        "passed": 4,
+        "pass_rate": 0.2667,
+        "mean_score": 0.2667,
+        "avg_turns": 11.4,
+        "avg_calls": 12.53,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 4,
+        "agent_cost_usd": 0.08035,
+        "judge_cost_usd": 0.01171,
+        "sites_passed": [
+          "Apple",
+          "BBC News",
+          "Cambridge Dictionary",
+          "GitHub"
+        ],
+        "per_task": [
+          {
+            "id": "Allrecipes--0",
+            "site": "Allrecipes",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00571
+          },
+          {
+            "id": "Amazon--0",
+            "site": "Amazon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00306
+          },
+          {
+            "id": "Apple--0",
+            "site": "Apple",
+            "passed": true,
+            "score": 1.0,
+            "turns": 9,
+            "calls": 14,
+            "cost_usd": 0.00555
+          },
+          {
+            "id": "ArXiv--0",
+            "site": "ArXiv",
+            "passed": false,
+            "score": 0.0,
+            "turns": 7,
+            "calls": 7,
+            "cost_usd": 0.00838
+          },
+          {
+            "id": "BBC News--0",
+            "site": "BBC News",
+            "passed": true,
+            "score": 1.0,
+            "turns": 10,
+            "calls": 11,
+            "cost_usd": 0.00656
+          },
+          {
+            "id": "Booking--0",
+            "site": "Booking",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.00391
+          },
+          {
+            "id": "Cambridge Dictionary--0",
+            "site": "Cambridge Dictionary",
+            "passed": true,
+            "score": 1.0,
+            "turns": 8,
+            "calls": 8,
+            "cost_usd": 0.00215
+          },
+          {
+            "id": "Coursera--0",
+            "site": "Coursera",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00497
+          },
+          {
+            "id": "ESPN--0",
+            "site": "ESPN",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.005
+          },
+          {
+            "id": "GitHub--0",
+            "site": "GitHub",
+            "passed": true,
+            "score": 1.0,
+            "turns": 7,
+            "calls": 7,
+            "cost_usd": 0.00475
+          },
+          {
+            "id": "Google Flights--0",
+            "site": "Google Flights",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 17,
+            "cost_usd": 0.00348
+          },
+          {
+            "id": "Google Map--0",
+            "site": "Google Map",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00421
+          },
+          {
+            "id": "Google Search--0",
+            "site": "Google Search",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00911
+          },
+          {
+            "id": "Huggingface--0",
+            "site": "Huggingface",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 21,
+            "cost_usd": 0.01154
+          },
+          {
+            "id": "Wolfram Alpha--0",
+            "site": "Wolfram Alpha",
+            "passed": false,
+            "score": 0.0,
+            "turns": 4,
+            "calls": 4,
+            "cost_usd": 0.00197
+          }
+        ]
+      },
+      "kimi": {
+        "model": "moonshotai/kimi-k3",
+        "n": 15,
+        "passed": 5,
+        "pass_rate": 0.3333,
+        "mean_score": 0.3333,
+        "avg_turns": 8.13,
+        "avg_calls": 9.4,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 2,
+        "agent_cost_usd": 1.10139,
+        "judge_cost_usd": 0.01025,
+        "sites_passed": [
+          "Amazon",
+          "BBC News",
+          "Cambridge Dictionary",
+          "Coursera",
+          "ESPN"
+        ],
+        "per_task": [
+          {
+            "id": "Allrecipes--0",
+            "site": "Allrecipes",
+            "passed": false,
+            "score": 0.0,
+            "turns": 7,
+            "calls": 9,
+            "cost_usd": 0.07086
+          },
+          {
+            "id": "Amazon--0",
+            "site": "Amazon",
+            "passed": true,
+            "score": 1.0,
+            "turns": 6,
+            "calls": 6,
+            "cost_usd": 0.06595
+          },
+          {
+            "id": "Apple--0",
+            "site": "Apple",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.10535
+          },
+          {
+            "id": "ArXiv--0",
+            "site": "ArXiv",
+            "passed": false,
+            "score": 0.0,
+            "turns": 9,
+            "calls": 9,
+            "cost_usd": 0.09765
+          },
+          {
+            "id": "BBC News--0",
+            "site": "BBC News",
+            "passed": true,
+            "score": 1.0,
+            "turns": 5,
+            "calls": 5,
+            "cost_usd": 0.08114
+          },
+          {
+            "id": "Booking--0",
+            "site": "Booking",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.09458
+          },
+          {
+            "id": "Cambridge Dictionary--0",
+            "site": "Cambridge Dictionary",
+            "passed": true,
+            "score": 1.0,
+            "turns": 1,
+            "calls": 1,
+            "cost_usd": 0.00904
+          },
+          {
+            "id": "Coursera--0",
+            "site": "Coursera",
+            "passed": true,
+            "score": 1.0,
+            "turns": 12,
+            "calls": 12,
+            "cost_usd": 0.04548
+          },
+          {
+            "id": "ESPN--0",
+            "site": "ESPN",
+            "passed": true,
+            "score": 1.0,
+            "turns": 2,
+            "calls": 2,
+            "cost_usd": 0.07658
+          },
+          {
+            "id": "GitHub--0",
+            "site": "GitHub",
+            "passed": false,
+            "score": 0.0,
+            "turns": 2,
+            "calls": 2,
+            "cost_usd": 0.03552
+          },
+          {
+            "id": "Google Flights--0",
+            "site": "Google Flights",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.04495
+          },
+          {
+            "id": "Google Map--0",
+            "site": "Google Map",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.08043
+          },
+          {
+            "id": "Google Search--0",
+            "site": "Google Search",
+            "passed": false,
+            "score": 0.0,
+            "turns": 4,
+            "calls": 4,
+            "cost_usd": 0.02785
+          },
+          {
+            "id": "Huggingface--0",
+            "site": "Huggingface",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 30,
+            "cost_usd": 0.25305
+          },
+          {
+            "id": "Wolfram Alpha--0",
+            "site": "Wolfram Alpha",
+            "passed": false,
+            "score": 0.0,
+            "turns": 4,
+            "calls": 4,
+            "cost_usd": 0.01296
+          }
+        ]
+      },
+      "mimo": {
+        "model": "xiaomi/mimo-v2.6-flash",
+        "n": 15,
+        "passed": 2,
+        "pass_rate": 0.1333,
+        "mean_score": 0.1333,
+        "avg_turns": 11.73,
+        "avg_calls": 12.4,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 2,
+        "agent_cost_usd": 0.11058,
+        "judge_cost_usd": 0.01178,
+        "sites_passed": [
+          "BBC News",
+          "ESPN"
+        ],
+        "per_task": [
+          {
+            "id": "Allrecipes--0",
+            "site": "Allrecipes",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00299
+          },
+          {
+            "id": "Amazon--0",
+            "site": "Amazon",
+            "passed": false,
+            "score": 0.0,
+            "turns": 4,
+            "calls": 4,
+            "cost_usd": 0.00857
+          },
+          {
+            "id": "Apple--0",
+            "site": "Apple",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 20,
+            "cost_usd": 0.01421
+          },
+          {
+            "id": "ArXiv--0",
+            "site": "ArXiv",
+            "passed": false,
+            "score": 0.0,
+            "turns": 8,
+            "calls": 8,
+            "cost_usd": 0.00667
+          },
+          {
+            "id": "BBC News--0",
+            "site": "BBC News",
+            "passed": true,
+            "score": 1.0,
+            "turns": 12,
+            "calls": 12,
+            "cost_usd": 0.00198
+          },
+          {
+            "id": "Booking--0",
+            "site": "Booking",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00134
+          },
+          {
+            "id": "Cambridge Dictionary--0",
+            "site": "Cambridge Dictionary",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00908
+          },
+          {
+            "id": "Coursera--0",
+            "site": "Coursera",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00221
+          },
+          {
+            "id": "ESPN--0",
+            "site": "ESPN",
+            "passed": true,
+            "score": 1.0,
+            "turns": 13,
+            "calls": 13,
+            "cost_usd": 0.00976
+          },
+          {
+            "id": "GitHub--0",
+            "site": "GitHub",
+            "passed": false,
+            "score": 0.0,
+            "turns": 8,
+            "calls": 8,
+            "cost_usd": 0.00142
+          },
+          {
+            "id": "Google Flights--0",
+            "site": "Google Flights",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.01324
+          },
+          {
+            "id": "Google Map--0",
+            "site": "Google Map",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.01337
+          },
+          {
+            "id": "Google Search--0",
+            "site": "Google Search",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.0027
+          },
+          {
+            "id": "Huggingface--0",
+            "site": "Huggingface",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 17,
+            "cost_usd": 0.02217
+          },
+          {
+            "id": "Wolfram Alpha--0",
+            "site": "Wolfram Alpha",
+            "passed": false,
+            "score": 0.0,
+            "turns": 5,
+            "calls": 5,
+            "cost_usd": 0.00087
+          }
+        ]
+      }
+    },
+    "odysseys2": {
+      "sonnet": {
+        "model": "anthropic/claude-sonnet-5.5",
+        "n": 14,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_score": 0.0294,
+        "avg_turns": 13.0,
+        "avg_calls": 18.07,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 7.10627,
+        "judge_cost_usd": 0.03635,
+        "sites_passed": [],
+        "per_task": [
+          {
+            "id": "cmub-001",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.46708
+          },
+          {
+            "id": "cmub-002",
+            "site": "Research",
+            "passed": false,
+            "score": 0.0,
+            "turns": 7,
+            "calls": 15,
+            "cost_usd": 0.31921
+          },
+          {
+            "id": "cmub-003",
+            "site": "Property",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.52
+          },
+          {
+            "id": "cmub-004",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.46811
+          },
+          {
+            "id": "cmub-005",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.0,
+            "turns": 7,
+            "calls": 8,
+            "cost_usd": 0.14789
+          },
+          {
+            "id": "cmub-006",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 23,
+            "cost_usd": 0.51278
+          },
+          {
+            "id": "cmub-007",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 20,
+            "cost_usd": 0.54801
+          },
+          {
+            "id": "cmub-008",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 17,
+            "cost_usd": 0.51513
+          },
+          {
+            "id": "cmub-009",
+            "site": "Research",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 20,
+            "cost_usd": 0.61681
+          },
+          {
+            "id": "cmub-011",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.1111,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.56596
+          },
+          {
+            "id": "cmub-012",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 24,
+            "cost_usd": 0.76082
+          },
+          {
+            "id": "cmub-016",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.49541
+          },
+          {
+            "id": "cmub-032",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 28,
+            "cost_usd": 0.51138
+          },
+          {
+            "id": "cmub-046",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.65768
+          }
+        ]
+      },
+      "luna": {
+        "model": "openai/gpt-6-luna",
+        "n": 14,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_score": 0.1063,
+        "avg_turns": 12.57,
+        "avg_calls": 13.43,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 0.07295,
+        "judge_cost_usd": 0.03408,
+        "sites_passed": [],
+        "per_task": [
+          {
+            "id": "cmub-001",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00743
+          },
+          {
+            "id": "cmub-002",
+            "site": "Research",
+            "passed": false,
+            "score": 0.4444,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00797
+          },
+          {
+            "id": "cmub-003",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 6,
+            "calls": 6,
+            "cost_usd": 0.00178
+          },
+          {
+            "id": "cmub-004",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00604
+          },
+          {
+            "id": "cmub-005",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.5,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00516
+          },
+          {
+            "id": "cmub-006",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.0,
+            "turns": 2,
+            "calls": 2,
+            "cost_usd": 0.00179
+          },
+          {
+            "id": "cmub-007",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00383
+          },
+          {
+            "id": "cmub-008",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00384
+          },
+          {
+            "id": "cmub-009",
+            "site": "Research",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.00526
+          },
+          {
+            "id": "cmub-011",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.2222,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00489
+          },
+          {
+            "id": "cmub-012",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.00653
+          },
+          {
+            "id": "cmub-016",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.2222,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00624
+          },
+          {
+            "id": "cmub-032",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.00515
+          },
+          {
+            "id": "cmub-046",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00704
+          }
+        ]
+      },
+      "minimax": {
+        "model": "minimax/minimax-m4",
+        "n": 14,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_score": 0.0962,
+        "avg_turns": 14.0,
+        "avg_calls": 18.64,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 0.6916,
+        "judge_cost_usd": 0.03897,
+        "sites_passed": [],
+        "per_task": [
+          {
+            "id": "cmub-001",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.0909,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.05053
+          },
+          {
+            "id": "cmub-002",
+            "site": "Research",
+            "passed": false,
+            "score": 0.4444,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.03959
+          },
+          {
+            "id": "cmub-003",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.05476
+          },
+          {
+            "id": "cmub-004",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.05407
+          },
+          {
+            "id": "cmub-005",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 22,
+            "cost_usd": 0.0367
+          },
+          {
+            "id": "cmub-006",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.03679
+          },
+          {
+            "id": "cmub-007",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 23,
+            "cost_usd": 0.04677
+          },
+          {
+            "id": "cmub-008",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.04899
+          },
+          {
+            "id": "cmub-009",
+            "site": "Research",
+            "passed": false,
+            "score": 0.5,
+            "turns": 14,
+            "calls": 24,
+            "cost_usd": 0.06122
+          },
+          {
+            "id": "cmub-011",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.1111,
+            "turns": 14,
+            "calls": 22,
+            "cost_usd": 0.03804
+          },
+          {
+            "id": "cmub-012",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.0405
+          },
+          {
+            "id": "cmub-016",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 19,
+            "cost_usd": 0.0556
+          },
+          {
+            "id": "cmub-032",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 26,
+            "cost_usd": 0.05027
+          },
+          {
+            "id": "cmub-046",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 19,
+            "cost_usd": 0.07777
+          }
+        ]
+      },
+      "deepseek": {
+        "model": "deepseek/deepseek-v4.1-flash",
+        "n": 14,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_score": 0.0944,
+        "avg_turns": 13.14,
+        "avg_calls": 18.29,
+        "schema_rejects": 2,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 0.1849,
+        "judge_cost_usd": 0.03531,
+        "sites_passed": [],
+        "per_task": [
+          {
+            "id": "cmub-001",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00581
+          },
+          {
+            "id": "cmub-002",
+            "site": "Research",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 22,
+            "cost_usd": 0.04441
+          },
+          {
+            "id": "cmub-003",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 19,
+            "cost_usd": 0.00918
+          },
+          {
+            "id": "cmub-004",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.8,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00537
+          },
+          {
+            "id": "cmub-005",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.1,
+            "turns": 2,
+            "calls": 3,
+            "cost_usd": 0.00065
+          },
+          {
+            "id": "cmub-006",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.2,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.00706
+          },
+          {
+            "id": "cmub-007",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 19,
+            "cost_usd": 0.01229
+          },
+          {
+            "id": "cmub-008",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.01525
+          },
+          {
+            "id": "cmub-009",
+            "site": "Research",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 26,
+            "cost_usd": 0.0211
+          },
+          {
+            "id": "cmub-011",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.2222,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.0077
+          },
+          {
+            "id": "cmub-012",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 36,
+            "cost_usd": 0.01033
+          },
+          {
+            "id": "cmub-016",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 24,
+            "cost_usd": 0.0227
+          },
+          {
+            "id": "cmub-032",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.01131
+          },
+          {
+            "id": "cmub-046",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.01174
+          }
+        ]
+      },
+      "kimi": {
+        "model": "moonshotai/kimi-k3",
+        "n": 14,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_score": 0.0575,
+        "avg_turns": 14.0,
+        "avg_calls": 16.71,
+        "schema_rejects": 1,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 2.46814,
+        "judge_cost_usd": 0.03907,
+        "sites_passed": [],
+        "per_task": [
+          {
+            "id": "cmub-001",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.24674
+          },
+          {
+            "id": "cmub-002",
+            "site": "Research",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.27593
+          },
+          {
+            "id": "cmub-003",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.18259
+          },
+          {
+            "id": "cmub-004",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.20931
+          },
+          {
+            "id": "cmub-005",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 17,
+            "cost_usd": 0.06559
+          },
+          {
+            "id": "cmub-006",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.15298
+          },
+          {
+            "id": "cmub-007",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.10085
+          },
+          {
+            "id": "cmub-008",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.08708
+          },
+          {
+            "id": "cmub-009",
+            "site": "Research",
+            "passed": false,
+            "score": 0.25,
+            "turns": 14,
+            "calls": 16,
+            "cost_usd": 0.15644
+          },
+          {
+            "id": "cmub-011",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.1111,
+            "turns": 14,
+            "calls": 20,
+            "cost_usd": 0.21013
+          },
+          {
+            "id": "cmub-012",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 25,
+            "cost_usd": 0.2671
+          },
+          {
+            "id": "cmub-016",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.4444,
+            "turns": 14,
+            "calls": 17,
+            "cost_usd": 0.13677
+          },
+          {
+            "id": "cmub-032",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 21,
+            "cost_usd": 0.18603
+          },
+          {
+            "id": "cmub-046",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 16,
+            "cost_usd": 0.1906
+          }
+        ]
+      },
+      "mimo": {
+        "model": "xiaomi/mimo-v2.6-flash",
+        "n": 14,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_score": 0.0788,
+        "avg_turns": 14.0,
+        "avg_calls": 16.29,
+        "schema_rejects": 2,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 0.27575,
+        "judge_cost_usd": 0.03387,
+        "sites_passed": [],
+        "per_task": [
+          {
+            "id": "cmub-001",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.01997
+          },
+          {
+            "id": "cmub-002",
+            "site": "Research",
+            "passed": false,
+            "score": 0.3333,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.02457
+          },
+          {
+            "id": "cmub-003",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.01208
+          },
+          {
+            "id": "cmub-004",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.01805
+          },
+          {
+            "id": "cmub-005",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.01398
+          },
+          {
+            "id": "cmub-006",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.01441
+          },
+          {
+            "id": "cmub-007",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 16,
+            "cost_usd": 0.03027
+          },
+          {
+            "id": "cmub-008",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.00593
+          },
+          {
+            "id": "cmub-009",
+            "site": "Research",
+            "passed": false,
+            "score": 0.125,
+            "turns": 14,
+            "calls": 19,
+            "cost_usd": 0.02817
+          },
+          {
+            "id": "cmub-011",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.1111,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.023
+          },
+          {
+            "id": "cmub-012",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 23,
+            "cost_usd": 0.0257
+          },
+          {
+            "id": "cmub-016",
+            "site": "Shopping",
+            "passed": false,
+            "score": 0.3333,
+            "turns": 14,
+            "calls": 18,
+            "cost_usd": 0.01752
+          },
+          {
+            "id": "cmub-032",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 20,
+            "cost_usd": 0.0132
+          },
+          {
+            "id": "cmub-046",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.0289
+          }
+        ]
+      },
+      "opus-ref": {
+        "model": "anthropic/claude-opus-5.5",
+        "n": 12,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_score": 0.0873,
+        "avg_turns": 13.5,
+        "avg_calls": 15.42,
+        "schema_rejects": 0,
+        "captcha_or_blocked": 0,
+        "agent_cost_usd": 10.28016,
+        "judge_cost_usd": 0.02493,
+        "sites_passed": [],
+        "per_task": [
+          {
+            "id": "cmub-002",
+            "site": "Research",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 20,
+            "cost_usd": 1.02148
+          },
+          {
+            "id": "cmub-003",
+            "site": "Property",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 1.07955
+          },
+          {
+            "id": "cmub-004",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.2,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.93965
+          },
+          {
+            "id": "cmub-005",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 16,
+            "cost_usd": 0.61082
+          },
+          {
+            "id": "cmub-006",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.2,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.68784
+          },
+          {
+            "id": "cmub-007",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 16,
+            "cost_usd": 0.86116
+          },
+          {
+            "id": "cmub-008",
+            "site": "Finance & law",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.82763
+          },
+          {
+            "id": "cmub-009",
+            "site": "Research",
+            "passed": false,
+            "score": 0.125,
+            "turns": 8,
+            "calls": 8,
+            "cost_usd": 0.63491
+          },
+          {
+            "id": "cmub-011",
+            "site": "Media & games",
+            "passed": false,
+            "score": 0.2222,
+            "turns": 14,
+            "calls": 14,
+            "cost_usd": 0.6452
+          },
+          {
+            "id": "cmub-012",
+            "site": "Directories",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 20,
+            "cost_usd": 0.99976
+          },
+          {
+            "id": "cmub-032",
+            "site": "Property",
+            "passed": false,
+            "score": 0.0,
+            "turns": 14,
+            "calls": 15,
+            "cost_usd": 0.60927
+          },
+          {
+            "id": "cmub-046",
+            "site": "Local & travel",
+            "passed": false,
+            "score": 0.1,
+            "turns": 14,
+            "calls": 19,
+            "cost_usd": 1.36289
+          }
+        ]
+      }
+    }
+  },
+  "campaign_cost_ledger_final": {
+    "wave1_usd": 78.6315,
+    "wave2_usd": 52.7001,
+    "wave3_r10_hillclimb_usd": 6.7296,
+    "wave3_external_3bench_agent_usd": 46.3287,
+    "wave3_external_3bench_judge_usd": 0.3087,
+    "grand_total_usd": 184.6985,
+    "budget_cap_usd": 200.0,
+    "budget_remaining_usd": 15.3015
+  }
+}

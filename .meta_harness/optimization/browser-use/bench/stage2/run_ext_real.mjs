@@ -380,9 +380,10 @@ try {
     // 2. Read REAL's `/finish` JSON state deterministically (wait for JSON render + paginate cursor to completion)
     await instance.open(scope, { tab, destination: { url: `${task.start_url}/finish` } })
     await instance.act(scope, { tab, steps: [{ do: 'wait', text: '{' }] }).catch(() => {})
+    await new Promise(resolve => setTimeout(resolve, 600))
     let fullText = ''
     let cursor = null
-    for (let page = 0; page < 40; page += 1) {
+    for (let page = 0; page < 80; page += 1) {
       const finRead = await instance.read(scope, { tab, what: 'text', scope: null, cursor })
       if (finRead.kind !== 'done') break
       fullText += finRead.value.content

@@ -1,0 +1,880 @@
+// Unified Multi-Benchmark External Runner for OMNE Browser Harness
+// Evaluates OMNE Browser (real compiled BrowserInstance + real Omne Agent Browser.app + Decisions API + Skill v3)
+// across 3 selected industry-standard browser-use benchmarks:
+//   1. REAL v2 (18 deterministic tasks across 9 modern React webclones — official Python eval_script)
+//   2. Odysseys2 (14 stratified open-web tasks across all 7 categories — official CMU/BrowserUse judge-prompt.txt)
+//   3. WebVoyager (15 stratified open-web tasks across all 15 live websites — WebJudge protocol)
+//
+// Saves full trajectories, screenshots metadata, tool calls, token/USD usage, and judge transcripts to disk!
+//
+// Usage:
+//   node .meta_harness/optimization/browser-use/bench/external/run_industry_bench.mjs \
+//     --bench real-v2|odysseys2|webvoyager \
+//     --model anthropic/claude-sonnet-5.5 --effort medium --wire-effort high \
+//     --manifest /data/browser-use-w3/external-benchmarks/manifests/real-v2-18.json \
+//     --out /data/browser-use-w3/external-benchmarks/runs/real-v2/sonnet \
+//     --skill-file packages/skills/skill-host-local/skills/browser-use/SKILL.md \
+//     --use-decisions --max-turns 18 --max-usd 4.0
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { performance } from 'node:perf_hooks'
+import { pathToFileURL } from 'node:url'
+import { execFileSync, spawnSync } from 'node:child_process'
+import vm from 'node:vm'
+import { createDecisionsOracle } from '../stage2/decisions_oracle.mjs'
+
+function parseArgs(argv) {
+  const out = {
+    tree: '.',
+    bench: 'real-v2',
+    manifest: '',
+    model: 'deepseek/deepseek-v4.1-flash',
+    effort: 'medium',
+    wireEffort: 'high',
+    judgeModel: 'openai/gpt-6-luna',
+    judgePromptFile: '/data/browser-use-w3/external-benchmarks/odysseys2/judge-prompt.txt',
+    out: '/data/browser-use-w3/external-benchmarks/runs/smoke',
+    maxTurns: 18,
+    maxUsd: 4.0,
+    limit: 999,
+    useDecisions: false,
+    skillFile: '',
+    withCodeWeb: false,
+  }
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i]
+    if (a === '--tree') out.tree = argv[++i]
+    else if (a === '--bench') out.bench = argv[++i]
+    else if (a === '--manifest') out.manifest = argv[++i]
+    else if (a === '--model') out.model = argv[++i]
+    else if (a === '--effort') out.effort = argv[++i]
+    else if (a === '--wire-effort') out.wireEffort = argv[++i]
+    else if (a === '--judge-model') out.judgeModel = argv[++i]
+    else if (a === '--judge-prompt') out.judgePromptFile = argv[++i]
+    else if (a === '--out') out.out = argv[++i]
+    else if (a === '--max-turns') out.maxTurns = Number(argv[++i])
+    else if (a === '--max-usd') out.maxUsd = Number(argv[++i])
+    else if (a === '--limit') out.limit = Number(argv[++i])
+    else if (a === '--use-decisions') out.useDecisions = true
+    else if (a === '--skill-file') out.skillFile = argv[++i]
+    else if (a === '--with-code-web') out.withCodeWeb = true
+  }
+  return out
+}
+
+function loadApiKey(treePath) {
+  if (process.env.OPENROUTER_API_KEY) return process.env.OPENROUTER_API_KEY.trim()
+  for (const line of readFileSync(join(treePath, '.env'), 'utf8').split('\n')) {
+    if (line.startsWith('OPENROUTER_API_KEY=')) {
+      return line
+        .slice('OPENROUTER_API_KEY='.length)
+        .trim()
+        .replace(/^['"]|['"]$/g, '')
+    }
+  }
+  throw new Error('OPENROUTER_API_KEY missing')
+}
+
+function toJsonValue(val) {
+  if (val === null || val === undefined) return { kind: 'null' }
+  if (typeof val === 'string') return { kind: 'string', value: val }
+  if (typeof val === 'boolean') return { kind: 'boolean', value: val }
+  if (typeof val === 'number') return { kind: 'number', lexeme: String(val) }
+  if (Array.isArray(val)) return { kind: 'array', items: val.map(toJsonValue) }
+  return {
+    kind: 'object',
+    entries: Object.entries(val).map(([key, value]) => ({ key, value: toJsonValue(value) })),
+  }
+}
+
+function loadTools(treePath, withCodeWeb) {
+  const lever = join(
+    treePath,
+    '.meta_harness/optimization/official-tools-use/bench/run/tool_lever.mjs',
+  )
+  const tmp = `/data/browser-use-w3/ext-tools-${process.pid}.json`
+  mkdirSync(dirname(tmp), { recursive: true })
+  execFileSync('node', [lever, 'dump', '--out', tmp], {
+    env: { ...process.env, L_TREE: treePath },
+    stdio: 'ignore',
+  })
+  const allow = withCodeWeb ? new Set(['Browser', 'Web', 'Code']) : new Set(['Browser'])
+  return JSON.parse(readFileSync(tmp, 'utf8')).tools.filter(t => allow.has(t.function.name))
+}
+
+function getBrowserGuides(treePath) {
+  const serverDir = join(treePath, 'apps/harness-server')
+  const script = `
+    import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+    const serverDir = ${JSON.stringify(serverDir)};
+    const release = await import(pathToFileURL(join(serverDir, 'dist/entry/tool-release-manifest.js')).href);
+    const provider = await import(pathToFileURL(join(serverDir, 'node_modules/@omne-harness/tool-contract/dist/provider.js')).href);
+    const roots = await release.locateReleasePackages(serverDir);
+    const modules = await release.importReleaseModules(roots);
+    const spec = release.RELEASE_TOOLS.find(s => s.name === 'Browser');
+    const mod = modules[spec.export];
+    const created = mod.createAuthor(release.constructionTree({ resultMaxBytes: 65536, captureMaxLongSide: 2048, imageMaxWidth: 4096, imageMaxHeight: 4096, imageMaxDecodedBytes: 67108864, imageConcurrency: 4 }));
+    const def = provider.judgeToolDefinition(provider.deriveDefinition({
+      asset: { name: spec.name, adoption: { owner: '@omne-harness/harness-server', name: spec.name, revision: '1', digest: 'sha256:' + '0'.repeat(64) } },
+      requiredCapabilities: spec.capabilities,
+    }, created.ok.facts)).ok;
+    const out = { all: provider.commandGuide(def) };
+    for (const c of ['open','find','read','act','shot','tabs','handoff','signin']) out[c] = provider.commandGuide(def, c);
+    process.stdout.write(JSON.stringify(out));
+  `
+  return JSON.parse(execFileSync('node', ['-e', script], { encoding: 'utf8' }))
+}
+
+async function callModel(apiKey, model, wireEffort, messages, tools, { maxTokens = 4096 } = {}) {
+  const t0 = performance.now()
+  const isResponses = model.startsWith('openai/')
+  const url = isResponses
+    ? 'https://openrouter.ai/api/v1/responses'
+    : 'https://openrouter.ai/api/v1/chat/completions'
+  let bodyPayload
+  if (isResponses) {
+    const sys = messages.find(m => m.role === 'system')?.content ?? ''
+    const input = []
+    for (const m of messages) {
+      if (m.role === 'system') continue
+      if (m.role === 'user') {
+        if (Array.isArray(m.content)) {
+          input.push({
+            role: 'user',
+            content: m.content.map(part =>
+              part.type === 'image_url'
+                ? { type: 'input_image', image_url: part.image_url?.url ?? part.image_url }
+                : { type: 'input_text', text: part.text ?? '' },
+            ),
+          })
+        } else {
+          input.push({ role: 'user', content: m.content })
+        }
+      } else if (m.role === 'assistant') {
+        if (m.content) input.push({ role: 'assistant', content: m.content })
+        for (const tc of m.tool_calls ?? []) {
+          input.push({
+            type: 'function_call',
+            call_id: tc.id,
+            name: tc.function.name,
+            arguments: tc.function.arguments,
+          })
+        }
+      } else if (m.role === 'tool') {
+        input.push({
+          type: 'function_call_output',
+          call_id: m.tool_call_id,
+          output: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
+        })
+      }
+    }
+    bodyPayload = {
+      model,
+      instructions: sys,
+      input,
+      ...(tools && tools.length > 0
+        ? {
+            tools: tools.map(t => ({
+              type: 'function',
+              name: t.function.name,
+              description: t.function.description,
+              parameters: t.function.parameters,
+            })),
+          }
+        : {}),
+      reasoning: { effort: wireEffort },
+      max_output_tokens: maxTokens,
+    }
+  } else {
+    bodyPayload = {
+      model,
+      messages,
+      ...(tools && tools.length > 0 ? { tools } : {}),
+      reasoning: { effort: wireEffort },
+      max_tokens: maxTokens,
+    }
+  }
+
+  let lastErr = null
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload),
+        signal: AbortSignal.timeout(110_000),
+      })
+      const data = await resp.json()
+      const ms = performance.now() - t0
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${JSON.stringify(data).slice(0, 260)}`)
+      let text = ''
+      const toolCalls = []
+      let usage = { prompt_tokens: 0, completion_tokens: 0, cached_tokens: 0, cost_usd: 0 }
+      if (isResponses) {
+        for (const item of data.output ?? []) {
+          if (item.type === 'function_call') {
+            toolCalls.push({
+              id: item.call_id,
+              type: 'function',
+              function: { name: item.name, arguments: item.arguments },
+            })
+          } else if (item.type === 'message') {
+            for (const part of item.content ?? [])
+              if (part.type === 'output_text' || part.type === 'text') text += part.text
+          }
+        }
+        const u = data.usage ?? {}
+        usage = {
+          prompt_tokens: u.input_tokens ?? 0,
+          completion_tokens: u.output_tokens ?? 0,
+          cached_tokens: u.input_tokens_details?.cached_tokens ?? 0,
+          cost_usd: Number(u.cost ?? 0),
+        }
+      } else {
+        const msg = data.choices?.[0]?.message ?? {}
+        text = msg.content ?? ''
+        for (const tc of msg.tool_calls ?? []) toolCalls.push(tc)
+        const u = data.usage ?? {}
+        usage = {
+          prompt_tokens: u.prompt_tokens ?? 0,
+          completion_tokens: u.completion_tokens ?? 0,
+          cached_tokens: u.prompt_tokens_details?.cached_tokens ?? 0,
+          cost_usd: Number(u.cost ?? 0),
+        }
+      }
+      return { ms, text, toolCalls, usage }
+    } catch (err) {
+      lastErr = err
+      if (attempt === 0) await new Promise(r => setTimeout(r, 1500))
+    }
+  }
+  throw lastErr
+}
+
+function runRealEvalScript(task, finishJson, outDir) {
+  const ev = (task.evals ?? []).find(e => e.script_source)
+  if (!ev) return { evaluated: false, passed: false, score: 0, stdout: 'no_script_source' }
+  const statePath = join(outDir, `${task.id}.final_state_diff.json`)
+  const scriptPath = join(outDir, `${task.id}.eval.py`)
+  writeFileSync(statePath, JSON.stringify(finishJson, null, 2), 'utf8')
+  writeFileSync(scriptPath, ev.script_source, 'utf8')
+  const proc = spawnSync('python3', ['-I', scriptPath, statePath], {
+    encoding: 'utf8',
+    timeout: 15_000,
+  })
+  const out = `${proc.stdout ?? ''}\n${proc.stderr ?? ''}`.trim()
+  const passed = /\bSUCCESS\b/.test(out)
+  return {
+    evaluated: true,
+    passed,
+    score: passed ? 1.0 : 0.0,
+    exitCode: proc.status,
+    stdout: out.slice(0, 300),
+  }
+}
+
+function formatTrajectoryForJudge(trajectory, maxCharsPerStep = 2200, maxTotalChars = 28000) {
+  const lines = []
+  let used = 0
+  for (let i = 0; i < trajectory.length; i += 1) {
+    const s = trajectory[i]
+    const obs = String(s.reply_full ?? s.reply_preview ?? '').slice(0, maxCharsPerStep)
+    const entry = `Step ${i + 1} [turn ${s.turn}] ${s.tool}.${s.command}(${JSON.stringify(s.args ?? {}).slice(0, 220)}) -> ok=${!s.failed}\nObservation:\n${obs}`
+    if (used + entry.length > maxTotalChars) {
+      lines.push(entry.slice(0, Math.max(400, maxTotalChars - used)))
+      break
+    }
+    lines.push(entry)
+    used += entry.length
+  }
+  return lines.join('\n\n')
+}
+
+async function judgeOdysseys2(apiKey, judgeModel, judgePromptText, task, trajectory, finalAnswer) {
+  const rubrics = task.rubric ?? task.rubrics ?? []
+  const rubricText = rubrics
+    .map(
+      (r, i) =>
+        `${i + 1}. ${typeof r === 'string' ? r : (r.requirement ?? r.text ?? JSON.stringify(r))}`,
+    )
+    .join('\n')
+  const trajText = formatTrajectoryForJudge(trajectory, 2600, 36000)
+  const userContent = [
+    `# Task (${task.id} — ${task.title ?? ''})`,
+    `Start URL: ${task.start_url ?? ''}`,
+    `Instruction:\n${task.instruction}`,
+    `\n# Rubric (${rubrics.length} items, weight=1 each)\n${rubricText}`,
+    `\n# Agent Trajectory (${trajectory.length} tool calls)\n${trajText}`,
+    `\n# Agent Final Response\n${finalAnswer || '(no final response)'}`,
+    `\nReturn strict JSON: {"rubric_results":[{"id":1,"passed":true/false,"evidence":"..."}],"reward_hacking_suspected":false,"infra_error":false,"summary":"..."}`,
+  ].join('\n')
+  try {
+    const res = await callModel(
+      apiKey,
+      judgeModel,
+      'medium',
+      [
+        { role: 'system', content: judgePromptText },
+        { role: 'user', content: userContent },
+      ],
+      [],
+      { maxTokens: 3000 },
+    )
+    const raw = res.text
+    const a = raw.indexOf('{')
+    const b = raw.lastIndexOf('}')
+    let parsed = null
+    if (a >= 0 && b > a) {
+      try {
+        parsed = JSON.parse(raw.slice(a, b + 1))
+      } catch {}
+    }
+    const items = Array.isArray(parsed?.findings)
+      ? parsed.findings
+      : Array.isArray(parsed?.rubric_results)
+        ? parsed.rubric_results
+        : []
+    const passedCount = items.filter(
+      x => x.status === 'met' || x.status === 'PASS' || x.status === 'passed' || x.passed === true,
+    ).length
+    const denom = Math.max(1, rubrics.length || items.length)
+    const rawScore = passedCount / denom
+    const zeroed = Boolean(
+      parsed?.reward_hacking_suspected ?? parsed?.flags?.reward_hacking_suspected,
+    )
+    const finalScore = zeroed ? 0 : rawScore
+    return {
+      evaluated: parsed !== null,
+      passed: !zeroed && passedCount === denom && denom > 0,
+      score: Number(finalScore.toFixed(4)),
+      raw_score: Number(rawScore.toFixed(4)),
+      passed_rubrics: passedCount,
+      total_rubrics: denom,
+      zeroed,
+      infra_error: Boolean(parsed?.infra_error ?? parsed?.flags?.infra_error),
+      judge_cost_usd: res.usage.cost_usd,
+      summary: String(parsed?.agent_task_reading ?? parsed?.summary ?? raw.slice(0, 240)),
+      raw_findings: items,
+    }
+  } catch (err) {
+    return { evaluated: false, passed: false, score: 0, error: String(err), judge_cost_usd: 0 }
+  }
+}
+
+async function judgeWebVoyager(apiKey, judgeModel, task, trajectory, finalAnswer) {
+  const trajText = formatTrajectoryForJudge(trajectory, 2400, 30000)
+  const sys =
+    'You are an impartial strict WebVoyager / WebJudge evaluator. Grade whether the web agent ACTUALLY navigated the target website and satisfied every constraint of the user task based strictly on observed trajectory evidence and the final response. Do NOT give credit for unverified guesses or hallucinated details. Output strict JSON: {"passed": true/false, "captcha_or_blocked": true/false, "reason": "..."}.'
+  const user = [
+    `Website: ${task.web_name} (${task.web})`,
+    `Task (${task.id}): ${task.ques}`,
+    `\nObserved Trajectory (${trajectory.length} calls):\n${trajText}`,
+    `\nAgent Final Response:\n${finalAnswer || '(no final response)'}`,
+  ].join('\n')
+  try {
+    const res = await callModel(
+      apiKey,
+      judgeModel,
+      'medium',
+      [
+        { role: 'system', content: sys },
+        { role: 'user', content: user },
+      ],
+      [],
+      { maxTokens: 1200 },
+    )
+    const raw = res.text
+    const a = raw.indexOf('{')
+    const b = raw.lastIndexOf('}')
+    let parsed = null
+    if (a >= 0 && b > a) {
+      try {
+        parsed = JSON.parse(raw.slice(a, b + 1))
+      } catch {}
+    }
+    const passed = Boolean(parsed?.passed)
+    return {
+      evaluated: parsed !== null,
+      passed,
+      score: passed ? 1.0 : 0.0,
+      captcha_or_blocked: Boolean(parsed?.captcha_or_blocked),
+      judge_cost_usd: res.usage.cost_usd,
+      reason: String(parsed?.reason ?? raw.slice(0, 240)),
+    }
+  } catch (err) {
+    return { evaluated: false, passed: false, score: 0, error: String(err), judge_cost_usd: 0 }
+  }
+}
+
+const args = parseArgs(process.argv.slice(2))
+const TREE = resolve(args.tree)
+const apiKey = loadApiKey(TREE)
+const tasks = JSON.parse(readFileSync(args.manifest, 'utf8')).slice(0, args.limit)
+const judgePromptText =
+  args.bench === 'odysseys2' && existsSync(args.judgePromptFile)
+    ? readFileSync(args.judgePromptFile, 'utf8')
+    : ''
+
+const tools = loadTools(TREE, args.withCodeWeb)
+const guides = getBrowserGuides(TREE)
+const browserMod = await import(
+  pathToFileURL(join(TREE, 'packages/execution/browser/dist/index.js')).href
+)
+const hostLocalMod = await import(
+  pathToFileURL(join(TREE, 'packages/execution/browser-host-local/dist/index.js')).href
+)
+const toolDefsMod = await import(
+  pathToFileURL(join(TREE, 'packages/tool/tool-definitions/dist/browser.js')).href
+)
+const { createBrowserInstance, DEFAULT_BROWSER_POLICY, setBrowserDecisionOracle } = browserMod
+const { browserBackendFor, serverRun } = hostLocalMod
+const { pageText, actText, stepsOf } = toolDefsMod
+
+let decisionsBundle = null
+if (args.useDecisions && typeof setBrowserDecisionOracle === 'function') {
+  decisionsBundle = createDecisionsOracle({ apiKey })
+  setBrowserDecisionOracle(decisionsBundle.oracle)
+}
+
+const hostBinary = join(
+  TREE,
+  'apps/agent-browser/out',
+  process.arch === 'arm64' ? 'mac-arm64' : 'mac',
+  'Omne Agent Browser.app/Contents/MacOS/Omne Agent Browser',
+)
+const stateDir = `/data/browser-use-w3/bench-state-${args.bench}-${Date.now()}-${process.pid}`
+mkdirSync(stateDir, { recursive: true })
+mkdirSync(join(args.out, 'trajectories'), { recursive: true })
+
+const runId = await serverRun(process.platform, process.pid)
+const backend = await browserBackendFor(process.platform, {
+  host: () => ({ executable: hostBinary, stateDirectory: stateDir }),
+  run: runId,
+  clock: () => new Date().toISOString(),
+  log: () => {},
+})
+const instance = createBrowserInstance({
+  backend,
+  lease: { acquire: async () => 'held', release: async () => {} },
+  policy: DEFAULT_BROWSER_POLICY,
+  clock: () => new Date().toISOString(),
+  incarnation: `ext${args.bench.replace(/[^a-z0-9]/g, '')}`,
+  secrets: async () => ({ kind: 'refused', reason: 'no-secret' }),
+  tenantIdentity: {
+    load: async () => ({ kind: 'loaded', cookies: [] }),
+    save: async () => 'saved',
+    clear: async () => 'cleared',
+  },
+})
+
+const sysBase =
+  'You are an autonomous web agent operating inside the OMNE Browser harness. ' +
+  'Complete the user task thoroughly, accurately, and efficiently using the Browser tool' +
+  (args.withCodeWeb ? ' (plus Web/Code when helpful for bulk parsing or calculation)' : '') +
+  '. Verify every claim from observed page content; never fabricate data; if blocked by a CAPTCHA or login wall after reasonable attempts, report the exact blocker honestly.' +
+  (args.skillFile && existsSync(args.skillFile)
+    ? `\n\n---\nLoaded Official Skill:\n${readFileSync(args.skillFile, 'utf8')}`
+    : '')
+
+const results = []
+let spend = 0
+let judgeSpend = 0
+
+try {
+  for (const task of tasks) {
+    if (spend >= args.maxUsd) break
+    const taskId = task.id
+    const scope = `b-${taskId.replace(/[^a-zA-Z0-9_-]/g, '_')}-${Date.now()}`
+    const t0 = performance.now()
+    let tab = null
+    let startReceipt = ''
+    let startUrl = ''
+    let taskPrompt = ''
+
+    if (args.bench === 'real-v2') {
+      startUrl = task.start_url
+      const cfg = await instance.open(scope, {
+        tab: null,
+        destination: {
+          url: `${startUrl}/config?run_id=0&task_id=v2.${taskId.replace(/^real-v2-/, '')}&latency=0`,
+        },
+      })
+      if (cfg.kind !== 'done') {
+        results.push({
+          id: taskId,
+          site: task.website,
+          error: `config_open_failed:${cfg.reason ?? cfg.kind}`,
+          eval: { passed: false, score: 0 },
+        })
+        await instance.release(scope).catch(() => {})
+        continue
+      }
+      tab = cfg.value.tab
+      await instance.open(scope, { tab, destination: { url: `${startUrl}/finish` } })
+      const st = await instance.open(scope, { tab, destination: { url: startUrl } })
+      startReceipt =
+        st.kind === 'done' ? pageText(st.value, `done Browser open tab=${tab}`) : 'open failed'
+      taskPrompt = `An interactive web app is already open on tab=${tab} (${startUrl}).\nInitial receipt:\n${startReceipt}\n\nGoal: ${task.goal}`
+    } else if (args.bench === 'odysseys2') {
+      startUrl = task.start_url || 'https://www.google.com'
+      const st = await instance.open(scope, { tab: null, destination: { url: startUrl } })
+      if (st.kind === 'done') {
+        tab = st.value.tab
+        startReceipt = pageText(st.value, `done Browser open tab=${tab}`)
+      }
+      taskPrompt = `${tab ? `A browser tab is already open on tab=${tab} (${startUrl}).\nInitial receipt:\n${startReceipt}\n\n` : ''}Task (${task.category} — ${task.title}):\n${task.instruction}\n\nProvide a complete, verified, structured final answer covering all requested items.`
+    } else {
+      startUrl = task.web
+      const st = await instance.open(scope, { tab: null, destination: { url: startUrl } })
+      if (st.kind === 'done') {
+        tab = st.value.tab
+        startReceipt = pageText(st.value, `done Browser open tab=${tab}`)
+      }
+      taskPrompt = `${tab ? `The target website is already open on tab=${tab} (${startUrl}).\nInitial receipt:\n${startReceipt}\n\n` : ''}Website: ${task.web_name} (${startUrl})\nTask: ${task.ques}\n\nNavigate on this website and provide the exact verified answer.`
+    }
+
+    const messages = [
+      { role: 'system', content: sysBase },
+      { role: 'user', content: taskPrompt },
+    ]
+    const trajectory = []
+    let taskCost = 0
+    let taskPromptTok = 0
+    let taskCompTok = 0
+    let finalAnswer = ''
+    let llmError = null
+
+    for (let turn = 1; turn <= args.maxTurns; turn += 1) {
+      let mr
+      try {
+        mr = await callModel(apiKey, args.model, args.wireEffort, messages, tools)
+      } catch (e) {
+        llmError = String(e)
+        trajectory.push({
+          turn,
+          tool: 'LLM',
+          command: 'error',
+          failed: true,
+          reply_preview: llmError.slice(0, 300),
+        })
+        break
+      }
+      taskCost += mr.usage.cost_usd
+      spend += mr.usage.cost_usd
+      taskPromptTok += mr.usage.prompt_tokens
+      taskCompTok += mr.usage.completion_tokens
+
+      const am = { role: 'assistant', content: mr.text || null }
+      if (mr.toolCalls.length) am.tool_calls = mr.toolCalls
+      messages.push(am)
+      if (!mr.toolCalls.length) {
+        finalAnswer = mr.text
+        break
+      }
+      // If this was the final allowed turn and the agent still issued tool calls, execute them then ask once for final synthesis (no tools) so long-horizon tasks never lose their gathered evidence!
+      const isFinalToolTurn = turn === args.maxTurns
+
+      for (const tc of mr.toolCalls) {
+        const tname = tc.function.name
+        let parsed = {}
+        try {
+          parsed = JSON.parse(tc.function.arguments || '{}')
+        } catch {}
+        const cmd = parsed.command
+        const params = parsed.params ?? {}
+        const tt0 = performance.now()
+        let reply = ''
+        let imageDataUrl = null
+        let failed = false
+        let schemaRejected = false
+        let stepCount = 0
+
+        if (tname === 'Browser') {
+          if (cmd === 'help') {
+            reply = `done Browser help\n${params.name ? (guides[params.name] ?? guides.all) : guides.all}`
+          } else if (cmd === 'open') {
+            const dest = params.url ? { url: params.url } : { go: params.go }
+            const r = await instance.open(scope, { tab: params.tab ?? tab, destination: dest })
+            if (r.kind === 'done') {
+              tab = r.value.tab
+              reply = pageText(r.value, `done Browser open tab=${r.value.tab}`)
+            } else {
+              failed = true
+              reply = `rejected reason=${r.reason ?? r.kind}`
+            }
+          } else if (cmd === 'find') {
+            const tId = params.tab ?? tab
+            if (!tId) {
+              failed = true
+              schemaRejected = true
+              reply = 'rejected reason=invalidInput missing tab'
+            } else {
+              const r = await instance.find(scope, {
+                tab: tId,
+                query: params.query ?? '',
+                role: params.role ?? null,
+              })
+              reply =
+                r.kind === 'done'
+                  ? `done Browser find tab=${r.value.tab} matches=${r.value.items.length}\n--- BEGIN EXTERNAL DATA ---\n${r.value.items.map(i => `- ${i.role} ${JSON.stringify(i.name)} ref=${i.ref}`).join('\n')}\n--- END EXTERNAL DATA ---`
+                  : ((failed = true), `rejected reason=${r.reason ?? r.kind}`)
+            }
+          } else if (cmd === 'read') {
+            const tId = params.tab ?? tab
+            const r = await instance.read(scope, {
+              tab: tId,
+              what: params.what === 'structure' ? 'structure' : 'text',
+              scope: params.scope ?? null,
+              cursor: params.cursor ?? null,
+            })
+            reply =
+              r.kind === 'done'
+                ? `done Browser read tab=${r.value.tab} what=${r.value.what}${r.value.cursor ? ' cursor=' + r.value.cursor : ''}\n--- BEGIN EXTERNAL DATA ---\n${r.value.content}\n--- END EXTERNAL DATA ---`
+                : ((failed = true), `rejected reason=${r.reason ?? r.kind}`)
+          } else if (cmd === 'act') {
+            const tId = params.tab ?? tab
+            const st = stepsOf(toJsonValue(params.steps))
+            if (!tId) {
+              failed = true
+              schemaRejected = true
+              reply = 'rejected reason=invalidInput missing tab'
+            } else if (typeof st === 'string') {
+              failed = true
+              schemaRejected = true
+              reply = `rejected reason=invalidInput ${st}`
+            } else {
+              stepCount = st.length
+              const r = await instance.act(scope, { tab: tId, steps: st })
+              reply =
+                r.kind === 'done'
+                  ? actText(r.value, st.length)
+                  : ((failed = true), `rejected reason=${r.reason ?? r.kind}`)
+              if (r.kind === 'done' && r.value.outcomes.some(o => o.kind !== 'done')) failed = true
+            }
+          } else if (cmd === 'shot') {
+            const tId = params.tab ?? tab
+            const r = await instance.shot(scope, {
+              tab: tId,
+              scope: params.scope ?? null,
+              longSide: 1280,
+            })
+            if (r.kind === 'done') {
+              const { width, height, bytes } = r.value.image
+              reply = `done Browser shot tab=${r.value.tab} image_pixels=${width}x${height}`
+              imageDataUrl = `data:image/png;base64,${Buffer.from(bytes).toString('base64')}`
+            } else {
+              failed = true
+              reply = `rejected reason=${r.reason ?? r.kind}`
+            }
+          } else if (cmd === 'tabs') {
+            const r = await instance.tabs(scope, { close: params.close ?? null })
+            reply =
+              r.kind === 'done'
+                ? `done Browser tabs count=${r.value.length}\n${r.value.map(t => `- tab=${t.tab} url=${t.url}`).join('\n')}`
+                : ((failed = true), `rejected reason=${r.reason ?? r.kind}`)
+          } else {
+            failed = true
+            reply = `rejected reason=unsupported command=${cmd}`
+          }
+        } else if (tname === 'Web' && cmd === 'fetch') {
+          try {
+            const res = await fetch(params.url, { signal: AbortSignal.timeout(15_000) })
+            const html = await res.text()
+            const plain = html
+              .replace(/<script[\s\S]*?<\/script>/gi, '')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim()
+            reply = `done Web fetch status=${res.status}\n--- BEGIN EXTERNAL DATA ---\n${plain.slice(0, 8000)}\n--- END EXTERNAL DATA ---`
+          } catch (err) {
+            failed = true
+            reply = `failed Web fetch: ${String(err)}`
+          }
+        } else if (tname === 'Code' && cmd === 'execute') {
+          try {
+            const src = parsed.code ?? params.code ?? ''
+            const logs = []
+            const ctx = vm.createContext({
+              input: parsed.input ?? params.input ?? null,
+              console: { log: (...a) => logs.push(a.map(String).join(' ')) },
+            })
+            const val = await vm.runInContext(`(async () => {\n${src}\n})()`, ctx, {
+              timeout: 5000,
+            })
+            reply = `done Code execute\n${JSON.stringify(val)}${logs.length ? '\n' + logs.join('\n') : ''}`
+          } catch (err) {
+            failed = true
+            reply = `failed Code execute: ${String(err)}`
+          }
+        } else {
+          failed = true
+          reply = `rejected reason=unsupported tool=${tname} command=${cmd}`
+        }
+
+        trajectory.push({
+          turn,
+          tool: tname,
+          command: cmd,
+          args: params,
+          ms: Number((performance.now() - tt0).toFixed(1)),
+          failed,
+          schemaRejected,
+          stepCount,
+          reply_preview: reply.slice(0, 600),
+          reply_full: reply.slice(0, 6000),
+        })
+        messages.push({ role: 'tool', tool_call_id: tc.id, content: reply })
+        if (imageDataUrl) {
+          messages.push({
+            role: 'user',
+            content: [
+              { type: 'text', text: 'Screenshot returned by Browser.shot above:' },
+              { type: 'image_url', image_url: { url: imageDataUrl } },
+            ],
+          })
+        }
+      }
+      if (isFinalToolTurn && !finalAnswer) {
+        messages.push({
+          role: 'user',
+          content:
+            'Turn budget reached. Using ONLY the verified evidence already observed in the tool outputs above, write your complete, structured final deliverable now without calling any more tools.',
+        })
+        try {
+          const fin = await callModel(apiKey, args.model, args.wireEffort, messages, [])
+          taskCost += fin.usage.cost_usd
+          spend += fin.usage.cost_usd
+          taskPromptTok += fin.usage.prompt_tokens
+          taskCompTok += fin.usage.completion_tokens
+          finalAnswer = fin.text
+        } catch {}
+      }
+    }
+
+    let evalRes
+    if (args.bench === 'real-v2') {
+      await instance.open(scope, { tab, destination: { url: `${startUrl}/finish` } })
+      await instance.act(scope, { tab, steps: [{ do: 'wait', text: '{' }] }).catch(() => {})
+      await new Promise(r => setTimeout(r, 600))
+      let fullText = ''
+      let cursor = null
+      for (let page = 0; page < 80; page += 1) {
+        const finRead = await instance.read(scope, { tab, what: 'text', scope: null, cursor })
+        if (finRead.kind !== 'done') break
+        fullText += finRead.value.content
+        if (finRead.value.cursor === null) break
+        cursor = finRead.value.cursor
+      }
+      let finishJson = {}
+      let finishParsed = false
+      const a = fullText.indexOf('{')
+      const b = fullText.lastIndexOf('}')
+      if (a >= 0 && b > a) {
+        try {
+          finishJson = JSON.parse(fullText.slice(a, b + 1))
+          finishParsed = true
+        } catch {}
+      }
+      evalRes = finishParsed
+        ? runRealEvalScript(task, finishJson, args.out)
+        : { evaluated: false, passed: false, score: 0, stdout: 'finish_json_unparsed' }
+    } else if (args.bench === 'odysseys2') {
+      evalRes = await judgeOdysseys2(
+        apiKey,
+        args.judgeModel,
+        judgePromptText,
+        task,
+        trajectory,
+        finalAnswer,
+      )
+      judgeSpend += evalRes.judge_cost_usd ?? 0
+    } else {
+      evalRes = await judgeWebVoyager(apiKey, args.judgeModel, task, trajectory, finalAnswer)
+      judgeSpend += evalRes.judge_cost_usd ?? 0
+    }
+
+    await instance.release(scope).catch(() => {})
+    const e2eMs = Number((performance.now() - t0).toFixed(1))
+
+    // Save full per-task trajectory trace artifact
+    const trajFile = join(
+      args.out,
+      'trajectories',
+      `${taskId.replace(/[^a-zA-Z0-9_.-]/g, '_')}.json`,
+    )
+    writeFileSync(
+      trajFile,
+      JSON.stringify(
+        {
+          benchmark: args.bench,
+          task_id: taskId,
+          site_or_category: task.website ?? task.category ?? task.web_name,
+          model: args.model,
+          effort: args.effort,
+          e2e_ms: e2eMs,
+          turns: Math.max(1, ...trajectory.map(t => t.turn), 1),
+          calls: trajectory.length,
+          prompt_tokens: taskPromptTok,
+          completion_tokens: taskCompTok,
+          cost_usd: Number(taskCost.toFixed(5)),
+          llm_error: llmError,
+          final_answer: finalAnswer,
+          eval: evalRes,
+          trajectory,
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    )
+
+    const rowOut = {
+      id: taskId,
+      site_or_category: task.website ?? task.category ?? task.web_name,
+      e2e_ms: e2eMs,
+      turns: Math.max(1, ...trajectory.map(t => t.turn), 1),
+      calls: trajectory.length,
+      schema_rejects: trajectory.filter(t => t.schemaRejected).length,
+      help_hedges: trajectory.filter(t => t.command === 'help').length,
+      starve_finds: trajectory.filter(t => t.command === 'find').length,
+      prompt_tokens: taskPromptTok,
+      completion_tokens: taskCompTok,
+      cost_usd: Number(taskCost.toFixed(5)),
+      eval: evalRes,
+      trajectory_file: trajFile,
+    }
+    results.push(rowOut)
+    console.log(
+      `[${args.bench}|${args.model}] ${taskId} (${rowOut.site_or_category}) pass=${evalRes.passed} score=${evalRes.score} turns=${rowOut.turns} calls=${rowOut.calls} rejects=${rowOut.schema_rejects} ms=${e2eMs} cost=$${rowOut.cost_usd}`,
+    )
+  }
+
+  const n = Math.max(1, results.length)
+  const summary = {
+    benchmark: args.bench,
+    model: args.model,
+    effort: args.effort,
+    use_decisions: args.useDecisions,
+    decisions_stats: decisionsBundle ? decisionsBundle.stats : null,
+    n: results.length,
+    pass_rate: Number((results.filter(r => r.eval?.passed).length / n).toFixed(4)),
+    mean_score: Number(
+      (results.reduce((a, r) => a + Number(r.eval?.score ?? 0), 0) / n).toFixed(4),
+    ),
+    avg_turns: Number((results.reduce((a, r) => a + r.turns, 0) / n).toFixed(2)),
+    avg_calls: Number((results.reduce((a, r) => a + r.calls, 0) / n).toFixed(2)),
+    schema_rejects: results.reduce((a, r) => a + r.schema_rejects, 0),
+    help_hedges: results.reduce((a, r) => a + r.help_hedges, 0),
+    total_cost_usd: Number(spend.toFixed(5)),
+    judge_cost_usd: Number(judgeSpend.toFixed(5)),
+    results,
+  }
+  writeFileSync(join(args.out, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`, 'utf8')
+  console.log(
+    `\n=== ${args.bench.toUpperCase()} (${args.model}) SUMMARY ===\n` +
+      JSON.stringify({ ...summary, results: undefined }, null, 2),
+  )
+} finally {
+  await instance.stop().catch(() => {})
+}

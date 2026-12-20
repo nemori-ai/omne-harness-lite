@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 480" width="980" height="480" role="img" aria-label="OMNE Browser r10 across REAL v2, WebVoyager and Odysseys2 with 6 Models">
+<title>OMNE Browser r10 across REAL v2, WebVoyager and Odysseys2 with 6 Models</title>
+
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+
+<rect class="bg" x="0" y="0" width="980" height="480" rx="8"/>
+<text class="title" x="20" y="28">OMNE Browser (r10) × 6 模型在三套主流行业基准上的实测对比（含轨迹存证）</text>
+<text class="subtitle" x="20" y="47">左：REAL v2（9 现代 React 克隆站 18 题，确定性 Python 判定）；中：WebVoyager（15 活站，WebJudge）；右：Odysseys2（14 题 7 类，CMU 官方 Judge，14 轮预算）</text>
+<rect class="c1" x="20" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="34" y="67">REAL v2 通过率 (%)</text>
+<rect class="c3" x="165" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="179" y="67">WebVoyager 通过率 (%)</text>
+<rect class="c2" x="330" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="344" y="67">Odysseys2 细则得分 (%)</text>
+<rect class="c7" x="495" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="509" y="67">跨 Harness 参照：Claude Opus 5.5（REAL v2 58.3%）</text>
+<rect class="panel" x="20" y="78" width="300" height="270" rx="6"/>
+<text class="sec-title" x="32" y="99">REAL v2 (18 题 · 9 站)</text>
+<line class="grid" x1="134.0" y1="108" x2="134.0" y2="322"/>
+<text class="tick" x="134.0" y="338" text-anchor="middle">0%</text>
+<line class="grid" x1="169.5" y1="108" x2="169.5" y2="322"/>
+<text class="tick" x="169.5" y="338" text-anchor="middle">20%</text>
+<line class="grid" x1="205.0" y1="108" x2="205.0" y2="322"/>
+<text class="tick" x="205.0" y="338" text-anchor="middle">40%</text>
+<line class="grid" x1="240.5" y1="108" x2="240.5" y2="322"/>
+<text class="tick" x="240.5" y="338" text-anchor="middle">60%</text>
+<line class="grid" x1="276.0" y1="108" x2="276.0" y2="322"/>
+<text class="tick" x="276.0" y="338" text-anchor="middle">80%</text>
+<text class="axis-label" x="32" y="131">Claude Sonnet 5.5</text>
+<rect class="c1" x="134" y="119" width="98.6" height="15" rx="3"/>
+<text class="val" x="312" y="131" text-anchor="end">55.6%</text>
+<text class="tick" x="32" y="142">攻克 7/9 站 · $7.30</text>
+<text class="axis-label" x="32" y="164">Kimi K3</text>
+<rect class="c1" x="134" y="152" width="59.2" height="15" rx="3"/>
+<text class="val" x="312" y="164" text-anchor="end">33.3%</text>
+<text class="tick" x="32" y="175">攻克 5/9 站 · $2.44</text>
+<text class="axis-label" x="32" y="197">MiniMax M4</text>
+<rect class="c1" x="134" y="185" width="19.7" height="15" rx="3"/>
+<text class="val" x="312" y="197" text-anchor="end">11.1%</text>
+<text class="tick" x="32" y="208">攻克 2/9 站 · $0.57</text>
+<text class="axis-label" x="32" y="230">GPT-6 Luna</text>
+<rect class="c1" x="134" y="218" width="29.6" height="15" rx="3"/>
+<text class="val" x="312" y="230" text-anchor="end">16.7%</text>
+<text class="tick" x="32" y="241">攻克 3/9 站 · $0.10</text>
+<text class="axis-label" x="32" y="263">DeepSeek V4.1-F</text>
+<rect class="c1" x="134" y="251" width="19.7" height="15" rx="3"/>
+<text class="val" x="312" y="263" text-anchor="end">11.1%</text>
+<text class="tick" x="32" y="274">攻克 2/9 站 · $0.13</text>
+<text class="axis-label" x="32" y="296">MiMo V2.6-Flash</text>
+<rect class="c1" x="134" y="284" width="29.6" height="15" rx="3"/>
+<text class="val" x="312" y="296" text-anchor="end">16.7%</text>
+<text class="tick" x="32" y="307">攻克 3/9 站 · $0.30</text>
+<rect class="panel" x="340" y="78" width="300" height="270" rx="6"/>
+<text class="sec-title" x="352" y="99">WebVoyager (15 活站)</text>
+<line class="grid" x1="454.0" y1="108" x2="454.0" y2="322"/>
+<text class="tick" x="454.0" y="338" text-anchor="middle">0%</text>
+<line class="grid" x1="489.5" y1="108" x2="489.5" y2="322"/>
+<text class="tick" x="489.5" y="338" text-anchor="middle">20%</text>
+<line class="grid" x1="525.0" y1="108" x2="525.0" y2="322"/>
+<text class="tick" x="525.0" y="338" text-anchor="middle">40%</text>
+<line class="grid" x1="560.5" y1="108" x2="560.5" y2="322"/>
+<text class="tick" x="560.5" y="338" text-anchor="middle">60%</text>
+<line class="grid" x1="596.0" y1="108" x2="596.0" y2="322"/>
+<text class="tick" x="596.0" y="338" text-anchor="middle">80%</text>
+<text class="axis-label" x="352" y="131">Claude Sonnet 5.5</text>
+<rect class="c3" x="454" y="119" width="118.3" height="15" rx="3"/>
+<text class="val" x="632" y="131" text-anchor="end">66.7%</text>
+<text class="tick" x="352" y="142">10/15 · 轮 5.2 · $2.18</text>
+<text class="axis-label" x="352" y="164">Kimi K3</text>
+<rect class="c3" x="454" y="152" width="59.2" height="15" rx="3"/>
+<text class="val" x="632" y="164" text-anchor="end">33.3%</text>
+<text class="tick" x="352" y="175">5/15 · 轮 8.1 · $1.10</text>
+<text class="axis-label" x="352" y="197">MiniMax M4</text>
+<rect class="c3" x="454" y="185" width="71.0" height="15" rx="3"/>
+<text class="val" x="632" y="197" text-anchor="end">40.0%</text>
+<text class="tick" x="352" y="208">6/15 · 轮 11.7 · $0.32</text>
+<text class="axis-label" x="352" y="230">GPT-6 Luna</text>
+<rect class="c3" x="454" y="218" width="47.3" height="15" rx="3"/>
+<text class="val" x="632" y="230" text-anchor="end">26.7%</text>
+<text class="tick" x="352" y="241">4/15 · 轮 10.8 · $0.04</text>
+<text class="axis-label" x="352" y="263">DeepSeek V4.1-F</text>
+<rect class="c3" x="454" y="251" width="47.3" height="15" rx="3"/>
+<text class="val" x="632" y="263" text-anchor="end">26.7%</text>
+<text class="tick" x="352" y="274">4/15 · 轮 11.4 · $0.08</text>
+<text class="axis-label" x="352" y="296">MiMo V2.6-Flash</text>
+<rect class="c3" x="454" y="284" width="23.7" height="15" rx="3"/>
+<text class="val" x="632" y="296" text-anchor="end">13.3%</text>
+<text class="tick" x="352" y="307">2/15 · 轮 11.7 · $0.11</text>
+<rect class="panel" x="660" y="78" width="300" height="270" rx="6"/>
+<text class="sec-title" x="672" y="99">Odysseys2 (14 题 · 14 轮)</text>
+<line class="grid" x1="774.0" y1="108" x2="774.0" y2="322"/>
+<text class="tick" x="774.0" y="338" text-anchor="middle">0%</text>
+<line class="grid" x1="809.5" y1="108" x2="809.5" y2="322"/>
+<text class="tick" x="809.5" y="338" text-anchor="middle">5%</text>
+<line class="grid" x1="845.0" y1="108" x2="845.0" y2="322"/>
+<text class="tick" x="845.0" y="338" text-anchor="middle">10%</text>
+<line class="grid" x1="880.5" y1="108" x2="880.5" y2="322"/>
+<text class="tick" x="880.5" y="338" text-anchor="middle">15%</text>
+<line class="grid" x1="916.0" y1="108" x2="916.0" y2="322"/>
+<text class="tick" x="916.0" y="338" text-anchor="middle">20%</text>
+<text class="axis-label" x="672" y="131">Claude Sonnet 5.5</text>
+<rect class="c2" x="774" y="119" width="20.9" height="15" rx="3"/>
+<text class="val" x="952" y="131" text-anchor="end">2.9%</text>
+<text class="tick" x="672" y="142">n=14 · $7.11</text>
+<text class="axis-label" x="672" y="164">Kimi K3</text>
+<rect class="c2" x="774" y="152" width="40.8" height="15" rx="3"/>
+<text class="val" x="952" y="164" text-anchor="end">5.8%</text>
+<text class="tick" x="672" y="175">n=14 · $2.47</text>
+<text class="axis-label" x="672" y="197">MiniMax M4</text>
+<rect class="c2" x="774" y="185" width="68.3" height="15" rx="3"/>
+<text class="val" x="952" y="197" text-anchor="end">9.6%</text>
+<text class="tick" x="672" y="208">n=14 · $0.69</text>
+<text class="axis-label" x="672" y="230">GPT-6 Luna</text>
+<rect class="c2" x="774" y="218" width="75.5" height="15" rx="3"/>
+<text class="val" x="952" y="230" text-anchor="end">10.6%</text>
+<text class="tick" x="672" y="241">n=14 · $0.07</text>
+<text class="axis-label" x="672" y="263">DeepSeek V4.1-F</text>
+<rect class="c2" x="774" y="251" width="67.0" height="15" rx="3"/>
+<text class="val" x="952" y="263" text-anchor="end">9.4%</text>
+<text class="tick" x="672" y="274">n=14 · $0.18</text>
+<text class="axis-label" x="672" y="296">MiMo V2.6-Flash</text>
+<rect class="c2" x="774" y="284" width="55.9" height="15" rx="3"/>
+<text class="val" x="952" y="296" text-anchor="end">7.9%</text>
+<text class="tick" x="672" y="307">n=14 · $0.28</text>
+<rect class="panel" x="20" y="362" width="940" height="104" rx="6"/>
+<text class="sec-title" x="34" y="384">Wave 3 深度爬山 + 三大行业基准全景收口（304 条完整 JSON 轨迹归档私有数据仓）</text>
+<rect class="bg" x="32" y="396" width="148" height="60" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="40" y="412">REAL v2 9 站实测</text>
+<text class="val" x="40" y="430">Sonnet 55.6% (7/9 站)</text>
+<text class="delta-good" x="40" y="447">Opus 58.3% · Kimi 33.3%</text>
+<rect class="bg" x="186" y="396" width="148" height="60" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="194" y="412">WebVoyager 活站</text>
+<text class="val" x="194" y="430">Sonnet 66.7% (10/15)</text>
+<text class="delta-good" x="194" y="447">非验证 69.2% · 0 拒绝</text>
+<rect class="bg" x="340" y="396" width="148" height="60" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="348" y="412">Odysseys2 14 轮</text>
+<text class="val" x="348" y="430">Luna 10.6% · DS 9.4%</text>
+<text class="delta-good" x="348" y="447">暴露反爬与长程瓶颈</text>
+<rect class="bg" x="494" y="396" width="148" height="60" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="502" y="412">r10 活体 Rust CDP</text>
+<text class="val" x="502" y="430">42.2→41.6ms (等价)</text>
+<text class="delta-good" x="502" y="447">87KB WASM · 10k 3.95×</text>
+<rect class="bg" x="648" y="396" width="148" height="60" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="656" y="412">r10 调优与留出</text>
+<text class="val" x="656" y="430">Luna +8.8pp · DS 97%</text>
+<text class="delta-good" x="656" y="447">MiniMax +2.9pp · 0 违规</text>
+<rect class="bg" x="802" y="396" width="148" height="60" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="810" y="412">全程 $200 预算结账</text>
+<text class="val" x="810" y="430">实付 $184.70 / $200</text>
+<text class="delta-good" x="810" y="447">W1+W2 $131 · W3 $53</text>
+</svg>

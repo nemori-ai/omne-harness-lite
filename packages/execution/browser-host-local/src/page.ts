@@ -10,6 +10,7 @@ import type {
 } from '@omne-harness/browser'
 import type { PageChallenge, PageEvent } from '@omne-harness/execution-environment-contract'
 import type { CDPSession, KeyInput, Page } from 'puppeteer-core'
+import { currentRawCdpAxTreeDecoder, utf8BytesOf } from './raw-cdp-bypass.ts'
 
 export const NAVIGATION_MS = 30_000
 
@@ -248,6 +249,12 @@ const SELECT_ALL = `function () {
   else { const range = document.createRange(); range.selectNodeContents(this); const chosen = getSelection(); chosen.removeAllRanges(); chosen.addRange(range) }
 }`
 
+const REACT_SYNC_FILL = `function () {
+  this.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true, inputType: 'insertText' }))
+  this.dispatchEvent(new Event('change', { bubbles: true }))
+  this.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Unidentified' }))
+}`
+
 const CHOOSE = `function (option) {
   const found = Array.from(this.options).find(each => each.label === option || each.text === option || each.value === option)
   if (found === undefined) return false
@@ -268,14 +275,22 @@ export class PuppeteerPage implements DriverPage {
   readonly #raw: CDPSession
   readonly #around: AroundAction
   readonly #window: PageWindow
+  readonly #readRawAxTree: (() => Promise<string | undefined>) | undefined
   readonly #hidden: (() => void)[] = []
   #events: PageEvent[] = []
 
-  constructor(page: Page, raw: CDPSession, around: AroundAction, window: PageWindow) {
+  constructor(
+    page: Page,
+    raw: CDPSession,
+    around: AroundAction,
+    window: PageWindow,
+    readRawAxTree?: () => Promise<string | undefined>,
+  ) {
     this.#page = page
     this.#raw = raw
     this.#around = around
     this.#window = window
+    this.#readRawAxTree = readRawAxTree
   }
 
   heard(happened: PageEvent): void {
@@ -320,7 +335,26 @@ export class PuppeteerPage implements DriverPage {
     return { url: this.#page.url(), title: await this.#page.title() }
   }
 
+  async outlineDirect(refPrefix: string, budget: number) {
+    const decoder = currentRawCdpAxTreeDecoder()
+    if (decoder?.outlineDirect === undefined || this.#readRawAxTree === undefined) return null
+    const rawFrame = await this.#readRawAxTree()
+    if (rawFrame === undefined || rawFrame.includes('"error":')) return null
+    return decoder.outlineDirect(utf8BytesOf(rawFrame), refPrefix, budget)
+  }
+
   async tree(): Promise<readonly TreeNode[]> {
+    const decoder = currentRawCdpAxTreeDecoder()
+    if (decoder !== null && this.#readRawAxTree !== undefined) {
+      const [rawFrame, passwords] = await Promise.all([
+        this.#readRawAxTree(),
+        passwordInputs(this.#raw),
+      ])
+      if (rawFrame !== undefined && !rawFrame.includes('"error":')) {
+        const decoded = decoder.decodeTree(utf8BytesOf(rawFrame), passwords)
+        if (decoded !== null) return decoded
+      }
+    }
     const [{ nodes }, passwords] = await Promise.all([
       this.#raw.send('Accessibility.getFullAXTree'),
       passwordInputs(this.#raw),
@@ -383,7 +417,7 @@ export class PuppeteerPage implements DriverPage {
     switch (action.do) {
       case 'click':
         await this.#page.mouse.click(point.x, point.y)
-        await new Promise(resolve => setTimeout(resolve, 30))
+        await new Promise(resolve => setTimeout(resolve, 15))
         return { kind: 'done' }
       case 'hover':
         await this.#page.mouse.move(point.x, point.y)
@@ -401,11 +435,7 @@ export class PuppeteerPage implements DriverPage {
         await this.#raw.send('DOM.focus', { backendNodeId: action.node })
         await onElement(this.#raw, action.node, SELECT_ALL)
         await this.#raw.send('Input.insertText', { text: action.text })
-        await onElement(
-          this.#raw,
-          action.node,
-          `function () { this.dispatchEvent(new Event('input', { bubbles: true })); this.dispatchEvent(new Event('change', { bubbles: true })) }`,
-        )
+        await onElement(this.#raw, action.node, REACT_SYNC_FILL)
         if (action.secret) await onElement(this.#raw, action.node, HIDE_TYPED)
         return { kind: 'done' }
       case 'select': {

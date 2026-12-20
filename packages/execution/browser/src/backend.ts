@@ -1,4 +1,5 @@
 import type {
+  OutlineItem,
   PageChallenge,
   PageEvent,
   PageViewport,
@@ -69,6 +70,10 @@ export interface DriverPage {
   ): Promise<'arrived' | 'failed' | 'unknown'>
   facts(): Promise<{ readonly url: string; readonly title: string }>
   tree(): Promise<readonly TreeNode[]>
+  outlineDirect?(
+    refPrefix: string,
+    budget: number,
+  ): Promise<{ readonly items: readonly OutlineItem[]; readonly more: number } | null>
   /** The node resolves and is still in the current document. */
   alive(node: NodeId): Promise<boolean>
   frameOriginOf(node: NodeId): Promise<string | undefined>

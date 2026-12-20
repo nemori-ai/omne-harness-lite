@@ -153,8 +153,20 @@ async function callModel(apiKey, model, wireEffort, messages, tools) {
     const input = []
     for (const m of messages) {
       if (m.role === 'system') continue
-      if (m.role === 'user') input.push({ role: 'user', content: m.content })
-      else if (m.role === 'assistant') {
+      if (m.role === 'user') {
+        if (Array.isArray(m.content)) {
+          input.push({
+            role: 'user',
+            content: m.content.map(part =>
+              part.type === 'image_url'
+                ? { type: 'input_image', image_url: part.image_url?.url ?? part.image_url }
+                : { type: 'input_text', text: part.text ?? '' },
+            ),
+          })
+        } else {
+          input.push({ role: 'user', content: m.content })
+        }
+      } else if (m.role === 'assistant') {
         if (m.content) input.push({ role: 'assistant', content: m.content })
         for (const tc of m.tool_calls ?? []) {
           input.push({

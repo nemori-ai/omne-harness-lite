@@ -30,3 +30,9 @@ export {
   serverRun,
 } from './platforms.ts'
 export { SEAT_MARK_FILE, type SeatMark, seatMarkAt } from './seat-mark.ts'
+export {
+  createWasmCdpAxTreeDecoder,
+  currentRawCdpAxTreeDecoder,
+  setRawCdpAxTreeDecoder,
+  type RawCdpAxTreeDecoder,
+} from './raw-cdp-bypass.ts'
