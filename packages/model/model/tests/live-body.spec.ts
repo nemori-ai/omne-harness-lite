@@ -486,6 +486,8 @@ describe('after the call settles', () => {
   })
 
   it.each([
+    ['an opened', OPENED],
+    ['an event', said('late')],
     ['a close', { kind: 'closed' }],
     ['a lost connection', { kind: 'lost' }],
     ['a usage', { kind: 'account', account: { event: 'usage', value: { usage: [], cost: [] } } }],

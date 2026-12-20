@@ -125,6 +125,13 @@ describe('one plugin on one side: when the load in flight ends', () => {
       loading('v2', { over: 'v0' }),
       [load('v2')],
     ],
+    [
+      'broke, and the list rolled back to the older generation still live',
+      loading('v2', { next: { load: 'v1' }, over: 'v1' }),
+      BROKE,
+      loaded('v1'),
+      [],
+    ],
     ['the floor holds it', loading('v1'), { kind: 'held' }, held('v1'), []],
     [
       'the floor holds it, over an older one',

@@ -34,10 +34,7 @@ function unpackGive(asking: unknown): IntakeGive | undefined {
   return { tenant, session, source, member, entry, request } as IntakeGive
 }
 
-function bodyPeersOf(
-  holders: SessionHolders | undefined,
-  currentSession: () => string,
-): BodyPeers | undefined {
+function bodyPeersOf(holders: SessionHolders | undefined): BodyPeers | undefined {
   if (holders === undefined) return undefined
   return {
     self: holders.self,
@@ -50,26 +47,27 @@ function bodyPeersOf(
     answer: () => () => undefined,
     async holderOf(domain) {
       if (domain.scope.kind !== 'tenant') return null
-      return holders.holderOf(domain.scope.tenant, currentSession())
+      const session = domain.transactionDomain.startsWith('session/')
+        ? domain.transactionDomain.slice('session/'.length)
+        : ''
+      return holders.holderOf(domain.scope.tenant, session)
     },
   }
 }
 
 /** A call is in the process that holds its session: an entry no call here takes goes to that process, once. */
 export function crossingGive(holders: () => SessionHolders | undefined, here: Give): Give {
-  let noCallDetail = 'no call open here'
-  let sessionAsked = ''
+  const details = new WeakMap<IntakeGive, string>()
   const body = createBody<IntakeGive, IntakeGiven>(
-    () => bodyPeersOf(holders(), () => sessionAsked),
+    () => bodyPeersOf(holders()),
     new Set(),
     INTAKE_GIVE_TOPIC,
     input => ({ kind: 'session', tenant: input.tenant, session: input.session }),
     {
       async answer(input) {
-        sessionAsked = input.session
         const local = await here(input)
         if (!noCall(local)) return local
-        noCallDetail = (local as Extract<IntakeGiven, { kind: 'refused' }>).detail
+        details.set(input, (local as Extract<IntakeGiven, { kind: 'refused' }>).detail)
         return ABSENT
       },
       read: givenOf,
@@ -79,7 +77,11 @@ export function crossingGive(holders: () => SessionHolders | undefined, here: Gi
   return async input =>
     matchAsked(await body.ask(input), {
       answered: answer => answer,
-      absent: () => ({ kind: 'refused', why: 'no-call', detail: noCallDetail }),
+      absent: () => ({
+        kind: 'refused',
+        why: 'no-call',
+        detail: details.get(input) ?? 'no call open here',
+      }),
       unavailable: () => UNAVAILABLE,
       unknown: () => UNKNOWN,
     })

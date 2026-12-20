@@ -192,9 +192,11 @@ class SlotStarts {
       .start(name)
       .then(async child => {
         if (child === undefined || this.#stopped) {
-          this.#children().of(name)?.process.kill('SIGKILL')
+          if (child !== undefined && this.#children().of(name) === child)
+            child.process.kill('SIGKILL')
           return false
         }
+        this.#starting.delete(slot)
         await this.#cameUp(slot)
         return true
       })

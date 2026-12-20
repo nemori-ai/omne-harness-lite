@@ -122,6 +122,16 @@ function callers(spot: Spot): (readonly [number, Spot])[] {
   )
 }
 
+function activeCallers(spot: Spot): (readonly [number, Spot])[] {
+  const { waiting, node } = spot.region
+  if (waiting.for === 'call') return [[waiting.call, spot]]
+  if (waiting.for !== 'shares') return []
+  const map = mapAt(spot.graph, node)
+  return Object.entries(waiting.open).flatMap(([share, entry]) =>
+    entry.withdrawn ? [] : activeCallers(shareSpot(spot, map, waiting, Number(share))),
+  )
+}
+
 const exitOf = (node: LoopNode, outcome: string) =>
   loopNodeExits(node).find(([name]) => name === outcome)?.[1]
 
@@ -167,8 +177,9 @@ function ended({ of, node, shares, share }: Share, end: LoopShareEnd): void {
     shares.won = share
     shares.next = shares.items.length
     for (const [index, loser] of Object.entries(shares.open)) {
+      if (loser.withdrawn) continue
       loser.withdrawn = true
-      for (const [call, caller] of callers(shareSpot(of, node, shares, Number(index))))
+      for (const [call, caller] of activeCallers(shareSpot(of, node, shares, Number(index))))
         of.run.state.withdrawals.push(ask(caller, { kind: 'withdraw', of: call }))
     }
   }

@@ -44,13 +44,14 @@ export type Row<O> =
   | Readonly<{ kind: 'admit' }>
   | Readonly<{ kind: 'refused'; failure: Failure }>
 
-type Occupied<D> = Readonly<{
-  kind: 'occupied'
-  execution: AgentExecutionId
-  drive: D
-  stop: AbortController
-  left: Promise<void>
-}>
+type Occupied<D> = {
+  readonly kind: 'occupied'
+  readonly execution: AgentExecutionId
+  readonly drive: D
+  readonly stop: AbortController
+  readonly left: Promise<void>
+  exited: boolean
+}
 
 type Held<D, O> =
   | Readonly<{ kind: 'free' }>
@@ -168,7 +169,7 @@ export class RuntimeSlot<D extends SlotDrive, O> {
       outcome.resolve(landed)
       return landed
     } catch (error) {
-      this.hold(before)
+      this.hold(before.kind === 'occupied' && before.exited ? FREE : before)
       outcome.resolve(
         fail({ kind: 'unavailable', owner: 'loop-engine', diagnostic: String(error) }),
       )
@@ -317,9 +318,17 @@ export class RuntimeSlot<D extends SlotDrive, O> {
   private start(execution: AgentExecutionId, drive: D): void {
     const stop = new AbortController()
     const left = Promise.withResolvers<void>()
-    const held: Occupied<D> = { kind: 'occupied', execution, drive, stop, left: left.promise }
+    const held: Occupied<D> = {
+      kind: 'occupied',
+      execution,
+      drive,
+      stop,
+      left: left.promise,
+      exited: false,
+    }
     this.hold(held)
     const leave = (failure: Failure | null) => {
+      held.exited = true
       if (this.held === held) this.hold(FREE)
       left.resolve()
       this.stopped(execution, drive, failure)
