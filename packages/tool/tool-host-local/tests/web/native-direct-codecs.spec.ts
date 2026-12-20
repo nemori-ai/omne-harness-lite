@@ -48,6 +48,7 @@ describe('native direct search codecs', () => {
     expect('ok' in result && JSON.parse(result.ok.body ?? '')).toEqual({
       q: input.query,
       num: 2,
+      provider: 'bing',
       respondWith: 'content',
       maxTokens: 1000,
       site: ['example.com'],
@@ -64,6 +65,30 @@ describe('native direct search codecs', () => {
         {},
       ),
     ).toHaveProperty('ok.0.excerpt', 'SERP')
+  })
+  it('asks Jina for a provider that returns source URLs and never the Google redirects', () => {
+    const sent = (configuration: unknown) => {
+      const result = jinaSearchCodec.encode(input, configuration)
+      return 'ok' in result ? JSON.parse(result.ok.body ?? '').provider : result
+    }
+    expect(sent({})).toBe('bing')
+    expect(sent({ provider: 'reader' })).toBe('reader')
+    expect(jinaSearchCodec.acceptsConfiguration({ provider: 'google' })).toBe(false)
+  })
+  it('answers the Jina no-results reply as confirmed zero hits and leaves every other reply alone', () => {
+    const noResults = {
+      data: null,
+      code: 422,
+      name: 'AssertionFailureError',
+      status: 42206,
+      message: 'No search results available for query site:example.com release',
+    }
+    const answer = jinaSearchCodec.decodeStatus
+    expect(answer?.(422, noResults, input, {})).toEqual({ ok: [] })
+    expect(answer?.(404, noResults, input, {})).toBeUndefined()
+    expect(answer?.(422, { ...noResults, status: 42201 }, input, {})).toBeUndefined()
+    expect(answer?.(422, { ...noResults, message: 'Invalid query' }, input, {})).toBeUndefined()
+    expect(answer?.(422, 'No search results available', input, {})).toBeUndefined()
   })
   it('separates Kimi modes and ranks native chunks within each page', () => {
     expect(kimiBasicSearchCodec.acceptsConfiguration({ sites: ['example.com'] })).toBe(false)

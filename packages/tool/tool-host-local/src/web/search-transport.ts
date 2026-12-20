@@ -60,24 +60,35 @@ function upstreamStatusFailure(status: number): Outcome<never, WebFailure> {
   }
 }
 
+function parsedJson(bytes: Uint8Array): { value: unknown } | undefined {
+  try {
+    return { value: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) }
+  } catch {
+    return undefined
+  }
+}
+
 async function decodeResponseJson(
-  decode: WebSearchCodec['decode'],
+  decode: (value: unknown) => ReturnType<WebSearchCodec['decode']>,
   bytes: Uint8Array,
   input: WebSearchInput,
-  configuration: unknown,
 ): Promise<Outcome<readonly SearchHit[], WebFailure>> {
-  let value: unknown
-  try {
-    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-  } catch {
+  const parsed = parsedJson(bytes)
+  if (parsed === undefined)
     return fail({ kind: 'unavailable', diagnostic: 'search provider returned invalid JSON' })
-  }
   let decoded: Outcome<readonly SearchHit[], WebFailure>
   try {
-    decoded = await Promise.resolve(decode(value, input, configuration))
+    decoded = await Promise.resolve(decode(parsed.value))
   } catch {
     return fail({ kind: 'unavailable', diagnostic: 'search decoder failed' })
   }
+  return boundedHits(decoded, input)
+}
+
+function boundedHits(
+  decoded: Outcome<readonly SearchHit[], WebFailure>,
+  input: WebSearchInput,
+): Outcome<readonly SearchHit[], WebFailure> {
   if (typeof decoded !== 'object' || decoded === null)
     return fail({ kind: 'unavailable', diagnostic: 'search decoder exceeded result bounds' })
   if ('failure' in decoded) return decoded
@@ -115,6 +126,7 @@ export async function executeWebSearch(
   }
   const encode = options.codec.encode
   const decode = options.codec.decode
+  const decodeStatus = options.codec.decodeStatus
   const destination = new URL(options.destination.href)
   if (
     destination.username ||
@@ -193,15 +205,32 @@ export async function executeWebSearch(
       signal: AbortSignal.any([signal, total]),
       ...(request.data.body === undefined ? {} : { body: request.data.body }),
     })
+    const json =
+      parseContentType(response.headers.get('content-type')).mediaType === 'application/json'
     if (response.status < 200 || response.status >= 300) {
-      await response.body?.cancel()
-      return upstreamStatusFailure(response.status)
+      if (decodeStatus === undefined || !json) {
+        await response.body?.cancel()
+        return upstreamStatusFailure(response.status)
+      }
+      const body = await readCapped(response.body, maximum)
+      const parsed = body.truncated ? undefined : parsedJson(body.bytes)
+      let answer: Outcome<readonly SearchHit[], WebFailure> | undefined
+      try {
+        answer =
+          parsed &&
+          (await Promise.resolve(decodeStatus(response.status, parsed.value, input, configuration)))
+      } catch {
+        answer = undefined
+      }
+      return answer === undefined
+        ? upstreamStatusFailure(response.status)
+        : boundedHits(answer, input)
     }
     const body = await readCapped(response.body, maximum)
     if (body.truncated) return fail({ kind: 'too-large' })
-    if (parseContentType(response.headers.get('content-type')).mediaType !== 'application/json')
+    if (!json)
       return fail({ kind: 'unavailable', diagnostic: 'search provider did not return JSON' })
-    return await decodeResponseJson(decode, body.bytes, input, configuration)
+    return await decodeResponseJson(value => decode(value, input, configuration), body.bytes, input)
   } catch {
     return fail({
       kind: 'unknown',

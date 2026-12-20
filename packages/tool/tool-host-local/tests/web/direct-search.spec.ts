@@ -8,6 +8,7 @@ import {
   searchTargetFingerprint,
   executeWebSearch,
   exaSearchCodec,
+  jinaSearchCodec,
   searxngSearchCodec,
 } from '../../src/web.ts'
 import { startWebFixture, type WebFixture } from './fixture.ts'
@@ -182,6 +183,48 @@ it.each([
         signal(),
       ),
     ).toMatchObject({ failure: { kind } })
+  },
+)
+it.each([
+  [
+    422,
+    'application/json',
+    { code: 422, status: 42206, message: 'No search results available for query x' },
+    { ok: [] },
+  ],
+  [
+    422,
+    'application/json',
+    { code: 422, status: 42206, message: 'Invalid query' },
+    { failure: { kind: 'upstream', status: 422 } },
+  ],
+  [
+    422,
+    'text/plain',
+    'No search results available',
+    { failure: { kind: 'upstream', status: 422 } },
+  ],
+  [
+    500,
+    'application/json',
+    { code: 422, status: 42206, message: 'No search results available' },
+    { failure: { kind: 'upstream', status: 500 } },
+  ],
+  [429, 'application/json', { code: 429 }, { failure: { kind: 'rate-limited' } }],
+])(
+  'lets the codec answer only the replies it documents: status %s %s',
+  async (status, contentType, body, expected) => {
+    server.exa.answer = {
+      status,
+      contentType,
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    }
+    const result = await executeWebSearch(
+      { ...options(), codec: jinaSearchCodec, configuration: {} },
+      input,
+      signal(),
+    )
+    expect(result).toEqual(expected)
   },
 )
 it('bounds request and response before/while reading and never retries an unknown result', async () => {
