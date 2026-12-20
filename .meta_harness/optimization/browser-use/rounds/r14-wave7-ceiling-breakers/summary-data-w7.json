@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T12:09:25.002435+00:00",
+  "generated_at": "2026-12-20T13:45:58.717652+00:00",
   "wave": "Wave 7 (r14) — Ceiling Breakers (Code.Browser + DOM/Calendar Grafting + <img alt> + In-Flight Fetch Settle)",
   "stage0_r14": {
     "act10_p50_ms": 602.07,
@@ -306,18 +306,80 @@
   },
   "archive": {
     "file": "omne-r14-wave7-ceiling-breakers-trajectories.tar.gz",
-    "sha256_prefix": "99c7d3b7bab93e69",
-    "new_trajectories": 261
+    "sha256_prefix": "d2aafe922f9c4ad9",
+    "new_trajectories": 322
   },
-  "total_archived_trajectories": 1545,
+  "total_archived_trajectories": 1606,
   "budget_ledger_wave7_50": {
     "wave7_budget_cap_usd": 50.0,
-    "wave7_agent_usd": 36.27,
-    "wave7_judge_usd": 0.33,
-    "wave7_usd": 36.61,
-    "remaining_usd": 13.39,
+    "wave7_agent_usd": 42.26,
+    "wave7_judge_usd": 0.67,
+    "wave7_usd": 42.93,
+    "remaining_usd": 7.07,
     "prior_six_waves_usd": 492.64,
-    "seven_wave_total_usd": 529.25,
+    "seven_wave_total_usd": 535.57,
     "seven_wave_total_cap_usd": 550.0
+  },
+  "odysseys2_14_r14d": {
+    "luna": {
+      "slug": "luna",
+      "label": "GPT-6 Luna",
+      "n": 14,
+      "r12_score": 0.3038,
+      "mean_score": 0.3228,
+      "raw_score": 0.3228,
+      "delta_pp": 1.9,
+      "zeroed_count": 0,
+      "empty_answers": 0,
+      "cost_usd": 0.3769
+    },
+    "minimax": {
+      "slug": "minimax",
+      "label": "MiniMax M4",
+      "n": 11,
+      "r12_score": 0.1025,
+      "mean_score": 0.2919,
+      "raw_score": 0.2919,
+      "delta_pp": 18.9,
+      "zeroed_count": 0,
+      "empty_answers": 2,
+      "cost_usd": 1.6371
+    },
+    "deepseek": {
+      "slug": "deepseek",
+      "label": "DeepSeek V4.1-F",
+      "n": 14,
+      "r12_score": 0.1424,
+      "mean_score": 0.2246,
+      "raw_score": 0.2748,
+      "delta_pp": 8.2,
+      "zeroed_count": 5,
+      "empty_answers": 1,
+      "cost_usd": 0.4516
+    },
+    "mimo": {
+      "slug": "mimo",
+      "label": "MiMo V2.6-Flash",
+      "n": 14,
+      "r12_score": 0.12,
+      "mean_score": 0.2068,
+      "raw_score": 0.2219,
+      "delta_pp": 8.7,
+      "zeroed_count": 3,
+      "empty_answers": 2,
+      "cost_usd": 1.1521
+    },
+    "kimi": {
+      "slug": "kimi",
+      "label": "Kimi K3",
+      "n": 6,
+      "r12_score": 0.1,
+      "mean_score": 0.0833,
+      "raw_score": 0.1333,
+      "delta_pp": -1.7,
+      "zeroed_count": 2,
+      "empty_answers": 0,
+      "cost_usd": 2.3321
+    }
   }
 }

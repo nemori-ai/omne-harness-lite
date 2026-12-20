@@ -384,24 +384,48 @@ function runRealEvalScript(task, finishJson, outDir) {
 }
 
 function formatTrajectoryForJudge(trajectory, maxCharsPerStep = 6500, maxTotalChars = 56000) {
-  const lines = []
-  let used = 0
-  for (let i = 0; i < trajectory.length; i += 1) {
+  const n = trajectory.length
+  if (n === 0) return '(empty trajectory)'
+  const primary = []
+  const subOps = []
+  for (let i = 0; i < n; i += 1) {
     const s = trajectory[i]
+    if (String(s.tool).startsWith('Code->')) subOps.push({ i, s })
+    else primary.push({ i, s })
+  }
+  const perPrimary = Math.max(
+    1800,
+    Math.min(maxCharsPerStep, Math.floor((maxTotalChars * 0.85) / Math.max(1, primary.length))),
+  )
+  const outByIdx = new Map()
+  let used = 0
+  for (const { i, s } of primary) {
     const raw = String(s.reply_full ?? s.reply_preview ?? '')
+    const cap = s.tool === 'Code' ? Math.min(maxCharsPerStep, perPrimary + 3200) : perPrimary
     const obs =
-      raw.length <= maxCharsPerStep
+      raw.length <= cap
         ? raw
-        : `${raw.slice(0, Math.floor(maxCharsPerStep * 0.65))}\n...[clipped ${raw.length - maxCharsPerStep} chars]...\n${raw.slice(-Math.floor(maxCharsPerStep * 0.35))}`
+        : `${raw.slice(0, Math.floor(cap * 0.65))}\n...[clipped ${raw.length - cap} chars]...\n${raw.slice(-Math.floor(cap * 0.35))}`
     const entry = `Step ${i + 1} [turn ${s.turn}] ${s.tool}.${s.command}(${JSON.stringify(s.args ?? {}).slice(0, 220)}) -> ok=${!s.failed}\nObservation:\n${obs}`
-    if (used + entry.length > maxTotalChars) {
-      lines.push(entry.slice(0, Math.max(800, maxTotalChars - used)))
-      break
-    }
-    lines.push(entry)
+    outByIdx.set(i, entry)
     used += entry.length
   }
-  return lines.join('\n\n')
+  if (subOps.length > 0 && used < maxTotalChars) {
+    const rem = maxTotalChars - used
+    const perSub = Math.max(160, Math.min(700, Math.floor(rem / subOps.length)))
+    for (const { i, s } of subOps) {
+      if (used >= maxTotalChars) break
+      const raw = String(s.reply_preview ?? '')
+      const obs = raw.slice(0, perSub)
+      const entry = `Step ${i + 1} [turn ${s.turn}] ${s.tool}.${s.command}(${JSON.stringify(s.args ?? {}).slice(0, 140)}) -> ${obs}`
+      outByIdx.set(i, entry)
+      used += entry.length
+    }
+  }
+  return [...outByIdx.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, v]) => v)
+    .join('\n\n')
 }
 
 async function judgeOdysseys2(
@@ -420,7 +444,7 @@ async function judgeOdysseys2(
         `${i + 1}. ${typeof r === 'string' ? r : (r.requirement ?? r.text ?? JSON.stringify(r))}`,
     )
     .join('\n')
-  const trajText = formatTrajectoryForJudge(trajectory, 2600, 36000)
+  const trajText = formatTrajectoryForJudge(trajectory, 7500, 180000)
   const userContent = [
     `<task>\n${task.id} — ${task.title ?? ''}\n${task.instruction}\n</task>`,
     `<website>\n${task.start_url ?? 'No website provided'}\n</website>`,
@@ -706,8 +730,11 @@ try {
         }
       }
       let mr
+      const stepMaxTokens = args.bench === 'odysseys2' ? 8192 : 4096
       try {
-        mr = await callModel(apiKey, args.model, args.wireEffort, messages, tools)
+        mr = await callModel(apiKey, args.model, args.wireEffort, messages, tools, {
+          maxTokens: stepMaxTokens,
+        })
       } catch (e) {
         llmError = String(e)
         trajectory.push({
@@ -902,6 +929,9 @@ try {
             failed = true
             reply = `failed Web fetch: ${String(err)}`
           }
+        } else if (tname === 'Code' && (cmd === 'help' || cmd === undefined)) {
+          reply =
+            'done Code help\nCall Code with {"command":"execute","params":{"code":"..."}}. Globals available inside async code: Browser.{open,find,read,act,tabs,handoff,signin} (returns object; read returns {tab,what,content,cursor}), Web.{search,fetch}, Files.{write,read,list}, fetch, URL, URLSearchParams, setTimeout, console.log, currentTab.'
         } else if (tname === 'Code' && cmd === 'execute') {
           try {
             const src = parsed.code ?? params.code ?? ''
@@ -909,11 +939,13 @@ try {
             let codeBrowserCalls = 0
             const guardBrowserBudget = () => {
               codeBrowserCalls += 1
-              if (codeBrowserCalls > 40) throw new Error('Code Browser call limit (40) exceeded')
+              if (codeBrowserCalls > 80) throw new Error('Code Browser call limit (80) exceeded')
             }
-            const webSearchInCode = async ({ query: sq } = {}) => ({
-              results: await runMultiProviderSearch(sq, jinaKey),
-            })
+            const webSearchInCode = async ({ query: sq } = {}) => {
+              const results = await runMultiProviderSearch(sq, jinaKey)
+              recordCodeOp('web.search', { query: sq }, JSON.stringify(results.slice(0, 5)))
+              return { results }
+            }
             const webFetchInCode = async ({ url } = {}) => {
               const isSec = /sec\.gov/i.test(String(url ?? ''))
               const res = await fetch(url, {
@@ -936,16 +968,66 @@ try {
                   ],
                   { input: buf, maxBuffer: 8 * 1024 * 1024, timeout: 15_000 },
                 )
-                return {
-                  status: res.status,
-                  text: ex.status === 0 ? ex.stdout.toString('utf8').trim() : '',
-                }
+                const txt = ex.status === 0 ? ex.stdout.toString('utf8').trim() : ''
+                recordCodeOp(
+                  'web.fetch.pdf',
+                  { url },
+                  `status=${res.status} finalUrl=${res.url}\n${txt}`,
+                )
+                return { status: res.status, url: res.url, text: txt }
               }
-              return { status: res.status, text: await res.text() }
+              const txt = await res.text()
+              recordCodeOp(
+                'web.fetch',
+                { url },
+                `status=${res.status} finalUrl=${res.url}\n${txt
+                  .replace(/<script[\s\S]*?<\/script>/gi, '')
+                  .replace(/<style[\s\S]*?<\/style>/gi, '')
+                  .replace(/<[^>]+>/g, ' ')
+                  .replace(/\s+/g, ' ')
+                  .slice(0, 4000)}`,
+              )
+              return { status: res.status, url: res.url, text: txt }
+            }
+            const trackedFetch = async (u, opts) => {
+              const res = await fetch(u, opts)
+              const clone = res.clone()
+              clone
+                .text()
+                .then(t =>
+                  recordCodeOp(
+                    'fetch',
+                    { url: String(u) },
+                    `status=${res.status} finalUrl=${res.url}\n${t.slice(0, 2500)}`,
+                  ),
+                )
+                .catch(() => {})
+              return res
+            }
+            const recordCodeOp = (opName, opArgs, preview) => {
+              trajectory.push({
+                turn,
+                tool: 'Code->Browser',
+                command: opName,
+                args: opArgs,
+                ms: 0,
+                failed: false,
+                schemaRejected: false,
+                stepCount: 1,
+                reply_preview: String(preview ?? '').slice(0, 600),
+                reply_full: String(preview ?? '').slice(0, 8000),
+              })
             }
             const ctx = vm.createContext({
               input: parsed.input ?? params.input ?? null,
               currentTab: tab,
+              fetch: trackedFetch,
+              URL,
+              URLSearchParams,
+              Buffer,
+              setTimeout,
+              clearTimeout,
+              sleep: ms => new Promise(r => setTimeout(r, Math.min(5000, Number(ms) || 0))),
               console: {
                 log: (...a) =>
                   logs.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')),
@@ -960,6 +1042,7 @@ try {
                   })
                   if (r.kind !== 'done') throw new Error(`Browser.open:${r.reason ?? r.kind}`)
                   tab = r.value.tab
+                  recordCodeOp('open', p, `url=${r.value.url} title=${r.value.title}`)
                   return r.value
                 },
                 find: async (p = {}) => {
@@ -981,6 +1064,7 @@ try {
                     cursor: p.cursor ?? null,
                   })
                   if (r.kind !== 'done') throw new Error(`Browser.read:${r.reason ?? r.kind}`)
+                  recordCodeOp('read', p, r.value.content)
                   return r.value
                 },
                 act: async (p = {}) => {
@@ -990,6 +1074,7 @@ try {
                   stepCount += st.length
                   const r = await instance.act(scope, { tab: p.tab ?? tab, steps: st })
                   if (r.kind !== 'done') throw new Error(`Browser.act:${r.reason ?? r.kind}`)
+                  recordCodeOp('act', p, `url=${r.value.url} title=${r.value.title}`)
                   return r.value
                 },
                 tabs: async (p = {}) => {
@@ -997,6 +1082,14 @@ try {
                   const r = await instance.tabs(scope, { close: p.close ?? null })
                   if (r.kind !== 'done') throw new Error(`Browser.tabs:${r.reason ?? r.kind}`)
                   return r.value
+                },
+                handoff: async (p = {}) => ({
+                  tab: p.tab ?? tab,
+                  status: 'recorded_headless_blocker',
+                }),
+                signin: async (p = {}) => {
+                  const r = await instance.signInFacts(scope, { tab: p.tab ?? tab })
+                  return r.kind === 'done' ? r.value : null
                 },
               },
               Web: {
@@ -1097,12 +1190,24 @@ try {
             'Turn budget reached. Using ONLY the verified evidence already observed in the tool outputs above, write your complete, structured final deliverable now without calling any more tools.',
         })
         try {
-          const fin = await callModel(apiKey, args.model, args.wireEffort, messages, [])
+          const finEffort =
+            args.bench === 'odysseys2' && args.wireEffort === 'high' ? 'medium' : args.wireEffort
+          const fin = await callModel(apiKey, args.model, finEffort, messages, [], {
+            maxTokens: 16384,
+          })
           taskCost += fin.usage.cost_usd
           spend += fin.usage.cost_usd
           taskPromptTok += fin.usage.prompt_tokens
           taskCompTok += fin.usage.completion_tokens
           finalAnswer = fin.text
+          if (!finalAnswer || !finalAnswer.trim()) {
+            const finRetry = await callModel(apiKey, args.model, 'low', messages, [], {
+              maxTokens: 16384,
+            })
+            taskCost += finRetry.usage.cost_usd
+            spend += finRetry.usage.cost_usd
+            finalAnswer = finRetry.text
+          }
         } catch {}
       }
     }

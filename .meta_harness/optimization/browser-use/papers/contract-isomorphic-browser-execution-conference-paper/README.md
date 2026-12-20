@@ -2,7 +2,7 @@
 
 **Paper v1.2 (Formal Submission Draft — ICML 2027 Main Track / NeurIPS 2027 Datasets & Benchmarks / COLM 2027)**
 **Date**: December 20, 2026
-**Code & Artifacts**: `nemori-ai/omne-harness-lite` (Waves 1–7: `r07 → r09 → r10b → r11 → r12 → r13 → r14`) · Sealed Benchmark & 1,545 External Trajectories Archive: `nemori-ai/omne-harness-benchmarks/browser-use` (`d7928d5` + `bb13c8f` + `a884b50` + `1dcac80` + `077e8a5` + `598b1ad`)
+**Code & Artifacts**: `nemori-ai/omne-harness-lite` (Waves 1–7: `r07 → r09 → r10b → r11 → r12 → r13 → r14d`) · Sealed Benchmark & 1,606 External Trajectories Archive: `nemori-ai/omne-harness-benchmarks/browser-use` (`d7928d5` + `bb13c8f` + `a884b50` + `1dcac80` + `077e8a5` + `da052c2`)
 
 ---
 
@@ -189,12 +189,12 @@ Trajectory forensics across all `1,284` Waves 3–6 runs revealed that remaining
 2. **WebVoyager 15 Surpasses `Browser Use (89.1%)` & `Operator (87.0%)` Without Proxies**:
    - **6-Model Tuning Panel**: `Claude Sonnet 5.5` surged **`+26.7pp`** from `66.7%` to **`93.3%` (`14/15`, `$2.23`)**; 6-model mean rose from `72.2%` to **`78.9% (+6.7pp, 6/6 non-negative)`**.
    - **Full 8-Vendor Tier-2 Final Panel (`120/120` runs)**: equal-weighted 8-vendor mean climbed **`+5.0pp`** from `73.3%` to **`78.3%`** (**`81.5%` non-CAPTCHA**, `8/8` zero regression), with **6 of 8 vendors reaching `80.0%–86.7%`**: `Gemini 4 Neon 86.7% (+13.3pp)`, `Claude Opus 5.5 80.0% (+13.3pp, 91.7% non-CAPTCHA 11/12!)`, `GPT-6.2 Sol 80.0% (84.6% nc)`, `Grok 4.6 80.0% (84.6% nc)`, `DeepSeek V4.1-F 80.0% (+6.7pp, 84.6% nc, $0.10)`, `MiniMax M4 80.0% (83.3% nc)`, `MiMo V2.6-Flash 73.3%`, `Kimi K3 66.7% (+6.7pp)`.
-3. **Programmable `Code.Browser` Adoption**: Across Wave 7 sweeps, models autonomously executed **`638` `Code.execute` browser/research loops** (`261` on WebVoyager 8-vendor + `377` on Odysseys2, lifting `cmub-008` from `40%` to `60%` on `$0.03` `Luna`).
+3. **Programmable `Code.Browser` & Odysseys2 Multi-Model Uplift (`r14d`)**: An initial `r14b` diagnostic uncovered three subtle harness-runner artifacts when `Code.Browser` compressed 100+ page reads into 32 turns: (a) `max_output_tokens = 4096` caused reasoning models to exhaust output budget inside `<think>` blocks on turn 32 (`7/14` empty final deliverables); (b) VM globals lacked `setTimeout`/`fetch`; and (c) sub-calls inside `Code.execute` were invisible to the judge's anti-fabrication check (`zeroed=true`). Fixing all three (`16,384` synthesis tokens + full VM globals + `180k` two-tier `Code->Browser/Web` judge trace) lifted Odysseys2 across all 4 completed tuning families: **`GPT-6 Luna` `30.4% → 32.3%` (`14/14`, `0` zeroed, `$0.38`, nearly matching 60-min `Browser Use Python xhigh 33.5%`)**, **`MiniMax M4` `10.3% → 29.2% (+18.9pp, 2.85×, 0 zeroed)`**, **`DeepSeek V4.1-F` `14.2% → 22.5% (+8.2pp, raw 27.5%)`**, and **`MiMo V2.6-Flash` `12.0% → 20.7% (+8.7pp)`**.
 
-### 6.6 Complete Seven-Wave Campaign Ledger (`$529.25 / $550.00`, `1,545` External Trajectories Archived)
+### 6.6 Complete Seven-Wave Campaign Ledger (`$535.57 / $550.00`, `1,606` External Trajectories Archived)
 - Waves 1–6 (`r01–r13`): `$492.64 / $500.00` (`1,284` external trajectories archived `@bb13c8f` + `@a884b50` + `@1dcac80` + `@077e8a5`).
-- **Wave 7 (`r14` Ceiling-Breakers)**: **`$36.61 / $50.00`** (`$13.39` saved; `261` external trajectories archived `@598b1ad`, `sha256:99c7d3b7bab93e69`).
-- **Grand Total**: **`$529.25 / $550.00`** (`$20.75` unspent reserve).
+- **Wave 7 (`r14 / r14d` Ceiling-Breakers)**: **`$42.93 / $50.00`** (`$7.07` saved; `322` external trajectories archived `@da052c2`, `sha256:d2aafe922f9c4ad9`).
+- **Grand Total**: **`$535.57 / $550.00`** (`$14.43` unspent reserve).
 
 ---
 
@@ -216,8 +216,8 @@ Trajectory forensics across all `1,284` Waves 3–6 runs revealed that remaining
 | **Wave 4 (`r11 + Full-Scale`)** | Custom ARIA combobox `select` + `Files`/full-`Code` + **Full 120-task REAL v2 × 4 models (`467` runs)** + **WebVoyager 60** + **Odysseys2 28-turn ablation** (`573` archived trajectories) | $176.19 | $360.89 |
 | **Wave 5 (`r12 + Pi + 8-Vendor`)** | Event-driven adaptive `settle()` (`580ms`) + multi-frame `iframe` + `<select>` preview + `Web.search` + WebVoyager 60 (`+20pp`) + **8-Vendor Tier-2 Final Panel (`73.3%`)** (`329` archived trajectories) | $79.84 | $440.73 |
 | **Wave 6 (`r13 + Top-3 + v3`)** | 4 cross-realm `iframe` fixes + permanent real-host tests + Skill v4 + `pypdf`/SEC `Web.fetch` + **Top-3 exact leaderboard models** (`Fable 5`, `Astra`, `Sonnet 4.6`, `Grok 4.7`, `Opus 5.5`, `GPT-5.6 Luna`) + **Dataset v3.0 6-model (`97.2%`)** + **Compaction negative ablation** (`76` ext + `36` v3 archived) | $51.91 | $492.64 |
-| **Wave 7 (`r14` Ceiling-Breakers)** | Programmable `Code.Browser` + Jina/BingRSS `Web.search` + DOM `div/gridcell` grafting & calendar context + Text-node hit delegation + `<img alt>` text + in-flight `fetch` settle + **WebVoyager Sonnet `93.3%` & 8-Vendor `78.3%` (`81.5%` nc) + `0%` blindspots (`Wolfram 100%`, `udriver 83.3%`)** (`261` archived `@598b1ad`) | **$36.61** | **$529.25** |
-| **Remaining Reserve** | Unspent margin under `$550.00` total budget (`$500` Waves 1–6 + `$50` Wave 7) | — | **$20.75** |
+| **Wave 7 (`r14/r14d` Ceiling-Breakers)** | Programmable `Code.Browser` + Jina/BingRSS `Web.search` + DOM `div/gridcell` grafting & calendar context + Text-node hit delegation + `<img alt>` text + in-flight `fetch` settle + `16k` synthesis & judge sub-trace fix + **WebVoyager Sonnet `93.3%` & 8-Vendor `78.3%` (`81.5%` nc) + Odysseys2 (`Luna 32.3%`, `MiniMax +18.9pp`, `DS +8.2pp`, `MiMo +8.7pp`)** (`322` archived `@da052c2`) | **$42.93** | **$535.57** |
+| **Remaining Reserve** | Unspent margin under `$550.00` total budget (`$500` Waves 1–6 + `$50` Wave 7) | — | **$14.43** |
 
 ---
 

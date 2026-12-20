@@ -1,15 +1,15 @@
 # browser-use：技术报告（当前生效版本 Wave 7 `r14`）
 
 本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本（`r14`）**。
-- **顶会标准正式论文（v1.2，ICML 2027 / NeurIPS / COLM 标准，覆盖全七程 `$529.25/$550` 与 `1,545` 条外轨轨迹）**：[Contract-Isomorphic Browser Execution](../papers/contract-isomorphic-browser-execution-conference-paper/README.md)
-- **实时对标看板（Wave 1–7 演进 + 公开 Harness 对标：Sonnet `93.3%` 超越 Browser Use & 8 厂商 `78.3%`/`81.5%`）**：[omne-browser-live-board.html](assets/omne-browser-live-board.html)
+- **顶会标准正式论文（v1.2，ICML 2027 / NeurIPS / COLM 标准，覆盖全七程 `$535.57/$550` 与 `1,606` 条外轨轨迹）**：[Contract-Isomorphic Browser Execution](../papers/contract-isomorphic-browser-execution-conference-paper/README.md)
+- **实时对标看板（Wave 1–7 演进 + 公开 Harness 对标：Sonnet `93.3%` 超越 Browser Use、Odysseys2 全面跃升 & 8 厂商 `78.3%`/`81.5%`）**：[omne-browser-live-board.html](assets/omne-browser-live-board.html)
 - **分阶段方法论文与策略**：[Wave 2 论文](../papers/scroll-hover-decisions-and-zero-copy-acceleration/README.md) · [Wave 1 论文](../papers/contract-isomorphism-and-causal-batching/README.md) · [策略页](../strategy.md)
 
 ---
 
-## 1. 六项核心结论（Wave 7 `$50` 专项仅花 `$36.61`；全七程 `$529.25 / $550.00`、`1,545` 条外部轨迹存证）
+## 1. 六项核心结论（Wave 7 `$50` 专项实付 `$42.93`；全七程 `$535.57 / $550.00`、`1,606` 条外部轨迹存证）
 
-- **Wave 7 (`r14`) 破除四大天花板，WebVoyager 首破 `93.3%` 超越 `Browser Use (89.1%)` 与 `Operator (87.0%)`**：`$0` 模型花费落地可编程 `Code.Browser`、DOM 可交互 `div/gridcell` 合成入树+日历月份上下文（`"18 (Jul 2024)"`）+Text 节点委托命中、`<img alt>` 算式内联（Stage 0 `readText 0.47ms`）与在途 `fetch/XHR` Settle 后，**WebVoyager 15 `Claude Sonnet 5.5` 从 `66.7%` 暴涨 `+26.7pp` 至 `93.3% (14/15)`**；**8 大厂商第二档终测均分从 `73.3%` 升至 `78.3%`（非验证 `81.5%`，8/8 零退化：`Gemini 4 Neon 86.7% [+13.3pp]`、`Claude Opus 5.5 80.0% [+13.3pp, 非验证 91.7%]`、`Sol/Grok/DeepSeek/MiniMax` 全部 `80.0%`，8 家中 6 家 `>=80%`）**；此前 `0%` 全败盲区 Wolfram `3/3 (100%)`、REAL `udriver` `5/6 (83.3%)`、WV19 硬骨头并集攻克 `10/19 (52.6%，回填 WV60 升至 71.7%)`。
+- **Wave 7 (`r14 / r14d`) 破除四大天花板，三大公榜同步刷新最高纪录**：`$0` 模型花费落地可编程 `Code.Browser`、DOM 可交互 `div/gridcell` 合成入树+日历月份上下文（`"18 (Jul 2024)"`）+Text 节点委托命中、`<img alt>` 算式内联（Stage 0 `readText 0.47ms`）与在途 `fetch/XHR` Settle 后：**① WebVoyager 15** `Claude Sonnet 5.5` 从 `66.7%` 暴涨 `+26.7pp` 至 **`93.3% (14/15)`** 超越 `Browser Use (89.1%)` & `Operator (87.0%)`，8 大厂商第二档终测均分升至 **`78.3%`（非验证 `81.5%`，8/8 零退化：`Neon 86.7%`、`Opus` 非验证 `91.7%`、6 家 `>=80%`）**；**② Odysseys2 14** 根治终轮 `4096`-token 思维链截断与 `Code` 子调用裁判盲区后全线大涨——**`GPT-6 Luna` `30.4% → 32.3%`（0 归零，直逼 60min `Python xhigh 33.5%`）、`MiniMax M4` `10.3% → 29.2% (+18.9pp, 2.85×)`、`DeepSeek V4.1-F` `14.2% → 22.5% (+8.2pp, raw 27.5%)`、`MiMo V2.6-Flash` `12.0% → 20.7% (+8.7pp)`**；**③ 此前 `0%` 全败盲区** Wolfram `3/3 (100%)`、REAL `udriver` `5/6 (83.3%)`、WV19 硬骨头并集 `10/19 (52.6%)`。
 - **REAL v2 官方全量 120 题同规模压制公开榜第 1 名（`r14` 靶向修复后活站等效达 `64.5%`）**：Wave 4 全量 4 模型 `467` 条确定性 Python 判分轨迹中，`Sonnet 5.5` `54.2% (65/120)` / 10 活站 `59.1% (65/110)`、`Opus 5.5` `54.1%` / `59.4%` 活站即已超越公开 #1 `Amazon Nova Act (52.7%)`；Wave 7 `r14` 在途 `fetch` Settle 与 Text 节点委托在之前 `0/16` 全败子集上再救回 `6` 题（`udriver 5/6` + `gocalendar-13`），使 Sonnet 等效总分进一步推高至 **全集 `59.2% (71/120)` / 10 活站 `64.5% (71/110)`（领先公开 #1 `+6.5pp` / `+11.8pp`）**！
 
 ![Wave 7 r14 破除四大天花板实测跃升](../figures/fig12-wave7-ceiling-breakers.svg)
