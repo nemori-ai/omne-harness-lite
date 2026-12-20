@@ -1,6 +1,10 @@
 {
+  "topic": "browser-use",
   "repo": "nemori-ai/omne-harness-benchmarks",
   "path": "browser-use",
-  "commit": "c76149e9ff9987b7e6db584e3ff63aa2db1a2602",
-  "note": "第二版修订（2026-12-19，scorer browser-use-v1.1）：共 271 条——内轨 204 条（tier0 48 + tier1 112 + tier2 44，修正 t2-19 真值 5/1499）+ 外轨 67 条（ext-mind2web-dom 40 真实脏 HTML + ext-real-v2 27 现代 React 克隆站），通过 load_check.py 12/12 切片离线全检。"
+  "commit": "d7928d58ed0e004ed22fc9ab18f86dbc480d36af",
+  "version": "v2.0",
+  "scorer_version": "browser-use-v2.0",
+  "pinned_at": "2026-12-20",
+  "notes": "Dataset v2.0 anti-overfitting rebuild (358 unique rows across 5 configs & 17 splits): retired Wave-1 mastered families/tasks, re-tiered difficulty (D1..D4), added hover/scroll/cart-toast/stealth-inj/workbench hard tasks across 7 languages, turned over ~50% holdout, and added sealed OOD fresh splits across all 5 configs (incl. unseen Mind2Web & REAL v2 sites)."
 }
