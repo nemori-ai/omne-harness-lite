@@ -41,6 +41,12 @@ export class HostProcess {
   readonly child: ChildProcess
   readonly ended: Promise<HostEnded>
   readonly #asked = new Map<number, (answer: HostReply | HostRefusal | undefined) => void>()
+  #rawCdpWrite: Writable | undefined
+  #rawCdpId = 900_000_000
+  #rawCdpPending: {
+    readonly id: number
+    readonly settle: (raw: string | undefined) => void
+  } | null = null
   #ask = 1
 
   private constructor(child: ChildProcess, data: string, listener: HostListener) {
@@ -133,10 +139,21 @@ export class HostProcess {
     })
   }
 
-  /** The debugging pipe, as the driver's transport. */
+  sendRawCdp(sessionId: string, method: string): Promise<string | undefined> {
+    if (!this.running || this.#rawCdpWrite === undefined || this.#rawCdpPending !== null)
+      return Promise.resolve(undefined)
+    const id = this.#rawCdpId++
+    const frame = JSON.stringify({ id, method, params: {}, sessionId })
+    return new Promise(resolve => {
+      this.#rawCdpPending = { id, settle: resolve }
+      this.#rawCdpWrite?.write(`${frame}\0`)
+    })
+  }
+
   transport(): ConnectionTransport {
     const write = this.child.stdio[3] as Writable
     const read = this.child.stdio[4] as Readable
+    this.#rawCdpWrite = write
     const transport: ConnectionTransport = {
       send: message => write.write(`${message}\0`),
       close: () => {},
@@ -148,10 +165,26 @@ export class HostProcess {
       for (let end = pending.indexOf('\0'); end >= 0; end = pending.indexOf('\0')) {
         const message = pending.slice(0, end)
         pending = pending.slice(end + 1)
+        if (
+          this.#rawCdpPending !== null &&
+          message.startsWith(`{"id":${String(this.#rawCdpPending.id)}`)
+        ) {
+          const { settle } = this.#rawCdpPending
+          this.#rawCdpPending = null
+          settle(message)
+          continue
+        }
         transport.onmessage?.(message)
       }
     })
-    void this.ended.then(() => transport.onclose?.())
+    void this.ended.then(() => {
+      if (this.#rawCdpPending !== null) {
+        const { settle } = this.#rawCdpPending
+        this.#rawCdpPending = null
+        settle(undefined)
+      }
+      transport.onclose?.()
+    })
     return transport
   }
 

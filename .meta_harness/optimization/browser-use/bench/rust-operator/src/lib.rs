@@ -454,6 +454,385 @@ fn parse_cdp_json_nodes(raw: &[u8]) -> Vec<Node> {
     nodes
 }
 
+/// Decode JSON string starting at opening quote (or skipping whitespace/`:`), honoring `\uXXXX` and escapes.
+fn read_json_str(hay: &[u8], mut p: usize) -> (String, usize) {
+    while p < hay.len() && matches!(hay[p], b' ' | b':' | b'\t' | b'\n' | b'\r') {
+        p += 1;
+    }
+    if p >= hay.len() || hay[p] != b'"' {
+        return (String::new(), p);
+    }
+    p += 1;
+    let mut out = String::with_capacity(32);
+    while p < hay.len() {
+        let b = hay[p];
+        if b == b'\\' && p + 1 < hay.len() {
+            let esc = hay[p + 1];
+            match esc {
+                b'"' => { out.push('"'); p += 2; }
+                b'\\' => { out.push('\\'); p += 2; }
+                b'/' => { out.push('/'); p += 2; }
+                b'n' => { out.push('\n'); p += 2; }
+                b'r' => { out.push('\r'); p += 2; }
+                b't' => { out.push('\t'); p += 2; }
+                b'u' if p + 5 < hay.len() => {
+                    if let Ok(hex) = std::str::from_utf8(&hay[p + 2..p + 6]) {
+                        if let Ok(code) = u32::from_str_radix(hex, 16) {
+                            if let Some(ch) = char::from_u32(code) {
+                                out.push(ch);
+                            }
+                        }
+                    }
+                    p += 6;
+                }
+                _ => { out.push(esc as char); p += 2; }
+            }
+            continue;
+        }
+        if b == b'"' {
+            p += 1;
+            break;
+        }
+        // Fast path for UTF-8 slice
+        let start = p;
+        while p < hay.len() && hay[p] != b'"' && hay[p] != b'\\' {
+            p += 1;
+        }
+        if let Ok(s) = std::str::from_utf8(&hay[start..p]) {
+            out.push_str(s);
+        } else {
+            out.push_str(&String::from_utf8_lossy(&hay[start..p]));
+        }
+    }
+    (out, p)
+}
+
+fn find_bytes(hay: &[u8], start: usize, needle: &[u8]) -> Option<usize> {
+    if start >= hay.len() || needle.is_empty() || hay.len() - start < needle.len() {
+        return None;
+    }
+    hay[start..].windows(needle.len()).position(|w| w == needle).map(|p| start + p)
+}
+
+fn sanitize_tsv(s: &str) -> String {
+    if !s.contains('\t') && !s.contains('\n') && !s.contains('\r') {
+        return s.to_string();
+    }
+    s.chars()
+        .map(|c| match c {
+            '\t' | '\n' | '\r' => ' ',
+            _ => c,
+        })
+        .collect()
+}
+
+fn is_masked_dots(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c == '•')
+}
+
+/// Full zero-copy CDP `Accessibility.getFullAXTree` JSON frame -> TSV TreeNode lines matching `treeOf()`.
+/// Line format: `backendId\trole\tname\tstates_csv\thas_value(0/1)\tvalue\tmasked(0/1)\tparentBackendId(-1)`
+#[no_mangle]
+pub extern "C" fn op_tree_cdp_json(ptr: *const u8, len: usize) -> usize {
+    let raw = unsafe { std::slice::from_raw_parts(ptr, len) };
+    struct RawAx {
+        node_id: String,
+        ignored: bool,
+        backend: Option<i64>,
+        parent_id: Option<String>,
+        role: String,
+        name: String,
+        has_value: bool,
+        value: String,
+        states: Vec<&'static str>,
+    }
+    let mut all: Vec<RawAx> = Vec::with_capacity(512);
+    let mut id_to_idx: HashMap<String, usize> = HashMap::with_capacity(512);
+    let mut pos = 0usize;
+    let n = raw.len();
+    while let Some(nid_pos) = find_bytes(raw, pos, b"\"nodeId\"") {
+        let (node_id, after_nid) = read_json_str(raw, nid_pos + 8);
+        let obj_end = find_bytes(raw, after_nid, b"\"nodeId\"").unwrap_or(n);
+        let slice = &raw[after_nid..obj_end];
+        let ignored = find_bytes(slice, 0, b"\"ignored\":true").is_some()
+            || find_bytes(slice, 0, b"\"ignored\": true").is_some();
+        let backend = find_bytes(slice, 0, b"\"backendDOMNodeId\"").and_then(|bp| {
+            let mut p = bp + 18;
+            while p < slice.len() && matches!(slice[p], b' ' | b':' | b'\t') { p += 1; }
+            let mut v = 0i64;
+            let mut any = false;
+            while p < slice.len() && slice[p].is_ascii_digit() {
+                v = v * 10 + (slice[p] - b'0') as i64;
+                p += 1;
+                any = true;
+            }
+            if any { Some(v) } else { None }
+        });
+        let parent_id = find_bytes(slice, 0, b"\"parentId\"").map(|pp| read_json_str(slice, pp + 10).0);
+        let mut role = String::new();
+        let mut name = String::new();
+        let mut has_value = false;
+        let mut value = String::new();
+        let mut states: Vec<&'static str> = Vec::new();
+        if !ignored && backend.is_some() {
+            if let Some(rp) = find_bytes(slice, 0, b"\"role\"") {
+                if let Some(vp) = find_bytes(slice, rp, b"\"value\"") {
+                    role = read_json_str(slice, vp + 7).0;
+                }
+            }
+            if let Some(np) = find_bytes(slice, 0, b"\"name\"") {
+                if let Some(vp) = find_bytes(slice, np, b"\"value\"") {
+                    name = read_json_str(slice, vp + 7).0;
+                }
+            }
+            // Top-level "value":{"type":...,"value":...} appears before "properties"
+            let props_start = find_bytes(slice, 0, b"\"properties\"").unwrap_or(slice.len());
+            if let Some(vfield) = find_bytes(&slice[..props_start], 0, b"\"value\":{") {
+                if let Some(vp) = find_bytes(&slice[..props_start], vfield + 8, b"\"value\"") {
+                    has_value = true;
+                    value = read_json_str(&slice[..props_start], vp + 7).0;
+                }
+            }
+            if props_start < slice.len() {
+                let pslice = &slice[props_start..];
+                const STATE_KEYS: [(&[u8], &str); 7] = [
+                    (b"\"disabled\"", "disabled"),
+                    (b"\"checked\"", "checked"),
+                    (b"\"expanded\"", "expanded"),
+                    (b"\"selected\"", "selected"),
+                    (b"\"required\"", "required"),
+                    (b"\"readonly\"", "readonly"),
+                    (b"\"focused\"", "focused"),
+                ];
+                for &(needle, label) in &STATE_KEYS {
+                    if let Some(kp) = find_bytes(pslice, 0, needle) {
+                        let win_end = (kp + 80).min(pslice.len());
+                        let w = &pslice[kp..win_end];
+                        if find_bytes(w, 0, b"\"value\":true").is_some()
+                            || find_bytes(w, 0, b"\"value\":\"true\"").is_some()
+                            || find_bytes(w, 0, b"\"value\":\"mixed\"").is_some()
+                        {
+                            states.push(label);
+                        }
+                    }
+                }
+            }
+        }
+        let idx = all.len();
+        id_to_idx.insert(node_id.clone(), idx);
+        all.push(RawAx { node_id, ignored, backend, parent_id, role, name, has_value, value, states });
+        pos = obj_end;
+    }
+
+    let mut out = String::with_capacity(all.len() * 48);
+    for item in &all {
+        if item.ignored { continue; }
+        let Some(bid) = item.backend else { continue; };
+        let mut parent_bid = -1i64;
+        let mut cur = item.parent_id.as_deref();
+        let mut hops = 0usize;
+        while let Some(pid) = cur {
+            if hops >= 64 { break; }
+            hops += 1;
+            if let Some(&pidx) = id_to_idx.get(pid) {
+                let p = &all[pidx];
+                if !p.ignored {
+                    if let Some(pb) = p.backend {
+                        parent_bid = pb;
+                        break;
+                    }
+                }
+                cur = p.parent_id.as_deref();
+            } else {
+                break;
+            }
+        }
+        let masked = if item.has_value && is_masked_dots(&item.value) { "1" } else { "0" };
+        out.push_str(&bid.to_string());
+        out.push('\t');
+        out.push_str(&sanitize_tsv(&item.role));
+        out.push('\t');
+        out.push_str(&sanitize_tsv(&item.name));
+        out.push('\t');
+        out.push_str(&item.states.join(","));
+        out.push('\t');
+        out.push(if item.has_value { '1' } else { '0' });
+        out.push('\t');
+        out.push_str(&sanitize_tsv(&item.value));
+        out.push('\t');
+        out.push_str(masked);
+        out.push('\t');
+        out.push_str(&parent_bid.to_string());
+        out.push('\n');
+    }
+    unsafe {
+        LAST_RESULT = out.into_bytes();
+        LAST_RESULT.len()
+    }
+}
+
+/// Zero-copy direct CDP JSON -> prioritized OutlineItem TSV (only the ~40 kept items cross WASM!).
+/// Line 0: `<more>`
+/// Line 1..k: `<backendId>\t<role>\t<clippedName>\t<states_csv>`
+#[no_mangle]
+pub extern "C" fn op_outline_items_cdp_json(
+    ptr: *const u8,
+    len: usize,
+    pfx_ptr: *const u8,
+    pfx_len: usize,
+    budget: usize,
+) -> usize {
+    let raw = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let pfx = unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(pfx_ptr, pfx_len)) };
+    let mut nodes: Vec<Node> = Vec::with_capacity(512);
+    let mut id_to_idx: HashMap<String, usize> = HashMap::with_capacity(512);
+    let mut raw_parents: Vec<(Option<String>, bool, i64)> = Vec::with_capacity(512);
+    let mut pos = 0usize;
+    let n = raw.len();
+    while let Some(nid_pos) = find_bytes(raw, pos, b"\"nodeId\"") {
+        let (node_id, after_nid) = read_json_str(raw, nid_pos + 8);
+        let obj_end = find_bytes(raw, after_nid, b"\"nodeId\"").unwrap_or(n);
+        let slice = &raw[after_nid..obj_end];
+        let ignored = find_bytes(slice, 0, b"\"ignored\":true").is_some()
+            || find_bytes(slice, 0, b"\"ignored\": true").is_some();
+        let backend = find_bytes(slice, 0, b"\"backendDOMNodeId\"").and_then(|bp| {
+            let mut p = bp + 18;
+            while p < slice.len() && matches!(slice[p], b' ' | b':' | b'\t') { p += 1; }
+            let mut v = 0i64;
+            let mut any = false;
+            while p < slice.len() && slice[p].is_ascii_digit() {
+                v = v * 10 + (slice[p] - b'0') as i64;
+                p += 1;
+                any = true;
+            }
+            if any { Some(v) } else { None }
+        });
+        let parent_id = find_bytes(slice, 0, b"\"parentId\"").map(|pp| read_json_str(slice, pp + 10).0);
+        let r_idx = raw_parents.len();
+        id_to_idx.insert(node_id, r_idx);
+        raw_parents.push((parent_id, ignored, backend.unwrap_or(-1)));
+
+        if !ignored {
+            if let Some(bid) = backend {
+                let role = find_bytes(slice, 0, b"\"role\"")
+                    .and_then(|rp| find_bytes(slice, rp, b"\"value\""))
+                    .map(|vp| read_json_str(slice, vp + 7).0)
+                    .unwrap_or_default();
+                let need_full = is_outline_role(&role) || is_chrome_landmark(&role) || role == "main";
+                if need_full {
+                    let name = if is_outline_role(&role) {
+                        find_bytes(slice, 0, b"\"name\"")
+                            .and_then(|np| find_bytes(slice, np, b"\"value\""))
+                            .map(|vp| read_json_str(slice, vp + 7).0)
+                            .unwrap_or_default()
+                    } else {
+                        String::new()
+                    };
+                    let mut states = String::new();
+                    if is_outline_role(&role) {
+                        if let Some(props_start) = find_bytes(slice, 0, b"\"properties\"") {
+                            let pslice = &slice[props_start..];
+                            const STATE_KEYS: [(&[u8], &str); 7] = [
+                                (b"\"disabled\"", "disabled"),
+                                (b"\"checked\"", "checked"),
+                                (b"\"expanded\"", "expanded"),
+                                (b"\"selected\"", "selected"),
+                                (b"\"required\"", "required"),
+                                (b"\"readonly\"", "readonly"),
+                                (b"\"focused\"", "focused"),
+                            ];
+                            for &(needle, label) in &STATE_KEYS {
+                                if let Some(kp) = find_bytes(pslice, 0, needle) {
+                                    let win_end = (kp + 80).min(pslice.len());
+                                    let w = &pslice[kp..win_end];
+                                    if find_bytes(w, 0, b"\"value\":true").is_some()
+                                        || find_bytes(w, 0, b"\"value\":\"true\"").is_some()
+                                        || find_bytes(w, 0, b"\"value\":\"mixed\"").is_some()
+                                    {
+                                        if !states.is_empty() { states.push(','); }
+                                        states.push_str(label);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    nodes.push(Node { id: bid, role, name, states, value: String::new(), secret: false, parent: r_idx as i64 });
+                }
+            }
+        }
+        pos = obj_end;
+    }
+
+    // Resolve parent backendDOMNodeId using raw_parents table
+    for node in &mut nodes {
+        let r_idx = node.parent as usize;
+        let mut cur = raw_parents[r_idx].0.as_deref();
+        let mut p_bid = -1i64;
+        let mut hops = 0usize;
+        while let Some(pid) = cur {
+            if hops >= 64 { break; }
+            hops += 1;
+            if let Some(&pidx) = id_to_idx.get(pid) {
+                let (ref gp, p_ign, pb) = raw_parents[pidx];
+                if !p_ign && pb >= 0 {
+                    p_bid = pb;
+                    break;
+                }
+                cur = gp.as_deref();
+            } else {
+                break;
+            }
+        }
+        node.parent = p_bid;
+    }
+
+    let mut bid_to_idx = HashMap::with_capacity(nodes.len());
+    for (i, nd) in nodes.iter().enumerate() { bid_to_idx.insert(nd.id, i); }
+    let mut chrome_cache = vec![-1i8; nodes.len()];
+    let mut primary = Vec::new();
+    let mut chrome = Vec::new();
+    let mut unnamed = Vec::new();
+    for (i, nd) in nodes.iter().enumerate() {
+        if !is_outline_role(&nd.role) { continue; }
+        let named = !nd.name.trim().is_empty();
+        if !named && !matches!(nd.role.as_str(), "textbox" | "searchbox" | "combobox") {
+            unnamed.push(i);
+        } else if nd.role == "link" && is_under_chrome(i, &nodes, &bid_to_idx, &mut chrome_cache) {
+            chrome.push(i);
+        } else {
+            primary.push(i);
+        }
+    }
+    let total = primary.len() + chrome.len() + unnamed.len();
+    let mut used = 1usize;
+    let mut kept: Vec<(i64, &str, String, &str)> = Vec::new();
+    for idx in primary.into_iter().chain(chrome).chain(unnamed) {
+        let nd = &nodes[idx];
+        let name = clip_name(&nd.name, 80);
+        let size = json_item_bytes(pfx, nd.id, &nd.role, &name, &nd.states) + 1;
+        if used + size > budget { break; }
+        kept.push((nd.id, &nd.role, name, &nd.states));
+        used += size;
+    }
+    let more = total - kept.len();
+    let mut out = String::with_capacity(kept.len() * 64 + 16);
+    out.push_str(&more.to_string());
+    for (id, role, name, states) in kept {
+        out.push('\n');
+        out.push_str(&id.to_string());
+        out.push('\t');
+        out.push_str(role);
+        out.push('\t');
+        out.push_str(&sanitize_tsv(&name));
+        out.push('\t');
+        out.push_str(states);
+    }
+    unsafe {
+        LAST_RESULT = out.into_bytes();
+        LAST_RESULT.len()
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn op_outline_cdp_json(
     ptr: *const u8, len: usize,

@@ -70,16 +70,22 @@ export class HostDriver implements BrowserDriver {
     await raw.send('DOM.enable')
     await raw.send('Accessibility.enable')
     await raw.send('Emulation.setFocusEmulationEnabled', { enabled: true })
-    const tab = new PuppeteerPage(page, raw, this.#around, {
-      show: async () => (await this.#reply({ do: 'show', target }, 'show')).shown,
-      hide: async () => {
-        await this.#reply({ do: 'hide', target }, 'hide')
+    const tab = new PuppeteerPage(
+      page,
+      raw,
+      this.#around,
+      {
+        show: async () => (await this.#reply({ do: 'show', target }, 'show')).shown,
+        hide: async () => {
+          await this.#reply({ do: 'hide', target }, 'hide')
+        },
+        close: async () => {
+          this.#pages.delete(target)
+          await this.#host.ask({ do: 'close', target })
+        },
       },
-      close: async () => {
-        this.#pages.delete(target)
-        await this.#host.ask({ do: 'close', target })
-      },
-    })
+      () => this.#host.sendRawCdp(raw.id(), 'Accessibility.getFullAXTree'),
+    )
     this.#pages.set(target, tab)
     return tab
   }

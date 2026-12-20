@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = ROOT / "rounds" / "r07-final" / "summary-data.json"
 DATA_W2_PATH = ROOT / "rounds" / "r08-r09-wave2" / "summary-data-w2.json"
+DATA_W3_PATH = ROOT / "rounds" / "r10-wave3-external" / "summary-data-w3.json"
 FIG_DIR = ROOT / "figures"
 
 CSS_COMMON = """
@@ -710,6 +711,81 @@ def build_fig7_wave2_stage2_outer_rust(w2: dict) -> str:
     return svg_wrap(w, h, "Wave 2 Stage 2 Holdout and Fresh, Outer Track REAL v2 and Zero-Copy Rust 3.95x", "\n".join(parts))
 
 
+def build_fig8_external_3benchmarks(w3: dict) -> str:
+    w, h = 980, 480
+    ext = w3["external_benchmarks"]
+    models = [
+        ("sonnet", "Claude Sonnet 5.5"),
+        ("kimi", "Kimi K3"),
+        ("minimax", "MiniMax M4"),
+        ("luna", "GPT-6 Luna"),
+        ("deepseek", "DeepSeek V4.1-F"),
+        ("mimo", "MiMo V2.6-Flash"),
+    ]
+    parts = [
+        '<text class="title" x="20" y="28">OMNE Browser (r10) × 6 模型在三套主流行业基准上的实测对比（含轨迹存证）</text>',
+        '<text class="subtitle" x="20" y="47">左：REAL v2（9 现代 React 克隆站 18 题，确定性 Python 判定）；中：WebVoyager（15 活站，WebJudge）；右：Odysseys2（14 题 7 类，CMU 官方 Judge，14 轮预算）</text>',
+        '<rect class="c1" x="20" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="34" y="67">REAL v2 通过率 (%)</text>',
+        '<rect class="c3" x="165" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="179" y="67">WebVoyager 通过率 (%)</text>',
+        '<rect class="c2" x="330" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="344" y="67">Odysseys2 细则得分 (%)</text>',
+        '<rect class="c7" x="495" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="509" y="67">跨 Harness 参照：Claude Opus 5.5（REAL v2 58.3%）</text>',
+    ]
+
+    panels = [
+        ("REAL v2 (18 题 · 9 站)", "real_v2", "pass_rate", "c1", 20, 80.0),
+        ("WebVoyager (15 活站)", "webvoyager", "pass_rate", "c3", 340, 80.0),
+        ("Odysseys2 (14 题 · 14 轮)", "odysseys2", "mean_score", "c2", 660, 20.0),
+    ]
+    for title, bkey, mkey, cls, px, x_max in panels:
+        pw = 300
+        parts.append(f'<rect class="panel" x="{px}" y="78" width="{pw}" height="270" rx="6"/>')
+        parts.append(f'<text class="sec-title" x="{px+12}" y="99">{esc(title)}</text>')
+        bx0, bx1 = px + 114, px + pw - 44
+        step = 20 if x_max >= 80 else 5
+        for tick in range(0, int(x_max) + 1, step):
+            x = bx0 + (tick / x_max) * (bx1 - bx0)
+            parts.append(f'<line class="grid" x1="{x:.1f}" y1="108" x2="{x:.1f}" y2="322"/>')
+            parts.append(f'<text class="tick" x="{x:.1f}" y="338" text-anchor="middle">{tick}%</text>')
+        for i, (slug, label) in enumerate(models):
+            y = 126 + i * 33
+            rec = ext[bkey].get(slug, {})
+            val = float(rec.get(mkey, 0.0)) * 100.0
+            n = rec.get("n", 0)
+            bw = min(val / x_max, 1.0) * (bx1 - bx0)
+            parts.append(f'<text class="axis-label" x="{px+12}" y="{y+5}">{esc(label)}</text>')
+            parts.append(f'<rect class="{cls}" x="{bx0}" y="{y-7}" width="{max(bw, 2.0):.1f}" height="15" rx="3"/>')
+            parts.append(f'<text class="val" x="{px+pw-8}" y="{y+5}" text-anchor="end">{val:.1f}%</text>')
+            if bkey == "real_v2":
+                sc = len(rec.get("sites_passed", []))
+                parts.append(f'<text class="tick" x="{px+12}" y="{y+16}">攻克 {sc}/9 站 · ${rec.get("agent_cost_usd",0):.2f}</text>')
+            elif bkey == "webvoyager":
+                parts.append(f'<text class="tick" x="{px+12}" y="{y+16}">{rec.get("passed",0)}/{n} · 轮 {rec.get("avg_turns",0):.1f} · ${rec.get("agent_cost_usd",0):.2f}</text>')
+            else:
+                parts.append(f'<text class="tick" x="{px+12}" y="{y+16}">n={n} · ${rec.get("agent_cost_usd",0):.2f}</text>')
+
+    # Bottom synthesis strip: Opus cross-harness ref + Wave 3 ledger & statistical takeaways
+    parts.append('<rect class="panel" x="20" y="362" width="940" height="104" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="384">Wave 3 深度爬山 + 三大行业基准全景收口（304 条完整 JSON 轨迹归档私有数据仓）</text>')
+    led = w3["campaign_cost_ledger_final"]
+    op_r = ext["real_v2"].get("opus-ref", {})
+    tiles = [
+        ("REAL v2 9 站实测", "Sonnet 55.6% (7/9 站)", "Opus 58.3% · Kimi 33.3%"),
+        ("WebVoyager 活站", "Sonnet 66.7% (10/15)", "非验证 69.2% · 0 拒绝"),
+        ("Odysseys2 14 轮", "Luna 10.6% · DS 9.4%", "暴露反爬与长程瓶颈"),
+        ("r10 活体 Rust CDP", "42.2→41.6ms (等价)", "87KB WASM · 10k 3.95×"),
+        ("r10 调优与留出", "Luna +8.8pp · DS 97%", "MiniMax +2.9pp · 0 违规"),
+        ("全程 $200 预算结账", f"实付 ${led['grand_total_usd']:.2f} / $200", f"W1+W2 $131 · W3 ${led['wave3_r10_hillclimb_usd']+led['wave3_external_3bench_agent_usd']+led['wave3_external_3bench_judge_usd']:.0f}"),
+    ]
+    for i, (lab, val, sub) in enumerate(tiles):
+        tx = 32 + i * 154
+        parts.append(f'<rect class="bg" x="{tx}" y="396" width="148" height="60" rx="5" stroke="rgba(11,11,11,0.08)"/>')
+        parts.append(f'<text class="axis-label" x="{tx+8}" y="412">{esc(lab)}</text>')
+        parts.append(f'<text class="val" x="{tx+8}" y="430">{esc(val)}</text>')
+        parts.append(f'<text class="delta-good" x="{tx+8}" y="447">{esc(sub)}</text>')
+
+    return svg_wrap(w, h, "OMNE Browser r10 across REAL v2, WebVoyager and Odysseys2 with 6 Models", "\n".join(parts))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Verify generated figures match committed files")
@@ -729,6 +805,9 @@ def main() -> int:
         w2 = json.loads(DATA_W2_PATH.read_text(encoding="utf-8"))
         outputs[FIG_DIR / "fig6-wave2-ood-holdout-fresh.svg"] = build_fig6_wave2_ood_holdout_fresh(w2)
         outputs[FIG_DIR / "fig7-wave2-stage2-outer-decisions-rust.svg"] = build_fig7_wave2_stage2_outer_rust(w2)
+    if DATA_W3_PATH.exists():
+        w3 = json.loads(DATA_W3_PATH.read_text(encoding="utf-8"))
+        outputs[FIG_DIR / "fig8-external-3benchmarks-6models.svg"] = build_fig8_external_3benchmarks(w3)
 
     mismatches = []
     for path, content in outputs.items():

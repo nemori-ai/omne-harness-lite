@@ -181,6 +181,9 @@ export function matchesFor(
 
 const keyOf = (item: Pick<OutlineItem, 'role' | 'name'>) => `${item.role}\u0000${item.name}`
 
+const visibleStateKeyOf = (node: TreeNode) =>
+  `${node.role}\u0000${node.name}\u0000${node.states.filter(state => state !== 'focused').join(',')}`
+
 /** Focus follows any click, so it says nothing of whether the page answered. */
 const contentOf = (tree: readonly TreeNode[]) =>
   JSON.stringify(
@@ -229,12 +232,17 @@ export function changesBetween(
   ref: RefFor,
   budget: number,
 ) {
-  const had = new Set(listed(before).map(node => keyOf(node)))
-  const has = new Set(listed(after).map(node => keyOf(node)))
+  const beforeListed = listed(before)
+  const afterListed = listed(after)
+  const had = new Set(beforeListed.map(node => keyOf(node)))
+  const hadState = new Set(beforeListed.map(node => visibleStateKeyOf(node)))
+  const has = new Set(afterListed.map(node => keyOf(node)))
+  const newlyMounted = afterListed.filter(node => !had.has(keyOf(node)))
+  const stateChanged = afterListed.filter(
+    node => had.has(keyOf(node)) && !hadState.has(visibleStateKeyOf(node)),
+  )
   const appeared = within(
-    listed(after)
-      .filter(node => !had.has(keyOf(node)))
-      .map(node => itemOf(node, ref)),
+    [...newlyMounted, ...stateChanged].map(node => itemOf(node, ref)),
     budget,
   )
   return { appeared: appeared.items, gone: [...had].filter(key => !has.has(key)).length }

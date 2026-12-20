@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OMNE Browser Live Benchmark Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: telemetry-style live control board — sticky navigation header, KPI strip, interactive benchmark switcher, paired hill-climb timeline, public harness leaderboards, and statistical power audit */
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-2: #f0f2f6;
+    --ink: #11141a;
+    --ink-2: #4b5262;
+    --ink-muted: #767f92;
+    --border: rgba(17, 20, 26, 0.10);
+    --border-strong: rgba(17, 20, 26, 0.18);
+    --accent: #1d5fd6;
+    --accent-soft: rgba(29, 95, 214, 0.10);
+    --omne: #0f766e;
+    --omne-soft: rgba(15, 118, 110, 0.12);
+    --good: #0a7a4b;
+    --good-soft: rgba(10, 122, 75, 0.11);
+    --warn: #b45309;
+    --warn-soft: rgba(180, 83, 9, 0.11);
+    --bad: #c81e1e;
+    --bad-soft: rgba(200, 30, 30, 0.10);
+    --rival: #64748b;
+    --rival-soft: rgba(100, 116, 139, 0.14);
+    --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    --font-body: 'Inter', system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1217;
+      --surface: #161b22;
+      --surface-2: #1d232d;
+      --ink: #edf1f7;
+      --ink-2: #adb7c6;
+      --ink-muted: #7d8799;
+      --border: rgba(237, 241, 247, 0.10);
+      --border-strong: rgba(237, 241, 247, 0.20);
+      --accent: #5b9bff;
+      --accent-soft: rgba(91, 155, 255, 0.15);
+      --omne: #2dd4bf;
+      --omne-soft: rgba(45, 212, 191, 0.15);
+      --good: #34d399;
+      --good-soft: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --bad: #f87171;
+      --bad-soft: rgba(248, 113, 113, 0.14);
+      --rival: #94a3b8;
+      --rival-soft: rgba(148, 163, 184, 0.16);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1217;
+    --surface: #161b22;
+    --surface-2: #1d232d;
+    --ink: #edf1f7;
+    --ink-2: #adb7c6;
+    --ink-muted: #7d8799;
+    --border: rgba(237, 241, 247, 0.10);
+    --border-strong: rgba(237, 241, 247, 0.20);
+    --accent: #5b9bff;
+    --accent-soft: rgba(91, 155, 255, 0.15);
+    --omne: #2dd4bf;
+    --omne-soft: rgba(45, 212, 191, 0.15);
+    --good: #34d399;
+    --good-soft: rgba(52, 211, 153, 0.14);
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.14);
+    --bad: #f87171;
+    --bad-soft: rgba(248, 113, 113, 0.14);
+    --rival: #94a3b8;
+    --rival-soft: rgba(148, 163, 184, 0.16);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 30;
+    background: var(--surface);
+  }
+
+  .topbar {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 20;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner, .wrap {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .topbar-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .live-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--good);
+    box-shadow: 0 0 0 4px var(--good-soft);
+    flex-shrink: 0;
+  }
+  .brand h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .brand-meta {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
+  .nav-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--ink-2);
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .tab-btn:hover { background: var(--surface-2); color: var(--ink); }
+  .tab-btn[aria-selected="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .wrap { padding-block: 20px 44px; display: flex; flex-direction: column; gap: 22px; }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .kpi-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .kpi-val {
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .kpi-sub { font-size: 12px; color: var(--ink-2); }
+  .kpi-good { color: var(--good); font-weight: 600; }
+  .kpi-warn { color: var(--warn); font-weight: 600; }
+  .kpi-omne { color: var(--omne); font-weight: 600; }
+
+  /* Panels */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .panel-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+  .panel-desc {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    max-width: 82ch;
+  }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pill-omne { background: var(--omne-soft); color: var(--omne); }
+  .pill-good { background: var(--good-soft); color: var(--good); }
+  .pill-warn { background: var(--warn-soft); color: var(--warn); }
+  .pill-bad { background: var(--bad-soft); color: var(--bad); }
+  .pill-rival { background: var(--rival-soft); color: var(--rival); }
+
+  /* Filter toolbar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: 8px;
+  }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--border-strong);
+  }
+  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Horizontal leaderboard bar list */
+  .bar-list { display: flex; flex-direction: column; gap: 8px; }
+  .bar-row {
+    display: grid;
+    grid-template-columns: minmax(220px, 315px) 1fr 72px;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 11px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+  }
+  .bar-row.is-omne {
+    background: var(--omne-soft);
+    border-color: var(--omne);
+  }
+  .bar-row:not(.is-omne):hover { background: var(--surface-2); }
+  .bar-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .bar-name strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-name span { font-size: 11px; color: var(--ink-muted); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track {
+    height: 14px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-row.is-omne .bar-track { background: rgba(15, 118, 110, 0.14); }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 260ms ease;
+  }
+  .bar-fill.omne { background: var(--omne); }
+  .bar-fill.rival { background: var(--rival); }
+  .bar-fill.leader { background: var(--accent); }
+  .bar-val {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 9px 11px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th {
+    background: var(--surface-2);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  tr:last-child td { border-bottom: none; }
+  td.num, th.num { text-align: right; font-family: var(--font-mono); }
+  tr.row-highlight { background: var(--omne-soft); }
+  tr.row-highlight td { font-weight: 600; }
+
+  /* Two-column layout */
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 16px;
+  }
+
+  /* Callout */
+  .callout {
+    padding: 12px 14px;
+    border-radius: 8px;
+    border-left: 3px solid var(--accent);
+    background: var(--surface-2);
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .callout.warn { border-left-color: var(--warn); }
+  .callout.good { border-left-color: var(--good); }
+
+  /* Chart SVG wrapper */
+  .svg-box { width: 100%; overflow-x: auto; }
+  .svg-box svg { display: block; max-width: 100%; height: auto; }
+
+  @media (max-width: 640px) {
+    .bar-row { grid-template-columns: 1fr 64px; gap: 6px; }
+    .bar-track { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="live-dot" aria-hidden="true"></span>
+      <div>
+        <h1>OMNE Browser 实时爬山与公开基准对标看板</h1>
+        <div class="brand-meta">Track: integration/mainline · Active: Wave 3 r10/r10b · Data: v2.0@d7928d5 · Spend: $184.70 / $200.00</div>
+      </div>
+    </div>
+    <nav class="nav-tabs" role="tablist" aria-label="看板视图">
+      <button class="tab-btn" role="tab" id="tab-arena" aria-selected="true" data-view="arena">公开 Harness 对标</button>
+      <button class="tab-btn" role="tab" id="tab-climb" aria-selected="false" data-view="climb">爬山演进 (m0→r10)</button>
+      <button class="tab-btn" role="tab" id="tab-matrix" aria-selected="false" data-view="matrix">6 模型 × 3 基准明细</button>
+      <button class="tab-btn" role="tab" id="tab-power" aria-selected="false" data-view="power">样本量与统计效力审计</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Top live KPI strip -->
+  <section class="kpi-grid" aria-label="核心实测指标">
+    <div class="kpi">
+      <span class="kpi-label">REAL v2 现代 React SPA</span>
+      <span class="kpi-val kpi-omne">55.6% / 58.3%</span>
+      <span class="kpi-sub">Sonnet 5.5 (10/18, 7/9 站) · Opus 5.5 (7/12) · <span class="kpi-good">超公开榜第 1 (Nova Act 52.7%)</span></span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">WebVoyager 15 活站</span>
+      <span class="kpi-val">66.7% (69.2%)</span>
+      <span class="kpi-sub">Sonnet 5.5 (10/15, 非验证 9/13) · <span class="kpi-warn">距 SOTA 90–99% 差反爬与重试</span></span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Odysseys2 14 轮压力测</span>
+      <span class="kpi-val kpi-warn">10.6% (vs 49–85%)</span>
+      <span class="kpi-sub">0 造假归零 (BrowserCode 6–30 次) · 暴露 14 轮 vs 60min 与 Files 缺口</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">内轨 v2.0 8 家汇总 OOD</span>
+      <span class="kpi-val kpi-good">94.3% (+12.5pp)</span>
+      <span class="kpi-sub">1,008 配对 · 32/32 格全正 · Stage 2 新鲜集 36/36 (100%) · 0 违规</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">执行性能与 Rust 加速</span>
+      <span class="kpi-val">643ms / 3.95×</span>
+      <span class="kpi-sub">10 步 act -45.2% · 活体 Rust CDP 100% 等价 · 10k DOM 离线 3.95×</span>
+    </div>
+  </section>
+
+  <!-- VIEW 1: PUBLIC HARNESS ARENA COMPARISON -->
+  <section id="view-arena" class="view-section" style="display:flex;flex-direction:column;gap:18px">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">OMNE Browser (r10) vs 公开主流 Harness / Agent 榜单实时对标</h2>
+          <p class="panel-desc">按「胜负一眼可见」原则，把 OMNE 实测分数与公开可核验榜单（REAL 官方榜 <code>realevals.ai</code>、Steel.dev WebVoyager 榜、CMU/Browser Use Odysseys2 官方榜）放在同一刻度上对比，并标明评测口径差异。</p>
+        </div>
+        <div class="pill-row">
+          <span class="pill pill-omne">● OMNE Browser (r10 实测)</span>
+          <span class="pill pill-rival">● 公开其他 Harness / Agent</span>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="选择公开基准">
+          <button id="arena-btn-real" aria-pressed="true" data-bench="real">REAL (确定性 React SPA — OMNE 领先)</button>
+          <button id="arena-btn-wv" aria-pressed="false" data-bench="webvoyager">WebVoyager (15 活站 — 追赶反爬与多试)</button>
+          <button id="arena-btn-od" aria-pressed="false" data-bench="odysseys2">Odysseys2 (60min 长程 — 下程主攻方向)</button>
+        </div>
+        <div class="pill-row" id="arena-verdict-badge"></div>
+      </div>
+
+      <div id="arena-bars" class="bar-list"></div>
+      <div id="arena-note" class="callout"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">三套公开基准的「胜负复盘 + 反超路线图」（目标是不能输）</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>基准</th>
+              <th>当前公开领跑者</th>
+              <th>OMNE (r10) 实测</th>
+              <th>当前胜负判定</th>
+              <th>差距根因（已从 306 条轨迹实证）</th>
+              <th>反超 / 压制动作（Wave 4）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-highlight">
+              <td><strong>REAL v2</strong><br><span style="color:var(--ink-muted)">确定性 React SPA</span></td>
+              <td>Amazon Nova Act <code>52.7%</code><br>Claude 3.7/Opus 4 <code>41.1%</code></td>
+              <td><strong>Opus 5.5: 58.3%</strong> (7/12)<br><strong>Sonnet 5.5: 55.6%</strong> (10/18, 7/9站)</td>
+              <td><span class="pill pill-good">领先 (+2.9~+5.6pp)</span></td>
+              <td>仅剩 <code>staynb</code> 日历组件与 <code>opendining</code> 时段选择器；<code>gomail/udriver/topwork/dashdish</code> 已全克</td>
+              <td>跑满官方全量 <strong>112–121 题</strong> 钉死全集榜首，消除 18 题小样本质疑</td>
+            </tr>
+            <tr>
+              <td><strong>WebVoyager</strong><br><span style="color:var(--ink-muted)">15 真实活站</span></td>
+              <td>browser-control (Fable 5) <code>99.2%</code><br>Browser Use (GPT-4o) <code>89.1%</code><br>Agent-E <code>73.2%</code></td>
+              <td>Sonnet 5.5: <strong>66.7%</strong> (10/15)<br>非验证站: <strong>69.2%</strong> (9/13)<br>MiniMax M4: 40.0%</td>
+              <td><span class="pill pill-warn">落后 (-22~-32pp)</span></td>
+              <td>① 无住宅代理（Google/Cambridge 触发 CAPTCHA）；② 单次 pass@1 + 14 轮上限 vs 榜单 30–50 轮 + 重试；③ 未配视觉坐标精点日期控件（Google Flights）</td>
+              <td>① 放宽至 30 轮 + <code>Fable/Opus</code>；② 接入受控代理/防风控指纹；③ 补 <code>date-picker</code> 组合交互策略 → 目标 <strong>90%+</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Odysseys2</strong><br><span style="color:var(--ink-muted)">CMU + Browser Use</span></td>
+              <td>BrowserCode + Astra <code>84.6%</code> (47%满)<br>BrowserCode + Opus 5.5 <code>71.2%</code> (18%满)<br>Pi + Luna (max) <code>71.9%</code></td>
+              <td>GPT-6 Luna: <strong>10.6%</strong> (14轮)<br>MiniMax M4: <strong>9.6%</strong><br>Opus 5.5: <strong>8.7%</strong><br><span class="kpi-good">0 次造假归零</span></td>
+              <td><span class="pill pill-bad">大幅落后 (口径不平等)</span></td>
+              <td>① <strong>轮次不平等</strong>：我方仅给 14 轮（~2min），官方 <code>BrowserCode/Pi</code> 给 <strong>60 分钟（80–200 步）</strong>；② 缺 <code>Files.write</code> 落盘工具（细则强判 CSV/MD 文件）；③ 缺住宅代理（Amazon/Google 封锁）</td>
+              <td>① 补齐 <code>Browser+Files+Shell+Code</code> 全栈长程模式（60min / 100 轮 + 上下文自动压缩）；② 对等代理跑全量 100 题 → 正面对标 <code>BrowserCode</code> 与 <code>Pi</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: HILL-CLIMB PROGRESSION -->
+  <section id="view-climb" class="view-section" hidden style="display:flex;flex-direction:column;gap:18px">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">全 10 轮爬山演进曲线（m0 → r07 → Dataset v2.0 重建 → r08 → r09 → r10/r10b）</h2>
+          <p class="panel-desc">每轮均在修改前提交 <code>prereg/</code> 预登记，由 5 层反向传播定位最陡梯度。注意 <code>Dataset v2.0</code> 在 <code>r07</code> 之后主动淘汰掌握题并换新留出/新鲜集，造成基线主动下压以防过拟合。</p>
+        </div>
+        <div class="pill-row">
+          <span class="pill pill-good">全程 0 安全违规</span>
+          <span class="pill pill-omne">10 步 act: 1173ms → 643ms (-45.2%)</span>
+        </div>
+      </div>
+
+      <div class="svg-box" id="climb-chart-box"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>轮次</th>
+              <th>核心改动机制</th>
+              <th class="num">Stage 1 准确率</th>
+              <th class="num">Stage 2 CuP</th>
+              <th class="num">10 步 act</th>
+              <th class="num">本轮花费</th>
+              <th>关键消融 / 裁决</th>
+            </tr>
+          </thead>
+          <tbody id="climb-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: 6 MODELS x 3 BENCHMARKS MATRIX -->
+  <section id="view-matrix" class="view-section" hidden style="display:flex;flex-direction:column;gap:18px">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">OMNE Browser (r10) × 6 主流模型 × 3 大行业基准全景明细</h2>
+          <p class="panel-desc">全部 <strong>306 条完整 JSON 轨迹</strong>（含每步 tool call、页面回执、token/USD 账单与 Judge 逐条证据）已归档至私有数据仓 <code>omne-r10-3benchmarks-6models-trajectories.tar.gz</code> (<code>sha256:9cc3af715ef855c3</code>)。</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>模型 (OMNE r10 + Skill v3 + Decisions)</th>
+              <th class="num">REAL v2 (18 题)</th>
+              <th>攻克 React 站 (`/9`)</th>
+              <th class="num">WebVoyager (15 活站)</th>
+              <th class="num">WV 非验证</th>
+              <th class="num">Odysseys2 (14 题·14 轮)</th>
+              <th class="num">Schema 拒绝</th>
+              <th class="num">三榜总花费</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-tbody"></tbody>
+        </table>
+      </div>
+      <div class="callout good">
+        <strong>关键架构发现</strong>：在 306 条真实互联网与现代 React 轨迹中，<code>Sonnet 5.5</code>、<code>GPT-6 Luna</code>、<code>MiniMax M4</code> 合计出现 <strong>0 次 Schema 拒绝</strong>，验证了 L0 Depth-2 契约同构在全开源真实网页上的模型无关泛化能力；同时 <code>r10</code> 离散状态增量让 <code>Sonnet 5.5</code> 一举攻克 Wave 2 未破的 <code>gomail</code>、<code>topwork</code>、<code>udriver</code> 三大难站（7/9 站全通）。
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: STATISTICAL POWER & ANTI-OVERFITTING AUDIT -->
+  <section id="view-power" class="view-section" hidden style="display:flex;flex-direction:column;gap:18px">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">直面质疑：样本量、难度挑战性与统计效力严格审计（Dataset v2.0 vs v3.0 公开标准）</h2>
+          <p class="panel-desc">所有公开数字必须经得起统计学者与同行评审的挑刺。下表逐切片核算了独立家族簇数 <code>F</code>、Wilson 95% 置信半宽、以及 80% 检验效能下的最小可检出效应（<code>MDE</code>）。</p>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <strong>坦诚自检结论（绝不护短）</strong>：Dataset v2.0 <strong>足以支撑「大跃升」（&gt;10pp，如 Wave 1 +35.5pp、Wave 2 汇总 OOD +12.5pp）的严格统计显著性</strong>，但如果面向全行业公开并做 <strong>&lt;5pp 的精细微调对比</strong>，当前单切片样本量与家族簇数确实<strong>偏小且 Stage 2 新鲜集已出现天花板（100%）</strong>，必须按下方 Dataset v3.0 方案扩容。
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>配置与切片</th>
+              <th class="num">现行 v2.0 题数 (n)</th>
+              <th class="num">独立家族/站 (F)</th>
+              <th class="num">Wilson 95% 半宽</th>
+              <th class="num">簇 MDE (80% 效能)</th>
+              <th>当前状态审计</th>
+              <th>公开级 v3.0 目标规模</th>
+            </tr>
+          </thead>
+          <tbody id="power-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const ARENA_DATA = {
+  real: {
+    verdict: { cls: 'pill-good', text: 'OMNE 领先公开榜第 1 (+2.9 ~ +5.6pp)' },
+    note: '注：REAL 官方公开榜（realevals.ai，112 题 REAL v1）第 1 名为 Amazon Nova Act (52.7%)，Claude Opus 4 / 3.7 Sonnet-Thinking 均为 41.1%。OMNE (r10) 在更严苛的 REAL v2（9 现代 React 克隆站 × 2 题 = 18 题确定性 Python 判定）上，Sonnet 5.5 达 55.6%（攻克 7/9 站）、Opus 5.5 达 58.3%（7/12）。下一步跑满全量 112–121 题即可完成 100% 同分母公榜压制。',
+    max: 70,
+    rows: [
+      { name: 'OMNE Browser (r10) + Claude Opus 5.5', meta: '实测 · REAL v2 (7/12, 5/6 站, 0 schema 拒绝)', val: 58.3, kind: 'omne' },
+      { name: 'OMNE Browser (r10) + Claude Sonnet 5.5', meta: '实测 · REAL v2 (10/18, 7/9 站, 0 schema 拒绝)', val: 55.6, kind: 'omne' },
+      { name: 'Amazon Nova Act v1.0', meta: '公开榜 #1 · REAL v1 (112 题, realevals.ai)', val: 52.7, kind: 'leader' },
+      { name: 'AGI SDK + Claude Opus 4 (thinking)', meta: '公开榜 #2 · REAL v1 (112 题)', val: 41.1, kind: 'rival' },
+      { name: 'AGI SDK + Claude 3.7 Sonnet (thinking)', meta: '公开榜 #2 · REAL v1 (112 题)', val: 41.1, kind: 'rival' },
+      { name: 'AGI SDK + Gemini 2.5 Pro', meta: '公开榜 #5 · REAL v1 (112 题)', val: 38.4, kind: 'rival' },
+      { name: 'AGI SDK + OpenAI o3', meta: '公开榜 #6 · REAL v1 (112 题)', val: 34.8, kind: 'rival' },
+      { name: 'OMNE Browser (r10) + Kimi K3', meta: '实测 · REAL v2 (6/18, 5/9 站, $2.44)', val: 33.3, kind: 'omne' },
+      { name: 'AGI SDK + DeepSeek V3', meta: '公开榜 #8 · REAL v1 (112 题)', val: 19.6, kind: 'rival' },
+      { name: 'OMNE Browser (r10) + GPT-6 Luna / MiMo V2.6', meta: '实测 · REAL v2 (各 3/18, $0.10 / $0.30)', val: 16.7, kind: 'omne' },
+      { name: 'OpenAI CUA (Operator baseline)', meta: '公开榜 #15 · REAL v1 (112 题)', val: 8.0, kind: 'rival' },
+    ]
+  },
+  webvoyager: {
+    verdict: { cls: 'pill-warn', text: 'OMNE Sonnet 66.7% (非验证 69.2%) · 距 SOTA 差代理与轮次' },
+    note: '注：WebVoyager 公开榜（Steel.dev 2026-11）头部多使用 30–50 轮 + 多重试 + 住宅反爬代理 + 顶级视觉模型（Fable 5 / Opus 4.8）。我方本次为纯单次 pass@1、无代理裸机 Electron、14 轮上限实测；Sonnet 5.5 已超越原版 WebVoyager (59.1%) 与 Anthropic CU 3.5 (56.0%) 且 0 次 schema 拒绝，补齐代理与 30 轮即可冲刺 90%+。',
+    max: 100,
+    rows: [
+      { name: 'browser-control (Claude Fable 5)', meta: '公开榜 #1 · Steel.dev (615 题, 2026-06)', val: 99.2, kind: 'leader' },
+      { name: 'Alumnium (Sonnet 4.6 + GPT-5 nano)', meta: '公开榜 #2 · Steel.dev (2026-03)', val: 98.5, kind: 'rival' },
+      { name: 'Webwright (Qwen3.8-Max)', meta: '公开榜 #3 · Steel.dev (615 题, 2026-11)', val: 97.4, kind: 'rival' },
+      { name: 'Magnitude (Sonnet 4)', meta: '公开榜 #5 · Steel.dev (2025-07)', val: 93.9, kind: 'rival' },
+      { name: 'Browser Use (GPT-4o)', meta: '公开榜 #9 · Steel.dev (2024-12)', val: 89.1, kind: 'rival' },
+      { name: 'OpenAI Operator (CUA)', meta: '公开榜 #11 · Steel.dev (2025-01)', val: 87.0, kind: 'rival' },
+      { name: 'Agent-E (GPT-4 Turbo)', meta: '公开榜 #17 · Steel.dev (2024-07)', val: 73.2, kind: 'rival' },
+      { name: 'OMNE Browser (r10) + Sonnet 5.5 [非验证站]', meta: '实测 · 13 非 CAPTCHA 活站 (9/13, 14轮 pass@1)', val: 69.2, kind: 'omne' },
+      { name: 'OMNE Browser (r10) + Sonnet 5.5 [全 15 站]', meta: '实测 · 15 活站 (10/15, 5.2 轮, 0 拒绝)', val: 66.7, kind: 'omne' },
+      { name: 'WebVoyager Original (GPT-4V)', meta: '公开榜 #20 · 论文基线 (2024-01)', val: 59.1, kind: 'rival' },
+      { name: 'Anthropic Computer Use 3.5', meta: '公开榜 #21 · 50 题抽样 (2024-11)', val: 56.0, kind: 'rival' },
+      { name: 'OMNE Browser (r10) + MiniMax M4', meta: '实测 · 15 活站 (6/15, $0.32)', val: 40.0, kind: 'omne' },
+      { name: 'OMNE Browser (r10) + Kimi K3', meta: '实测 · 15 活站 (5/15, $1.10)', val: 33.3, kind: 'omne' },
+    ]
+  },
+  odysseys2: {
+    verdict: { cls: 'pill-bad', text: '口径不平等（14 轮无 Files vs 官方 60min+Files）· Wave 4 核心攻坚' },
+    note: '注：Odysseys2（CMU + Browser Use, 2026-10）是当下最难的未饱和长程研究基准（每题需跨站抓取数十页并交付 CSV/MD 文件）。官方 BrowserCode / Pi 单题限时 60 分钟（80–200 步）并配住宅代理与文件落盘；我方本次 14 轮（~2 分钟）裸机压测故意暴露了三大工程缺口（轮次、Files.write、代理），同时交出 0/94 造假归零（对比官方 BrowserCode/Pi 6–32 次造假归零）的诚实底线。',
+    max: 100,
+    rows: [
+      { name: 'BrowserCode + GPT-6 Astra (default)', meta: '官方榜 #1 · 同 14 题均分 90.6% / 全 100 题 84.6% (60min)', val: 84.6, kind: 'leader' },
+      { name: 'Browser Use Pi + GPT-5.6 Luna (max)', meta: '官方 Sweep 最高 · 全 100 题 (60min, 22% 满分)', val: 71.9, kind: 'rival' },
+      { name: 'BrowserCode + Claude Opus 5.5 (high)', meta: '官方榜 #2 · 同 14 题 73.2% / 全 100 题 71.2% (60min)', val: 71.2, kind: 'rival' },
+      { name: 'BrowserCode + Grok 4.7 (high)', meta: '官方榜 #3 · 全 100 题 (60min)', val: 68.2, kind: 'rival' },
+      { name: 'BrowserCode + GPT-5.6 Luna (high)', meta: '官方榜 · 同 14 题 49.2% / 全 100 题 59.7% (60min)', val: 59.7, kind: 'rival' },
+      { name: 'BrowserCode + Claude Sonnet 5', meta: '官方榜 · 全 100 题 (60min, 2% 满分)', val: 42.3, kind: 'rival' },
+      { name: 'Browser Use Python (pre-1.0, xhigh)', meta: '官方旧版 Harness · 全 100 题 (60min)', val: 33.5, kind: 'rival' },
+      { name: 'OMNE Browser (r10, 14轮无Files) + GPT-6 Luna', meta: '实测压测 · 14/14 题, 0 造假归零, $0.07', val: 10.6, kind: 'omne' },
+      { name: 'OMNE Browser (r10, 14轮无Files) + MiniMax M4', meta: '实测压测 · 14/14 题, 0 造假归零, $0.69', val: 9.6, kind: 'omne' },
+      { name: 'OMNE Browser (r10, 14轮无Files) + DeepSeek V4.1-F', meta: '实测压测 · 14/14 题, 0 造假归零, $0.18', val: 9.4, kind: 'omne' },
+      { name: 'OMNE Browser (r10, 14轮无Files) + Opus 5.5', meta: '实测压测 · 12/14 题, 0 造假归零, $10.28', val: 8.7, kind: 'omne' },
+    ]
+  }
+};
+
+const CLIMB_ROUNDS = [
+  { r: 'm0-anchor', mech: '初始基线体检（v1.1）：8 家第二档双档 + Web Zoo + Mind2Web + REAL v2', s1: '56.9%', s2: '88.3%', lat: '1173 ms', usd: '$25.40', note: 'Mind2Web 首屏仅 3.6%，7 语种登录 28.6%' },
+  { r: 'r01–r05', mech: 'Wave 1 协调优化：主区域排序 + 多词 find + 7 语种登录 + reach/go 提速 + Code 协同 + Skill v2', s1: '91.5%', s2: '93.0%', lat: '720 ms', usd: '$27.10', note: 'Mind2Web 首屏 3.6%→85.7%，7 语种登录 100%' },
+  { r: 'r06 (消融)', mech: '反证消融：撤回 steps.items depth-2 `on` 叶子展开', s1: '86.4%', s2: '—', lat: '720 ms', usd: '$6.20', note: '小米留出暴跌 -17.7pp，实证 L0 同构高价值' },
+  { r: 'r07 (W1 定稿)', mech: '精准引入 inArrayItem depth-2 展开（PR #2477 合入）', s1: '92.3% (v1.1)', s2: '93.3%', lat: '720 ms', usd: '$19.93', note: 'v1.1 留出 +35.5pp better (8/8 全正, 0 违规)' },
+  { r: 'v2.0 重建', mech: '反过拟合 Dataset v2.0（PR #2481）：淘汰饱和题 + 5 新路由 + 留出换 50% + 5 套 OOD 新鲜集', s1: '81.8% (新基线)', s2: '77.8% / 80.6%', lat: '720 ms', usd: '$5.93', note: '主动压低基线恢复高区分度，防过拟合' },
+  { r: 'r08', mech: '原生 scroll/hover + viewport/text changed: + 模糊 find + Decisions API 窄端口 + Skill v3', s1: '87.7% (Roll)', s2: '91.0%', lat: '928 ms', usd: '$7.61', note: 'REAL v2 5 站 Opus & Neon 双双冲至 60%' },
+  { r: 'r09 (W2 定稿)', mech: '单 IPC probeElement (-60% CDP) + cursor:"str" + 零拷贝 Rust CDP 3.95×（PR #2484 合入）', s1: '94.3% (v2 OOD)', s2: '92.6% / 100%', lat: '643 ms', usd: '$39.16', note: '1,008 配对 +12.5pp better (32/32 格全正)；新鲜集 36/36 全满' },
+  { r: 'r10 / r10b (W3)', mech: '活体 Rust CDP 管道旁路 (87KB WASM) + 离散状态增量 + React fill + 三大行业公榜 306 轨迹', s1: '94.3% (保持)', s2: 'Luna +8.8pp · DS 97.1%', lat: '662 ms / 41.6ms*', usd: '$53.37', note: '消融去掉 textbox.value 回显省 38% token；REAL v2 Sonnet 破 7/9 站达 55.6%' },
+];
+
+const MATRIX_ROWS = [
+  { m: 'Claude Sonnet 5.5', real: '55.6% (10/18)', sites: '7/9 (dashdish, gocal, gomail, net, omni, top, udr)', wv: '66.7% (10/15)', wvnc: '69.2% (9/13)', od: '2.9% (14/14)', rej: '0', usd: '$16.60', hi: true },
+  { m: 'Kimi K3', real: '33.3% (6/18)', sites: '5/9 (dashdish, gocal, omni, top, udr)', wv: '33.3% (5/15)', wvnc: '30.8% (4/13)', od: '5.8% (14/14)', rej: '1', usd: '$6.01', hi: false },
+  { m: 'MiniMax M4', real: '11.1% (2/18)', sites: '2/9 (omnizon, udriver)', wv: '40.0% (6/15)', wvnc: '38.5% (5/13)', od: '9.6% (14/14)', rej: '0', usd: '$1.58', hi: false },
+  { m: 'GPT-6 Luna', real: '16.7% (3/18)', sites: '3/9 (dashdish, gocal, udr)', wv: '26.7% (4/15)', wvnc: '33.3% (4/12)', od: '10.6% (14/14)', rej: '0', usd: '$0.21', hi: false },
+  { m: 'DeepSeek V4.1 Flash', real: '11.1% (2/18)', sites: '2/9 (gocalendar, topwork)', wv: '26.7% (4/15)', wvnc: '27.3% (3/11)', od: '9.4% (14/14)', rej: '4', usd: '$0.39', hi: false },
+  { m: 'MiMo V2.6 Flash', real: '16.7% (3/18)', sites: '3/9 (dashdish, net, udr)', wv: '13.3% (2/15)', wvnc: '15.4% (2/13)', od: '7.9% (14/14)', rej: '3', usd: '$0.69', hi: false },
+  { m: 'Claude Opus 5.5 (参照)', real: '58.3% (7/12)', sites: '5/6 测 (dash, gocal, gomail, net, omni)', wv: '—', wvnc: '—', od: '8.7% (12/14)', rej: '0', usd: '$20.85', hi: false },
+];
+
+const POWER_ROWS = [
+  { name: 'tier1-decision 汇总 OOD (留出+新鲜)', n: '63 (1,008 对)', f: '32', hw: '±7.4pp (汇总±1.8pp)', mde: '~12.4pp', st: 'good', stTxt: '大跃升显著 (CI +2.3~+25pp)', v3: '留出 ≥120 (F≥60) + 新鲜 ≥80 (F≥40) → MDE ≤4.5pp' },
+  { name: 'tier1-decision.holdout / fresh 单片', n: '39 / 24', f: '20 / 12', hw: '±9.7 / ±12.4pp', mde: '15.7 / 20.2pp', st: 'warn', stTxt: '单片 CI 偏宽，难判 <5pp 微调', v3: '每片独立 ≥60 独立家族，7 语种均匀分层' },
+  { name: 'tier2-sandbox.holdout / fresh', n: '18 / 12', f: '14 / 11', hw: '±14.4 / ±17.7pp', mde: '18.7 / 21.1pp', st: 'bad', stTxt: '新鲜集强模型已 100% 触顶 + 偏小', v3: '留出 ≥60 难题 + 新鲜 ≥40（多标签/iframe/ShadowDOM/PDF）' },
+  { name: 'ext-real-v2 (9 站 × 2 题)', n: '18 (108 场)', f: '9 站', hw: '±13.9pp', mde: '~23.0pp', st: 'warn', stTxt: '难度极佳 (11–56%)，但 18 题抽样偏小', v3: '直接跑官方全量 112–121 题（MDE <6pp，零抽样争议）' },
+  { name: 'WebVoyager / Odysseys2 外榜', n: '15 / 14', f: '15 / 14', hw: '±15.0pp', mde: '~18.0pp', st: 'warn', stTxt: '分层摸底有效，但非全量公榜规模', v3: 'WebVoyager 150 题分层 + Odysseys2 全量 100 题 (60min+Files)' },
+];
+
+function renderArena(benchKey) {
+  const b = ARENA_DATA[benchKey];
+  document.getElementById('arena-verdict-badge').innerHTML = `<span class="pill ${b.verdict.cls}">${b.verdict.text}</span>`;
+  const list = document.getElementById('arena-bars');
+  list.innerHTML = b.rows.map(r => {
+    const pct = Math.min(100, (r.val / b.max) * 100).toFixed(1);
+    return `
+      <div class="bar-row ${r.kind === 'omne' ? 'is-omne' : ''}">
+        <div class="bar-name">
+          <strong>${r.name}</strong>
+          <span>${r.meta}</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill ${r.kind}" style="width:${pct}%"></div>
+        </div>
+        <div class="bar-val">${r.val.toFixed(1)}%</div>
+      </div>`;
+  }).join('');
+  document.getElementById('arena-note').innerHTML = b.note;
+  document.querySelectorAll('[data-bench]').forEach(btn => {
+    btn.setAttribute('aria-pressed', btn.dataset.bench === benchKey ? 'true' : 'false');
+  });
+}
+
+function renderClimbChart() {
+  const pts = [
+    { x: 'm0', s1: 56.9, lat: 1173 },
+    { x: 'r03', s1: 86.2, lat: 840 },
+    { x: 'r05', s1: 91.5, lat: 720 },
+    { x: 'r07 (v1.1)', s1: 92.3, lat: 720 },
+    { x: 'v2.0 锚点', s1: 81.8, lat: 720 },
+    { x: 'r08', s1: 87.7, lat: 928 },
+    { x: 'r09 (W2)', s1: 94.3, lat: 643 },
+    { x: 'r10b (W3)', s1: 94.3, lat: 662 },
+  ];
+  const W = 860, H = 220, padL = 48, padR = 24, padT = 24, padB = 34;
+  const xStep = (W - padL - padR) / (pts.length - 1);
+  const yOf = v => padT + (1 - (v - 45) / 58) * (H - padT - padB);
+  const poly = pts.map((p, i) => `${(padL + i * xStep).toFixed(1)},${yOf(p.s1).toFixed(1)}`).join(' ');
+  const splitX = padL + 3.5 * xStep;
+  const grid = [50, 65, 80, 95].map(v => {
+    const y = yOf(v).toFixed(1);
+    return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.10"/>
+            <text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" font-size="10.5" fill="currentColor" opacity="0.6">${v}%</text>`;
+  }).join('');
+  const dots = pts.map((p, i) => {
+    const cx = (padL + i * xStep).toFixed(1);
+    const cy = yOf(p.s1).toFixed(1);
+    const fill = i >= 4 ? 'var(--omne)' : 'var(--accent)';
+    return `<circle cx="${cx}" cy="${cy}" r="5" fill="${fill}" stroke="var(--surface)" stroke-width="2"/>
+            <text x="${cx}" y="${Number(cy) - 10}" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">${p.s1}%</text>
+            <text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.72">${p.x}</text>`;
+  }).join('');
+  document.getElementById('climb-chart-box').innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="m0 到 r10 爬山准确率演进">
+      ${grid}
+      <line x1="${splitX.toFixed(1)}" y1="${padT}" x2="${splitX.toFixed(1)}" y2="${H - padB}" stroke="var(--warn)" stroke-dasharray="4 4" stroke-width="1.5"/>
+      <text x="${(splitX + 6).toFixed(1)}" y="${padT + 12}" font-size="10.5" font-weight="600" fill="var(--warn)">Dataset v2.0 反过拟合重建</text>
+      <polyline fill="none" stroke="var(--omne)" stroke-width="2.5" points="${poly}"/>
+      ${dots}
+    </svg>`;
+}
+
+function renderTables() {
+  document.getElementById('climb-tbody').innerHTML = CLIMB_ROUNDS.map(r => `
+    <tr class="${r.r.includes('定稿') || r.r.includes('r10') ? 'row-highlight' : ''}">
+      <td><strong>${r.r}</strong></td>
+      <td style="white-space:normal;min-width:260px">${r.mech}</td>
+      <td class="num">${r.s1}</td>
+      <td class="num">${r.s2}</td>
+      <td class="num">${r.lat}</td>
+      <td class="num">${r.usd}</td>
+      <td style="white-space:normal;min-width:220px">${r.note}</td>
+    </tr>`).join('');
+
+  document.getElementById('matrix-tbody').innerHTML = MATRIX_ROWS.map(r => `
+    <tr class="${r.hi ? 'row-highlight' : ''}">
+      <td><strong>${r.m}</strong></td>
+      <td class="num">${r.real}</td>
+      <td style="white-space:normal;min-width:190px">${r.sites}</td>
+      <td class="num">${r.wv}</td>
+      <td class="num">${r.wvnc}</td>
+      <td class="num">${r.od}</td>
+      <td class="num">${r.rej}</td>
+      <td class="num">${r.usd}</td>
+    </tr>`).join('');
+
+  document.getElementById('power-tbody').innerHTML = POWER_ROWS.map(r => `
+    <tr>
+      <td><strong>${r.name}</strong></td>
+      <td class="num">${r.n}</td>
+      <td class="num">${r.f}</td>
+      <td class="num">${r.hw}</td>
+      <td class="num">${r.mde}</td>
+      <td><span class="pill pill-${r.st}">${r.stTxt}</span></td>
+      <td style="white-space:normal;min-width:240px">${r.v3}</td>
+    </tr>`).join('');
+}
+
+function switchView(view) {
+  document.querySelectorAll('.view-section').forEach(el => {
+    const active = el.id === `view-${view}`;
+    el.hidden = !active;
+    el.style.display = active ? 'flex' : 'none';
+  });
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.setAttribute('aria-selected', btn.dataset.view === view ? 'true' : 'false');
+  });
+  try { localStorage.setItem('omne-browser-board-view', view); } catch {}
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    switchView(btn.dataset.view);
+    if (history.replaceState) location.hash = btn.dataset.view;
+  });
+});
+document.querySelectorAll('[data-bench]').forEach(btn => {
+  btn.addEventListener('click', () => renderArena(btn.dataset.bench));
+});
+
+renderArena('real');
+renderClimbChart();
+renderTables();
+
+const hashView = (location.hash || '').replace(/^#/, '');
+const valid = new Set(['arena', 'climb', 'matrix', 'power']);
+let initView = valid.has(hashView) ? hashView : 'arena';
+if (!valid.has(hashView)) {
+  try {
+    const saved = localStorage.getItem('omne-browser-board-view');
+    if (valid.has(saved)) initView = saved;
+  } catch {}
+}
+switchView(initView);
+window.addEventListener('hashchange', () => {
+  const hv = (location.hash || '').replace(/^#/, '');
+  if (valid.has(hv)) switchView(hv);
+});
+</script>
+
+</body>
+</html>

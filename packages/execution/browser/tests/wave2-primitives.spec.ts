@@ -148,4 +148,47 @@ describe('wave 2 browser primitives and decision oracle port', () => {
     const found = matchesFor(after, 'export quarterly pdf report', null, n => `r~${n}`, 1000)
     expect(found.items.map(i => i.name)).toEqual(['Export Quarterly Tax PDF'])
   })
+
+  it('surfaces discrete state transitions (checked/expanded/selected) of existing outline controls in changesBetween', async () => {
+    const { changesBetween } = await import('@omne-harness/browser')
+    const before: TreeNode[] = [
+      {
+        node: 10,
+        role: 'checkbox',
+        name: 'Select row 1',
+        states: [],
+        value: null,
+        secret: false,
+        parent: null,
+      },
+      {
+        node: 11,
+        role: 'textbox',
+        name: 'Email',
+        states: [],
+        value: '',
+        secret: false,
+        parent: null,
+      },
+      {
+        node: 12,
+        role: 'button',
+        name: 'Unchanged',
+        states: [],
+        value: null,
+        secret: false,
+        parent: null,
+      },
+    ]
+    const after: TreeNode[] = [
+      { ...before[0]!, states: ['checked'] },
+      { ...before[1]!, value: 'ada@example.com' },
+      { ...before[2]!, states: ['focused'] },
+    ]
+    const delta = changesBetween(before, after, n => `r~${n}`, 2000)
+    expect(delta.appeared.map(i => ({ name: i.name, states: i.states }))).toEqual([
+      { name: 'Select row 1', states: ['checked'] },
+    ])
+    expect(delta.gone).toBe(0)
+  })
 })

@@ -1,8 +1,8 @@
 ---
 topic: browser-use
 piece: 工具（Browser）、观察与驱动策略（含执行环境原生零拷贝 Rust 算子 Port 与 Decisions API 窄端口）、配套官方 Skill
-status: Wave 1（r01–r07）与 Wave 2（r08–r09）双程爬山完成并锁定现行版本 r09：升级反过拟合 Dataset v2.0（d7928d5，358 去重样本含 5 套全新 OOD 新鲜集），8 大主流厂商第二档汇总 OOD（1,008 单位）从 81.8%→94.3%（+12.5pp better，32/32 格全正、0 违规），真宿主封存留出 77.8%→92.6%（-32% 轮次/-33% 花费）、OOD 新鲜集 80.6%→100.0%（36/36 全满），外轨 REAL v2 达 60%（攻克 dashdish/opendining），Mind2Web 全三切片 find 100%（48/48），10 步 act 降至 643ms（-45%），零拷贝 Rust CDP 达 3.95×；全程实付 $131.33/$200.00
-anchor: integration/mainline c0463a1f1d（M1.5）→ Wave 1 r07（e5a7efe2ac）→ 现行采纳版本 Wave 2 r09
+status: Wave 1（r01–r07）、Wave 2（r08–r09）与 Wave 3（r10/r10b + 三大行业公榜 × 6 模型 306 条轨迹存证）全部完成：Dataset v2.0 8 厂商汇总 OOD 达 94.3%（+12.5pp better，32/32 格全正、0 违规），活体 Rust CDP 管道旁路 100% 等价（10k 离线 3.95×），REAL v2 达 55.6% (Sonnet 5.5 攻克 7/9 站) / 58.3% (Opus 5.5，超公开榜第 1 Nova Act 52.7%)，WebVoyager Sonnet 5.5 达 66.7% (非验证 69.2%、0 Schema 拒绝)，Odysseys2 14 轮压测 0 造假归零并锁定 Wave 4 长程全栈路线；三程总实付 $184.70 / $200.00
+anchor: integration/mainline c0463a1f1d（M1.5）→ Wave 1 r07（e5a7efe2ac）→ Wave 2 r09（9060d55640）→ 现行采纳版本 Wave 3 r10/r10b
 ---
 
 # 课题：browser-use
@@ -15,12 +15,13 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ Wave 1 r07（e5a7efe2ac）�
 
 | 你要做什么 | 读什么 |
 | --- | --- |
-| 看系统当前生效做法（`r09`）、文献吸收表与对外读数 | 本页「全切面实测图表」，以及 [技术报告](report/README.md)（交互式 HTML 版见 [browser-use-m2-report.html](report/assets/browser-use-m2-report.html)） |
-| 看 Wave 2 完整实证（Dataset v2.0 + `scroll`/`hover` + Decisions API + 零拷贝 Rust `3.95×`） | [Wave 2 方法论文](papers/scroll-hover-decisions-and-zero-copy-acceleration/README.md) |
-| 看 Wave 1 七轮爬山实证（L0 契约同构、主区域排序与因果批处理） | [Wave 1 方法论文](papers/contract-isomorphism-and-causal-batching/README.md) |
+| 看实时爬山与公开 Harness（REAL / WebVoyager / Odysseys2）对标看板 | [omne-browser-live-board.html](report/assets/omne-browser-live-board.html) |
+| 看顶会标准总论文（ICML 2027 / NeurIPS / COLM 格式，含统计效力审计） | [Contract-Isomorphic Browser Execution](papers/contract-isomorphic-browser-execution-conference-paper/README.md) |
+| 看系统当前生效做法（`r10 / r10b`）与大技术报告 | 本页「全切面实测图表」，以及 [技术报告](report/README.md)（M2 报告见 [browser-use-m2-report.html](report/assets/browser-use-m2-report.html)） |
+| 看 Wave 2 与 Wave 1 分阶段方法论文 | [Wave 2 论文](papers/scroll-hover-decisions-and-zero-copy-acceleration/README.md) · [Wave 1 论文](papers/contract-isomorphism-and-causal-batching/README.md) |
 | 看五层反向传播心智与持续迭代策略 | [strategy.md](strategy.md) 与 [problem.md](problem.md) |
-| 看逐轮台账、留出预算消耗与被解决性体检 | [rounds/README.md](rounds/README.md)（Dataset v2.0 `holdout` 已用 `1/5`，`fresh` 已用 `1/1`） |
-| 查社区与学术调研出处 | [sources.md](sources.md)（B01–B16） |
+| 看逐轮台账、留出预算消耗与被解决性体检 | [rounds/README.md](rounds/README.md)（Dataset v2.0 `holdout` Stage 2 已用 `2/5`，`fresh` 已用 `1/1`） |
+| 查社区与学术调研出处 | [sources.md](sources.md)（B01–B20） |
 | 改产品契约或规格 | 规则权威归 [Tool 规格](../../../packages/tool/SPEC.md)、[Execution 规格](../../../packages/execution/SPEC.md)、[Agent Browser 规格](../../../apps/agent-browser/SPEC.md) |
 
 ---
@@ -42,7 +43,13 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ Wave 1 r07（e5a7efe2ac）�
 
 ---
 
-## 全切面实测图表（7 幅机读自动生成 SVG，`--check` 逐字节校验）
+## 全切面实测图表（8 幅机读自动生成 SVG，`--check` 逐字节校验）
+
+### Wave 3 切面八：三大行业公榜（REAL v2 / WebVoyager / Odysseys2）× 6 模型全景实测（306 条归档轨迹）
+
+![OMNE Browser r10 x 6 模型在三套主流行业基准上的实测对比](./figures/fig8-external-3benchmarks-6models.svg)
+
+- **核心结论**：`OMNE (r10) + Sonnet 5.5` 在 REAL v2 9 现代 React 站上达 **`55.6%`（`10/18`，攻克 `7/9` 站，Opus 5.5 参照 `58.3%`）**，超越 REAL 官方公开榜第 1 名 `Amazon Nova Act (52.7%)`；WebVoyager 15 活站达 **`66.7%`（非 CAPTCHA `69.2%`，0 Schema 拒绝）**；Odysseys2 14 轮压力测交出 **0/96 造假归零** 并精准定位 Wave 4 反超所需的 `60min` 全栈长程 + `Files` 落盘能力。
 
 ### Wave 2 切面六：反过拟合 Dataset v2.0 封存留出（View `1/5`）与全新 OOD 新鲜集（View `1/1`）
 

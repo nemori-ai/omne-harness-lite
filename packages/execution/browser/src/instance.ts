@@ -388,11 +388,19 @@ class TabbedInstance implements BrowserInstance {
 
   private async brief(tab: Tab): Promise<PageBrief> {
     await this.refresh(tab)
-    const outline = currentOutlineOperator().outline(
-      await this.treeOf(tab),
-      this.refFor(tab),
-      this.policy.outlineBytes,
-    )
+    const direct =
+      tab.page.outlineDirect !== undefined
+        ? await tab.page
+            .outlineDirect(`${tab.id}~${String(tab.serial)}~`, this.policy.outlineBytes)
+            .catch(() => null)
+        : null
+    const outline =
+      direct ??
+      currentOutlineOperator().outline(
+        await this.treeOf(tab),
+        this.refFor(tab),
+        this.policy.outlineBytes,
+      )
     const [{ url, title }, challenge, viewport] = await Promise.all([
       tab.page.facts(),
       tab.page.challenge(),
@@ -447,6 +455,19 @@ class TabbedInstance implements BrowserInstance {
     const [only] = matches
     if (matches.length === 1 && only !== undefined) return only.node
     const candidates = matches.map(each => itemOf(each, this.refFor(tab)))
+    if (matches.length > 1) {
+      const oracle = currentBrowserDecisionOracle()
+      if (oracle?.rerank !== undefined) {
+        const ranked = await oracle
+          .rerank({ query: `${role} ${name}`, role, candidates: candidates.slice(0, 16), limit: 1 })
+          .catch(() => null)
+        const bestRef = ranked?.[0]
+        if (bestRef !== undefined) {
+          const picked = matches.find(each => this.refFor(tab)(each.node) === bestRef)
+          if (picked !== undefined) return picked.node
+        }
+      }
+    }
     return { kind: 'refused', reason: matches.length === 0 ? 'not-found' : 'ambiguous', candidates }
   }
 
