@@ -33,11 +33,13 @@ export function createWarmFirst(limitMs: number): WarmFirst {
       at.held.push({ member, since: now })
       return 'hold'
     },
-    started(key, _member, now, keptMs) {
+    started(key, member, now, keptMs) {
       forget(now)
-      const freed = waiting.get(key)?.held.map(each => each.member) ?? []
-      waiting.delete(key)
+      const at = waiting.get(key)
       if (keptMs !== null && keptMs > 0) warmUntil.set(key, now + keptMs)
+      if (at === undefined || (at.leader !== member && (keptMs === null || keptMs <= 0))) return []
+      const freed = at.held.map(each => each.member)
+      waiting.delete(key)
       return freed
     },
     ended(key, member) {

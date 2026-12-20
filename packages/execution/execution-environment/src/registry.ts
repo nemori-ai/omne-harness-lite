@@ -325,7 +325,11 @@ export function createEnvironmentRegistry<P>(
       return result
     })
     const observed = await within(cleanup, cleanupWaitMs)
-    if (observed === undefined && record.state.kind === 'allocationFailed')
+    if (
+      observed === undefined &&
+      record.state.kind === 'allocationFailed' &&
+      record.state.cleanup.kind !== 'settled'
+    )
       transition(record, { kind: 'allocationFailed', reason, cleanup: { kind: 'unknown' } })
     const answer: AllocationFailed = failed(record) ?? {
       kind: 'allocationFailed',
@@ -436,14 +440,18 @@ export function createEnvironmentRegistry<P>(
         if (record.state.kind === 'acquired')
           transition(record, { kind: 'invalidated', adoption, invalidation })
       },
-      releasing: () => transition(record, { kind: 'releasing', adoption }),
-      released: release =>
+      releasing: () => {
+        if (record.state.kind !== 'released') transition(record, { kind: 'releasing', adoption })
+      },
+      released: release => {
+        if (record.state.kind === 'released') return
         transition(
           record,
           release.kind === 'released'
             ? { kind: 'released', adoption }
             : { kind: 'pendingRelease', adoption, resources: release.resources },
-        ),
+        )
+      },
     })
     record.invalidate = view.invalidate
     record.lease = view.lease
@@ -497,6 +505,11 @@ export function createEnvironmentRegistry<P>(
     } catch {
       diagnose({ event: 'providerThrew', acquisition: original.acquisition })
       result = { kind: 'unknown', acquisition: original.acquisition }
+    }
+    if (record.state.kind === 'settled') {
+      record.inFlight = false
+      if (result?.kind === 'acquired') void result.lease.release().catch(() => undefined)
+      return rejected('allocationNotPerformed')
     }
     switch (result?.kind) {
       case 'rejected':

@@ -85,7 +85,9 @@ export async function runDueSources(
       operationKey: supplyDigest({ operation: 'dueRefresh', source }),
     })
     const probe =
-      refresh.kind === 'ok' && refresh.value.kind === 'recorded'
+      refresh.kind === 'ok' &&
+      (refresh.value.kind === 'recorded' ||
+        (refresh.value.kind === 'rejected' && refresh.value.reason === 'generationConflict'))
         ? await application.probe(context, source)
         : null
     results.push({ input: source, refresh, probe })

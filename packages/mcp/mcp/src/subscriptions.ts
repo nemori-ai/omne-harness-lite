@@ -137,6 +137,10 @@ export function createEventSubscriptions<P, S>(
         const row = current.ok
         const subscribers = row.subscribers.filter(each => each !== request.subscriber)
         if (subscribers.length === 0) {
+          const emptyNext = { ...row, subscribers: [], revision: row.revision + 1 }
+          const claimed = await write(prepared, key, emptyNext, row.revision)
+          if ('failure' in claimed && claimed.failure === 'unavailable') return fail(UNKNOWN)
+          if ('failure' in claimed) continue
           stopReceiving(key)
           const removed = await ask(
             () => prepared.records.remove(key),

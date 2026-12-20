@@ -127,6 +127,16 @@ export function createFormSecrets<Access>({
           : kept === 'unconfirmed'
             ? { kind: 'unknown', operationRef }
             : { kind: 'unavailable', reason: 'secret-custody', operationRef }
+      if (
+        result.kind === 'denied' ||
+        result.kind === 'conflict' ||
+        result.kind === 'invalid-input' ||
+        result.kind === 'limited' ||
+        result.kind === 'unavailable'
+      ) {
+        for (const { field } of plan.secrets)
+          await keeper.remove({ card: card.ref, field, submission: operation })
+      }
       await sweep(access)
       return result
     },

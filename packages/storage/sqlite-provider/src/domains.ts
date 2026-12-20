@@ -562,6 +562,7 @@ export class Domains {
   }
 
   quarantine(entry: ReadyDomain, diagnostic: string): void {
+    if (entry.writeSet.open) this.hooks.durability.broke(entry.domain, WRITE_SET_LOST)
     if (this.entries.get(entry.domain) === entry)
       this.entries.set(entry.domain, { state: 'quarantined', diagnostic })
     this.verified.delete(entry.domain)
