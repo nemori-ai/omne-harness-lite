@@ -139,7 +139,7 @@ export async function createLocalToolInstanceHost<P>(
       if ('failure' in key) return key
       const previous = pending.get(key.ok)
       if (previous !== undefined) {
-        if (previous.running) previous.dirty = true
+        previous.dirty = true
         return succeed({ queued: true })
       }
       if (pending.size >= capacity) return unavailable('The Tool instance host queue is full.')

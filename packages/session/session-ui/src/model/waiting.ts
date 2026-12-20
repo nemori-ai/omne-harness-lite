@@ -94,10 +94,14 @@ export function waitingRead(
   answer: WaitingAnswer,
 ): WaitingStep {
   if (waiting.reading !== token) return keep(waiting)
+  const fact = factOf(answer)
+  const keepRetry =
+    waiting.retry.kind === 'sending' ||
+    (waiting.retry.kind === 'unknown' && fact.kind === 'waiting' && fact.run === waiting.retry.run)
   const read: Waiting = {
     ...waiting,
-    fact: factOf(answer),
-    retry: retryInFlight(waiting.retry) ? waiting.retry : IDLE,
+    fact,
+    retry: keepRetry ? waiting.retry : IDLE,
     reading: null,
   }
   return waiting.again ? readWaiting(read, session) : keep(read)

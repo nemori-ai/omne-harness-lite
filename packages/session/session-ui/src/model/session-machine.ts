@@ -704,6 +704,8 @@ function laterRevision(held: string | null, seen: string): string {
 
 const FRAME: FrameHandlers = {
   state: (live, frame) => {
+    if (live.revision !== null && compareDecimal(frame.revision, live.revision) < 0)
+      return same(live)
     const run = runAfter(live.run, frame.run)
     const revision = laterRevision(live.revision, frame.revision)
     const content = run.kind === 'idle' ? settleLive(live.content, revision) : live.content

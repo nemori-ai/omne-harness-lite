@@ -327,6 +327,7 @@ async function shot(hub: Hub, id: string, generation: number): Promise<void> {
     take(hub, { kind: 'permission-gone' })
     return
   }
+  if (hub.lends.get(id) !== lend) return
   lend.ready = { ...taken, takenAt: hub.deps.now(), covering: now.covering }
   take(hub, { kind: 'shot-back', lend: id, generation })
 }

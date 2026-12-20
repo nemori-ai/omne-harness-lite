@@ -83,8 +83,10 @@ export function seatLease(
 ): ProcessLease {
   let taken = 0
   let held: string | undefined
+  let released = false
   return {
     async acquire() {
+      released = false
       const body = processes()
       if (body === undefined) return 'unreachable'
       taken += 1
@@ -93,11 +95,18 @@ export function seatLease(
       const asked = await body.ask({ op: 'occupy', seat, tenant })
       const got =
         asked.kind === 'answered' && asked.answer !== 'vacated' ? asked.answer : 'unreachable'
-      if (got === 'held') held = seat
-      else seated.delete(seat)
+      if (got === 'held') {
+        if (released) {
+          seated.delete(seat)
+          void processes()?.ask({ op: 'vacate', seat })
+          return 'unreachable'
+        }
+        held = seat
+      } else seated.delete(seat)
       return got
     },
     async release() {
+      released = true
       const seat = held
       held = undefined
       if (seat === undefined) return

@@ -211,7 +211,7 @@ export function createAgentModelReceiver<P>(
       return unavailable('responsibility')
     }
     if (result.ok.kind === 'unknown') {
-      reception.commit = query ? { kind: 'new' } : { kind: 'unknown' }
+      reception.commit = { kind: 'unknown' }
       return unknown()
     }
     if (result.ok.kind === 'excluded') {

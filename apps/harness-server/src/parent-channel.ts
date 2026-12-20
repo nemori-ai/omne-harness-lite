@@ -61,12 +61,15 @@ export function askChild(
     new Promise<void>(resolve => {
       asked += 1
       const control = asked
+      let settled = false
       const settle = (): void => {
+        if (settled) return
+        settled = true
         child.process.off('message', onMessage)
         resolve()
       }
       const onMessage = (said: unknown): void => {
-        if (typeof said !== 'object' || said === null) return
+        if (settled || typeof said !== 'object' || said === null) return
         const reply = said as Said
         if (reply.control !== control) return
         if (reply.line !== undefined) tell(reply.line)
@@ -74,10 +77,15 @@ export function askChild(
       }
       child.process.on('message', onMessage)
       void child.exited.then(() => {
+        if (settled) return
         tell({ kind: 'result', outcome: 'failed', detail: `the ${child.role} process ended` })
         settle()
       })
-      if (!child.process.connected) return
+      if (!child.process.connected) {
+        tell({ kind: 'result', outcome: 'failed', detail: `the ${child.role} process ended` })
+        settle()
+        return
+      }
       child.process.send({ control, topic, request: asking })
     })
 }

@@ -93,6 +93,7 @@ export function createTaskDrive<P>(
 
   return {
     trigger(ref) {
+      if (lifecycle.closed) return
       const key = sessionKey(ref)
       const state = running.get(key)
       if (state !== undefined) {
@@ -101,7 +102,7 @@ export function createTaskDrive<P>(
       }
       const started = { again: false }
       running.set(key, started)
-      void run(ref, started).finally(() => running.delete(key))
+      lifecycle.spawn(() => run(ref, started).finally(() => running.delete(key)))
     },
   }
 }

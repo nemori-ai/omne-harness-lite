@@ -27,7 +27,8 @@ const FIXED = ['dispatcher', 'call', 'mode', 'agent', 'instruction', 'expectatio
 /** What a request fixes, and of its loop the name or the graph. A second request under the same identity must fix the same. */
 const sameRequest = (known: Dispatch, asked: Dispatch): boolean =>
   FIXED.every(member => known[member] === asked[member]) &&
-  dispatchLoopKey(known.loop) === dispatchLoopKey(asked.loop)
+  dispatchLoopKey(known.loop) === dispatchLoopKey(asked.loop) &&
+  JSON.stringify(known.shape) === JSON.stringify(asked.shape)
 
 /** One transaction: the dispatch is registered once, and the count of open dispatches is judged with it. */
 export function acceptDispatch(txn: DispatchTxn, command: AcceptCommand): AcceptResult {

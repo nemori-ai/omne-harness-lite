@@ -309,6 +309,23 @@ function strategyMethods(
   deps: SubscriptionsDependencies,
   gate: Gate,
 ): Pick<NotificationSubscriptions, 'strategy' | 'setStrategy' | 'setFocus' | 'setCeiling'> {
+  const locks = new Map<string, Promise<unknown>>()
+  const serial = <T>(
+    tenant: CallContext['tenant'],
+    recipient: RecipientRef,
+    run: () => Promise<T>,
+  ): Promise<T> => {
+    const key = JSON.stringify([tenant, recipient])
+    const prev = locks.get(key) ?? Promise.resolve()
+    const next = prev.then(run, run)
+    const tail = next.catch(() => undefined)
+    locks.set(key, tail)
+    void tail.then(() => {
+      if (locks.get(key) === tail) locks.delete(key)
+    })
+    return next
+  }
+
   async function settable(ctx: CallContext, input: RecipientRef) {
     const recipient = parseWith(recipientRefSchema, input)
     if ('refused' in recipient) return { stop: refuse('invalid-request') } as const
@@ -331,22 +348,24 @@ function strategyMethods(
       const settled = await settable(ctx, input)
       if ('stop' in settled) return settled.stop
       const { recipient } = settled
-      const current = await reading(deps, ctx, recipient)
-      if (current === null) return UNAVAILABLE
-      const refusal = await choiceRefusal(deps, ctx, chosen, current.ceiling)
-      if (refusal !== null) return refuse(refusal)
-      if (sameChoice(current.record?.chosen ?? null, chosen))
-        return { kind: 'done', recalled: true, value: readingOf(current) }
-      const command = { recipient, chosen, at: deps.clock.now() }
-      const answer = await deps.store.setStrategy(ctx.tenant, command)
-      if (answer.kind === 'unknown') return { kind: 'unknown' }
-      if (answer.kind === 'rolled-back') return UNAVAILABLE
-      deps.changed?.(ctx.tenant)
-      return {
-        kind: 'done',
-        recalled: false,
-        value: readingOf({ ...current, record: answer.value, failure: null }),
-      }
+      return serial(ctx.tenant, recipient, async () => {
+        const current = await reading(deps, ctx, recipient)
+        if (current === null) return UNAVAILABLE
+        const refusal = await choiceRefusal(deps, ctx, chosen, current.ceiling)
+        if (refusal !== null) return refuse(refusal)
+        if (sameChoice(current.record?.chosen ?? null, chosen))
+          return { kind: 'done', recalled: true, value: readingOf(current) }
+        const command = { recipient, chosen, at: deps.clock.now() }
+        const answer = await deps.store.setStrategy(ctx.tenant, command)
+        if (answer.kind === 'unknown') return { kind: 'unknown' }
+        if (answer.kind === 'rolled-back') return UNAVAILABLE
+        deps.changed?.(ctx.tenant)
+        return {
+          kind: 'done',
+          recalled: false,
+          value: readingOf({ ...current, record: answer.value, failure: null }),
+        }
+      })
     },
 
     async setFocus(ctx, input, on) {
@@ -370,17 +389,19 @@ function strategyMethods(
       if (ctx.actor.kind !== 'owner') return refuse('not-permitted')
       const blocked = await gate(ctx, 'configure-attention', recipient)
       if (blocked !== null) return blocked
-      const current = await reading(deps, ctx, recipient)
-      if (current === null) return UNAVAILABLE
-      const batch = await shorterBatch(deps, ctx, current.record?.chosen ?? null, ceiling)
-      if (batch !== null) return refuse({ kind: 'bound-shorter', batch })
-      if (sameCeiling(current.ceiling, ceiling))
-        return { kind: 'done', recalled: true, value: readingOf(current) }
-      const answer = await deps.store.setCeiling(ctx.tenant, { recipient, ceiling })
-      if (answer.kind === 'unknown') return { kind: 'unknown' }
-      if (answer.kind === 'rolled-back') return UNAVAILABLE
-      deps.changed?.(ctx.tenant)
-      return { kind: 'done', recalled: false, value: readingOf({ ...current, ceiling }) }
+      return serial(ctx.tenant, recipient, async () => {
+        const current = await reading(deps, ctx, recipient)
+        if (current === null) return UNAVAILABLE
+        const batch = await shorterBatch(deps, ctx, current.record?.chosen ?? null, ceiling)
+        if (batch !== null) return refuse({ kind: 'bound-shorter', batch })
+        if (sameCeiling(current.ceiling, ceiling))
+          return { kind: 'done', recalled: true, value: readingOf(current) }
+        const answer = await deps.store.setCeiling(ctx.tenant, { recipient, ceiling })
+        if (answer.kind === 'unknown') return { kind: 'unknown' }
+        if (answer.kind === 'rolled-back') return UNAVAILABLE
+        deps.changed?.(ctx.tenant)
+        return { kind: 'done', recalled: false, value: readingOf({ ...current, ceiling }) }
+      })
     },
   }
 }

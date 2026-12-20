@@ -168,6 +168,7 @@ export function createLoader(deps: LoaderDeps): Loader {
           .then(remove)
           .catch(() => undefined),
       )
+      live.clear()
       await Promise.all(leaving)
     },
   }

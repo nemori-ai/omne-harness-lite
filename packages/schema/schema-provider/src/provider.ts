@@ -315,7 +315,12 @@ function beginFlight<T>(
 }
 
 function occupancy(domain: Domain): number {
-  return domain.slots.size + domain.retained.size
+  let heldInBoth = 0
+  for (const slot of domain.slots.values()) {
+    const held = residentSnapshot(slot)
+    if (held !== undefined && domain.retained.has(held)) heldInBoth += 1
+  }
+  return domain.slots.size + domain.retained.size - heldInBoth
 }
 
 function reserve(domain: Domain): boolean {
@@ -509,6 +514,11 @@ async function execute<T>(
     leases: 0,
     superseded: false,
   }
+  if (domain.closed) {
+    flight.resolve({ kind: 'ready', snapshot })
+    drop(domain, schema.id, flight)
+    return
+  }
   if (flight.held !== undefined && flight.held.leases > 0) domain.retained.add(flight.held)
   markSuperseded(domain, schema.id, snapshot, flight.held)
   if (flight.reload) {
@@ -688,6 +698,7 @@ function holdFlight<T>(
 }
 
 function hold<T>(domain: Domain, id: string, snapshot: Snapshot): LeaseOutcome<T> {
+  if (domain.closed) return { kind: 'refused', reason: 'closed' }
   snapshot.leases += 1
   if (residentSnapshot(domain.slots.get(id)) !== snapshot) domain.retained.add(snapshot)
   let released = false

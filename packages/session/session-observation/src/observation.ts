@@ -213,7 +213,13 @@ export function createSessionObservation<P>(
         const target = targetOf(stream)
         if (result.transient === true && target !== null)
           ports.diagnose({ code: 'observation.locate-transient', detail: target.reference })
-        if (next.main === null || next.main.reference === target?.reference) return quiet(cause)
+        if (next.main === null) {
+          call = NO_CALL
+          callRef = null
+          dropTarget()
+          return quiet(cause)
+        }
+        if (next.main.reference === target?.reference) return quiet(cause)
         if (changed) {
           budget.reset()
           pending.begin()

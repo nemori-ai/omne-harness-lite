@@ -177,7 +177,7 @@ export function createHistoryFollower(options: FollowerOptions): HistoryFollower
     do {
       entry.again = false
       const done = await pass(entry).catch((cause: unknown) => ({ failure: String(cause) }))
-      if (done === 'still') return
+      if (done === 'still') continue
       if ('failure' in done) return options.report(`following the history failed: ${done.failure}`)
       if (done.ok.steps > 0) await options.index.compact(entry.tenant, options.compactPages)
       if (done.ok.behind > 0) entry.again = true

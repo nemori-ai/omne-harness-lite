@@ -138,12 +138,15 @@ export function observePort(fetcher: Fetcher = (input, init) => fetch(input, ini
   let mine: Promise<string> | undefined
   let got: string | undefined
   const token = async (): Promise<string> => {
+    if (got !== undefined) return got
     mine ??= fetcher(`${ROUTE}/token`, { method: 'POST' })
       .then(answer => answer.json() as Promise<Readonly<{ token?: string }>>)
       .then(told => told.token ?? '')
       .catch(() => '')
-    got = await mine
-    return got
+    const resolved = await mine
+    if (resolved === '') mine = undefined
+    else got = resolved
+    return resolved
   }
   const at = (what: string, lend: string, as: string) =>
     `${ROUTE}/${what}?lend=${encodeURIComponent(lend)}&as=${encodeURIComponent(as)}`

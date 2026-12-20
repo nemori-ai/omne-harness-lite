@@ -179,11 +179,22 @@ function gather(rows: readonly Row[], page: Page): readonly Row[] {
 
 /** The rows of a finished refresh keep the write and any row read in flight of the rows before. */
 function refreshAnswered(state: State, list: ReadList, running: Refresh, answer: ListAnswer): Step {
-  if (answer.outcome !== 'succeeded')
+  if (answer.outcome !== 'succeeded') {
+    const hasInFlight = list.rows.some(
+      row =>
+        row.write.kind === 'submitting' ||
+        row.write.kind === 'unconfirmed' ||
+        row.write.kind === 'unknown',
+    )
+    if (hasInFlight) {
+      const { refresh: _dropped, ...rest } = list
+      return same({ ...state, list: rest })
+    }
     return same({
       ...state,
       list: { kind: 'failed', notice: notice(answer.outcome, READ_SENTENCES) },
     })
+  }
   const gathered = gather(running.rows, answer.body)
   const partial = running.partial || answer.body.completeness === 'partial'
   if (answer.body.next !== null)

@@ -260,7 +260,7 @@ export function createAgentToolReceiver<P>(
     }
     if ('failure' in result) return failedSave(reception, result.failure, query)
     if (result.ok.kind === 'unknown') {
-      reception.commit = query ? { kind: 'new' } : { kind: 'unknown' }
+      reception.commit = { kind: 'unknown' }
       return unknown()
     }
     if (result.ok.kind === 'excluded') {

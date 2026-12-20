@@ -255,9 +255,13 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
   function put(session: SessionId, observed: SessionBlockObservation<V>): Promise<Refresh> {
     if (closed) return Promise.resolve({ kind: 'closed' })
     return serial(session, async () => {
-      if ((await start()).kind !== 'registered') return { kind: 'unavailable' as const }
-      return publish(session, observed)
-    }).catch(() => ({ kind: closed ? ('closed' as const) : ('unavailable' as const) }))
+      try {
+        if ((await start()).kind !== 'registered') return { kind: 'unavailable' as const }
+        return await publish(session, observed)
+      } catch {
+        return withdraw(session, { kind: closed ? ('closed' as const) : ('unavailable' as const) })
+      }
+    })
   }
   return Object.freeze({ start, refresh, put, close })
 }
