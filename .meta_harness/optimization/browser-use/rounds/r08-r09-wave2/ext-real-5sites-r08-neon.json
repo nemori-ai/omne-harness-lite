@@ -1,0 +1,113 @@
+{
+  "scorer_version": "browser-use-v1.0",
+  "track": "external-real-v2-react-spas",
+  "source": "agi-inc/agisdk@97a245dc (Apache-2.0)",
+  "model": "google/gemini-4-neon",
+  "effort": "medium",
+  "n": 5,
+  "finish_protocol_ok_rate": 1,
+  "eval_pass_rate": 0.6,
+  "total_cost_usd": 0.94148,
+  "results": [
+    {
+      "id": "real-v2-dashdish-1",
+      "website": "dashdish",
+      "similar_to": "DoorDash",
+      "e2e_ms": 59299.9,
+      "turns": 18,
+      "calls": 18,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 3,
+      "cost_usd": 0.18642,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": "I have ordered **Japchae Noodles (Large)** from **GINTO Express**.\n\n- **Order ID:** `ORD-1797742261699-426`\n- **Status:** Order Confirmed\n- **Final Total:** **$21.25** (under $26)\n  - Subtotal: $12.59\n  - Delivery Fee: $2.99\n  - Service Fee"
+    },
+    {
+      "id": "real-v2-gocalendar-10",
+      "website": "gocalendar",
+      "similar_to": "Google Calendar",
+      "e2e_ms": 24380.1,
+      "turns": 4,
+      "calls": 5,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 2,
+      "cost_usd": 0.06553,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": "I have canceled the **\"Dinner with Friends\"** event (at Italian Bistro, \"Casual dinner and catch up with friends.\") from your GoCalendar. It has been deleted and no longer appears on the calendar."
+    },
+    {
+      "id": "real-v2-gomail-1",
+      "website": "gomail",
+      "similar_to": "Gmail",
+      "e2e_ms": 94655.5,
+      "turns": 20,
+      "calls": 20,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 2,
+      "cost_usd": 0.28434,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-networkin-1",
+      "website": "networkin",
+      "similar_to": "LinkedIn",
+      "e2e_ms": 55987.4,
+      "turns": 17,
+      "calls": 17,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 2,
+      "cost_usd": 0.23715,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": "I have followed Microsoft as well as several other popular companies on Networkin:\n\n- **Microsoft**\n- **Google**\n- **Apple**\n- **Amazon**\n- **Facebook**\n- **Tesla**\n- **Adobe**\n- **Y Combinator**\n- **TED**"
+    },
+    {
+      "id": "real-v2-omnizon-13",
+      "website": "omnizon",
+      "similar_to": "Amazon",
+      "e2e_ms": 52725,
+      "turns": 17,
+      "calls": 17,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 3,
+      "cost_usd": 0.16804,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": "I have ordered a cooking pot for your party on Omnizon:\n\n- **Item:** NutriChef 8-Quart Stainless Steel Stock Pot (18/8 Food Grade Stainless Steel, Heavy Duty Induction, See-Through Lid, Dishwasher Safe - NCSP8)\n- **Total:** $61.86 ($56.99 +"
+    }
+  ]
+}

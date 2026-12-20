@@ -76,7 +76,7 @@ describe('the words a receipt gives for why it did not get through, each with wh
 
   it('an obscured step, a step with no shot, and a pixel outside the shot', () => {
     expect(actText(report({ outcomes: [refused('obscured')] }), 1)).toContain(
-      'why: something covers it; next: deal with what covers it first',
+      'why: something covers it; next: click or dismiss the covering ref above first',
     )
     expect(actText(report({ outcomes: [refused('no-shot')] }), 1)).toContain(
       'why: no shot to place it by; next: take a whole-page shot, then act on a position in it',

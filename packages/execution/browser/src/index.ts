@@ -35,6 +35,11 @@ export {
 export { facilityResultOf, instanceFacility } from './facility.ts'
 export { QUIET_MS, type TenantIdentityKeep } from './tenant-identity.ts'
 export {
+  currentBrowserDecisionOracle,
+  setBrowserDecisionOracle,
+  type BrowserDecisionOracle,
+} from './decision-oracle.ts'
+export {
   changesBetween,
   currentOutlineOperator,
   matchesFor,
@@ -43,6 +48,7 @@ export {
   sameTree,
   setOutlineOperator,
   structureOf,
+  textChangesBetween,
   TS_OUTLINE_OPERATOR,
   type OutlineOperator,
   type RefFor,

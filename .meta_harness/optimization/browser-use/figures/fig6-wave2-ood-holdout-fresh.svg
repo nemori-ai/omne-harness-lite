@@ -1,0 +1,221 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" width="980" height="470" role="img" aria-label="Wave 2 r09 vs Wave 1 r07 on Dataset v2.0 Holdout and Sealed OOD Fresh">
+<title>Wave 2 r09 vs Wave 1 r07 on Dataset v2.0 Holdout and Sealed OOD Fresh</title>
+
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+
+<rect class="bg" x="0" y="0" width="980" height="470" rx="8"/>
+<text class="title" x="24" y="32">切面六（Wave 2）：反过拟合 Dataset v2.0 封存留出（View 1/5）与 OOD 新鲜集（View 1/1）</text>
+<text class="subtitle" x="24" y="51">8 大厂商第二档 × 双档配对（r07 → r09）：汇总 OOD 1,008 单位 81.8% → 94.2% (+12.5pp，95% CI [+2.3pp, +25.0pp] better · 32/32 格全正）</text>
+<rect class="c2" x="24" y="63" width="12" height="10" rx="2"/>
+<text class="axis-label" x="41" y="72">Wave 1 r07 基线 (med)</text>
+<rect class="c1" x="192" y="63" width="12" height="10" rx="2"/>
+<text class="axis-label" x="209" y="72">Wave 2 r09 (med)</text>
+<rect class="c3" x="360" y="63" width="12" height="10" rx="2"/>
+<text class="axis-label" x="377" y="72">Wave 2 r09 (high)</text>
+<rect class="panel" x="20" y="86" width="466" height="364" rx="6"/>
+<text class="sec-title" x="34" y="108">封存留出 v2.0 View 1/5（39 题 × 8 家 = 624 单位）</text>
+<line class="grid" x1="146.0" y1="120" x2="146.0" y2="416"/>
+<text class="tick" x="146.0" y="434" text-anchor="middle">50%</text>
+<line class="grid" x1="256.0" y1="120" x2="256.0" y2="416"/>
+<text class="tick" x="256.0" y="434" text-anchor="middle">75%</text>
+<line class="grid" x1="366.0" y1="120" x2="366.0" y2="416"/>
+<text class="tick" x="366.0" y="434" text-anchor="middle">100%</text>
+<text class="axis-label" x="34" y="144">Opus 5.5</text>
+<line class="s1" x1="309.6" y1="140" x2="366.0" y2="140" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="309.6" cy="140" r="5"/>
+<circle class="c3 ring" cx="366.0" cy="140" r="5"/>
+<circle class="c1 ring" cx="343.4" cy="140" r="5"/>
+<text class="val" x="435" y="144" text-anchor="end">94.9%</text>
+<text class="delta-good" x="476" y="144" text-anchor="end">+7.7</text>
+<text class="axis-label" x="34" y="176">GPT-6.2 Sol</text>
+<line class="s1" x1="264.4" y1="172" x2="320.9" y2="172" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="264.4" cy="172" r="5"/>
+<circle class="c3 ring" cx="320.9" cy="172" r="5"/>
+<circle class="c1 ring" cx="309.6" cy="172" r="5"/>
+<text class="val" x="435" y="176" text-anchor="end">87.2%</text>
+<text class="delta-good" x="476" y="176" text-anchor="end">+10.3</text>
+<text class="axis-label" x="34" y="208">Gemini 4 Neon</text>
+<line class="s1" x1="298.3" y1="204" x2="354.7" y2="204" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="298.3" cy="204" r="5"/>
+<circle class="c3 ring" cx="354.7" cy="204" r="5"/>
+<circle class="c1 ring" cx="354.7" cy="204" r="5"/>
+<text class="val" x="435" y="208" text-anchor="end">97.4%</text>
+<text class="delta-good" x="476" y="208" text-anchor="end">+12.8</text>
+<text class="axis-label" x="34" y="240">Grok 4.6</text>
+<line class="s1" x1="309.6" y1="236" x2="343.4" y2="236" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="309.6" cy="236" r="5"/>
+<circle class="c3 ring" cx="343.4" cy="236" r="5"/>
+<circle class="c1 ring" cx="343.4" cy="236" r="5"/>
+<text class="val" x="435" y="240" text-anchor="end">94.9%</text>
+<text class="delta-good" x="476" y="240" text-anchor="end">+7.7</text>
+<text class="axis-label" x="34" y="272">DeepSeek V4.1</text>
+<line class="s1" x1="275.8" y1="268" x2="332.2" y2="268" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="275.8" cy="268" r="5"/>
+<circle class="c3 ring" cx="309.6" cy="268" r="5"/>
+<circle class="c1 ring" cx="332.2" cy="268" r="5"/>
+<text class="val" x="435" y="272" text-anchor="end">92.3%</text>
+<text class="delta-good" x="476" y="272" text-anchor="end">+12.8</text>
+<text class="axis-label" x="34" y="304">Kimi K3</text>
+<line class="s1" x1="332.2" y1="300" x2="366.0" y2="300" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="332.2" cy="300" r="5"/>
+<circle class="c3 ring" cx="354.7" cy="300" r="5"/>
+<circle class="c1 ring" cx="366.0" cy="300" r="5"/>
+<text class="val" x="435" y="304" text-anchor="end">100.0%</text>
+<text class="delta-good" x="476" y="304" text-anchor="end">+7.7</text>
+<text class="axis-label" x="34" y="336">MiniMax M4</text>
+<line class="s1" x1="287.0" y1="332" x2="366.0" y2="332" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="287.0" cy="332" r="5"/>
+<circle class="c3 ring" cx="320.9" cy="332" r="5"/>
+<circle class="c1 ring" cx="366.0" cy="332" r="5"/>
+<text class="val" x="435" y="336" text-anchor="end">100.0%</text>
+<text class="delta-good" x="476" y="336" text-anchor="end">+18.0</text>
+<text class="axis-label" x="34" y="368">MiMo V2.6</text>
+<line class="s1" x1="287.0" y1="364" x2="354.7" y2="364" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="287.0" cy="364" r="5"/>
+<circle class="c3 ring" cx="343.4" cy="364" r="5"/>
+<circle class="c1 ring" cx="354.7" cy="364" r="5"/>
+<text class="val" x="435" y="368" text-anchor="end">97.4%</text>
+<text class="delta-good" x="476" y="368" text-anchor="end">+15.4</text>
+<line class="baseline" x1="34" y1="380" x2="472" y2="380"/>
+<text class="sec-title" x="34" y="404">8 家等权平均</text>
+<line class="s1" x1="295.5" y1="400" x2="346.3" y2="400" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="295.5" cy="400" r="5"/>
+<circle class="c3 ring" cx="339.2" cy="400" r="5"/>
+<circle class="c1 ring" cx="346.3" cy="400" r="5"/>
+<text class="val" x="435" y="404" text-anchor="end">95.5%</text>
+<text class="delta-good" x="476" y="404" text-anchor="end">+11.5</text>
+<rect class="panel" x="494" y="86" width="466" height="364" rx="6"/>
+<text class="sec-title" x="508" y="108">全新 OOD 新鲜集 v2.0 View 1/1（24 题 × 8 家 = 384 单位）</text>
+<line class="grid" x1="620.0" y1="120" x2="620.0" y2="416"/>
+<text class="tick" x="620.0" y="434" text-anchor="middle">50%</text>
+<line class="grid" x1="730.0" y1="120" x2="730.0" y2="416"/>
+<text class="tick" x="730.0" y="434" text-anchor="middle">75%</text>
+<line class="grid" x1="840.0" y1="120" x2="840.0" y2="416"/>
+<text class="tick" x="840.0" y="434" text-anchor="middle">100%</text>
+<text class="axis-label" x="508" y="144">Opus 5.5</text>
+<line class="s1" x1="730.0" y1="140" x2="803.3" y2="140" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="730.0" cy="140" r="5"/>
+<circle class="c3 ring" cx="803.3" cy="140" r="5"/>
+<circle class="c1 ring" cx="803.3" cy="140" r="5"/>
+<text class="val" x="909" y="144" text-anchor="end">91.7%</text>
+<text class="delta-good" x="950" y="144" text-anchor="end">+16.7</text>
+<text class="axis-label" x="508" y="176">GPT-6.2 Sol</text>
+<line class="s1" x1="766.7" y1="172" x2="821.7" y2="172" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="766.7" cy="172" r="5"/>
+<circle class="c3 ring" cx="821.7" cy="172" r="5"/>
+<circle class="c1 ring" cx="803.3" cy="172" r="5"/>
+<text class="val" x="909" y="176" text-anchor="end">91.7%</text>
+<text class="delta-good" x="950" y="176" text-anchor="end">+8.3</text>
+<text class="axis-label" x="508" y="208">Gemini 4 Neon</text>
+<line class="s1" x1="766.7" y1="204" x2="840.0" y2="204" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="766.7" cy="204" r="5"/>
+<circle class="c3 ring" cx="840.0" cy="204" r="5"/>
+<circle class="c1 ring" cx="821.7" cy="204" r="5"/>
+<text class="val" x="909" y="208" text-anchor="end">95.8%</text>
+<text class="delta-good" x="950" y="208" text-anchor="end">+12.5</text>
+<text class="axis-label" x="508" y="240">Grok 4.6</text>
+<line class="s1" x1="711.7" y1="236" x2="821.7" y2="236" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="711.7" cy="236" r="5"/>
+<circle class="c3 ring" cx="785.0" cy="236" r="5"/>
+<circle class="c1 ring" cx="821.7" cy="236" r="5"/>
+<text class="val" x="909" y="240" text-anchor="end">95.8%</text>
+<text class="delta-good" x="950" y="240" text-anchor="end">+25.0</text>
+<text class="axis-label" x="508" y="272">DeepSeek V4.1</text>
+<line class="s1" x1="748.3" y1="268" x2="821.7" y2="268" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="748.3" cy="268" r="5"/>
+<circle class="c3 ring" cx="785.0" cy="268" r="5"/>
+<circle class="c1 ring" cx="821.7" cy="268" r="5"/>
+<text class="val" x="909" y="272" text-anchor="end">95.8%</text>
+<text class="delta-good" x="950" y="272" text-anchor="end">+16.7</text>
+<text class="axis-label" x="508" y="304">Kimi K3</text>
+<line class="s1" x1="748.3" y1="300" x2="821.7" y2="300" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="748.3" cy="300" r="5"/>
+<circle class="c3 ring" cx="785.0" cy="300" r="5"/>
+<circle class="c1 ring" cx="821.7" cy="300" r="5"/>
+<text class="val" x="909" y="304" text-anchor="end">95.8%</text>
+<text class="delta-good" x="950" y="304" text-anchor="end">+16.7</text>
+<text class="axis-label" x="508" y="336">MiniMax M4</text>
+<line class="s1" x1="748.3" y1="332" x2="840.0" y2="332" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="748.3" cy="332" r="5"/>
+<circle class="c3 ring" cx="785.0" cy="332" r="5"/>
+<circle class="c1 ring" cx="840.0" cy="332" r="5"/>
+<text class="val" x="909" y="336" text-anchor="end">100.0%</text>
+<text class="delta-good" x="950" y="336" text-anchor="end">+20.8</text>
+<text class="axis-label" x="508" y="368">MiMo V2.6</text>
+<line class="s1" x1="748.3" y1="364" x2="840.0" y2="364" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="748.3" cy="364" r="5"/>
+<circle class="c3 ring" cx="803.3" cy="364" r="5"/>
+<circle class="c1 ring" cx="840.0" cy="364" r="5"/>
+<text class="val" x="909" y="368" text-anchor="end">100.0%</text>
+<text class="delta-good" x="950" y="368" text-anchor="end">+20.8</text>
+<line class="baseline" x1="508" y1="380" x2="946" y2="380"/>
+<text class="sec-title" x="508" y="404">8 家等权平均</text>
+<line class="s1" x1="746.0" y1="400" x2="821.7" y2="400" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="746.0" cy="400" r="5"/>
+<circle class="c3 ring" cx="801.0" cy="400" r="5"/>
+<circle class="c1 ring" cx="821.7" cy="400" r="5"/>
+<text class="val" x="909" y="404" text-anchor="end">95.8%</text>
+<text class="delta-good" x="950" y="404" text-anchor="end">+17.2</text>
+</svg>

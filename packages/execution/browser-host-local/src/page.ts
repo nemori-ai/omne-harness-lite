@@ -130,64 +130,82 @@ export function pngSize(bytes: Uint8Array): { readonly width: number; readonly h
 
 type Reach = { readonly x: number; readonly y: number } | { readonly obscured: NodeId | null }
 
-const centre = (quad: readonly number[]) => {
-  const mean = (axis: number) =>
-    quad.filter((_, at) => at % 2 === axis).reduce((sum, each) => sum + each, 0) / 4
-  return { x: mean(0), y: mean(1) }
-}
-
 /** Which kinds of element each pointer action can be done on. */
-const SUITS: Readonly<Record<'click' | 'fill' | 'select', (kind: string) => boolean>> = {
+const SUITS: Readonly<Record<'click' | 'hover' | 'fill' | 'select', (kind: string) => boolean>> = {
   click: () => true,
+  hover: () => true,
   fill: kind => kind === 'editable',
   select: kind => kind === 'select',
 }
 
-/** A hit test checks immediately once scrolled in view; only waits when layout is still moving or occluded. */
-async function reach(raw: CDPSession, node: NodeId): Promise<Reach> {
+type ProbeResult = {
+  readonly kind: string
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+  readonly clear: boolean
+  readonly pageX: number
+  readonly pageY: number
+}
+
+const PROBE_AND_REACH = `function () {
+  let kind = 'other'
+  if (this.disabled === true || this.getAttribute('aria-disabled') === 'true') kind = 'disabled'
+  else if (this instanceof HTMLSelectElement) kind = 'select'
+  else if (this instanceof HTMLTextAreaElement || this.isContentEditable) kind = 'editable'
+  else if (this instanceof HTMLInputElement) {
+    kind = ['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color', 'hidden'].includes(this.type)
+      ? 'other'
+      : this.readOnly ? 'other' : 'editable'
+  }
+  const measure = () => {
+    const r = this.getBoundingClientRect()
+    const x = r.left + r.width / 2
+    const y = r.top + r.height / 2
+    const top = document.elementFromPoint(x, y)
+    const clear = top !== null && (top === this || this.contains(top))
+    return { kind, x, y, width: r.width, height: r.height, clear, pageX: Math.round(x + window.scrollX), pageY: Math.round(y + window.scrollY) }
+  }
+  let m = measure()
+  if (m.width <= 0 || m.height <= 0 || !m.clear || m.y < 0 || m.y > window.innerHeight) {
+    this.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+    m = measure()
+  }
+  return m
+}`
+
+/** Single-IPC kind check, scroll-into-view and hit-test; only waits when layout is still moving or occluded. */
+async function probeElement(
+  raw: CDPSession,
+  node: NodeId,
+): Promise<{ readonly kind: string; readonly reach: Reach } | undefined> {
   let last: string | undefined
   for (let attempt = 0; attempt < STEADY_TRIES; attempt += 1) {
     try {
-      await raw.send('DOM.scrollIntoViewIfNeeded', { backendNodeId: node })
-      const { quads } = await raw.send('DOM.getContentQuads', { backendNodeId: node })
-      const quad = quads[0]
-      if (quad === undefined) return { obscured: null }
-      const point = centre(quad)
-      const hit = await raw.send('DOM.getNodeForLocation', {
-        x: Math.round(point.x),
-        y: Math.round(point.y),
-        includeUserAgentShadowDOM: false,
-      })
-      if (await within(raw, node, hit.backendNodeId)) return point
-      const now = JSON.stringify(quad)
+      const m = await onElement<ProbeResult>(raw, node, PROBE_AND_REACH)
+      if (m === undefined) return undefined
+      if (m.width <= 0 || m.height <= 0) return { kind: m.kind, reach: { obscured: null } }
+      if (m.clear) return { kind: m.kind, reach: { x: m.x, y: m.y } }
+      const now = `${Math.round(m.x)},${Math.round(m.y)}`
       if (now !== last && attempt + 1 < STEADY_TRIES) {
         last = now
         await new Promise(resolve => setTimeout(resolve, STEADY_GAP_MS))
         continue
       }
-      return { obscured: hit.backendNodeId }
+      const hit = await raw
+        .send('DOM.getNodeForLocation', {
+          x: m.pageX,
+          y: m.pageY,
+          includeUserAgentShadowDOM: false,
+        })
+        .catch(() => ({ backendNodeId: null }))
+      return { kind: m.kind, reach: { obscured: hit.backendNodeId } }
     } catch {
-      return { obscured: null }
+      return undefined
     }
   }
-  return { obscured: null }
-}
-
-async function within(raw: CDPSession, node: NodeId, hit: NodeId): Promise<boolean> {
-  if (hit === node) return true
-  const [outer, inner] = await Promise.all(
-    [node, hit].map(
-      async backendNodeId => (await raw.send('DOM.resolveNode', { backendNodeId })).object.objectId,
-    ),
-  )
-  if (outer === undefined || inner === undefined) return false
-  const { result } = await raw.send('Runtime.callFunctionOn', {
-    objectId: outer,
-    functionDeclaration: 'function (other) { return this.contains(other) }',
-    arguments: [{ objectId: inner }],
-    returnByValue: true,
-  })
-  return result.value === true
+  return undefined
 }
 
 async function obscuredBy(raw: CDPSession, by: NodeId | null): Promise<DriverOutcome> {
@@ -223,14 +241,6 @@ const CHALLENGE = `(() => {
   if (document.querySelector('.h-captcha,[name="h-captcha-response"]')) return 'hcaptcha'
   return null
 })()`
-
-const KIND_OF = `function () {
-  if (this.disabled === true || this.getAttribute('aria-disabled') === 'true') return 'disabled'
-  if (this instanceof HTMLSelectElement) return 'select'
-  if (this instanceof HTMLTextAreaElement || this.isContentEditable) return 'editable'
-  if (this instanceof HTMLInputElement) return ['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color', 'hidden'].includes(this.type) ? 'other' : this.readOnly ? 'other' : 'editable'
-  return 'other'
-}`
 
 const HIDE_TYPED = `function () { this.style.setProperty('-webkit-text-security', 'disc') }`
 const SELECT_ALL = `function () {
@@ -339,36 +349,53 @@ export class PuppeteerPage implements DriverPage {
 
   async #perform(action: DriverAction): Promise<DriverOutcome> {
     if (action.do === 'press') return this.#press(action.key)
-    if (action.do === 'point') {
+    if (action.do === 'scroll') return this.#scroll(action.direction, action.node)
+    if (action.do === 'point' || action.do === 'hover-point') {
       const { clientWidth, clientHeight } = await this.#viewport()
       try {
-        await this.#page.mouse.click(action.fx * clientWidth, action.fy * clientHeight)
+        if (action.do === 'hover-point') {
+          await this.#page.mouse.move(action.fx * clientWidth, action.fy * clientHeight)
+          await new Promise(resolve => setTimeout(resolve, 60))
+        } else {
+          await this.#page.mouse.click(action.fx * clientWidth, action.fy * clientHeight)
+        }
         return { kind: 'done' }
       } catch {
         return { kind: 'unknown' }
       }
     }
-    const kind = await onElement<string>(this.#raw, action.node, KIND_OF)
-    if (kind === undefined) return { kind: 'obscured', by: null }
-    if (kind === 'disabled') return { kind: 'disabled' }
-    if (!SUITS[action.do](kind)) return { kind: 'unsuitable' }
-    const point = await reach(this.#raw, action.node)
-    if ('obscured' in point) return obscuredBy(this.#raw, point.obscured)
+    const probed = await probeElement(this.#raw, action.node)
+    if (probed === undefined) return { kind: 'obscured', by: null }
+    if (probed.kind === 'disabled' && action.do !== 'hover') return { kind: 'disabled' }
+    if (!SUITS[action.do](probed.kind)) return { kind: 'unsuitable' }
+    if ('obscured' in probed.reach) return obscuredBy(this.#raw, probed.reach.obscured)
     try {
-      return await this.#dispatch(action, point)
+      return await this.#dispatch(action, probed.reach)
     } catch {
       return { kind: 'unknown' }
     }
   }
 
   async #dispatch(
-    action: Exclude<DriverAction, { do: 'press' | 'point' }>,
+    action: Exclude<DriverAction, { do: 'press' | 'point' | 'hover-point' | 'scroll' }>,
     point: { readonly x: number; readonly y: number },
   ): Promise<DriverOutcome> {
     switch (action.do) {
       case 'click':
         await this.#page.mouse.click(point.x, point.y)
         await new Promise(resolve => setTimeout(resolve, 30))
+        return { kind: 'done' }
+      case 'hover':
+        await this.#page.mouse.move(point.x, point.y)
+        await onElement(
+          this.#raw,
+          action.node,
+          `function () {
+            this.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true }))
+            this.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))
+          }`,
+        )
+        await new Promise(resolve => setTimeout(resolve, 60))
         return { kind: 'done' }
       case 'fill':
         await this.#raw.send('DOM.focus', { backendNodeId: action.node })
@@ -389,6 +416,47 @@ export class PuppeteerPage implements DriverPage {
         )
         return chosen === undefined ? { kind: 'unknown' } : { kind: chosen ? 'done' : 'no-option' }
       }
+    }
+  }
+
+  async #scroll(
+    direction?: 'up' | 'down' | 'top' | 'bottom',
+    node?: NodeId,
+  ): Promise<DriverOutcome> {
+    try {
+      if (node !== undefined && direction === undefined) {
+        await this.#raw.send('DOM.scrollIntoViewIfNeeded', { backendNodeId: node })
+        await new Promise(resolve => setTimeout(resolve, 80))
+        return { kind: 'done' }
+      }
+      const dir = direction ?? 'down'
+      const expr =
+        dir === 'top'
+          ? 'window.scrollTo({ top: 0, behavior: "instant" })'
+          : dir === 'bottom'
+            ? 'window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" })'
+            : dir === 'up'
+              ? 'window.scrollBy({ top: -Math.round(window.innerHeight * 0.85), behavior: "instant" })'
+              : 'window.scrollBy({ top: Math.round(window.innerHeight * 0.85), behavior: "instant" })'
+      if (node !== undefined) {
+        await onElement(
+          this.#raw,
+          node,
+          `function () {
+            const h = Math.max(240, Math.round((this.clientHeight || window.innerHeight) * 0.85))
+            if (${JSON.stringify(dir)} === 'top') this.scrollTop = 0
+            else if (${JSON.stringify(dir)} === 'bottom') this.scrollTop = this.scrollHeight
+            else if (${JSON.stringify(dir)} === 'up') this.scrollTop -= h
+            else this.scrollTop += h
+          }`,
+        )
+      } else {
+        await this.#raw.send('Runtime.evaluate', { expression: expr })
+      }
+      await new Promise(resolve => setTimeout(resolve, 100))
+      return { kind: 'done' }
+    } catch {
+      return { kind: 'unknown' }
     }
   }
 
@@ -466,6 +534,13 @@ export class PuppeteerPage implements DriverPage {
 
   async challenge(): Promise<PageChallenge | null> {
     return (await this.#evaluate<PageChallenge | null>(CHALLENGE)) ?? null
+  }
+
+  async viewport() {
+    const metrics = await this.#evaluate<{ y: number; height: number; totalHeight: number }>(
+      '({ y: Math.round(window.scrollY || 0), height: Math.round(window.innerHeight || 0), totalHeight: Math.round(Math.max(document.documentElement?.scrollHeight || 0, document.body?.scrollHeight || 0)) })',
+    )
+    return metrics ?? null
   }
 
   async #evaluate<T>(expression: string): Promise<T | undefined> {

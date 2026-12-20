@@ -465,7 +465,17 @@
               "pending": false
             },
             {
+              "name": "PageViewport",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "ReadPage",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ScrollDirection",
               "kind": "type",
               "pending": false
             },

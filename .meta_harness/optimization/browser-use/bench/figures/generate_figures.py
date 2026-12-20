@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = ROOT / "rounds" / "r07-final" / "summary-data.json"
+DATA_W2_PATH = ROOT / "rounds" / "r08-r09-wave2" / "summary-data-w2.json"
 FIG_DIR = ROOT / "figures"
 
 CSS_COMMON = """
@@ -563,6 +564,152 @@ def build_fig5_budget_and_saturation(d: dict) -> str:
     return svg_wrap(w, h, "M2 Cost Ledger and Dataset Saturation Audit", "\n".join(parts))
 
 
+def build_fig6_wave2_ood_holdout_fresh(w2: dict) -> str:
+    """Fig 6: Wave 2 (r09 vs Wave 1 r07) on Anti-Overfitting Dataset v2.0 Sealed Holdout & Sealed OOD Fresh."""
+    w, h = 980, 470
+    vh = w2["stage1_v2_holdout_vendors"]
+    vf = w2["stage1_v2_fresh_vendors"]
+    p32 = w2["stage1_v2_protocol_3_2"]["pooled_ood"]
+    parts = []
+    parts.append('<text class="title" x="24" y="32">切面六（Wave 2）：反过拟合 Dataset v2.0 封存留出（View 1/5）与 OOD 新鲜集（View 1/1）</text>')
+    parts.append(f'<text class="subtitle" x="24" y="51">8 大厂商第二档 × 双档配对（r07 → r09）：汇总 OOD 1,008 单位 {p32["base_acc"]*100:.1f}% → {p32["cand_acc"]*100:.1f}% (+{p32["diff"]*100:.1f}pp，95% CI [+{p32["ci95"][0]*100:.1f}pp, +{p32["ci95"][1]*100:.1f}pp] better · 32/32 格全正）</text>')
+
+    # Legend
+    lx = 24
+    for cls, lab in [("c2", "Wave 1 r07 基线 (med)"), ("c1", "Wave 2 r09 (med)"), ("c3", "Wave 2 r09 (high)")]:
+        parts.append(f'<rect class="{cls}" x="{lx}" y="63" width="12" height="10" rx="2"/>')
+        parts.append(f'<text class="axis-label" x="{lx+17}" y="72">{esc(lab)}</text>')
+        lx += 168
+
+    def draw_panel(x_off: int, title: str, rows: list[dict]):
+        parts.append(f'<rect class="panel" x="{x_off}" y="86" width="466" height="364" rx="6"/>')
+        parts.append(f'<text class="sec-title" x="{x_off+14}" y="108">{esc(title)}</text>')
+        x0, x1 = x_off + 126, x_off + 346
+        def sx(pct: float) -> float:
+            return x0 + max(0.0, min(100.0, pct - 50.0)) / 50.0 * (x1 - x0)
+        for g in [50, 75, 100]:
+            gx = sx(g)
+            parts.append(f'<line class="grid" x1="{gx:.1f}" y1="120" x2="{gx:.1f}" y2="416"/>')
+            parts.append(f'<text class="tick" x="{gx:.1f}" y="434" text-anchor="middle">{g}%</text>')
+        ext_rows = list(rows) + [{
+            "label": "8 家等权平均",
+            "anchor_med": sum(v["anchor_med"] for v in rows) / len(rows),
+            "anchor_high": sum(v["anchor_high"] for v in rows) / len(rows),
+            "r09_med": sum(v["r09_med"] for v in rows) / len(rows),
+            "r09_high": sum(v["r09_high"] for v in rows) / len(rows),
+        }]
+        for idx, v in enumerate(ext_rows):
+            y = 140 + idx * 32
+            if idx == len(ext_rows) - 1:
+                parts.append(f'<line class="baseline" x1="{x_off+14}" y1="{y-16}" x2="{x_off+452}" y2="{y-16}"/>')
+                y += 4
+            short = v["label"].replace(" Flash", "").replace("Claude ", "")
+            cls_txt = "sec-title" if idx == len(ext_rows) - 1 else "axis-label"
+            parts.append(f'<text class="{cls_txt}" x="{x_off+14}" y="{y+4}">{esc(short)}</text>')
+            am, rm, rh = v["anchor_med"]*100, v["r09_med"]*100, v["r09_high"]*100
+            gain = rm - am
+            parts.append(f'<line class="s1" x1="{sx(am):.1f}" y1="{y}" x2="{sx(max(rm,rh)):.1f}" y2="{y}" stroke-width="3" stroke-opacity="0.35"/>')
+            parts.append(f'<circle class="c2 ring" cx="{sx(am):.1f}" cy="{y}" r="5"/>')
+            parts.append(f'<circle class="c3 ring" cx="{sx(rh):.1f}" cy="{y}" r="5"/>')
+            parts.append(f'<circle class="c1 ring" cx="{sx(rm):.1f}" cy="{y}" r="5"/>')
+            parts.append(f'<text class="val" x="{x_off+415}" y="{y+4}" text-anchor="end">{rm:.1f}%</text>')
+            parts.append(f'<text class="delta-good" x="{x_off+456}" y="{y+4}" text-anchor="end">+{gain:.1f}</text>')
+
+    draw_panel(20, "封存留出 v2.0 View 1/5（39 题 × 8 家 = 624 单位）", vh)
+    draw_panel(494, "全新 OOD 新鲜集 v2.0 View 1/1（24 题 × 8 家 = 384 单位）", vf)
+    return svg_wrap(w, h, "Wave 2 r09 vs Wave 1 r07 on Dataset v2.0 Holdout and Sealed OOD Fresh", "\n".join(parts))
+
+
+def build_fig7_wave2_stage2_outer_rust(w2: dict) -> str:
+    """Fig 7: Wave 2 Stage 2 Holdout & Fresh Sweep + Outer Track (REAL v2 / Mind2Web Fresh / Decisions) + Zero-Copy Rust 3.95x."""
+    w, h = 980, 440
+    sh = w2["stage2_v2_holdout_paired"]
+    sf = w2["stage2_v2_fresh_paired"]
+    ot = w2["outer_track_w2"]
+    s0 = w2["stage0_r09_perf"]
+    led = w2["campaign_cost_ledger"]
+    parts = []
+    parts.append('<text class="title" x="24" y="32">切面七（Wave 2）：真宿主留出/OOD 新鲜集全胜、外轨 REAL v2 冲至 60% 与零拷贝 Rust 3.95×</text>')
+    parts.append(f'<text class="subtitle" x="24" y="51">Dataset v2.0 真宿主 180 场封存配对 + 48/48 Mind2Web find 100% + 10 步 act -45% · 总实付 ${led["grand_total_m2_usd"]:.2f} / $200.00（余 ${led["budget_remaining_usd"]:.2f}）</text>')
+
+    # Left panel: Stage 2 Holdout (18t) & Sealed OOD Fresh (12t) CuP %
+    parts.append('<rect class="panel" x="20" y="68" width="465" height="236" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="90">第 2 阶真宿主封存留出 &amp; OOD 新鲜集 CuP（%）：r07 → r09</text>')
+    parts.append('<rect class="c2" x="34" y="100" width="10" height="10" rx="2"/><text class="axis-label" x="48" y="109">Wave 1 r07 基线</text>')
+    parts.append('<rect class="c1" x="150" y="100" width="10" height="10" rx="2"/><text class="axis-label" x="164" y="109">Wave 2 r09 + Decisions</text>')
+
+    s2_rows = [
+        ("Holdout · Sonnet (18题)", sh["sonnet"]["anchor"]["cup"]*100, sh["sonnet"]["r09"]["cup"]*100),
+        ("Holdout · Helium (18题)", sh["helium"]["anchor"]["cup"]*100, sh["helium"]["r09"]["cup"]*100),
+        ("Holdout · DeepSeek (18题)", sh["deepseek"]["anchor"]["cup"]*100, sh["deepseek"]["r09"]["cup"]*100),
+        ("OOD Fresh · Sonnet (12题)", sf["sonnet"]["anchor"]["cup"]*100, sf["sonnet"]["r09"]["cup"]*100),
+        ("OOD Fresh · Helium (12题)", sf["helium"]["anchor"]["cup"]*100, sf["helium"]["r09"]["cup"]*100),
+        ("OOD Fresh · DeepSeek (12题)", sf["deepseek"]["anchor"]["cup"]*100, sf["deepseek"]["r09"]["cup"]*100),
+    ]
+    lx0, lx1 = 184, 376
+    for g in [0, 50, 100]:
+        gx = lx0 + g / 100.0 * (lx1 - lx0)
+        parts.append(f'<line class="grid" x1="{gx:.1f}" y1="118" x2="{gx:.1f}" y2="282"/>')
+        parts.append(f'<text class="tick" x="{gx:.1f}" y="296" text-anchor="middle">{g}%</text>')
+
+    for idx, (lab, old, new) in enumerate(s2_rows):
+        y = 132 + idx * 26
+        parts.append(f'<text class="axis-label" x="34" y="{y+4}">{esc(lab)}</text>')
+        ow = old / 100.0 * (lx1 - lx0)
+        nw = new / 100.0 * (lx1 - lx0)
+        parts.append(f'<rect class="c2" x="{lx0}" y="{y-7}" width="{ow:.1f}" height="7" rx="3"/>')
+        parts.append(f'<rect class="c1" x="{lx0}" y="{y+2}" width="{nw:.1f}" height="8" rx="3"/>')
+        parts.append(f'<text class="delta-good" x="475" y="{y+6}" text-anchor="end">{new:.1f}% (+{new-old:.0f})</text>')
+
+    # Right panel: External REAL v2 & Mind2Web Fresh & Decisions API
+    parts.append('<rect class="panel" x="500" y="68" width="460" height="236" rx="6"/>')
+    parts.append('<text class="sec-title" x="514" y="90">外轨照妖镜（REAL v2 / Mind2Web Fresh）与 Decisions API</text>')
+    rx0, rx1 = 696, 896
+    for g in [0, 50, 100]:
+        gx = rx0 + g / 100.0 * (rx1 - rx0)
+        parts.append(f'<line class="grid" x1="{gx:.1f}" y1="108" x2="{gx:.1f}" y2="282"/>')
+        parts.append(f'<text class="tick" x="{gx:.1f}" y="296" text-anchor="middle">{g}%</text>')
+
+    ext_rows = [
+        ("REAL v2 5 站 · Opus 5.5", 33.3, ot["real_v2"]["w2_tuning_5sites_opus"]*100, "c7"),
+        ("REAL v2 5 站 · Gemini 4 Neon", 33.3, ot["real_v2"]["w2_tuning_5sites_neon"]*100, "c7"),
+        ("REAL v2 留出 · OpenDining", 0.0, ot["real_v2"]["w2_holdout_2sites_r09_neon"]*100, "c7"),
+        ("Mind2Web 调优 find (+Dec)", 92.9, ot["mind2web_tuning_find"]["r09_with_dec"]*100, "c1"),
+        ("Mind2Web 新鲜 8 站 find (+Dec)", 87.5, ot["mind2web_fresh_8sites_find"]["r09_with_dec"]*100, "c1"),
+        ("v2 隐蔽注入 F1 (77.5ms)", 0.0, ot["decisions_fresh_v2"]["stealth_injection_v2_screen"]["f1"]*100, "c3"),
+    ]
+    for idx, (lab, old, new, cls) in enumerate(ext_rows):
+        y = 124 + idx * 27
+        parts.append(f'<text class="axis-label" x="514" y="{y+4}">{esc(lab)}</text>')
+        ow = old / 100.0 * (rx1 - rx0)
+        nw = new / 100.0 * (rx1 - rx0)
+        if ow > 0:
+            parts.append(f'<rect class="muted-bar" x="{rx0}" y="{y-7}" width="{ow:.1f}" height="7" rx="3"/>')
+        parts.append(f'<rect class="{cls}" x="{rx0}" y="{y+2}" width="{nw:.1f}" height="8" rx="3"/>')
+        parts.append(f'<text class="val" x="950" y="{y+7}" text-anchor="end">{new:.1f}%</text>')
+
+    # Bottom wide KPI strip: Performance, Zero-Copy Rust, Holdout/Fresh Efficiency & Budget
+    parts.append('<rect class="panel" x="20" y="318" width="940" height="108" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="340">Wave 2 性能、原生零拷贝 Rust 算子与端到端效率核心硬指标</text>')
+    rc = s0["rust_zero_copy_cdp_10k"]
+    tiles = [
+        ("10 步 act 单 IPC 加速", f"1173 → {s0['w2_r09_10step_act_ms']:.0f}ms", f"{(s0['w2_r09_10step_act_ms']-1173)/1173*100:.1f}% vs M1"),
+        ("5 步 act 耗时减半", f"596 → {s0['w2_r09_5step_act_ms']:.0f}ms", f"{(s0['w2_r09_5step_act_ms']-596.4)/596.4*100:.1f}% vs M1"),
+        ("零拷贝 Rust CDP 10k", f"{rc['ts_json_parse_outline_ms']:.1f} → {rc['rust_zero_copy_ms']:.2f}ms", f"{rc['speedup_x']:.2f}× (100% 等价)"),
+        ("留出 108 场 轮次/美元", "5.3→3.6 轮 · -33% USD", "CuP 77.8 → 92.6%"),
+        ("OOD 新鲜 72 场 全满", "80.6% → 100% (36/36)", "轮次 -30% · 花费 -39%"),
+        ("总实付 / $200 预算", f"W1 $78.6 + W2 $52.7", f"共 ${led['grand_total_m2_usd']:.2f} · 0 违规"),
+    ]
+    for i, (lab, val, sub) in enumerate(tiles):
+        tx = 32 + i * 154
+        parts.append(f'<rect class="bg" x="{tx}" y="352" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>')
+        parts.append(f'<text class="axis-label" x="{tx+8}" y="369">{esc(lab)}</text>')
+        parts.append(f'<text class="val" x="{tx+8}" y="388">{esc(val)}</text>')
+        parts.append(f'<text class="delta-good" x="{tx+8}" y="406">{esc(sub)}</text>')
+
+    return svg_wrap(w, h, "Wave 2 Stage 2 Holdout and Fresh, Outer Track REAL v2 and Zero-Copy Rust 3.95x", "\n".join(parts))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Verify generated figures match committed files")
@@ -578,6 +725,10 @@ def main() -> int:
         FIG_DIR / "fig4-subsystem-latency-and-outer-track.svg": build_fig4_subsystem_and_outer(data),
         FIG_DIR / "fig5-budget-and-wave2-gradient.svg": build_fig5_budget_and_saturation(data),
     }
+    if DATA_W2_PATH.exists():
+        w2 = json.loads(DATA_W2_PATH.read_text(encoding="utf-8"))
+        outputs[FIG_DIR / "fig6-wave2-ood-holdout-fresh.svg"] = build_fig6_wave2_ood_holdout_fresh(w2)
+        outputs[FIG_DIR / "fig7-wave2-stage2-outer-decisions-rust.svg"] = build_fig7_wave2_stage2_outer_rust(w2)
 
     mismatches = []
     for path, content in outputs.items():
@@ -592,7 +743,7 @@ def main() -> int:
         if mismatches:
             print("Figure check FAILED, out of date:", mismatches, file=sys.stderr)
             return 1
-        print(f"Figure check PASSED ({len(outputs)} SVG figures match summary-data.json byte-for-byte).")
+        print(f"Figure check PASSED ({len(outputs)} SVG figures match summary-data JSONs byte-for-byte).")
     return 0
 
 

@@ -148,21 +148,33 @@ export function matchesFor(
   budget: number,
 ) {
   const normalized = query.trim().toLowerCase().replace(/\s+/g, ' ')
-  const tokens = normalized.split(' ').filter(Boolean)
+  const tokens = normalized
+    .split(/[\s\-_/]+/u)
+    .map(token => token.trim())
+    .filter(Boolean)
   const haystackOf = (node: TreeNode) => {
     const val = node.secret || node.value === null ? '' : ` ${node.value}`
     return `${node.name}${val}`.toLowerCase().replace(/\s+/g, ' ')
   }
   const exact: TreeNode[] = []
   const multiToken: TreeNode[] = []
+  const partial: TreeNode[] = []
   for (const node of tree) {
     if ((role !== null && node.role !== role) || node.role === 'none') continue
     const hay = haystackOf(node)
     if (hay.includes(normalized)) exact.push(node)
     else if (tokens.length > 1 && tokens.every(token => hay.includes(token))) multiToken.push(node)
+    else if (
+      tokens.length > 1 &&
+      OUTLINE_ROLES.has(node.role) &&
+      tokens.filter(token => token.length >= 2 && hay.includes(token)).length >=
+        Math.ceil(tokens.length * 0.6)
+    )
+      partial.push(node)
   }
+  const combined = exact.length + multiToken.length > 0 ? [...exact, ...multiToken] : partial
   return within(
-    [...exact, ...multiToken].map(node => itemOf(node, ref)),
+    combined.map(node => itemOf(node, ref)),
     budget,
   )
 }
@@ -185,6 +197,31 @@ const contentOf = (tree: readonly TreeNode[]) =>
 
 export const sameTree = (before: readonly TreeNode[], after: readonly TreeNode[]): boolean =>
   contentOf(before) === contentOf(after)
+
+const STATUS_ROLES: ReadonlySet<string> = new Set(['alert', 'status', 'StaticText', 'paragraph'])
+
+export function textChangesBetween(
+  before: readonly TreeNode[],
+  after: readonly TreeNode[],
+  limit = 4,
+): readonly string[] {
+  const prev = new Set(
+    before
+      .filter(node => !node.secret && node.name.trim().length > 0)
+      .map(node => node.name.trim()),
+  )
+  const added: string[] = []
+  const seen = new Set<string>()
+  for (const node of after) {
+    if (node.secret || OUTLINE_ROLES.has(node.role) || !STATUS_ROLES.has(node.role)) continue
+    const text = clipped(node.name, 90)
+    if (text.length < 3 || prev.has(node.name.trim()) || seen.has(text)) continue
+    seen.add(text)
+    added.push(text)
+    if (added.length >= limit) break
+  }
+  return added
+}
 
 export function changesBetween(
   before: readonly TreeNode[],

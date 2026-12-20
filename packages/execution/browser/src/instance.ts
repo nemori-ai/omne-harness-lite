@@ -4,6 +4,7 @@ import type {
   BrowserIdentity,
   BrowserStep,
   BrowserTabId,
+  BrowserTarget,
   ElementRef,
   FillValue,
   Matches,
@@ -30,13 +31,16 @@ import type {
   Timers,
   TreeNode,
 } from './backend.ts'
+import { currentBrowserDecisionOracle } from './decision-oracle.ts'
 import {
   currentOutlineOperator,
   itemOf,
+  outlineOf,
   sameTree,
   signInFieldsOf,
   signInSubmitOf,
   structureOf,
+  textChangesBetween,
   type RefFor,
 } from './outline.ts'
 import { BrowserProcess, quietly } from './process.ts'
@@ -389,7 +393,11 @@ class TabbedInstance implements BrowserInstance {
       this.refFor(tab),
       this.policy.outlineBytes,
     )
-    const { url, title } = await tab.page.facts()
+    const [{ url, title }, challenge, viewport] = await Promise.all([
+      tab.page.facts(),
+      tab.page.challenge(),
+      tab.page.viewport ? tab.page.viewport().catch(() => null) : Promise.resolve(null),
+    ])
     return {
       tab: tab.id,
       url,
@@ -397,7 +405,8 @@ class TabbedInstance implements BrowserInstance {
       outline: outline.items,
       more: outline.more,
       events: this.drain(tab),
-      challenge: await tab.page.challenge(),
+      challenge,
+      ...(viewport === null ? {} : { viewport }),
     }
   }
 
@@ -422,15 +431,15 @@ class TabbedInstance implements BrowserInstance {
 
   private async target(
     tab: Tab,
-    step: Extract<BrowserStep, { on: unknown }>,
+    on: BrowserTarget,
     shot: Shot | null,
   ): Promise<NodeId | Point | StepOutcome> {
-    if (step.on.by === 'point') return this.placed(tab, step.on, shot)
-    if (step.on.by === 'ref') {
-      const node = await this.resolve(tab, step.on.ref)
+    if (on.by === 'point') return this.placed(tab, on, shot)
+    if (on.by === 'ref') {
+      const node = await this.resolve(tab, on.ref)
       return node === 'stale' ? { kind: 'refused', reason: 'stale', candidates: [] } : node
     }
-    const { role, name } = step.on
+    const { role, name } = on
     await this.refresh(tab)
     const matches = (await this.treeOf(tab)).filter(
       each => each.role === role && each.name === name,
@@ -448,17 +457,37 @@ class TabbedInstance implements BrowserInstance {
         : { kind: 'refused', reason: 'not-appeared', candidates: [] }
     let action: DriverAction
     if (step.do === 'press') action = { do: 'press', key: step.key }
-    else {
-      const node = await this.target(tab, step, shot)
+    else if (step.do === 'scroll') {
+      if (step.on === undefined) {
+        action = {
+          do: 'scroll',
+          ...(step.direction === undefined ? {} : { direction: step.direction }),
+        }
+      } else {
+        const node = await this.target(tab, step.on, shot)
+        if (typeof node === 'object' && 'kind' in node) return node
+        if (typeof node === 'object') return refused('unsuitable')
+        action = {
+          do: 'scroll',
+          node,
+          ...(step.direction === undefined ? {} : { direction: step.direction }),
+        }
+      }
+    } else {
+      const node = await this.target(tab, step.on, shot)
       if (typeof node === 'object' && 'kind' in node) return node
       if (typeof node === 'object') {
-        if (step.do !== 'click') return refused('unsuitable')
-        action = { do: 'point', ...node }
+        if (step.do !== 'click' && step.do !== 'hover') return refused('unsuitable')
+        action = step.do === 'hover' ? { do: 'hover-point', ...node } : { do: 'point', ...node }
         return stepOutcomeOf(await tab.page.perform(action), this.refFor(tab))
       }
       if (step.do === 'fill') return this.fill(tab, node, step.value)
       action =
-        step.do === 'click' ? { do: 'click', node } : { do: 'select', node, option: step.option }
+        step.do === 'click'
+          ? { do: 'click', node }
+          : step.do === 'hover'
+            ? { do: 'hover', node }
+            : { do: 'select', node, option: step.option }
     }
     return stepOutcomeOf(await tab.page.perform(action), this.refFor(tab))
   }
@@ -551,13 +580,44 @@ class TabbedInstance implements BrowserInstance {
     if (query.trim() === '') return rejected('invalidInput')
     return this.onTab(scope, tab, 'closed', 'reads', async each => {
       await this.refresh(each)
+      const nodes = await this.treeOf(each)
+      const ref = this.refFor(each)
       const found = currentOutlineOperator().matches(
-        await this.treeOf(each),
+        nodes,
         query,
         role,
-        this.refFor(each),
+        ref,
         this.policy.outlineBytes,
       )
+      const oracle = currentBrowserDecisionOracle()
+      if (oracle?.rerank !== undefined && (found.items.length === 0 || found.items.length > 8)) {
+        const pool =
+          found.items.length === 0
+            ? outlineOf(nodes, ref, 12_000).items.filter(
+                item => role === null || item.role === role,
+              )
+            : found.items
+        const rankedRefs =
+          pool.length > 1
+            ? await oracle
+                .rerank({ query, role, candidates: pool.slice(0, 32), limit: 8 })
+                .catch(() => null)
+            : null
+        if (rankedRefs !== null && rankedRefs.length > 0) {
+          const byRef = new Map(pool.map(item => [item.ref, item]))
+          const picked = rankedRefs
+            .map(id => byRef.get(id))
+            .filter((item): item is NonNullable<typeof item> => item !== undefined)
+          if (picked.length > 0) {
+            const rest = found.items.filter(item => !rankedRefs.includes(item.ref))
+            const merged = [...picked, ...rest].slice(
+              0,
+              Math.max(picked.length, found.items.length),
+            )
+            return done({ tab: each.id, items: merged, more: found.more })
+          }
+        }
+      }
       return done({ tab: each.id, items: found.items, more: found.more })
     })
   }
@@ -614,7 +674,14 @@ class TabbedInstance implements BrowserInstance {
         this.refFor(each),
         this.policy.changeBytes,
       )
-      const { url, title } = await each.page.facts()
+      const [{ url, title }, challenge, canvasShare, viewport] = await Promise.all([
+        each.page.facts(),
+        each.page.challenge(),
+        each.page.canvasShare(),
+        each.page.viewport ? each.page.viewport().catch(() => null) : Promise.resolve(null),
+      ])
+      const textChanges = textChangesBetween(before, after)
+      const scrolled = steps.some(step => step.do === 'scroll')
       return done({
         tab: each.id,
         url,
@@ -623,12 +690,15 @@ class TabbedInstance implements BrowserInstance {
         appeared: changes.appeared,
         gone: changes.gone,
         events: this.drain(each),
-        challenge: await each.page.challenge(),
-        canvas: (await each.page.canvasShare()) >= CANVAS_SHARE,
+        challenge,
+        canvas: canvasShare >= CANVAS_SHARE,
         unchanged:
+          !scrolled &&
           outcomes.every(o => o.kind === 'done') &&
           each.serial === serial &&
           sameTree(before, after),
+        ...(viewport === null ? {} : { viewport }),
+        ...(textChanges.length === 0 ? {} : { textChanges }),
       })
     })
   }

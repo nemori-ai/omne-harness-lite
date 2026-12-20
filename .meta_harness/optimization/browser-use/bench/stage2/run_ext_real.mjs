@@ -14,6 +14,7 @@ import { performance } from 'node:perf_hooks'
 import { pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createDecisionsOracle } from './decisions_oracle.mjs'
 
 function parseArgs(argv) {
   const out = {
@@ -28,6 +29,8 @@ function parseArgs(argv) {
     maxUsd: 2.0,
     limit: 3,
     sites: '',
+    useDecisions: false,
+    skillFile: '',
   }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
@@ -42,6 +45,8 @@ function parseArgs(argv) {
     else if (a === '--max-usd') out.maxUsd = Number(argv[++i])
     else if (a === '--limit') out.limit = Number(argv[++i])
     else if (a === '--sites') out.sites = argv[++i]
+    else if (a === '--use-decisions') out.useDecisions = true
+    else if (a === '--skill-file') out.skillFile = argv[++i]
   }
   return out
 }
@@ -190,9 +195,15 @@ const hostLocalMod = await import(
 const toolDefsMod = await import(
   pathToFileURL(join(TREE, 'packages/tool/tool-definitions/dist/browser.js')).href
 )
-const { createBrowserInstance, DEFAULT_BROWSER_POLICY } = browserMod
+const { createBrowserInstance, DEFAULT_BROWSER_POLICY, setBrowserDecisionOracle } = browserMod
 const { browserBackendFor, serverRun } = hostLocalMod
 const { pageText, actText, stepsOf } = toolDefsMod
+
+let decisionsBundle = null
+if (args.useDecisions && typeof setBrowserDecisionOracle === 'function') {
+  decisionsBundle = createDecisionsOracle({ apiKey })
+  setBrowserDecisionOracle(decisionsBundle.oracle)
+}
 
 const hostBinary = join(
   TREE,
@@ -257,11 +268,15 @@ try {
         ? pageText(startPage.value, `done Browser open tab=${tab}`)
         : 'open failed'
 
+    const sysText =
+      'You are a general-purpose AI assistant using OMNE Browser. Complete the user goal on the already-open tab accurately and concisely. Stop and summarize once done.' +
+      (args.skillFile
+        ? `\n\n---\nLoaded Official Skill:\n${readFileSync(args.skillFile, 'utf8')}`
+        : '')
     const messages = [
       {
         role: 'system',
-        content:
-          'You are a general-purpose AI assistant using OMNE Browser. Complete the user goal on the already-open tab accurately and concisely. Stop and summarize once done.',
+        content: sysText,
       },
       {
         role: 'user',

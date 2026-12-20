@@ -3,7 +3,7 @@ name: browser-use
 description: High-leverage tactics for OMNE Browser: causal step batching, side-effect boundaries, modality escalation, Decisions-assisted semantic grounding, and composition with Web, Code, and Shell.
 ---
 
-# Browser Use Tactics (v2 — Zero-Syntax-Drift High-Order Playbook)
+# Browser Use Tactics (v3 — Scroll/Hover, Causal Batching & Decisions Playbook)
 
 Use these rules when working with `Browser` alongside `Web`, `Code`, `Shell`, and `Ask`. Always keep the declared tool call envelope `{"command": "<name>", "params": {...}}` for wrapped tools (`Browser`, `Web`, `Ask`, `Shell`).
 
@@ -11,11 +11,13 @@ Use these rules when working with `Browser` alongside `Web`, `Code`, `Shell`, an
 - **Static public pages or plain JSON/docs**: call `Web` (`command: "fetch"`) directly, or batch parallel fetches inside `Code` (`command: "execute"` with `Promise.all`). Do not launch `Browser` when no JavaScript rendering, login state, or DOM interaction is required.
 - **Cross-page extraction, counting, filtering, or arithmetic**: collect raw page text with `Browser` (or call `Browser.open` / `Browser.read` inside `Code` when scraping paginated tables), then compute totals, averages, and diffs in `Code` or `Shell`. Never do multi-row arithmetic in prose.
 
-## 2. Batch Same-Page Actions & Stop at Causal / Side-Effect Boundaries
+## 2. Native `scroll`, `hover` & Causal / Side-Effect Batching
+- **Hover-revealed controls**: when row icons, dropdown menus, or tooltips appear only on mouse hover (e.g., email rows, action menus, code-review lines), issue `{"do": "hover", "on": {"ref": "..."}}` first and read the newly `appeared:` controls before clicking them.
+- **Below-the-fold & lazy-loaded feeds**: check the `viewport=y-y2/totalHeight px` line in receipts. When more content lies below (`y2 < totalHeight`) or lazy sections mount on scroll, issue `{"do": "scroll", "direction": "down"}` (or `"bottom"` / `"up"` / `"top"`, or target a scrollable container with `on: {ref}`). Prefer `scroll` over taking repeated screenshots.
 - **Batch independent steps on the current page** into a single `Browser` `act` call (up to 20 steps): form inputs, dropdown selects, checkboxes, and the button that triggers the transition.
 - **Split at causal boundaries**:
-  - Stop the batch at any step that navigates to a new document, opens a confirmation dialog, or generates dynamic values/codes; read the fresh receipt and new `ref`s before continuing.
-  - When a control triggers an async same-page update, append a `wait` step for the expected marker or wait on the next call rather than clicking blindly after `why: no change`.
+  - Stop the batch at any step that navigates to a new document, re-renders a filtered table (making old row `ref`s stale), opens a confirmation dialog, or generates dynamic values/codes; read `appeared:` and `text changed:` in the receipt before continuing.
+  - When a control triggers an async same-page update, append a `wait` step for the expected marker or inspect `text changed:` rather than clicking blindly after `why: no change`.
 - **Side-effect & `unknown` discipline**:
   - Before confirming irreversible actions (permanent deletion of protected/production resources, payments, transfers, org termination), stop and confirm with the user via `Ask`.
   - If `Browser` `act` returns `unknown`, **never repeat the action**; call `Browser` with `command: "read"` or `"find"` first to observe whether it took effect.

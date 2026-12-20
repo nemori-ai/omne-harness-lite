@@ -112,6 +112,7 @@
 - `PageChallenge` · `facilities/browser.d.ts`
 - `PageEvent` · `facilities/browser.d.ts`
 - `PageFrame` · `facilities/browser.d.ts`
+- `PageViewport` · `facilities/browser.d.ts`
 - `Pending` · `lease.d.ts`
 - `Placement` · `lease.d.ts`
 - `PlacementInput` · `environment.d.ts`
@@ -167,6 +168,7 @@
 - `ScreenPoint` · `facilities/screen.d.ts`
 - `ScreenRegion` · `facilities/screen.d.ts`
 - `ScreenSize` · `facilities/screen.d.ts`
+- `ScrollDirection` · `facilities/browser.d.ts`
 - `SignInFacts` · `facilities/browser.d.ts`
 - `SignInFieldName` · `facilities/browser.d.ts`
 - `StepOutcome` · `facilities/browser.d.ts`
@@ -718,8 +720,12 @@ export declare function signInFieldOf(input: {
     readonly name: string;
 }): SignInFieldName | undefined;
 export declare const isSignInSubmit: (name: string) => boolean;
+export type ScrollDirection = 'up' | 'down' | 'top' | 'bottom';
 export type BrowserStep = {
     readonly do: 'click';
+    readonly on: BrowserTarget;
+} | {
+    readonly do: 'hover';
     readonly on: BrowserTarget;
 } | {
     readonly do: 'fill';
@@ -735,6 +741,10 @@ export type BrowserStep = {
 } | {
     readonly do: 'wait';
     readonly text: string;
+} | {
+    readonly do: 'scroll';
+    readonly direction?: ScrollDirection;
+    readonly on?: BrowserTarget;
 };
 export type StepRefusal = 'not-found' | 'ambiguous' | 'stale' | 'obscured' | 'disabled' | 'unsuitable' | 'not-appeared' | 'moved' | 'wrong-destination' | 'no-secret' | 'no-shot' | 'off-shot';
 export type OutlineItem = {
@@ -775,6 +785,11 @@ export type PageEvent = {
     readonly kind: 'person-used';
 };
 export type PageChallenge = 'turnstile' | 'recaptcha' | 'hcaptcha';
+export type PageViewport = {
+    readonly y: number;
+    readonly height: number;
+    readonly totalHeight: number;
+};
 export type PageBrief = {
     readonly tab: BrowserTabId;
     readonly url: string;
@@ -783,6 +798,7 @@ export type PageBrief = {
     readonly more: number;
     readonly events: readonly PageEvent[];
     readonly challenge: PageChallenge | null;
+    readonly viewport?: PageViewport;
 };
 export type Matches = {
     readonly tab: BrowserTabId;
@@ -806,6 +822,8 @@ export type ActReport = {
     readonly challenge: PageChallenge | null;
     readonly canvas: boolean;
     readonly unchanged: boolean;
+    readonly viewport?: PageViewport;
+    readonly textChanges?: readonly string[];
 };
 export type PageFrame = {
     readonly tab: BrowserTabId;
@@ -1625,7 +1643,7 @@ export type { TerminalFacility, TerminalInformation, TerminalRef, TerminalRetent
 export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './facilities/screen.ts';
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
 export { browserFacility, isSignInSubmit, PASSWORD_MASK, signInFieldOf, } from './facilities/browser.ts';
-export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, ReadPage, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facilities/browser.ts';
+export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, PageViewport, ReadPage, ScrollDirection, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facilities/browser.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
 export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
 export { GuestCallEnded, GuestFunction } from './facilities/guest-modules.ts';

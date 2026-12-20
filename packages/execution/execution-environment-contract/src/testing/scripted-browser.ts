@@ -284,9 +284,16 @@ function step(
 ): StepOutcome {
   if (each.do === 'press') return { kind: 'done' }
   if (each.do === 'wait') return waitFor(tab, each.text)
+  if (each.do === 'scroll') {
+    if (each.on === undefined) return { kind: 'done' }
+    const found = target(tab, each.on, shot)
+    return found === SPOT ? { kind: 'done' } : 'kind' in found ? found : { kind: 'done' }
+  }
   const found = target(tab, each.on, shot)
-  if (found === SPOT) return each.do === 'click' ? { kind: 'done' } : refusal('unsuitable')
+  if (found === SPOT)
+    return each.do === 'click' || each.do === 'hover' ? { kind: 'done' } : refusal('unsuitable')
   if ('kind' in found) return found
+  if (each.do === 'hover') return { kind: 'done' }
   const { element, index } = found
   if (element === 'accept') {
     if (each.do !== 'click') return refusal('unsuitable')

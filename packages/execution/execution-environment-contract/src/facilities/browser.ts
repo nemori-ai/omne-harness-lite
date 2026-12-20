@@ -44,12 +44,16 @@ const SUBMIT_NAME =
   /sign ?in|log ?in|continue|next|submit|connecter|connexion|continuer|suivant|войти|вход|далее|продолж|دخول|تسجيل|متابعة|التالي|ログイン|サインイン|次へ|続行|로그인|다음|계속|登录|登入|下一步|继续|提交/iu
 export const isSignInSubmit = (name: string): boolean => SUBMIT_NAME.test(name)
 
+export type ScrollDirection = 'up' | 'down' | 'top' | 'bottom'
+
 export type BrowserStep =
   | { readonly do: 'click'; readonly on: BrowserTarget }
+  | { readonly do: 'hover'; readonly on: BrowserTarget }
   | { readonly do: 'fill'; readonly on: BrowserTarget; readonly value: FillValue }
   | { readonly do: 'select'; readonly on: BrowserTarget; readonly option: string }
   | { readonly do: 'press'; readonly key: string }
   | { readonly do: 'wait'; readonly text: string }
+  | { readonly do: 'scroll'; readonly direction?: ScrollDirection; readonly on?: BrowserTarget }
 
 export type StepRefusal =
   | 'not-found'
@@ -94,6 +98,12 @@ export type PageEvent =
 
 export type PageChallenge = 'turnstile' | 'recaptcha' | 'hcaptcha'
 
+export type PageViewport = {
+  readonly y: number
+  readonly height: number
+  readonly totalHeight: number
+}
+
 export type PageBrief = {
   readonly tab: BrowserTabId
   readonly url: string
@@ -102,6 +112,7 @@ export type PageBrief = {
   readonly more: number
   readonly events: readonly PageEvent[]
   readonly challenge: PageChallenge | null
+  readonly viewport?: PageViewport
 }
 
 export type Matches = {
@@ -130,6 +141,8 @@ export type ActReport = {
   readonly challenge: PageChallenge | null
   readonly canvas: boolean
   readonly unchanged: boolean
+  readonly viewport?: PageViewport
+  readonly textChanges?: readonly string[]
 }
 
 export type PageFrame = {

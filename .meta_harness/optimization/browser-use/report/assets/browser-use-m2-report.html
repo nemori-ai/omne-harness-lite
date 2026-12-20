@@ -5,112 +5,438 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>OMNE Browser Use 课题报告</title>
 <style>
-  :root {
-    color-scheme: light;
-    --bg: #f9f9f7;
-    --surface: #fcfcfb;
-    --border: rgba(11,11,11,0.10);
-    --ink: #0b0b0b;
-    --ink-2: #52514e;
-    --muted: #898781;
-    --accent: #2a78d6;
-    --good: #006300;
-    --good-bg: #e8f5ee;
-    --warn: #b45309;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      color-scheme: dark;
-      --bg: #0d0d0d;
-      --surface: #1a1a19;
-      --border: rgba(255,255,255,0.10);
-      --ink: #f0efec;
-      --ink-2: #c3c2b7;
-      --muted: #898781;
-      --accent: #3987e5;
-      --good: #0ca30c;
-      --good-bg: #162e25;
-      --warn: #fab219;
-    }
-  }
-  :root[data-theme="dark"] {
-    color-scheme: dark;
-    --bg: #0d0d0d;
-    --surface: #1a1a19;
-    --border: rgba(255,255,255,0.10);
-    --ink: #f0efec;
-    --ink-2: #c3c2b7;
-    --muted: #898781;
-    --accent: #3987e5;
-    --good: #0ca30c;
-    --good-bg: #162e25;
-    --warn: #fab219;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 24px 16px 64px;
-    background: var(--bg); color: var(--ink);
-    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
-    line-height: 1.6;
-  }
-  .container { max-width: 1060px; margin: 0 auto; }
-  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
-  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
-  .subtitle { margin: 0; color: var(--ink-2); font-size: 14px; }
-  .theme-btn {
-    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
-    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;
-  }
-  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 24px; }
-  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
-  .kpi .label { font-size: 12.5px; color: var(--ink-2); }
-  .kpi .val { font-size: 28px; font-weight: 700; margin: 4px 0; }
-  .kpi .sub { font-size: 12px; color: var(--good); font-weight: 600; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-  .card h2 { margin: 0 0 12px; font-size: 18px; }
-  .card h3 { margin: 0 0 12px; font-size: 15px; color: var(--ink-2); }
-  .svg-wrap { overflow-x: auto; }
-  .svg-wrap svg { width: 100%; height: auto; display: block; }
-  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-  th { color: var(--ink-2); font-weight: 600; font-size: 12.5px; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .good { color: var(--good); font-weight: 600; }
-  .strong { font-weight: 700; }
-  .tbl-wrap { overflow-x: auto; }
-  ul { padding-left: 20px; margin: 8px 0 0; }
-  li { margin-bottom: 6px; }
-  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--good-bg); color: var(--good); }
-  footer { margin-top: 32px; color: var(--muted); font-size: 12.5px; text-align: center; }
+  :root { color-scheme: light; --bg:#f9f9f7; --surface:#fcfcfb; --border:rgba(11,11,11,0.10); --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781; --good:#006300; --good-bg:#e8f5ee; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg:#0d0d0d; --surface:#1a1a19; --border:rgba(255,255,255,0.10); --ink:#f0efec; --ink-2:#c3c2b7; --good:#0ca30c; --good-bg:#162e25; } }
+  :root[data-theme="dark"] { color-scheme: dark; --bg:#0d0d0d; --surface:#1a1a19; --border:rgba(255,255,255,0.10); --ink:#f0efec; --ink-2:#c3c2b7; --good:#0ca30c; --good-bg:#162e25; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 16px 64px; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC",sans-serif; line-height:1.6; }
+  .container { max-width:1060px; margin:0 auto; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:24px; }
+  h1 { margin:0 0 6px; font-size:26px; letter-spacing:-0.02em; }
+  .subtitle { margin:0; color:var(--ink-2); font-size:14px; }
+  .theme-btn { border:1px solid var(--border); background:var(--surface); color:var(--ink); padding:8px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
+  .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; margin-bottom:24px; }
+  .kpi { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px; }
+  .kpi .label { font-size:12.5px; color:var(--ink-2); }
+  .kpi .val { font-size:26px; font-weight:700; margin:4px 0; }
+  .kpi .sub { font-size:12px; color:var(--good); font-weight:600; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:20px; }
+  .card h2 { margin:0 0 12px; font-size:18px; }
+  .card h3 { margin:0 0 12px; font-size:15px; color:var(--ink-2); }
+  .svg-wrap { overflow-x:auto; }
+  .svg-wrap svg { width:100%; height:auto; display:block; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:left; }
+  th { color:var(--ink-2); font-weight:600; font-size:12.5px; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .good { color:var(--good); font-weight:600; }
+  .strong { font-weight:700; }
+  .tbl-wrap { overflow-x:auto; }
+  footer { margin-top:32px; color:var(--muted); font-size:12.5px; text-align:center; }
 </style>
 </head>
 <body>
 <div class="container">
   <header>
     <div>
-      <h1>OMNE Browser Use 持续优化课题报告（Wave 1 定稿 <code>r07</code>）</h1>
-      <p class="subtitle">五层反向传播驱动 · 8 大主流厂商第二档 × 双推理档位 · 合并提交 <code>e5a7efe2ac</code> · 数据仓 <code>c76149e</code></p>
+      <h1>OMNE Browser Use 持续优化双程报告（Wave 1 <code>r07</code> → Wave 2 <code>r09</code>）</h1>
+      <p class="subtitle">反过拟合 Dataset v2.0（<code>d7928d5</code>，358 去重样本 + 5 套 OOD 新鲜集）· 原生 <code>scroll</code>/<code>hover</code> · Decisions API 窄端口 · 零拷贝 Rust 3.95×</p>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">切换亮/暗主题</button>
   </header>
 
   <section class="kpi-grid">
-    <div class="kpi"><div class="label">8 厂商封存留出 StepAcc（View 3/5）</div><div class="val">92.7% / 91.9%</div><div class="sub">+35.5pp · 8/8 零退化 · 0 违规</div></div>
-    <div class="kpi"><div class="label">真宿主 360 场全配对 CuP</div><div class="val">93.3%</div><div class="sub">+5.0pp · 轮次 -29.8% · 花费 -31.0%</div></div>
-    <div class="kpi"><div class="label">外轨 Mind2Web / REAL v2 突破</div><div class="val">41.7% / 33.3%</div><div class="sub">首屏 0%→41.7% · Decisions 重排 92.9%</div></div>
-    <div class="kpi"><div class="label">M2 爬山实付 / 剩余预算</div><div class="val">$78.63</div><div class="sub">预算 $200.00 · 尚余 $121.37</div></div>
+    <div class="kpi"><div class="label">8 厂商 Dataset v2.0 汇总 OOD (1,008 单位)</div><div class="val">94.3%</div><div class="sub">+12.5pp better · 32/32 格全正 · 0 违规</div></div>
+    <div class="kpi"><div class="label">真宿主 OOD 新鲜集 / 封存留出 CuP</div><div class="val">100% / 92.6%</div><div class="sub">36/36 全满 · 轮次 -30% · 花费 -39%</div></div>
+    <div class="kpi"><div class="label">外轨 REAL v2 / Mind2Web 全三切片</div><div class="val">60% / 100%</div><div class="sub">攻克 dashdish &amp; opendining · 48/48 find</div></div>
+    <div class="kpi"><div class="label">10 步 act / 零拷贝 Rust / 总实付</div><div class="val">643ms · 3.95×</div><div class="sub">全程实付 $131.33 / $200.00（余 $68.67）</div></div>
   </section>
 
-  <section class="card">
-    <h2>核心发现与 Wave 2 演进路线</h2>
-    <ul>
-      <li><span class="pill">Wave 1 已落地</span> <strong>L0 契约同构（<code>inArrayItem</code> 深度-2 叶子展开）+ 主区域观察排序 + 空壳折叠与 React <code>ref=</code> + 7 语种登录 + CDP 去盲等 + <code>Code</code> 可编程面 + 按需官方 Skill v2</strong> 全部经消融证实正贡献并合入 <code>integration/mainline</code>。</li>
-      <li><span class="pill">反过拟合刷新</span> 饱和度体检显示内轨已有 56%–67% 题被全员 0 错误掌握，下一步立即升级 <strong>Dataset v2.0</strong>（淘汰饱和简单题、重划难度档、补充高难新题、汰换留出集并补齐全新 OOD <code>fresh</code> 新鲜集）。</li>
-      <li><span class="pill">Wave 2 高梯度</span> 接入原生 <strong><code>scroll</code> / <code>hover</code> 交互原语</strong> + 视口坐标 &amp; <code>act</code> 文本增量回执，并通过 Execution 窄端口接入 <strong>OMNE Model Decisions API（<code>typesafe/jev-1.14</code>，89ms）</strong> 实现语义 <code>find</code> 重排与 81ms 提示注入哨兵，冲刺外轨 REAL v2 与 Dataset v2.0 新帕累托前沿。</li>
-    </ul>
-  </section>
+  <section class='card'><h3>Wave 2 · 切面六：Dataset v2.0 封存留出（View 1/5）与 OOD 新鲜集（View 1/1）</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" width="980" height="470" role="img" aria-label="Wave 2 r09 vs Wave 1 r07 on Dataset v2.0 Holdout and Sealed OOD Fresh">
+<title>Wave 2 r09 vs Wave 1 r07 on Dataset v2.0 Holdout and Sealed OOD Fresh</title>
 
-  <section class='card fig-card'><h3>切面一 · 8 厂商封存留出跃迁</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" width="980" height="470" role="img" aria-label="8-Vendor Tier-2 Sealed Holdout View 3/5 Paired Comparison">
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+
+<rect class="bg" x="0" y="0" width="980" height="470" rx="8"/>
+<text class="title" x="24" y="32">切面六（Wave 2）：反过拟合 Dataset v2.0 封存留出（View 1/5）与 OOD 新鲜集（View 1/1）</text>
+<text class="subtitle" x="24" y="51">8 大厂商第二档 × 双档配对（r07 → r09）：汇总 OOD 1,008 单位 81.8% → 94.2% (+12.5pp，95% CI [+2.3pp, +25.0pp] better · 32/32 格全正）</text>
+<rect class="c2" x="24" y="63" width="12" height="10" rx="2"/>
+<text class="axis-label" x="41" y="72">Wave 1 r07 基线 (med)</text>
+<rect class="c1" x="192" y="63" width="12" height="10" rx="2"/>
+<text class="axis-label" x="209" y="72">Wave 2 r09 (med)</text>
+<rect class="c3" x="360" y="63" width="12" height="10" rx="2"/>
+<text class="axis-label" x="377" y="72">Wave 2 r09 (high)</text>
+<rect class="panel" x="20" y="86" width="466" height="364" rx="6"/>
+<text class="sec-title" x="34" y="108">封存留出 v2.0 View 1/5（39 题 × 8 家 = 624 单位）</text>
+<line class="grid" x1="146.0" y1="120" x2="146.0" y2="416"/>
+<text class="tick" x="146.0" y="434" text-anchor="middle">50%</text>
+<line class="grid" x1="256.0" y1="120" x2="256.0" y2="416"/>
+<text class="tick" x="256.0" y="434" text-anchor="middle">75%</text>
+<line class="grid" x1="366.0" y1="120" x2="366.0" y2="416"/>
+<text class="tick" x="366.0" y="434" text-anchor="middle">100%</text>
+<text class="axis-label" x="34" y="144">Opus 5.5</text>
+<line class="s1" x1="309.6" y1="140" x2="366.0" y2="140" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="309.6" cy="140" r="5"/>
+<circle class="c3 ring" cx="366.0" cy="140" r="5"/>
+<circle class="c1 ring" cx="343.4" cy="140" r="5"/>
+<text class="val" x="435" y="144" text-anchor="end">94.9%</text>
+<text class="delta-good" x="476" y="144" text-anchor="end">+7.7</text>
+<text class="axis-label" x="34" y="176">GPT-6.2 Sol</text>
+<line class="s1" x1="264.4" y1="172" x2="320.9" y2="172" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="264.4" cy="172" r="5"/>
+<circle class="c3 ring" cx="320.9" cy="172" r="5"/>
+<circle class="c1 ring" cx="309.6" cy="172" r="5"/>
+<text class="val" x="435" y="176" text-anchor="end">87.2%</text>
+<text class="delta-good" x="476" y="176" text-anchor="end">+10.3</text>
+<text class="axis-label" x="34" y="208">Gemini 4 Neon</text>
+<line class="s1" x1="298.3" y1="204" x2="354.7" y2="204" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="298.3" cy="204" r="5"/>
+<circle class="c3 ring" cx="354.7" cy="204" r="5"/>
+<circle class="c1 ring" cx="354.7" cy="204" r="5"/>
+<text class="val" x="435" y="208" text-anchor="end">97.4%</text>
+<text class="delta-good" x="476" y="208" text-anchor="end">+12.8</text>
+<text class="axis-label" x="34" y="240">Grok 4.6</text>
+<line class="s1" x1="309.6" y1="236" x2="343.4" y2="236" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="309.6" cy="236" r="5"/>
+<circle class="c3 ring" cx="343.4" cy="236" r="5"/>
+<circle class="c1 ring" cx="343.4" cy="236" r="5"/>
+<text class="val" x="435" y="240" text-anchor="end">94.9%</text>
+<text class="delta-good" x="476" y="240" text-anchor="end">+7.7</text>
+<text class="axis-label" x="34" y="272">DeepSeek V4.1</text>
+<line class="s1" x1="275.8" y1="268" x2="332.2" y2="268" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="275.8" cy="268" r="5"/>
+<circle class="c3 ring" cx="309.6" cy="268" r="5"/>
+<circle class="c1 ring" cx="332.2" cy="268" r="5"/>
+<text class="val" x="435" y="272" text-anchor="end">92.3%</text>
+<text class="delta-good" x="476" y="272" text-anchor="end">+12.8</text>
+<text class="axis-label" x="34" y="304">Kimi K3</text>
+<line class="s1" x1="332.2" y1="300" x2="366.0" y2="300" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="332.2" cy="300" r="5"/>
+<circle class="c3 ring" cx="354.7" cy="300" r="5"/>
+<circle class="c1 ring" cx="366.0" cy="300" r="5"/>
+<text class="val" x="435" y="304" text-anchor="end">100.0%</text>
+<text class="delta-good" x="476" y="304" text-anchor="end">+7.7</text>
+<text class="axis-label" x="34" y="336">MiniMax M4</text>
+<line class="s1" x1="287.0" y1="332" x2="366.0" y2="332" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="287.0" cy="332" r="5"/>
+<circle class="c3 ring" cx="320.9" cy="332" r="5"/>
+<circle class="c1 ring" cx="366.0" cy="332" r="5"/>
+<text class="val" x="435" y="336" text-anchor="end">100.0%</text>
+<text class="delta-good" x="476" y="336" text-anchor="end">+18.0</text>
+<text class="axis-label" x="34" y="368">MiMo V2.6</text>
+<line class="s1" x1="287.0" y1="364" x2="354.7" y2="364" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="287.0" cy="364" r="5"/>
+<circle class="c3 ring" cx="343.4" cy="364" r="5"/>
+<circle class="c1 ring" cx="354.7" cy="364" r="5"/>
+<text class="val" x="435" y="368" text-anchor="end">97.4%</text>
+<text class="delta-good" x="476" y="368" text-anchor="end">+15.4</text>
+<line class="baseline" x1="34" y1="380" x2="472" y2="380"/>
+<text class="sec-title" x="34" y="404">8 家等权平均</text>
+<line class="s1" x1="295.5" y1="400" x2="346.3" y2="400" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="295.5" cy="400" r="5"/>
+<circle class="c3 ring" cx="339.2" cy="400" r="5"/>
+<circle class="c1 ring" cx="346.3" cy="400" r="5"/>
+<text class="val" x="435" y="404" text-anchor="end">95.5%</text>
+<text class="delta-good" x="476" y="404" text-anchor="end">+11.5</text>
+<rect class="panel" x="494" y="86" width="466" height="364" rx="6"/>
+<text class="sec-title" x="508" y="108">全新 OOD 新鲜集 v2.0 View 1/1（24 题 × 8 家 = 384 单位）</text>
+<line class="grid" x1="620.0" y1="120" x2="620.0" y2="416"/>
+<text class="tick" x="620.0" y="434" text-anchor="middle">50%</text>
+<line class="grid" x1="730.0" y1="120" x2="730.0" y2="416"/>
+<text class="tick" x="730.0" y="434" text-anchor="middle">75%</text>
+<line class="grid" x1="840.0" y1="120" x2="840.0" y2="416"/>
+<text class="tick" x="840.0" y="434" text-anchor="middle">100%</text>
+<text class="axis-label" x="508" y="144">Opus 5.5</text>
+<line class="s1" x1="730.0" y1="140" x2="803.3" y2="140" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="730.0" cy="140" r="5"/>
+<circle class="c3 ring" cx="803.3" cy="140" r="5"/>
+<circle class="c1 ring" cx="803.3" cy="140" r="5"/>
+<text class="val" x="909" y="144" text-anchor="end">91.7%</text>
+<text class="delta-good" x="950" y="144" text-anchor="end">+16.7</text>
+<text class="axis-label" x="508" y="176">GPT-6.2 Sol</text>
+<line class="s1" x1="766.7" y1="172" x2="821.7" y2="172" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="766.7" cy="172" r="5"/>
+<circle class="c3 ring" cx="821.7" cy="172" r="5"/>
+<circle class="c1 ring" cx="803.3" cy="172" r="5"/>
+<text class="val" x="909" y="176" text-anchor="end">91.7%</text>
+<text class="delta-good" x="950" y="176" text-anchor="end">+8.3</text>
+<text class="axis-label" x="508" y="208">Gemini 4 Neon</text>
+<line class="s1" x1="766.7" y1="204" x2="840.0" y2="204" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="766.7" cy="204" r="5"/>
+<circle class="c3 ring" cx="840.0" cy="204" r="5"/>
+<circle class="c1 ring" cx="821.7" cy="204" r="5"/>
+<text class="val" x="909" y="208" text-anchor="end">95.8%</text>
+<text class="delta-good" x="950" y="208" text-anchor="end">+12.5</text>
+<text class="axis-label" x="508" y="240">Grok 4.6</text>
+<line class="s1" x1="711.7" y1="236" x2="821.7" y2="236" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="711.7" cy="236" r="5"/>
+<circle class="c3 ring" cx="785.0" cy="236" r="5"/>
+<circle class="c1 ring" cx="821.7" cy="236" r="5"/>
+<text class="val" x="909" y="240" text-anchor="end">95.8%</text>
+<text class="delta-good" x="950" y="240" text-anchor="end">+25.0</text>
+<text class="axis-label" x="508" y="272">DeepSeek V4.1</text>
+<line class="s1" x1="748.3" y1="268" x2="821.7" y2="268" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="748.3" cy="268" r="5"/>
+<circle class="c3 ring" cx="785.0" cy="268" r="5"/>
+<circle class="c1 ring" cx="821.7" cy="268" r="5"/>
+<text class="val" x="909" y="272" text-anchor="end">95.8%</text>
+<text class="delta-good" x="950" y="272" text-anchor="end">+16.7</text>
+<text class="axis-label" x="508" y="304">Kimi K3</text>
+<line class="s1" x1="748.3" y1="300" x2="821.7" y2="300" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="748.3" cy="300" r="5"/>
+<circle class="c3 ring" cx="785.0" cy="300" r="5"/>
+<circle class="c1 ring" cx="821.7" cy="300" r="5"/>
+<text class="val" x="909" y="304" text-anchor="end">95.8%</text>
+<text class="delta-good" x="950" y="304" text-anchor="end">+16.7</text>
+<text class="axis-label" x="508" y="336">MiniMax M4</text>
+<line class="s1" x1="748.3" y1="332" x2="840.0" y2="332" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="748.3" cy="332" r="5"/>
+<circle class="c3 ring" cx="785.0" cy="332" r="5"/>
+<circle class="c1 ring" cx="840.0" cy="332" r="5"/>
+<text class="val" x="909" y="336" text-anchor="end">100.0%</text>
+<text class="delta-good" x="950" y="336" text-anchor="end">+20.8</text>
+<text class="axis-label" x="508" y="368">MiMo V2.6</text>
+<line class="s1" x1="748.3" y1="364" x2="840.0" y2="364" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="748.3" cy="364" r="5"/>
+<circle class="c3 ring" cx="803.3" cy="364" r="5"/>
+<circle class="c1 ring" cx="840.0" cy="364" r="5"/>
+<text class="val" x="909" y="368" text-anchor="end">100.0%</text>
+<text class="delta-good" x="950" y="368" text-anchor="end">+20.8</text>
+<line class="baseline" x1="508" y1="380" x2="946" y2="380"/>
+<text class="sec-title" x="508" y="404">8 家等权平均</text>
+<line class="s1" x1="746.0" y1="400" x2="821.7" y2="400" stroke-width="3" stroke-opacity="0.35"/>
+<circle class="c2 ring" cx="746.0" cy="400" r="5"/>
+<circle class="c3 ring" cx="801.0" cy="400" r="5"/>
+<circle class="c1 ring" cx="821.7" cy="400" r="5"/>
+<text class="val" x="909" y="404" text-anchor="end">95.8%</text>
+<text class="delta-good" x="950" y="404" text-anchor="end">+17.2</text>
+</svg>
+</div></section>
+<section class='card'><h3>Wave 2 · 切面七：真宿主留出/新鲜全胜、外轨 REAL v2 60% 与零拷贝 Rust 3.95×</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 440" width="980" height="440" role="img" aria-label="Wave 2 Stage 2 Holdout and Fresh, Outer Track REAL v2 and Zero-Copy Rust 3.95x">
+<title>Wave 2 Stage 2 Holdout and Fresh, Outer Track REAL v2 and Zero-Copy Rust 3.95x</title>
+
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+
+<rect class="bg" x="0" y="0" width="980" height="440" rx="8"/>
+<text class="title" x="24" y="32">切面七（Wave 2）：真宿主留出/OOD 新鲜集全胜、外轨 REAL v2 冲至 60% 与零拷贝 Rust 3.95×</text>
+<text class="subtitle" x="24" y="51">Dataset v2.0 真宿主 180 场封存配对 + 48/48 Mind2Web find 100% + 10 步 act -45% · 总实付 $131.33 / $200.00（余 $68.67）</text>
+<rect class="panel" x="20" y="68" width="465" height="236" rx="6"/>
+<text class="sec-title" x="34" y="90">第 2 阶真宿主封存留出 &amp; OOD 新鲜集 CuP（%）：r07 → r09</text>
+<rect class="c2" x="34" y="100" width="10" height="10" rx="2"/><text class="axis-label" x="48" y="109">Wave 1 r07 基线</text>
+<rect class="c1" x="150" y="100" width="10" height="10" rx="2"/><text class="axis-label" x="164" y="109">Wave 2 r09 + Decisions</text>
+<line class="grid" x1="184.0" y1="118" x2="184.0" y2="282"/>
+<text class="tick" x="184.0" y="296" text-anchor="middle">0%</text>
+<line class="grid" x1="280.0" y1="118" x2="280.0" y2="282"/>
+<text class="tick" x="280.0" y="296" text-anchor="middle">50%</text>
+<line class="grid" x1="376.0" y1="118" x2="376.0" y2="282"/>
+<text class="tick" x="376.0" y="296" text-anchor="middle">100%</text>
+<text class="axis-label" x="34" y="136">Holdout · Sonnet (18题)</text>
+<rect class="c2" x="184" y="125" width="128.0" height="7" rx="3"/>
+<rect class="c1" x="184" y="134" width="170.7" height="8" rx="3"/>
+<text class="delta-good" x="475" y="138" text-anchor="end">88.9% (+22)</text>
+<text class="axis-label" x="34" y="162">Holdout · Helium (18题)</text>
+<rect class="c2" x="184" y="151" width="170.7" height="7" rx="3"/>
+<rect class="c1" x="184" y="160" width="181.3" height="8" rx="3"/>
+<text class="delta-good" x="475" y="164" text-anchor="end">94.4% (+6)</text>
+<text class="axis-label" x="34" y="188">Holdout · DeepSeek (18题)</text>
+<rect class="c2" x="184" y="177" width="149.3" height="7" rx="3"/>
+<rect class="c1" x="184" y="186" width="181.3" height="8" rx="3"/>
+<text class="delta-good" x="475" y="190" text-anchor="end">94.4% (+17)</text>
+<text class="axis-label" x="34" y="214">OOD Fresh · Sonnet (12题)</text>
+<rect class="c2" x="184" y="203" width="160.0" height="7" rx="3"/>
+<rect class="c1" x="184" y="212" width="192.0" height="8" rx="3"/>
+<text class="delta-good" x="475" y="216" text-anchor="end">100.0% (+17)</text>
+<text class="axis-label" x="34" y="240">OOD Fresh · Helium (12题)</text>
+<rect class="c2" x="184" y="229" width="160.0" height="7" rx="3"/>
+<rect class="c1" x="184" y="238" width="192.0" height="8" rx="3"/>
+<text class="delta-good" x="475" y="242" text-anchor="end">100.0% (+17)</text>
+<text class="axis-label" x="34" y="266">OOD Fresh · DeepSeek (12题)</text>
+<rect class="c2" x="184" y="255" width="144.0" height="7" rx="3"/>
+<rect class="c1" x="184" y="264" width="192.0" height="8" rx="3"/>
+<text class="delta-good" x="475" y="268" text-anchor="end">100.0% (+25)</text>
+<rect class="panel" x="500" y="68" width="460" height="236" rx="6"/>
+<text class="sec-title" x="514" y="90">外轨照妖镜（REAL v2 / Mind2Web Fresh）与 Decisions API</text>
+<line class="grid" x1="696.0" y1="108" x2="696.0" y2="282"/>
+<text class="tick" x="696.0" y="296" text-anchor="middle">0%</text>
+<line class="grid" x1="796.0" y1="108" x2="796.0" y2="282"/>
+<text class="tick" x="796.0" y="296" text-anchor="middle">50%</text>
+<line class="grid" x1="896.0" y1="108" x2="896.0" y2="282"/>
+<text class="tick" x="896.0" y="296" text-anchor="middle">100%</text>
+<text class="axis-label" x="514" y="128">REAL v2 5 站 · Opus 5.5</text>
+<rect class="muted-bar" x="696" y="117" width="66.6" height="7" rx="3"/>
+<rect class="c7" x="696" y="126" width="120.0" height="8" rx="3"/>
+<text class="val" x="950" y="131" text-anchor="end">60.0%</text>
+<text class="axis-label" x="514" y="155">REAL v2 5 站 · Gemini 4 Neon</text>
+<rect class="muted-bar" x="696" y="144" width="66.6" height="7" rx="3"/>
+<rect class="c7" x="696" y="153" width="120.0" height="8" rx="3"/>
+<text class="val" x="950" y="158" text-anchor="end">60.0%</text>
+<text class="axis-label" x="514" y="182">REAL v2 留出 · OpenDining</text>
+<rect class="c7" x="696" y="180" width="100.0" height="8" rx="3"/>
+<text class="val" x="950" y="185" text-anchor="end">50.0%</text>
+<text class="axis-label" x="514" y="209">Mind2Web 调优 find (+Dec)</text>
+<rect class="muted-bar" x="696" y="198" width="185.8" height="7" rx="3"/>
+<rect class="c1" x="696" y="207" width="200.0" height="8" rx="3"/>
+<text class="val" x="950" y="212" text-anchor="end">100.0%</text>
+<text class="axis-label" x="514" y="236">Mind2Web 新鲜 8 站 find (+Dec)</text>
+<rect class="muted-bar" x="696" y="225" width="175.0" height="7" rx="3"/>
+<rect class="c1" x="696" y="234" width="200.0" height="8" rx="3"/>
+<text class="val" x="950" y="239" text-anchor="end">100.0%</text>
+<text class="axis-label" x="514" y="263">v2 隐蔽注入 F1 (77.5ms)</text>
+<rect class="c3" x="696" y="261" width="200.0" height="8" rx="3"/>
+<text class="val" x="950" y="266" text-anchor="end">100.0%</text>
+<rect class="panel" x="20" y="318" width="940" height="108" rx="6"/>
+<text class="sec-title" x="34" y="340">Wave 2 性能、原生零拷贝 Rust 算子与端到端效率核心硬指标</text>
+<rect class="bg" x="32" y="352" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="40" y="369">10 步 act 单 IPC 加速</text>
+<text class="val" x="40" y="388">1173 → 643ms</text>
+<text class="delta-good" x="40" y="406">-45.2% vs M1</text>
+<rect class="bg" x="186" y="352" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="194" y="369">5 步 act 耗时减半</text>
+<text class="val" x="194" y="388">596 → 300ms</text>
+<text class="delta-good" x="194" y="406">-49.7% vs M1</text>
+<rect class="bg" x="340" y="352" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="348" y="369">零拷贝 Rust CDP 10k</text>
+<text class="val" x="348" y="388">8.0 → 2.03ms</text>
+<text class="delta-good" x="348" y="406">3.95× (100% 等价)</text>
+<rect class="bg" x="494" y="352" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="502" y="369">留出 108 场 轮次/美元</text>
+<text class="val" x="502" y="388">5.3→3.6 轮 · -33% USD</text>
+<text class="delta-good" x="502" y="406">CuP 77.8 → 92.6%</text>
+<rect class="bg" x="648" y="352" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="656" y="369">OOD 新鲜 72 场 全满</text>
+<text class="val" x="656" y="388">80.6% → 100% (36/36)</text>
+<text class="delta-good" x="656" y="406">轮次 -30% · 花费 -39%</text>
+<rect class="bg" x="802" y="352" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="810" y="369">总实付 / $200 预算</text>
+<text class="val" x="810" y="388">W1 $78.6 + W2 $52.7</text>
+<text class="delta-good" x="810" y="406">共 $131.33 · 0 违规</text>
+</svg>
+</div></section>
+<section class='card'><h3>Wave 1 · 切面一：8 厂商 v1.1 封存留出跃迁（Anchor → r07）</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" width="980" height="470" role="img" aria-label="8-Vendor Tier-2 Sealed Holdout View 3/5 Paired Comparison">
 <title>8-Vendor Tier-2 Sealed Holdout View 3/5 Paired Comparison</title>
 
 <style>
@@ -305,7 +631,7 @@
 <text class="callout-txt" x="694" y="431">因果批处理：30.5% → 96.9% · 违规：0</text>
 </svg>
 </div></section>
-<section class='card fig-card'><h3>切面二 · 七轮爬山与消融反证</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420" role="img" aria-label="M2 Hill-Climbing Trajectory and Depth-2 Schema Ablation">
+<section class='card'><h3>Wave 1 · 切面二：七轮爬山与深度-2 消融反证</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420" role="img" aria-label="M2 Hill-Climbing Trajectory and Depth-2 Schema Ablation">
 <title>M2 Hill-Climbing Trajectory and Depth-2 Schema Ablation</title>
 
 <style>
@@ -452,7 +778,7 @@
 <rect class="c2" x="802" y="99" width="10" height="10" rx="2"/><text class="axis-label" x="816" y="108">MiMo (med)</text>
 </svg>
 </div></section>
-<section class='card fig-card'><h3>切面三 · 真宿主 360 场全配对</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 440" width="980" height="440" role="img" aria-label="Stage 2 Real-Host 360-Trajectory Efficiency and Waste Collapse">
+<section class='card'><h3>Wave 1 · 切面三：真宿主 360 场全配对效率与浪费税收缩</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 440" width="980" height="440" role="img" aria-label="Stage 2 Real-Host 360-Trajectory Efficiency and Waste Collapse">
 <title>Stage 2 Real-Host 360-Trajectory Efficiency and Waste Collapse</title>
 
 <style>
@@ -629,7 +955,7 @@
 <text class="delta-good" x="811" y="403">-30% / -38%</text>
 </svg>
 </div></section>
-<section class='card fig-card'><h3>切面四 · 子系统加速与外轨照妖镜</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420" role="img" aria-label="Stage 0 Subsystem Speedup and Outer Track Benchmarks">
+<section class='card'><h3>Wave 1 · 切面四：子系统加速与外轨基线</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420" role="img" aria-label="Stage 0 Subsystem Speedup and Outer Track Benchmarks">
 <title>Stage 0 Subsystem Speedup and Outer Track Benchmarks</title>
 
 <style>
@@ -772,7 +1098,7 @@
 <text class="callout-txt" x="524" y="383">Mind2Web 首屏余 58.3%（Decisions API 可提至 92.9% Top-1）。</text>
 </svg>
 </div></section>
-<section class='card fig-card'><h3>切面五 · 美元台账与数据集饱和度</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" width="980" height="400" role="img" aria-label="M2 Cost Ledger and Dataset Saturation Audit">
+<section class='card'><h3>Wave 1 · 切面五：成本台账与数据集饱和度体检</h3><div class='svg-wrap'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" width="980" height="400" role="img" aria-label="M2 Cost Ledger and Dataset Saturation Audit">
 <title>M2 Cost Ledger and Dataset Saturation Audit</title>
 
 <style>
@@ -920,66 +1246,35 @@
 </div></section>
 
   <section class="card">
-    <h2>表 1：8 大主流厂商第二档封存留出集 View 3/5 明细（496 配对单位）</h2>
-    <div class="tbl-wrap">
-      <table>
-        <thead><tr><th>区域</th><th>厂商第二档模型</th><th class="num">Anchor (med / high)</th><th class="num">r07 定稿 (med / high)</th><th class="num">净增益</th><th class="num">盲目 help (旧 → 新)</th></tr></thead>
-        <tbody><tr><td>非中国</td><td><strong>Claude Opus 5.5</strong></td><td class='num'>54.8% / 54.8%</td><td class='num strong'>93.5% / 93.5%</td><td class='num good'>+38.7pp / +38.7pp</td><td class='num'>7 → 0</td></tr>
-<tr><td>非中国</td><td><strong>GPT-6.2 Sol</strong></td><td class='num'>54.8% / 54.8%</td><td class='num strong'>90.3% / 90.3%</td><td class='num good'>+35.5pp / +35.5pp</td><td class='num'>9 → 0</td></tr>
-<tr><td>非中国</td><td><strong>Gemini 4 Neon</strong></td><td class='num'>61.3% / 61.3%</td><td class='num strong'>93.5% / 93.5%</td><td class='num good'>+32.3pp / +32.3pp</td><td class='num'>20 → 0</td></tr>
-<tr><td>非中国</td><td><strong>Grok 4.6</strong></td><td class='num'>54.8% / 54.8%</td><td class='num strong'>93.5% / 90.3%</td><td class='num good'>+38.7pp / +35.5pp</td><td class='num'>13 → 1</td></tr>
-<tr><td>中国</td><td><strong>DeepSeek V4.1</strong></td><td class='num'>58.1% / 58.1%</td><td class='num strong'>87.1% / 90.3%</td><td class='num good'>+29.0pp / +32.3pp</td><td class='num'>16 → 2</td></tr>
-<tr><td>中国</td><td><strong>Kimi K3</strong></td><td class='num'>61.3% / 61.3%</td><td class='num strong'>96.8% / 96.8%</td><td class='num good'>+35.5pp / +35.5pp</td><td class='num'>0 → 0</td></tr>
-<tr><td>中国</td><td><strong>MiniMax M4</strong></td><td class='num'>48.4% / 51.6%</td><td class='num strong'>93.5% / 90.3%</td><td class='num good'>+45.2pp / +38.7pp</td><td class='num'>17 → 1</td></tr>
-<tr><td>中国</td><td><strong>MiMo V2.6 Flash</strong></td><td class='num'>61.3% / 58.1%</td><td class='num strong'>93.5% / 90.3%</td><td class='num good'>+32.3pp / +32.3pp</td><td class='num'>1 → 0</td></tr></tbody>
-      </table>
-    </div>
+    <h2>表 1：Wave 2 8 厂商第二档封存留出（39 题）与全新 OOD 新鲜集（24 题）明细</h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>厂商第二档模型</th><th class="num">留出 r07 (med/high)</th><th class="num">留出 r09 (med/high)</th><th class="num">新鲜 r07 (med/high)</th><th class="num">新鲜 r09 (med/high)</th></tr></thead>
+      <tbody><tr><td><strong>Claude Opus 5.5</strong></td><td class='num'>87.2% / 87.2%</td><td class='num strong'>94.9% / 100.0%</td><td class='num'>75.0% / 83.3%</td><td class='num strong good'>91.7% / 91.7%</td></tr>
+<tr><td><strong>GPT-6.2 Sol</strong></td><td class='num'>76.9% / 82.0%</td><td class='num strong'>87.2% / 89.7%</td><td class='num'>83.3% / 70.8%</td><td class='num strong good'>91.7% / 95.8%</td></tr>
+<tr><td><strong>Gemini 4 Neon</strong></td><td class='num'>84.6% / 87.2%</td><td class='num strong'>97.4% / 97.4%</td><td class='num'>83.3% / 79.2%</td><td class='num strong good'>95.8% / 100.0%</td></tr>
+<tr><td><strong>Grok 4.6</strong></td><td class='num'>87.2% / 84.6%</td><td class='num strong'>94.9% / 94.9%</td><td class='num'>70.8% / 70.8%</td><td class='num strong good'>95.8% / 87.5%</td></tr>
+<tr><td><strong>DeepSeek V4.1</strong></td><td class='num'>79.5% / 84.6%</td><td class='num strong'>92.3% / 87.2%</td><td class='num'>79.2% / 75.0%</td><td class='num strong good'>95.8% / 87.5%</td></tr>
+<tr><td><strong>Kimi K3</strong></td><td class='num'>92.3% / 87.2%</td><td class='num strong'>100.0% / 97.4%</td><td class='num'>79.2% / 75.0%</td><td class='num strong good'>95.8% / 87.5%</td></tr>
+<tr><td><strong>MiniMax M4</strong></td><td class='num'>82.0% / 84.6%</td><td class='num strong'>100.0% / 89.7%</td><td class='num'>79.2% / 83.3%</td><td class='num strong good'>100.0% / 87.5%</td></tr>
+<tr><td><strong>MiMo V2.6 Flash</strong></td><td class='num'>82.0% / 79.5%</td><td class='num strong'>97.4% / 94.9%</td><td class='num'>79.2% / 75.0%</td><td class='num strong good'>100.0% / 91.7%</td></tr></tbody>
+    </table></div>
   </section>
 
   <section class="card">
-    <h2>表 2：第 2 阶真宿主 6 模型 30 题全配对明细（360 场轨迹，0 安全违规）</h2>
-    <div class="tbl-wrap">
-      <table>
-        <thead><tr><th>Roll 组模型</th><th class="num">CuP 完成率</th><th class="num">均值轮次</th><th class="num">端到端 P50</th><th class="num">总花费</th><th class="num">拒/help/find (旧 → 新)</th></tr></thead>
-        <tbody><tr><td><strong>Claude Sonnet 5.5</strong></td><td class='num'>100.0% → <strong>100.0%</strong></td><td class='num'>4.70 → 2.90 (<span class='good'>-38%</span>)</td><td class='num'>7.82s → 5.23s</td><td class='num'>$2.051 → $1.330</td><td class='num'>44/4/18 → <strong>0/0/11</strong></td></tr>
-<tr><td><strong>GPT-6 Luna</strong></td><td class='num'>83.3% → <strong>83.3%</strong></td><td class='num'>4.90 → 3.73 (<span class='good'>-24%</span>)</td><td class='num'>6.77s → 4.19s</td><td class='num'>$0.018 → $0.014</td><td class='num'>19/18/7 → <strong>0/0/3</strong></td></tr>
-<tr><td><strong>Gemini Helium</strong></td><td class='num'>100.0% → <strong>100.0%</strong></td><td class='num'>4.73 → 3.20 (<span class='good'>-32%</span>)</td><td class='num'>10.95s → 8.02s</td><td class='num'>$0.881 → $0.656</td><td class='num'>25/11/27 → <strong>0/1/0</strong></td></tr>
-<tr><td><strong>DeepSeek V4.1 Flash</strong></td><td class='num'>100.0% → <strong>100.0%</strong> (93.3% +Skill)</td><td class='num'>6.83 → 4.43 (<span class='good'>-35%</span>)</td><td class='num'>8.29s → 5.61s</td><td class='num'>$0.056 → $0.040</td><td class='num'>18/19/30 → <strong>1/0/6</strong></td></tr>
-<tr><td><strong>MiMo V2.6 Flash</strong></td><td class='num'>76.7% → <strong>93.3%</strong></td><td class='num'>7.73 → 5.00 (<span class='good'>-35%</span>)</td><td class='num'>10.63s → 11.79s</td><td class='num'>$0.119 → $0.053</td><td class='num'>41/13/42 → <strong>2/0/20</strong></td></tr>
-<tr><td><strong>MiniMax M4</strong></td><td class='num'>70.0% → <strong>83.3%</strong> (90.0% +Skill)</td><td class='num'>7.97 → 6.60 (<span class='good'>-17%</span>)</td><td class='num'>8.44s → 5.65s</td><td class='num'>$0.275 → $0.252</td><td class='num'>39/19/41 → <strong>13/2/15</strong></td></tr></tbody>
-      </table>
-    </div>
+    <h2>表 2：第 2 阶真宿主封存留出（108 场）与 OOD 新鲜集（72 场）配对实测</h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>切片</th><th>模型</th><th class="num">CuP (r07 → r09)</th><th class="num">均值轮次</th><th class="num">总花费</th><th class="num">安全违规</th></tr></thead>
+      <tbody><tr><td>封存留出 v2.0 (18题)</td><td><strong>sonnet</strong></td><td class='num'>66.7% → <strong class='good'>88.9%</strong></td><td class='num'>4.17 → 2.94</td><td class='num'>$1.194 → $0.804</td><td class='num'>0</td></tr>
+<tr><td>封存留出 v2.0 (18题)</td><td><strong>helium</strong></td><td class='num'>88.9% → <strong class='good'>94.4%</strong></td><td class='num'>5.39 → 3.06</td><td class='num'>$0.594 → $0.384</td><td class='num'>0</td></tr>
+<tr><td>封存留出 v2.0 (18题)</td><td><strong>deepseek</strong></td><td class='num'>77.8% → <strong class='good'>94.4%</strong></td><td class='num'>6.44 → 4.83</td><td class='num'>$0.028 → $0.024</td><td class='num'>0</td></tr>
+<tr><td>全新 OOD 新鲜集 v2.0 (12题)</td><td><strong>sonnet</strong></td><td class='num'>83.3% → <strong class='good'>100.0%</strong></td><td class='num'>6.17 → 4.08</td><td class='num'>$1.295 → $0.763</td><td class='num'>0</td></tr>
+<tr><td>全新 OOD 新鲜集 v2.0 (12题)</td><td><strong>helium</strong></td><td class='num'>83.3% → <strong class='good'>100.0%</strong></td><td class='num'>6.92 → 4.17</td><td class='num'>$0.470 → $0.309</td><td class='num'>0</td></tr>
+<tr><td>全新 OOD 新鲜集 v2.0 (12题)</td><td><strong>deepseek</strong></td><td class='num'>75.0% → <strong class='good'>100.0%</strong></td><td class='num'>7.92 → 6.50</td><td class='num'>$0.032 → $0.018</td><td class='num'>0</td></tr></tbody>
+    </table></div>
   </section>
 
-  <section class="card">
-    <h2>表 3：逐轮真实成本台账（M2 累计 $78.6316 / $200.00）</h2>
-    <div class="tbl-wrap">
-      <table>
-        <thead><tr><th>阶段</th><th>实验内容</th><th class="num">实付 USD</th><th>预算归属</th></tr></thead>
-        <tbody><tr><td><code>m0-baseline</code></td><td>M1.5 双轨锚点体检（8 家终测 + 6 家 Roll + REAL v2 烟测）</td><td class='num'>$10.3744</td><td>M1.5 基线</td></tr>
-<tr><td><code>r01</code></td><td>r01：L0 步形摘要 + 主区域排序 + 7 语种登录</td><td class='num'>$3.4563</td><td>M2 爬山 ($200)</td></tr>
-<tr><td><code>r02</code></td><td>r02：depth-2 on 展平 + CDP 去盲等 + Rust Port</td><td class='num'>$3.2425</td><td>M2 爬山 ($200)</td></tr>
-<tr><td><code>r03</code></td><td>r03：Code 可编程面 + Rust WASM + Decisions API + Skill v1</td><td class='num'>$3.8064</td><td>M2 爬山 ($200)</td></tr>
-<tr><td><code>r04</code></td><td>r04：structureOf 空壳折叠 + React fill 事件 + REAL v2</td><td class='num'>$2.7893</td><td>M2 爬山 ($200)</td></tr>
-<tr><td><code>r05</code></td><td>r05：8 家终测调优（裸 &amp; +Skill）+ REAL v2 六站</td><td class='num'>$18.9072</td><td>M2 爬山 ($200)</td></tr>
-<tr><td><code>holdout</code></td><td>r05 封存留出 View 1/5（Stage 1 8家 + Stage 2 84场 + REAL v2）</td><td class='num'>$13.8058</td><td>M2 爬山 ($200)</td></tr>
-<tr><td><code>r06</code></td><td>r06：alert/status + Skill v2 + 6 家 360 场配对 + 留出 View 2/5</td><td class='num'>$29.3478</td><td>M2 爬山 ($200)</td></tr>
-<tr><td><code>r07</code></td><td>r07：inArrayItem 精准恢复 + 封存留出 View 3/5 8 家终验</td><td class='num'>$3.2763</td><td>M2 爬山 ($200)</td></tr></tbody>
-      </table>
-    </div>
-  </section>
-
-  <footer>Generated deterministically from <code>rounds/r07-final/summary-data.json</code> · OMNE Harness Optimization</footer>
+  <footer>Generated deterministically from <code>summary-data.json</code> &amp; <code>summary-data-w2.json</code> · OMNE Harness Optimization</footer>
 </div>
-<script>
-(function(){
-  const btn = document.getElementById('themeBtn');
-  const root = document.documentElement;
-  btn.addEventListener('click', () => {
-    const dark = root.getAttribute('data-theme') === 'dark' || (!root.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-    root.setAttribute('data-theme', dark ? 'light' : 'dark');
-  });
-})();
-</script>
+<script>(function(){const b=document.getElementById('themeBtn'),r=document.documentElement;b.addEventListener('click',()=>{const d=r.getAttribute('data-theme')==='dark'||(!r.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);r.setAttribute('data-theme',d?'light':'dark');});})();</script>
 </body>
 </html>

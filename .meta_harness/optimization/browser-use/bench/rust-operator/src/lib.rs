@@ -385,3 +385,87 @@ pub extern "C" fn op_changes(
         LAST_RESULT.len()
     }
 }
+
+/// Zero-copy single-pass scanner over raw CDP `{"nodes":[...]}` JSON bytes.
+/// Extracts `{backendDOMNodeId, role.value, name.value, parentId}` without JS `JSON.parse`.
+fn parse_cdp_json_nodes(raw: &[u8]) -> Vec<Node> {
+    let mut nodes = Vec::with_capacity(512);
+    let n = raw.len();
+    let mut i = 0usize;
+    let find_slice = |hay: &[u8], start: usize, needle: &[u8]| -> Option<usize> {
+        hay[start..].windows(needle.len()).position(|w| w == needle).map(|p| start + p)
+    };
+    let read_str = |hay: &[u8], mut p: usize| -> (String, usize) {
+        while p < hay.len() && (hay[p] == b' ' || hay[p] == b':' || hay[p] == b'\t') { p += 1; }
+        if p >= hay.len() || hay[p] != b'"' { return (String::new(), p); }
+        p += 1;
+        let mut out = Vec::with_capacity(32);
+        while p < hay.len() {
+            let b = hay[p];
+            if b == b'\\' && p + 1 < hay.len() {
+                out.push(hay[p + 1]);
+                p += 2;
+                continue;
+            }
+            if b == b'"' {
+                p += 1;
+                break;
+            }
+            out.push(b);
+            p += 1;
+        }
+        (String::from_utf8_lossy(&out).into_owned(), p)
+    };
+    let read_i64 = |hay: &[u8], mut p: usize| -> (i64, usize) {
+        while p < hay.len() && (hay[p] == b' ' || hay[p] == b':' || hay[p] == b'"') { p += 1; }
+        let mut sign = 1i64;
+        if p < hay.len() && hay[p] == b'-' { sign = -1; p += 1; }
+        let mut v = 0i64;
+        while p < hay.len() && hay[p].is_ascii_digit() {
+            v = v * 10 + (hay[p] - b'0') as i64;
+            p += 1;
+        }
+        (v * sign, p)
+    };
+
+    while let Some(pos) = find_slice(raw, i, b"\"backendDOMNodeId\"") {
+        let (id, after_id) = read_i64(raw, pos + 18);
+        let obj_end = find_slice(raw, after_id, b"\"backendDOMNodeId\"").unwrap_or(n);
+        let role = if let Some(rp) = find_slice(raw, after_id, b"\"role\"") {
+            if rp < obj_end {
+                if let Some(vp) = find_slice(raw, rp, b"\"value\"") {
+                    if vp < obj_end { read_str(raw, vp + 7).0 } else { String::new() }
+                } else { String::new() }
+            } else { String::new() }
+        } else { String::new() };
+        let name = if let Some(np) = find_slice(raw, after_id, b"\"name\"") {
+            if np < obj_end {
+                if let Some(vp) = find_slice(raw, np, b"\"value\"") {
+                    if vp < obj_end { read_str(raw, vp + 7).0 } else { String::new() }
+                } else { String::new() }
+            } else { String::new() }
+        } else { String::new() };
+        let parent = if let Some(pp) = find_slice(raw, after_id, b"\"parentId\"") {
+            if pp < obj_end { read_i64(raw, pp + 10).0 } else { -1 }
+        } else { -1 };
+        nodes.push(Node { id, role, name, states: String::new(), value: String::new(), secret: false, parent });
+        i = obj_end;
+    }
+    nodes
+}
+
+#[no_mangle]
+pub extern "C" fn op_outline_cdp_json(
+    ptr: *const u8, len: usize,
+    pfx_ptr: *const u8, pfx_len: usize,
+    budget: usize,
+) -> usize {
+    let raw = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let pfx = unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(pfx_ptr, pfx_len)) };
+    let nodes = parse_cdp_json_nodes(raw);
+    let res = compute_outline(&nodes, pfx, budget);
+    unsafe {
+        LAST_RESULT = res.into_bytes();
+        LAST_RESULT.len()
+    }
+}
