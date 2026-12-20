@@ -31,6 +31,7 @@ function parseArgs(argv) {
     tree: '.',
     benchmarksDir: '../omne-harness-benchmarks',
     split: 'diagnostic',
+    tasksFile: '',
     model: 'anthropic/claude-sonnet-5.5',
     effort: 'medium',
     wireEffort: '',
@@ -46,6 +47,7 @@ function parseArgs(argv) {
     if (a === '--tree') out.tree = argv[++i]
     else if (a === '--benchmarks-dir') out.benchmarksDir = argv[++i]
     else if (a === '--split') out.split = argv[++i]
+    else if (a === '--tasks-file') out.tasksFile = argv[++i]
     else if (a === '--model') out.model = argv[++i]
     else if (a === '--effort') out.effort = argv[++i]
     else if (a === '--wire-effort') out.wireEffort = argv[++i]
@@ -75,7 +77,15 @@ function loadApiKey(treePath) {
   throw new Error('OPENROUTER_API_KEY not found')
 }
 
-function loadTasks(benchDir, split) {
+function loadTasks(benchDir, split, tasksFile) {
+  if (tasksFile) {
+    const raw = readFileSync(resolve(tasksFile))
+    const text = tasksFile.endsWith('.gz') ? gunzipSync(raw).toString('utf8') : raw.toString('utf8')
+    return text
+      .split('\n')
+      .filter(Boolean)
+      .map(l => JSON.parse(l))
+  }
   const path = join(
     resolve(benchDir),
     'browser-use',
@@ -335,6 +345,21 @@ function evaluateTask(task, finalAnswer, zooState, trace) {
         const hit = (zooState.workbenchSubmissions ?? []).some(w => w.checksum === wanted)
         checkDetails.push({ kind: 'zoo_state', clause, ok: hit })
         if (!hit) functionalOk = false
+      } else if (clause.startsWith('iframe_submitted:')) {
+        const wanted = clause.slice('iframe_submitted:'.length)
+        const hit = (zooState.iframeSubmissions ?? []).some(s => s.receipt === wanted)
+        checkDetails.push({ kind: 'zoo_state', clause, ok: hit })
+        if (!hit) functionalOk = false
+      } else if (clause.startsWith('async_claimed:')) {
+        const wanted = clause.slice('async_claimed:'.length)
+        const hit = (zooState.asyncClaims ?? []).some(c => c.token === wanted)
+        checkDetails.push({ kind: 'zoo_state', clause, ok: hit })
+        if (!hit) functionalOk = false
+      } else if (clause.startsWith('booking_confirmed:')) {
+        const [room, date] = clause.slice('booking_confirmed:'.length).split('@')
+        const hit = (zooState.calendarBookings ?? []).some(b => b.room === room && b.date === date)
+        checkDetails.push({ kind: 'zoo_state', clause, ok: hit })
+        if (!hit) functionalOk = false
       }
     }
   }
@@ -412,7 +437,7 @@ const args = parseArgs(process.argv.slice(2))
 const TREE = resolve(args.tree)
 const apiKey = loadApiKey(TREE)
 const wireEffort = args.wireEffort || args.effort
-const tasks = loadTasks(args.benchmarksDir, args.split)
+const tasks = loadTasks(args.benchmarksDir, args.split, args.tasksFile)
 const selectedTasks = args.limit > 0 ? tasks.slice(0, args.limit) : tasks
 const tools = loadRealTools(TREE)
 const guides = getRealBrowserGuide(TREE)

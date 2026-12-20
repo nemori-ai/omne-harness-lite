@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 495" width="980" height="495" role="img" aria-label="Wave 6 r13 Top-3 Leaderboard Models, Dataset v3.0 Hard Routes, and Long-Horizon Compaction Ablation">
+<title>Wave 6 r13 Top-3 Leaderboard Models, Dataset v3.0 Hard Routes, and Long-Horizon Compaction Ablation</title>
+
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+
+<rect class="bg" x="0" y="0" width="980" height="495" rx="8"/>
+<text class="title" x="20" y="28">Wave 6 (r13) 榜前三同模型直面对标、Dataset v3.0 跨帧难题（97.2%）与长程压缩反证消融</text>
+<text class="subtitle" x="20" y="47">左：对标公榜前三原装模型在 WebVoyager 与 Odysseys2 上的裸机实测；右：Dataset v3.0 跨 iframe/异步/ARIA 难题 6 模型实测与长程朴素截断反证消融</text>
+<rect class="c1" x="20" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="34" y="67">OMNE · WebVoyager 榜前三同模型 (%)</text>
+<rect class="c3" x="235" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="249" y="67">OMNE · Dataset v3.0 难题 CuP (%)</text>
+<rect class="c7" x="450" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="464" y="67">OMNE · Odysseys2 保留完整证据/KV (%)</text>
+<rect class="muted-bar" x="685" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="699" y="67">朴素截断消融（毁 KV 缓存与证据）(%)</text>
+<rect class="panel" x="20" y="78" width="465" height="280" rx="6"/>
+<text class="sec-title" x="34" y="99">公榜前三原装模型直测（WebVoyager 15 &amp; Odysseys2 14）</text>
+<line class="grid" x1="195.0" y1="108" x2="195.0" y2="338"/>
+<text class="tick" x="195.0" y="351" text-anchor="middle">0%</text>
+<line class="grid" x1="238.4" y1="108" x2="238.4" y2="338"/>
+<text class="tick" x="238.4" y="351" text-anchor="middle">20%</text>
+<line class="grid" x1="281.8" y1="108" x2="281.8" y2="338"/>
+<text class="tick" x="281.8" y="351" text-anchor="middle">40%</text>
+<line class="grid" x1="325.2" y1="108" x2="325.2" y2="338"/>
+<text class="tick" x="325.2" y="351" text-anchor="middle">60%</text>
+<line class="grid" x1="368.6" y1="108" x2="368.6" y2="338"/>
+<text class="tick" x="368.6" y="351" text-anchor="middle">80%</text>
+<line class="grid" x1="412.0" y1="108" x2="412.0" y2="338"/>
+<text class="tick" x="412.0" y="351" text-anchor="middle">100%</text>
+<text class="axis-label" x="32" y="127">WV · Claude Fable 5 (#1) (n=5)</text>
+<rect class="c1" x="195" y="116" width="173.6" height="13" rx="3"/>
+<text class="val" x="476" y="127" text-anchor="end">80.0% (nc 80%)</text>
+<text class="axis-label" x="32" y="158">WV · GPT-6 Astra (Frontier) (n=15)</text>
+<rect class="c1" x="195" y="147" width="159.1" height="13" rx="3"/>
+<text class="val" x="476" y="158" text-anchor="end">73.3% (nc 83%)</text>
+<text class="axis-label" x="32" y="189">WV · Claude Sonnet 4.6 (#2) (n=9)</text>
+<rect class="c1" x="195" y="178" width="120.6" height="13" rx="3"/>
+<text class="val" x="476" y="189" text-anchor="end">55.6% (nc 50%)</text>
+<text class="axis-label" x="32" y="220">OD · GPT-6 Astra (#1, 32t) (n=7)</text>
+<rect class="c7" x="195" y="209" width="18.9" height="13" rx="3"/>
+<text class="val" x="476" y="220" text-anchor="end">8.7% ($10.49)</text>
+<text class="axis-label" x="32" y="251">OD · Claude Opus 5.5 (#2, 32t) (n=4)</text>
+<rect class="c7" x="195" y="240" width="11.5" height="13" rx="3"/>
+<text class="val" x="476" y="251" text-anchor="end">5.3% ($12.56)</text>
+<text class="axis-label" x="32" y="282">OD · Grok 4.7 (#3, 32t) (n=9)</text>
+<rect class="c7" x="195" y="271" width="55.7" height="13" rx="3"/>
+<text class="val" x="476" y="282" text-anchor="end">25.7% ($4.84)</text>
+<text class="axis-label" x="32" y="313">OD · GPT-5.6 Luna (Pi #1, 32t) (n=9)</text>
+<rect class="c7" x="195" y="302" width="46.1" height="13" rx="3"/>
+<text class="val" x="476" y="313" text-anchor="end">21.2% ($0.28)</text>
+<rect class="panel" x="500" y="78" width="460" height="158" rx="6"/>
+<text class="sec-title" x="514" y="99">Dataset v3.0 难题（跨 iframe+异步+ARIA）· 6 调优组均 97.2% (35/36)</text>
+<text class="axis-label" x="514" y="122">Claude Sonnet 5.5</text>
+<rect class="c3" x="640" y="112" width="232.0" height="10" rx="3"/>
+<text class="val" x="950" y="122" text-anchor="end">100% (2.3轮)</text>
+<text class="axis-label" x="514" y="141">Kimi K3</text>
+<rect class="c3" x="640" y="131" width="232.0" height="10" rx="3"/>
+<text class="val" x="950" y="141" text-anchor="end">100% (2.7轮)</text>
+<text class="axis-label" x="514" y="160">DeepSeek V4.1-F</text>
+<rect class="c3" x="640" y="150" width="232.0" height="10" rx="3"/>
+<text class="val" x="950" y="160" text-anchor="end">100% (3.8轮)</text>
+<text class="axis-label" x="514" y="179">MiniMax M4</text>
+<rect class="c3" x="640" y="169" width="232.0" height="10" rx="3"/>
+<text class="val" x="950" y="179" text-anchor="end">100% (4.5轮)</text>
+<text class="axis-label" x="514" y="198">MiMo V2.6-Flash</text>
+<rect class="c3" x="640" y="188" width="232.0" height="10" rx="3"/>
+<text class="val" x="950" y="198" text-anchor="end">100% (4.8轮)</text>
+<text class="axis-label" x="514" y="217">GPT-6 Luna</text>
+<rect class="c3" x="640" y="207" width="193.3" height="10" rx="3"/>
+<text class="val" x="950" y="217" text-anchor="end">83% (3.8轮)</text>
+<rect class="panel" x="500" y="244" width="460" height="114" rx="6"/>
+<text class="sec-title" x="514" y="264">长程上下文消融：朴素截断（毁 KV 缓存与证据）vs 保留完整证据</text>
+<text class="axis-label" x="514" y="290">GPT-5.6 Luna (32t 满证据 vs 55t 朴素截断)</text>
+<rect class="c7" x="640" y="279" width="49.3" height="8" rx="2"/>
+<rect class="muted-bar" x="640" y="289" width="7.7" height="8" rx="2"/>
+<text class="delta-warn" x="950" y="291" text-anchor="end">21.2% → 3.3% (-17.9pp)</text>
+<text class="axis-label" x="514" y="323">GPT-6 Luna (28t 满证据 vs 55t 朴素截断)</text>
+<rect class="c7" x="640" y="312" width="70.4" height="8" rx="2"/>
+<rect class="muted-bar" x="640" y="322" width="30.9" height="8" rx="2"/>
+<text class="delta-warn" x="950" y="324" text-anchor="end">30.4% → 13.3% (-17.0pp)</text>
+<rect class="panel" x="20" y="370" width="940" height="110" rx="6"/>
+<text class="sec-title" x="34" y="392">Wave 6 (r13) 工程固化与全六程 $500 预算终结账（累计归档 1,284 条轨迹）</text>
+<rect class="bg" x="32" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="40" y="421">WV 榜前三同模型</text>
+<text class="val" x="40" y="439">Fable 80% · Astra 73%</text>
+<text class="delta-good" x="40" y="456">Astra 非验证 83.3% (15/15)</text>
+<rect class="bg" x="186" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="194" y="421">OD 榜前三同模型</text>
+<text class="val" x="194" y="439">Grok 25.7% · Luna5.6 21.2%</text>
+<text class="delta-good" x="194" y="456">单题最高 80% (Grok cmub-004)</text>
+<rect class="bg" x="340" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="348" y="421">Dataset v3.0 难题</text>
+<text class="val" x="348" y="439">35/36 (97.2% CuP)</text>
+<text class="delta-good" x="348" y="456">跨 iframe+异步+ARIA 仅 $0.49</text>
+<rect class="bg" x="494" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="502" y="421">跨帧执行 4 项根治</text>
+<text class="val" x="502" y="439">tagName + 坐标 + read</text>
+<text class="delta-good" x="502" y="456">真宿主永久单测 542ms 全绿</text>
+<rect class="bg" x="648" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="656" y="421">Stage 0 r13 性能</text>
+<text class="val" x="656" y="439">act 594ms</text>
+<text class="delta-good" x="656" y="456">readText 0.61ms 零回退</text>
+<rect class="bg" x="802" y="405" width="148" height="64" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="810" y="421">六程总实付 / $500</text>
+<text class="val" x="810" y="439">$492.64 / $500</text>
+<text class="delta-good" x="810" y="456">余 $7.36 · 严守预算红线</text>
+</svg>

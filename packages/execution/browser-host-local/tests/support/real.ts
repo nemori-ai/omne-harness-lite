@@ -80,6 +80,15 @@ const SEAT_PAGES: Readonly<Record<string, string>> = {
     '<p id="t">copy me</p><button onclick="getSelection().selectAllChildren(document.getElementById(\'t\')); document.execCommand(\'copy\')">Copy</button>',
 }
 
+const EXTRA_PAGES: Readonly<Record<string, string>> = {
+  '/extra/iframe-parent':
+    '<div style="height:180px">Header</div><iframe src="/extra/iframe-child" style="margin-left:140px;width:420px;height:240px;border:1px solid #888"></iframe>',
+  '/extra/iframe-child':
+    '<input aria-label="Child Code" id="cc"><select aria-label="Child Tier" id="cs"><option value="std">Standard</option><option value="pro">Pro Annual</option></select><button id="cb" onclick="document.getElementById(\'cr\').textContent=\'DONE:\'+document.getElementById(\'cc\').value+\'-\'+document.getElementById(\'cs\').value">Apply</button><div id="cr">READY</div>',
+  '/extra/combobox':
+    '<button role="combobox" aria-label="Tier" aria-haspopup="listbox" aria-expanded="false" id="cb" onclick="const lb=document.getElementById(\'lb\');const open=lb.hidden;lb.hidden=!open;this.setAttribute(\'aria-expanded\',String(open))">Choose Tier</button><div role="listbox" id="lb" hidden><div role="option" onclick="document.getElementById(\'cb\').textContent=this.textContent;document.getElementById(\'lb\').hidden=true;document.getElementById(\'out\').textContent=\'TIER:\'+this.textContent">Standard</div><div role="option" onclick="document.getElementById(\'cb\').textContent=this.textContent;document.getElementById(\'lb\').hidden=true;document.getElementById(\'out\').textContent=\'TIER:\'+this.textContent">Enterprise</div></div><div id="out">NONE</div>',
+}
+
 export type Site = { readonly origin: string; close(): Promise<void> }
 
 /** The files under a directory whose bytes hold a text. */
@@ -108,7 +117,7 @@ export async function serveSite(): Promise<Site> {
       response.end('not for the disk')
       return
     }
-    const seat = SEAT_PAGES[path]
+    const seat = SEAT_PAGES[path] ?? EXTRA_PAGES[path]
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(
       seat === undefined ? browserTestPage(path) : `<!doctype html><title>${path}</title>${seat}`,

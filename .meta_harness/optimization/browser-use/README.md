@@ -1,8 +1,8 @@
 ---
 topic: browser-use
 piece: 工具（Browser）、观察与驱动策略（含执行环境原生零拷贝 Rust 算子 Port 与 Decisions API 窄端口）、配套官方 Skill
-status: Wave 1–5（r01–r12）全部完成并锁定现行版本 r12（五程实付 $440.73/$500，归档 1,208 条外轨轨迹）：吸收开源 Browser Use Pi 事件驱动 settle + 同进程多帧 iframe 合并 + <select> 选项内联预览 + Web.search 后，10 步 act 首破 600ms 降至 580ms（-50.6%），WebVoyager 60 题飙升 +20pp（40.0%→60.0%），15 站 6 调优组均涨 +37.8pp（Luna/MiniMax 80%，MiMo +60pp），8 大厂商终测均分 73.3%（非验证 77.1%，Sol/Grok/MiniMax 80%），Odysseys2 Luna 涨至 30.4%（2.9×），REAL v2 全量 120 题 54.2%/59.4% 活站压过公开 #1（52.7%）
-anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r11 → 现行版本 Wave 5 r12
+status: Wave 1–6（r01–r13）全部完成并锁定现行版本 r13（六程实付 $492.64/$500，归档 1,284 条外轨轨迹）：跨 iframe 四项执行/读取根治与永久真宿主单测全绿（act 594ms / readText 0.61ms），Dataset v3.0 跨帧/异步/ARIA 难题 6 调优组达 97.2% (35/36)，WebVoyager 60 题 +20pp (60.0%)、8 厂商终测均分 73.3% (非验证 77.1%)、榜前三同模型 Fable 5 80% / Astra 73.3% (nc 83.3%)，Odysseys2 Grok 4.7 25.7% (单题 80%) / Luna 30.4% (2.9×) 且消融反证朴素截断毁 KV 缓存与证据 (-17.1~-17.9pp)，REAL v2 全量 120 题 54.2%/59.4% 活站压过公开 #1 (52.7%)
+anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r11 → r12 → 现行版本 Wave 6 r13
 ---
 
 # 课题：browser-use
@@ -26,7 +26,7 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r1
 
 ---
 
-## 现行做法（采纳锁定版本 Wave 2 `r09`）
+## 现行做法（采纳锁定版本 Wave 6 `r13`）
 
 1. **L0 契约同构 + 原生 `scroll`/`hover` 交互原语（`tool-contract`、`tool-definitions`、`execution-environment-contract`）**：
    - `Browser.act` 原生支持 7 种动作：`click`、`hover`、`fill`、`select`、`press`、`wait`、`scroll`（`direction: "up"|"down"|"top"|"bottom"` 与可选容器 `on`），`read` 明示 `cursor:"str"`，`WHY.obscured` 明示直接处理遮挡引用。
@@ -43,7 +43,13 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r1
 
 ---
 
-## 全切面实测图表（10 幅机读自动生成 SVG，`--check` 逐字节校验）
+## 全切面实测图表（11 幅机读自动生成 SVG，`--check` 逐字节校验）
+
+### Wave 6 切面十一：榜前三同模型直测、Dataset v3.0 跨帧难题（97.2%）与长程压缩反证消融
+
+![Wave 6 r13 榜前三原装模型直测、Dataset v3.0 难题与长程压缩反证消融](./figures/fig11-wave6-top3-and-v3-ablation.svg)
+
+- **核心结论**：完成同进程子 `iframe` 坐标投影、跨 Realm `tagName` 识别、跨帧 `text()`/`appears()` 合并与 `RawCdp` 多帧对齐四项根治（永久真宿主单测全绿，`readText 0.61ms` 零回退）；Dataset v3.0 三条难题路由 6 调优组达 **`97.2%`（`35/36`，仅 `$0.49`）**；公榜前三原装模型裸机直测 WebVoyager `Fable 5 80.0% (4/5)`、`GPT-6 Astra 73.3% (11/15, nc 83.3%)`，Odysseys2 `Grok 4.7 25.7% (单题 80%)`、`GPT-5.6 Luna 21.2%`；配对消融反证朴素截断同时破坏 KV 缓存与多页证据（`-17.1pp ~ -17.9pp` 且更贵 `1.4–1.5×`）；六程实付 **`$492.64 / $500.00`**，累计归档 **`1,284`** 条外轨轨迹（`077e8a5`）。
 
 ### Wave 5 切面十：吸收开源 SOTA（Pi `settle` + 多帧 `iframe` + `<select>` 选项预览）与 8 厂商终测爆发
 

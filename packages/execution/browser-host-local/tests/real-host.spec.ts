@@ -625,6 +625,111 @@ describe('the seat checks of the backend itself', () => {
       await world.dispose()
     }
   })
+
+  it('merges same-process child iframe controls and projects clicks into top-viewport coordinates', async () => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/extra/iframe-parent` },
+      })
+      expect(opened.kind).toBe('done')
+      if (opened.kind !== 'done') return
+      const tab = opened.value.tab
+      const foundInput = await world.instance.find('a', {
+        tab,
+        query: 'Child Code',
+        role: null,
+      })
+      const foundSelect = await world.instance.find('a', {
+        tab,
+        query: 'Child Tier',
+        role: null,
+      })
+      const foundBtn = await world.instance.find('a', {
+        tab,
+        query: 'Apply',
+        role: 'button',
+      })
+      expect(foundInput.kind === 'done' && foundInput.value.items.length).toBeGreaterThan(0)
+      expect(foundSelect.kind === 'done' && foundSelect.value.items.length).toBeGreaterThan(0)
+      expect(foundBtn.kind === 'done' && foundBtn.value.items.length).toBeGreaterThan(0)
+      if (foundInput.kind !== 'done' || foundSelect.kind !== 'done' || foundBtn.kind !== 'done')
+        return
+      const acted = await world.instance.act('a', {
+        tab,
+        steps: [
+          {
+            do: 'fill',
+            on: { by: 'ref', ref: foundInput.value.items[0]!.ref },
+            value: { kind: 'text', text: 'IFR-42' },
+          },
+          {
+            do: 'select',
+            on: { by: 'ref', ref: foundSelect.value.items[0]!.ref },
+            option: 'Pro Annual',
+          },
+          { do: 'click', on: { by: 'ref', ref: foundBtn.value.items[0]!.ref } },
+        ],
+      })
+      expect(acted.kind).toBe('done')
+      const read = await world.instance.read('a', {
+        tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+      expect(read).toMatchObject({
+        kind: 'done',
+        value: { content: expect.stringContaining('DONE:IFR-42-pro') },
+      })
+    } finally {
+      await world.dispose()
+    }
+  })
+
+  it('selects an option from a custom ARIA combobox popup', async () => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/extra/combobox` },
+      })
+      expect(opened.kind).toBe('done')
+      if (opened.kind !== 'done') return
+      const tab = opened.value.tab
+      const found = await world.instance.find('a', {
+        tab,
+        query: 'Tier',
+        role: null,
+      })
+      expect(found.kind === 'done' && found.value.items.length).toBeGreaterThan(0)
+      if (found.kind !== 'done') return
+      const acted = await world.instance.act('a', {
+        tab,
+        steps: [
+          {
+            do: 'select',
+            on: { by: 'ref', ref: found.value.items[0]!.ref },
+            option: 'Enterprise',
+          },
+        ],
+      })
+      expect(acted.kind).toBe('done')
+      const read = await world.instance.read('a', {
+        tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+      expect(read).toMatchObject({
+        kind: 'done',
+        value: { content: expect.stringContaining('TIER:Enterprise') },
+      })
+    } finally {
+      await world.dispose()
+    }
+  })
 })
 
 describe('what this machine has', () => {

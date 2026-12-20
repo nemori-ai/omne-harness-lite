@@ -1,8 +1,8 @@
 # Contract-Isomorphic Browser Execution: Principled Multi-Dimensional Optimization of Model-Agnostic Web Agent Harnesses
 
-**Paper v1.0 (Formal Submission Draft — ICML 2027 Main Track / NeurIPS 2027 Datasets & Benchmarks / COLM 2027)**
+**Paper v1.1 (Formal Submission Draft — ICML 2027 Main Track / NeurIPS 2027 Datasets & Benchmarks / COLM 2027)**
 **Date**: December 20, 2026
-**Code & Artifacts**: `nemori-ai/omne-harness-lite` (Waves 1–4: `r07 → r09 → r10b → r11`) · Sealed Benchmark & 879 External Trajectories Archive: `nemori-ai/omne-harness-benchmarks/browser-use` (`d7928d5` + `bb13c8f` + Wave 4 `sha256:78bb8835f698d387`)
+**Code & Artifacts**: `nemori-ai/omne-harness-lite` (Waves 1–6: `r07 → r09 → r10b → r11 → r12 → r13`) · Sealed Benchmark & 1,284 External Trajectories Archive: `nemori-ai/omne-harness-benchmarks/browser-use` (`d7928d5` + `bb13c8f` + `a884b50` + `1dcac80` + `077e8a5`)
 
 ---
 
@@ -169,10 +169,22 @@ Evaluating the exact same 14 stratified tasks (`2` per category × `7` categorie
 
 In just 28 turns without residential proxies, `OMNE r12 + GPT-6 Luna` (`30.4%`) nearly matches official 60-minute `Browser Use Python (xhigh)` (`33.5%`) at `$0.19` total cost, confirming that the remaining gap to `BrowserCode` (`49%–85%`) is isolated to **60-minute context-compacted horizons** and **residential anti-bot proxies**.
 
-### 6.4 Total Five-Wave `$500` Campaign Ledger (`$440.73 / $500.00`, `1,208` External Trajectories Archived)
-- Waves 1–4: `$360.89` (`879` external trajectories archived `@bb13c8f` + `@a884b50`).
-- **Wave 5 (`r12`)**: `$79.84` (`329` trajectories archived, `sha256:cdea317e1e14264c`: WebVoyager 60 + 8-Vendor WebVoyager 15 + 6-Model Odysseys2 + 8-Vendor REAL 12).
-- **Grand Total**: **`$440.73 / $500.00`** (remaining reserve `$59.27`).
+### 6.4 Top-3 Leaderboard Exact-Model Head-to-Head, Dataset v3.0 Hard Routes & Long-Horizon Compaction Ablation (Wave 6 `r13`)
+To remove model-mismatch ambiguity on WebVoyager and Odysseys2 and close the remaining cross-frame execution gaps discovered during Wave 5, Wave 6 (`r13`) introduced four cross-realm `iframe` fixes inside `browser-host-local/src/page.ts`—**(1) ancestor `frameElement` coordinate projection + `ownerDocument.elementFromPoint`**, **(2) realm-agnostic `tagName` classification replacing cross-realm `instanceof HTMLSelectElement/HTMLInputElement/HTMLTextAreaElement`**, **(3) recursive same-origin `iframe` text merging in `text()` and `appears()` (`readText` P50 `0.61 ms`, zero regression)**, and **(4) child-frame AXTree merging under `RawCdpAxTreeDecoder`**—guarded by permanent real-host regression tests (`542 ms`/`537 ms`), alongside `SKILL.md` v4 and `Web.fetch` `pypdf` PDF extraction + SEC-compliant `User-Agent`.
+
+![Wave 6 r13 Top-3 Leaderboard Models, Dataset v3.0 Hard Routes, and Long-Horizon Compaction Ablation](../../figures/fig11-wave6-top3-and-v3-ablation.svg)
+
+1. **Exact Top-3 Leaderboard Model Head-to-Head (Bare Datacenter Electron, No Residential Proxy, `pass@1`)**:
+   - **WebVoyager 15**: `Claude Fable 5 (#1)` reached **`80.0%` (`4/5`, `$9.26` capped)**; `GPT-6 Astra (Frontier)` completed all 15 sites at **`73.3%` (`11/15`, `83.3%` `10/12` non-CAPTCHA, `$4.80`)**; `Claude Sonnet 4.6 (#2)` reached `55.6%` (`5/9`, `$5.25` capped). Remarkably, our Wave 5 8-vendor Tier-2 models (`GPT-6.2 Sol`, `Grok 4.6`, `MiniMax M4`, `GPT-6 Luna`) matched or exceeded these frontier models on the exact same 15 sites (`80.0%` overall, `83.3%–84.6%` non-CAPTCHA) at `10×–100×` lower dollar cost.
+   - **Odysseys2 14 (`32` turns, no proxy)**: `Grok 4.7 (#3)` reached **`25.7%` (`n=9`, `$4.84`, peaking at `80.0%` on `cmub-004` and `50.0%` on `cmub-005`)**; `GPT-5.6 Luna (Pi #1)` reached **`21.2%` (`n=9`, `$0.28`)**; `GPT-6 Astra (#1)` reached `8.7%` (`n=7`, `$10.49`) and `Claude Opus 5.5 (#2)` `5.3%` (`n=4`, `$12.56`), exposing uncompacted per-turn token cost (`$3–$4.5`/task on Opus) and datacenter CAPTCHA blocks as the concrete boundary vs. 60-minute residential-proxy `BrowserCode`/`Pi`.
+2. **Dataset v3.0 Hard Internal Web Zoo (`35/36 = 97.2% CuP`, `$0.49` across 6 Tuning Models)**: Evaluating 6 EN/ZH hard tasks spanning embedded child-iframe checkout (`fill` + `<select>` + `click` + `read`), `180 ms` async delayed hydration, and custom ARIA `combobox` + date-grid booking on real OMNE `r13`: `Sonnet 5.5` `6/6 (2.33 turns)`, `Kimi K3` `6/6 (2.67t)`, `DeepSeek V4.1-F` `6/6 (3.83t)`, `MiniMax M4` `6/6 (4.50t)`, `MiMo V2.6-Flash` `6/6 (4.83t)`, and `GPT-6 Luna` `5/6 (3.83t)`.
+3. **Negative Ablation on Naive Long-Horizon Context Truncation**: Extending Odysseys2 to `55` turns while naively middle-truncating older `tool` messages (`--compact-after 16`) caused severe paired degradation on **both** accuracy and cost—dropping `GPT-5.6 Luna` from **`21.2%` (`$0.28`) to `3.3%` (`$0.41`, `-17.9pp`, `1.5×` costlier)** and `GPT-6 Luna` from **`30.4%` (`$0.19`) to `13.3%` (`$0.26`, `-17.1pp`, `1.4×` costlier)**. In-place mutation of historical tool outputs simultaneously **invalidates provider KV Prompt Caching** (forcing full prefix prefill every turn) and **erases multi-page research evidence** needed during final synthesis. Accordingly, OMNE defaults to lossless KV-preserving context (`compactAfter=0`) with opt-in pruning restricted strictly to superseded screenshots and navigation outlines.
+
+### 6.5 Complete Six-Wave `$500` Campaign Ledger (`$492.64 / $500.00`, `1,284` External Trajectories Archived)
+- Waves 1–4 (`r01–r11`): `$360.89` (`879` external trajectories archived `@bb13c8f` + `@a884b50`).
+- Wave 5 (`r12`): `$79.84` (`329` trajectories archived `@1dcac80`, `sha256:cdea317e1e14264c`).
+- **Wave 6 (`r13`) + Top-3 Head-to-Head**: `$51.91` (`76` external trajectories + `36` Dataset v3.0 runs archived `@077e8a5`, `sha256:155a29c0eba4841f`).
+- **Grand Total**: **`$492.64 / $500.00`** (strictly under budget, `$7.36` reserve).
 
 ---
 
@@ -184,15 +196,17 @@ In just 28 turns without residential proxies, `OMNE r12 + GPT-6 Luna` (`30.4%`) 
 - **Where internal Dataset v2.0 requires v3.0 scale-up before standalone benchmark release**:
   - Individual Stage 1 v2.0 splits (`holdout F=20`, `fresh F=12`) have single-split MDEs of `15.7–20.2pp`, and Stage 2 v2.0 `fresh` (`n=12`) reached `100%` ceiling on strong models. Before publishing the internal Web Zoo suite as a standalone benchmark, Dataset v3.0 should scale `tier1` Holdout/Fresh to `>=120/80` rows (`>=60/40` families, `MDE <= 4.5pp`) and `tier2` Holdout/Fresh to `>=60/40` hard tasks (multi-tab OAuth, Shadow DOM, iframes, drag-and-drop, PDF+`Files` workflows).
 
-### 7.2 Complete Four-Wave `$400` Campaign Cost Ledger
+### 7.2 Complete Six-Wave `$500` Campaign Cost Ledger
 
 | Wave | Primary Deliverables & Verification | Actual Spend (USD) | Cumulative (USD) |
 | :--- | :--- | :---: | :---: |
 | **Wave 1 (`m0 → r07`)** | Dataset v1.1 8-vendor anchor/holdout + 6-round Roll + 360-run Stage 2 | $78.63 | $78.63 |
 | **Wave 2 (`v2.0 + r08–r09`)** | Anti-overfitting Dataset v2.0 + `scroll`/`hover`/Decisions/Single-IPC + 1,008-pair OOD + 180-run Stage 2 | $52.70 | $131.33 |
 | **Wave 3 (`r10/r10b + 3 Bench`)** | Live Rust CDP pipe bypass + discrete state delta + 306 archived trajectories (3 benchmarks × 6 models) | $53.37 | $184.70 |
-| **Wave 4 (`r11 + Full-Scale`)** | Custom ARIA combobox `select` + `Files`/full-`Code` + **Full 120-task REAL v2 × 4 models (`467` runs)** + **WebVoyager 60** + **Odysseys2 28-turn ablation** (`573` archived trajectories) | **$176.19** | **$360.89** |
-| **Remaining Reserve** | Unspent margin under `$400.00` total budget (`$200` initial + `$200` Wave 4) | — | **$39.11** |
+| **Wave 4 (`r11 + Full-Scale`)** | Custom ARIA combobox `select` + `Files`/full-`Code` + **Full 120-task REAL v2 × 4 models (`467` runs)** + **WebVoyager 60** + **Odysseys2 28-turn ablation** (`573` archived trajectories) | $176.19 | $360.89 |
+| **Wave 5 (`r12 + Pi + 8-Vendor`)** | Event-driven adaptive `settle()` (`580ms`) + multi-frame `iframe` + `<select>` preview + `Web.search` + WebVoyager 60 (`+20pp`) + **8-Vendor Tier-2 Final Panel (`73.3%`)** (`329` archived trajectories) | $79.84 | $440.73 |
+| **Wave 6 (`r13 + Top-3 + v3`)** | 4 cross-realm `iframe` fixes + permanent real-host tests + Skill v4 + `pypdf`/SEC `Web.fetch` + **Top-3 exact leaderboard models** (`Fable 5`, `Astra`, `Sonnet 4.6`, `Grok 4.7`, `Opus 5.5`, `GPT-5.6 Luna`) + **Dataset v3.0 6-model (`97.2%`)** + **Compaction negative ablation** (`76` ext + `36` v3 archived) | **$51.91** | **$492.64** |
+| **Remaining Reserve** | Unspent margin under `$500.00` total budget (`$200 + $200 + $100`) | — | **$7.36** |
 
 ---
 

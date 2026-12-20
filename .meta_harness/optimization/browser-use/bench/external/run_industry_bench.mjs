@@ -42,6 +42,8 @@ function parseArgs(argv) {
     skillFile: '',
     withCodeWeb: false,
     withFiles: false,
+    compactAfter: 0,
+    proxyUrl: process.env.OMNE_BROWSER_FETCH_PROXY ?? '',
     startIndex: 0,
   }
   for (let i = 0; i < argv.length; i += 1) {
@@ -59,6 +61,8 @@ function parseArgs(argv) {
     else if (a === '--max-usd') out.maxUsd = Number(argv[++i])
     else if (a === '--limit') out.limit = Number(argv[++i])
     else if (a === '--start-index') out.startIndex = Number(argv[++i])
+    else if (a === '--compact-after') out.compactAfter = Number(argv[++i])
+    else if (a === '--proxy-url') out.proxyUrl = argv[++i]
     else if (a === '--use-decisions') out.useDecisions = true
     else if (a === '--skill-file') out.skillFile = argv[++i]
     else if (a === '--with-code-web') out.withCodeWeb = true
@@ -573,6 +577,27 @@ try {
     let llmError = null
 
     for (let turn = 1; turn <= args.maxTurns; turn += 1) {
+      // Wave 6 Evidence-Safe Opt-In Compaction: default OFF (compactAfter=0) because Wave 6 ablation proved
+      // naive middle-truncation destroys both KV prefix cache and multi-page research evidence (-17pp to -22pp).
+      // When explicitly opted in, only prune stale screenshots and superseded open/act outlines; NEVER truncate read/fetch/code evidence.
+      if (args.compactAfter > 0 && messages.length > args.compactAfter + 6) {
+        const keepTail = 10
+        const cutoff = messages.length - keepTail
+        for (let i = 2; i < cutoff; i += 1) {
+          const m = messages[i]
+          if (
+            m.role === 'tool' &&
+            typeof m.content === 'string' &&
+            m.content.length > 900 &&
+            (m.content.startsWith('done Browser open ') ||
+              m.content.startsWith('done Browser act '))
+          ) {
+            m.content = `${m.content.slice(0, 420)}\n...[superseded outline compacted]...\n${m.content.slice(-160)}`
+          } else if (m.role === 'user' && Array.isArray(m.content)) {
+            m.content = '[earlier screenshot compacted]'
+          }
+        }
+      }
       let mr
       try {
         mr = await callModel(apiKey, args.model, args.wireEffort, messages, tools)
@@ -749,21 +774,42 @@ try {
           }
         } else if (tname === 'Web' && cmd === 'fetch') {
           try {
+            const isSec = /sec\.gov/i.test(String(params.url ?? ''))
             const res = await fetch(params.url, {
               headers: {
-                'User-Agent':
-                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                'User-Agent': isSec
+                  ? 'ResearchBot/1.0 (automated-benchmark-client)'
+                  : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
               },
-              signal: AbortSignal.timeout(15_000),
+              signal: AbortSignal.timeout(20_000),
             })
-            const html = await res.text()
-            const plain = html
-              .replace(/<script[\s\S]*?<\/script>/gi, '')
-              .replace(/<style[\s\S]*?<\/style>/gi, '')
-              .replace(/<[^>]+>/g, ' ')
-              .replace(/\s+/g, ' ')
-              .trim()
-            reply = `done Web fetch status=${res.status}\n--- BEGIN EXTERNAL DATA ---\n${plain.slice(0, 12000)}\n--- END EXTERNAL DATA ---`
+            const ct = String(res.headers.get('content-type') ?? '').toLowerCase()
+            let plain = ''
+            if (ct.includes('application/pdf') || /\.pdf(\?|$)/i.test(String(params.url ?? ''))) {
+              const buf = Buffer.from(await res.arrayBuffer())
+              const ex = spawnSync(
+                'python3',
+                [
+                  '-I',
+                  '-c',
+                  'import io,sys,pypdf; r=pypdf.PdfReader(io.BytesIO(sys.stdin.buffer.read())); print("\\n".join((p.extract_text() or "") for p in r.pages[:40]))',
+                ],
+                { input: buf, maxBuffer: 8 * 1024 * 1024, timeout: 15_000 },
+              )
+              plain =
+                ex.status === 0
+                  ? `[PDF extracted text, ${buf.length} bytes]\n${ex.stdout.toString('utf8').trim()}`
+                  : `[PDF binary ${buf.length} bytes; extraction unavailable]`
+            } else {
+              const html = await res.text()
+              plain = html
+                .replace(/<script[\s\S]*?<\/script>/gi, '')
+                .replace(/<style[\s\S]*?<\/style>/gi, '')
+                .replace(/<[^>]+>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+            }
+            reply = `done Web fetch status=${res.status}\n--- BEGIN EXTERNAL DATA ---\n${plain.slice(0, 14000)}\n--- END EXTERNAL DATA ---`
           } catch (err) {
             failed = true
             reply = `failed Web fetch: ${String(err)}`
