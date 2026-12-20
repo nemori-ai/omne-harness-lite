@@ -308,11 +308,14 @@ async function callModel(apiKey, model, wireEffort, messages, tools, { maxTokens
   let lastErr = null
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
+      const timeoutMs = ['max', 'xhigh'].includes(String(wireEffort).toLowerCase())
+        ? 240_000
+        : 110_000
       const resp = await fetch(url, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(bodyPayload),
-        signal: AbortSignal.timeout(110_000),
+        signal: AbortSignal.timeout(timeoutMs),
       })
       const data = await resp.json()
       const ms = performance.now() - t0
@@ -730,7 +733,7 @@ try {
         }
       }
       let mr
-      const stepMaxTokens = args.bench === 'odysseys2' ? 8192 : 4096
+      const stepMaxTokens = args.bench === 'odysseys2' ? 16384 : 4096
       try {
         mr = await callModel(apiKey, args.model, args.wireEffort, messages, tools, {
           maxTokens: stepMaxTokens,
@@ -1191,9 +1194,12 @@ try {
         })
         try {
           const finEffort =
-            args.bench === 'odysseys2' && args.wireEffort === 'high' ? 'medium' : args.wireEffort
+            args.bench === 'odysseys2' &&
+            ['high', 'xhigh', 'max'].includes(String(args.wireEffort).toLowerCase())
+              ? 'medium'
+              : args.wireEffort
           const fin = await callModel(apiKey, args.model, finEffort, messages, [], {
-            maxTokens: 16384,
+            maxTokens: 24576,
           })
           taskCost += fin.usage.cost_usd
           spend += fin.usage.cost_usd

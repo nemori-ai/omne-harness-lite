@@ -1111,7 +1111,7 @@ def build_fig12_wave7_ceiling_breakers(w7: dict) -> str:
     parts.append(f'<text class="sec-title" x="34" y="392">Wave 7 (r14)「花小钱办大事」$50 专项结账与全七程总览（累计归档 {w7["total_archived_trajectories"]:,} 条外轨轨迹）</text>')
     tiles = [
         ("WV15 · Sonnet 5.5", f"66.7% → {wv_t6[0]['r14_rate']*100:.1f}%", "+26.7pp (14/15 超 Browser Use!)"),
-        ("Odysseys2 全面跃升", f"Luna {w7['odysseys2_14_r14d']['luna']['mean_score']*100:.1f}% · M4 {w7['odysseys2_14_r14d']['minimax']['mean_score']*100:.1f}%", "MiniMax +18.9pp · DS +8.2pp"),
+        ("Odysseys2 Luna max", f"30.4% → {w7['odysseys2_14_luna_max']['gpt6_luna_max']['mean_score']*100:.1f}%", f"raw {w7['odysseys2_14_luna_max']['gpt6_luna_max']['raw_score']*100:.1f}% · 超 Python xhigh!"),
         ("Wolfram & udriver", "100% & 83.3%", "0% 死角盲区成片击穿"),
         ("WV19 全败硬骨头", f"0/19 → {w7['wv19_union_passed']}/19 ({w7['wv19_union_rate']*100:.1f}%)", "Sonnet 36.8% · Luna 31.6%"),
         ("Stage 0 r14 性能", f"readText {w7['stage0_r14']['read_text_p50_ms']:.2f}ms", f"act10 {w7['stage0_r14']['act10_p50_ms']:.0f}ms 零回退"),

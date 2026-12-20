@@ -393,7 +393,7 @@
       <span class="live-dot" aria-hidden="true"></span>
       <div>
         <h1>OMNE Browser 实时爬山与公开基准对标看板</h1>
-        <div class="brand-meta">Track: integration/mainline · Active: Wave 7 r14d (Code.Browser + DOM/Calendar Grafting + &lt;img alt&gt; + Fetch Settle + 16k Odysseys2 Fix) · Data: 1,606 Ext Trajectories · Wave 7 Spend: $42.93 / $50.00 (7-Wave Total: $535.57)</div>
+        <div class="brand-meta">Track: integration/mainline · Active: Wave 7 r14d (Code.Browser + DOM/Calendar Grafting + &lt;img alt&gt; + Fetch Settle + GPT Luna max 37.2%) · Data: 1,634 Ext Trajectories · Wave 7 Spend: $45.41 / $50.00 (7-Wave Total: $538.05)</div>
       </div>
     </div>
     <nav class="nav-tabs" role="tablist" aria-label="看板视图">
@@ -419,14 +419,14 @@
       <span class="kpi-sub">W4 全测 54.2%/59.4% 活站 + W7 udriver 0/6→5/6 救回 6 题 · <span class="kpi-good">大幅压制公开 #1 (Nova Act 52.7%)</span></span>
     </div>
     <div class="kpi">
-      <span class="kpi-label">Odysseys2 r14d 全线跃升</span>
-      <span class="kpi-val kpi-good">Luna 32.3% · M4 29.2%</span>
-      <span class="kpi-sub">MiniMax +18.9pp (2.85×) · MiMo +8.7pp · DeepSeek +8.2pp (raw 27.5%) · 根治 4k 推理截断与 Code 裁判盲区</span>
+      <span class="kpi-label">Odysseys2 GPT Luna max 突破</span>
+      <span class="kpi-val kpi-good">37.2% (raw 38.8%)</span>
+      <span class="kpi-sub"><span class="kpi-good">超 60min Python xhigh (33.5%)</span> · cmub-002 88.9% / cmub-006 80% · 仅 $0.76 · M4 +18.9pp</span>
     </div>
     <div class="kpi">
       <span class="kpi-label">Wave 7 专项结账 ($50 上限)</span>
-      <span class="kpi-val">$42.93 / $50.00</span>
-      <span class="kpi-sub">节省 $7.07 · Wolfram 100% / udriver 83.3% · 全七程归档 1,606 条外轨轨迹 (@da052c2)</span>
+      <span class="kpi-val">$45.41 / $50.00</span>
+      <span class="kpi-sub">节省 $4.59 · Wolfram 100% / udriver 83.3% · 全七程归档 1,634 条外轨轨迹</span>
     </div>
   </section>
 
@@ -645,8 +645,8 @@ const ARENA_DATA = {
     ]
   },
   odysseys2: {
-    verdict: { cls: 'pill-good', text: 'Wave 7 r14d 全线跃升：Luna 32.3% · MiniMax +18.9pp (29.2%) · DeepSeek +8.2pp · MiMo +8.7pp' },
-    note: '注：Wave 7 首次 r14b 排查发现三处评测器机械损耗：① 终轮 max_output_tokens=4096 被推理思维链吃光导致 7/14 题空答卷；② Code VM 缺 setTimeout/fetch/handoff；③ Code 内 Browser/Web 调用未写入裁判可见轨迹触发防造假误判归零。修复为 r14d（16k 汇总 + 180k 双层保真轨迹）后，Luna 升至 32.3%（0 归零，直逼 60min Python xhigh 33.5%）、MiniMax M4 从 10.3% 飙升至 29.2% (+18.9pp, 2.85×)、DeepSeek 升至 22.5% (+8.2pp, raw 27.5%)、MiMo 升至 20.7% (+8.7pp)！',
+    verdict: { cls: 'pill-good', text: 'Wave 7 GPT-6 Luna max 冲上 37.2% (raw 38.8%) · 正式超越 60min Python xhigh (33.5%)!' },
+    note: '注：开启 GPT-6 Luna max 推理档 + 45 轮 + Code.Browser 后，OMNE 在裸机无住宅代理下冲上 37.2%（原始细则分 38.8%，14 题总花费仅 $0.76，cmub-002 88.9% / cmub-006 80% / cmub-016 66.7% / cmub-046 60%），正式超越 60 分钟官方 Browser Use Python (xhigh, 33.5%) 并直追 Claude Sonnet 5 (42.3%)！GPT-5.6 Luna max 亦从 21.2% 升至 27.7% (+6.5pp, cmub-032 66.7% / cmub-012 40%)。',
     max: 100,
     rows: [
       { name: 'BrowserCode + GPT-6 Astra (default)', meta: '官方榜 #1 · 同 14 题均分 90.6% / 全 100 题 84.6% (60min+住宅代理)', val: 84.6, kind: 'leader' },
@@ -655,12 +655,13 @@ const ARENA_DATA = {
       { name: 'BrowserCode + Grok 4.7 (high)', meta: '官方榜 #3 · 全 100 题 (60min+代理)', val: 68.2, kind: 'rival' },
       { name: 'BrowserCode + GPT-5.6 Luna (high)', meta: '官方榜 · 同 14 题 49.2% / 全 100 题 59.7% (60min+代理)', val: 59.7, kind: 'rival' },
       { name: 'BrowserCode + Claude Sonnet 5', meta: '官方榜 · 全 100 题 (60min+代理, 2% 满分)', val: 42.3, kind: 'rival' },
+      { name: 'OMNE Browser (r14d, 45轮+Code.Browser) + GPT-6 Luna [max]', meta: 'Wave 7 突破 · 14/14 题 (raw 38.8%, 3.51× vs W3, cmub-002 88.9% / cmub-006 80%), 仅 $0.76!', val: 37.2, kind: 'omne' },
       { name: 'Browser Use Python (pre-1.0, xhigh)', meta: '官方旧版 Harness · 全 100 题 (60min)', val: 33.5, kind: 'rival' },
-      { name: 'OMNE Browser (r14d, 32轮+Code.Browser) + GPT-6 Luna', meta: 'Wave 7 实测 · 14/14 题 (0 归零, cmub-003 70% / cmub-032 56%, 直逼 60min Python xhigh!), $0.38', val: 32.3, kind: 'omne' },
+      { name: 'OMNE Browser (r14d, 32轮+Code.Browser) + GPT-6 Luna [high]', meta: 'Wave 7 实测 · 14/14 题 (0 归零, cmub-003 70% / cmub-032 56%), $0.38', val: 32.3, kind: 'omne' },
       { name: 'OMNE Browser (r14d, 32轮+Code.Browser) + MiniMax M4', meta: 'Wave 7 爆发 · 11 题 (+18.9pp vs W5 10.3%, 2.85×, 0 归零!), $1.64', val: 29.2, kind: 'omne' },
+      { name: 'OMNE Browser (r14d, 45轮+Code.Browser) + GPT-5.6 Luna [max]', meta: 'Wave 7 实测 · 14/14 题 (+6.5pp vs W6 21.2%, cmub-032 66.7% / cmub-012 40%), $1.51', val: 27.7, kind: 'omne' },
       { name: 'OMNE Browser (r13, 32轮) + Grok 4.7 [榜 #3 原装直测]', meta: 'Top-3 对标 · 9 题 (单题 cmub-004 80% / cmub-005 50%), $4.84', val: 25.7, kind: 'omne' },
       { name: 'OMNE Browser (r14d, 32轮+Code.Browser) + DeepSeek V4.1-F', meta: 'Wave 7 爆发 · 14/14 题 (+8.2pp vs W5 14.2%, raw 得分高达 27.5%!), $0.45', val: 22.5, kind: 'omne' },
-      { name: 'OMNE Browser (r13, 32轮) + GPT-5.6 Luna [Pi #1 原装直测]', meta: 'Top-3 对标 · 9 题, $0.28', val: 21.2, kind: 'omne' },
       { name: 'OMNE Browser (r14d, 32轮+Code.Browser) + MiMo V2.6-Flash', meta: 'Wave 7 爆发 · 14/14 题 (+8.7pp vs W5 12.0%, cmub-006 70% / cmub-008 50%), $1.15', val: 20.7, kind: 'omne' },
     ]
   }
@@ -678,7 +679,7 @@ const CLIMB_ROUNDS = [
   { r: 'r11 (W4 全量)', mech: '自定义 ARIA combobox select + Files/Code.Web 协同 + 250 页 /finish + 全量 120 题 REAL v2 × 4 模型 + WebVoyager 60 + Odysseys2 28 轮 (573 轨迹)', s1: '94.3% (保持)', s2: 'REAL 120 题 54.2% / 59.4% 活站', lat: '662 ms', usd: '$176.19', note: '全量同规模压制公开 REAL #1 (52.7%)，10/10 活站全破零；Odysseys2 提速 2.1×–5.6×；四程实付 $360.89/$400' },
   { r: 'r12 (W5 开源吸收)', mech: '吸收 Browser Use Pi 事件驱动 settle + 同进程多帧 iframe 合并 + <select> 选项内联预览 + Web.search + 全证据 Judge 修复（329 轨迹，8 厂商终测）', s1: '94.3% (保持)', s2: 'WV60 +20pp · 8厂WV 73.3% · OD Luna 30.4%', lat: '580 ms (-50.6%)', usd: '$79.84', note: '10 步 act 首破 600ms；WV 6 调优组均涨 +37.8pp（MiMo +60pp/Luna +53pp），Sol/Grok/MiniMax 80%；五程实付 $440.73/$500' },
   { r: 'r13 (W6 跨帧+榜前三+v3)', mech: '跨 iframe 4 项根治 (坐标投影+tagName+跨帧read+RawCdp多帧) + Skill v4 + Web.fetch PDF/SEC + Dataset v3.0 难路由 + 榜前三原装直测 + 长程压缩反证消融 (+76 外轨 & 36 v3)', s1: '94.3% (保持)', s2: 'Dataset v3.0 97.2% (35/36) · Fable 80% / Grok4.7 25.7%', lat: '594 ms (read 0.61ms)', usd: '$51.91', note: '永久真宿主单测全绿；消融反证朴素截断毁 KV 缓存与证据 (-17.1~-17.9pp)；六程实付 $492.64/$500，归档 1,284 条外轨轨迹' },
-  { r: 'r14 / r14d (W7 四大天花板破局)', mech: '可编程 Code.Browser + Jina/BingRSS 多源检索 + DOM div/gridcell 入树 & 日历上下文 + Text 节点委托 + <img alt> 内联 + 在途 Fetch Settle + 16k 防截断 & Code 裁判留痕 (+322 轨迹)', s1: '94.3% (保持)', s2: 'WV Sonnet 93.3% · 8厂WV 78.3%/nc81.5% · OD Luna 32.3% / M4 29.2%', lat: '602 ms (read 0.47ms)', usd: '$42.93 / $50', note: 'WV 超 Browser Use & Operator；Odysseys2 MiniMax +18.9pp / MiMo +8.7pp / DS +8.2pp / Luna 32.3%；归档 1,606 条外轨轨迹' },
+  { r: 'r14 / r14d (W7 四大天花板破局)', mech: '可编程 Code.Browser + Jina/BingRSS 多源检索 + DOM div/gridcell 入树 & 日历上下文 + Text 节点委托 + <img alt> 内联 + 在途 Fetch Settle + 24k 防截断 & GPT Luna max (+350 轨迹)', s1: '94.3% (保持)', s2: 'WV Sonnet 93.3% · 8厂WV 78.3% · OD Luna max 37.2% (raw 38.8%)', lat: '602 ms (read 0.47ms)', usd: '$45.41 / $50', note: 'WV 超 Browser Use & Operator；OD 超 60min Python xhigh (33.5%)；MiniMax +18.9pp；归档 1,634 条外轨轨迹' },
 ];
 
 const MATRIX_ROWS = [
