@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420" role="img" aria-label="M2 Hill-Climbing Trajectory and Depth-2 Schema Ablation">
+<title>M2 Hill-Climbing Trajectory and Depth-2 Schema Ablation</title>
+
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+
+<rect class="bg" x="0" y="0" width="980" height="420" rx="8"/>
+<text class="title" x="24" y="32">切面二：M2 七轮反向传播爬山轨迹与 r06 → r07 深度-2 契约同构消融反证</text>
+<text class="subtitle" x="24" y="51">左：6 模型省钱 Roll 组（81 题调优集）逐轮爬坡；右：8 家封存留出集 View 1–3/5 同步跃迁与小米 MiMo 消融净值（+19.3pp）</text>
+<rect class="panel" x="20" y="68" width="465" height="332" rx="6"/>
+<text class="sec-title" x="36" y="92">调优集 6 模型 Roll 组等权 StepAcc 轨迹</text>
+<line class="grid" x1="68" y1="342.0" x2="456" y2="342.0"/>
+<text class="tick" x="60" y="346.0" text-anchor="end">40%</text>
+<line class="grid" x1="68" y1="268.0" x2="456" y2="268.0"/>
+<text class="tick" x="60" y="272.0" text-anchor="end">60%</text>
+<line class="grid" x1="68" y1="194.0" x2="456" y2="194.0"/>
+<text class="tick" x="60" y="198.0" text-anchor="end">80%</text>
+<line class="grid" x1="68" y1="120.0" x2="456" y2="120.0"/>
+<text class="tick" x="60" y="124.0" text-anchor="end">100%</text>
+<polyline fill="none" class="s1" stroke-width="2.4" points="68.0,301.2 165.0,164.1 262.0,155.0 359.0,151.2 456.0,165.7"/>
+<polyline fill="none" class="s3" stroke-width="2.2" points="68.0,296.6 165.0,174.8 262.0,157.3 359.0,158.1 456.0,177.9"/>
+<polyline fill="none" class="s2" stroke-width="2" stroke-dasharray="5,3" points="68.0,325.6 165.0,215.9 262.0,174.8 359.0,193.1 456.0,257.0"/>
+<circle class="c1 ring" cx="68.0" cy="301.2" r="4.5"/>
+<circle class="c3 ring" cx="68.0" cy="296.6" r="4.5"/>
+<circle class="c2 ring" cx="68.0" cy="325.6" r="4"/>
+<text class="tick" x="68.0" y="360" text-anchor="middle">Anchor</text>
+<text class="val" x="68.0" y="291.2" text-anchor="middle">51.0%</text>
+<circle class="c1 ring" cx="165.0" cy="164.1" r="4.5"/>
+<circle class="c3 ring" cx="165.0" cy="174.8" r="4.5"/>
+<circle class="c2 ring" cx="165.0" cy="215.9" r="4"/>
+<text class="tick" x="165.0" y="360" text-anchor="middle">r01</text>
+<circle class="c1 ring" cx="262.0" cy="155.0" r="4.5"/>
+<circle class="c3 ring" cx="262.0" cy="157.3" r="4.5"/>
+<circle class="c2 ring" cx="262.0" cy="174.8" r="4"/>
+<text class="tick" x="262.0" y="360" text-anchor="middle">r02</text>
+<text class="val" x="262.0" y="145.0" text-anchor="middle">90.5%</text>
+<circle class="c1 ring" cx="359.0" cy="151.2" r="4.5"/>
+<circle class="c3 ring" cx="359.0" cy="158.1" r="4.5"/>
+<circle class="c2 ring" cx="359.0" cy="193.1" r="4"/>
+<text class="tick" x="359.0" y="360" text-anchor="middle">r03+Skill</text>
+<circle class="c1 ring" cx="456.0" cy="165.7" r="4.5"/>
+<circle class="c3 ring" cx="456.0" cy="177.9" r="4.5"/>
+<circle class="c2 ring" cx="456.0" cy="257.0" r="4"/>
+<text class="tick" x="456.0" y="360" text-anchor="middle">r06 (-d2)</text>
+<text class="val" x="456.0" y="155.7" text-anchor="middle">87.7%</text>
+<text class="delta-warn" x="452.0" y="273.0" text-anchor="end">MiMo 跌至 63.0%</text>
+<rect class="c1" x="68" y="376" width="12" height="4" rx="2"/><text class="axis-label" x="85" y="381">Roll 等权 medium</text>
+<rect class="c3" x="200" y="376" width="12" height="4" rx="2"/><text class="axis-label" x="217" y="381">Roll 等权 high</text>
+<rect class="c2" x="320" y="376" width="12" height="4" rx="2"/><text class="axis-label" x="337" y="381">MiMo (med, 消融敏感)</text>
+<rect class="panel" x="500" y="68" width="460" height="332" rx="6"/>
+<text class="sec-title" x="516" y="92">封存留出集 View 1–3/5（8 家第二档）&amp; MiMo 消融反证</text>
+<line class="grid" x1="548" y1="326.0" x2="938" y2="326.0"/>
+<text class="tick" x="540" y="330.0" text-anchor="end">40%</text>
+<line class="grid" x1="548" y1="257.3" x2="938" y2="257.3"/>
+<text class="tick" x="540" y="261.3" text-anchor="end">60%</text>
+<line class="grid" x1="548" y1="188.7" x2="938" y2="188.7"/>
+<text class="tick" x="540" y="192.7" text-anchor="end">80%</text>
+<line class="grid" x1="548" y1="120.0" x2="938" y2="120.0"/>
+<text class="tick" x="540" y="124.0" text-anchor="end">100%</text>
+<rect class="c1" x="570.8" y="268.1" width="24" height="57.9" rx="4"/>
+<rect class="c2" x="598.8" y="252.9" width="24" height="73.1" rx="4"/>
+<text class="val" x="581.8" y="263.1" text-anchor="middle">56.9%</text>
+<text class="val-muted" x="612.8" y="247.9" text-anchor="middle">61.3%</text>
+<text class="tick" x="596.8" y="342" text-anchor="middle">Anchor</text>
+<rect class="c1" x="668.2" y="151.1" width="24" height="174.9" rx="4"/>
+<rect class="c2" x="696.2" y="164.3" width="24" height="161.7" rx="4"/>
+<text class="val" x="679.2" y="146.1" text-anchor="middle">90.9%</text>
+<text class="val-muted" x="710.2" y="159.3" text-anchor="middle">87.1%</text>
+<text class="tick" x="694.2" y="342" text-anchor="middle">r05 (v1/5)</text>
+<rect class="c1" x="765.8" y="155.3" width="24" height="170.7" rx="4"/>
+<rect class="c2" x="793.8" y="208.6" width="24" height="117.4" rx="4"/>
+<text class="val" x="776.8" y="150.3" text-anchor="middle">89.7%</text>
+<text class="val-muted" x="807.8" y="203.6" text-anchor="middle">74.2%</text>
+<text class="tick" x="791.8" y="342" text-anchor="middle">r06 (-d2 撤回)</text>
+<rect class="c1" x="863.2" y="146.3" width="24" height="179.7" rx="4"/>
+<rect class="c2" x="891.2" y="142.1" width="24" height="183.9" rx="4"/>
+<text class="val" x="874.2" y="141.3" text-anchor="middle">92.3%</text>
+<text class="val-muted" x="905.2" y="137.1" text-anchor="middle">93.5%</text>
+<text class="tick" x="889.2" y="342" text-anchor="middle">r07 (inArrayItem)</text>
+<rect class="badge-bg" x="518" y="350" width="424" height="38" rx="5"/>
+<text class="callout-txt" x="528" y="366">消融铁证：r06 撤回 depth-2 on 后，MiMo 留出跌至 74.2%；</text>
+<text class="callout-txt" x="528" y="381">r07 恢复 inArrayItem（4 行代码），MiMo 跃回 93.5% (+19.3pp)。</text>
+<rect class="c1" x="720" y="99" width="10" height="10" rx="2"/><text class="axis-label" x="734" y="108">8 家均值</text>
+<rect class="c2" x="802" y="99" width="10" height="10" rx="2"/><text class="axis-label" x="816" y="108">MiMo (med)</text>
+</svg>

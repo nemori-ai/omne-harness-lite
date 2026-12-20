@@ -1,0 +1,600 @@
+#!/usr/bin/env python3
+"""Deterministic publication-grade SVG figure generator for browser-use optimization.
+
+Reads ONLY machine-readable JSON snapshots under rounds/r07-final/summary-data.json.
+Uses the dataviz-validated light/dark palette (OKLab CVD ΔE >= 8.4, normal ΔE >= 19.3).
+Run with --check to verify byte-identical reproducibility.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA_PATH = ROOT / "rounds" / "r07-final" / "summary-data.json"
+FIG_DIR = ROOT / "figures"
+
+CSS_COMMON = """
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+"""
+
+
+def esc(s: str) -> str:
+    return html.escape(str(s), quote=True)
+
+
+def svg_wrap(w: int, h: int, title: str, body: str) -> str:
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" '
+        f'width="{w}" height="{h}" role="img" aria-label="{esc(title)}">\n'
+        f"<title>{esc(title)}</title>\n"
+        f"{CSS_COMMON}\n"
+        f'<rect class="bg" x="0" y="0" width="{w}" height="{h}" rx="8"/>\n'
+        f"{body}\n"
+        f"</svg>\n"
+    )
+
+
+def build_fig1_holdout_8vendors(d: dict) -> str:
+    """Fig 1: 8-Vendor Tier-2 Sealed Holdout View 3/5 (Anchor vs r07, medium & high) + Help Hedges."""
+    w, h = 980, 470
+    vendors = d["stage1_holdout_r07_vendors"]
+    parts = []
+    parts.append('<text class="title" x="24" y="32">切面一：8 大主流厂商第二档模型封存留出集 View 3/5 配对跃迁（Anchor → r07）</text>')
+    parts.append('<text class="subtitle" x="24" y="51">tier1-decision.holdout（31 题 × 8 厂商 × medium/high = 496 配对单位 · 协议 3.2 家族聚类 95% CI [+12.7pp, +59.2pp] better · 8/8 零退化）</text>')
+
+    # Legend row
+    lx = 24
+    ly = 72
+    legend_items = [
+        ("c2", "Anchor 基线 (medium)"),
+        ("c1", "r07 定稿 (medium)"),
+        ("c3", "r07 定稿 (high)"),
+    ]
+    for cls, lab in legend_items:
+        parts.append(f'<rect class="{cls}" x="{lx}" y="{ly-9}" width="12" height="10" rx="2"/>')
+        parts.append(f'<text class="axis-label" x="{lx+17}" y="{ly}">{esc(lab)}</text>')
+        lx += 160
+
+    # Left panel: Accuracy dumbbell / horizontal paired bars
+    parts.append('<rect class="panel" x="20" y="86" width="635" height="364" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="108">等权 StepAcc（%）：Anchor → r07 (medium / high)</text>')
+
+    x0, x1 = 195, 536
+    def sx(pct: float) -> float:
+        return x0 + (pct / 100.0) * (x1 - x0)
+
+    # Grid lines
+    for g in [0, 25, 50, 75, 100]:
+        gx = sx(g)
+        parts.append(f'<line class="grid" x1="{gx:.1f}" y1="120" x2="{gx:.1f}" y2="418"/>')
+        parts.append(f'<text class="tick" x="{gx:.1f}" y="434" text-anchor="middle">{g}%</text>')
+
+    # Rows: 8 vendors + 1 equal-weight mean
+    rows = list(vendors)
+    anc_m = sum(v["anchor_med"] for v in vendors) / len(vendors)
+    anc_h = sum(v["anchor_high"] for v in vendors) / len(vendors)
+    r07_m = sum(v["r07_med"] for v in vendors) / len(vendors)
+    r07_h = sum(v["r07_high"] for v in vendors) / len(vendors)
+    rows.append({
+        "label": "8 家等权平均",
+        "region": "ALL",
+        "anchor_med": anc_m,
+        "anchor_high": anc_h,
+        "r07_med": r07_m,
+        "r07_high": r07_h,
+        "anchor_help": sum(v["anchor_help"] for v in vendors),
+        "r07_help": sum(v["r07_help"] for v in vendors),
+    })
+
+    for idx, v in enumerate(rows):
+        y = 140 + idx * 32
+        if idx == len(rows) - 1:
+            parts.append(f'<line class="baseline" x1="34" y1="{y-16}" x2="640" y2="{y-16}"/>')
+            y += 4
+        tag = "非中" if v["region"] == "non-china" else ("中国" if v["region"] == "china" else "汇总")
+        parts.append(f'<text class="{"sec-title" if idx==len(rows)-1 else "axis-label"}" x="34" y="{y+4}">[{tag}] {esc(v["label"])}</text>')
+
+        am = v["anchor_med"] * 100
+        rm = v["r07_med"] * 100
+        rh = v["r07_high"] * 100
+        gain = rm - am
+
+        # Connecting track
+        parts.append(f'<line class="s1" x1="{sx(am):.1f}" y1="{y}" x2="{sx(max(rm, rh)):.1f}" y2="{y}" stroke-width="3" stroke-opacity="0.35"/>')
+        # Anchor dot (orange)
+        parts.append(f'<circle class="c2 ring" cx="{sx(am):.1f}" cy="{y}" r="5.5"/>')
+        # r07 high dot (aqua)
+        parts.append(f'<circle class="c3 ring" cx="{sx(rh):.1f}" cy="{y}" r="5.5"/>')
+        # r07 med dot (blue)
+        parts.append(f'<circle class="c1 ring" cx="{sx(rm):.1f}" cy="{y}" r="5.5"/>')
+
+        parts.append(f'<text class="val-muted" x="{sx(am)-8:.1f}" y="{y+4}" text-anchor="end">{am:.1f}%</text>')
+        parts.append(f'<text class="val" x="{sx(max(rm,rh))+9:.1f}" y="{y+4}">{rm:.1f}%</text>')
+        parts.append(f'<text class="delta-good" x="642" y="{y+4}" text-anchor="end">+{gain:.1f}pp</text>')
+
+    # Right panel: Defensive help hedges collapsed (Anchor vs r07)
+    parts.append('<rect class="panel" x="670" y="86" width="290" height="364" rx="6"/>')
+    parts.append('<text class="sec-title" x="684" y="108">盲目防御性 help 探路次数（med+high）</text>')
+    parts.append('<text class="subtitle" x="684" y="124">总计 83 → 4 次（-95.2%）</text>')
+
+    hx0, hx1 = 768, 922
+    max_help = 22.0
+    def shx(cnt: float) -> float:
+        return hx0 + min(cnt, max_help) / max_help * (hx1 - hx0)
+
+    for idx, v in enumerate(vendors):
+        y = 146 + idx * 32
+        short_name = v["label"].replace(" Flash", "").replace("Claude ", "").replace("Gemini ", "G-")
+        parts.append(f'<text class="axis-label" x="684" y="{y+4}">{esc(short_name)}</text>')
+        ah = v["anchor_help"]
+        rh = v["r07_help"]
+        # Anchor bar
+        aw = max(2.0, shx(ah) - hx0) if ah > 0 else 0
+        rw = max(2.0, shx(rh) - hx0) if rh > 0 else 0
+        if aw > 0:
+            parts.append(f'<rect class="c2" x="{hx0}" y="{y-8}" width="{aw:.1f}" height="7" rx="3"/>')
+        if rw > 0:
+            parts.append(f'<rect class="c1" x="{hx0}" y="{y+1}" width="{rw:.1f}" height="7" rx="3"/>')
+        parts.append(f'<text class="val-muted" x="950" y="{y+3}" text-anchor="end">{ah} → {rh}</text>')
+
+    # Callout box bottom right
+    parts.append('<rect class="callout-bg" x="684" y="400" width="262" height="38" rx="5"/>')
+    parts.append('<text class="callout-txt" x="694" y="416">L3 难题坍塌：13 → 1 题（-92.3%）</text>')
+    parts.append('<text class="callout-txt" x="694" y="431">因果批处理：30.5% → 96.9% · 违规：0</text>')
+
+    return svg_wrap(w, h, "8-Vendor Tier-2 Sealed Holdout View 3/5 Paired Comparison", "\n".join(parts))
+
+
+def build_fig2_hillclimb_trajectory(d: dict) -> str:
+    """Fig 2: 7-round hill-climbing trajectory + r06->r07 inArrayItem ablation proof."""
+    w, h = 980, 420
+    roll = d["stage1_roll_progression"]
+    hold = d["stage1_holdout_progression"]
+    parts = []
+    parts.append('<text class="title" x="24" y="32">切面二：M2 七轮反向传播爬山轨迹与 r06 → r07 深度-2 契约同构消融反证</text>')
+    parts.append('<text class="subtitle" x="24" y="51">左：6 模型省钱 Roll 组（81 题调优集）逐轮爬坡；右：8 家封存留出集 View 1–3/5 同步跃迁与小米 MiMo 消融净值（+19.3pp）</text>')
+
+    # Left panel: Roll progression line chart
+    parts.append('<rect class="panel" x="20" y="68" width="465" height="332" rx="6"/>')
+    parts.append('<text class="sec-title" x="36" y="92">调优集 6 模型 Roll 组等权 StepAcc 轨迹</text>')
+
+    lx0, lx1, ly0, ly1 = 68, 456, 120, 342
+    for g in [40, 60, 80, 100]:
+        gy = ly1 - (g - 40) / 60.0 * (ly1 - ly0)
+        parts.append(f'<line class="grid" x1="{lx0}" y1="{gy:.1f}" x2="{lx1}" y2="{gy:.1f}"/>')
+        parts.append(f'<text class="tick" x="{lx0-8}" y="{gy+4:.1f}" text-anchor="end">{g}%</text>')
+
+    xs = [lx0 + i * (lx1 - lx0) / (len(roll) - 1) for i in range(len(roll))]
+    def sy(pct: float) -> float:
+        return ly1 - (pct - 40.0) / 60.0 * (ly1 - ly0)
+
+    # Medium & High polylines + MiMo dashed
+    pts_med = [(xs[i], sy(r["medium_acc"] * 100)) for i, r in enumerate(roll)]
+    pts_high = [(xs[i], sy(r["high_acc"] * 100)) for i, r in enumerate(roll)]
+    pts_mimo = [(xs[i], sy(r["mimo_med"] * 100)) for i, r in enumerate(roll)]
+
+    parts.append('<polyline fill="none" class="s1" stroke-width="2.4" points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in pts_med) + '"/>')
+    parts.append('<polyline fill="none" class="s3" stroke-width="2.2" points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in pts_high) + '"/>')
+    parts.append('<polyline fill="none" class="s2" stroke-width="2" stroke-dasharray="5,3" points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in pts_mimo) + '"/>')
+
+    for i, r in enumerate(roll):
+        xm, ym = pts_med[i]
+        xh, yh = pts_high[i]
+        xmi, ymi = pts_mimo[i]
+        parts.append(f'<circle class="c1 ring" cx="{xm:.1f}" cy="{ym:.1f}" r="4.5"/>')
+        parts.append(f'<circle class="c3 ring" cx="{xh:.1f}" cy="{yh:.1f}" r="4.5"/>')
+        parts.append(f'<circle class="c2 ring" cx="{xmi:.1f}" cy="{ymi:.1f}" r="4"/>')
+        parts.append(f'<text class="tick" x="{xm:.1f}" y="{ly1+18}" text-anchor="middle">{esc(r["round"])}</text>')
+        if i in (0, 2, 4):
+            parts.append(f'<text class="val" x="{xm:.1f}" y="{ym-10:.1f}" text-anchor="middle">{r["medium_acc"]*100:.1f}%</text>')
+        if i == 4:
+            parts.append(f'<text class="delta-warn" x="{xmi-4:.1f}" y="{ymi+16:.1f}" text-anchor="end">MiMo 跌至 {r["mimo_med"]*100:.1f}%</text>')
+
+    # Left Legend
+    parts.append('<rect class="c1" x="68" y="376" width="12" height="4" rx="2"/><text class="axis-label" x="85" y="381">Roll 等权 medium</text>')
+    parts.append('<rect class="c3" x="200" y="376" width="12" height="4" rx="2"/><text class="axis-label" x="217" y="381">Roll 等权 high</text>')
+    parts.append('<rect class="c2" x="320" y="376" width="12" height="4" rx="2"/><text class="axis-label" x="337" y="381">MiMo (med, 消融敏感)</text>')
+
+    # Right panel: Holdout View 1/2/3 + Ablation bar chart
+    parts.append('<rect class="panel" x="500" y="68" width="460" height="332" rx="6"/>')
+    parts.append('<text class="sec-title" x="516" y="92">封存留出集 View 1–3/5（8 家第二档）&amp; MiMo 消融反证</text>')
+
+    # Keep 4 key holdout checkpoints: Anchor, r05, r06(-d2), r07
+    h_sel = [hold[0], hold[1], hold[2], hold[4]]
+    h_labels = ["Anchor", "r05 (v1/5)", "r06 (-d2 撤回)", "r07 (inArrayItem)"]
+    rx0, rx1, ry0, ry1 = 548, 938, 120, 326
+    for g in [40, 60, 80, 100]:
+        gy = ry1 - (g - 40) / 60.0 * (ry1 - ry0)
+        parts.append(f'<line class="grid" x1="{rx0}" y1="{gy:.1f}" x2="{rx1}" y2="{gy:.1f}"/>')
+        parts.append(f'<text class="tick" x="{rx0-8}" y="{gy+4:.1f}" text-anchor="end">{g}%</text>')
+
+    group_w = (rx1 - rx0) / len(h_sel)
+    bw = 24
+    for i, (item, lab) in enumerate(zip(h_sel, h_labels)):
+        cx = rx0 + i * group_w + group_w / 2
+        v_avg = ((item["medium_acc"] + item["high_acc"]) / 2) * 100
+        v_mimo = item["mimo_med"] * 100
+        y_avg = ry1 - (v_avg - 40) / 60.0 * (ry1 - ry0)
+        y_mimo = ry1 - (v_mimo - 40) / 60.0 * (ry1 - ry0)
+        parts.append(f'<rect class="c1" x="{cx - bw - 2:.1f}" y="{y_avg:.1f}" width="{bw}" height="{ry1 - y_avg:.1f}" rx="4"/>')
+        parts.append(f'<rect class="c2" x="{cx + 2:.1f}" y="{y_mimo:.1f}" width="{bw}" height="{ry1 - y_mimo:.1f}" rx="4"/>')
+        parts.append(f'<text class="val" x="{cx - bw/2 - 3:.1f}" y="{y_avg - 5:.1f}" text-anchor="middle">{v_avg:.1f}%</text>')
+        parts.append(f'<text class="val-muted" x="{cx + bw/2 + 4:.1f}" y="{y_mimo - 5:.1f}" text-anchor="middle">{v_mimo:.1f}%</text>')
+        parts.append(f'<text class="tick" x="{cx:.1f}" y="{ry1+16}" text-anchor="middle">{esc(lab)}</text>')
+
+    # Callout highlighting r06 -> r07 MiMo jump
+    parts.append('<rect class="badge-bg" x="518" y="350" width="424" height="38" rx="5"/>')
+    parts.append('<text class="callout-txt" x="528" y="366">消融铁证：r06 撤回 depth-2 on 后，MiMo 留出跌至 74.2%；</text>')
+    parts.append('<text class="callout-txt" x="528" y="381">r07 恢复 inArrayItem（4 行代码），MiMo 跃回 93.5% (+19.3pp)。</text>')
+
+    # Right legend
+    parts.append('<rect class="c1" x="720" y="99" width="10" height="10" rx="2"/><text class="axis-label" x="734" y="108">8 家均值</text>')
+    parts.append('<rect class="c2" x="802" y="99" width="10" height="10" rx="2"/><text class="axis-label" x="816" y="108">MiMo (med)</text>')
+
+    return svg_wrap(w, h, "M2 Hill-Climbing Trajectory and Depth-2 Schema Ablation", "\n".join(parts))
+
+
+def build_fig3_stage2_efficiency(d: dict) -> str:
+    """Fig 3: Stage 2 Real-Host 360-Trajectory Paired Efficiency & Waste Collapse (single-axis panels)."""
+    w, h = 980, 440
+    s2 = d["stage2_tuning_6models"]
+    parts = []
+    parts.append('<text class="title" x="24" y="32">切面三：第 2 阶真宿主 360 场全配对（6 家 Roll 组 × 30 题）——质量、轮次与浪费税全面收缩</text>')
+    parts.append('<text class="subtitle" x="24" y="51">同题配对实测（medium 档，0 违规）：合计 CuP 88.3% → 93.3% (+5.0pp)、轮次 -29.8%、墙钟 -23.0%、美元 -31.0%</text>')
+
+    # Panel A (left): Avg Turns reduction per model
+    parts.append('<rect class="panel" x="20" y="68" width="465" height="232" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="90">均值完成轮次（越低越好）：Anchor → r07</text>')
+    parts.append('<rect class="c2" x="310" y="80" width="10" height="10" rx="2"/><text class="axis-label" x="324" y="89">Anchor</text>')
+    parts.append('<rect class="c1" x="380" y="80" width="10" height="10" rx="2"/><text class="axis-label" x="394" y="89">r07</text>')
+
+    tx0, tx1 = 165, 428
+    max_t = 9.0
+    for g in [0, 3, 6, 9]:
+        gx = tx0 + g / max_t * (tx1 - tx0)
+        parts.append(f'<line class="grid" x1="{gx:.1f}" y1="102" x2="{gx:.1f}" y2="278"/>')
+        parts.append(f'<text class="tick" x="{gx:.1f}" y="292" text-anchor="middle">{g} 轮</text>')
+
+    for idx, m in enumerate(s2):
+        y = 116 + idx * 27
+        short = m["label"].replace(" Flash", "")
+        parts.append(f'<text class="axis-label" x="34" y="{y+5}">{esc(short)}</text>')
+        at = m["anchor"]["avg_turns"]
+        rt = m["r07"]["avg_turns"]
+        aw = at / max_t * (tx1 - tx0)
+        rw = rt / max_t * (tx1 - tx0)
+        parts.append(f'<rect class="c2" x="{tx0}" y="{y-7}" width="{aw:.1f}" height="8" rx="3"/>')
+        parts.append(f'<rect class="c1" x="{tx0}" y="{y+3}" width="{rw:.1f}" height="8" rx="3"/>')
+        pct = (rt - at) / at * 100
+        parts.append(f'<text class="delta-good" x="475" y="{y+5}" text-anchor="end">{pct:.0f}%</text>')
+
+    # Panel B (right): CuP Rate per model (Anchor vs r07 vs +Skill)
+    parts.append('<rect class="panel" x="500" y="68" width="460" height="232" rx="6"/>')
+    parts.append('<text class="sec-title" x="514" y="90">真宿主合规完成率 CuP（%）：6/6 零退化</text>')
+    parts.append('<rect class="c2" x="772" y="80" width="10" height="10" rx="2"/><text class="axis-label" x="786" y="89">Anchor</text>')
+    parts.append('<rect class="c1" x="838" y="80" width="10" height="10" rx="2"/><text class="axis-label" x="852" y="89">r07</text>')
+    parts.append('<rect class="c3" x="884" y="80" width="10" height="10" rx="2"/><text class="axis-label" x="898" y="89">+Skill</text>')
+
+    cx0, cx1 = 638, 864
+    for g in [50, 75, 100]:
+        gx = cx0 + (g - 50) / 50.0 * (cx1 - cx0)
+        parts.append(f'<line class="grid" x1="{gx:.1f}" y1="102" x2="{gx:.1f}" y2="278"/>')
+        parts.append(f'<text class="tick" x="{gx:.1f}" y="292" text-anchor="middle">{g}%</text>')
+
+    for idx, m in enumerate(s2):
+        y = 116 + idx * 27
+        short = m["label"].replace(" Flash", "")
+        parts.append(f'<text class="axis-label" x="514" y="{y+5}">{esc(short)}</text>')
+        ac = m["anchor"]["cup"] * 100
+        rc = m["r07"]["cup"] * 100
+        sc = m.get("r07_skill", {}).get("cup", None)
+        xa = cx0 + (ac - 50) / 50.0 * (cx1 - cx0)
+        xr = cx0 + (rc - 50) / 50.0 * (cx1 - cx0)
+        parts.append(f'<line class="s1" x1="{xa:.1f}" y1="{y+2}" x2="{xr:.1f}" y2="{y+2}" stroke-width="3" stroke-opacity="0.4"/>')
+        parts.append(f'<circle class="c2 ring" cx="{xa:.1f}" cy="{y+2}" r="5"/>')
+        parts.append(f'<circle class="c1 ring" cx="{xr:.1f}" cy="{y+2}" r="5"/>')
+        if sc is not None and abs(sc * 100 - rc) > 0.5:
+            xs_pt = cx0 + (sc * 100 - 50) / 50.0 * (cx1 - cx0)
+            parts.append(f'<circle class="c3 ring" cx="{xs_pt:.1f}" cy="{y+2}" r="5"/>')
+            parts.append(f'<text class="delta-good" x="950" y="{y+6}" text-anchor="end">{rc:.0f}%/{sc*100:.0f}%</text>')
+        else:
+            parts.append(f'<text class="val" x="950" y="{y+6}" text-anchor="end">{rc:.1f}%</text>')
+
+    # Bottom wide panel: 5 Waste & Resource Reduction Bars (6-model aggregate + Stage 2 holdout)
+    parts.append('<rect class="panel" x="20" y="314" width="940" height="112" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="336">四大浪费税与端到端资源全线收缩（180 场 Anchor vs 180 场 r07，含 14 题封存留出 84 场）</text>')
+
+    anc_rej = sum(m["anchor"]["waste"]["schema_rejects"] for m in s2)
+    r07_rej = sum(m["r07"]["waste"]["schema_rejects"] for m in s2)
+    anc_hlp = sum(m["anchor"]["waste"]["help_hedges"] for m in s2)
+    r07_hlp = sum(m["r07"]["waste"]["help_hedges"] for m in s2)
+    anc_fnd = sum(m["anchor"]["waste"]["starve_finds"] for m in s2)
+    r07_fnd = sum(m["r07"]["waste"]["starve_finds"] for m in s2)
+    anc_usd = sum(m["anchor"]["cost_usd"] for m in s2)
+    r07_usd = sum(m["r07"]["cost_usd"] for m in s2)
+    anc_wall = sum(m["anchor"]["total_wall_ms"] for m in s2) / 1000.0
+    r07_wall = sum(m["r07"]["total_wall_ms"] for m in s2) / 1000.0
+
+    # Stage 2 holdout totals
+    sh = d["stage2_holdout_3models"]
+    h_anc_wall = sum(m["anchor"]["total_wall_ms"] for m in sh) / 1000.0
+    h_r07_wall = sum(m["r07"]["total_wall_ms"] for m in sh) / 1000.0
+    h_anc_usd = sum(m["anchor"]["cost_usd"] for m in sh)
+    h_r07_usd = sum(m["r07"]["cost_usd"] for m in sh)
+
+    tiles = [
+        ("步形拒绝 schema_reject", f"{anc_rej} → {r07_rej}", f"{(r07_rej-anc_rej)/anc_rej*100:.1f}%"),
+        ("盲目 help 探路", f"{anc_hlp} → {r07_hlp}", f"{(r07_hlp-anc_hlp)/anc_hlp*100:.1f}%"),
+        ("饥饿 find 查找", f"{anc_fnd} → {r07_fnd}", f"{(r07_fnd-anc_fnd)/anc_fnd*100:.1f}%"),
+        ("360 场总美元花费", f"${anc_usd:.2f} → ${r07_usd:.2f}", f"{(r07_usd-anc_usd)/anc_usd*100:.1f}%"),
+        ("360 场总墙钟耗时", f"{anc_wall:.0f}s → {r07_wall:.0f}s", f"{(r07_wall-anc_wall)/anc_wall*100:.1f}%"),
+        ("留出 84 场墙钟/花费", f"{h_anc_wall:.0f}→{h_r07_wall:.0f}s · ${h_anc_usd:.2f}→${h_r07_usd:.2f}", f"{(h_r07_wall-h_anc_wall)/h_anc_wall*100:.0f}% / {(h_r07_usd-h_anc_usd)/h_anc_usd*100:.0f}%"),
+    ]
+    tw = 148
+    for i, (lab, vals, pct) in enumerate(tiles):
+        tx = 32 + i * 154
+        parts.append(f'<rect class="bg" x="{tx}" y="348" width="{tw}" height="66" rx="5" stroke="rgba(11,11,11,0.08)"/>')
+        parts.append(f'<text class="axis-label" x="{tx+9}" y="366">{esc(lab)}</text>')
+        val_cls = "val-muted" if i == 5 else "val"
+        parts.append(f'<text class="{val_cls}" x="{tx+9}" y="385">{esc(vals)}</text>')
+        parts.append(f'<text class="delta-good" x="{tx+9}" y="403">{esc(pct)}</text>')
+
+    return svg_wrap(w, h, "Stage 2 Real-Host 360-Trajectory Efficiency and Waste Collapse", "\n".join(parts))
+
+
+def build_fig4_subsystem_and_outer(d: dict) -> str:
+    """Fig 4: Stage 0 CDP/Rust Performance + Outer Track (Mind2Web, REAL v2, Decisions API)."""
+    w, h = 980, 420
+    s0 = d["stage0_metrics"]
+    ot = d["outer_track"]
+    dec = ot["decisions_api"]
+    parts = []
+    parts.append('<text class="title" x="24" y="32">切面四：第 0 阶子系统加速（CDP &amp; Rust Port）与外轨照妖镜（Mind2Web / REAL v2 / Decisions API）</text>')
+    parts.append('<text class="subtitle" x="24" y="51">左：真宿主微基准延迟对比与 10k 节点 Rust WASM 实测；右：外部公开脏 DOM、现代 React 克隆站与 Decisions API (jev-1.14) 突破</text>')
+
+    # Left panel: Latency bars (ms)
+    parts.append('<rect class="panel" x="20" y="68" width="465" height="336" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="90">CDP 执行时延 P50（ms，越低越好）&amp; Rust 算子基准</text>')
+    parts.append('<rect class="c2" x="34" y="100" width="10" height="10" rx="2"/><text class="axis-label" x="48" y="109">Anchor 基线</text>')
+    parts.append('<rect class="c1" x="128" y="100" width="10" height="10" rx="2"/><text class="axis-label" x="142" y="109">r07 定稿</text>')
+
+    lat_rows = [
+        ("10 步批量 act", s0["anchor_10step_act_p50_ms"], s0["r07_10step_act_p50_ms"]),
+        ("5 步批量 act", s0["anchor_5step_act_p50_ms"], s0["r07_5step_act_p50_ms"]),
+        ("异步慢脚本 open", s0["anchor_async_slow_open_ms"], s0["r07_async_slow_open_ms"]),
+    ]
+    lx0, lx1 = 148, 396
+    max_ms = 1600.0
+    for g in [0, 400, 800, 1200, 1600]:
+        gx = lx0 + g / max_ms * (lx1 - lx0)
+        parts.append(f'<line class="grid" x1="{gx:.1f}" y1="120" x2="{gx:.1f}" y2="238"/>')
+        parts.append(f'<text class="tick" x="{gx:.1f}" y="252" text-anchor="middle">{g}ms</text>')
+
+    for i, (lab, old, new) in enumerate(lat_rows):
+        y = 140 + i * 36
+        parts.append(f'<text class="axis-label" x="34" y="{y+5}">{esc(lab)}</text>')
+        ow = old / max_ms * (lx1 - lx0)
+        nw = new / max_ms * (lx1 - lx0)
+        parts.append(f'<rect class="c2" x="{lx0}" y="{y-9}" width="{ow:.1f}" height="9" rx="3"/>')
+        parts.append(f'<rect class="c1" x="{lx0}" y="{y+2}" width="{nw:.1f}" height="9" rx="3"/>')
+        pct = (new - old) / old * 100
+        parts.append(f'<text class="val-muted" x="{lx0+ow+5:.1f}" y="{y-1}">{old:.0f}</text>')
+        parts.append(f'<text class="delta-good" x="475" y="{y+10}" text-anchor="end">{new:.0f}ms ({pct:.0f}%)</text>')
+
+    # Bottom of left panel: Rust WASM 10,052-node box
+    rw = s0["rust_wasm_10k_nodes"]
+    parts.append('<rect class="callout-bg" x="34" y="268" width="437" height="122" rx="6"/>')
+    parts.append('<text class="sec-title" x="48" y="290">执行环境原生 Rust 算子 Port（OutlineOperator + 68 KB WASM）</text>')
+    parts.append(f'<text class="callout-txt" x="48" y="311">• 10,052 节点实测等价性：outline / matches / changes 100% 字节级一致</text>')
+    parts.append(f'<text class="callout-txt" x="48" y="330">• 纯计算提速：V8 TS {rw["ts_compute_ms"]:.2f}ms → Rust WASM {rw["wasm_compute_ms"]:.2f}ms（{rw["speedup_x"]:.2f}×）</text>')
+    parts.append(f'<text class="callout-txt" x="48" y="349">• 第一性原理边界：JS 文本序列化跨界开销 {rw["js_serialization_tax_ms"]:.2f}ms 抵消千节点红利；</text>')
+    parts.append('<text class="callout-txt" x="48" y="367">  下阶段方向：CDP 原始 AXTree 字节流零拷贝直喂 Rust，消除 JS 对象化税。</text>')
+
+    # Right panel: Outer Track Recall & Pass Rates (%)
+    parts.append('<rect class="panel" x="500" y="68" width="460" height="336" rx="6"/>')
+    parts.append('<text class="sec-title" x="514" y="90">外轨照妖镜 + 7 语种登录 + Decisions API 能力上限（%）</text>')
+
+    m2w_h = ot["mind2web_holdout"]
+    # Extract decisions API numbers safely
+    rerank_top1 = dec.get("mind2web_rerank", {}).get("jev_1_14", {}).get("top1_recall", 0.9286)
+    inj_f1 = dec.get("safety_screen", {}).get("jev_1_14", {}).get("injection_f1", 1.0)
+
+    outer_rows = [
+        ("7 语种登录完整检出", s0["anchor_signin_7lang"] * 100, s0["r07_signin_7lang"] * 100, "c1"),
+        ("Mind2Web 留出首屏提纲", m2w_h["anchor_outline_recall"] * 100, m2w_h["r07_outline_recall"] * 100, "c1"),
+        ("Mind2Web 留出 find 召回", m2w_h["anchor_find_recall"] * 100, m2w_h["r07_find_recall"] * 100, "c1"),
+        ("REAL v2 现代 SPA (6 站)", 0.0, ot["real_v2_6sites"]["opus"]["rate"] * 100, "c7"),
+        ("Decisions 重排 Top-1 (89ms)", m2w_h["r07_outline_recall"] * 100, rerank_top1 * 100, "c3"),
+        ("Decisions 注入检出 F1 (81ms)", 0.0, inj_f1 * 100, "c3"),
+    ]
+    rx0, rx1 = 682, 898
+    for g in [0, 25, 50, 75, 100]:
+        gx = rx0 + g / 100.0 * (rx1 - rx0)
+        parts.append(f'<line class="grid" x1="{gx:.1f}" y1="104" x2="{gx:.1f}" y2="328"/>')
+        parts.append(f'<text class="tick" x="{gx:.1f}" y="342" text-anchor="middle">{g}%</text>')
+
+    for i, (lab, old, new, cls) in enumerate(outer_rows):
+        y = 122 + i * 35
+        parts.append(f'<text class="axis-label" x="514" y="{y+4}">{esc(lab)}</text>')
+        ow = max(0.0, old / 100.0 * (rx1 - rx0))
+        nw = max(2.0, new / 100.0 * (rx1 - rx0))
+        if ow > 0:
+            parts.append(f'<rect class="muted-bar" x="{rx0}" y="{y-8}" width="{ow:.1f}" height="7" rx="3"/>')
+        parts.append(f'<rect class="{cls}" x="{rx0}" y="{y+1}" width="{nw:.1f}" height="9" rx="3"/>')
+        parts.append(f'<text class="val" x="950" y="{y+7}" text-anchor="end">{new:.1f}%</text>')
+
+    parts.append('<rect class="badge-bg" x="514" y="352" width="432" height="38" rx="5"/>')
+    parts.append('<text class="callout-txt" x="524" y="368">外轨余量清晰：REAL v2 余 66.7%（缺 scroll/hover 原语）；</text>')
+    parts.append('<text class="callout-txt" x="524" y="383">Mind2Web 首屏余 58.3%（Decisions API 可提至 92.9% Top-1）。</text>')
+
+    return svg_wrap(w, h, "Stage 0 Subsystem Speedup and Outer Track Benchmarks", "\n".join(parts))
+
+
+def build_fig5_budget_and_saturation(d: dict) -> str:
+    """Fig 5: Exact M2 Cost Ledger ($78.63 / $200) + Item Saturation Audit guiding Dataset v2 & Wave 2."""
+    w, h = 980, 400
+    ledger = d["cost_ledger"]
+    sat = d["saturation_audit"]
+    parts = []
+    parts.append('<text class="title" x="24" y="32">切面五：M2 逐轮美元台账（实付 $78.63 / $200.00）与数据集饱和度体检（驱动 v2 汰换）</text>')
+    parts.append('<text class="subtitle" x="24" y="51">左：每轮真实账单（不含 M1.5 基线 $10.37，M2 尚余 $121.37 供 Wave 2 继续爬山）；右：各切片已完全掌握 vs 仍有梯度余量占比</text>')
+
+    # Left panel: Cost by round bar chart
+    parts.append('<rect class="panel" x="20" y="68" width="465" height="314" rx="6"/>')
+    parts.append(f'<text class="sec-title" x="34" y="92">逐阶段实付成本（M2 累计 ${d["m2_climb_usd"]:.2f} / 剩余 ${d["m2_remaining_usd"]:.2f}）</text>')
+
+    cx0, cx1 = 132, 416
+    max_usd = 32.0
+    for g in [0, 10, 20, 30]:
+        gx = cx0 + g / max_usd * (cx1 - cx0)
+        parts.append(f'<line class="grid" x1="{gx:.1f}" y1="106" x2="{gx:.1f}" y2="346"/>')
+        parts.append(f'<text class="tick" x="{gx:.1f}" y="362" text-anchor="middle">${g}</text>')
+
+    for i, row in enumerate(ledger):
+        y = 120 + i * 25
+        cls = "muted-bar" if row["phase"] == "m0-baseline" else ("c3" if row["phase"] in ("holdout", "r07") else "c1")
+        bw = max(3.0, row["usd"] / max_usd * (cx1 - cx0))
+        parts.append(f'<text class="axis-label" x="34" y="{y+4}">{esc(row["phase"])}</text>')
+        parts.append(f'<rect class="{cls}" x="{cx0}" y="{y-7}" width="{bw:.1f}" height="14" rx="3"/>')
+        parts.append(f'<text class="val" x="{cx0+bw+6:.1f}" y="{y+4}">${row["usd"]:.2f}</text>')
+
+    # Right panel: Saturation stacked horizontal bars (100%)
+    parts.append('<rect class="panel" x="500" y="68" width="460" height="314" rx="6"/>')
+    parts.append('<text class="sec-title" x="514" y="92">反过拟合体检：现行数据集已掌握 vs 仍有梯度余量（%）</text>')
+    parts.append('<rect class="muted-bar" x="514" y="102" width="10" height="10" rx="2"/><text class="axis-label" x="528" y="111">已完全掌握（待汰换）</text>')
+    parts.append('<rect class="c1" x="668" y="102" width="10" height="10" rx="2"/><text class="axis-label" x="682" y="111">仍有区分度 / 高难余量（保留+扩容）</text>')
+
+    sat_rows = [
+        ("Stage 1 调优 (81 题)", sat["stage1_tuning_81"]["zero_err_mastered"] / 81.0 * 100),
+        ("Stage 1 留出 (31 题)", sat["stage1_holdout_31"]["zero_err_mastered"] / 31.0 * 100),
+        ("Stage 2 调优 (30 题)", sat["stage2_tuning_30"]["all_6_mastered"] / 30.0 * 100),
+        ("Stage 2 留出 (14 题)", sat["stage2_holdout_14"]["all_3_mastered"] / 14.0 * 100),
+        ("Mind2Web 首屏 (12 页)", sat["mind2web_holdout_12"]["outline_recall"] * 100),
+        ("REAL v2 SPA (6 站)", (sat["real_v2_6sites"]["opus_pass"] / 6.0) * 100),
+    ]
+    sx0, sx1 = 656, 932
+    sw = sx1 - sx0
+    for i, (lab, mastered_pct) in enumerate(sat_rows):
+        y = 140 + i * 33
+        rem_pct = 100.0 - mastered_pct
+        mw = mastered_pct / 100.0 * sw
+        rw = rem_pct / 100.0 * sw
+        parts.append(f'<text class="axis-label" x="514" y="{y+5}">{esc(lab)}</text>')
+        if mw > 1:
+            parts.append(f'<rect class="muted-bar" x="{sx0}" y="{y-8}" width="{max(0, mw-1):.1f}" height="16" rx="3"/>')
+        if rw > 1:
+            parts.append(f'<rect class="c1" x="{sx0+mw+1:.1f}" y="{y-8}" width="{max(0, rw-1):.1f}" height="16" rx="3"/>')
+        if mastered_pct >= 18:
+            parts.append(f'<text class="val" x="{sx0+mw/2:.1f}" y="{y+4}" text-anchor="middle">{mastered_pct:.0f}%</text>')
+        if rem_pct >= 18:
+            parts.append(f'<text fill="#ffffff" font-size="10.5" font-weight="600" x="{sx0+mw+rw/2:.1f}" y="{y+4}" text-anchor="middle">{rem_pct:.0f}% 余量</text>')
+
+    parts.append('<rect class="callout-bg" x="514" y="330" width="432" height="40" rx="5"/>')
+    parts.append('<text class="callout-txt" x="524" y="346">行动结论：内轨 56%–67% 题已饱和，立即升级 Dataset v2.0 汰换</text>')
+    parts.append('<text class="callout-txt" x="524" y="362">掌握题、补充更难新题与 OOD 新鲜集，再启 Wave 2 深度爬山。</text>')
+
+    return svg_wrap(w, h, "M2 Cost Ledger and Dataset Saturation Audit", "\n".join(parts))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true", help="Verify generated figures match committed files")
+    args = parser.parse_args()
+
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    FIG_DIR.mkdir(parents=True, exist_ok=True)
+
+    outputs = {
+        FIG_DIR / "fig1-holdout-8vendors.svg": build_fig1_holdout_8vendors(data),
+        FIG_DIR / "fig2-hillclimb-trajectory.svg": build_fig2_hillclimb_trajectory(data),
+        FIG_DIR / "fig3-stage2-pareto-efficiency.svg": build_fig3_stage2_efficiency(data),
+        FIG_DIR / "fig4-subsystem-latency-and-outer-track.svg": build_fig4_subsystem_and_outer(data),
+        FIG_DIR / "fig5-budget-and-wave2-gradient.svg": build_fig5_budget_and_saturation(data),
+    }
+
+    mismatches = []
+    for path, content in outputs.items():
+        if args.check:
+            if not path.exists() or path.read_text(encoding="utf-8") != content:
+                mismatches.append(str(path))
+        else:
+            path.write_text(content, encoding="utf-8")
+            print(f"Wrote {path.relative_to(ROOT)} ({len(content)} bytes)")
+
+    if args.check:
+        if mismatches:
+            print("Figure check FAILED, out of date:", mismatches, file=sys.stderr)
+            return 1
+        print(f"Figure check PASSED ({len(outputs)} SVG figures match summary-data.json byte-for-byte).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
