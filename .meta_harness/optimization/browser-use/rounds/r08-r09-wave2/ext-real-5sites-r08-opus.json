@@ -1,0 +1,113 @@
+{
+  "scorer_version": "browser-use-v1.0",
+  "track": "external-real-v2-react-spas",
+  "source": "agi-inc/agisdk@97a245dc (Apache-2.0)",
+  "model": "anthropic/claude-opus-5.5",
+  "effort": "medium",
+  "n": 5,
+  "finish_protocol_ok_rate": 1,
+  "eval_pass_rate": 0.6,
+  "total_cost_usd": 3.60736,
+  "results": [
+    {
+      "id": "real-v2-dashdish-1",
+      "website": "dashdish",
+      "similar_to": "DoorDash",
+      "e2e_ms": 43665.9,
+      "turns": 20,
+      "calls": 20,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 4,
+      "cost_usd": 0.82592,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": ""
+    },
+    {
+      "id": "real-v2-gocalendar-10",
+      "website": "gocalendar",
+      "similar_to": "Google Calendar",
+      "e2e_ms": 30083,
+      "turns": 5,
+      "calls": 6,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 2,
+      "cost_usd": 0.2148,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": "I deleted the \"Dinner with Friends\" event (Italian Bistro, \"Casual dinner and catch up with friends\"). It's no longer on your calendar.\n\nThe calendar shows this dinner on Thursday, July 18 at 2:30am–4:00am, not on Wednesday. That's the only"
+    },
+    {
+      "id": "real-v2-gomail-1",
+      "website": "gomail",
+      "similar_to": "Gmail",
+      "e2e_ms": 54664.3,
+      "turns": 17,
+      "calls": 17,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 6,
+      "cost_usd": 1.04614,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": "I marked all emails as read and deleted the 3 Amazon-related emails.\n\n1. **Marked as read:** I selected every email on the first page and marked them read, and the inbox's 17-unread count went away. The 4 emails on page 2 (51–54) were never"
+    },
+    {
+      "id": "real-v2-networkin-1",
+      "website": "networkin",
+      "similar_to": "LinkedIn",
+      "e2e_ms": 31744.2,
+      "turns": 11,
+      "calls": 11,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 3,
+      "cost_usd": 0.63233,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": "I followed Microsoft and three popular companies, and each button now reads \"Following\":\n\n- **Microsoft** (Technology, Redmond, WA, about 1.0M followers), which I found by searching \"microsoft\"\n- **Adobe** (design tools)\n- **Y Combinator** "
+    },
+    {
+      "id": "real-v2-omnizon-13",
+      "website": "omnizon",
+      "similar_to": "Amazon",
+      "e2e_ms": 29638.2,
+      "turns": 13,
+      "calls": 14,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 4,
+      "cost_usd": 0.88818,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": false,
+        "exitCode": 0,
+        "stdout": "FAILURE"
+      },
+      "final_answer": "I ordered a cooking pot for your party, and Omnizon confirmed the order.\n\n**What I ordered:** NutriChef 8-Quart Stainless Steel Stock Pot with a see-through lid. It works on induction stoves and is dishwasher safe. I chose it because 8 quar"
+    }
+  ]
+}

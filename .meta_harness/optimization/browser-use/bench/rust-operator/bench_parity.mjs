@@ -251,21 +251,66 @@ try {
   ex.dealloc(sp, sl)
   ex.dealloc(pp, pl)
 
+  // Zero-copy raw CDP AXTree JSON byte-stream benchmark (no JS JSON.parse or serialization tax)
+  const cdpNodes = nodes.map(n => ({
+    backendDOMNodeId: n.node,
+    role: { value: n.role },
+    name: { value: n.name },
+    parentId: n.parent ?? -1,
+  }))
+  const rawCdp = Buffer.from(JSON.stringify({ nodes: cdpNodes }), 'utf8')
+  const [pp2, pl2] = writeStr('tab1~1~')
+  const t2 = performance.now()
+  let tsFromRaw
+  for (let i = 0; i < ITERS; i += 1) {
+    const parsed = JSON.parse(rawCdp.toString('utf8')).nodes.map(n => ({
+      node: n.backendDOMNodeId,
+      role: n.role.value,
+      name: n.name.value,
+      states: [],
+      value: null,
+      secret: false,
+      parent: n.parentId === -1 ? null : n.parentId,
+    }))
+    tsFromRaw = outlineOf(parsed, ref, 3200)
+  }
+  const tsRawMs = (performance.now() - t2) / ITERS
+  const t3 = performance.now()
+  let rustRawIds = []
+  for (let i = 0; i < ITERS; i += 1) {
+    const p = ex.alloc(rawCdp.byteLength)
+    new Uint8Array(ex.memory.buffer, p, rawCdp.byteLength).set(rawCdp)
+    const rlen = ex.op_outline_cdp_json(p, rawCdp.byteLength, pp2, pl2, 3200)
+    const out = readRes(rlen)
+    ex.dealloc(p, rawCdp.byteLength)
+    rustRawIds = out.split(',').slice(1).filter(Boolean).map(Number)
+  }
+  const rustRawMs = (performance.now() - t3) / ITERS
+  ex.dealloc(pp2, pl2)
+  const tsRawIds = tsFromRaw.items.map(item => Number(item.ref.split('~').at(-1)))
+  const rawParity = JSON.stringify(tsRawIds) === JSON.stringify(rustRawIds)
+
   console.log(
     JSON.stringify(
       {
         nodes: nodes.length,
         wasmBytes: readFileSync(wasmPath).byteLength,
-        parity,
+        parity: { ...parity, zeroCopyCdpJson: rawParity },
         tsOutlineMs: Number(tsMs.toFixed(3)),
         rustPureOutlineMs: Number(rustPureMs.toFixed(3)),
-        speedup: Number((tsMs / rustPureMs).toFixed(2)),
+        pureSpeedup: Number((tsMs / rustPureMs).toFixed(2)),
+        zeroCopyCdp: {
+          rawJsonKb: Number((rawCdp.byteLength / 1024).toFixed(1)),
+          tsJsonParseAndOutlineMs: Number(tsRawMs.toFixed(3)),
+          rustZeroCopyMs: Number(rustRawMs.toFixed(3)),
+          endToEndSpeedup: Number((tsRawMs / rustRawMs).toFixed(2)),
+        },
       },
       null,
       2,
     ),
   )
-  if (!parity.outline || !parity.matches || !parity.changes) process.exit(1)
+  if (!parity.outline || !parity.matches || !parity.changes || !rawParity) process.exit(1)
 } finally {
   dispose()
 }

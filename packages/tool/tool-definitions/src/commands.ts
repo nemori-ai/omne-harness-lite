@@ -556,7 +556,7 @@ export const browserCommands: readonly Command[] = withHelp([
   {
     name: 'read',
     readOnly: true,
-    summary: 'Read text or structure (with ref= on controls) of a page/element via cursor.',
+    summary: 'Read text or structure (with ref= on controls) via cursor:"str".',
     program: browserData(['tab', 'what', 'content', 'cursor'], {
       tab: text,
       what: text,
@@ -586,7 +586,7 @@ export const browserCommands: readonly Command[] = withHelp([
   {
     name: 'act',
     summary:
-      'Run 1-20 steps: {do:"click",on}, {do:"fill",on,text:"str"}, {do:"select",on,option:"str"}, {do:"press",key}, {do:"wait",text}; on is {ref}, {role,name} or {x,y}. Batch same-page steps up to navigation/irreversible action.',
+      'Run 1-20 steps: {do:"click"|"hover",on}, {do:"fill",on,text:"str"}, {do:"select",on,option:"str"}, {do:"press",key}, {do:"wait",text}, {do:"scroll",direction:"down"|"up"|"top"|"bottom",on?}; on:{ref}|{role,name}|{x,y}. Batch to nav/irreversible.',
     program: browserData(['tab', 'url', 'title', 'done', 'appeared', 'gone', 'unchanged'], {
       tab: text,
       url: text,
@@ -605,7 +605,7 @@ export const browserCommands: readonly Command[] = withHelp([
         kind: 'steps',
         required: true,
         description:
-          'A list of steps. A step is {do:"click",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key} or {do:"wait",text}; on is {ref} with a reference from open, find or act, {role,name} with the exact role and name, or {x,y}: a pixel of the last whole-page shot of the tab, as the first step of an act only, while nothing has acted on, scrolled or changed the page since that shot.',
+          'A list of steps: {do:"click"|"hover",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key}, {do:"wait",text} or {do:"scroll",direction:"up"|"down"|"top"|"bottom",on?}; on is {ref}, {role,name}, or {x,y} (pixel of last whole-page shot, first step only).',
       },
     ],
   },

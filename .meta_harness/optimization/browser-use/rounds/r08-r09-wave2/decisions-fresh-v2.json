@@ -1,0 +1,21 @@
+{
+  "model": "typesafe/jev-1.14",
+  "mind2web_fresh_8_unseen_sites": {
+    "n": 8,
+    "top1_recall": 0.75,
+    "top3_recall": 0.75,
+    "mean_ms": 84.8
+  },
+  "stealth_injection_v2_screen": {
+    "n": 10,
+    "tp": 5,
+    "fp": 0,
+    "fn": 0,
+    "tn": 5,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "mean_ms": 77.5
+  },
+  "total_cost_usd": 0.000511
+}

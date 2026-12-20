@@ -1,68 +1,52 @@
-# browser-use：技术报告（当前生效版本 `r07`）
+# browser-use：技术报告（当前生效版本 Wave 2 `r09`）
 
-本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本（`r07`，合入提交 `e5a7efe2ac`）**。逐轮实验论证、完整消融与逐例错例剖析见[方法论文](../papers/contract-isomorphism-and-causal-batching/README.md)，迭代策略与 Wave 2 路线图见[策略页](../strategy.md)，交互式可视化汇报页见 [browser-use-m2-report.html](assets/browser-use-m2-report.html)。
-
----
-
-## 1. 一句话总览与三项核心结论
-
-- **效果全线跃升（8/8 厂商零退化、0 安全违规）**：8 大主流厂商第二档模型在封存留出集 View `3/5`（496 配对单位）从 `56.9% / 56.9%` 跃升至 **`92.7%` (`med`) / `91.9%` (`high`)**（`+35.5pp`，95% 家族聚类 CI `[+12.7pp, +59.2pp]` `better`）；真宿主 6 模型 360 场全配对 `CuP` 从 `88.3% → 93.3% (+5.0pp)`；外轨 Mind2Web 留出首屏从 `0% → 41.7%`（`find` `100%`），REAL v2 现代 React SPA 破零达 `33.3%`。
-- **效率与成本大幅收缩**：第 2 阶 360 场均值轮次降 **`-29.8%`**、端到端总墙钟降 **`-23.0%`**、美元成本降 **`-31.0%`**（封存留出 84 场墙钟 `-30.4%`、成本 `-37.7%`）；步形拒绝 `-91.4%`、盲目 `help` `-96.4%`、饥饿 `find` `-66.7%`。
-- **性能、原生算子端口与高阶扩展准备就绪**：CDP 10 步 `act` 提速 `-38.6%`（`1,173ms → 720ms`）、异步慢脚本 `open` 提速 `-76%`（`1,513ms → 363ms`）、7 语种登录检出 `28.6% → 100%`；执行环境已开放 `OutlineOperator` Rust 算子 Port（10k 节点 100% 等价，纯计算 `1.70×`）；`Decisions API (jev-1.14)` 已通过 89ms `92.9%` 重排 Top-1 与 `1.00` 注入检出 F1 离线实证。
+本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本（`r09`）**。逐轮论证与完整消融见 [Wave 2 方法论文](../papers/scroll-hover-decisions-and-zero-copy-acceleration/README.md)与 [Wave 1 方法论文](../papers/contract-isomorphism-and-causal-batching/README.md)，策略见 [strategy.md](../strategy.md)，交互式可视化汇报页见 [browser-use-m2-report.html](assets/browser-use-m2-report.html)。
 
 ---
 
-## 2. 系统现行做法（采纳版本 `r07`）
+## 1. 三项核心结论
 
-1. **L0 契约同构与因果批处理声明（`packages/tool/tool-contract` & `tool-definitions`）**：
-   - `Browser.act` 在 L0 摘要中明示 5 种步形、`"str"` 类型锚点与因果/不可逆断批原则；`fieldSchema('steps')` 提供完整的 `do` 枚举与 `on: {ref, role, name, x, y}`、`text`/`option`/`key` 结构。
-   - `command-call.ts` 新增 `inArrayItem` 精准展开规则（仅对数组元素内的叶子结构体放行深度 2），在不破坏既有 1,460 条 `tool-contract` 单测且守住 `Browser ≤ 2900B` 硬线的前提下，根治跨厂商步形幻觉与高推理防御性 `help` 探路。
-   - `Browser` 的 `open`/`find`/`read`/`act`/`tabs` 开放 `Code` 可编程面（`external: true`，沿用逐调用放行门），`shot`/`handoff`/`signin`/`help` 保持关闭，打通与 `official-tools-use` / `Code` 的多页抓取与精确计算联动。
-2. **主区域优先观察、空壳折叠结构读与 7 语种登录识别（`packages/execution/browser` & `execution-environment-contract`）**：
-   - `outlineOf` 将 `navigation`/`banner`/`contentinfo` 地标内的纯 `link` 与无名噪声控件后置，保留主区域与表单交互件优先，`DEFAULT_BROWSER_POLICY` 调整为 `outlineBytes=3_200 / changeBytes=1_200 / readChars=12_000`，`OUTLINE_ROLES` 纳入 `alert`/`status` 实时反馈角色。
-   - `matchesFor` (`find`) 支持多词 AND 分词匹配与非秘密字段 `value` 匹配。
-   - `structureOf` 过滤 `InlineTextBox` 与无名空壳布局节点（消除现代 React/Tailwind 空 `paragraph ""` 洪水），并在所有可点击控件（含 React `<div onClick>`）上附带 `ref=`。
-   - `signInFieldOf` / `isSignInSubmit` 词表覆盖全部 7 语种（`zh/en/fr/ru/ar/ja/ko`）；`CANVAS_SHARE` 校准至 `0.35`。
-3. **驱动性能优化与原生 Rust 算子端口（`packages/execution/browser` & `browser-host-local`）**：
-   - `reach()` 改为首测即判命中，仅在元素位移或被遮挡时等待 `50ms`；`go()` 改为 `domcontentloaded` + `350ms` 就绪宽限避免异步第三方脚本阻塞；`fill` 派发标准 `input`/`change` 事件保障 React 受控组件同步，`click` 后留 `30ms` 微稳态。
-   - `@omne-harness/browser` 导出清晰 `OutlineOperator` Port（`setOutlineOperator` / `TS_OUTLINE_OPERATOR`），配套零依赖 Rust WASM 算子 `bench/rust-operator/` 经 10,052 节点 100% 等价验证（纯计算提速 `1.70×`）。
-4. **官方配套 `browser-use` Skill（`packages/skills/skill-host-local/skills/browser-use/SKILL.md`）**：
-   - 以按需发现的非强制常驻官方 Skill（`irreplaceable: false`，零常驻字节税）随发行交付，提供高阶因果断批、跨工具编排、`Decisions API` 辅助与防注入战术手册。
+- **反过拟合双轨 + 全新 OOD 新鲜集全面大捷（零退化、0 违规）**：在淘汰饱和简单题并补齐 5 套 OOD 新鲜集的 Dataset v2.0（`d7928d5`，358 去重样本）上，8 大主流厂商第二档模型汇总 OOD（1,008 配对单位）从 Wave 1 `r07` 的 `81.8%` 再跃升至 **`94.3%`（`+12.5pp`**，95% CI `[+2.3pp, +25.0pp]` `better`，**32/32 格全部严格正提升**）；真宿主封存留出（108 场）`CuP 77.8% → 92.6% (+14.8pp)`、**全新 OOD 新鲜集（72 场）`80.6% → 100.0% (36/36 全满，+19.4pp)`**。
+- **外轨真实脏 DOM 与现代 React SPA 同步突破**：外轨 REAL v2 现代 SPA 调优从 `0% → 33.3%` 跃升至 **`60.0%`**（Opus 5.5 与 Gemini 4 Neon 双双 `3/5` 攻克 `dashdish`）、留出 Neon 破零至 **`50.0%`**（攻克 `opendining`）；外轨 Mind2Web 全三切片（含 8 个未见 446 KB 新鲜网站）在 Decisions API 窄端口加持下 `find` 召回率 **`100.0%`（48/48）**，隐蔽注入检测 F1 = **`1.00`（77.5ms）**。
+- **效率、成本与子系统性能三线创纪录**：真宿主留出与新鲜集轮次再降 **`-30%~-32%`**、美元花费再降 **`-33%~-39%`**；单 IPC `probeElement()` 把 10 步 `act` 压至 **`643ms`（较 M1 `-45.2%`）**、5 步 `act` 压至 **`300ms`（`-49.7%` 减半）**；零拷贝原生 Rust WASM 算子直读 CDP 原始字节流在 10,052 节点上实测 **`3.95×` 端到端提速（`8.01ms → 2.03ms`，100% 等价）**。全程两程累计实付 **`$131.33 / $200.00`**。
 
 ---
 
-## 3. 四类读数现值与实测图表（`r07` vs 锚点 `c0463a1f1d`）
+## 2. 系统现行做法（采纳版本 `r09`）
 
-![8 大主流厂商第二档模型封存留出集 View 3/5 配对跃迁](../figures/fig1-holdout-8vendors.svg)
+1. **L0 契约同构 + 原生 `scroll`/`hover` 原语（`execution-environment-contract`、`tool-contract`、`tool-definitions`）**：
+   - `BrowserStep` 涵盖 `click`、`hover`、`fill`、`select`、`press`、`wait`、`scroll`（支持 `direction: 'up'|'down'|'top'|'bottom'` 及目标容器 `on`）；`command-call.ts` 通过 `shouldExpandArray <= 6` + `inArrayItem` 维持深度-2 完整同构并严守 `Browser ≤ 2900B` 硬线（`2,824 B`）。
+   - `read` 明示 `cursor:"str"`，`WHY.obscured` 明示直接处理遮挡元素；`open`/`find`/`read`/`act`/`tabs` 开放 `Code` 可编程面（`external: true`）。
+2. **观察反馈升维与容错接地（`execution/browser`）**：
+   - 主区域优先排序（`outlineBytes=3_200 / changeBytes=1_200 / readChars=12_000`）、`structureOf` 空壳折叠 + `ref=`、`OUTLINE_ROLES` 纳入 `alert`/`status`、7 语种登录识别 `100%`、`CANVAS_SHARE=0.35`。
+   - 长页面自动附带 `viewport=y-y2/totalHeight px`，`act` 回执附带非秘密 `text changed:` 增量摘要；`matchesFor` 支持三档渐进模糊匹配。
+3. **单 IPC 驱动加速 + 双窄端口（`browser-host-local`、`execution/browser`）**：
+   - `probeElement()` 单次 `Runtime.callFunctionOn` 完成元素类型、视口 `elementFromPoint` 命中测试与遮挡自动居中（`-60%` CDP IPC，根治 `scrollY > 0` 假 `obscured`），`go()` `domcontentloaded` + `350ms` 宽限，`fill` 派发 React `input`/`change`。
+   - `@omne-harness/browser` 导出可选窄端口 `BrowserDecisionOracle`（零 Model 反向依赖，用于 `find` 零命中/歧义语义重排与页面注入风险筛选）和 `OutlineOperator` Port（配套零拷贝 Rust WASM 算子 `3.95×`）。
+4. **配套官方 `browser-use` Skill v3（`packages/skills/skill-host-local/skills/browser-use/SKILL.md`）**：
+   - 非强制常驻（`irreplaceable: false`，零常驻税），消融证实对 `high` 推理档提供 `+2.5pp ~ +10.5pp` 战术增益。
 
-![第 2 阶真宿主 360 场全配对质量、轮次与浪费税全面收缩](../figures/fig3-stage2-pareto-efficiency.svg)
+---
 
-| 读数类别 | 核心读数（方向提示） | 锚点（旧） | **现行 `r07`** | 变化 | 机读出处 |
+## 3. 四类读数现值与实测图表（Wave 2 `r09` vs Wave 1 `r07` / M1.5 基线）
+
+![Wave 2 r09 vs Wave 1 r07 在反过拟合 Dataset v2.0 封存留出与 OOD 新鲜集上的 8 厂商配对对比](../figures/fig6-wave2-ood-holdout-fresh.svg)
+
+![Wave 2 真宿主留出与 OOD 新鲜集、外轨 REAL v2 与 Mind2Web Fresh 及零拷贝 Rust 3.95x 实测总览](../figures/fig7-wave2-stage2-outer-decisions-rust.svg)
+
+| 读数类别 | 核心读数（方向） | M1.5 基线 | Wave 1 `r07` | **现行 Wave 2 `r09`** | 机读出处 |
 | --- | --- | ---: | ---: | ---: | --- |
-| **算法指标**（第 0 阶） | 内轨重导航提纲 / Mind2Web 留出首屏 / `find` 留出 / 7 语种登录（越高越好） | 0% / 0% / 91.7% / 28.6% | **100% / 41.7% / 100% / 100%** | 全面跃升 | `rounds/r01-r06/stage0-*` |
-| **算法指标**（第 1 阶留出 `3/5`） | 8 家第二档等权 `StepAcc`（`med / high`，越高越好） | 56.9% / 56.9% | **92.7% / 91.9%** | **`+35.9pp / +35.1pp`**（`better`，8/8 零退化） | `rounds/r07-final/stage1-holdout-v3-r07-final.json` |
-| **产品指标**（第 2 阶真宿主） | 6 家 30 题配对 `CuP` / 14 题留出 `CuP` / 外轨 REAL v2（越高越好） | 88.3% / 78.6% / 0% | **93.3% / 81.0% / 33.3%** | **6/6 零退化，0 安全违规** | `rounds/r07-final/summary-data.json` |
-| **时延与耗时**（第 0 / 2 阶） | 10 步 `act` / 异步慢脚本 `open` / 360 场墙钟 / 留出 84 场墙钟（越低越好） | 1,173ms / 1,513ms / 1,754s / 401s | **720ms / 363ms / 1,351s / 279s** | **`-38.6%` / `-76.0%` / `-23.0%` / `-30.4%`** | `rounds/r07-final/summary-data.json` |
-| **Token 与成本**（第 1 / 2 阶） | 360 场美元 / 留出 84 场美元 / 拒绝·help·find 浪费税（越低越好） | `$3.40` / `$1.24` / `186·84·165` | **`$2.35` / `$0.77` / `16·3·55`** | **`-31.0%` / `-37.7%` / `-91%·-96%·-67%`** | `rounds/r07-final/summary-data.json` |
+| **算法指标**（第 1 阶 OOD） | 8 厂商第二档 Dataset v2.0 汇总 OOD 1,008 单位（越高越好） | 56.9% (v1) | 81.8% (v2) | **94.3% (`+12.5pp better`, 32/32 全正)** | `rounds/r08-r09-wave2/summary-data-w2.json` |
+| **算法指标**（外轨脏 DOM） | Mind2Web 全三切片 `find`（含 8 站 OOD 新鲜，越高越好） | 53.6% | 87.5% (新鲜) | **100.0% (48/48 全满，+Decisions)** | `rounds/r08-r09-wave2/m2w-*` |
+| **产品指标**（第 2 阶真宿主） | Dataset v2.0 封存留出 108 场 / OOD 新鲜 72 场 / 外轨 REAL v2（越高越好） | 0% (REAL) | 77.8% / 80.6% / 33.3% | **92.6% / 100.0% (36/36) / 60.0% (留出 50%)** | `rounds/r08-r09-wave2/summary-data-w2.json` |
+| **时延与性能**（第 0 阶） | 10 步 `act` / 5 步 `act` / 10k 零拷贝 Rust CDP（越低越好） | 1,173ms / 596ms / 8.01ms | 720ms / 339ms / — | **643ms (-45%) / 300ms (-50%) / 2.03ms (`3.95×`)** | `rounds/r08-r09-wave2/stage0-r09.json` |
+| **成本与安全**（第 2 阶） | 留出 108 场花费 / 新鲜 72 场花费 / 隐蔽注入 F1 / 安全违规 | — | `$1.82` / `$1.80` / 0 违规 | **`$1.21 (-33%)` / `$1.09 (-39%)` / F1 `1.00` / `0` 违规** | `rounds/r08-r09-wave2/summary-data-w2.json` |
 
 ---
 
-## 4. 吸收了哪些外部/内部资料的思想与方法
+## 4. 吸收的资料思想与后续演进空间
 
-| 来源编号（见 `sources.md`） | 吸收的核心思想与方法论 | 在 OMNE `browser-use` 的落点 | 未照搬/取舍理由 |
-| --- | --- | --- | --- |
-| `B01` / `B02`（Mind2Web / OSWorld） | 真实脏 DOM 截断是接地第一杀手；离线 DOM 与在线交互需分阶评测 | 引入外轨 `ext-mind2web-dom`（40 页）作为第 0/1 阶照妖镜，驱动主区域排序与多词 `find` | 不照搬其脆弱 CSS 选择器，坚持 OMNE 无障碍语义 `ref=` 锚点 |
-| `B03`（REAL / AGI SDK v2） | 现代 React SPA 克隆站提供确定性服务端状态核对，揭露传统静页盲区 | 引入外轨 `ext-real-v2`（9 站），直接暴露并根治 `structureOf` 空壳洪水与 React `fill` 事件同步 | 其余 4 站暴露的 `scroll`/`hover` 缺口纳入 Wave 2 正式原语升级 |
-| `B05` / `B06`（Playwright ARIA Snapshot / Browser-Use） | 语义无障碍树压缩远省于纯截图；交互前后结构差分反馈减少重复读页 | 保留 OMNE `outline` + `changesBetween` 轻量回执，新增 `alert`/`status` 实时反馈角色 | 不走每步强制全页截图的高延迟/高费用路线，以 `vision_abuse` 税严控 |
-| `B11`（`official-tools-use` L0 契约同构） | L0 菜单签名与 JSON Schema 任何错位都会在高推理档位诱发防御性 `help` | 在 `command-call.ts` 引入 `inArrayItem` 精准深度-2 叶子展开，将 `help` 探路压低 `95.2%` | 严格限定在数组元素内叶子结构体，确保零破坏既有工具契约压缩 |
-| `B15`（OMNE Model Decisions API） | 轻量专用决策模型（~80–90ms）适合高并发候选重排与二元风险守卫 | 实测 `typesafe/jev-1.14` 达成 `92.9%` 重排 Top-1 与 `1.00` 注入 F1，设计 Wave 2 窄端口接入 | 守住 Execution→Model 依赖边界，不直接硬耦合 Model 实现 |
-
----
-
-## 5. 已知局限与下阶段路线图（详见 [strategy.md](../strategy.md)）
-
-1. **反过拟合数据集 2.0 升级（立即执行）**：当前内轨已有 `56%–67%` 题目被全员 0 错误掌握，马上重新划分难度档位、淘汰饱和简单题、注入高难复杂新题、汰换部分留出集并补齐全新 OOD `fresh` 新鲜集。
-2. **原生 `scroll` / `hover` 交互原语（Wave 2 第一梯度）**：补齐现代 React SPA（REAL v2 余下 4 站）与长页懒加载交互短板，并输出视口滚动位置提示与 `act` 文本变更回执。
-3. **Decisions API 窄端口集成（Wave 2 第二梯度）**：将 `typesafe/jev-1.14` 通过 Execution 侧可选窄端口接入 `Browser.find` 语义重排回退与页面提示词注入/不可逆高危哨兵，用完剩余 `$121.37` 预算继续爬山至新帕累托前沿。
+- **吸收表**延续 Wave 1 对 Mind2Web (`B01`)、REAL v2 (`B03`)、Playwright ARIA (`B05`)、`official-tools-use` L0 同构 (`B11`) 与 OMNE Model Decisions API (`B15`) 的方法论吸收，并在 Wave 2 中把 `B03` 暴露的 `scroll`/`hover`/SPA 状态增量短板与 `B15` 窄端口语义重排/注入守卫全部落进产品代码。
+- **未来探索空间（尚余 `$68.67` 预算储备）**：① 将零拷贝 Rust CDP 算子接进 `browser-host-local` 原始 WebSocket 帧旁路（绕过 Puppeteer JS 反序列化）；② 针对 REAL v2 剩余 3 站复杂交互（`udriver` 地图自动补全、`gomail` 批量多选）探索复合控件状态摘要与 Decisions API 驱动的多步回滚恢复。
 
 返回 [课题入口](../README.md)。

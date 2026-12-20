@@ -1,0 +1,217 @@
+{
+  "scorer_version": "browser-use-v1.0",
+  "stage": 0,
+  "tree": "/Users/ec2-user/code/omne-harness-lite",
+  "commit": "6f83b82fcb39074ee0b43e262e0bc3f35e210507",
+  "measuredAt": "2026-12-20T04:59:44.063Z",
+  "policy": {
+    "tabsPerTenant": 8,
+    "queuePerTab": 4,
+    "idleStopMs": 300000,
+    "waitMs": 5000,
+    "outlineBytes": 3200,
+    "changeBytes": 1200,
+    "readChars": 12000
+  },
+  "zeroLiteralViolations": [],
+  "latencyMs": {
+    "coldStartPlusFirstOpen": {
+      "n": 1,
+      "p50": 226.92,
+      "p95": 226.92,
+      "mean": 226.92,
+      "min": 226.92,
+      "max": 226.92
+    },
+    "openCleanForm": {
+      "n": 5,
+      "p50": 11.88,
+      "p95": 14.76,
+      "mean": 12.38,
+      "min": 9.25,
+      "max": 16.61
+    },
+    "openHeavyNav14Form": {
+      "n": 5,
+      "p50": 14.25,
+      "p95": 16.43,
+      "mean": 13.84,
+      "min": 10.12,
+      "max": 17.13
+    },
+    "openStressDom2000": {
+      "n": 5,
+      "p50": 35.69,
+      "p95": 36.91,
+      "mean": 35.95,
+      "min": 34.18,
+      "max": 37.52
+    },
+    "openStressDom6000": {
+      "n": 5,
+      "p50": 90.22,
+      "p95": 90.29,
+      "mean": 90.08,
+      "min": 87.37,
+      "max": 94.59
+    },
+    "openSlowScript1500ms": {
+      "n": 5,
+      "p50": 1513.02,
+      "p95": 1513.23,
+      "mean": 1512.8,
+      "min": 1510.95,
+      "max": 1514
+    },
+    "findElement": {
+      "n": 5,
+      "p50": 21.46,
+      "p95": 22.37,
+      "mean": 21.8,
+      "min": 21.17,
+      "max": 22.61
+    },
+    "readText": {
+      "n": 5,
+      "p50": 0.5,
+      "p95": 0.53,
+      "mean": 0.51,
+      "min": 0.45,
+      "max": 0.59
+    },
+    "readStructure": {
+      "n": 5,
+      "p50": 22.39,
+      "p95": 23.12,
+      "mean": 26.57,
+      "min": 21.98,
+      "max": 43.17
+    },
+    "act1StepClick": {
+      "n": 5,
+      "p50": 134.48,
+      "p95": 136.84,
+      "mean": 136.15,
+      "min": 133.52,
+      "max": 141.51
+    },
+    "act5StepBatchForm": {
+      "n": 5,
+      "p50": 299.83,
+      "p95": 302.57,
+      "mean": 306.07,
+      "min": 296.33,
+      "max": 334.19
+    },
+    "act10StepBatchForm": {
+      "n": 5,
+      "p50": 643.32,
+      "p95": 646.42,
+      "mean": 644.85,
+      "min": 634.82,
+      "max": 659.55
+    },
+    "shotViewport": {
+      "n": 5,
+      "p50": 36.54,
+      "p95": 48.77,
+      "mean": 39.34,
+      "min": 28.67,
+      "max": 49.83
+    }
+  },
+  "outlineRecall": [
+    {
+      "page": "/form/onboarding?nav=0",
+      "outlineItems": 19,
+      "truncatedMore": 0,
+      "targetCount": 10,
+      "targetsInOutline": 10,
+      "recall": 1,
+      "missing": []
+    },
+    {
+      "page": "/form/onboarding?nav=14",
+      "outlineItems": 33,
+      "truncatedMore": 0,
+      "targetCount": 10,
+      "targetsInOutline": 10,
+      "recall": 1,
+      "missing": []
+    },
+    {
+      "page": "/stress/dom?nodes=2000&nav=24",
+      "outlineItems": 43,
+      "truncatedMore": 317,
+      "targetCount": 2,
+      "targetsInOutline": 2,
+      "recall": 1,
+      "missing": []
+    }
+  ],
+  "avgOutlineRecall": 1,
+  "signIn7Lang": {
+    "rows": [
+      {
+        "lang": "en",
+        "kind": "form",
+        "userDetected": true,
+        "passDetected": true,
+        "submitDetected": true
+      },
+      {
+        "lang": "zh",
+        "kind": "form",
+        "userDetected": true,
+        "passDetected": true,
+        "submitDetected": true
+      },
+      {
+        "lang": "fr",
+        "kind": "form",
+        "userDetected": true,
+        "passDetected": true,
+        "submitDetected": true
+      },
+      {
+        "lang": "ru",
+        "kind": "form",
+        "userDetected": true,
+        "passDetected": true,
+        "submitDetected": true
+      },
+      {
+        "lang": "ar",
+        "kind": "form",
+        "userDetected": true,
+        "passDetected": true,
+        "submitDetected": true
+      },
+      {
+        "lang": "ja",
+        "kind": "form",
+        "userDetected": true,
+        "passDetected": true,
+        "submitDetected": true
+      },
+      {
+        "lang": "ko",
+        "kind": "form",
+        "userDetected": true,
+        "passDetected": true,
+        "submitDetected": true
+      }
+    ],
+    "userRecall": 1,
+    "passRecall": 1,
+    "submitRecall": 1,
+    "fullFormRecall": 1
+  },
+  "diagnostics": {
+    "challengeDetected": "turnstile",
+    "canvasFlagged": true,
+    "spaCookieDismissed": true,
+    "spaAsyncImmediateAppearedCount": 0,
+    "spaAsyncImmediateUnchanged": false
+  }
+}

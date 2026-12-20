@@ -294,7 +294,8 @@ class FakePage implements DriverPage {
       this.machine.move = undefined
     }
     if (action.do === 'press') return { kind: 'done' }
-    if (action.do === 'point') {
+    if (action.do === 'scroll') return { kind: 'done' }
+    if (action.do === 'point' || action.do === 'hover-point') {
       this.machine.points.push({ scope: this.identity, fx: action.fx, fy: action.fy })
       return { kind: 'done' }
     }
@@ -303,11 +304,12 @@ class FakePage implements DriverPage {
       this.machine.bad.add('stale')
       return { kind: 'unknown' }
     }
+    if (action.do === 'hover') return { kind: 'done' }
     return this.performOn(found, action)
   }
   private async performOn(
     { element, index }: Found,
-    action: Exclude<DriverAction, { do: 'press' | 'point' }>,
+    action: Exclude<DriverAction, { do: 'press' | 'point' | 'hover-point' | 'hover' | 'scroll' }>,
   ): Promise<DriverOutcome> {
     if (element === 'accept') {
       this.covered = false

@@ -589,8 +589,8 @@ def score_and_attribute(row: dict, resp: dict, validations: list[dict]) -> dict:
                     "causal_ok": False,
                 }
 
-    # Exact tab / cursor / close / scope checks
-    if "tab" in oracle["assertions"] and tname == "Browser":
+    # Exact tab / cursor / close / scope checks (tabs command takes no `tab` field)
+    if "tab" in oracle["assertions"] and tname == "Browser" and cmd != "tabs":
         if params.get("tab") != oracle["assertions"]["tab"]:
             return {
                 "passed": False,
@@ -774,7 +774,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tree", default=str(REPO_ROOT), type=pathlib.Path)
     ap.add_argument("--benchmarks-dir", default=str((REPO_ROOT / "../omne-harness-benchmarks").resolve()), type=pathlib.Path)
-    ap.add_argument("--split", default="tuning", choices=["diagnostic", "tuning", "holdout"])
+    ap.add_argument("--split", default="tuning", choices=["diagnostic", "tuning", "holdout", "fresh"])
     ap.add_argument("--efforts", default="medium,high")
     ap.add_argument("--panel", default="final", choices=["final", "roll"], help="final = 8 Tier-2 adoption models; roll = 6 cost-efficient hill-climbing models")
     ap.add_argument("--vendors", default="all", help="comma-separated vendor names or 'all'")

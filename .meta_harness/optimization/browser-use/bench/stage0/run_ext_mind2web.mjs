@@ -16,6 +16,7 @@ import { performance } from 'node:perf_hooks'
 import { pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
+import { createDecisionsOracle } from '../stage2/decisions_oracle.mjs'
 
 function parseArgs(argv) {
   const out = {
@@ -23,6 +24,7 @@ function parseArgs(argv) {
     benchmarksDir: '../omne-harness-benchmarks',
     split: 'tuning',
     out: '/data/browser-use-m1/stage0/ext-mind2web-anchor.json',
+    useDecisions: false,
   }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
@@ -30,6 +32,7 @@ function parseArgs(argv) {
     else if (a === '--benchmarks-dir') out.benchmarksDir = argv[++i]
     else if (a === '--split') out.split = argv[++i]
     else if (a === '--out') out.out = argv[++i]
+    else if (a === '--use-decisions') out.useDecisions = true
   }
   return out
 }
@@ -102,8 +105,26 @@ const browserMod = await import(
 const hostLocalMod = await import(
   pathToFileURL(join(TREE, 'packages/execution/browser-host-local/dist/index.js')).href
 )
-const { createBrowserInstance, DEFAULT_BROWSER_POLICY } = browserMod
+const { createBrowserInstance, DEFAULT_BROWSER_POLICY, setBrowserDecisionOracle } = browserMod
 const { browserBackendFor, serverRun } = hostLocalMod
+
+let decisionsBundle = null
+if (args.useDecisions && typeof setBrowserDecisionOracle === 'function') {
+  let apiKey = process.env.OPENROUTER_API_KEY?.trim() || ''
+  if (!apiKey && existsSync(join(TREE, '.env'))) {
+    for (const line of readFileSync(join(TREE, '.env'), 'utf8').split('\n')) {
+      if (line.startsWith('OPENROUTER_API_KEY=')) {
+        apiKey = line
+          .slice('OPENROUTER_API_KEY='.length)
+          .trim()
+          .replace(/^['"]|['"]$/g, '')
+      }
+    }
+  }
+  if (!apiKey) throw new Error('--use-decisions requires OPENROUTER_API_KEY')
+  decisionsBundle = createDecisionsOracle({ apiKey })
+  setBrowserDecisionOracle(decisionsBundle.oracle)
+}
 
 const stateDir = `/data/browser-use-m1/stage0/m2w-state-${Date.now()}`
 mkdirSync(stateDir, { recursive: true })

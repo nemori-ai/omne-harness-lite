@@ -12,6 +12,7 @@ import type {
   PageEvent,
   PageFrame,
   ReadPage,
+  ScrollDirection,
   StepOutcome,
   StepRefusal,
   TabInfo,
@@ -130,15 +131,22 @@ function refused(
   return `rejected reason=${answer.reason} ${REASONS[answer.reason]?.(subject) ?? subject}`
 }
 
+const viewportLine = (viewport: PageBrief['viewport']) =>
+  viewport !== undefined && viewport.totalHeight > viewport.height + 100
+    ? [
+        `viewport=${String(viewport.y)}-${String(viewport.y + viewport.height)}/${String(viewport.totalHeight)}px`,
+      ]
+    : []
+
 export function pageText(page: PageBrief, head: string): string {
   const shown = `outline ${String(page.outline.length)} items${page.more === 0 ? '' : `, ${String(page.more)} more not shown (find or read structure)`}:`
-  return `${head}\n${external([`url=${page.url} title=${quote(page.title)}`, shown, ...page.outline.map(itemLine), ...challenged(page.challenge), ...events(page.events)])}`
+  return `${head}\n${external([`url=${page.url} title=${quote(page.title)}`, ...viewportLine(page.viewport), shown, ...page.outline.map(itemLine), ...challenged(page.challenge), ...events(page.events)])}`
 }
 
 /** Why a step or an act did not get through, and what to do next: the only grounds for a costlier way. */
 const WHY = {
   canvas: 'why: not found, the page is mostly canvas; next: shot, then act on a position in it',
-  obscured: 'why: something covers it; next: deal with what covers it first',
+  obscured: 'why: something covers it; next: click or dismiss the covering ref above first',
   unchanged:
     'why: no change; next: locate it another way, or wait for the page to change and look at a shot',
   person: (check: string) =>
@@ -180,10 +188,16 @@ export function actText(report: ActReport, steps: number, command = 'act'): stri
     : `stopped at step ${String(report.outcomes.length)} of ${String(steps)}`
   const appeared =
     report.appeared.length === 0 ? [] : ['appeared:', ...report.appeared.map(itemLine)]
+  const textChanges =
+    report.textChanges === undefined || report.textChanges.length === 0
+      ? []
+      : ['text changed:', ...report.textChanges.map(line => `- ${quote(line)}`)]
   return `${status} Browser ${command} tab=${report.tab} ${how}\n${external([
     `url=${report.url} title=${quote(report.title)}`,
+    ...viewportLine(report.viewport),
     ...report.outcomes.map((outcome, index) => outcomeLine(outcome, index, report.canvas)),
     ...appeared,
+    ...textChanges,
     `gone ${String(report.gone)}`,
     ...(report.unchanged ? [WHY.unchanged] : []),
     ...challenged(report.challenge),
@@ -191,7 +205,10 @@ export function actText(report: ActReport, steps: number, command = 'act'): stri
   ])}`
 }
 
-const STEP_DOES = ['click', 'fill', 'select', 'press', 'wait'] as const
+const STEP_DOES = ['click', 'hover', 'fill', 'select', 'press', 'wait', 'scroll'] as const
+const SCROLL_DIRECTIONS: readonly ScrollDirection[] = ['up', 'down', 'top', 'bottom']
+const isScrollDirection = (value: string | undefined): value is ScrollDirection =>
+  (SCROLL_DIRECTIONS as readonly (string | undefined)[]).includes(value)
 function stringOf(fields: ReadonlyMap<string, JsonValue>, name: string): string | undefined {
   const value = fields.get(name)
   return value?.kind === 'string' && value.value.length > 0 ? value.value : undefined
@@ -219,7 +236,7 @@ function textOf(fields: StepFields, name: string): string | undefined {
 }
 const onTarget =
   (
-    does: 'click' | 'fill' | 'select',
+    does: 'click' | 'hover' | 'fill' | 'select',
     then: (on: BrowserTarget, fields: StepFields) => BrowserStep | string,
   ) =>
   (fields: StepFields): BrowserStep | string => {
@@ -236,6 +253,20 @@ const STEP_OF: Readonly<Record<StepDo, (fields: StepFields) => BrowserStep | str
     return text === undefined ? 'wait needs text' : { do: 'wait', text }
   },
   click: onTarget('click', on => ({ do: 'click', on })),
+  hover: onTarget('hover', on => ({ do: 'hover', on })),
+  scroll: fields => {
+    const rawDir = stringOf(fields, 'direction')
+    if (rawDir !== undefined && !isScrollDirection(rawDir))
+      return `scroll direction is one of ${SCROLL_DIRECTIONS.join(', ')}`
+    const on = fields.has('on') ? targetOf(fields.get('on')) : undefined
+    if (fields.has('on') && on === undefined) return 'scroll on needs {ref} or {role,name}'
+    if (rawDir === undefined && on === undefined) return 'scroll needs direction or on'
+    return {
+      do: 'scroll',
+      ...(rawDir === undefined ? {} : { direction: rawDir }),
+      ...(on === undefined ? {} : { on }),
+    }
+  },
   select: onTarget('select', (on, fields) => {
     const option = textOf(fields, 'option')
     return option === undefined ? 'select needs option' : { do: 'select', on, option }
@@ -310,6 +341,8 @@ function stepRow(step: BrowserStep, named: Naming): string {
   switch (step.do) {
     case 'click':
       return `点${targetRow(step.on, named)}`
+    case 'hover':
+      return `悬停在${targetRow(step.on, named)}`
     case 'fill':
       return `在${targetRow(step.on, named)} 里填 ${step.value.kind === 'text' ? quote(step.value.text) : '表单给的秘密'}`
     case 'select':
@@ -318,6 +351,10 @@ function stepRow(step: BrowserStep, named: Naming): string {
       return `按 ${step.key}`
     case 'wait':
       return `等 ${quote(step.text)} 出现`
+    case 'scroll':
+      return step.on === undefined
+        ? `向 ${step.direction ?? 'down'} 滚动页面`
+        : `滚动${targetRow(step.on, named)}${step.direction === undefined ? '' : ` (${step.direction})`}`
   }
 }
 type Asked = Parameters<ToolReleaseDescriber<Arguments>>[0]
@@ -355,7 +392,9 @@ const describeAct: ToolReleaseDescriber<Arguments> = async input => {
   const steps = stepsOf(input.arguments.fields.get('steps'))
   if (typeof steps === 'string')
     return { rows: [siteRow((await whereOf(input, []))?.site), { label: '步骤', value: steps }] }
-  const refs = steps.flatMap(step => ('on' in step && step.on.by === 'ref' ? [step.on.ref] : []))
+  const refs = steps.flatMap(step =>
+    'on' in step && step.on !== undefined && step.on.by === 'ref' ? [step.on.ref] : [],
+  )
   const where = await whereOf(input, refs)
   const named: Naming = ref =>
     where === undefined ? undefined : (where.elements[refs.indexOf(ref)] ?? null)

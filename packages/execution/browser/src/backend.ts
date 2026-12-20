@@ -1,4 +1,9 @@
-import type { PageChallenge, PageEvent } from '@omne-harness/execution-environment-contract'
+import type {
+  PageChallenge,
+  PageEvent,
+  PageViewport,
+  ScrollDirection,
+} from '@omne-harness/execution-environment-contract'
 
 export type ScopeKey = string
 export type DocumentId = string
@@ -20,10 +25,13 @@ export type Point = { readonly fx: number; readonly fy: number }
 
 export type DriverAction =
   | { readonly do: 'click'; readonly node: NodeId }
+  | { readonly do: 'hover'; readonly node: NodeId }
   | ({ readonly do: 'point' } & Point)
+  | ({ readonly do: 'hover-point' } & Point)
   | { readonly do: 'fill'; readonly node: NodeId; readonly text: string; readonly secret: boolean }
   | { readonly do: 'select'; readonly node: NodeId; readonly option: string }
   | { readonly do: 'press'; readonly key: string }
+  | { readonly do: 'scroll'; readonly direction?: ScrollDirection; readonly node?: NodeId }
 
 export type DriverOutcome =
   | { readonly kind: 'done' }
@@ -71,6 +79,7 @@ export interface DriverPage {
   hit(point: Point): Promise<NodeId | null>
   canvasShare(): Promise<number>
   challenge(): Promise<PageChallenge | null>
+  viewport?(): Promise<PageViewport | null>
   drain(): readonly PageEvent[]
   show(): Promise<boolean>
   hide(): Promise<void>

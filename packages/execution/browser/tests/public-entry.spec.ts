@@ -9,14 +9,17 @@ it('the root entry exports the instance, its policy and the page outline', async
     'TS_OUTLINE_OPERATOR',
     'changesBetween',
     'createBrowserInstance',
+    'currentBrowserDecisionOracle',
     'currentOutlineOperator',
     'facilityResultOf',
     'instanceFacility',
     'matchesFor',
     'outlineOf',
     'sameTree',
+    'setBrowserDecisionOracle',
     'setOutlineOperator',
     'structureOf',
+    'textChangesBetween',
   ])
 })
 

@@ -250,7 +250,7 @@ describe('the commands over a scripted facility', () => {
     const { call } = world()
     const help = await call('help', { name: 'act' })
     expect(help).toMatch(/^done Browser help act\n/u)
-    expect(help).toContain('{do:"click",on}')
+    expect(help).toContain('{do:"click"|"hover",on}')
   })
 })
 
@@ -299,7 +299,10 @@ describe('the declaration', () => {
         type: 'object',
         required: ['do'],
         properties: {
-          do: { type: 'string', enum: ['click', 'fill', 'select', 'press', 'wait'] },
+          do: {
+            type: 'string',
+            enum: ['click', 'hover', 'fill', 'select', 'press', 'wait', 'scroll'],
+          },
           on: {
             type: 'object',
             properties: {
@@ -313,6 +316,7 @@ describe('the declaration', () => {
           text: { type: 'string' },
           option: { type: 'string' },
           key: { type: 'string' },
+          direction: { type: 'string', enum: ['up', 'down', 'top', 'bottom'] },
         },
       },
     })
@@ -986,8 +990,14 @@ describe('the arguments a command hands the facility', () => {
     ['x', 'steps is a list of one to twenty steps'],
     [{ item: [{ do: 'click', on: { ref: '1.1~1~5' } }] }, 'steps is a list of one to twenty steps'],
     [['x'], 'step 1: a step is an object'],
-    [[{}], 'step 1: do is one of click, fill, select, press, wait'],
-    [[{ do: 'hover' }], 'step 1: do is one of click, fill, select, press, wait'],
+    [[{}], 'step 1: do is one of click, hover, fill, select, press, wait, scroll'],
+    [[{ do: 'drag' }], 'step 1: do is one of click, hover, fill, select, press, wait, scroll'],
+    [[{ do: 'hover' }], 'step 1: hover needs on: {ref}, {role,name} or {x,y}'],
+    [[{ do: 'scroll' }], 'step 1: scroll needs direction or on'],
+    [
+      [{ do: 'scroll', direction: 'sideways' }],
+      'step 1: scroll direction is one of up, down, top, bottom',
+    ],
     [[{ do: 'press' }], 'step 1: press needs key'],
     [[{ do: 'press', key: '' }], 'step 1: press needs key'],
     [[{ do: 'wait' }], 'step 1: wait needs text'],

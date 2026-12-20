@@ -1,0 +1,52 @@
+{
+  "scorer_version": "browser-use-v1.0",
+  "track": "external-real-v2-react-spas",
+  "source": "agi-inc/agisdk@97a245dc (Apache-2.0)",
+  "model": "google/gemini-4-neon",
+  "effort": "medium",
+  "n": 2,
+  "finish_protocol_ok_rate": 0.5,
+  "eval_pass_rate": 0.5,
+  "total_cost_usd": 0.43331,
+  "results": [
+    {
+      "id": "real-v2-opendining-1",
+      "website": "opendining",
+      "similar_to": "OpenTable",
+      "e2e_ms": 56289.6,
+      "turns": 18,
+      "calls": 18,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 3,
+      "cost_usd": 0.21901,
+      "finish_parsed": true,
+      "eval": {
+        "evaluated": true,
+        "passed": true,
+        "exitCode": 0,
+        "stdout": "SUCCESS"
+      },
+      "final_answer": "I have booked your reservation at an Italian restaurant for today at 3:00 PM:\n\n- **Restaurant:** Evening Delight (Italian, North Beach)\n- **Date:** Today (Dec 20, 2026)\n- **Time:** 3:00 PM\n- **Party Size:** 2 people\n- **Status:** Booking Co"
+    },
+    {
+      "id": "real-v2-staynb-1",
+      "website": "staynb",
+      "similar_to": "Airbnb",
+      "e2e_ms": 140936.9,
+      "turns": 20,
+      "calls": 20,
+      "schema_rejects": 0,
+      "help_hedges": 0,
+      "starve_finds": 7,
+      "cost_usd": 0.2143,
+      "finish_parsed": false,
+      "eval": {
+        "evaluated": false,
+        "passed": false,
+        "stdout": "finish_json_unparsed"
+      },
+      "final_answer": ""
+    }
+  ]
+}

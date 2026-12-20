@@ -370,7 +370,10 @@ function fieldSchema(field: Field): unknown {
           type: 'object',
           required: ['do'],
           properties: {
-            do: { type: 'string', enum: ['click', 'fill', 'select', 'press', 'wait'] },
+            do: {
+              type: 'string',
+              enum: ['click', 'hover', 'fill', 'select', 'press', 'wait', 'scroll'],
+            },
             on: {
               type: 'object',
               properties: {
@@ -384,6 +387,7 @@ function fieldSchema(field: Field): unknown {
             text: { type: 'string' },
             option: { type: 'string' },
             key: { type: 'string' },
+            direction: { type: 'string', enum: ['up', 'down', 'top', 'bottom'] },
           },
         },
       }

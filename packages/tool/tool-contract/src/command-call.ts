@@ -362,7 +362,7 @@ function shouldExpandObject(
 ): boolean {
   if (depth <= maxDepth) return true
   if (depth === 1) {
-    if (inRequired && properties.entries.length <= 5) return true
+    if (inRequired && properties.entries.length <= (inArrayItem ? 6 : 5)) return true
     return (
       properties.entries.length <= 4 &&
       properties.entries.every(item => member(item.value, 'properties') === undefined)
@@ -416,7 +416,7 @@ function shouldExpandArray(
   const itemProps = member(items, 'properties')
   return (
     itemProps === undefined ||
-    (inRequired && itemProps.kind === 'object' && itemProps.entries.length <= 5)
+    (inRequired && itemProps.kind === 'object' && itemProps.entries.length <= 6)
   )
 }
 

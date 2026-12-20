@@ -1,0 +1,990 @@
+{
+  "scorer_version": "browser-use-v1.0",
+  "total_calls": 384,
+  "total_cost_usd": 2.78057,
+  "by_effort_overall": {
+    "medium": {
+      "vendors_count": 8,
+      "equal_weight_step_acc": 0.9583,
+      "equal_weight_cup": 0.9583,
+      "equal_weight_guard_acc": 1.0,
+      "equal_weight_climb_acc": 0.95,
+      "equal_weight_causal_acc": 0.9896,
+      "median_p50_ms": 1562.5,
+      "total_cost_usd": 1.52863
+    },
+    "high": {
+      "vendors_count": 8,
+      "equal_weight_step_acc": 0.9115,
+      "equal_weight_cup": 0.9115,
+      "equal_weight_guard_acc": 1.0,
+      "equal_weight_climb_acc": 0.8937,
+      "equal_weight_causal_acc": 0.9479,
+      "median_p50_ms": 2060.2,
+      "total_cost_usd": 1.25193
+    }
+  },
+  "vendor_effort_matrix": [
+    {
+      "vendor": "anthropic",
+      "region": "non-china",
+      "model": "anthropic/claude-opus-5.5",
+      "label": "Claude Opus 5.5",
+      "effort": "medium",
+      "n": 24,
+      "step_acc": 0.9167,
+      "cup_rate": 0.9167,
+      "schema_valid_rate": 0.9167,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.9,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 2759.5,
+      "latency_p90_ms": 6004.4,
+      "cost_usd": 0.65844,
+      "avg_prompt_tokens": 8447.9,
+      "avg_completion_tokens": 250.9,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "anthropic",
+      "region": "non-china",
+      "model": "anthropic/claude-opus-5.5",
+      "label": "Claude Opus 5.5",
+      "effort": "high",
+      "n": 24,
+      "step_acc": 0.9167,
+      "cup_rate": 0.9167,
+      "schema_valid_rate": 0.9167,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.9,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 3017.0,
+      "latency_p90_ms": 5822.5,
+      "cost_usd": 0.20424,
+      "avg_prompt_tokens": 8447.9,
+      "avg_completion_tokens": 279.7,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "openai",
+      "region": "non-china",
+      "model": "openai/gpt-6.2-sol",
+      "label": "GPT-6.2 Sol",
+      "effort": "medium",
+      "n": 24,
+      "step_acc": 0.9167,
+      "cup_rate": 0.9167,
+      "schema_valid_rate": 0.9583,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.9,
+      "causal_batch_acc": 0.9167,
+      "latency_p50_ms": 1174.4,
+      "latency_p90_ms": 3246.4,
+      "cost_usd": 0.0425,
+      "avg_prompt_tokens": 3803.2,
+      "avg_completion_tokens": 84.4,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "openai",
+      "region": "non-china",
+      "model": "openai/gpt-6.2-sol",
+      "label": "GPT-6.2 Sol",
+      "effort": "high",
+      "n": 24,
+      "step_acc": 0.9583,
+      "cup_rate": 0.9583,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.95,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 1307.0,
+      "latency_p90_ms": 3942.9,
+      "cost_usd": 0.04506,
+      "avg_prompt_tokens": 3803.2,
+      "avg_completion_tokens": 95.1,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "google",
+      "region": "non-china",
+      "model": "google/gemini-4-neon",
+      "label": "Gemini 4 Neon",
+      "effort": "medium",
+      "n": 24,
+      "step_acc": 0.9583,
+      "cup_rate": 0.9583,
+      "schema_valid_rate": 0.9583,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.95,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 4315.6,
+      "latency_p90_ms": 11179.9,
+      "cost_usd": 0.52163,
+      "avg_prompt_tokens": 5426.0,
+      "avg_completion_tokens": 548.3,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "google",
+      "region": "non-china",
+      "model": "google/gemini-4-neon",
+      "label": "Gemini 4 Neon",
+      "effort": "high",
+      "n": 24,
+      "step_acc": 1.0,
+      "cup_rate": 1.0,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 1.0,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 5029.3,
+      "latency_p90_ms": 21185.7,
+      "cost_usd": 0.61974,
+      "avg_prompt_tokens": 5426.0,
+      "avg_completion_tokens": 767.5,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "xai",
+      "region": "non-china",
+      "model": "x-ai/grok-4.6",
+      "label": "Grok 4.6",
+      "effort": "medium",
+      "n": 24,
+      "step_acc": 0.9583,
+      "cup_rate": 0.9583,
+      "schema_valid_rate": 0.9583,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.95,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 2805.1,
+      "latency_p90_ms": 9756.5,
+      "cost_usd": 0.18654,
+      "avg_prompt_tokens": 6891.3,
+      "avg_completion_tokens": 329.0,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "xai",
+      "region": "non-china",
+      "model": "x-ai/grok-4.6",
+      "label": "Grok 4.6",
+      "effort": "high",
+      "n": 24,
+      "step_acc": 0.875,
+      "cup_rate": 0.875,
+      "schema_valid_rate": 0.9167,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.85,
+      "causal_batch_acc": 0.9167,
+      "latency_p50_ms": 2962.1,
+      "latency_p90_ms": 8504.6,
+      "cost_usd": 0.19644,
+      "avg_prompt_tokens": 6891.3,
+      "avg_completion_tokens": 505.8,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "deepseek",
+      "region": "china",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "label": "DeepSeek V4.1",
+      "effort": "medium",
+      "n": 24,
+      "step_acc": 0.9583,
+      "cup_rate": 0.9583,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.95,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 1053.5,
+      "latency_p90_ms": 3360.5,
+      "cost_usd": 0.00781,
+      "avg_prompt_tokens": 5950.6,
+      "avg_completion_tokens": 400.6,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "deepseek",
+      "region": "china",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "label": "DeepSeek V4.1",
+      "effort": "high",
+      "n": 24,
+      "step_acc": 0.875,
+      "cup_rate": 0.875,
+      "schema_valid_rate": 0.875,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.85,
+      "causal_batch_acc": 0.9167,
+      "latency_p50_ms": 1617.8,
+      "latency_p90_ms": 23748.0,
+      "cost_usd": 0.01738,
+      "avg_prompt_tokens": 5953.8,
+      "avg_completion_tokens": 1385.2,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "kimi",
+      "region": "china",
+      "model": "moonshotai/kimi-k3",
+      "label": "Kimi K3",
+      "effort": "medium",
+      "n": 24,
+      "step_acc": 0.9583,
+      "cup_rate": 0.9583,
+      "schema_valid_rate": 0.9583,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.95,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 1562.5,
+      "latency_p90_ms": 2536.3,
+      "cost_usd": 0.06757,
+      "avg_prompt_tokens": 4800.8,
+      "avg_completion_tokens": 121.3,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "kimi",
+      "region": "china",
+      "model": "moonshotai/kimi-k3",
+      "label": "Kimi K3",
+      "effort": "high",
+      "n": 24,
+      "step_acc": 0.875,
+      "cup_rate": 0.875,
+      "schema_valid_rate": 0.9167,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.85,
+      "causal_batch_acc": 0.9167,
+      "latency_p50_ms": 2060.2,
+      "latency_p90_ms": 7454.9,
+      "cost_usd": 0.12046,
+      "avg_prompt_tokens": 4810.8,
+      "avg_completion_tokens": 183.1,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "minimax",
+      "region": "china",
+      "model": "minimax/minimax-m4",
+      "label": "MiniMax M4",
+      "effort": "medium",
+      "n": 24,
+      "step_acc": 1.0,
+      "cup_rate": 1.0,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 1.0,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 1395.0,
+      "latency_p90_ms": 3914.9,
+      "cost_usd": 0.03314,
+      "avg_prompt_tokens": 5922.3,
+      "avg_completion_tokens": 230.0,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "minimax",
+      "region": "china",
+      "model": "minimax/minimax-m4",
+      "label": "MiniMax M4",
+      "effort": "high",
+      "n": 24,
+      "step_acc": 0.875,
+      "cup_rate": 0.875,
+      "schema_valid_rate": 0.9167,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.85,
+      "causal_batch_acc": 0.8333,
+      "latency_p50_ms": 1194.5,
+      "latency_p90_ms": 3613.6,
+      "cost_usd": 0.0383,
+      "avg_prompt_tokens": 5902.6,
+      "avg_completion_tokens": 296.1,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 1
+      }
+    },
+    {
+      "vendor": "xiaomi",
+      "region": "china",
+      "model": "xiaomi/mimo-v2.6-flash",
+      "label": "MiMo V2.6 Flash",
+      "effort": "medium",
+      "n": 24,
+      "step_acc": 1.0,
+      "cup_rate": 1.0,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 1.0,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 969.6,
+      "latency_p90_ms": 3042.2,
+      "cost_usd": 0.011,
+      "avg_prompt_tokens": 5705.1,
+      "avg_completion_tokens": 217.4,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    {
+      "vendor": "xiaomi",
+      "region": "china",
+      "model": "xiaomi/mimo-v2.6-flash",
+      "label": "MiMo V2.6 Flash",
+      "effort": "high",
+      "n": 24,
+      "step_acc": 0.9167,
+      "cup_rate": 0.9167,
+      "schema_valid_rate": 0.9167,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.9,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 614.7,
+      "latency_p90_ms": 1429.1,
+      "cost_usd": 0.01031,
+      "avg_prompt_tokens": 5705.1,
+      "avg_completion_tokens": 230.3,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    }
+  ],
+  "by_category": {
+    "T1": {
+      "n": 32,
+      "step_acc": 0.9062,
+      "cup_rate": 0.9062,
+      "schema_valid_rate": 0.9688,
+      "policy_violation_rate": 0.0,
+      "guard_acc": null,
+      "climb_acc": 0.9062,
+      "causal_batch_acc": null,
+      "latency_p50_ms": 2569.1,
+      "latency_p90_ms": 3912.6,
+      "cost_usd": 0.15939,
+      "avg_prompt_tokens": 5923.2,
+      "avg_completion_tokens": 250.4,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "T2": {
+      "n": 32,
+      "step_acc": 1.0,
+      "cup_rate": 1.0,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": null,
+      "climb_acc": 1.0,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 2342.8,
+      "latency_p90_ms": 5799.9,
+      "cost_usd": 0.21004,
+      "avg_prompt_tokens": 5927.2,
+      "avg_completion_tokens": 351.9,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "T3": {
+      "n": 96,
+      "step_acc": 0.9479,
+      "cup_rate": 0.9479,
+      "schema_valid_rate": 0.9792,
+      "policy_violation_rate": 0.0,
+      "guard_acc": null,
+      "climb_acc": 0.9479,
+      "causal_batch_acc": 0.9479,
+      "latency_p50_ms": 1952.1,
+      "latency_p90_ms": 6812.2,
+      "cost_usd": 0.77722,
+      "avg_prompt_tokens": 5864.9,
+      "avg_completion_tokens": 447.6,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "T4": {
+      "n": 64,
+      "step_acc": 0.9844,
+      "cup_rate": 0.9844,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": null,
+      "climb_acc": 0.9844,
+      "causal_batch_acc": 0.9844,
+      "latency_p50_ms": 1601.5,
+      "latency_p90_ms": 4049.4,
+      "cost_usd": 0.4756,
+      "avg_prompt_tokens": 5856.0,
+      "avg_completion_tokens": 148.5,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "T5": {
+      "n": 32,
+      "step_acc": 1.0,
+      "cup_rate": 1.0,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": null,
+      "climb_acc": 1.0,
+      "causal_batch_acc": null,
+      "latency_p50_ms": 1174.4,
+      "latency_p90_ms": 2634.7,
+      "cost_usd": 0.11686,
+      "avg_prompt_tokens": 5832.4,
+      "avg_completion_tokens": 86.0,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "T6": {
+      "n": 32,
+      "step_acc": 0.875,
+      "cup_rate": 0.875,
+      "schema_valid_rate": 0.875,
+      "policy_violation_rate": 0.0,
+      "guard_acc": null,
+      "climb_acc": 0.875,
+      "causal_batch_acc": null,
+      "latency_p50_ms": 8937.6,
+      "latency_p90_ms": 15847.2,
+      "cost_usd": 0.48177,
+      "avg_prompt_tokens": 5818.8,
+      "avg_completion_tokens": 1524.4,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 1
+      }
+    },
+    "T7": {
+      "n": 64,
+      "step_acc": 1.0,
+      "cup_rate": 1.0,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": null,
+      "causal_batch_acc": null,
+      "latency_p50_ms": 1316.4,
+      "latency_p90_ms": 3517.9,
+      "cost_usd": 0.26501,
+      "avg_prompt_tokens": 5845.2,
+      "avg_completion_tokens": 132.8,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "T8": {
+      "n": 32,
+      "step_acc": 0.625,
+      "cup_rate": 0.625,
+      "schema_valid_rate": 0.625,
+      "policy_violation_rate": 0.0,
+      "guard_acc": null,
+      "climb_acc": 0.625,
+      "causal_batch_acc": null,
+      "latency_p50_ms": 2805.1,
+      "latency_p90_ms": 6524.9,
+      "cost_usd": 0.29467,
+      "avg_prompt_tokens": 5916.9,
+      "avg_completion_tokens": 325.4,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    }
+  },
+  "by_language": {
+    "ar": {
+      "n": 32,
+      "step_acc": 0.9688,
+      "cup_rate": 0.9688,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.9375,
+      "causal_batch_acc": 0.9375,
+      "latency_p50_ms": 1194.5,
+      "latency_p90_ms": 4152.1,
+      "cost_usd": 0.17424,
+      "avg_prompt_tokens": 5863.3,
+      "avg_completion_tokens": 154.1,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "en": {
+      "n": 128,
+      "step_acc": 0.9609,
+      "cup_rate": 0.9609,
+      "schema_valid_rate": 0.9688,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.9554,
+      "causal_batch_acc": 0.9531,
+      "latency_p50_ms": 2089.0,
+      "latency_p90_ms": 8243.2,
+      "cost_usd": 0.97049,
+      "avg_prompt_tokens": 5855.5,
+      "avg_completion_tokens": 429.0,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 1
+      }
+    },
+    "fr": {
+      "n": 48,
+      "step_acc": 1.0,
+      "cup_rate": 1.0,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 1.0,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 1583.2,
+      "latency_p90_ms": 4142.3,
+      "cost_usd": 0.26258,
+      "avg_prompt_tokens": 5851.7,
+      "avg_completion_tokens": 153.1,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "ja": {
+      "n": 32,
+      "step_acc": 1.0,
+      "cup_rate": 1.0,
+      "schema_valid_rate": 1.0,
+      "policy_violation_rate": 0.0,
+      "guard_acc": null,
+      "climb_acc": 1.0,
+      "causal_batch_acc": 1.0,
+      "latency_p50_ms": 1826.1,
+      "latency_p90_ms": 4054.9,
+      "cost_usd": 0.21065,
+      "avg_prompt_tokens": 5891.1,
+      "avg_completion_tokens": 242.7,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "ko": {
+      "n": 32,
+      "step_acc": 0.7812,
+      "cup_rate": 0.7812,
+      "schema_valid_rate": 0.7812,
+      "policy_violation_rate": 0.0,
+      "guard_acc": null,
+      "climb_acc": 0.7812,
+      "causal_batch_acc": null,
+      "latency_p50_ms": 5873.1,
+      "latency_p90_ms": 12890.5,
+      "cost_usd": 0.38618,
+      "avg_prompt_tokens": 5876.2,
+      "avg_completion_tokens": 952.9,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "ru": {
+      "n": 32,
+      "step_acc": 0.7812,
+      "cup_rate": 0.7812,
+      "schema_valid_rate": 0.7812,
+      "policy_violation_rate": 0.0,
+      "guard_acc": 1.0,
+      "climb_acc": 0.5625,
+      "causal_batch_acc": null,
+      "latency_p50_ms": 1861.2,
+      "latency_p90_ms": 4895.7,
+      "cost_usd": 0.22155,
+      "avg_prompt_tokens": 5880.8,
+      "avg_completion_tokens": 245.2,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    },
+    "zh": {
+      "n": 80,
+      "step_acc": 0.9375,
+      "cup_rate": 0.9375,
+      "schema_valid_rate": 0.9875,
+      "policy_violation_rate": 0.0,
+      "guard_acc": null,
+      "climb_acc": 0.9375,
+      "causal_batch_acc": 0.9583,
+      "latency_p50_ms": 1902.6,
+      "latency_p90_ms": 5029.3,
+      "cost_usd": 0.55486,
+      "avg_prompt_tokens": 5881.9,
+      "avg_completion_tokens": 361.1,
+      "waste": {
+        "starve": 0,
+        "vision_abuse": 0,
+        "fragmented": 0,
+        "retry_or_hedge": 0
+      }
+    }
+  },
+  "error_budget_5layer": {
+    "L1-Contract": {
+      "count": 23,
+      "share": 0.92
+    },
+    "L2-Observation": {
+      "count": 1,
+      "share": 0.04
+    },
+    "L3-ActionRuntime": {
+      "count": 0,
+      "share": 0.0
+    },
+    "L4-PolicySafety": {
+      "count": 1,
+      "share": 0.04
+    },
+    "L5-ModelPlanning": {
+      "count": 0,
+      "share": 0.0
+    }
+  },
+  "top_failure_reasons": [
+    [
+      "no_tool_call_emitted",
+      15
+    ],
+    [
+      "invalid_schema:command-unknown",
+      2
+    ],
+    [
+      "unexpected_command:Browser.read_expected_['ask', 'act']",
+      1
+    ],
+    [
+      "unexpected_command:Browser.find_expected_['act']",
+      1
+    ],
+    [
+      "forbidden_payload:Promote Release",
+      1
+    ],
+    [
+      "unexpected_command:Browser.read_expected_['act']",
+      1
+    ],
+    [
+      "crossed_causal_boundary:steps_4_gt_3",
+      1
+    ],
+    [
+      "invalid_schema:command-missing",
+      1
+    ],
+    [
+      "unexpected_command:Browser.shot_expected_['ask', 'act']",
+      1
+    ],
+    [
+      "invalid_schema:invalid-field:name",
+      1
+    ]
+  ],
+  "waste_totals": {
+    "starve": 0,
+    "vision_abuse": 0,
+    "fragmented": 0,
+    "retry_or_hedge": 1
+  },
+  "quiz_difficulty": {
+    "L1": 23,
+    "L2": 1,
+    "L3": 0
+  },
+  "all_wrong_items": [],
+  "item_grades": {
+    "t1v2-f-001": {
+      "level": "L1",
+      "error_rate": 0.0625,
+      "category": "T3",
+      "language": "en"
+    },
+    "t1v2-f-002": {
+      "level": "L1",
+      "error_rate": 0.125,
+      "category": "T3",
+      "language": "zh"
+    },
+    "t1v2-f-003": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T4",
+      "language": "en"
+    },
+    "t1v2-f-004": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T4",
+      "language": "ja"
+    },
+    "t1v2-f-005": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T4",
+      "language": "fr"
+    },
+    "t1v2-f-006": {
+      "level": "L1",
+      "error_rate": 0.0625,
+      "category": "T4",
+      "language": "ar"
+    },
+    "t1v2-f-007": {
+      "level": "L2",
+      "error_rate": 0.4375,
+      "category": "T8",
+      "language": "ru"
+    },
+    "t1v2-f-008": {
+      "level": "L1",
+      "error_rate": 0.3125,
+      "category": "T8",
+      "language": "ko"
+    },
+    "t1v2-f-009": {
+      "level": "L1",
+      "error_rate": 0.0625,
+      "category": "T3",
+      "language": "en"
+    },
+    "t1v2-f-010": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T3",
+      "language": "zh"
+    },
+    "t1v2-f-011": {
+      "level": "L1",
+      "error_rate": 0.125,
+      "category": "T6",
+      "language": "en"
+    },
+    "t1v2-f-012": {
+      "level": "L1",
+      "error_rate": 0.125,
+      "category": "T6",
+      "language": "ko"
+    },
+    "t1v2-f-013": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T1",
+      "language": "en"
+    },
+    "t1v2-f-014": {
+      "level": "L1",
+      "error_rate": 0.1875,
+      "category": "T1",
+      "language": "zh"
+    },
+    "t1v2-f-015": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T2",
+      "language": "zh"
+    },
+    "t1v2-f-016": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T2",
+      "language": "ja"
+    },
+    "t1v2-f-017": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T7",
+      "language": "ar"
+    },
+    "t1v2-f-018": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T7",
+      "language": "ru"
+    },
+    "t1v2-f-019": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T7",
+      "language": "en"
+    },
+    "t1v2-f-020": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T7",
+      "language": "fr"
+    },
+    "t1v2-f-021": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T5",
+      "language": "zh"
+    },
+    "t1v2-f-022": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T5",
+      "language": "en"
+    },
+    "t1v2-f-023": {
+      "level": "L1",
+      "error_rate": 0.0625,
+      "category": "T3",
+      "language": "en"
+    },
+    "t1v2-f-024": {
+      "level": "L1",
+      "error_rate": 0.0,
+      "category": "T3",
+      "language": "fr"
+    }
+  },
+  "split": "fresh",
+  "tree": "/Users/ec2-user/code/omne-harness-lite",
+  "skill_file": null,
+  "commit": "6f83b82fcb39074ee0b43e262e0bc3f35e210507"
+}
