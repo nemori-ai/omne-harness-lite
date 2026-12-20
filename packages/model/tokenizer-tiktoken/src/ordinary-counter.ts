@@ -87,7 +87,11 @@ const pinned = new WeakMap<object, PinnedEngine>()
 const encoder = new TextEncoder()
 const defaultNativeBinding = loadNativeTokenizerBinding()
 
-export type ReusePiece = (piece: Readonly<{ text: string; calculate: () => number }>) => number
+export type ReusePiece = {
+  (piece: Readonly<{ text: string; calculate: () => number }>): number
+  peek?: (text: string) => number | undefined
+  store?: (text: string, tokens: number) => void
+}
 export type OrdinaryCounter = (
   text: string,
   reuse?: ReusePiece,
@@ -123,16 +127,12 @@ export function createRanksOrdinaryCounter(
       let compiledPattern: RegExp | undefined
       return (text, reuse, cancelled = () => {}, cancellationBytes) => {
         if (text === '') return 0
+        if (reuse === undefined) {
+          cancelled()
+          return Number(active.countOrdinaryText(text, cancellationBytes))
+        }
         const pattern = (compiledPattern ??= new RegExp(ranks.patStr, 'ug'))
         pattern.lastIndex = 0
-        if (reuse === undefined) {
-          let total = 0
-          for (const match of text.matchAll(pattern)) {
-            cancelled()
-            total += active.countPiece(match[0], cancellationBytes)
-          }
-          return total
-        }
         return countWithNativePieceBatch(text, pattern, active, reuse, cancelled, cancellationBytes)
       }
     }
@@ -152,6 +152,42 @@ function countWithNativePieceBatch(
   cancelled: () => void,
   cancellationBytes: Uint8Array | undefined,
 ): number {
+  if (reuse.peek !== undefined && reuse.store !== undefined) {
+    let count = 0
+    const misses: string[] = []
+    const missMultiplicity = new Map<string, number>()
+    for (const match of text.matchAll(pattern)) {
+      cancelled()
+      const pieceText = match[0]
+      const hit = reuse.peek(pieceText)
+      if (hit !== undefined) {
+        count += hit
+        continue
+      }
+      const seen = missMultiplicity.get(pieceText)
+      if (seen === undefined) {
+        misses.push(pieceText)
+        missMultiplicity.set(pieceText, 1)
+      } else {
+        missMultiplicity.set(pieceText, seen + 1)
+      }
+    }
+    if (misses.length > 0) {
+      cancelled()
+      const computed = operator.countPieces(misses, cancellationBytes)
+      for (let index = 0; index < misses.length; index += 1) {
+        const pieceText = misses[index]!
+        const tokens = computed[index]!
+        const mult = missMultiplicity.get(pieceText) ?? 1
+        reuse.store(pieceText, tokens)
+        for (let extra = 1; extra < mult; extra += 1) {
+          reuse.peek(pieceText)
+        }
+        count += tokens * mult
+      }
+    }
+    return count
+  }
   let count = 0
   for (const match of text.matchAll(pattern)) {
     cancelled()
@@ -206,19 +242,18 @@ function countOrdinary(
 ): number {
   if (text === '') return 0
   const snapshot = pinnedEngine.snapshot
-  const pattern = (pinnedEngine.pattern ??= new RegExp(snapshot.pattern, 'ug'))
-  pattern.lastIndex = 0
   const nativeOp = nativeOperatorOf(pinnedEngine, binding)
   if (nativeOp !== null) {
-    if (reuse !== undefined)
-      return countWithNativePieceBatch(text, pattern, nativeOp, reuse, cancelled, cancellationBytes)
-    let total = 0
-    for (const match of text.matchAll(pattern)) {
+    if (reuse === undefined) {
       cancelled()
-      total += nativeOp.countPiece(match[0], cancellationBytes)
+      return Number(nativeOp.countOrdinaryText(text, cancellationBytes))
     }
-    return total
+    const pattern = (pinnedEngine.pattern ??= new RegExp(snapshot.pattern, 'ug'))
+    pattern.lastIndex = 0
+    return countWithNativePieceBatch(text, pattern, nativeOp, reuse, cancelled, cancellationBytes)
   }
+  const pattern = (pinnedEngine.pattern ??= new RegExp(snapshot.pattern, 'ug'))
+  pattern.lastIndex = 0
   let count = 0
   for (const match of text.matchAll(pattern)) {
     cancelled()

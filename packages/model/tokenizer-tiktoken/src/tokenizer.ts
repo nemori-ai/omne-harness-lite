@@ -76,18 +76,21 @@ export function createWorkerTokenizer(
   const allowed: ReadonlySet<string> = new Set(Object.keys(resources.specialTokens))
   const tokenizer: WorkerTokenizer = {
     definition: frozenDefinition(resources.definition),
-    count: (input, lease, cache, cancelled, cancellationBytes) =>
-      countSegments(
-        text =>
-          ordinary(
-            text,
-            piece => cache.count(lease, piece.text, piece.calculate),
-            cancelled,
-            cancellationBytes,
-          ),
+    count: (input, lease, cache, cancelled, cancellationBytes) => {
+      const reuse = Object.assign(
+        (piece: Readonly<{ text: string; calculate: () => number }>) =>
+          cache.count(lease, piece.text, piece.calculate),
+        {
+          peek: (text: string) => cache.peek(lease, text),
+          store: (text: string, tokens: number) => cache.recordMiss(lease, text, tokens),
+        },
+      )
+      return countSegments(
+        text => ordinary(text, reuse, cancelled, cancellationBytes),
         allowed,
         input,
-      ),
+      )
+    },
   }
   return succeed(Object.freeze(tokenizer))
 }

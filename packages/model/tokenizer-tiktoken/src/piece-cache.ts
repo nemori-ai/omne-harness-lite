@@ -22,21 +22,23 @@ export class PieceCache {
     this.limits = limits
   }
 
-  count(lease: number, piece: string, calculate: () => number): number {
-    let cache = this.leases.get(lease)
+  peek(lease: number, piece: string): number | undefined {
+    const cache = this.leases.get(lease)
     const found = cache?.entries.get(piece)
-    if (found !== undefined) {
-      this.hits++
-      this.entries.delete(found)
-      this.entries.add(found)
-      cache?.entries.delete(piece)
-      cache?.entries.set(piece, found)
-      return found.tokens
-    }
+    if (found === undefined) return undefined
+    this.hits++
+    this.entries.delete(found)
+    this.entries.add(found)
+    cache?.entries.delete(piece)
+    cache?.entries.set(piece, found)
+    return found.tokens
+  }
+
+  recordMiss(lease: number, piece: string, tokens: number): void {
     this.misses++
-    const tokens = calculate()
     const bytes = piece.length * 2 + 256
-    if (!this.canStore(bytes)) return tokens
+    if (!this.canStore(bytes)) return
+    let cache = this.leases.get(lease)
     if (cache === undefined) {
       cache = { entries: new Map(), bytes: 0 }
       this.leases.set(lease, cache)
@@ -48,6 +50,13 @@ export class PieceCache {
     cache.bytes += bytes
     this.bytes += bytes
     this.entries.add(entry)
+  }
+
+  count(lease: number, piece: string, calculate: () => number): number {
+    const cached = this.peek(lease, piece)
+    if (cached !== undefined) return cached
+    const tokens = calculate()
+    this.recordMiss(lease, piece, tokens)
     return tokens
   }
 

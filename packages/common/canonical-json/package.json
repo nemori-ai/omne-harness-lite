@@ -17,6 +17,11 @@
       "source": "./src/record.ts",
       "types": "./dist/record.d.ts",
       "import": "./dist/record.js"
+    },
+    "./text": {
+      "source": "./src/native-operator.ts",
+      "types": "./dist/native-operator.d.ts",
+      "import": "./dist/native-operator.js"
     }
   },
   "files": [

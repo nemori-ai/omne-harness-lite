@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { writeCanonicalTs } from './ts-canonical.ts'
+import type { CanonicalValue } from './index.ts'
 
 const EXPECTED_VERSION = 'omne-native-operators/1'
 const NATIVE_THRESHOLD_BYTES = 8192
@@ -82,4 +85,20 @@ export function createCanonicalOperator(
       return binding.canonicalDigestStrictJsonText(rawJson)
     },
   }
+}
+
+const defaultTextOperator = createCanonicalOperator({
+  canonicalizeValidatedText: rawJson => writeCanonicalTs(JSON.parse(rawJson) as CanonicalValue),
+  digestValidatedText: rawJson =>
+    `sha256:${createHash('sha256')
+      .update(writeCanonicalTs(JSON.parse(rawJson) as CanonicalValue), 'utf8')
+      .digest('hex')}`,
+})
+
+export function canonicalJsonFromStrictText(rawJson: string): string {
+  return defaultTextOperator.canonicalizeValidatedText(rawJson)
+}
+
+export function canonicalDigestFromStrictText(rawJson: string): string {
+  return defaultTextOperator.digestValidatedText(rawJson)
 }
