@@ -13,6 +13,7 @@ import { DEFAULT_SHUTDOWN_DEADLINE_MS } from './operator-defaults.ts'
 import { entryOfVersion } from './install-root.ts'
 import { readVersions, tellVersions, type Told } from '@omne-harness/assembly-cordis'
 import { UsageError } from './serve-command.ts'
+import { childEnv } from '../compile-cache.ts'
 
 export const SUPERVISE_USAGE =
   'usage: supervise [--install-root <abs dir>] [--fall-limit <n>] [--stable-ms <n>] [--backoff-base-ms <n>] [--backoff-max-ms <n>] [--stop-on-stdin-close] [serve options]'
@@ -290,6 +291,7 @@ export async function superviseCommand(argv: readonly string[], bin: string): Pr
         const own = versioned ? [ROOT_FLAG, root, STDIN_FLAG] : [STDIN_FLAG]
         return spawn(process.execPath, [entry, 'serve', ...serveArgs, ...own], {
           stdio: ['pipe', 'pipe', 'inherit'],
+          env: childEnv(),
         })
       },
       ...(root === undefined

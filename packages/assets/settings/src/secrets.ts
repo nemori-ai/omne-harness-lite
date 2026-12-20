@@ -65,10 +65,27 @@ export type SecretListPage = Readonly<{
   next: SecretListCursor | null
 }>
 
+export type SecretUseOutcome =
+  | Readonly<{ kind: 'secret'; value: SecretText }>
+  | 'missing'
+  | 'denied'
+  | 'unavailable'
+
+export type SecretDescribeManyResult =
+  | Readonly<{ kind: 'states'; states: ReadonlyMap<SecretBindingKey, SecretPresence> }>
+  | 'denied'
+  | 'unavailable'
+
+export type SecretUseManyResult =
+  | Readonly<{ kind: 'secrets'; items: ReadonlyMap<SecretBindingKey, SecretUseOutcome> }>
+  | 'denied'
+  | 'unavailable'
+
 export interface SecretCustodyManagement {
   bind(key: SecretBindingKey, secret: SecretText, configuredAt: Instant | null): SecretWriteResult
   unbind(key: SecretBindingKey): SecretRemoveResult
   describe(key: SecretBindingKey): SecretPresence | 'denied' | 'unavailable'
+  describeMany(keys: readonly SecretBindingKey[]): SecretDescribeManyResult
   list(
     scope: SecretScope,
     after: SecretListCursor | null,
@@ -77,7 +94,6 @@ export interface SecretCustodyManagement {
 }
 
 export interface SecretCustodyUse {
-  use(
-    key: SecretBindingKey,
-  ): Readonly<{ kind: 'secret'; value: SecretText }> | 'missing' | 'denied' | 'unavailable'
+  use(key: SecretBindingKey): SecretUseOutcome
+  useMany(keys: readonly SecretBindingKey[]): SecretUseManyResult
 }

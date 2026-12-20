@@ -51,9 +51,9 @@ const ITEMS = ['apiKey', 'organization'] as const
 function subject(label: string) {
   const vault = vaultAt(label)
   let unavailable = false
-  const custody: Pick<SecretVault, 'describe'> & SecretCustodyUse = {
-    describe: key => (unavailable ? 'unavailable' : vault.describe(key)),
-    use: key => (unavailable ? 'unavailable' : vault.use(key)),
+  const custody: Pick<SecretVault, 'describeMany'> & Pick<SecretCustodyUse, 'useMany'> = {
+    describeMany: keys => (unavailable ? 'unavailable' : vault.describeMany(keys)),
+    useMany: keys => (unavailable ? 'unavailable' : vault.useMany(keys)),
   }
   const keyOf = testKeyOf('suite-gateway')
   const port = createSecretCredentialPort<string>({
@@ -137,14 +137,14 @@ it('denies an unknown provider and another purpose without reading the vault', a
   ).toEqual({ failure: { kind: 'denied' } })
 })
 
-it('answers unavailable for a binding that the vault no longer serves between read and use', () => {
+it('answers unavailable when the custody cannot read the secrets', () => {
   const vault = vaultAt('race')
   const keyOf = testKeyOf('suite-gateway')
   const own = access('principal-a', identity('5'))
   const scope: SecretScope = { layer: 'tenant', tenant: own.tenant }
   for (const item of ITEMS) vault.bind(keyOf(scope, item), secretText(`synthetic-${item}`), null)
   const port = createSecretCredentialPort<string>({
-    custody: { describe: key => vault.describe(key), use: () => 'missing' },
+    custody: { describeMany: keys => vault.describeMany(keys), useMany: () => 'unavailable' },
     providers: new Map([[PROVIDER, { items: ITEMS, official: true, keyOf }]]),
   })
   expect(
@@ -157,6 +157,48 @@ it('answers unavailable for a binding that the vault no longer serves between re
   ).toEqual({ failure: { kind: 'unavailable' } })
 })
 
+it('reads the custody once per resolve and once per layerOf', () => {
+  const vault = vaultAt('counts')
+  const keyOf = testKeyOf('suite-gateway')
+  const own = access('principal-a', identity('5'))
+  const scope: SecretScope = { layer: 'tenant', tenant: own.tenant }
+  for (const item of ITEMS) vault.bind(keyOf(scope, item), secretText(`synthetic-${item}`), null)
+  let describes = 0
+  let uses = 0
+  const port = createSecretCredentialPort<string>({
+    custody: {
+      describeMany: keys => {
+        describes += 1
+        return vault.describeMany(keys)
+      },
+      useMany: keys => {
+        uses += 1
+        return vault.useMany(keys)
+      },
+    },
+    providers: new Map([[PROVIDER, { items: ITEMS, official: true, keyOf }]]),
+  })
+  expect(
+    port.resolve({
+      provider: PROVIDER,
+      layer: { layer: 'tenant' },
+      purpose: MODEL_SEND,
+      access: own,
+    }),
+  ).toEqual({
+    ok: new Map([
+      [ITEMS[0], 'synthetic-apiKey'],
+      [ITEMS[1], 'synthetic-organization'],
+    ]),
+  })
+  expect(uses).toBe(1)
+  expect(describes).toBe(0)
+  expect(port.layerOf({ provider: PROVIDER, official: false, access: own })).toEqual({
+    ok: { layer: 'tenant' },
+  })
+  expect(describes).toBe(1)
+})
+
 it('does not read the official layer once the tenant holds an item', () => {
   const vault = vaultAt('tenant-only')
   const keyOf = testKeyOf('suite-gateway')
@@ -166,8 +208,8 @@ it('does not read the official layer once the tenant holds an item', () => {
   const official = (key: Parameters<typeof vault.describe>[0]) => key.scope.layer === 'official'
   const port = createSecretCredentialPort<string>({
     custody: {
-      describe: key => (official(key) ? 'unavailable' : vault.describe(key)),
-      use: key => (official(key) ? 'unavailable' : vault.use(key)),
+      describeMany: keys => (keys.some(official) ? 'unavailable' : vault.describeMany(keys)),
+      useMany: keys => (keys.some(official) ? 'unavailable' : vault.useMany(keys)),
     },
     providers: new Map([[PROVIDER, { items: ITEMS, official: true, keyOf }]]),
   })

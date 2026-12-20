@@ -359,7 +359,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     writeSetLingerMs: LOCAL_WRITE_SET_LINGER_MS,
     walAutocheckpointPages: 1000,
     journalSizeLimitBytes: 67_108_864,
-    checkpointIntervalMs: 1000,
+    checkpointIntervalMs: 5000,
     checkpointWalBytes: 16_777_216,
     walReadPauseBytes: 67_108_864,
     walWriteStopBytes: 134_217_728,

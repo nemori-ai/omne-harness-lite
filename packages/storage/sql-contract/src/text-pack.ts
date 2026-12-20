@@ -12,7 +12,10 @@ export function packText(text: string): Uint8Array {
     plain.write(text, 1, 'utf8')
     return plain
   }
-  return Buffer.concat([Uint8Array.of(DEFLATED), deflateRawSync(Buffer.from(text, 'utf8'))])
+  return Buffer.concat([
+    Uint8Array.of(DEFLATED),
+    deflateRawSync(Buffer.from(text, 'utf8'), { level: 1 }),
+  ])
 }
 
 export function unpackText(bytes: Uint8Array): string {

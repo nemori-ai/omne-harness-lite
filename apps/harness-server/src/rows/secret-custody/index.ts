@@ -21,8 +21,10 @@ export abstract class SettingsSecretCustodyService
   abstract readonly bind: SecretCustodyManagement['bind']
   abstract readonly unbind: SecretCustodyManagement['unbind']
   abstract readonly describe: SecretCustodyManagement['describe']
+  abstract readonly describeMany: SecretCustodyManagement['describeMany']
   abstract readonly list: SecretCustodyManagement['list']
   abstract readonly use: SecretCustodyUse['use']
+  abstract readonly useMany: SecretCustodyUse['useMany']
 }
 export const settingsSecretCustodyKey = SettingsSecretCustodyService.provide
 
@@ -46,23 +48,29 @@ const unavailable: SecretCustodyManagement & SecretCustodyUse = {
   bind: () => 'not-written',
   unbind: () => 'not-written',
   describe: () => 'unavailable',
+  describeMany: () => 'unavailable',
   list: () => 'unavailable',
   use: () => 'unavailable',
+  useMany: () => 'unavailable',
 }
 
 class SettingsSecretCustodyImpl extends SettingsSecretCustodyService {
   readonly bind: SecretCustodyManagement['bind']
   readonly unbind: SecretCustodyManagement['unbind']
   readonly describe: SecretCustodyManagement['describe']
+  readonly describeMany: SecretCustodyManagement['describeMany']
   readonly list: SecretCustodyManagement['list']
   readonly use: SecretCustodyUse['use']
+  readonly useMany: SecretCustodyUse['useMany']
   constructor(ctx: Context, faces: SecretCustodyManagement & SecretCustodyUse) {
     super(ctx)
     this.bind = (key, secret, configuredAt) => faces.bind(key, secret, configuredAt)
     this.unbind = key => faces.unbind(key)
     this.describe = key => faces.describe(key)
+    this.describeMany = keys => faces.describeMany(keys)
     this.list = (scope, after, limit) => faces.list(scope, after, limit)
     this.use = key => faces.use(key)
+    this.useMany = keys => faces.useMany(keys)
   }
 }
 

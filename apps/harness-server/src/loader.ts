@@ -1,7 +1,7 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { ConfigError, distributionSchema, operatorSchema, parseBoundary } from './config-schema.ts'
 import { awaitReadiness, stopOf, type LoadedRow, type ReadinessReport } from './readiness.ts'
-import type { Swap } from '@omne-harness/assembly'
+import { edgesOf, startsAfter, type Swap } from '@omne-harness/assembly'
 import type { RowEntry } from './row.ts'
 import type { Trust } from './trust.ts'
 import type { Implementation, RowId, RowManifest, ServiceName, PluginRow } from './types.ts'
@@ -305,39 +305,124 @@ async function installEntryObjects(
   return undefined
 }
 
-/** Loads the rows in order and waits for each; once a row has failed or the deadline has passed it waits no more. */
+function waitingFor(rows: StartOptions['rows']): readonly (readonly number[])[] | undefined {
+  const names = rows.map(({ row }) => row.id)
+  const edges = edgesOf(
+    rows.map(({ row, manifest }) => ({
+      name: row.id,
+      provides: manifest.provides,
+      injects: manifest.injects,
+    })),
+  )
+  const after: ReadonlyMap<string, readonly string[]> = startsAfter(edges)
+  const entries = new Set<string>(
+    rows.filter(({ manifest }) => manifest.phase === 'entry').map(({ row }) => row.id),
+  )
+  const others = names.filter(name => !entries.has(name))
+  const index = new Map<string, number>(names.map((name, at) => [String(name), at]))
+  const needs = names.map(name => {
+    const set = new Set<string>()
+    for (const other of after.get(name) ?? []) set.add(other)
+    if (entries.has(name)) for (const other of others) set.add(other)
+    return [...set].flatMap(other => {
+      const at = index.get(String(other))
+      return at === undefined || other === name ? [] : [at]
+    })
+  })
+  const seen = Array.from({ length: rows.length }, () => 0)
+  const visiting = Array.from({ length: rows.length }, () => false)
+  const visit = (at: number): boolean => {
+    if (visiting[at] === true) return false
+    if (seen[at] === 2) return true
+    visiting[at] = true
+    for (const dep of needs[at] ?? []) if (!visit(dep)) return false
+    visiting[at] = false
+    seen[at] = 2
+    return true
+  }
+  for (let at = 0; at < rows.length; at += 1) if (!visit(at)) return undefined
+  return needs
+}
+
 async function loadRows(
   options: StartOptions,
   budget: Budget,
 ): Promise<{ loaded: LoadedRow[]; complete: boolean }> {
   const { root, trust } = options
   const loaded: LoadedRow[] = []
-  let stalled = false
-  for (const { row, manifest, plugin, entries, fixed } of options.rows) {
-    if (budget.stopped()) return { loaded, complete: false }
-    const ctx = trust.contextForRow(root, row.id)
-    for (const beside of [...(entries ?? []).map(entry => entry.plugin), ...(fixed ?? [])])
+  const make = (
+    row: StartOptions['rows'][number],
+  ): { entry: LoadedRow; settled: Promise<'loaded' | 'failed'> } => {
+    const ctx = trust.contextForRow(root, row.row.id)
+    for (const beside of [...(row.entries ?? []).map(entry => entry.plugin), ...(row.fixed ?? [])])
       ctx.plugin(beside)
-    const fiber = ctx.plugin(plugin, row.config)
+    const fiber = ctx.plugin(row.plugin, row.row.config)
     const entry: LoadedRow = {
-      id: row.id,
+      id: row.row.id,
       ctx,
       fiber,
-      manifest,
-      visible: trust.visibleNames(row.id),
+      manifest: row.manifest,
+      visible: trust.visibleNames(row.row.id),
     }
     loaded.push(entry)
-    if (stalled) continue
-    const settled = fiber.then(
-      () => 'loaded' as const,
-      (error: unknown) => {
-        entry.error = error
-        return 'failed' as const
-      },
+    const settled = Promise.resolve(
+      fiber.then(
+        () => 'loaded' as const,
+        (error: unknown) => {
+          entry.error = error
+          return 'failed' as const
+        },
+      ),
     )
-    const won = await budget.within(settled)
+    return { entry, settled }
+  }
+  const deps = waitingFor(options.rows)
+  if (deps === undefined) {
+    let stalled = false
+    for (let index = 0; index < options.rows.length; index += 1) {
+      if (budget.stopped()) return { loaded, complete: false }
+      const row = options.rows[index]
+      if (row === undefined) continue
+      const made = make(row)
+      if (stalled) continue
+      const won = await budget.within(made.settled)
+      if (won === STOP) return { loaded, complete: false }
+      if (won === DEADLINE || won === 'failed') stalled = true
+    }
+    return { loaded, complete: true }
+  }
+  const promises = new Map<number, Promise<'loaded' | 'failed'>>()
+  let stalled = false
+  for (let index = 0; index < options.rows.length; index += 1) {
+    if (budget.stopped()) return { loaded, complete: false }
+    if (!stalled) {
+      for (const dep of deps[index] ?? []) {
+        const pending = promises.get(dep)
+        if (pending === undefined) continue
+        const won = await budget.within(pending)
+        if (won === STOP) return { loaded, complete: false }
+        if (won === DEADLINE || won === 'failed') {
+          stalled = true
+          break
+        }
+      }
+    }
+    const row = options.rows[index]
+    if (row === undefined) continue
+    promises.set(index, make(row).settled)
+  }
+  if (!stalled && promises.size > 0) {
+    let signalFailure: (() => void) | undefined
+    const failed = new Promise<'failed'>(resolve => {
+      signalFailure = () => resolve('failed')
+    })
+    for (const pending of promises.values())
+      void pending.then(outcome => {
+        if (outcome === 'failed') signalFailure?.()
+      })
+    const all = Promise.all(promises.values()).then(() => 'loaded' as const)
+    const won = await budget.within(Promise.race([all, failed]))
     if (won === STOP) return { loaded, complete: false }
-    if (won === DEADLINE || won === 'failed') stalled = true
   }
   return { loaded, complete: true }
 }

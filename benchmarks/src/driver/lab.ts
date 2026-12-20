@@ -107,6 +107,7 @@ export type Lab = Readonly<{
   stateBytes: () => number
   runningSlots: () => number
   startedMs: number
+  readyMs: number
   stop: () => Promise<void>
 }>
 
@@ -379,6 +380,7 @@ export async function startLab(
   writeFileSync(distributionFile, JSON.stringify(labDistribution(release, assembly)))
   const profiling = profilingOf(input.profileTo)
   const startedMs = Date.now()
+  const spawnAt = performance.now()
   const child = spawn(
     process.execPath,
     [
@@ -428,6 +430,7 @@ export async function startLab(
     'the lab to accept',
     START_MS,
   )
+  const readyMs = performance.now() - spawnAt
   const of = (kind: string): Line[] => lines.filter(line => line['kind'] === kind)
   const runningSlots = (): number => {
     const slots = new Set<number>()
@@ -485,6 +488,7 @@ export async function startLab(
     stateBytes: () => bytesUnder(home),
     runningSlots,
     startedMs,
+    readyMs,
     stop: async () => {
       child.stdin.end()
       const timer = setTimeout(() => child.kill('SIGKILL'), profiling.stopMs)

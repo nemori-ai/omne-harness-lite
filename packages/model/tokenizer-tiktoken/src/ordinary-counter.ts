@@ -51,24 +51,41 @@ function snapshotPinnedEngine(engine: unknown): EngineSnapshot {
   }
 }
 
+type PinnedEngine = {
+  readonly snapshot: EngineSnapshot
+  pattern: RegExp | undefined
+}
+const pinned = new WeakMap<object, PinnedEngine>()
+const encoder = new TextEncoder()
+
 type ReusePiece = (piece: Readonly<{ text: string; calculate: () => number }>) => number
 export function createOrdinaryCounter(
   engine: Tiktoken,
 ): (text: string, reuse?: ReusePiece, cancelled?: () => void) => number {
-  const snapshot = snapshotPinnedEngine(engine)
+  const pinnedEngine = pinEngine(engine)
+  const snapshot = pinnedEngine.snapshot
   if (!snapshot.finite) return text => (text === '' ? 0 : engine.encode(text, [], []).length)
-  return (text, reuse, cancelled = () => {}) => countOrdinary(snapshot, text, reuse, cancelled)
+  return (text, reuse, cancelled = () => {}) => countOrdinary(pinnedEngine, text, reuse, cancelled)
+}
+
+function pinEngine(engine: unknown): PinnedEngine {
+  const known = typeof engine === 'object' && engine !== null ? pinned.get(engine) : undefined
+  if (known !== undefined) return known
+  const created: PinnedEngine = { snapshot: snapshotPinnedEngine(engine), pattern: undefined }
+  if (typeof engine === 'object' && engine !== null) pinned.set(engine, created)
+  return created
 }
 
 function countOrdinary(
-  snapshot: EngineSnapshot,
+  pinnedEngine: PinnedEngine,
   text: string,
   reuse: ReusePiece | undefined,
   cancelled: () => void,
 ): number {
   if (text === '') return 0
-  const pattern = new RegExp(snapshot.pattern, 'ug')
-  const encoder = new TextEncoder()
+  const snapshot = pinnedEngine.snapshot
+  const pattern = (pinnedEngine.pattern ??= new RegExp(snapshot.pattern, 'ug'))
+  pattern.lastIndex = 0
   let count = 0
   for (const match of text.matchAll(pattern)) {
     cancelled()

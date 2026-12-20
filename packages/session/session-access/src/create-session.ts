@@ -133,16 +133,13 @@ async function startingWith(
   resolved: ResolvedDefinition,
   body: Body<'create-session'>,
 ) {
-  const initialModelSelection = await initialSelection(
-    ports,
-    caller,
-    body,
-    resolved.initialModelSelection,
-  )
+  const [initialModelSelection, started, attached] = await Promise.all([
+    initialSelection(ports, caller, body, resolved.initialModelSelection),
+    initialLoop(ports, { ...caller, definition: resolved.candidate }, body.loop),
+    initialResource(ports, caller, body.resource),
+  ])
   if ('outcome' in initialModelSelection) return initialModelSelection
-  const started = await initialLoop(ports, { ...caller, definition: resolved.candidate }, body.loop)
   if ('outcome' in started) return started
-  const attached = await initialResource(ports, caller, body.resource)
   if ('outcome' in attached) return attached
   return { initialModelSelection, ...started, ...attached }
 }

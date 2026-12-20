@@ -619,12 +619,16 @@ describe('serve: the order of start and stop with fixture rows', () => {
     })
     expect(run.result.exitCode).toBe(0)
     // The storage row and the fixture rows need nothing of each other here: they start and stop side by side.
-    expect(run.startup['startedRows']).toEqual([
-      'fx-composition',
-      'storage',
+    expect([...(run.startup['startedRows'] as string[])].sort()).toEqual([
       'fx-business',
+      'fx-composition',
       'fx-entry',
+      'storage',
     ])
+    expect((run.startup['startedRows'] as string[]).at(-1)).toBe('fx-entry')
+    expect((run.startup['startedRows'] as string[]).indexOf('fx-business')).toBeGreaterThan(
+      (run.startup['startedRows'] as string[]).indexOf('fx-composition'),
+    )
     expect(log).toEqual([
       'start:fx-composition',
       'start:fx-business',

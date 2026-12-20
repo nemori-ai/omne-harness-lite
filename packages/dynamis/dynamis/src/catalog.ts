@@ -12,6 +12,7 @@ import {
 } from './answer.ts'
 import {
   byInstance,
+  byText,
   isPointName,
   placedBy,
   standing,
@@ -383,13 +384,30 @@ function breach(contract: Contract, entry: Placed): string | null {
 const problemOf = (contract: Contract, entry: Placed): string | null =>
   contract.name === CATALOG ? declarationProblem(entry) : breach(contract, entry)
 
+function spanOf(placed: readonly Placed[], point: string): readonly [number, number] {
+  const edge = (before: boolean): number => {
+    let low = 0
+    let high = placed.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      const order = byText((placed[middle] as Placed).point, point)
+      if (order < 0 || (!before && order === 0)) low = middle + 1
+      else high = middle
+    }
+    return low
+  }
+  return [edge(true), edge(false)]
+}
+
 function reading(registry: Registry, point: string, asker: Scope): readonly Placed[] {
-  return registry.placed.filter(
-    placed =>
-      placed.point === point &&
-      visible(placed.scope, asker) &&
-      standing(registry, placed.instance) === 'serving',
-  )
+  const [start, end] = spanOf(registry.placed, point)
+  const out: Placed[] = []
+  for (let at = start; at < end; at += 1) {
+    const placed = registry.placed[at] as Placed
+    if (visible(placed.scope, asker) && standing(registry, placed.instance) === 'serving')
+      out.push(placed)
+  }
+  return out
 }
 
 /** The instance whose locked entry of this key and id, at a scope shallower than `scope`, would put an entry placed at `scope` out. */

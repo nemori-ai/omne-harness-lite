@@ -24,7 +24,10 @@ const plugin: Plugin.Object = {
   apply(ctx: Context) {
     const custody = ctx.settingsSecretCustody
     const port = createSecretCredentialPort({
-      custody: { describe: key => custody.describe(key), use: key => custody.use(key) },
+      custody: {
+        describeMany: keys => custody.describeMany(keys),
+        useMany: keys => custody.useMany(keys),
+      },
       providers: credentialProviders(),
     })
     serveModelCredential(ctx, port)

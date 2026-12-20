@@ -240,6 +240,7 @@ async function runGroup(first: Queued): Promise<void> {
 }
 
 async function dispatch(item: Queued): Promise<void> {
+  if (item.request.kind !== 'read') wal.noteCommit()
   if (isCommitJob(item)) return runGroup(item)
   let reply: unknown
   try {

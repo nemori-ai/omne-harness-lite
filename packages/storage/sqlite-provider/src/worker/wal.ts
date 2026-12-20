@@ -28,6 +28,7 @@ export class WalMaintainer {
   private stalled = 0
   private lastFileBytes: number
   private frameBytes = 0
+  private dirty = false
   private readonly env: WalEnv
   private readonly db: () => DatabaseSync | null
   private readonly emit: (state: WalState) => void
@@ -81,15 +82,22 @@ export class WalMaintainer {
     }
   }
 
+  noteCommit(): void {
+    this.dirty = true
+  }
+
   tick(): TickReport {
+    const { checkpointIntervalMs, checkpointWalBytes } = this.env
+    if (!this.dirty && this.state === 'normal' && this.lastFileBytes <= checkpointWalBytes)
+      return { ran: null }
     const db = this.db()
     if (db === null || db.isTransaction) return { ran: null }
-    const { checkpointIntervalMs, checkpointWalBytes } = this.env
     const at = this.now()
     const fileBytes = this.walBytes()
     const grown = fileBytes > checkpointWalBytes && fileBytes > this.lastFileBytes
     if (at - this.lastAt < checkpointIntervalMs && !grown) return { ran: null }
     this.lastAt = at
+    this.dirty = false
     const mode = this.state === 'normal' ? 'PASSIVE' : 'TRUNCATE'
     const row = this.checkpoint(db, mode)
     this.lastFileBytes = this.walBytes()

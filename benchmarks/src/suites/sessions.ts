@@ -495,23 +495,39 @@ export const COLD_OPEN = suiteOf({
       setup: { restartBefore: [9, 17, 33, 65] },
     },
   },
-  judge: (trajectory, tier) =>
-    takenMeasured(
-      trajectory,
-      trajectory.openings.filter(opening => opening.cold),
-      {
-        name: 'rounds before the restart',
-        span: 'taking the first input after a restart',
-        from: 'cold-open: the first input after a restart costs the same however long the session is',
-        scales: tier.scales,
-        placeOf: opening => opening.round - 1,
-        gated: [OWN_BYTES, UNSWEPT_READS],
-        known: {
-          'commit bytes beyond the request of taking the first input after a restart':
-            REQUEST_NAMED,
-        },
+  judge: (trajectory, tier) => {
+    const cold = trajectory.openings.filter(opening => opening.cold)
+    const judged = takenMeasured(trajectory, cold, {
+      name: 'rounds before the restart',
+      span: 'taking the first input after a restart',
+      from: 'cold-open: the first input after a restart costs the same however long the session is',
+      scales: tier.scales,
+      placeOf: opening => opening.round - 1,
+      gated: [OWN_BYTES, UNSWEPT_READS],
+      known: {
+        'commit bytes beyond the request of taking the first input after a restart': REQUEST_NAMED,
       },
-    ),
+    })
+    const wallTimes = cold.flatMap(opening =>
+      opening.wallMs === undefined ? [] : [opening.wallMs],
+    )
+    return {
+      ...judged,
+      readings: [
+        ...judged.readings,
+        ...(wallTimes.length === 0
+          ? []
+          : [
+              {
+                name: 'wall ms of taking the first input after a restart',
+                kind: 'time' as const,
+                unit: 'ms',
+                value: median(wallTimes),
+              },
+            ]),
+      ],
+    }
+  },
 })
 
 const WATCH_AFTER = [2, 4, 8, 16]
@@ -594,6 +610,21 @@ export const CATCH_UP = suiteOf({
     return {
       readings: [
         ...readingsOf(trajectory.watchings, axis),
+        ...(() => {
+          const wallTimes = trajectory.watchings.flatMap(watching =>
+            watching.wallMs === undefined ? [] : [watching.wallMs],
+          )
+          return wallTimes.length === 0
+            ? []
+            : [
+                {
+                  name: 'wall ms of opening an observation',
+                  kind: 'time' as const,
+                  unit: 'ms',
+                  value: median(wallTimes),
+                },
+              ]
+        })(),
         {
           name: 'commits of opening an observation',
           kind: 'count',
