@@ -484,29 +484,27 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
                 acquisition: input.acquisition,
               }),
           }),
-        () => {
-          const terminalInput = {
-            ledger: input.ledger,
-            provider: name,
-            scope: input.scope,
-            settings: terminal,
-            unavailable: (missing: readonly (CommandPrerequisite | HostTerminalPrerequisite)[]) =>
-              report({
-                kind: 'terminalUnavailable',
-                provider: name,
-                generation,
-                missing,
-                acquisition: input.acquisition,
-              }),
-          }
-          return internals.retainedTerminals.facade({
+        () =>
+          internals.retainedTerminals.facade({
             acquisition: input,
             instance: domain.instance,
             generation,
             capacity: terminal.retainedCapacity,
-            ...execution.terminals(terminalInput),
-          })
-        },
+            ...execution.terminals({
+              ledger: input.ledger,
+              provider: name,
+              scope: input.scope,
+              settings: terminal,
+              unavailable: (missing: readonly (CommandPrerequisite | HostTerminalPrerequisite)[]) =>
+                report({
+                  kind: 'terminalUnavailable',
+                  provider: name,
+                  generation,
+                  missing,
+                  acquisition: input.acquisition,
+                }),
+            }),
+          }),
         elsewhere,
       )
       return answerAdmission(admitted, input.acquisition)

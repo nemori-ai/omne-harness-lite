@@ -253,6 +253,27 @@ function releaseOver(core: Core): StandingReservations['release'] {
   }
 }
 
+async function drainAllReservations(
+  read: (input: JsonValue) => Promise<RecordRow | undefined>,
+  settle: (reservation: NonNullable<ReturnType<typeof reservationOf>>) => Promise<{ kind: string }>,
+  organization: string,
+  account: string,
+): Promise<boolean> {
+  let after = ''
+  for (;;) {
+    const pending = await read({ query: 'reservations', after, limit: 100, organization, account })
+    if (pending === undefined || !Array.isArray(pending['rows'])) return false
+    let last = after
+    for (const candidate of pending['rows']) {
+      const reservation = record(candidate) ? reservationOf(candidate) : undefined
+      if (reservation === undefined || (await settle(reservation)).kind !== 'terminal') return false
+      last = reservation.id
+    }
+    if (pending['more'] !== true || pending['rows'].length === 0 || last === after) return true
+    after = last
+  }
+}
+
 export function coordinationOver(core: Core) {
   const read = async (input: JsonValue): Promise<RecordRow | undefined> => {
     try {
@@ -483,28 +504,8 @@ export function coordinationOver(core: Core) {
     }
   }
 
-  const drainReservations = async (organization: string, account: string): Promise<boolean> => {
-    let after = ''
-    for (;;) {
-      const pending = await read({
-        query: 'reservations',
-        after,
-        limit: 100,
-        organization,
-        account,
-      })
-      if (pending === undefined || !Array.isArray(pending['rows'])) return false
-      let last = after
-      for (const candidate of pending['rows']) {
-        const reservation = record(candidate) ? reservationOf(candidate) : undefined
-        if (reservation === undefined || (await settle(reservation)).kind !== 'terminal')
-          return false
-        last = reservation.id
-      }
-      if (pending['more'] !== true || pending['rows'].length === 0 || last === after) return true
-      after = last
-    }
-  }
+  const drainReservations = (organization: string, account: string): Promise<boolean> =>
+    drainAllReservations(read, settle, organization, account)
 
   const applyAttempt = async (
     operationId: string,

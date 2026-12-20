@@ -56,6 +56,48 @@ function materialSize(material: ReplayMaterial): number | undefined {
   return size
 }
 
+function stageDeclarations<P>(
+  world: World<P>,
+  s: ScopeState,
+  material: ReplayMaterial,
+  staged: Staged,
+): FinishReplayResult | null {
+  const descriptors = new Map(world.catalogOf(s))
+  for (const { change } of material.registrations) {
+    if (change.scope.ref !== s.scope.ref || !tenantEquals(change.tenant, s.tenant))
+      return { kind: 'invalid', reason: 'malformed-input' }
+    if (change.basedOn !== staged.revision) return { kind: 'invalid', reason: 'replay-incomplete' }
+    if (change.kind === 'add' && change.declaration && !descriptors.has(change.key)) {
+      staged.declarations.set(change.key, change.declaration)
+      descriptors.set(change.key, change.declaration)
+    }
+    const judged = judgeRegistration(change, {
+      descriptors,
+      scopeTenant: s.tenant,
+      existing: staged.registrations.get(change.key) ?? null,
+      creating: change.creating,
+    })
+    if ('failure' in judged)
+      return { kind: 'invalid', reason: 'registration', rejections: judged.failure }
+    staged.revision++
+    if (change.kind === 'remove') staged.registrations.delete(change.key)
+    else
+      staged.registrations.set(change.key, {
+        scope: s.scope,
+        tenant: s.tenant,
+        key: change.key,
+        bindings: change.bindings,
+        parameters: change.parameters,
+        required:
+          change.kind === 'add'
+            ? change.required
+            : (staged.registrations.get(change.key)?.required ?? false),
+        revision: staged.revision,
+      })
+  }
+  return null
+}
+
 function ownMaterial(material: ReplayMaterial): ReplayMaterial | undefined {
   const registrations: { commit: { commit: string }; change: RegistrationChange }[] = []
   for (const item of material.registrations) {
@@ -182,41 +224,8 @@ export function createReplay<P>(world: World<P>) {
       values: new Map(),
       ended: material.end,
     }
-    const descriptors = new Map(world.catalogOf(s))
-    for (const { change } of material.registrations) {
-      if (change.scope.ref !== s.scope.ref || !tenantEquals(change.tenant, s.tenant))
-        return { kind: 'invalid', reason: 'malformed-input' }
-      if (change.basedOn !== staged.revision)
-        return { kind: 'invalid', reason: 'replay-incomplete' }
-      if (change.kind === 'add' && change.declaration && !descriptors.has(change.key)) {
-        staged.declarations.set(change.key, change.declaration)
-        descriptors.set(change.key, change.declaration)
-      }
-      const judged = judgeRegistration(change, {
-        descriptors,
-        scopeTenant: s.tenant,
-        existing: staged.registrations.get(change.key) ?? null,
-        creating: change.creating,
-      })
-      if ('failure' in judged)
-        return { kind: 'invalid', reason: 'registration', rejections: judged.failure }
-      staged.revision++
-      if (change.kind === 'remove') staged.registrations.delete(change.key)
-      else
-        staged.registrations.set(change.key, {
-          scope: s.scope,
-          tenant: s.tenant,
-          key: change.key,
-          bindings: change.bindings,
-          parameters: change.parameters,
-          required:
-            change.kind === 'add'
-              ? change.required
-              : (staged.registrations.get(change.key)?.required ?? false),
-          revision: staged.revision,
-        })
-    }
-    return stageCheckpoints(s, material, staged)
+    const failed = stageDeclarations(world, s, material, staged)
+    return failed ?? stageCheckpoints(s, material, staged)
   }
 
   function stageCheckpoints(

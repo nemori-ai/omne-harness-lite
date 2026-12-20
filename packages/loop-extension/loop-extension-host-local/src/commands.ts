@@ -399,17 +399,23 @@ export function createCommandHost<P>(input: CommandHostInput<P>) {
     return commandResult(seen.observation)
   }
 
-  const inFlight = new Set<Promise<unknown>>()
+  let active = 0
+  let drained: (() => void) | undefined
 
   const implementations: CommandImplementations<P> = async ({ access, member, declaration }) =>
     succeed((call, signal, mode) => {
+      active += 1
       const work = invoke(access, member, declaration, call, signal, mode)
-      const tracked = work.then(
-        () => undefined,
-        () => undefined,
+      void work.then(
+        () => {
+          active -= 1
+          if (active === 0) drained?.()
+        },
+        () => {
+          active -= 1
+          if (active === 0) drained?.()
+        },
       )
-      inFlight.add(tracked)
-      void tracked.finally(() => inFlight.delete(tracked))
       return work
     })
 
@@ -419,7 +425,10 @@ export function createCommandHost<P>(input: CommandHostInput<P>) {
     async close(): Promise<void> {
       closed = true
       await settled?.catch(() => undefined)
-      await Promise.allSettled(inFlight)
+      if (active > 0)
+        await new Promise<void>(resolve => {
+          drained = resolve
+        })
       for (const opening of ledgers.values()) {
         const ledger = await opening
         if (ledger !== 'unavailable') await ledger.close()

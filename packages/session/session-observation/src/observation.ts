@@ -114,6 +114,31 @@ const STANDING_KINDS = [
   'session.unarchived',
 ] as const
 
+async function* runFrames(
+  signal: AbortSignal,
+  first: () => Promise<Step>,
+  advance: () => Promise<Step | null>,
+  teardown: () => void,
+): AsyncGenerator<SessionObservationFrame, SessionObservationEnd | undefined> {
+  try {
+    if (signal.aborted) return undefined
+    let step: Step | null = await first()
+    for (;;) {
+      if (signal.aborted) return undefined
+      if (step !== null) {
+        for (const frame of step.frames) {
+          yield frame
+          if (signal.aborted) return undefined
+        }
+        if (step.end !== undefined) return step.end
+      }
+      step = await advance()
+    }
+  } finally {
+    teardown()
+  }
+}
+
 export function createSessionObservation<P>(
   ports: SessionObservationPorts<P>,
 ): SessionObservation<P> {
@@ -213,13 +238,8 @@ export function createSessionObservation<P>(
         const target = targetOf(stream)
         if (result.transient === true && target !== null)
           ports.diagnose({ code: 'observation.locate-transient', detail: target.reference })
-        if (next.main === null) {
-          call = NO_CALL
-          callRef = null
-          dropTarget()
-          return quiet(cause)
-        }
-        if (next.main.reference === target?.reference) return quiet(cause)
+        if (next.main === null) dropTarget()
+        if (next.main === null || next.main.reference === target?.reference) return quiet(cause)
         if (changed) {
           budget.reset()
           pending.begin()
@@ -349,29 +369,10 @@ export function createSessionObservation<P>(
         return located(await locator.locate(), 'interval')
       }
 
-      async function* frames(): AsyncGenerator<
-        SessionObservationFrame,
-        SessionObservationEnd | undefined
-      > {
-        try {
-          if (signal.aborted) return undefined
-          let step: Step | null = await located(first, 'open')
-          for (;;) {
-            if (signal.aborted) return undefined
-            if (step !== null) {
-              for (const frame of step.frames) {
-                yield frame
-                if (signal.aborted) return undefined
-              }
-              if (step.end !== undefined) return step.end
-            }
-            step = await advance()
-          }
-        } finally {
-          teardown()
-        }
+      return {
+        kind: 'opened',
+        frames: runFrames(signal, () => located(first, 'open'), advance, teardown),
       }
-      return { kind: 'opened', frames: frames() }
     },
   }
 }

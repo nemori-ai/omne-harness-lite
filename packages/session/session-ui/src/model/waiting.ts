@@ -84,9 +84,6 @@ function factOf(answer: WaitingAnswer): WaitingFact {
     : { kind: 'waiting', run: found.run, pending: found.pending, cause: causeOf(found.cause) }
 }
 
-const retryInFlight = (retry: Retry): boolean =>
-  retry.kind === 'sending' || retry.kind === 'unknown'
-
 export function waitingRead(
   waiting: Waiting,
   session: string,

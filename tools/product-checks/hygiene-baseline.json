@@ -70,7 +70,7 @@
       "packages/agent/agent-contract/src/testing-received-conformance.ts": 1055,
       "packages/agent/agent/src/testing/journal.ts": 1677,
       "packages/execution/execution-environment-contract/src/testing/environment-conformance.ts": 1055,
-      "packages/execution/execution-environment/src/registry.ts": 1030,
+      "packages/execution/execution-environment/src/registry.ts": 1019,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1011,
@@ -162,7 +162,7 @@
       },
       "packages/context/agent-context/src/requests.ts": {
         "count": 1,
-        "longest": 387
+        "longest": 377
       },
       "packages/context/request-context-contract/src/testing/history-source.ts": {
         "count": 1,
@@ -206,7 +206,7 @@
       },
       "packages/context/runtime-context/src/replay.ts": {
         "count": 1,
-        "longest": 273
+        "longest": 246
       },
       "packages/context/runtime-context/src/world.ts": {
         "count": 1,
@@ -298,11 +298,11 @@
       },
       "packages/execution/execution-environment/src/registry.ts": {
         "count": 1,
-        "longest": 787
+        "longest": 786
       },
       "packages/human-intervention/human-intervention-local/src/application.ts": {
         "count": 1,
-        "longest": 200
+        "longest": 199
       },
       "packages/human-intervention/human-intervention-local/src/identity.ts": {
         "count": 1,
@@ -314,7 +314,7 @@
       },
       "packages/identity/identity-sql/src/coordination.ts": {
         "count": 1,
-        "longest": 387
+        "longest": 374
       },
       "packages/identity/identity-sql/src/governance.ts": {
         "count": 1,
@@ -502,7 +502,7 @@
       },
       "packages/session/session-observation/src/observation.ts": {
         "count": 2,
-        "longest": 255
+        "longest": 237
       },
       "packages/session/session/src/advance.ts": {
         "count": 1,

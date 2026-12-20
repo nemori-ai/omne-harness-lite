@@ -231,6 +231,32 @@ async function register<P>(
   }
 }
 
+async function registeredWith<P>(
+  options: AgentRequestsOptions<P>,
+  staging: ReturnType<typeof createStaging<P>>,
+  registrations: Map<string, Promise<Answer<ContextRegistration>>>,
+  isClosed: () => boolean,
+  access: Access<P>,
+  target: ContextTarget,
+): Promise<Failure | null> {
+  if (isClosed()) return unavailable('agent-context-closed')
+  const name = `${tenantText(target.tenant)}|${target.scope.ref}`
+  let pending = registrations.get(name)
+  if (pending === undefined) {
+    pending = register(options, staging, access, target)
+    registrations.set(name, pending)
+  }
+  const result = await pending
+  if ('ok' in result) {
+    if (!isClosed()) return null
+    if (registrations.get(name) === pending) registrations.delete(name)
+    await result.ok.withdraw().settled
+    return unavailable('agent-context-closed')
+  }
+  if (registrations.get(name) === pending) registrations.delete(name)
+  return result.failure
+}
+
 export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentRequests<P> {
   const { materials, parts, requestContext, model } = options
   const definitions: DefinitionSource<P> = options.definitions ?? absentDefinitions
@@ -240,24 +266,8 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
   const registrations = new Map<string, Promise<Answer<ContextRegistration>>>()
   let closed = false
 
-  async function registered(access: Access<P>, target: ContextTarget): Promise<Failure | null> {
-    if (closed) return unavailable('agent-context-closed')
-    const name = `${tenantText(target.tenant)}|${target.scope.ref}`
-    let pending = registrations.get(name)
-    if (pending === undefined) {
-      pending = register(options, staging, access, target)
-      registrations.set(name, pending)
-    }
-    const result = await pending
-    if ('ok' in result) {
-      if (!closed) return null
-      if (registrations.get(name) === pending) registrations.delete(name)
-      await result.ok.withdraw().settled
-      return unavailable('agent-context-closed')
-    }
-    if (registrations.get(name) === pending) registrations.delete(name)
-    return result.failure
-  }
+  const registered = (access: Access<P>, target: ContextTarget): Promise<Failure | null> =>
+    registeredWith(options, staging, registrations, () => closed, access, target)
 
   async function staged<T>(
     tenant: string,

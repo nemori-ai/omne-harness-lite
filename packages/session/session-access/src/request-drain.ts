@@ -39,7 +39,7 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
   const landing = new Set<QueuedRequest>()
   const waiters = new Map<QueuedRequest, ((answer: Settled) => void)[]>()
   const draining = new Set<string>()
-  const timers = new Set<ReturnType<typeof setTimeout>>()
+  const timers = new Map<ReturnType<typeof setTimeout>, () => void>()
 
   function settled(request: QueuedRequest): Promise<Settled> {
     return new Promise(resolve => {
@@ -53,19 +53,15 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
     waiters.delete(request)
   }
 
-  const cancels = new Set<() => void>()
-
   function pause(delayMs: number): Promise<void> {
     return new Promise(resolve => {
       const done = () => {
         clearTimeout(timer)
         timers.delete(timer)
-        cancels.delete(done)
         resolve()
       }
       const timer = setTimeout(done, delayMs)
-      timers.add(timer)
-      cancels.add(done)
+      timers.set(timer, done)
     })
   }
 
@@ -120,8 +116,7 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
     isQueued: (tenant, session, acceptId) => isQueued(queue, tenant, session, acceptId),
     stop() {
       stopped = true
-      for (const cancel of [...cancels]) cancel()
-      for (const timer of timers) clearTimeout(timer)
+      for (const done of Array.from(timers.values())) done()
       timers.clear()
     },
   }

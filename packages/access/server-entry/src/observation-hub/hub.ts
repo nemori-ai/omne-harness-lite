@@ -250,25 +250,17 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
       source.abort()
       return entered.leave()
     }
-    if (endedAlready) {
-      const stream = new SseStream(res, settings.heartbeatMs, settings.clock, pass)
-      stream.open(200, undefined, { 'omne-message-id': messageId })
-      input.established?.()
-      claim.attach(stream)
-      source.abort()
-      void frames.return(undefined).catch(() => {})
-      await drained(stream, res)
-      return entered.leave()
-    }
     const stream = new SseStream(res, settings.heartbeatMs, settings.clock, pass)
     stream.open(200, undefined, { 'omne-message-id': messageId })
     input.established?.()
     claim.attach(stream)
-    const onAbort = (): void => claim.end('unavailable')
-    entered.signal.addEventListener('abort', onAbort)
-    if (entered.signal.aborted) onAbort()
-    await pump(input, claim, stream, frames, ended)
-    entered.signal.removeEventListener('abort', onAbort)
+    if (!endedAlready) {
+      const onAbort = (): void => claim.end('unavailable')
+      entered.signal.addEventListener('abort', onAbort)
+      if (entered.signal.aborted) onAbort()
+      await pump(input, claim, stream, frames, ended)
+      entered.signal.removeEventListener('abort', onAbort)
+    }
     source.abort()
     void frames.return(undefined).catch(() => {})
     await drained(stream, res)
