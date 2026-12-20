@@ -11,6 +11,7 @@ export type { ToolCommandSelection, ToolRoute, ToolDeclarationSet } from './decl
 export { declareTools } from './declare-tools.js'
 export type {
   BlockPosition,
+  HeardBlock,
   NativeCapability,
   NativeRequirement,
   RepresentationResult,
@@ -21,6 +22,7 @@ export {
   nativeRequirement,
   unmetBy,
 } from './representation.js'
+export { heardBlocks } from './heard.js'
 export type { TakenAsItIs } from './native.js'
 export { takesNatively } from './native.js'
 export type { ProjectedMessage, ProjectedHistory, HumanProjection } from './projection.js'

@@ -15,8 +15,8 @@ import {
 } from '../../support/release-tree.ts'
 
 const MODEL = 'openai/gpt-6.3-astra'
-/** Three takes a tool gives back, 4.0, 3.0 and 3.5 MB in a request (base64): each fits, together they do not. */
-const TAKES = [3_000_000, 2_250_000, 2_625_000] as const
+/** Two takes a tool gives back, 4.0 and 11.5 MB in a request (base64): the second alone passes the limit. */
+const TAKES = [3_000_000, 8_625_000] as const
 /** The whole-request limit this release tree gives its model records (tests/r9/support.ts). */
 const LIMIT = 10_485_760
 
@@ -92,9 +92,9 @@ function placed(tree: ReleaseTree, name: string, bytes: Uint8Array): void {
   writeFileSync(join(directory, name), bytes)
 }
 
-describe('sounds a tool gave back that together pass the request limit (#2483)', () => {
+describe('a sound a tool gave back that alone passes the request limit (#2483)', () => {
   it(
-    'leaves out the oldest take for the size of the request and goes on, every request within the limit',
+    'leaves it out for the size of the request and goes on, every request within the limit',
     { tags: ['slow'], timeout: 600_000 },
     async () => {
       const takes = TAKES.map((size, index) => wav(size, index + 1))
@@ -118,13 +118,12 @@ describe('sounds a tool gave back that together pass the request limit (#2483)',
       expect(exitCode).toBe(0)
       const carried = received.map(request => base64.map(take => request.rawBody.includes(take)))
       expect(carried).toEqual([
-        [false, false, false],
-        [true, false, false],
-        [true, true, false],
-        // The newest kept begin at a cut place: the cell of the two oldest goes whole, as it does for images.
-        [false, false, true],
+        [false, false],
+        [true, false],
+        [false, false],
       ])
-      expect(received[3]?.rawBody).toContain(
+      expect(received[2]?.rawBody).toContain('was heard earlier and is left out here')
+      expect(received[2]?.rawBody).toContain(
         'A sound a tool gave back was left out of this request',
       )
       for (const request of received)

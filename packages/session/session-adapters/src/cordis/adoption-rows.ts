@@ -20,6 +20,7 @@ export const SESSION_FORM = {
   transcript: 'transcript',
   'slice-note': 'slice-note',
   'media-note': 'media-note',
+  'heard-note': 'heard-note',
 } as const satisfies Record<RepresentationOption, SessionRequestChoice['choice']>
 
 function choicesOf(record: unknown): JsonValue[] | null {

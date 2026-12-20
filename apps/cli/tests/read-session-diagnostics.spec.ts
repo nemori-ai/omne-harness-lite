@@ -732,7 +732,7 @@ describe('read-session-diagnostics', () => {
       const result = await cli([name, '--session', sessionId, '--json'])
       expect(result.code).toBe(0)
       const [sent] = reads(service)
-      expect(sent?.path).toBe('/api/session-diagnostics/v2/read-session-diagnostics')
+      expect(sent?.path).toBe('/api/session-diagnostics/v3/read-session-diagnostics')
       expect(sent?.headers['authorization']).toBe(`Bearer ${issuedProof}`)
       expect(sent?.headers['omne-acting-tenant']).toBeUndefined()
       expect(bodyOf(sent)['tenant']).toBe(otherTenantText)

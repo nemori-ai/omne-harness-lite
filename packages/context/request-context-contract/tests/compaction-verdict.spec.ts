@@ -191,7 +191,13 @@ describe('what the verdict is asked of a prefix that must change', () => {
   it('is asked only where the beginning changes whole: the tools, the system prompt or the model', () => {
     for (const reason of ['tool-set-changed', 'system-prompt-changed', 'model-changed'])
       expect(prefixChangeOf(reason, LIVE)).toEqual({ alive: true, sharePercent: 50 })
-    for (const reason of ['unchanged', 'compaction', 'extension-altered', 'content-withdrawn'])
+    for (const reason of [
+      'unchanged',
+      'compaction',
+      'extension-altered',
+      'content-withdrawn',
+      'media-heard',
+    ])
       expect(prefixChangeOf(reason, LIVE)).toBeNull()
   })
 

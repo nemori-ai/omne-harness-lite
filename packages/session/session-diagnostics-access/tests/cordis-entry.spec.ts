@@ -71,7 +71,7 @@ it('the cordis entry gives the plugin factory and nothing else at run time', asy
   expect(Object.keys(cordis)).toEqual(['createSessionDiagnosticsAccessPlugin'])
 })
 
-it('mounts session-diagnostics/v2 with its one operation and no observation', async () => {
+it('mounts session-diagnostics/v3 with its one operation and no observation', async () => {
   const { registry, contribution } = await assemble(complete)
   expect(registry.mounted).toHaveLength(1)
   expect(contribution.protocol).toBe(sessionDiagnosticsProtocol)

@@ -1,11 +1,11 @@
 {
   "digests": {
-    "1": "sha256:fbaf3b0b78512bfa04dd50acc1750b8c52835a1bf87a076241adfd8d853a7b88",
-    "2": "sha256:b3030f7ea3ed347fb20092edc8875875c2ff1f672b7529138466276caf4ef07b",
-    "3": "sha256:1899b68ff42ddd8347d57bdff5819c554b78ed1c46cddc5f50868b475c007a0d",
-    "4": "sha256:fc553ef0767f3201445be280b8c16a5c4269bd1b57aae5eec7fea58dae042d99"
+    "1": "sha256:9736813bf47c5e02004e51982f57f77216022971dc697e06719204034d82a37f",
+    "2": "sha256:183ecbfbbf2f6d440fec1967d4a7ab8fe379431d8b64acea2130d2d1660ce015",
+    "3": "sha256:f260d8d4beca94e03b79eab8c80a616a9476f888a5b87aa599f7981669053c3c",
+    "4": "sha256:ad2fe6c87dc94d43e56c7e3ac83b37305e670ada842e6ff9d20328c4ca224f4e"
   },
-  "major": 2,
+  "major": 3,
   "name": "session-diagnostics",
   "revision": 4,
   "rules": {
@@ -1399,7 +1399,8 @@
                                             "derived",
                                             "transcript",
                                             "slice-note",
-                                            "media-note"
+                                            "media-note",
+                                            "heard-note"
                                           ]
                                         }
                                       }

@@ -9,6 +9,7 @@ export type BlockRead =
   | 'transcript'
   | 'slice-note'
   | 'media-note'
+  | 'heard-note'
 
 /** One run: where it started, whether it is open, its reply line, its block reads in call order (a later one wins). */
 export type RunReads = Readonly<{

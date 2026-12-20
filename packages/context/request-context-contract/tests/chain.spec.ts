@@ -18,6 +18,7 @@ describe('the chain an assembled request states', () => {
     ['compaction', 'compaction'],
     ['extension-altered', 'extension'],
     ['content-withdrawn', 'withdrawn'],
+    ['media-heard', 'media-heard'],
   ] as const)('continues the adopted call and names %s as %s', (reason, change) => {
     expect(chainFor(inputOf('main'), reason as PrefixBreakReason)).toEqual({
       followUp: 'expected',

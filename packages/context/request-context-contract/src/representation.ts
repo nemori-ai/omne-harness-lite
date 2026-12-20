@@ -44,11 +44,13 @@ export function modalityOfBlock(block: ContentBlock): Modality | null {
   return modalityOf('ref' in block ? block.ref.mediaType : block.mediaType)
 }
 
+export type HeardBlock = Readonly<{ message: MessageId; block: BlockId }>
 type RepresentationInput = Readonly<{
   messages: readonly Message[]
   capability: NativeCapability
   policy: RepresentationPolicyPort
   seen?: readonly MessageId[]
+  heard?: readonly HeardBlock[]
 }>
 type Candidate = Readonly<{
   option: RepresentationOption
@@ -239,16 +241,43 @@ function mediaNoted(message: Message, block: Referring): ChosenPart {
   }
 }
 
+function heardNoted(message: Message, block: Referring): ChosenPart {
+  const text = `[The sound ${written(block.ref)} that came back here was heard earlier and is left out here; name this reference in a tool call to hear it again.]`
+  return {
+    kind: 'selected',
+    parts: [
+      textBlock(text, { message: message.id, block: block.id, representation: 'heard-note' }),
+    ],
+    needs: [WORDS],
+    deferred: [],
+    choice: {
+      message: message.id,
+      block: block.id,
+      choice: 'heard-note',
+      source: null,
+      mediaType: block.ref.mediaType,
+    },
+  }
+}
+const heardSound = (message: Message, block: ContentBlock): block is Referring =>
+  'ref' in block &&
+  block.slice === undefined &&
+  !fromPerson(message) &&
+  block.visibility.toModel &&
+  modalityOf(block.ref.mediaType) === 'voice'
+
 function choosePart(
   message: Message,
   part: MessagePart,
   input: RepresentationInput,
   seen: boolean,
+  heard: ReadonlySet<BlockId>,
 ): ChosenPart | Unavailable {
   const parsed = judgeContentBlock(part)
   if ('rejected' in parsed)
     return { kind: 'selected', parts: [part], choice: null, needs: [], deferred: [] }
   const block = parsed.ok
+  if (heard.has(block.id) && heardSound(message, block)) return heardNoted(message, block)
   if ('ref' in block && block.slice !== undefined && seen) return noted(message, block, block.slice)
   const candidates = block.visibility.toModel ? candidatesOf(message, block, input.capability) : []
   const option = input.policy.choose({ block, available: candidates.map(each => each.option) })
@@ -317,6 +346,7 @@ function chooseMessage(
   input: RepresentationInput,
   key: string,
   seen: boolean,
+  heard: ReadonlySet<BlockId>,
 ): ChosenMessage | Unavailable {
   const kept = chosenFor.get(message)
   if (kept !== undefined && kept.key === key) return kept.chosen
@@ -334,7 +364,7 @@ function chooseMessage(
     run = []
   }
   for (const part of message.blocks) {
-    const chosen = choosePart(message, part, input, seen)
+    const chosen = choosePart(message, part, input, seen, heard)
     if (chosen.kind === 'unavailable') return chosen
     const { note } = chosen
     if (note === undefined || (run[0] !== undefined && !sameSource(run[0], note))) close()
@@ -365,9 +395,14 @@ export function chooseRepresentations(input: RepresentationInput): Representatio
   const deferred: ContentReference[] = []
   const needs: Need[] = []
   const seen = new Set(input.seen)
+  const heardIn = new Map<MessageId, Set<BlockId>>()
+  for (const { message, block } of input.heard ?? [])
+    heardIn.set(message, (heardIn.get(message) ?? new Set()).add(block))
   for (const message of input.messages) {
     const answered = seen.has(message.id)
-    const chosen = chooseMessage(message, input, answered ? `${key}|seen` : key, answered)
+    const heard = heardIn.get(message.id) ?? new Set<BlockId>()
+    const marks = [answered ? 'seen' : '', ...[...heard].sort()].join('|')
+    const chosen = chooseMessage(message, input, `${key}|${marks}`, answered, heard)
     if ('kind' in chosen) return chosen
     messages.push(chosen.message)
     choices.push(...chosen.choices)
