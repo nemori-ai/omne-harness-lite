@@ -1,8 +1,8 @@
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadPort } from '@omne-harness/sql-contract/worker'
-import { readEntryText, writeEntryText } from '../entry-codec.ts'
+import { readEntrySchemaOnly } from '../entry-codec.ts'
 import { entryOwners, FIRST_EPOCH, roleOf, SegmentUnreadable, viewOf } from './fork.ts'
-import { readSharedEntry } from './shared-messages.ts'
+import { readHistoryEntryText } from './shared-messages.ts'
 import { big, handler, oneRow, packed, PAGE_ROWS, scopeOf, text, type Scope } from './support.ts'
 
 type Input = Readonly<{ after: string; pageBytes: number; kinds: readonly string[] }>
@@ -45,11 +45,12 @@ function pageOf(port: ReadPort, scope: Scope, input: Input, inherited: bigint): 
     if (page.entries.length > 0 && bytes + size > input.pageBytes) break
     page.from = owner
     page.last = big(row['seq'])
-    page.interpreter ??= readEntryText(packed(stored['entry'])).schema as unknown as JsonValue
+    const rawEntry = packed(stored['entry'])
+    page.interpreter ??= readEntrySchemaOnly(rawEntry)
     // A row is of the kind of its message: a delivered user input is a user message.
     const kind = `message.${String(roleOf(text(row['shape'])))}`
     if (input.kinds.length > 0 && !input.kinds.includes(kind)) continue
-    page.entries.push(writeEntryText(readSharedEntry(port, scope.tenant, packed(stored['entry']))))
+    page.entries.push(readHistoryEntryText(port, scope.tenant, rawEntry))
     bytes += size
   }
   return page

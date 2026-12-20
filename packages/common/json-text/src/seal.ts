@@ -2,11 +2,6 @@ import type { JsonValue } from './types.ts'
 
 const sealed = new WeakSet<object>()
 
-function childrenOf(node: JsonValue): readonly JsonValue[] {
-  if (node.kind === 'array') return node.items
-  return node.kind === 'object' ? node.entries.map(entry => entry.value) : []
-}
-
 function freeze(node: JsonValue): void {
   if (node.kind === 'array') Object.freeze(node.items)
   if (node.kind === 'object') {
@@ -17,6 +12,7 @@ function freeze(node: JsonValue): void {
 }
 
 export function sealJson<T extends JsonValue>(value: T): T {
+  if (sealed.has(value)) return value
   const open = new Set<JsonValue>()
   const done = new Set<JsonValue>()
   const pending: { node: JsonValue; entered: boolean }[] = [{ node: value, entered: false }]
@@ -31,10 +27,16 @@ export function sealJson<T extends JsonValue>(value: T): T {
     if (sealed.has(node) || done.has(node)) continue
     open.add(node)
     pending.push({ node, entered: true })
-    for (const child of childrenOf(node)) pending.push({ node: child, entered: false })
+    if (node.kind === 'array') {
+      for (const child of node.items) pending.push({ node: child, entered: false })
+    } else if (node.kind === 'object') {
+      for (const entry of node.entries) pending.push({ node: entry.value, entered: false })
+    }
   }
-  for (const node of done) freeze(node)
-  sealed.add(value)
+  for (const node of done) {
+    freeze(node)
+    sealed.add(node)
+  }
   return value
 }
 

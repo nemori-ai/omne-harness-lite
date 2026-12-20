@@ -213,16 +213,35 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** JSON with the keys of every object in order, so equal contracts have equal digests. */
-const canonical = (value: unknown): string =>
-  JSON.stringify(value, (_key, inner: unknown) =>
-    isRecord(inner)
-      ? Object.fromEntries(
-          Object.keys(inner)
-            .sort()
-            .map(key => [key, inner[key]]),
-        )
-      : inner,
-  )
+function canonical(value: unknown): string {
+  if (value === null) return 'null'
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : 'null'
+  if (typeof value === 'string') return JSON.stringify(value)
+  if (Array.isArray(value)) {
+    let out = '['
+    for (let index = 0; index < value.length; index += 1) {
+      if (index > 0) out += ','
+      out += value[index] === undefined ? 'null' : canonical(value[index])
+    }
+    return `${out}]`
+  }
+  if (isRecord(value)) {
+    const keys = Object.keys(value).sort()
+    let out = '{'
+    let first = true
+    for (let index = 0; index < keys.length; index += 1) {
+      const key = keys[index]!
+      const member = value[key]
+      if (member === undefined) continue
+      if (!first) out += ','
+      first = false
+      out += `${JSON.stringify(key)}:${canonical(member)}`
+    }
+    return `${out}}`
+  }
+  return JSON.stringify(value)
+}
 
 export function declare(
   contract: Contract,
@@ -435,17 +454,44 @@ export function standingOf(registry: Registry, point: string, asker: Scope): Poi
   if (point === CATALOG) return { kind: 'declared', contract: catalogContract, holders: [] }
   const source = unreadSource(registry, CATALOG, asker)
   if (source !== undefined) return { kind: 'unreadable', source }
-  const valid = unlocked(
-    reading(registry, CATALOG, asker).filter(
-      placed => placed.key === point && declarationProblem(placed) === null,
-    ),
-  ).entries
+  const [start, end] = spanOfPointAndKey(registry.placed, CATALOG, point)
+  const matching: Placed[] = []
+  for (let at = start; at < end; at += 1) {
+    const placed = registry.placed[at] as Placed
+    if (
+      visible(placed.scope, asker) &&
+      standing(registry, placed.instance) === 'serving' &&
+      declarationProblem(placed) === null
+    )
+      matching.push(placed)
+  }
+  const valid = unlocked(matching).entries
   const [first] = valid
   if (first === undefined) return { kind: 'undeclared' }
   const holders = valid.map(placed => placed.instance).sort(byInstance)
   if (valid.some(placed => placed.digest !== first.digest))
     return { kind: 'ambiguous', by: holders }
   return { kind: 'declared', contract: first.item as Contract, holders }
+}
+
+function spanOfPointAndKey(
+  placed: readonly Placed[],
+  point: string,
+  key: string,
+): readonly [number, number] {
+  const edge = (before: boolean): number => {
+    let low = 0
+    let high = placed.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      const entry = placed[middle] as Placed
+      const order = byText(entry.point, point) || byText(entry.key, key)
+      if (order < 0 || (!before && order === 0)) low = middle + 1
+      else high = middle
+    }
+    return low
+  }
+  return [edge(true), edge(false)]
 }
 
 function unavailableOf(
@@ -470,11 +516,15 @@ export function candidates<I = unknown>(
   if (declared.kind !== 'declared') return unavailableOf(declared, point)
   const source = unreadSource(registry, point, asker)
   if (source !== undefined) return { kind: 'unavailable', reason: 'unread', detail: source }
-  const read = reading(registry, point, asker) as readonly Placed<I>[]
-  const open = opened(
-    read.filter(placed => key === null || placed.key === key),
-    closedBy(declared.contract),
-  )
+  const [start, end] =
+    key === null ? spanOf(registry.placed, point) : spanOfPointAndKey(registry.placed, point, key)
+  const read: Placed<I>[] = []
+  for (let at = start; at < end; at += 1) {
+    const placed = registry.placed[at] as Placed<I>
+    if (visible(placed.scope, asker) && standing(registry, placed.instance) === 'serving')
+      read.push(placed)
+  }
+  const open = opened(read, closedBy(declared.contract))
   const entries: Placed<I>[] = []
   const filtered: Filtered<I>[] = [...open.out]
   for (const placed of open.entries) {

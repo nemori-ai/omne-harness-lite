@@ -119,6 +119,7 @@ function creationMismatch(
 function undeclaredByMapping(
   entry: DefinitionMappingEntry,
   command: CreateCommand,
+  plannedContext: ReturnType<typeof contextInitialization> | undefined,
 ): Prepared | undefined {
   const creation = command.input.creation
   const initialization = creation.initialization
@@ -127,7 +128,8 @@ function undeclaredByMapping(
     (initialization.sources.length > 0 || initialization.results.length > 0) &&
     !same(
       initialization,
-      contextInitialization({ ...command.input, principal: undefined }).initialization,
+      (plannedContext ?? contextInitialization({ ...command.input, principal: undefined }))
+        .initialization,
     )
   )
     return invalid(
@@ -568,16 +570,19 @@ async function createdMaterial<P>(
   const mismatch = creationMismatch(entry, creation)
   if (mismatch !== undefined)
     return invalid(mismatch, 'the creation does not match the mapping entry of its definition')
-  const undeclared = undeclaredByMapping(entry, command)
+  const hasInitialization =
+    creation.initialization !== undefined &&
+    (creation.initialization.sources.length > 0 || creation.initialization.results.length > 0)
+  const plannedContext = hasInitialization
+    ? contextInitialization({ ...command.input, principal: access?.principal })
+    : undefined
+  const undeclared = undeclaredByMapping(entry, command, plannedContext)
   if (undeclared !== undefined) return undeclared
-  const residents = await createdResidents(
-    ctx,
-    runSources,
-    { creation, source, entry, turn },
-    access,
-  )
+  const [residents, preparation] = await Promise.all([
+    createdResidents(ctx, runSources, { creation, source, entry, turn }, access),
+    prepareInitialContext(ctx, command, access, plannedContext),
+  ])
   if ('failure' in residents) return residents
-  const preparation = await prepareInitialContext(ctx, command, access)
   if ('failure' in preparation) return preparation
   return initializationGuardOf(mappings, command, entry, residents.ok, preparation.ok)
 }

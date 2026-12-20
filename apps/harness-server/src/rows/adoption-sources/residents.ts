@@ -398,21 +398,17 @@ export async function plannedResidents<P>(
   if ('failure' in planned) return planned
   const { claimed, ...tools } = planned.ok
   if (tools.verdict !== undefined) return succeed(tools)
-  const entries = await plannedEntries(ctx, claimed, worker, report)
-  const endpoints = await plannedEndpoints(
-    ctx,
-    namesOf(references, ENDPOINT_CATEGORY),
-    access,
-    keptTools,
-    report,
-  )
-  const segment = await skillsSegment(
-    ctx,
-    namesOf(references, SKILL_CATEGORY),
-    access,
-    kept.segments?.find(item => item.key === SKILLS_SEGMENT),
-    report,
-  )
+  const [entries, endpoints, segment] = await Promise.all([
+    plannedEntries(ctx, claimed, worker, report),
+    plannedEndpoints(ctx, namesOf(references, ENDPOINT_CATEGORY), access, keptTools, report),
+    skillsSegment(
+      ctx,
+      namesOf(references, SKILL_CATEGORY),
+      access,
+      kept.segments?.find(item => item.key === SKILLS_SEGMENT),
+      report,
+    ),
+  ])
   const judged = new Set(tools.keys.map(pair => pair.capability))
   return succeed({
     residents: [...tools.residents, ...entries, ...endpoints],

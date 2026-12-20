@@ -1,21 +1,13 @@
 import { createHash } from 'node:crypto'
+import { canonicalRecordText } from '@omne-harness/canonical-json/record'
 import type { DurableEvidence } from '@omne-harness/exchange-refs'
 
 export type { DurableEvidence } from '@omne-harness/exchange-refs'
 
 export type DecisionEvidence = DurableEvidence & Readonly<{ owner: 'authorization' }>
 
-function canonicalValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalValue)
-  if (typeof value !== 'object' || value === null) return value
-  const members = new Map(Object.entries(value))
-  // The default sort compares strings by UTF-16 code units, which is the canonical member order.
-  const names = [...members.keys()].sort()
-  return Object.fromEntries(names.map(name => [name, canonicalValue(members.get(name))]))
-}
-
 export function canonicalText(value: unknown): string {
-  return JSON.stringify(canonicalValue(value))
+  return canonicalRecordText(value)
 }
 
 export function digestOf(value: unknown): string {

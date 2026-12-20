@@ -1,7 +1,9 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import { ConfigError } from './config-schema.ts'
-import { stubPlugin } from './cordis.ts'
+import type { ContactEvidence } from './contact-evidence.ts'
+import { HOST_ROW_NAMES, loadEntryHostRows, withEntryRows } from './entry/host-rows.ts'
+import { createStubPlugin as stubPlugin } from './s0/stub-plugin.ts'
 import { hostTime, holdRunTime } from './entry/time.ts'
 import { validateFactoryRows } from './loader.ts'
 import { checkModelRowConsistency } from './model/consistency.ts'
@@ -11,6 +13,7 @@ import {
 } from './model/tool-result-disclosure.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, type Profile } from './profile.ts'
+import { RELEASE_ALLOWLIST, loadReleasePlugins } from './release-plugins.ts'
 import { declaredParts, S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { createExecutionHostBinding, hostFactoryBindings } from './rows/execution-host/index.ts'
 import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
@@ -28,7 +31,7 @@ import type {
   ServiceName,
   StopResult,
 } from './types.ts'
-import { pluginRows } from './types.ts'
+import { isDirectoryRow, pluginRows } from './types.ts'
 import type { RowSpec } from './loader.ts'
 
 type ExecutionHostBinding = ReturnType<typeof createExecutionHostBinding>
@@ -224,4 +227,67 @@ export function assembledTree(
     if (!(error instanceof ConfigError)) throw error
     return { code: error.code, message: error.message }
   }
+}
+
+const EXTERNAL_OFFER_EXPORTS = [
+  'assetCategoriesRow',
+  'dynamisRow',
+  'identityRow',
+  'serverEntryRow',
+  'sessionProviderRow',
+  'tenantAssetsRow',
+] as const
+
+export async function resolveServePlugins(
+  options: RunServeOptions,
+  evidence: ContactEvidence,
+): Promise<Readonly<Record<string, unknown>> | Readonly<{ code: string; message: string }>> {
+  let neededNames: ReadonlySet<string>
+  if (options.plugins !== undefined) {
+    const names = new Set(Object.keys(options.plugins))
+    const hostNames = HOST_ROW_NAMES.filter(name => names.has(name))
+    const [defaults, hostRows] = await Promise.all([
+      loadReleasePlugins(hostNames),
+      loadEntryHostRows(evidence, new Set(hostNames)),
+    ])
+    return withEntryRows(options.plugins, defaults, hostRows)
+  }
+  const allowlist = [
+    ...RELEASE_ALLOWLIST,
+    ...Object.keys(options.extraPlugins ?? {}),
+    'executionHost',
+    'telemetry',
+  ]
+  try {
+    validateFactoryRows({
+      distribution: options.distribution,
+      operator: options.operator,
+      allowlist,
+      bindings: { ...hostFactoryBindings, ...telemetryFactoryBindings },
+    })
+    const tree = loadTree(options.distribution, options.operator, allowlist)
+    const official = pluginRows(tree.rows)
+    const selected =
+      options.role === undefined
+        ? official
+        : rowsOfRole(options.role, official, options.stateRoot, options.slot, options.distribution)
+    const hasExternal = tree.rows.some(isDirectoryRow)
+    const hasStub = selected.some(row => row.plugin === 'stubPlugin')
+    neededNames = hasStub
+      ? new Set(RELEASE_ALLOWLIST)
+      : new Set([
+          'stubPlugin',
+          ...selected.map(row => row.plugin),
+          ...(hasExternal ? EXTERNAL_OFFER_EXPORTS : []),
+        ])
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error
+    return { code: error.code, message: error.message }
+  }
+  const [loadedRelease, hostRows] = await Promise.all([
+    loadReleasePlugins(neededNames),
+    loadEntryHostRows(evidence, new Set(HOST_ROW_NAMES.filter(name => neededNames.has(name)))),
+  ])
+  const defaults = { ...loadedRelease, ...options.extraPlugins }
+  return withEntryRows(defaults, loadedRelease, hostRows)
 }

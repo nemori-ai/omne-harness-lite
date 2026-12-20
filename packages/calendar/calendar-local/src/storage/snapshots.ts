@@ -72,6 +72,21 @@ export function fullCommand(stored: SqlCell | undefined, snapshot: StoredSnapsho
   }
 }
 
+const parsedSnapshots = new Map<string, Record<string, JsonValue>>()
+const MAX_CACHED_SNAPSHOTS = 128
+
+function parsedSnapshotOf(snapshot: string): Record<string, JsonValue> {
+  const known = parsedSnapshots.get(snapshot)
+  if (known !== undefined) return known
+  const parsed = members.parse(JSON.parse(snapshot))
+  if (parsedSnapshots.size >= MAX_CACHED_SNAPSHOTS) {
+    const oldest = parsedSnapshots.keys().next().value
+    if (oldest !== undefined) parsedSnapshots.delete(oldest)
+  }
+  parsedSnapshots.set(snapshot, parsed)
+  return parsed
+}
+
 export function readVersion(
   port: ReadPort,
   calendarId: string,
@@ -85,8 +100,9 @@ export function readVersion(
   const [snapshot, info] = row
   if (typeof snapshot !== 'string')
     throw new Error('A calendar version names a snapshot that is not stored')
-  const { publicationGeneration } = generationSchema.parse(JSON.parse(z.string().parse(info)))
-  return z
-    .json()
-    .parse(JSON.parse(canonical({ ...members.parse(JSON.parse(snapshot)), publicationGeneration })))
+  if (typeof info !== 'string') throw new Error('A calendar version info is not text')
+  const { publicationGeneration } = generationSchema.parse(JSON.parse(info))
+  return JSON.parse(
+    canonical({ ...parsedSnapshotOf(snapshot), publicationGeneration }),
+  ) as JsonValue
 }

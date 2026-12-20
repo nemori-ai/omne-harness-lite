@@ -31,6 +31,7 @@
     "verify:formal": "python3 verification/check.py"
   },
   "dependencies": {
+    "@omne-harness/canonical-json": "workspace:*",
     "@omne-harness/exchange-refs": "workspace:*",
     "@omne-harness/identity": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",

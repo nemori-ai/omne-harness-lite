@@ -4,6 +4,7 @@ import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
 import { openControl, withStop } from './control-port.ts'
+import { flushCompileCache } from './compile-cache.ts'
 import type { ChildFiles, ChildSetting } from './daemon-children.ts'
 import { Children, socketOf, stopAll, stopAsked, supervise } from './daemon-supervision.ts'
 import { Front } from './daemon-front.ts'
@@ -12,7 +13,7 @@ import { askChild, UNIT_TOPIC } from './parent-channel.ts'
 import { loadTree } from './plugin-tree.ts'
 import { tracedFallOf } from './process-fall.ts'
 import type { SlotStatus } from './route-table.ts'
-import { serveProfile } from './profile.ts'
+import { RELEASE_ALLOWLIST } from './release-plugins.ts'
 import type { RunServeOptions, ServeResult } from './run.ts'
 import { refusedInstance } from './state-instance.ts'
 import { openState } from './state-open.ts'
@@ -112,7 +113,7 @@ async function prepared(options: DaemonOptions): Promise<Prepared | undefined> {
   const said = (error: unknown): undefined =>
     void stderr(`daemon: ${error instanceof Error ? error.message : String(error)}`)
   const allowlist = [
-    ...serveProfile().allowlist,
+    ...RELEASE_ALLOWLIST,
     ...Object.keys(options.extraPlugins ?? {}),
     'executionHost',
     'telemetry',
@@ -277,6 +278,7 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
       })
     },
   })
+  const rawLineWriter = (options.write as { writeRawLine?: (line: string) => void }).writeRawLine
   const children = new Children({
     stateRoot,
     readinessTimeoutMs: options.readinessTimeoutMs,
@@ -284,6 +286,7 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
     ...childDeadlines(options),
     files,
     forward: record => options.write(record),
+    ...(rawLineWriter === undefined ? {} : { forwardLine: rawLineWriter }),
     stderr,
     announce: (from, message) => front.announced(from, message),
     onAlive: from => {
@@ -324,6 +327,7 @@ async function notUp(
   stop: AbortSignal,
 ): Promise<StartUp> {
   const asked = stopAsked(stop)
+  flushCompileCache()
   const start = async (name: ChildName, label: string): Promise<StartUp> => {
     if (stop.aborted) return 'stopped'
     const got = await Promise.race([asked, children.start(name)])

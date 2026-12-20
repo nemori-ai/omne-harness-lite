@@ -19,7 +19,6 @@ import { refusedByPointer } from './local/install-root.ts'
 import { SWAP_USAGE, swapCommand } from './local/swap-command.ts'
 import { VERSIONS_USAGE, versionsCommand } from './local/versions-command.ts'
 import { versionCommand } from './local/version-command.ts'
-import { runS0 } from './run.ts'
 import { endProcess } from './process-end.ts'
 
 const S0_USAGE =
@@ -60,6 +59,7 @@ async function mainS0(argv: readonly string[]): Promise<number> {
     options: COMMON_OPTIONS,
   })
   const common = await commonOf('s0', values, positionals)
+  const { runS0 } = await import('./run.ts')
   const result = await runS0({ ...common, write: recordWriter, stderr: stderrWriter })
   return result.exitCode
 }
@@ -109,8 +109,11 @@ function selectedSubcommand(argv: readonly string[]): Subcommand {
 }
 
 async function mainSupervise(argv: readonly string[]): Promise<number> {
+  const binPath = fileURLToPath(
+    new URL(`./bin.${import.meta.url.endsWith('.ts') ? 'ts' : 'js'}`, import.meta.url),
+  )
   try {
-    return await superviseCommand(argv, fileURLToPath(import.meta.url))
+    return await superviseCommand(argv, binPath)
   } catch (error) {
     if (!(error instanceof UsageError)) throw error
     process.stderr.write(`supervise: ${error.message}\n${SUPERVISE_USAGE}\n`)

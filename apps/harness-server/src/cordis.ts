@@ -1,7 +1,3 @@
-import { enabledExtensionsOf } from './rows/agent-host/enabled-extensions.ts'
-import { systemExtensionsOf } from './rows/system-extensions/index.ts'
-import { releaseLoopCallSources } from './entry/named-calls.ts'
-import { createAgentHostRow } from './rows/agent-host/index.ts'
 export { createStubPlugin as stubPlugin } from './s0/stub-plugin.ts'
 export { agentAdoptionsRow } from './rows/agent-adoptions/index.ts'
 export { agentLoopsRow } from './rows/agent-loops/index.ts'
@@ -154,11 +150,7 @@ export { sessionAd05Row } from './rows/session-ad05/index.ts'
 export { sessionHandoffRow } from './rows/session-handoff/index.ts'
 export { sessionConditionsRow } from './rows/session-conditions/index.ts'
 
-export const agentHostRow = createAgentHostRow({
-  ...releaseLoopCallSources,
-  enabledExtensionsOf,
-  systemExtensionsOf,
-})
+export { agentHostRow } from './rows/agent-host/release-row.ts'
 
 export { modelTokenizersRow } from './rows/model-tokenizers/index.ts'
 

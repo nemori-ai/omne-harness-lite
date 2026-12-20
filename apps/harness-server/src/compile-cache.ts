@@ -1,7 +1,9 @@
 import { mkdirSync } from 'node:fs'
-import { enableCompileCache as enable } from 'node:module'
+import * as nodeModule from 'node:module'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+
+const flush = (nodeModule as { flushCompileCache?: () => void }).flushCompileCache
 
 export function compileCacheDir(env: NodeJS.ProcessEnv = process.env): string {
   const chosen = env['OMNE_COMPILE_CACHE_DIR']
@@ -18,7 +20,13 @@ export function enableCompileCache(): void {
   try {
     const dir = compileCacheDir()
     mkdirSync(dir, { recursive: true, mode: 0o700 })
-    enable(dir)
+    nodeModule.enableCompileCache(dir)
+  } catch {}
+}
+
+export function flushCompileCache(): void {
+  try {
+    flush?.()
   } catch {}
 }
 

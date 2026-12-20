@@ -1,15 +1,26 @@
 #!/usr/bin/env node
 // 原生依赖准备：`pnpm install --frozen-lockfile --ignore-scripts` 之后运行（根脚本 `pnpm run prepare:native`）。
-// 两件事，可重复运行：
+// 三件事，可重复运行：
 //   1. `pnpm -r rebuild node-pty`：只构建 pnpm-workspace.yaml 的 allowBuilds 里放行的这一个原生依赖。
 //      macOS 与 Windows 取预编译包，Linux 没有预编译、由 node-gyp 从源码编译。
 //   2. macOS 上给 node-pty 预编译包里的 spawn-helper 补执行位（0755）。
 //      node-pty 1.1.0 的包里它没有执行位，postinstall 也不补；pnpm 12 应用只改模式的补丁会把它写坏，所以不经补丁。
 //      上游 1.2.0 的预发行包已带执行位：1.2.0 正式版发行并升级后删除这一步。
+//   3. 准备或核对 `rust/prebuilds/` 下的纯计算原生算子（`darwin-arm64`、`linux-x64`）：已有预编译产物就复用；
+//      缺失且本机装了 `cargo`（由根 `rust-toolchain.toml` 钉住版本）时构建当前平台产物；无工具链且无产物时保留 TS 兜底并写一行说明，不判失败。
 // 凡是重建 node-pty 目录的安装（删掉 node_modules、新工作树、启动段的重装）都会让执行位再次丢失，所以安装后都调用这里。
 // 只用 Node 标准库：scripts/check-bootstrap.mjs 在依赖还没装好时也要调用它。
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+} from 'node:fs'
+import { homedir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -24,6 +35,19 @@ const MACH_O_MAGICS = new Set([
   'cafebabe',
   'bebafeca',
 ])
+
+const RUST_OPERATORS_TARGETS = {
+  'darwin-arm64': {
+    triple: 'aarch64-apple-darwin',
+    library: 'libomne_native_operators.dylib',
+    addon: 'omne-native-operators.darwin-arm64.node',
+  },
+  'linux-x64': {
+    triple: 'x86_64-unknown-linux-gnu',
+    library: 'libomne_native_operators.so',
+    addon: 'omne-native-operators.linux-x64-gnu.node',
+  },
+}
 
 /**
  * 起 PATH 上的 pnpm 的命令：在仓库根运行时它按 packageManager 自己切到钉住的版本，规则同 tools/test-runner 的 `pnpmCommand`。
@@ -84,11 +108,94 @@ export function spawnHelperProblems(root, platform = process.platform) {
     .map(helper => `${helper.path}：${helper.machO ? '没有执行位' : '不是 Mach-O 文件'}`)
 }
 
+function findCargo(env, platform) {
+  if (platform === 'win32') return undefined
+  const path = env['PATH'] ?? ''
+  const home = env['HOME'] ?? homedir()
+  const candidates = [
+    ...path
+      .split(delimiter)
+      .filter(Boolean)
+      .map(directory => join(directory, 'cargo')),
+    '/opt/homebrew/opt/rustup/bin/cargo',
+    join(home, '.cargo', 'bin', 'cargo'),
+    join(home, '.rustup', 'toolchains', '1.100.1-aarch64-apple-darwin', 'bin', 'cargo'),
+    join(home, '.rustup', 'toolchains', '1.100.1-x86_64-unknown-linux-gnu', 'bin', 'cargo'),
+    join(home, '.rustup', 'toolchains', 'stable-aarch64-apple-darwin', 'bin', 'cargo'),
+    join(home, '.rustup', 'toolchains', 'stable-x86_64-unknown-linux-gnu', 'bin', 'cargo'),
+  ]
+  return candidates.find(candidate => existsSync(candidate))
+}
+
+/**
+ * 准备 `rust/prebuilds/` 下的纯计算原生算子。仓库不存在 `rust/Cargo.toml`（例如隔离夹具）时什么也不做。
+ * `forceBuild: true`（命令行 `--build-rust` 或 `OMNE_BUILD_NATIVE_OPERATORS=1`）时强制重编，构建失败返回非 0。
+ */
+export function prepareRustOperators(
+  root,
+  { env = process.env, platform = process.platform, arch = process.arch, forceBuild = false } = {},
+) {
+  const manifest = join(root, 'rust', 'Cargo.toml')
+  if (!existsSync(manifest)) return { status: 0, output: '' }
+  const spec = RUST_OPERATORS_TARGETS[`${platform}-${arch}`]
+  if (spec === undefined) return { status: 0, output: '' }
+  const prebuilds = join(root, 'rust', 'prebuilds')
+  const destination = join(prebuilds, spec.addon)
+  if (!forceBuild && existsSync(destination)) return { status: 0, output: '' }
+  const cargo = findCargo(env, platform)
+  if (cargo === undefined) {
+    if (forceBuild)
+      return { status: 1, output: '未找到 cargo：无法构建 rust/Cargo.toml 原生算子\n' }
+    return {
+      status: 0,
+      output: `未找到 ${spec.addon} 且本机无 cargo：运行时回退到 TypeScript 实现\n`,
+    }
+  }
+  const targetDir = env['CARGO_TARGET_DIR'] ?? join(root, 'rust', 'target')
+  const cargoDir = resolve(cargo, '..')
+  const buildEnv = {
+    ...env,
+    CARGO_TARGET_DIR: targetDir,
+    PATH: `${cargoDir}${delimiter}${env['PATH'] ?? ''}`,
+  }
+  const build = spawnSync(
+    cargo,
+    ['build', '--release', '--manifest-path', manifest, '--target', spec.triple],
+    { cwd: root, env: buildEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  )
+  const buildOut =
+    build.error !== undefined ? build.error.message : `${build.stdout}${build.stderr}`
+  if (build.error !== undefined || build.status !== 0) {
+    if (forceBuild)
+      return { status: build.status ?? 1, output: `cargo build 原生算子失败：\n${buildOut}` }
+    return {
+      status: 0,
+      output: `原生算子构建未完成，运行时回退到 TypeScript 实现：\n${buildOut}`,
+    }
+  }
+  const built = join(targetDir, spec.triple, 'release', spec.library)
+  if (!existsSync(built))
+    return forceBuild
+      ? { status: 1, output: `未找到构建产物 ${built}\n` }
+      : { status: 0, output: '' }
+  mkdirSync(prebuilds, { recursive: true })
+  copyFileSync(built, destination)
+  return { status: 0, output: `已构建原生算子 ${spec.addon}\n` }
+}
+
 /**
  * 准备原生依赖；返回 `{ status, output }`，status 非 0 即失败，output 是给人读的说明与 pnpm 的输出。
  * 补完执行位后再核一遍：仍不可用（例如文件不是 Mach-O）就算失败，不当成准备好了。
  */
-export function prepareNative(root, { env = process.env, platform = process.platform } = {}) {
+export function prepareNative(
+  root,
+  {
+    env = process.env,
+    platform = process.platform,
+    arch = process.arch,
+    forceBuildRust = env['OMNE_BUILD_NATIVE_OPERATORS'] === '1',
+  } = {},
+) {
   let pnpm
   try {
     pnpm = pnpmCommand(env, platform)
@@ -113,12 +220,16 @@ export function prepareNative(root, { env = process.env, platform = process.plat
       status: 1,
       output: `${output}spawn-helper 仍不可用：\n${problems.join('\n')}\n删掉 node_modules 后按 CONTRIBUTING.md「准备检出」重装`,
     }
-  return { status: 0, output }
+  const rust = prepareRustOperators(root, { env, platform, arch, forceBuild: forceBuildRust })
+  if (rust.status !== 0) return { status: rust.status, output: `${output}${rust.output}` }
+  return { status: 0, output: `${output}${rust.output}` }
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
-  const result = prepareNative(root)
+  const forceBuildRust =
+    process.argv.includes('--build-rust') || process.env['OMNE_BUILD_NATIVE_OPERATORS'] === '1'
+  const result = prepareNative(root, { forceBuildRust })
   process.stdout.write(result.output)
   process.exit(result.status)
 }

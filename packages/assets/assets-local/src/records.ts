@@ -20,6 +20,27 @@ export function readDomain(port: ReadPort) {
   const row = port.execute('SELECT record FROM al_domain WHERE id = 1 LIMIT 1', []).rows[0]
   return row ? decode(domainRecordSchema, row[0]) : null
 }
+const decodedBySchema = new WeakMap<object, Map<string, unknown>>()
+const MAX_DECODED_PER_SCHEMA = 512
+
+function decodeImmutable<T>(schema: z.ZodType<T>, value: unknown): T {
+  if (typeof value !== 'string') return decode(schema, value)
+  let table = decodedBySchema.get(schema)
+  if (table === undefined) {
+    table = new Map()
+    decodedBySchema.set(schema, table)
+  }
+  const hit = table.get(value)
+  if (hit !== undefined) return hit as T
+  const parsed = decode(schema, value)
+  if (table.size >= MAX_DECODED_PER_SCHEMA) {
+    const oldest = table.keys().next().value
+    if (oldest !== undefined) table.delete(oldest)
+  }
+  table.set(value, parsed)
+  return parsed
+}
+
 export function decode<T>(schema: z.ZodType<T>, value: unknown): T {
   if (typeof value !== 'string' || Buffer.byteLength(value) > 1024 * 1024)
     throw new TypeError('Invalid assets record')
@@ -57,7 +78,7 @@ export function readVersion(
     canonical([domain, assetRef, version]),
   ]).rows[0]
   if (!row) return null
-  const result = decode(versionSchema, row[0])
+  const result = decodeImmutable(versionSchema, row[0])
   if (!equal(result.domain, domain) || result.assetRef !== assetRef || result.version !== version)
     throw new TypeError('Misbound version record')
   validateDeclaration(result)
@@ -80,13 +101,14 @@ export function readSummary(
     canonical([domain, assetRef, version]),
   ]).rows[0]
   if (!row) return null
-  const record = decode(summaryRecordSchema, row[0])
+  const record = decodeImmutable(summaryRecordSchema, row[0])
   if (!equal(record.domain, domain) || record.assetRef !== assetRef || record.version !== version)
     throw new TypeError('Misbound summary record')
   return record.summary
 }
+const validatedDeclarations = new WeakSet<object>()
 export function validateDeclaration(version: Pick<Version, 'declaration'>) {
-  if (version.declaration.kind === 'none') return
+  if (version.declaration.kind === 'none' || validatedDeclarations.has(version.declaration)) return
   const { definition, definitionRef } = version.declaration
   if (
     defineSettings(definition).kind !== 'defined' ||
@@ -96,6 +118,7 @@ export function validateDeclaration(version: Pick<Version, 'declaration'>) {
     definitionRef.version !== definition.version
   )
     throw new TypeError('Invalid asset declaration')
+  validatedDeclarations.add(version.declaration)
 }
 export function readHolding(port: ReadPort, domain: DomainRef, holdingRef: string): Holding | null {
   const row = port.execute(

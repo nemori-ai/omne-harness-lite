@@ -486,6 +486,7 @@ export async function runRounds(
   const scriptedFor = (index: number): Script =>
     whole ?? followScriptOf(firstRound + index, rounds[index] ?? { steps: [] }, setup.rules)
   let tables: Readonly<{ from: number; places: Places }>[] = []
+  const startupMs: number[] = []
   const placesAt = (line: number): Places =>
     tables.findLast(table => table.from <= line)?.places ?? []
   const start = async (): Promise<Lab> => {
@@ -510,7 +511,6 @@ export async function runRounds(
   const openings: Opening[] = []
   const ends: RoundEnd[] = []
   const watchings: Watching[] = []
-  const startupMs: number[] = []
   let processorMs: number | null = 0
   let requests = 0
   let others = setup.resume?.othersBefore ?? 0

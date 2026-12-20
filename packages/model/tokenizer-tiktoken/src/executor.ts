@@ -629,10 +629,10 @@ class Executor implements TiktokenExecutor {
   }
 }
 
-export async function createExecutor(
+export function createExecutorSync(
   input: ExecutorInput,
-  spawn: SpawnWorker,
-): Promise<Outcome<TiktokenExecutor, TokenizationFailure>> {
+  spawn: SpawnWorker = spawnWorker,
+): Outcome<TiktokenExecutor, TokenizationFailure> {
   if (!validInput(input))
     return unavailable('tokenizer limits and resources must have valid explicit values')
   const snapshot = {
@@ -660,6 +660,13 @@ export async function createExecutor(
       snapshot: () => executor.snapshot(),
     }),
   )
+}
+
+export async function createExecutor(
+  input: ExecutorInput,
+  spawn: SpawnWorker,
+): Promise<Outcome<TiktokenExecutor, TokenizationFailure>> {
+  return createExecutorSync(input, spawn)
 }
 
 export function createTiktokenExecutor(

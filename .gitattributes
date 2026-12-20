@@ -10,3 +10,5 @@
 .meta_harness/optimization/**/*.ogg filter=lfs diff=lfs merge=lfs -text
 .meta_harness/optimization/**/*.opus filter=lfs diff=lfs merge=lfs -text
 .meta_harness/optimization/**/*.m4a filter=lfs diff=lfs merge=lfs -text
+rust/prebuilds/*.node binary
+

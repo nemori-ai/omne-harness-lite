@@ -22,7 +22,8 @@ import { ownSlots } from '../slot-budget.ts'
 import { slotStandings } from '../slot-standing.ts'
 import { unitActivity } from '../unit-activity.ts'
 import type { DaemonOptions } from '../daemon.ts'
-import { lineWriter, recordLineWriter, type S0Record, type RunServeOptions } from '../run.ts'
+import { lineWriter, recordLineWriter, type S0Record } from '../record-writer.ts'
+import type { RunServeOptions } from '../run.ts'
 
 export class UsageError extends Error {}
 
@@ -274,11 +275,17 @@ export async function serveUntilStopped(
     process.stdin.once('close', () => requestStop('stdin closed'))
     process.stdin.resume()
   }
-  const announce = (record: S0Record) => {
-    recordWriter(record)
-    if (port !== undefined && record.kind === 'startup-result' && record['accepting'] === true)
-      stderrWriter(`serve: accepting on http://127.0.0.1:${port}`)
-  }
+  const announce = Object.assign(
+    (record: S0Record) => {
+      recordWriter(record)
+      if (port !== undefined && record.kind === 'startup-result' && record['accepting'] === true)
+        stderrWriter(`serve: accepting on http://127.0.0.1:${port}`)
+    },
+    {
+      writeRawLine: (line: string) => recordWriter.writeRawLine?.(line),
+      flush: () => recordWriter.flush?.(),
+    },
+  )
   const unwatch = watchProcessFalls(inputs.stateRoot, { role: inputs.role, slot: inputs.slot })
   try {
     const common = {
@@ -300,6 +307,7 @@ export async function serveUntilStopped(
           })
     return result.exitCode
   } finally {
+    recordWriter.flush?.()
     unwatch()
     if (inputs.role === undefined) releaseSocketDirectory(inputs.stateRoot)
     clearInterval(keepAlive)

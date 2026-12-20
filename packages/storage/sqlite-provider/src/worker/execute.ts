@@ -230,6 +230,15 @@ function judgeReply(
   }
 }
 
+function cloneJson<T extends JsonValue>(value: T): T {
+  if (value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) return value.map(item => cloneJson(item as JsonValue)) as unknown as T
+  const out: Record<string, JsonValue> = {}
+  const record = value as { readonly [key: string]: JsonValue }
+  for (const key of Object.keys(record)) out[key] = cloneJson(record[key]!)
+  return out as T
+}
+
 function runOne(
   db: DatabaseSync,
   env: WorkerEnv,
@@ -288,7 +297,7 @@ function runOne(
         violate('fact_violation', 'fact not declared as required')
       const value = cell.get(factId(key))
       if (value === undefined) violate('fact_violation', 'fact was not provided')
-      return structuredClone(value as JsonValue)
+      return cloneJson(value as JsonValue)
     },
     provideFact(key, value) {
       guard()
@@ -296,13 +305,13 @@ function runOne(
         violate('fact_violation', 'fact not declared as provided')
       if (provided.has(factId(key))) violate('fact_violation', 'fact provided twice')
       if (!isStrictJson(value)) violate('fact_violation', 'fact is not JSON')
-      provided.set(factId(key), structuredClone(value))
+      provided.set(factId(key), cloneJson(value))
     },
   }
   let reply: unknown
   let threw = false
   try {
-    reply = module.execute(structuredClone(facts), port)
+    reply = module.execute(cloneJson(facts), port)
   } catch {
     threw = true
   }

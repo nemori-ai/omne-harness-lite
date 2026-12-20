@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { Service, type Context } from '@deepseek-ai/cordis'
+import { canonicalRecordText } from '@omne-harness/canonical-json/record'
 import type { AgentDefinition, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { Adoption, Modes, SavedModelSelection } from '@omne-harness/session-contract'
@@ -77,26 +78,40 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
+const UNDEF_AS_NULL = { undefinedAsNull: true } as const
+const frozenDigests = new WeakMap<object, string>()
+const cachedModesAdoptions = new WeakMap<object, Adoption>()
+
 export function canonicalText(value: unknown): string {
-  if (value === undefined || value === null) return 'null'
-  if (Array.isArray(value)) return `[${value.map(canonicalText).join(',')}]`
-  if (typeof value === 'object') {
-    const members = Object.entries(value as Record<string, unknown>)
-      .filter(([, member]) => member !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([key, member]) => `${JSON.stringify(key)}:${canonicalText(member)}`)
-    return `{${members.join(',')}}`
-  }
-  return JSON.stringify(value)
+  return canonicalRecordText(value, UNDEF_AS_NULL)
 }
 
 export function contentDigest(value: unknown): string {
+  if (typeof value === 'object' && value !== null && Object.isFrozen(value)) {
+    const known = frozenDigests.get(value)
+    if (known !== undefined) return known
+    const computed = `sha256:${createHash('sha256').update(canonicalText(value)).digest('hex')}`
+    frozenDigests.set(value, computed)
+    return computed
+  }
   return `sha256:${createHash('sha256').update(canonicalText(value)).digest('hex')}`
 }
 
 const OWNER = '@omne-harness/server-entry'
 
 export function modesAdoptionOf(entry: Pick<DefinitionMappingEntry, 'name' | 'modes'>): Adoption {
+  if (Object.isFrozen(entry) && Object.isFrozen(entry.modes)) {
+    const known = cachedModesAdoptions.get(entry)
+    if (known !== undefined) return known
+    const created = Object.freeze({
+      owner: OWNER,
+      name: `${entry.name}/modes`,
+      revision: '1',
+      digest: contentDigest(entry.modes),
+    })
+    cachedModesAdoptions.set(entry, created)
+    return created
+  }
   return Object.freeze({
     owner: OWNER,
     name: `${entry.name}/modes`,
