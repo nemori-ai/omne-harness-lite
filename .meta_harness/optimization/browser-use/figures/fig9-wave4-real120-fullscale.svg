@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 490" width="980" height="490" role="img" aria-label="Wave 4 Full-Scale Official REAL v2 120-Task Results vs Public Leaderboard">
+<title>Wave 4 Full-Scale Official REAL v2 120-Task Results vs Public Leaderboard</title>
+
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+
+<rect class="bg" x="0" y="0" width="980" height="490" rx="8"/>
+<text class="title" x="20" y="28">Wave 4 全量 REAL v2（120 题·10 活站，4 模型）与公开 REAL 榜单实测对比</text>
+<text class="subtitle" x="20" y="47">左：全量 120 题官方 REAL v2（含 10 题上游 Vercel 404 的 Zilloft 均计入失败，同时给出 10 活站 110 题实测）；右：Sonnet 5.5 逐站通过率（10 活站全破零）</text>
+<rect class="c1" x="20" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="34" y="67">OMNE r11（10 活站实测 %）</text>
+<rect class="c3" x="210" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="224" y="67">OMNE r11（全 120 题严格分母 %）</text>
+<rect class="muted-bar" x="435" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="449" y="67">公开 REAL 官方榜（realevals.ai, 112 题）</text>
+<rect class="panel" x="20" y="78" width="490" height="276" rx="6"/>
+<text class="sec-title" x="34" y="99">OMNE Browser (r11) vs 公开 REAL 官方榜（全量同规模）</text>
+<line class="grid" x1="232.0" y1="108" x2="232.0" y2="332"/>
+<text class="tick" x="232.0" y="346" text-anchor="middle">0%</text>
+<line class="grid" x1="288.0" y1="108" x2="288.0" y2="332"/>
+<text class="tick" x="288.0" y="346" text-anchor="middle">20%</text>
+<line class="grid" x1="344.0" y1="108" x2="344.0" y2="332"/>
+<text class="tick" x="344.0" y="346" text-anchor="middle">40%</text>
+<line class="grid" x1="400.0" y1="108" x2="400.0" y2="332"/>
+<text class="tick" x="400.0" y="346" text-anchor="middle">60%</text>
+<line class="grid" x1="456.0" y1="108" x2="456.0" y2="332"/>
+<text class="tick" x="456.0" y="346" text-anchor="middle">80%</text>
+<text class="axis-label" x="34" y="127">OMNE r11 + Opus 5.5 (10活站)</text>
+<rect class="c1" x="232" y="117" width="166.3" height="12" rx="3"/>
+<text class="val" x="502" y="127" text-anchor="end">59.4%</text>
+<text class="axis-label" x="34" y="151">OMNE r11 + Sonnet 5.5 (10活站)</text>
+<rect class="c1" x="232" y="141" width="165.5" height="12" rx="3"/>
+<text class="val" x="502" y="151" text-anchor="end">59.1%</text>
+<text class="axis-label" x="34" y="175">OMNE r11 + Sonnet 5.5 (全120题)</text>
+<rect class="c3" x="232" y="165" width="151.7" height="12" rx="3"/>
+<text class="val" x="502" y="175" text-anchor="end">54.2%</text>
+<text class="axis-label" x="34" y="199">OMNE r11 + Opus 5.5 (全111题)</text>
+<rect class="c3" x="232" y="189" width="151.3" height="12" rx="3"/>
+<text class="val" x="502" y="199" text-anchor="end">54.0%</text>
+<text class="axis-label" x="34" y="223">Amazon Nova Act v1.0 (公开#1)</text>
+<rect class="muted-bar" x="232" y="213" width="147.6" height="12" rx="3"/>
+<text class="val" x="502" y="223" text-anchor="end">52.7%</text>
+<text class="axis-label" x="34" y="247">Claude Opus 4 / 3.7-Think (#2)</text>
+<rect class="muted-bar" x="232" y="237" width="115.1" height="12" rx="3"/>
+<text class="val" x="502" y="247" text-anchor="end">41.1%</text>
+<text class="axis-label" x="34" y="271">OMNE r11 + GPT-6 Luna (10活站)</text>
+<rect class="c1" x="232" y="261" width="104.4" height="12" rx="3"/>
+<text class="val" x="502" y="271" text-anchor="end">37.3%</text>
+<text class="axis-label" x="34" y="295">OMNE r11 + DeepSeek V4.1-F (活)</text>
+<rect class="c1" x="232" y="285" width="94.2" height="12" rx="3"/>
+<text class="val" x="502" y="295" text-anchor="end">33.6%</text>
+<text class="axis-label" x="34" y="319">OpenAI o3 / DeepSeek V3 (公开)</text>
+<rect class="muted-bar" x="232" y="309" width="97.4" height="12" rx="3"/>
+<text class="val" x="502" y="319" text-anchor="end">34.8%</text>
+<rect class="panel" x="526" y="78" width="434" height="276" rx="6"/>
+<text class="sec-title" x="540" y="99">Sonnet 5.5 全量 120 题逐站通过率（10 个活站全部破零）</text>
+<line class="grid" x1="648.0" y1="108" x2="648.0" y2="332"/>
+<text class="tick" x="648.0" y="346" text-anchor="middle">0%</text>
+<line class="grid" x1="710.5" y1="108" x2="710.5" y2="332"/>
+<text class="tick" x="710.5" y="346" text-anchor="middle">25%</text>
+<line class="grid" x1="773.0" y1="108" x2="773.0" y2="332"/>
+<text class="tick" x="773.0" y="346" text-anchor="middle">50%</text>
+<line class="grid" x1="835.5" y1="108" x2="835.5" y2="332"/>
+<text class="tick" x="835.5" y="346" text-anchor="middle">75%</text>
+<line class="grid" x1="898.0" y1="108" x2="898.0" y2="332"/>
+<text class="tick" x="898.0" y="346" text-anchor="middle">100%</text>
+<text class="axis-label" x="540" y="126.0">marrisuite (1/1)</text>
+<rect class="c3" x="648" y="117.0" width="250.0" height="11" rx="3"/>
+<text class="val" x="948" y="126.0" text-anchor="end">100%</text>
+<text class="axis-label" x="540" y="147.5">dashdish (10/11)</text>
+<rect class="c3" x="648" y="138.5" width="227.3" height="11" rx="3"/>
+<text class="val" x="948" y="147.5" text-anchor="end">91%</text>
+<text class="axis-label" x="540" y="169.0">networkin (7/10)</text>
+<rect class="c3" x="648" y="160.0" width="175.0" height="11" rx="3"/>
+<text class="val" x="948" y="169.0" text-anchor="end">70%</text>
+<text class="axis-label" x="540" y="190.5">omnizon (7/10)</text>
+<rect class="c3" x="648" y="181.5" width="175.0" height="11" rx="3"/>
+<text class="val" x="948" y="190.5" text-anchor="end">70%</text>
+<text class="axis-label" x="540" y="212.0">gomail (14/21)</text>
+<rect class="c3" x="648" y="203.0" width="166.7" height="11" rx="3"/>
+<text class="val" x="948" y="212.0" text-anchor="end">67%</text>
+<text class="axis-label" x="540" y="233.5">topwork (7/12)</text>
+<rect class="c1" x="648" y="224.5" width="145.8" height="11" rx="3"/>
+<text class="val" x="948" y="233.5" text-anchor="end">58%</text>
+<text class="axis-label" x="540" y="255.0">gocalendar (5/9)</text>
+<rect class="c1" x="648" y="246.0" width="138.9" height="11" rx="3"/>
+<text class="val" x="948" y="255.0" text-anchor="end">56%</text>
+<text class="axis-label" x="540" y="276.5">udriver (7/14)</text>
+<rect class="c1" x="648" y="267.5" width="125.0" height="11" rx="3"/>
+<text class="val" x="948" y="276.5" text-anchor="end">50%</text>
+<text class="axis-label" x="540" y="298.0">staynb (5/11)</text>
+<rect class="c1" x="648" y="289.0" width="113.6" height="11" rx="3"/>
+<text class="val" x="948" y="298.0" text-anchor="end">45%</text>
+<text class="axis-label" x="540" y="319.5">opendining (2/11)</text>
+<rect class="c4" x="648" y="310.5" width="45.5" height="11" rx="3"/>
+<text class="val" x="948" y="319.5" text-anchor="end">18%</text>
+<rect class="panel" x="20" y="368" width="940" height="106" rx="6"/>
+<text class="sec-title" x="34" y="390">Wave 4 决胜全量硬指标与四程 $400 总预算结账（573 条 Wave 4 轨迹归档私有数据仓）</text>
+<rect class="bg" x="32" y="402" width="148" height="62" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="40" y="418">REAL v2 全量榜首</text>
+<text class="val" x="40" y="436">Sonnet 54.2% / 59.1%</text>
+<text class="delta-good" x="40" y="453">Opus 59.4% · 超 52.7%</text>
+<rect class="bg" x="186" y="402" width="148" height="62" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="194" y="418">95% Wilson CI 收紧</text>
+<text class="val" x="194" y="436">[45.3%, 62.8%] 全120</text>
+<text class="delta-good" x="194" y="453">活站 [49.7%, 67.8%]</text>
+<rect class="bg" x="340" y="402" width="148" height="62" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="348" y="418">小模型性价比突破</text>
+<text class="val" x="348" y="436">Luna 37.6% · $0.80</text>
+<text class="delta-good" x="348" y="453">DS 33.6% · $1.14</text>
+<rect class="bg" x="494" y="402" width="148" height="62" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="502" y="418">WebVoyager 60 题</text>
+<text class="val" x="502" y="436">Sonnet 40.0% (24/60)</text>
+<text class="delta-good" x="502" y="453">0挑题 · 双站 4/4 满</text>
+<rect class="bg" x="648" y="402" width="148" height="62" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="656" y="418">Odysseys2 28轮+Files</text>
+<text class="val" x="656" y="436">Luna 10.6→22.0% (2.1×)</text>
+<text class="delta-good" x="656" y="453">Sonnet 2.9→16.3%</text>
+<rect class="bg" x="802" y="402" width="148" height="62" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="810" y="418">四程总实付 / $400</text>
+<text class="val" x="810" y="436">$360.89 / $400</text>
+<text class="delta-good" x="810" y="453">W1-3 $185 · W4 $176</text>
+</svg>

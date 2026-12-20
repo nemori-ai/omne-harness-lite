@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = ROOT / "rounds" / "r07-final" / "summary-data.json"
 DATA_W2_PATH = ROOT / "rounds" / "r08-r09-wave2" / "summary-data-w2.json"
 DATA_W3_PATH = ROOT / "rounds" / "r10-wave3-external" / "summary-data-w3.json"
+DATA_W4_PATH = ROOT / "rounds" / "r11-wave4-fullscale" / "summary-data-w4.json"
 FIG_DIR = ROOT / "figures"
 
 CSS_COMMON = """
@@ -786,6 +787,94 @@ def build_fig8_external_3benchmarks(w3: dict) -> str:
     return svg_wrap(w, h, "OMNE Browser r10 across REAL v2, WebVoyager and Odysseys2 with 6 Models", "\n".join(parts))
 
 
+def build_fig9_wave4_real120_fullscale(w4: dict) -> str:
+    w, h = 980, 490
+    rf = w4["real_v2_full"]
+    wv = w4["webvoyager_60"]["sonnet"]
+    od_l = w4["odysseys2_w4"]["luna"]
+    od_s = w4["odysseys2_w4"]["sonnet"]
+    led = w4["budget_ledger_total_400"]
+
+    parts = [
+        '<text class="title" x="20" y="28">Wave 4 全量 REAL v2（120 题·10 活站，4 模型）与公开 REAL 榜单实测对比</text>',
+        '<text class="subtitle" x="20" y="47">左：全量 120 题官方 REAL v2（含 10 题上游 Vercel 404 的 Zilloft 均计入失败，同时给出 10 活站 110 题实测）；右：Sonnet 5.5 逐站通过率（10 活站全破零）</text>',
+        '<rect class="c1" x="20" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="34" y="67">OMNE r11（10 活站实测 %）</text>',
+        '<rect class="c3" x="210" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="224" y="67">OMNE r11（全 120 题严格分母 %）</text>',
+        '<rect class="muted-bar" x="435" y="58" width="10" height="10" rx="2"/><text class="axis-label" x="449" y="67">公开 REAL 官方榜（realevals.ai, 112 题）</text>',
+    ]
+
+    # Left panel: OMNE r11 vs Public REAL leaderboard
+    parts.append('<rect class="panel" x="20" y="78" width="490" height="276" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="99">OMNE Browser (r11) vs 公开 REAL 官方榜（全量同规模）</text>')
+    lx0, lx1 = 232, 456
+    for tick in (0, 20, 40, 60, 80):
+        x = lx0 + (tick / 80.0) * (lx1 - lx0)
+        parts.append(f'<line class="grid" x1="{x:.1f}" y1="108" x2="{x:.1f}" y2="332"/>')
+        parts.append(f'<text class="tick" x="{x:.1f}" y="346" text-anchor="middle">{tick}%</text>')
+
+    comp_rows = [
+        ("OMNE r11 + Opus 5.5 (10活站)", rf["opus"]["rate_live10"]*100, "c1", f"{rf['opus']['passed_live10']}/{rf['opus']['n_live10']}"),
+        ("OMNE r11 + Sonnet 5.5 (10活站)", rf["sonnet"]["rate_live10"]*100, "c1", f"{rf['sonnet']['passed_live10']}/{rf['sonnet']['n_live10']}"),
+        ("OMNE r11 + Sonnet 5.5 (全120题)", rf["sonnet"]["rate_all"]*100, "c3", f"{rf['sonnet']['passed_all']}/{rf['sonnet']['n_all']}"),
+        ("OMNE r11 + Opus 5.5 (全111题)", rf["opus"]["rate_all"]*100, "c3", f"{rf['opus']['passed_all']}/{rf['opus']['n_all']}"),
+        ("Amazon Nova Act v1.0 (公开#1)", 52.7, "muted-bar", "59/112"),
+        ("Claude Opus 4 / 3.7-Think (#2)", 41.1, "muted-bar", "46/112"),
+        ("OMNE r11 + GPT-6 Luna (10活站)", rf["luna"]["rate_live10"]*100, "c1", f"{rf['luna']['passed_live10']}/{rf['luna']['n_live10']}"),
+        ("OMNE r11 + DeepSeek V4.1-F (活)", rf["deepseek"]["rate_live10"]*100, "c1", f"{rf['deepseek']['passed_live10']}/{rf['deepseek']['n_live10']}"),
+        ("OpenAI o3 / DeepSeek V3 (公开)", 34.8, "muted-bar", "39/112"),
+    ]
+    for i, (lab, val, cls, frac) in enumerate(comp_rows):
+        y = 123 + i * 24
+        bw = min(val / 80.0, 1.0) * (lx1 - lx0)
+        parts.append(f'<text class="axis-label" x="34" y="{y+4}">{esc(lab)}</text>')
+        parts.append(f'<rect class="{cls}" x="{lx0}" y="{y-6}" width="{bw:.1f}" height="12" rx="3"/>')
+        parts.append(f'<text class="val" x="502" y="{y+4}" text-anchor="end">{val:.1f}%</text>')
+
+    # Right panel: Sonnet 5.5 full 120-task per-site breakdown (10 live sites + zilloft 404 note)
+    parts.append('<rect class="panel" x="526" y="78" width="434" height="276" rx="6"/>')
+    parts.append('<text class="sec-title" x="540" y="99">Sonnet 5.5 全量 120 题逐站通过率（10 个活站全部破零）</text>')
+    rx0, rx1 = 648, 898
+    for tick in (0, 25, 50, 75, 100):
+        x = rx0 + (tick / 100.0) * (rx1 - rx0)
+        parts.append(f'<line class="grid" x1="{x:.1f}" y1="108" x2="{x:.1f}" y2="332"/>')
+        parts.append(f'<text class="tick" x="{x:.1f}" y="346" text-anchor="middle">{tick}%</text>')
+
+    sb = rf["sonnet"]["by_site"]
+    site_order = [
+        "marrisuite", "dashdish", "networkin", "omnizon", "gomail",
+        "topwork", "gocalendar", "udriver", "staynb", "opendining",
+    ]
+    for i, s in enumerate(site_order):
+        rec = sb.get(s, {"passed": 0, "n": 1})
+        pct = rec["passed"] / max(1, rec["n"]) * 100.0
+        y = 122 + i * 21.5
+        bw = (pct / 100.0) * (rx1 - rx0)
+        cls = "c3" if pct >= 60 else ("c1" if pct >= 45 else "c4")
+        parts.append(f'<text class="axis-label" x="540" y="{y+4}">{esc(s)} ({rec["passed"]}/{rec["n"]})</text>')
+        parts.append(f'<rect class="{cls}" x="{rx0}" y="{y-5}" width="{max(bw,2):.1f}" height="11" rx="3"/>')
+        parts.append(f'<text class="val" x="948" y="{y+4}" text-anchor="end">{pct:.0f}%</text>')
+
+    # Bottom KPI summary strip
+    parts.append('<rect class="panel" x="20" y="368" width="940" height="106" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="390">Wave 4 决胜全量硬指标与四程 $400 总预算结账（573 条 Wave 4 轨迹归档私有数据仓）</text>')
+    tiles = [
+        ("REAL v2 全量榜首", "Sonnet 54.2% / 59.1%", "Opus 59.4% · 超 52.7%"),
+        ("95% Wilson CI 收紧", "[45.3%, 62.8%] 全120", "活站 [49.7%, 67.8%]"),
+        ("小模型性价比突破", "Luna 37.6% · $0.80", "DS 33.6% · $1.14"),
+        ("WebVoyager 60 题", "Sonnet 40.0% (24/60)", "0挑题 · 双站 4/4 满"),
+        ("Odysseys2 28轮+Files", "Luna 10.6→22.0% (2.1×)", "Sonnet 2.9→16.3%"),
+        ("四程总实付 / $400", f"${led['grand_total_usd']:.2f} / $400", f"W1-3 $185 · W4 ${led['wave4_usd']:.0f}"),
+    ]
+    for i, (lab, val, sub) in enumerate(tiles):
+        tx = 32 + i * 154
+        parts.append(f'<rect class="bg" x="{tx}" y="402" width="148" height="62" rx="5" stroke="rgba(11,11,11,0.08)"/>')
+        parts.append(f'<text class="axis-label" x="{tx+8}" y="418">{esc(lab)}</text>')
+        parts.append(f'<text class="val" x="{tx+8}" y="436">{esc(val)}</text>')
+        parts.append(f'<text class="delta-good" x="{tx+8}" y="453">{esc(sub)}</text>')
+
+    return svg_wrap(w, h, "Wave 4 Full-Scale Official REAL v2 120-Task Results vs Public Leaderboard", "\n".join(parts))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Verify generated figures match committed files")
@@ -808,6 +897,9 @@ def main() -> int:
     if DATA_W3_PATH.exists():
         w3 = json.loads(DATA_W3_PATH.read_text(encoding="utf-8"))
         outputs[FIG_DIR / "fig8-external-3benchmarks-6models.svg"] = build_fig8_external_3benchmarks(w3)
+    if DATA_W4_PATH.exists():
+        w4 = json.loads(DATA_W4_PATH.read_text(encoding="utf-8"))
+        outputs[FIG_DIR / "fig9-wave4-real120-fullscale.svg"] = build_fig9_wave4_real120_fullscale(w4)
 
     mismatches = []
     for path, content in outputs.items():

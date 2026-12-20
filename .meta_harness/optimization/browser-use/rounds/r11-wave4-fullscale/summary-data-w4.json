@@ -1,0 +1,538 @@
+{
+  "generated_at": "2026-12-20",
+  "wave": "Wave 4 (r11 — Full-Scale Official REAL v2 120-Task Sweep, WebVoyager 60-Task Sweep, Odysseys2 28-Turn+Files)",
+  "real_v2_full": {
+    "sonnet": {
+      "label": "Claude Sonnet 5.5",
+      "n_all": 120,
+      "passed_all": 65,
+      "rate_all": 0.5417,
+      "ci95_all": [
+        0.4526,
+        0.6281
+      ],
+      "n_live10": 110,
+      "passed_live10": 65,
+      "rate_live10": 0.5909,
+      "ci95_live10": [
+        0.4975,
+        0.6782
+      ],
+      "avg_turns": 13.06,
+      "schema_rejects": 11,
+      "cost_usd": 48.5038,
+      "by_site": {
+        "dashdish": {
+          "passed": 10,
+          "n": 11
+        },
+        "gocalendar": {
+          "passed": 5,
+          "n": 9
+        },
+        "gomail": {
+          "passed": 14,
+          "n": 21
+        },
+        "marrisuite": {
+          "passed": 1,
+          "n": 1
+        },
+        "networkin": {
+          "passed": 7,
+          "n": 10
+        },
+        "omnizon": {
+          "passed": 7,
+          "n": 10
+        },
+        "opendining": {
+          "passed": 2,
+          "n": 11
+        },
+        "staynb": {
+          "passed": 5,
+          "n": 11
+        },
+        "topwork": {
+          "passed": 7,
+          "n": 12
+        },
+        "udriver": {
+          "passed": 7,
+          "n": 14
+        },
+        "zilloft": {
+          "passed": 0,
+          "n": 10
+        }
+      }
+    },
+    "opus": {
+      "label": "Claude Opus 5.5",
+      "n_all": 111,
+      "passed_all": 60,
+      "rate_all": 0.5405,
+      "ci95_all": [
+        0.448,
+        0.6303
+      ],
+      "n_live10": 101,
+      "passed_live10": 60,
+      "rate_live10": 0.5941,
+      "ci95_live10": [
+        0.4965,
+        0.6847
+      ],
+      "avg_turns": 14.08,
+      "schema_rejects": 0,
+      "cost_usd": 91.1499,
+      "by_site": {
+        "dashdish": {
+          "passed": 8,
+          "n": 11
+        },
+        "gocalendar": {
+          "passed": 5,
+          "n": 9
+        },
+        "gomail": {
+          "passed": 14,
+          "n": 20
+        },
+        "marrisuite": {
+          "passed": 1,
+          "n": 1
+        },
+        "networkin": {
+          "passed": 8,
+          "n": 10
+        },
+        "omnizon": {
+          "passed": 6,
+          "n": 10
+        },
+        "opendining": {
+          "passed": 2,
+          "n": 11
+        },
+        "staynb": {
+          "passed": 3,
+          "n": 8
+        },
+        "topwork": {
+          "passed": 6,
+          "n": 11
+        },
+        "udriver": {
+          "passed": 7,
+          "n": 10
+        },
+        "zilloft": {
+          "passed": 0,
+          "n": 10
+        }
+      }
+    },
+    "luna": {
+      "label": "GPT-6 Luna",
+      "n_all": 120,
+      "passed_all": 41,
+      "rate_all": 0.3417,
+      "ci95_all": [
+        0.2629,
+        0.4303
+      ],
+      "n_live10": 110,
+      "passed_live10": 41,
+      "rate_live10": 0.3727,
+      "ci95_live10": [
+        0.2881,
+        0.4659
+      ],
+      "avg_turns": 17.2,
+      "schema_rejects": 12,
+      "cost_usd": 0.8092,
+      "by_site": {
+        "dashdish": {
+          "passed": 6,
+          "n": 11
+        },
+        "gocalendar": {
+          "passed": 6,
+          "n": 9
+        },
+        "gomail": {
+          "passed": 5,
+          "n": 21
+        },
+        "marrisuite": {
+          "passed": 1,
+          "n": 1
+        },
+        "networkin": {
+          "passed": 9,
+          "n": 10
+        },
+        "omnizon": {
+          "passed": 3,
+          "n": 10
+        },
+        "opendining": {
+          "passed": 1,
+          "n": 11
+        },
+        "staynb": {
+          "passed": 1,
+          "n": 11
+        },
+        "topwork": {
+          "passed": 4,
+          "n": 12
+        },
+        "udriver": {
+          "passed": 5,
+          "n": 14
+        },
+        "zilloft": {
+          "passed": 0,
+          "n": 10
+        }
+      }
+    },
+    "deepseek": {
+      "label": "DeepSeek V4.1-Flash",
+      "n_all": 117,
+      "passed_all": 36,
+      "rate_all": 0.3077,
+      "ci95_all": [
+        0.2313,
+        0.3963
+      ],
+      "n_live10": 107,
+      "passed_live10": 36,
+      "rate_live10": 0.3364,
+      "ci95_live10": [
+        0.254,
+        0.4303
+      ],
+      "avg_turns": 20.25,
+      "schema_rejects": 14,
+      "cost_usd": 1.1421,
+      "by_site": {
+        "dashdish": {
+          "passed": 3,
+          "n": 11
+        },
+        "gocalendar": {
+          "passed": 2,
+          "n": 9
+        },
+        "gomail": {
+          "passed": 5,
+          "n": 21
+        },
+        "marrisuite": {
+          "passed": 1,
+          "n": 1
+        },
+        "networkin": {
+          "passed": 8,
+          "n": 10
+        },
+        "omnizon": {
+          "passed": 5,
+          "n": 10
+        },
+        "opendining": {
+          "passed": 1,
+          "n": 11
+        },
+        "staynb": {
+          "passed": 1,
+          "n": 8
+        },
+        "topwork": {
+          "passed": 3,
+          "n": 12
+        },
+        "udriver": {
+          "passed": 7,
+          "n": 14
+        },
+        "zilloft": {
+          "passed": 0,
+          "n": 10
+        }
+      }
+    }
+  },
+  "webvoyager_60": {
+    "sonnet": {
+      "n": 60,
+      "passed": 24,
+      "rate": 0.4,
+      "ci95": [
+        0.2857,
+        0.5263
+      ],
+      "non_captcha_n": 53,
+      "non_captcha_passed": 22,
+      "non_captcha_rate": 0.4151,
+      "captcha_count": 7,
+      "schema_rejects": 2,
+      "agent_cost_usd": 17.6102,
+      "judge_cost_usd": 0.0434,
+      "by_site": {
+        "Allrecipes": {
+          "passed": 1,
+          "n": 4,
+          "captcha": 0
+        },
+        "Amazon": {
+          "passed": 0,
+          "n": 4,
+          "captcha": 1
+        },
+        "Apple": {
+          "passed": 2,
+          "n": 4,
+          "captcha": 0
+        },
+        "ArXiv": {
+          "passed": 2,
+          "n": 4,
+          "captcha": 0
+        },
+        "BBC News": {
+          "passed": 1,
+          "n": 4,
+          "captcha": 0
+        },
+        "Booking": {
+          "passed": 0,
+          "n": 4,
+          "captcha": 0
+        },
+        "Cambridge Dictionary": {
+          "passed": 4,
+          "n": 4,
+          "captcha": 2
+        },
+        "Coursera": {
+          "passed": 4,
+          "n": 4,
+          "captcha": 0
+        },
+        "ESPN": {
+          "passed": 2,
+          "n": 4,
+          "captcha": 0
+        },
+        "GitHub": {
+          "passed": 2,
+          "n": 4,
+          "captcha": 0
+        },
+        "Google Flights": {
+          "passed": 0,
+          "n": 4,
+          "captcha": 0
+        },
+        "Google Map": {
+          "passed": 2,
+          "n": 4,
+          "captcha": 0
+        },
+        "Google Search": {
+          "passed": 0,
+          "n": 4,
+          "captcha": 4
+        },
+        "Huggingface": {
+          "passed": 2,
+          "n": 4,
+          "captcha": 0
+        },
+        "Wolfram Alpha": {
+          "passed": 2,
+          "n": 4,
+          "captcha": 0
+        }
+      }
+    }
+  },
+  "odysseys2_w4": {
+    "sonnet": {
+      "n": 10,
+      "mean_rubric_score": 0.1633,
+      "eval_parsed_ok": 10,
+      "zeroed": 0,
+      "agent_cost_usd": 16.7175,
+      "judge_cost_usd": 0.0234,
+      "per_task": [
+        {
+          "id": "cmub-003",
+          "cat": "Property",
+          "score": 0.7,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-004",
+          "cat": "Local & travel",
+          "score": 0.2,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-005",
+          "cat": "Directories",
+          "score": 0.1,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-006",
+          "cat": "Media & games",
+          "score": 0.2,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-007",
+          "cat": "Finance & law",
+          "score": 0.1111,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-008",
+          "cat": "Finance & law",
+          "score": 0,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-011",
+          "cat": "Media & games",
+          "score": 0.2222,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-012",
+          "cat": "Directories",
+          "score": 0,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-032",
+          "cat": "Property",
+          "score": 0,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-046",
+          "cat": "Local & travel",
+          "score": 0.1,
+          "zeroed": false
+        }
+      ]
+    },
+    "luna": {
+      "n": 14,
+      "mean_rubric_score": 0.2197,
+      "eval_parsed_ok": 14,
+      "zeroed": 2,
+      "agent_cost_usd": 0.1546,
+      "judge_cost_usd": 0.0359,
+      "per_task": [
+        {
+          "id": "cmub-001",
+          "cat": "Shopping",
+          "score": 0.2727,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-002",
+          "cat": "Research",
+          "score": 0.3333,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-003",
+          "cat": "Property",
+          "score": 0.6,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-004",
+          "cat": "Local & travel",
+          "score": 0,
+          "zeroed": true
+        },
+        {
+          "id": "cmub-005",
+          "cat": "Directories",
+          "score": 0,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-006",
+          "cat": "Media & games",
+          "score": 0.7,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-007",
+          "cat": "Finance & law",
+          "score": 0,
+          "zeroed": true
+        },
+        {
+          "id": "cmub-008",
+          "cat": "Finance & law",
+          "score": 0.4,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-009",
+          "cat": "Research",
+          "score": 0.125,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-011",
+          "cat": "Media & games",
+          "score": 0.1111,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-012",
+          "cat": "Directories",
+          "score": 0.1,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-016",
+          "cat": "Shopping",
+          "score": 0.2222,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-032",
+          "cat": "Property",
+          "score": 0.1111,
+          "zeroed": false
+        },
+        {
+          "id": "cmub-046",
+          "cat": "Local & travel",
+          "score": 0.1,
+          "zeroed": false
+        }
+      ]
+    }
+  },
+  "budget_ledger_total_400": {
+    "waves_1_to_3_usd": 184.7,
+    "wave4_usd": 176.19,
+    "grand_total_usd": 360.89,
+    "total_budget_cap_usd": 400.0,
+    "remaining_usd": 39.11
+  }
+}

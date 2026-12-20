@@ -136,7 +136,7 @@ const SUITS: Readonly<Record<'click' | 'hover' | 'fill' | 'select', (kind: strin
   click: () => true,
   hover: () => true,
   fill: kind => kind === 'editable',
-  select: kind => kind === 'select',
+  select: kind => kind === 'select' || kind === 'combobox',
 }
 
 type ProbeResult = {
@@ -152,6 +152,8 @@ type ProbeResult = {
 
 const PROBE_AND_REACH = `function () {
   let kind = 'other'
+  const role = (this.getAttribute && (this.getAttribute('role') || '')).toLowerCase()
+  const hasPopup = this.getAttribute && this.getAttribute('aria-haspopup')
   if (this.disabled === true || this.getAttribute('aria-disabled') === 'true') kind = 'disabled'
   else if (this instanceof HTMLSelectElement) kind = 'select'
   else if (this instanceof HTMLTextAreaElement || this.isContentEditable) kind = 'editable'
@@ -159,6 +161,8 @@ const PROBE_AND_REACH = `function () {
     kind = ['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color', 'hidden'].includes(this.type)
       ? 'other'
       : this.readOnly ? 'other' : 'editable'
+  } else if (role === 'combobox' || role === 'listbox' || hasPopup === 'listbox' || hasPopup === 'menu') {
+    kind = 'combobox'
   }
   const measure = () => {
     const r = this.getBoundingClientRect()
@@ -256,11 +260,30 @@ const REACT_SYNC_FILL = `function () {
 }`
 
 const CHOOSE = `function (option) {
-  const found = Array.from(this.options).find(each => each.label === option || each.text === option || each.value === option)
+  const norm = s => String(s || '').trim().toLowerCase()
+  const want = norm(option)
+  const opts = Array.from(this.options)
+  const found =
+    opts.find(each => each.label === option || each.text === option || each.value === option) ||
+    opts.find(each => norm(each.label) === want || norm(each.text) === want || norm(each.value) === want) ||
+    opts.find(each => norm(each.text).includes(want) || norm(each.label).includes(want))
   if (found === undefined) return false
   this.value = found.value
   this.dispatchEvent(new Event('input', { bubbles: true }))
   this.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+}`
+
+const CHOOSE_POPUP_OPTION = `function (option) {
+  const norm = s => String(s || '').trim().toLowerCase()
+  const want = norm(option)
+  const items = Array.from(document.querySelectorAll('[role="option"],[role="menuitem"],[role="menuitemradio"],li[data-value],button[role="option"]'))
+    .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
+  const hit =
+    items.find(el => norm(el.innerText || el.textContent) === want || norm(el.getAttribute('aria-label')) === want) ||
+    items.find(el => norm(el.innerText || el.textContent).includes(want))
+  if (!hit) return false
+  hit.click()
   return true
 }`
 
@@ -439,12 +462,27 @@ export class PuppeteerPage implements DriverPage {
         if (action.secret) await onElement(this.#raw, action.node, HIDE_TYPED)
         return { kind: 'done' }
       case 'select': {
-        const chosen = await onElement<boolean>(
+        const isNative = await onElement<boolean>(
           this.#raw,
           action.node,
-          `function () { return (${CHOOSE}).call(this, ${JSON.stringify(action.option)}) }`,
+          'function () { return this instanceof HTMLSelectElement }',
         )
-        return chosen === undefined ? { kind: 'unknown' } : { kind: chosen ? 'done' : 'no-option' }
+        if (isNative === true) {
+          const chosen = await onElement<boolean>(
+            this.#raw,
+            action.node,
+            `function () { return (${CHOOSE}).call(this, ${JSON.stringify(action.option)}) }`,
+          )
+          return chosen === undefined
+            ? { kind: 'unknown' }
+            : { kind: chosen ? 'done' : 'no-option' }
+        }
+        await this.#page.mouse.click(point.x, point.y)
+        await new Promise(resolve => setTimeout(resolve, 120))
+        const picked = await this.#evaluate<boolean>(
+          `(${CHOOSE_POPUP_OPTION})(${JSON.stringify(action.option)})`,
+        )
+        return picked === true ? { kind: 'done' } : { kind: 'no-option' }
       }
     }
   }
