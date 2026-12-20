@@ -46,7 +46,7 @@ export function tenantProtocols(
       const before = kept.get(login.proof)
       if ((await before)?.has(target) === true) return true
       const now = kept.get(login.proof)
-      if (now !== before) return (await now)?.has(target) === true
+      if (now !== undefined && now !== before) return (await now)?.has(target) === true
       const fresh = read(login)
       kept.set(login.proof, fresh)
       return (await fresh)?.has(target) === true

@@ -85,10 +85,11 @@ async function writeMissing(
     const state = has.value ? 'theirs' : 'writing'
     return (await put({ ...wanted, state })) ? state : null
   }
-  const ask = async (wanted: Wanted): Promise<boolean> => {
+  const ask = async (wanted: Wanted, previous: Written | undefined): Promise<boolean> => {
     const answer = await subscriptions.write(tenant, wanted).catch(unanswered)
     if (answer.kind === 'done') return put({ ...wanted, state: 'written' })
     if (answer.kind !== 'refused') return false
+    if (previous?.state === 'written') return true
     await put({ ...wanted, state: 'refused', reason: answer.reason })
     return true
   }
@@ -98,7 +99,7 @@ async function writeMissing(
     if (stands(row, wanted)) continue
     const claimed = row === undefined ? await claim(wanted) : 'writing'
     if (claimed === 'theirs') continue
-    if (claimed === null || !(await ask(wanted))) left += 1
+    if (claimed === null || !(await ask(wanted, row))) left += 1
   }
   return left
 }

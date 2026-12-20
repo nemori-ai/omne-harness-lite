@@ -339,6 +339,31 @@ describe('一项', () => {
     expect(step(state, { kind: 'set-value', key: KEY, value, operation: 'op-2' }).state).toBe(state)
   })
 
+  it('set-secret 确认时 describe 失败：复位 confirming 为 false，不再把确认锁死', () => {
+    const start = run(listed(), {
+      kind: 'set-secret',
+      key: KEY,
+      operation: 'op-sec',
+      secret: 'secret',
+    })
+    const unknown = run(start.state, {
+      kind: 'write-answered',
+      key: KEY,
+      operation: 'op-sec',
+      answer: { outcome: 'unknown' },
+    })
+    const confirming = run(unknown.state, { kind: 'confirm', key: KEY })
+    const describe = confirming.effects.find(e => e.kind === 'describe')
+    if (describe?.kind !== 'describe') throw new Error('expected describe')
+    const failed = run(confirming.state, {
+      kind: 'describe-answered',
+      key: KEY,
+      token: describe.token,
+      answer: { outcome: 'basis-unavailable' },
+    })
+    expect(rowIn(failed.state).write).toMatchObject({ kind: 'unknown', confirming: false })
+  })
+
   it('闲时点「清除」：交，带这一项的修订号', () => {
     const { state, effects } = run(listed(), { kind: 'clear', key: KEY, operation: 'op-1' })
     const sent = { operation: 'op-1', expectedRevision: '1', request: { kind: 'clear' } }

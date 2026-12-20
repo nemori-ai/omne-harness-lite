@@ -62,7 +62,7 @@ export function createRepresentations(deps: MediaDependencies, objects: Objects)
     const result = converting(access, todo, stop.signal)
       .catch(() => failed('outcome-unknown'))
       .then(answer => {
-        flights.delete(todo.key)
+        if (flights.get(todo.key) === flight) flights.delete(todo.key)
         lastFailure.delete(todo.key)
         if (answer.kind === 'failed') lastFailure.set(todo.key, answer.reason)
         if (lastFailure.size > REMEMBERED)
@@ -77,7 +77,7 @@ export function createRepresentations(deps: MediaDependencies, objects: Objects)
   }
 
   /** Waits with the others for the one outcome; the conversion stops when the last one leaves. */
-  async function joined(flight: Flight, signal: AbortSignal): Promise<Preprocess> {
+  async function joined(key: string, flight: Flight, signal: AbortSignal): Promise<Preprocess> {
     flight.waiters += 1
     const left = Promise.withResolvers<Preprocess>()
     const leave = (): void => left.resolve(failed('cancelled'))
@@ -87,7 +87,10 @@ export function createRepresentations(deps: MediaDependencies, objects: Objects)
     } finally {
       signal.removeEventListener('abort', leave)
       flight.waiters -= 1
-      if (flight.waiters === 0) flight.stop.abort()
+      if (flight.waiters === 0) {
+        if (flights.get(key) === flight) flights.delete(key)
+        flight.stop.abort()
+      }
     }
   }
 
@@ -109,7 +112,7 @@ export function createRepresentations(deps: MediaDependencies, objects: Objects)
         return found as Outcome<Preprocess, InvalidReference>
       if (signal.aborted) return succeed(failed('cancelled'))
       const flight = flights.get(found.ok.key) ?? start(access, found.ok)
-      return succeed(await joined(flight, signal))
+      return succeed(await joined(found.ok.key, flight, signal))
     },
     read,
     async *watch({ tenant, ref, signal }) {

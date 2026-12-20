@@ -166,6 +166,13 @@ describe('a version the server supplies, v (T5)', () => {
       })
     })
 
+    it('listed reports the offered version is already serving: stops trying and returns to unknown', () => {
+      expect(stepUpdate(now, { kind: 'listed', versions: [V], serving: V.digest })).toEqual({
+        update: at({ kind: 'unknown' }),
+        effects: [{ kind: 'stop-trying', offered: V }],
+      })
+    })
+
     it('the app starts again: it is tried again', () => {
       expect(stepUpdate(now, { kind: 'restarted' })).toEqual({
         update: now,
