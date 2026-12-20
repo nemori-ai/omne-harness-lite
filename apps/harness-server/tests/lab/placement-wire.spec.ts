@@ -16,7 +16,7 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-type Profile = 'single' | 'daemon'
+type Placement = 'together' | 'apart'
 
 async function until(holds: () => boolean | Promise<boolean>, what: string, ms = 90_000) {
   const deadline = Date.now() + ms
@@ -57,7 +57,7 @@ function raw(
 const JSON_HEADERS = { 'content-type': 'application/json' }
 const FIXED_ID = '00000000-0000-4000-8000-000000000001'
 
-/** Requests whose answers name nothing of the run: both profiles must write the same bytes for them. */
+/** Requests whose answers name nothing of the run: both placements must write the same bytes for them. */
 const FRONT_DOOR: readonly Parameters<typeof raw>[1][] = [
   { method: 'POST', path: '/api/access/v1/protocols', headers: JSON_HEADERS, body: '{}' },
   {
@@ -183,8 +183,8 @@ type Seen = Readonly<{
   afterLeaving: unknown
 }>
 
-async function journey(profile: Profile): Promise<Seen> {
-  const base = join(root, profile)
+async function journey(placement: Placement): Promise<Seen> {
+  const base = join(root, placement)
   const workspace = join(base, 'workspace')
   mkdirSync(workspace, { recursive: true })
   prepareKeychain(base)
@@ -221,8 +221,10 @@ async function journey(profile: Profile): Promise<Seen> {
   writeFileSync(script, JSON.stringify(SCRIPT))
   const distribution = join(base, 'distribution.json')
   const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
-  // Three workers whatever the machine: a keyless request then lands on another worker than the session's.
-  writeFileSync(distribution, JSON.stringify({ ...bundled, profile, workers: 3 }))
+  writeFileSync(
+    distribution,
+    JSON.stringify({ ...bundled, workers: placement === 'together' ? 1 : 3 }),
+  )
   const port = await freePort()
   const key = ['sk', 'or', 'v1', 'sentinel', randomBytes(12).toString('hex')].join('-')
   const setup = lab(['setup', '--port', String(port), '--workspace', workspace], `${key}\n`)
@@ -238,7 +240,7 @@ async function journey(profile: Profile): Promise<Seen> {
   await until(() => {
     if (serving.gone() !== undefined)
       throw new Error(
-        `${profile} ended with ${String(serving.gone())}: ${serving.err().slice(-2000)}`,
+        `${placement} ended with ${String(serving.gone())}: ${serving.err().slice(-2000)}`,
       )
     return serving
       .out()
@@ -246,7 +248,7 @@ async function journey(profile: Profile): Promise<Seen> {
       .some(
         line => line.startsWith('{"kind":"startup-result"') && line.includes('"accepting":true'),
       )
-  }, `${profile} to accept`)
+  }, `${placement} to accept`)
 
   const frontDoor: Raw[] = []
   for (const ask of FRONT_DOOR) frontDoor.push(await raw(port, ask))
@@ -296,14 +298,14 @@ async function journey(profile: Profile): Promise<Seen> {
   }
 
   const watching = watch(port, login, session)
-  await until(() => watching.status() !== undefined, `${profile}: the observation to open`)
+  await until(() => watching.status() !== undefined, `${placement}: the observation to open`)
   expect(watching.status()).toBe(200)
   expect(watching.type()).toContain('text/event-stream')
   expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
   await until(async () => {
     const history = (await omne(['read-history', '--session', session])).stdout
     return /run\.terminal: .* ended: completed/u.test(history)
-  }, `${profile}: the run to end`)
+  }, `${placement}: the run to end`)
   let count = -1
   await until(async () => {
     const now = watching.events().length
@@ -311,19 +313,19 @@ async function journey(profile: Profile): Promise<Seen> {
     count = now
     if (!quiet) await new Promise(done => setTimeout(done, 1500))
     return quiet
-  }, `${profile}: the observation to go quiet`)
+  }, `${placement}: the observation to go quiet`)
   const frames = watching.events().map(data => JSON.parse(data) as unknown)
   watching.leave()
 
   // A client that leaves gives its place back: far more than a login may hold at once come and go.
   for (let round = 0; round < ABANDONED; round += 1) {
     const passing = watch(port, login, session)
-    await until(() => passing.status() !== undefined, `${profile}: observation ${String(round)}`)
+    await until(() => passing.status() !== undefined, `${placement}: observation ${String(round)}`)
     passing.leave()
   }
   await new Promise(done => setTimeout(done, 1000))
   const last = watch(port, login, session)
-  await until(() => last.status() !== undefined, `${profile}: the observation after leaving`)
+  await until(() => last.status() !== undefined, `${placement}: the observation after leaving`)
   await until(
     () => last.events().length > 0 || last.type()?.includes('json') === true,
     'its first frame',
@@ -333,21 +335,18 @@ async function journey(profile: Profile): Promise<Seen> {
   last.leave()
 
   serving.child.stdin?.end()
-  expect(await serving.ended, `${profile}: ${serving.err().slice(-2000)}`).toBe(0)
+  expect(await serving.ended, `${placement}: ${serving.err().slice(-2000)}`).toBe(0)
   return { frontDoor, signedIn, frames, afterLeaving }
 }
 
-describe('the wire of the two profiles', () => {
+describe('the wire under different unit placements (HS-66)', () => {
   it(
     'answers the front door with the same bytes, shows an observation the same runs and the same last state, and frees the place of a client that left',
     { tags: ['slow'], timeout: 600_000 },
     async () => {
-      const single = await journey('single')
-      const daemon = await journey('daemon')
-      // An observation looks when a commit wakes it, so which revisions it shows, and whether it
-      // catches the model call running, settled or streaming, differ from one run to the next
-      // within one profile. What both profiles must send alike: the kinds of frames, the runs in
-      // the order they came and went, and the state the session is left in.
+      const together = await journey('together')
+      const apart = await journey('apart')
+      // Timed frames vary between runs; compare frame kinds, run order, and the final state.
       const TIMED = new Set(['refreshing', 'snapshot', 'delta'])
       type State = { kind?: string; run?: unknown; target?: unknown }
       const framesOf = (seen: Seen): State[] =>
@@ -364,13 +363,13 @@ describe('the wire of the two profiles', () => {
           last: shapeOf(last),
         }
       }
-      expect(told(single).runs).toEqual([{ run: 'object' }, { run: 'run 1' }, { run: 'object' }])
-      expect(told(single).last).toMatchObject({ kind: 'state', phase: 'settled' })
-      expect(single.afterLeaving).toEqual({ status: 200, stream: true })
-      expect(daemon.frontDoor).toEqual(single.frontDoor)
-      expect(daemon.signedIn).toEqual(single.signedIn)
-      expect(told(daemon)).toEqual(told(single))
-      expect(daemon.afterLeaving).toEqual(single.afterLeaving)
+      expect(told(together).runs).toEqual([{ run: 'object' }, { run: 'run 1' }, { run: 'object' }])
+      expect(told(together).last).toMatchObject({ kind: 'state', phase: 'settled' })
+      expect(together.afterLeaving).toEqual({ status: 200, stream: true })
+      expect(apart.frontDoor).toEqual(together.frontDoor)
+      expect(apart.signedIn).toEqual(together.signedIn)
+      expect(told(apart)).toEqual(told(together))
+      expect(apart.afterLeaving).toEqual(together.afterLeaving)
     },
   )
 })

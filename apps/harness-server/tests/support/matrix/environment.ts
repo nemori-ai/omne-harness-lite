@@ -165,15 +165,23 @@ export async function createEnvironment(options: {
   )
   if (setup.status !== 0) throw new Error(`setup failed: ${setup.stderr}`)
   const distribution: unknown = JSON.parse(readFileSync(distributionPath, 'utf8'))
-  const local = localServeInputs({
-    platform: process.platform,
-    env: { OMNE_SERVER_HOME: home },
-    home: base,
-    needOperator: true,
-    needStateRoot: true,
-    distribution,
-    shutdownDeadlineMs: DEFAULT_SHUTDOWN_DEADLINE_MS,
-  })
+  const previousHome = process.env['HOME']
+  process.env['HOME'] = base
+  let local: ReturnType<typeof localServeInputs>
+  try {
+    local = localServeInputs({
+      platform: process.platform,
+      env: { OMNE_SERVER_HOME: home },
+      home: base,
+      needOperator: true,
+      needStateRoot: true,
+      distribution,
+      shutdownDeadlineMs: DEFAULT_SHUTDOWN_DEADLINE_MS,
+    })
+  } finally {
+    if (previousHome === undefined) delete process.env['HOME']
+    else process.env['HOME'] = previousHome
+  }
   if (local.kind !== 'ready' || local.operator === undefined)
     throw new Error(`no local operator layer: ${JSON.stringify(local)}`)
   const layer: unknown = JSON.parse(JSON.stringify(local.operator))
@@ -181,9 +189,8 @@ export async function createEnvironment(options: {
     throw new Error('the operator layer has no single model endpoint table')
   const operatorPath = join(base, 'operator.json')
   writeFileSync(operatorPath, JSON.stringify(layer, null, 2), { mode: 0o600 })
-  // The cuts are loaded into the process that serves, so a start that names no assembly serves in one.
-  const singlePath = join(base, 'single-distribution.json')
-  writeFileSync(singlePath, JSON.stringify({ ...(distribution as object), profile: 'single' }))
+  const oneWorkerPath = join(base, 'one-worker-distribution.json')
+  writeFileSync(oneWorkerPath, JSON.stringify({ ...(distribution as object), workers: 1 }))
   const stateDir = join(home, 'state')
 
   let child: ChildProcessByStdio<null, Readable, Readable> | undefined
@@ -207,20 +214,28 @@ export async function createEnvironment(options: {
   const start = async (extraArgs: readonly string[] = [], launch: Launch = {}): Promise<void> => {
     if (isAlive()) throw new Error('the server is already running')
     const from = output.length
+    const preload = (launch.nodeArgs ?? []).join(' ')
+    const mergedOpts = [env['NODE_OPTIONS'], launch.env?.['NODE_OPTIONS'], preload]
+      .filter(Boolean)
+      .join(' ')
     const spawned = spawn(
       process.execPath,
       [
-        ...(launch.nodeArgs ?? []),
         serverBin,
         'serve',
         '--operator',
         operatorPath,
-        ...(extraArgs.includes('--distribution') ? [] : ['--distribution', singlePath]),
+        ...(extraArgs.includes('--distribution') ? [] : ['--distribution', oneWorkerPath]),
         ...extraArgs,
       ],
       {
         cwd: base,
-        env: { ...env, ...launch.env, NODE_EXTRA_CA_CERTS: options.certPath },
+        env: {
+          ...env,
+          ...launch.env,
+          ...(mergedOpts === '' ? {} : { NODE_OPTIONS: mergedOpts }),
+          NODE_EXTRA_CA_CERTS: options.certPath,
+        },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     )

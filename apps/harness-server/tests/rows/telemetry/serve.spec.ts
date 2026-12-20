@@ -9,6 +9,8 @@ import {
   operatorLayer,
   serverBin,
   testDistribution,
+  workerRecords,
+  workerShutdown,
   writeOperator,
 } from '../../r9/support.ts'
 import { startTree } from '../server-entry/support.ts'
@@ -131,12 +133,13 @@ describe('the serve process with the release', () => {
       expect(records.at(-1)?.kind).toBe('shutdown-result')
       expect(records.filter(record => record.kind === 'shutdown-result')).toHaveLength(1)
 
-      expect(records.find(r => r.kind === 'tree' && r['id'] === 'telemetry')).toMatchObject({
+      const worker = workerRecords(records)
+      expect(worker.find(r => r.kind === 'tree' && r['id'] === 'telemetry')).toMatchObject({
         plugin: 'telemetry',
         implementation: 'real',
         telemetry: { implementation: 'node', outlet: 'stdout' },
       })
-      expect(records.find(r => r.kind === 'row-state' && r['id'] === 'telemetry')).toMatchObject({
+      expect(worker.find(r => r.kind === 'row-state' && r['id'] === 'telemetry')).toMatchObject({
         state: 'ACTIVE',
       })
       expect(records.find(r => r.kind === 'startup-result')).toMatchObject({
@@ -144,7 +147,7 @@ describe('the serve process with the release', () => {
         outcome: 'ready',
       })
 
-      expect(records.at(-1)?.['telemetry']).toMatchObject({
+      expect(workerShutdown(records)?.['telemetry']).toMatchObject({
         kind: 'closed',
         flush: 'completed-to-boundary',
         boundary: 'local-sink',

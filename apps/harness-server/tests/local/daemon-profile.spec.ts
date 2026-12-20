@@ -167,7 +167,7 @@ describe('the daemon profile', () => {
     const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
     expect(setup.code, setup.stderr).toBe(0)
     const distribution = join(root, 'serve.control.json')
-    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 1 }))
+    writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 1 }))
     let reply: Record<string, unknown>[] = []
     let passedOn: Record<string, unknown>[] = []
     const child = spawn(process.execPath, [serverBin, 'serve', '--distribution', distribution], {
@@ -215,7 +215,7 @@ describe('the daemon profile', () => {
     const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
     expect(setup.code, setup.stderr).toBe(0)
     const distribution = join(root, 'serve.gone.json')
-    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 1 }))
+    writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 1 }))
     const child = spawn(process.execPath, [serverBin, 'serve', '--distribution', distribution], {
       cwd: root,
       env,
@@ -271,7 +271,7 @@ describe('the daemon profile', () => {
     const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
     expect(setup.code, setup.stderr).toBe(0)
     const distribution = join(root, 'serve.orphans.json')
-    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 1 }))
+    writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 1 }))
     const child = spawn(process.execPath, [serverBin, 'serve', '--distribution', distribution], {
       cwd: root,
       env,
@@ -307,7 +307,7 @@ describe('the daemon profile', () => {
     const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
     expect(setup.code, setup.stderr).toBe(0)
     const distribution = join(root, 'serve.unsaid.json')
-    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
+    writeFileSync(distribution, JSON.stringify({ ...bundled }))
     const held = defaultWorkers({ cores: availableParallelism(), memoryBytes: totalmem() })
     let told: unknown
     const served = await serve(env, distribution, port, () => {
@@ -318,12 +318,12 @@ describe('the daemon profile', () => {
     expect(served.duringError).toBeUndefined()
     expect(served.code, served.stderr).toBe(0)
     const started = records(served.stdout).find(r => r['kind'] === 'startup-result')
-    expect(started).toMatchObject({ profile: 'daemon', accepting: true, workers: held, running: 1 })
+    expect(started).toMatchObject({ accepting: true, workers: held, running: 1 })
     expect(((started?.['children'] as unknown[]) ?? []).length).toBe(2)
     expect(told).toBe(held)
   })
 
-  it('serves through the daemon, merges the shutdown, and the same state directory runs single after', async () => {
+  it('serves through the daemon, merges the shutdown, and restarts cleanly on the same state directory', async () => {
     const home = join(root, 'omne-daemon')
     const env = envFor(home)
     const port = await freePort()
@@ -331,9 +331,7 @@ describe('the daemon profile', () => {
     expect(setup.code, setup.stderr).toBe(0)
 
     const daemonDistribution = join(root, 'serve.daemon.json')
-    writeFileSync(daemonDistribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 1 }))
-    const singleDistribution = join(root, 'serve.single.json')
-    writeFileSync(singleDistribution, JSON.stringify({ ...bundled, profile: 'single' }))
+    writeFileSync(daemonDistribution, JSON.stringify({ ...bundled, workers: 1 }))
     let throughDaemon: Answer | undefined
 
     const served = await serve(env, daemonDistribution, port, async () => {
@@ -370,20 +368,19 @@ describe('the daemon profile', () => {
     expect(served.code, served.stderr).toBe(0)
     const all = records(served.stdout)
     expect(all.find(r => r['kind'] === 'startup-result')).toMatchObject({
-      profile: 'daemon',
       accepting: true,
     })
     const shutdown = all.find(r => r['kind'] === 'shutdown-result')
     expect(shutdown).toMatchObject({ overall: 'settled' })
     expect(((shutdown?.['children'] as unknown[]) ?? []).length).toBe(2)
 
-    const single = await serve(env, singleDistribution, port, async () => {
-      const throughSingle = await probe(port)
-      expect(throughSingle).toEqual(throughDaemon)
+    const again = await serve(env, daemonDistribution, port, async () => {
+      const throughAgain = await probe(port)
+      expect(throughAgain).toEqual(throughDaemon)
     })
-    expect(single.duringError).toBeUndefined()
-    expect(single.code, single.stderr).toBe(0)
-    expect(records(single.stdout).find(r => r['kind'] === 'startup-result')).toMatchObject({
+    expect(again.duringError).toBeUndefined()
+    expect(again.code, again.stderr).toBe(0)
+    expect(records(again.stdout).find(r => r['kind'] === 'startup-result')).toMatchObject({
       accepting: true,
     })
   }, 240_000)

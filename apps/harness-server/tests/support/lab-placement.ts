@@ -185,6 +185,12 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
     USERPROFILE: root,
     OMNE_SERVER_HOME: home,
     NO_COLOR: '1',
+    ...(process.env['XDG_RUNTIME_DIR'] === undefined
+      ? {}
+      : { XDG_RUNTIME_DIR: process.env['XDG_RUNTIME_DIR'] }),
+    ...(process.env['DBUS_SESSION_BUS_ADDRESS'] === undefined
+      ? {}
+      : { DBUS_SESSION_BUS_ADDRESS: process.env['DBUS_SESSION_BUS_ADDRESS'] }),
     ...(options.extraCaCertPath === undefined
       ? {}
       : { NODE_EXTRA_CA_CERTS: options.extraCaCertPath }),
@@ -209,10 +215,7 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
   writeFileSync(script, JSON.stringify(options.script))
   const distribution = join(root, 'placement.distribution.json')
   const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
-  writeFileSync(
-    distribution,
-    JSON.stringify({ ...bundled, profile: 'daemon', workers, ...options.distribution }),
-  )
+  writeFileSync(distribution, JSON.stringify({ ...bundled, workers, ...options.distribution }))
   const port = await freePort()
   const key = ['sk', 'or', 'v1', 'sentinel', randomBytes(12).toString('hex')].join('-')
   const setup = lab(['setup', '--port', String(port), '--workspace', workspace], `${key}\n`)

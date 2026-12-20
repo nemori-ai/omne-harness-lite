@@ -105,26 +105,21 @@ export async function startServer(
   )
   if (setup.status !== 0) throw new Error(`setup failed with ${String(setup.status)}`)
   const log = join(out, 'serve.log')
-  // The exchanges are captured in the process the import is loaded into, so the release is served in one.
+  // NODE_OPTIONS propagates the capture preload into the worker process the daemon spawns.
   const distribution = join(out, 'distribution.json')
   const release = JSON.parse(
     readFileSync(join(member, 'config', 'serve.distribution.json'), 'utf8'),
   ) as object
-  writeFileSync(distribution, JSON.stringify({ ...release, profile: 'single' }))
+  writeFileSync(distribution, JSON.stringify({ ...release, workers: 1 }))
+  const preload = `--import=${join(here, 'capture.mjs')}`
+  const prev = process.env['NODE_OPTIONS']
+  const inherited = prev !== undefined && prev !== '' ? `${prev} ${preload}` : preload
   const child: ChildProcess = spawn(
     process.execPath,
-    [
-      '--import',
-      join(here, 'capture.mjs'),
-      serverBin,
-      'serve',
-      '--distribution',
-      distribution,
-      ...operatorArgs(options, env, base, out),
-    ],
+    [serverBin, 'serve', '--distribution', distribution, ...operatorArgs(options, env, base, out)],
     {
       cwd: base,
-      env: { ...env, LIVE_MATRIX_EXCHANGES: join(out, EXCHANGES_FILE) },
+      env: { ...env, NODE_OPTIONS: inherited, LIVE_MATRIX_EXCHANGES: join(out, EXCHANGES_FILE) },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   )

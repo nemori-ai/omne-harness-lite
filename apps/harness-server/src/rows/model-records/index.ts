@@ -44,7 +44,7 @@ import {
   storageKey,
   tenantDomainLookupKey,
 } from '@omne-harness/sql-contract/cordis'
-import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
+import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import { currentForReader } from '../../entry/runtime-context-trust.ts'
 import {
   createSlotReads,
@@ -126,7 +126,7 @@ function recordsManifestDigest(): string {
 function layCrossingGround(ctx: Context): void {
   const storage = ctx.get(storageKey) as SqlStorage
   const ground: Parameters<typeof layModelCrossingGround>[1] = {
-    peers: unitPeersOf(storage),
+    peers: unitsOf(storage).peers,
     sessionOfExecution: (tenant, execution) =>
       sessionOfExecution(
         {

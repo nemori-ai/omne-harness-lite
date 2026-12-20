@@ -345,7 +345,6 @@ export const quit = ({ close }: Launched): Promise<void> => close()
 async function startStack(
   pluginsFrom?: string,
   startupTimeoutMs?: number,
-  profile: 'daemon' | 'single' = 'daemon',
 ): Promise<{ origin: string; stop(): Promise<void> }> {
   const scratch = newScratch('desktop-e2e-')
   let gateway: ModelGateway | undefined
@@ -547,7 +546,6 @@ async function startStack(
       /* wall-clock: operation-timing -- measures the test server startup duration */ performance.now()
     server = await startServer({
       ...(startupTimeoutMs === undefined ? {} : { startupTimeoutMs }),
-      profile,
       stateRoot: scratch.stateRoot,
       operatorPath,
       port,
@@ -590,17 +588,15 @@ type Worker = {
   server: string
   pluginsFrom: string | undefined
   startupTimeoutMs: number | undefined
-  serverProfile: 'daemon' | 'single'
 }
 
 export const test = base.extend<Fixtures & Options, Worker>({
   target: ['unpackaged', { option: true }],
   pluginsFrom: [undefined, { option: true, scope: 'worker' }],
   startupTimeoutMs: [undefined, { option: true, scope: 'worker' }],
-  serverProfile: ['daemon', { option: true, scope: 'worker' }],
   server: [
-    async ({ pluginsFrom, startupTimeoutMs, serverProfile }, provide) => {
-      const stack = await startStack(pluginsFrom, startupTimeoutMs, serverProfile)
+    async ({ pluginsFrom, startupTimeoutMs }, provide) => {
+      const stack = await startStack(pluginsFrom, startupTimeoutMs)
       await provide(stack.origin)
       await stack.stop()
     },

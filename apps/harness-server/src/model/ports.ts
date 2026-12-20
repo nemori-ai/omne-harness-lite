@@ -40,7 +40,7 @@ export function modelSessionWorkOf(ctx: Context): SessionWorkPrincipals<unknown>
 
 /** What the row that sees the storage lays for the crossing of the model runtime: the unit port, and the session of an execution. */
 export type ModelCrossingGround = Readonly<{
-  peers: UnitPeers | undefined
+  peers: UnitPeers
   sessionOfExecution(tenant: string, execution: string): Promise<string | null | undefined>
 }>
 

@@ -32,26 +32,26 @@ const refused = (run: () => unknown): string => {
 }
 
 describe('rolePaths', () => {
-  it('keeps the single process on today’s paths', () => {
-    expect(rolePaths({ stateRoot: '/srv/state', role: 'single', platform: 'darwin' })).toEqual({
-      role: 'single',
+  it('keeps the daemon process on today’s paths', () => {
+    expect(rolePaths({ stateRoot: '/srv/state', role: 'daemon', platform: 'darwin' })).toEqual({
+      role: 'daemon',
       stateRoot: '/srv/state',
       db: '/srv/state/storage',
       socket: '/srv/state/control.sock',
       lock: '/srv/state/serve.lock',
-      log: '/srv/state/logs/single.log',
+      log: '/srv/state/logs/daemon.log',
     })
   })
 
-  it('names the Windows single process after the state directory, as a pipe', () => {
-    const paths = rolePaths({ stateRoot: 'C:\\omne\\state', role: 'single', platform: 'win32' })
+  it('names the Windows daemon process after the state directory, as a pipe', () => {
+    const paths = rolePaths({ stateRoot: 'C:\\omne\\state', role: 'daemon', platform: 'win32' })
     expect(paths).toEqual({
-      role: 'single',
+      role: 'daemon',
       stateRoot: 'C:\\omne\\state',
       db: 'C:\\omne\\state\\storage',
       socket: expect.stringMatching(/^\\\\\.\\pipe\\omne-control-[0-9a-f]{32}$/) as string,
       lock: 'C:\\omne\\state\\serve.lock',
-      log: 'C:\\omne\\state\\logs\\single.log',
+      log: 'C:\\omne\\state\\logs\\daemon.log',
     })
   })
 
@@ -78,7 +78,7 @@ describe('rolePaths', () => {
     expect(
       refused(() => rolePaths({ stateRoot: '/srv', role: 'worker', platform: 'darwin' })),
     ).toMatch(/needs a slot/)
-    expect(refused(() => rolePaths({ stateRoot: '/srv', role: 'single', slot: 1 }))).toMatch(
+    expect(refused(() => rolePaths({ stateRoot: '/srv', role: 'daemon', slot: 1 }))).toMatch(
       /takes no slot/,
     )
   })
@@ -87,7 +87,7 @@ describe('rolePaths', () => {
     const fits = `/${'a'.repeat(87)}`
     const paths = rolePaths({
       stateRoot: fits,
-      role: 'single',
+      role: 'daemon',
       platform: 'darwin',
       home: '/Users/u',
     })
@@ -104,7 +104,7 @@ describe('rolePaths', () => {
 
   it('moves every socket of a longer state directory to a short directory named after it', () => {
     const long = `/${'a'.repeat(88)}`
-    const of = (role: 'single' | 'storage' | 'worker', slot?: number) =>
+    const of = (role: 'daemon' | 'storage' | 'worker', slot?: number) =>
       rolePaths({
         stateRoot: long,
         role,
@@ -112,15 +112,15 @@ describe('rolePaths', () => {
         platform: 'darwin',
         home: '/Users/u',
       }).socket
-    const control = of('single')
+    const control = of('daemon')
     expect(control).toMatch(/^\/Users\/u\/\.omne-run\/[0-9a-f]{16}\/control\.sock$/)
     expect(of('storage')).toBe(control.replace('control.sock', 'storage.sock'))
     expect(of('worker', 0)).toBe(control.replace('control.sock', 'worker-0.sock'))
     // The same state directory always gives the same place, and another one a different place.
-    expect(of('single')).toBe(control)
+    expect(of('daemon')).toBe(control)
     const other = rolePaths({
       stateRoot: `${long}b`,
-      role: 'single',
+      role: 'daemon',
       platform: 'darwin',
       home: '/Users/u',
     })
@@ -131,12 +131,12 @@ describe('rolePaths', () => {
   it('uses the larger Linux limit', () => {
     const fits = `/${'a'.repeat(91)}`
     expect(
-      rolePaths({ stateRoot: fits, role: 'single', platform: 'linux', home: '/home/u' }).socket,
+      rolePaths({ stateRoot: fits, role: 'daemon', platform: 'linux', home: '/home/u' }).socket,
     ).toBe(`${fits}/control.sock`)
     expect(
       rolePaths({
         stateRoot: `/${'a'.repeat(95)}`,
-        role: 'single',
+        role: 'daemon',
         platform: 'linux',
         home: '/home/u',
       }).socket,
@@ -147,7 +147,7 @@ describe('rolePaths', () => {
     const home = `/${'h'.repeat(100)}`
     expect(
       refused(() =>
-        rolePaths({ stateRoot: `/${'a'.repeat(120)}`, role: 'single', platform: 'darwin', home }),
+        rolePaths({ stateRoot: `/${'a'.repeat(120)}`, role: 'daemon', platform: 'darwin', home }),
       ),
     ).toMatch(/104|sun_path/)
   })
@@ -155,7 +155,7 @@ describe('rolePaths', () => {
   it('refuses a state root whose deepest domain file overflows MAX_PATH on Windows', () => {
     const root = `C:\\${'a'.repeat(200)}`
     expect(
-      refused(() => rolePaths({ stateRoot: root, role: 'single', platform: 'win32' })),
+      refused(() => rolePaths({ stateRoot: root, role: 'daemon', platform: 'win32' })),
     ).toMatch(/MAX_PATH|260/)
   })
 })
@@ -173,10 +173,10 @@ describe('the limits of each platform, at their edges', () => {
       ['freebsd', 108],
     ] as const) {
       const fits = `/${'h'.repeat(size - 1 - shortSocket('/', 'control.sock'))}`
-      const paths = rolePaths({ stateRoot: deep, role: 'single', platform, home: fits })
+      const paths = rolePaths({ stateRoot: deep, role: 'daemon', platform, home: fits })
       expect(Buffer.byteLength(paths.socket), platform).toBe(size - 1)
       expect(
-        refused(() => rolePaths({ stateRoot: deep, role: 'single', platform, home: `${fits}h` })),
+        refused(() => rolePaths({ stateRoot: deep, role: 'daemon', platform, home: `${fits}h` })),
       ).toBe(
         `state-root too long: the control channel path is ${String(size)} bytes, over the ${String(size - 1)}-byte sun_path limit of ${platform}; choose a shorter state directory`,
       )
@@ -208,7 +208,7 @@ describe('the limits of each platform, at their edges', () => {
       const paths = rolePaths({ stateRoot, role: 'daemon', platform, home: '/home/u' })
       expect(paths.socket, platform).toBe(controlPath(stateRoot, platform, '/home/u'))
       expect(paths.lock, platform).toBe(
-        rolePaths({ stateRoot, role: 'single', platform, home: '/home/u' }).lock,
+        rolePaths({ stateRoot, role: 'daemon', platform, home: '/home/u' }).lock,
       )
       expect(paths.lock, platform).not.toBeNull()
     }
@@ -247,7 +247,7 @@ describe('serve takes a state root whose own path is too long for a socket', () 
       writeFileSync(operator, '{}')
       const inputs = await serveInputs({ 'state-root': deep, operator })
       expect(inputs.stateRoot).toBe(deep)
-      const socket = rolePaths({ stateRoot: deep, role: 'single' }).socket
+      const socket = rolePaths({ stateRoot: deep, role: 'daemon' }).socket
       expect(socket.startsWith(deep)).toBe(false)
       const held = statSync(dirname(socket))
       expect(held.isDirectory()).toBe(true)

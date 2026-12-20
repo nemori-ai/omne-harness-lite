@@ -51,6 +51,7 @@ export type CreateSqliteStorageResult =
       control: StorageControl
       owned: OwnerDomains
       workers: WorkerSlots
+      notices: Notices
     }>
   | Readonly<{
       kind: 'rejected'
@@ -140,6 +141,7 @@ export async function createSqliteStorage(
     kind: 'created',
     storage,
     owned,
+    notices,
     workers: {
       state: () => core.domains.workerState(),
       limit: most => core.domains.limitWorkers(most),

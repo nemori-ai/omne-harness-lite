@@ -171,4 +171,31 @@ describe('a request the assembly holds with a surrounding of its own', () => {
     expect(started.log.entries).toEqual([{ name: 'read-note', left: true }])
     expect(reply).toBeDefined()
   })
+
+  it('ends an open observation for a unit when that unit is dropped, leaving other units open', async () => {
+    let tag = 'unit-drop'
+    fixture = await startAccessFixture({
+      unitHold: async () => ({
+        kind: 'held',
+        unit: tag,
+        within: run => unitNow.run(tag, run),
+      }),
+    })
+    const open = (label: string) => {
+      tag = label
+      return observe(fixture!.port, 'watch-note', {
+        headers: { 'omne-message-id': `msg-${label}` },
+      })
+    }
+    const dropped = open('unit-drop')
+    expect(await dropped.status).toBe(200)
+    const kept = open('unit-keep')
+    expect(await kept.status).toBe(200)
+    fixture.entry.endUnitObservations('unit-drop')
+    await dropped.ended
+    expect(dropped.events()).toContainEqual({ kind: 'ended', reason: 'unavailable' })
+    expect(kept.events()).not.toContainEqual(expect.objectContaining({ kind: 'ended' }))
+    kept.close()
+    await kept.ended
+  })
 })

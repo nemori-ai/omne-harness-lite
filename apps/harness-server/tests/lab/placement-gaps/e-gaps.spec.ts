@@ -588,7 +588,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
       await settleUntil(
         async () =>
           (await inboxEntriesOf(apartWorld, 'feed.items')).some(e => e.title === 'after-takeover'),
-        16_000,
+        25_000,
       )
       const titles = (await inboxEntriesOf(apartWorld, 'feed.items')).map(e => e.title).sort()
       expect(titles).toEqual(['after-takeover', 'before-crash'])

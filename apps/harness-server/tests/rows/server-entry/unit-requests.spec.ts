@@ -38,7 +38,10 @@ describe('the unit a routed request must be held under', () => {
 
   it('is asked of the gate by the tenant and session the request names, and the gate answers', async () => {
     const { gate, asked } = gateAnswering(elsewhere)
-    const hold = holdForRequest({ unit: () => gate, tenant: () => undefined }, () => declared)
+    const hold = holdForRequest(
+      { unit: () => gate, tenant: () => async () => ({ kind: 'held' }) },
+      () => declared,
+    )
     expect(await hold(request('/api/session/v1/send-input?x=1', { session: 's-1' }))).toEqual(
       elsewhere,
     )
@@ -121,7 +124,10 @@ describe('the unit a routed request must be held under', () => {
 
   it('passes without asking the gate when the request names no unit', async () => {
     const { gate, asked } = gateAnswering(elsewhere)
-    const hold = holdForRequest({ unit: () => gate, tenant: () => undefined }, () => declared)
+    const hold = holdForRequest(
+      { unit: () => gate, tenant: () => async () => ({ kind: 'held' }) },
+      () => declared,
+    )
     const held = { kind: 'held' }
     expect(await hold(request('/not-an-address', { session: 's-1' }))).toEqual(held)
     expect(await hold(request('/api/session/v1/list-sessions', { session: 's-1' }))).toEqual(held)
@@ -130,14 +136,15 @@ describe('the unit a routed request must be held under', () => {
     expect(asked).toEqual([])
   })
 
-  it('passes in a process that has no gate, and reads the gate and the declarations at each request', async () => {
+  it('answers unit_gate_unavailable while the gate row is not up yet, and reads the gate and declarations at each request', async () => {
     let gate: UnitGate | undefined
-    let declarations: Declarations = { at: () => undefined, starts: () => false }
+    let declarations: Declarations = declared
     const hold = holdForRequest({ unit: () => gate, tenant: () => undefined }, () => declarations)
     const send = request('/api/session/v1/send-input', { session: 's-1' })
-    expect(await hold(send)).toEqual({ kind: 'held' })
+    expect(await hold(send)).toEqual({ kind: 'unavailable', diagnostic: 'unit_gate_unavailable' })
     gate = gateAnswering(elsewhere).gate
-    expect(await hold(send)).toEqual({ kind: 'held' })
+    declarations = { at: () => undefined, starts: () => false }
+    expect(await hold(send)).toEqual({ kind: 'unavailable', diagnostic: 'unit_gate_unavailable' })
     declarations = declared
     expect(await hold(send)).toEqual(elsewhere)
   })
@@ -172,6 +179,7 @@ describe('what a worker notes of the units it serves, for the daemon to hear at 
     const hold = holdForRequest({ unit: () => gate, tenant: () => undefined }, () => declared)
     const answer = await hold(send)
     if (answer.kind !== 'held' || !('within' in answer)) throw new Error('no surrounding')
+    expect(answer.unit).toBe(KEY)
     const traced: unknown[] = [unitNow()]
     const handled = await answer.within(async () => {
       traced.push(unitNow())
@@ -350,14 +358,17 @@ describe('a call of a tenant that names no session', () => {
     expect(activity.beat()).toEqual({ working: [] })
   })
 
-  it('passes without asking when it starts a session, names no tenant or no address, or the process has no gate of tenants', async () => {
+  it('passes without asking when it starts a session, names no tenant or no address, and answers unavailable when the tenant gate is absent', async () => {
     const { gate, asked } = tenantGate(elsewhere)
     const hold = holding(gate)
     const held = { kind: 'held' }
     expect(await hold(request('/api/session/v1/open', {}))).toEqual(held)
     expect(await hold(request(READ, {}, {}))).toEqual(held)
     expect(await hold(request('/not-an-address', { tenant: OTHER }))).toEqual(held)
-    expect(await holding(undefined)(request(READ, {}))).toEqual(held)
+    expect(await holding(undefined)(request(READ, {}))).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'unit_gate_unavailable',
+    })
     expect(asked).toEqual([])
   })
 

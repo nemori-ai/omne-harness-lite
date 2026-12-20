@@ -19,6 +19,9 @@ export type ChildSetting = Readonly<{
   stateRoot: string
   readinessTimeoutMs: number
   shutdownDeadlineMs: number
+  drainDeadlineMs?: number
+  rootDisposalDeadlineMs?: number
+  dependencyDeadlineMs?: number
   files: ChildFiles
   forward: (record: S0Record) => void
   stderr: (line: string) => void
@@ -43,6 +46,15 @@ function argsOf(name: ChildName, setting: ChildSetting): string[] {
     String(setting.readinessTimeoutMs),
     '--shutdown-deadline-ms',
     String(setting.shutdownDeadlineMs),
+    ...(setting.drainDeadlineMs === undefined
+      ? []
+      : ['--drain-deadline-ms', String(setting.drainDeadlineMs)]),
+    ...(setting.rootDisposalDeadlineMs === undefined
+      ? []
+      : ['--root-disposal-deadline-ms', String(setting.rootDisposalDeadlineMs)]),
+    ...(setting.dependencyDeadlineMs === undefined
+      ? []
+      : ['--dependency-deadline-ms', String(setting.dependencyDeadlineMs)]),
   ]
 }
 
@@ -126,9 +138,12 @@ export function startChild(
 }
 
 export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined
   return Promise.race([
-    promise,
-    new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), ms)),
+    promise.finally(() => clearTimeout(timer)),
+    new Promise<undefined>(resolve => {
+      timer = setTimeout(() => resolve(undefined), ms)
+    }),
   ])
 }
 
@@ -136,10 +151,14 @@ export type ChildEnd = Readonly<{ overall: 'settled' | 'incomplete'; report?: S0
 
 /** Asks one child to stop and waits for it; past the deadline it is killed. */
 export async function stopChild(child: Child, deadlineMs: number): Promise<ChildEnd> {
-  child.process.kill('SIGTERM')
-  if ((await withDeadline(child.exited, deadlineMs)) === undefined) {
-    child.process.kill('SIGKILL')
-    await child.exited
+  const gone =
+    typeof child.process.exitCode === 'number' || typeof child.process.signalCode === 'string'
+  if (!gone) {
+    child.process.kill('SIGTERM')
+    if ((await withDeadline(child.exited, deadlineMs)) === undefined) {
+      child.process.kill('SIGKILL')
+      await child.exited
+    }
   }
   const report = await withDeadline(child.shutdown, 0)
   return report === undefined ? { overall: 'incomplete' } : { overall: 'settled', report }

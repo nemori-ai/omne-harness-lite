@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { cliBin, freePort, killTree, serverBin } from '../r9/support.ts'
+import { cliBin, distributionPath, freePort, killTree, serverBin } from '../r9/support.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 import { vaultHolds } from '../support/vault-probe.ts'
 
@@ -197,6 +197,23 @@ describe('serve without setup', () => {
     expect(out.stderr).toBe(
       `serve: not set up: no settings at ${join(home, 'config', 'server.json')}\nRun \`harness-server setup\` first.\n`,
     )
+  })
+})
+
+describe('a distribution that still names a profile', () => {
+  it('is refused before anything starts, exit 2, naming the item: there is one assembly', async () => {
+    const home = join(root, 'omne-profile')
+    const env = envFor(home)
+    const port = String(await freePort())
+    expect((await run(serverBin, ['setup', '--port', port], env, `${sentinel()}\n`)).code).toBe(0)
+    const release = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+    for (const profile of ['single', 'daemon']) {
+      const named = join(home, `${profile}.distribution.json`)
+      writeFileSync(named, JSON.stringify({ ...release, profile }))
+      const out = await run(serverBin, ['serve', '--distribution', named], env)
+      expect([profile, out.code, out.stdout]).toEqual([profile, 2, ''])
+      expect(out.stderr).toContain('profile')
+    }
   })
 })
 

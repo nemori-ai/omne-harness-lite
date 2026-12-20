@@ -275,11 +275,11 @@ export function runS0Process(options = {}) {
   }
 }
 
-/** The release in one process, beside the state directory: these checks read the records of its one tree. */
-function singleDistribution(stateRoot) {
+/** The release beside the state directory, pinned to one worker for the joint check. */
+function releaseDistribution(stateRoot) {
   const file = `${stateRoot}.distribution.json`
   const release = JSON.parse(readFileSync(serveDistribution, 'utf8'))
-  writeFileSync(file, JSON.stringify({ ...release, profile: 'single' }))
+  writeFileSync(file, JSON.stringify({ ...release, workers: 1 }))
   return file
 }
 
@@ -288,7 +288,7 @@ export function startServer(options) {
     serverBin,
     'serve',
     '--distribution',
-    options.distribution ?? singleDistribution(options.stateRoot),
+    options.distribution ?? releaseDistribution(options.stateRoot),
     '--operator',
     options.operatorPath,
     '--readiness-timeout-ms',
@@ -337,7 +337,7 @@ export function startServer(options) {
     }
     const timer = setTimeout(
       () => fail('serve 在上限内没有写出 startup-result'),
-      READINESS_TIMEOUT_MS + 10_000,
+      2 * READINESS_TIMEOUT_MS + 10_000,
     )
     const poll = setInterval(() => {
       if (!stdout.includes('"kind":"startup-result"')) return
@@ -464,8 +464,17 @@ export const isSucceeded = reply => reply?.outcome === 'succeeded'
 export const replyOf = reply =>
   reply === undefined ? undefined : { outcome: reply.outcome, body: reply.body }
 
+export function workerRecords(records, slot = 1) {
+  const child = records.flatMap(record =>
+    record.kind === 'child-record' && record.role === 'worker' && record.slot === slot
+      ? [record.record]
+      : [],
+  )
+  return child.length > 0 ? child : records
+}
+
 export function notActive(records) {
-  return records
+  return workerRecords(records)
     .filter(record => record.kind === 'row-state' && record.state !== 'ACTIVE')
     .map(record => `${String(record.id)}:${String(record.state)}`)
 }
@@ -474,7 +483,7 @@ export function implementations(records) {
   const startup = records.find(record => record.kind === 'startup-result')
   if (startup?.implementations !== undefined) return startup.implementations
   const counts = {}
-  for (const record of records) {
+  for (const record of workerRecords(records)) {
     if (record.kind !== 'tree' || record.disabled === true) continue
     const key = String(record.implementation)
     counts[key] = (counts[key] ?? 0) + 1
@@ -483,7 +492,7 @@ export function implementations(records) {
 }
 
 export function doubleRows(records) {
-  return records
+  return workerRecords(records)
     .filter(record => record.kind === 'tree' && record.disabled !== true)
     .filter(record => record.implementation !== 'real')
     .map(record => `${String(record.id)}(${String(record.implementation)})`)

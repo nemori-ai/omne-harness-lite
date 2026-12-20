@@ -73,7 +73,14 @@ function world(script: Partial<Script> = {}) {
     release: () => Promise.resolve(true),
     fileOf: () => undefined,
   } as unknown as LocalUnits
-  return { now, calls, seen, service, local, storage: unitStorage({ local, service }) }
+  return {
+    now,
+    calls,
+    seen,
+    service,
+    local,
+    storage: unitStorage({ local, service, peer: () => undefined }),
+  }
 }
 
 const identityOf = (domain: DomainRef) =>
@@ -264,9 +271,9 @@ describe('what a worker passes on', () => {
     for (const side of ['local', 'service'] as const) {
       const w = world()
       attachNotices(side === 'local' ? w.local.storage : w.service, noticesAs(side))
-      const leave = noticesOf(unitStorage({ local: w.local, service: w.service }))?.subscribe(
-        () => undefined,
-      )
+      const leave = noticesOf(
+        unitStorage({ local: w.local, service: w.service, peer: () => undefined }),
+      )?.subscribe(() => undefined)
       leave?.()
     }
     expect(subscribed).toEqual(['local', 'local left', 'service', 'service left'])
@@ -285,7 +292,7 @@ describe('a session unit whose writer idled out', () => {
       },
       rest: async (domain: string) => (rested.push(domain), true),
     } as unknown as LocalUnits
-    const storage = unitStorage({ local, service: made.service })
+    const storage = unitStorage({ local, service: made.service, peer: () => undefined })
     const told: string[] = []
     const goer = (may: boolean) =>
       storage.letGo({

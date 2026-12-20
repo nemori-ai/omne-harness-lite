@@ -5,8 +5,7 @@ import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SqlStorage, TenantDomains } from '@omne-harness/sql-contract'
 import { storageKey, tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
-import { noticesOf } from '@omne-harness/sqlite-provider'
-import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
+import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import { every } from '@omne-harness/time-source'
 import { z } from 'zod'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
@@ -44,7 +43,6 @@ export { tenantJobsKey, TenantJobsService, tenantJobsOf, textOf } from './tenant
 
 export const workUnitConfig = z.strictObject({
   tickMs: z.number().int().min(1000).max(2_147_483_647).default(15_000),
-  othersCommit: z.boolean().default(false),
   workers: z.number().int().min(1).max(1024).optional(),
 })
 
@@ -60,10 +58,6 @@ export function withClaimed(
   })
   return [...listed, ...added]
 }
-
-/** The commits a holder is told of: the storage's when other processes commit in its tenants; alone, none, for every commit is its own. */
-export const noticesToHolder = (storage: SqlStorage, othersCommit: boolean) =>
-  othersCommit ? noticesOf(storage) : undefined
 
 const INJECTS = [
   tenantDomainsKey,
@@ -144,7 +138,7 @@ export const workUnitRow = defineRow({
     inject: INJECTS,
     Config: workUnitConfig,
     apply(ctx: Context, raw: unknown) {
-      const { tickMs, othersCommit, workers } = workUnitConfig.parse(raw)
+      const { tickMs, workers } = workUnitConfig.parse(raw)
       const jobs = new TenantJobsService(ctx)
       const storage = ctx.get(storageKey) as SqlStorage
       const logger = ctx.logger('work-unit')
@@ -170,29 +164,28 @@ export const workUnitRow = defineRow({
       const claims = claiming(runs, tenant => units.claimed(tenant), beat)
       const owns = ownsTenantOf(storage)
       const stand = tenantStandOf(storage)
-      const held = unitPeersOf(storage)
-      const { leftBy } = storage as { leftBy?: (owner: string) => Promise<readonly string[]> }
-      const read = held === undefined ? undefined : readSlots(held, workers ?? 1, leftBy)
-      const peers = read?.peers
+      const { peers: held, leftBy, notices } = unitsOf(storage)
+      const read = readSlots(held, workers ?? 1, leftBy)
+      const { peers } = read
       const runtime = createLocality({
         jobs,
         unit: async tenant => claims(tenant, await owns(tenant)),
         system: ownsSystemOf(storage),
-        stand: stand === undefined ? undefined : standClaiming(stand, claims),
+        stand: standClaiming(stand, claims),
         tenants: async () => ((await tenantsOf(directory, scanner)) ?? []).map(textOf),
-        notices: noticesToHolder(storage, othersCommit),
+        notices,
         peers: () => peers,
-        slots: () => read?.slots() ?? [],
+        slots: () => read.slots(),
         workers: workers ?? 1,
         after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
       })
       new LocalityService(ctx, runtime)
       ctx.effect(() => () => runtime.close(), 'work-unit.locality')
       const gate: TenantGate = (tenant, ownerGone) => runtime.standFor(tenant, ownerGone)
-      if (stand !== undefined) ctx.provide(TENANT_GATE_KEY, gate)
+      ctx.provide(TENANT_GATE_KEY, gate)
       ctx.effect(() => {
         const time = runTimeOf(ctx)
-        const learnt = (): void => void read?.learn().catch(() => undefined)
+        const learnt = (): void => void read.learn().catch(() => undefined)
         const first = time.after(0, beat, { background: true })
         const periodic = every(time, tickMs, beat, { background: true })
         const slots = every(time, tickMs, learnt, { background: true })

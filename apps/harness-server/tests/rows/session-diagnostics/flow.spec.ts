@@ -20,6 +20,8 @@ import {
   savedTenant,
   serverBin,
   startServer,
+  workerRecords,
+  workerShutdown,
   writeOperator,
   type CliRun,
   type Scratch,
@@ -27,7 +29,6 @@ import {
   type ServerOutcome,
 } from '../../r9/support.ts'
 import { executionRecords } from '../../support/execution-records.ts'
-import { pollUntil } from '../../support/release-tree.ts'
 import { readFileSync } from 'node:fs'
 import {
   answer504,
@@ -163,6 +164,7 @@ describe('session diagnostics over real processes: the two smoke failures', () =
       const text = await alice(['read-session-diagnostics', '--session', sessions.waiting])
       expect(text.status, text.stderr).toBe(0)
       expect(text.stdout).not.toContain('model-refused')
+      await untilRunEnded(alice, sessions.held, RUN_END_TIMEOUT_MS)
     },
   )
 
@@ -173,12 +175,6 @@ describe('session diagnostics over real processes: the two smoke failures', () =
       sessions.upstream = await createSession(bob)
       await sendInput(bob, sessions.upstream, 'the upstream answers 504')
 
-      await untilRunEnded(bob, sessions.upstream, RUN_END_TIMEOUT_MS)
-      await pollUntil(
-        'every ended execution to settle and leave its records',
-        () => executionRecords(scratch.storageRoot),
-        records => records.settled >= 1 && records.unsettled === 0 && records.facts === 0,
-      )
       const { run, body } = await untilRunEnded(bob, sessions.upstream, RUN_END_TIMEOUT_MS)
       expect(run['terminal']).toMatchObject({ outcome: 'failed' })
       expect(structuredCauseOf(run)).toEqual({
@@ -241,6 +237,10 @@ describe('session diagnostics over real processes: the two smoke failures', () =
     { timeout: 120_000 },
     async () => {
       outcome = await server.stop()
+      const settled = executionRecords(scratch.storageRoot)
+      expect(settled.settled, JSON.stringify(settled)).toBeGreaterThanOrEqual(1)
+      expect(settled.unsettled, JSON.stringify(settled)).toBe(0)
+      expect(settled.facts, JSON.stringify(settled)).toBe(0)
       const { records, stdout } = outcome
       expect(stdout.endsWith('\n')).toBe(true)
       expect(records.at(-1)?.kind).toBe('shutdown-result')
@@ -252,18 +252,19 @@ describe('session diagnostics over real processes: the two smoke failures', () =
       const release = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
         rows: { id: string }[]
       }
-      expect(records.filter(record => record.kind === 'tree').map(record => record['id'])).toEqual(
+      const worker = workerRecords(records)
+      expect(worker.filter(record => record.kind === 'tree').map(record => record['id'])).toEqual(
         release.rows.map(row => row.id),
       )
-      const states = records.filter(record => record.kind === 'row-state')
+      const states = worker.filter(record => record.kind === 'row-state')
       expect(states.filter(record => record['state'] !== 'ACTIVE')).toEqual([])
       const activeIndex = (id: string) => states.findIndex(record => record['id'] === id)
       for (const provider of ['agent-journal', 'model-records', 'model-host'])
         expect(activeIndex(provider), provider).toBeLessThan(activeIndex('server-entry'))
       expect(
-        records.find(record => record.kind === 'tree' && record['id'] === 'telemetry'),
+        worker.find(record => record.kind === 'tree' && record['id'] === 'telemetry'),
       ).toMatchObject({ implementation: 'real', telemetry: { implementation: 'node' } })
-      expect(records.at(-1)?.['telemetry']).toMatchObject({ kind: 'closed' })
+      expect(workerShutdown(records)?.['telemetry']).toMatchObject({ kind: 'closed' })
     },
   )
 })

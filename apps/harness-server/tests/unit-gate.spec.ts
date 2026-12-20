@@ -22,14 +22,19 @@ import {
 } from '../src/unit-gate.ts'
 import { UNIT_OWNERS_FILE, unitLeases } from '../src/unit-leases.ts'
 
-function holding(answer: HoldAnswer) {
+const UNITS = Symbol.for('@omne-harness/sqlite-provider/units')
+
+function holding(answer: HoldAnswer, more: Record<string, unknown> = {}) {
   const asked: DomainRef[] = []
-  const storage = {
+  const units = {
     hold: async (domain: DomainRef) => {
       asked.push(domain)
       return answer
     },
-  } as unknown as SqlStorage
+    present: async () => 'present',
+    ...more,
+  }
+  const storage = { [UNITS]: units } as unknown as SqlStorage
   return { storage, asked }
 }
 
@@ -60,13 +65,13 @@ describe('the gate of a session unit', () => {
 
   it('refuses a session that was never written before it holds anything, and cannot hold one it cannot see', async () => {
     const presence = (seen: 'present' | 'missing' | 'unknown') => {
-      const { storage, asked } = holding({ kind: 'opened', epoch: 1 })
       const looked: DomainRef[] = []
       const present = async (domain: DomainRef) => {
         looked.push(domain)
         return seen
       }
-      return { gate: gateOf(Object.assign(storage, { present })), asked, looked }
+      const { storage, asked } = holding({ kind: 'opened', epoch: 1 }, { present })
+      return { gate: gateOf(storage), asked, looked }
     }
     const missing = presence('missing')
     expect(await missing.gate?.hold({ tenant: 't', session: 's' })).toEqual({ kind: 'refused' })
@@ -85,10 +90,10 @@ describe('the gate of a session unit', () => {
     expect(present.asked).toHaveLength(1)
   })
 
-  it('is no gate at all for a storage that holds no units', () => {
-    expect(gateOf({} as SqlStorage)).toBeUndefined()
-    expect(tenantUnitOf({} as SqlStorage)).toBeUndefined()
-    expect(systemUnitOf({} as SqlStorage)).toBeUndefined()
+  it('throws when given a storage not made by sqlite-provider', () => {
+    expect(() => gateOf({} as SqlStorage)).toThrow('not made by sqlite-provider')
+    expect(() => tenantUnitOf({} as SqlStorage)).toThrow('not made by sqlite-provider')
+    expect(() => systemUnitOf({} as SqlStorage)).toThrow('not made by sqlite-provider')
   })
 })
 
@@ -121,12 +126,15 @@ describe('where the tenant unit stands', () => {
       committed: { generation: 7, seq: 4 },
       lastByOthers: 3,
     }
-    const storage = {
-      stand: async (domain: DomainRef, moving?: boolean) => {
-        asked.push([domain, moving])
-        return answer
+    const storage = holding(
+      { kind: 'opened', epoch: 1 },
+      {
+        stand: async (domain: DomainRef, moving?: boolean) => {
+          asked.push([domain, moving])
+          return answer
+        },
       },
-    } as unknown as SqlStorage
+    ).storage
     const stand = tenantStandOf(storage)
     expect([await stand?.('tenant-a', false), await stand?.('tenant-a', true)]).toEqual([
       answer,
@@ -142,8 +150,8 @@ describe('where the tenant unit stands', () => {
     ])
   })
 
-  it('cannot be asked of a storage that keeps no ledger', () => {
-    expect(tenantStandOf(holding(away).storage)).toBeUndefined()
+  it('throws when given a storage not made by sqlite-provider', () => {
+    expect(() => tenantStandOf({} as SqlStorage)).toThrow('not made by sqlite-provider')
   })
 })
 
@@ -153,16 +161,17 @@ describe('whether a tenant’s work is this process’s, asked of the tenant uni
     expect(await ownsTenantOf(holding(elsewhere).storage)('t')).toBe(false)
     expect(await ownsTenantOf(holding(away).storage)('t')).toBe(false)
     const throwing = {
-      hold: async () => {
-        throw new Error('the storage service is away')
+      [UNITS]: {
+        hold: async () => {
+          throw new Error('the storage service is away')
+        },
       },
     } as unknown as SqlStorage
     expect(await ownsTenantOf(throwing)('t')).toBe(false)
   })
 
-  it('is yes for every tenant where the storage holds no units, or there is no storage to ask', async () => {
-    expect(await ownsTenantOf({} as SqlStorage)('t')).toBe(true)
-    expect(await ownsTenantOf(undefined)('t')).toBe(true)
+  it('throws when given a storage not made by sqlite-provider', () => {
+    expect(() => ownsTenantOf({} as SqlStorage)).toThrow('not made by sqlite-provider')
   })
 })
 
@@ -188,10 +197,11 @@ describe('whether the work of the system scope is this process’s, asked of the
     expect(await ownsSystemOf(holding({ kind: 'opened', epoch: 1 }).storage)()).toBe(true)
     expect(await ownsSystemOf(holding(elsewhere).storage)()).toBe(false)
     expect(await ownsSystemOf(holding(away).storage)()).toBe(false)
-    expect(await ownsSystemOf({} as SqlStorage)()).toBe(true)
     const throwing = {
-      hold: async () => {
-        throw new Error('the storage service is away')
+      [UNITS]: {
+        hold: async () => {
+          throw new Error('the storage service is away')
+        },
       },
     } as unknown as SqlStorage
     expect(await ownsSystemOf(throwing)()).toBe(false)
@@ -203,7 +213,7 @@ describe('the rules of the units of one state directory', () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
   it('writes the owners under the storage root, and keeps a unit only for a worker this distribution runs', () => {
-    const rules = unitLeases({ stateRoot: root, distribution: { profile: 'daemon', workers: 2 } })
+    const rules = unitLeases({ stateRoot: root, distribution: { workers: 2 } })
     expect(existsSync(join(root, 'storage', UNIT_OWNERS_FILE))).toBe(true)
     expect(UNIT_OWNERS_FILE).toBe('unit-owners.sqlite')
     expect(

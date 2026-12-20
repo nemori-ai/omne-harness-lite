@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
-  noticesToHolder,
   tenantHold,
   tenantsOf,
   withClaimed,
@@ -94,17 +93,9 @@ describe('whether this process holds the unit of a tenant', () => {
   })
 })
 
-describe('the commits a holder is told of', () => {
-  const notices = { subscribe: () => () => undefined }
-  const storage = { [Symbol.for('omne-harness.sqlite-provider.notices')]: notices } as never
-
-  it('are those of the storage when other processes commit in the tenants it holds', () => {
-    expect(noticesToHolder(storage, true)).toBe(notices)
-  })
-
-  it('are none in a process that is alone: every commit is its own, and it hands on at each', () => {
-    expect(noticesToHolder(storage, false)).toBeUndefined()
-    expect(workUnitConfig.parse({})).toEqual({ tickMs: 15_000, othersCommit: false })
-    expect(workUnitConfig.parse({ othersCommit: true }).othersCommit).toBe(true)
+describe('the work-unit configuration', () => {
+  it('defaults tickMs and rejects othersCommit', () => {
+    expect(workUnitConfig.parse({})).toEqual({ tickMs: 15_000 })
+    expect(() => workUnitConfig.parse({ othersCommit: true })).toThrow()
   })
 })

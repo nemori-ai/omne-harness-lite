@@ -4,8 +4,8 @@ import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
 import { openControl, withStop } from './control-port.ts'
-import type { ChildFiles } from './daemon-children.ts'
-import { Children, socketOf, stopAll, supervise } from './daemon-supervision.ts'
+import type { ChildFiles, ChildSetting } from './daemon-children.ts'
+import { Children, socketOf, stopAll, stopAsked, supervise } from './daemon-supervision.ts'
 import { Front } from './daemon-front.ts'
 import { Liveness } from './daemon-liveness.ts'
 import { askChild, UNIT_TOPIC } from './parent-channel.ts'
@@ -14,6 +14,7 @@ import { tracedFallOf } from './process-fall.ts'
 import type { SlotStatus } from './route-table.ts'
 import { serveProfile } from './profile.ts'
 import type { RunServeOptions, ServeResult } from './run.ts'
+import { refusedInstance } from './state-instance.ts'
 import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
@@ -203,6 +204,18 @@ class SlotStarts {
   }
 }
 
+const childDeadlines = (
+  options: DaemonOptions,
+): Pick<ChildSetting, 'drainDeadlineMs' | 'rootDisposalDeadlineMs' | 'dependencyDeadlineMs'> => ({
+  ...(options.drainDeadlineMs === undefined ? {} : { drainDeadlineMs: options.drainDeadlineMs }),
+  ...(options.rootDisposalDeadlineMs === undefined
+    ? {}
+    : { rootDisposalDeadlineMs: options.rootDisposalDeadlineMs }),
+  ...(options.dependencyDeadlineMs === undefined
+    ? {}
+    : { dependencyDeadlineMs: options.dependencyDeadlineMs }),
+})
+
 const machineOf = () => ({ cores: availableParallelism(), memoryBytes: totalmem() })
 
 function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
@@ -266,6 +279,7 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
     stateRoot,
     readinessTimeoutMs: options.readinessTimeoutMs,
     shutdownDeadlineMs: options.shutdownDeadlineMs,
+    ...childDeadlines(options),
     files,
     forward: record => options.write(record),
     stderr,
@@ -298,12 +312,30 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
   }
 }
 
-async function notUp({ children, storage, slots, liveness }: Cast): Promise<string | undefined> {
-  if ((await children.start(storage)) === undefined) return 'the storage service'
+type StartUp = 'up' | 'stopped' | Readonly<{ failed: string }>
+
+const stopReason = (stop: AbortSignal): string =>
+  typeof stop.reason === 'string' ? stop.reason : 'stop signal'
+
+async function notUp(
+  { children, storage, slots, liveness }: Cast,
+  stop: AbortSignal,
+): Promise<StartUp> {
+  const asked = stopAsked(stop)
+  const start = async (name: ChildName, label: string): Promise<StartUp> => {
+    if (stop.aborted) return 'stopped'
+    const got = await Promise.race([asked, children.start(name)])
+    if (got === 'stop') return 'stopped'
+    return got === undefined ? { failed: label } : 'up'
+  }
+  const storageUp = await start(storage, 'the storage service')
+  if (storageUp !== 'up') return storageUp
   const [first] = slots
-  if (first === undefined || (await children.start(first)) === undefined) return 'a worker'
+  if (first === undefined) return { failed: 'a worker' }
+  const firstUp = await start(first, 'a worker')
+  if (firstUp !== 'up') return firstUp
   liveness.ready(first.slot as number)
-  return undefined
+  return 'up'
 }
 
 type Served = Readonly<{
@@ -376,6 +408,7 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
     profile: 'daemon',
     scope: 'serving',
     accepting: true,
+    outcome: 'ready',
     port: options.port,
     workers,
     running: slots.filter(slot => children.of(slot) !== undefined).length,
@@ -386,13 +419,46 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
   return { heartbeat, door, control }
 }
 
+function cleanFiles(options: DaemonOptions, cast: Cast, lock: Prepared['lock']): void {
+  rmSync(cast.files.distribution, { force: true })
+  if (cast.files.operator !== undefined) rmSync(cast.files.operator, { force: true })
+  for (const name of cast.names) rmSync(socketOf(options.stateRoot, name), { force: true })
+  lock.release()
+}
+
+async function abortStart(
+  options: DaemonOptions,
+  cast: Cast,
+  lock: Prepared['lock'],
+  outcome: 'failed' | 'stopped',
+): Promise<ServeResult> {
+  cast.starts.stop()
+  const started = cast.names.filter(name => cast.children.of(name) !== undefined)
+  const stopped = await stopAll(cast.children, started, options.shutdownDeadlineMs)
+  const settled = stopped.every(each => each.overall === 'settled')
+  cleanFiles(options, cast, lock)
+  options.write({
+    kind: 'startup-result',
+    profile: 'daemon',
+    scope: 'serving',
+    accepting: false,
+    outcome,
+  })
+  options.write({
+    kind: 'shutdown-result',
+    overall: settled ? 'settled' : 'incomplete',
+    children: stopped,
+  })
+  return result(outcome === 'stopped' ? 4 : 3, false)
+}
+
 async function wound(
   options: DaemonOptions,
   cast: Cast,
   served: Served,
   ended: Readonly<{ loop: Awaited<ReturnType<typeof supervise>>; lock: Prepared['lock'] }>,
 ): Promise<boolean> {
-  const { children, names, files, starts } = cast
+  const { children, names, starts } = cast
   const { loop, lock } = ended
   starts.stop()
   clearInterval(served.heartbeat)
@@ -412,10 +478,7 @@ async function wound(
     each => each.overall === 'settled' || each.slot === undefined || !starting.has(each.slot),
   )
   const settled = left.every(each => each.overall === 'settled')
-  rmSync(files.distribution, { force: true })
-  if (files.operator !== undefined) rmSync(files.operator, { force: true })
-  for (const name of names) rmSync(socketOf(options.stateRoot, name), { force: true })
-  lock.release()
+  cleanFiles(options, cast, lock)
   options.write({
     kind: 'shutdown-result',
     overall: settled ? 'settled' : 'incomplete',
@@ -440,19 +503,12 @@ async function readied(
   return undefined
 }
 
-/** Starts the storage service and the workers, and answers clients through this process. */
-export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
-  const made = await readied(options)
-  if (made === undefined) return result(2, false)
-  const { ready, cast } = made
+async function serveCast(
+  options: DaemonOptions,
+  ready: Prepared,
+  cast: Cast,
+): Promise<ServeResult> {
   const { children, liveness, front } = cast
-  const down = await notUp(cast)
-  if (down !== undefined) {
-    options.stderr(`daemon: ${down} did not come up`)
-    children.kill()
-    ready.lock.release()
-    return result(3, false)
-  }
   const port = entryPortOf(pluginRows(ready.tree.rows)) ?? options.port
   const served = await serving(options, cast, port)
   const loop = await supervise(
@@ -472,6 +528,27 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
       front.reassign()
     },
   )
+  if (loop === undefined) options.stderr(`serve: stop requested: ${stopReason(options.stop)}`)
   const clean = await wound(options, cast, served, { loop, lock: ready.lock })
   return result(clean ? 0 : 3, true)
+}
+
+/** Starts the storage service and the workers, and answers clients through this process. */
+export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
+  const wrongInstance = refusedInstance(options.stateRoot, options.instance ?? 'release')
+  if (wrongInstance !== undefined) {
+    options.stderr(`serve: ${wrongInstance}`)
+    return result(3, false)
+  }
+  const made = await readied(options)
+  if (made === undefined) return result(2, false)
+  const { ready, cast } = made
+  const started = await notUp(cast, options.stop)
+  if (started === 'up') return serveCast(options, ready, cast)
+  if (started === 'stopped') {
+    options.stderr(`serve: stop requested: ${stopReason(options.stop)}`)
+    return abortStart(options, cast, ready.lock, 'stopped')
+  }
+  options.stderr(`daemon: ${started.failed} did not come up`)
+  return abortStart(options, cast, ready.lock, 'failed')
 }

@@ -99,6 +99,7 @@ export interface Locality {
   systemJob(key: string, run: SystemJobRun): HeldSystemJob
   signal(name: string): Signal
   body<A, R>(topic: string, of: (asking: A) => UnitRef, here: Here<A, R>): BodyHandle<A, R>
+  onUnitDrop(listener: (unit: UnitRef) => void): () => void
   dropUnit(unit: UnitRef): void
   limit(name: string, count: (key: string) => number): Limit
   /** The slots a read across slots asks; `workers` is how many the distribution configures, running or not. */

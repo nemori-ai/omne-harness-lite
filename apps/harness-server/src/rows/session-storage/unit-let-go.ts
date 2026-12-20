@@ -1,6 +1,7 @@
+import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import { sessionAtRest } from '@omne-harness/session-storage-sql/participants'
-import type { DomainRef, LetUnitGo, SqlStorage } from '@omne-harness/sql-contract'
+import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { announceToParent } from '../../parent-channel.ts'
 import type { OwnerDomains } from './owner-domains.ts'
@@ -15,8 +16,7 @@ export function bindUnitLetGo(
     ? null
     : units => announceToParent({ announce: 'released', units }),
 ): void {
-  const { letGo } = storage as { letGo?: LetUnitGo }
-  if (letGo === undefined) return
+  const { letGo } = unitsOf(storage)
   const sessionOfDomain = (domain: DomainRef) => {
     const named = sessionOf(domain.transactionDomain)
     return domain.scope.kind === 'tenant' && named?.tenant === domain.scope.tenant

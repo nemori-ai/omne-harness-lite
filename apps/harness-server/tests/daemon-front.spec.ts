@@ -1134,4 +1134,44 @@ describe('slots that start as the door needs them', () => {
     expect(await send('ses_b')).toBe('served by 1')
     expect(started).toEqual([])
   })
+
+  it('closes a client stream when the worker dies mid-stream, so the client sees the drop and can reconnect', async () => {
+    root = sharedRoot()
+    let drop: (() => void) | undefined
+    const worker = createServer((_incoming, outgoing) => {
+      outgoing.writeHead(200, { 'content-type': 'text/event-stream' })
+      outgoing.write('data: {"kind":"frame","frame":1}\n\n')
+      drop = () => outgoing.socket?.destroy()
+    })
+    servers.push(worker)
+    await new Promise<void>(resolve =>
+      worker.listen(socketOf(root, { role: 'worker', slot: 1 }), resolve),
+    )
+    const front = new Front({
+      stateRoot: root,
+      slots: [{ role: 'worker', slot: 1 }],
+      live: () => true,
+      write: () => undefined,
+      stderr: () => undefined,
+    })
+    const { url } = await door(front)
+    const response = await fetch(`${url}/api/session/v1/observe-session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
+    expect(response.status).toBe(200)
+    const reader = response.body!.getReader()
+    const first = await reader.read()
+    expect(first.done).toBe(false)
+    drop?.()
+    const afterDrop = await Promise.race([
+      reader.read().then(
+        step => (step.done ? 'ended' : 'chunk'),
+        () => 'dropped',
+      ),
+      new Promise<string>(resolve => setTimeout(() => resolve('hung'), 1000)),
+    ])
+    expect(afterDrop).toBe('dropped')
+  })
 })

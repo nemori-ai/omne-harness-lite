@@ -29,24 +29,12 @@ function rowOf(parsed: ParsedRow, source: LayerSource): PluginRow {
 
 export type DisabledRow = Readonly<{ id: RowId; source: 'operator' }>
 
-/** How the release is assembled: one process, or a daemon over a storage service and workers. */
-export type AssemblyProfile = 'single' | 'daemon'
-
 export type ResolvedTree = Readonly<{
   rows: readonly TreeRow[]
   disabled: readonly DisabledRow[]
-  /** Absent: the single profile, which is what every distribution meant before roles existed. */
-  profile?: AssemblyProfile
   /** The version directories the operator named: taken without a publisher's signature. */
   named?: readonly string[]
 }>
-
-/** The profile a distribution declares, before its rows are validated: absent means single. */
-export function declaredProfile(input: unknown): AssemblyProfile {
-  if (typeof input !== 'object' || input === null) return 'single'
-  const profile = (input as { profile?: unknown }).profile
-  return profile === 'daemon' ? 'daemon' : 'single'
-}
 
 function unknownTarget(op: OperatorOp, target: RowId): ConfigError {
   return new ConfigError(
@@ -107,10 +95,9 @@ export function loadTree(
   const tree = applyOperatorOps(rows, operator.ops as readonly OperatorOp[])
   const external = tree.rows.filter(isDirectoryRow).map(row => row.directory)
   const listed = 'versionDirectories' in operator ? operator.versionDirectories : undefined
-  const profile = distribution.profile ?? 'single'
   return listed === undefined && external.length === 0
-    ? { ...tree, profile }
-    : { ...tree, profile, named: [...(listed ?? []), ...external] }
+    ? tree
+    : { ...tree, named: [...(listed ?? []), ...external] }
 }
 
 function canonicalJson(value: unknown): string {

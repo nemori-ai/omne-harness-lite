@@ -27,7 +27,36 @@ async function assembly(
   const registered = vi.fn()
   const dependency = await root.plugin({
     apply(ctx: Context) {
-      ctx.provide('storage', { database: {}, registerCombination: register })
+      ctx.provide('storage', {
+        database: {},
+        registerCombination: register,
+        [Symbol.for('@omne-harness/sqlite-provider/units')]: {
+          hold: async () => ({ kind: 'opened', epoch: 1 }),
+          holding: () => 1,
+          stand: async () => ({
+            kind: 'opened',
+            epoch: 1,
+            committed: { generation: 1, seq: 0 },
+            lastByOthers: 0,
+          }),
+          position: async () => ({ kind: 'at', position: { generation: 1, seq: 0 } }),
+          present: async () => 'present',
+          heldFile: () => undefined,
+          letGo: () => () => undefined,
+          leftBy: async () => [],
+          peers: {
+            self: 'alone',
+            answer: () => () => undefined,
+            ask: async () => ({ kind: 'unknown', diagnostic: 'unit_holder_unreachable' }),
+            holderOf: async () => ({ owner: 'alone', live: true }),
+          },
+          workers: {
+            state: () => ({ limit: 32, used: 0, waiting: 0 }),
+            limit: async () => undefined,
+          },
+          notices: { subscribe: () => () => undefined },
+        },
+      })
       ctx.provide('sessionAccessCheck', {})
       ctx.provide('s0.assemblyLifecycle', { register: registered })
     },

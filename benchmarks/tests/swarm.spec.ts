@@ -1,6 +1,15 @@
 import { judged, outcomeOf } from '@omne-harness/perf-harness'
 import { describe, expect, it } from 'vitest'
-import { measuredOf, SWARM, type Level, type SwarmRun } from '../src/suites/swarm.ts'
+import {
+  measuredOf,
+  SWARM,
+  watchSession,
+  type Level,
+  type ObservedEnd,
+  type ObservedFrame,
+  type SessionStream,
+  type SwarmRun,
+} from '../src/suites/swarm.ts'
 
 const level = (over: Partial<Level> = {}): Level => ({
   sessions: 1,
@@ -112,7 +121,124 @@ describe('what the swarm reports', () => {
       rounds: 3,
       arrangements: ['one tenant', 'spread'],
     })
+    expect(SWARM.plan('full').workload).toMatchObject({
+      levels: [1, 4, 8, 16, 32, 64],
+      rounds: 5,
+      arrangements: ['one tenant', 'spread'],
+    })
     expect(() => SWARM.plan('huge')).toThrow('swarm has no tier huge')
+  })
+
+  it('reports running worker slots when recorded on a level', () => {
+    expect(
+      valueOf(
+        'running worker slots, 4 sessions, one tenant',
+        run({ levels: [level(), level({ sessions: 4, runningSlots: 3 })] }),
+      ),
+    ).toBe(3)
+    expect(valueOf('running worker slots, 1 sessions, one tenant')).toBeUndefined()
+  })
+})
+
+function scriptedStream(
+  steps: readonly (ObservedFrame | Readonly<{ end: ObservedEnd }>)[],
+): SessionStream {
+  let index = 0
+  return (async function* (): SessionStream {
+    while (index < steps.length) {
+      const next = steps[index++]!
+      if ('end' in next) return next.end
+      yield next
+      await new Promise(resolve => setTimeout(resolve, 2))
+    }
+    return { kind: 'ended', reason: 'done' }
+  })()
+}
+
+describe('waiting for a round through observe-session', () => {
+  it('finishes with zero fate reads when the observation reports run start then run end', async () => {
+    const push: ((frame: ObservedFrame) => void)[] = []
+    const stream = (async function* (): SessionStream {
+      yield { kind: 'state', run: null, revision: '1' }
+      for (let count = 0; count < 2; count += 1) {
+        const frame = await new Promise<ObservedFrame>(resolve => push.push(resolve))
+        yield frame
+      }
+      return { kind: 'ended', reason: 'done' }
+    })()
+    const tally = { calls: 0, refused: 0 }
+    const watcher = watchSession(() => stream, tally)
+    await watcher.ready
+    const turn = watcher.begin()
+    let fateChecks = 0
+    const waiting = turn.ended(async () => {
+      fateChecks += 1
+      return true
+    }, performance.now() + 5000)
+    while (push.length === 0) await new Promise(resolve => setTimeout(resolve, 2))
+    push.shift()!({ kind: 'state', run: 'run-1', revision: '2' })
+    while (push.length === 0) await new Promise(resolve => setTimeout(resolve, 2))
+    push.shift()!({ kind: 'state', run: null, revision: '3' })
+    await waiting
+    await watcher.close()
+    expect(fateChecks).toBe(0)
+    expect(tally).toEqual({ calls: 1, refused: 0 })
+  })
+
+  it('checks fate once when a fast run coalesces into a revision bump with run null', async () => {
+    const push: ((frame: ObservedFrame) => void)[] = []
+    const tally = { calls: 0, refused: 0 }
+    const watcher = watchSession(
+      signal =>
+        (async function* (): SessionStream {
+          yield { kind: 'state', run: null, revision: '1' }
+          const frame = await new Promise<ObservedFrame>(resolve => push.push(resolve))
+          yield frame
+          await new Promise<void>(resolve => {
+            if (signal.aborted) resolve()
+            else signal.addEventListener('abort', () => resolve(), { once: true })
+          })
+          return { kind: 'ended', reason: 'done' }
+        })(),
+      tally,
+    )
+    await watcher.ready
+    const turn = watcher.begin()
+    let fateChecks = 0
+    const waiting = turn.ended(async () => {
+      fateChecks += 1
+      return true
+    }, performance.now() + 5000)
+    while (push.length === 0) await new Promise(resolve => setTimeout(resolve, 2))
+    push.shift()!({ kind: 'state', run: null, revision: '5' })
+    await waiting
+    await watcher.close()
+    expect(fateChecks).toBe(1)
+  })
+
+  it('reopens after a refused stream, tallies the refusal, and finishes via fate check', async () => {
+    let opens = 0
+    const tally = { calls: 0, refused: 0 }
+    const watcher = watchSession(() => {
+      opens += 1
+      return opens === 1
+        ? scriptedStream([
+            { kind: 'state', run: null, revision: '1' },
+            { end: { kind: 'refused', outcome: 'basis-unavailable' } },
+          ])
+        : scriptedStream([{ kind: 'state', run: null, revision: '1' }])
+    }, tally)
+    await watcher.ready
+    const turn = watcher.begin()
+    let fateChecks = 0
+    await turn.ended(async () => {
+      fateChecks += 1
+      return fateChecks >= 1
+    }, performance.now() + 5000)
+    await watcher.close()
+    expect(opens).toBeGreaterThanOrEqual(2)
+    expect(tally.refused).toBeGreaterThanOrEqual(1)
+    expect(fateChecks).toBeGreaterThanOrEqual(1)
   })
 })
 

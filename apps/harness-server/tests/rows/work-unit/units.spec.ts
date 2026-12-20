@@ -36,16 +36,28 @@ function units(
     unit,
     system: async () => false,
     tenants,
-    stand,
+    stand:
+      stand ??
+      (async () => ({
+        kind: 'opened' as const,
+        epoch: 1,
+        committed: { generation: 1, seq: 0 },
+        lastByOthers: 0,
+      })),
     notices: alone
-      ? undefined
+      ? { subscribe: () => () => undefined }
       : {
           subscribe: (hear: (notice: CommitNotice) => void) => {
             hears.add(hear)
             return () => void hears.delete(hear)
           },
         },
-    peers: () => undefined,
+    peers: () => ({
+      self: 'alone',
+      answer: () => () => undefined,
+      ask: async () => ({ kind: 'unknown' as const, diagnostic: 'unit_holder_unreachable' }),
+      holderOf: async () => ({ owner: 'alone', live: true }),
+    }),
     after: (ms, run) => {
       waits.push({ ms, run })
       return () => undefined
@@ -194,7 +206,7 @@ describe('what a row asks about the tenant unit without holding the storage', ()
     expect(order).toEqual([`view ${A}`, 'view done', 'caught up'])
   })
 
-  it('has nothing to catch up with in a process that is alone: its own commits keep its views', async () => {
+  it('rereads every registered view when caughtUp is asked', async () => {
     const w = units(async () => true, true)
     const seen: string[] = []
     w.service.view('v', {
@@ -202,7 +214,7 @@ describe('what a row asks about the tenant unit without holding the storage', ()
       all: async () => undefined,
     })
     await w.service.caughtUp(A)
-    expect(seen).toEqual([])
+    expect(seen).toEqual([A])
   })
 
   it('gives a row its tenant jobs under the keys the row names', () => {
@@ -244,7 +256,7 @@ describe('where a call of a tenant that names no session is answered', () => {
     return { ...w, asked, reads }
   }
 
-  it('is answered here without asking in a process that has no ledger to ask', async () => {
+  it('reads views once on first stand of a new generation when the standalone ledger reports lastByOthers 0, and skips rereads after', async () => {
     const w = units(async () => false)
     const reads: string[] = []
     w.service.view('v', {
@@ -252,7 +264,8 @@ describe('where a call of a tenant that names no session is answered', () => {
       all: async () => undefined,
     })
     expect(await w.runtime.standFor(A, false)).toEqual(HELD)
-    expect(reads).toEqual([])
+    expect(await w.runtime.standFor(A, false)).toEqual(HELD)
+    expect(reads).toEqual([A])
   })
 
   it('is another process’s when the ledger says so, and cannot be told when the ledger cannot: no view is read', async () => {

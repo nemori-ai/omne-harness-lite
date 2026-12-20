@@ -105,6 +105,7 @@ export type Lab = Readonly<{
   processorMs: () => number | null
   residentBytes: () => number | null
   stateBytes: () => number
+  runningSlots: () => number
   startedMs: number
   stop: () => Promise<void>
 }>
@@ -146,7 +147,6 @@ async function portOf(directory: string, setUp: (port: number) => Promise<void>)
 const TICK_MS = 10
 
 export type LabAssembly = Readonly<{
-  profile: 'daemon'
   workers?: number
   workerSlots?: Readonly<{ total: number }>
 }>
@@ -159,25 +159,21 @@ function countOf(env: NodeJS.ProcessEnv, name: string): number | undefined {
   return count
 }
 
-/** The assembly a run asks for through its environment; absent, the one process of the release. */
-export function labAssembly(env: NodeJS.ProcessEnv = process.env): LabAssembly | undefined {
-  const profile = env['OMNE_LAB_PROFILE']
-  if (profile === undefined || profile === 'single') return undefined
-  if (profile !== 'daemon') throw new Error('OMNE_LAB_PROFILE is single or daemon')
+/** The assembly a run asks for through its environment; absent, the release's own. */
+export function labAssembly(env: NodeJS.ProcessEnv = process.env): LabAssembly {
   const workers = countOf(env, 'OMNE_LAB_WORKERS')
   const total = countOf(env, 'OMNE_LAB_WORKER_SLOTS')
   return {
-    profile,
     ...(workers === undefined ? {} : { workers }),
     ...(total === undefined ? {} : { workerSlots: { total } }),
   }
 }
 
-/** What the lab is given to serve: the release under the assembly asked for, its profile always named. */
+/** What the lab is given to serve: the release under the assembly asked for. */
 export const labDistribution = (
   release: object,
-  assembly: LabAssembly | undefined,
-): Readonly<Record<string, unknown>> => ({ ...release, ...(assembly ?? { profile: 'single' }) })
+  assembly: LabAssembly,
+): Readonly<Record<string, unknown>> => ({ ...release, ...assembly })
 
 /** A process and everything under it, each once: what a reading of the server adds up. */
 export function processTree(
@@ -329,6 +325,7 @@ const optionsOf = (
  */
 export const answers = (line: Readonly<Record<string, unknown>>): boolean =>
   line['accepting'] === true ||
+  line['kind'] === 'child-started' ||
   (typeof line['kind'] === 'string' && line['kind'].startsWith('lab-'))
 const STDERR_KEPT = 16_384
 
@@ -432,6 +429,21 @@ export async function startLab(
     START_MS,
   )
   const of = (kind: string): Line[] => lines.filter(line => line['kind'] === kind)
+  const runningSlots = (): number => {
+    const slots = new Set<number>()
+    const start = lines.find(
+      line => line['kind'] === 'startup-result' && line['accepting'] === true,
+    )
+    const children = start?.['children']
+    if (Array.isArray(children))
+      for (const child of children as readonly Readonly<{ role?: unknown; slot?: unknown }>[])
+        if (child.role === 'worker' && typeof child.slot === 'number') slots.add(child.slot)
+    for (const started of of('child-started'))
+      if (started['role'] === 'worker' && typeof started['slot'] === 'number')
+        slots.add(started['slot'])
+    if (slots.size > 0) return slots.size
+    return typeof start?.['running'] === 'number' ? start['running'] : 1
+  }
   return {
     server: `http://127.0.0.1:${String(port)}`,
     workspace: { directory: workspace, laidOut },
@@ -471,6 +483,7 @@ export async function startLab(
     processorMs: () => summed(child.pid, processorMsOf),
     residentBytes: () => summed(child.pid, residentBytesOf),
     stateBytes: () => bytesUnder(home),
+    runningSlots,
     startedMs,
     stop: async () => {
       child.stdin.end()

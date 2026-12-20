@@ -23,6 +23,7 @@ import {
   serverMember,
   startServer,
   verdict,
+  workerRecords,
   writeJson,
 } from './support.mjs'
 
@@ -175,7 +176,7 @@ async function s1AndS2(scratch) {
         '全部启用行是 real',
       )
 
-    const clocks = records.filter(
+    const clocks = workerRecords(records).filter(
       entry =>
         entry.kind === 'entry-object' &&
         (entry.name === 'agentClock' || entry.name === 'sessionClock'),
@@ -309,12 +310,18 @@ async function s1_3(scratch, session, treeDouble) {
   let accounts = []
   let logins = 0
   for (const file of files) {
-    const db = new DatabaseSync(join(dir, file), { readOnly: true })
+    const db = new DatabaseSync(join(dir, file), { readOnly: true, timeout: 100 })
     try {
-      const tables = db
-        .prepare("select name from sqlite_master where type = 'table'")
-        .all()
-        .map(row => String(row.name))
+      let tables
+      try {
+        tables = db
+          .prepare("select name from sqlite_master where type = 'table'")
+          .all()
+          .map(row => String(row.name))
+      } catch (error) {
+        if (error?.errcode === 5) continue
+        throw error
+      }
       if (tables.includes('id_account'))
         accounts = db
           .prepare('select login_identifier as id from id_account order by login_identifier')

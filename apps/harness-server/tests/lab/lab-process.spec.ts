@@ -5,7 +5,14 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { freePort, killTree, serverBin, testDistribution } from '../r9/support.ts'
+import {
+  freePort,
+  killTree,
+  serverBin,
+  testDistribution,
+  workerRecords,
+  type Rec,
+} from '../r9/support.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const DAY = 86_400_000
@@ -119,11 +126,15 @@ describe('the lab assembly: the real server on a simulated time', () => {
         ['read', 'skip 1d', 'set 2027-01-31T08:59:00Z', 'speed 60', 'nonsense', 'read'],
       )
       expect(first.code, first.stderr).toBe(0)
-      const startup = first.stdout
+      const parsed = first.stdout
         .split('\n')
-        .filter(line => line.includes('"kind":"startup-result"'))
-        .map(line => JSON.parse(line) as Record)[0]
-      expect(startup?.['appliedRows']).toContain('lab-programs')
+        .filter(line => line.startsWith('{'))
+        .map(line => JSON.parse(line) as Rec)
+      expect(
+        workerRecords(parsed).find(
+          record => record.kind === 'row-state' && record['id'] === 'lab-programs',
+        ),
+      ).toMatchObject({ state: 'ACTIVE' })
       const [read, skipped, set, speed, refused, last] = first.replies
       expect(first.start).toMatchObject({ ok: true, command: 'start', speed: 1 })
       expect(read).toMatchObject({ ok: true, command: 'read' })

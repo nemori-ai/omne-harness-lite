@@ -30,6 +30,7 @@ export type Ended<O extends string = never> = EndReason<O> | 'connection-closed'
 
 export type ClaimInput<O extends string = never> = Readonly<{
   key: string
+  unit?: string
   loginKey?: string
   checkLogin?: () => Promise<LoginCheck>
   endFrame: (reason: EndReason<O>) => string
@@ -52,6 +53,7 @@ export interface ObservationRecords<O extends string = never> {
   claim(input: ClaimInput<O>): ObservationClaim<O> | undefined
   cancel(key: string, reason: EndReason<O>): CancelState
   endLogin(loginKey: string, reason: EndReason<O>): void
+  endUnit(unit: string, reason: EndReason<O>): void
   endAll(reason: EndReason<O>): Promise<void>
 }
 
@@ -189,6 +191,10 @@ export function createObservationRecords<O extends string = never>(
     endLogin(loginKey, reason) {
       for (const observation of Array.from(active.values()))
         if (observation.loginKey === loginKey) end(observation, reason)
+    },
+    endUnit(unit, reason) {
+      for (const observation of Array.from(active.values()))
+        if (observation.unit === unit) end(observation, reason)
     },
     async endAll(reason) {
       const current = Array.from(active.values())

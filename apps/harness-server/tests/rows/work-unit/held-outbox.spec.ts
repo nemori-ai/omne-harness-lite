@@ -27,7 +27,12 @@ function world(unit: (tenant: string) => boolean | Promise<boolean> = () => fals
     },
     unit: async tenant => unit(tenant),
     system: async () => false,
-    stand: undefined,
+    stand: async () => ({
+      kind: 'opened' as const,
+      epoch: 1,
+      committed: { generation: 1, seq: 0 },
+      lastByOthers: 0,
+    }),
     tenants: async () => [],
     notices: {
       subscribe: hear => {
@@ -35,7 +40,12 @@ function world(unit: (tenant: string) => boolean | Promise<boolean> = () => fals
         return () => void hears.delete(hear)
       },
     },
-    peers: () => undefined,
+    peers: () => ({
+      self: 'alone',
+      answer: () => () => undefined,
+      ask: async () => ({ kind: 'unknown' as const, diagnostic: 'unit_holder_unreachable' }),
+      holderOf: async () => ({ owner: 'alone', live: true }),
+    }),
     after: (ms, run) => {
       const wait = { ms, run, cancelled: false }
       waits.push(wait)
@@ -188,10 +198,20 @@ describe('what a tenant keeps to hand on, handed on by the one process that does
       jobs: { contribute: () => () => undefined },
       unit: async () => true,
       system: async () => false,
-      stand: undefined,
+      stand: async () => ({
+        kind: 'opened' as const,
+        epoch: 1,
+        committed: { generation: 1, seq: 0 },
+        lastByOthers: 0,
+      }),
       tenants: async () => [],
-      notices: undefined,
-      peers: () => undefined,
+      notices: { subscribe: () => () => undefined },
+      peers: () => ({
+        self: 'alone',
+        answer: () => () => undefined,
+        ask: async () => ({ kind: 'unknown' as const, diagnostic: 'unit_holder_unreachable' }),
+        holderOf: async () => ({ owner: 'alone', live: true }),
+      }),
       after: () => () => undefined,
     })
     const outbox = runtime.job('drb-outbox', tenant => void drained.push(tenant))

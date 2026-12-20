@@ -89,8 +89,7 @@ describe('a look asked where the clients of the tenant do not meet', () => {
         kind: 'client-absent',
       })
     }
-    expect(await meetingInspect(undefined, here)(TENANT, ASKED)).toEqual({ kind: 'client-absent' })
-    expect(seen).toHaveLength(holders.length + 1)
+    expect(seen).toHaveLength(holders.length)
   })
 
   it('is unavailable, not a client absent here, when the holder is down or the ledger cannot say who holds the tenant', async () => {

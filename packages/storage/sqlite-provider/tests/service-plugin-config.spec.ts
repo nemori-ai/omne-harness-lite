@@ -12,50 +12,47 @@ const refused = (value: unknown): string[] =>
 
 const SOCKET = '/state/run/storage.sock'
 const local = defaultConfig('/state/storage')
+const unitPort = { prefix: '/state/run/u-', suffix: '.sock' }
+const valid = { socket: SOCKET, holder: 'worker-1', local, unitPort }
 
 describe('the configuration of a storage that asks the storage service', () => {
   it('needs the socket of the storage service, as a name that is not empty', () => {
     const socket = ['socket must name the storage service socket']
     expect(refused(undefined)).toEqual(socket)
     expect(refused({})).toEqual(socket)
-    expect(refused({ socket: '' })).toEqual(socket)
-    expect(refused({ socket: 7 })).toEqual(socket)
+    expect(refused({ ...valid, socket: '' })).toEqual(socket)
+    expect(refused({ ...valid, socket: 7 })).toEqual(socket)
   })
 
-  it('takes a holder only as a name that is not empty', () => {
+  it('needs a holder name that is not empty', () => {
     const holder = ['holder must name what this process holds domains as']
-    expect(refused({ socket: SOCKET, holder: '' })).toEqual(holder)
-    expect(refused({ socket: SOCKET, holder: 7 })).toEqual(holder)
+    expect(refused({ socket: SOCKET, local, unitPort })).toEqual(holder)
+    expect(refused({ ...valid, holder: '' })).toEqual(holder)
+    expect(refused({ ...valid, holder: 7 })).toEqual(holder)
   })
 
-  it('judges the storage it keeps itself by the rules of the provider, and needs a holder for it', () => {
-    expect(
-      refused({ socket: SOCKET, holder: 'worker-1', local: { ...local, lockWaitMs: 0 } }),
-    ).toEqual(['local.lockWaitMs: must be a finite positive integer'])
-    expect(refused({ socket: SOCKET, local })).toEqual(['local needs the holder name'])
+  it('needs a unitPort with string prefix and suffix', () => {
+    const port = ['unitPort must name the prefix and suffix of the unit sockets']
+    expect(refused({ socket: SOCKET, holder: 'worker-1', local })).toEqual(port)
+    expect(refused({ ...valid, unitPort: { prefix: '/a' } })).toEqual(port)
   })
 
-  it('takes the limit its Workers start at only as a whole number above none, and only beside the storage it keeps', () => {
-    const limit = [
-      'workerLimit must be a whole number of Workers, with the storage this process keeps',
-    ]
-    const kept = { socket: SOCKET, holder: 'worker-1', local }
-    expect(refused({ ...kept, workerLimit: 0 })).toEqual(limit)
-    expect(refused({ ...kept, workerLimit: 2.5 })).toEqual(limit)
-    expect(refused({ ...kept, workerLimit: '5' })).toEqual(limit)
-    expect(refused({ socket: SOCKET, holder: 'worker-1', workerLimit: 5 })).toEqual(limit)
-    expect(judge({ ...kept, workerLimit: 5 })).toEqual({ value: { ...kept, workerLimit: 5 } })
-    expect(judge(kept)).toStrictEqual({ value: kept })
+  it('judges the storage it keeps itself by the rules of the provider', () => {
+    expect(refused({ ...valid, local: { ...local, lockWaitMs: 0 } })).toEqual([
+      'local.lockWaitMs: must be a finite positive integer',
+    ])
+  })
+
+  it('takes the limit its Workers start at only as a whole number above none', () => {
+    const limit = ['workerLimit must be a whole number of Workers']
+    expect(refused({ ...valid, workerLimit: 0 })).toEqual(limit)
+    expect(refused({ ...valid, workerLimit: 2.5 })).toEqual(limit)
+    expect(refused({ ...valid, workerLimit: '5' })).toEqual(limit)
+    expect(judge({ ...valid, workerLimit: 5 })).toEqual({ value: { ...valid, workerLimit: 5 } })
+    expect(judge(valid)).toStrictEqual({ value: valid })
   })
 
   it('gives back exactly what was given, and nothing for what was left out', () => {
-    expect(judge({ socket: SOCKET })).toEqual({ value: { socket: SOCKET } })
-    expect(judge({ socket: SOCKET, holder: 'worker-1' })).toEqual({
-      value: { socket: SOCKET, holder: 'worker-1' },
-    })
-    const unitPort = { prefix: '/state/run/u-', suffix: '.sock' }
-    expect(judge({ socket: SOCKET, holder: 'worker-1', local, unitPort })).toEqual({
-      value: { socket: SOCKET, holder: 'worker-1', local, unitPort },
-    })
+    expect(judge(valid)).toEqual({ value: valid })
   })
 })

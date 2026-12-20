@@ -30,8 +30,9 @@ export function bindReleaseAppView(
   const inspect = (): ReturnType<typeof meetingInspect> | undefined => {
     const inspections = ctx.get(interfaceInspectionsKey)
     if (inspections === undefined) return undefined
-    const peers = toolRuntimeHolder(ctx).sql?.peers
-    return meetingInspect(peers, (...asked) => inspections.inspect(...asked))
+    const sql = toolRuntimeHolder(ctx).sql
+    if (sql === null) return undefined
+    return meetingInspect(sql.peers, (...asked) => inspections.inspect(...asked))
   }
   return holdLiveCall(
     ctx,

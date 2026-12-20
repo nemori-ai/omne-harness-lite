@@ -36,11 +36,17 @@ type Scope = Readonly<{
 function governanceScopes(storageRoot: string): readonly Scope[] {
   const scopes: Scope[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 100 })
     try {
-      const held = db
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'gc_scope'")
-        .get()
+      let held: unknown
+      try {
+        held = db
+          .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'gc_scope'")
+          .get()
+      } catch (error) {
+        if ((error as { errcode?: unknown }).errcode === 5) continue
+        throw error
+      }
       if (held === undefined) continue
       for (const row of db.prepare('SELECT scope_key, current_epoch, state FROM gc_scope').all()) {
         const leases = db
@@ -140,9 +146,9 @@ it(
         timeout: 60_000,
       })
       .toMatch(/run\.terminal/)
-    await expect.poll(() => unsettledExecutions(made.storageRoot), { timeout: 60_000 }).toBe(0)
 
     expect((await server?.stop())?.code).toBe(0)
+    expect(unsettledExecutions(made.storageRoot)).toBe(0)
     expect(open()).toEqual([])
 
     await start()
