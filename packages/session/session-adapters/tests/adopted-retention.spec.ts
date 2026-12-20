@@ -151,7 +151,7 @@ describe('the adopted request of a session outlives the settle of its execution'
   it('every form Request Context can choose reads back, a note of a slice and of a medium too', async () => {
     const { s, target, m } = await world('retained-every-choice')
     await openHanded(s, m.ports())
-    const forms = ['original', 'derived', 'transcript', 'slice-note', 'media-note']
+    const forms = ['original', 'derived', 'transcript', 'slice-note', 'media-note', 'heard-note']
     await adopt(s, m.ports(), target, '1', {
       representations: forms.map((form, index) => representation(String(index), form)),
     })

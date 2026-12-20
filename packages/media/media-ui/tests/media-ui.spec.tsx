@@ -678,10 +678,11 @@ describe('消息里一块非文字内容', () => {
       <>
         {told('media-note', 'b1')}
         {told('slice-note', 'b2')}
+        {told('heard-note', 'b3')}
       </>,
     )
     await settle()
-    expect(screen.getAllByText('模型读的是一行说明')).toHaveLength(2)
+    expect(screen.getAllByText('模型读的是一行说明')).toHaveLength(3)
   })
 
   it('转不出且有原因的文件，模型读到的是一句说明，块上照实这样写', async () => {

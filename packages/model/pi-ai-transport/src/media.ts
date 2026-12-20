@@ -16,9 +16,11 @@ import { list, object, text } from './chat-completions/json.ts'
 import type { PiChatBinding, PiGenerationBinding, PiMaterializedMedia } from './family.ts'
 import {
   IMAGE_EDGE,
-  MEDIA_OMITTED_TEXT,
+  IMAGE_PART_OVERHEAD_BYTES,
+  base64Bytes,
   estimatedWireBytes,
   imagesOverCount,
+  omittedTextOf,
   referenceKey,
   sentSides,
 } from './media-fit.ts'
@@ -93,20 +95,25 @@ export function wireLimits(
 }
 
 type Referring = Extract<ContentBlock, { ref: ContentReference }>
-export type MediaPlace = Readonly<{ path: string; block: Referring; reference: ContentReference }>
+export type MediaPlace = Readonly<{
+  path: string
+  block: Referring
+  reference: ContentReference
+  role: string
+}>
 
 export function mediaPlaces(
   request: Pick<LlmModelRequest, 'system' | 'messages'>,
 ): readonly MediaPlace[] {
   const seen: MediaPlace[] = []
-  const visit = (block: ContentBlock, path: string): void => {
+  const visit = (block: ContentBlock, path: string, role: string): void => {
     if (!block.visibility.toModel || !('ref' in block)) return
-    seen.push({ path, block, reference: block.ref })
+    seen.push({ path, block, reference: block.ref, role })
   }
-  for (const [index, block] of request.system.entries()) visit(block, `/system/${index}`)
+  for (const [index, block] of request.system.entries()) visit(block, `/system/${index}`, 'system')
   for (const [index, message] of request.messages.entries())
     for (const [part, block] of message.blocks.entries())
-      visit(block as ContentBlock, `/messages/${index}/blocks/${part}`)
+      visit(block as ContentBlock, `/messages/${index}/blocks/${part}`, message.role)
   return seen
 }
 
@@ -135,6 +142,34 @@ export function imagePlaces(
 
 export function isImagePlace(place: MediaPlace): boolean {
   return place.block.kind === 'image'
+}
+
+function isToolMedium(place: MediaPlace): boolean {
+  return (
+    place.role === 'tool' &&
+    (place.block.kind === 'voice' || place.block.kind === 'file') &&
+    !isVideoReference(place.reference)
+  )
+}
+
+export function isFitPlace(place: MediaPlace): boolean {
+  return isImagePlace(place) || isToolMedium(place)
+}
+
+export type FitPlace = ImagePlace & Readonly<{ image: boolean }>
+
+export function fitPlaces(
+  request: Pick<LlmModelRequest, 'system' | 'messages'>,
+  accepts: ImageIntake['limits'],
+): readonly FitPlace[] {
+  return mediaPlaces(request).flatMap((place): readonly FitPlace[] => {
+    if (!isFitPlace(place)) return []
+    const accepted = accepts(place.reference)
+    if (accepted === null) return []
+    if (isImagePlace(place)) return [{ ...imagePlace(place, accepted), image: true }]
+    const weight = IMAGE_PART_OVERHEAD_BYTES + base64Bytes(Number(place.reference.bytes))
+    return [{ ...place, limits: accepted, weight, image: false }]
+  })
 }
 
 export function imagePlace(place: MediaPlace, limits: ModelMediaLimits): ImagePlace {
@@ -207,7 +242,7 @@ export async function gatherMedia(
     if (accepted === null)
       return { failure: { kind: 'unsupported', field: path, adapter: binding.adoption } }
     if (read === undefined) return { failure: absent('media-source-absent') }
-    if (isImagePlace(place) || media.has(referenceKey(reference))) continue
+    if (isFitPlace(place) || media.has(referenceKey(reference))) continue
     const one = await readOne(read, reference, accepted, signal)
     if (!('ok' in one)) return one
     media.set(referenceKey(reference), one.ok)
@@ -275,7 +310,7 @@ export function mediaRead(
     pending: [],
     files: [],
     omitted(block) {
-      return omitted.has(block) ? MEDIA_OMITTED_TEXT : null
+      return omitted.has(block) ? omittedTextOf(block) : null
     },
     leaves: block => left.has(block),
     read(block) {
@@ -328,7 +363,7 @@ export function mediaPending(over: OmittedBlocks = new Set()): MediaView {
     pending,
     files: [],
     omitted(block) {
-      return over.has(block) ? MEDIA_OMITTED_TEXT : null
+      return over.has(block) ? omittedTextOf(block) : null
     },
     leaves: block => left.has(block),
     read(block) {

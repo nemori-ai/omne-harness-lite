@@ -1,13 +1,14 @@
 import type * as M from '@omne-harness/model-contract'
 import type { StablePreparation } from './preparation.js'
 import type { RepresentationResult } from './representation.js'
-import type { AssemblyInput, Coverage, PrefixBreakReason } from './values.js'
+import type { AssemblyInput, Coverage, PrefixBreakReason, RepresentationChoice } from './values.js'
 import { digest } from './internal.js'
 // Why the beginning differs from the adopted request. The tool declarations come first on the wire, so a
 // changed tool set is named before a changed prompt; a new epoch without a compaction is a withdrawal.
 export function prefixReason(
   input: AssemblyInput<unknown>,
   prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>,
+  choices: readonly RepresentationChoice[],
 ): PrefixBreakReason {
   if (input.transition !== null) return 'compaction'
   if (input.alterations.some(a => a.touches === 'existing-layers')) return 'extension-altered'
@@ -23,7 +24,15 @@ export function prefixReason(
       ? 'compaction'
       : 'content-withdrawn'
   }
-  return 'unchanged'
+  const sent = new Set(
+    previous.representations
+      .filter(each => each.choice === 'original')
+      .map(each => `${each.message}|${each.block}`),
+  )
+  const heard = choices.some(
+    each => each.choice === 'heard-note' && sent.has(`${each.message}|${each.block}`),
+  )
+  return heard ? 'media-heard' : 'unchanged'
 }
 
 export function assemblyCoverage(
@@ -76,7 +85,7 @@ export function assemblyCoverage(
   }
   const coverage: Coverage = {
     ...base,
-    prefixBreak: prefixReason(input, prepared),
+    prefixBreak: prefixReason(input, prepared, represented.choices),
   }
   return coverage
 }

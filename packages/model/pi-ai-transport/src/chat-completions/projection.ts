@@ -150,6 +150,8 @@ function contentPart(
 ): Outcome<WirePart | null, TransportFailure> {
   if (!block.visibility.toModel) return { ok: null }
   if (block.kind === 'text') return { ok: { type: 'text', text: block.text } }
+  const left = 'ref' in block ? media.omitted(block) : null
+  if (left !== null) return { ok: { type: 'text', text: left } }
   if (block.kind === 'voice') {
     const heard = sentVoice(block, senses.voice?.formats, media)
     return heard === null ? unsupported(path, adapter) : { ok: { type: 'audio', ...heard } }
@@ -161,10 +163,6 @@ function contentPart(
       : { ok: { type: 'text', text: videoHandle(reader) } }
   }
   if (block.kind === 'file') return filePart(block, path, senses, adapter, media)
-  if (block.kind === 'image' && 'ref' in block) {
-    const left = media.omitted(block)
-    if (left !== null) return { ok: { type: 'text', text: left } }
-  }
   const { image } = senses
   const sent = sentImage(block, image?.mediaTypes, media)
   if (sent === null || image === null) return unsupported(path, adapter)

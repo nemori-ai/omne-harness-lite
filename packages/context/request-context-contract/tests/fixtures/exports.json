@@ -81,6 +81,11 @@
               "pending": false
             },
             {
+              "name": "HeardBlock",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "NativeCapability",
               "kind": "type",
               "pending": false
@@ -102,6 +107,11 @@
             },
             {
               "name": "chooseRepresentations",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "heardBlocks",
               "kind": "value",
               "pending": false
             },

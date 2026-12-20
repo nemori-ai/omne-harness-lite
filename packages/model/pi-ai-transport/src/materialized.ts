@@ -24,7 +24,7 @@ import { bodyDigest, serializeBody } from './payload.ts'
 import type { PiRequestSend, PiUploads } from './send.ts'
 import { uploadAll } from './upload.ts'
 import type { CarriedState, PiMaterializedMedia } from './family.ts'
-import type { ImagePlace } from './media.ts'
+import type { FitPlace } from './media.ts'
 import {
   continuedMarks,
   relate,
@@ -34,7 +34,6 @@ import {
 } from './wire-prefix.ts'
 import {
   IMAGE_PART_OVERHEAD_BYTES,
-  MEDIA_OMITTED_TEXT,
   base64Bytes,
   cutOf,
   imageBudget,
@@ -42,6 +41,7 @@ import {
   imagesOverCount,
   sharedLine,
   type ImageLimit,
+  omittedTextOf,
   referenceKey,
 } from './media-fit.ts'
 import type { SendEnd } from './termination.ts'
@@ -113,7 +113,7 @@ export async function materialize(
     if (!('ok' in others)) return others
     const limit = send.requestBytes ?? config.limits.maxRequestBytes
     const continued = continuedMarks(input.continued, config.now())
-    const fitted = await fitImages({
+    const fitted = await fitPlaces({
       send,
       read: config.media,
       others: others.ok,
@@ -184,46 +184,46 @@ type Fitted = Readonly<{
   body: Uint8Array
 }>
 
-type ImageRead = (image: ImagePlace) => Promise<Outcome<PiMaterializedMedia, MaterializeFailure>>
+type PlaceRead = (place: FitPlace) => Promise<Outcome<PiMaterializedMedia, MaterializeFailure>>
 
-function imageReader(
+function placeReader(
   send: PiRequestSend,
   read: CheckedConfig['media'],
   signal: AbortSignal,
-): ImageRead {
+): PlaceRead {
   const known = new Map<string, PiMaterializedMedia>()
-  return async image => {
-    const key = referenceKey(image.reference)
+  return async place => {
+    const key = referenceKey(place.reference)
     const found = known.get(key)
     if (found !== undefined) return { ok: found }
-    // A request with images was refused before this when no source reads them.
-    if (read === undefined) throw new Error('an image place has no media source')
-    const got = await send.readImage(read, image, signal)
+    // A request with media was refused before this when no source reads them.
+    if (read === undefined) throw new Error('a media place has no media source')
+    const got = await send.readPlace(read, place, signal)
     if ('ok' in got) known.set(key, got.ok)
     return got
   }
 }
 
-/** The first image whose bytes, with those of every newer one, the request takes; none before `from` is read. */
+/** The first place whose bytes, with those of every newer one, the request takes; none before `from` is read. */
 async function fittingFrom(
   from: number,
   limit: number,
   input: Readonly<{
     send: PiRequestSend
+    places: readonly FitPlace[]
     others: readonly PiMaterializedMedia[]
     unaccepted: TransportDispatch['unaccepted']
-    readImage: ImageRead
+    readPlace: PlaceRead
   }>,
 ): Promise<Outcome<number, MaterializeFailure>> {
-  const { send, others, unaccepted, readImage } = input
-  const { images } = send
-  const bare = send.encode(others, unaccepted, new Set(images.map(image => image.block)))
+  const { send, places, others, unaccepted, readPlace } = input
+  const bare = send.encode(others, unaccepted, new Set(places.map(place => place.block)))
   if ('failure' in bare) return { failure: bare.failure }
   const budget = imageBudget(limit, serializeBody(bare.ok.body).byteLength)
   let kept = 0
-  let fitting = images.length
-  for (const [index, image] of [...images.entries()].slice(from).reverse()) {
-    const one = await readImage(image)
+  let fitting = places.length
+  for (const [index, place] of [...places.entries()].slice(from).reverse()) {
+    const one = await readPlace(place)
     if (!('ok' in one)) return one
     kept += IMAGE_PART_OVERHEAD_BYTES + base64Bytes(one.ok.bytes.byteLength)
     if (kept > budget) break
@@ -232,39 +232,56 @@ async function fittingFrom(
   return { ok: fitting }
 }
 
-/** Where the kept images begin: at a cut place, with no more images than the model takes and no more bytes than fit. */
+function afterImages(places: readonly FitPlace[], images: number): number {
+  if (images === 0) return 0
+  let seen = 0
+  for (const [index, place] of places.entries()) {
+    if (place.image) seen += 1
+    if (seen === images) return index + 1
+  }
+  return places.length
+}
+
+/** Where the kept places begin: at a cut place, with no more images than the model takes and no more bytes than fit. */
 async function cutFor(
   limit: number | undefined,
   input: Parameters<typeof fittingFrom>[2],
 ): Promise<Outcome<number, MaterializeFailure>> {
-  const { images, imageCount } = input.send
+  const { places } = input
+  const { imageCount } = input.send
+  const images = places.filter(place => place.image).length
   const limits: readonly ImageLimit[] = [
-    ...(imageCount === undefined ? [] : [{ takes: images.map(() => 1), most: imageCount }]),
+    ...(imageCount === undefined
+      ? []
+      : [{ takes: places.map(place => (place.image ? 1 : 0)), most: imageCount }]),
     ...(limit === undefined
       ? []
-      : [{ takes: images.map(image => image.weight), most: imageRoom(limit) }]),
+      : [{ takes: places.map(place => place.weight), most: imageRoom(limit) }]),
   ]
   const line = sharedLine(limits)
-  const counted = cutOf({ ...line, needed: imagesOverCount(images.length, imageCount) })
+  const counted = cutOf({
+    ...line,
+    needed: afterImages(places, imagesOverCount(images, imageCount)),
+  })
   if (limit === undefined) return { ok: counted }
   const fitting = await fittingFrom(counted, limit, input)
   if (!('ok' in fitting)) return fitting
   return { ok: cutOf({ ...line, needed: fitting.ok }) }
 }
 
-function omittedOf(left: readonly ImagePlace[]): readonly OmittedMedium[] {
+function omittedOf(left: readonly FitPlace[]): readonly OmittedMedium[] {
   const omitted = new Map<string, OmittedMedium>()
-  for (const { reference } of left)
+  for (const { reference, block } of left)
     omitted.set(referenceKey(reference), {
       reference,
       reason: 'request-over-limit',
-      placeholder: MEDIA_OMITTED_TEXT,
+      placeholder: omittedTextOf(block),
     })
   return [...omitted.values()]
 }
 
-/** Keeps the newest images the budget takes, from a cut place on, and encodes that one body. */
-async function fitImages(
+/** Keeps the newest places the budget takes, from a cut place on, and encodes that one body. */
+async function fitPlaces(
   input: Readonly<{
     send: PiRequestSend
     read: CheckedConfig['media']
@@ -277,23 +294,26 @@ async function fitImages(
   }>,
 ): Promise<Outcome<Fitted, MaterializeFailure>> {
   const { send, others, unaccepted, limit, continued } = input
-  const { images } = send
-  const readImage = imageReader(send, input.read, input.signal)
+  const places = limit === undefined ? send.places.filter(place => place.image) : send.places
+  const readPlace = placeReader(send, input.read, input.signal)
   const cut =
-    images.length === 0 ? { ok: 0 } : await cutFor(limit, { send, others, unaccepted, readImage })
+    places.length === 0
+      ? { ok: 0 }
+      : await cutFor(limit, { send, places, others, unaccepted, readPlace })
   if (!('ok' in cut)) return cut
+  const left = places.slice(0, cut.ok)
+  const leaving = new Set<FitPlace>(left)
   const sent = new Map(others.map(each => [referenceKey(each.reference), each]))
-  for (const image of images.slice(cut.ok)) {
-    const one = await readImage(image)
+  for (const place of send.places.filter(each => !leaving.has(each))) {
+    const one = await readPlace(place)
     if (!('ok' in one)) return one
-    sent.set(referenceKey(image.reference), one.ok)
+    sent.set(referenceKey(place.reference), one.ok)
   }
-  const left = images.slice(0, cut.ok)
   const media = send.references.flatMap(reference => sent.get(referenceKey(reference)) ?? [])
   const encoded = send.encode(
     media,
     unaccepted,
-    left.length === 0 ? undefined : new Set(left.map(image => image.block)),
+    left.length === 0 ? undefined : new Set(left.map(place => place.block)),
     continued,
     input.keepAlive,
   )

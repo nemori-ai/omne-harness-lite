@@ -294,6 +294,7 @@ describe('the cache account of one dispatch', () => {
       compaction: ['history'],
       extension: ['history'],
       withdrawn: ['history'],
+      'media-heard': ['history'],
     }
     for (const declared of DECLARED_CHANGES) {
       const allowed = layers.filter(layer => {

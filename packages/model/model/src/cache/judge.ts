@@ -29,6 +29,7 @@ const PERMITTED: Readonly<Record<DeclaredChange, readonly WireLayer[]>> = {
   compaction: ['history'],
   extension: ['history'],
   withdrawn: ['history'],
+  'media-heard': ['history'],
 }
 
 function changeLoss(

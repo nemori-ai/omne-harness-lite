@@ -36,7 +36,7 @@ export type SourceGapReason = SessionDiagnosticUnknown['reason']
 export type RequestBlockChoice = Readonly<{
   message: string
   block: string
-  choice: 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note'
+  choice: 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note' | 'heard-note'
   mediaType: string | null
 }>
 export interface ModelRequestReader<P> {

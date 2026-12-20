@@ -63,6 +63,7 @@
 - `GroupName` · `values.d.ts`
 - `GroupSource` · `sources.d.ts`
 - `GroupToken` · `refs.d.ts`
+- `HeardBlock` · `representation.d.ts`
 - `HistoryCursor` · `values.d.ts`
 - `HistoryEvidence` · `values.d.ts`
 - `HistoryEvidenceResolver` · `history-resolution.d.ts`
@@ -167,6 +168,7 @@
 - `encodeFixedRequestRecord` · `fixed-request.d.ts`
 - `fixedLayersText` · `layers-basis.d.ts`
 - `guidanceDirectories` · `guidance-directories.d.ts`
+- `heardBlocks` · `heard.d.ts`
 - `judgeBudget` · `budget.d.ts`
 - `layersBasisOf` · `layers-basis.d.ts`
 - `measureCandidate` · `measurement.d.ts`
@@ -264,8 +266,8 @@ export declare function measureLayers<P>(input: AssemblyInput<P>, context: Opera
 import type * as M from '@omne-harness/model-contract';
 import type { StablePreparation } from './preparation.js';
 import type { RepresentationResult } from './representation.js';
-import type { AssemblyInput, Coverage, PrefixBreakReason } from './values.js';
-export declare function prefixReason(input: AssemblyInput<unknown>, prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>): PrefixBreakReason;
+import type { AssemblyInput, Coverage, PrefixBreakReason, RepresentationChoice } from './values.js';
+export declare function prefixReason(input: AssemblyInput<unknown>, prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>, choices: readonly RepresentationChoice[]): PrefixBreakReason;
 export declare function assemblyCoverage(input: AssemblyInput<unknown>, prepared: StablePreparation, represented: Extract<RepresentationResult, {
     kind: 'chosen';
 }>, whole: M.RequestBudget): Coverage;
@@ -277,8 +279,11 @@ export declare function assemblyCoverage(input: AssemblyInput<unknown>, prepared
 import type { StablePreparation } from './preparation.js';
 import type * as M from '@omne-harness/model-contract';
 import type { Message } from '@omne-harness/message';
-import type { AssemblyInput, RequestLayers } from './values.js';
-export declare function assembledInput<P>(input: AssemblyInput<P>, prepared: StablePreparation, messages: readonly Message[]): M.AssembledModelInput;
+import type { AssemblyInput, RepresentationChoice, RequestLayers } from './values.js';
+export declare function assembledInput<P>(input: AssemblyInput<P>, prepared: StablePreparation, represented: Readonly<{
+    messages: readonly Message[];
+    choices: readonly RepresentationChoice[];
+}>): M.AssembledModelInput;
 export declare function layersOf(prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>): RequestLayers;
 ```
 
@@ -294,11 +299,11 @@ export declare function assemblyOutcome(input: AssemblyInput<unknown>, candidate
 ## 声明文件 `assembly-representation.d.ts`
 
 ```ts
-import type { Message, MessageId } from '@omne-harness/message';
-import type { AssemblyInput, AssemblyFailure } from './values.js';
+import type { Message } from '@omne-harness/message';
+import type { AssemblyInput, AssemblyFailure, ProjectedHistory } from './values.js';
 import type { OperationContext } from './operation-context.js';
 import { type RepresentationResult } from './representation.js';
-export declare function representLayers<P>(input: AssemblyInput<P>, context: OperationContext<P>, messages: readonly Message[], seen: readonly MessageId[]): Extract<RepresentationResult, {
+export declare function representLayers<P>(input: AssemblyInput<P>, context: OperationContext<P>, messages: readonly Message[], view: Pick<ProjectedHistory, 'seen' | 'messages'>): Extract<RepresentationResult, {
     kind: 'chosen';
 }> | AssemblyFailure;
 ```
@@ -449,6 +454,15 @@ export declare const isFrozenMessage: (message: Message) => boolean;
 export declare function guidanceDirectories(root: string, visited: Iterable<string>): readonly string[];
 ```
 
+## 声明文件 `heard.d.ts`
+
+```ts
+import { type TenantId } from '@omne-harness/legal-identity';
+import type { HeardBlock } from './representation.js';
+import type { AdoptedRequestFact, ProjectedMessage } from './values.js';
+export declare function heardBlocks(adopted: AdoptedRequestFact | null, history: readonly ProjectedMessage[], tenant: TenantId): readonly HeardBlock[];
+```
+
 ## 声明文件 `history-read.d.ts`
 
 ```ts
@@ -497,8 +511,9 @@ export type { Path, Decoded, Decoder } from './schema.js';
 export { standardSchema, compactionPolicySchema, representationPolicyConfigSchema, coverageSchema, } from './schema.js';
 export type { ToolCommandSelection, ToolRoute, ToolDeclarationSet } from './declare-tools.js';
 export { declareTools } from './declare-tools.js';
-export type { BlockPosition, NativeCapability, NativeRequirement, RepresentationResult, } from './representation.js';
+export type { BlockPosition, HeardBlock, NativeCapability, NativeRequirement, RepresentationResult, } from './representation.js';
 export { chooseRepresentations, modalityOfBlock, nativeRequirement, unmetBy, } from './representation.js';
+export { heardBlocks } from './heard.js';
 export type { TakenAsItIs } from './native.js';
 export { takesNatively } from './native.js';
 export type { ProjectedMessage, ProjectedHistory, HumanProjection } from './projection.js';
@@ -1225,11 +1240,16 @@ export type NativeRequirement = Readonly<{
     blocks: readonly BlockPosition[];
 }>;
 export declare function modalityOfBlock(block: ContentBlock): Modality | null;
+export type HeardBlock = Readonly<{
+    message: MessageId;
+    block: BlockId;
+}>;
 type RepresentationInput = Readonly<{
     messages: readonly Message[];
     capability: NativeCapability;
     policy: RepresentationPolicyPort;
     seen?: readonly MessageId[];
+    heard?: readonly HeardBlock[];
 }>;
 export declare function chooseRepresentations(input: RepresentationInput): RepresentationResult;
 export declare function nativeRequirement(messages: readonly Message[]): NativeRequirement;
@@ -2071,6 +2091,7 @@ export declare const PREFIX_BREAK_REASONS: readonly [
     "compaction",
     "extension-altered",
     "content-withdrawn",
+    "media-heard",
     "model-changed",
     "unchanged"
 ];
@@ -2156,7 +2177,7 @@ export type FitVerdict = Readonly<{
         ...M.BudgetCheck[]
     ];
 }>;
-export type RepresentationOption = 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note';
+export type RepresentationOption = 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note' | 'heard-note';
 export type RepresentationSource = Pick<RepresentationSnapshot, 'definition' | 'engine'>;
 export type RepresentationChoice = Readonly<{
     message: import('@omne-harness/message').MessageId;

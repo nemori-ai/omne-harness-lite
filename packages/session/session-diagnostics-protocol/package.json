@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Protocol contract of the public protocol session-diagnostics/v2: the read of a session diagnostics page",
+  "description": "Protocol contract of the public protocol session-diagnostics/v3: the read of a session diagnostics page",
   "engines": {
     "node": ">=24"
   },

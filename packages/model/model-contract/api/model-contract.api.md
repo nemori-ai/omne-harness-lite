@@ -579,7 +579,8 @@ export declare const DECLARED_CHANGES: readonly [
     'tool-set',
     'compaction',
     'extension',
-    'withdrawn'
+    'withdrawn',
+    'media-heard'
 ];
 export type DeclaredChange = (typeof DECLARED_CHANGES)[number];
 export type RequestChain = Readonly<{

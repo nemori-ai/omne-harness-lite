@@ -11,7 +11,7 @@ import {
   type VendorHooks,
 } from '../src/chat-completions/index.ts'
 import { composeFamilies, defineFamily, type PiChatBinding } from '../src/index.ts'
-import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
+import { FILE_OMITTED_TEXT, MEDIA_OMITTED_TEXT, SOUND_OMITTED_TEXT } from '../src/media-fit.ts'
 import {
   EXTENSION,
   LIMITS,
@@ -1399,6 +1399,55 @@ describe('encode: an image left out for the size of the request', () => {
             type: 'image_url',
             image_url: { url: `data:image/png;base64,${data}`, detail: 'auto' },
           },
+        ],
+      },
+    ])
+  })
+})
+
+describe('encode: a sound or a file left out for the size of the request (#2483)', () => {
+  it('is written as the line in the tool message that gave it back', () => {
+    const record = testRecord()
+    const request = fixedRequest(record, {
+      messages: [
+        message('u1', 'user', [textBlock('b1', 'listen')]),
+        message('a1', 'assistant', [callBlock('c1', 'call_take')]),
+        message('t1', 'tool', [resultBlock('r1', 'call_take'), speechBlock('v1')]),
+      ],
+    })
+    const sound = blocksOf(request).find(block => block.kind === 'voice')
+    if (sound === undefined) throw new Error('the test request has no sound')
+    const outcome = bind(record).encode({
+      request,
+      media: [],
+      declaration: request.declarations[0],
+      unaccepted: [],
+      omitted: new Set([sound]),
+    })
+    expect((messagesOf(outcome) as { role: string; content: unknown }[]).at(-1)).toMatchObject({
+      role: 'tool',
+      content: SOUND_OMITTED_TEXT,
+    })
+  })
+
+  it('is written as the line naming its kind, without reading a medium for it, whatever the record takes', () => {
+    const record = testRecord()
+    const request = fixedRequest(record, {
+      messages: [message('u1', 'user', [speechBlock('v1'), documentBlock('d1')])],
+    })
+    const outcome = bind(record).encode({
+      request,
+      media: [],
+      declaration: request.declarations[0],
+      unaccepted: [],
+      omitted: new Set(blocksOf(request)),
+    })
+    expect(messagesOf(outcome)).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: SOUND_OMITTED_TEXT },
+          { type: 'text', text: FILE_OMITTED_TEXT },
         ],
       },
     ])

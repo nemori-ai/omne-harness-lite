@@ -43,7 +43,7 @@ function representation(value: unknown): boolean {
     parseMessageId(value.message).ok &&
     typeof value.block === 'string' &&
     value.block.length > 0 &&
-    ['original', 'derived', 'transcript', 'slice-note', 'media-note'].includes(
+    ['original', 'derived', 'transcript', 'slice-note', 'media-note', 'heard-note'].includes(
       String(value.choice),
     ) &&
     (value.source === null || representationSource(value.source)) &&

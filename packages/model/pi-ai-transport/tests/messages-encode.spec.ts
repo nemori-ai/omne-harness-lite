@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { PiChatBinding } from '../src/index.ts'
 import { bindMessages, type MessagesRecord } from '../src/messages/index.ts'
 import { sealThinking } from '../src/messages/reasoning.ts'
-import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
+import { FILE_OMITTED_TEXT, MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
 import {
   FORMAT,
   LIMITS,
@@ -680,5 +680,24 @@ describe('encode: a reasoning state after a picture this dispatch leaves out', (
     expect(sent.carried).toEqual([])
     expect(writeJsonText(sent.body)).not.toContain('sig-1')
     expect(sent.diagnostics).toMatchObject([{ kind: 'replay-omitted', reason: 'prefix-history' }])
+  })
+})
+
+describe('encode: a file left out for the size of the request (#2483)', () => {
+  it('is written as the line naming its kind, without reading a medium for it', () => {
+    const record = messagesRecord()
+    const request: LlmModelRequest = fixedRequest(record, {
+      messages: [message('u1', 'user', [documentBlock('d1')])],
+    })
+    const outcome = bind(record).encode({
+      request,
+      media: [],
+      declaration: request.declarations[0],
+      unaccepted: [],
+      omitted: new Set(request.messages.flatMap(each => each.blocks as readonly ContentBlock[])),
+    })
+    expect((body(outcome).messages as { content?: unknown }[]).at(-1)?.content).toEqual([
+      { type: 'text', text: FILE_OMITTED_TEXT },
+    ])
   })
 })

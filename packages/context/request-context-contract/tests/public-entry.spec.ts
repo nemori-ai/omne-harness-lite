@@ -31,6 +31,7 @@ it('publishes exactly the inventoried runtime values', async () => {
     'encodeFixedRequestRecord',
     'fixedLayersText',
     'guidanceDirectories',
+    'heardBlocks',
     'judgeBudget',
     'layersBasisOf',
     'measureCandidate',

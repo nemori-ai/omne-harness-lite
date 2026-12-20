@@ -33,7 +33,7 @@ it('an assembled input states its chain with no default, over the content the ru
   expectTypeOf<FollowUp>().toEqualTypeOf<'expected' | 'none'>()
   expectTypeOf<AssembledModelInput['change']>().toEqualTypeOf<DeclaredChange>()
   expectTypeOf<DeclaredChange>().toEqualTypeOf<
-    'none' | 'system-prompt' | 'tool-set' | 'compaction' | 'extension' | 'withdrawn'
+    'none' | 'system-prompt' | 'tool-set' | 'compaction' | 'extension' | 'withdrawn' | 'media-heard'
   >()
   expectTypeOf<AssembledModelInput['continues']>().toEqualTypeOf<ModelCallId | null>()
   expectTypeOf<LlmModelRequest['chain']>().toEqualTypeOf<RequestChain | undefined>()

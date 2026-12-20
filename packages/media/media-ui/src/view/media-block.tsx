@@ -194,6 +194,7 @@ const READ: Readonly<Record<string, string>> = {
   derived: '另一种表示',
   'slice-note': '一行说明',
   'media-note': '一行说明',
+  'heard-note': '一行说明',
 }
 
 /** What the model read of a block, in words; null when it is not known. */
