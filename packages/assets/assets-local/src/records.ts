@@ -23,6 +23,19 @@ export function readDomain(port: ReadPort) {
 const decodedBySchema = new WeakMap<object, Map<string, unknown>>()
 const MAX_DECODED_PER_SCHEMA = 512
 
+function deepFreeze<T>(value: T): T {
+  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
+  Object.freeze(value)
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index += 1) deepFreeze(value[index])
+  } else {
+    const keys = Object.keys(value)
+    for (let index = 0; index < keys.length; index += 1)
+      deepFreeze((value as Record<string, unknown>)[keys[index]!])
+  }
+  return value
+}
+
 function decodeImmutable<T>(schema: z.ZodType<T>, value: unknown): T {
   if (typeof value !== 'string') return decode(schema, value)
   let table = decodedBySchema.get(schema)
@@ -32,7 +45,7 @@ function decodeImmutable<T>(schema: z.ZodType<T>, value: unknown): T {
   }
   const hit = table.get(value)
   if (hit !== undefined) return hit as T
-  const parsed = decode(schema, value)
+  const parsed = deepFreeze(decode(schema, value))
   if (table.size >= MAX_DECODED_PER_SCHEMA) {
     const oldest = table.keys().next().value
     if (oldest !== undefined) table.delete(oldest)

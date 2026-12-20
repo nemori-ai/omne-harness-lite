@@ -113,5 +113,14 @@ it('falls back to TypeScript when native binary is missing or incompatible, and 
     () => new Tiktoken({ pat_str: '[a-z]+', bpe_ranks: '! 0 YQ==', special_tokens: {} }),
     throwingBinding,
   )
-  expect(() => throwingCounter('aaa')).toThrow('native bpe count fault')
+  expect(() => throwingCounter('aaa')).toThrow('native bpe text fault')
+  const batchReuse = Object.assign(
+    (piece: Readonly<{ text: string; calculate: () => number }>) => piece.calculate(),
+    {
+      peek: () => undefined,
+      store: () => {},
+    },
+  )
+  expect(() => throwingCounter('aaa bbb', batchReuse)).toThrow('native bpe batch fault')
+  expect(() => throwingCounter('aaa', piece => piece.calculate())).toThrow('native bpe count fault')
 })

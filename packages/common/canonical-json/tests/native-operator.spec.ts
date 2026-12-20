@@ -7,6 +7,8 @@ import {
   isStrictJson,
 } from '@omne-harness/canonical-json'
 import {
+  canonicalDigestFromStrictText,
+  canonicalJsonFromStrictText,
   createCanonicalOperator,
   loadNativeCanonicalBinding,
   type NativeCanonicalBinding,
@@ -111,11 +113,13 @@ it('native Rust operator matches TypeScript oracle byte-for-byte across random U
     big[`😀_${index}`] = randomValue(rand, 2)
   }
   const expectedBig = writeCanonicalTs(big as never)
+  const expectedBigDigest = `sha256:${createHash('sha256').update(expectedBig, 'utf8').digest('hex')}`
+  const rawBig = JSON.stringify(big)
   expect(canonicalJson(big)).toBe(expectedBig)
   expect(canonicalJsonOf(big as never)).toBe(expectedBig)
-  expect(canonicalDigest(big)).toBe(
-    `sha256:${createHash('sha256').update(expectedBig, 'utf8').digest('hex')}`,
-  )
+  expect(canonicalDigest(big)).toBe(expectedBigDigest)
+  expect(canonicalJsonFromStrictText(rawBig)).toBe(expectedBig)
+  expect(canonicalDigestFromStrictText(rawBig)).toBe(expectedBigDigest)
 })
 
 it('falls back cleanly to TypeScript when native binary is missing or incompatible, and propagates operator errors', () => {

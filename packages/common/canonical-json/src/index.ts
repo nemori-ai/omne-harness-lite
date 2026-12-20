@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { createCanonicalOperator } from './native-operator.ts'
 import { writeCanonicalTs } from './ts-canonical.ts'
 
 export type CanonicalValue =
@@ -9,9 +8,6 @@ export type CanonicalValue =
   | string
   | readonly CanonicalValue[]
   | { readonly [key: string]: CanonicalValue }
-
-const NATIVE_ARRAY_THRESHOLD = 64
-const NATIVE_OBJECT_KEYS_THRESHOLD = 16
 
 function isPlainObject(value: object): boolean {
   const prototype: unknown = Object.getPrototypeOf(value)
@@ -137,24 +133,8 @@ function sha256Digest(text: string): string {
   return `sha256:${createHash('sha256').update(text, 'utf8').digest('hex')}`
 }
 
-const operator = createCanonicalOperator({
-  canonicalizeValidatedText: rawJson => writeCanonicalTs(JSON.parse(rawJson) as CanonicalValue),
-  digestValidatedText: rawJson =>
-    sha256Digest(writeCanonicalTs(JSON.parse(rawJson) as CanonicalValue)),
-})
-
-function looksLargeRoot(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null) return false
-  if (Array.isArray(value)) return value.length >= NATIVE_ARRAY_THRESHOLD
-  return Object.keys(value).length >= NATIVE_OBJECT_KEYS_THRESHOLD
-}
-
 export function canonicalJson(value: unknown): string {
   try {
-    if (operator.kind === 'native' && looksLargeRoot(value)) {
-      if (!isStrict(value, new Set())) fail()
-      return operator.canonicalizeValidatedText(JSON.stringify(value))
-    }
     return checkedTs(value, new Set())
   } catch (error) {
     if (error instanceof RangeError) throw new TypeError('value is not strict JSON')
@@ -163,17 +143,11 @@ export function canonicalJson(value: unknown): string {
 }
 
 export function canonicalJsonOf(value: CanonicalValue): string {
-  if (operator.kind === 'native' && looksLargeRoot(value))
-    return operator.canonicalizeValidatedText(JSON.stringify(value))
   return writeCanonicalTs(value)
 }
 
 export function canonicalDigest(value: unknown): string {
   try {
-    if (operator.kind === 'native' && looksLargeRoot(value)) {
-      if (!isStrict(value, new Set())) fail()
-      return operator.digestValidatedText(JSON.stringify(value))
-    }
     return sha256Digest(checkedTs(value, new Set()))
   } catch (error) {
     if (error instanceof RangeError) throw new TypeError('value is not strict JSON')
