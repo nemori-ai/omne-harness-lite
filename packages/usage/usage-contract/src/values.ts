@@ -38,6 +38,7 @@ export type UsageFact = Readonly<{
   accounted: boolean
   cache?: UsageCache
   keepAlive?: true
+  session?: string
 }>
 export const CACHE_LOSS_KINDS = ['declared', 'expired', 'upstream', 'unexplained'] as const
 export type CacheLossKind = (typeof CACHE_LOSS_KINDS)[number]
@@ -45,7 +46,7 @@ export type UsageCache =
   | Readonly<{ kind: 'measured'; read: string; lost: Readonly<Record<CacheLossKind, string>> }>
   | Readonly<{ kind: 'unmeasured' }>
 
-export type UsageConsumer = Readonly<{ owner: string; works: readonly string[] }>
+export type UsageConsumer = Readonly<{ owner: string; works: readonly string[]; session?: string }>
 
 export type UsageScope =
   | Readonly<{ kind: 'tenant' }>
@@ -54,7 +55,14 @@ export type UsageScope =
 
 export const USAGE_BUCKETS = ['none', 'hour', 'day', 'week', 'month'] as const
 export type UsageBucket = (typeof USAGE_BUCKETS)[number]
-export const USAGE_DIMENSIONS = ['source', 'model', 'provider', 'purpose', 'tool'] as const
+export const USAGE_DIMENSIONS = [
+  'source',
+  'model',
+  'provider',
+  'purpose',
+  'tool',
+  'session',
+] as const
 export type UsageDimension = (typeof USAGE_DIMENSIONS)[number]
 
 /** A statistics query. The range runs from `from` up to, not including, `to`. */

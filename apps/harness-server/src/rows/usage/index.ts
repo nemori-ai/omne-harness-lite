@@ -59,5 +59,6 @@ export const usageAdaptersRow = defineRow({
     },
     limits: { model: { page: 200, works: 100 }, tool: { page: 500, works: 64 } },
     pageBytes: 1 << 20,
+    maxSessions: 256,
   }),
 })

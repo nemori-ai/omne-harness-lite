@@ -275,6 +275,36 @@ describe('a usage query over the registered sources (C22)', () => {
     expect(model.asked.map(item => item.consumer?.owner)).toEqual(['agent', 'compactor'])
   })
 
+  it('groups by the session each consumer belongs to, a batch of works keeping its session', async () => {
+    const model = source(
+      'model',
+      [
+        fact('model', 'm1', hour(1), 'exec-1'),
+        fact('model', 'm2', hour(2), 'exec-2'),
+        fact('model', 'm3', hour(3), 'exec-3'),
+      ],
+      { limits: { page: 10, works: 1 } },
+    )
+    const scope = scopeOf({
+      ok: {
+        kind: 'found',
+        consumers: [
+          { owner: 'agent', works: ['exec-1'], session: 's-1' },
+          { owner: 'agent', works: ['exec-2', 'exec-3'], session: 's-2' },
+        ],
+      },
+    })
+    const answer = await usageOver([model.self], scope.scope).query(
+      query({ scope: { kind: 'session', session: 's-1' }, groupBy: ['session'] }),
+    )
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    expect(answer.ok.total.units).toBe(3)
+    expect(answer.ok.groups.map(cell => [cell.key, cell.measures.units])).toEqual([
+      [['s-1'], 1],
+      [['s-2'], 2],
+    ])
+  })
+
   it('makes no empty batch when the works fill the last one exactly', async () => {
     const model = source('model', [fact('model', 'm1', hour(1), 'exec-1')], {
       limits: { page: 10, works: 2 },

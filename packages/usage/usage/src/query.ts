@@ -65,9 +65,13 @@ function chunks(
 ): readonly (UsageConsumer | null)[] {
   if (consumers === null) return [null]
   const parts: UsageConsumer[] = []
-  for (const { owner, works } of consumers)
+  for (const { owner, works, session } of consumers)
     for (let at = 0; at < works.length; at += size)
-      parts.push({ owner, works: works.slice(at, at + size) })
+      parts.push({
+        owner,
+        works: works.slice(at, at + size),
+        ...(session === undefined ? {} : { session }),
+      })
   return parts
 }
 
@@ -110,7 +114,9 @@ async function readSource<P>(
         limit,
       })
       if ('failure' in answer) return answer
-      for (const fact of answer.ok.entries) facts.push(fact)
+      const session = consumer?.session
+      for (const fact of answer.ok.entries)
+        facts.push(session === undefined ? fact : { ...fact, session })
       if (first) undated += answer.ok.undated
       first = false
       after = answer.ok.next

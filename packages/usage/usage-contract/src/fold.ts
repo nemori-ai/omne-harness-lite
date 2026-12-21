@@ -240,6 +240,7 @@ class Cell {
 function dimensionOf(fact: UsageFact, dimension: UsageDimension): string | null {
   if (dimension === 'source') return fact.source
   if (dimension === 'purpose') return fact.consumer.purpose
+  if (dimension === 'session') return fact.session ?? null
   return fact.labels[dimension]
 }
 

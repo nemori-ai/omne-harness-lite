@@ -238,6 +238,7 @@ export type UsageFact = Readonly<{
     accounted: boolean;
     cache?: UsageCache;
     keepAlive?: true;
+    session?: string;
 }>;
 export declare const CACHE_LOSS_KINDS: readonly [
     'declared',
@@ -256,6 +257,7 @@ export type UsageCache = Readonly<{
 export type UsageConsumer = Readonly<{
     owner: string;
     works: readonly string[];
+    session?: string;
 }>;
 export type UsageScope = Readonly<{
     kind: 'tenant';
@@ -278,7 +280,8 @@ export declare const USAGE_DIMENSIONS: readonly [
     'model',
     'provider',
     'purpose',
-    'tool'
+    'tool',
+    'session'
 ];
 export type UsageDimension = (typeof USAGE_DIMENSIONS)[number];
 export type UsageQuery = Readonly<{

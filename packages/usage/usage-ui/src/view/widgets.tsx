@@ -161,7 +161,7 @@ function warmthFigures(total: QueryResult['total']): readonly Figure[] {
   ]
 }
 
-function figuresOf(result: QueryResult): readonly Figure[] {
+function figuresOf(result: QueryResult, session: string | null): readonly Figure[] {
   const model = result.groups.find(cell => cell.key[0] === 'model')?.measures
   const { tokens, rates, duration, cost } = result.total
   const total = [tokens.input, tokens.output].map(valueOf)
@@ -170,7 +170,12 @@ function figuresOf(result: QueryResult): readonly Figure[] {
     {
       label: '费用',
       value: costOf(result, reckoned),
-      ...(cost.unknown > 0 ? { detail: `${cost.unknown} 笔费用不知道` } : {}),
+      ...withDetail(
+        [
+          ...(session === null ? [] : ['含它派出的子代理']),
+          ...(cost.unknown > 0 ? [`${cost.unknown} 笔费用不知道`] : []),
+        ].join('；') || null,
+      ),
     },
     {
       label: 'Token（输入与输出）',
@@ -234,7 +239,7 @@ function Summary({
   const { loaded } = useQuery(subject, ['source'])
   return (
     <Waiting loaded={loaded} label="概览">
-      {result => draw(figuresOf(result))}
+      {result => draw(figuresOf(result, subject.session))}
     </Waiting>
   )
 }
