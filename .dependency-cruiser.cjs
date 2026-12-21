@@ -33,7 +33,7 @@ module.exports = {
       from: {
         path: '^apps/harness-server/src/',
         pathNot:
-          '^apps/harness-server/src/(run|serve-watch|daemon|daemon-external|external-live)\\.ts$',
+          '^apps/harness-server/src/(run|serving-of|serve-watch|daemon|daemon-external|external-live)\\.ts$',
       },
       to: { path: '^apps/harness-server/src/external-live\\.ts$' },
     },
