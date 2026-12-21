@@ -190,7 +190,7 @@ describe('ephemeralGroup folding', () => {
   })
 
   it('property: only same-group non-latest summarized entries are downgraded, pairs stay whole and coordinates hold', () => {
-    const tools = ['Browser', 'Read', 'Shell']
+    const tools = ['Browser', 'Shell', 'Code']
     const groups = [
       'browser:read:1.1:text:page',
       'browser:read:1.1:text:main',
@@ -247,7 +247,14 @@ describe('ephemeralGroup folding', () => {
             )
           } else {
             const callId = pendingCallId ?? `orphan_${String(sequence)}`
-            entries.push(entry(ref, sequence, toolMessageWithGroup(callId, item.text, item.group)))
+            pendingCallId = null
+            entries.push(
+              entry(
+                ref,
+                sequence,
+                toolMessageWithGroup(callId, `${item.text} mk_${String(sequence)}`, item.group),
+              ),
+            )
           }
           sequence += 1
         }
@@ -269,18 +276,20 @@ describe('ephemeralGroup folding', () => {
             expect(superseded.has(item.ref)).toBe(false)
           else expect(superseded.get(item.ref)).toBe(latestByGroup.get(item.group))
         }
-        const text = encode(entries, 6000)
+        const text = encode(entries, 60_000)
         distinct.add(JSON.stringify(events))
+        const mapAt = text.indexOf('## Whole-Timeline Stratified BM25 Episode Map')
+        const mapSection = mapAt < 0 ? '' : text.slice(mapAt)
         for (const item of summarized) {
           const ordinal = ordinals.get(item.ref) ?? 0
           const latest = superseded.get(item.ref)
           if (latest === undefined) continue
           const marker = `[e${String(ordinal)} ACT `
           const line = text.split('\n').find(candidate => candidate.startsWith(marker))
-          if (line !== undefined) {
-            expect(line).toContain(`superseded-by=e${String(latest)} `)
-            expect(line.endsWith(']')).toBe(true)
-          }
+          expect(line, `superseded line for e${String(ordinal)}`).toBeDefined()
+          expect(line).toContain(`superseded-by=e${String(latest)} `)
+          expect(line?.endsWith(']')).toBe(true)
+          expect(mapSection).not.toMatch(new RegExp(`mk_${String(ordinal)}(?!\\d)`))
         }
         const supersededLines = text.split('\n').filter(line => line.includes(' superseded-by=e'))
         for (const line of supersededLines) {
@@ -289,7 +298,14 @@ describe('ephemeralGroup folding', () => {
           const target = Number(matched?.[3] ?? 0)
           expect([...latestByGroup.values()]).toContain(target)
         }
-        expect(text).not.toMatch(/\[e\d+ ACT \S+ superseded-by=e(\d+) \S*\1/)
+        const callIds = new Set(summarized.flatMap(item => item.calls.map(call => call.callId)))
+        const linked = summarized.some(
+          item =>
+            superseded.has(item.ref) &&
+            item.resultCallId !== null &&
+            callIds.has(item.resultCallId),
+        )
+        if (linked) expect(text).toContain('->superseded-by=e')
       }),
       { numRuns: 250 },
     )
