@@ -10,7 +10,7 @@ import {
 } from '@omne-harness/browser-host-local/host-protocol'
 import { answer, type HostPhase } from './control.ts'
 import { PAGE_CHANNEL, SEAL_CHANNEL, readRendererReport } from './page-report.ts'
-import { APP_SEAL, HOST_SWITCHES, type Report } from './seal.ts'
+import { APP_SEAL, HOST_SWITCHES, browserUserAgent, type Report } from './seal.ts'
 import { refusalAtStart } from './start.ts'
 import { WindowTabs } from './tabs.ts'
 
@@ -122,6 +122,7 @@ ipcMain.on(PAGE_CHANNEL, (event, value) => {
 
 // The ready event waits for this module to finish evaluating, so it is not awaited at the top.
 void app.whenReady().then(() => {
+  app.userAgentFallback = browserUserAgent(app.userAgentFallback)
   Menu.setApplicationMenu(null)
   if (phase === 'starting') phase = 'ready'
   send({ event: 'ready', protocol: HOST_PROTOCOL })

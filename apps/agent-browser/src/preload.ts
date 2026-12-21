@@ -37,6 +37,16 @@ function inPage(held: (kind: Held, message?: unknown) => void): void {
   const page = window as unknown as Record<string, unknown>
   const aborted = () =>
     Promise.reject(new DOMException('The user aborted a request.', 'AbortError'))
+  try {
+    if (navigator.webdriver === true) {
+      Object.defineProperty(Navigator.prototype, 'webdriver', {
+        get: () => false,
+        configurable: true,
+      })
+    }
+  } catch {
+    // Keep going if the environment locked Navigator.prototype.
+  }
   page.alert = (message?: unknown) => held('dialog-closed', message)
   page.confirm = (message?: unknown) => (held('dialog-closed', message), false)
   page.prompt = (message?: unknown) => (held('dialog-closed', message), null)

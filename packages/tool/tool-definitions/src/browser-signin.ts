@@ -207,7 +207,9 @@ export function signinExecutor(
       if (facts.kind !== 'done') return done(text.refused(facts, subject))
       const form = facts.value
       if (form.kind === 'none')
-        return done(`done ${subject}: this page has no sign-in form (url=${form.url})`)
+        return done(
+          `done ${subject}: this page has no sign-in form (url=${form.url}); for QR-code, SMS/OTP, passkey or OAuth login call Browser handoff so the person can sign in directly`,
+        )
       if ((releaseTargetOf(context) ?? form.origin) !== form.origin)
         return done(
           `failed ${subject}: the page went to ${form.origin} after the action was allowed; nothing was typed`,

@@ -405,6 +405,18 @@ describe('what a page cannot do from inside the host', () => {
     expect(await inTab('cookie-a', 'document.cookie')).toBe('')
   })
 
+  it('presents a standard Chrome User-Agent without Electron tokens, webdriver=false, and allows storage-access for OAuth', async () => {
+    const fingerprint = (await evaluate(`(async () => ({
+      ua: navigator.userAgent,
+      webdriver: navigator.webdriver,
+      storageAccess: await navigator.permissions.query({ name: 'storage-access' }).then(p => p.state),
+    }))()`)) as { ua: string; webdriver: boolean; storageAccess: string }
+    expect(fingerprint.ua).toMatch(/Chrome\/\d+/u)
+    expect(fingerprint.ua).not.toMatch(/Electron|Omne/iu)
+    expect(fingerprint.webdriver).toBe(false)
+    expect(fingerprint.storageAccess).toBe('granted')
+  })
+
   it('was never shown and never became the active app, and is still running', async () => {
     expect(await host.ask({ do: 'seat' })).toMatchObject({ to: 'seat', visible: 0 })
     expect(host.events.filter((e: HostEvent) => e.event === 'trip')).toEqual([])
