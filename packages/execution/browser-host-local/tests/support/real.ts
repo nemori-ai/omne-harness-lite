@@ -24,6 +24,7 @@ import {
 } from '@omne-harness/browser'
 import { NO_SECRETS, NO_TENANT_IDENTITY } from '@omne-harness/browser/testing'
 import { browserTestPage } from '@omne-harness/execution-environment-contract/testing'
+import type { BrowserProxyConfig } from '../../src/macos-backend.ts'
 import type { SeatProbe } from '../../src/macos-seat.ts'
 import { browserBackendFor } from '../../src/platforms.ts'
 
@@ -244,12 +245,13 @@ export async function realWorld(
   probe?: SeatProbe,
   secrets: SecretResolver = NO_SECRETS,
   tenantIdentity: TenantIdentityKeep = NO_TENANT_IDENTITY,
+  proxy?: BrowserProxyConfig,
 ): Promise<RealWorld> {
   const state = stateDirectory ?? realpathSync(mkdtempSync(join(tmpdir(), 'omne-browser-real-')))
   const log: string[] = []
   const executable = packagedHost()
   const backend = await browserBackendFor('darwin', {
-    host: () => ({ executable, stateDirectory: state }),
+    host: () => ({ executable, stateDirectory: state, ...(proxy === undefined ? {} : { proxy }) }),
     run,
     clock: () => new Date(0).toISOString(),
     log: line => log.push(line),

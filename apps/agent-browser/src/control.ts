@@ -1,6 +1,7 @@
 import type {
   BrowserCookie,
   HostCommand,
+  HostProxy,
   HostRefusal,
   HostReply,
 } from '@omne-harness/browser-host-local/host-protocol'
@@ -20,6 +21,7 @@ export interface HostTabs {
   hide(target: string): void
   export(identity: string): Promise<readonly BrowserCookie[]>
   import(identity: string, cookies: readonly BrowserCookie[]): Promise<void>
+  proxy(proxy: HostProxy | null): Promise<void>
 }
 
 async function perform(command: HostCommand, tabs: HostTabs): Promise<HostReply> {
@@ -44,6 +46,9 @@ async function perform(command: HostCommand, tabs: HostTabs): Promise<HostReply>
     case 'import':
       await tabs.import(command.identity, command.cookies)
       return { to: 'import' }
+    case 'proxy':
+      await tabs.proxy(command.proxy)
+      return { to: 'proxy' }
   }
 }
 

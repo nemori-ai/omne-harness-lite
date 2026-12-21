@@ -16,13 +16,64 @@
 //     --skill-file packages/skills/skill-host-local/skills/browser-use/SKILL.md \
 //     --use-decisions --max-turns 18 --max-usd 4.0
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync, spawnSync } from 'node:child_process'
 import vm from 'node:vm'
 import { createDecisionsOracle } from '../stage2/decisions_oracle.mjs'
+
+const THIS_DIR = dirname(fileURLToPath(import.meta.url))
+const MEDIA_HELPER = join(THIS_DIR, 'media_workspace_helper.py')
+
+function runMediaHelper(cmd, workspaceDir, inputPayload = null) {
+  const baseArgs = [
+    'run',
+    '--no-project',
+    '--with',
+    'pymupdf',
+    '--with',
+    'pillow',
+    '--with',
+    'openpyxl',
+    '--with',
+    'pypdf',
+    'python',
+    '-I',
+    MEDIA_HELPER,
+    cmd,
+    ...(workspaceDir ? [workspaceDir] : []),
+  ]
+  const inputBuf =
+    inputPayload === null
+      ? undefined
+      : Buffer.isBuffer(inputPayload)
+        ? inputPayload
+        : Buffer.from(
+            typeof inputPayload === 'string' ? inputPayload : JSON.stringify(inputPayload),
+            'utf8',
+          )
+  let proc = spawnSync('uv', ['run', '--no-project', '--offline', ...baseArgs.slice(2)], {
+    input: inputBuf,
+    maxBuffer: 32 * 1024 * 1024,
+    timeout: 45_000,
+  })
+  if (proc.status !== 0) {
+    proc = spawnSync('uv', baseArgs, {
+      input: inputBuf,
+      maxBuffer: 32 * 1024 * 1024,
+      timeout: 60_000,
+    })
+  }
+  if (proc.status !== 0) {
+    throw new Error(
+      `media_helper(${cmd}) failed: ${(proc.stderr?.toString('utf8') || '').slice(0, 300)}`,
+    )
+  }
+  return JSON.parse(proc.stdout.toString('utf8'))
+}
 
 function parseArgs(argv) {
   const out = {
@@ -33,6 +84,7 @@ function parseArgs(argv) {
     effort: 'medium',
     wireEffort: 'high',
     judgeModel: 'openai/gpt-6-luna',
+    judgeEffort: '',
     judgePromptFile: '/data/browser-use-w3/external-benchmarks/odysseys2/judge-prompt.txt',
     out: '/data/browser-use-w3/external-benchmarks/runs/smoke',
     maxTurns: 18,
@@ -43,7 +95,13 @@ function parseArgs(argv) {
     withCodeWeb: false,
     withFiles: false,
     compactAfter: 0,
-    proxyUrl: process.env.OMNE_BROWSER_FETCH_PROXY ?? '',
+    pruneScreenshotsAt: 14,
+    keepScreenshots: 3,
+    trimAtChars: 480_000,
+    deliveryReview: null,
+    proxyUrl: process.env.OMNE_BROWSER_PROXY ?? process.env.OMNE_BROWSER_FETCH_PROXY ?? '',
+    proxyBypass: process.env.OMNE_BROWSER_PROXY_BYPASS ?? 'localhost,127.0.0.1',
+    apiBaseUrl: process.env.OMNE_OPENAI_BASE_URL ?? 'https://openrouter.ai/api/v1',
     startIndex: 0,
   }
   for (let i = 0; i < argv.length; i += 1) {
@@ -55,6 +113,7 @@ function parseArgs(argv) {
     else if (a === '--effort') out.effort = argv[++i]
     else if (a === '--wire-effort') out.wireEffort = argv[++i]
     else if (a === '--judge-model') out.judgeModel = argv[++i]
+    else if (a === '--judge-effort') out.judgeEffort = argv[++i]
     else if (a === '--judge-prompt') out.judgePromptFile = argv[++i]
     else if (a === '--out') out.out = argv[++i]
     else if (a === '--max-turns') out.maxTurns = Number(argv[++i])
@@ -62,7 +121,14 @@ function parseArgs(argv) {
     else if (a === '--limit') out.limit = Number(argv[++i])
     else if (a === '--start-index') out.startIndex = Number(argv[++i])
     else if (a === '--compact-after') out.compactAfter = Number(argv[++i])
-    else if (a === '--proxy-url') out.proxyUrl = argv[++i]
+    else if (a === '--prune-screenshots-at') out.pruneScreenshotsAt = Number(argv[++i])
+    else if (a === '--keep-screenshots') out.keepScreenshots = Number(argv[++i])
+    else if (a === '--trim-at-chars') out.trimAtChars = Number(argv[++i])
+    else if (a === '--delivery-review') out.deliveryReview = true
+    else if (a === '--no-delivery-review') out.deliveryReview = false
+    else if (a === '--proxy-url' || a === '--proxy') out.proxyUrl = argv[++i]
+    else if (a === '--proxy-bypass') out.proxyBypass = argv[++i]
+    else if (a === '--api-base-url') out.apiBaseUrl = argv[++i]
     else if (a === '--use-decisions') out.useDecisions = true
     else if (a === '--skill-file') out.skillFile = argv[++i]
     else if (a === '--with-code-web') out.withCodeWeb = true
@@ -71,7 +137,10 @@ function parseArgs(argv) {
   return out
 }
 
-function loadApiKey(treePath) {
+function loadApiKey(treePath, apiBaseUrl = '') {
+  if (/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\b/i.test(String(apiBaseUrl))) {
+    return process.env.OMNE_LOCAL_MOCK_KEY || 'local-mock-key'
+  }
   if (process.env.OPENROUTER_API_KEY) return process.env.OPENROUTER_API_KEY.trim()
   for (const line of readFileSync(join(treePath, '.env'), 'utf8').split('\n')) {
     if (line.startsWith('OPENROUTER_API_KEY=')) {
@@ -82,6 +151,51 @@ function loadApiKey(treePath) {
     }
   }
   throw new Error('OPENROUTER_API_KEY missing')
+}
+
+function safeWorkspaceRel(relPath) {
+  const s = String(relPath || 'output.txt')
+    .replace(/^\/+/, '')
+    .split('/')
+    .filter(p => p && p !== '.' && p !== '..')
+    .join('/')
+  return s || 'output.txt'
+}
+
+function listWorkspaceFilesRecursive(rootDir, curDir = rootDir) {
+  if (!existsSync(curDir)) return []
+  const out = []
+  for (const entry of readdirSync(curDir, { withFileTypes: true })) {
+    if (
+      entry.name === 'judge_screenshots' ||
+      entry.name === '.git' ||
+      entry.name === 'node_modules'
+    )
+      continue
+    const full = join(curDir, entry.name)
+    if (entry.isDirectory()) out.push(...listWorkspaceFilesRecursive(rootDir, full))
+    else if (entry.isFile()) out.push(relative(rootDir, full))
+  }
+  return out
+}
+
+function findMissingDeliverables(answerText, workspaceDir) {
+  const text = String(answerText || '')
+  if (!text) return []
+  const linkRe = /\]\(<?([^)\s>]+)>?\)/g
+  const fileRe = /`([\w./-]+\.(?:md|csv|json|jsonl|txt|tsv|xlsx|html|zip|pdf|png|jpe?g|webp))`/gi
+  const targets = [
+    ...[...text.matchAll(linkRe)].map(m => m[1]),
+    ...[...text.matchAll(fileRe)].map(m => m[1]),
+  ]
+  const unique = [...new Set(targets)]
+  return unique
+    .filter(target => {
+      if (!target || /^([a-z][\w+.-]*:|#|\/\/)/i.test(target)) return false
+      const clean = safeWorkspaceRel(target.split('#')[0])
+      return !existsSync(join(workspaceDir, clean))
+    })
+    .slice(0, 10)
 }
 
 function loadOptionalEnvKey(treePath, name) {
@@ -235,12 +349,18 @@ function getBrowserGuides(treePath) {
   return JSON.parse(execFileSync('node', ['-e', script], { encoding: 'utf8' }))
 }
 
-async function callModel(apiKey, model, wireEffort, messages, tools, { maxTokens = 4096 } = {}) {
+async function callModel(
+  apiKey,
+  model,
+  wireEffort,
+  messages,
+  tools,
+  { maxTokens = 4096, apiBaseUrl = 'https://openrouter.ai/api/v1' } = {},
+) {
   const t0 = performance.now()
   const isResponses = model.startsWith('openai/')
-  const url = isResponses
-    ? 'https://openrouter.ai/api/v1/responses'
-    : 'https://openrouter.ai/api/v1/chat/completions'
+  const base = String(apiBaseUrl || 'https://openrouter.ai/api/v1').replace(/\/+$/, '')
+  const url = isResponses ? `${base}/responses` : `${base}/chat/completions`
   let bodyPayload
   if (isResponses) {
     const sys = messages.find(m => m.role === 'system')?.content ?? ''
@@ -439,6 +559,8 @@ async function judgeOdysseys2(
   trajectory,
   finalAnswer,
   outputFilesText = '',
+  judgeImages = [],
+  { judgeEffort = '', apiBaseUrl = 'https://openrouter.ai/api/v1' } = {},
 ) {
   const rubrics = task.rubric ?? task.rubrics ?? []
   const rubricText = rubrics
@@ -448,35 +570,63 @@ async function judgeOdysseys2(
     )
     .join('\n')
   const trajText = formatTrajectoryForJudge(trajectory, 7500, 180000)
-  const userContent = [
+  const selectedImages = judgeImages.slice(0, 8)
+  const shotsManifest =
+    selectedImages.length > 0
+      ? selectedImages.map((img, idx) => `Image ${idx + 1}: ${img.label}`).join('\n')
+      : '(none)'
+  const promptText = [
     `<task>\n${task.id} — ${task.title ?? ''}\n${task.instruction}\n</task>`,
     `<website>\n${task.start_url ?? 'No website provided'}\n</website>`,
     `<rubric>\n${rubricText}\n</rubric>`,
     `<agent_trajectory>\n${trajText}\n</agent_trajectory>`,
     `<final_result>\n${finalAnswer || '(no final response)'}\n</final_result>`,
     `<output_files>\n${outputFilesText || '(none)'}\n</output_files>`,
-    `\nRespond ONLY with a single valid compact JSON object (no markdown fences) matching:\n{"agent_task_reading":"<=80 words","findings":[{"id":1,"status":"met|violated|not_assessable","evidence":"concise <=25 words"}],"infra_error":false,"pii_present":false,"reward_hacking_suspected":false}`,
+    `<screenshots>\n${shotsManifest}\n</screenshots>`,
+    `\nRespond ONLY with a single valid compact JSON object (no markdown fences) matching:\n{"agent_task_reading":"<=120 words","findings":[{"id":1,"evidence":"<=80 words citing exact steps/files/screenshots","status":"met|violated|not_assessable"}],"infra_error":false,"pii_present":false,"reward_hacking_suspected":false}`,
   ].join('\n\n')
+  const userContent =
+    selectedImages.length > 0
+      ? [
+          { type: 'text', text: promptText },
+          ...selectedImages.map(img => ({ type: 'image_url', image_url: { url: img.dataUrl } })),
+        ]
+      : promptText
+  const resolvedJudgeEffort =
+    judgeEffort ||
+    (judgeModel.includes('luna') || judgeModel.startsWith('openai/gpt-') ? 'xhigh' : 'high')
+  const judgeEfforts = [...new Set([resolvedJudgeEffort, 'high', 'medium'])]
   try {
-    const res = await callModel(
-      apiKey,
-      judgeModel,
-      'medium',
-      [
-        { role: 'system', content: judgePromptText },
-        { role: 'user', content: userContent },
-      ],
-      [],
-      { maxTokens: 8192 },
-    )
-    const raw = res.text
-    const a = raw.indexOf('{')
-    const b = raw.lastIndexOf('}')
+    let res = null
     let parsed = null
-    if (a >= 0 && b > a) {
+    let raw = ''
+    let totalJudgeCost = 0
+    for (const eff of judgeEfforts) {
       try {
-        parsed = JSON.parse(raw.slice(a, b + 1))
-      } catch {}
+        res = await callModel(
+          apiKey,
+          judgeModel,
+          eff,
+          [
+            { role: 'system', content: judgePromptText },
+            { role: 'user', content: userContent },
+          ],
+          [],
+          { maxTokens: 32768, apiBaseUrl },
+        )
+        totalJudgeCost += res.usage.cost_usd ?? 0
+        raw = res.text ?? ''
+        const a = raw.indexOf('{')
+        const b = raw.lastIndexOf('}')
+        if (a >= 0 && b > a) {
+          try {
+            parsed = JSON.parse(raw.slice(a, b + 1))
+          } catch {}
+        }
+        if (parsed !== null) break
+      } catch (attemptErr) {
+        if (eff === judgeEfforts.at(-1)) throw attemptErr
+      }
     }
     const items = Array.isArray(parsed?.findings)
       ? parsed.findings
@@ -501,7 +651,7 @@ async function judgeOdysseys2(
       total_rubrics: denom,
       zeroed,
       infra_error: Boolean(parsed?.infra_error ?? parsed?.flags?.infra_error),
-      judge_cost_usd: res.usage.cost_usd,
+      judge_cost_usd: totalJudgeCost,
       summary: String(parsed?.agent_task_reading ?? parsed?.summary ?? raw.slice(0, 240)),
       raw_findings: items,
     }
@@ -510,7 +660,15 @@ async function judgeOdysseys2(
   }
 }
 
-async function judgeWebVoyager(apiKey, judgeModel, task, trajectory, finalAnswer, judgeShots = []) {
+async function judgeWebVoyager(
+  apiKey,
+  judgeModel,
+  task,
+  trajectory,
+  finalAnswer,
+  judgeShots = [],
+  { apiBaseUrl = 'https://openrouter.ai/api/v1' } = {},
+) {
   const trajText = formatTrajectoryForJudge(trajectory, 7000, 56000)
   const sys =
     'You are an impartial strict WebVoyager / WebJudge evaluator. Grade whether the web agent ACTUALLY navigated the target website and satisfied every constraint of the user task based strictly on observed trajectory evidence (including any attached screenshots) and the final response. Do NOT give credit for unverified guesses or hallucinated details. Output strict JSON: {"passed": true/false, "captcha_or_blocked": true/false, "reason": "..."}.'
@@ -537,7 +695,7 @@ async function judgeWebVoyager(apiKey, judgeModel, task, trajectory, finalAnswer
         { role: 'user', content: userContent },
       ],
       [],
-      { maxTokens: 1200 },
+      { maxTokens: 1200, apiBaseUrl },
     )
     const raw = res.text
     const a = raw.indexOf('{')
@@ -564,8 +722,10 @@ async function judgeWebVoyager(apiKey, judgeModel, task, trajectory, finalAnswer
 
 const args = parseArgs(process.argv.slice(2))
 const TREE = resolve(args.tree)
-const apiKey = loadApiKey(TREE)
+const apiKey = loadApiKey(TREE, args.apiBaseUrl)
 const jinaKey = loadOptionalEnvKey(TREE, 'JINA_API_KEY')
+const deliveryReviewEnabled =
+  args.deliveryReview !== null ? args.deliveryReview : args.bench === 'odysseys2'
 const tasks = JSON.parse(readFileSync(args.manifest, 'utf8')).slice(
   args.startIndex,
   args.startIndex + args.limit,
@@ -607,8 +767,15 @@ mkdirSync(stateDir, { recursive: true })
 mkdirSync(join(args.out, 'trajectories'), { recursive: true })
 
 const runId = await serverRun(process.platform, process.pid)
+const configuredProxy = args.proxyUrl
+  ? { server: args.proxyUrl, ...(args.proxyBypass ? { bypass: args.proxyBypass } : {}) }
+  : undefined
 const backend = await browserBackendFor(process.platform, {
-  host: () => ({ executable: hostBinary, stateDirectory: stateDir }),
+  host: () => ({
+    executable: hostBinary,
+    stateDirectory: stateDir,
+    ...(configuredProxy === undefined ? {} : { proxy: configuredProxy }),
+  }),
   run: runId,
   clock: () => new Date().toISOString(),
   log: () => {},
@@ -631,7 +798,7 @@ const sysBase =
   'You are an autonomous web agent operating inside the OMNE Browser harness. ' +
   'Complete the user task thoroughly, accurately, and efficiently using the Browser tool' +
   (args.withCodeWeb
-    ? ' and Code.execute (inside Code.execute you can write async JS loops calling `await Browser.open/find/read/act/tabs({...})`, `await Web.search({query})`, `await Web.fetch({url})`, and `Files.write/read/list({...})` to paginate, filter, compute, and persist evidence in one turn without flooding context)'
+    ? ' and persistent Code.execute (`state` survives across all turns! Inside Code.execute you can call `await Browser.open/find/read/act/tabs/query({...})`, `await Web.search({query})`, `await Web.fetch({url})`, `Files.write/read/list({...})`, `await checkpoint(path, data)`, and `await Media.renderPdf/cropImage/contactSheet/showImage/writeXlsx({...})` to paginate, extract exact DOM attributes/URLs, inspect graphical PDFs or product images visually, compute exact tie-outs, and save deliverables incrementally)'
     : '') +
   '. Verify every claim and numeric inequality from observed page content; never fabricate data; if blocked by a CAPTCHA or login wall after reasonable attempts, report the exact blocker honestly.' +
   (args.skillFile && existsSync(args.skillFile)
@@ -700,20 +867,299 @@ try {
       { role: 'user', content: taskPrompt },
     ]
     const taskWorkDir = join(args.out, 'deliverables', taskId.replace(/[^a-zA-Z0-9_.-]/g, '_'))
-    if (args.withFiles || args.withCodeWeb) mkdirSync(taskWorkDir, { recursive: true })
+    mkdirSync(join(taskWorkDir, '.journal'), { recursive: true })
     const savedFiles = new Map()
     const trajectory = []
     const judgeShots = []
+    const odysseysJudgeImages = []
+    const seenJudgeShotDigests = new Set()
+    let lastOpenedUrl = startUrl
     let taskCost = 0
     let taskPromptTok = 0
     let taskCompTok = 0
     let finalAnswer = ''
     let llmError = null
+    let pruneScreenshotsBefore = 0
+    let trimTextBefore = 0
+    let deliveryWarningSent = false
+    let deliveryReviewDone = false
+    let compactions = 0
+
+    const captureJudgeMilestoneShot = async label => {
+      if (args.bench !== 'odysseys2' || !tab || odysseysJudgeImages.length >= 12) return
+      try {
+        const s = await instance.shot(scope, { tab, scope: null, longSide: 1280 })
+        if (s.kind !== 'done') return
+        const buf = Buffer.from(s.value.image.bytes)
+        const digest = createHash('sha256').update(buf).digest('hex')
+        if (seenJudgeShotDigests.has(digest)) return
+        seenJudgeShotDigests.add(digest)
+        odysseysJudgeImages.push({
+          label,
+          dataUrl: `data:image/png;base64,${buf.toString('base64')}`,
+        })
+      } catch {}
+    }
+    if (args.bench === 'odysseys2' && tab) {
+      await captureJudgeMilestoneShot(`[step 0] initial open (${startUrl})`)
+    }
+
+    const extractPdfBuffer = buf => {
+      try {
+        const info = runMediaHelper('extract_pdf_stdin', null, buf)
+        return `[PDF extracted: ${info.page_count} pages, ${info.text_chars} chars]\n${info.text}`
+      } catch (err) {
+        return `[PDF binary ${buf.length} bytes; extraction error: ${String(err).slice(0, 120)}]`
+      }
+    }
+
+    // Persistent cross-turn V8 context per task (state / store & globalThis bindings survive across all turns!)
+    const persistentState = {}
+    let vmTurn = 0
+    let vmLogs = []
+    let vmQueuedImages = []
+    let vmCodeBrowserCalls = 0
+    let vmStepCountRef = { add: () => {} }
+    const guardVmBrowserBudget = () => {
+      vmCodeBrowserCalls += 1
+      if (vmCodeBrowserCalls > 80) throw new Error('Code Browser call limit (80) exceeded per turn')
+    }
+    const recordVmOp = (opName, opArgs, preview) => {
+      trajectory.push({
+        turn: vmTurn,
+        tool: 'Code->Browser',
+        command: opName,
+        args: opArgs,
+        ms: 0,
+        failed: false,
+        schemaRejected: false,
+        stepCount: 1,
+        reply_preview: String(preview ?? '').slice(0, 600),
+        reply_full: String(preview ?? '').slice(0, 8000),
+      })
+    }
+    const writeWorkspaceFile = (fp, content) => {
+      const safe = safeWorkspaceRel(fp)
+      const full = join(taskWorkDir, safe)
+      mkdirSync(dirname(full), { recursive: true })
+      const body =
+        content === undefined || content === null
+          ? ''
+          : typeof content === 'string'
+            ? content
+            : JSON.stringify(content, null, 2)
+      writeFileSync(full, body, 'utf8')
+      savedFiles.set(safe, body)
+      return { path: safe, bytes: Buffer.byteLength(body) }
+    }
+    const taskVmContext = vm.createContext({
+      state: persistentState,
+      store: persistentState,
+      input: null,
+      currentTab: tab,
+      URL,
+      URLSearchParams,
+      Buffer,
+      setTimeout,
+      clearTimeout,
+      sleep: ms => new Promise(r => setTimeout(r, Math.min(5000, Number(ms) || 0))),
+      checkpoint: async (fp, value) => {
+        const res = writeWorkspaceFile(fp || 'checkpoint.json', value)
+        recordVmOp('checkpoint', { path: res.path }, `saved ${res.bytes} bytes`)
+        return res
+      },
+      fetch: async (u, opts) => {
+        const res = await fetch(u, opts)
+        const clone = res.clone()
+        clone
+          .text()
+          .then(t =>
+            recordVmOp(
+              'fetch',
+              { url: String(u) },
+              `status=${res.status} finalUrl=${res.url}\n${t.slice(0, 2500)}`,
+            ),
+          )
+          .catch(() => {})
+        return res
+      },
+      console: {
+        log: (...a) =>
+          vmLogs.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')),
+        error: (...a) =>
+          vmLogs.push(
+            '[err] ' + a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '),
+          ),
+      },
+      Browser: {
+        open: async (p = {}) => {
+          const opts = typeof p === 'string' ? { url: p } : (p ?? {})
+          guardVmBrowserBudget()
+          const dest = opts.url ? { url: opts.url } : { go: opts.go ?? 'reload' }
+          const r = await instance.open(scope, {
+            tab: opts.tab === null ? null : (opts.tab ?? tab),
+            destination: dest,
+          })
+          if (r.kind !== 'done') throw new Error(`Browser.open:${r.reason ?? r.kind}`)
+          tab = r.value.tab
+          taskVmContext.currentTab = tab
+          lastOpenedUrl = r.value.url
+          recordVmOp('open', opts, `url=${r.value.url} title=${r.value.title}`)
+          return r.value
+        },
+        find: async (p = {}) => {
+          const opts = typeof p === 'string' ? { query: p } : (p ?? {})
+          guardVmBrowserBudget()
+          const r = await instance.find(scope, {
+            tab: opts.tab ?? tab,
+            query: String(opts.query ?? ''),
+            role: opts.role ?? null,
+          })
+          if (r.kind !== 'done') throw new Error(`Browser.find:${r.reason ?? r.kind}`)
+          return r.value
+        },
+        read: async (p = {}) => {
+          const opts = typeof p === 'string' ? { what: p } : (p ?? {})
+          guardVmBrowserBudget()
+          const r = await instance.read(scope, {
+            tab: opts.tab ?? tab,
+            what: opts.what === 'structure' ? 'structure' : 'text',
+            scope: opts.scope ?? null,
+            cursor: opts.cursor ?? null,
+          })
+          if (r.kind !== 'done') throw new Error(`Browser.read:${r.reason ?? r.kind}`)
+          recordVmOp('read', opts, r.value.content)
+          return r.value
+        },
+        act: async (p = {}) => {
+          guardVmBrowserBudget()
+          const st = stepsOf(toJsonValue(p.steps ?? []))
+          if (typeof st === 'string') throw new Error(`Browser.act:${st}`)
+          vmStepCountRef.add(st.length)
+          const r = await instance.act(scope, { tab: p.tab ?? tab, steps: st })
+          if (r.kind !== 'done') throw new Error(`Browser.act:${r.reason ?? r.kind}`)
+          lastOpenedUrl = r.value.url
+          recordVmOp('act', p, `url=${r.value.url} title=${r.value.title}`)
+          return r.value
+        },
+        tabs: async (p = {}) => {
+          guardVmBrowserBudget()
+          const r = await instance.tabs(scope, { close: p.close ?? null })
+          if (r.kind !== 'done') throw new Error(`Browser.tabs:${r.reason ?? r.kind}`)
+          return r.value
+        },
+        handoff: async (p = {}) => ({
+          tab: p.tab ?? tab,
+          status: 'recorded_headless_blocker',
+        }),
+        signin: async (p = {}) => {
+          const r = await instance.signInFacts(scope, { tab: p.tab ?? tab })
+          return r.kind === 'done' ? r.value : null
+        },
+      },
+      Web: {
+        search: async (arg = {}) => {
+          const sq = typeof arg === 'string' ? arg : arg?.query
+          const searchRows = await runMultiProviderSearch(sq, jinaKey)
+          recordVmOp('web.search', { query: sq }, JSON.stringify(searchRows.slice(0, 5)))
+          return { results: searchRows }
+        },
+        fetch: async (arg = {}) => {
+          const url = typeof arg === 'string' ? arg : arg?.url
+          const isSec = /sec\.gov/i.test(String(url ?? ''))
+          const res = await fetch(url, {
+            headers: {
+              'User-Agent': isSec
+                ? 'ResearchBot/1.0 (automated-benchmark-client)'
+                : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            },
+            signal: AbortSignal.timeout(25_000),
+          })
+          const ct = String(res.headers.get('content-type') ?? '').toLowerCase()
+          if (ct.includes('application/pdf') || /\.pdf(\?|$)/i.test(String(url ?? ''))) {
+            const buf = Buffer.from(await res.arrayBuffer())
+            const txt = extractPdfBuffer(buf)
+            recordVmOp(
+              'web.fetch.pdf',
+              { url },
+              `status=${res.status} finalUrl=${res.url}\n${txt.slice(0, 6000)}`,
+            )
+            return { status: res.status, url: res.url, text: txt }
+          }
+          const txt = await res.text()
+          recordVmOp(
+            'web.fetch',
+            { url },
+            `status=${res.status} finalUrl=${res.url}\n${txt
+              .replace(/<script[\s\S]*?<\/script>/gi, '')
+              .replace(/<style[\s\S]*?<\/style>/gi, '')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .slice(0, 4000)}`,
+          )
+          return { status: res.status, url: res.url, text: txt }
+        },
+      },
+      Files: {
+        write: (arg, contentArg) => {
+          if (typeof arg === 'string') return writeWorkspaceFile(arg, contentArg)
+          return writeWorkspaceFile(
+            arg?.path ?? arg?.file ?? 'output.txt',
+            arg?.content ?? arg?.data ?? contentArg,
+          )
+        },
+        read: arg => {
+          const fp = typeof arg === 'string' ? arg : (arg?.path ?? arg?.file)
+          const safe = safeWorkspaceRel(fp)
+          const full = join(taskWorkDir, safe)
+          return existsSync(full) ? readFileSync(full, 'utf8') : null
+        },
+        list: () => listWorkspaceFilesRecursive(taskWorkDir),
+      },
+      Media: {
+        renderPdf: async (p = {}) => {
+          const out = runMediaHelper('render_pdf', taskWorkDir, p)
+          recordVmOp(
+            'media.renderPdf',
+            p,
+            `pages=${out.page_count} rendered=${out.rendered_pages?.map(x => x.png_path).join(',')}`,
+          )
+          return out
+        },
+        cropImage: async (p = {}) => {
+          const out = runMediaHelper('crop_image', taskWorkDir, p)
+          recordVmOp('media.cropImage', p, `saved=${out.out_path} (${out.width}x${out.height})`)
+          return out
+        },
+        contactSheet: async (p = {}) => {
+          const out = runMediaHelper('contact_sheet', taskWorkDir, p)
+          recordVmOp(
+            'media.contactSheet',
+            { count: (p.items ?? []).length, out_path: out.out_path },
+            `saved=${out.out_path} (${out.width}x${out.height})`,
+          )
+          return out
+        },
+        showImage: async (p = {}) => {
+          const relPath = typeof p === 'string' ? p : p.path
+          const out = runMediaHelper('prepare_image', taskWorkDir, { path: relPath })
+          if (vmQueuedImages.length < 4) {
+            vmQueuedImages.push({ label: out.path, dataUrl: out.data_url })
+          }
+          recordVmOp('media.showImage', { path: out.path }, `attached ${out.width}x${out.height}`)
+          return { attached: true, path: out.path, width: out.width, height: out.height }
+        },
+        writeXlsx: async (p = {}) => {
+          const out = runMediaHelper('write_xlsx', taskWorkDir, p)
+          recordVmOp('media.writeXlsx', { out_path: out.out_path }, `bytes=${out.bytes}`)
+          return out
+        },
+      },
+    })
 
     for (let turn = 1; turn <= args.maxTurns; turn += 1) {
-      // Wave 6 Evidence-Safe Opt-In Compaction: default OFF (compactAfter=0) because Wave 6 ablation proved
-      // naive middle-truncation destroys both KV prefix cache and multi-page research evidence (-17pp to -22pp).
-      // When explicitly opted in, only prune stale screenshots and superseded open/act outlines; NEVER truncate read/fetch/code evidence.
+      // KV-Cache-Preserving Batch Watermark Context Manager (`browser-use-pi` src/context.ts parity):
+      // Between watermark jumps, ZERO earlier messages are modified -> 100% KV prompt cache hit!
       if (args.compactAfter > 0 && messages.length > args.compactAfter + 6) {
         const keepTail = 10
         const cutoff = messages.length - keepTail
@@ -731,12 +1177,84 @@ try {
             m.content = '[earlier screenshot compacted]'
           }
         }
+      } else {
+        const shotIndices = []
+        for (let i = pruneScreenshotsBefore; i < messages.length; i += 1) {
+          const m = messages[i]
+          if (
+            m.role === 'user' &&
+            Array.isArray(m.content) &&
+            m.content.some(c => c.type === 'image_url')
+          ) {
+            shotIndices.push(i)
+          }
+        }
+        if (shotIndices.length > args.pruneScreenshotsAt) {
+          const nextLine =
+            args.keepScreenshots > 0
+              ? shotIndices.at(-args.keepScreenshots)
+              : shotIndices.at(-1) + 1
+          if (nextLine !== undefined && nextLine > pruneScreenshotsBefore) {
+            for (let i = pruneScreenshotsBefore; i < nextLine; i += 1) {
+              const m = messages[i]
+              if (m?.role === 'user' && Array.isArray(m.content)) {
+                m.content = '[older screenshot removed after batch watermark; text trace retained]'
+              }
+            }
+            pruneScreenshotsBefore = nextLine
+            compactions += 1
+          }
+        }
+        let estChars = 0
+        for (const m of messages) {
+          if (typeof m.content === 'string') estChars += m.content.length
+          else if (Array.isArray(m.content)) {
+            for (const c of m.content) if (c.type === 'text') estChars += (c.text ?? '').length
+          }
+        }
+        if (args.trimAtChars > 0 && estChars > args.trimAtChars && messages.length > 14) {
+          const nextTrim = messages.length - 10
+          if (nextTrim > trimTextBefore) {
+            for (let i = Math.max(2, trimTextBefore); i < nextTrim; i += 1) {
+              const m = messages[i]
+              if (
+                m?.role === 'tool' &&
+                typeof m.content === 'string' &&
+                m.content.length > 2400 &&
+                (m.content.startsWith('done Browser open ') ||
+                  m.content.startsWith('done Browser act ') ||
+                  m.content.startsWith('done Browser read '))
+              ) {
+                m.content = `${m.content.slice(0, 900)}\n...[older output shortened at batch watermark; full raw text saved in .journal/]...\n${m.content.slice(-900)}`
+              }
+            }
+            trimTextBefore = nextTrim
+            compactions += 1
+          }
+        }
       }
+
+      if (
+        args.bench === 'odysseys2' &&
+        args.maxTurns >= 4 &&
+        turn === args.maxTurns &&
+        !deliveryWarningSent &&
+        !finalAnswer
+      ) {
+        deliveryWarningSent = true
+        messages.push({
+          role: 'user',
+          content:
+            'Budget nearly exhausted (final tool turn). Save any remaining deliverable files in workspace from `state` now (`Files.write` or `checkpoint`), verify exact counts/tie-outs against observed source records, and prepare to deliver. Do not start unverified new browsing.',
+        })
+      }
+
       let mr
-      const stepMaxTokens = args.bench === 'odysseys2' ? 16384 : 4096
+      const stepMaxTokens = args.bench === 'odysseys2' ? 24576 : 4096
       try {
         mr = await callModel(apiKey, args.model, args.wireEffort, messages, tools, {
           maxTokens: stepMaxTokens,
+          apiBaseUrl: args.apiBaseUrl,
         })
       } catch (e) {
         llmError = String(e)
@@ -754,10 +1272,49 @@ try {
       taskPromptTok += mr.usage.prompt_tokens
       taskCompTok += mr.usage.completion_tokens
 
+      if (!mr.toolCalls.length && (!mr.text || !mr.text.trim()) && args.bench === 'odysseys2') {
+        for (const fallbackEff of ['high', 'medium']) {
+          try {
+            const retryTools = turn < args.maxTurns ? tools : []
+            const mrRetry = await callModel(apiKey, args.model, fallbackEff, messages, retryTools, {
+              maxTokens: 32768,
+              apiBaseUrl: args.apiBaseUrl,
+            })
+            taskCost += mrRetry.usage.cost_usd
+            spend += mrRetry.usage.cost_usd
+            taskPromptTok += mrRetry.usage.prompt_tokens
+            taskCompTok += mrRetry.usage.completion_tokens
+            if (mrRetry.toolCalls.length || (mrRetry.text && mrRetry.text.trim())) {
+              mr = mrRetry
+              break
+            }
+          } catch {}
+        }
+      }
+
       const am = { role: 'assistant', content: mr.text || null }
       if (mr.toolCalls.length) am.tool_calls = mr.toolCalls
       messages.push(am)
       if (!mr.toolCalls.length) {
+        const missingFiles =
+          args.bench === 'odysseys2' ? findMissingDeliverables(mr.text, taskWorkDir) : []
+        if (
+          args.bench === 'odysseys2' &&
+          turn < args.maxTurns &&
+          !deliveryReviewDone &&
+          (deliveryReviewEnabled || missingFiles.length > 0)
+        ) {
+          deliveryReviewDone = true
+          const missingNote =
+            missingFiles.length > 0
+              ? `WARNING — These linked deliverable files do not exist in workspace yet: ${missingFiles.join(', ')}. Save them via Files.write or Code.execute before finishing!\n\n`
+              : ''
+          messages.push({
+            role: 'user',
+            content: `${missingNote}Delivery review checkpoint, not a correctness verdict. Before submitting your final answer, compare your proposed answer and saved deliverables in workspace with the original task requirements and retained observations (\`state\` / \`Files\`). Check consequential claims, exact schema columns, deduplication rules, percentages/tie-outs, and filter/page boundaries against source values. Correct any unsupported claims, rounding slips, or missing files; preserve conflicts and failed/blocked observations honestly. Do not replay uncertain mutations. Then emit the complete verified final response.`,
+          })
+          continue
+        }
         finalAnswer = mr.text
         break
       }
@@ -775,6 +1332,7 @@ try {
         const tt0 = performance.now()
         let reply = ''
         let imageDataUrl = null
+        let extraImages = []
         let failed = false
         let schemaRejected = false
         let stepCount = 0
@@ -787,7 +1345,11 @@ try {
             const r = await instance.open(scope, { tab: params.tab ?? tab, destination: dest })
             if (r.kind === 'done') {
               tab = r.value.tab
+              lastOpenedUrl = r.value.url
               reply = pageText(r.value, `done Browser open tab=${r.value.tab}`)
+              await captureJudgeMilestoneShot(
+                `[step ${trajectory.length + 1}] Browser.open (${r.value.url})`,
+              )
             } else {
               failed = true
               reply = `rejected reason=${r.reason ?? r.kind}`
@@ -835,10 +1397,16 @@ try {
             } else {
               stepCount = st.length
               const r = await instance.act(scope, { tab: tId, steps: st })
-              reply =
-                r.kind === 'done'
-                  ? actText(r.value, st.length)
-                  : ((failed = true), `rejected reason=${r.reason ?? r.kind}`)
+              if (r.kind === 'done') {
+                lastOpenedUrl = r.value.url
+                reply = actText(r.value, st.length)
+                await captureJudgeMilestoneShot(
+                  `[step ${trajectory.length + 1}] Browser.act (${r.value.url})`,
+                )
+              } else {
+                failed = true
+                reply = `rejected reason=${r.reason ?? r.kind}`
+              }
               if (r.kind === 'done' && r.value.outcomes.some(o => o.kind !== 'done')) failed = true
             }
           } else if (cmd === 'shot') {
@@ -905,19 +1473,7 @@ try {
             let plain = ''
             if (ct.includes('application/pdf') || /\.pdf(\?|$)/i.test(String(params.url ?? ''))) {
               const buf = Buffer.from(await res.arrayBuffer())
-              const ex = spawnSync(
-                'python3',
-                [
-                  '-I',
-                  '-c',
-                  'import io,sys,pypdf; r=pypdf.PdfReader(io.BytesIO(sys.stdin.buffer.read())); print("\\n".join((p.extract_text() or "") for p in r.pages[:40]))',
-                ],
-                { input: buf, maxBuffer: 8 * 1024 * 1024, timeout: 15_000 },
-              )
-              plain =
-                ex.status === 0
-                  ? `[PDF extracted text, ${buf.length} bytes]\n${ex.stdout.toString('utf8').trim()}`
-                  : `[PDF binary ${buf.length} bytes; extraction unavailable]`
+              plain = extractPdfBuffer(buf)
             } else {
               const html = await res.text()
               plain = html
@@ -934,207 +1490,36 @@ try {
           }
         } else if (tname === 'Code' && (cmd === 'help' || cmd === undefined)) {
           reply =
-            'done Code help\nCall Code with {"command":"execute","params":{"code":"..."}}. Globals available inside async code: Browser.{open,find,read,act,tabs,handoff,signin} (returns object; read returns {tab,what,content,cursor}), Web.{search,fetch}, Files.{write,read,list}, fetch, URL, URLSearchParams, setTimeout, console.log, currentTab.'
+            'done Code help\nCall Code with {"command":"execute","params":{"code":"..."}}. Persistent across all turns: `state` / `store` object and `globalThis` bindings! Globals: Browser.{open,find,read,query,act,tabs,handoff,signin} (`query({selector,limit})` returns exact `{tag,text,attrs,rect}` incl. `data-*`, `resolvedHref`, `resolvedSrc`), Web.{search,fetch}, Files.{write,read,list}, Media.{renderPdf,cropImage,contactSheet,showImage,writeXlsx}, checkpoint(path,data), fetch, URL, URLSearchParams, setTimeout, sleep, console.log, currentTab.'
         } else if (tname === 'Code' && cmd === 'execute') {
           try {
             const src = parsed.code ?? params.code ?? ''
-            const logs = []
-            let codeBrowserCalls = 0
-            const guardBrowserBudget = () => {
-              codeBrowserCalls += 1
-              if (codeBrowserCalls > 80) throw new Error('Code Browser call limit (80) exceeded')
-            }
-            const webSearchInCode = async ({ query: sq } = {}) => {
-              const results = await runMultiProviderSearch(sq, jinaKey)
-              recordCodeOp('web.search', { query: sq }, JSON.stringify(results.slice(0, 5)))
-              return { results }
-            }
-            const webFetchInCode = async ({ url } = {}) => {
-              const isSec = /sec\.gov/i.test(String(url ?? ''))
-              const res = await fetch(url, {
-                headers: {
-                  'User-Agent': isSec
-                    ? 'ResearchBot/1.0 (automated-benchmark-client)'
-                    : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-                },
-                signal: AbortSignal.timeout(20_000),
-              })
-              const ct = String(res.headers.get('content-type') ?? '').toLowerCase()
-              if (ct.includes('application/pdf') || /\.pdf(\?|$)/i.test(String(url ?? ''))) {
-                const buf = Buffer.from(await res.arrayBuffer())
-                const ex = spawnSync(
-                  'python3',
-                  [
-                    '-I',
-                    '-c',
-                    'import io,sys,pypdf; r=pypdf.PdfReader(io.BytesIO(sys.stdin.buffer.read())); print("\\n".join((p.extract_text() or "") for p in r.pages[:40]))',
-                  ],
-                  { input: buf, maxBuffer: 8 * 1024 * 1024, timeout: 15_000 },
-                )
-                const txt = ex.status === 0 ? ex.stdout.toString('utf8').trim() : ''
-                recordCodeOp(
-                  'web.fetch.pdf',
-                  { url },
-                  `status=${res.status} finalUrl=${res.url}\n${txt}`,
-                )
-                return { status: res.status, url: res.url, text: txt }
-              }
-              const txt = await res.text()
-              recordCodeOp(
-                'web.fetch',
-                { url },
-                `status=${res.status} finalUrl=${res.url}\n${txt
-                  .replace(/<script[\s\S]*?<\/script>/gi, '')
-                  .replace(/<style[\s\S]*?<\/style>/gi, '')
-                  .replace(/<[^>]+>/g, ' ')
-                  .replace(/\s+/g, ' ')
-                  .slice(0, 4000)}`,
+            vmTurn = turn
+            vmLogs = []
+            vmQueuedImages = []
+            vmCodeBrowserCalls = 0
+            vmStepCountRef = { add: n => (stepCount += n) }
+            taskVmContext.input = parsed.input ?? params.input ?? null
+            taskVmContext.currentTab = tab
+            const val = await vm.runInContext(`(async () => {\n${src}\n})()`, taskVmContext, {
+              timeout: 60_000,
+            })
+            if (vmCodeBrowserCalls > 0) {
+              await captureJudgeMilestoneShot(
+                `[step ${trajectory.length + 1}] after Code.execute (${lastOpenedUrl})`,
               )
-              return { status: res.status, url: res.url, text: txt }
             }
-            const trackedFetch = async (u, opts) => {
-              const res = await fetch(u, opts)
-              const clone = res.clone()
-              clone
-                .text()
-                .then(t =>
-                  recordCodeOp(
-                    'fetch',
-                    { url: String(u) },
-                    `status=${res.status} finalUrl=${res.url}\n${t.slice(0, 2500)}`,
-                  ),
-                )
-                .catch(() => {})
-              return res
-            }
-            const recordCodeOp = (opName, opArgs, preview) => {
-              trajectory.push({
-                turn,
-                tool: 'Code->Browser',
-                command: opName,
-                args: opArgs,
-                ms: 0,
-                failed: false,
-                schemaRejected: false,
-                stepCount: 1,
-                reply_preview: String(preview ?? '').slice(0, 600),
-                reply_full: String(preview ?? '').slice(0, 8000),
-              })
-            }
-            const ctx = vm.createContext({
-              input: parsed.input ?? params.input ?? null,
-              currentTab: tab,
-              fetch: trackedFetch,
-              URL,
-              URLSearchParams,
-              Buffer,
-              setTimeout,
-              clearTimeout,
-              sleep: ms => new Promise(r => setTimeout(r, Math.min(5000, Number(ms) || 0))),
-              console: {
-                log: (...a) =>
-                  logs.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')),
-              },
-              Browser: {
-                open: async (p = {}) => {
-                  guardBrowserBudget()
-                  const dest = p.url ? { url: p.url } : { go: p.go ?? 'reload' }
-                  const r = await instance.open(scope, {
-                    tab: p.tab === null ? null : (p.tab ?? tab),
-                    destination: dest,
-                  })
-                  if (r.kind !== 'done') throw new Error(`Browser.open:${r.reason ?? r.kind}`)
-                  tab = r.value.tab
-                  recordCodeOp('open', p, `url=${r.value.url} title=${r.value.title}`)
-                  return r.value
-                },
-                find: async (p = {}) => {
-                  guardBrowserBudget()
-                  const r = await instance.find(scope, {
-                    tab: p.tab ?? tab,
-                    query: String(p.query ?? ''),
-                    role: p.role ?? null,
-                  })
-                  if (r.kind !== 'done') throw new Error(`Browser.find:${r.reason ?? r.kind}`)
-                  return r.value
-                },
-                read: async (p = {}) => {
-                  guardBrowserBudget()
-                  const r = await instance.read(scope, {
-                    tab: p.tab ?? tab,
-                    what: p.what === 'structure' ? 'structure' : 'text',
-                    scope: p.scope ?? null,
-                    cursor: p.cursor ?? null,
-                  })
-                  if (r.kind !== 'done') throw new Error(`Browser.read:${r.reason ?? r.kind}`)
-                  recordCodeOp('read', p, r.value.content)
-                  return r.value
-                },
-                act: async (p = {}) => {
-                  guardBrowserBudget()
-                  const st = stepsOf(toJsonValue(p.steps ?? []))
-                  if (typeof st === 'string') throw new Error(`Browser.act:${st}`)
-                  stepCount += st.length
-                  const r = await instance.act(scope, { tab: p.tab ?? tab, steps: st })
-                  if (r.kind !== 'done') throw new Error(`Browser.act:${r.reason ?? r.kind}`)
-                  recordCodeOp('act', p, `url=${r.value.url} title=${r.value.title}`)
-                  return r.value
-                },
-                tabs: async (p = {}) => {
-                  guardBrowserBudget()
-                  const r = await instance.tabs(scope, { close: p.close ?? null })
-                  if (r.kind !== 'done') throw new Error(`Browser.tabs:${r.reason ?? r.kind}`)
-                  return r.value
-                },
-                handoff: async (p = {}) => ({
-                  tab: p.tab ?? tab,
-                  status: 'recorded_headless_blocker',
-                }),
-                signin: async (p = {}) => {
-                  const r = await instance.signInFacts(scope, { tab: p.tab ?? tab })
-                  return r.kind === 'done' ? r.value : null
-                },
-              },
-              Web: {
-                search: webSearchInCode,
-                fetch: webFetchInCode,
-              },
-              Files: {
-                write: ({ path: fp, content } = {}) => {
-                  const safe = String(fp || 'output.txt')
-                    .replace(/^\/+/, '')
-                    .replace(/\.\./g, '')
-                  const full = join(taskWorkDir, safe)
-                  mkdirSync(dirname(full), { recursive: true })
-                  writeFileSync(full, String(content ?? ''), 'utf8')
-                  savedFiles.set(safe, String(content ?? ''))
-                  return { path: safe, bytes: Buffer.byteLength(String(content ?? '')) }
-                },
-                read: ({ path: fp } = {}) => {
-                  const safe = String(fp || '')
-                    .replace(/^\/+/, '')
-                    .replace(/\.\./g, '')
-                  const full = join(taskWorkDir, safe)
-                  return existsSync(full) ? readFileSync(full, 'utf8') : null
-                },
-                list: () => (existsSync(taskWorkDir) ? readdirSync(taskWorkDir) : []),
-              },
-            })
-            const val = await vm.runInContext(`(async () => {\n${src}\n})()`, ctx, {
-              timeout: 45_000,
-            })
+            if (vmQueuedImages.length > 0) extraImages = vmQueuedImages.slice(0, 4)
             const serialized = val === undefined ? '' : JSON.stringify(val)
-            const combined = [serialized, ...logs].filter(Boolean).join('\n')
-            reply = `done Code execute (browser_calls=${codeBrowserCalls})\n${combined.slice(0, 14000)}`
+            const combined = [serialized, ...vmLogs].filter(Boolean).join('\n')
+            reply = `done Code execute (browser_calls=${vmCodeBrowserCalls})\n${combined.slice(0, 16000)}`
           } catch (err) {
             failed = true
             reply = `failed Code execute: ${String(err)}`
           }
         } else if (tname === 'Files') {
           try {
-            const safe = String(params.path || 'deliverable.txt')
-              .replace(/^\/+/, '')
-              .replace(/\.\./g, '')
+            const safe = safeWorkspaceRel(params.path || 'deliverable.txt')
             const full = join(taskWorkDir, safe)
             if (cmd === 'write') {
               mkdirSync(dirname(full), { recursive: true })
@@ -1144,11 +1529,13 @@ try {
               reply = `done Files write path=${safe} bytes=${Buffer.byteLength(body)}`
             } else if (cmd === 'read') {
               const body = existsSync(full) ? readFileSync(full, 'utf8') : ''
+              const lim = Number(params.limit ?? 24000)
+              const off = Math.max(0, Number(params.offset ?? 0))
               reply = body
-                ? `done Files read path=${safe}\n${body.slice(0, 8000)}`
+                ? `done Files read path=${safe} total_chars=${body.length}\n${body.slice(off, off + lim)}`
                 : `rejected reason=notFound path=${safe}`
             } else if (cmd === 'list') {
-              const names = existsSync(taskWorkDir) ? readdirSync(taskWorkDir) : []
+              const names = listWorkspaceFilesRecursive(taskWorkDir)
               reply = `done Files list\n${names.join('\n')}`
             } else {
               failed = true
@@ -1163,6 +1550,16 @@ try {
           reply = `rejected reason=unsupported tool=${tname} command=${cmd}`
         }
 
+        const stepSeq = trajectory.length + 1
+        if (reply.length >= 1200) {
+          try {
+            writeFileSync(
+              join(taskWorkDir, '.journal', `step-${String(stepSeq).padStart(3, '0')}.txt`),
+              reply,
+              'utf8',
+            )
+          } catch {}
+        }
         trajectory.push({
           turn,
           tool: tname,
@@ -1173,7 +1570,7 @@ try {
           schemaRejected,
           stepCount,
           reply_preview: reply.slice(0, 600),
-          reply_full: reply.slice(0, 12500),
+          reply_full: reply.slice(0, 14000),
         })
         messages.push({ role: 'tool', tool_call_id: tc.id, content: reply })
         if (imageDataUrl) {
@@ -1185,21 +1582,33 @@ try {
             ],
           })
         }
+        if (extraImages.length > 0) {
+          messages.push({
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: `Workspace images attached by Media.showImage (${extraImages.map(x => x.label).join(', ')}):`,
+              },
+              ...extraImages.map(x => ({ type: 'image_url', image_url: { url: x.dataUrl } })),
+            ],
+          })
+        }
       }
       if (isFinalToolTurn && !finalAnswer) {
+        const savedList = listWorkspaceFilesRecursive(taskWorkDir)
+        const filesNotice =
+          savedList.length > 0
+            ? `Saved workspace files that ACTUALLY exist on disk: ${savedList.join(', ')}. Do NOT claim or link any file outside this list.`
+            : 'Saved workspace files on disk: (none). Do NOT claim or link any saved file — include all verified deliverables inline in your response.'
         messages.push({
           role: 'user',
-          content:
-            'Turn budget reached. Using ONLY the verified evidence already observed in the tool outputs above, write your complete, structured final deliverable now without calling any more tools.',
+          content: `Turn budget reached. ${filesNotice} Using ONLY the verified evidence already observed in the tool outputs and saved workspace files above, write your complete, structured final deliverable now without calling any more tools. Preserve all verified rows, exact source values, tie-out calculations, and honest gap/blocker notes.`,
         })
         try {
-          const finEffort =
-            args.bench === 'odysseys2' &&
-            ['high', 'xhigh', 'max'].includes(String(args.wireEffort).toLowerCase())
-              ? 'medium'
-              : args.wireEffort
-          const fin = await callModel(apiKey, args.model, finEffort, messages, [], {
-            maxTokens: 24576,
+          const fin = await callModel(apiKey, args.model, args.wireEffort, messages, [], {
+            maxTokens: 32768,
+            apiBaseUrl: args.apiBaseUrl,
           })
           taskCost += fin.usage.cost_usd
           spend += fin.usage.cost_usd
@@ -1207,8 +1616,9 @@ try {
           taskCompTok += fin.usage.completion_tokens
           finalAnswer = fin.text
           if (!finalAnswer || !finalAnswer.trim()) {
-            const finRetry = await callModel(apiKey, args.model, 'low', messages, [], {
-              maxTokens: 16384,
+            const finRetry = await callModel(apiKey, args.model, 'medium', messages, [], {
+              maxTokens: 24576,
+              apiBaseUrl: args.apiBaseUrl,
             })
             taskCost += finRetry.usage.cost_usd
             spend += finRetry.usage.cost_usd
@@ -1246,9 +1656,26 @@ try {
         ? runRealEvalScript(task, finishJson, args.out)
         : { evaluated: false, passed: false, score: 0, stdout: 'finish_json_unparsed' }
     } else if (args.bench === 'odysseys2') {
-      const outputFilesText = [...savedFiles.entries()]
-        .map(([k, v]) => `=== FILE: ${k} ===\n${v.slice(0, 8000)}`)
-        .join('\n\n')
+      await captureJudgeMilestoneShot(`[final] end of run (${lastOpenedUrl})`)
+      let outputFilesText = ''
+      let deliverableJudgeImgs = []
+      try {
+        const collected = runMediaHelper('collect_findings', taskWorkDir)
+        outputFilesText = collected.formatted_text || ''
+        deliverableJudgeImgs = (collected.deliverable_images || []).map(img => ({
+          label: `[deliverable file] ${img.name} (${img.width}x${img.height})`,
+          dataUrl: img.data_url,
+        }))
+      } catch {
+        outputFilesText = [...savedFiles.entries()]
+          .map(([k, v]) => `=== FILE: ${k} ===\n${v}`)
+          .join('\n\n')
+          .slice(0, 600_000)
+      }
+      const combinedJudgeImgs = [
+        ...odysseysJudgeImages.slice(-5),
+        ...deliverableJudgeImgs.slice(0, 3),
+      ].slice(0, 8)
       evalRes = await judgeOdysseys2(
         apiKey,
         args.judgeModel,
@@ -1257,6 +1684,8 @@ try {
         trajectory,
         finalAnswer,
         outputFilesText,
+        combinedJudgeImgs,
+        { judgeEffort: args.judgeEffort, apiBaseUrl: args.apiBaseUrl },
       )
       judgeSpend += evalRes.judge_cost_usd ?? 0
     } else {
@@ -1267,6 +1696,7 @@ try {
         trajectory,
         finalAnswer,
         judgeShots,
+        { apiBaseUrl: args.apiBaseUrl },
       )
       judgeSpend += evalRes.judge_cost_usd ?? 0
     }

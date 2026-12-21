@@ -1,8 +1,8 @@
 ---
 topic: browser-use
 piece: 工具（Browser）、观察与驱动策略（含执行环境原生零拷贝 Rust 算子 Port 与 Decisions API 窄端口）、配套官方 Skill
-status: Wave 1–7（r01–r14d）全部完成并锁定现行版本 r14d（Wave 7 $50 专项实付 $45.41，七程累计实付 $538.05/$550，归档 1,634 条外轨轨迹）：落地可编程 Code.Browser、DOM div/gridcell 合成入树+日历上下文+Text 节点委托、<img alt> 公式内联（readText 0.47ms）、在途 Fetch Settle 与 24k 防截断+Code 子操作留痕后，WebVoyager 15 Sonnet 5.5 暴涨 +26.7pp 达 93.3% 超越 Browser Use & Operator、8 厂终测 78.3%/非验证 81.5%，Odysseys2 GPT-6 Luna (max) 冲上 37.2% (raw 38.8%, 仅 $0.76) 正式超越 60min Browser Use Python (xhigh 33.5%)、MiniMax +18.9pp (29.2%)，REAL 活站等效达 64.5%
-anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r11 → r12 → r13 → 现行版本 Wave 7 r14
+status: Wave 1–8（r01–r15）全部完成并完成生产集成前诚实审计（Wave 8 实付 $11.58，八程累计实付 $549.63，归档 1,735 条外轨轨迹 @996c0ad）：生产层落地可选鉴权住宅/上游代理（IPC-only 零命令行泄漏 + 407/401 静默封口）、无损链接 href（structureOf 240B）、去过拟合/防挂起硬化与对齐 Files.open 的 SKILL v6；裸机 Odysseys2 PDF/视觉题暴涨（cmub-008 20%→70%、cmub-011 0%→66.7%、cmub-012 30%→50%），GPT-5.6 Luna max 升至 30.5%、DeepSeek 升至 25.0%、WebVoyager Luna 冲上 86.7%（13/15）
+anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r11 → r12 → r13 → r14d → 现行版本 Wave 8 r15
 ---
 
 # 课题：browser-use
@@ -43,7 +43,13 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ r07 → r09 → r10b → r1
 
 ---
 
-## 全切面实测图表（12 幅机读自动生成 SVG，`--check` 逐字节校验）
+## 全切面实测图表（13 幅机读自动生成 SVG，`--check` 逐字节校验）
+
+### Wave 8 切面十三：可选鉴权浏览器代理、PDF/视觉单题暴涨与生产集成前诚实审计（`$11.58`）
+
+![Wave 8 r15 可选鉴权浏览器代理、PDF/视觉跃升与生产集成前诚实审计](./figures/fig13-wave8-pi-parity-and-audit.svg)
+
+- **核心结论**：生产侧完整落地可选鉴权上游/住宅代理（`BrowserProxyConfig` / `browser.proxy` / `settings.browserProxy`，凭据走私有 IPC 零命令行泄漏、Electron 全分区生效 + `407/401` 静默封口）、`structureOf` 无损安全链接 `href`（`240B`，零膨胀主 `outline`），并完成全仓诚实清理（删跨租户 `queryDom`、清 `[data-testid*="date"]` 过拟合选择器、修 `SETTLE_PROBE` XHR 异常计数泄漏与长轮询卡死、`SKILL.md` v6 对齐 `Files.open` 不单开 `Media` 顶级工具）。实测裸机无代理下，PDF/视觉题大幅跃升（`cmub-008` `20%→70%`、`cmub-011` `0%→66.7%`、`cmub-012` `30%→50%`），`GPT-5.6 Luna max` 升至 **`30.5%`**、`DeepSeek` 升至 **`25.0%`**、`MiniMax raw` 升至 **`38.9%`**、`WebVoyager Luna` 创新高 **`86.7% (13/15, $0.06)`**，并如实揭露终轮耗尽轮次虚报文件名触发 `zeroed` 归零的根因。全八程累计实付 **`$549.63`**，归档 **`1,735`** 条外轨轨迹（`996c0ad`）。
 
 ### Wave 7 切面十二：花小钱办大事（`$36.61 / $50`）破除四大天花板——Sonnet 首破 `93.3%`、8 厂商均分 `78.3%`（非验证 `81.5%`）
 

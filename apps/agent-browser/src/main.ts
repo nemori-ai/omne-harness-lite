@@ -71,6 +71,21 @@ process.on('message', async raw => {
 })
 
 for (const seal of APP_SEAL) seal(app)
+const triedProxyAuth = new Set<number>()
+app.on('login', (event, _contents, details, authInfo, callback) => {
+  event.preventDefault()
+  const reqId = (details as { readonly id?: number }).id
+  const auth = authInfo.isProxy ? tabs.proxyCredentials() : null
+  if (auth !== null && (reqId === undefined || !triedProxyAuth.has(reqId))) {
+    if (reqId !== undefined) {
+      if (triedProxyAuth.size > 4096) triedProxyAuth.clear()
+      triedProxyAuth.add(reqId)
+    }
+    callback(auth.username, auth.password)
+  } else {
+    callback()
+  }
+})
 // A window the person asked for touches no seat; any other window shown, or the host made active without one, does.
 app.on('did-become-active', () => {
   if (!tabs.anyShownOnCommand()) trip('became-active')

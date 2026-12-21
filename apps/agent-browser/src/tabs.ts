@@ -6,10 +6,11 @@ import {
   session as sessions,
   type Cookie,
   type CookiesSetDetails,
+  type ProxyConfig,
   type Session,
   type WebContents,
 } from 'electron'
-import type { BrowserCookie } from '@omne-harness/browser-host-local/host-protocol'
+import type { BrowserCookie, HostProxy } from '@omne-harness/browser-host-local/host-protocol'
 import type { HostTabs, SeatReading } from './control.ts'
 import { SEAL_CHANNEL } from './page-report.ts'
 import { SESSION_SEAL, TAB_SEAL, tabWindow, type Report } from './seal.ts'
@@ -79,16 +80,28 @@ const imported = (cookie: BrowserCookie): CookiesSetDetails => ({
   ...(cookie.expires === null ? {} : { expirationDate: cookie.expires }),
 })
 
+const electronProxyOf = (proxy: HostProxy | null): ProxyConfig =>
+  proxy === null
+    ? { mode: 'system' }
+    : {
+        mode: 'fixed_servers',
+        proxyRules: proxy.rules,
+        ...(proxy.bypass === null ? {} : { proxyBypassRules: proxy.bypass }),
+      }
+
 export class WindowTabs implements HostTabs {
   readonly #preload: string
   readonly #notices: HostNotices
   readonly #byTarget = new Map<string, Tab>()
   readonly #targets = new WeakMap<WebContents, string>()
   readonly #sealed = new WeakSet<Session>()
+  readonly #sessions = new Map<string, Session>()
+  readonly #proxied = new WeakMap<Session, HostProxy | null>()
   /** The windows the person has now because a command showed them: the only ones that touch no seat. */
   readonly #onCommand = new WeakSet<BrowserWindow>()
   /** The front this host gave back that the system has not yet moved away; a show waits for it first. */
   #givingBack: Promise<void> | undefined
+  #proxy: HostProxy | null = null
 
   constructor(preload: string, notices: HostNotices) {
     this.#preload = preload
@@ -119,13 +132,21 @@ export class WindowTabs implements HostTabs {
       session.cookies.on('changed', () => this.#notices.cookies(identity))
       this.#sealed.add(session)
     }
+    this.#sessions.set(identity, session)
     return session
   }
 
   #closing = new Set<BrowserWindow>()
 
   async open(identity: string): Promise<string> {
-    const window = new BrowserWindow(tabWindow(this.#session(identity), this.#preload))
+    const session = this.#session(identity)
+    if (this.#proxied.get(session) !== this.#proxy) {
+      if (this.#proxy !== null || this.#proxied.has(session)) {
+        await session.setProxy(electronProxyOf(this.#proxy))
+      }
+      this.#proxied.set(session, this.#proxy)
+    }
+    const window = new BrowserWindow(tabWindow(session, this.#preload))
     const contents = window.webContents
     try {
       for (const seal of TAB_SEAL) seal(contents, this.#notices.report)
@@ -161,6 +182,7 @@ export class WindowTabs implements HostTabs {
 
   async forget(identity: string): Promise<void> {
     for (const [target, tab] of this.#byTarget) if (tab.identity === identity) this.close(target)
+    this.#sessions.delete(identity)
     const session = sessions.fromPartition(partitionOf(identity))
     await session.clearStorageData()
     await session.clearCache()
@@ -225,5 +247,20 @@ export class WindowTabs implements HostTabs {
   async import(identity: string, cookies: readonly BrowserCookie[]): Promise<void> {
     const session = this.#session(identity)
     for (const cookie of cookies) await session.cookies.set(imported(cookie))
+  }
+
+  proxyCredentials(): { readonly username: string; readonly password: string } | null {
+    return this.#proxy?.username !== null && this.#proxy?.username !== undefined
+      ? { username: this.#proxy.username, password: this.#proxy.password ?? '' }
+      : null
+  }
+
+  async proxy(next: HostProxy | null): Promise<void> {
+    this.#proxy = next
+    for (const session of this.#sessions.values()) {
+      await session.setProxy(electronProxyOf(next))
+      await session.closeAllConnections()
+      this.#proxied.set(session, next)
+    }
   }
 }

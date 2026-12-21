@@ -13,6 +13,7 @@ import {
   browserBackendFor,
   browserPrerequisites,
   serverRun,
+  type BrowserProxyConfig,
   type BrowserSources,
 } from '@omne-harness/browser-host-local'
 import type {
@@ -64,6 +65,7 @@ export type BrowserSource = (
   input: Readonly<{
     executable: string
     stateDirectory: string
+    proxy?: BrowserProxyConfig
     clock: () => string
     log: (line: string) => void
   }>,
@@ -72,9 +74,9 @@ export type BrowserSource = (
 /** The backend of the system this process runs on; `front` is the process of the server's front door. */
 export const systemBrowser =
   (front: number, platform: NodeJS.Platform = process.platform): BrowserSource =>
-  async ({ executable, stateDirectory, clock, log }) => {
+  async ({ executable, stateDirectory, proxy, clock, log }) => {
     const sources: BrowserSources = {
-      host: () => ({ executable, stateDirectory }),
+      host: () => ({ executable, stateDirectory, ...(proxy === undefined ? {} : { proxy }) }),
       run: await serverRun(platform, front),
       clock,
       log,

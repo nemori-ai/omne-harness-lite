@@ -11,8 +11,10 @@ import {
   type HostCommand,
   type HostMessage,
   type HostPageEvent,
+  type HostProxy,
   type HostRequest,
 } from '../src/host-protocol.ts'
+import { normalizeBrowserProxy } from '../src/macos-backend.ts'
 
 const within = (limit: number) => fc.string({ maxLength: limit })
 const ask = fc.nat()
@@ -30,6 +32,15 @@ const cookie: fc.Arbitrary<BrowserCookie> = fc.record({
 })
 const cookies = fc.array(cookie, { maxLength: 8 })
 
+const hostProxy: fc.Arbitrary<HostProxy> = fc.record({
+  rules: fc
+    .string({ minLength: 1, maxLength: HOST_LIMITS.proxyRules })
+    .filter(s => s.trim() !== ''),
+  bypass: fc.option(within(HOST_LIMITS.proxyBypass), { nil: null }),
+  username: fc.option(within(HOST_LIMITS.proxyCredential), { nil: null }),
+  password: fc.option(within(HOST_LIMITS.proxyCredential), { nil: null }),
+})
+
 const command: fc.Arbitrary<HostCommand> = fc.oneof(
   within(HOST_LIMITS.identity).map(identity => ({ do: 'open' as const, identity })),
   within(HOST_LIMITS.target).map(target => ({ do: 'close' as const, target })),
@@ -43,6 +54,7 @@ const command: fc.Arbitrary<HostCommand> = fc.oneof(
     identity: within(HOST_LIMITS.identity),
     cookies,
   }),
+  fc.option(hostProxy, { nil: null }).map(proxy => ({ do: 'proxy' as const, proxy })),
 )
 
 const pageEvent: fc.Arbitrary<HostPageEvent> = fc.oneof(
@@ -78,6 +90,7 @@ const message: fc.Arbitrary<HostMessage> = fc.oneof(
       fc.constant({ to: 'hide' as const }),
       cookies.map(cookies => ({ to: 'export' as const, cookies })),
       fc.constant({ to: 'import' as const }),
+      fc.constant({ to: 'proxy' as const }),
     ),
   }),
   fc.nat().map(protocol => ({ event: 'ready' as const, protocol })),
@@ -123,6 +136,32 @@ describe('the messages between a backend and its host program', () => {
         expect(readHostMessage(wire(sent))).toEqual(sent)
       }),
     )
+  })
+
+  it('normalizes proxy URLs by separating embedded credentials from proxy rules', () => {
+    expect(
+      normalizeBrowserProxy({
+        server: 'http://us-res%401:s3cr3t%21@gate.proxy.example:7777',
+        bypass: ' localhost, 127.0.0.1 ',
+      }),
+    ).toEqual({
+      rules: 'http://gate.proxy.example:7777',
+      bypass: 'localhost, 127.0.0.1',
+      username: 'us-res@1',
+      password: 's3cr3t!',
+    })
+    expect(normalizeBrowserProxy({ server: 'socks5://127.0.0.1:1080' })).toEqual({
+      rules: 'socks5://127.0.0.1:1080',
+      bypass: null,
+      username: null,
+      password: null,
+    })
+    expect(normalizeBrowserProxy({ server: '   ' })).toBeUndefined()
+    expect(normalizeBrowserProxy({ server: 'javascript:alert(1)' })).toBeUndefined()
+    expect(normalizeBrowserProxy({ server: 'file:///etc/passwd' })).toBeUndefined()
+    expect(
+      normalizeBrowserProxy({ server: 'http://gate.proxy.example:7777\r\nX-Inject: 1' }),
+    ).toBeUndefined()
   })
 
   it.each([

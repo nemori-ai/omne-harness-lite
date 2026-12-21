@@ -3,14 +3,105 @@ import { join } from 'node:path'
 import type { BrowserBackend, BrowserDriver, SeatTrip } from '@omne-harness/browser'
 import { HostDriver } from './driver.ts'
 import { HostProcess } from './host-process.ts'
-import { HOST_PROTOCOL } from './host-protocol.ts'
+import { HOST_LIMITS, HOST_PROTOCOL, type HostProxy } from './host-protocol.ts'
 import type { SeatProbe } from './macos-seat.ts'
 import type { SeatMark } from './seat-mark.ts'
+
+export type BrowserProxyConfig = {
+  readonly server: string
+  readonly bypass?: string | undefined
+  readonly username?: string | undefined
+  readonly password?: string | undefined
+}
 
 export type BrowserHostConfig = {
   /** The executable inside the host's app bundle. */
   readonly executable: string
   readonly stateDirectory: string
+  readonly proxy?: BrowserProxyConfig | undefined
+}
+
+const ALLOWED_PROXY_SCHEME = /^(?:https?|socks(?:4|5)?):$/u
+const ALLOWED_RULE_PREFIX = /^(?:https?|socks(?:4|5)?|ftp)$/u
+const HOST_PORT = /^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+):\d{1,5}$/u
+const CONTROL_CHAR = /[\r\n\0]/u
+
+function parseProxyEndpoint(raw: string):
+  | {
+      readonly rules: string
+      readonly username: string | null
+      readonly password: string | null
+    }
+  | undefined {
+  const hasScheme = raw.includes('://')
+  if (!hasScheme && !HOST_PORT.test(raw)) return undefined
+  const candidate = hasScheme ? raw : `http://${raw}`
+  try {
+    const parsed = new URL(candidate)
+    if (!ALLOWED_PROXY_SCHEME.test(parsed.protocol) || !parsed.host) return undefined
+    const username = parsed.username !== '' ? decodeURIComponent(parsed.username) : null
+    const password =
+      parsed.password !== '' ? decodeURIComponent(parsed.password) : username !== null ? '' : null
+    return {
+      rules: hasScheme ? `${parsed.protocol}//${parsed.host}` : parsed.host,
+      username,
+      password,
+    }
+  } catch {
+    return undefined
+  }
+}
+
+export function normalizeBrowserProxy(config: BrowserProxyConfig): HostProxy | undefined {
+  const raw = config.server.trim()
+  if (raw === '' || CONTROL_CHAR.test(raw)) return undefined
+  let rules: string
+  let urlUser: string | null = null
+  let urlPass: string | null = null
+  if (!raw.includes(';') && !raw.includes(',') && !raw.includes('=')) {
+    const parsed = parseProxyEndpoint(raw)
+    if (parsed === undefined) return undefined
+    rules = parsed.rules
+    urlUser = parsed.username
+    urlPass = parsed.password
+  } else {
+    const segments = raw
+      .split(/[;,]/u)
+      .map(part => part.trim())
+      .filter(Boolean)
+    if (segments.length === 0) return undefined
+    const normalized: string[] = []
+    for (const seg of segments) {
+      const eq = seg.indexOf('=')
+      if (eq > 0) {
+        const prefix = seg.slice(0, eq).trim().toLowerCase()
+        const target = seg.slice(eq + 1).trim()
+        if (!ALLOWED_RULE_PREFIX.test(prefix)) return undefined
+        const parsed = parseProxyEndpoint(target)
+        if (parsed === undefined || parsed.username !== null) return undefined
+        normalized.push(`${prefix}=${parsed.rules}`)
+      } else {
+        const parsed = parseProxyEndpoint(seg)
+        if (parsed === undefined || parsed.username !== null) return undefined
+        normalized.push(parsed.rules)
+      }
+    }
+    rules = normalized.join(';')
+  }
+  const bypass = config.bypass?.trim() ? config.bypass.trim() : null
+  const username = config.username ?? urlUser
+  const password = config.password ?? (username !== null ? (urlPass ?? '') : null)
+  if (
+    (bypass !== null && CONTROL_CHAR.test(bypass)) ||
+    (username !== null && CONTROL_CHAR.test(username)) ||
+    (password !== null && CONTROL_CHAR.test(password)) ||
+    rules.length > HOST_LIMITS.proxyRules ||
+    (bypass !== null && bypass.length > HOST_LIMITS.proxyBypass) ||
+    (username !== null && username.length > HOST_LIMITS.proxyCredential) ||
+    (password !== null && password.length > HOST_LIMITS.proxyCredential)
+  )
+    return undefined
+  return { rules, bypass, username, password }
 }
 
 export type BackendParts = {
@@ -73,6 +164,10 @@ export class MacosBrowserBackend implements BrowserBackend {
       }
     const problem = await hostProblem(this.#config.executable, probe)
     if (problem !== undefined) return { unavailable: problem.reason }
+    const normalizedProxy =
+      this.#config.proxy === undefined ? null : normalizeBrowserProxy(this.#config.proxy)
+    if (this.#config.proxy !== undefined && normalizedProxy === undefined)
+      return { unavailable: 'the configured browser proxy is invalid' }
     const hosts = join(this.#config.stateDirectory, 'browser-hosts')
     mkdirSync(hosts, { recursive: true })
     let driver: HostDriver | undefined
@@ -107,6 +202,13 @@ export class MacosBrowserBackend implements BrowserBackend {
       return {
         unavailable: `the browser failed its seat check: ${failed}`,
         tripped: 'self-check-failed',
+      }
+    }
+    if (normalizedProxy !== null && normalizedProxy !== undefined) {
+      const applied = await started.ask({ do: 'proxy', proxy: normalizedProxy })
+      if (applied === undefined || typeof applied === 'string' || applied.to !== 'proxy') {
+        await started.stop()
+        return { unavailable: 'the browser failed to configure its proxy' }
       }
     }
     driver = await HostDriver.connect(started, async work => {

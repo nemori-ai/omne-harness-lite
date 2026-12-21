@@ -193,24 +193,25 @@ function prioritized(tree: readonly TreeNode[]): readonly TreeNode[] {
 
 export function outlineOf(tree: readonly TreeNode[], ref: RefFor, budget: number) {
   const optionsByParent = new Map<NodeId, string[]>()
+  const popupByParent = new Map<NodeId, NodeId>()
   for (const node of tree) {
-    if (node.role !== 'option' || node.parent === null) continue
+    if (node.parent === null) continue
+    if (node.role === 'MenuListPopup') {
+      popupByParent.set(node.parent, node.node)
+      continue
+    }
+    if (node.role !== 'option') continue
     const label = clipped(node.name, 24)
     if (label.length === 0) continue
     const list = optionsByParent.get(node.parent) ?? []
     list.push(label)
     optionsByParent.set(node.parent, list)
   }
-  const byNode = new Map(tree.map(node => [node.node, node]))
   const optionsOf = (node: TreeNode): readonly string[] => {
     const direct = optionsByParent.get(node.node)
     if (direct !== undefined) return direct
-    for (const child of tree) {
-      if (child.parent === node.node && child.role === 'MenuListPopup') {
-        return optionsByParent.get(child.node) ?? []
-      }
-    }
-    return []
+    const popup = popupByParent.get(node.node)
+    return popup === undefined ? [] : (optionsByParent.get(popup) ?? [])
   }
   const enriched = (node: TreeNode): OutlineItem => {
     if (node.role !== 'combobox' && node.role !== 'listbox') return itemOf(node, ref)
@@ -218,16 +219,13 @@ export function outlineOf(tree: readonly TreeNode[], ref: RefFor, budget: number
     if (opts.length === 0) return itemOf(node, ref)
     const preview =
       opts.slice(0, 4).join(' | ') + (opts.length > 4 ? ` | +${String(opts.length - 4)}` : '')
-    const base = clipped(node.name, 40)
-    const combined = base.length > 0 ? `${base} [${preview}]` : `[${preview}]`
     return {
       ref: ref(node.node),
       role: node.role,
-      name: clipped(combined, NAME_CHARS),
-      states: node.states,
+      name: clipped(node.name, NAME_CHARS),
+      states: [...node.states, `options=[${clipped(preview, 64)}]`],
     }
   }
-  void byNode
   return within(
     prioritized(tree).map(node => enriched(node)),
     budget,
@@ -343,9 +341,12 @@ export function changesBetween(
   return { appeared: appeared.items, gone: [...had].filter(key => !has.has(key)).length }
 }
 
+const URL_CHARS = 240
+
 function valueOf(node: TreeNode): string {
   if (node.value === null || node.value === '') return ''
-  return ` value="${node.secret ? PASSWORD_MASK : clipped(node.value, NAME_CHARS)}"`
+  const limit = node.role === 'link' ? URL_CHARS : NAME_CHARS
+  return ` value="${node.secret ? PASSWORD_MASK : clipped(node.value, limit)}"`
 }
 
 export type OutlineOperator = Readonly<{

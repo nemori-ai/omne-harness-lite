@@ -59,7 +59,17 @@ export function treeOf(
   }
   return nodes.flatMap(node => {
     if (node.ignored || node.backendDOMNodeId === undefined) return []
-    const value = node.value === undefined ? null : text(node.value)
+    const role = text(node.role)
+    const linkUrl =
+      node.value === undefined && role === 'link'
+        ? text(node.properties?.find(each => each.name === 'url')?.value)
+        : ''
+    const value =
+      node.value !== undefined
+        ? text(node.value)
+        : linkUrl !== '' && !/^(?:javascript|data):/iu.test(linkUrl)
+          ? linkUrl
+          : null
     const states = STATES.filter(name =>
       node.properties?.some(
         each =>
@@ -72,7 +82,7 @@ export function treeOf(
     return [
       {
         node: node.backendDOMNodeId,
-        role: text(node.role),
+        role,
         name: text(node.name),
         states,
         value,
@@ -114,21 +124,24 @@ async function interactiveElements(raw: CDPSession): Promise<ReadonlySet<NodeId>
       expression: `(() => {
         const out = []
         const seen = new Set()
-        const push = el => { if (el && !seen.has(el)) { seen.add(el); out.push(el) } }
-        for (const el of document.querySelectorAll('[role="gridcell"],[onclick],[tabindex="0"],[aria-haspopup],[data-testid*="date"],[class*="cursor-pointer"]')) {
+        const push = el => { if (el && !seen.has(el) && out.length < 48) { seen.add(el); out.push(el) } }
+        for (const el of document.querySelectorAll('[role="gridcell"],[onclick],[tabindex="0"],[aria-haspopup]')) {
+          if (out.length >= 48) break
           const r = el.getBoundingClientRect()
           if (r.width > 0 && r.height > 0 && (el.innerText || el.getAttribute('aria-label') || '').trim().length <= 80) push(el)
         }
+        let scanned = 0
         for (const el of document.querySelectorAll('div,span,td,li')) {
-          if (out.length >= 64) break
+          if (out.length >= 48 || scanned >= 400) break
           if (el.children.length > 4) continue
           const txt = (el.innerText || el.getAttribute('aria-label') || '').trim()
           if (!txt || txt.length > 60) continue
+          scanned += 1
           const r = el.getBoundingClientRect()
           if (r.width <= 0 || r.height <= 0) continue
           if (getComputedStyle(el).cursor === 'pointer') push(el)
         }
-        return out.slice(0, 64)
+        return out
       })()`,
     })
     if (result.objectId === undefined) return new Set()
@@ -382,35 +395,60 @@ const CHOOSE_POPUP_OPTION = `function (option) {
 
 const SETTLE_PROBE = `(() => {
   if (!window.__omneSettle) {
-    const state = { lastMut: performance.now(), active: 0 }
+    const state = { lastMut: performance.now(), nextId: 1, inflight: new Map() }
+    const track = () => {
+      const id = state.nextId++
+      const now = performance.now()
+      state.inflight.set(id, now)
+      state.lastMut = now
+      let finished = false
+      return () => {
+        if (finished) return
+        finished = true
+        state.inflight.delete(id)
+        state.lastMut = performance.now()
+      }
+    }
     new MutationObserver(() => { state.lastMut = performance.now() })
       .observe(document.documentElement || document, { subtree: true, childList: true, attributes: true, characterData: true })
-    if (typeof window.fetch === 'function') {
-      const origFetch = window.fetch
-      window.fetch = function (...args) {
-        state.active += 1
-        state.lastMut = performance.now()
-        return Promise.resolve(origFetch.apply(this, args)).finally(() => {
-          state.active = Math.max(0, state.active - 1)
-          state.lastMut = performance.now()
-        })
+    try {
+      if (typeof window.fetch === 'function') {
+        const origFetch = window.fetch
+        window.fetch = function (...args) {
+          const done = track()
+          try {
+            return Promise.resolve(origFetch.apply(this, args)).finally(done)
+          } catch (err) {
+            done()
+            throw err
+          }
+        }
       }
-    }
-    if (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype) {
-      const origSend = XMLHttpRequest.prototype.send
-      XMLHttpRequest.prototype.send = function (...args) {
-        state.active += 1
-        state.lastMut = performance.now()
-        this.addEventListener('loadend', () => {
-          state.active = Math.max(0, state.active - 1)
-          state.lastMut = performance.now()
-        }, { once: true })
-        return origSend.apply(this, args)
+    } catch {}
+    try {
+      if (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype) {
+        const origSend = XMLHttpRequest.prototype.send
+        XMLHttpRequest.prototype.send = function (...args) {
+          const done = track()
+          this.addEventListener('loadend', done, { once: true })
+          try {
+            return origSend.apply(this, args)
+          } catch (err) {
+            done()
+            throw err
+          }
+        }
       }
-    }
+    } catch {}
     window.__omneSettle = state
   }
-  return { ready: document.readyState, idle: performance.now() - window.__omneSettle.lastMut, active: window.__omneSettle.active }
+  const now = performance.now()
+  let active = 0
+  for (const [id, started] of window.__omneSettle.inflight) {
+    if (now - started > 1500) window.__omneSettle.inflight.delete(id)
+    else active += 1
+  }
+  return { ready: document.readyState, idle: now - window.__omneSettle.lastMut, active }
 })()`
 
 function collectChildFrameIds(tree: {
@@ -802,7 +840,17 @@ export class PuppeteerPage implements DriverPage {
       (await onElement<string>(
         this.#raw,
         scope,
-        'function () { return this.innerText ?? this.textContent ?? "" }',
+        `function () {
+          const t = this.innerText ?? this.textContent ?? ""
+          const alts = []
+          if (typeof this.querySelectorAll === "function") {
+            for (const img of this.querySelectorAll("img[alt]")) {
+              const a = (img.getAttribute("alt") || "").trim()
+              if (a && a.length <= 160 && !t.includes(a)) alts.push("[img: " + a + "]")
+            }
+          }
+          return alts.length > 0 ? (t + "\\n" + alts.join("\\n")).trim() : t
+        }`,
       )) ?? ''
     )
   }
