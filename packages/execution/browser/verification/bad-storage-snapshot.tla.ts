@@ -1,5 +1,4 @@
 import { identityStart, stepIdentity, type IdentityState } from '../src/identity-epoch.ts'
-import { storageKeyOf } from '../src/storage.ts'
 
 type Driver = 'd1' | 'd2'
 
@@ -33,6 +32,4 @@ export const doStaleKeep = () => {
   kept = { ...kept, a: 'stale' }
 }
 
-export const invNoStaleWrite = () =>
-  Object.values(kept).every(value => value !== 'stale') &&
-  storageKeyOf(kept) === storageKeyOf({ ...kept })
+export const invNoStaleWrite = () => Object.values(kept).every(value => value !== 'stale')

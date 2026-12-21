@@ -31,14 +31,21 @@ async function readStatus(
     identity,
   })
   if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
-  const read = await world.instance.read(scope, {
-    tab: opened.value.tab,
-    what: 'text',
-    scope: null,
-    cursor: null,
-  })
-  if (read.kind !== 'done') throw new Error(JSON.stringify(read))
-  const content = read.value.content
+  let content = ''
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const read = await world.instance.read(scope, {
+      tab: opened.value.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+    })
+    if (read.kind !== 'done') throw new Error(JSON.stringify(read))
+    content = read.value.content
+    const state = /STATUS:([\w-]+)/u.exec(content)?.[1]
+    const idb = /IDB:(present|empty)/u.exec(content)?.[1]
+    if (state !== undefined && state !== 'loading' && idb !== undefined) break
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
   return {
     state: /STATUS:([\w-]+)/u.exec(content)?.[1] ?? content,
     idb: /IDB:(present|empty)/u.exec(content)?.[1] ?? 'missing',
@@ -153,9 +160,13 @@ async function signIn(world: RealWorld, scope: string, kind: SimKind, identity: 
   if (kind === 's5') {
     const access = await world.instance.act(scope, {
       tab,
-      steps: [{ do: 'click', on: { by: 'name', role: 'button', name: 'Enable storage access' } }],
+      steps: [{ do: 'click', on: { by: 'point', x: 20, y: 20 } }],
     })
     if (access.kind !== 'done') throw new Error(JSON.stringify(access))
+    await world.instance.act(scope, {
+      tab,
+      steps: [{ do: 'wait', text: 'ACCESS:granted' }],
+    })
     await fillLogin(world, scope, tab)
     await world.instance.act(scope, {
       tab,
@@ -164,12 +175,11 @@ async function signIn(world: RealWorld, scope: string, kind: SimKind, identity: 
     return
   }
   await fillLogin(world, scope, tab)
-  if (kind !== 's8') {
-    await world.instance.act(scope, {
-      tab,
-      steps: [{ do: 'wait', text: 'STATUS:signed-in' }],
-    })
-  }
+  await world.instance.act(scope, {
+    tab,
+    steps: [{ do: 'wait', text: 'STATUS:signed-in' }],
+  })
+  if (kind === 's8') expect(await textOf(world, scope, tab)).toContain('SESSION:present')
 }
 
 /** What each strategy shows after the browser stopped and started again, by identity. */
@@ -195,9 +205,17 @@ describe.each(KINDS)('simulated site %s', kind => {
       try {
         await signIn(first, 'a', kind, 'tenant')
         await signIn(first, 'b', kind, 'session')
-        expect(await readStatus(first, 'c', sim.sites[kind].home, 'tenant')).toMatchObject({
-          state: 'signed-in',
-        })
+        const before = await readStatus(first, 'c', sim.sites[kind].home, 'tenant')
+        expect(before).toMatchObject({ state: 'signed-in', idb: 'present' })
+        const driver = first.driver()
+        if (driver === undefined) throw new Error('no driver')
+        const secrets = [
+          ...(await driver.export('tenant')).map(cookie => cookie.value),
+          ...(await driver.exportStorage('tenant')).flatMap(origin => Object.values(origin.items)),
+        ].filter(value => value.length >= 8)
+        expect(secrets.length).toBeGreaterThan(0)
+        await first.instance.stop()
+        for (const secret of secrets) expect(filesHolding(state, secret)).toEqual([])
       } finally {
         await first.instance.stop()
       }

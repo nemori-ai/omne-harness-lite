@@ -52,12 +52,13 @@ export const doWrite = (identity: 'tenant' | 'session', origin: Origin, value: '
 
 export const doKeep = (stale: 0 | 1) => {
   if (!take()) return
+  const before = storageKeyOf(kept)
   const result = apply({ kind: 'keep' })
   if (result.effect.do !== 'export') return
-  if (stale === 1) return
-  const epoch = result.effect.epoch
-  const driver = result.effect.driver
-  if (state.epoch !== epoch || state.driver !== driver) return
+  if (stale === 1) {
+    if (storageKeyOf(kept) !== before) bad = true
+    return
+  }
   for (const [origin, value] of Object.entries(live))
     if (kept[origin] !== value) kept[origin] = value
   if (Object.keys(live).length === 0) kept = {}

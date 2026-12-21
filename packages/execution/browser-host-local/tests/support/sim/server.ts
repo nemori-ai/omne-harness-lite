@@ -2,7 +2,6 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-/** One sign-in strategy a real site uses, served on an origin of its own. */
 export type SimKind = 's1' | 's2' | 's3' | 's4' | 's5' | 's6' | 's7' | 's8'
 
 export type SimSite = Readonly<{ kind: SimKind | 'idp'; origin: string; home: string }>
@@ -57,7 +56,6 @@ const valid = (form: URLSearchParams | Record<string, unknown>): boolean => {
   return get('user') === USER && get('password') === PASSWORD
 }
 
-/** The status and storage lines every home page shows; the matrix reads them. */
 const STATUS_BODY = `<p id="status">STATUS:loading</p><p id="idb">IDB:loading</p><p id="session">SESSION:loading</p>`
 
 const IDB_WRITE = `const idbWrite = () => new Promise(resolve => {
@@ -80,11 +78,11 @@ const say = (state, extra = '') => {
   document.getElementById('status').textContent = 'STATUS:' + state
   document.title = state
   document.getElementById('session').textContent = 'SESSION:' + (sessionStorage.getItem('short') ? 'present' : 'empty')
-  ${onArrival}
 }
 const idbCheck = () => new Promise(resolve => {
   try {
     const request = indexedDB.open('sim-idb')
+    request.onupgradeneeded = () => { try { request.result.createObjectStore('probe') } catch {} }
     request.onerror = () => resolve(false)
     request.onsuccess = () => {
       const db = request.result
@@ -99,6 +97,7 @@ ${IDB_WRITE}
 const arrival = async () => {
   if (!location.search.includes('just=1')) return
   await idbWrite()
+  ${onArrival}
   history.replaceState(null, '', '/')
 }
 const report = async state => {
@@ -119,7 +118,6 @@ const SIGN_IN_FORM = (action: string, extra = '') => `<h1>Sign in</h1>
 <label>Password <input name="password" type="password" autocomplete="current-password"></label>
 <button type="submit">Sign in</button></form>`
 
-/** S1: a server session in an HttpOnly cookie, a CSRF token in the form. */
 function s1(): Route {
   const sessions = new Set<string>()
   return (request, url, body) => {
@@ -133,7 +131,7 @@ function s1(): Route {
         status: 303,
         headers: {
           location: '/?just=1',
-          'set-cookie': `sid=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
+          'set-cookie': `sid=${sid}; HttpOnly; Secure; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
         },
         body: '',
       }
@@ -189,7 +187,6 @@ function verifyJwt(raw: string): boolean {
   }
 }
 
-/** S2: a single-page app keeps a signed JWT in localStorage and sends it in an Authorization header. */
 function s2(): Route {
   return (request, url, body) => {
     if (url.pathname === '/api/login') {
@@ -220,7 +217,6 @@ fetch('/api/me', { headers: jwt ? { authorization: 'Bearer ' + jwt } : {} }).the
   }
 }
 
-/** S3: the session is bound to a device id the page keeps in localStorage. */
 function s3(): Route {
   const sessions = new Map<string, string>()
   return (request, url, body) => {
@@ -263,7 +259,6 @@ document.getElementById('f').addEventListener('submit', async event => {
 
 type Shared = { readonly codes: Map<string, string> }
 
-/** S4: an OAuth popup: the site opens the IdP window, the IdP returns a code, the opener exchanges it for a session. */
 function s4(idpOrigin: string, shared: Shared): Route {
   const sessions = new Set<string>()
   return (request, url, body) => {
@@ -304,6 +299,7 @@ if (window.opener) {
         `<button id="go">Sign in with IdP</button><script>
 window.addEventListener('message', async event => {
   if (event.origin !== ${JSON.stringify(idpOrigin)} || !event.data || !event.data.code) return
+  if (event.data.state !== 'sim-state') return
   const answer = await fetch('/api/oauth/token', { method: 'POST', body: JSON.stringify({ code: event.data.code }) })
   if (answer.ok) location.href = '/?just=1'
 })
@@ -318,16 +314,23 @@ document.getElementById('go').onclick = () => window.open(${JSON.stringify(`${id
   }
 }
 
-/** S5: the top site embeds the IdP in an iframe; storage access is granted before the iframe reads its third-party cookie. */
 function s5(idpOrigin: string): Route {
-  const embed = (login: boolean) =>
-    `<iframe id="idp" src="${idpOrigin}/embed${login ? '?login=1' : ''}" style="width:360px;height:220px;border:1px solid #888"></iframe>
+  const embed = (write: boolean) =>
+    `<iframe id="idp" src="${idpOrigin}/embed" style="position:fixed;left:0;top:0;width:360px;height:180px;border:0"></iframe>
 <script>
 const idp = document.getElementById('idp')
-const ask = () => idp.contentWindow.postMessage({ probe: true }, ${JSON.stringify(idpOrigin)})
+window.addEventListener('message', async event => {
+  if (event.origin !== ${JSON.stringify(idpOrigin)} || !event.data || !event.data.state) return
+  if (event.data.state === 'signed-in' && ${JSON.stringify(write)}) await idbWrite()
+  document.getElementById('status').textContent = 'STATUS:' + event.data.state
+  document.getElementById('session').textContent = 'SESSION:empty'
+  document.getElementById('note').textContent = 'ACCESS:' + (event.data.access ? 'granted' : 'denied')
+  document.getElementById('idb').textContent = 'IDB:' + ((await idbCheck()) ? 'present' : 'empty')
+})
 const idbCheck = () => new Promise(resolve => {
   try {
     const request = indexedDB.open('sim-idb')
+    request.onupgradeneeded = () => { try { request.result.createObjectStore('probe') } catch {} }
     request.onerror = () => resolve(false)
     request.onsuccess = () => {
       const db = request.result
@@ -338,39 +341,23 @@ const idbCheck = () => new Promise(resolve => {
     }
   } catch { resolve(false) }
 })
-window.addEventListener('message', async event => {
-  if (event.origin !== ${JSON.stringify(idpOrigin)} || !event.data || !event.data.state) return
-  document.getElementById('status').textContent = 'STATUS:' + event.data.state
-  document.getElementById('session').textContent = 'SESSION:empty'
-  if (event.data.state === 'signed-in' && ${JSON.stringify(login)}) await idbWrite()
-  document.getElementById('idb').textContent = 'IDB:' + ((await idbCheck()) ? 'present' : 'empty')
-})
+idp.addEventListener('load', () => idp.contentWindow.postMessage({ probe: true }, ${JSON.stringify(idpOrigin)}))
+setInterval(() => idp.contentWindow.postMessage({ probe: true }, ${JSON.stringify(idpOrigin)}), 250)
 ${IDB_WRITE}
 </script>`
-  const form = `<h1>Sign in</h1>
+  const form = `<div style="margin-top:200px"><h1>Sign in</h1>
 <label>Username <input id="user" name="user" autocomplete="username"></label>
 <label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label>
-<button id="access">Enable storage access</button>
-<button id="signin">Sign in</button><p id="note"></p>
+<button id="signin">Sign in</button><p id="note"></p></div>
 <script>
-document.getElementById('access').onclick = async () => {
-  try {
-    if (document.requestStorageAccessFor) await document.requestStorageAccessFor(${JSON.stringify(idpOrigin)})
-    document.getElementById('note').textContent = 'STATUS:storage-granted'
-  } catch (failure) {
-    document.getElementById('note').textContent = 'STATUS:storage-denied'
-  }
-}
 document.getElementById('signin').onclick = async () => {
   const answer = await fetch(${JSON.stringify(`${idpOrigin}/api/login`)}, {
     method: 'POST',
     credentials: 'include',
     body: JSON.stringify({ user: document.getElementById('user').value, password: document.getElementById('password').value }),
   })
-  if (answer.ok) {
-    document.getElementById('note').textContent = 'STATUS:login-sent'
-    idp.contentWindow.postMessage({ probe: true }, ${JSON.stringify(idpOrigin)})
-  } else document.getElementById('note').textContent = 'STATUS:refused'
+  if (answer.ok) idp.contentWindow.postMessage({ probe: true }, ${JSON.stringify(idpOrigin)})
+  else document.getElementById('note').textContent = 'STATUS:refused'
 }
 </script>`
   return (request, url) => {
@@ -379,7 +366,7 @@ document.getElementById('signin').onclick = async () => {
         state: cookies(request).get('embedded') === 'yes' ? 'signed-in' : 'signed-out',
       })
     if (url.pathname === '/login') return page('Sign in', `${STATUS_BODY}${form}${embed(true)}`)
-    return page('loading', `${STATUS_BODY}${embed(false)}`)
+    return page('loading', `${STATUS_BODY}<p id="note"></p>${embed(false)}`)
   }
 }
 
@@ -424,27 +411,29 @@ function idpRoute(shared: Shared): Route {
       })
     }
     if (url.pathname === '/embed') {
-      const login = url.searchParams.get('login') === '1'
       return page(
         'Embedded IdP',
-        `<p id="state">STATUS:signed-out</p><script>
+        `<button id="access" style="display:block;width:200px;height:40px">Enable storage access</button><p id="state">STATUS:signed-out</p><script>
+let access = false
 const report = async () => {
-  const access = document.hasStorageAccess ? await document.hasStorageAccess() : true
   const body = await fetch('/api/me', { credentials: 'include' }).then(r => r.json())
-  const state = body.state + (access ? '' : ' no-storage-access')
-  document.getElementById('state').textContent = 'STATUS:' + state
-  parent.postMessage({ state: body.state }, '*')
+  document.getElementById('state').textContent = 'STATUS:' + body.state
+  parent.postMessage({ state: body.state, access }, '*')
+}
+document.getElementById('access').onclick = () => {
+  document.requestStorageAccess().then(() => { access = true; report() }, () => {
+    document.getElementById('state').textContent = 'STATUS:storage-denied'
+  })
 }
 window.addEventListener('message', event => { if (event.data && event.data.probe) report() })
 report()
-</script>${login ? '' : ''}`,
+</script>`,
       )
     }
     return page('IdP', '<p>idp</p>')
   }
 }
 
-/** S6: the page shows a QR code and polls until the other device confirms it. */
 function s6(): Route {
   const codes = new Map<string, boolean>()
   const sessions = new Set<string>()
@@ -501,7 +490,6 @@ setInterval(() => fetch('/api/qr/status?id=' + code, { credentials: 'include' })
   }
 }
 
-/** S7: a phone number and a one-time SMS code in two steps; the code is shown on a debug page. */
 function s7(): Route {
   const codes = new Map<string, string>()
   const sessions = new Set<string>()
@@ -552,7 +540,6 @@ document.getElementById('verify').onclick = async () => {
   }
 }
 
-/** S8: a long-lived persistent cookie and a short-lived sessionStorage token. */
 function s8(): Route {
   const sessions = new Set<string>()
   return (request, url, body) => {
@@ -608,7 +595,6 @@ async function serveOne(
   }
 }
 
-/** The simulated sites, each on its own loopback origin; the credentials are `SIM_CREDENTIALS`. */
 export async function serveSim(
   kinds: readonly SimKind[] = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'],
 ): Promise<Sim> {
