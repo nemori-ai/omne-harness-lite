@@ -1,4 +1,9 @@
-import { sourceWriteCommands, sourceTargetWriteBinding } from './source-write.ts'
+import {
+  sourceWriteCommands,
+  sourceWriteManyCommands,
+  sourceTargetProvisionManyBindings,
+  sourceTargetWriteBinding,
+} from './source-write.ts'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import type { CommitResultV2, QueryResultV2, FactCommandV2 } from '@omne-harness/sql-contract'
@@ -6,9 +11,12 @@ import { digest, json, equal, withinBudget } from './encoding.ts'
 import { domainSchema, failureSchema } from './schema.ts'
 import {
   StandaloneMutationSchema,
+  StandaloneProvisionManySchema,
+  StandaloneProvisionOutcomeSchema,
   STANDALONE_PARTICIPANT,
   STANDALONE_PROJECTION,
   type StandaloneMutation,
+  type StandaloneTargetRecord,
 } from './standalone-schema.ts'
 import type { SettingsSqlTerminalOptions } from './terminal-schema.ts'
 import type { SettingsProjectionBinding } from './projection.ts'
@@ -25,6 +33,25 @@ import {
   StandaloneTargetReadResultSchema,
   type StandaloneTargetReadResult,
 } from './standalone-read-schema.ts'
+export type StandaloneProvisionItem = Readonly<{
+  record: StandaloneTargetRecord
+  allowUpdate?: boolean
+}>
+export type StandaloneProvisionItemOutcome = Readonly<{
+  target: SettingsTarget
+  status: 'ready' | 'inactive'
+  revision: number
+}>
+export type StandaloneProvisionManyResult =
+  | Readonly<{
+      kind: 'committed'
+      operationId: string
+      changed: boolean
+      items: readonly StandaloneProvisionItemOutcome[]
+    }>
+  | SettingsFailure
+  | Readonly<{ kind: 'unknown'; operationId: string }>
+
 export function standaloneSettingsProjectionCommand(
   binding: SettingsProjectionBinding,
 ): FactCommandV2 {
@@ -38,14 +65,120 @@ export function standaloneSettingsPublicationCommand(
     facts: { kind: 'capturePublication', binding: json(binding) },
   }
 }
-export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions) {
-  const options = { ...input, domain: domainSchema.parse(input.domain) }
-  const identity = (operationId: string) => ({
+type OwnerStore = Readonly<{
+  domain: z.infer<typeof domainSchema>
+  storage: SettingsSqlTerminalOptions['storage']
+  combinationVersion: string
+  manifestDigest: string
+}>
+
+function provisionManyRequest(
+  options: OwnerStore,
+  input: unknown,
+):
+  | { kind: 'command'; command: ReturnType<typeof StandaloneProvisionManySchema.parse> }
+  | { kind: 'failure'; failure: SettingsFailure } {
+  if (!withinBudget(input))
+    return { kind: 'failure', failure: { kind: 'rejected', reason: 'limit_exceeded' } }
+  const parsed = StandaloneProvisionManySchema.safeParse({
+    ...(input as object),
+    kind: 'provisionMany',
+  })
+  if (!parsed.success)
+    return { kind: 'failure', failure: { kind: 'rejected', reason: 'invalid_input' } }
+  return { kind: 'command', command: parsed.data }
+}
+
+function commitProvisionMany(
+  options: OwnerStore,
+  identity: (operationId: string) => ReturnType<typeof ownerIdentity>,
+  batchResult: (
+    value: CommitResultV2 | QueryResultV2,
+    operationId: string,
+  ) => StandaloneProvisionManyResult,
+  changes: ReturnType<typeof createChangeSignal<SettingsTarget>>,
+  command: ReturnType<typeof StandaloneProvisionManySchema.parse>,
+): Promise<StandaloneProvisionManyResult> {
+  const bindings = sourceTargetProvisionManyBindings(options.domain, command)
+  return options.storage
+    .commit({
+      identity: identity(command.operationId),
+      combinationVersion: options.combinationVersion,
+      manifestDigest: options.manifestDigest,
+      commands: [
+        ...sourceWriteManyCommands(bindings),
+        {
+          participant: STANDALONE_PARTICIPANT,
+          facts: {
+            kind: 'provisionMany',
+            domain: json(options.domain),
+            command: json(command),
+          },
+        },
+      ],
+    })
+    .then(r => {
+      const committed = batchResult(r, command.operationId)
+      if (committed.kind === 'committed')
+        for (const item of committed.items)
+          changes.emit({ domain: item.target, revision: item.revision })
+      return committed
+    })
+    .catch((): StandaloneProvisionManyResult => ({
+      kind: 'unknown',
+      operationId: command.operationId,
+    }))
+}
+
+function ownerIdentity(options: OwnerStore, operationId: string) {
+  return {
     ...options.domain,
     operation: 'settings.target',
     protocolVersion: '2' as const,
     operationKey: digest(operationId),
+  }
+}
+
+function readStandaloneTarget(
+  options: OwnerStore,
+  closed: boolean,
+  active: Set<Promise<unknown>>,
+  raw: SettingsTarget,
+): Promise<StandaloneTargetReadResult> {
+  const fail = (reason: SettingsFailure['reason']): StandaloneTargetReadResult => ({
+    kind: 'rejected',
+    reason,
   })
+  if (closed) return Promise.resolve(fail('closing'))
+  const target = SettingsTargetSchema.safeParse(raw)
+  if (!target.success) return Promise.resolve(fail('invalid_input'))
+  if (!isIndependentTargetInDomain(options.domain, target.data))
+    return Promise.resolve(fail('forbidden'))
+  const pending = Promise.resolve()
+    .then(() =>
+      options.storage.read({
+        domain: options.domain,
+        ...STANDALONE_READ,
+        requestKey: randomUUID(),
+        input: json({ domain: options.domain, target: target.data }),
+      }),
+    )
+    .then((result): StandaloneTargetReadResult => {
+      if (result.kind !== 'read') return fail('unavailable')
+      const parsed = StandaloneTargetReadResultSchema.parse(result.output)
+      return parsed.kind === 'found' && !equal(parsed.projection.target, target.data)
+        ? fail('unavailable')
+        : parsed
+    })
+    .catch(() => fail('unavailable'))
+  active.add(pending)
+  void pending.then(() => active.delete(pending))
+  return pending
+}
+
+export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions) {
+  const options = { ...input, domain: domainSchema.parse(input.domain) }
+  const identity = (operationId: string) => ownerIdentity(options, operationId)
   function result(
     value: CommitResultV2 | QueryResultV2,
     operationId: string,
@@ -74,6 +207,42 @@ export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions)
       return { kind: 'rejected', reason: value.reason === 'closing' ? 'closing' : 'unavailable' }
     return { kind: 'unknown', operationId }
   }
+  function batchResult(
+    value: CommitResultV2 | QueryResultV2,
+    operationId: string,
+  ): StandaloneProvisionManyResult {
+    if (!equal(value.identity, identity(operationId))) return { kind: 'unknown', operationId }
+    if (value.kind === 'identity_conflict')
+      return { kind: 'rejected', reason: 'operation_conflict' }
+    if (value.kind === 'committed') {
+      const response = z
+        .strictObject({
+          kind: z.literal('changed'),
+          items: z.array(StandaloneProvisionOutcomeSchema).min(1).max(128),
+        })
+        .safeParse(
+          value.responses.find(r => r.participant === STANDALONE_PARTICIPANT)?.reply.response,
+        )
+      if (response.success)
+        return {
+          kind: 'committed',
+          operationId,
+          changed: true,
+          items: response.data.items,
+        }
+    }
+    if (value.kind === 'rolled_back') {
+      const response = value.responses.at(-1)?.reply
+      if (response?.kind === 'conflict') {
+        const failure = failureSchema.safeParse(response.basis)
+        if (failure.success) return failure.data
+      }
+      return { kind: 'rejected', reason: 'unavailable' }
+    }
+    if (value.kind === 'rejected_before_accept')
+      return { kind: 'rejected', reason: value.reason === 'closing' ? 'closing' : 'unavailable' }
+    return { kind: 'unknown', operationId }
+  }
   const active = new Set<Promise<unknown>>()
   let closing: Promise<void> | undefined
   const changes = createChangeSignal<SettingsTarget>()
@@ -85,35 +254,7 @@ export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions)
   return {
     changes: { subscribe: changes.subscribe },
     readTarget(raw: SettingsTarget): Promise<StandaloneTargetReadResult> {
-      const fail = (reason: SettingsFailure['reason']): StandaloneTargetReadResult => ({
-        kind: 'rejected',
-        reason,
-      })
-      if (closing) return Promise.resolve(fail('closing'))
-      const target = SettingsTargetSchema.safeParse(raw)
-      if (!target.success) return Promise.resolve(fail('invalid_input'))
-      if (!isIndependentTargetInDomain(options.domain, target.data))
-        return Promise.resolve(fail('forbidden'))
-      const pending = Promise.resolve()
-        .then(() =>
-          options.storage.read({
-            domain: options.domain,
-            ...STANDALONE_READ,
-            requestKey: randomUUID(),
-            input: json({ domain: options.domain, target: target.data }),
-          }),
-        )
-        .then((result): StandaloneTargetReadResult => {
-          if (result.kind !== 'read') return fail('unavailable')
-          const parsed = StandaloneTargetReadResultSchema.parse(result.output)
-          return parsed.kind === 'found' && !equal(parsed.projection.target, target.data)
-            ? fail('unavailable')
-            : parsed
-        })
-        .catch(() => fail('unavailable'))
-      active.add(pending)
-      void pending.then(() => active.delete(pending))
-      return pending
+      return readStandaloneTarget(options, closing !== undefined, active, raw)
     },
     mutate(raw: StandaloneMutation): Promise<SettingsCommitResult> {
       const reject = (reason: SettingsFailure['reason']) =>
@@ -143,6 +284,17 @@ export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions)
           ),
         )
         .catch((): SettingsCommitResult => ({ kind: 'unknown', operationId: command.operationId }))
+      active.add(pending)
+      void pending.then(() => active.delete(pending))
+      return pending
+    },
+    provisionMany(
+      input: Readonly<{ operationId: string; items: readonly StandaloneProvisionItem[] }>,
+    ): Promise<StandaloneProvisionManyResult> {
+      if (closing) return Promise.resolve({ kind: 'rejected', reason: 'closing' })
+      const request = provisionManyRequest(options, input)
+      if (request.kind === 'failure') return Promise.resolve(request.failure)
+      const pending = commitProvisionMany(options, identity, batchResult, changes, request.command)
       active.add(pending)
       void pending.then(() => active.delete(pending))
       return pending

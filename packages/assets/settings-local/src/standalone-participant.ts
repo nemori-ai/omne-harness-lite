@@ -1,12 +1,18 @@
 import { isIndependentTargetInDomain } from './standalone-records.ts'
-import { sourceWriteIsOpen, sourceTargetWriteBinding } from './source-write.ts'
+import {
+  sourceWriteIsOpen,
+  sourceWriteManyIsOpen,
+  sourceTargetProvisionManyBindings,
+  sourceTargetWriteBinding,
+} from './source-write.ts'
 import { readStandaloneSettingsRecord as row } from './standalone-records.ts'
-import { defineSettings } from '@omne-harness/settings'
+import { defineSettings, type SettingsTarget } from '@omne-harness/settings'
 import type { ParticipantModule, ParticipantPort } from '@omne-harness/sql-contract/worker'
-import { canonical, digest, stateKey, withinBudget } from './encoding.ts'
+import { canonical, digest, equal, stateKey, withinBudget } from './encoding.ts'
 import { domainSchema } from './schema.ts'
 import {
   StandaloneMutationSchema,
+  StandaloneProvisionManySchema,
   STANDALONE_PARTICIPANT,
   STANDALONE_PROTOCOL,
   type StandaloneMutation,
@@ -111,6 +117,56 @@ function mutate(facts: Readonly<Record<string, unknown>>, port: ParticipantPort)
   )
   return { kind: 'participated' as const, response: { kind: 'changed', revision } }
 }
+function provisionMany(facts: Readonly<Record<string, unknown>>, port: ParticipantPort) {
+  const domain = domainSchema.parse(facts['domain'])
+  const command = StandaloneProvisionManySchema.parse(facts['command'])
+  const bindings = sourceTargetProvisionManyBindings(domain, command)
+  for (const binding of bindings)
+    if (!sourceWriteManyIsOpen(port, binding)) return fail('forbidden')
+  const outcomes: { target: SettingsTarget; status: 'ready'; revision: number }[] = []
+  for (const item of command.items) {
+    const record = item.record
+    const target = record.target
+    if (!isIndependentTargetInDomain(domain, target)) return fail('forbidden')
+    const key = stateKey(domain.scope, target)
+    const previous = row(port, key)
+    if (previous?.retired) return fail('forbidden')
+    const adopted = adoptDefinition(port, record)
+    if ('kind' in adopted) return adopted
+    const { definition, definitionRef } = adopted
+    if (
+      item.allowUpdate === false &&
+      previous !== null &&
+      !equal(previous.projection.definitionRef, definitionRef)
+    )
+      return fail('definition_changed')
+    let base = previous?.projection.ownerRevision ?? 0
+    if (previous?.withdrawn === true) {
+      if (base >= Number.MAX_SAFE_INTEGER - 1) return fail('limit_exceeded')
+      base += 1
+    }
+    if (base >= Number.MAX_SAFE_INTEGER - 1) return fail('limit_exceeded')
+    const revision = base + 1
+    const next = {
+      retired: false,
+      projection: {
+        target,
+        definition,
+        definitionRef,
+        sourceLayout: record.sources,
+        publicationRef: record.publicationRef,
+        grants: record.grants,
+        ownerRevision: revision,
+      },
+    }
+    port.execute(
+      'INSERT INTO st_targets (target_key, scope_ref, retired, record) VALUES (?, ?, ?, ?) ON CONFLICT(target_key) DO UPDATE SET retired=excluded.retired, record=excluded.record',
+      [key, target.scopeRef, 0, canonical(next)],
+    )
+    outcomes.push({ target, status: 'ready', revision })
+  }
+  return { kind: 'participated' as const, response: { kind: 'changed', items: outcomes } }
+}
 export default {
   participant: STANDALONE_PARTICIPANT,
   protocol: STANDALONE_PROTOCOL,
@@ -118,6 +174,7 @@ export default {
     if (!withinBudget(facts)) return fail('limit_exceeded')
     try {
       if (facts['kind'] === 'mutate') return mutate(facts, port)
+      if (facts['kind'] === 'provisionMany') return provisionMany(facts, port)
       return fail('invalid_input')
     } catch {
       return { kind: 'failed', diagnostic: 'settings_target_invalid_data' }
