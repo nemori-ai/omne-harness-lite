@@ -668,13 +668,16 @@ it('retries a refused registration with the same durable combination identities'
     reason: 'threw',
   })
   await rejected.open()
-  expect(registration).toHaveBeenCalledTimes(1)
+  const attempted = registration.mock.calls.length
+  expect(attempted).toBeGreaterThan(1)
   const retry = prepareTenantGovernance(options)
   w.setDestination(retry.destination)
   const runtime = await retry.open()
   if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
   cleanup.push(runtime.close)
-  expect(registration.mock.calls[1]).toEqual(registration.mock.calls[0])
+  expect(registration.mock.calls.slice(attempted)).toEqual(
+    registration.mock.calls.slice(0, attempted),
+  )
 })
 
 it('does not grant catalog access that the installation did not supply', async () => {
