@@ -58,6 +58,8 @@ describe('a generation profile', () => {
     ['a text output', { output: ['text'] }, ['output']],
     ['no text input', { input: ['image'] }, ['input']],
     ['no products', { maxProducts: '0' }, ['maxProducts']],
+    ['no upstream span', { deadlineMs: '0' }, ['deadlineMs']],
+    ['an upstream span not in milliseconds', { deadlineMs: '1h' }, ['deadlineMs']],
     [
       'a parameter declared twice',
       { parameters: [...IMAGE.parameters, IMAGE.parameters[0]] },

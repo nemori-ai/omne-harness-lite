@@ -161,6 +161,8 @@ export type GenerationProfile = Readonly<{
   parameters: readonly GenerationParameterDeclaration[]
   maxProducts: string
   usageUnit?: string
+  /** How long the upstream may take once the request left, in milliseconds; absent, the deployment says. */
+  deadlineMs?: string
 }>
 
 export function generationInputOf(

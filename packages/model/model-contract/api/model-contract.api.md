@@ -2821,6 +2821,7 @@ export type GenerationProfile = Readonly<{
     parameters: readonly GenerationParameterDeclaration[];
     maxProducts: string;
     usageUnit?: string;
+    deadlineMs?: string;
 }>;
 export declare function generationInputOf(parameters: readonly GenerationParameterDeclaration[]): readonly [
     Modality,

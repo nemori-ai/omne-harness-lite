@@ -1,4 +1,4 @@
-import type { GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
+import { VIDEO_DEADLINE_MS, type GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
 import { FAL_MEDIA_RECORDS } from './media-records.ts'
 
 export const FAL_OWNER = '@omne-harness/pi-ai-fal'
@@ -42,12 +42,13 @@ export const FAL_RECORDS: readonly GenerationRecord[] = [
   },
   {
     name: 'fal-ai/ltx-video',
-    revision: '1',
+    revision: '2',
     route: { provider: 'fal', model: 'fal-ai/ltx-video' },
     status: 'current',
     generation: {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [{ name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } }],
       wire: { prompt: { field: 'prompt' } },
     },
