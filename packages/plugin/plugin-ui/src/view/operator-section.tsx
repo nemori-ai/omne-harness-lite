@@ -1,5 +1,16 @@
 import type { OperatorRowView } from '@omne-harness/plugin-protocol'
-import { Button, formatBytes, ImpactPanel, LoadingState } from '@omne-harness/ui-kit'
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  formatBytes,
+  IconButton,
+  ImpactPanel,
+  LoadingState,
+  MoreIcon,
+} from '@omne-harness/ui-kit'
 import { useEffect, useState, type JSX } from 'react'
 import type { OperatorRowsFace, OperatorRowsRead } from './operator-rows.ts'
 
@@ -80,9 +91,18 @@ export function OperatorSection({
                   <Button onClick={() => setAsking({ row, to: 'add' })}>同意并装上</Button>
                 )}
                 {consent && row.state === 'added' && (
-                  <Button variant="secondary" onClick={() => setAsking({ row, to: 'remove' })}>
-                    撤下
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <IconButton label={`「${row.title}」的更多`}>
+                        <MoreIcon aria-hidden="true" />
+                      </IconButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      <DropdownMenuItem onSelect={() => setAsking({ row, to: 'remove' })}>
+                        撤下…
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
               </li>
             ))}

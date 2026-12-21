@@ -534,7 +534,14 @@ describe('the operator rows a plugin brings', () => {
       'describe tool-kit',
     ])
     expect(await screen.findByText('已装上，在运行。')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '撤下' })).toBeTruthy()
+    // Taking it down is occasional: it sits behind the row's ⋯, not as a worded button.
+    expect(screen.queryByRole('button', { name: '撤下' })).toBeNull()
+    fireEvent.pointerDown(screen.getByRole('button', { name: '「主创的工程宿主」的更多' }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '撤下…' }))
+    expect(screen.getByRole('dialog').textContent).toContain('它马上停下')
   })
 
   it('keeps the panel open with what the server said when it is refused', async () => {
