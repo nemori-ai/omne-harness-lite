@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { durabilityFromEnv, waitStorageReady } from '../src/serve-start.ts'
+import { durabilityFromEnv, waitsForStorage, waitStorageReady } from '../src/serve-start.ts'
 
 describe('serve start helpers', () => {
   it('reads a durability probe from the environment', () => {
@@ -8,6 +8,12 @@ describe('serve start helpers', () => {
     expect(durabilityFromEnv('not json')).toBeUndefined()
     expect(durabilityFromEnv('null')).toBeUndefined()
     expect(durabilityFromEnv('{"unreadable":"x"}')).toEqual({ unreadable: 'x' })
+  })
+
+  it('waits for storage only in a worker with a parent channel', () => {
+    expect(waitsForStorage({ OMNE_WAIT_STORAGE_IPC: '1' }, null)).toBe(false)
+    expect(waitsForStorage({ OMNE_WAIT_STORAGE_IPC: '1' }, () => undefined)).toBe(true)
+    expect(waitsForStorage({}, () => undefined)).toBe(false)
   })
 
   it('stops waiting for storage when the signal aborts', async () => {

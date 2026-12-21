@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
 import { openControl, withStop } from './control-port.ts'
 import { flushCompileCache } from './compile-cache.ts'
-import type { Child, ChildFiles, ChildSetting } from './daemon-children.ts'
+import type { Child, ChildEnd, ChildFiles, ChildSetting } from './daemon-children.ts'
 import { Children, socketOf, stopAll, stopAsked, supervise } from './daemon-supervision.ts'
 import { Front } from './daemon-front.ts'
 import { Liveness } from './daemon-liveness.ts'
@@ -470,6 +470,15 @@ function cleanFiles(options: DaemonOptions, cast: Cast, lock: Prepared['lock']):
   lock.release()
 }
 
+export async function stopStartedChildren(
+  children: Pick<Children, 'of'>,
+  names: readonly ChildName[],
+  deadlineMs: number,
+): Promise<(ChildName & ChildEnd)[]> {
+  const started = names.filter(name => children.of(name) !== undefined)
+  return stopAll(children, started, deadlineMs)
+}
+
 async function abortStart(
   options: DaemonOptions,
   cast: Cast,
@@ -477,8 +486,7 @@ async function abortStart(
   outcome: 'failed' | 'stopped',
 ): Promise<ServeResult> {
   cast.starts.stop()
-  const started = cast.names.filter(name => cast.children.of(name) !== undefined)
-  const stopped = await stopAll(cast.children, started, options.shutdownDeadlineMs)
+  const stopped = await stopStartedChildren(cast.children, cast.names, options.shutdownDeadlineMs)
   const settled = stopped.every(each => each.overall === 'settled')
   cleanFiles(options, cast, lock)
   options.write({

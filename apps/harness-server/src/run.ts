@@ -87,6 +87,7 @@ import {
   noopHostFiles,
   rootDeadlineOf,
   sealedAfterShutdownResult,
+  waitsForStorage,
   waitStorageReady,
   watchOf,
   type DurabilityProbe,
@@ -432,11 +433,7 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
             ...(options.role === 'storage' ? ['executionHost'] : []),
           ]
         : []
-    if (
-      options.role === 'worker' &&
-      process.env['OMNE_WAIT_STORAGE_IPC'] === '1' &&
-      typeof process.send === 'function'
-    ) {
+    if (options.role === 'worker' && waitsForStorage()) {
       const ready = await waitStorageReady(options.stop)
       if (ready === 'stopped') {
         options.write({ kind: 'shutdown-result', overall: 'settled', children: [] })

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Child } from '../src/daemon-children.ts'
-import { notUp, type StartCast } from '../src/daemon.ts'
+import { notUp, stopStartedChildren, type StartCast } from '../src/daemon.ts'
 import type { ChildName } from '../src/workers.ts'
 
 const storage: ChildName = { role: 'storage' }
@@ -84,6 +84,34 @@ describe('notUp', () => {
     expect(await notUp(missingWorker.cast, new AbortController().signal)).toEqual({
       failed: 'a worker',
     })
+  })
+
+  it('stops the preloaded worker when storage fails before it', async () => {
+    const worker = childOf(first)
+    const kill = vi.fn()
+    const process = {
+      connected: false,
+      pid: 2,
+      exitCode: null,
+      signalCode: null,
+      kill,
+      send: vi.fn(),
+    } as unknown as Child['process']
+    const running = {
+      ...first,
+      pid: 2,
+      process,
+      shutdown: Promise.resolve({ kind: 'shutdown-result', overall: 'settled' }),
+      exited: Promise.resolve(),
+    } as Child
+    const names: ChildName[] = [storage, first]
+    const children = { of: (name: ChildName) => (name.role === 'worker' ? running : undefined) }
+    const stopped = await stopStartedChildren(children, names, 100)
+    expect(kill).toHaveBeenCalledWith('SIGTERM')
+    expect(stopped).toEqual([
+      { ...first, overall: 'settled', report: { kind: 'shutdown-result', overall: 'settled' } },
+    ])
+    expect(worker.process.send).not.toHaveBeenCalled()
   })
 
   it('stops while waiting for either child', async () => {

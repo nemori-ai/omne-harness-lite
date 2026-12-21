@@ -129,7 +129,7 @@ export async function supervise(
 
 /** Stops the workers, then the storage service, and gives what each said as it left. */
 export async function stopAll(
-  children: Children,
+  children: Pick<Children, 'of'>,
   names: readonly ChildName[],
   deadlineMs: number,
 ): Promise<(ChildName & ChildEnd)[]> {

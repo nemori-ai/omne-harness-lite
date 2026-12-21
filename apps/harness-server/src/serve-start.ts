@@ -55,6 +55,13 @@ export function noopHostFiles(): HostFilesRuntime {
   } as HostFilesRuntime
 }
 
+export function waitsForStorage(
+  env: NodeJS.ProcessEnv = process.env,
+  send: unknown = process.send,
+): boolean {
+  return env['OMNE_WAIT_STORAGE_IPC'] === '1' && typeof send === 'function'
+}
+
 export function waitStorageReady(stop: AbortSignal): Promise<'ready' | 'stopped'> {
   return new Promise(resolve => {
     let settled = false
