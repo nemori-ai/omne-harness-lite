@@ -33,6 +33,7 @@ function byDomain(cookies: readonly BrowserCookie[]): Map<string, BrowserCookie[
  * before the process stops, cleared on request. Loading, keeping and clearing happen one after another. */
 export class TenantIdentity {
   #driver: BrowserDriver | undefined
+  #epoch = 0
   #loaded: Promise<'ready' | 'unavailable'> | undefined
   #kept = new Map<string, string>()
   #dirty = false
@@ -60,22 +61,28 @@ export class TenantIdentity {
         if (identity === TENANT_IDENTITY && this.#driver === driver) this.#changed()
       })
     }
-    this.#loaded ??= this.#next(async () => {
+    if (this.#loaded !== undefined) return this.#loaded
+    const epoch = this.#epoch
+    const loaded = this.#next(async () => {
+      if (this.#epoch !== epoch || this.#driver !== driver) return 'unavailable' as const
       const kept = await this.#keep.load().catch(() => 'unavailable' as const)
+      if (this.#epoch !== epoch || this.#driver !== driver) return 'unavailable' as const
       const brought =
         kept !== 'unavailable' &&
         (await driver.import(TENANT_IDENTITY, [...kept.values()].flat()).then(
           () => true,
           () => false,
         ))
+      if (this.#epoch !== epoch || this.#driver !== driver) return 'unavailable' as const
       if (kept === 'unavailable' || !brought) {
         this.#loaded = undefined
-        return 'unavailable'
+        return 'unavailable' as const
       }
       this.#kept = new Map([...kept].map(([domain, cookies]) => [domain, keyOf(cookies)]))
-      return 'ready'
+      return 'ready' as const
     })
-    return this.#loaded
+    this.#loaded = loaded
+    return loaded
   }
 
   #changed(): void {
@@ -92,22 +99,26 @@ export class TenantIdentity {
     this.#quiet = undefined
     return this.#next(async () => {
       const driver = this.#driver
+      const epoch = this.#epoch
       if (!this.#dirty || driver === undefined) return
       this.#dirty = false
       try {
         const now = byDomain(await driver.export(TENANT_IDENTITY))
+        if (this.#epoch !== epoch || this.#driver !== driver) return
         for (const [domain, cookies] of now) {
           const key = keyOf(cookies)
           if (this.#kept.get(domain) === key) continue
           await this.#keep.put(domain, cookies)
+          if (this.#epoch !== epoch || this.#driver !== driver) return
           this.#kept.set(domain, key)
         }
         for (const domain of [...this.#kept.keys()].filter(each => !now.has(each))) {
           await this.#keep.remove(domain)
+          if (this.#epoch !== epoch || this.#driver !== driver) return
           this.#kept.delete(domain)
         }
       } catch (error) {
-        this.#dirty = true
+        if (this.#epoch === epoch && this.#driver === driver) this.#dirty = true
         this.#keep.lost(error instanceof Error ? error.message : String(error))
       }
     })
@@ -116,6 +127,7 @@ export class TenantIdentity {
   ended(): void {
     this.#quiet?.()
     this.#quiet = undefined
+    this.#epoch += 1
     this.#driver = undefined
     this.#loaded = undefined
     this.#kept = new Map()
@@ -126,14 +138,16 @@ export class TenantIdentity {
   clear(): Promise<'cleared' | 'unavailable'> {
     this.#quiet?.()
     this.#quiet = undefined
+    this.#epoch += 1
+    this.#loaded = undefined
+    const epoch = this.#epoch
     return this.#next(async () => {
       this.#dirty = false
       const cleared = await this.#keep.clear().catch(() => 'unavailable' as const)
       if (cleared === 'unavailable') return cleared
       const driver = this.#driver
       if (driver !== undefined) await quietly(driver.forget(TENANT_IDENTITY))
-      this.#loaded = undefined
-      this.#kept = new Map()
+      if (this.#epoch === epoch) this.#kept = new Map()
       return cleared
     })
   }

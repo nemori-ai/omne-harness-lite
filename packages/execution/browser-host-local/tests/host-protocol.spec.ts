@@ -14,7 +14,7 @@ import {
   type HostProxy,
   type HostRequest,
 } from '../src/host-protocol.ts'
-import { normalizeBrowserProxy } from '../src/macos-backend.ts'
+import { normalizeBrowserProxy } from '../src/proxy.ts'
 
 const within = (limit: number) => fc.string({ maxLength: limit })
 const ask = fc.nat()
@@ -164,12 +164,107 @@ describe('the messages between a backend and its host program', () => {
     ).toBeUndefined()
   })
 
+  it('keeps normalized proxy fields within limits and free of control characters', () => {
+    fc.assert(
+      fc.property(
+        fc.string({ maxLength: 80 }),
+        fc.option(fc.string({ maxLength: 80 }), { nil: null }),
+        fc.option(fc.string({ maxLength: 80 }), { nil: null }),
+        fc.option(fc.string({ maxLength: 80 }), { nil: null }),
+        (server, bypass, username, password) => {
+          const normalized = normalizeBrowserProxy({
+            server,
+            ...(bypass === null ? {} : { bypass }),
+            ...(username === null ? {} : { username }),
+            ...(password === null ? {} : { password }),
+          })
+          if (normalized === undefined) return
+          expect(normalized.rules).not.toMatch(/[\r\n\0]/u)
+          expect(normalized.rules.length).toBeLessThanOrEqual(HOST_LIMITS.proxyRules)
+          expect(normalized.rules).not.toContain('@')
+          if (normalized.bypass !== null) {
+            expect(normalized.bypass).not.toMatch(/[\r\n\0]/u)
+            expect(normalized.bypass.length).toBeLessThanOrEqual(HOST_LIMITS.proxyBypass)
+          }
+          if (normalized.username !== null) {
+            expect(normalized.username).not.toMatch(/[\r\n\0]/u)
+            expect(normalized.username.length).toBeLessThanOrEqual(HOST_LIMITS.proxyCredential)
+          }
+          if (normalized.password !== null) {
+            expect(normalized.password).not.toMatch(/[\r\n\0]/u)
+            expect(normalized.password.length).toBeLessThanOrEqual(HOST_LIMITS.proxyCredential)
+          }
+        },
+      ),
+    )
+  })
+
   it.each([
     ['no command', { ask: 1 }],
     ['a negative ask', { ask: -1, command: { do: 'seat' } }],
     ['a fractional ask', { ask: 1.5, command: { do: 'seat' } }],
     ['an unknown command', { ask: 1, command: { do: 'navigate', url: 'http://a.test' } }],
     ['an unknown command with a target', { ask: 1, command: { do: 'navigate', target: 't' } }],
+    [
+      'a proxy whose rules carry a control character',
+      {
+        ask: 1,
+        command: {
+          do: 'proxy',
+          proxy: {
+            rules: 'http://gate.proxy.example:7777\nX-Inject: 1',
+            bypass: null,
+            username: null,
+            password: null,
+          },
+        },
+      },
+    ],
+    [
+      'a proxy whose bypass carries a control character',
+      {
+        ask: 1,
+        command: {
+          do: 'proxy',
+          proxy: {
+            rules: 'http://gate.proxy.example:7777',
+            bypass: 'localhost\r\nX-Inject: 1',
+            username: null,
+            password: null,
+          },
+        },
+      },
+    ],
+    [
+      'a proxy whose username carries a control character',
+      {
+        ask: 1,
+        command: {
+          do: 'proxy',
+          proxy: {
+            rules: 'http://gate.proxy.example:7777',
+            bypass: null,
+            username: 'user\nX-Inject: 1',
+            password: null,
+          },
+        },
+      },
+    ],
+    [
+      'a proxy whose password carries a control character',
+      {
+        ask: 1,
+        command: {
+          do: 'proxy',
+          proxy: {
+            rules: 'http://gate.proxy.example:7777',
+            bypass: null,
+            username: null,
+            password: 'pass\0word',
+          },
+        },
+      },
+    ],
     ['an open without an identity', { ask: 1, command: { do: 'open' } }],
     ['a close without a target', { ask: 1, command: { do: 'close' } }],
     [

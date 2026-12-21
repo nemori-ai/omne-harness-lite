@@ -24,7 +24,7 @@ import {
 } from '@omne-harness/browser'
 import { NO_SECRETS, NO_TENANT_IDENTITY } from '@omne-harness/browser/testing'
 import { browserTestPage } from '@omne-harness/execution-environment-contract/testing'
-import type { BrowserProxyConfig } from '../../src/macos-backend.ts'
+import type { BrowserProxyConfig } from '../../src/proxy.ts'
 import type { SeatProbe } from '../../src/macos-seat.ts'
 import { browserBackendFor } from '../../src/platforms.ts'
 

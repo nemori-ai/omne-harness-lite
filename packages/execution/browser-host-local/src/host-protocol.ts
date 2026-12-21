@@ -151,16 +151,24 @@ const byKind = <K extends string, R>(readers: Readers<K, R>, kind: unknown, fiel
 const nullableText = (value: unknown, limit: number): string | null | undefined =>
   value === null ? null : text(value, limit)
 
+const PROXY_CONTROL = /[\r\n\0]/u
+const proxyText = (value: unknown, limit: number): string | null | undefined => {
+  if (value === null) return null
+  const carried = text(value, limit)
+  return carried === undefined || PROXY_CONTROL.test(carried) ? undefined : carried
+}
+
 function readProxy(value: unknown): HostProxy | null | undefined {
   if (value === null) return null
   const fields = record(value)
   if (fields === undefined) return undefined
-  const rules = text(fields.rules, HOST_LIMITS.proxyRules)
-  const bypass = nullableText(fields.bypass, HOST_LIMITS.proxyBypass)
-  const username = nullableText(fields.username, HOST_LIMITS.proxyCredential)
-  const password = nullableText(fields.password, HOST_LIMITS.proxyCredential)
+  const rules = proxyText(fields.rules, HOST_LIMITS.proxyRules)
+  const bypass = proxyText(fields.bypass, HOST_LIMITS.proxyBypass)
+  const username = proxyText(fields.username, HOST_LIMITS.proxyCredential)
+  const password = proxyText(fields.password, HOST_LIMITS.proxyCredential)
   if (
     rules === undefined ||
+    rules === null ||
     rules.trim() === '' ||
     bypass === undefined ||
     username === undefined ||

@@ -34,6 +34,16 @@ import type {
 } from './backend.ts'
 import type { BrowserDecisionOracle } from './decision-oracle.ts'
 import {
+  AGENT_HOLD,
+  givenBackHold,
+  givenHold,
+  hiddenHold,
+  personHiddenHold,
+  releasedHold,
+  shownHold,
+  takenBackHold,
+} from './hold.ts'
+import {
   changesBetween,
   itemOf,
   matchesFor,
@@ -155,7 +165,7 @@ const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
 const rejected = (reason: InstanceRefusal, why?: string): InstanceAnswer<never> =>
   why === undefined ? { kind: 'rejected', reason } : { kind: 'rejected', reason, why }
 const UNKNOWN: InstanceAnswer<never> = { kind: 'unknown' }
-const AGENT: TabHold = { holder: 'agent' }
+const AGENT: TabHold = AGENT_HOLD
 const HELD = rejected('conflict', 'the person has the tab')
 const USED: PageEvent = { kind: 'person-used' }
 const PERSON_PICTURE_SIDE = 1280
@@ -328,7 +338,7 @@ class TabbedInstance implements BrowserInstance {
 
   private watchHidden(tab: Tab): void {
     tab.page.onHidden(() => {
-      if (tab.hold.holder === 'person') tab.hold = { ...tab.hold, window: 'hidden' }
+      tab.hold = personHiddenHold(tab.hold)
       this.changed()
     })
   }
@@ -338,8 +348,9 @@ class TabbedInstance implements BrowserInstance {
   }
 
   private async returned(tab: Tab): Promise<void> {
-    if (tab.hold.holder === 'person' && tab.hold.window === 'shown') await tab.page.hide()
-    tab.hold = AGENT
+    const released = releasedHold(tab.hold)
+    if (released.hide) await tab.page.hide()
+    tab.hold = released.hold
     tab.notes.push(USED)
     this.spendShot(tab)
   }
@@ -765,12 +776,9 @@ class TabbedInstance implements BrowserInstance {
     const found = this.tabFor(scope, tab)
     if (!('page' in found)) return found
     return this.turn(found, 'unknown', 'changes', async each => {
-      const { hold } = each
-      if (hold.holder === 'person' && hold.token !== null) return HELD
-      each.hold =
-        hold.holder === 'agent'
-          ? { holder: 'person', window: 'hidden', why: 'card', token }
-          : { ...hold, token }
+      const given = givenHold(each.hold, token)
+      if (given.kind === 'conflict') return HELD
+      each.hold = given.hold
       return done(await this.brief(each))
     })
   }
@@ -779,10 +787,14 @@ class TabbedInstance implements BrowserInstance {
     const found = this.tabFor(scope, tab)
     if (!('page' in found)) return found
     return this.turn(found, 'unknown', 'changes', async each => {
-      if (each.hold.holder === 'person') {
-        if (each.hold.token !== token)
-          return rejected('conflict', 'the tab is held for another hand-off')
-        await this.returned(each)
+      const taken = takenBackHold(each.hold, token)
+      if (taken.kind === 'conflict')
+        return rejected('conflict', 'the tab is held for another hand-off')
+      if (taken.kind === 'moved') {
+        if (taken.hide) await each.page.hide()
+        each.hold = taken.hold
+        each.notes.push(USED)
+        this.spendShot(each)
       }
       return done(await this.brief(each))
     })
@@ -815,13 +827,10 @@ class TabbedInstance implements BrowserInstance {
     if (present !== 'yes') return 'not-present'
     const answer = await this.turn(tab, 'closed', 'changes', async each => {
       const before = each.hold
-      const held: Extract<TabHold, { holder: 'person' }> =
-        before.holder === 'agent'
-          ? { holder: 'person', window: 'hidden', why: 'person', token: null }
-          : before
+      const { held, shown } = shownHold(before)
       each.hold = held
       if (await each.page.show().catch(() => false)) {
-        each.hold = { ...held, window: 'shown' }
+        each.hold = shown
         return done('shown' as const)
       }
       each.hold = before
@@ -834,10 +843,9 @@ class TabbedInstance implements BrowserInstance {
     const tab = this.personTab(id)
     if (tab === undefined) return 'not-found' as const
     const answer = await this.turn(tab, 'closed', 'changes', async each => {
-      if (each.hold.holder === 'person' && each.hold.window === 'shown') {
-        await each.page.hide()
-        each.hold = { ...each.hold, window: 'hidden' }
-      }
+      const hidden = hiddenHold(each.hold)
+      if (hidden.hide) await each.page.hide()
+      each.hold = hidden.hold
       return done('hidden' as const)
     })
     return answer.kind === 'done' ? answer.value : 'not-found'
@@ -851,12 +859,15 @@ class TabbedInstance implements BrowserInstance {
       'closed',
       'changes',
       async (each): Promise<InstanceAnswer<GivenBack>> => {
-        const { hold } = each
-        if (hold.holder === 'person' && hold.token !== null) {
-          if (card === null) return done({ ask: hold.token })
-          if (card.token !== hold.token || card.waits !== 'no') return done('card-waits')
+        const back = givenBackHold(each.hold, card)
+        if (back.kind === 'ask') return done({ ask: back.token })
+        if (back.kind === 'card-waits') return done('card-waits')
+        if (back.hide) await each.page.hide()
+        each.hold = back.hold
+        if (back.used) {
+          each.notes.push(USED)
+          this.spendShot(each)
         }
-        if (hold.holder === 'person') await this.returned(each)
         return done('returned')
       },
     )
