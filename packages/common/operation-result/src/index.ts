@@ -19,3 +19,27 @@ export function isSuccess<T, F>(
 ): result is { ok: T } | { ok: true } {
   return typeof result === 'object' && result !== null && 'ok' in result
 }
+
+const MAX_WORDS = 200
+
+const plain = (char: string): string =>
+  char <= ' ' || char === '\u007f' || /\s/u.test(char) ? ' ' : char
+
+/** One safe line for a failure: its kind, then each plain detail as `name=value`, never the kind alone. */
+export function failureWords<F extends Readonly<{ kind: string }>>(failure: F): string {
+  const details = Object.entries(failure).flatMap(([name, value]) =>
+    name !== 'kind' && ['string', 'number', 'boolean'].includes(typeof value)
+      ? [`${name}=${String(value)}`]
+      : [],
+  )
+  const said =
+    details.length === 0 ? failure.kind || 'failure' : `${failure.kind}: ${details.join(' ')}`
+  // Controls become spaces and an address loses its scheme marker, so the line is safe to log and to show.
+  const line = [...said]
+    .map(plain)
+    .join('')
+    .replace(/ {2,}/gu, ' ')
+    .trim()
+    .replaceAll('://', ':/ /')
+  return line.length <= MAX_WORDS ? line : `${line.slice(0, MAX_WORDS - 1)}…`
+}
