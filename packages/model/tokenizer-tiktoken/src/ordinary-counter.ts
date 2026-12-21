@@ -1,6 +1,7 @@
 import type { Tiktoken } from 'js-tiktoken/lite'
 import {
   loadNativeTokenizerBinding,
+  type NativePieceCacheInstance,
   type NativeTokenizerBinding,
   type NativeTokenizerOperatorInstance,
 } from './native-operator.ts'
@@ -92,12 +93,16 @@ export type ReusePiece = {
   peek?: (text: string) => number | undefined
   store?: (text: string, tokens: number) => void
 }
-export type OrdinaryCounter = (
-  text: string,
-  reuse?: ReusePiece,
-  cancelled?: () => void,
-  cancellationBytes?: Uint8Array,
-) => number
+export type OrdinaryCounter = {
+  (text: string, reuse?: ReusePiece, cancelled?: () => void, cancellationBytes?: Uint8Array): number
+  countOffsets?: (
+    cache: NativePieceCacheInstance,
+    lease: number,
+    text: string,
+    boundaries: readonly number[],
+    cancellationBytes?: Uint8Array,
+  ) => number
+}
 
 export function createOrdinaryCounter(
   engine: Tiktoken,
@@ -125,7 +130,7 @@ export function createRanksOrdinaryCounter(
     if (operator !== undefined) {
       const active = operator
       let compiledPattern: RegExp | undefined
-      return (text, reuse, cancelled = () => {}, cancellationBytes) => {
+      const counter: OrdinaryCounter = (text, reuse, cancelled = () => {}, cancellationBytes) => {
         if (text === '') return 0
         if (reuse === undefined) {
           cancelled()
@@ -135,6 +140,11 @@ export function createRanksOrdinaryCounter(
         pattern.lastIndex = 0
         return countWithNativePieceBatch(text, pattern, active, reuse, cancelled, cancellationBytes)
       }
+      const offsetCached = active.countOffsetsCached?.bind(active)
+      if (offsetCached !== undefined)
+        counter.countOffsets = (cache, lease, text, boundaries, cancellationBytes) =>
+          Number(offsetCached(cache, lease, text, [...boundaries], cancellationBytes))
+      return counter
     }
   }
   let lazyCounter: OrdinaryCounter | undefined

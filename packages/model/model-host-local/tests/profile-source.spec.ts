@@ -94,6 +94,14 @@ function definitionOf(route: string): ModelProfileDefinition<'llm'> {
   }
 }
 
+function definitionOfProvider(provider: string): ModelProfileDefinition<'llm'> {
+  const base = definitionOf(`${provider}/route`)
+  return {
+    ...base,
+    suppliers: [{ ...base.suppliers[0], provider: providerName(provider) }],
+  }
+}
+
 function sourceOf(routes: readonly string[]) {
   return createOfficialProfileSource({
     definitions: routes.map(definitionOf),
@@ -251,6 +259,56 @@ it('reads current credential presence once per provider and Access without resol
   })
   expect(second.ok.source.digest).not.toBe(first.ok.source.digest)
   expect(second.ok.source.revision).not.toBe(first.ok.source.revision)
+})
+
+it('batches credential presence for every provider through layersOf when the port offers it', async () => {
+  const definitions = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(definitionOfProvider)
+  const layerCalls: unknown[] = []
+  let batchCalls = 0
+  const source = createOfficialProfileSource({ definitions, updatedAt: UPDATED_AT }, () => ({
+    layerOf: query => {
+      layerCalls.push(query)
+      return { failure: { kind: 'missing' as const } }
+    },
+    layersOf: queries => {
+      batchCalls += 1
+      return queries.map(() => ({ ok: { layer: 'official' as const } }))
+    },
+    resolve: () => {
+      throw new Error('presence must not read secrets')
+    },
+  }))
+  const read = await source.read({ principal, tenant: TENANT })
+  if (!('ok' in read)) throw new Error('source failure')
+  expect(batchCalls).toBe(1)
+  expect(layerCalls).toEqual([])
+  expect(read.ok.candidates.map(candidate => candidate.credential)).toEqual([
+    'available',
+    'available',
+    'available',
+    'available',
+    'available',
+    'available',
+  ])
+})
+
+it('keeps every credential unavailable when a batched layersOf call fails', async () => {
+  const definitions = ['p1', 'p2'].map(definitionOfProvider)
+  const source = createOfficialProfileSource({ definitions, updatedAt: UPDATED_AT }, () => ({
+    layerOf: () => ({ ok: { layer: 'official' as const } }),
+    layersOf: () => {
+      throw new Error('custody down')
+    },
+    resolve: () => {
+      throw new Error('presence must not read secrets')
+    },
+  }))
+  const read = await source.read({ principal, tenant: TENANT })
+  if (!('ok' in read)) throw new Error('source failure')
+  expect(read.ok.candidates.map(candidate => candidate.credential)).toEqual([
+    'unavailable',
+    'unavailable',
+  ])
 })
 
 it('keeps uncertain credential presence unknown while the official profiles remain selectable', async () => {

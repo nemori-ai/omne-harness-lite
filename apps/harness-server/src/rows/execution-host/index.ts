@@ -1,4 +1,3 @@
-import { isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   createHostFilesPlugin,
@@ -7,7 +6,6 @@ import {
 import { screenDevice, type HostDevice } from '@omne-harness/execution-environment-host-local'
 import { browserDevice } from '@omne-harness/browser-host-local'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
-import { z } from 'zod'
 import { ConfigError } from '../../config-schema.ts'
 import { instantTextOf } from '../../entry/time.ts'
 import type { HostFilesRuntime } from '../../host-files.ts'
@@ -15,44 +13,12 @@ import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { offerBrowser, offerNoBrowser, systemBrowser, type BrowserSource } from '../browser/browser.ts'
 import { browserDecisionsFor } from '../browser/browser-decisions.ts'
+import { parseExecutionHostRowConfig } from './config.ts'
 import { recordHostOffers } from './offers.ts'
 
 export const hostFactoryBindings: Readonly<Record<string, string>> = {
   executionHost: 'execution-host',
 }
-
-const absolutePath = z
-  .string()
-  .refine(value => (process.platform === 'win32' ? /^[a-z]:[\\/]/i.test(value) : isAbsolute(value)))
-const rowConfig = z
-  .object({
-    stateDirectory: absolutePath,
-    maintainIntervalMs: z.number().int().positive().safe().default(60000),
-    /** False: the host does not look for a screen backend and offers no `screen`. */
-    screen: z.boolean().default(true),
-    /** Absent: the host offers no `browser`. */
-    browser: z
-      .object({
-        /** The host program the browsers of this machine run in. */
-        executable: absolutePath,
-        /** How many browser processes this machine runs at once, across every worker. */
-        processes: z.number().int().positive().max(32).default(2),
-        tabsPerTenant: z.number().int().positive().safe().default(20),
-        readCharsMax: z.number().int().positive().safe().default(64_000),
-        proxy: z
-          .object({
-            server: z.string().trim().min(1),
-            bypass: z.string().optional(),
-            username: z.string().optional(),
-            password: z.string().optional(),
-          })
-          .strict()
-          .optional(),
-      })
-      .strict()
-      .optional(),
-  })
-  .passthrough()
 
 export type ScreenChoice = Readonly<{ screen: () => ReturnType<typeof hostScreen> }>
 
@@ -84,10 +50,8 @@ function countedAcrossWorkers(ctx: Context, runtime: HostFilesRuntime): void {
 export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: HostSources) {
   const factory = createHostFilesPlugin(runtime.domain)
   function parseConfig(value: unknown) {
-    const parsed = rowConfig.safeParse(value)
-    if (!parsed.success)
-      throw new ConfigError('invalid-config', 'invalid execution-host configuration')
-    const { maintainIntervalMs, screen, browser, ...memberInput } = parsed.data
+    const parsed = parseExecutionHostRowConfig(value)
+    const { maintainIntervalMs, screen, browser, ...memberInput } = parsed
     const member = factory.Config['~standard'].validate(memberInput)
     if ('issues' in member)
       throw new ConfigError('invalid-config', 'invalid execution-host configuration')
@@ -95,7 +59,7 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
       maintainIntervalMs,
       screen,
       browser,
-      stateDirectory: parsed.data.stateDirectory,
+      stateDirectory: parsed.stateDirectory,
       member: member.value,
     }
   }

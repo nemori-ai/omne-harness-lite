@@ -391,38 +391,67 @@ async function loadRows(
     }
     return { loaded, complete: true }
   }
+  if (budget.stopped()) return { loaded, complete: false }
   const promises = new Map<number, Promise<'loaded' | 'failed'>>()
-  let stalled = false
+  const dependents: number[][] = Array.from({ length: options.rows.length }, () => [])
+  const remaining: number[] = []
   for (let index = 0; index < options.rows.length; index += 1) {
-    if (budget.stopped()) return { loaded, complete: false }
-    if (!stalled) {
-      for (const dep of deps[index] ?? []) {
-        const pending = promises.get(dep)
-        if (pending === undefined) continue
-        const won = await budget.within(pending)
-        if (won === STOP) return { loaded, complete: false }
-        if (won === DEADLINE || won === 'failed') {
-          stalled = true
-          break
-        }
-      }
-    }
-    const row = options.rows[index]
-    if (row === undefined) continue
-    promises.set(index, make(row).settled)
+    const needs = deps[index] ?? []
+    remaining[index] = needs.length
+    for (const dep of needs) dependents[dep]?.push(index)
   }
-  if (!stalled && promises.size > 0) {
-    let signalFailure: (() => void) | undefined
-    const failed = new Promise<'failed'>(resolve => {
-      signalFailure = () => resolve('failed')
+  let stalled = false
+  let made = 0
+  let open = 0
+  let settled = false
+  let resolveDone = (): void => {}
+  const done = new Promise<void>(resolve => {
+    resolveDone = resolve
+  })
+  const finish = (): void => {
+    if (settled || stalled || made !== options.rows.length || open !== 0) return
+    settled = true
+    resolveDone()
+  }
+  const fail = (): void => {
+    if (stalled) return
+    stalled = true
+    startRemaining()
+    settled = true
+    resolveDone()
+  }
+  const startRemaining = (): void => {
+    for (let index = 0; index < options.rows.length; index += 1) makeAt(index)
+  }
+  const makeAt = (index: number): void => {
+    const row = options.rows[index]
+    if (row === undefined || promises.has(index)) return
+    made += 1
+    open += 1
+    const pending = make(row).settled
+    promises.set(index, pending)
+    void pending.then(outcome => {
+      open -= 1
+      if (outcome === 'failed') {
+        fail()
+        return
+      }
+      if (stalled) return
+      for (const dependent of dependents[index] ?? []) {
+        remaining[dependent] = (remaining[dependent] ?? 0) - 1
+        if (remaining[dependent] === 0) makeAt(dependent)
+      }
+      finish()
     })
-    for (const pending of promises.values())
-      void pending.then(outcome => {
-        if (outcome === 'failed') signalFailure?.()
-      })
-    const all = Promise.all(promises.values()).then(() => 'loaded' as const)
-    const won = await budget.within(Promise.race([all, failed]))
-    if (won === STOP) return { loaded, complete: false }
+  }
+  for (let index = 0; index < options.rows.length; index += 1)
+    if (remaining[index] === 0) makeAt(index)
+  finish()
+  const won = await budget.within(done)
+  if (won === STOP) return { loaded, complete: false }
+  if (won === DEADLINE && !stalled) {
+    stalled = true
+    startRemaining()
   }
   return { loaded, complete: true }
 }

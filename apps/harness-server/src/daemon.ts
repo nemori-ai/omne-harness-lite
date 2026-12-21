@@ -1,13 +1,15 @@
 import { pluginRows, type PluginRow } from './types.ts'
-import { rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
 import { openControl, withStop } from './control-port.ts'
 import { flushCompileCache } from './compile-cache.ts'
-import type { ChildFiles, ChildSetting } from './daemon-children.ts'
+import type { Child, ChildEnd, ChildFiles, ChildSetting } from './daemon-children.ts'
 import { Children, socketOf, stopAll, stopAsked, supervise } from './daemon-supervision.ts'
 import { Front } from './daemon-front.ts'
+import { layerWith, type Layer } from './daemon-external.ts'
+import { externalRequest, isExternalRequest } from './external-live.ts'
 import { Liveness } from './daemon-liveness.ts'
 import { askChild, UNIT_TOPIC } from './parent-channel.ts'
 import { loadTree } from './plugin-tree.ts'
@@ -23,6 +25,7 @@ import { SLOT_SPAWN_AT_BUSY, WORKER_HEARTBEAT } from './local/operator-defaults.
 import { budgetFor, budgetOf, unfitOf, type Budget, type BudgetRule } from './slot-budget.ts'
 import { SlotsHeard, placementOf } from './slot-standing.ts'
 import { layersUnfit, settledWorkers, type ChildName } from './workers.ts'
+import { probeDurableFiles } from '@omne-harness/sqlite-provider'
 
 type Line = Readonly<Record<string, unknown>>
 
@@ -106,7 +109,15 @@ const result = (exitCode: ServeResult['exitCode'], accepting: boolean): ServeRes
   implementations: { real: 0, 'contract-double': 0, 's0-double': 0 },
 })
 
-type Prepared = Readonly<{ tree: ReturnType<typeof loadTree>; lock: Readonly<{ release(): void }> }>
+type DurabilityProbe =
+  | Awaited<ReturnType<typeof probeDurableFiles>>
+  | Readonly<{ unreadable: string }>
+
+type Prepared = Readonly<{
+  tree: ReturnType<typeof loadTree>
+  lock: Readonly<{ release(): void }>
+  durability: DurabilityProbe
+}>
 
 async function prepared(options: DaemonOptions): Promise<Prepared | undefined> {
   const { stderr, stateRoot } = options
@@ -133,7 +144,10 @@ async function prepared(options: DaemonOptions): Promise<Prepared | undefined> {
     opened.lock.release()
     return undefined
   }
-  return { tree, lock: opened.lock }
+  const durability = await probeDurableFiles(stateRoot).catch((error: unknown) => ({
+    unreadable: String((error as { code?: unknown }).code ?? error),
+  }))
+  return { tree, lock: opened.lock, durability }
 }
 
 type Cast = Readonly<{
@@ -221,7 +235,11 @@ const childDeadlines = (
 
 const machineOf = () => ({ cores: availableParallelism(), memoryBytes: totalmem() })
 
-function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
+function castOf(
+  options: DaemonOptions,
+  rule: BudgetRule | undefined,
+  durability: DurabilityProbe,
+): Cast {
   const { stderr, stateRoot } = options
   const { workers, distribution } = settledWorkers(options.distribution, machineOf())
   const files = assemblyFiles({ ...options, distribution })
@@ -285,6 +303,7 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
     shutdownDeadlineMs: options.shutdownDeadlineMs,
     ...childDeadlines(options),
     files,
+    env: { ...process.env, OMNE_DURABILITY_PROBE: JSON.stringify(durability) },
     forward: record => options.write(record),
     ...(rawLineWriter === undefined ? {} : { forwardLine: rawLineWriter }),
     stderr,
@@ -322,26 +341,134 @@ type StartUp = 'up' | 'stopped' | Readonly<{ failed: string }>
 const stopReason = (stop: AbortSignal): string =>
   typeof stop.reason === 'string' ? stop.reason : 'stop signal'
 
-async function notUp(
-  { children, storage, slots, liveness }: Cast,
+async function upOf(
+  asked: Promise<'stop'>,
+  work: Promise<Child | undefined>,
+  failed: string,
+): Promise<'up' | 'stopped' | { failed: string }> {
+  const got = await Promise.race([asked, work])
+  if (got === 'stop') return 'stopped'
+  return got === undefined ? { failed } : 'up'
+}
+
+function tellWorker(worker: Child | undefined): StartUp {
+  if (worker === undefined) return { failed: 'a worker' }
+  if (worker.process.connected) worker.process.send?.({ control: 'storage-ready' })
+  return 'up'
+}
+
+export type StartCast = Readonly<{
+  children: Pick<Children, 'start' | 'of'>
+  storage: ChildName
+  slots: readonly ChildName[]
+  liveness: Pick<Liveness, 'ready'>
+}>
+
+export async function notUp(
+  { children, storage, slots, liveness }: StartCast,
   stop: AbortSignal,
 ): Promise<StartUp> {
   const asked = stopAsked(stop)
-  flushCompileCache()
-  const start = async (name: ChildName, label: string): Promise<StartUp> => {
-    if (stop.aborted) return 'stopped'
-    const got = await Promise.race([asked, children.start(name)])
-    if (got === 'stop') return 'stopped'
-    return got === undefined ? { failed: label } : 'up'
-  }
-  const storageUp = await start(storage, 'the storage service')
-  if (storageUp !== 'up') return storageUp
   const [first] = slots
   if (first === undefined) return { failed: 'a worker' }
-  const firstUp = await start(first, 'a worker')
+  const storageStart = upOf(asked, children.start(storage), 'the storage service')
+  const firstStart = upOf(asked, children.start(first, { OMNE_WAIT_STORAGE_IPC: '1' }), 'a worker')
+  const storageUp = await storageStart
+  if (storageUp !== 'up') return storageUp
+  const told = tellWorker(children.of(first))
+  if (told !== 'up') return told
+  const firstUp = await firstStart
   if (firstUp !== 'up') return firstUp
   liveness.ready(first.slot as number)
   return 'up'
+}
+
+function externalsOf(
+  options: DaemonOptions,
+  cast: Cast,
+  ask: AskChild,
+): (asking: unknown, tell: (line: Line) => void) => Promise<void> {
+  let busy = false
+  return async (asking, tell) => {
+    const refuse = (reason: string, detail: string): void =>
+      tell({ kind: 'result', outcome: 'refused', reason, detail })
+    const parsed = externalRequest.safeParse(asking)
+    if (!parsed.success) return refuse('bad-request', parsed.error.issues[0]?.message ?? '')
+    const file = cast.files.operator
+    if (file === undefined || options.operator === undefined)
+      return refuse('no-operator-layer', 'this daemon started without an operator layer')
+    if (busy) return refuse('busy', 'another external request is in flight')
+    busy = true
+    try {
+      const before = readFileSync(file, 'utf8')
+      const layer = layerWith(
+        JSON.parse(before) as Layer,
+        options.distribution as Parameters<typeof layerWith>[1],
+        parsed.data,
+      )
+      writeFileSync(file, JSON.stringify(layer), { mode: 0o600 })
+      const running = cast.slots.filter(slot => cast.children.of(slot) !== undefined)
+      const answers = await Promise.all(
+        running.map(async slot => ({
+          slot: slot.slot as number,
+          lines: (await ask('worker', 'control', parsed.data, slot.slot as number)) ?? [],
+        })),
+      )
+      const result = (lines: readonly Line[]) => lines.find(line => line['kind'] === 'result')
+      const refused = answers.filter(
+        each => result(each.lines)?.['outcome'] === 'refused' && parsed.data.action === 'add',
+      )
+      if (refused.length > 0) {
+        writeFileSync(file, before, { mode: 0o600 })
+        const back = { op: 'external', action: 'remove', id: parsed.data.id }
+        await Promise.all(
+          answers
+            .filter(each => result(each.lines)?.['outcome'] === 'added')
+            .map(each => ask('worker', 'control', back, each.slot)),
+        )
+        tell(result(refused[0]?.lines ?? []) ?? { kind: 'result', outcome: 'refused' })
+        return
+      }
+      tell({
+        kind: 'result',
+        outcome: parsed.data.action === 'add' ? 'added' : 'removed',
+        id: parsed.data.id,
+        workers: answers.map(each => ({ slot: each.slot, ...result(each.lines) })),
+      })
+    } finally {
+      busy = false
+    }
+  }
+}
+
+export function swapsAfter(swaps: readonly unknown[], done: unknown): unknown[] {
+  const rowOf = (asking: unknown) =>
+    typeof asking === 'object' && asking !== null ? Reflect.get(asking, 'row') : undefined
+  const row = rowOf(done)
+  return [...swaps.filter(each => row === undefined || rowOf(each) !== row), done]
+}
+
+const isStatusRequest = (asking: unknown): boolean =>
+  typeof asking === 'object' && asking !== null && Reflect.get(asking, 'op') === 'status'
+
+async function statusOf(options: DaemonOptions, cast: Cast, ask: AskChild): Promise<Line> {
+  const running = cast.slots.filter(slot => cast.children.of(slot) !== undefined)
+  const first = running[0]
+  const told =
+    first === undefined ? null : await ask('worker', 'control', { op: 'status' }, first.slot)
+  const external = told?.find(line => line['kind'] === 'status')?.['external'] ?? null
+  return {
+    kind: 'status',
+    serving: true,
+    pid: process.pid,
+    port: options.port,
+    storage: { pid: cast.children.of(cast.storage)?.pid ?? null },
+    workers: cast.slots.map(slot => ({
+      slot: slot.slot,
+      pid: cast.children.of(slot)?.pid ?? null,
+    })),
+    external,
+  }
 }
 
 type Served = Readonly<{
@@ -373,10 +500,13 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
     await askChild(child, topic)(asking, line => lines.push(line))
     return lines
   }
+  const externals = externalsOf(options, cast, ask)
   const control = await openControl(
     stateRoot,
     withStop(
       async (asking, tell) => {
+        if (isExternalRequest(asking)) return externals(asking, tell)
+        if (isStatusRequest(asking)) return tell(await statusOf(options, cast, ask))
         const swap =
           typeof asking === 'object' &&
           asking !== null &&
@@ -394,7 +524,8 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
         const refused = lines.filter(
           line => line['kind'] === 'result' && line['outcome'] !== 'swapped',
         )
-        if (refused.length === 0) cast.swaps.push(asking)
+        if (refused.length === 0)
+          cast.swaps.splice(0, cast.swaps.length, ...swapsAfter(cast.swaps, asking))
         for (const line of lines) if (!refused.includes(line)) tell(line)
         for (const line of refused) tell(line)
       },
@@ -422,6 +553,7 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
       .filter(name => children.of(name) !== undefined)
       .map(name => ({ ...name, accepting: true, pid: children.of(name)?.pid ?? 0 })),
   })
+  setImmediate(flushCompileCache)
   return { heartbeat, door, control }
 }
 
@@ -432,6 +564,15 @@ function cleanFiles(options: DaemonOptions, cast: Cast, lock: Prepared['lock']):
   lock.release()
 }
 
+export async function stopStartedChildren(
+  children: Pick<Children, 'of'>,
+  names: readonly ChildName[],
+  deadlineMs: number,
+): Promise<(ChildName & ChildEnd)[]> {
+  const started = names.filter(name => children.of(name) !== undefined)
+  return stopAll(children, started, deadlineMs)
+}
+
 async function abortStart(
   options: DaemonOptions,
   cast: Cast,
@@ -439,8 +580,7 @@ async function abortStart(
   outcome: 'failed' | 'stopped',
 ): Promise<ServeResult> {
   cast.starts.stop()
-  const started = cast.names.filter(name => cast.children.of(name) !== undefined)
-  const stopped = await stopAll(cast.children, started, options.shutdownDeadlineMs)
+  const stopped = await stopStartedChildren(cast.children, cast.names, options.shutdownDeadlineMs)
   const settled = stopped.every(each => each.overall === 'settled')
   cleanFiles(options, cast, lock)
   options.write({
@@ -469,9 +609,10 @@ async function wound(
   starts.stop()
   clearInterval(served.heartbeat)
   await served.control?.close()
-  await new Promise<void>(resolve => {
+  const doorClosed = new Promise<void>(resolve => {
     served.door.close(() => resolve())
   })
+  served.door.closeIdleConnections()
   if (loop !== undefined) options.write(loop)
   const started = names.filter(name => children.of(name) !== undefined)
   const starting = new Set(
@@ -480,6 +621,8 @@ async function wound(
       .map(name => name.slot),
   )
   const stopped = await stopAll(children, started, options.shutdownDeadlineMs)
+  served.door.closeAllConnections()
+  await doorClosed
   const left = stopped.filter(
     each => each.overall === 'settled' || each.slot === undefined || !starting.has(each.slot),
   )
@@ -503,7 +646,7 @@ async function readied(
   const kept = pluginRows(ready.tree.rows).find(row => row.plugin === 'storageRow')?.config
   const rule = budgetOf(distribution, kept, workers)
   const unfit = layersUnfit() ?? unfitOf(rule, workers)
-  if (unfit === undefined) return { ready, cast: castOf(options, rule) }
+  if (unfit === undefined) return { ready, cast: castOf(options, rule, ready.durability) }
   options.stderr(`daemon: ${unfit}`)
   ready.lock.release()
   return undefined

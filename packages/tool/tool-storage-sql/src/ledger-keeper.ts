@@ -36,14 +36,53 @@ export type Snapshot = Readonly<{
   bytes: number
 }>
 
-function frozen<T>(value: T): T {
+const OMIT = Symbol('omit')
+
+function clonePrimitive(value: unknown): unknown {
+  if (value === null) return null
+  if (typeof value === 'number')
+    return Number.isFinite(value) ? (Object.is(value, -0) ? 0 : value) : null
+  if (typeof value === 'string' || typeof value === 'boolean') return value
+  if (typeof value === 'bigint') throw new TypeError('Do not know how to serialize a BigInt')
+  return OMIT
+}
+
+function cloneArray(value: readonly unknown[]): unknown[] {
+  const items: unknown[] = []
+  for (let index = 0; index < value.length; index += 1) {
+    const item = cloneJson(value[index])
+    items.push(item === OMIT ? null : item)
+  }
+  return items
+}
+
+function cloneRecord(value: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const copy: Record<string, unknown> = {}
+  for (const key of Object.keys(value)) {
+    const item = cloneJson(value[key])
+    if (item !== OMIT) copy[key] = item
+  }
+  return copy
+}
+
+function cloneJson(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') return clonePrimitive(value)
+  const toJSON = (value as { toJSON?: unknown }).toJSON
+  if (typeof toJSON === 'function') return cloneJson((toJSON as () => unknown).call(value))
+  return Array.isArray(value) ? cloneArray(value) : cloneRecord(value as Record<string, unknown>)
+}
+
+function deepFreeze<T>(value: T): T {
   if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const member of Object.values(value)) frozen(member)
+  for (const member of Object.values(value)) deepFreeze(member)
   return Object.freeze(value)
 }
 
-const stored = (record: LedgerRecord): LedgerRecord =>
-  frozen(JSON.parse(JSON.stringify(record)) as LedgerRecord)
+const stored = (record: LedgerRecord): LedgerRecord => {
+  const cloned = cloneJson(record)
+  if (cloned === OMIT) throw new TypeError('a ledger record is not JSON')
+  return deepFreeze(cloned as LedgerRecord)
+}
 
 const inKeyOrder = (records: Iterable<readonly [string, LedgerRecord]>) =>
   new Map([...records].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)))
@@ -51,9 +90,19 @@ const inKeyOrder = (records: Iterable<readonly [string, LedgerRecord]>) =>
 /** One read's worth: a snapshot larger than this is not held, and the next read asks the store. */
 const SNAPSHOT_BYTES = READ_OUTPUT_BYTES
 
+const recordBytes = new WeakMap<LedgerRecord, number>()
+
+function bytesOfRecord(record: LedgerRecord): number {
+  const known = recordBytes.get(record)
+  if (known !== undefined) return known
+  const bytes = Buffer.byteLength(JSON.stringify(record), 'utf8')
+  if (Object.isFrozen(record)) recordBytes.set(record, bytes)
+  return bytes
+}
+
 const bytesOf = (records: Iterable<LedgerRecord>): number => {
   let total = 0
-  for (const record of records) total += Buffer.byteLength(JSON.stringify(record), 'utf8')
+  for (const record of records) total += bytesOfRecord(record)
   return total
 }
 
@@ -90,14 +139,20 @@ export function judged(
   answer: Extract<LedgerRecordRead, { kind: 'complete' }>,
   key: string,
 ): Snapshot {
-  const same = held?.revision === answer.revision
+  const same = held !== undefined && held.revision === answer.revision
   const records = new Map(same ? held.records : [])
-  if (answer.record !== null) records.set(key, answer.record)
+  let bytes = same ? held.bytes : 0
+  if (answer.record !== null) {
+    const before = records.get(key)
+    if (before !== undefined) bytes -= bytesOfRecord(before)
+    records.set(key, answer.record)
+    bytes += bytesOfRecord(answer.record)
+  }
   return {
     revision: answer.revision,
     records: inKeyOrder(records),
     whole: (same && held.whole) || answer.revision === INITIAL_REVISION,
-    bytes: bytesOf(records.values()),
+    bytes,
   }
 }
 
@@ -113,15 +168,15 @@ function applied(
     if (write.kind === 'put') {
       const key = recordKey(write.record)
       const before = next.get(key)
-      if (before !== undefined) bytes -= Buffer.byteLength(JSON.stringify(before), 'utf8')
+      if (before !== undefined) bytes -= bytesOfRecord(before)
       const kept = stored(write.record)
       added ||= before === undefined
       next.set(key, kept)
-      bytes += Buffer.byteLength(JSON.stringify(kept), 'utf8')
+      bytes += bytesOfRecord(kept)
     } else if (write.kind === 'delete') {
       const before = next.get(write.key)
       if (before === undefined) continue
-      bytes -= Buffer.byteLength(JSON.stringify(before), 'utf8')
+      bytes -= bytesOfRecord(before)
       next.delete(write.key)
     }
   }

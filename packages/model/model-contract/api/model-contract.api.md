@@ -1536,6 +1536,7 @@ export type CredentialReference<P> = Readonly<{
 export type CredentialResolution = Outcome<ReadonlyMap<string, string>, CredentialFailure>;
 export type CredentialPort<P = unknown> = {
     layerOf(input: CredentialLayerQuery<P>): Outcome<CredentialLayer, CredentialFailure>;
+    layersOf?(inputs: readonly CredentialLayerQuery<P>[]): readonly Outcome<CredentialLayer, CredentialFailure>[];
     resolve(reference: CredentialReference<P>): CredentialResolution;
 };
 export type ModelPreferencesPort<P = unknown> = {

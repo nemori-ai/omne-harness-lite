@@ -225,6 +225,10 @@ it('serves the port as modelCredential through the real Cordis proxy and withdra
       calls.push('layerOf')
       return { ok: { layer: 'official' } }
     },
+    layersOf: inputs => {
+      calls.push('layersOf')
+      return inputs.map(() => ({ ok: { layer: 'official' } as const }))
+    },
     resolve: () => {
       calls.push('resolve')
       return { ok: new Map([['apiKey', 'synthetic']]) }
@@ -241,6 +245,9 @@ it('serves the port as modelCredential through the real Cordis proxy and withdra
   expect(service?.layerOf({ provider: PROVIDER, official: true, access: own })).toEqual({
     ok: { layer: 'official' },
   })
+  expect(service?.layersOf?.([{ provider: PROVIDER, official: true, access: own }])).toEqual([
+    { ok: { layer: 'official' } },
+  ])
   expect(
     service?.resolve({
       provider: PROVIDER,
@@ -249,8 +256,209 @@ it('serves the port as modelCredential through the real Cordis proxy and withdra
       access: own,
     }),
   ).toEqual({ ok: new Map([['apiKey', 'synthetic']]) })
-  expect(calls).toEqual(['layerOf', 'resolve'])
+  expect(calls).toEqual(['layerOf', 'layersOf', 'resolve'])
   expect(Object.keys(service ?? {}).sort()).toEqual(['ctx', 'layerOf', 'name', 'resolve'])
   await fiber.dispose()
   expect(ctx.modelCredential).toBeUndefined()
+})
+
+it('falls back to layerOf per query when the served port has no layersOf', async () => {
+  const calls: string[] = []
+  const port: CredentialPort = {
+    layerOf: query => {
+      calls.push(query.provider)
+      return { ok: { layer: 'tenant' } }
+    },
+    resolve: () => ({ ok: new Map() }),
+  }
+  const ctx = new Context()
+  const fiber = await ctx.plugin({
+    name: 'test-credential-fallback',
+    apply: child => void serveModelCredential(child, port),
+  })
+  const own = access('principal-a', identity('5'))
+  const queries = [PROVIDER, BARE].map(provider => ({ provider, official: true, access: own }))
+  expect(ctx.modelCredential?.layersOf?.(queries)).toEqual([
+    { ok: { layer: 'tenant' } },
+    { ok: { layer: 'tenant' } },
+  ])
+  expect(calls).toEqual([PROVIDER, BARE])
+  expect(Object.keys(ctx.modelCredential ?? {}).sort()).toEqual([
+    'ctx',
+    'layerOf',
+    'name',
+    'resolve',
+  ])
+  await fiber.dispose()
+})
+
+it('batches tenant and official secret lookups across providers in at most two custody calls', () => {
+  const vault = vaultAt('batch')
+  const own = access('principal-a', identity('5'))
+  const tenantScope: SecretScope = { layer: 'tenant', tenant: own.tenant }
+  const names = ['p1', 'p2', 'p3', 'p4', 'p5'] as const
+  const providers = new Map(
+    names.map(name => [
+      providerName(name),
+      { items: ITEMS, official: true, keyOf: testKeyOf(name) },
+    ]),
+  )
+  for (const name of ['p1', 'p2', 'p3'] as const)
+    for (const item of ITEMS)
+      vault.bind(testKeyOf(name)(tenantScope, item), secretText(`synthetic-${name}-${item}`), null)
+  for (const item of ITEMS)
+    vault.bind(
+      testKeyOf('p4')({ layer: 'official' }, item),
+      secretText(`synthetic-official-${item}`),
+      null,
+    )
+  let describes = 0
+  const port = createSecretCredentialPort<string>({
+    custody: {
+      describeMany: keys => {
+        describes += 1
+        return vault.describeMany(keys)
+      },
+      useMany: keys => vault.useMany(keys),
+    },
+    providers,
+  })
+  const queries = [
+    ...names.map(name => ({ provider: providerName(name), official: true, access: own })),
+    { provider: providerName('p4'), official: false, access: own },
+    { provider: providerName('unknown'), official: true, access: own },
+  ]
+  expect(typeof port.layersOf).toBe('function')
+  const results = port.layersOf?.(queries)
+  expect(results).toEqual([
+    { ok: { layer: 'tenant' } },
+    { ok: { layer: 'tenant' } },
+    { ok: { layer: 'tenant' } },
+    { ok: { layer: 'official' } },
+    { failure: { kind: 'missing' } },
+    { failure: { kind: 'missing' } },
+    { failure: { kind: 'denied' } },
+  ])
+  expect(describes).toBeLessThanOrEqual(2)
+})
+
+it('uses one custody call and never reads the official layer when every provider is tenant-bound', () => {
+  const vault = vaultAt('all-tenant')
+  const own = access('principal-a', identity('5'))
+  const tenantScope: SecretScope = { layer: 'tenant', tenant: own.tenant }
+  const names = ['t1', 't2', 't3', 't4', 't5', 't6'] as const
+  const providers = new Map(
+    names.map(name => [
+      providerName(name),
+      { items: ITEMS, official: true, keyOf: testKeyOf(name) },
+    ]),
+  )
+  for (const name of names)
+    for (const item of ITEMS)
+      vault.bind(testKeyOf(name)(tenantScope, item), secretText(`synthetic-${name}-${item}`), null)
+  let describes = 0
+  let officialTouches = 0
+  const port = createSecretCredentialPort<string>({
+    custody: {
+      describeMany: keys => {
+        describes += 1
+        if (keys.some(key => key.scope.layer === 'official')) officialTouches += 1
+        return vault.describeMany(keys)
+      },
+      useMany: keys => vault.useMany(keys),
+    },
+    providers,
+  })
+  const queries = names.map(name => ({
+    provider: providerName(name),
+    official: true,
+    access: own,
+  }))
+  expect(port.layersOf?.(queries)).toEqual(names.map(() => ({ ok: { layer: 'tenant' } })))
+  expect(describes).toBe(1)
+  expect(officialTouches).toBe(0)
+})
+
+it('keeps a tenant-bound provider working when the official layer is unreadable', () => {
+  const vault = vaultAt('official-down')
+  const own = access('principal-a', identity('5'))
+  const tenantScope: SecretScope = { layer: 'tenant', tenant: own.tenant }
+  const tenantKeyOf = testKeyOf('bound')
+  const officialKeyOf = testKeyOf('official-only')
+  for (const item of ITEMS)
+    vault.bind(tenantKeyOf(tenantScope, item), secretText(`synthetic-${item}`), null)
+  for (const item of ITEMS)
+    vault.bind(officialKeyOf({ layer: 'official' }, item), secretText(`official-${item}`), null)
+  const official = (key: Parameters<typeof vault.describe>[0]) => key.scope.layer === 'official'
+  const port = createSecretCredentialPort<string>({
+    custody: {
+      describeMany: keys => (keys.some(official) ? 'unavailable' : vault.describeMany(keys)),
+      useMany: keys => (keys.some(official) ? 'unavailable' : vault.useMany(keys)),
+    },
+    providers: new Map([
+      [providerName('bound'), { items: ITEMS, official: true, keyOf: tenantKeyOf }],
+      [providerName('official-only'), { items: ITEMS, official: true, keyOf: officialKeyOf }],
+    ]),
+  })
+  const queries = [
+    { provider: providerName('bound'), official: true, access: own },
+    { provider: providerName('official-only'), official: true, access: own },
+  ]
+  expect(port.layersOf?.(queries)).toEqual([
+    { ok: { layer: 'tenant' } },
+    { failure: { kind: 'unavailable' } },
+  ])
+})
+
+it('isolates tenants, partial tenant layers and official-disabled queries inside one batch', () => {
+  const vault = vaultAt('batch-isolation')
+  const own = access('principal-a', identity('5'))
+  const other = access('principal-b', identity('6'))
+  const provider = providerName('partial')
+  const keyOf = testKeyOf('partial')
+  for (const item of ITEMS)
+    vault.bind(keyOf({ layer: 'official' }, item), secretText(`official-${item}`), null)
+  vault.bind(
+    keyOf({ layer: 'tenant', tenant: own.tenant }, ITEMS[0]),
+    secretText('tenant-first'),
+    null,
+  )
+  let describes = 0
+  const port = createSecretCredentialPort<string>({
+    custody: {
+      describeMany: keys => {
+        describes += 1
+        return vault.describeMany(keys)
+      },
+      useMany: keys => vault.useMany(keys),
+    },
+    providers: new Map([[provider, { items: ITEMS, official: true, keyOf }]]),
+  })
+  const queries = [
+    { provider, official: true, access: own },
+    { provider, official: true, access: other },
+    { provider, official: false, access: other },
+  ]
+  expect(port.layersOf?.(queries)).toEqual([
+    { failure: { kind: 'incomplete', missing: [ITEMS[1]] } },
+    { ok: { layer: 'official' } },
+    { failure: { kind: 'missing' } },
+  ])
+  expect(describes).toBe(2)
+  const officialDisabled = createSecretCredentialPort<string>({
+    custody: {
+      describeMany: keys => {
+        describes += 1
+        return vault.describeMany(keys)
+      },
+      useMany: keys => vault.useMany(keys),
+    },
+    providers: new Map([[provider, { items: ITEMS, official: true, keyOf }]]),
+  })
+  const before = describes
+  expect(officialDisabled.layersOf?.([{ provider, official: false, access: own }])).toEqual([
+    { failure: { kind: 'incomplete', missing: [ITEMS[1]] } },
+  ])
+  expect(describes - before).toBe(1)
+  expect(port.layersOf?.([])).toEqual([])
 })

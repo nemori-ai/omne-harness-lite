@@ -1,4 +1,11 @@
-import { sentFile, sentImage, sentVoiceUrl, sentWords, type MediaView } from '../media.ts'
+import {
+  sentFile,
+  sentImage,
+  sentVoiceUrl,
+  sentWords,
+  wordsBlock,
+  type MediaView,
+} from '../media.ts'
 import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
@@ -118,53 +125,65 @@ function outputText(value: string): JsonValue {
   return object({ type: text('output_text'), text: text(value), annotations: list([]) })
 }
 
+type Written = Readonly<{ json: JsonValue; block: ContentBlock }>
+
+function asWords(block: ContentBlock, words: string): Outcome<Written, TransportFailure> {
+  const json = object({ type: text('input_text'), text: text(words) })
+  return { ok: { json, block: wordsBlock(block, words) } }
+}
+
 function contentJson(
   block: ContentBlock,
   path: string,
   input: ResponsesProjectionInput,
-): Outcome<JsonValue | null, TransportFailure> {
+): Outcome<Written | null, TransportFailure> {
   if (!block.visibility.toModel) return { ok: null }
   if (block.kind === 'text')
-    return { ok: object({ type: text('input_text'), text: text(block.text) }) }
+    return { ok: { json: object({ type: text('input_text'), text: text(block.text) }), block } }
   const left = 'ref' in block ? input.media.omitted(block) : null
-  if (left !== null) return { ok: object({ type: text('input_text'), text: text(left) }) }
+  if (left !== null) return asWords(block, left)
   const video = videoOfBlock(block)
   if (video !== null) {
     const reader = declaredReader(input.reader, input.tools)
     if (reader === null) return unsupported(path, input.adapter)
-    if (nativeReader(input) === null)
-      return { ok: object({ type: text('input_text'), text: text(videoHandle(reader)) }) }
+    if (nativeReader(input) === null) return asWords(block, videoHandle(reader))
     const id = text(videoIdOf(video))
-    return {
-      ok: object({ type: text('input_video_reference'), execution: text('client'), video_id: id }),
-    }
+    const json = object({
+      type: text('input_video_reference'),
+      execution: text('client'),
+      video_id: id,
+    })
+    return { ok: { json, block } }
   }
   if (block.kind === 'file') return fileJson(block, path, input)
   if (block.kind === 'voice') {
     const voice = sentVoiceUrl(block, input.record.wire.voice?.mediaTypes, input.media)
     if (voice === null) return unsupported(path, input.adapter)
     const url = `data:${voice.mime};base64,${voice.data}`
-    return { ok: object({ type: text('input_audio'), audio_url: text(url) }) }
+    return { ok: { json: object({ type: text('input_audio'), audio_url: text(url) }), block } }
   }
   const sent = sentImage(block, input.record.wire.image?.mediaTypes, input.media)
   if (sent === null) return unsupported(path, input.adapter)
   const url = `data:${sent.mime};base64,${sent.data}`
-  return { ok: object({ type: text('input_image'), image_url: text(url) }) }
+  return { ok: { json: object({ type: text('input_image'), image_url: text(url) }), block } }
 }
 
 function fileJson(
   block: ContentBlock,
   path: string,
   input: ResponsesProjectionInput,
-): Outcome<JsonValue, TransportFailure> {
+): Outcome<Written, TransportFailure> {
   const words = sentWords(block, input.media)
-  if (words !== null) return { ok: object({ type: text('input_text'), text: text(words) }) }
+  if (words !== null) return asWords(block, words)
   const sent = sentFile(block, input.record.wire.file, input.media)
   if (sent === null) return unsupported(path, input.adapter)
   const url = `data:${sent.mime};base64,${sent.data}`
-  return {
-    ok: object({ type: text('input_file'), filename: text(sent.filename), file_data: text(url) }),
-  }
+  const json = object({
+    type: text('input_file'),
+    filename: text(sent.filename),
+    file_data: text(url),
+  })
+  return { ok: { json, block } }
 }
 
 // The system prompt is one text: its shown text blocks joined as they are.
@@ -432,8 +451,8 @@ function contentOf(
     const json = contentJson(block, `${path}/blocks/${index}`, input)
     if (!('ok' in json)) return json
     if (json.ok === null) continue
-    content.push(json.ok)
-    blocks.push(block)
+    content.push(json.ok.json)
+    blocks.push(json.ok.block)
   }
   if (content.length === 0) return { ok: NOTHING }
   const turn: ProjectedTurn = { message: message.id, role, blocks, replay: { kind: 'none' } }
@@ -715,7 +734,7 @@ function resultOf(
       blocks.push(block)
       continue
     }
-    images.push({ content: sealJson(json.ok), block })
+    images.push({ content: sealJson(json.ok.json), block: json.ok.block })
   }
   const item: ResponsesItem = {
     kind: 'item',

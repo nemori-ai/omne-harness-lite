@@ -1,6 +1,6 @@
 // @module-tag slow
 // What a plugin brought, as the assets read it, on the release tree (C36): listed in its category with the plugin
-// it came from, not changed alone, and the plugin tells each of its members and what disabling takes back.
+// it came from, seen in full like an official one, not changed alone, and the plugin tells each of its members and what disabling takes back.
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
@@ -62,6 +62,26 @@ describe('what a plugin brought, in the assets, on the release tree', () => {
           }),
         ])
           expect(answer).toMatchObject({ outcome: 'not-found', body: { broughtBy: 'plugin:tidy' } })
+
+        // Seen the way an official one is: its files, whether it is in use, and its portrait; it stays the plugin's.
+        const seen = await assets['describe-asset']({ tenant, category: 'skill', name: 'notes' })
+        expect(seen).toMatchObject({
+          outcome: 'succeeded',
+          body: {
+            item: { name: 'notes', from: 'plugin:tidy' },
+            revision: 0,
+            content: { kind: 'directory', entries: [{ path: 'SKILL.md', bytes: SKILL.length }] },
+            standing: { kind: 'selected' },
+            settings: false,
+          },
+        })
+        const portrait = await assets['describe-asset-portrait']({
+          tenant,
+          category: 'skill',
+          name: 'notes',
+        })
+        expect(portrait).toMatchObject({ outcome: 'succeeded' })
+        expect(portrait.outcome === 'succeeded' && portrait.body.portrait).not.toBeNull()
 
         const plugin = await assets['describe-asset']({ tenant, category: 'plugin', name: 'tidy' })
         if (plugin.outcome !== 'succeeded') throw new Error(JSON.stringify(plugin))

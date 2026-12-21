@@ -15,7 +15,6 @@ import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, type Profile } from './profile.ts'
 import { RELEASE_ALLOWLIST, loadReleasePlugins } from './release-plugins.ts'
 import { declaredParts, S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
-import { createExecutionHostBinding, hostFactoryBindings } from './rows/execution-host/index.ts'
 import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
 import { checkReplyLimits } from './reply-limits.ts'
 import { telemetryFactoryBindings, type TelemetryBinding } from './rows/telemetry/index.ts'
@@ -34,7 +33,14 @@ import type {
 import { isDirectoryRow, pluginRows } from './types.ts'
 import type { RowSpec } from './loader.ts'
 
-type ExecutionHostBinding = ReturnType<typeof createExecutionHostBinding>
+const HOST_FACTORY_BINDINGS: Readonly<Record<string, string>> = {
+  executionHost: 'execution-host',
+}
+
+type ExecutionHostBinding = Readonly<{
+  plugin: Plugin.Object
+  parseConfig: (value: unknown) => unknown
+}>
 
 export type Probes = { started: string[]; applied: string[] }
 
@@ -204,7 +210,7 @@ export function assembledTree(
       distribution: options.distribution,
       operator: options.operator,
       allowlist: profile.allowlist,
-      bindings: { ...hostFactoryBindings, ...telemetryFactoryBindings },
+      bindings: { ...HOST_FACTORY_BINDINGS, ...telemetryFactoryBindings },
     })
     const tree = loadTree(options.distribution, options.operator, profile.allowlist)
     const official = pluginRows(tree.rows)
@@ -263,7 +269,7 @@ export async function resolveServePlugins(
       distribution: options.distribution,
       operator: options.operator,
       allowlist,
-      bindings: { ...hostFactoryBindings, ...telemetryFactoryBindings },
+      bindings: { ...HOST_FACTORY_BINDINGS, ...telemetryFactoryBindings },
     })
     const tree = loadTree(options.distribution, options.operator, allowlist)
     const official = pluginRows(tree.rows)

@@ -17,7 +17,8 @@ import {
 } from 'electron'
 import { CONNECTION_IPC } from '../shared/desktop-bridge.ts'
 import { PAGE_VERSION_EVENT } from '../shared/page-version.ts'
-import { DEFAULT_SERVER } from '../shared/server.ts'
+import { homedir } from 'node:os'
+import { chooseServer } from './local-server.ts'
 import {
   BUILD_PROFILE_MESSAGE,
   COOKIE_KEY_CHECKED_MESSAGE,
@@ -171,7 +172,9 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   })
   const started = await versions.serving()
   let pageRoot = started.root
-  const server = process.env['OMNE_SERVER'] ?? DEFAULT_SERVER
+  const chosen = chooseServer({ platform: process.platform, env: process.env, home: homedir() })
+  if (chosen.problem !== undefined) log.warn({ problem: chosen.problem }, 'server address: default')
+  const server = chosen.origin
   const utilityPath = fileURLToPath(new URL('../utility/entry.js', import.meta.url))
   const appSession = session.fromPartition(APP_PARTITION)
   // One utility process for the app, not per window: it outlives windows, reloads and crashes.

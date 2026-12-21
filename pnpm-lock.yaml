@@ -10308,6 +10308,9 @@ importers:
       '@omne-harness/call-account':
         specifier: workspace:*
         version: link:../../common/call-account
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block

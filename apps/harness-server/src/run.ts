@@ -1,27 +1,17 @@
 import { Context, type Plugin } from '@deepseek-ai/cordis'
 import { ConfigError } from './config-schema.ts'
 import { flushCompileCache } from './compile-cache.ts'
-import { createHostFilesRuntime, type HostFilesRuntime } from './host-files.ts'
+import type { HostFilesRuntime } from './host-files.ts'
 import { loadReleaseEntryObjects, loadStorageEntryObjects } from './entry/lazy.ts'
 import type { BrowserSource } from './rows/browser/browser.ts'
-import {
-  createExecutionHostBinding,
-  systemSources,
-  type HostSources,
-  type ScreenChoice,
-} from './rows/execution-host/index.ts'
+import type { ScreenChoice } from './rows/execution-host/index.ts'
 import { createTelemetryBinding } from './rows/telemetry/index.ts'
 import { installToolResultDisclosure } from './model/tool-result-disclosure.ts'
 import { RELEASE_ALLOWLIST } from './release-plugins.ts'
 import { recordLineWriter, lineWriter, type S0Record, type TextSink } from './record-writer.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
-import {
-  durabilityLevels,
-  probeDurableFiles,
-  serveStorage,
-  type StorageAsks,
-} from '@omne-harness/sqlite-provider'
+import { durabilityLevels, serveStorage, type StorageAsks } from '@omne-harness/sqlite-provider'
 import { storageHostKey } from '@omne-harness/sql-contract/cordis'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { rmSync } from 'node:fs'
@@ -52,6 +42,8 @@ import {
 } from './loader.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { externalSection, externalStart, offeredBy, type ExternalStart } from './external-rows.ts'
+import { externalRowsOf, externalsFor, type Externals } from './external-live.ts'
+import { servingOf } from './serving-of.ts'
 import { s0Profile, serveProfile } from './profile.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
 import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
@@ -63,7 +55,7 @@ import { refusedInstance, type Instance } from './state-instance.ts'
 import type { StateLock } from './state-lock.ts'
 import { holdUnitEvidence, lockEvidence, UnitEvidence } from './contact-evidence.ts'
 import { unitLeases } from './unit-leases.ts'
-import { prepareStartupDirectory, treeDirectoryFile } from './startup-directory.ts'
+import { prepareStartupDirectory } from './startup-directory.ts'
 import {
   answerDirectoryAsks,
   keepTenantDirectory,
@@ -86,23 +78,19 @@ import type {
   Visibility,
 } from './types.ts'
 import { isDirectoryRow, pluginRows, type TreeRow } from './types.ts'
+import {
+  executionHostBindingOf,
+  noopHostFiles,
+  rootDeadlineOf,
+  sealedAfterShutdownResult,
+  waitsForStorage,
+  waitStorageReady,
+  watchOf,
+  durabilityOf,
+  type DurabilityProbe,
+} from './serve-start.ts'
 
 export { recordLineWriter, lineWriter, type S0Record, type TextSink }
-
-function sealedAfterShutdownResult(
-  write: (record: S0Record) => void,
-  stderr: (line: string) => void,
-): (record: S0Record) => void {
-  let sealed = false
-  return record => {
-    if (sealed) {
-      stderr(JSON.stringify(record))
-      return
-    }
-    write(record)
-    if (record.kind === 'shutdown-result') sealed = true
-  }
-}
 
 export type RunS0Options = Readonly<{
   distribution: unknown
@@ -356,6 +344,7 @@ export type RunServeOptions = Readonly<{
   slot?: number
   /** The port clients reach this process on; absent in a child, which answers on its own socket. */
   port?: number
+  durabilityProbe?: DurabilityProbe
 }>
 
 export type ServeResult = Readonly<{
@@ -374,17 +363,45 @@ const NO_ROWS_YET: Record<Implementation, number> = {
   'contract-double': 0,
   's0-double': 0,
 }
-const ROOT_DISPOSAL_DEADLINE_MS = 10_000
-const DEPENDENCY_DEADLINE_MS = 30_000
 const HOST_ROW = 'execution-host' as RowId
-const watchOf = (options: RunServeOptions) => ({
-  stop: options.stop,
-  stderr: options.stderr,
-  dependencyDeadlineMs: options.dependencyDeadlineMs ?? DEPENDENCY_DEADLINE_MS,
-  startDeadlineMs: options.readinessTimeoutMs,
-})
-const rootDeadlineOf = (options: RunServeOptions): number =>
-  options.rootDisposalDeadlineMs ?? ROOT_DISPOSAL_DEADLINE_MS
+
+async function hostFilesFor(options: RunServeOptions) {
+  if (options.role === 'storage') return noopHostFiles()
+  const { createHostFilesRuntime } = await import('./host-files.ts')
+  return createHostFilesRuntime({
+    diagnose: diagnostic => options.stderr(`${SERVE_PREFIX}: ${diagnostic.kind}`),
+  })
+}
+
+async function defaultEntryObjectsFor(options: RunServeOptions) {
+  if (options.entryObjects !== undefined) return options.entryObjects
+  return options.role === 'storage'
+    ? await loadStorageEntryObjects()
+    : await loadReleaseEntryObjects()
+}
+
+function extraAllowlistFor(options: RunServeOptions): readonly string[] {
+  if (options.plugins !== undefined) return []
+  return [
+    ...RELEASE_ALLOWLIST,
+    ...Object.keys(options.extraPlugins ?? {}),
+    ...(options.role === 'storage' ? ['executionHost'] : []),
+  ]
+}
+
+async function storageWaitResult(options: RunServeOptions): Promise<ServeResult | undefined> {
+  if (options.role !== 'worker' || !waitsForStorage()) return undefined
+  if ((await waitStorageReady(options.stop)) !== 'stopped') return undefined
+  options.write({ kind: 'shutdown-result', overall: 'settled', children: [] })
+  return {
+    exitCode: 4,
+    accepting: false,
+    barrierCalls: 0,
+    startedRows: [],
+    appliedRows: [],
+    implementations: { real: 0, 'contract-double': 0, 's0-double': 0 },
+  }
+}
 
 export async function runServe(options: RunServeOptions): Promise<ServeResult> {
   const wrongInstance = refusedInstance(options.stateRoot, options.instance ?? 'release')
@@ -399,9 +416,7 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
       implementations: { real: 0, 'contract-double': 0, 's0-double': 0 },
     }
   }
-  const hostFiles = createHostFilesRuntime({
-    diagnose: diagnostic => options.stderr(`${SERVE_PREFIX}: ${diagnostic.kind}`),
-  })
+  const hostFiles = await hostFilesFor(options)
   let lock: StateLock | undefined
   const lockState = async (rows: readonly TreeRow[]): Promise<string | null> => {
     if (options.role !== undefined) return null
@@ -434,16 +449,10 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
         implementations: { real: 0, 'contract-double': 0, 's0-double': 0 },
       }
     }
-    const defaultEntries =
-      options.entryObjects !== undefined
-        ? options.entryObjects
-        : options.role === 'storage'
-          ? await loadStorageEntryObjects()
-          : await loadReleaseEntryObjects()
-    const extraAllowlist =
-      options.plugins === undefined
-        ? [...RELEASE_ALLOWLIST, ...Object.keys(options.extraPlugins ?? {})]
-        : []
+    const defaultEntries = await defaultEntryObjectsFor(options)
+    const extraAllowlist = extraAllowlistFor(options)
+    const stopped = await storageWaitResult(options)
+    if (stopped !== undefined) return stopped
     return await runServeWithHostFiles(
       { ...options, plugins: resolved, entryObjects: defaultEntries, write },
       hostFiles,
@@ -565,9 +574,7 @@ async function startAndReport(
   const refused = verdict.code === 0 && (await refusedBeforeAccepting(input))
   const startCode = refused ? 3 : verdict.code
   for (const state of started.report.rows) write({ kind: 'row-state', ...state })
-  const durability = await probeDurableFiles(input.options.stateRoot).catch((error: unknown) => ({
-    unreadable: String((error as { code?: unknown }).code ?? error),
-  }))
+  const durability = await durabilityOf(input.options)
   write({
     kind: 'startup-result',
     profile: 'real',
@@ -680,12 +687,18 @@ async function settleStartFailure(
   }
 }
 
-function hostSourcesOf(options: RunServeOptions): HostSources {
-  const system = systemSources(options.role === 'worker' ? process.ppid : process.pid)
-  return {
-    screen: options.hostScreen?.screen ?? system.screen,
-    browser: options.hostBrowser ?? system.browser,
-  }
+/** Finishes the files of the execution host while its row is still loaded; nothing when it is not in the tree. */
+function hostFilesFinisher(
+  rows: readonly RowSpec[],
+  hostFiles: HostFilesRuntime,
+  loaded: () => readonly LoadedRow[],
+): (() => ReturnType<HostFilesRuntime['finish']>) | undefined {
+  if (!rows.some(spec => spec.row.plugin === 'executionHost')) return undefined
+  return () =>
+    hostFiles.finish(async () => {
+      const row = loaded().find(candidate => candidate.id === HOST_ROW)
+      if (row !== undefined) await disposeRow(row, () => hostFiles.request())
+    })
 }
 
 async function runServeWithHostFiles(
@@ -697,7 +710,7 @@ async function runServeWithHostFiles(
 ): Promise<ServeResult> {
   const { stderr } = options
   const write = sealedAfterShutdownResult(options.write, stderr)
-  const executionHost = createExecutionHostBinding(hostFiles, hostSourcesOf(options))
+  const executionHost = await executionHostBindingOf(options, hostFiles)
   const telemetry = createTelemetryBinding({
     write,
     stderr,
@@ -745,7 +758,8 @@ async function runServeWithHostFiles(
   announceTree(tree, trust, kinds, telemetry, write)
   const offered = offeredBy([...profile.declarations.values()].map(each => each.declaration))
   const refusedRow = (line: string) => stderr(`${SERVE_PREFIX}: ${line}`)
-  const external = await externalStart(tree.rows, rows, offered, { write, refused: refusedRow })
+  const here = externalRowsOf(tree.rows, options.role)
+  const external = await externalStart(here, rows, offered, { write, refused: refusedRow })
 
   const entries = announceEntries(options, profile, manifests, rows, trust, write)
 
@@ -780,13 +794,7 @@ async function runServeWithHostFiles(
       },
     ))
   }
-  const finishHostFiles = rows.some(spec => spec.row.plugin === 'executionHost')
-    ? () =>
-        hostFiles.finish(async () => {
-          const row = loaded.find(candidate => candidate.id === HOST_ROW)
-          if (row !== undefined) await disposeRow(row, () => hostFiles.request())
-        })
-    : undefined
+  const finishHostFiles = hostFilesFinisher(rows, hostFiles, () => loaded)
   const orderNow = () => rowOrder(rows, loaded.length === 0 ? undefined : { root, loaded })
   const registry = new ProbedRegistry(probes.started)
   await root.plugin(S0AssemblyLifecycleService, registry)
@@ -814,6 +822,9 @@ async function runServeWithHostFiles(
 
   loaded = started.rows
   mounted = started.external
+  const held = { get: () => mounted, set: (next: typeof mounted) => void (mounted = next) }
+  const live = { root, rows, offered, write, held, started: external, loaded: () => loaded }
+  const externals = externalsFor(options.role, options.readinessTimeoutMs, live)
   const serving = servingOf({
     registry,
     root,
@@ -822,6 +833,7 @@ async function runServeWithHostFiles(
     order: orderNow(),
     tree,
     external,
+    externals,
     options,
   })
   const served = await serveAndClose(
@@ -877,31 +889,6 @@ function announceEntries(
   return { modules, placeholders }
 }
 
-function servingOf(
-  given: Readonly<{
-    registry: RowSupervision
-    root: Context
-    rows: readonly RowSpec[]
-    loaded: readonly LoadedRow[]
-    order: ReturnType<typeof rowOrder>
-    tree: ResolvedTree
-    external: ExternalStart
-    options: RunServeOptions
-  }>,
-) {
-  return {
-    registry: given.registry,
-    root: given.root,
-    rows: given.rows,
-    loaded: given.loaded,
-    order: given.order,
-    named: given.tree.named ?? [],
-    external: given.external,
-    directoryFile:
-      given.options.role === 'storage' ? treeDirectoryFile(pluginRows(given.tree.rows)) : undefined,
-  }
-}
-
 /** The storage service's process keeps the tenant directory of its assembly: it is the file's one writer. */
 function directoryAsks(file: string | undefined): StorageAsks {
   if (file === undefined) return {}
@@ -917,6 +904,7 @@ async function serveAndClose(
     order: ReturnType<typeof rowOrder>
     named: readonly string[]
     external: ExternalStart
+    externals: Externals
     directoryFile: string | undefined
   }>,
   io: Readonly<{
@@ -979,6 +967,7 @@ async function serveAndClose(
     applied: probes.applied,
     stopWithin: { ms: options.shutdownDeadlineMs, now: monotonicClock.now },
     wrap: (id: RowId, plugin: Plugin.Object) => declaredRowPlugin(id, plugin, probes),
+    ...(tree.externals === undefined ? {} : { externals: tree.externals }),
   }
   const swaps = new Map(rows.map(spec => [spec.row.id as string, spec.swap]))
   const swapOf = (row: string): SwapWay => {

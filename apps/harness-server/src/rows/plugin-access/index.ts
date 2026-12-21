@@ -24,6 +24,7 @@ import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/serv
 import { createHeldSource } from './held-source.ts'
 import { pluginReportsKey, providePluginReports, tellingReports } from './reports-service.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
+import { localOperatorRows } from './operator-rows.ts'
 
 export const pluginAccessConfig = z.strictObject({
   devDirectory: z
@@ -31,6 +32,14 @@ export const pluginAccessConfig = z.strictObject({
     .refine(isAbsolute, 'the plugin dev directory is an absolute path')
     .optional(),
   reportsPerTenant: z.number().int().min(1).max(1024).default(32),
+  /** Given on a deployment of one person who is also its operator: people may add the operator rows of plugins. */
+  operatorRows: z
+    .strictObject({
+      stateRoot: z.string().refine(isAbsolute),
+      settingsFile: z.string().refine(isAbsolute),
+      directory: z.string().refine(isAbsolute),
+    })
+    .optional(),
 })
 
 /** How a protocol the code of a plugin wrote becomes an item of the point of protocols. */
@@ -72,7 +81,7 @@ export const pluginAccessRow = defineRow({
     inject: [accessRegistryKey, principalIssuerKey],
     Config: pluginAccessConfig,
     apply(ctx: Context, raw: unknown) {
-      const { devDirectory, reportsPerTenant } = pluginAccessConfig.parse(raw)
+      const { devDirectory, reportsPerTenant, operatorRows } = pluginAccessConfig.parse(raw)
       const logger = ctx.logger('plugin-access')
       const dev = createDevDirectorySource({
         root: devDirectory,
@@ -112,6 +121,8 @@ export const pluginAccessRow = defineRow({
           source: () => source,
           reports: () => reports,
           data: () => keptData(ctx),
+          operatorRows: () =>
+            operatorRows === undefined ? undefined : localOperatorRows(operatorRows),
         }),
       )
     },

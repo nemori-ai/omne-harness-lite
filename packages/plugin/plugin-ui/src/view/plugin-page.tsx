@@ -49,6 +49,8 @@ import type {
 } from './plugin-port.ts'
 import type { KeptDataFace } from './kept-data.ts'
 import { ClearPanel, KeptSection, useKept } from './kept-section.tsx'
+import type { OperatorRowsFace } from './operator-rows.ts'
+import { OperatorSection } from './operator-section.tsx'
 import { causeOf, standingWords } from './standing-words.ts'
 
 export const PLUGIN_CATEGORY = 'plugin'
@@ -63,6 +65,7 @@ type PluginPageProps = Readonly<{
   pointAt: string | undefined
   go: Go
   data?: KeptDataFace | undefined
+  operator?: OperatorRowsFace | undefined
 }>
 
 /** The page of the plugins: each one's home, where it is enabled, disabled and removed whole, and its settings changed. */
@@ -72,6 +75,7 @@ export function PluginPage({
   pointAt,
   go,
   data,
+  operator,
 }: PluginPageProps): JSX.Element | null {
   const [view, setView] = useState<PluginView | null>(null)
   useEffect(() => {
@@ -84,7 +88,16 @@ export function PluginPage({
     [governance, tenant],
   )
   if (view === null) return null
-  return <PluginBody view={view} declared={declared} pointAt={pointAt} go={go} data={data} />
+  return (
+    <PluginBody
+      view={view}
+      declared={declared}
+      pointAt={pointAt}
+      go={go}
+      data={data}
+      operator={operator}
+    />
+  )
 }
 
 export type Declared = (name: string) => DeclaredSettings
@@ -99,9 +112,10 @@ type BodyProps = Readonly<{
   pointAt: string | undefined
   go: Go
   data: KeptDataFace | undefined
+  operator?: OperatorRowsFace | undefined
 }>
 
-function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Element {
+function PluginBody({ view, declared, pointAt, go, data, operator }: BodyProps): JSX.Element {
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
   const [shown, setShown] = useState<string | null>(pointAt ?? null)
   const list = useRef<HTMLUListElement>(null)
@@ -171,6 +185,7 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
           declared={declared}
           go={go}
           data={data}
+          operator={operator}
           onBack={leave}
         />
       )}
@@ -331,6 +346,7 @@ export type ReadingProps = Readonly<{
   declared: Declared
   go: Go
   data: KeptDataFace | undefined
+  operator?: OperatorRowsFace | undefined
   onBack: () => void
   worn?: boolean | undefined
 }>
@@ -344,6 +360,7 @@ export function PluginReading({
   declared,
   go,
   data,
+  operator,
   onBack,
 }: ReadingProps): JSX.Element {
   const { row, settings, action } = entry
@@ -359,7 +376,6 @@ export function PluginReading({
   const troubled =
     row.enabled &&
     effect?.places.some(place => place.standing !== 'in effect' && place.standing !== 'not known')
-  const Row = view.Row
   const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
   const busy = pressed !== null
   const heading = useRef<HTMLHeadingElement>(null)
@@ -454,10 +470,11 @@ export function PluginReading({
             enabled={row.enabled}
             nothingToSet={nothingToSet}
             permissions={settings.filter(setting => setting.view.kind !== 'ordinary')}
-            Row={Row}
+            Row={view.Row}
             own={own}
           />
         )}
+        {kind === PLUGIN_KIND && <OperatorSection face={operator} name={row.name} />}
         <KeptSection amount={kept.amount} />
       </ReadingDocument>
       <ClearPanel

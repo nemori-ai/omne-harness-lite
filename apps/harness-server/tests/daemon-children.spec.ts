@@ -2,8 +2,8 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { startChild, stopChild, type ChildSetting } from '../src/daemon-children.ts'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { profilingArgs, startChild, stopChild, type ChildSetting } from '../src/daemon-children.ts'
 import { Children } from '../src/daemon-supervision.ts'
 import type { S0Record } from '../src/run.ts'
 import type { ChildName } from '../src/workers.ts'
@@ -18,6 +18,7 @@ const act = args[args.indexOf('--state-root') + 1]
 const say = record => process.stdout.write(JSON.stringify(record) + '\\n')
 say({ kind: 'argv', args })
 if (act === 'leaves') process.exit(3)
+if (act === 'telemetry') process.stdout.write('{"kind":"telemetry","level":"info","signal":"log"}\\n')
 process.stdout.write('not a record\\n')
 process.stderr.write('a word on stderr\\n')
 process.send({ announce: 'routes', routes: [] })
@@ -28,7 +29,7 @@ process.on('SIGTERM', () => {
   say({ kind: 'shutdown-result', overall: 'settled' })
   process.exit(0)
 })
-setTimeout(() => say({ kind: 'startup-result', accepting: act !== 'refuses' }), act.startsWith('late') ? 600 : 0)
+setTimeout(() => say({ kind: 'startup-result', accepting: act !== 'refuses' }), act.startsWith('late') ? 3000 : 0)
 setInterval(() => undefined, 1000)
 `
 const script = join(dir, 'stand-in.mjs')
@@ -210,12 +211,57 @@ describe('one child of the daemon', () => {
       'daemon: no entry script to start children with',
     )
   })
+
+  it('forwards --cpu-prof flags to its children and leaves other exec arguments alone', () => {
+    expect(
+      profilingArgs([
+        '--max-old-space-size=4096',
+        '--cpu-prof',
+        '--cpu-prof-dir',
+        '/out/profiles',
+        '--cpu-prof-interval=4000',
+        '--cpu-prof-name',
+        'worker.cpuprofile',
+      ]),
+    ).toEqual([
+      '--cpu-prof',
+      '--cpu-prof-dir',
+      '/out/profiles',
+      '--cpu-prof-interval=4000',
+      '--cpu-prof-name',
+      'worker.cpuprofile',
+    ])
+    expect(profilingArgs(['--inspect=0'])).toEqual([])
+  })
+
+  it('forwards a trusted telemetry line raw without parsing it', async () => {
+    const h = heard('telemetry')
+    const lines: string[] = []
+    const parse = vi.spyOn(JSON, 'parse')
+    try {
+      const { child, ready } = startChild(worker, {
+        ...h.setting,
+        forwardLine: line => lines.push(line),
+      })
+      expect(await ready).toBe(true)
+      await until(() => lines.some(line => line.includes('"kind":"telemetry"')))
+      expect(parse.mock.calls.some(call => String(call[0]).includes('"kind":"telemetry"'))).toBe(
+        false,
+      )
+      expect(lines.some(line => line.includes('"kind":"telemetry"'))).toBe(true)
+      await stopChild(child, 2000)
+    } finally {
+      parse.mockRestore()
+    }
+  })
 })
 
 describe('a child started again that does not say it accepts in time (C22 of #2381)', () => {
+  // The deadline leaves a busy machine room to boot node and run the stand-in, whose SIGTERM handler is only there
+  // once it runs: a shorter one stops a child that cannot yet ignore the signal, and it falls to SIGTERM, not SIGKILL.
   const late = (stateRoot: string) => ({
     ...heard(stateRoot).setting,
-    readinessTimeoutMs: 150,
+    readinessTimeoutMs: 1500,
     shutdownDeadlineMs: 300,
   })
 

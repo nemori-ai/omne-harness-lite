@@ -3,14 +3,92 @@ import {
   childrenOf,
   expandContent,
   splitContent,
+  SHARED_MEDIA,
   type ContentBlob,
   type StoredContent,
 } from '../shared-content.ts'
-import { oneRow, packed, text, type Executor } from './support.ts'
+import { oneRow, packed, rowsOf, text, type Executor } from './support.ts'
 
 const WHOLE = Number.MAX_SAFE_INTEGER
 
+export const BLOB_CACHE_BYTES = 16 * 1024 * 1024
+export const BLOB_CACHE_ENTRIES = 512
+const BATCH_DIGESTS = 128
+
+type CachedBlob = Readonly<{ content: StoredContent; approxBytes: number }>
+
+/** A bounded cache of the rows `sl_blob` keeps once committed: content addressed, immutable and never pending. */
+export class ImmutableBlobCache {
+  readonly #entries = new Map<string, CachedBlob>()
+  readonly #maxBytes: number
+  readonly #maxEntries: number
+  #bytes = 0
+
+  constructor(maxBytes = BLOB_CACHE_BYTES, maxEntries = BLOB_CACHE_ENTRIES) {
+    this.#maxBytes = maxBytes
+    this.#maxEntries = maxEntries
+  }
+
+  get bytes(): number {
+    return this.#bytes
+  }
+
+  get size(): number {
+    return this.#entries.size
+  }
+
+  get(tenant: string, digest: string): StoredContent | undefined {
+    const key = `${tenant}\0${digest}`
+    const found = this.#entries.get(key)
+    if (found === undefined) return undefined
+    this.#entries.delete(key)
+    this.#entries.set(key, found)
+    return found.content
+  }
+
+  put(tenant: string, digest: string, content: StoredContent): void {
+    const approxBytes = Buffer.byteLength(content.payload, 'utf8')
+    if (!this.#fits(approxBytes)) return
+    const key = `${tenant}\0${digest}`
+    this.#remove(key)
+    this.#entries.set(key, { content: { ...content, digest }, approxBytes })
+    this.#bytes += approxBytes
+    this.#evict()
+  }
+
+  #fits(approxBytes: number): boolean {
+    return this.#maxEntries >= 1 && this.#maxBytes >= 1 && approxBytes <= this.#maxBytes
+  }
+
+  #remove(key: string): void {
+    const before = this.#entries.get(key)
+    if (before === undefined) return
+    this.#bytes -= before.approxBytes
+    this.#entries.delete(key)
+  }
+
+  #evict(): void {
+    while (this.#entries.size > this.#maxEntries || this.#bytes > this.#maxBytes) {
+      const oldest = this.#entries.keys().next()
+      if (oldest.done) break
+      this.#remove(oldest.value)
+    }
+  }
+
+  clear(): void {
+    this.#entries.clear()
+    this.#bytes = 0
+  }
+}
+
+const sharedCache = new ImmutableBlobCache()
+
+export function clearSharedBlobCache(): void {
+  sharedCache.clear()
+}
+
 export function heldShared(port: Executor, tenant: string, digest: string): boolean {
+  if (sharedCache.get(tenant, digest) !== undefined) return true
   const row = oneRow(port, 'SELECT pending FROM sl_blob WHERE tenant = ? AND digest = ? LIMIT 1', [
     tenant,
     digest,
@@ -45,6 +123,7 @@ export function storeSharedRow(
       ahead,
     ],
   )
+  if (ahead === null) sharedCache.put(tenant, row.digest, row)
 }
 
 export function storeSharedBlob(
@@ -57,24 +136,93 @@ export function storeSharedBlob(
     storeSharedRow(port, tenant, row, ahead)
 }
 
+function storedOf(digest: string, row: Readonly<Record<string, unknown>>): StoredContent {
+  return {
+    digest,
+    media: text(row['media'] as never),
+    size: Number(row['size']),
+    payload: packed(row['payload'] as never),
+  }
+}
+
 export function readSharedRow(
   port: Executor,
   tenant: string,
   digest: string,
 ): StoredContent | null {
+  const cached = sharedCache.get(tenant, digest)
+  if (cached !== undefined) return cached
   const row = oneRow(
     port,
-    'SELECT media, size, payload FROM sl_blob WHERE tenant = ? AND digest = ? LIMIT 1',
+    'SELECT media, size, payload, pending FROM sl_blob WHERE tenant = ? AND digest = ? LIMIT 1',
     [tenant, digest],
   )
-  return row === undefined
-    ? null
-    : {
-        digest,
-        media: text(row['media']),
-        size: Number(row['size']),
-        payload: packed(row['payload']),
+  if (row === undefined) return null
+  const stored = storedOf(digest, row)
+  if (Number(row['pending']) === 0) sharedCache.put(tenant, digest, stored)
+  return stored
+}
+
+function batchRows(
+  port: Executor,
+  tenant: string,
+  digests: readonly string[],
+): ReadonlyMap<string, StoredContent> {
+  if (digests.length === 0) return new Map()
+  const marks = digests.map(() => '?').join(', ')
+  const rows = rowsOf(
+    port,
+    `SELECT digest, media, size, payload FROM sl_blob
+      WHERE tenant = ? AND pending = 0 AND digest IN (${marks}) LIMIT ?`,
+    [tenant, ...digests, BigInt(digests.length)],
+  )
+  const found = new Map<string, StoredContent>()
+  for (const row of rows) {
+    const digest = text(row['digest'])
+    const stored = storedOf(digest, row)
+    sharedCache.put(tenant, digest, stored)
+    found.set(digest, stored)
+  }
+  return found
+}
+
+// Fills the cache for committed rows in batches; a digest not committed is answered by its point read.
+export function readSharedBlobs(
+  port: Executor,
+  tenant: string,
+  digests: readonly string[],
+): ReadonlyMap<string, StoredContent | null> {
+  const result = new Map<string, StoredContent | null>()
+  const seen = new Set<string>()
+  const pending: string[] = []
+  const add = (digest: string): void => {
+    if (seen.has(digest)) return
+    seen.add(digest)
+    const hit = sharedCache.get(tenant, digest)
+    if (hit === undefined) {
+      pending.push(digest)
+      return
+    }
+    result.set(digest, hit)
+    if (hit.media === SHARED_MEDIA) for (const child of childrenOf(hit)) add(child.digest)
+  }
+  for (const digest of digests) add(digest)
+  while (pending.length > 0) {
+    const chunk = pending.splice(0, BATCH_DIGESTS)
+    const found = batchRows(port, tenant, chunk)
+    for (const digest of chunk) {
+      const row = found.get(digest)
+      if (row === undefined) {
+        result.set(digest, null)
+        continue
       }
+      result.set(digest, row)
+      if (row.media === SHARED_MEDIA) for (const child of childrenOf(row)) add(child.digest)
+    }
+  }
+  for (const [digest, row] of result)
+    if (row === null) result.set(digest, readSharedRow(port, tenant, digest))
+  return result
 }
 
 function expanded(port: Executor, tenant: string, row: StoredContent) {
@@ -124,6 +272,7 @@ export function claimSharedContents(
       'UPDATE sl_blob SET pending = 0, generation = NULL WHERE tenant = ? AND digest = ? AND pending = 1',
       [tenant, digest],
     )
+    sharedCache.put(tenant, digest, row)
     dropOwnCopies(port, tenant, digest)
     for (const child of childrenOf(row)) claim(child.digest)
   }

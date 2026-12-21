@@ -281,6 +281,40 @@ describe('N workers under one daemon', () => {
     expect(reported).toEqual(['storage::settled', 'worker:1:settled'])
   }, 240_000)
 
+  it('stops within its deadline while a client holds an observation open, and ends that stream', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('held', 1))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toMatchObject({ accepting: true })
+    // A client that keeps a stream open, as the desktop keeps its observations.
+    const response = await fetch(`http://127.0.0.1:${String(port)}/api/access/v1/availability`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'omne-message-id': randomBytes(16).toString('hex'),
+      },
+      body: '{}',
+    })
+    expect(response.headers.get('content-type')).toContain('text/event-stream')
+    const reader = response.body?.getReader()
+    if (reader === undefined) throw new Error('no stream')
+    expect((await reader.read()).done).toBe(false)
+    const asked = Date.now()
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+    // The door does not wait for the stream to end by itself: the stop is bounded.
+    expect(Date.now() - asked).toBeLessThan(30_000)
+    const shutdown = served.all().find(r => r['kind'] === 'shutdown-result')
+    expect(shutdown).toMatchObject({ overall: 'settled' })
+    let ended = false
+    while (!ended)
+      ended = await reader.read().then(
+        chunk => chunk.done,
+        () => true,
+      )
+    expect(ended).toBe(true)
+  }, 240_000)
+
   it('restarts a worker that went down, and keeps answering', async () => {
     const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('restart', 2))

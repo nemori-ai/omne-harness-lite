@@ -1,5 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { CredentialPort, ModelPreferencesPort } from '@omne-harness/model-contract/provider'
+import type {
+  CredentialLayerQuery,
+  CredentialPort,
+  ModelPreferencesPort,
+} from '@omne-harness/model-contract/provider'
 import type {
   ModelDecisionPreparation,
   ModelGenerationPreparation,
@@ -17,16 +21,29 @@ export function serveModelCredential<P>(
   ctx: Context,
   port: CredentialPort<P>,
 ): ModelCredentialService<P> {
+  const secretPort = Symbol('credentialPort')
   class PortCredentialService extends ModelCredentialService<P> {
+    readonly [secretPort]: CredentialPort<P>
     readonly layerOf: CredentialPort<P>['layerOf']
     readonly resolve: CredentialPort<P>['resolve']
 
     constructor() {
       super(ctx)
+      this[secretPort] = port
       this.layerOf = query => port.layerOf(query)
       this.resolve = reference => port.resolve(reference)
     }
   }
+  Object.defineProperty(PortCredentialService.prototype, 'layersOf', {
+    configurable: true,
+    writable: true,
+    value(this: PortCredentialService, queries: readonly CredentialLayerQuery<P>[]) {
+      const inner = this[secretPort]
+      return inner.layersOf === undefined
+        ? queries.map(query => inner.layerOf(query))
+        : inner.layersOf(queries)
+    },
+  })
   return new PortCredentialService()
 }
 

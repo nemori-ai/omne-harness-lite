@@ -281,7 +281,7 @@ describe('a member that is code', () => {
       },
     })
     const outcome = await t.install(brand(sendCode))
-    expect(Object.keys(handed ?? {}).sort()).toEqual(['navigate', 'scope', 'toast'])
+    expect(Object.keys(handed ?? {}).sort()).toEqual(['navigate', 'scope', 'standing', 'toast'])
     expect(Object.isFrozen(handed)).toBe(true)
     const guest = handed as unknown as Pick<ShellService, 'navigate' | 'toast' | 'scope'>
     guest.navigate('notes')
@@ -806,6 +806,27 @@ describe('the ports the code of a plugin is handed on the client', () => {
     expect(await ports['weather/v1']!['look']!({})).toEqual({ outcome: 'unavailable' })
     await link.signIn()
     expect(await ports['weather/v1']!['look']!({})).toEqual({ outcome: 'succeeded', body: 'sunny' })
+  })
+
+  it('tells the code why a protocol it needs answers unavailable: not here, then open; a protocol it does not need is not its to ask', async () => {
+    const handed: (Given & { ports: Readonly<Record<string, Port>> })[] = []
+    const t = await world({
+      'send.js': {
+        send: (given: Given & { ports: Readonly<Record<string, Port>> }) => {
+          handed.push(given)
+          return counting(given)
+        },
+      },
+    })
+    const link = await connected(t.root)
+    await t.install({ ...brand(sendCode), needs: ['weather/v1'] })
+    const shell = handed[0]!.shell as unknown as Readonly<{
+      standing: (need: string) => unknown
+    }>
+    expect(shell.standing('weather/v1')).toEqual({ kind: 'absent' })
+    expect(shell.standing('weather/v2')).toBeUndefined()
+    await link.signIn()
+    expect(shell.standing('weather/v1')).toEqual({ kind: 'open' })
   })
 
   it('a call that names the tenant takes it as the text the shell gives, and one that is no tenant is not sent', async () => {

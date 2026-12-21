@@ -29,9 +29,13 @@ export class Children {
 
   /** Starts the child on a socket nobody listens on, and waits until it accepts. One that does not accept by the
    *  deadline is stopped, so that it falls where the restart rule sees it rather than staying unrouted. */
-  async start(name: ChildName): Promise<Child | undefined> {
+  async start(name: ChildName, extraEnv?: NodeJS.ProcessEnv): Promise<Child | undefined> {
     rmSync(socketOf(this.#setting.stateRoot, name), { force: true })
-    const started = startChild(name, this.#setting)
+    const env =
+      extraEnv === undefined
+        ? this.#setting.env
+        : { ...(this.#setting.env ?? process.env), ...extraEnv }
+    const started = startChild(name, env === undefined ? this.#setting : { ...this.#setting, env })
     this.#running.set(labelOf(name), started.child)
     this.#grown.resolve('grew')
     this.#grown = Promise.withResolvers<'grew'>()
@@ -125,7 +129,7 @@ export async function supervise(
 
 /** Stops the workers, then the storage service, and gives what each said as it left. */
 export async function stopAll(
-  children: Children,
+  children: Pick<Children, 'of'>,
   names: readonly ChildName[],
   deadlineMs: number,
 ): Promise<(ChildName & ChildEnd)[]> {

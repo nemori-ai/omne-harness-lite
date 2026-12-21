@@ -1,7 +1,10 @@
 import {
   UNKNOWN_PUBLISHER,
   capabilityId,
+  packageValue,
+  withinDirectory,
   type AssetContent,
+  type CapabilityId,
   type AssetLayerSource,
   type AssetRow,
   type CategoryContracts,
@@ -156,6 +159,66 @@ function broughtRow(entry: AssetEntry, from: string): AssetRow {
   }
 }
 
+export type PlacedItem = Readonly<{
+  asset: string
+  version: string
+  enabled: boolean
+  from: string
+  within?: string
+  valueAt?: string
+}>
+
+type HeldAnswer = Awaited<ReturnType<TenantLayerStore['held']>>
+type FilesAnswer = Awaited<ReturnType<TenantLayerStore['files']>>
+
+function broughtReads(local: AssetsLocal, capability: CapabilityId, item: PlacedItem) {
+  const whole = local.packages.reader({ assetRef: item.asset, version: item.version })
+  const entry: AssetEntry = {
+    capability,
+    layer: 'tenant',
+    asset: item.asset,
+    version: item.version,
+    selection: 'pinned',
+    enabled: item.enabled,
+    from: item.from,
+  }
+  return {
+    async held(): Promise<HeldAnswer> {
+      let content: AssetContent | undefined
+      if (item.valueAt !== undefined) {
+        const body = await packageValue(whole, item.valueAt)
+        content = body === undefined ? undefined : { kind: 'data', body }
+      } else if (item.within !== undefined) {
+        const listed = await withinDirectory(whole, item.within).manifest()
+        content =
+          'ok' in listed
+            ? {
+                kind: 'directory',
+                entries: listed.ok.entries.map(({ path, bytes }) => ({ path, bytes })),
+              }
+            : undefined
+      }
+      if (content === undefined) return UNAVAILABLE
+      return {
+        kind: 'held',
+        row: broughtRow(entry, item.from),
+        revision: 0,
+        content,
+        settings: false,
+      }
+    },
+    async files(): Promise<FilesAnswer> {
+      if (item.valueAt !== undefined) {
+        const body = await packageValue(whole, item.valueAt)
+        return body === undefined ? UNAVAILABLE : { kind: 'body', version: item.version, body }
+      }
+      return item.within === undefined
+        ? UNAVAILABLE
+        : { kind: 'files', version: item.version, from: withinDirectory(whole, item.within) }
+    },
+  }
+}
+
 /** The tenant layer of one tenant's local assets, as the management service reads and changes it. */
 export function createTenantLayerStore(
   local: AssetsLocal,
@@ -163,7 +226,12 @@ export function createTenantLayerStore(
   categories: CategoryContracts,
   layers: readonly AssetLayerSource[],
   placed: (category: string) => readonly AssetEntry[] = () => [],
+  placedItem: (capability: CapabilityId) => PlacedItem | undefined = () => undefined,
 ): TenantLayerStore {
+  const brought = (capability: CapabilityId) => {
+    const item = placedItem(capability)
+    return item === undefined ? undefined : broughtReads(local, capability, item)
+  }
   return Object.freeze({
     async list(request) {
       const read = await local.listHeld(request)
@@ -178,7 +246,8 @@ export function createTenantLayerStore(
     async held(capability) {
       const read = await local.readHeldCapability({ capability })
       if (read.kind === 'rejected') return UNAVAILABLE
-      if (read.kind === 'absent' || read.selected === null) return { kind: 'absent' }
+      if (read.kind === 'absent' || read.selected === null)
+        return (await brought(capability)?.held()) ?? { kind: 'absent' }
       const { holding, selected } = read
       const lookup = { assetRef: holding.assetRef, version: selected.version }
       const [stored, record] = await Promise.all([
@@ -209,7 +278,8 @@ export function createTenantLayerStore(
     async files(capability) {
       const read = await local.readHeldCapability({ capability })
       if (read.kind === 'rejected') return UNAVAILABLE
-      if (read.kind === 'absent' || read.selected === null) return { kind: 'absent' }
+      if (read.kind === 'absent' || read.selected === null)
+        return (await brought(capability)?.files()) ?? { kind: 'absent' }
       const { version, body } = read.selected
       if (categories.lookup(capability.category)?.layout === undefined)
         return { kind: 'body', version, body }

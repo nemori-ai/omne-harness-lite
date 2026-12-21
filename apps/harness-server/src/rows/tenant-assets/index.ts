@@ -177,6 +177,7 @@ export const tenantAssetsRow = defineRow({
             contractsFor(categories, tenant),
             layerSources(tenant),
             category => held.placed(category, tenant),
+            capability => held.placedItem(capability, tenant),
           )
     const acting = publishActing({
       verifier: ctx.principalVerifier,
