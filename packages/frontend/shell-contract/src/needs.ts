@@ -132,6 +132,31 @@ function pinnedClient(registry: () => Registry, reference: Reference): unknown {
 export const protocolClientOf = (registry: () => Registry, need: ProtocolNeed): unknown =>
   pinnedClient(registry, referenceOf(need))
 
+/** Where one protocol a side needs stands in its tree now: open, not there, only another major, or two that clash. */
+export type NeedStanding =
+  | Readonly<{ kind: 'open' | 'absent' | 'conflict' }>
+  | Readonly<{ kind: 'other-major'; served: readonly number[] }>
+
+/**
+ * Reads the standing from `connection.protocols` alone: an entry is there only while the protocol is open
+ * and this client carries its contract, so before the availability arrives it reads as absent too.
+ */
+export function needStanding(registry: Registry, need: ProtocolNeed): NeedStanding {
+  const answer = resolve(registry, referenceOf(need), [])
+  if (answer.kind === 'one') return { kind: 'open' }
+  if (answer.kind === 'conflict') return { kind: 'conflict' }
+  const prefix = `${need.name}/v`
+  const served = [
+    ...new Set(
+      registry.placed
+        .filter(each => each.point === PROTOCOLS_POINT && each.key.startsWith(prefix))
+        .map(each => Number(each.key.slice(prefix.length)))
+        .filter(major => Number.isInteger(major) && major > 0),
+    ),
+  ].sort((left, right) => left - right)
+  return served.length > 0 ? { kind: 'other-major', served } : { kind: 'absent' }
+}
+
 /** What is at the one spot of a point now. */
 export function pointReader<T>(
   registry: () => Registry,
