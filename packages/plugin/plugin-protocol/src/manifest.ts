@@ -43,11 +43,6 @@ export type Side = Readonly<{
   oauth?: Readonly<{ clients: readonly OAuthClientDeclaration[] }>
 }>
 
-/**
- * A row the operator of a deployment can add from this plugin: a version directory of an external row inside
- * the package, what it is for, and the services it says it needs. It runs only once a person who acts as the
- * operator agrees to it; the plugin alone never runs it.
- */
 export type OperatorRow = Readonly<{
   id: string
   title: string

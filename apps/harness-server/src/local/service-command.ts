@@ -31,9 +31,7 @@ export type ServiceDeps = Readonly<{
   env: NodeJS.ProcessEnv
   home: string
   uid: number
-  /** `launchctl` with these arguments. */
   launchctl: Run
-  /** The Node.js that runs the server, and this build's entry. */
   node: string
   bin: string
   sleep: (ms: number) => Promise<void>
@@ -56,13 +54,13 @@ export const serviceDeps = (bin: string): ServiceDeps => ({
   node: process.execPath,
   bin,
   sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
-  now: () => new Date(),
+  now: () =>
+    /* wall-clock: operation-timing -- how long a reload waits, and the name of the backup it keeps */ new Date(),
 })
 
 export const plistPath = (home: string): string =>
   join(home, 'Library', 'LaunchAgents', `${SERVICE_LABEL}.plist`)
 
-/** Where the server's own log goes: the user's log directory, or beside the state when the home is moved. */
 export function logDirOf(deps: Pick<ServiceDeps, 'env' | 'home'>): string {
   const moved = deps.env[SERVER_HOME_ENV]
   return moved !== undefined && moved.trim() !== ''
@@ -73,11 +71,8 @@ export function logDirOf(deps: Pick<ServiceDeps, 'env' | 'home'>): string {
 const xml = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
-/**
- * The launchd job: it runs `supervise`, which starts `serve` again by its exit code (2 not at all) with
- * backoff and a limit, and keeps the log bounded. launchd starts the supervisor again only when it
- * crashed: a supervisor that ended on its own did so because `serve` must not be started again.
- */
+/** launchd restarts the supervisor only when it crashed: one that ended on its own did so because `serve`
+ * must not start again; the supervisor holds 2-not-again, backoff and the limit. */
 export function plistOf(
   deps: Pick<ServiceDeps, 'env' | 'home' | 'node' | 'bin'>,
   given: Readonly<{ installRoot?: string; distribution?: string }>,
@@ -139,7 +134,6 @@ ${pairs}
 
 const target = (deps: Pick<ServiceDeps, 'uid'>) => `gui/${String(deps.uid)}/${SERVICE_LABEL}`
 
-/** What launchd says of the job now: whether it is loaded, and the process it runs. */
 export function serviceStanding(
   deps: Pick<ServiceDeps, 'platform' | 'home' | 'uid' | 'launchctl'>,
 ): Readonly<Record<string, unknown>> {
@@ -173,10 +167,6 @@ const isFile = (path: string): boolean => {
   }
 }
 
-/**
- * Installs, replaces or takes away this machine's one server job. Exit 0: done or already so. 1: this
- * machine is not set up, or launchd refused. 2: usage, or a platform the command does not cover.
- */
 export async function serviceCommand(
   argv: readonly string[],
   out: (line: string) => void,

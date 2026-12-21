@@ -16,12 +16,8 @@ const externalId = (op: Op): string | undefined => {
     : undefined
 }
 
-/**
- * The operator layer the daemon gives its children, with one external row added or taken away. A new
- * external row goes after the layer's last external row, or after the distribution's last row: the place a
- * local profile gives its external rows. Adding a row the layer already holds replaces it in place. Taking
- * one away moves the rows placed after it onto the row it was placed after.
- */
+/** The operator layer with one external row added after the last one (or the release's last row), or taken
+ * away; the rows placed after a removed one move onto its place. */
 export function layerWith(
   layer: Layer,
   distribution: Readonly<{ rows: readonly Readonly<{ id?: unknown }>[] }>,

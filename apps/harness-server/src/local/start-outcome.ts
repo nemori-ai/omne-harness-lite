@@ -25,21 +25,17 @@ export type StartOutcome = z.infer<typeof outcomeSchema>
 export type OutcomeOf = Pick<StartOutcome, 'outcome'> &
   Partial<Pick<StartOutcome, 'detail' | 'exitCode' | 'port' | 'distribution'>>
 
-/** What every record of this process says about itself: when, which process, which build. */
 function processOf(): Pick<StartOutcome, 'at' | 'pid' | 'program' | 'commit' | 'version'> {
   const identity = readServerIdentity()
   return {
-    at: new Date().toISOString(),
+    at: /* wall-clock: observation-time -- when this start was recorded, for the person reading it */ new Date().toISOString(),
     pid: process.pid,
     program: process.argv[1] ?? '',
     ...(identity === undefined ? {} : { commit: identity.commit, version: identity.version }),
   }
 }
 
-/**
- * Records how this `serve` stands now, replacing the record of the last one. Best effort: a state
- * directory it cannot write keeps the process serving, and the status then says it does not know.
- */
+/** Best effort: a state directory it cannot write keeps the process serving. */
 export function writeStartOutcome(stateDir: string, outcome: OutcomeOf): void {
   const file = join(stateDir, START_OUTCOME_FILE)
   const temporary = `${file}.${String(process.pid)}.tmp`
@@ -70,10 +66,7 @@ const isDirectory = (path: string): boolean => {
   }
 }
 
-/**
- * The state directory a refused `serve` line would have used: the one it names, else this machine's
- * own. Undefined when there is none yet, as before the first `setup`, so nothing is created for it.
- */
+/** The state directory a refused `serve` line would have used; none before the first `setup`. */
 export function stateDirOfLine(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,

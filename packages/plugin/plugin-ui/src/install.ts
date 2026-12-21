@@ -76,7 +76,6 @@ type Fault = Readonly<{ reason: string; absent?: Absent }>
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-/** The protocols a plugin names in `needs`, by the text it names them with. */
 const protocolNeeds = (needs: readonly string[]): ReadonlyMap<string, ProtocolNeed> =>
   new Map(
     needs.flatMap(need => {
@@ -85,10 +84,7 @@ const protocolNeeds = (needs: readonly string[]): ReadonlyMap<string, ProtocolNe
     }),
   )
 
-/**
- * What the code of a plugin may do with the shell: nothing that puts. Putting stays with the loader. It can
- * ask why a protocol it needs answers unavailable; a protocol it does not need is not its to ask.
- */
+/** What the code of a plugin may do with the shell: nothing that puts. Putting stays with the loader. */
 const guestOf = (shell: InstallShell, needs: readonly string[] = []): object => {
   const protocols = protocolNeeds(needs)
   return Object.freeze({
@@ -281,7 +277,6 @@ function handedTo(
     ...code.given,
     ...topExtra,
     ...(mergedUi !== undefined && { ui: mergedUi }),
-    // Each protocol named in needs has its port under that same name.
     shell: guestOf(shell, Object.keys(ports)),
     ports,
     ...(files !== undefined && { files: filesAt(files) }),

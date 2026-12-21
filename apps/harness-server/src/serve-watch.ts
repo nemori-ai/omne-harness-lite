@@ -27,7 +27,6 @@ export type ServeWatch = Readonly<{
     stop?: (reason: string) => void
     /** True in a child of the daemon: the daemon holds the port and passes requests on. */
     viaParent?: boolean
-    /** Adds or takes away an external row while running; absent where no external row runs. */
     externals?: ReturnType<typeof createExternals>
   }> &
     Pick<SwapInput, 'rows' | 'external' | 'trust' | 'applied' | 'wrap' | 'stopWithin'>

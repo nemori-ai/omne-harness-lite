@@ -13,11 +13,8 @@ import { readSettings, writeSettings, type ExternalRowSetting } from '../../loca
 type Line = Readonly<Record<string, unknown>>
 
 export type LocalOperatorRows = Readonly<{
-  /** The state directory of the serving process: its control port takes the change. */
   stateRoot: string
-  /** The settings of this machine's server: a row stays added across starts once it is there. */
   settingsFile: string
-  /** Where the rows people agreed to are kept, one directory per row and pin, and a state directory per row. */
   directory: string
 }>
 
@@ -25,12 +22,8 @@ const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes)
 /** A pin as the package wrote it: the digest of the row's manifest, with or without its algorithm named. */
 const hexOf = (pin: string): string => pin.replace(/^sha256:/u, '')
 
-/**
- * The operator rows of the one-person profile: the person signed in is the operator of this deployment,
- * so what they agree to on a plugin's page is added as the operator adds an external row by hand
- * (`harness-server external add`): judged by the same admission, mounted while running, and kept in the
- * settings. A row of the same id the settings hold from elsewhere is the operator's, and is not touched.
- */
+/** The person signed in is the operator here: what they agree to is added as `harness-server external add`
+ * adds a row; a row of the same id from elsewhere is the operator's and is not touched. */
 export function localOperatorRows(
   where: LocalOperatorRows,
   ask: (stateRoot: string, asking: Line) => Promise<readonly Line[]> = askControl,

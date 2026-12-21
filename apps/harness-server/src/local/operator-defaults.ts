@@ -698,6 +698,24 @@ function publishMaxBytesFrom(rows: ReleaseRows): number {
   )
 }
 
+function pluginRowsOf(
+  rows: ReadonlyMap<string, unknown>,
+  locations: LocalOperatorInput['locations'],
+  path: ReturnType<typeof pathsOf>,
+): ReadonlyArray<readonly [string, Readonly<Record<string, unknown>>]> {
+  const server = rows.has('plugin-server')
+    ? ([['plugin-server', { floorDirectory: locations.pluginFloorDir }]] as const)
+    : []
+  const { stateDir, settingsFile } = locations
+  if (!rows.has('plugin-access') || stateDir === undefined || settingsFile === undefined)
+    return server
+  const directory = path.join(stateDir, 'operator-rows')
+  return [
+    ...server,
+    ['plugin-access', { operatorRows: { stateRoot: stateDir, settingsFile, directory } }],
+  ]
+}
+
 export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
   const rows = releaseRows(input.distribution)
   const combinationVersion = combinationVersionOf(rows)
@@ -779,26 +797,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('tenant-assets')
       ? ([['tenant-assets', { packageRoot: locations.assetsRoot }]] as const)
       : []),
-    ...(rows.has('plugin-server')
-      ? ([['plugin-server', { floorDirectory: locations.pluginFloorDir }]] as const)
-      : []),
-    // One person on their own machine is its operator: they may add the operator rows of plugins.
-    ...(rows.has('plugin-access') &&
-    locations.stateDir !== undefined &&
-    locations.settingsFile !== undefined
-      ? ([
-          [
-            'plugin-access',
-            {
-              operatorRows: {
-                stateRoot: locations.stateDir,
-                settingsFile: locations.settingsFile,
-                directory: path.join(locations.stateDir, 'operator-rows'),
-              },
-            },
-          ],
-        ] as const)
-      : []),
+    ...pluginRowsOf(rows, locations, path),
     ...(rows.has('media-storage-local')
       ? ([['media-storage-local', { root: locations.mediaRoot }]] as const)
       : []),

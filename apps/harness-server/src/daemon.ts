@@ -346,11 +346,6 @@ async function notUp(
   return 'up'
 }
 
-/**
- * The external requests of the control port, for every running worker: the operator layer the children
- * start from takes the change first, so a worker that starts later mounts the same rows. An add any worker
- * refuses puts the layer back and takes the row away from the workers that added it.
- */
 function externalsOf(
   options: DaemonOptions,
   cast: Cast,
@@ -409,10 +404,6 @@ function externalsOf(
   }
 }
 
-/**
- * The swaps a slot that starts later takes before its first call: the last swap of each row, in the order
- * they were done. A row swapped again needs only its latest version, so the list is bounded by the rows.
- */
 export function swapsAfter(swaps: readonly unknown[], done: unknown): unknown[] {
   const rowOf = (asking: unknown) =>
     typeof asking === 'object' && asking !== null ? Reflect.get(asking, 'row') : undefined
@@ -423,10 +414,6 @@ export function swapsAfter(swaps: readonly unknown[], done: unknown): unknown[] 
 const isStatusRequest = (asking: unknown): boolean =>
   typeof asking === 'object' && asking !== null && Reflect.get(asking, 'op') === 'status'
 
-/**
- * What this daemon is doing now, from the daemon itself: its process, the door it serves, each child
- * and whether it runs, and every external row as a running worker tells it.
- */
 async function statusOf(options: DaemonOptions, cast: Cast, ask: AskChild): Promise<Line> {
   const running = cast.slots.filter(slot => cast.children.of(slot) !== undefined)
   const first = running[0]
@@ -576,8 +563,6 @@ async function wound(
   starts.stop()
   clearInterval(served.heartbeat)
   await served.control?.close()
-  // The door stops taking connections and lets idle ones go; a client's open stream does not hold the stop
-  // (HS-10): once the children are stopped nothing can answer on the door, so what is still open is cut.
   const doorClosed = new Promise<void>(resolve => {
     served.door.close(() => resolve())
   })

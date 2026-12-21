@@ -36,7 +36,6 @@ type Plan = Readonly<{
   stopOnStdinClose: boolean
   serveArgs: readonly string[]
   installRoot?: string
-  /** Where serve's output and the supervisor's own lines go, bounded, instead of the standard streams. */
   logFile?: string
 }>
 

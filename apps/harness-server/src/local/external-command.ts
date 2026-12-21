@@ -28,12 +28,8 @@ function configOf(text: string | undefined): ExternalRowSetting['config'] {
   }
 }
 
-/**
- * Adds an external row to this machine's server, or takes one away. The running server judges and mounts
- * it first; the settings keep it for the next start only once the server took it, or when no server runs.
- * Exit 0: done. 3: the server refused, with the reason; the settings are as they were. 1: no settings to
- * change. 2: usage.
- */
+/** The running server takes the row first; the settings keep it once it did, or when none runs.
+ * Exit 0 done, 3 refused (settings unchanged), 1 no settings, 2 usage. */
 export async function externalCommand(
   argv: readonly string[],
   out: (line: string) => void,

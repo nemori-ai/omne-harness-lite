@@ -12,7 +12,6 @@ export type ServerInput = Readonly<{
 export type ServerChoice = Readonly<{
   origin: string
   from: 'environment' | 'local-settings' | 'default'
-  /** Why the local settings were not used, when they exist and give no port. */
   problem?: string
 }>
 
@@ -40,10 +39,7 @@ function settingsFile(input: ServerInput): string | undefined {
   return base === undefined ? undefined : path.join(base, 'omne', 'server.json')
 }
 
-/**
- * Where the desktop finds the server: `OMNE_SERVER`; else the port this machine's server settings give,
- * on the loopback; else the default. Settings that exist and give no port fall to the default, and say why.
- */
+/** `OMNE_SERVER`; else the port this machine's server settings give, on the loopback; else the default. */
 export function chooseServer(input: ServerInput): ServerChoice {
   const named = input.env['OMNE_SERVER']
   if (named !== undefined && named.trim() !== '') return { origin: named, from: 'environment' }

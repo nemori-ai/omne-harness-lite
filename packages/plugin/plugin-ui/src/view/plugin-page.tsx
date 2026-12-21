@@ -376,7 +376,6 @@ export function PluginReading({
   const troubled =
     row.enabled &&
     effect?.places.some(place => place.standing !== 'in effect' && place.standing !== 'not known')
-  const Row = view.Row
   const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
   const busy = pressed !== null
   const heading = useRef<HTMLHeadingElement>(null)
@@ -471,7 +470,7 @@ export function PluginReading({
             enabled={row.enabled}
             nothingToSet={nothingToSet}
             permissions={settings.filter(setting => setting.view.kind !== 'ordinary')}
-            Row={Row}
+            Row={view.Row}
             own={own}
           />
         )}

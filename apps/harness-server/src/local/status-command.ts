@@ -19,7 +19,6 @@ export type StatusDeps = Readonly<{
   home: string
   ask?: (stateRoot: string, asking: Line) => Promise<readonly Line[]>
   alive?: (pid: number) => boolean
-  /** What the service manager holds for this machine's server. */
   service?: () => Readonly<Record<string, unknown>>
 }>
 
@@ -34,11 +33,8 @@ const aliveByPid = (pid: number): boolean => {
 
 const defaults: StatusDeps = { platform: process.platform, env: process.env, home: homedir() }
 
-/**
- * Says whether this machine's server serves, from the process itself and not from the service manager:
- * the serving process answers on the control port with its children and external rows; the record of the
- * last start says how it came up or why it did not. Exit 0: a process serves. 3: none does. 2: usage.
- */
+/** From the serving process itself, not the service manager; and the record of the last start.
+ * Exit 0: a process serves. 3: none does. 2: usage. */
 export async function statusCommand(
   argv: readonly string[],
   out: (line: string) => void,

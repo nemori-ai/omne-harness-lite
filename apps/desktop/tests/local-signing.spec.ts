@@ -41,7 +41,7 @@ describe('the identity a local build of a Mac signs with', () => {
     )
     const none: string[] = []
     expect(
-      signWithLocalIdentity('/out/omne.app', {}, (command, args) => {
+      signWithLocalIdentity('/out/omne.app', {}, (command, _args) => {
         none.push(command)
         return { code: 0, out: '0 identities found' }
       }),

@@ -55,10 +55,6 @@ let asked = 0
 type Child = Readonly<{ process: ChildProcess; exited: Promise<void>; role: string }>
 type Pending = Readonly<{ tell: (line: Line) => void; settle: () => void }>
 
-/**
- * The questions in flight to each child, answered by one listener per child: one message listener and
- * one wait on its end, however many questions it is asked over its life.
- */
 const inFlight = new WeakMap<ChildProcess, Map<number, Pending>>()
 
 function pendingTo(child: Child): Map<number, Pending> {
@@ -75,7 +71,7 @@ function pendingTo(child: Child): Map<number, Pending> {
     if (reply.done === true) waiting.settle()
   })
   void child.exited.then(() => {
-    for (const waiting of [...pending.values()]) {
+    for (const waiting of pending.values()) {
       waiting.tell({ kind: 'result', outcome: 'failed', detail: `the ${child.role} process ended` })
       waiting.settle()
     }
@@ -83,7 +79,6 @@ function pendingTo(child: Child): Map<number, Pending> {
   return pending
 }
 
-/** How many questions to this child wait for their answer: for the tests of what the daemon holds. */
 export const pendingOf = (child: Child): number => inFlight.get(child.process)?.size ?? 0
 
 /** In the daemon: passes one request to a child under a topic and relays every line of its reply. */

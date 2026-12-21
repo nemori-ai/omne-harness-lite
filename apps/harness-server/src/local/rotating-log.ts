@@ -1,12 +1,8 @@
 import { appendFileSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-/**
- * Occupancy bound of the server's log on disk: one file grows to `fileBytes`, then it becomes `.1`, the
- * older ones move up, and the one past `keep` is deleted at that rotation. The whole log holds at most
- * `fileBytes * (keep + 1)` bytes plus one write. The rotation test in `tests/local/rotating-log.spec.ts`
- * holds it.
- */
+/** Occupancy bound: a file grows to `fileBytes` then rotates, the one past `keep` is deleted; at most
+ * `fileBytes * (keep + 1)` bytes plus one write, held by tests/local/rotating-log.spec.ts. */
 export const LOG_FILE_BYTES = 16 * 1024 * 1024
 export const LOG_KEEP = 3
 
@@ -20,10 +16,7 @@ const sizeOf = (file: string): number => {
   }
 }
 
-/**
- * A log file the process writes itself and keeps bounded. A write that cannot land is dropped: the log is
- * for the operator, and the server does not stop for it.
- */
+/** A write that cannot land is dropped: the server does not stop for its log. */
 export function rotatingLog(
   file: string,
   bounds: Readonly<{ fileBytes: number; keep: number }> = {

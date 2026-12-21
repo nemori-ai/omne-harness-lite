@@ -52,7 +52,8 @@ import {
 } from './loader.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { externalSection, externalStart, offeredBy, type ExternalStart } from './external-rows.ts'
-import { createExternals } from './external-live.ts'
+import { externalRowsOf, externalsFor, type Externals } from './external-live.ts'
+import { servingOf } from './serving-of.ts'
 import { s0Profile, serveProfile } from './profile.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
 import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
@@ -64,7 +65,7 @@ import { refusedInstance, type Instance } from './state-instance.ts'
 import type { StateLock } from './state-lock.ts'
 import { holdUnitEvidence, lockEvidence, UnitEvidence } from './contact-evidence.ts'
 import { unitLeases } from './unit-leases.ts'
-import { prepareStartupDirectory, treeDirectoryFile } from './startup-directory.ts'
+import { prepareStartupDirectory } from './startup-directory.ts'
 import {
   answerDirectoryAsks,
   keepTenantDirectory,
@@ -689,6 +690,20 @@ function hostSourcesOf(options: RunServeOptions): HostSources {
   }
 }
 
+/** Finishes the files of the execution host while its row is still loaded; nothing when it is not in the tree. */
+function hostFilesFinisher(
+  rows: readonly RowSpec[],
+  hostFiles: HostFilesRuntime,
+  loaded: () => readonly LoadedRow[],
+): (() => ReturnType<HostFilesRuntime['finish']>) | undefined {
+  if (!rows.some(spec => spec.row.plugin === 'executionHost')) return undefined
+  return () =>
+    hostFiles.finish(async () => {
+      const row = loaded().find(candidate => candidate.id === HOST_ROW)
+      if (row !== undefined) await disposeRow(row, () => hostFiles.request())
+    })
+}
+
 async function runServeWithHostFiles(
   options: RunServeOptions,
   hostFiles: HostFilesRuntime,
@@ -746,15 +761,8 @@ async function runServeWithHostFiles(
   announceTree(tree, trust, kinds, telemetry, write)
   const offered = offeredBy([...profile.declarations.values()].map(each => each.declaration))
   const refusedRow = (line: string) => stderr(`${SERVE_PREFIX}: ${line}`)
-  // An external row runs in the roles it names, the worker when it names none; a single process runs them all.
-  const runsHere = (row: TreeRow) =>
-    !isDirectoryRow(row) ||
-    options.role === undefined ||
-    (row.roles ?? ['worker']).includes(options.role)
-  const external = await externalStart(tree.rows.filter(runsHere), rows, offered, {
-    write,
-    refused: refusedRow,
-  })
+  const here = externalRowsOf(tree.rows, options.role)
+  const external = await externalStart(here, rows, offered, { write, refused: refusedRow })
 
   const entries = announceEntries(options, profile, manifests, rows, trust, write)
 
@@ -789,13 +797,7 @@ async function runServeWithHostFiles(
       },
     ))
   }
-  const finishHostFiles = rows.some(spec => spec.row.plugin === 'executionHost')
-    ? () =>
-        hostFiles.finish(async () => {
-          const row = loaded.find(candidate => candidate.id === HOST_ROW)
-          if (row !== undefined) await disposeRow(row, () => hostFiles.request())
-        })
-    : undefined
+  const finishHostFiles = hostFilesFinisher(rows, hostFiles, () => loaded)
   const orderNow = () => rowOrder(rows, loaded.length === 0 ? undefined : { root, loaded })
   const registry = new ProbedRegistry(probes.started)
   await root.plugin(S0AssemblyLifecycleService, registry)
@@ -823,29 +825,9 @@ async function runServeWithHostFiles(
 
   loaded = started.rows
   mounted = started.external
-  const externals =
-    options.role === 'storage'
-      ? undefined
-      : createExternals({
-          root,
-          rows,
-          offered,
-          loaded: () => [...loaded, ...mounted],
-          mounted: () => mounted,
-          keep: row => {
-            mounted = [...mounted, row]
-          },
-          drop: id => {
-            mounted = mounted.filter(row => row.id !== id)
-          },
-          standWithinMs: options.readinessTimeoutMs,
-          write,
-          judged: external.admissions.map(each =>
-            each.kind === 'refused'
-              ? { id: each.id, kind: each.kind, reason: each.reason, detail: each.detail }
-              : { id: each.id, kind: each.kind },
-          ),
-        })
+  const held = { get: () => mounted, set: (next: typeof mounted) => void (mounted = next) }
+  const live = { root, rows, offered, write, held, started: external, loaded: () => loaded }
+  const externals = externalsFor(options.role, options.readinessTimeoutMs, live)
   const serving = servingOf({
     registry,
     root,
@@ -910,33 +892,6 @@ function announceEntries(
   return { modules, placeholders }
 }
 
-function servingOf(
-  given: Readonly<{
-    registry: RowSupervision
-    root: Context
-    rows: readonly RowSpec[]
-    loaded: readonly LoadedRow[]
-    order: ReturnType<typeof rowOrder>
-    tree: ResolvedTree
-    external: ExternalStart
-    externals: ReturnType<typeof createExternals> | undefined
-    options: RunServeOptions
-  }>,
-) {
-  return {
-    externals: given.externals,
-    registry: given.registry,
-    root: given.root,
-    rows: given.rows,
-    loaded: given.loaded,
-    order: given.order,
-    named: given.tree.named ?? [],
-    external: given.external,
-    directoryFile:
-      given.options.role === 'storage' ? treeDirectoryFile(pluginRows(given.tree.rows)) : undefined,
-  }
-}
-
 /** The storage service's process keeps the tenant directory of its assembly: it is the file's one writer. */
 function directoryAsks(file: string | undefined): StorageAsks {
   if (file === undefined) return {}
@@ -952,7 +907,7 @@ async function serveAndClose(
     order: ReturnType<typeof rowOrder>
     named: readonly string[]
     external: ExternalStart
-    externals: ReturnType<typeof createExternals> | undefined
+    externals: Externals
     directoryFile: string | undefined
   }>,
   io: Readonly<{

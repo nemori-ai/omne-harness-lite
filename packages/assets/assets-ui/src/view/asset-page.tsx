@@ -59,7 +59,6 @@ type AssetPageProps = Readonly<{
   /** Goes to another asset a portrait names; without it the names are not links. */
   onFollow?: (category: string, name: string) => void
   before?: string
-  /** The one that brought this row, and a way to go there: it is seen in full here, and changed only there. */
   brought?: Readonly<{ from: Bringer; open: (category: string, name: string) => void }>
 }>
 

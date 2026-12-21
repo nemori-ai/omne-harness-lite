@@ -152,7 +152,6 @@ export type ServeInputs = Readonly<{
   publisherKeys: readonly string[]
   stateRoot: string
   port?: number
-  /** The distribution file this serve read, for the record of how it came up. */
   distributionFile?: string
   /** Absent: this process is the daemon of the state directory. */
   role?: ServeRole
@@ -252,7 +251,6 @@ export async function serveUntilStopped(
     Pick<DaemonOptions, 'children'> = {},
 ): Promise<number> {
   const { port, distributionFile, ...rest } = inputs
-  // The daemon of the state directory keeps the record of how it came up and ended; its children do not.
   const outcome = (said: OutcomeOf) => {
     if (inputs.role === undefined)
       writeStartOutcome(inputs.stateRoot, {

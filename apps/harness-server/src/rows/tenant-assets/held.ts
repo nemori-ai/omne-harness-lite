@@ -33,7 +33,6 @@ export type HeldOnRegistry = Readonly<{
   registryChanged(): void
   namesOf(tenantRef: string, category: string): HeldNames | undefined
   placed(category: string, tenantRef: string): readonly AssetEntry[]
-  /** The one item a plugin placed for this tenant under this name of the category, with where in its package it lies. */
   placedItem(capability: CapabilityId, tenantRef: string): PlacedItem | undefined
 }>
 

@@ -159,7 +159,6 @@ function broughtRow(entry: AssetEntry, from: string): AssetRow {
   }
 }
 
-/** One definition a plugin placed: the plugin's package, and the directory or value inside it. */
 export type PlacedItem = Readonly<{
   asset: string
   version: string
@@ -172,7 +171,6 @@ export type PlacedItem = Readonly<{
 type HeldAnswer = Awaited<ReturnType<TenantLayerStore['held']>>
 type FilesAnswer = Awaited<ReturnType<TenantLayerStore['files']>>
 
-/** What a plugin placed, read the way a held one is: its body or its files, from the plugin's package. */
 function broughtReads(local: AssetsLocal, capability: CapabilityId, item: PlacedItem) {
   const whole = local.packages.reader({ assetRef: item.asset, version: item.version })
   const entry: AssetEntry = {

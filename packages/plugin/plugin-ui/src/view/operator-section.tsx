@@ -5,7 +5,6 @@ import type { OperatorRowsFace, OperatorRowsRead } from './operator-rows.ts'
 
 type Read = OperatorRowsRead | Readonly<{ kind: 'reading' }>
 
-/** The operator rows of a plugin, read again after each change. */
 export function useOperatorRows(face: OperatorRowsFace | undefined, name: string) {
   const [read, setRead] = useState<Read>({ kind: 'reading' })
   const [turn, setTurn] = useState(0)
@@ -40,11 +39,7 @@ function stateText(row: OperatorRowView): string {
 
 type Asking = Readonly<{ row: OperatorRowView; to: 'add' | 'remove' }>
 
-/**
- * What a plugin brings to run inside the server, and the consent to it. It runs with the services of the host,
- * so it is added only when the person agrees, with what they agree to in front of them: its name, the
- * services it needs and the pin of what it runs.
- */
+/** It runs with the services of the host, so it is added only once the person agrees, with its services and pin in front of them. */
 export function OperatorSection({
   face,
   name,

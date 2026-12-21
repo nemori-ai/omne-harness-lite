@@ -3,9 +3,16 @@ import { z } from 'zod'
 import { admitExternalRows, installationKit, type ExternalKit } from './external-rows.ts'
 import type { ExternalRowSpec, RowSpec } from './loader.ts'
 import type { LoadedRow } from './readiness.ts'
-import type { DirectoryRow, RowId, ServiceName } from './types.ts'
+import type { ExternalStart } from './external-rows.ts'
+import {
+  isDirectoryRow,
+  type DirectoryRow,
+  type Role,
+  type RowId,
+  type ServiceName,
+  type TreeRow,
+} from './types.ts'
 
-/** A control request that adds an external row to the running process, or takes one away. */
 export const externalRequest = z.discriminatedUnion('action', [
   z.strictObject({
     op: z.literal('external'),
@@ -26,25 +33,18 @@ export const isExternalRequest = (asking: unknown): boolean =>
 
 export type ExternalsInput = Readonly<{
   root: Context
-  /** The official rows of this process, for the same admission a start judges by. */
   rows: readonly RowSpec[]
   offered: ReadonlyMap<ServiceName, string>
-  /** The rows loaded in this process now, official and external: an id among them cannot be added. */
   loaded: () => readonly LoadedRow[]
-  /** The external rows mounted now, in the order they came. */
   mounted: () => readonly LoadedRow[]
-  /** Keeps a row this process mounted, so the stop disposes it with the rest; or lets one go. */
   keep: (row: LoadedRow) => void
   drop: (id: RowId) => void
-  /** How long a new row has to come up before it is taken away again. */
   standWithinMs: number
   write: (record: Line & { kind: string }) => void
   kit?: ExternalKit
-  /** How each external row of the start was judged, for the status. */
   judged?: readonly Readonly<{ id: RowId; kind: string; reason?: string; detail?: string }>[]
 }>
 
-/** One external row as the status tells it: how it was judged, and whether it runs now. */
 export type ExternalStanding = Readonly<{
   id: string
   admission: string
@@ -59,12 +59,7 @@ type Line = Readonly<Record<string, unknown>>
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-/**
- * Answers the external requests of the control port, one at a time. An added row is judged by the
- * same admission as a start (packages/assembly/SPEC.md, 外部行), mounted at the root like the rows a
- * start mounts, and kept for the stop; one that does not come up within its time is taken away and
- * nothing else changes. A row this process did not mount at runtime can be taken away too.
- */
+/** An added row is judged by the admission of a start (assembly SPEC 外部行) and taken away if it does not come up. */
 export function createExternals(input: ExternalsInput) {
   let busy = false
   const refuse = (tell: (line: Line) => void, reason: string, detail: string): void =>
@@ -214,4 +209,40 @@ export function createExternals(input: ExternalsInput) {
     }
   }
   return Object.assign(answer, { status })
+}
+
+/** The rows a process of this role runs: an external row in the roles it names, the worker when it names none. */
+export const externalRowsOf = (
+  rows: readonly TreeRow[],
+  role: Role | undefined,
+): readonly TreeRow[] =>
+  rows.filter(
+    row => !isDirectoryRow(row) || role === undefined || (row.roles ?? ['worker']).includes(role),
+  )
+
+export type Externals = ReturnType<typeof createExternals> | undefined
+
+type Held = Readonly<{ get: () => readonly LoadedRow[]; set: (next: readonly LoadedRow[]) => void }>
+
+export function externalsFor(
+  role: Role | undefined,
+  standWithinMs: number,
+  input: Pick<ExternalsInput, 'root' | 'rows' | 'offered' | 'write'> &
+    Readonly<{ started: ExternalStart; loaded: () => readonly LoadedRow[]; held: Held }>,
+): Externals {
+  if (role === 'storage') return undefined
+  const { started, loaded, held, ...rest } = input
+  return createExternals({
+    ...rest,
+    standWithinMs,
+    loaded: () => [...loaded(), ...held.get()],
+    mounted: held.get,
+    keep: row => held.set([...held.get(), row]),
+    drop: id => held.set(held.get().filter(row => row.id !== id)),
+    judged: started.admissions.map(each =>
+      each.kind === 'refused'
+        ? { id: each.id, kind: each.kind, reason: each.reason, detail: each.detail }
+        : { id: each.id, kind: each.kind },
+    ),
+  })
 }
