@@ -168,6 +168,7 @@ describe('the reasons the lab tells for a request to read less of the cache', ()
         'compaction',
         'extension',
         'withdrawn',
+        'media-heard',
         'media-omitted',
         'replay-dropped',
         'expired',
