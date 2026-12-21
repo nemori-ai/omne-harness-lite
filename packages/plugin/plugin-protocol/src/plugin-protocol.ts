@@ -172,6 +172,24 @@ const reported = {
 } as const
 const ofClient = { client: { rule: text } } as const
 
+/** One operator row a plugin brings, as this deployment holds it now. */
+const operatorRow = object({
+  id: { rule: text },
+  title: { rule: text },
+  requires: { rule: array(text) },
+  /** The digest of the row's own manifest in the package: what a person agrees to. */
+  pin: { rule: text },
+  files: { rule: count },
+  bytes: { rule: count },
+  /** absent: not in this deployment; added: this pin is; other: a row of this id from somewhere else is. */
+  state: { rule: literal('absent', 'added', 'other') },
+  /** Whether it runs now, and why not, as the serving process tells it; null when it cannot be told. */
+  running: { rule: oneOf(literal('yes', 'no'), nothing) },
+  detail: { rule: oneOf(text, nothing) },
+})
+const ofRow = { ...ofTenant, name: { rule: text }, row: { rule: text } }
+const rowRefused = ruleCodec(object({ reason: { rule: text }, detail: { rule: text } }))
+
 const empty = ruleCodec(object({}))
 const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
 
@@ -247,6 +265,46 @@ export const pluginProtocol = defineProtocol({
       body: ruleCodec(object({ ...ofTenant, name: { rule: text } })),
       outcomes: { succeeded: ruleCodec(object({ deleted: { rule: count } })) },
     },
+    /** The operator rows a plugin brings, and whether a person here may add them. */
+    'describe-operator-rows': {
+      ...read,
+      since: 12,
+      body: ruleCodec(object({ ...ofTenant, name: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            here: { rule: literal('consent', 'operator') },
+            rows: { rule: array(operatorRow) },
+          }),
+        ),
+        'not-found': empty,
+      },
+    },
+    /** A person who acts as the operator agrees: the row is taken out of the package, pinned, and added. */
+    'add-operator-row': {
+      ...read,
+      effect: 'commit',
+      since: 12,
+      body: ruleCodec(object(ofRow)),
+      outcomes: {
+        succeeded: ruleCodec(object({ row: { rule: operatorRow } })),
+        'not-found': empty,
+        'not-committed': rowRefused,
+        unsupported: empty,
+      },
+    },
+    'remove-operator-row': {
+      ...read,
+      effect: 'commit',
+      since: 12,
+      body: ruleCodec(object(ofRow)),
+      outcomes: {
+        succeeded: ruleCodec(object({ row: { rule: operatorRow } })),
+        'not-found': empty,
+        'not-committed': rowRefused,
+        unsupported: empty,
+      },
+    },
   },
   observations: {
     'observe-wanted': {
@@ -266,3 +324,4 @@ export type PluginRefusal = RuleValue<typeof refusal>
 export type PluginFailureLine = RuleValue<typeof failure>
 export type HandedEntry = RuleValue<typeof handedEntry>
 export type PluginSpot = RuleValue<typeof spot>
+export type OperatorRowView = RuleValue<typeof operatorRow>

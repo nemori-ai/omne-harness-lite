@@ -899,6 +899,8 @@ export type ReleaseTreeOptions = Readonly<{
   addedRows?: readonly AddedRow[]
   /** Configuration a test adds to rows of the release, by row id. */
   rowConfig?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  /** Row configuration that names the state directory of this run, merged over `rowConfig`. */
+  rowConfigAt?: (stateRoot: string) => Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /** The browser host program the host row starts; absent: the host row offers no browser. */
   hostBrowser?: string
   /** The screen backend the host row is given; absent: the one of the machine the test runs on. */
@@ -1078,7 +1080,10 @@ async function serveOnce(
   )
   const distribution = withAddedRows(
     withoutRows(
-      withRowConfig(releaseDistribution(options), options.rowConfig),
+      withRowConfig(releaseDistribution(options), {
+        ...options.rowConfig,
+        ...options.rowConfigAt?.(dir.stateRoot),
+      }),
       'rows',
       rowsLeftOut(options.withoutRows, 0),
     ),

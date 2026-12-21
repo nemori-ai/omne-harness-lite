@@ -601,7 +601,8 @@ export type LocalOperatorInput = Readonly<{
     | 'historyIndexRoot'
     | 'mediaRoot'
     | 'pluginFloorDir'
-  >
+  > &
+    Partial<Pick<ServerLocations, 'stateDir' | 'settingsFile'>>
   settings: ServerSettings
   shutdownDeadlineMs: number
   platform: NodeJS.Platform
@@ -780,6 +781,23 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       : []),
     ...(rows.has('plugin-server')
       ? ([['plugin-server', { floorDirectory: locations.pluginFloorDir }]] as const)
+      : []),
+    // One person on their own machine is its operator: they may add the operator rows of plugins.
+    ...(rows.has('plugin-access') &&
+    locations.stateDir !== undefined &&
+    locations.settingsFile !== undefined
+      ? ([
+          [
+            'plugin-access',
+            {
+              operatorRows: {
+                stateRoot: locations.stateDir,
+                settingsFile: locations.settingsFile,
+                directory: path.join(locations.stateDir, 'operator-rows'),
+              },
+            },
+          ],
+        ] as const)
       : []),
     ...(rows.has('media-storage-local')
       ? ([['media-storage-local', { root: locations.mediaRoot }]] as const)

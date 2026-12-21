@@ -13,6 +13,8 @@ export const externalRequest = z.discriminatedUnion('action', [
     id: z.string().min(1),
     directory: z.string().min(1),
     config: z.json(),
+    /** The services the row may need: one that needs another is refused. Absent: any the admission allows. */
+    allowed: z.array(z.string()).optional(),
   }),
   z.strictObject({ op: z.literal('external'), action: z.literal('remove'), id: z.string().min(1) }),
 ])
@@ -103,6 +105,21 @@ export function createExternals(input: ExternalsInput) {
         live: true,
       })
       return refuse(tell, admission?.reason ?? 'failed', admission?.detail ?? 'not judged')
+    }
+    const beyond = Object.keys(admission.declaration.requires).filter(
+      name => request.allowed !== undefined && !request.allowed.includes(name),
+    )
+    if (beyond.length > 0) {
+      const detail = `it needs ${beyond.join(', ')}, which it did not say it needs`
+      input.write({
+        kind: 'external-row',
+        id,
+        admission: 'refused',
+        reason: 'undeclared-requires',
+        detail,
+        live: true,
+      })
+      return refuse(tell, 'undeclared-requires', detail)
     }
     const spec: ExternalRowSpec = {
       id,

@@ -2,13 +2,20 @@ import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { accessRegistryKey, defineAccessPlugin } from '@omne-harness/access-cordis-contract/cordis'
 import { pluginProtocol } from '@omne-harness/plugin-protocol'
 import { createPluginContribution } from './contribution.ts'
-import type { KeptData, PluginReports, PluginSource, TargetTenantPrincipals } from './ports.ts'
+import type {
+  KeptData,
+  OperatorRows,
+  PluginReports,
+  PluginSource,
+  TargetTenantPrincipals,
+} from './ports.ts'
 
 export type PluginAccessPluginInput = Readonly<{
   principals: (ctx: Context) => TargetTenantPrincipals
   source: (ctx: Context) => PluginSource
   reports: (ctx: Context) => PluginReports
   data: (ctx: Context) => KeptData
+  operatorRows?: (ctx: Context) => OperatorRows | undefined
 }>
 
 const PLUGIN_ACCESS_PLUGIN = 'plugin-access'
@@ -29,6 +36,9 @@ export function createPluginAccessPlugin(input: PluginAccessPluginInput): Plugin
               source: input.source(ctx),
               reports: input.reports(ctx),
               data: input.data(ctx),
+              ...(input.operatorRows?.(ctx) === undefined
+                ? {}
+                : { operatorRows: input.operatorRows(ctx) as OperatorRows }),
             }),
         }),
       )

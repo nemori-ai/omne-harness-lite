@@ -357,6 +357,32 @@ const manifestShape: Shape = {
     kind: { shape: { kind: 'literal', values: ['skin'] }, optional: true },
     client: { shape: side, optional: true },
     server: { shape: side, optional: true },
+    operator: {
+      optional: true,
+      says: 'rows the operator of a deployment may add: each runs only once a person who acts as the operator agrees',
+      shape: {
+        kind: 'object',
+        fields: {
+          rows: {
+            shape: {
+              kind: 'array',
+              item: {
+                kind: 'object',
+                fields: {
+                  id: { shape: text, says: 'the row id it runs under' },
+                  title: { shape: text, says: 'what the person agrees to, in one line' },
+                  directory: {
+                    shape: text,
+                    says: 'a version directory of an external row in this package',
+                  },
+                  requires: { shape: { kind: 'array', item: text }, says: 'the services it needs' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
     manifest: {
       optional: true,
       shape: {

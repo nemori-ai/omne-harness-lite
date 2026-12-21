@@ -107,3 +107,35 @@ export interface KeptData {
   describe(asker: Asker, name: string): Promise<KeptAnswer<KeptAmount>>
   clear(asker: Asker, name: string): Promise<KeptAnswer<Readonly<{ deleted: number }>>>
 }
+
+/** Where an operator row of a plugin stands in this deployment, and whether it runs now. */
+export type OperatorRowStanding = Readonly<{
+  state: 'absent' | 'added' | 'other'
+  running: 'yes' | 'no' | null
+  detail: string | null
+}>
+
+/** A row as a person agreed to it: its files as the package holds them, and the pin they agreed to. */
+export type AgreedRow = Readonly<{
+  id: string
+  pin: string
+  requires: readonly string[]
+  files: readonly Readonly<{ path: string; bytes: Uint8Array }>[]
+}>
+
+export type RowChange =
+  | Readonly<{ kind: 'done'; standing: OperatorRowStanding }>
+  | Readonly<{ kind: 'refused'; reason: string; detail: string }>
+  | Readonly<{ kind: 'unavailable' }>
+
+/**
+ * The deployment's side of the operator rows plugins bring. `here` says who may add one: a person acting for
+ * a tenant, on a deployment of one person who is also its operator (`consent`), or the operator alone, by
+ * hand (`operator`), where none of the changes below is offered.
+ */
+export interface OperatorRows {
+  here(): 'consent' | 'operator'
+  standing(id: string, pin: string): Promise<OperatorRowStanding>
+  add(row: AgreedRow): Promise<RowChange>
+  remove(id: string, pin: string): Promise<RowChange>
+}

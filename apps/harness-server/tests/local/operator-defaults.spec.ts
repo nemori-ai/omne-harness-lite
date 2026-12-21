@@ -370,6 +370,10 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(configOf(layer, 'plugin-server')).toEqual({
       floorDirectory: input('linux').locations.pluginFloorDir,
     })
+    const { stateDir, settingsFile } = input('linux').locations
+    expect(configOf(layer, 'plugin-access')).toEqual({
+      operatorRows: { stateRoot: stateDir, settingsFile, directory: `${stateDir}/operator-rows` },
+    })
     const without = localOperatorLayer({
       ...input('linux'),
       distribution: { rows: [{ id: 'session-handoff', config: { combinationVersion: 'v' } }] },
@@ -394,6 +398,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
               'session-history-index',
               'media-storage-local',
               'plugin-server',
+              'plugin-access',
             ].includes(id),
         ),
     )

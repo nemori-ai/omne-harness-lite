@@ -455,3 +455,51 @@ describe('the OAuth clients the server side of a manifest brings', () => {
       expect(answer(oauth, side)).toEqual({ kind: 'refused', reason })
     })
 })
+
+describe('the operator rows a plugin brings', () => {
+  const HOST = {
+    id: 'av-project-host',
+    title: 'The project host of the audiovisual creator',
+    directory: 'operator/av-project-host',
+    requires: ['protocolCalls', 'deploymentContributions'],
+  }
+  const withRows = (rows: unknown): unknown => ({ ...GREEN, operator: { rows } })
+
+  it('are read with the directory each lies in, its title and the services it says it needs', () => {
+    expect(readManifest(text(withRows([HOST])))).toStrictEqual({
+      kind: 'read',
+      manifest: { ...GREEN, operator: { rows: [HOST] } },
+      unread: [],
+    })
+  })
+
+  const table: readonly (readonly [string, unknown, string])[] = [
+    ['rows that are not a list', 'x', 'operator.rows is not a list of one to 4 rows'],
+    ['no rows', [], 'operator.rows is not a list of one to 4 rows'],
+    [
+      'an id that is no row name',
+      [{ ...HOST, id: 'Av Host' }],
+      'operator.rows[0].id "Av Host" is not lower-case letters, digits and hyphens',
+    ],
+    [
+      'the same id twice',
+      [HOST, HOST],
+      'operator.rows[1].id av-project-host is the id of another one',
+    ],
+    [
+      'a directory outside the package',
+      [{ ...HOST, directory: '../host' }],
+      'operator.rows[0].directory is not a path inside the package',
+    ],
+    ['an empty title', [{ ...HOST, title: ' ' }], 'operator.rows[0].title is empty'],
+    [
+      'services that are not names',
+      [{ ...HOST, requires: [''] }],
+      'operator.rows[0].requires is not a list of service names',
+    ],
+  ]
+  for (const [name, rows, reason] of table)
+    it(`refuses ${name}`, () => {
+      expect(readManifest(text(withRows(rows)))).toEqual({ kind: 'refused', reason })
+    })
+})
