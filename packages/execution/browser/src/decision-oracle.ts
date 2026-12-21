@@ -1,6 +1,6 @@
 import type { OutlineItem } from '@omne-harness/execution-environment-contract'
 
-/** Optional narrow port for semantic candidate reranking and untrusted-content safety screening. */
+/** Optional narrow port for semantic candidate reranking when lexical lookup is empty or ambiguous. */
 export type BrowserDecisionOracle = Readonly<{
   rerank?(input: {
     readonly query: string
@@ -8,8 +8,4 @@ export type BrowserDecisionOracle = Readonly<{
     readonly candidates: readonly OutlineItem[]
     readonly limit: number
   }): Promise<readonly string[] | null>
-  screenInjection?(input: { readonly url: string; readonly excerpt: string }): Promise<{
-    readonly injection: boolean
-    readonly confidence: number
-  } | null>
 }>

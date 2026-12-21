@@ -41,6 +41,24 @@ const text = (value: AxValue | undefined): string =>
       ? ''
       : String(value.value)
 
+const UNSAFE_URL_SCHEME = /^(?:javascript|data):/iu
+
+function nodeValueOf(node: AxNode, role: string): string | null {
+  if (node.value !== undefined) return text(node.value)
+  if (role !== 'link') return null
+  const url = text(node.properties?.find(each => each.name === 'url')?.value)
+  return url !== '' && !UNSAFE_URL_SCHEME.test(url) ? url : null
+}
+
+const isActiveState = (value: unknown): boolean =>
+  value === true || value === 'true' || value === 'mixed'
+
+function nodeStatesOf(node: AxNode): string[] {
+  return STATES.filter(name =>
+    node.properties?.some(each => each.name === name && isActiveState(each.value.value)),
+  )
+}
+
 /** The tree of the main frame, one node per element the browser exposes, parents by element. */
 export function treeOf(
   nodes: readonly AxNode[],
@@ -59,31 +77,13 @@ export function treeOf(
   return nodes.flatMap(node => {
     if (node.ignored || node.backendDOMNodeId === undefined) return []
     const role = text(node.role)
-    const linkUrl =
-      node.value === undefined && role === 'link'
-        ? text(node.properties?.find(each => each.name === 'url')?.value)
-        : ''
-    const value =
-      node.value !== undefined
-        ? text(node.value)
-        : linkUrl !== '' && !/^(?:javascript|data):/iu.test(linkUrl)
-          ? linkUrl
-          : null
-    const states = STATES.filter(name =>
-      node.properties?.some(
-        each =>
-          each.name === name &&
-          (each.value.value === true ||
-            each.value.value === 'true' ||
-            each.value.value === 'mixed'),
-      ),
-    )
+    const value = nodeValueOf(node, role)
     return [
       {
         node: node.backendDOMNodeId,
         role,
         name: text(node.name),
-        states,
+        states: nodeStatesOf(node),
         value,
         secret: passwords.has(node.backendDOMNodeId) || (value !== null && MASKED.test(value)),
         parent: element(node.parentId),
@@ -92,12 +92,12 @@ export function treeOf(
   })
 }
 
-// An empty password input shows no dots in the tree, so the inputs are found by their type, one call each.
-async function passwordInputs(raw: CDPSession): Promise<ReadonlySet<NodeId>> {
+async function evaluateBackendNodes(
+  raw: CDPSession,
+  expression: string,
+): Promise<ReadonlySet<NodeId>> {
   try {
-    const { result } = await raw.send('Runtime.evaluate', {
-      expression: "[...document.querySelectorAll('input[type=password]')]",
-    })
+    const { result } = await raw.send('Runtime.evaluate', { expression })
     if (result.objectId === undefined) return new Set()
     const { result: items } = await raw.send('Runtime.getProperties', {
       objectId: result.objectId,
@@ -117,49 +117,48 @@ async function passwordInputs(raw: CDPSession): Promise<ReadonlySet<NodeId>> {
   }
 }
 
-async function interactiveElements(raw: CDPSession): Promise<ReadonlySet<NodeId>> {
-  try {
-    const { result } = await raw.send('Runtime.evaluate', {
-      expression: `(() => {
-        const out = []
-        const seen = new Set()
-        const push = el => { if (el && !seen.has(el) && out.length < 48) { seen.add(el); out.push(el) } }
-        for (const el of document.querySelectorAll('[role="gridcell"],[onclick],[tabindex="0"],[aria-haspopup]')) {
-          if (out.length >= 48) break
-          const r = el.getBoundingClientRect()
-          if (r.width > 0 && r.height > 0 && (el.innerText || el.getAttribute('aria-label') || '').trim().length <= 80) push(el)
-        }
-        let scanned = 0
-        for (const el of document.querySelectorAll('div,span,td,li')) {
-          if (out.length >= 48 || scanned >= 400) break
-          if (el.children.length > 4) continue
-          const txt = (el.innerText || el.getAttribute('aria-label') || '').trim()
-          if (!txt || txt.length > 60) continue
-          scanned += 1
-          const r = el.getBoundingClientRect()
-          if (r.width <= 0 || r.height <= 0) continue
-          if (getComputedStyle(el).cursor === 'pointer') push(el)
-        }
-        return out
-      })()`,
-    })
-    if (result.objectId === undefined) return new Set()
-    const { result: items } = await raw.send('Runtime.getProperties', {
-      objectId: result.objectId,
-      ownProperties: true,
-    })
-    const ids = await Promise.all(
-      items.flatMap(item =>
-        /^\d+$/u.test(item.name) && item.value?.objectId !== undefined
-          ? [raw.send('DOM.describeNode', { objectId: item.value.objectId })]
-          : [],
-      ),
-    )
-    await raw.send('Runtime.releaseObject', { objectId: result.objectId }).catch(() => undefined)
-    return new Set(ids.map(({ node }) => node.backendNodeId))
-  } catch {
-    return new Set()
+const INTERACTIVE_QUERY = `(() => {
+  const out = []
+  const seen = new Set()
+  const push = el => { if (el && !seen.has(el) && out.length < 48) { seen.add(el); out.push(el) } }
+  for (const el of document.querySelectorAll('[role="gridcell"],[onclick],[tabindex="0"],[aria-haspopup]')) {
+    if (out.length >= 48) break
+    const r = el.getBoundingClientRect()
+    if (r.width > 0 && r.height > 0 && (el.innerText || el.getAttribute('aria-label') || '').trim().length <= 80) push(el)
   }
+  let scanned = 0
+  for (const el of document.querySelectorAll('div,span,td,li')) {
+    if (out.length >= 48 || scanned >= 400) break
+    if (el.children.length > 4) continue
+    const txt = (el.innerText || el.getAttribute('aria-label') || '').trim()
+    if (!txt || txt.length > 60) continue
+    scanned += 1
+    const r = el.getBoundingClientRect()
+    if (r.width <= 0 || r.height <= 0) continue
+    if (getComputedStyle(el).cursor === 'pointer') push(el)
+  }
+  return out
+})()`
+
+// An empty password input shows no dots in the tree, so the inputs are found by their type.
+const passwordInputs = (raw: CDPSession): Promise<ReadonlySet<NodeId>> =>
+  evaluateBackendNodes(raw, "[...document.querySelectorAll('input[type=password]')]")
+
+const interactiveElements = (raw: CDPSession): Promise<ReadonlySet<NodeId>> =>
+  evaluateBackendNodes(raw, INTERACTIVE_QUERY)
+
+const NON_SEMANTIC_ROLE = /^(?:generic|gridcell|cell|StaticText|group)$/u
+
+function childTextsByParent(tree: readonly TreeNode[]): Map<NodeId, string[]> {
+  const labels = new Map<NodeId, string[]>()
+  for (const node of tree) {
+    const trimmed = node.name.trim()
+    if (node.parent === null || trimmed.length === 0) continue
+    const list = labels.get(node.parent) ?? []
+    if (list.length < 3) list.push(trimmed)
+    labels.set(node.parent, list)
+  }
+  return labels
 }
 
 function promoteInteractiveNodes(
@@ -167,19 +166,11 @@ function promoteInteractiveNodes(
   interactive: ReadonlySet<NodeId>,
 ): TreeNode[] {
   if (interactive.size === 0) return [...tree]
-  const NON_SEMANTIC = new Set(['generic', 'gridcell', 'cell', 'StaticText', 'group'])
-  const textByParent = new Map<NodeId, string[]>()
-  for (const n of tree) {
-    if (n.parent !== null && n.name.trim().length > 0) {
-      const list = textByParent.get(n.parent) ?? []
-      if (list.length < 3) list.push(n.name.trim())
-      textByParent.set(n.parent, list)
-    }
-  }
-  return tree.map(n => {
-    if (!interactive.has(n.node) || !NON_SEMANTIC.has(n.role)) return n
-    const label = n.name.trim() || (textByParent.get(n.node) ?? []).join(' ').trim()
-    return label.length > 0 ? { ...n, role: 'button', name: label } : n
+  const textByParent = childTextsByParent(tree)
+  return tree.map(node => {
+    if (!interactive.has(node.node) || !NON_SEMANTIC_ROLE.test(node.role)) return node
+    const label = node.name.trim() || (textByParent.get(node.node) ?? []).join(' ').trim()
+    return label.length > 0 ? { ...node, role: 'button', name: label } : node
   })
 }
 
@@ -612,23 +603,26 @@ export class PuppeteerPage implements DriverPage {
     return this.#around(() => this.#perform(action))
   }
 
-  async #perform(action: DriverAction): Promise<DriverOutcome> {
-    if (action.do === 'press') return this.#press(action.key)
-    if (action.do === 'scroll') return this.#scroll(action.direction, action.node)
-    if (action.do === 'point' || action.do === 'hover-point') {
-      const { clientWidth, clientHeight } = await this.#viewport()
-      try {
-        if (action.do === 'hover-point') {
-          await this.#page.mouse.move(action.fx * clientWidth, action.fy * clientHeight)
-          await new Promise(resolve => setTimeout(resolve, 60))
-        } else {
-          await this.#page.mouse.click(action.fx * clientWidth, action.fy * clientHeight)
-        }
-        return { kind: 'done' }
-      } catch {
-        return { kind: 'unknown' }
+  async #performPoint(
+    action: Extract<DriverAction, { do: 'point' | 'hover-point' }>,
+  ): Promise<DriverOutcome> {
+    const { clientWidth, clientHeight } = await this.#viewport()
+    try {
+      if (action.do === 'hover-point') {
+        await this.#page.mouse.move(action.fx * clientWidth, action.fy * clientHeight)
+        await new Promise(resolve => setTimeout(resolve, 60))
+      } else {
+        await this.#page.mouse.click(action.fx * clientWidth, action.fy * clientHeight)
       }
+      return { kind: 'done' }
+    } catch {
+      return { kind: 'unknown' }
     }
+  }
+
+  async #performOnNode(
+    action: Exclude<DriverAction, { do: 'press' | 'point' | 'hover-point' | 'scroll' }>,
+  ): Promise<DriverOutcome> {
     const probed = await probeElement(this.#raw, action.node)
     if (probed === undefined) return { kind: 'obscured', by: null }
     if (probed.kind === 'disabled' && action.do !== 'hover') return { kind: 'disabled' }
@@ -639,6 +633,13 @@ export class PuppeteerPage implements DriverPage {
     } catch {
       return { kind: 'unknown' }
     }
+  }
+
+  async #perform(action: DriverAction): Promise<DriverOutcome> {
+    if (action.do === 'press') return this.#press(action.key)
+    if (action.do === 'scroll') return this.#scroll(action.direction, action.node)
+    if (action.do === 'point' || action.do === 'hover-point') return this.#performPoint(action)
+    return this.#performOnNode(action)
   }
 
   async #dispatch(

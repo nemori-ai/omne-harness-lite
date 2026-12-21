@@ -337,6 +337,10 @@ function targetRow(on: BrowserTarget, named: Naming): string {
       ? ' 已经不在页面上的元素'
       : ` ${found.role} ${quote(found.name)}`
 }
+function scrollRow(step: Extract<BrowserStep, { do: 'scroll' }>, named: Naming): string {
+  if (step.on === undefined) return `向 ${step.direction ?? 'down'} 滚动页面`
+  return `滚动${targetRow(step.on, named)}${step.direction === undefined ? '' : ` (${step.direction})`}`
+}
 function stepRow(step: BrowserStep, named: Naming): string {
   switch (step.do) {
     case 'click':
@@ -352,9 +356,7 @@ function stepRow(step: BrowserStep, named: Naming): string {
     case 'wait':
       return `等 ${quote(step.text)} 出现`
     case 'scroll':
-      return step.on === undefined
-        ? `向 ${step.direction ?? 'down'} 滚动页面`
-        : `滚动${targetRow(step.on, named)}${step.direction === undefined ? '' : ` (${step.direction})`}`
+      return scrollRow(step, named)
   }
 }
 type Asked = Parameters<ToolReleaseDescriber<Arguments>>[0]

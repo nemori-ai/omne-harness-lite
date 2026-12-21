@@ -8,6 +8,7 @@ import type {
   ElementRef,
   FillValue,
   Matches,
+  OutlineItem,
   PageBrief,
   PageEvent,
   PageFrame,
@@ -428,6 +429,32 @@ class TabbedInstance implements BrowserInstance {
     return (await tab.page.hit(point)) ?? point
   }
 
+  private async rerankCandidates(
+    query: string,
+    role: string | null,
+    candidates: readonly OutlineItem[],
+    limit: number,
+  ): Promise<readonly string[] | null> {
+    if (this.decisions?.rerank === undefined || candidates.length < 2) return null
+    return this.decisions.rerank({ query, role, candidates, limit }).catch(() => null)
+  }
+
+  private async targetByName(tab: Tab, role: string, name: string): Promise<NodeId | StepOutcome> {
+    await this.refresh(tab)
+    const matches = (await this.treeOf(tab)).filter(
+      each => each.role === role && each.name === name,
+    )
+    if (matches.length === 1 && matches[0] !== undefined) return matches[0].node
+    const candidates = matches.map(each => itemOf(each, this.refFor(tab)))
+    const ranked = await this.rerankCandidates(`${role} ${name}`, role, candidates.slice(0, 16), 1)
+    const picked =
+      ranked?.[0] === undefined
+        ? undefined
+        : matches.find(each => this.refFor(tab)(each.node) === ranked[0])
+    if (picked !== undefined) return picked.node
+    return { kind: 'refused', reason: matches.length === 0 ? 'not-found' : 'ambiguous', candidates }
+  }
+
   private async target(
     tab: Tab,
     on: BrowserTarget,
@@ -438,28 +465,36 @@ class TabbedInstance implements BrowserInstance {
       const node = await this.resolve(tab, on.ref)
       return node === 'stale' ? { kind: 'refused', reason: 'stale', candidates: [] } : node
     }
-    const { role, name } = on
-    await this.refresh(tab)
-    const matches = (await this.treeOf(tab)).filter(
-      each => each.role === role && each.name === name,
-    )
-    const [only] = matches
-    if (matches.length === 1 && only !== undefined) return only.node
-    const candidates = matches.map(each => itemOf(each, this.refFor(tab)))
-    if (matches.length > 1) {
-      const oracle = this.decisions
-      if (oracle?.rerank !== undefined) {
-        const ranked = await oracle
-          .rerank({ query: `${role} ${name}`, role, candidates: candidates.slice(0, 16), limit: 1 })
-          .catch(() => null)
-        const bestRef = ranked?.[0]
-        if (bestRef !== undefined) {
-          const picked = matches.find(each => this.refFor(tab)(each.node) === bestRef)
-          if (picked !== undefined) return picked.node
-        }
-      }
+    return this.targetByName(tab, on.role, on.name)
+  }
+
+  private async scrollAction(
+    tab: Tab,
+    step: Extract<BrowserStep, { do: 'scroll' }>,
+    shot: Shot | null,
+  ): Promise<DriverAction | StepOutcome> {
+    const dir = step.direction === undefined ? {} : { direction: step.direction }
+    if (step.on === undefined) return { do: 'scroll', ...dir }
+    const node = await this.target(tab, step.on, shot)
+    if (typeof node === 'object') return 'kind' in node ? node : refused('unsuitable')
+    return { do: 'scroll', node, ...dir }
+  }
+
+  private async pointedAction(
+    tab: Tab,
+    step: Exclude<BrowserStep, { do: 'wait' | 'press' | 'scroll' }>,
+    shot: Shot | null,
+  ): Promise<DriverAction | StepOutcome> {
+    const node = await this.target(tab, step.on, shot)
+    if (typeof node === 'object' && 'kind' in node) return node
+    if (typeof node === 'object') {
+      if (step.do === 'click') return { do: 'point', ...node }
+      if (step.do === 'hover') return { do: 'hover-point', ...node }
+      return refused('unsuitable')
     }
-    return { kind: 'refused', reason: matches.length === 0 ? 'not-found' : 'ambiguous', candidates }
+    if (step.do === 'fill') return this.fill(tab, node, step.value)
+    if (step.do === 'select') return { do: 'select', node, option: step.option }
+    return { do: step.do, node }
   }
 
   private async stepOn(tab: Tab, step: BrowserStep, shot: Shot | null): Promise<StepOutcome> {
@@ -467,41 +502,14 @@ class TabbedInstance implements BrowserInstance {
       return (await tab.page.appears(step.text, this.policy.waitMs))
         ? { kind: 'done' }
         : { kind: 'refused', reason: 'not-appeared', candidates: [] }
-    let action: DriverAction
-    if (step.do === 'press') action = { do: 'press', key: step.key }
-    else if (step.do === 'scroll') {
-      if (step.on === undefined) {
-        action = {
-          do: 'scroll',
-          ...(step.direction === undefined ? {} : { direction: step.direction }),
-        }
-      } else {
-        const node = await this.target(tab, step.on, shot)
-        if (typeof node === 'object' && 'kind' in node) return node
-        if (typeof node === 'object') return refused('unsuitable')
-        action = {
-          do: 'scroll',
-          node,
-          ...(step.direction === undefined ? {} : { direction: step.direction }),
-        }
-      }
-    } else {
-      const node = await this.target(tab, step.on, shot)
-      if (typeof node === 'object' && 'kind' in node) return node
-      if (typeof node === 'object') {
-        if (step.do !== 'click' && step.do !== 'hover') return refused('unsuitable')
-        action = step.do === 'hover' ? { do: 'hover-point', ...node } : { do: 'point', ...node }
-        return stepOutcomeOf(await tab.page.perform(action), this.refFor(tab))
-      }
-      if (step.do === 'fill') return this.fill(tab, node, step.value)
-      action =
-        step.do === 'click'
-          ? { do: 'click', node }
-          : step.do === 'hover'
-            ? { do: 'hover', node }
-            : { do: 'select', node, option: step.option }
-    }
-    return stepOutcomeOf(await tab.page.perform(action), this.refFor(tab))
+    const next: DriverAction | StepOutcome =
+      step.do === 'press'
+        ? { do: 'press', key: step.key }
+        : step.do === 'scroll'
+          ? await this.scrollAction(tab, step, shot)
+          : await this.pointedAction(tab, step, shot)
+    if ('kind' in next) return next
+    return stepOutcomeOf(await tab.page.perform(next), this.refFor(tab))
   }
 
   private async fill(tab: Tab, node: NodeId, value: FillValue): Promise<StepOutcome> {
@@ -588,6 +596,29 @@ class TabbedInstance implements BrowserInstance {
     )
   }
 
+  private async semanticFind(
+    nodes: readonly TreeNode[],
+    query: string,
+    role: string | null,
+    ref: RefFor,
+    lexical: readonly OutlineItem[],
+  ): Promise<readonly OutlineItem[] | null> {
+    if (lexical.length > 0 && lexical.length <= 8) return null
+    const pool =
+      lexical.length === 0
+        ? outlineOf(nodes, ref, 12_000).items.filter(item => role === null || item.role === role)
+        : lexical
+    const rankedRefs = await this.rerankCandidates(query, role, pool.slice(0, 32), 8)
+    if (rankedRefs === null || rankedRefs.length === 0) return null
+    const byRef = new Map(pool.map(item => [item.ref, item]))
+    const picked = rankedRefs
+      .map(id => byRef.get(id))
+      .filter((item): item is OutlineItem => item !== undefined)
+    if (picked.length === 0) return null
+    const rest = lexical.filter(item => !rankedRefs.includes(item.ref))
+    return [...picked, ...rest].slice(0, Math.max(picked.length, lexical.length))
+  }
+
   async find(scope: ScopeKey, { tab, query, role }: Parameters<BrowserInstance['find']>[1]) {
     if (query.trim() === '') return rejected('invalidInput')
     return this.onTab(scope, tab, 'closed', 'reads', async each => {
@@ -595,36 +626,8 @@ class TabbedInstance implements BrowserInstance {
       const nodes = await this.treeOf(each)
       const ref = this.refFor(each)
       const found = matchesFor(nodes, query, role, ref, this.policy.outlineBytes)
-      const oracle = this.decisions
-      if (oracle?.rerank !== undefined && (found.items.length === 0 || found.items.length > 8)) {
-        const pool =
-          found.items.length === 0
-            ? outlineOf(nodes, ref, 12_000).items.filter(
-                item => role === null || item.role === role,
-              )
-            : found.items
-        const rankedRefs =
-          pool.length > 1
-            ? await oracle
-                .rerank({ query, role, candidates: pool.slice(0, 32), limit: 8 })
-                .catch(() => null)
-            : null
-        if (rankedRefs !== null && rankedRefs.length > 0) {
-          const byRef = new Map(pool.map(item => [item.ref, item]))
-          const picked = rankedRefs
-            .map(id => byRef.get(id))
-            .filter((item): item is NonNullable<typeof item> => item !== undefined)
-          if (picked.length > 0) {
-            const rest = found.items.filter(item => !rankedRefs.includes(item.ref))
-            const merged = [...picked, ...rest].slice(
-              0,
-              Math.max(picked.length, found.items.length),
-            )
-            return done({ tab: each.id, items: merged, more: found.more })
-          }
-        }
-      }
-      return done({ tab: each.id, items: found.items, more: found.more })
+      const reranked = await this.semanticFind(nodes, query, role, ref, found.items)
+      return done({ tab: each.id, items: reranked ?? found.items, more: found.more })
     })
   }
 
@@ -652,26 +655,36 @@ class TabbedInstance implements BrowserInstance {
     })
   }
 
+  private async runSteps(
+    each: Tab,
+    steps: readonly BrowserStep[],
+    expect: string | undefined,
+    initialShot: Shot | null,
+  ): Promise<StepOutcome[]> {
+    const outcomes: StepOutcome[] = []
+    const site = async () => originOf((await each.page.facts()).url)
+    const held = expect ?? (await site())
+    let shot = initialShot
+    for (const step of steps) {
+      if (held === undefined || (await site()) !== held) {
+        outcomes.push(MOVED)
+        break
+      }
+      const outcome = await this.stepOn(each, step, shot)
+      shot = null
+      outcomes.push(outcome)
+      if (outcome.kind !== 'done') break
+    }
+    return outcomes
+  }
+
   async act(scope: ScopeKey, { tab, steps, expect }: Parameters<BrowserInstance['act']>[1]) {
     if (steps.length === 0) return rejected('invalidInput')
     return this.onTab(scope, tab, 'unknown', 'changes', async each => {
       await this.refresh(each)
       const serial = each.serial
-      let shot = this.spendShot(each)
       const before = await this.treeOf(each)
-      const outcomes: StepOutcome[] = []
-      const site = async () => originOf((await each.page.facts()).url)
-      const held = expect ?? (await site())
-      for (const step of steps) {
-        if (held === undefined || (await site()) !== held) {
-          outcomes.push(MOVED)
-          break
-        }
-        const outcome = await this.stepOn(each, step, shot)
-        shot = null
-        outcomes.push(outcome)
-        if (outcome.kind !== 'done') break
-      }
+      const outcomes = await this.runSteps(each, steps, expect, this.spendShot(each))
       await this.refresh(each)
       const after = await this.treeOf(each)
       const changes = changesBetween(before, after, this.refFor(each), this.policy.changeBytes)
