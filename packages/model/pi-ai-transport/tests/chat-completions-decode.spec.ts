@@ -147,7 +147,7 @@ const ACCOUNT: TransportFact = {
   event: 'usage',
   value: {
     usage: [],
-    cost: [],
+    cost: [{ state: 'unknown', unit: 'openrouter-credit', source: 'billable' }],
     trimmed: { state: 'unknown', unit: 'token' },
     place: 'openrouter/Lab',
     duration: { state: 'unknown' },
@@ -1238,7 +1238,7 @@ describe('account of a response that fails after its finish', () => {
     event: 'usage',
     value: {
       usage: items,
-      cost: [],
+      cost: [{ state: 'unknown', unit: 'openrouter-credit', source: 'billable' }],
       trimmed: { state: 'unknown', unit: 'token' },
       place: 'openrouter/Lab',
       duration: { state: 'unknown' },

@@ -382,7 +382,7 @@ describe('decode: events written for the case', () => {
     })
   })
 
-  it('counts cache writes apart from the input and names an unknown cost as no cost', () => {
+  it('counts cache writes apart from the input and names an unknown cost as unknown', () => {
     const { facts } = run([
       stream.created,
       ...messageItem(0, 'm1', 'ok'),
@@ -402,7 +402,7 @@ describe('decode: events written for the case', () => {
           { name: 'cache-write', lexeme: '1042' },
           { name: 'reasoning', state: 'unknown' },
         ],
-        cost: [],
+        cost: [{ state: 'unknown', unit: 'gateway-credit', source: 'billable' }],
       },
     })
   })
