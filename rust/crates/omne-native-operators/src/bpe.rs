@@ -251,6 +251,44 @@ impl OrdinaryCounter {
         &self.table
     }
 
+    /// Counts regex-matched pieces by their UTF-16 boundaries through a shared lease cache.
+    pub(crate) fn count_pieces_cached(
+        &self,
+        text: &str,
+        boundaries: &[u32],
+        cache: &mut crate::piece_cache::NativePieceCache,
+        lease: u32,
+        cancel_flag: Option<&AtomicI32>,
+    ) -> Result<u64, String> {
+        let mut total = 0u64;
+        let mut byte = 0usize;
+        let mut utf16 = 0usize;
+        for pair in boundaries.as_chunks::<2>().0 {
+            check_cancel(cancel_flag).map_err(str::to_owned)?;
+            let start_target =
+                usize::try_from(pair[0]).map_err(|_| "piece boundary overflow".to_owned())?;
+            let end_target =
+                usize::try_from(pair[1]).map_err(|_| "piece boundary overflow".to_owned())?;
+            let start = advance_utf16(text, &mut byte, &mut utf16, start_target, cancel_flag)?;
+            let end = advance_utf16(text, &mut byte, &mut utf16, end_target, cancel_flag)?;
+            let matched = text
+                .get(start..end)
+                .ok_or_else(|| "piece boundary is not on a character boundary".to_owned())?;
+            let tokens = if let Some(hit) = cache.peek(lease, matched) {
+                hit
+            } else {
+                let counted = self
+                    .table
+                    .count_piece(matched.as_bytes(), cancel_flag)
+                    .map_err(str::to_owned)?;
+                cache.record_miss(lease, matched, counted);
+                counted
+            };
+            total += u64::from(tokens);
+        }
+        Ok(total)
+    }
+
     pub(crate) fn count_text(
         &mut self,
         text: &str,
@@ -293,6 +331,29 @@ impl OrdinaryCounter {
         }
         Ok(total)
     }
+}
+
+fn advance_utf16(
+    text: &str,
+    byte: &mut usize,
+    utf16: &mut usize,
+    target: usize,
+    cancel_flag: Option<&AtomicI32>,
+) -> Result<usize, String> {
+    while *utf16 < target {
+        let Some(ch) = text.get(*byte..).and_then(|rest| rest.chars().next()) else {
+            return Err("piece boundary is past the text".to_owned());
+        };
+        *utf16 += ch.len_utf16();
+        *byte += ch.len_utf8();
+        if (*utf16).trailing_zeros() >= 8 {
+            check_cancel(cancel_flag).map_err(str::to_owned)?;
+        }
+    }
+    if *utf16 != target {
+        return Err("piece boundary splits a surrogate pair".to_owned());
+    }
+    Ok(*byte)
 }
 
 #[inline]
