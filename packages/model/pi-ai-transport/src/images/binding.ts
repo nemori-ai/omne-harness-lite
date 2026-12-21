@@ -442,11 +442,14 @@ export function generationCodec(
       const text = JSON.stringify(body.ok)
       const sized = {
         ...limits.json,
-        maxBytes: Math.max(limits.json.maxBytes, text.length),
+        maxBytes: Math.max(limits.json.maxBytes, Buffer.byteLength(text, 'utf8')),
         maxStringLength: Math.max(limits.json.maxStringLength, text.length),
       }
       const read = readJsonText(text, sized)
-      if (read.kind !== 'ok') return { failure: NOT_DECLARED }
+      if (read.kind !== 'ok')
+        return {
+          failure: { kind: 'invalid', field: 'request/body', reason: `read-back-${read.kind}` },
+        }
       return { ok: { body: read.value, diagnostics: [], replayPrefix: '', carried: [] } }
     },
     ...(whole ? { framing: 'whole' as const } : {}),
