@@ -185,10 +185,7 @@ it('installs one shared organization target concurrently without rewriting it or
       expectedRevision: 1,
     }),
   ).toMatchObject({ kind: 'committed' })
-  expect(await installToolOrganizationSource(input)).toEqual({
-    kind: 'inactive',
-    source: first.source,
-  })
+  expect(await installToolOrganizationSource(input)).toEqual({ kind: 'unavailable' })
   expect(await w.owner.readTarget(first.source.target)).toMatchObject({
     kind: 'found',
     retired: true,

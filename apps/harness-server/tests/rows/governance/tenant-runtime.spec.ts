@@ -131,7 +131,6 @@ import {
   compositeManifestDigest,
 } from '../../../src/rows/session-storage/composite.ts'
 import { COMBINATION_VERSION } from '../../../src/rows/agent-journal/config.ts'
-import { LOCAL_GOVERNANCE_OPENING } from '../../../src/local/operator-defaults.ts'
 
 /** The in-memory point shows every tenant the same; the text names no one. */
 const TENANT_TEXT = 'tenant'
@@ -788,7 +787,6 @@ async function installedWorld(extraParticipants: SqlMaterialCatalog['participant
       storage,
       installationPrincipal: w.installationPrincipal,
       release: w.release,
-      installationConcurrency: LOCAL_GOVERNANCE_OPENING.installationConcurrency,
       permissionDeclarations: () => w.release.manifest.entries.map(releasedDeclaration),
       organizationTargets,
       categories,
@@ -1183,8 +1181,8 @@ it('closes an interrupted installation and resumes from original partial holding
   const { w, sources, prepare } = await installedWorld()
   const interrupted = await prepare({
     ...sources.targets,
-    async readTarget() {
-      throw new Error('organization read transport failure')
+    async provisionMany() {
+      throw new Error('organization write transport failure')
     },
   }).open()
   expect(interrupted).toMatchObject({

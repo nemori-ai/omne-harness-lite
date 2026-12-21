@@ -1,21 +1,18 @@
 import { capabilityId, pinBody } from '@omne-harness/assets'
-import type { AssetsLocal } from '@omne-harness/assets-local'
+import type { AssetsLocal, AssetsReleaseItem } from '@omne-harness/assets-local'
 import type { AssetTarget } from '@omne-harness/settings'
 import { canonicalDigest } from '@omne-harness/tool'
 import { MODEL_PROVIDER_CATEGORY } from '@omne-harness/model-contract/provider-asset'
 import type { ReleaseProvider } from '../../assets/model-providers.ts'
 import { withdrawDropped } from './tool-withdrawal.ts'
 import {
-  installReleaseAsset,
   preinstalledTarget,
-  type ReleaseAssetInstallation,
+  releaseAssetItem,
   type ReleasePublication,
 } from './release-asset-installation.ts'
 
 /** The owner of the source a release provider's holding carries. */
 export const MODEL_RELEASE_OWNER = 'harness-server.model-release'
-
-export type ReleaseProviderInstallation = Readonly<{ provider: string }> & ReleaseAssetInstallation
 
 export function releaseProviderPublication(provider: ReleaseProvider): ReleasePublication {
   const identity = capabilityId(MODEL_PROVIDER_CATEGORY, provider.body.name)
@@ -45,32 +42,41 @@ export function releaseProviderTarget(name: string, tenantRef: string): AssetTar
   return preinstalledTarget(MODEL_PROVIDER_CATEGORY, name, tenantRef)
 }
 
-/** Installs each release provider; one that fails now is said once and installed at the next opening. */
-export async function installReleaseProviders(
+export type ReleaseProviderItem = Readonly<{
+  provider: string
+  item: AssetsReleaseItem
+  target: AssetTarget
+}>
+
+export function releaseProviderItems(
+  providers: readonly ReleaseProvider[],
+  tenantRef: string,
+): readonly ReleaseProviderItem[] {
+  return providers.map(provider => {
+    const target = releaseProviderTarget(provider.body.name, tenantRef)
+    return {
+      provider: provider.body.name,
+      target,
+      item: releaseAssetItem({
+        publication: releaseProviderPublication(provider),
+        target,
+        ownerRef: MODEL_RELEASE_OWNER,
+        tenantRef,
+      }),
+    }
+  })
+}
+
+export async function withdrawDroppedProviders(
   input: Readonly<{
     owner: AssetsLocal
     tenantRef: string
     providers: readonly ReleaseProvider[]
     warn(message: string): void
   }>,
-): Promise<readonly ReleaseProviderInstallation[]> {
+): Promise<void> {
   const current = new Set(input.providers.map(provider => provider.body.name))
   const dropped = { assets: input.owner, tenantRef: input.tenantRef, current }
   if (!(await withdrawDropped({ ...dropped, category: MODEL_PROVIDER_CATEGORY })))
     input.warn('the providers the release no longer brings are not withdrawn yet')
-  const installed: ReleaseProviderInstallation[] = []
-  for (const provider of input.providers) {
-    const name = provider.body.name
-    const result = await installReleaseAsset({
-      owner: input.owner,
-      tenantRef: input.tenantRef,
-      ownerRef: MODEL_RELEASE_OWNER,
-      publication: releaseProviderPublication(provider),
-      target: releaseProviderTarget(name, input.tenantRef),
-    })
-    if (result.kind === 'unavailable')
-      input.warn(`the release provider ${name} is not installed yet (${result.phase})`)
-    installed.push({ provider: name, ...result })
-  }
-  return installed
 }

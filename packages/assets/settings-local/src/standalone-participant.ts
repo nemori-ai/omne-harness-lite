@@ -123,7 +123,12 @@ function provisionMany(facts: Readonly<Record<string, unknown>>, port: Participa
   const bindings = sourceTargetProvisionManyBindings(domain, command)
   for (const binding of bindings)
     if (!sourceWriteManyIsOpen(port, binding)) return fail('forbidden')
-  const outcomes: { target: SettingsTarget; status: 'ready'; revision: number }[] = []
+  const outcomes: {
+    target: SettingsTarget
+    status: 'ready'
+    revision: number
+    changed: boolean
+  }[] = []
   for (const item of command.items) {
     const record = item.record
     const target = record.target
@@ -131,6 +136,12 @@ function provisionMany(facts: Readonly<Record<string, unknown>>, port: Participa
     const key = stateKey(domain.scope, target)
     const previous = row(port, key)
     if (previous?.retired) return fail('forbidden')
+    if (
+      previous !== null &&
+      (previous.projection.definition.providerId !== record.definition.providerId ||
+        previous.projection.definition.definitionId !== record.definition.definitionId)
+    )
+      return fail('definition_changed')
     const adopted = adoptDefinition(port, record)
     if ('kind' in adopted) return adopted
     const { definition, definitionRef } = adopted
@@ -140,10 +151,38 @@ function provisionMany(facts: Readonly<Record<string, unknown>>, port: Participa
       !equal(previous.projection.definitionRef, definitionRef)
     )
       return fail('definition_changed')
+    const sameRecord =
+      previous !== null &&
+      equal(previous.projection.definitionRef, definitionRef) &&
+      equal(previous.projection.sourceLayout, record.sources) &&
+      equal(previous.projection.publicationRef, record.publicationRef)
+    if (previous !== null && previous.withdrawn !== true && sameRecord) {
+      outcomes.push({
+        target,
+        status: 'ready',
+        revision: previous.projection.ownerRevision,
+        changed: false,
+      })
+      continue
+    }
     let base = previous?.projection.ownerRevision ?? 0
     if (previous?.withdrawn === true) {
       if (base >= Number.MAX_SAFE_INTEGER - 1) return fail('limit_exceeded')
       base += 1
+      if (sameRecord) {
+        const { withdrawn: _withdrawn, ...held } = previous
+        const restored = {
+          ...held,
+          retired: false,
+          projection: { ...previous.projection, ownerRevision: base },
+        }
+        port.execute(
+          'INSERT INTO st_targets (target_key, scope_ref, retired, record) VALUES (?, ?, ?, ?) ON CONFLICT(target_key) DO UPDATE SET retired=excluded.retired, record=excluded.record',
+          [key, target.scopeRef, 0, canonical(restored)],
+        )
+        outcomes.push({ target, status: 'ready', revision: base, changed: true })
+        continue
+      }
     }
     if (base >= Number.MAX_SAFE_INTEGER - 1) return fail('limit_exceeded')
     const revision = base + 1
@@ -155,7 +194,7 @@ function provisionMany(facts: Readonly<Record<string, unknown>>, port: Participa
         definitionRef,
         sourceLayout: record.sources,
         publicationRef: record.publicationRef,
-        grants: record.grants,
+        grants: previous === null ? record.grants : previous.projection.grants,
         ownerRevision: revision,
       },
     }
@@ -163,7 +202,7 @@ function provisionMany(facts: Readonly<Record<string, unknown>>, port: Participa
       'INSERT INTO st_targets (target_key, scope_ref, retired, record) VALUES (?, ?, ?, ?) ON CONFLICT(target_key) DO UPDATE SET retired=excluded.retired, record=excluded.record',
       [key, target.scopeRef, 0, canonical(next)],
     )
-    outcomes.push({ target, status: 'ready', revision })
+    outcomes.push({ target, status: 'ready', revision, changed: true })
   }
   return { kind: 'participated' as const, response: { kind: 'changed', items: outcomes } }
 }

@@ -1,5 +1,5 @@
 import type { CategoryView } from '@omne-harness/assets'
-import type { AssetsLocal } from '@omne-harness/assets-local'
+import type { AssetsLocal, AssetsReleaseItem } from '@omne-harness/assets-local'
 import type { GovernanceDefinitionSource } from '@omne-harness/governance-contract'
 import type { GovernanceAdmissionGrant } from '@omne-harness/governance-local'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
@@ -18,9 +18,10 @@ import { governanceStorageCombinations } from './storage-combinations.ts'
 import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
 import { installToolGovernance, toolInstallationGrants } from './tool-installation.ts'
 import { WEB_SEARCH_CATEGORY } from '../web-search/category.ts'
-import { installSearchConfigurations } from '../web-search/installation.ts'
+import { searchConfigurationItems } from '../web-search/installation.ts'
+import { MODEL_PROVIDER_CATEGORY } from '@omne-harness/model-contract/provider-asset'
 import { reconcileToolSettings } from './tool-settings-rebase.ts'
-import { installReleaseProviders } from './release-provider-installation.ts'
+import { releaseProviderItems, withdrawDroppedProviders } from './release-provider-installation.ts'
 import type { ReleaseProvider } from '../../assets/model-providers.ts'
 import type {
   TenantAssetsAccess,
@@ -39,7 +40,6 @@ export type InstalledTenantOptions = Omit<
   assetsChanged?(listener: () => void): () => void
   installationPrincipal: ActingForTenantPrincipal
   release: Extract<ToolRelease, { kind: 'trusted' }>
-  installationConcurrency: number
   /** True once the row stops: an opening in hand takes up no other tool. */
   halted?: (() => boolean) | undefined
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
@@ -53,11 +53,21 @@ export type InstalledTenantOptions = Omit<
   warn(message: string): void
 }
 
-async function installProvidersOf(options: InstalledTenantOptions, assets: AssetsLocal) {
-  const providers = options.releaseProviders?.()
-  if (providers === undefined) return
+async function releaseAssetItems(
+  options: InstalledTenantOptions,
+  assets: AssetsLocal,
+): Promise<readonly AssetsReleaseItem[]> {
   const tenantRef = options.scope.tenantRef
-  await installReleaseProviders({ owner: assets, tenantRef, providers, warn: options.warn })
+  const providers = options.releaseProviders?.()
+  if (providers !== undefined)
+    await withdrawDroppedProviders({ owner: assets, tenantRef, providers, warn: options.warn })
+  const providerItems = options.categories.lookup(MODEL_PROVIDER_CATEGORY, tenantRef)
+    ? releaseProviderItems(providers ?? [], tenantRef).map(({ item }) => item)
+    : []
+  const search = options.categories.lookup(WEB_SEARCH_CATEGORY, tenantRef)
+    ? searchConfigurationItems(tenantRef)
+    : []
+  return [...providerItems, ...search]
 }
 
 // A catalog that could not be read names the closed reason the store gave, never its diagnostic.
@@ -160,15 +170,13 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     try {
       const assets = await options.tenantAssets()
       if (assets === undefined) throw new Error('the local assets of the tenant are unavailable')
-      await installProvidersOf(options, assets)
-      if (options.categories.lookup(WEB_SEARCH_CATEGORY, options.scope.tenantRef))
-        await installSearchConfigurations(assets, options.scope.tenantRef)
+      const extraAssetItems = await releaseAssetItems(options, assets)
       const installed = await installToolGovernance({
         principal: options.installationPrincipal,
         scope: options.scope,
         epoch: runtime.epoch,
         release: options.release,
-        concurrency: options.installationConcurrency,
+        extraAssetItems,
         halted: options.halted,
         service: runtime.service,
         assets,

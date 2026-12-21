@@ -98,6 +98,13 @@ async function referenceProvisionMany(
     let expectedRevision: number | null = null
     if (current.kind === 'found') {
       let revision = current.projection.ownerRevision
+      if (
+        current.withdrawn !== true &&
+        JSON.stringify(current.projection.definition) === JSON.stringify(item.record.definition)
+      ) {
+        revisions.push(revision)
+        continue
+      }
       if (current.withdrawn === true) {
         const restored = await w.owner.mutate({
           kind: 'restore',
@@ -107,6 +114,14 @@ async function referenceProvisionMany(
         })
         if (restored.kind !== 'committed') throw new Error(JSON.stringify(restored))
         revision = restored.revision
+        const after = await w.owner.readTarget(item.record.target)
+        if (
+          after.kind === 'found' &&
+          JSON.stringify(after.projection.definition) === JSON.stringify(item.record.definition)
+        ) {
+          revisions.push(revision)
+          continue
+        }
       }
       expectedRevision = revision
     }

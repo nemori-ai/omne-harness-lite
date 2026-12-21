@@ -119,7 +119,7 @@ function commitProvisionMany(
     })
     .then(r => {
       const committed = batchResult(r, command.operationId)
-      if (committed.kind === 'committed')
+      if (committed.kind === 'committed' && committed.changed)
         for (const item of committed.items)
           changes.emit({ domain: item.target, revision: item.revision })
       return committed
@@ -218,18 +218,23 @@ export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions)
       const response = z
         .strictObject({
           kind: z.literal('changed'),
-          items: z.array(StandaloneProvisionOutcomeSchema).min(1).max(128),
+          items: z
+            .array(StandaloneProvisionOutcomeSchema.extend({ changed: z.boolean() }))
+            .min(1)
+            .max(128),
         })
         .safeParse(
           value.responses.find(r => r.participant === STANDALONE_PARTICIPANT)?.reply.response,
         )
-      if (response.success)
+      if (response.success) {
+        const items = response.data.items.map(({ changed: _changed, ...item }) => item)
         return {
           kind: 'committed',
           operationId,
-          changed: true,
-          items: response.data.items,
+          changed: response.data.items.some(item => item.changed),
+          items,
         }
+      }
     }
     if (value.kind === 'rolled_back') {
       const response = value.responses.at(-1)?.reply
