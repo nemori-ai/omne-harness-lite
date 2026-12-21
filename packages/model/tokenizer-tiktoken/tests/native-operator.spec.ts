@@ -174,6 +174,7 @@ it('matches the pure TypeScript piece cache over a distinct >= 200 multi-lease r
     if (Atomics.load(cancelCell, 0) !== 0) throw new Error('tokenizer count cancelled')
   }
   const operationLease = new Set<number>()
+  const distinctInputs = new Set<string>()
   let cleared = 0
   let cancelledSteps = 0
   for (let step = 0; step < 220; step += 1) {
@@ -220,13 +221,20 @@ it('matches the pure TypeScript piece cache over a distinct >= 200 multi-lease r
       }
     }
     if (text !== '' || segments.length === 0) segments.push({ kind: 'text', text })
+    segments.push({ kind: 'text', text: ` unique-${String(step)}` })
     const input = segments
+    distinctInputs.add(
+      segments
+        .map(segment => (segment.kind === 'text' ? segment.text : segment.name))
+        .join('\u0000'),
+    )
     const got = native.ok.count(input, lease, nativePort, cancelled, cancelBytes)
     const want = typescript.ok.count(input, lease, tsCache, cancelled, cancelBytes)
     expect(got, `step=${String(step)}`).toEqual(want)
     expect(nativePort.snapshot(), `stats step=${String(step)}`).toEqual(tsCache.snapshot())
   }
   expect(operationLease.size).toBe(8)
+  expect(distinctInputs.size).toBeGreaterThanOrEqual(200)
   expect(cleared).toBeGreaterThan(10)
   expect(cancelledSteps).toBeGreaterThan(3)
   expect(nativePort.snapshot().pieceMisses).toBeGreaterThan(100)
@@ -264,6 +272,11 @@ it('builds the worker cache context with native cache or TypeScript fallback', (
   })
   context.cache.clear(1)
   expect(context.cache.snapshot().cacheEntries).toBe(0)
+  const operator = binding.NativeTokenizerOperator.fromBpeRanks('[a-z]+', '! 0 YQ== Yg==')
+  const rawCache = new binding.NativePieceCache(1024, 16, 1024, 16, 4096)
+  expect(() => operator.countOffsetsCached!(rawCache, 1, 'abc', [0, 1, 2], undefined)).toThrow(
+    'piece boundaries must be pairs',
+  )
   const broken = {
     operatorsVersion: () => 'omne-native-operators/1',
     NativeTokenizerOperator: binding.NativeTokenizerOperator,

@@ -260,6 +260,9 @@ impl OrdinaryCounter {
         lease: u32,
         cancel_flag: Option<&AtomicI32>,
     ) -> Result<u64, String> {
+        if !boundaries.len().is_multiple_of(2) {
+            return Err("piece boundaries must be pairs".to_owned());
+        }
         let mut total = 0u64;
         let mut byte = 0usize;
         let mut utf16 = 0usize;
