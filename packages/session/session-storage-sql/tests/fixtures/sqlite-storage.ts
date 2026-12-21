@@ -16,6 +16,7 @@ import authorizationContextMigration from '../../src/worker/authorization-contex
 import readPermissionCurrent from '../../src/worker/read-permission-current.ts'
 import ordinaryBasis from '../../src/worker/ordinary-basis.ts'
 import { SESSION_LOG_PARTICIPANTS } from '../../src/participants.ts'
+import { clearSharedBlobCache } from '../../src/worker/shared-blobs.ts'
 import type { FactKey, JsonValue } from '@omne-harness/sql-contract'
 import { DatabaseSync } from 'node:sqlite'
 import {
@@ -268,6 +269,7 @@ function rowsOf(db: DatabaseSync, sql: string, params: readonly SqlValue[]): Que
 }
 
 export function createSqliteStorage(): SqliteStorage {
+  clearSharedBlobCache()
   const domains = new Map<string, Domain>()
   const calls: StorageCall[] = []
   const readSql: string[] = []
@@ -562,6 +564,7 @@ export function migratedPort(): Readonly<{
     provideFact(): undefined
   }
 }> {
+  clearSharedBlobCache()
   const db = new DatabaseSync(':memory:')
   const port = {
     execute: (sql: string, params: readonly SqlValue[] = []) => rowsOf(db, sql, params),

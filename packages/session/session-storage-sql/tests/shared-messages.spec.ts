@@ -5,6 +5,7 @@ import { maintainModelView } from '../src/worker/commit-write.ts'
 import {
   readHistoryEntryText,
   readSharedEntry,
+  sharedBodyDigests,
   sharedEntryText,
 } from '../src/worker/shared-messages.ts'
 import { storeSharedBlob } from '../src/worker/shared-blobs.ts'
@@ -85,4 +86,10 @@ it('reads the shared body back into the history text of an entry that names one'
   const history = readHistoryEntryText(port, 'tenant', stored)
   expect(history).toBe(writeEntryText(entry))
   expect(readEntryText(history)).toEqual(entry)
+})
+
+it('extracts each shared body digest once and ignores entries without one', () => {
+  expect(sharedBodyDigests('{"entry":1}')).toEqual([])
+  const digest = blobDigest('body')
+  expect(sharedBodyDigests(`{"messageBody":"${digest}","other":"${digest}"}`)).toEqual([digest])
 })

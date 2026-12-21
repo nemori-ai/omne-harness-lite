@@ -42,6 +42,17 @@ export function heldMessage(port: Executor, tenant: string, payload: string): st
   return heldShared(port, tenant, digest) ? digest : null
 }
 
+const BODY_DIGEST = /"messageBody":"([^"]+)"/gu
+
+export function sharedBodyDigests(encoded: string): readonly string[] {
+  const digests = new Set<string>()
+  for (const match of encoded.matchAll(BODY_DIGEST)) {
+    const digest = match[1]
+    if (digest !== undefined) digests.add(digest)
+  }
+  return [...digests]
+}
+
 /** The entry with its shared body read in, or null when it names no shared body. */
 function expandedShared(port: Executor, tenant: string, entry: HistoryEntry): HistoryEntry | null {
   if (entry.payload.kind !== 'object') return null

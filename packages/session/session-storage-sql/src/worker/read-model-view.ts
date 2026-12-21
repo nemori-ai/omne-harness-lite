@@ -1,5 +1,7 @@
 import { SegmentUnreadable, viewOf } from './fork.ts'
+import type { ReadPort } from '@omne-harness/sql-contract/worker'
 import { big, handler, oneRow, PAGE_ROWS, scopeOf, text, type Row } from './support.ts'
+import { readSharedBlobs } from './shared-blobs.ts'
 import { viewMessageText } from './shared-messages.ts'
 
 type Input = Readonly<{
@@ -35,6 +37,15 @@ function cutOf(
   return { count, last }
 }
 
+function prewarmMessages(port: ReadPort, tenant: string, rows: readonly Row[]): void {
+  const digests = new Set<string>()
+  for (const row of rows) {
+    const digest = text(row['message'])
+    if (digest.startsWith('sha256:')) digests.add(digest)
+  }
+  if (digests.size > 0) readSharedBlobs(port, tenant, [...digests])
+}
+
 export default handler('session.model-view', (raw, port) => {
   const scope = scopeOf(raw)
   const input = raw as unknown as Input
@@ -61,6 +72,7 @@ export default handler('session.model-view', (raw, port) => {
   const taken =
     cut.last === null ? [] : readable(() => view.rows(after, cut.last as bigint, cut.count))
   if (taken === null) return { kind: 'unreadable' }
+  prewarmMessages(port, scope.tenant, taken)
   const lastSeq = cut.last ?? after
   return {
     kind: 'page',

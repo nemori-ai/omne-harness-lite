@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { canonicalDigest } from '@omne-harness/canonical-json'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import { buildCorpus, rank, type Corpus, type SearchDocument } from '@omne-harness/text-search'
 
@@ -10,13 +10,17 @@ export type LocalToolCatalogSearchConfiguration = Readonly<{
 
 export const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
+const frozenDigests = new WeakMap<object, string>()
+
 export function catalogDigest(value: unknown): string {
-  const serialized = JSON.stringify(value, (_key, item: unknown) => {
-    if (item !== null && typeof item === 'object' && !Array.isArray(item))
-      return Object.fromEntries(Object.entries(item).sort(([a], [b]) => byCodeUnits(a, b)))
-    return item
-  })
-  return createHash('sha256').update(serialized).digest('hex')
+  const immutable = typeof value === 'object' && value !== null && Object.isFrozen(value)
+  if (immutable) {
+    const known = frozenDigests.get(value)
+    if (known !== undefined) return known
+  }
+  const digest = canonicalDigest(value).slice('sha256:'.length)
+  if (immutable) frozenDigests.set(value, digest)
+  return digest
 }
 
 export function catalogDocument(definition: ToolDefinition): SearchDocument {

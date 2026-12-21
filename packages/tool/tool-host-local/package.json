@@ -42,6 +42,7 @@
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/call-account": "workspace:*",
+    "@omne-harness/canonical-json": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/dynamis": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",

@@ -102,14 +102,78 @@ export type DriveOperationElements =
       transfer: 'custody' | 'processed' | 'none'
     }>
 
+function isIndexKey(key: string): boolean {
+  const index = Number(key)
+  return Number.isInteger(index) && index >= 0 && index <= 4_294_967_294 && String(index) === key
+}
+
+function canonicalKeys(keys: readonly string[]): string[] {
+  const indexes: string[] = []
+  const names: string[] = []
+  for (const key of keys) {
+    if (isIndexKey(key)) indexes.push(key)
+    else names.push(key)
+  }
+  indexes.sort((left, right) => Number(left) - Number(right))
+  return [...indexes, ...names.sort()]
+}
+
+function writeCanonicalRecord(
+  record: Readonly<Record<string, unknown>>,
+  seen: Set<object>,
+): string | undefined {
+  const parts: string[] = []
+  for (const key of canonicalKeys(Object.keys(record))) {
+    const item = writeCanonical(record[key], seen)
+    if (item !== undefined) parts.push(`${JSON.stringify(key)}:${item}`)
+  }
+  return `{${parts.join(',')}}`
+}
+
+function writeCanonicalArray(items: readonly unknown[], seen: Set<object>): string {
+  const parts: string[] = []
+  for (let index = 0; index < items.length; index += 1) {
+    const item = writeCanonical(items[index], seen)
+    parts.push(item === undefined ? 'null' : item)
+  }
+  return `[${parts.join(',')}]`
+}
+
+function writeCanonicalObject(member: object, seen: Set<object>): string | undefined {
+  const toJSON = (member as { toJSON?: unknown }).toJSON
+  if (typeof toJSON === 'function')
+    return writeCanonical((toJSON as () => unknown).call(member), seen)
+  if (seen.has(member)) throw new TypeError('Converting circular structure to JSON')
+  seen.add(member)
+  try {
+    return Array.isArray(member)
+      ? writeCanonicalArray(member, seen)
+      : writeCanonicalRecord(member as Readonly<Record<string, unknown>>, seen)
+  } finally {
+    seen.delete(member)
+  }
+}
+
+const OBJECT_MEMBER = Symbol('object')
+
+function scalarCanonical(member: unknown): string | undefined | typeof OBJECT_MEMBER {
+  if (member === null) return 'null'
+  if (typeof member === 'string') return JSON.stringify(member)
+  if (typeof member === 'number') return Number.isFinite(member) ? String(member) : 'null'
+  if (typeof member === 'boolean') return member ? 'true' : 'false'
+  if (typeof member === 'bigint') throw new TypeError('Do not know how to serialize a BigInt')
+  if (typeof member === 'object') return OBJECT_MEMBER
+  return undefined
+}
+
+function writeCanonical(member: unknown, seen: Set<object>): string | undefined {
+  const scalar = scalarCanonical(member)
+  if (scalar === OBJECT_MEMBER) return writeCanonicalObject(member as object, seen)
+  return scalar
+}
+
 export function canonicalText(value: unknown): string {
-  return JSON.stringify(value, (_key, member: unknown) => {
-    if (typeof member !== 'object' || member === null || Array.isArray(member)) return member
-    const sorted: Record<string, unknown> = {}
-    for (const key of Object.keys(member).sort())
-      sorted[key] = (member as Readonly<Record<string, unknown>>)[key]
-    return sorted
-  })
+  return writeCanonical(value, new Set()) as string
 }
 
 export function digestOf(value: unknown): string {
