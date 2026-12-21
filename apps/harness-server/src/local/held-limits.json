@@ -496,8 +496,8 @@
       "guard": "`packages/execution/video/tests/read.spec.ts#runs no more reads at once than %i, and a read that ends gives its place to one that waits`；取消排队中的读取由 `packages/execution/video/tests/read.spec.ts#a read cancelled while it waits for a place answers cancelled at once, starts nothing, and leaves the place to the next` 守"
     },
     {
-      "file": "apps/harness-server/src/rows/execution-host/index.ts",
-      "field": "rowConfig.browser.processes",
+      "file": "apps/harness-server/src/rows/execution-host/config.ts",
+      "field": "executionHostRowConfig.browser.processes",
       "holds": "整台机器上同时跑的浏览器进程席位，记在系统单元的持有者那里",
       "taken": "起浏览器前 `apps/harness-server/src/rows/execution-host/browser-processes.ts#occupied.set(seat, tenant)`",
       "returned": "浏览器停时让座 `apps/harness-server/src/rows/execution-host/browser-processes.ts#occupied.delete(seating.seat)`；让座丢了或工作进程死了，下一次满时核对还在不在跑，不在的收回",

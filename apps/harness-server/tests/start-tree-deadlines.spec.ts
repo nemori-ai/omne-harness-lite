@@ -122,6 +122,62 @@ describe('装行之前的两步也在启动的期限之内', () => {
   })
 })
 
+describe('装载行按依赖的入度并发', () => {
+  it('a slow row does not keep an independent row from loading', async () => {
+    let release!: () => void
+    const gate = new Promise<void>(resolve => {
+      release = resolve
+    })
+    const applied = new Set<string>()
+    const slow: Plugin = {
+      name: 'slow',
+      apply: async () => {
+        applied.add('slow')
+        await gate
+      },
+    }
+    const dependent: Plugin = {
+      name: 'dependent',
+      apply() {
+        applied.add('dependent')
+      },
+    }
+    const independent: Plugin = {
+      name: 'independent',
+      apply() {
+        applied.add('independent')
+      },
+    }
+    const root = new Context()
+    roots.push(root)
+    const pending = startTree({
+      root,
+      trust: createTrust([], new Map()),
+      rows: [
+        {
+          ...row('slow', slow),
+          manifest: { ...manifest, provides: ['s0.slow'] as ServiceName[] },
+        },
+        {
+          ...row('dependent', dependent),
+          manifest: { ...manifest, injects: ['s0.slow'] as ServiceName[] },
+        },
+        row('independent', independent),
+      ],
+      entryObjects: [],
+      readinessTimeoutMs: 2_000,
+      barrier: () => {},
+    })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(applied.has('independent')).toBe(true)
+    expect(applied.has('dependent')).toBe(false)
+    release()
+    const result = await pending
+    expect(result.kind).toBe('started')
+    expect(applied.has('dependent')).toBe(true)
+  })
+})
+
 describe('装载期间的停止请求', () => {
   it('一行还在装载时请求停止：不等它，结局是 stopped，后面的行不再装', async () => {
     const stop = new AbortController()

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
 import { openControl, withStop } from './control-port.ts'
 import { flushCompileCache } from './compile-cache.ts'
-import type { ChildFiles, ChildSetting } from './daemon-children.ts'
+import type { Child, ChildFiles, ChildSetting } from './daemon-children.ts'
 import { Children, socketOf, stopAll, stopAsked, supervise } from './daemon-supervision.ts'
 import { Front } from './daemon-front.ts'
 import { Liveness } from './daemon-liveness.ts'
@@ -23,6 +23,7 @@ import { SLOT_SPAWN_AT_BUSY, WORKER_HEARTBEAT } from './local/operator-defaults.
 import { budgetFor, budgetOf, unfitOf, type Budget, type BudgetRule } from './slot-budget.ts'
 import { SlotsHeard, placementOf } from './slot-standing.ts'
 import { layersUnfit, settledWorkers, type ChildName } from './workers.ts'
+import { probeDurableFiles } from '@omne-harness/sqlite-provider'
 
 type Line = Readonly<Record<string, unknown>>
 
@@ -106,7 +107,15 @@ const result = (exitCode: ServeResult['exitCode'], accepting: boolean): ServeRes
   implementations: { real: 0, 'contract-double': 0, 's0-double': 0 },
 })
 
-type Prepared = Readonly<{ tree: ReturnType<typeof loadTree>; lock: Readonly<{ release(): void }> }>
+type DurabilityProbe =
+  | Awaited<ReturnType<typeof probeDurableFiles>>
+  | Readonly<{ unreadable: string }>
+
+type Prepared = Readonly<{
+  tree: ReturnType<typeof loadTree>
+  lock: Readonly<{ release(): void }>
+  durability: DurabilityProbe
+}>
 
 async function prepared(options: DaemonOptions): Promise<Prepared | undefined> {
   const { stderr, stateRoot } = options
@@ -133,7 +142,10 @@ async function prepared(options: DaemonOptions): Promise<Prepared | undefined> {
     opened.lock.release()
     return undefined
   }
-  return { tree, lock: opened.lock }
+  const durability = await probeDurableFiles(stateRoot).catch((error: unknown) => ({
+    unreadable: String((error as { code?: unknown }).code ?? error),
+  }))
+  return { tree, lock: opened.lock, durability }
 }
 
 type Cast = Readonly<{
@@ -221,7 +233,11 @@ const childDeadlines = (
 
 const machineOf = () => ({ cores: availableParallelism(), memoryBytes: totalmem() })
 
-function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
+function castOf(
+  options: DaemonOptions,
+  rule: BudgetRule | undefined,
+  durability: DurabilityProbe,
+): Cast {
   const { stderr, stateRoot } = options
   const { workers, distribution } = settledWorkers(options.distribution, machineOf())
   const files = assemblyFiles({ ...options, distribution })
@@ -285,6 +301,7 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
     shutdownDeadlineMs: options.shutdownDeadlineMs,
     ...childDeadlines(options),
     files,
+    env: { ...process.env, OMNE_DURABILITY_PROBE: JSON.stringify(durability) },
     forward: record => options.write(record),
     ...(rawLineWriter === undefined ? {} : { forwardLine: rawLineWriter }),
     stderr,
@@ -322,23 +339,43 @@ type StartUp = 'up' | 'stopped' | Readonly<{ failed: string }>
 const stopReason = (stop: AbortSignal): string =>
   typeof stop.reason === 'string' ? stop.reason : 'stop signal'
 
-async function notUp(
-  { children, storage, slots, liveness }: Cast,
+async function upOf(
+  asked: Promise<'stop'>,
+  work: Promise<Child | undefined>,
+  failed: string,
+): Promise<'up' | 'stopped' | { failed: string }> {
+  const got = await Promise.race([asked, work])
+  if (got === 'stop') return 'stopped'
+  return got === undefined ? { failed } : 'up'
+}
+
+function tellWorker(worker: Child | undefined): StartUp {
+  if (worker === undefined) return { failed: 'a worker' }
+  if (worker.process.connected) worker.process.send?.({ control: 'storage-ready' })
+  return 'up'
+}
+
+export type StartCast = Readonly<{
+  children: Pick<Children, 'start' | 'of'>
+  storage: ChildName
+  slots: readonly ChildName[]
+  liveness: Pick<Liveness, 'ready'>
+}>
+
+export async function notUp(
+  { children, storage, slots, liveness }: StartCast,
   stop: AbortSignal,
 ): Promise<StartUp> {
   const asked = stopAsked(stop)
-  flushCompileCache()
-  const start = async (name: ChildName, label: string): Promise<StartUp> => {
-    if (stop.aborted) return 'stopped'
-    const got = await Promise.race([asked, children.start(name)])
-    if (got === 'stop') return 'stopped'
-    return got === undefined ? { failed: label } : 'up'
-  }
-  const storageUp = await start(storage, 'the storage service')
-  if (storageUp !== 'up') return storageUp
   const [first] = slots
   if (first === undefined) return { failed: 'a worker' }
-  const firstUp = await start(first, 'a worker')
+  const storageStart = upOf(asked, children.start(storage), 'the storage service')
+  const firstStart = upOf(asked, children.start(first, { OMNE_WAIT_STORAGE_IPC: '1' }), 'a worker')
+  const storageUp = await storageStart
+  if (storageUp !== 'up') return storageUp
+  const told = tellWorker(children.of(first))
+  if (told !== 'up') return told
+  const firstUp = await firstStart
   if (firstUp !== 'up') return firstUp
   liveness.ready(first.slot as number)
   return 'up'
@@ -422,6 +459,7 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
       .filter(name => children.of(name) !== undefined)
       .map(name => ({ ...name, accepting: true, pid: children.of(name)?.pid ?? 0 })),
   })
+  setImmediate(flushCompileCache)
   return { heartbeat, door, control }
 }
 
@@ -503,7 +541,7 @@ async function readied(
   const kept = pluginRows(ready.tree.rows).find(row => row.plugin === 'storageRow')?.config
   const rule = budgetOf(distribution, kept, workers)
   const unfit = layersUnfit() ?? unfitOf(rule, workers)
-  if (unfit === undefined) return { ready, cast: castOf(options, rule) }
+  if (unfit === undefined) return { ready, cast: castOf(options, rule, ready.durability) }
   options.stderr(`daemon: ${unfit}`)
   ready.lock.release()
   return undefined
