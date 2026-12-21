@@ -12,6 +12,7 @@ import type { HostFilesRuntime } from '../../host-files.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { offerBrowser, offerNoBrowser, systemBrowser, type BrowserSource } from './browser.ts'
+import { browserDecisionsFor } from './browser-decisions.ts'
 import { recordHostOffers } from './offers.ts'
 
 export const hostFactoryBindings: Readonly<Record<string, string>> = {
@@ -114,7 +115,14 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
       offerNoBrowser(ctx)
       return {}
     }
-    return { browser: offerBrowser(ctx, { parts, processes: config.browser.processes, clock }) }
+    return {
+      browser: offerBrowser(ctx, {
+        parts,
+        processes: config.browser.processes,
+        clock,
+        decisions: browserDecisionsFor(ctx),
+      }),
+    }
   }
   const plugin = defineRow({
     row: 'execution-host',
