@@ -72,6 +72,16 @@ describe('modelProviderBodyContract: judge', () => {
     expect(judge(plainBody(), 'test-gateway')).toEqual({ ok: true })
   })
 
+  it('reads a published price list in the accounting, its address as given', () => {
+    const accounting = {
+      place: 'p',
+      costUnit: 'usd',
+      prices: { url: 'https://prices.test/v1/models/pricing', query: 'endpoint_id' },
+    }
+    expect(judge(plainBody({ accounting }))).toEqual({ ok: true })
+    expect(readModelProviderBody(body(plainBody({ accounting })))?.accounting).toEqual(accounting)
+  })
+
   it('accepts a provider that declares no credential item', () => {
     expect(judge(plainBody({ credentials: [] }))).toEqual({ ok: true })
   })
@@ -159,6 +169,27 @@ describe('modelProviderBodyContract: judge', () => {
       'invalid-accounting',
     ],
     ['accounting that is not an object', { accounting: 'x' }, 'invalid-accounting'],
+    [
+      'a price list not on https',
+      { accounting: { place: 'x', costUnit: 'y', prices: { url: 'http://p.test/', query: 'id' } } },
+      'invalid-accounting',
+    ],
+    [
+      'a price list with a query in its address',
+      {
+        accounting: {
+          place: 'x',
+          costUnit: 'y',
+          prices: { url: 'https://p.test/?id=1', query: 'id' },
+        },
+      },
+      'invalid-accounting',
+    ],
+    [
+      'a price list without a query name',
+      { accounting: { place: 'x', costUnit: 'y', prices: { url: 'https://p.test/', query: '' } } },
+      'invalid-accounting',
+    ],
     [
       'accounting whose generation is not an object',
       { accounting: { place: 'x', costUnit: 'y', generation: 'x-id' } },

@@ -67,6 +67,7 @@ export type ProviderAccounting = Readonly<{
   place: string
   costUnit: string
   generation?: Readonly<{ requestHeader: string; path: string }>
+  prices?: Readonly<{ url: string; query: string }>
 }>
 
 export type ProviderAuth = 'bearer' | 'key'
@@ -121,7 +122,7 @@ const CREDENTIALS_GROUP = 'credentials'
 const SETTINGS_PROVIDER_ID = MODEL_PROVIDER_CATEGORY
 
 const schemaRead = readBodyText(
-  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"uploads":{"url":"string","hosts":["string"],"lifetime":{"header":"string","field":"string"}},"endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
+  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"uploads":{"url":"string","hosts":["string"],"lifetime":{"header":"string","field":"string"}},"endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"},"prices":{"url":"string","query":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
   {
     maxBytes: 2000,
     maxDepth: 8,
@@ -282,9 +283,27 @@ function accountingOf(value: JsonValue | undefined): ModelProviderBody['accounti
   if (place === undefined || place === '' || costUnit === undefined || costUnit === '')
     return undefined
   const stated = field(value, 'generation')
-  if (stated === undefined) return { place, costUnit }
-  const generation = generationOf(stated)
-  return generation === undefined ? undefined : { place, costUnit, generation }
+  const generation = stated === undefined ? undefined : generationOf(stated)
+  if (stated !== undefined && generation === undefined) return undefined
+  const listed = field(value, 'prices')
+  const prices = listed === undefined ? undefined : pricesOf(listed)
+  if (listed !== undefined && prices === undefined) return undefined
+  return {
+    place,
+    costUnit,
+    ...(generation === undefined ? {} : { generation }),
+    ...(prices === undefined ? {} : { prices }),
+  }
+}
+
+function pricesOf(value: JsonValue): ProviderAccounting['prices'] {
+  const url = stringField(value, 'url')
+  const query = stringField(value, 'query')
+  if (url === undefined || query === undefined || query === '') return undefined
+  const address = URL.canParse(url) ? new URL(url) : null
+  return address?.protocol === 'https:' && address.search === '' && address.hash === ''
+    ? { url: address.href, query }
+    : undefined
 }
 
 function generationOf(value: JsonValue): ProviderAccounting['generation'] {

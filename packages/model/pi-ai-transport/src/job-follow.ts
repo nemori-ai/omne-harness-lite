@@ -11,6 +11,7 @@ import type {
   ProductFact,
   SentFact,
 } from '@omne-harness/model-contract/provider'
+import { plainDecimal } from './chat-completions/decimal.ts'
 import type { ExchangeResources } from './http.ts'
 import { openProductFiles, type ProductFiles } from './product-files.ts'
 import { withWords, wordsOfBody } from './upstream-words.ts'
@@ -24,8 +25,11 @@ export type JobRoute = Readonly<{
   timeoutMs: number
   maxBodyBytes: number
   maxProductBytes: number
-  account(units: string | null, cost: number | null): readonly SentFact[]
+  prices: URL | null
+  account(units: string | null, cost: number | null, price: ListedPrice | null): readonly SentFact[]
 }>
+
+export type ListedPrice = Readonly<{ lexeme: string; unit: string; currency: string }>
 
 type Answer = JobAnswer<SentFact>
 export type Ask = Readonly<{
@@ -208,6 +212,30 @@ function listProducts(body: Record<string, unknown>, output: GenerationOutput): 
   return found
 }
 
+async function listedPrice(
+  resources: ExchangeResources,
+  route: JobRoute,
+  signal: AbortSignal,
+): Promise<ListedPrice | null> {
+  if (route.prices === null) return null
+  const ask = { method: 'GET', url: route.prices, headers: headersOf(route) } as const
+  const limits = { timeoutMs: route.timeoutMs, maxBytes: route.maxBodyBytes }
+  const got = await fetchBytes(resources, { ...ask, ...limits }, signal)
+  if (got.kind === 'failed' || got.status !== 200) return null
+  const listed = recordOf(got.bytes)?.['prices']
+  if (!Array.isArray(listed) || listed.length !== 1) return null
+  const [entry] = listed as unknown[]
+  if (typeof entry !== 'object' || entry === null) return null
+  const { unit_price: price, unit, currency } = entry as Record<string, unknown>
+  const lexeme =
+    typeof price === 'number' && Number.isFinite(price) && price >= 0
+      ? plainDecimal(String(price))
+      : null
+  return lexeme === null || typeof unit !== 'string' || typeof currency !== 'string'
+    ? null
+    : { lexeme, unit, currency }
+}
+
 function reportedCostOf(body: Record<string, unknown>): number | null {
   const usage = body['usage']
   if (typeof usage !== 'object' || usage === null) return null
@@ -299,9 +327,10 @@ async function takeListed(
     }
     products.push(taken.product)
   }
+  const price = cost === null && units !== null ? await listedPrice(resources, route, signal) : null
   const facts: readonly SentFact[] = [
     ...products,
-    ...route.account(units, cost),
+    ...route.account(units, cost, price),
     { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
   ]
   return { kind: 'finished', facts: files.facts(facts) }

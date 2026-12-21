@@ -13,6 +13,7 @@ export type RouteAccounting = Readonly<{
   place: string
   costUnit: string
   generation?: Readonly<{ requestHeader: string; path: string }>
+  prices?: Readonly<{ url: string; query: string }>
 }>
 
 export type PiRouteAuth = Readonly<{ kind: 'bearer' | 'key'; item: string }> | null
@@ -326,20 +327,33 @@ function checkAccounting(accounting: RouteAccounting): RouteAccounting {
     accounting.costUnit === ''
   )
     throw new RangeError('each route accounting must have a non-empty place and costUnit')
-  const { place, costUnit, generation } = accounting
-  if (generation === undefined) return { place, costUnit }
+  const { place, costUnit, generation, prices } = accounting
   if (
-    !isObject(generation) ||
-    typeof generation.requestHeader !== 'string' ||
-    generation.requestHeader === '' ||
-    typeof generation.path !== 'string' ||
-    !generation.path.startsWith('/')
+    generation !== undefined &&
+    (!isObject(generation) ||
+      typeof generation.requestHeader !== 'string' ||
+      generation.requestHeader === '' ||
+      typeof generation.path !== 'string' ||
+      !generation.path.startsWith('/'))
   )
     throw new RangeError('a route accounting that states generation must name its header and path')
+  if (
+    prices !== undefined &&
+    (!isObject(prices) ||
+      typeof prices.url !== 'string' ||
+      !URL.canParse(prices.url) ||
+      new URL(prices.url).protocol !== 'https:' ||
+      typeof prices.query !== 'string' ||
+      prices.query === '')
+  )
+    throw new RangeError('a route accounting that states prices must name an https list and query')
   return {
     place,
     costUnit,
-    generation: { requestHeader: generation.requestHeader, path: generation.path },
+    ...(generation === undefined
+      ? {}
+      : { generation: { requestHeader: generation.requestHeader, path: generation.path } }),
+    ...(prices === undefined ? {} : { prices: { url: prices.url, query: prices.query } }),
   }
 }
 

@@ -73,6 +73,24 @@ describe('the accounting of a route', () => {
       }),
     ).toThrow(new RangeError(GENERATION_REFUSED))
   })
+
+  it('keeps a published price list on https with its query name, and refuses any other', () => {
+    const prices = { url: 'https://prices.test/v1/models/pricing', query: 'endpoint_id', extra: 1 }
+    expect(checked({ accounting: { place: 'fal', costUnit: 'usd', prices } })?.accounting).toEqual({
+      place: 'fal',
+      costUnit: 'usd',
+      prices: { url: prices.url, query: 'endpoint_id' },
+    })
+    for (const wrong of [
+      { url: 'http://prices.test/', query: 'id' },
+      { url: 'https://prices.test/', query: '' },
+      { url: 'not a url', query: 'id' },
+      'https://prices.test/',
+    ])
+      expect(() =>
+        checked({ accounting: { place: 'fal', costUnit: 'usd', prices: wrong as never } }),
+      ).toThrow('a route accounting that states prices must name an https list and query')
+  })
 })
 
 describe('the endpoint of a route', () => {
