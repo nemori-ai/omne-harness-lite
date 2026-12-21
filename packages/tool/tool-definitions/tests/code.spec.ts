@@ -480,7 +480,7 @@ return seen`,
       const text = JSON.stringify({ code: 'return 1', [extra]: 10 ** 9 })
       expect(
         operation?.author.parameters.parse({ original: text, effective: text, complete: true }),
-      ).toEqual({ failure: { kind: 'invalid', reason: `invalid-field:${extra}` } })
+      ).toEqual({ failure: { kind: 'invalid', reason: `unknown-field:${extra}` } })
     }
     const bad = JSON.stringify({ code: 7 })
     expect(
@@ -821,7 +821,7 @@ describe('Code help', () => {
 
   it('takes no argument: the functions of a tool are told by Tools, so a name is refused', async () => {
     const world = scripted({})
-    await expect(run('help', { name: 'Lookup' }, world.tools)).rejects.toThrow('invalid-field:name')
+    await expect(run('help', { name: 'Lookup' }, world.tools)).rejects.toThrow('unknown-field:name')
     expect(world.asked).toEqual([])
   })
 })

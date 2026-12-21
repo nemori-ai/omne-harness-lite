@@ -246,7 +246,7 @@ describe('Web author: search', () => {
       failure: { kind: 'invalid', reason: 'missing-field:query' },
     })
     expect(test.decode('search', { query: 'q', tenant: 't' }).parsed).toMatchObject({
-      failure: { kind: 'invalid', reason: 'invalid-field:tenant' },
+      failure: { kind: 'invalid', reason: 'unknown-field:tenant' },
     })
     expect(test.decode('fetch', { url: '' }).parsed).toMatchObject({
       failure: { kind: 'invalid', reason: 'invalid-field:url' },

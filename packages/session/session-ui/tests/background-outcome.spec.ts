@@ -46,7 +46,7 @@ const backgrounded = [
   bound('2b', 'act_1', REFERENCE),
   messageEntry('3', '3', 'tool', [
     { kind: 'tool_result', id: 'act_1/result', visibility: BOTH, callId: 'c1' },
-    text('act_1/placeholder', 'The call call-one started in the background. It is still running.'),
+    text('act_1/placeholder', 'This call started in the background. It is still running.'),
   ]),
 ]
 

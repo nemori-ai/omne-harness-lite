@@ -165,6 +165,6 @@ it('resolves move targets and patch entries the same way', async () => {
 
 it('refuses a construction that names a directory: the directory belongs to the call', () => {
   expect(createFilesAuthor(construction('/work'))).toEqual({
-    failure: { field: 'construction', reason: 'invalid-field:cwd' },
+    failure: { field: 'construction', reason: 'unknown-field:cwd' },
   })
 })

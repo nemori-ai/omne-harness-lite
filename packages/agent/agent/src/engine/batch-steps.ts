@@ -383,7 +383,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     if ('failure' in tool) throw new TypeError(`call ${batch.call} names no tool call`)
     const { call } = tool.ok
     return succeed({
-      message: placeholderCandidate(host.execution, proposed.ok.act, call, delivery.source),
+      message: placeholderCandidate(host.execution, proposed.ok.act, delivery.source),
       call,
       result: toolPlaceholderProduced(call, delivery),
       asked: proposed.ok,

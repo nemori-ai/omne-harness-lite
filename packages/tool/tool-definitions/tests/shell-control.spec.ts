@@ -236,7 +236,7 @@ it('rejects missing shell configuration and malformed terminal/geometry before s
   const author = value(createShellAuthor(fixture.config))
   await expect(
     run(author, 'execute', { script: 'x', terminal: { id: 'bad' } }, fixture.environment),
-  ).rejects.toThrow('invalid-field:terminal')
+  ).rejects.toThrow('missing-field:terminal.generation')
   expect(await run(author, 'create_session', { columns: 80 }, fixture.environment)).toContain(
     'invalidInput',
   )

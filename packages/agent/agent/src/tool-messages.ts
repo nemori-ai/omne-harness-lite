@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Action, AgentExecutionId, DenialCategory } from '@omne-harness/agent-contract'
 import type { BlockId, ContentBlock } from '@omne-harness/content-block'
-import type { BackgroundSource, ToolCallId, ToolTerminal } from '@omne-harness/tool-contract'
+import type { BackgroundSource, ToolTerminal } from '@omne-harness/tool-contract'
 import type { Message } from './identities.ts'
 
 const PLACEHOLDER_REASONS: Readonly<Record<BackgroundSource['kind'], string>> = {
@@ -88,7 +88,6 @@ export function toolResultCandidate(
 export function placeholderCandidate(
   execution: AgentExecutionId,
   action: Action,
-  call: ToolCallId,
   source: BackgroundSource,
 ): Message {
   return toolMessage(execution, action, [
@@ -97,8 +96,8 @@ export function placeholderCandidate(
       id: `${action.id}/placeholder` as BlockId,
       visibility: VISIBLE,
       text:
-        `The call ${call} ${PLACEHOLDER_REASONS[source.kind]}. It is still running, and this message is not its result. ` +
-        `Its outcome will arrive later as a system reminder that names call ${call}. Do not call it again to get the outcome.`,
+        `This call ${PLACEHOLDER_REASONS[source.kind]}. It is still running, and this message is not its result. ` +
+        'Its outcome will arrive later as a system reminder that names it as a background call. Do not call it again to get the outcome.',
     },
   ])
 }

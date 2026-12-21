@@ -453,7 +453,32 @@ it('requires a positive safe byte bound and rejects unexpected parameter fields'
   const author = value(createFilesAuthor(fixture.config))
   await expect(
     run(author, 'read', { path: '/a', unexpected: true }, fixture.environment),
-  ).rejects.toThrow('invalid-field:unexpected')
+  ).rejects.toThrow('unknown-field:unexpected')
+})
+
+it('names the item and the key of a malformed edit, and an unknown or missing parameter, by its path', async () => {
+  const fixture = filesFixture({ '/a': 'old' })
+  const author = value(createFilesAuthor(fixture.config))
+  const reject = (command: string, params: object) =>
+    run(author, command, params, fixture.environment)
+  const edit = { path: '/a', old_text: 'old', new_text: 'new' }
+  await expect(reject('patch', { edits: [{ old_text: 'old', new_text: 'new' }] })).rejects.toThrow(
+    'missing-field:edits[0].path',
+  )
+  await expect(
+    reject('patch', { edits: [edit, { ...edit, old_text: 'x', replace_all: true }] }),
+  ).rejects.toThrow('unknown-field:edits[1].replace_all')
+  await expect(reject('patch', { edits: [{ ...edit, old_text: '' }] })).rejects.toThrow(
+    'invalid-field:edits[0].old_text',
+  )
+  await expect(reject('patch', { edits: [{ ...edit, new_text: 7 }] })).rejects.toThrow(
+    'invalid-field:edits[0].new_text',
+  )
+  await expect(reject('patch', { edits: [] })).rejects.toThrow(/invalid-field:edits(?![[.])/u)
+  await expect(reject('write', { path: '/b', content: 'x' })).rejects.toThrow(
+    'unknown-field:content',
+  )
+  await expect(reject('write', { text: 'x' })).rejects.toThrow('missing-field:path')
 })
 
 it('reads edit pages across new handle generations and split UTF-8 while rejecting changed versions', async () => {

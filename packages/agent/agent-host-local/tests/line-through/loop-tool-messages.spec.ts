@@ -64,7 +64,7 @@ describe('the placeholder message of a call moved to the background', () => {
     [{ kind: 'foreground-limit' }, 'moved to the background at its foreground time limit'],
     [{ kind: 'control', operation: 'top_move' }, 'moved to the background on request'],
   ] as const)(
-    'states the reason of a %j placeholder, names the call, says the outcome comes as a system reminder, and does not show the label',
+    'states the reason of a %j placeholder, says the outcome comes as a system reminder, and shows neither the label nor the call reference',
     async (given, reason) => {
       const source = (
         given.kind === 'control'
@@ -102,8 +102,9 @@ describe('the placeholder message of a call moved to the background', () => {
         const call = ok(resolveToolInvocationRef(reference, TENANT)).call
         const [text, ...rest] = toolTexts(await w.modelView()).flat()
         expect(rest).toEqual([])
-        expect(text).toContain(`The call ${call} ${reason}.`)
-        expect(text).toContain(`system reminder that names call ${call}`)
+        expect(text).toContain(`This call ${reason}.`)
+        expect(text).toContain('system reminder that names it as a background call')
+        expect(text).not.toContain(call)
         expect(text).not.toContain(LABEL)
         gate.resolve()
         await w.until(async () => await takenAsInput(w, await backgroundConsumption(w)), 15_000)

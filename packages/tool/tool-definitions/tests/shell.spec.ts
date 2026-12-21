@@ -118,7 +118,7 @@ it('starts a command and a new terminal in the working directory of the call, no
         { key: 'cwd', value: { kind: 'string', value: '/initial' } },
       ],
     } as never),
-  ).toEqual({ failure: { field: 'construction', reason: 'invalid-field:cwd' } })
+  ).toEqual({ failure: { field: 'construction', reason: 'unknown-field:cwd' } })
 })
 
 it('refuses arguments before the script that are not a list of words', () => {
