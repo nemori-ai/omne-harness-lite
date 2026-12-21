@@ -9,7 +9,15 @@ export type CacheStats = Readonly<{
   pieceMisses: number
 }>
 
-export class PieceCache {
+export interface PieceCachePort {
+  peek(lease: number, piece: string): number | undefined
+  recordMiss(lease: number, piece: string, tokens: number): void
+  count(lease: number, piece: string, calculate: () => number): number
+  clear(lease: number): void
+  snapshot(): CacheStats
+}
+
+export class PieceCache implements PieceCachePort {
   private readonly leases = new Map<number, LeaseCache>()
   private readonly entries = new Set<Entry>()
   private bytes = 0

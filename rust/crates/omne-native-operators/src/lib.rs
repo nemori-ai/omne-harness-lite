@@ -4,11 +4,14 @@
 
 mod bpe;
 mod canonical;
+mod piece_cache;
 
 use bpe::{BpeTable, OrdinaryCounter};
 use canonical::{canonical_digest_of_bytes, canonicalize_json_bytes};
+use napi::bindgen_prelude::ClassInstance;
 use napi::bindgen_prelude::Uint8Array;
 use napi_derive::napi;
+use piece_cache::{CacheLimits, CacheStats, NativePieceCache as PieceCacheCore};
 use std::sync::atomic::AtomicI32;
 
 /// Operator version marker checked by TypeScript ports on load.
@@ -28,6 +31,81 @@ pub fn canonicalize_strict_json_text(text: String) -> napi::Result<String> {
 #[napi]
 pub fn canonical_digest_strict_json_text(text: String) -> napi::Result<String> {
     canonical_digest_of_bytes(text.as_bytes()).map_err(napi::Error::from_reason)
+}
+
+/// Stats of a native piece cache, matching `PieceCache.snapshot()`.
+#[napi(object)]
+#[derive(Debug)]
+pub struct NativeCacheStats {
+    pub cache_bytes: u32,
+    pub cache_entries: u32,
+    pub piece_hits: u32,
+    pub piece_misses: u32,
+}
+
+/// Shared bounded piece cache for a tokenizer worker.
+#[napi]
+#[derive(Debug)]
+pub struct NativePieceCache {
+    inner: PieceCacheCore,
+}
+
+#[napi]
+impl NativePieceCache {
+    #[napi(constructor)]
+    pub fn new(
+        cache_bytes: u32,
+        cache_entries: u32,
+        lease_cache_bytes: u32,
+        lease_cache_entries: u32,
+        piece_bytes: u32,
+    ) -> napi::Result<Self> {
+        let convert = |value: u32, name: &'static str| {
+            usize::try_from(value)
+                .map_err(|_| napi::Error::from_reason(format!("invalid {name} limit")))
+        };
+        let limits = CacheLimits {
+            cache_bytes: convert(cache_bytes, "maxCacheBytes")?,
+            cache_entries: convert(cache_entries, "maxCacheEntries")?,
+            lease_cache_bytes: convert(lease_cache_bytes, "maxLeaseCacheBytes")?,
+            lease_cache_entries: convert(lease_cache_entries, "maxLeaseCacheEntries")?,
+            piece_bytes: convert(piece_bytes, "maxPieceBytes")?,
+        };
+        Ok(Self {
+            inner: PieceCacheCore::new(limits),
+        })
+    }
+
+    #[napi]
+    pub fn peek(&mut self, lease: u32, piece: String) -> Option<u32> {
+        self.inner.peek(lease, &piece)
+    }
+
+    #[napi]
+    pub fn record_miss(&mut self, lease: u32, piece: String, tokens: u32) {
+        self.inner.record_miss(lease, &piece, tokens);
+    }
+
+    #[napi]
+    pub fn clear_lease(&mut self, lease: u32) {
+        self.inner.clear_lease(lease);
+    }
+
+    #[napi]
+    pub fn reset_cache(&mut self) {
+        self.inner.reset();
+    }
+
+    #[napi]
+    pub fn cache_stats(&self) -> NativeCacheStats {
+        let stats: CacheStats = self.inner.stats();
+        NativeCacheStats {
+            cache_bytes: stats.cache_bytes,
+            cache_entries: stats.cache_entries,
+            piece_hits: stats.piece_hits,
+            piece_misses: stats.piece_misses,
+        }
+    }
 }
 
 /// Pure BPE counter initialized once per pinned vocabulary snapshot.
@@ -96,6 +174,25 @@ impl NativeTokenizerOperator {
                 out.push(count);
             }
             Ok(out)
+        })
+    }
+
+    /// Counts pieces whose UTF-16 boundaries were matched by the host regex, with a shared native cache.
+    #[napi]
+    pub fn count_offsets_cached(
+        &self,
+        mut cache: ClassInstance<'_, NativePieceCache>,
+        lease: u32,
+        text: String,
+        boundaries: Vec<u32>,
+        cancellation: Option<Uint8Array>,
+    ) -> napi::Result<String> {
+        with_cancel_cell(cancellation.as_deref(), |cancel| {
+            let total = self
+                .counter
+                .count_pieces_cached(&text, &boundaries, &mut cache.inner, lease, cancel)
+                .map_err(napi::Error::from_reason)?;
+            Ok(total.to_string())
         })
     }
 

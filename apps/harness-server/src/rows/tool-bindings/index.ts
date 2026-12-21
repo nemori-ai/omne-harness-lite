@@ -32,17 +32,17 @@ import { webPortEntry } from './web-port.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { createReleaseAvailability } from './availability.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
-import { z } from 'zod'
-import { isReleaseToolRequest, isReleaseToolsRequest } from '../../entry/tool-forward-requests.ts'
+import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import { entrySourceScope } from '../../entry/tool-entry-sources.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { SEARCH_RANKING } from '../../entry/search-ranking.ts'
-import { createReleaseToolsCapability, toolsCapabilityConfig } from './tools-capability.ts'
+import { createReleaseToolsCapability } from './tools-capability.ts'
+import { toolBindingsConfig } from './config.ts'
 import { createReleaseProgramCalls } from './program-capability.ts'
 import { bindReleaseSkills } from './skills.ts'
 import { bindReleaseTodoItems } from './todo-items.ts'
 import { bindReleaseBackgroundCalls } from './background-calls.ts'
-import { attachReleaseWeb, bindReleaseWeb, webBindingConfig, type WebBindingConfig } from './web.ts'
+import { attachReleaseWeb, bindReleaseWeb, type WebBindingConfig } from './web.ts'
 import { bindReleaseCalendar } from './calendar.ts'
 import { attachReleaseScheduleReads, bindReleaseJobs, bindReleaseSchedules } from './schedules.ts'
 import { bindReleaseNotifications } from './notifications.ts'
@@ -59,20 +59,11 @@ import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
 import { attachReleaseDrb, bindReleaseDrb } from './drb.ts'
 import { attachReleaseBrowser, attachReleaseBrowserHandoff } from './browser.ts'
+import { isReleaseToolRequest, isReleaseToolsRequest } from '../../entry/tool-forward-requests.ts'
 import { attachReleaseAsk } from './ask.ts'
-import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
 import { attachReleaseTarget, attachScriptHost } from '@omne-harness/tool-definitions'
 import { heldScriptHost } from '../tool-host/script-host.ts'
-
-const positive = z.number().int().positive().max(2_147_483_647)
-export const toolBindingsConfig = z
-  .strictObject({
-    tools: toolsCapabilityConfig.optional(),
-    web: webBindingConfig.optional(),
-    sources: z.strictObject({ resultMaxBytes: positive, listTimeoutMs: positive }).optional(),
-  })
-  .default({})
 
 type Input = LocalToolBindingsPluginInput<unknown, unknown, ToolMessageContentBlock>
 

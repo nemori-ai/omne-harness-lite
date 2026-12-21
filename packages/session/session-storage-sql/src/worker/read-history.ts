@@ -1,7 +1,17 @@
 import { readEntrySchemaOnly } from '../entry-codec.ts'
-import { readHistoryEntryText } from './shared-messages.ts'
+import { readSharedBlobs } from './shared-blobs.ts'
+import { readHistoryEntryText, sharedBodyDigests } from './shared-messages.ts'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
-import { big, handler, oneRow, packed, PAGE_ROWS, rowsOf, scopeOf } from './support.ts'
+import {
+  big,
+  handler,
+  oneRow,
+  packed,
+  PAGE_ROWS,
+  rowsOf,
+  scopeOf,
+  type Executor,
+} from './support.ts'
 
 const MAX_KINDS = 64
 
@@ -40,6 +50,12 @@ type Input = Readonly<{
   upper: string | null
   pageBytes: number
 }>
+
+function prewarmSharedBlobs(port: Executor, tenant: string, rawEntries: readonly string[]): void {
+  const digests = new Set<string>()
+  for (const raw of rawEntries) for (const digest of sharedBodyDigests(raw)) digests.add(digest)
+  if (digests.size > 0) readSharedBlobs(port, tenant, [...digests])
+}
 
 export default handler('session.history', (raw, port) => {
   const scope = scopeOf(raw)
@@ -136,11 +152,13 @@ export default handler('session.history', (raw, port) => {
       'SELECT entry FROM sl_entry WHERE tenant = ? AND session = ? ORDER BY position DESC LIMIT 1',
       bind,
     )
+  const rawEntries = taken.map(row => packed(row['entry']))
+  prewarmSharedBlobs(port, scope.tenant, rawEntries)
   return {
     kind: 'page',
     upper: String(upperRow?.['revision'] ?? journal['tail']),
     interpreter: sample === undefined ? null : readEntrySchemaOnly(packed(sample['entry'])),
-    entries: taken.map(row => readHistoryEntryText(port, scope.tenant, packed(row['entry']))),
+    entries: rawEntries.map(raw => readHistoryEntryText(port, scope.tenant, raw)),
     scannedThrough: String(lastPosition),
     next: exhausted
       ? null

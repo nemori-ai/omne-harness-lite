@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { LlmModelRequest, TransportFailure } from '@omne-harness/model-contract'
 import type { PluginRow } from '../types.ts'
 import { ConfigError, parseBoundary } from '../config-schema.ts'
-import { toolBindingsConfig } from '../rows/tool-bindings/index.ts'
+import { toolBindingsConfig } from '../rows/tool-bindings/config.ts'
 import { toolRuntimeConfigSchema } from '../rows/tool-runtime/config.ts'
 
 type Disclosure = (request: Pick<LlmModelRequest, 'messages'>) => TransportFailure | null

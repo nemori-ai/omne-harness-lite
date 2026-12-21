@@ -24,6 +24,7 @@ export type ChildSetting = Readonly<{
   rootDisposalDeadlineMs?: number
   dependencyDeadlineMs?: number
   files: ChildFiles
+  env?: NodeJS.ProcessEnv
   forward: (record: S0Record) => void
   forwardLine?: (rawJsonLine: string) => void
   stderr: (line: string) => void
@@ -33,6 +34,22 @@ export type ChildSetting = Readonly<{
   onAlive?: (from: ChildName) => void
   onBeat?: (from: ChildName, said: unknown) => void
 }>
+
+export function profilingArgs(execArgv: readonly string[] = process.execArgv): string[] {
+  const args: string[] = []
+  for (let index = 0; index < execArgv.length; index += 1) {
+    const arg = execArgv[index]
+    if (arg === undefined || !arg.startsWith('--cpu-prof')) continue
+    args.push(arg)
+    if (arg === '--cpu-prof' || arg.includes('=')) continue
+    const value = execArgv[index + 1]
+    if (value !== undefined && !value.startsWith('--')) {
+      args.push(value)
+      index += 1
+    }
+  }
+  return args
+}
 
 function argsOf(name: ChildName, setting: ChildSetting): string[] {
   return [
@@ -60,6 +77,12 @@ function argsOf(name: ChildName, setting: ChildSetting): string[] {
   ]
 }
 
+const isForward = (line: string): boolean =>
+  line.startsWith('{"') && !line.includes('"startup-result"') && !line.includes('"shutdown-result"')
+
+const isTrustedTelemetry = (line: string): boolean =>
+  line.startsWith('{"kind":"telemetry"') && line.endsWith('}') && !line.includes('\r')
+
 function eachRecord(
   stream: NodeJS.ReadableStream | null,
   garbage: () => void,
@@ -74,16 +97,14 @@ function eachRecord(
       const line = pending.slice(start, nl)
       start = nl + 1
       if (line === '') continue
-      if (
-        line.startsWith('{"') &&
-        !line.includes('"startup-result"') &&
-        !line.includes('"shutdown-result"')
-      ) {
-        try {
-          JSON.parse(line)
-        } catch {
-          garbage()
-          continue
+      if (isForward(line)) {
+        if (!isTrustedTelemetry(line)) {
+          try {
+            JSON.parse(line)
+          } catch {
+            garbage()
+            continue
+          }
         }
         given({ kind: 'forwarded' }, line)
         continue
@@ -110,6 +131,13 @@ function onSaid(name: ChildName, setting: ChildSetting): (said: unknown) => void
   }
 }
 
+function spawnChild(name: ChildName, setting: ChildSetting, entry: string) {
+  return spawn(process.execPath, [...profilingArgs(), entry, 'serve', ...argsOf(name, setting)], {
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    env: childEnv(setting.env ?? process.env),
+  })
+}
+
 /** Starts one child and sorts what it writes: its start and its shutdown are the daemon's to merge. */
 export function startChild(
   name: ChildName,
@@ -117,10 +145,7 @@ export function startChild(
 ): Readonly<{ child: Child; ready: Promise<boolean> }> {
   const entry = process.argv[1]
   if (entry === undefined) throw new Error('daemon: no entry script to start children with')
-  const spawned = spawn(process.execPath, [entry, 'serve', ...argsOf(name, setting)], {
-    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-    env: childEnv(),
-  })
+  const spawned = spawnChild(name, setting, entry)
   let readySeen: (ready: boolean) => void = () => undefined
   const ready = new Promise<boolean>(resolve => {
     readySeen = resolve

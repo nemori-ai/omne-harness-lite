@@ -1,27 +1,17 @@
 import { Context, type Plugin } from '@deepseek-ai/cordis'
 import { ConfigError } from './config-schema.ts'
 import { flushCompileCache } from './compile-cache.ts'
-import { createHostFilesRuntime, type HostFilesRuntime } from './host-files.ts'
+import type { HostFilesRuntime } from './host-files.ts'
 import { loadReleaseEntryObjects, loadStorageEntryObjects } from './entry/lazy.ts'
 import type { BrowserSource } from './rows/execution-host/browser.ts'
-import {
-  createExecutionHostBinding,
-  systemSources,
-  type HostSources,
-  type ScreenChoice,
-} from './rows/execution-host/index.ts'
+import type { ScreenChoice } from './rows/execution-host/index.ts'
 import { createTelemetryBinding } from './rows/telemetry/index.ts'
 import { installToolResultDisclosure } from './model/tool-result-disclosure.ts'
 import { RELEASE_ALLOWLIST } from './release-plugins.ts'
 import { recordLineWriter, lineWriter, type S0Record, type TextSink } from './record-writer.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
-import {
-  durabilityLevels,
-  probeDurableFiles,
-  serveStorage,
-  type StorageAsks,
-} from '@omne-harness/sqlite-provider'
+import { durabilityLevels, serveStorage, type StorageAsks } from '@omne-harness/sqlite-provider'
 import { storageHostKey } from '@omne-harness/sql-contract/cordis'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { rmSync } from 'node:fs'
@@ -88,23 +78,19 @@ import type {
   Visibility,
 } from './types.ts'
 import { isDirectoryRow, pluginRows, type TreeRow } from './types.ts'
+import {
+  executionHostBindingOf,
+  noopHostFiles,
+  rootDeadlineOf,
+  sealedAfterShutdownResult,
+  waitsForStorage,
+  waitStorageReady,
+  watchOf,
+  durabilityOf,
+  type DurabilityProbe,
+} from './serve-start.ts'
 
 export { recordLineWriter, lineWriter, type S0Record, type TextSink }
-
-function sealedAfterShutdownResult(
-  write: (record: S0Record) => void,
-  stderr: (line: string) => void,
-): (record: S0Record) => void {
-  let sealed = false
-  return record => {
-    if (sealed) {
-      stderr(JSON.stringify(record))
-      return
-    }
-    write(record)
-    if (record.kind === 'shutdown-result') sealed = true
-  }
-}
 
 export type RunS0Options = Readonly<{
   distribution: unknown
@@ -358,6 +344,7 @@ export type RunServeOptions = Readonly<{
   slot?: number
   /** The port clients reach this process on; absent in a child, which answers on its own socket. */
   port?: number
+  durabilityProbe?: DurabilityProbe
 }>
 
 export type ServeResult = Readonly<{
@@ -376,17 +363,45 @@ const NO_ROWS_YET: Record<Implementation, number> = {
   'contract-double': 0,
   's0-double': 0,
 }
-const ROOT_DISPOSAL_DEADLINE_MS = 10_000
-const DEPENDENCY_DEADLINE_MS = 30_000
 const HOST_ROW = 'execution-host' as RowId
-const watchOf = (options: RunServeOptions) => ({
-  stop: options.stop,
-  stderr: options.stderr,
-  dependencyDeadlineMs: options.dependencyDeadlineMs ?? DEPENDENCY_DEADLINE_MS,
-  startDeadlineMs: options.readinessTimeoutMs,
-})
-const rootDeadlineOf = (options: RunServeOptions): number =>
-  options.rootDisposalDeadlineMs ?? ROOT_DISPOSAL_DEADLINE_MS
+
+async function hostFilesFor(options: RunServeOptions) {
+  if (options.role === 'storage') return noopHostFiles()
+  const { createHostFilesRuntime } = await import('./host-files.ts')
+  return createHostFilesRuntime({
+    diagnose: diagnostic => options.stderr(`${SERVE_PREFIX}: ${diagnostic.kind}`),
+  })
+}
+
+async function defaultEntryObjectsFor(options: RunServeOptions) {
+  if (options.entryObjects !== undefined) return options.entryObjects
+  return options.role === 'storage'
+    ? await loadStorageEntryObjects()
+    : await loadReleaseEntryObjects()
+}
+
+function extraAllowlistFor(options: RunServeOptions): readonly string[] {
+  if (options.plugins !== undefined) return []
+  return [
+    ...RELEASE_ALLOWLIST,
+    ...Object.keys(options.extraPlugins ?? {}),
+    ...(options.role === 'storage' ? ['executionHost'] : []),
+  ]
+}
+
+async function storageWaitResult(options: RunServeOptions): Promise<ServeResult | undefined> {
+  if (options.role !== 'worker' || !waitsForStorage()) return undefined
+  if ((await waitStorageReady(options.stop)) !== 'stopped') return undefined
+  options.write({ kind: 'shutdown-result', overall: 'settled', children: [] })
+  return {
+    exitCode: 4,
+    accepting: false,
+    barrierCalls: 0,
+    startedRows: [],
+    appliedRows: [],
+    implementations: { real: 0, 'contract-double': 0, 's0-double': 0 },
+  }
+}
 
 export async function runServe(options: RunServeOptions): Promise<ServeResult> {
   const wrongInstance = refusedInstance(options.stateRoot, options.instance ?? 'release')
@@ -401,9 +416,7 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
       implementations: { real: 0, 'contract-double': 0, 's0-double': 0 },
     }
   }
-  const hostFiles = createHostFilesRuntime({
-    diagnose: diagnostic => options.stderr(`${SERVE_PREFIX}: ${diagnostic.kind}`),
-  })
+  const hostFiles = await hostFilesFor(options)
   let lock: StateLock | undefined
   const lockState = async (rows: readonly TreeRow[]): Promise<string | null> => {
     if (options.role !== undefined) return null
@@ -436,16 +449,10 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
         implementations: { real: 0, 'contract-double': 0, 's0-double': 0 },
       }
     }
-    const defaultEntries =
-      options.entryObjects !== undefined
-        ? options.entryObjects
-        : options.role === 'storage'
-          ? await loadStorageEntryObjects()
-          : await loadReleaseEntryObjects()
-    const extraAllowlist =
-      options.plugins === undefined
-        ? [...RELEASE_ALLOWLIST, ...Object.keys(options.extraPlugins ?? {})]
-        : []
+    const defaultEntries = await defaultEntryObjectsFor(options)
+    const extraAllowlist = extraAllowlistFor(options)
+    const stopped = await storageWaitResult(options)
+    if (stopped !== undefined) return stopped
     return await runServeWithHostFiles(
       { ...options, plugins: resolved, entryObjects: defaultEntries, write },
       hostFiles,
@@ -567,9 +574,7 @@ async function startAndReport(
   const refused = verdict.code === 0 && (await refusedBeforeAccepting(input))
   const startCode = refused ? 3 : verdict.code
   for (const state of started.report.rows) write({ kind: 'row-state', ...state })
-  const durability = await probeDurableFiles(input.options.stateRoot).catch((error: unknown) => ({
-    unreadable: String((error as { code?: unknown }).code ?? error),
-  }))
+  const durability = await durabilityOf(input.options)
   write({
     kind: 'startup-result',
     profile: 'real',
@@ -682,14 +687,6 @@ async function settleStartFailure(
   }
 }
 
-function hostSourcesOf(options: RunServeOptions): HostSources {
-  const system = systemSources(options.role === 'worker' ? process.ppid : process.pid)
-  return {
-    screen: options.hostScreen?.screen ?? system.screen,
-    browser: options.hostBrowser ?? system.browser,
-  }
-}
-
 /** Finishes the files of the execution host while its row is still loaded; nothing when it is not in the tree. */
 function hostFilesFinisher(
   rows: readonly RowSpec[],
@@ -713,7 +710,7 @@ async function runServeWithHostFiles(
 ): Promise<ServeResult> {
   const { stderr } = options
   const write = sealedAfterShutdownResult(options.write, stderr)
-  const executionHost = createExecutionHostBinding(hostFiles, hostSourcesOf(options))
+  const executionHost = await executionHostBindingOf(options, hostFiles)
   const telemetry = createTelemetryBinding({
     write,
     stderr,
