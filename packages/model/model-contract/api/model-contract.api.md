@@ -3233,6 +3233,7 @@ export type ModelMediaLimits = Readonly<{
         maxWidth: number;
         maxHeight: number;
     }> | null;
+    fewestBytes?: true;
 }>;
 export type ModelMedia = Readonly<{
     mediaType: string;

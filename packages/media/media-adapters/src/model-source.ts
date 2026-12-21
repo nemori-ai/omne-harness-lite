@@ -9,13 +9,14 @@ type Measurement = ModelMedia['measurement']
 type Measured = Pick<Measurement, 'reference' | 'bytes' | 'mediaType'>
 
 function targetOf(limits: ModelMediaLimits): VariantTarget {
-  const { mediaTypes, maxBytes, image } = limits
+  const { mediaTypes, maxBytes, image, fewestBytes } = limits
   const unbounded = Number.MAX_SAFE_INTEGER
   return {
     mediaTypes,
     maxBytes,
     maxWidth: image?.maxWidth ?? unbounded,
     maxHeight: image?.maxHeight ?? unbounded,
+    ...(fewestBytes === true ? { fewestBytes } : {}),
   }
 }
 

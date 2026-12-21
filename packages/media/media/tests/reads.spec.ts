@@ -21,6 +21,42 @@ describe('a request version', () => {
     expect(w.image.fits).toEqual([])
   })
 
+  // A picture a conversation sends again with every request: its bytes count, not its encoding.
+  const FEWEST = { ...TARGET, fewestBytes: true } as const
+
+  it('is the smaller of the original and its version when the target wants the fewest bytes', async () => {
+    const w = world()
+    const { ref } = await w.staged(T1, 'up', png(4, 3))
+    const opened = ok(await w.media.variants.open({ tenant: T1, ref, target: FEWEST }))
+    expect(opened).toMatchObject({
+      mediaType: 'image/webp',
+      facts: { widthPixels: 4, heightPixels: 3 },
+    })
+    expect(opened.bytes.byteLength).toBeLessThan(png(4, 3).byteLength)
+  })
+
+  it('stays the original when its version is not smaller', async () => {
+    const w = world()
+    const { ref } = await w.staged(T1, 'up', png(4, 3))
+    const fit = w.image.codec.fit
+    w.image.codec.fit = async (bytes, target) => {
+      const made = await fit(bytes, target)
+      return 'ok' in made ? { ok: { ...made.ok, bytes: new Uint8Array(64) } } : made
+    }
+    const opened = ok(await w.media.variants.open({ tenant: T1, ref, target: FEWEST }))
+    expect([opened.mediaType, opened.bytes]).toEqual(['image/png', png(4, 3)])
+  })
+
+  it('answers a target the same, whatever targets were asked before it', async () => {
+    const w = world()
+    const { ref } = await w.staged(T1, 'up', png(4, 3))
+    const first = ok(await w.media.variants.open({ tenant: T1, ref, target: FEWEST }))
+    const other = ok(await w.media.variants.open({ tenant: T1, ref, target: TARGET }))
+    const again = ok(await w.media.variants.open({ tenant: T1, ref, target: FEWEST }))
+    expect(other.mediaType).toBe('image/png')
+    expect(again).toEqual(first)
+  })
+
   it('is made once for an image over the target, and comes from the cache after that', async () => {
     const w = world()
     const { ref } = await w.staged(T1, 'up', IMAGE)
