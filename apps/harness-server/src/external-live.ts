@@ -38,6 +38,18 @@ export type ExternalsInput = Readonly<{
   standWithinMs: number
   write: (record: Line & { kind: string }) => void
   kit?: ExternalKit
+  /** How each external row of the start was judged, for the status. */
+  judged?: readonly Readonly<{ id: RowId; kind: string; reason?: string; detail?: string }>[]
+}>
+
+/** One external row as the status tells it: how it was judged, and whether it runs now. */
+export type ExternalStanding = Readonly<{
+  id: string
+  admission: string
+  state: 'active' | 'not-active'
+  reason?: string
+  detail?: string
+  live?: true
 }>
 
 type Line = Readonly<Record<string, unknown>>
@@ -150,7 +162,24 @@ export function createExternals(input: ExternalsInput) {
     tell({ kind: 'result', outcome: 'removed', id })
   }
 
-  return async (asking: unknown, tell: (line: Line) => void): Promise<void> => {
+  const status = (): ExternalStanding[] => {
+    const running = new Set(input.mounted().map(row => row.id as string))
+    const judged = input.judged ?? []
+    const atStart = judged.map((each): ExternalStanding => ({
+      id: each.id,
+      admission: each.kind,
+      state: running.has(each.id) ? 'active' : 'not-active',
+      ...(each.reason === undefined ? {} : { reason: each.reason }),
+      ...(each.detail === undefined ? {} : { detail: each.detail }),
+    }))
+    const named = new Set(judged.map(each => each.id as string))
+    const added = [...running]
+      .filter(id => !named.has(id))
+      .map((id): ExternalStanding => ({ id, admission: 'admitted', state: 'active', live: true }))
+    return [...atStart, ...added]
+  }
+
+  const answer = async (asking: unknown, tell: (line: Line) => void): Promise<void> => {
     const parsed = externalRequest.safeParse(asking)
     if (!parsed.success)
       return refuse(
@@ -167,4 +196,5 @@ export function createExternals(input: ExternalsInput) {
       busy = false
     }
   }
+  return Object.assign(answer, { status })
 }

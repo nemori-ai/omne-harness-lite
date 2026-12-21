@@ -14,6 +14,7 @@ import {
 import { processSecretReader } from './secret-input.ts'
 import { PathRefused, rolePaths } from './platform-paths.ts'
 import { prepareSocketDirectory, releaseSocketDirectory } from '../control-path.ts'
+import { writeStartOutcome, type OutcomeOf } from './start-outcome.ts'
 import { localServeInputs } from './serve-local.ts'
 import { shippedBrowserHost } from './shipped.ts'
 import { runSetup } from './setup.ts'
@@ -151,6 +152,8 @@ export type ServeInputs = Readonly<{
   publisherKeys: readonly string[]
   stateRoot: string
   port?: number
+  /** The distribution file this serve read, for the record of how it came up. */
+  distributionFile?: string
   /** Absent: this process is the daemon of the state directory. */
   role?: ServeRole
   slot?: number
@@ -213,6 +216,7 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   usablePaths(resolvedRoot, served)
   return {
     distribution,
+    distributionFile: values.distribution ?? BUNDLED_DISTRIBUTION,
     ...served,
     ...(layer === undefined ? {} : { operator: layer }),
     readinessTimeoutMs,
@@ -247,8 +251,17 @@ export async function serveUntilStopped(
   extra: Pick<RunServeOptions, 'time' | 'instance' | 'extraPlugins' | 'visibility'> &
     Pick<DaemonOptions, 'children'> = {},
 ): Promise<number> {
-  const { port } = inputs
-  const rest = inputs
+  const { port, distributionFile, ...rest } = inputs
+  // The daemon of the state directory keeps the record of how it came up and ended; its children do not.
+  const outcome = (said: OutcomeOf) => {
+    if (inputs.role === undefined)
+      writeStartOutcome(inputs.stateRoot, {
+        ...said,
+        ...(port === undefined ? {} : { port }),
+        ...(distributionFile === undefined ? {} : { distribution: distributionFile }),
+      })
+  }
+  outcome({ outcome: 'starting' })
   const controller = new AbortController()
   const keepAlive = setInterval(() => {}, 1 << 30)
   const requestStop = (reason: string) => controller.abort(reason)
@@ -278,8 +291,11 @@ export async function serveUntilStopped(
   const announce = Object.assign(
     (record: S0Record) => {
       recordWriter(record)
-      if (port !== undefined && record.kind === 'startup-result' && record['accepting'] === true)
-        stderrWriter(`serve: accepting on http://127.0.0.1:${port}`)
+      if (record.kind === 'startup-result' && record['accepting'] === true) {
+        outcome({ outcome: 'serving' })
+        if (port !== undefined) stderrWriter(`serve: accepting on http://127.0.0.1:${port}`)
+      } else if (record.kind === 'startup-result' && record['outcome'] !== 'ready')
+        outcome({ outcome: 'failed', detail: String(record['reason'] ?? record['outcome'] ?? '') })
     },
     {
       writeRawLine: (line: string) => recordWriter.writeRawLine?.(line),
@@ -290,6 +306,7 @@ export async function serveUntilStopped(
   try {
     const common = {
       ...rest,
+      ...(port === undefined ? {} : { port }),
       ...extra,
       stop: controller.signal,
       controlStop: requestStop,
@@ -305,7 +322,15 @@ export async function serveUntilStopped(
             ...common,
             ...(port === undefined ? {} : { port }),
           })
+    outcome(
+      result.exitCode === 0
+        ? { outcome: 'stopped', exitCode: 0 }
+        : { outcome: 'failed', exitCode: result.exitCode },
+    )
     return result.exitCode
+  } catch (error) {
+    outcome({ outcome: 'failed', detail: error instanceof Error ? error.message : String(error) })
+    throw error
   } finally {
     recordWriter.flush?.()
     unwatch()

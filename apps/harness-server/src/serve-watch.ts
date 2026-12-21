@@ -4,7 +4,7 @@ import { openControl, withStop, type ControlPort } from './control-port.ts'
 import { answerParent, CONTROL_TOPIC } from './parent-channel.ts'
 import type { LoadedRow } from './readiness.ts'
 import type { RowSupervision } from './shutdown.ts'
-import { isExternalRequest } from './external-live.ts'
+import { isExternalRequest, type createExternals } from './external-live.ts'
 import { createSwapper, type SwapInput } from './swap.ts'
 
 type Record = { readonly kind: string } & Readonly<{ [key: string]: unknown }>
@@ -28,7 +28,7 @@ export type ServeWatch = Readonly<{
     /** True in a child of the daemon: the daemon holds the port and passes requests on. */
     viaParent?: boolean
     /** Adds or takes away an external row while running; absent where no external row runs. */
-    externals?: ReturnType<typeof createSwapper>
+    externals?: ReturnType<typeof createExternals>
   }> &
     Pick<SwapInput, 'rows' | 'external' | 'trust' | 'applied' | 'wrap' | 'stopWithin'>
 }>
@@ -66,10 +66,13 @@ async function controlOf(
     standWithinMs: input.startDeadlineMs,
     ...hooks,
   })
-  const answer: typeof swapper = (asking, tell) =>
-    externals !== undefined && isExternalRequest(asking)
+  const answer: typeof swapper = async (asking, tell) => {
+    if (typeof asking === 'object' && asking !== null && Reflect.get(asking, 'op') === 'status')
+      return tell({ kind: 'status', external: externals?.status() ?? [] })
+    return externals !== undefined && isExternalRequest(asking)
       ? externals(asking, tell)
       : swapper(asking, tell)
+  }
   try {
     const handler = stop === undefined ? answer : withStop(answer, stop)
     const port =

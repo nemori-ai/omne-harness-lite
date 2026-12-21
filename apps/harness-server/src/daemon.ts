@@ -409,6 +409,33 @@ function externalsOf(
   }
 }
 
+const isStatusRequest = (asking: unknown): boolean =>
+  typeof asking === 'object' && asking !== null && Reflect.get(asking, 'op') === 'status'
+
+/**
+ * What this daemon is doing now, from the daemon itself: its process, the door it serves, each child
+ * and whether it runs, and every external row as a running worker tells it.
+ */
+async function statusOf(options: DaemonOptions, cast: Cast, ask: AskChild): Promise<Line> {
+  const running = cast.slots.filter(slot => cast.children.of(slot) !== undefined)
+  const first = running[0]
+  const told =
+    first === undefined ? null : await ask('worker', 'control', { op: 'status' }, first.slot)
+  const external = told?.find(line => line['kind'] === 'status')?.['external'] ?? null
+  return {
+    kind: 'status',
+    serving: true,
+    pid: process.pid,
+    port: options.port,
+    storage: { pid: cast.children.of(cast.storage)?.pid ?? null },
+    workers: cast.slots.map(slot => ({
+      slot: slot.slot,
+      pid: cast.children.of(slot)?.pid ?? null,
+    })),
+    external,
+  }
+}
+
 type Served = Readonly<{
   heartbeat: ReturnType<typeof setInterval>
   door: Server
@@ -444,6 +471,7 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
     withStop(
       async (asking, tell) => {
         if (isExternalRequest(asking)) return externals(asking, tell)
+        if (isStatusRequest(asking)) return tell(await statusOf(options, cast, ask))
         const swap =
           typeof asking === 'object' &&
           asking !== null &&

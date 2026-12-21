@@ -840,6 +840,11 @@ async function runServeWithHostFiles(
           },
           standWithinMs: options.readinessTimeoutMs,
           write,
+          judged: external.admissions.map(each =>
+            each.kind === 'refused'
+              ? { id: each.id, kind: each.kind, reason: each.reason, detail: each.detail }
+              : { id: each.id, kind: each.kind },
+          ),
         })
   const serving = servingOf({
     registry,
