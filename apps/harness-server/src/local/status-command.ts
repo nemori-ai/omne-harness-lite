@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util'
 import { askControl } from '../control-port.ts'
 import { resolveLocations } from './locations.ts'
 import { UsageError } from './serve-command.ts'
+import { serviceDeps, serviceStanding } from './service-command.ts'
 import { readStartOutcome } from './start-outcome.ts'
 
 export const STATUS_USAGE = 'usage: status [--state-root <abs dir>]'
@@ -18,6 +19,8 @@ export type StatusDeps = Readonly<{
   home: string
   ask?: (stateRoot: string, asking: Line) => Promise<readonly Line[]>
   alive?: (pid: number) => boolean
+  /** What the service manager holds for this machine's server. */
+  service?: () => Readonly<Record<string, unknown>>
 }>
 
 const aliveByPid = (pid: number): boolean => {
@@ -85,6 +88,10 @@ export async function statusCommand(
       ...(answered === 'late' ? { control: 'no answer within 5 s' } : {}),
       process: serving ?? null,
       lastStart: lastStart ?? null,
+      service: (
+        deps.service ??
+        (() => serviceStanding({ ...serviceDeps(''), home: deps.home, platform: deps.platform }))
+      )(),
       ...(endedUnrecorded ? { lastStartEnded: 'the process ended without recording how' } : {}),
     }),
   )

@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -20,6 +21,7 @@ import { SWAP_USAGE, swapCommand } from './local/swap-command.ts'
 import { EXTERNAL_USAGE, externalCommand } from './local/external-command.ts'
 import { stateDirOfLine, writeStartOutcome } from './local/start-outcome.ts'
 import { STATUS_USAGE, statusCommand } from './local/status-command.ts'
+import { SERVICE_USAGE, serviceCommand, serviceDeps } from './local/service-command.ts'
 import { VERSIONS_USAGE, versionsCommand } from './local/versions-command.ts'
 import { versionCommand } from './local/version-command.ts'
 import { endProcess } from './process-end.ts'
@@ -81,8 +83,8 @@ async function mainServe(argv: readonly string[]): Promise<number> {
     // The first step of coming up: a build the pointer does not name takes no lock and reads no state.
     const refused = refusedByPointer(root, process.argv[1] ?? '')
     if (refused !== null) {
+      // A build the pointer does not name leaves the state directory as it is, the record of starts too.
       process.stderr.write(`serve: ${refused}\n`)
-      refusedServe(argv, refused, 2)
       return 2
     }
   }
@@ -146,6 +148,22 @@ async function mainSwap(argv: readonly string[]): Promise<number> {
   }
 }
 
+async function mainService(argv: readonly string[]): Promise<number> {
+  const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)
+  try {
+    return await serviceCommand(
+      argv,
+      line(process.stdout),
+      line(process.stderr),
+      serviceDeps(realpathSync(process.argv[1] ?? '')),
+    )
+  } catch (error) {
+    if (!isUsageError(error)) throw error
+    process.stderr.write(`service: ${(error as Error).message}\n${SERVICE_USAGE}\n`)
+    return 2
+  }
+}
+
 async function mainStatus(argv: readonly string[]): Promise<number> {
   const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)
   try {
@@ -185,6 +203,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === 'swap') return mainSwap(argv.slice(1))
   if (argv[0] === 'external') return mainExternal(argv.slice(1))
   if (argv[0] === 'status') return mainStatus(argv.slice(1))
+  if (argv[0] === 'service') return mainService(argv.slice(1))
   if (argv[0] === 'versions') return mainVersions(argv.slice(1))
   if (argv[0] === '--version') {
     const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)

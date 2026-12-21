@@ -167,6 +167,24 @@ describe('harness-server supervise', () => {
     expect(run.stderr().match(/supervise: started serve/g)).toHaveLength(1)
   })
 
+  it('writes serve’s output and its own lines to the log file it is given, and nothing to its own streams', async () => {
+    const versions = installRoot()
+    const version = versions.install(
+      '1.0.0',
+      `process.stdout.write('{"kind":"said","on":"stdout"}\\n')\nprocess.stderr.write('said on stderr\\n')\nprocess.exit(2)\n`,
+    )
+    switchVersion(versions.root, version)
+    const log = join(scratch, `logs-${String(count++)}`, 'server.log')
+    const run = superviseWith(['--install-root', versions.root, '--log-file', log])
+    expect(await run.exit).toBe(2)
+    expect(run.stdout()).toBe('')
+    expect(run.stderr()).toBe('')
+    const written = readFileSync(log, 'utf8')
+    expect(written).toContain('{"kind":"said","on":"stdout"}')
+    expect(written).toContain('said on stderr')
+    expect(written).toContain('supervise: serve left with 2: a configuration error')
+  })
+
   it('gives up when serve falls again and again before it settles, and ends with the last code', async () => {
     const { stateRoot, serveArgs } = await stateRootWithOperator()
     // A release instance does not start on a directory of a lab instance: exit 3, at once.
