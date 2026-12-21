@@ -34,6 +34,9 @@ export type CredentialResolution = Outcome<ReadonlyMap<string, string>, Credenti
 
 export type CredentialPort<P = unknown> = {
   layerOf(input: CredentialLayerQuery<P>): Outcome<CredentialLayer, CredentialFailure>
+  layersOf?(
+    inputs: readonly CredentialLayerQuery<P>[],
+  ): readonly Outcome<CredentialLayer, CredentialFailure>[]
   resolve(reference: CredentialReference<P>): CredentialResolution
 }
 

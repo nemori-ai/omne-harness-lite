@@ -116,6 +116,12 @@ const CREDENTIAL_STATES: Readonly<Record<string, CredentialState>> = {
   unreadable: 'unreadable',
 }
 
+function credentialStateOf(
+  layer: ReturnType<NonNullable<CredentialPort['layerOf']>>,
+): CredentialState {
+  return 'ok' in layer ? 'available' : (CREDENTIAL_STATES[layer.failure.kind] ?? 'unavailable')
+}
+
 function credentialOf<P>(
   port: CredentialPort<P> | undefined,
   provider: ProviderName,
@@ -124,7 +130,7 @@ function credentialOf<P>(
   try {
     const layer = port?.layerOf({ provider, official: true, access })
     if (layer === undefined) return 'unavailable'
-    return 'ok' in layer ? 'available' : (CREDENTIAL_STATES[layer.failure.kind] ?? 'unavailable')
+    return credentialStateOf(layer)
   } catch {
     return 'unavailable'
   }
@@ -141,6 +147,22 @@ function credentialsOf<P>(
     port = readCredentials()
   } catch {
     port = undefined
+  }
+  if (port === undefined) return new Map(providers.map(provider => [provider, 'unavailable']))
+  if (typeof port.layersOf === 'function') {
+    try {
+      const results = port.layersOf(
+        providers.map(provider => ({ provider, official: true, access })),
+      )
+      return new Map(
+        providers.map((provider, index) => {
+          const result = results[index]
+          return [provider, result === undefined ? 'unavailable' : credentialStateOf(result)]
+        }),
+      )
+    } catch {
+      return new Map(providers.map(provider => [provider, 'unavailable']))
+    }
   }
   return new Map(providers.map(provider => [provider, credentialOf(port, provider, access)]))
 }

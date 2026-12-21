@@ -135,6 +135,9 @@ it('keeps a credential subclass concrete with exactly the two port operations', 
   expectTypeOf<ModelCredentialService<string>['layerOf']>().toEqualTypeOf<
     CredentialPort<string>['layerOf']
   >()
+  expectTypeOf<ModelCredentialService<string>['layersOf']>().toEqualTypeOf<
+    CredentialPort<string>['layersOf']
+  >()
   expectTypeOf<ModelCredentialService<string>['resolve']>().toEqualTypeOf<
     CredentialPort<string>['resolve']
   >()
