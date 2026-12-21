@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { pngSize, treeOf } from '../src/page.ts'
-import { currentRawCdpAxTreeDecoder, setRawCdpAxTreeDecoder } from '../src/raw-cdp-bypass.ts'
 
 const ax = (
   nodeId: string,
@@ -135,17 +134,5 @@ describe('the tree a page shows, as the instance reads it', () => {
     expect(valid?.value).toBe('https://www.amazon.com/dp/B09XYZ1234')
     expect(jsLink?.value).toBeNull()
     expect(dataLink?.value).toBeNull()
-  })
-
-  it('installs and restores a RawCdpAxTreeDecoder cleanly via its narrow port', () => {
-    expect(currentRawCdpAxTreeDecoder()).toBeNull()
-    const fake = { decodeTree: () => [] }
-    const restore = setRawCdpAxTreeDecoder(fake)
-    try {
-      expect(currentRawCdpAxTreeDecoder()).toBe(fake)
-    } finally {
-      restore()
-    }
-    expect(currentRawCdpAxTreeDecoder()).toBeNull()
   })
 })

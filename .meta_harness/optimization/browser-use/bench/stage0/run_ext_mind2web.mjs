@@ -105,11 +105,11 @@ const browserMod = await import(
 const hostLocalMod = await import(
   pathToFileURL(join(TREE, 'packages/execution/browser-host-local/dist/index.js')).href
 )
-const { createBrowserInstance, DEFAULT_BROWSER_POLICY, setBrowserDecisionOracle } = browserMod
+const { createBrowserInstance, DEFAULT_BROWSER_POLICY } = browserMod
 const { browserBackendFor, serverRun } = hostLocalMod
 
 let decisionsBundle = null
-if (args.useDecisions && typeof setBrowserDecisionOracle === 'function') {
+if (args.useDecisions) {
   let apiKey = process.env.OPENROUTER_API_KEY?.trim() || ''
   if (!apiKey && existsSync(join(TREE, '.env'))) {
     for (const line of readFileSync(join(TREE, '.env'), 'utf8').split('\n')) {
@@ -123,7 +123,6 @@ if (args.useDecisions && typeof setBrowserDecisionOracle === 'function') {
   }
   if (!apiKey) throw new Error('--use-decisions requires OPENROUTER_API_KEY')
   decisionsBundle = createDecisionsOracle({ apiKey })
-  setBrowserDecisionOracle(decisionsBundle.oracle)
 }
 
 const stateDir = `/data/browser-use-m1/stage0/m2w-state-${Date.now()}`
@@ -147,6 +146,7 @@ const instance = createBrowserInstance({
     save: async () => 'saved',
     clear: async () => 'cleared',
   },
+  ...(decisionsBundle === null ? {} : { decisions: decisionsBundle.oracle }),
 })
 
 const scope = 'stage0-m2w-scope'

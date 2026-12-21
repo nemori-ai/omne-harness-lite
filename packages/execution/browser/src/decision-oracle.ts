@@ -13,15 +13,3 @@ export type BrowserDecisionOracle = Readonly<{
     readonly confidence: number
   } | null>
 }>
-
-let activeOracle: BrowserDecisionOracle | null = null
-
-export function setBrowserDecisionOracle(oracle: BrowserDecisionOracle | null): () => void {
-  const previous = activeOracle
-  activeOracle = oracle
-  return () => {
-    activeOracle = previous
-  }
-}
-
-export const currentBrowserDecisionOracle = (): BrowserDecisionOracle | null => activeOracle

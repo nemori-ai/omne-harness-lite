@@ -4,6 +4,7 @@ import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,
   type BrowserBackend,
+  type BrowserDecisionOracle,
   type BrowserInstance,
   type SecretAnswer,
   type SecretResolver,
@@ -315,6 +316,7 @@ export type OfferedBrowser = Readonly<{
   processes: number
   clock: () => string
   deadlineMs?: number
+  decisions?: (tenant: string) => BrowserDecisionOracle | undefined
 }>
 
 export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser {
@@ -325,6 +327,7 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
   let processes: BodyHandle<Seating, Seated> | undefined
   const made = (tenant: string): BrowserInstance => {
     const incarnation = randomUUID().replaceAll('-', '').slice(0, 16)
+    const decisions = offered.decisions?.(tenant)
     const instance = createBrowserInstance({
       backend: offered.parts.backend,
       lease: seatLease(() => processes, seated, tenant, incarnation),
@@ -333,6 +336,7 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
       incarnation,
       secrets: secretsOf(ctx, tenant),
       tenantIdentity: identityOf(ctx, tenant),
+      ...(decisions === undefined ? {} : { decisions }),
     })
     instance.onChange(() => feed.tell(tenant))
     return instance

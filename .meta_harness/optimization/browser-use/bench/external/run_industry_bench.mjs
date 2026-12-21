@@ -94,6 +94,8 @@ function parseArgs(argv) {
     skillFile: '',
     withCodeWeb: false,
     withFiles: false,
+    withShell: false,
+    resume: false,
     compactAfter: 0,
     pruneScreenshotsAt: 14,
     keepScreenshots: 3,
@@ -133,6 +135,8 @@ function parseArgs(argv) {
     else if (a === '--skill-file') out.skillFile = argv[++i]
     else if (a === '--with-code-web') out.withCodeWeb = true
     else if (a === '--with-files') out.withFiles = true
+    else if (a === '--with-shell') out.withShell = true
+    else if (a === '--resume') out.resume = true
   }
   return out
 }
@@ -306,7 +310,7 @@ function toJsonValue(val) {
   }
 }
 
-function loadTools(treePath, withCodeWeb, withFiles) {
+function loadTools(treePath, withCodeWeb, withFiles, withShell) {
   const lever = join(
     treePath,
     '.meta_harness/optimization/official-tools-use/bench/run/tool_lever.mjs',
@@ -323,6 +327,7 @@ function loadTools(treePath, withCodeWeb, withFiles) {
     allow.add('Code')
   }
   if (withFiles) allow.add('Files')
+  if (withShell) allow.add('Shell')
   return JSON.parse(readFileSync(tmp, 'utf8')).tools.filter(t => allow.has(t.function.name))
 }
 
@@ -726,16 +731,23 @@ const apiKey = loadApiKey(TREE, args.apiBaseUrl)
 const jinaKey = loadOptionalEnvKey(TREE, 'JINA_API_KEY')
 const deliveryReviewEnabled =
   args.deliveryReview !== null ? args.deliveryReview : args.bench === 'odysseys2'
-const tasks = JSON.parse(readFileSync(args.manifest, 'utf8')).slice(
-  args.startIndex,
-  args.startIndex + args.limit,
-)
+const rawManifestText = readFileSync(args.manifest, 'utf8').trim()
+const allManifestTasks = args.manifest.endsWith('.jsonl')
+  ? rawManifestText
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map(line => JSON.parse(line))
+  : (() => {
+      const parsed = JSON.parse(rawManifestText)
+      return Array.isArray(parsed) ? parsed : (parsed.tasks ?? [])
+    })()
+const tasks = allManifestTasks.slice(args.startIndex, args.startIndex + args.limit)
 const judgePromptText =
   args.bench === 'odysseys2' && existsSync(args.judgePromptFile)
     ? readFileSync(args.judgePromptFile, 'utf8')
     : ''
 
-const tools = loadTools(TREE, args.withCodeWeb, args.withFiles)
+const tools = loadTools(TREE, args.withCodeWeb, args.withFiles, args.withShell)
 const guides = getBrowserGuides(TREE)
 const browserMod = await import(
   pathToFileURL(join(TREE, 'packages/execution/browser/dist/index.js')).href
@@ -746,14 +758,13 @@ const hostLocalMod = await import(
 const toolDefsMod = await import(
   pathToFileURL(join(TREE, 'packages/tool/tool-definitions/dist/browser.js')).href
 )
-const { createBrowserInstance, DEFAULT_BROWSER_POLICY, setBrowserDecisionOracle } = browserMod
+const { createBrowserInstance, DEFAULT_BROWSER_POLICY } = browserMod
 const { browserBackendFor, serverRun } = hostLocalMod
 const { pageText, actText, stepsOf } = toolDefsMod
 
 let decisionsBundle = null
-if (args.useDecisions && typeof setBrowserDecisionOracle === 'function') {
+if (args.useDecisions) {
   decisionsBundle = createDecisionsOracle({ apiKey })
-  setBrowserDecisionOracle(decisionsBundle.oracle)
 }
 
 const hostBinary = join(
@@ -792,15 +803,16 @@ const instance = createBrowserInstance({
     save: async () => 'saved',
     clear: async () => 'cleared',
   },
+  ...(decisionsBundle === null ? {} : { decisions: decisionsBundle.oracle }),
 })
 
 const sysBase =
   'You are an autonomous web agent operating inside the OMNE Browser harness. ' +
-  'Complete the user task thoroughly, accurately, and efficiently using the Browser tool' +
-  (args.withCodeWeb
-    ? ' and persistent Code.execute (`state` survives across all turns! Inside Code.execute you can call `await Browser.open/find/read/act/tabs/query({...})`, `await Web.search({query})`, `await Web.fetch({url})`, `Files.write/read/list({...})`, `await checkpoint(path, data)`, and `await Media.renderPdf/cropImage/contactSheet/showImage/writeXlsx({...})` to paginate, extract exact DOM attributes/URLs, inspect graphical PDFs or product images visually, compute exact tie-outs, and save deliverables incrementally)'
-    : '') +
-  '. Verify every claim and numeric inequality from observed page content; never fabricate data; if blocked by a CAPTCHA or login wall after reasonable attempts, report the exact blocker honestly.' +
+  'Complete the user task thoroughly, accurately, and efficiently using the declared official tools (Browser' +
+  (args.withCodeWeb ? ', Web, Code' : '') +
+  (args.withFiles ? ', Files (including Files.open for images/PDFs)' : '') +
+  (args.withShell ? ', Shell' : '') +
+  '). Verify every claim and numeric inequality from observed page content; never fabricate data; if blocked by a CAPTCHA or login wall after reasonable attempts, report the exact blocker honestly.' +
   (args.skillFile && existsSync(args.skillFile)
     ? `\n\n---\nLoaded Official Skill:\n${readFileSync(args.skillFile, 'utf8')}`
     : '')
@@ -813,6 +825,40 @@ try {
   for (const task of tasks) {
     if (spend >= args.maxUsd) break
     const taskId = task.id
+    const existingTraj = join(
+      args.out,
+      'trajectories',
+      `${taskId.replace(/[^a-zA-Z0-9_.-]/g, '_')}.json`,
+    )
+    if (args.resume && existsSync(existingTraj)) {
+      try {
+        const prev = JSON.parse(readFileSync(existingTraj, 'utf8'))
+        if (prev?.eval?.evaluated !== false) {
+          results.push({
+            id: taskId,
+            site_or_category:
+              prev.site_or_category ?? task.website ?? task.category ?? task.web_name,
+            e2e_ms: prev.e2e_ms ?? 0,
+            turns: prev.turns ?? 1,
+            calls: prev.calls ?? 0,
+            schema_rejects: (prev.trajectory ?? []).filter(t => t.schemaRejected).length,
+            help_hedges: (prev.trajectory ?? []).filter(t => t.command === 'help').length,
+            starve_finds: (prev.trajectory ?? []).filter(t => t.command === 'find').length,
+            prompt_tokens: prev.prompt_tokens ?? 0,
+            completion_tokens: prev.completion_tokens ?? 0,
+            cost_usd: prev.cost_usd ?? 0,
+            eval: prev.eval,
+            trajectory_file: existingTraj,
+          })
+          spend += prev.cost_usd ?? 0
+          judgeSpend += prev.eval?.judge_cost_usd ?? 0
+          console.log(
+            `[resume|${args.bench}|${args.model}] ${taskId} pass=${prev.eval?.passed} score=${prev.eval?.score}`,
+          )
+          continue
+        }
+      } catch {}
+    }
     const scope = `b-${taskId.replace(/[^a-zA-Z0-9_-]/g, '_')}-${Date.now()}`
     const t0 = performance.now()
     let tab = null
@@ -913,11 +959,8 @@ try {
       }
     }
 
-    // Persistent cross-turn V8 context per task (state / store & globalThis bindings survive across all turns!)
-    const persistentState = {}
     let vmTurn = 0
     let vmLogs = []
-    let vmQueuedImages = []
     let vmCodeBrowserCalls = 0
     let vmStepCountRef = { add: () => {} }
     const guardVmBrowserBudget = () => {
@@ -952,210 +995,138 @@ try {
       savedFiles.set(safe, body)
       return { path: safe, bytes: Buffer.byteLength(body) }
     }
-    const taskVmContext = vm.createContext({
-      state: persistentState,
-      store: persistentState,
-      input: null,
-      currentTab: tab,
-      URL,
-      URLSearchParams,
-      Buffer,
-      setTimeout,
-      clearTimeout,
-      sleep: ms => new Promise(r => setTimeout(r, Math.min(5000, Number(ms) || 0))),
-      checkpoint: async (fp, value) => {
-        const res = writeWorkspaceFile(fp || 'checkpoint.json', value)
-        recordVmOp('checkpoint', { path: res.path }, `saved ${res.bytes} bytes`)
-        return res
+    const vmConsole = {
+      log: (...a) =>
+        vmLogs.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')),
+      error: (...a) =>
+        vmLogs.push(
+          '[err] ' + a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '),
+        ),
+    }
+    const vmBrowser = {
+      open: async (p = {}) => {
+        const opts = typeof p === 'string' ? { url: p } : (p ?? {})
+        guardVmBrowserBudget()
+        const dest = opts.url ? { url: opts.url } : { go: opts.go ?? 'reload' }
+        const r = await instance.open(scope, {
+          tab: opts.tab === null ? null : (opts.tab ?? tab),
+          destination: dest,
+        })
+        if (r.kind !== 'done') throw new Error(`Browser.open:${r.reason ?? r.kind}`)
+        tab = r.value.tab
+        lastOpenedUrl = r.value.url
+        recordVmOp('open', opts, `url=${r.value.url} title=${r.value.title}`)
+        return r.value
       },
-      fetch: async (u, opts) => {
-        const res = await fetch(u, opts)
-        const clone = res.clone()
-        clone
-          .text()
-          .then(t =>
-            recordVmOp(
-              'fetch',
-              { url: String(u) },
-              `status=${res.status} finalUrl=${res.url}\n${t.slice(0, 2500)}`,
-            ),
-          )
-          .catch(() => {})
-        return res
+      find: async (p = {}) => {
+        const opts = typeof p === 'string' ? { query: p } : (p ?? {})
+        guardVmBrowserBudget()
+        const r = await instance.find(scope, {
+          tab: opts.tab ?? tab,
+          query: String(opts.query ?? ''),
+          role: opts.role ?? null,
+        })
+        if (r.kind !== 'done') throw new Error(`Browser.find:${r.reason ?? r.kind}`)
+        return r.value
       },
-      console: {
-        log: (...a) =>
-          vmLogs.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')),
-        error: (...a) =>
-          vmLogs.push(
-            '[err] ' + a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '),
-          ),
+      read: async (p = {}) => {
+        const opts = typeof p === 'string' ? { what: p } : (p ?? {})
+        guardVmBrowserBudget()
+        const r = await instance.read(scope, {
+          tab: opts.tab ?? tab,
+          what: opts.what === 'structure' ? 'structure' : 'text',
+          scope: opts.scope ?? null,
+          cursor: opts.cursor ?? null,
+        })
+        if (r.kind !== 'done') throw new Error(`Browser.read:${r.reason ?? r.kind}`)
+        recordVmOp('read', opts, r.value.content)
+        return r.value
       },
-      Browser: {
-        open: async (p = {}) => {
-          const opts = typeof p === 'string' ? { url: p } : (p ?? {})
-          guardVmBrowserBudget()
-          const dest = opts.url ? { url: opts.url } : { go: opts.go ?? 'reload' }
-          const r = await instance.open(scope, {
-            tab: opts.tab === null ? null : (opts.tab ?? tab),
-            destination: dest,
-          })
-          if (r.kind !== 'done') throw new Error(`Browser.open:${r.reason ?? r.kind}`)
-          tab = r.value.tab
-          taskVmContext.currentTab = tab
-          lastOpenedUrl = r.value.url
-          recordVmOp('open', opts, `url=${r.value.url} title=${r.value.title}`)
-          return r.value
-        },
-        find: async (p = {}) => {
-          const opts = typeof p === 'string' ? { query: p } : (p ?? {})
-          guardVmBrowserBudget()
-          const r = await instance.find(scope, {
-            tab: opts.tab ?? tab,
-            query: String(opts.query ?? ''),
-            role: opts.role ?? null,
-          })
-          if (r.kind !== 'done') throw new Error(`Browser.find:${r.reason ?? r.kind}`)
-          return r.value
-        },
-        read: async (p = {}) => {
-          const opts = typeof p === 'string' ? { what: p } : (p ?? {})
-          guardVmBrowserBudget()
-          const r = await instance.read(scope, {
-            tab: opts.tab ?? tab,
-            what: opts.what === 'structure' ? 'structure' : 'text',
-            scope: opts.scope ?? null,
-            cursor: opts.cursor ?? null,
-          })
-          if (r.kind !== 'done') throw new Error(`Browser.read:${r.reason ?? r.kind}`)
-          recordVmOp('read', opts, r.value.content)
-          return r.value
-        },
-        act: async (p = {}) => {
-          guardVmBrowserBudget()
-          const st = stepsOf(toJsonValue(p.steps ?? []))
-          if (typeof st === 'string') throw new Error(`Browser.act:${st}`)
-          vmStepCountRef.add(st.length)
-          const r = await instance.act(scope, { tab: p.tab ?? tab, steps: st })
-          if (r.kind !== 'done') throw new Error(`Browser.act:${r.reason ?? r.kind}`)
-          lastOpenedUrl = r.value.url
-          recordVmOp('act', p, `url=${r.value.url} title=${r.value.title}`)
-          return r.value
-        },
-        tabs: async (p = {}) => {
-          guardVmBrowserBudget()
-          const r = await instance.tabs(scope, { close: p.close ?? null })
-          if (r.kind !== 'done') throw new Error(`Browser.tabs:${r.reason ?? r.kind}`)
-          return r.value
-        },
-        handoff: async (p = {}) => ({
-          tab: p.tab ?? tab,
-          status: 'recorded_headless_blocker',
-        }),
-        signin: async (p = {}) => {
-          const r = await instance.signInFacts(scope, { tab: p.tab ?? tab })
-          return r.kind === 'done' ? r.value : null
-        },
+      act: async (p = {}) => {
+        guardVmBrowserBudget()
+        const st = stepsOf(toJsonValue(p.steps ?? []))
+        if (typeof st === 'string') throw new Error(`Browser.act:${st}`)
+        vmStepCountRef.add(st.length)
+        const r = await instance.act(scope, { tab: p.tab ?? tab, steps: st })
+        if (r.kind !== 'done') throw new Error(`Browser.act:${r.reason ?? r.kind}`)
+        lastOpenedUrl = r.value.url
+        recordVmOp('act', p, `url=${r.value.url} title=${r.value.title}`)
+        return r.value
       },
-      Web: {
-        search: async (arg = {}) => {
-          const sq = typeof arg === 'string' ? arg : arg?.query
-          const searchRows = await runMultiProviderSearch(sq, jinaKey)
-          recordVmOp('web.search', { query: sq }, JSON.stringify(searchRows.slice(0, 5)))
-          return { results: searchRows }
-        },
-        fetch: async (arg = {}) => {
-          const url = typeof arg === 'string' ? arg : arg?.url
-          const isSec = /sec\.gov/i.test(String(url ?? ''))
-          const res = await fetch(url, {
-            headers: {
-              'User-Agent': isSec
-                ? 'ResearchBot/1.0 (automated-benchmark-client)'
-                : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-            },
-            signal: AbortSignal.timeout(25_000),
-          })
-          const ct = String(res.headers.get('content-type') ?? '').toLowerCase()
-          if (ct.includes('application/pdf') || /\.pdf(\?|$)/i.test(String(url ?? ''))) {
-            const buf = Buffer.from(await res.arrayBuffer())
-            const txt = extractPdfBuffer(buf)
-            recordVmOp(
-              'web.fetch.pdf',
-              { url },
-              `status=${res.status} finalUrl=${res.url}\n${txt.slice(0, 6000)}`,
-            )
-            return { status: res.status, url: res.url, text: txt }
-          }
-          const txt = await res.text()
+      tabs: async (p = {}) => {
+        guardVmBrowserBudget()
+        const r = await instance.tabs(scope, { close: p.close ?? null })
+        if (r.kind !== 'done') throw new Error(`Browser.tabs:${r.reason ?? r.kind}`)
+        return r.value
+      },
+      handoff: async (p = {}) => ({
+        tab: p.tab ?? tab,
+        status: 'recorded_headless_blocker',
+      }),
+      signin: async (p = {}) => {
+        const r = await instance.signInFacts(scope, { tab: p.tab ?? tab })
+        return r.kind === 'done' ? r.value : null
+      },
+    }
+    const vmWeb = {
+      search: async (arg = {}) => {
+        const sq = typeof arg === 'string' ? arg : arg?.query
+        const searchRows = await runMultiProviderSearch(sq, jinaKey)
+        recordVmOp('web.search', { query: sq }, JSON.stringify(searchRows.slice(0, 5)))
+        return { results: searchRows }
+      },
+      fetch: async (arg = {}) => {
+        const url = typeof arg === 'string' ? arg : arg?.url
+        const isSec = /sec\.gov/i.test(String(url ?? ''))
+        const res = await fetch(url, {
+          headers: {
+            'User-Agent': isSec
+              ? 'ResearchBot/1.0 (automated-benchmark-client)'
+              : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          },
+          signal: AbortSignal.timeout(25_000),
+        })
+        const ct = String(res.headers.get('content-type') ?? '').toLowerCase()
+        if (ct.includes('application/pdf') || /\.pdf(\?|$)/i.test(String(url ?? ''))) {
+          const buf = Buffer.from(await res.arrayBuffer())
+          const txt = extractPdfBuffer(buf)
           recordVmOp(
-            'web.fetch',
+            'web.fetch.pdf',
             { url },
-            `status=${res.status} finalUrl=${res.url}\n${txt
-              .replace(/<script[\s\S]*?<\/script>/gi, '')
-              .replace(/<style[\s\S]*?<\/style>/gi, '')
-              .replace(/<[^>]+>/g, ' ')
-              .replace(/\s+/g, ' ')
-              .slice(0, 4000)}`,
+            `status=${res.status} finalUrl=${res.url}\n${txt.slice(0, 6000)}`,
           )
           return { status: res.status, url: res.url, text: txt }
-        },
+        }
+        const txt = await res.text()
+        recordVmOp(
+          'web.fetch',
+          { url },
+          `status=${res.status} finalUrl=${res.url}\n${txt
+            .replace(/<script[\s\S]*?<\/script>/gi, '')
+            .replace(/<style[\s\S]*?<\/style>/gi, '')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .slice(0, 4000)}`,
+        )
+        return { status: res.status, url: res.url, text: txt }
       },
-      Files: {
-        write: (arg, contentArg) => {
-          if (typeof arg === 'string') return writeWorkspaceFile(arg, contentArg)
-          return writeWorkspaceFile(
-            arg?.path ?? arg?.file ?? 'output.txt',
-            arg?.content ?? arg?.data ?? contentArg,
-          )
-        },
-        read: arg => {
-          const fp = typeof arg === 'string' ? arg : (arg?.path ?? arg?.file)
-          const safe = safeWorkspaceRel(fp)
-          const full = join(taskWorkDir, safe)
-          return existsSync(full) ? readFileSync(full, 'utf8') : null
-        },
-        list: () => listWorkspaceFilesRecursive(taskWorkDir),
+    }
+    const vmFiles = {
+      write: (arg, contentArg) => {
+        if (typeof arg === 'string') return writeWorkspaceFile(arg, contentArg)
+        return writeWorkspaceFile(
+          arg?.path ?? arg?.file ?? 'output.txt',
+          arg?.text ?? arg?.content ?? arg?.data ?? contentArg,
+        )
       },
-      Media: {
-        renderPdf: async (p = {}) => {
-          const out = runMediaHelper('render_pdf', taskWorkDir, p)
-          recordVmOp(
-            'media.renderPdf',
-            p,
-            `pages=${out.page_count} rendered=${out.rendered_pages?.map(x => x.png_path).join(',')}`,
-          )
-          return out
-        },
-        cropImage: async (p = {}) => {
-          const out = runMediaHelper('crop_image', taskWorkDir, p)
-          recordVmOp('media.cropImage', p, `saved=${out.out_path} (${out.width}x${out.height})`)
-          return out
-        },
-        contactSheet: async (p = {}) => {
-          const out = runMediaHelper('contact_sheet', taskWorkDir, p)
-          recordVmOp(
-            'media.contactSheet',
-            { count: (p.items ?? []).length, out_path: out.out_path },
-            `saved=${out.out_path} (${out.width}x${out.height})`,
-          )
-          return out
-        },
-        showImage: async (p = {}) => {
-          const relPath = typeof p === 'string' ? p : p.path
-          const out = runMediaHelper('prepare_image', taskWorkDir, { path: relPath })
-          if (vmQueuedImages.length < 4) {
-            vmQueuedImages.push({ label: out.path, dataUrl: out.data_url })
-          }
-          recordVmOp('media.showImage', { path: out.path }, `attached ${out.width}x${out.height}`)
-          return { attached: true, path: out.path, width: out.width, height: out.height }
-        },
-        writeXlsx: async (p = {}) => {
-          const out = runMediaHelper('write_xlsx', taskWorkDir, p)
-          recordVmOp('media.writeXlsx', { out_path: out.out_path }, `bytes=${out.bytes}`)
-          return out
-        },
+      read: arg => {
+        const fp = typeof arg === 'string' ? arg : (arg?.path ?? arg?.file)
+        const safe = safeWorkspaceRel(fp)
+        const full = join(taskWorkDir, safe)
+        return existsSync(full) ? readFileSync(full, 'utf8') : null
       },
-    })
+      list: () => listWorkspaceFilesRecursive(taskWorkDir),
+    }
 
     for (let turn = 1; turn <= args.maxTurns; turn += 1) {
       // KV-Cache-Preserving Batch Watermark Context Manager (`browser-use-pi` src/context.ts parity):
@@ -1490,18 +1461,25 @@ try {
           }
         } else if (tname === 'Code' && (cmd === 'help' || cmd === undefined)) {
           reply =
-            'done Code help\nCall Code with {"command":"execute","params":{"code":"..."}}. Persistent across all turns: `state` / `store` object and `globalThis` bindings! Globals: Browser.{open,find,read,query,act,tabs,handoff,signin} (`query({selector,limit})` returns exact `{tag,text,attrs,rect}` incl. `data-*`, `resolvedHref`, `resolvedSrc`), Web.{search,fetch}, Files.{write,read,list}, Media.{renderPdf,cropImage,contactSheet,showImage,writeXlsx}, checkpoint(path,data), fetch, URL, URLSearchParams, setTimeout, sleep, console.log, currentTab.'
+            'done Code help\nCall Code with {"command":"execute","code":"..."}. Each execute starts clean (persist rows with Files.write). Globals: Browser.{open,find,read,act,tabs,handoff,signin}, Web.{search,fetch}, Files.{write,read,list}, URL, URLSearchParams, console.log, currentTab.'
         } else if (tname === 'Code' && cmd === 'execute') {
           try {
             const src = parsed.code ?? params.code ?? ''
             vmTurn = turn
             vmLogs = []
-            vmQueuedImages = []
             vmCodeBrowserCalls = 0
             vmStepCountRef = { add: n => (stepCount += n) }
-            taskVmContext.input = parsed.input ?? params.input ?? null
-            taskVmContext.currentTab = tab
-            const val = await vm.runInContext(`(async () => {\n${src}\n})()`, taskVmContext, {
+            const freshCtx = vm.createContext({
+              input: parsed.input ?? params.input ?? null,
+              currentTab: tab,
+              URL,
+              URLSearchParams,
+              console: vmConsole,
+              Browser: vmBrowser,
+              Web: vmWeb,
+              Files: vmFiles,
+            })
+            const val = await vm.runInContext(`(async () => {\n${src}\n})()`, freshCtx, {
               timeout: 60_000,
             })
             if (vmCodeBrowserCalls > 0) {
@@ -1509,7 +1487,6 @@ try {
                 `[step ${trajectory.length + 1}] after Code.execute (${lastOpenedUrl})`,
               )
             }
-            if (vmQueuedImages.length > 0) extraImages = vmQueuedImages.slice(0, 4)
             const serialized = val === undefined ? '' : JSON.stringify(val)
             const combined = [serialized, ...vmLogs].filter(Boolean).join('\n')
             reply = `done Code execute (browser_calls=${vmCodeBrowserCalls})\n${combined.slice(0, 16000)}`
@@ -1523,17 +1500,48 @@ try {
             const full = join(taskWorkDir, safe)
             if (cmd === 'write') {
               mkdirSync(dirname(full), { recursive: true })
-              const body = String(params.content ?? '')
-              writeFileSync(full, body, 'utf8')
-              savedFiles.set(safe, body)
-              reply = `done Files write path=${safe} bytes=${Buffer.byteLength(body)}`
+              const body = String(params.text ?? params.content ?? '')
+              if (params.mode === 'append' && existsSync(full)) {
+                const combined = readFileSync(full, 'utf8') + body
+                writeFileSync(full, combined, 'utf8')
+                savedFiles.set(safe, combined)
+                reply = `done Files write path=${safe} mode=append bytes=${Buffer.byteLength(combined)}`
+              } else {
+                writeFileSync(full, body, 'utf8')
+                savedFiles.set(safe, body)
+                reply = `done Files write path=${safe} bytes=${Buffer.byteLength(body)}`
+              }
             } else if (cmd === 'read') {
               const body = existsSync(full) ? readFileSync(full, 'utf8') : ''
-              const lim = Number(params.limit ?? 24000)
-              const off = Math.max(0, Number(params.offset ?? 0))
+              const lim = Number(params.limit_bytes ?? params.limit ?? 24000)
+              const off = Math.max(0, Number(params.offset_bytes ?? params.offset ?? 0))
               reply = body
                 ? `done Files read path=${safe} total_chars=${body.length}\n${body.slice(off, off + lim)}`
                 : `rejected reason=notFound path=${safe}`
+            } else if (cmd === 'open') {
+              if (!existsSync(full)) {
+                failed = true
+                reply = `rejected reason=notFound path=${safe}`
+              } else if (/\.pdf$/i.test(safe)) {
+                const buf = readFileSync(full)
+                const txt = extractPdfBuffer(buf)
+                reply = `done Files open path="${safe}" media_type=application/pdf bytes=${buf.length}\n${txt.slice(0, 14000)}`
+              } else if (/\.(png|jpe?g|webp)$/i.test(safe)) {
+                const prepared = runMediaHelper('prepare_image', taskWorkDir, { path: safe })
+                imageDataUrl = prepared.data_url
+                reply = `done Files open path="${safe}" media_type=image/png width=${prepared.width} height=${prepared.height}`
+              } else {
+                failed = true
+                reply = `rejected reason=not-media path="${safe}" open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos`
+              }
+            } else if (cmd === 'info') {
+              if (!existsSync(full)) {
+                failed = true
+                reply = `rejected reason=notFound path=${safe}`
+              } else {
+                const st = statSync(full)
+                reply = `done Files info path=${safe} size=${st.size}`
+              }
             } else if (cmd === 'list') {
               const names = listWorkspaceFilesRecursive(taskWorkDir)
               reply = `done Files list\n${names.join('\n')}`
@@ -1544,6 +1552,42 @@ try {
           } catch (err) {
             failed = true
             reply = `failed Files ${cmd}: ${String(err)}`
+          }
+        } else if (tname === 'Shell') {
+          try {
+            if (cmd === 'help') {
+              reply =
+                'done Shell help\nRun a shell command inside the task workspace directory via {"command":"run","params":{"command":"..."}}.'
+            } else {
+              const shellCmd = String(params.command ?? params.cmd ?? '')
+              if (!shellCmd.trim()) {
+                failed = true
+                reply = 'rejected reason=invalidInput missing command'
+              } else {
+                const proc = spawnSync('/bin/bash', ['-lc', shellCmd], {
+                  cwd: taskWorkDir,
+                  timeout: 45_000,
+                  maxBuffer: 8 * 1024 * 1024,
+                  encoding: 'utf8',
+                  env: {
+                    PATH: process.env.PATH,
+                    HOME: process.env.HOME,
+                    TMPDIR: taskWorkDir,
+                    UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? `${process.env.HOME}/.cache/uv`,
+                  },
+                })
+                const outStr = `${proc.stdout ?? ''}${proc.stderr ? `\n[stderr]\n${proc.stderr}` : ''}`
+                const clipped =
+                  outStr.length > 14000
+                    ? `${outStr.slice(0, 7000)}\n...[clipped ${outStr.length - 14000} chars]...\n${outStr.slice(-7000)}`
+                    : outStr
+                failed = proc.status !== 0
+                reply = `${failed ? 'failed' : 'done'} Shell run exit=${String(proc.status ?? 'timeout')}\n${clipped}`
+              }
+            }
+          } catch (err) {
+            failed = true
+            reply = `failed Shell ${cmd}: ${String(err)}`
           }
         } else {
           failed = true

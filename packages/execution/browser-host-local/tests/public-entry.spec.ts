@@ -28,14 +28,11 @@ it('the root entry exports the host protocol, the platform table and the seat ma
       'SEAT_MARK_FILE',
       'browserBackendFor',
       'browserPrerequisites',
-      'createWasmCdpAxTreeDecoder',
-      'currentRawCdpAxTreeDecoder',
       'diagnoseBrowser',
       'macosSeatProbe',
       'normalizeBrowserProxy',
       'seatMarkAt',
       'serverRun',
-      'setRawCdpAxTreeDecoder',
     ].sort(),
   )
 })

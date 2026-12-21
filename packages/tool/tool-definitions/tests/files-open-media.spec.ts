@@ -11,6 +11,7 @@ type Result = ToolResult<ToolMessageContentBlock>
 
 const WAV = new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4])
 const MP4 = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 9, 9])
+const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
 const REF = (mediaType: string, key = 'k-kept') => ({
   storage: 'media',
   key,
@@ -28,6 +29,7 @@ function setup(options: Readonly<{ reader?: boolean; limits?: Record<string, num
     '/w/cut.M4V': MP4,
     '/w/cut.mov': MP4,
     '/w/cut.webm': MP4,
+    '/w/report.pdf': PDF,
     '/w/notes.txt': 'n',
   })
   const double = readerDouble()
@@ -114,7 +116,7 @@ describe('Files open by path, as T3 has it', () => {
   it('a file of another kind: not-media, naming what open takes', async () => {
     const { fixture, open } = await setup()
     expect(shape(await open({ path: '/w/notes.txt' }))).toEqual([
-      'rejected reason=not-media path="/w/notes.txt" open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, and MP4, M4V, MOV or WebM videos',
+      'rejected reason=not-media path="/w/notes.txt" open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos',
     ])
     expect(fixture.puts).toEqual([])
   })
@@ -193,10 +195,27 @@ describe('Files open by content reference, as T3 has it', () => {
     ])
   })
 
+  it('a PDF by path or ref: one line and a file block that refers to what was stored or held', async () => {
+    const { fixture, open } = await setup()
+    const byPath = await open({ path: '/w/report.pdf' })
+    expect(fixture.puts.map(put => put.mediaType)).toEqual(['application/pdf'])
+    expect(shape(byPath)).toEqual([
+      `done Files open path="/w/report.pdf" media_type=application/pdf bytes=${String(PDF.byteLength)}`,
+      '<file>',
+    ])
+    const ref = REF('application/pdf')
+    fixture.held.set(
+      ref.key,
+      succeed(productOf({ mediaType: 'application/pdf', bytes: new Uint8Array(10) })),
+    )
+    const byRef = await open({ ref })
+    expect(shape(byRef)).toEqual(['done Files open media_type=application/pdf bytes=10', '<file>'])
+  })
+
   it('a medium of another type: not-media', async () => {
     const { open } = await setup()
-    expect(shape(await open({ ref: REF('application/pdf') }))[0]).toMatch(
-      /^rejected reason=not-media the medium is application\/pdf; open takes /u,
+    expect(shape(await open({ ref: REF('application/zip') }))[0]).toMatch(
+      /^rejected reason=not-media the medium is application\/zip; open takes /u,
     )
   })
 

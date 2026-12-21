@@ -10,7 +10,6 @@ import type {
 } from '@omne-harness/browser'
 import type { PageChallenge, PageEvent } from '@omne-harness/execution-environment-contract'
 import type { CDPSession, KeyInput, Page } from 'puppeteer-core'
-import { currentRawCdpAxTreeDecoder, utf8BytesOf } from './raw-cdp-bypass.ts'
 
 export const NAVIGATION_MS = 30_000
 
@@ -484,22 +483,14 @@ export class PuppeteerPage implements DriverPage {
   readonly #raw: CDPSession
   readonly #around: AroundAction
   readonly #window: PageWindow
-  readonly #readRawAxTree: (() => Promise<string | undefined>) | undefined
   readonly #hidden: (() => void)[] = []
   #events: PageEvent[] = []
 
-  constructor(
-    page: Page,
-    raw: CDPSession,
-    around: AroundAction,
-    window: PageWindow,
-    readRawAxTree?: () => Promise<string | undefined>,
-  ) {
+  constructor(page: Page, raw: CDPSession, around: AroundAction, window: PageWindow) {
     this.#page = page
     this.#raw = raw
     this.#around = around
     this.#window = window
-    this.#readRawAxTree = readRawAxTree
   }
 
   heard(happened: PageEvent): void {
@@ -565,57 +556,24 @@ export class PuppeteerPage implements DriverPage {
     return { url: this.#page.url(), title: await this.#page.title() }
   }
 
-  async outlineDirect(refPrefix: string, budget: number) {
-    const decoder = currentRawCdpAxTreeDecoder()
-    if (decoder?.outlineDirect === undefined || this.#readRawAxTree === undefined) return null
-    const rawFrame = await this.#readRawAxTree()
-    if (rawFrame === undefined || rawFrame.includes('"error":')) return null
-    return decoder.outlineDirect(utf8BytesOf(rawFrame), refPrefix, budget)
-  }
-
   async tree(): Promise<readonly TreeNode[]> {
-    const decoder = currentRawCdpAxTreeDecoder()
-    let mainTree: TreeNode[] | null = null
-    let passwords: ReadonlySet<NodeId> | null = null
-    let interactive: ReadonlySet<NodeId> | null = null
-    let frameTreeRes: { readonly frameTree: Parameters<typeof collectChildFrameIds>[0] } | null =
-      null
-    if (decoder !== null && this.#readRawAxTree !== undefined) {
-      const [rawFrame, pw, ft, ia] = await Promise.all([
-        this.#readRawAxTree(),
-        passwordInputs(this.#raw),
-        this.#raw.send('Page.getFrameTree').catch(() => null),
-        interactiveElements(this.#raw),
-      ])
-      passwords = pw
-      frameTreeRes = ft
-      interactive = ia
-      if (rawFrame !== undefined && !rawFrame.includes('"error":')) {
-        const decoded = decoder.decodeTree(utf8BytesOf(rawFrame), pw)
-        if (decoded !== null) mainTree = promoteInteractiveNodes(decoded, ia)
-      }
-    }
-    if (mainTree === null) {
-      const [{ nodes }, pw, ft, ia] = await Promise.all([
-        this.#raw.send('Accessibility.getFullAXTree'),
-        passwords === null ? passwordInputs(this.#raw) : Promise.resolve(passwords),
-        frameTreeRes === null
-          ? this.#raw.send('Page.getFrameTree').catch(() => null)
-          : Promise.resolve(frameTreeRes),
-        interactive === null ? interactiveElements(this.#raw) : Promise.resolve(interactive),
-      ])
-      passwords = pw
-      frameTreeRes = ft
-      interactive = ia
-      mainTree = promoteInteractiveNodes(treeOf(nodes as unknown as AxNode[], pw), ia)
-    }
+    const [{ nodes }, passwords, frameTreeRes, interactive] = await Promise.all([
+      this.#raw.send('Accessibility.getFullAXTree'),
+      passwordInputs(this.#raw),
+      this.#raw.send('Page.getFrameTree').catch(() => null),
+      interactiveElements(this.#raw),
+    ])
+    const mainTree = promoteInteractiveNodes(
+      treeOf(nodes as unknown as AxNode[], passwords),
+      interactive,
+    )
     const childIds = frameTreeRes === null ? [] : collectChildFrameIds(frameTreeRes.frameTree)
     if (childIds.length === 0) return mainTree
     const childTrees = await Promise.all(
       childIds.slice(0, 6).map(frameId =>
         this.#raw
           .send('Accessibility.getFullAXTree', { frameId })
-          .then(res => treeOf(res.nodes as unknown as AxNode[], passwords ?? new Set()))
+          .then(res => treeOf(res.nodes as unknown as AxNode[], passwords))
           .catch(() => [] as TreeNode[]),
       ),
     )

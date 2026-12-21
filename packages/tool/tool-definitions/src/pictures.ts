@@ -84,14 +84,18 @@ export const textBlock = (id: string, text: string) =>
 
 export type PictureAnswer = Readonly<{ text: string; product?: ToolMediaProduct; video?: string }>
 
-/** A stored product as the model sees it: a recording as a voice, a video as a named file, anything else as a picture. */
-export function productBlock(id: string, product: ToolMediaProduct, video?: string) {
+/** A stored product as the model sees it: a recording as a voice, a file/video/PDF as a named file, anything else as a picture. */
+export function productBlock(id: string, product: ToolMediaProduct, named?: string) {
   const shared = { visibility: VISIBLE, ref: product.ref, transcript: null, facts: product.facts }
   if (product.facts.kind === 'voice')
     return contentBlock({ kind: 'voice', id: `${id}.voice`, ...shared })
-  return video === undefined
-    ? contentBlock({ kind: 'image', id: `${id}.image`, ...shared })
-    : contentBlock({ kind: 'file', id: `${id}.video`, name: video, ...shared })
+  if (product.facts.kind === 'file' || named !== undefined) {
+    const fileId = product.ref.mediaType.toLowerCase().startsWith('video/')
+      ? `${id}.video`
+      : `${id}.file`
+    return contentBlock({ kind: 'file', id: fileId, name: named ?? 'file', ...shared })
+  }
+  return contentBlock({ kind: 'image', id: `${id}.image`, ...shared })
 }
 
 export function blocksResult(

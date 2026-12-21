@@ -31,10 +31,11 @@ import type {
   Timers,
   TreeNode,
 } from './backend.ts'
-import { currentBrowserDecisionOracle } from './decision-oracle.ts'
+import type { BrowserDecisionOracle } from './decision-oracle.ts'
 import {
-  currentOutlineOperator,
+  changesBetween,
   itemOf,
+  matchesFor,
   outlineOf,
   sameTree,
   signInFieldsOf,
@@ -222,6 +223,7 @@ class TabbedInstance implements BrowserInstance {
   private readonly incarnation: string
   private readonly secrets: SecretResolver
   private readonly tenant: TenantIdentity
+  private readonly decisions: BrowserDecisionOracle | undefined
   private readonly listeners = new Set<() => void>()
   private opened = 0
 
@@ -230,6 +232,7 @@ class TabbedInstance implements BrowserInstance {
     this.clock = options.clock
     this.incarnation = options.incarnation
     this.secrets = options.secrets
+    this.decisions = options.decisions
     const timers = options.timers ?? {
       after(ms, run) {
         const timer = setTimeout(run, ms)
@@ -388,19 +391,7 @@ class TabbedInstance implements BrowserInstance {
 
   private async brief(tab: Tab): Promise<PageBrief> {
     await this.refresh(tab)
-    const direct =
-      tab.page.outlineDirect !== undefined
-        ? await tab.page
-            .outlineDirect(`${tab.id}~${String(tab.serial)}~`, this.policy.outlineBytes)
-            .catch(() => null)
-        : null
-    const outline =
-      direct ??
-      currentOutlineOperator().outline(
-        await this.treeOf(tab),
-        this.refFor(tab),
-        this.policy.outlineBytes,
-      )
+    const outline = outlineOf(await this.treeOf(tab), this.refFor(tab), this.policy.outlineBytes)
     const [{ url, title }, challenge, viewport] = await Promise.all([
       tab.page.facts(),
       tab.page.challenge(),
@@ -456,7 +447,7 @@ class TabbedInstance implements BrowserInstance {
     if (matches.length === 1 && only !== undefined) return only.node
     const candidates = matches.map(each => itemOf(each, this.refFor(tab)))
     if (matches.length > 1) {
-      const oracle = currentBrowserDecisionOracle()
+      const oracle = this.decisions
       if (oracle?.rerank !== undefined) {
         const ranked = await oracle
           .rerank({ query: `${role} ${name}`, role, candidates: candidates.slice(0, 16), limit: 1 })
@@ -603,14 +594,8 @@ class TabbedInstance implements BrowserInstance {
       await this.refresh(each)
       const nodes = await this.treeOf(each)
       const ref = this.refFor(each)
-      const found = currentOutlineOperator().matches(
-        nodes,
-        query,
-        role,
-        ref,
-        this.policy.outlineBytes,
-      )
-      const oracle = currentBrowserDecisionOracle()
+      const found = matchesFor(nodes, query, role, ref, this.policy.outlineBytes)
+      const oracle = this.decisions
       if (oracle?.rerank !== undefined && (found.items.length === 0 || found.items.length > 8)) {
         const pool =
           found.items.length === 0
@@ -689,12 +674,7 @@ class TabbedInstance implements BrowserInstance {
       }
       await this.refresh(each)
       const after = await this.treeOf(each)
-      const changes = currentOutlineOperator().changes(
-        before,
-        after,
-        this.refFor(each),
-        this.policy.changeBytes,
-      )
+      const changes = changesBetween(before, after, this.refFor(each), this.policy.changeBytes)
       const [{ url, title }, challenge, canvasShare, viewport] = await Promise.all([
         each.page.facts(),
         each.page.challenge(),
@@ -951,6 +931,7 @@ export function createBrowserInstance(options: {
   readonly incarnation: string
   readonly secrets: SecretResolver
   readonly tenantIdentity: TenantIdentityKeep
+  readonly decisions?: BrowserDecisionOracle | undefined
 }): BrowserInstance {
   return new TabbedInstance(options)
 }

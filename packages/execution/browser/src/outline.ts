@@ -349,43 +349,6 @@ function valueOf(node: TreeNode): string {
   return ` value="${node.secret ? PASSWORD_MASK : clipped(node.value, limit)}"`
 }
 
-export type OutlineOperator = Readonly<{
-  outline(
-    tree: readonly TreeNode[],
-    ref: RefFor,
-    budget: number,
-  ): { items: OutlineItem[]; more: number }
-  matches(
-    tree: readonly TreeNode[],
-    query: string,
-    role: string | null,
-    ref: RefFor,
-    budget: number,
-  ): { items: OutlineItem[]; more: number }
-  changes(
-    before: readonly TreeNode[],
-    after: readonly TreeNode[],
-    ref: RefFor,
-    budget: number,
-  ): { appeared: OutlineItem[]; gone: number }
-}>
-
-export const TS_OUTLINE_OPERATOR: OutlineOperator = {
-  outline: outlineOf,
-  matches: matchesFor,
-  changes: changesBetween,
-}
-
-let activeOperator: OutlineOperator = TS_OUTLINE_OPERATOR
-export function setOutlineOperator(operator: OutlineOperator): () => void {
-  const previous = activeOperator
-  activeOperator = operator
-  return () => {
-    activeOperator = previous
-  }
-}
-export const currentOutlineOperator = (): OutlineOperator => activeOperator
-
 /** Indented tree skipping empty wrappers; adds ref= on clickable controls when ref is given. */
 export function structureOf(tree: readonly TreeNode[], scope: NodeId | null, ref?: RefFor): string {
   const byNode = new Map(tree.map(node => [node.node, node]))
