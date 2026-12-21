@@ -13,7 +13,7 @@ const input = {
   owners: {
     agent: '@omne-harness/agent',
     compaction: '@omne-harness/context-compaction',
-    models: '@omne-harness/model-tools',
+    sessionWork: ['@omne-harness/model-tools'],
   },
   limits: { model: { page: 200, works: 100 }, tool: { page: 500, works: 64 } },
   pageBytes: 65536,
