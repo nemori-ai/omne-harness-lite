@@ -9,6 +9,7 @@ import {
   type FillValue,
   type OutlineItem,
   type PageChallenge,
+  type ReadNode,
   type PageEvent,
   type SignInFacts,
   type StepOutcome,
@@ -133,24 +134,37 @@ function textOf(tab: Tab): string {
   return lines.join('\n')
 }
 
-function structureOf(tab: Tab, only: number | null): string {
+function structureNodesOf(tab: Tab, only: number | null): ReadNode[] {
   const page = pageOf(tab)
-  const line = (element: SiteElement, index: number) => {
-    const role = roleOf(element) ?? 'text'
+  const node = (element: SiteElement, index: number): ReadNode => {
     const value = tab.values.get(index)
-    const shown =
-      value === undefined || value === ''
-        ? ''
-        : ` value="${element.kind === 'password' || tab.secrets.has(index) ? PASSWORD_MASK : value}"`
-    const disabled = element.kind === 'button' && element.disabled ? ' disabled' : ''
-    return `${role} "${nameOf(element)}"${shown}${disabled}`
+    return {
+      ref: null,
+      role: roleOf(element) ?? 'text',
+      name: nameOf(element),
+      value:
+        value === undefined || value === ''
+          ? null
+          : element.kind === 'password' || tab.secrets.has(index)
+            ? PASSWORD_MASK
+            : value,
+      states: element.kind === 'button' && element.disabled ? ['disabled'] : [],
+      depth: 0,
+    }
   }
-  const lines = page.elements.flatMap((element, index) =>
+  return page.elements.flatMap((element, index) =>
     (only !== null && only !== index) || (element.kind === 'text' && element.later && !tab.revealed)
       ? []
-      : [line(element, index)],
+      : [node(element, index)],
   )
-  return lines.join('\n')
+}
+function renderNode(node: ReadNode): string {
+  const value = node.value === null ? '' : ` value="${node.value}"`
+  const states = node.states.length === 0 ? '' : ` [${node.states.join(', ')}]`
+  return `${node.role} "${node.name}"${value}${states}`
+}
+function structureOf(tab: Tab, only: number | null): string {
+  return structureNodesOf(tab, only).map(renderNode).join('\n')
 }
 
 const keyOf = (item: OutlineItem) => `${item.role}|${item.name}`
@@ -408,6 +422,26 @@ function contentOf(tab: Tab, what: 'text' | 'structure', scoped: Located | null)
   return scoped.element === 'accept' ? (pageOf(tab).cover?.accept ?? '') : nameOf(scoped.element)
 }
 
+function readOf(
+  tab: Tab,
+  what: 'text' | 'structure',
+  scoped: Located | null,
+  start: number,
+  limit: number | undefined,
+): { content: string; cursor: string | null; nodes?: readonly ReadNode[] } {
+  const nodes = what === 'structure' ? structureNodesOf(tab, scoped === null ? null : scoped.index) : null
+  const whole = nodes === null ? contentOf(tab, what, scoped) : nodes.map(renderNode).join('\n')
+  const end = start + Math.min(limit ?? CHUNK, CHUNK * 2)
+  const content = whole.slice(start, end)
+  const cursor = end < whole.length ? String(end) : null
+  if (nodes === null) return { content, cursor }
+  const picked = nodes.filter((node, index) => {
+    const offset = nodes.slice(0, index).reduce((sum, each) => sum + renderNode(each).length + 1, 0)
+    return offset < end && offset + renderNode(node).length > start
+  })
+  return { content, cursor, nodes: picked }
+}
+
 /** A browser facility over the test site; it never starts a browser. */
 export function createScriptedBrowserFacility(
   secrets: ScriptedSecrets = {},
@@ -468,17 +502,16 @@ export function createScriptedBrowserFacility(
       )
       return done(requestId, { tab: tab.id, items, more: 0 })
     },
-    async read({ requestId, tab: id, what, scope, cursor }) {
+    async read({ requestId, tab: id, what, scope, cursor, limit }) {
       const tab = agentTab(id)
       if (typeof tab === 'string') return rejected(requestId, tab)
       const start = cursor === null ? 0 : /^\d+$/.test(cursor) ? Number(cursor) : Number.NaN
       if (Number.isNaN(start)) return rejected(requestId, 'invalidInput')
+      if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1))
+        return rejected(requestId, 'invalidInput')
       const scoped = scope === null ? null : locate(tab, scope)
       if (scoped === undefined) return rejected(requestId, 'notFound')
-      const whole = contentOf(tab, what, scoped)
-      const content = whole.slice(start, start + CHUNK)
-      const next = start + CHUNK < whole.length ? String(start + CHUNK) : null
-      return done(requestId, { tab: tab.id, what, content, cursor: next })
+      return done(requestId, { tab: tab.id, what, ...readOf(tab, what, scoped, start, limit) })
     },
     async act({ requestId, tab: id, steps, expect }) {
       if (steps.length === 0) return rejected(requestId, 'invalidInput')

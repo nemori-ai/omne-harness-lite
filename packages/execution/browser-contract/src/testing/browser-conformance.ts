@@ -131,6 +131,43 @@ async function checkRead(s: S): Promise<void> {
   assert.ok((await read(s, page.tab, 'structure')).includes('Name'))
   const save = await read(s, page.tab, 'text', item(page.outline, 'button', 'Save').ref)
   assert.ok(save.includes('Save') && !save.includes('Edit your profile.'))
+  const limited = done(
+    await s.facility.read({
+      ...s.request(),
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+      limit: 5,
+    }),
+  )
+  assert.equal(limited.content.length, 5)
+  assert.equal(limited.cursor, '5')
+  const structure = done(
+    await s.facility.read({
+      ...s.request(),
+      tab: page.tab,
+      what: 'structure',
+      scope: null,
+      cursor: null,
+    }),
+  )
+  assert.ok(structure.nodes !== undefined)
+  const lines = structure.content.split('\n').filter(line => line !== '')
+  assert.equal(lines.length, structure.nodes.length)
+  structure.nodes.forEach((node, index) => {
+    assert.ok(lines[index]?.includes(node.role))
+    assert.ok(lines[index]?.includes(`"${node.name}"`))
+  })
+  const refused = await s.facility.read({
+    ...s.request(),
+    tab: page.tab,
+    what: 'text',
+    scope: null,
+    cursor: null,
+    limit: 0,
+  })
+  assert.equal(refusal(refused), 'invalidInput')
 }
 async function checkActSteps(s: S): Promise<void> {
   const { tab } = await opened(s, '/form')

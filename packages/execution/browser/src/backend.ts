@@ -112,6 +112,7 @@ export type BrowserPolicy = {
   readonly tabsPerTenant: number
   readonly queuePerTab: number
   readonly idleStopMs: number
+  readonly tabIdleMs: number
   readonly waitMs: number
   readonly outlineBytes: number
   readonly changeBytes: number
@@ -120,9 +121,10 @@ export type BrowserPolicy = {
 }
 
 export const DEFAULT_BROWSER_POLICY: BrowserPolicy = {
-  tabsPerTenant: 8,
+  tabsPerTenant: 20,
   queuePerTab: 4,
   idleStopMs: 300_000,
+  tabIdleMs: 1_800_000,
   waitMs: 5_000,
   outlineBytes: 3_200,
   changeBytes: 1_200,

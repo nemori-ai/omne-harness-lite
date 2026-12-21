@@ -81,13 +81,13 @@ export function structureNodesOf(
   return tree.filter(node => under(node) && meaningful(node)).map(node => ({
     ref: ref !== undefined && clickableInStructure(node) ? ref(node.node) : null,
     role: node.role,
-    name: node.name,
+    name: clipped(node.name, NAME_CHARS),
     value:
       node.value === null || node.value === ''
         ? null
         : node.secret
           ? PASSWORD_MASK
-          : node.value,
+          : clipped(node.value, node.role === 'link' ? URL_CHARS : NAME_CHARS),
     states: node.states,
     depth: depthOf(node),
   }))
@@ -95,18 +95,31 @@ export function structureNodesOf(
 
 /** One line of a structure read, as its node renders it. */
 export function renderStructureLine(node: ReadNode): string {
-  const value =
-    node.value === null
-      ? ''
-      : ` value="${clipped(node.value, node.role === 'link' ? URL_CHARS : NAME_CHARS)}"`
+  const value = node.value === null ? '' : ` value="${node.value}"`
   const states = node.states.length === 0 ? '' : ` [${node.states.join(', ')}]`
   const tag = node.ref === null ? '' : ` ref=${node.ref}`
-  return `${'  '.repeat(node.depth)}${node.role} "${clipped(node.name, NAME_CHARS)}"${value}${states}${tag}`
+  return `${'  '.repeat(node.depth)}${node.role} "${node.name}"${value}${states}${tag}`
 }
 
 /** The text of a structure read, rendered from its nodes. */
 export function renderStructure(nodes: readonly ReadNode[]): string {
   return nodes.map(renderStructureLine).join('\n')
+}
+
+/** The nodes whose rendered lines intersect the characters [start, end) of the whole structure. */
+export function structureNodesIn(
+  nodes: readonly ReadNode[],
+  start: number,
+  end: number,
+): readonly ReadNode[] {
+  const picked: ReadNode[] = []
+  let offset = 0
+  for (const node of nodes) {
+    const length = renderStructureLine(node).length
+    if (offset < end && offset + length > start) picked.push(node)
+    offset += length + 1
+  }
+  return picked
 }
 
 /** Indented tree skipping empty wrappers; adds ref= on clickable controls when ref is given. */

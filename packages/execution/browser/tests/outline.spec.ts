@@ -339,8 +339,11 @@ describe('structure nodes and their text', () => {
     ] as const
     const spec = fc.record({
       role: fc.constantFrom(...ROLES),
-      name: fc.string({ maxLength: 20 }),
-      value: fc.option(fc.string({ maxLength: 20 }), { nil: null }),
+      name: fc.oneof(fc.string({ maxLength: 20 }), fc.string({ minLength: 81, maxLength: 120 })),
+      value: fc.option(
+        fc.oneof(fc.string({ maxLength: 20 }), fc.string({ minLength: 81, maxLength: 260 })),
+        { nil: null },
+      ),
       secret: fc.boolean(),
       states: fc.uniqueArray(fc.constantFrom('checked', 'disabled', 'expanded'), { maxLength: 2 }),
       parentIndex: fc.option(fc.integer({ min: 0, max: 9 }), { nil: null }),
@@ -376,8 +379,12 @@ describe('structure nodes and their text', () => {
               expect(text).not.toContain(`value="${node.value}"`)
           nodes.forEach((each, index) => {
             const line = lines[index] ?? ''
-            expect(line.startsWith(`${'  '.repeat(each.depth)}${each.role} `)).toBe(true)
-            expect(line.includes(' ref=')).toBe(each.ref !== null)
+            const value = each.value === null ? '' : ` value="${each.value}"`
+            const states = each.states.length === 0 ? '' : ` [${each.states.join(', ')}]`
+            const tag = each.ref === null ? '' : ` ref=${each.ref}`
+            expect(line).toBe(
+              `${'  '.repeat(each.depth)}${each.role} "${each.name}"${value}${states}${tag}`,
+            )
           })
           distinct.add(JSON.stringify(nodes))
         },

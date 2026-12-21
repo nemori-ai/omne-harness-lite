@@ -261,6 +261,7 @@ it('keeps the ten properties of the model on any sequence of operations', async 
               tabsPerTenant: TAB_CAP,
               queuePerTab: 2,
               idleStopMs: 1,
+              tabIdleMs: 60000,
               waitMs: 1,
               outlineBytes: 2000,
               changeBytes: 600,

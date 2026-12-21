@@ -1,4 +1,4 @@
-import type { ActReport, BrowserDestination, BrowserIdentity, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadNode, ReadPage, SignInFacts, StepOutcome, TabHold, TabInfo } from '@omne-harness/browser-contract'
+import type { ActReport, BrowserDestination, BrowserIdentity, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadPage, SignInFacts, StepOutcome, TabHold, TabInfo } from '@omne-harness/browser-contract'
 import type {
   BrowserBackend,
   BrowserPolicy,
@@ -30,10 +30,10 @@ import {
   matchesFor,
   outlineOf,
   renderStructure,
-  renderStructureLine,
   sameTree,
   signInFieldsOf,
   signInSubmitOf,
+  structureNodesIn,
   structureNodesOf,
   textChangesBetween,
   type RefFor,
@@ -128,6 +128,7 @@ export interface BrowserInstance {
 type Tab = {
   readonly id: BrowserTabId
   hold: TabHold
+  touched: number
   readonly secretly: Set<NodeId>
   /** The origin remembered values were typed into, while every page read since has had a sign-in form. */
   autofilled: string | undefined
@@ -180,17 +181,6 @@ function originOf(url: string): string | undefined {
 }
 const CHARS = /^(0|[1-9]\d{0,9})$/
 
-/** The nodes whose rendered lines intersect the characters [start, end) of the whole structure. */
-function nodesIn(nodes: readonly ReadNode[], start: number, end: number): readonly ReadNode[] {
-  const picked: ReadNode[] = []
-  let offset = 0
-  for (const node of nodes) {
-    const length = renderStructureLine(node).length
-    if (offset < end && offset + length >= start) picked.push(node)
-    offset += length + 1
-  }
-  return picked
-}
 
 function webAddress(url: string): boolean {
   try {
@@ -232,6 +222,8 @@ class TabbedInstance implements BrowserInstance {
   private readonly tenant: TenantIdentity
   private readonly decisions: BrowserDecisionOracle | undefined
   private readonly listeners = new Set<() => void>()
+  private readonly timers: Timers
+  private idleSweep: (() => void) | undefined
   private opened = 0
 
   constructor(options: Parameters<typeof createBrowserInstance>[0]) {
@@ -246,6 +238,7 @@ class TabbedInstance implements BrowserInstance {
         return () => clearTimeout(timer)
       },
     }
+    this.timers = timers
     this.tenant = new TenantIdentity(options.tenantIdentity, timers)
     this.process = new BrowserProcess({
       backend: options.backend,
@@ -254,6 +247,7 @@ class TabbedInstance implements BrowserInstance {
       timers,
       quiet: () => this.open_.size === 0 && this.pending.size === 0,
       ended: () => {
+        this.cancelSweep()
         this.open_.clear()
         this.pending.clear()
         this.tenant.ended()
@@ -323,6 +317,8 @@ class TabbedInstance implements BrowserInstance {
       return await turn
     } finally {
       tab.waiting -= 1
+      tab.touched = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
+      this.scheduleSweep()
       this.process.considerIdle()
       if (use === 'changes') this.changed()
     }
@@ -552,6 +548,7 @@ class TabbedInstance implements BrowserInstance {
     if (refused !== undefined) return refused
     if (this.process.current() !== up)
       return rejected('closed', 'the browser process ended while starting')
+    if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant) this.reclaimIdle()
     if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)
       return rejected('capacity')
     this.opened += 1
@@ -573,6 +570,7 @@ class TabbedInstance implements BrowserInstance {
     const made: Tab = {
       id,
       hold: AGENT,
+      touched: /* wall-clock: operation-timing -- idle time of a tab */ Date.now(),
       secretly: new Set(),
       autofilled: undefined,
       notes: [],
@@ -586,6 +584,7 @@ class TabbedInstance implements BrowserInstance {
     }
     this.watchHidden(made)
     this.open_.set(id, made)
+    this.scheduleSweep()
     return this.onTab(scope, id, 'unknown', 'changes', tab => this.navigate(tab, { url }))
   }
 
@@ -663,7 +662,7 @@ class TabbedInstance implements BrowserInstance {
         what,
         content,
         cursor: end < whole.length ? String(end) : null,
-        ...(nodes === null ? {} : { nodes: nodesIn(nodes, start, end) }),
+        ...(nodes === null ? {} : { nodes: structureNodesIn(nodes, start, end) }),
       })
     })
   }
@@ -906,7 +905,40 @@ class TabbedInstance implements BrowserInstance {
     this.changed()
     const up = this.process.current()
     if (up !== undefined) await quietly(up.driver.forget(sessionIdentity(scope)))
+    this.scheduleSweep()
     this.process.considerIdle()
+  }
+
+  /** Closes tabs left without any operation longer than tabIdleMs, except those a person holds. */
+  private reclaimIdle(): boolean {
+    const now = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
+    let closed = false
+    for (const tab of this.open_.values()) {
+      if (tab.hold.holder === 'person' || now - tab.touched < this.policy.tabIdleMs) continue
+      this.open_.delete(tab.id)
+      void quietly(tab.page.close())
+      closed = true
+    }
+    if (closed) {
+      this.changed()
+      this.process.considerIdle()
+    }
+    this.scheduleSweep()
+    return closed
+  }
+
+  private cancelSweep(): void {
+    this.idleSweep?.()
+    this.idleSweep = undefined
+  }
+
+  private scheduleSweep(): void {
+    if (this.idleSweep !== undefined) return
+    if (![...this.open_.values()].some(tab => tab.hold.holder !== 'person')) return
+    this.idleSweep = this.timers.after(this.policy.tabIdleMs, () => {
+      this.idleSweep = undefined
+      this.reclaimIdle()
+    })
   }
 
   clearTenantIdentity() {

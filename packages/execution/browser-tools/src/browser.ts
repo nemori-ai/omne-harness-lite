@@ -516,6 +516,51 @@ async function identityOf(execution: ToolExecutionContext): Promise<BrowserIdent
   return chosen ?? 'session'
 }
 
+const openData = (page: PageBrief) => ({
+  tab: page.tab,
+  url: page.url,
+  title: page.title,
+  outline: page.outline,
+  more: page.more,
+  challenge: page.challenge,
+  viewport: page.viewport ?? null,
+  events: page.events,
+})
+const readData = (page: ReadPage) => ({
+  tab: page.tab,
+  what: page.what,
+  content: page.content,
+  cursor: page.cursor,
+  ...(page.nodes === undefined ? {} : { nodes: page.nodes }),
+})
+const actData = (report: ActReport, steps: number) => ({
+  tab: report.tab,
+  url: report.url,
+  title: report.title,
+  done: everyStepDone(report, steps),
+  appeared: report.appeared,
+  gone: report.gone,
+  unchanged: report.unchanged,
+  canvas: report.canvas,
+  challenge: report.challenge,
+  viewport: report.viewport ?? null,
+  textChanges: report.textChanges ?? [],
+  events: report.events,
+})
+const tabsData = (tabs: readonly TabInfo[]) => ({
+  tabs: tabs.map(each => ({
+    tab: each.tab,
+    url: each.url,
+    title: each.title,
+    holder: each.hold.holder,
+    window: each.hold.holder === 'person' ? each.hold.window : null,
+  })),
+})
+const limitOf = (args: Arguments): number | undefined => {
+  const raw = args.fields.get('limit')
+  return raw?.kind === 'number' ? Number(raw.lexeme) : undefined
+}
+
 async function run(
   command: string,
   args: Arguments,
@@ -545,16 +590,7 @@ async function run(
             ...(tab === null ? { identity: await identityOf(execution) } : {}),
           }),
         page => pageText(page, `done Browser open tab=${page.tab}`),
-        page => ({
-          tab: page.tab,
-          url: page.url,
-          title: page.title,
-          outline: page.outline,
-          more: page.more,
-          challenge: page.challenge,
-          viewport: page.viewport ?? null,
-          events: page.events,
-        }),
+        openData,
       )
     }
     case 'find': {
@@ -576,8 +612,7 @@ async function run(
       const tab = args.text('tab')
       const scope = args.optionalText('scope') ?? null
       const cursor = args.optionalText('cursor') ?? null
-      const rawLimit = args.fields.get('limit')
-      const limit = rawLimit?.kind === 'number' ? Number(rawLimit.lexeme) : undefined
+      const limit = limitOf(args)
       return onTabAnswer(
         browser,
         execution,
@@ -585,13 +620,7 @@ async function run(
         `tab=${tab}`,
         () => browser.read({ tab, what, scope, cursor, ...(limit === undefined ? {} : { limit }) }),
         readText,
-        page => ({
-          tab: page.tab,
-          what: page.what,
-          content: page.content,
-          cursor: page.cursor,
-          ...(page.nodes === undefined ? {} : { nodes: page.nodes }),
-        }),
+        readData,
       )
     }
     case 'act': {
@@ -609,20 +638,7 @@ async function run(
         `Browser act tab=${tab}`,
         () => browser.act({ tab, steps, ...(expect === undefined ? {} : { expect }) }),
         report => actText(report, steps.length),
-        report => ({
-          tab: report.tab,
-          url: report.url,
-          title: report.title,
-          done: everyStepDone(report, steps.length),
-          appeared: report.appeared,
-          gone: report.gone,
-          unchanged: report.unchanged,
-          canvas: report.canvas,
-          challenge: report.challenge,
-          viewport: report.viewport ?? null,
-          textChanges: report.textChanges ?? [],
-          events: report.events,
-        }),
+        report => actData(report, steps.length),
       )
     }
     default: {
@@ -634,15 +650,7 @@ async function run(
         `tab=${close ?? ''}`,
         () => browser.tabs({ close }),
         tabsText,
-        tabs => ({
-          tabs: tabs.map(each => ({
-            tab: each.tab,
-            url: each.url,
-            title: each.title,
-            holder: each.hold.holder,
-            window: each.hold.holder === 'person' ? each.hold.window : null,
-          })),
-        }),
+        tabsData,
       )
     }
   }
