@@ -42,10 +42,8 @@ import {
   type HostFilesDomain,
 } from './host-domain.ts'
 import type { HostFileDiagnostic, HostFilesLimits } from './host-files.ts'
-import type { ScreenBackend } from '@omne-harness/screen'
 import { probeHostFilesPrerequisite } from './host-paths.ts'
-import { createBrowserFacility, type HostBrowser, releaseBrowserScope } from './host-browser.ts'
-import { createScreenFacility } from './host-screen.ts'
+import { settlementOf, type HostDevice } from './device.ts'
 import { probeWindowsFilesPrerequisite } from './windows-files/facility.ts'
 import { probeMacosFilesPrerequisite } from './macos-files/prerequisite.ts'
 import { type HostTerminalPrerequisite } from './host-probe.ts'
@@ -118,9 +116,8 @@ export type HostFilesProviderOptions = Readonly<{
   terminal?: HostTerminalOptions
   stateDirectory?: string
   limits?: Partial<HostFilesLimits>
-  /** The screen backend this host offers (see `offeredScreen`); absent: it offers no `screen`. */
-  screen?: ScreenBackend
-  browser?: HostBrowser
+  /** The devices this host offers beside files, command and terminal. */
+  devices?: readonly HostDevice[]
 }>
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -217,44 +214,37 @@ function enginesByScope(
   }
 }
 
-function devicePart(backend: ScreenBackend | undefined, browser: HostBrowser | undefined) {
-  const screen = backend === undefined ? undefined : createScreenFacility(backend)
-  const keys: FacilityKey[] = ['files', 'command', 'terminal']
-  if (screen !== undefined) keys.push('screen')
-  if (browser !== undefined) keys.push('browser')
+function devicePart(devices: readonly HostDevice[]) {
+  const keys: FacilityKey[] = ['files', 'command', 'terminal', ...devices.map(device => device.key)]
   return {
     facilities: Object.freeze(keys),
-    leased: (record: DomainRecord): Partial<EnvironmentFacilities> => ({
-      files: record.facade.facility,
-      command: record.commands.facility,
-      terminal: record.terminals.facility,
-      ...(screen === undefined ? {} : { screen }),
-      ...(browser === undefined
-        ? {}
-        : {
-            browser: createBrowserFacility(
-              browser.seat,
-              record.original.tenant,
-              record.original.scope.ref,
-            ),
-          }),
-    }),
+    leased: (record: DomainRecord): Partial<EnvironmentFacilities> => {
+      const leased: Record<string, unknown> = {
+        files: record.facade.facility,
+        command: record.commands.facility,
+        terminal: record.terminals.facility,
+      }
+      for (const device of devices)
+        leased[device.key] = device.facility(record.original.tenant, record.original.scope.ref)
+      return leased as Partial<EnvironmentFacilities>
+    },
     released: async (original: OriginalAcquisition) =>
-      browser === undefined
-        ? undefined
-        : releaseBrowserScope(browser.seat, original.tenant, original.scope.ref),
-    holdings: (browser === undefined
+      settlementOf(
+        await Promise.all(
+          devices.map(device => device.release(original.tenant, original.scope.ref)),
+        ),
+      ),
+    holdings: (devices.length === 0
       ? {}
       : {
           releaseScopeHoldings: async (scope: ScopeRef, tenant: TenantId) =>
-            (await releaseBrowserScope(browser.seat, tenant, scope.ref)) === undefined
-              ? 'released'
-              : 'unavailable',
+            settlementOf(
+              await Promise.all(devices.map(device => device.release(tenant, scope.ref))),
+            ) === undefined
+              ? ('released' as const)
+              : ('unavailable' as const),
         }) satisfies Pick<EnvironmentProvider, 'releaseScopeHoldings'>,
-    prerequisites: async () => [
-      ...(backend === undefined ? [] : [await backend.permission()]),
-      ...(browser === undefined ? [] : [await browser.prerequisites()]),
-    ],
+    prerequisites: async () => Promise.all(devices.map(device => device.prerequisites())),
   }
 }
 
@@ -279,7 +269,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     report(fileDiagnostic(name, generation, fact)),
   )
   internals.registerGeneration(generation)
-  const device = devicePart(options.screen, options.browser)
+  const device = devicePart(options.devices ?? [])
   let retired = false
   const execution = createHostPlatform({
     settings,

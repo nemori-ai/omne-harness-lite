@@ -21,7 +21,7 @@ module.exports = {
       from: {
         path: '^packages/|^apps/harness-server/src/rows/tool-hitl/',
         pathNot:
-          '^packages/execution/browser|^packages/execution/execution-environment-host-local/|^packages/tool/tool-definitions/|^packages/tool/tool-host-local/|^apps/harness-server/src/rows/tool-hitl/',
+          '^packages/execution/browser|^packages/tool/tool-definitions/|^packages/tool/tool-host-local/',
       },
       to: { path: '^packages/execution/browser' },
     },
@@ -34,7 +34,7 @@ module.exports = {
       to: {
         path: '^packages/|(^|/)node_modules/|^(node:)?(assert|buffer|child_process|constants|crypto|dgram|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)$',
         pathNot:
-          '^packages/execution/browser-contract/|^packages/execution/execution-environment-contract/|^(node:)?assert$',
+          '^packages/execution/browser-contract/|^packages/execution/execution-environment-contract/|^(node:)?(assert|zlib)$',
       },
     },
     {

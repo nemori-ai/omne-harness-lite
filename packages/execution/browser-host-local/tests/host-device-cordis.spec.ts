@@ -3,22 +3,20 @@ import { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
-import {
-  createHostFilesDomain,
-  type HostBrowser,
-} from '@omne-harness/execution-environment-host-local'
+import { createHostFilesDomain } from '@omne-harness/execution-environment-host-local'
 import {
   ExecutionEnvironmentRegistry,
-  browserFacilityPlugin,
   createHostFilesPlugin,
 } from '@omne-harness/execution-environment-host-local/cordis'
+import { browserFacilityPlugin } from '../src/cordis.ts'
+import { browserDevice, type HostBrowser } from '../src/index.ts'
 import {
   acquisitionRef,
   originRef,
   type FacilityGuard,
   type ResourceLedger,
 } from '@omne-harness/execution-environment-contract'
-import { testPorts } from './ports.ts'
+import { testPorts } from './support/ports.ts'
 
 const browser: HostBrowser = {
   seat: { ask: async () => ({ kind: 'absent' }) },
@@ -42,7 +40,7 @@ async function world(offered?: HostBrowser) {
     name: plugin.name,
     inject: plugin.inject,
     apply: (inner: Context) =>
-      plugin.apply(inner, {}, offered === undefined ? {} : { browser: offered }),
+      plugin.apply(inner, {}, offered === undefined ? {} : { devices: [browserDevice(offered)] }),
   })
   const service = ctx.get(executionEnvironmentKey)
   if (service === undefined) throw new Error('service missing')
@@ -88,7 +86,7 @@ it('refuses a request of another tenant on the lease of one, and the seat is not
   const asked: unknown[] = []
   const counting: HostBrowser = {
     seat: {
-      ask: async (...call) => {
+      ask: async (...call: Parameters<HostBrowser['seat']['ask']>) => {
         asked.push(call)
         return { kind: 'answered', answer: { kind: 'done', value: [] } }
       },

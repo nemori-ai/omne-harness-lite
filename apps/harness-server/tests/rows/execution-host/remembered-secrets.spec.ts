@@ -10,7 +10,7 @@ import {
   REMEMBERED_OWNER,
   REMEMBERED_PURPOSE,
   rememberedSecrets,
-} from '../../../src/rows/execution-host/remembered-secrets.ts'
+} from '../../../src/rows/browser/remembered-secrets.ts'
 import type { TrustedCustody } from '../../../src/rows/secret-custody/trusted.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 

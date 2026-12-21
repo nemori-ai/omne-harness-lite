@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { BrowserCookie } from '@omne-harness/browser'
 import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
-import { keptTenantIdentity } from '../../../src/rows/execution-host/tenant-identity.ts'
+import { keptTenantIdentity } from '../../../src/rows/browser/tenant-identity.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const alice = fixtureTenant('a')

@@ -1,19 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { acquisitionRef, originRef, type OriginalAcquisition, type Placement, type ProviderAcquireInput } from '@omne-harness/execution-environment-contract'
+import {
+  acquisitionRef,
+  originRef,
+  type OriginalAcquisition,
+  type Placement,
+  type ProviderAcquireInput,
+} from '@omne-harness/execution-environment-contract'
 import { type BrowserFacility } from '@omne-harness/browser-contract'
-import { createHostFilesDomain } from '../src/host-domain.ts'
-import { createHostFilesProvider } from '../src/host-provider.ts'
+import {
+  createHostFilesDomain,
+  createHostFilesProvider,
+} from '@omne-harness/execution-environment-host-local'
 import {
   browserTabWhere,
   createBrowserFacility,
   personBrowser,
   releaseBrowserScope,
-  type BrowserPrerequisites,
   type BrowserSeat,
   type SeatAnswer,
   type SeatCall,
-} from '../src/host-browser.ts'
+  browserDevice,
+} from '../src/host-device.ts'
+import type { BrowserPrerequisites } from '../src/platforms.ts'
 
 function tenantOf(account: string): TenantId {
   const parsed = tenantCodec.parse(
@@ -408,7 +417,7 @@ function browserHost(
   const { seat, asked } = seatAnswering(answer)
   const provider = createHostFilesProvider({
     domain: createHostFilesDomain(),
-    browser: { seat, prerequisites: async () => prerequisites },
+    devices: [browserDevice({ seat, prerequisites: async () => prerequisites })],
   })
   return { provider, asked }
 }

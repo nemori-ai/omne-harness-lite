@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { createNetworkResources } from '@omne-harness/pi-ai-transport'
 import type { DecisionRequest, Decisions } from '@omne-harness/pi-ai-transport/decisions'
-import { createBrowserDecisionsOracle } from '../../../src/rows/execution-host/browser-decisions.ts'
+import { createBrowserDecisionsOracle } from '../../../src/rows/browser/browser-decisions.ts'
 
 const network = createNetworkResources({
   maxConnections: 2,

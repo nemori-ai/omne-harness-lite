@@ -4,6 +4,8 @@ import {
   createHostFilesPlugin,
   hostScreen,
 } from '@omne-harness/execution-environment-host-local/cordis'
+import { screenDevice, type HostDevice } from '@omne-harness/execution-environment-host-local'
+import { browserDevice } from '@omne-harness/browser-host-local'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
 import { z } from 'zod'
 import { ConfigError } from '../../config-schema.ts'
@@ -11,8 +13,8 @@ import { instantTextOf } from '../../entry/time.ts'
 import type { HostFilesRuntime } from '../../host-files.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
-import { offerBrowser, offerNoBrowser, systemBrowser, type BrowserSource } from './browser.ts'
-import { browserDecisionsFor } from './browser-decisions.ts'
+import { offerBrowser, offerNoBrowser, systemBrowser, type BrowserSource } from '../browser/browser.ts'
+import { browserDecisionsFor } from '../browser/browser-decisions.ts'
 import { recordHostOffers } from './offers.ts'
 
 export const hostFactoryBindings: Readonly<Record<string, string>> = {
@@ -140,15 +142,17 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
           ctx
             .logger('execution-host')
             .info('the screen facility is not offered: %s', offered.reason)
-        const screen = offered?.kind === 'offered' ? { screen: offered.backend } : {}
+        const devices: HostDevice[] = []
+        if (offered?.kind === 'offered') devices.push(screenDevice(offered.backend))
         const browser = await browserOf(ctx, config)
-        factory.apply(ctx, config.member, { ...screen, ...browser })
+        if ('browser' in browser && browser.browser !== undefined)
+          devices.push(browserDevice(browser.browser))
+        factory.apply(ctx, config.member, { devices })
         recordHostOffers(ctx, [
           'files',
           'command',
           'terminal',
-          ...Object.keys(screen),
-          ...Object.keys(browser),
+          ...devices.map(device => device.key),
         ])
         countedAcrossWorkers(ctx, runtime)
         runtime.start(config.maintainIntervalMs)

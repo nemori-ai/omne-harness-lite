@@ -499,8 +499,8 @@
       "file": "apps/harness-server/src/rows/execution-host/index.ts",
       "field": "rowConfig.browser.processes",
       "holds": "整台机器上同时跑的浏览器进程席位，记在系统单元的持有者那里",
-      "taken": "起浏览器前 `apps/harness-server/src/rows/execution-host/browser-processes.ts#occupied.set(seat, tenant)`",
-      "returned": "浏览器停时让座 `apps/harness-server/src/rows/execution-host/browser-processes.ts#occupied.delete(seating.seat)`；让座丢了或工作进程死了，下一次满时核对还在不在跑，不在的收回",
+      "taken": "起浏览器前 `apps/harness-server/src/rows/browser/browser-processes.ts#occupied.set(seat, tenant)`",
+      "returned": "浏览器停时让座 `apps/harness-server/src/rows/browser/browser-processes.ts#occupied.delete(seating.seat)`；让座丢了或工作进程死了，下一次满时核对还在不在跑，不在的收回",
       "whenFull": "先收回已死的席位，仍满答 capacity，浏览器不起",
       "guard": "`apps/harness-server/tests/rows/execution-host/browser-seat.spec.ts#a second tenant gets capacity while the first one’s browser runs, and starts once it stopped`"
     },

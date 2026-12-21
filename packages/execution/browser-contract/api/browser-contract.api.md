@@ -40,6 +40,9 @@
 - `BROWSER_TEST_SITE` · `testing/browser-site.d.ts`
 - `BrowserConformanceOptions` · `testing/browser-conformance.d.ts`
 - `BrowserConformanceSubject` · `testing/browser-conformance.d.ts`
+- `CaseVerdict` · `testing/case.d.ts`
+- `ConformanceCase` · `testing/case.d.ts`
+- `NotApplicable` · `testing/case.d.ts`
 - `SCRIPTED_SITE_ORIGIN` · `testing/scripted-browser.d.ts`
 - `ScriptedBrowserFacility` · `testing/scripted-browser.d.ts`
 - `ScriptedSecrets` · `testing/scripted-browser.d.ts`
@@ -48,6 +51,7 @@
 - `browserFacilityConformance` · `testing/browser-conformance.d.ts`
 - `browserTestPage` · `testing/browser-site.d.ts`
 - `createScriptedBrowserFacility` · `testing/scripted-browser.d.ts`
+- `runConformanceCase` · `testing/case.d.ts`
 
 ## 声明文件 `facility.d.ts`
 
@@ -296,7 +300,7 @@ export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, B
 
 ```ts
 import type { FacilityRequest } from '@omne-harness/execution-environment-contract';
-import { type ConformanceCase } from '@omne-harness/execution-environment-contract/testing';
+import { type ConformanceCase } from './case.ts';
 import { type BrowserFacility } from '../index.ts';
 export type BrowserConformanceSubject = Readonly<{
     facility: BrowserFacility<unknown>;
@@ -378,12 +382,36 @@ export declare const BROWSER_TEST_SITE: Readonly<Record<string, SitePage>>;
 export declare function browserTestPage(path: string): string;
 ```
 
+## 声明文件 `testing/case.d.ts`
+
+```ts
+export type ConformanceCase = Readonly<{
+    name: string;
+    run(): Promise<void>;
+}>;
+export declare class NotApplicable extends Error {
+}
+export type CaseVerdict = Readonly<{
+    name: string;
+    status: 'pass' | 'not-applicable';
+    reason?: string;
+}>;
+export declare function runConformanceCase(test: ConformanceCase): Promise<CaseVerdict>;
+```
+
 ## 声明文件 `testing/index.d.ts`
 
 ```ts
 export { createScriptedBrowserFacility, SCRIPTED_SITE_ORIGIN, type ScriptedBrowserFacility, type ScriptedSecrets, } from './scripted-browser.ts';
 export { browserFacilityConformance, type BrowserConformanceSubject, type BrowserConformanceOptions, } from './browser-conformance.ts';
 export { BROWSER_TEST_SITE, browserTestPage, type SiteElement, type SitePage, } from './browser-site.ts';
+export { NotApplicable, runConformanceCase, type ConformanceCase, type CaseVerdict, } from './case.ts';
+```
+
+## 声明文件 `testing/png.d.ts`
+
+```ts
+export declare function scriptedPng(width: number, height: number): Uint8Array;
 ```
 
 ## 声明文件 `testing/scripted-browser.d.ts`

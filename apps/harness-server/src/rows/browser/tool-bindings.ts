@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { BrowserIdentity } from '@omne-harness/browser-contract'
-import { browserTabWhere } from '@omne-harness/execution-environment-host-local'
+import { browserTabWhere } from '@omne-harness/browser-host-local'
 import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import {
@@ -26,18 +26,18 @@ import { invocationSourceIdentities } from '@omne-harness/tool-host-local'
 import { heldConditions, type SessionInteractionRead } from '../../entry/meta-capabilities.ts'
 import { sessionInteractionOf } from '../../entry/session-interaction.ts'
 import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
-import { hostBrowserSeat } from '../execution-host/browser.ts'
+import { hostBrowserSeat } from './browser.ts'
 import {
   rememberedAtOf,
   rememberedSecrets,
   type RememberedSecrets,
-} from '../execution-host/remembered-secrets.ts'
+} from './remembered-secrets.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { publishedViewReadsOf } from '../session-ad03/published-view.ts'
 import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
 import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
 import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
-import { answered } from './answered.ts'
+import { answered } from '../tool-bindings/answered.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
 
 /** The release of an action on a page reads the site of its tab and its elements at the holder of the tenant. */

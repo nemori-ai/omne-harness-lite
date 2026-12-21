@@ -4536,6 +4536,9 @@ importers:
 
   packages/execution/browser-host-local:
     dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
       '@omne-harness/browser':
         specifier: workspace:*
         version: link:../browser
@@ -4545,10 +4548,25 @@ importers:
       '@omne-harness/execution-environment-contract':
         specifier: workspace:*
         version: link:../execution-environment-contract
+      '@omne-harness/execution-environment-cordis-contract':
+        specifier: workspace:*
+        version: link:../execution-environment-cordis-contract
+      '@omne-harness/execution-environment-host-local':
+        specifier: workspace:*
+        version: link:../execution-environment-host-local
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
       puppeteer-core:
         specifier: 'catalog:'
         version: 26.1.0
     devDependencies:
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
+      '@omne-harness/runtime-context-contract':
+        specifier: workspace:*
+        version: link:../../context/runtime-context-contract
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -4725,12 +4743,6 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
-      '@omne-harness/browser':
-        specifier: workspace:*
-        version: link:../browser
-      '@omne-harness/browser-contract':
-        specifier: workspace:*
-        version: link:../browser-contract
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../dynamis/dynamis

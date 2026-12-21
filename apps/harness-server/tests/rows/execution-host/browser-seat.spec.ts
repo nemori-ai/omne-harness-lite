@@ -9,7 +9,7 @@ import {
   personBrowser,
   releaseBrowserScope,
   type HostBrowser,
-} from '@omne-harness/execution-environment-host-local'
+} from '@omne-harness/browser-host-local'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { encodeFormSecretRef, FormSecretRefSchema } from '@omne-harness/human-intervention'
 import type { SessionId } from '@omne-harness/session-contract'
@@ -17,13 +17,13 @@ import type { AskAnswer } from '@omne-harness/sqlite-provider'
 import { secretReference } from '@omne-harness/tool-contract'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createLocality, LocalityService, type BodyPeers } from '../../../src/locality/index.ts'
-import { PROCESSES_TOPIC } from '../../../src/rows/execution-host/browser-processes.ts'
+import { PROCESSES_TOPIC } from '../../../src/rows/browser/browser-processes.ts'
 import {
   hostBrowserOffer,
   hostBrowserSeat,
   offerBrowser,
   offerNoBrowser,
-} from '../../../src/rows/execution-host/browser.ts'
+} from '../../../src/rows/browser/browser.ts'
 import { FORM_SECRET_KEEPER } from '../../../src/rows/tool-hitl/bridge.ts'
 import { toolHitlHolder } from '../../../src/rows/tool-hitl/holder.ts'
 

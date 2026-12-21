@@ -25,7 +25,7 @@ import type {
   PersonCall,
   SeatAnswer,
   SeatCall,
-} from '@omne-harness/execution-environment-host-local'
+} from '@omne-harness/browser-host-local'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { readSecretReference } from '@omne-harness/tool-contract'
 import { packedBytes, unpackedBytes } from '../../bytes-across.ts'
@@ -46,7 +46,7 @@ import {
   type Seating,
 } from './browser-processes.ts'
 import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
-import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
+import { formSecretOf, type FormSecretAnswer } from '../tool-hitl/form-secret-resolver.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { REMEMBERED_KEEPER, rememberedAtOf, rememberedSecrets } from './remembered-secrets.ts'
@@ -286,7 +286,15 @@ function secretsOf(ctx: Context, tenant: string): SecretResolver {
   )
   return resolverOf(
     new Map<string, SecretKeeper>([
-      [FORM_SECRET_KEEPER, formSecretOf(toolHitlHolder(ctx), decoded.value)],
+      [
+        FORM_SECRET_KEEPER,
+        async input => {
+          const answer: FormSecretAnswer = await formSecretOf(toolHitlHolder(ctx), decoded.value)(input)
+          return answer.kind === 'secret'
+            ? { kind: 'secret', text: answer.text, remembered: false }
+            : answer
+        },
+      ],
       [REMEMBERED_KEEPER, ({ body, destination }) => remembered.take(body, destination)],
     ]),
   )

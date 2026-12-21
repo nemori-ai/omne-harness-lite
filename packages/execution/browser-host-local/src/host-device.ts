@@ -8,9 +8,21 @@ import {
   type TabPicture,
   type TabWhere,
 } from '@omne-harness/browser'
-import type { AcquisitionSettlement, FacilityRequest, FacilityResult } from '@omne-harness/execution-environment-contract'
-import type { BrowserFacility, ElementRef, PageFrame, TabInfo } from '@omne-harness/browser-contract'
+import type {
+  AcquisitionSettlement,
+  FacilityRequest,
+  FacilityResult,
+} from '@omne-harness/execution-environment-contract'
+import {
+  browserFacility,
+  type BrowserFacility,
+  type ElementRef,
+  type PageFrame,
+  type TabInfo,
+} from '@omne-harness/browser-contract'
+import type { HostDevice } from '@omne-harness/execution-environment-host-local'
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { BrowserPrerequisites } from './platforms.ts'
 
 export type BrowserOperation =
   | 'open'
@@ -53,12 +65,21 @@ export interface BrowserSeat {
   ask(tenant: TenantId, call: SeatCall): Promise<SeatAnswer>
 }
 
-export type BrowserPrerequisites = 'satisfied' | 'unsatisfied' | 'unknown'
-
 export type HostBrowser = Readonly<{
   seat: BrowserSeat
   prerequisites: () => Promise<BrowserPrerequisites>
 }>
+
+/** The tenant's browser as a device the host provider offers beside its own facilities. */
+export function browserDevice(browser: HostBrowser): HostDevice {
+  return {
+    key: browserFacility.key,
+    descriptor: browserFacility as HostDevice['descriptor'],
+    facility: (tenant, scope) => createBrowserFacility(browser.seat, tenant, scope),
+    release: (tenant, scope) => releaseBrowserScope(browser.seat, tenant, scope),
+    prerequisites: () => browser.prerequisites(),
+  }
+}
 
 function inputOf(request: FacilityRequest<unknown>): Readonly<Record<string, unknown>> {
   const { requestId: _id, access: _access, origin: _origin, binding: _binding, ...input } = request
@@ -93,7 +114,6 @@ export function createBrowserFacility(
   }
 }
 
-/** A holder that is gone took its browser with it; one that cannot be asked leaves the release to do again. */
 export async function releaseBrowserScope(
   seat: BrowserSeat,
   tenant: TenantId,

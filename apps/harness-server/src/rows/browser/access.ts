@@ -9,18 +9,18 @@ import type {
   SessionScopes,
 } from '@omne-harness/browser-access'
 import { createBrowserAccessPlugin } from '@omne-harness/browser-access/cordis'
-import { personBrowser } from '@omne-harness/execution-environment-host-local'
+import { personBrowser } from '@omne-harness/browser-host-local'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { defineRow } from '../../row.ts'
-import { hostBrowserOffer } from '../execution-host/browser.ts'
-import { rememberedAtOf, rememberedSecrets } from '../execution-host/remembered-secrets.ts'
-import { keptTenantIdentity } from '../execution-host/tenant-identity.ts'
+import { hostBrowserOffer } from './browser.ts'
+import { rememberedAtOf, rememberedSecrets } from './remembered-secrets.ts'
+import { keptTenantIdentity } from './tenant-identity.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
-import { cardWaitsOf } from '../tool-bindings/browser.ts'
+import { cardWaitsOf } from './tool-bindings.ts'
 
 /** A login that acts for a tenant is the person the tenant is. */
 function principalsOf(ctx: Context): BrowserPrincipals {

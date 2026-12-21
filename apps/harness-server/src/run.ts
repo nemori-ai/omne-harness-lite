@@ -3,7 +3,7 @@ import { ConfigError } from './config-schema.ts'
 import { flushCompileCache } from './compile-cache.ts'
 import { createHostFilesRuntime, type HostFilesRuntime } from './host-files.ts'
 import { loadReleaseEntryObjects, loadStorageEntryObjects } from './entry/lazy.ts'
-import type { BrowserSource } from './rows/execution-host/browser.ts'
+import type { BrowserSource } from './rows/browser/browser.ts'
 import {
   createExecutionHostBinding,
   systemSources,

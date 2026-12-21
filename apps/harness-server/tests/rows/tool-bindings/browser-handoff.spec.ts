@@ -6,7 +6,7 @@ import { segmentContextOf } from '@omne-harness/tool-contract/provider'
 import { browserHandoffOf } from '@omne-harness/tool-definitions'
 import { invocationSourceIdentities } from '@omne-harness/tool-host-local'
 import { expect, it } from 'vitest'
-import { attachReleaseBrowserHandoff } from '../../../src/rows/tool-bindings/browser.ts'
+import { attachReleaseBrowserHandoff } from '../../../src/rows/browser/tool-bindings.ts'
 import { forwardWorld } from '../../entry/tool-forward-support.ts'
 
 function scope() {

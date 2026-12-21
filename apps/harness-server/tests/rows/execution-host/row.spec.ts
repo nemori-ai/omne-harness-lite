@@ -19,7 +19,7 @@ import {
   createExecutionHostBinding,
   systemSources,
 } from '../../../src/rows/execution-host/index.ts'
-import type { BrowserSource } from '../../../src/rows/execution-host/browser.ts'
+import type { BrowserSource } from '../../../src/rows/browser/browser.ts'
 import { hostOffers } from '../../../src/rows/execution-host/offers.ts'
 import { localityKey } from '../../../src/locality/index.ts'
 import { rowDeclarationOf } from '../../../src/row.ts'

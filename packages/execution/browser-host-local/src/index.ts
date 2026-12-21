@@ -1,4 +1,19 @@
 export {
+  browserDevice,
+  browserTabWhere,
+  createBrowserFacility,
+  personBrowser,
+  releaseBrowserScope,
+  type BrowserOperation,
+  type BrowserSeat,
+  type HostBrowser,
+  type PersonBrowser,
+  type PersonCall,
+  type Reach,
+  type SeatAnswer,
+  type SeatCall,
+} from './host-device.ts'
+export {
   HOST_DATA_SWITCH,
   HOST_EXIT,
   HOST_LIMITS,
