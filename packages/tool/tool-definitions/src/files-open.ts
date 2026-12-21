@@ -49,7 +49,7 @@ export function openLimits(number: (name: string, minimum: number) => number): O
 /** A picture's type comes from its bytes; a recording or a video is kept as the type its name says. */
 type Typed =
   | Readonly<{ kind: 'picture' }>
-  | Readonly<{ kind: 'recording' | 'video'; mediaType: string }>
+  | Readonly<{ kind: 'recording' | 'video' | 'document'; mediaType: string }>
 
 const PICTURES = new Set(['png', 'jpg', 'jpeg', 'webp'])
 const TYPED: Readonly<Record<string, string>> = {
@@ -59,6 +59,7 @@ const TYPED: Readonly<Record<string, string>> = {
   m4v: 'video/mp4',
   mov: 'video/quicktime',
   webm: 'video/webm',
+  pdf: 'application/pdf',
 }
 const HELD = new Set([
   'image/png',
@@ -67,11 +68,13 @@ const HELD = new Set([
   'audio/wav',
   'audio/x-wav',
   'audio/mpeg',
+  'application/pdf',
 ])
 const isVideo = (mediaType: string) => mediaType.toLowerCase().startsWith('video/')
+const isPdf = (mediaType: string) => mediaType.toLowerCase() === 'application/pdf'
 const ID = 'Files.open'
 const TAKES =
-  'open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, and MP4, M4V, MOV or WebM videos'
+  'open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos'
 const NO_DECODER =
   'unavailable reason=no-decoder this server reads no video; the operator sets OMNE_FFMPEG and OMNE_FFPROBE'
 const ONLY_VIDEO = 'an interval is read only from a video'
@@ -84,6 +87,7 @@ function kindOfPath(path: string): Typed | undefined {
   if (PICTURES.has(extension)) return { kind: 'picture' }
   const mediaType = TYPED[extension]
   if (mediaType === undefined) return undefined
+  if (isPdf(mediaType)) return { kind: 'document', mediaType }
   return { kind: isVideo(mediaType) ? 'video' : 'recording', mediaType }
 }
 
@@ -227,6 +231,13 @@ async function openVideo(
     : fromReader(await reader.read({ ref, fragment }, o.signal))
 }
 
+async function openDocument(o: PathOpening, mediaType: string): Promise<Opened> {
+  const file = await keptFile(o, mediaType, o.limits.maxBytes, 'document')
+  if ('line' in file) return file
+  const name = o.path.slice(o.path.lastIndexOf('/') + 1)
+  return { line: doneLine(o, file), blocks: [productBlock(ID, file.product, name)] }
+}
+
 export async function openPath(
   o: PathOpening,
   fragment: ToolMediaFragment | null,
@@ -242,6 +253,8 @@ export async function openPath(
       return openPicture(o)
     case 'recording':
       return openRecording(o, typed.mediaType)
+    case 'document':
+      return openDocument(o, typed.mediaType)
   }
 }
 
@@ -277,6 +290,6 @@ export async function openReference(
   if ('failure' in held) return said(unheld(held.failure))
   return {
     line: `done Files open media_type=${held.ok.ref.mediaType} bytes=${held.ok.ref.bytes}`,
-    blocks: [productBlock(ID, held.ok)],
+    blocks: [productBlock(ID, held.ok, isPdf(held.ok.ref.mediaType) ? 'document.pdf' : undefined)],
   }
 }

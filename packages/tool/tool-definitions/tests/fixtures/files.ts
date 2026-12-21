@@ -41,7 +41,7 @@ export const productOf = (put: Put): ToolMediaProduct => ({
   },
   facts: put.mediaType.startsWith('audio/')
     ? { kind: 'voice', durationMs: 1000, sampleRate: 16_000, channels: 1 }
-    : put.mediaType.startsWith('video/')
+    : put.mediaType.startsWith('video/') || put.mediaType === 'application/pdf'
       ? { kind: 'file' }
       : { kind: 'image', widthPixels: 0, heightPixels: 0 },
 })

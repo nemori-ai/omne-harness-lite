@@ -451,15 +451,13 @@ const hostLocalMod = await import(
 const toolDefsMod = await import(
   pathToFileURL(join(TREE, 'packages/tool/tool-definitions/dist/browser.js')).href
 )
-const { createBrowserInstance, DEFAULT_BROWSER_POLICY, setBrowserDecisionOracle } = browserMod
+const { createBrowserInstance, DEFAULT_BROWSER_POLICY } = browserMod
 const { browserBackendFor, serverRun } = hostLocalMod
 const { pageText, actText, stepsOf } = toolDefsMod
 
 let decisionsBundle = null
-let restoreOracle = null
-if (args.useDecisions && typeof setBrowserDecisionOracle === 'function') {
+if (args.useDecisions) {
   decisionsBundle = createDecisionsOracle({ apiKey })
-  restoreOracle = setBrowserDecisionOracle(decisionsBundle.oracle)
 }
 
 const hostBinary = join(
@@ -487,6 +485,7 @@ const instance = createBrowserInstance({
   clock: () => new Date().toISOString(),
   incarnation: 'stage2',
   secrets: async () => ({ kind: 'refused', reason: 'no-secret' }),
+  ...(decisionsBundle === null ? {} : { decisions: decisionsBundle.oracle }),
   tenantIdentity: {
     load: async () => ({ kind: 'loaded', cookies: [] }),
     save: async () => 'saved',

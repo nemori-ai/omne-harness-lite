@@ -46,7 +46,7 @@ it('publishes declared commands and the same complete help table', async () => {
   expect(menu.startsWith('done Files help\nCall with ')).toBe(true)
   for (const command of commands) expect(menu).toContain(`\n${command} {`)
   expect(menu).toContain(
-    '\nopen {path?, ref?, start_seconds?, end_seconds?, modalities?, frames?} - Open an image or audio to perceive, or a video (omit start_seconds/end_seconds for duration, size and audio; pass both to perceive that interval).',
+    '\nopen {path?, ref?, start_seconds?, end_seconds?, modalities?, frames?} - Open an image, audio or PDF to perceive, or a video (omit start_seconds/end_seconds for duration, size and audio; pass both to perceive that interval).',
   )
   expect(author.facts.implements.commands.find(item => item.name === 'open')?.modalities).toEqual([
     'image',

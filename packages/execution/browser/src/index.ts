@@ -34,22 +34,14 @@ export {
 } from './instance.ts'
 export { facilityResultOf, instanceFacility } from './facility.ts'
 export { QUIET_MS, type TenantIdentityKeep } from './tenant-identity.ts'
-export {
-  currentBrowserDecisionOracle,
-  setBrowserDecisionOracle,
-  type BrowserDecisionOracle,
-} from './decision-oracle.ts'
+export { type BrowserDecisionOracle } from './decision-oracle.ts'
 export {
   changesBetween,
-  currentOutlineOperator,
   matchesFor,
   OUTLINE_ROLES,
   outlineOf,
   sameTree,
-  setOutlineOperator,
   structureOf,
   textChangesBetween,
-  TS_OUTLINE_OPERATOR,
-  type OutlineOperator,
   type RefFor,
 } from './outline.ts'
