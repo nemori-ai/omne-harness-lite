@@ -5,8 +5,6 @@
   {"name":"openai/gpt-5.6-sol-pro","revision":"2","digest":"757ad3a3c3959817222f865fc4dca36ed6bf955cd258addae0f1947569965d0e"},
   {"name":"openai/gpt-5.6-terra-pro","revision":"2","digest":"4358947d1120bc4677517e4a71fc113d7b0582c291a3b90ba7edda7e88b44289"},
   {"name":"openai/gpt-5.6-luna-pro","revision":"2","digest":"c75e54b9375425c5ed28a825d1ae162d99b787d8fc6ef947e734a62cfb62fc53"},
-  {"name":"gpt-6-luna","revision":"3","digest":"f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"},
-  {"name":"gpt-6.3-astra","revision":"1","digest":"b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"},
   {"name":"openai/gpt-6.3-astra","revision":"2","digest":"6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"},
   {"name":"openai/gpt-6-luna","revision":"6","digest":"dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"},
   {"name":"openai/gpt-6.1-sol","revision":"6","digest":"a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"},
@@ -14,5 +12,7 @@
   {"name":"openai/gpt-5.6-terra","revision":"6","digest":"3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"},
   {"name":"openai/gpt-5.6-luna","revision":"7","digest":"c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"},
   {"name":"openai/gpt-6.2-astra","revision":"5","digest":"904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"},
-  {"name":"openai/gpt-6.2-sol","revision":"5","digest":"2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"}
+  {"name":"openai/gpt-6.2-sol","revision":"5","digest":"2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"},
+  {"name":"gpt-6.3-astra","revision":"2","digest":"a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"},
+  {"name":"gpt-6-luna","revision":"4","digest":"9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"}
 ]

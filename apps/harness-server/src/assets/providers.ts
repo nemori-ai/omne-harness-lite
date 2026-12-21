@@ -41,7 +41,7 @@ const OPENROUTER_BODY = {
   ],
 }
 
-// OpenAI reports no cost on a reply and answers no lookup of one: its costs stay unknown.
+// OpenAI reports no cost on a reply and answers no lookup of one: the prices its records list give the estimate.
 const OPENAI_BODY = {
   name: 'openai',
   endpoints: [

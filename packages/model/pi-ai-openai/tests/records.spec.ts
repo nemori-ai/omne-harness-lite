@@ -416,10 +416,27 @@ describe('the models OpenAI serves itself', () => {
     expect(
       DIRECT.map(record => [record.name, record.revision, record.status, record.route]),
     ).toEqual([
-      ['gpt-6.3-astra', '1', 'current', { provider: 'openai', model: 'gpt-6.3-astra' }],
-      ['gpt-6-luna', '3', 'current', { provider: 'openai', model: 'gpt-6-luna' }],
+      ['gpt-6.3-astra', '2', 'current', { provider: 'openai', model: 'gpt-6.3-astra' }],
+      ['gpt-6-luna', '4', 'current', { provider: 'openai', model: 'gpt-6-luna' }],
     ])
     for (const record of DIRECT) if ('engine' in record) expect(record.serving).toBeNull()
+  })
+
+  it('prices the two direct records at the published list of the same model, by tier, in usd', () => {
+    const prices = DIRECT.map(record => ('price' in record ? record.price : undefined))
+    expect(prices.map(price => [price?.unit, price?.tiers.map(tier => tier.fromPrompt)])).toEqual([
+      ['usd', ['0', '272000']],
+      ['usd', ['0', '272000']],
+    ])
+    expect(prices[0]?.tiers[0]).toEqual({
+      fromPrompt: '0',
+      input: '0.000008',
+      cacheRead: '0.0000004',
+      cacheWrite: '0.00001',
+      output: '0.00004',
+    })
+    for (const price of prices)
+      expect(price?.evidence).toContain('https://openrouter.ai/api/v1/models')
   })
 
   it('gives gpt-6.3-astra the wire of its gateway record and video read through the client, the prefix binding and the parameters, its facts measured at OpenAI on 2026-12-12', () => {
@@ -431,7 +448,7 @@ describe('the models OpenAI serves itself', () => {
     expect(astra.profile.evidence).toContain('input_video_reference')
     expect(astra.parameters).toEqual(gateway?.parameters)
     expect(astra.replay.binding).toBe('prefix')
-    const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6.3-astra/1/stream.sse'
+    const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6.3-astra/2/stream.sse'
     for (const fact of STREAM_FACTS)
       expect(astra.provenance[fact]).toMatchObject({ measuredAt: '2026-12-12', evidence })
     expect(astra.provenance.efforts.note).toContain("Supported values are: 'low', 'medium'")
@@ -459,7 +476,7 @@ describe('the models OpenAI serves itself', () => {
 
   it('cites for every fact of gpt-6-luna its own stream at OpenAI, measured 2026-11-27, and says how the stream ends', () => {
     const luna = directRecord('gpt-6-luna')
-    const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6-luna/3/stream.sse'
+    const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6-luna/4/stream.sse'
     expect(Object.keys(luna.provenance).toSorted()).toEqual([...RECORD_FACTS].toSorted())
     expect(luna.provenance['output-schema']).toMatchObject({
       measuredAt: '2026-12-04',

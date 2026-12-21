@@ -131,6 +131,35 @@ const MEASURED = '2026-11-18'
 
 const GATEWAY_USAGE = { cacheWrite: 'omitted-at-zero' } as const
 
+const PRICES_READ =
+  'on OpenRouter (https://openrouter.ai/api/v1/models), read 2026-12-21: the same model there follows the OpenAI list. The direct route reports no cost, so these give its estimate, without discounts or the batch and flex tiers.'
+
+const tier = (
+  fromPrompt: string,
+  input: string,
+  cacheRead: string,
+  cacheWrite: string,
+  output: string,
+) => ({ fromPrompt, input, cacheRead, cacheWrite, output }) as const
+
+const ASTRA_PRICE = {
+  unit: 'usd',
+  tiers: [
+    tier('0', '0.000008', '0.0000004', '0.00001', '0.00004'),
+    tier('272000', '0.000016', '0.0000008', '0.00002', '0.00006'),
+  ],
+  evidence: `The prices of openai/gpt-6.3-astra ${PRICES_READ}`,
+} as const
+
+const LUNA_PRICE = {
+  unit: 'usd',
+  tiers: [
+    tier('0', '0.0000001', '0.00000001', '0.000000125', '0.0000005'),
+    tier('272000', '0.0000002', '0.00000002', '0.00000025', '0.00000075'),
+  ],
+  evidence: `The prices of openai/gpt-6-luna ${PRICES_READ}`,
+} as const
+
 const OMITTED_WRITES =
   'cache_write_tokens is left out when nothing was written: of 2452 replies on the release service 2392 named it above 0, 60 left it out and none named 0; four of the 60 priced with no write give the cost to the last digit (tests/fixtures/observations/cache-write-omitted.json, seen on gpt-6.3-astra and gpt-6.2-sol; the same interface is taken to do so for the other models)'
 
@@ -342,18 +371,19 @@ export const OPENAI_RECORDS = [
   },
   {
     name: 'gpt-6.3-astra',
-    revision: '1',
+    revision: '2',
     route: { provider: 'openai', model: 'gpt-6.3-astra' },
     status: 'current',
     ...RESPONSES,
     wire: GPT63_DIRECT_WIRE,
     serving: null,
+    price: ASTRA_PRICE,
     replay: replayOf('prefix'),
     profile: GPT63_DIRECT_PROFILE,
     meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
     provenance: provenanceOf(
       'gpt-6.3-astra',
-      '1',
+      '2',
       GPT63_MEASURED,
       GPT63_DIRECT,
       OUTPUT_SCHEMA_FITS,
@@ -475,19 +505,20 @@ export const OPENAI_RECORDS = [
   }),
   {
     name: 'gpt-6-luna',
-    revision: '3',
+    revision: '4',
     route: { provider: 'openai', model: 'gpt-6-luna' },
     status: 'current',
     ...RESPONSES,
     wire: { ...RESPONSES.wire, cache: { kind: 'automatic', lifetime: null } },
     parameters: { ...PARAMETERS, 'output-schema': { support: 'unsupported' } },
     serving: null,
+    price: LUNA_PRICE,
     replay: replayOf('none'),
     profile: DIRECT_LUNA_PROFILE,
     meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
     provenance: provenanceOf(
       'gpt-6-luna',
-      '3',
+      '4',
       DIRECT_MEASURED,
       DIRECT_NOTES,
       'not measured: no credential for the direct route was at hand on 2026-12-04; the record states unsupported until it is',

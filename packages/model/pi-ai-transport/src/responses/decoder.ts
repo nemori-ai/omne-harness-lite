@@ -21,6 +21,7 @@ import type { RouteAccounting } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
 import type { PiProtocolFrame, PiResponseDecoder } from '../family.ts'
 import { plainDecimal } from '../chat-completions/decimal.ts'
+import { tokenEstimate } from '../token-price.ts'
 import {
   argumentLimits,
   BUFFER_TRUNCATION,
@@ -631,7 +632,14 @@ function accountFact(
       counted('cache-write', usage.cacheWrite),
       counted('reasoning', usage.reasoning),
     ],
-    cost: costOf(usage, input.accounting),
+    cost:
+      usage.cost === null
+        ? (tokenEstimate(
+            input.record.price,
+            { ...usage, input: uncached },
+            input.accounting.costUnit,
+          ) ?? unreportedCost(input.accounting))
+        : costOf(usage, input.accounting),
     trimmed: { state: 'unknown', unit: 'token' },
     place:
       input.record.serving === null

@@ -421,6 +421,47 @@ describe('decode: events written for the case', () => {
     })
   })
 
+  it('estimates a cost the upstream does not report from the prices of the record, and keeps a reported one', () => {
+    const price = {
+      unit: 'usd',
+      tiers: [
+        {
+          fromPrompt: '0',
+          input: '0.000008',
+          cacheRead: '0.0000004',
+          cacheWrite: '0.00001',
+          output: '0.00004',
+        },
+      ],
+      evidence: 'test',
+    }
+    const priced = () =>
+      decoderOf(responsesRecord({ serving: null, price }), { place: 'provider', costUnit: 'usd' })
+    const reply = (usage: object) =>
+      run([stream.created, ...messageItem(0, 'm1', 'ok'), stream.completed(usage)], priced()).facts
+    const details = { cached_tokens: 0, cache_write_tokens: 0 }
+    expect(
+      reply({ input_tokens: 639, input_tokens_details: details, output_tokens: 1147 }).find(
+        fact => fact.kind === 'account',
+      ),
+    ).toMatchObject({
+      value: {
+        cost: [{ state: 'provisional', lexeme: '0.050992', unit: 'usd', source: 'billable' }],
+      },
+    })
+    expect(
+      reply({
+        input_tokens: 639,
+        input_tokens_details: details,
+        output_tokens: 1147,
+        cost: 0.05,
+      }).find(fact => fact.kind === 'account'),
+    ).toMatchObject({ value: { cost: [{ state: 'known', lexeme: '0.05' }] } })
+    expect(
+      reply({ input_tokens: 639, output_tokens: 1147 }).find(fact => fact.kind === 'account'),
+    ).toMatchObject({ value: { cost: [{ state: 'unknown', unit: 'usd' }] } })
+  })
+
   // input_tokens holds the cached and the written input too (measured on OpenRouter, 2026-11-18).
   it.each([
     ['a cache hit', { cached_tokens: 3465, cache_write_tokens: 195 }, 3663, '3', []],
