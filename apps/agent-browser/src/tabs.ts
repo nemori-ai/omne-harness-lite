@@ -13,12 +13,15 @@ import {
 import type { BrowserCookie, HostProxy } from '@omne-harness/browser-host-local/host-protocol'
 import type { HostTabs, SeatReading } from './control.ts'
 import { SEAL_CHANNEL } from './page-report.ts'
-import { SESSION_SEAL, TAB_SEAL, tabWindow, type Report } from './seal.ts'
+import { SESSION_SEAL, TAB_SEAL, tabWindow, type Report, type SessionSealContext } from './seal.ts'
 
-/** An in-memory partition per identity; the prefix keeps any identity from naming a persistent one. */
 export const partitionOf = (identity: string): string => `omne:${identity}`
 
-type Tab = { readonly window: BrowserWindow; readonly identity: string }
+type Tab = {
+  readonly window: BrowserWindow
+  readonly identity: string
+  readonly popups: Set<BrowserWindow>
+}
 
 const LANDING_MS = 2_000
 
@@ -41,11 +44,16 @@ export type HostNotices = {
   readonly cookies: (identity: string) => void
 }
 
-/** The host's own debugger session on a tab keeps file choosers intercepted, whatever the driver does. */
-async function watchChooser(contents: WebContents, report: Report): Promise<string> {
+/** The host's own debugger session on a tab intercepts file choosers while hidden, and releases interception when the person has the window. */
+async function watchChooser(
+  contents: WebContents,
+  report: Report,
+  isShownByPerson: () => boolean,
+): Promise<string> {
   contents.debugger.attach('1.3')
   contents.debugger.on('message', (_event, method) => {
-    if (method === 'Page.fileChooserOpened') report(contents, { kind: 'chooser-refused' })
+    if (method === 'Page.fileChooserOpened' && !isShownByPerson())
+      report(contents, { kind: 'chooser-refused' })
   })
   await contents.debugger.sendCommand('Page.enable')
   await contents.debugger.sendCommand('Page.setInterceptFileChooserDialog', { enabled: true })
@@ -53,6 +61,14 @@ async function watchChooser(contents: WebContents, report: Report): Promise<stri
     targetInfo: { targetId: string }
   }
   return targetInfo.targetId
+}
+
+async function setFileChooserIntercept(contents: WebContents, enabled: boolean): Promise<void> {
+  try {
+    if (!contents.isDestroyed() && contents.debugger.isAttached()) {
+      await contents.debugger.sendCommand('Page.setInterceptFileChooserDialog', { enabled })
+    }
+  } catch {}
 }
 
 const exported = (cookie: Cookie): BrowserCookie => ({
@@ -97,15 +113,26 @@ export class WindowTabs implements HostTabs {
   readonly #sealed = new WeakSet<Session>()
   readonly #sessions = new Map<string, Session>()
   readonly #proxied = new WeakMap<Session, HostProxy | null>()
-  /** The windows the person has now because a command showed them: the only ones that touch no seat. */
+  /** The windows the person has now because a command showed them (and their OAuth popups): the only ones that touch no seat. */
   readonly #onCommand = new WeakSet<BrowserWindow>()
   /** The front this host gave back that the system has not yet moved away; a show waits for it first. */
   #givingBack: Promise<void> | undefined
   #proxy: HostProxy | null = null
+  readonly #sealContext: SessionSealContext
 
   constructor(preload: string, notices: HostNotices) {
     this.#preload = preload
     this.#notices = notices
+    this.#sealContext = {
+      report: notices.report,
+      isShownByPerson: contents => this.#isContentsShown(contents),
+    }
+  }
+
+  #isContentsShown(contents: WebContents | null | undefined): boolean {
+    if (contents === null || contents === undefined || contents.isDestroyed()) return false
+    const window = BrowserWindow.fromWebContents(contents)
+    return window !== null && this.#onCommand.has(window)
   }
 
   targetOf(contents: WebContents | null | undefined): string | undefined {
@@ -121,14 +148,13 @@ export class WindowTabs implements HostTabs {
   }
 
   pasteboardSealed(contents: WebContents): boolean {
-    const window = BrowserWindow.fromWebContents(contents)
-    return window === null || !this.#onCommand.has(window)
+    return !this.#isContentsShown(contents)
   }
 
   #session(identity: string): Session {
     const session = sessions.fromPartition(partitionOf(identity))
     if (!this.#sealed.has(session)) {
-      for (const seal of SESSION_SEAL) seal(session, this.#notices.report)
+      for (const seal of SESSION_SEAL) seal(session, this.#sealContext)
       session.cookies.on('changed', () => this.#notices.cookies(identity))
       this.#sealed.add(session)
     }
@@ -137,6 +163,16 @@ export class WindowTabs implements HostTabs {
   }
 
   #closing = new Set<BrowserWindow>()
+
+  #attachPopup(popups: Set<BrowserWindow>, popup: BrowserWindow): void {
+    this.#onCommand.add(popup)
+    popups.add(popup)
+    popup.webContents.setAudioMuted(true)
+    popup.once('closed', () => {
+      popups.delete(popup)
+      this.#onCommand.delete(popup)
+    })
+  }
 
   async open(identity: string): Promise<string> {
     const session = this.#session(identity)
@@ -148,36 +184,58 @@ export class WindowTabs implements HostTabs {
     }
     const window = new BrowserWindow(tabWindow(session, this.#preload))
     const contents = window.webContents
+    const popups = new Set<BrowserWindow>()
     try {
-      for (const seal of TAB_SEAL) seal(contents, this.#notices.report)
+      const popupOptions = {
+        session,
+        preload: this.#preload,
+        parent: window,
+        onPopupCreated: (created: BrowserWindow) => this.#attachPopup(popups, created),
+      }
+      for (const seal of TAB_SEAL) seal(contents, this.#sealContext, popupOptions)
       await window.loadURL('about:blank')
-      const target = await watchChooser(contents, this.#notices.report)
+      const target = await watchChooser(contents, this.#notices.report, () =>
+        this.#onCommand.has(window),
+      )
       if (window.isDestroyed() || this.#closing.has(window)) {
         if (!window.isDestroyed()) window.destroy()
         throw new Error('tab closed during open')
       }
       this.#targets.set(contents, target)
-      this.#byTarget.set(target, { window, identity })
+      this.#byTarget.set(target, { window, identity, popups })
       window.once('closed', () => {
+        this.#closePopups(popups)
         this.#byTarget.delete(target)
         this.#onCommand.delete(window)
       })
       window.on('close', event => {
         event.preventDefault()
-        this.#hiddenByPerson(target, window)
+        this.#hiddenByPerson(target, window, popups)
       })
-      window.on('minimize', () => this.#hiddenByPerson(target, window))
+      window.on('minimize', () => this.#hiddenByPerson(target, window, popups))
       return target
     } catch (failure) {
+      this.#closePopups(popups)
       if (!window.isDestroyed()) window.destroy()
       throw failure
+    }
+  }
+
+  #closePopups(popups: Set<BrowserWindow>): void {
+    for (const popup of popups) {
+      popups.delete(popup)
+      this.#onCommand.delete(popup)
+      if (!popup.isDestroyed()) popup.destroy()
     }
   }
 
   close(target: string): void {
     const tab = this.#byTarget.get(target)
     this.#byTarget.delete(target)
-    if (tab !== undefined && !tab.window.isDestroyed()) tab.window.destroy()
+    if (tab !== undefined) {
+      this.#closePopups(tab.popups)
+      if (!tab.window.isDestroyed()) tab.window.destroy()
+    }
   }
 
   async forget(identity: string): Promise<void> {
@@ -190,7 +248,8 @@ export class WindowTabs implements HostTabs {
   }
 
   async show(target: string): Promise<boolean> {
-    const window = this.#byTarget.get(target)?.window
+    const tab = this.#byTarget.get(target)
+    const window = tab?.window
     if (window === undefined || window.isDestroyed()) return false
     await this.#givingBack
     if (window.isDestroyed()) return false
@@ -200,6 +259,7 @@ export class WindowTabs implements HostTabs {
     ])
     this.#onCommand.add(window)
     this.#pasteboard(window.webContents, false)
+    await setFileChooserIntercept(window.webContents, false)
     if (window.isMinimized()) window.restore()
     window.show()
     app.focus({ steal: true })
@@ -209,22 +269,24 @@ export class WindowTabs implements HostTabs {
   }
 
   hide(target: string): void {
-    const window = this.#byTarget.get(target)?.window
-    if (window !== undefined && !window.isDestroyed()) this.#putAway(window)
+    const tab = this.#byTarget.get(target)
+    if (tab !== undefined && !tab.window.isDestroyed()) this.#putAway(tab.window, tab.popups)
   }
 
-  #putAway(window: BrowserWindow): void {
+  #putAway(window: BrowserWindow, popups: Set<BrowserWindow>): void {
     if (!this.#onCommand.delete(window)) return
+    this.#closePopups(popups)
     this.#pasteboard(window.webContents, true)
+    void setFileChooserIntercept(window.webContents, true)
     window.hide()
     if (this.anyShownOnCommand()) return
     this.#givingBack = app.isActive() ? landed(app, 'did-resign-active') : undefined
     app.hide()
   }
 
-  #hiddenByPerson(target: string, window: BrowserWindow): void {
+  #hiddenByPerson(target: string, window: BrowserWindow, popups: Set<BrowserWindow>): void {
     if (!this.#onCommand.has(window)) return
-    this.#putAway(window)
+    this.#putAway(window, popups)
     this.#notices.hidden(target)
   }
 
