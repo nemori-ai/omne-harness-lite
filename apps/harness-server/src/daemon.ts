@@ -469,9 +469,12 @@ async function wound(
   starts.stop()
   clearInterval(served.heartbeat)
   await served.control?.close()
-  await new Promise<void>(resolve => {
+  // The door stops taking connections and lets idle ones go; a client's open stream does not hold the stop
+  // (HS-10): once the children are stopped nothing can answer on the door, so what is still open is cut.
+  const doorClosed = new Promise<void>(resolve => {
     served.door.close(() => resolve())
   })
+  served.door.closeIdleConnections()
   if (loop !== undefined) options.write(loop)
   const started = names.filter(name => children.of(name) !== undefined)
   const starting = new Set(
@@ -480,6 +483,8 @@ async function wound(
       .map(name => name.slot),
   )
   const stopped = await stopAll(children, started, options.shutdownDeadlineMs)
+  served.door.closeAllConnections()
+  await doorClosed
   const left = stopped.filter(
     each => each.overall === 'settled' || each.slot === undefined || !starting.has(each.slot),
   )
