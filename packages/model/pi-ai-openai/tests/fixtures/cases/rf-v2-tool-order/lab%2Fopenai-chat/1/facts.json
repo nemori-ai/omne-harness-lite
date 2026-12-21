@@ -121,7 +121,13 @@
           "unit": "token"
         }
       ],
-      "cost": [],
+      "cost": [
+        {
+          "state": "unknown",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
       "trimmed": {
         "state": "unknown",
         "unit": "token"
