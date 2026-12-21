@@ -67,7 +67,6 @@
 ## 声明文件 `blocks.d.ts`
 
 ```ts
-import type { SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract';
 import type { BrowserTabId, TabHold } from './facility.ts';
 export declare const BROWSER_BLOCK_KEY = "execution.browser";
 export declare const BROWSER_BLOCK_TITLE_CHARS = 80;
@@ -110,7 +109,33 @@ export declare const browserBlockSchema: Readonly<{
         };
     };
 }>;
-export declare const executionBrowserBlock: SuppliedBlockDescriptor<'execution.browser', BrowserBlockValue>;
+export declare const executionBrowserBlock: Readonly<{
+    kind: "supplied";
+    key: "execution.browser";
+    schema: Readonly<{
+        '~standard': {
+            version: 1;
+            vendor: string;
+            validate: (value: unknown) => {
+                issues: {
+                    message: string;
+                }[];
+                value?: never;
+            } | {
+                issues?: never;
+                value: BrowserBlockValue;
+            };
+        };
+    }>;
+    consumers: readonly [
+        "model"
+    ];
+    required: false;
+    disclosure: "plain";
+    carriesPrevious: false;
+    volatility: "stable";
+    recovery: "persisted";
+}>;
 export declare const executionBrowserBindings: readonly Readonly<{
     key: "execution.browser";
     need: Readonly<{

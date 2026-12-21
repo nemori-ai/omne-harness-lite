@@ -97,10 +97,7 @@ export const browserBlockSchema = Object.freeze({
   },
 })
 
-export const executionBrowserBlock: SuppliedBlockDescriptor<
-  'execution.browser',
-  BrowserBlockValue
-> = Object.freeze({
+export const executionBrowserBlock = Object.freeze({
   kind: 'supplied',
   key: BROWSER_BLOCK_KEY,
   schema: browserBlockSchema,
@@ -110,7 +107,7 @@ export const executionBrowserBlock: SuppliedBlockDescriptor<
   carriesPrevious: false,
   volatility: 'stable',
   recovery: 'persisted',
-})
+}) satisfies SuppliedBlockDescriptor<'execution.browser', BrowserBlockValue>
 
 export const executionBrowserBindings = Object.freeze([
   Object.freeze({

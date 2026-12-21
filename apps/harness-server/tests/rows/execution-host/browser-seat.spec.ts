@@ -363,7 +363,7 @@ describe('the execution.browser live block', () => {
       used: 1,
       limit: 3,
     })
-    expect(Object.keys((held as { tabs: object[] }).tabs[0] ?? {}).sort()).toEqual([
+    expect(Object.keys((held as unknown as { tabs: object[] }).tabs[0] ?? {}).sort()).toEqual([
       'holder',
       'tab',
       'title',

@@ -1354,8 +1354,8 @@ describe('the program side of a browser call', () => {
               expect(payload).toContain(
                 `- ${item.role} ${JSON.stringify(item.name)} ref=${item.ref}${item.states.length === 0 ? '' : ` ${item.states.join(' ')}`}`,
               )
-            expect(payload.includes('text changed:')).toBe(data.textChanges.length > 0)
-            for (const changed of data.textChanges)
+            expect(payload.includes('text changed:')).toBe((data.textChanges ?? []).length > 0)
+            for (const changed of data.textChanges ?? [])
               expect(payload).toContain(`- ${JSON.stringify(changed)}`)
             expect(payload).toContain(`gone ${String(data.gone)}`)
             for (const event of data.events) expect(payload).toContain(EVENT_TEXT[event.kind] ?? '')
