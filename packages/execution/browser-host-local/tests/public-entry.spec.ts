@@ -32,6 +32,7 @@ it('the root entry exports the host protocol, the platform table and the seat ma
       'currentRawCdpAxTreeDecoder',
       'diagnoseBrowser',
       'macosSeatProbe',
+      'normalizeBrowserProxy',
       'seatMarkAt',
       'serverRun',
       'setRawCdpAxTreeDecoder',

@@ -13,12 +13,17 @@ export {
   type HostEvent,
   type HostExit,
   type HostMessage,
+  type HostProxy,
   type HostRefusal,
   type HostReply,
   type HostRequest,
   type HostTrip,
 } from './host-protocol.ts'
-export { type BrowserHostConfig } from './macos-backend.ts'
+export {
+  normalizeBrowserProxy,
+  type BrowserHostConfig,
+  type BrowserProxyConfig,
+} from './macos-backend.ts'
 export { type SeatProbe, macosSeatProbe } from './macos-seat.ts'
 export {
   type BrowserDiagnosis,

@@ -34,6 +34,15 @@ const rowConfig = z
         executable: absolutePath,
         /** How many browser processes this machine runs at once, across every worker. */
         processes: z.number().int().positive().max(32).default(2),
+        proxy: z
+          .object({
+            server: z.string().trim().min(1),
+            bypass: z.string().optional(),
+            username: z.string().optional(),
+            password: z.string().optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),
@@ -96,6 +105,7 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
     const parts = await sources.browser({
       executable: config.browser.executable,
       stateDirectory: config.stateDirectory,
+      ...(config.browser.proxy === undefined ? {} : { proxy: config.browser.proxy }),
       clock,
       log: line => logger.info('%s', line),
     })

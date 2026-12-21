@@ -1,0 +1,515 @@
+{
+  "generated_at": "2026-12-21T02:24:58.212428+00:00",
+  "wave": "Wave 8 (r15) — Optional Authenticated Browser Proxy + Lossless Link Hrefs + Pi Multimodal/PDF Parity + Production Integrity Audit",
+  "stage0_r15": {
+    "read_text_p50_ms": 0.57,
+    "read_structure_p50_ms": 25.09,
+    "act5_p50_ms": 325.39,
+    "act10_p50_ms": 636.69,
+    "outline_recall": 1,
+    "signin_7lang": 1.0
+  },
+  "odysseys2_14_r15": {
+    "gpt6-luna-max": {
+      "slug": "gpt6-luna-max",
+      "label": "GPT-6 Luna (max, 45t)",
+      "n": 14,
+      "prev_w7_score": 0.3719,
+      "prev_w7_raw": 0.3878,
+      "mean_score": 0.3172,
+      "raw_score": 0.3847,
+      "delta_pp": -5.5,
+      "raw_delta_pp": -0.3,
+      "zeroed_count": 3,
+      "empty_answers": 0,
+      "peak_task": "cmub-011",
+      "peak_score": 0.6667,
+      "cost_usd": 0.9426,
+      "judge_cost_usd": 0.1766,
+      "per_task": {
+        "cmub-005": {
+          "score": 0.4,
+          "raw": 0.4,
+          "zeroed": false,
+          "cost_usd": 0.03851
+        },
+        "cmub-012": {
+          "score": 0.5,
+          "raw": 0.5,
+          "zeroed": false,
+          "cost_usd": 0.10512
+        },
+        "cmub-007": {
+          "score": 0,
+          "raw": 0.4444,
+          "zeroed": true,
+          "cost_usd": 0.07392
+        },
+        "cmub-008": {
+          "score": 0.4,
+          "raw": 0.4,
+          "zeroed": false,
+          "cost_usd": 0.08148
+        },
+        "cmub-004": {
+          "score": 0.6,
+          "raw": 0.6,
+          "zeroed": false,
+          "cost_usd": 0.05052
+        },
+        "cmub-046": {
+          "score": 0.2,
+          "raw": 0.2,
+          "zeroed": false,
+          "cost_usd": 0.07666
+        },
+        "cmub-006": {
+          "score": 0,
+          "raw": 0.5,
+          "zeroed": true,
+          "cost_usd": 0.03983
+        },
+        "cmub-011": {
+          "score": 0.6667,
+          "raw": 0.6667,
+          "zeroed": false,
+          "cost_usd": 0.07012
+        },
+        "cmub-003": {
+          "score": 0.2,
+          "raw": 0.2,
+          "zeroed": false,
+          "cost_usd": 0.0471
+        },
+        "cmub-032": {
+          "score": 0.3333,
+          "raw": 0.3333,
+          "zeroed": false,
+          "cost_usd": 0.07038
+        },
+        "cmub-002": {
+          "score": 0.2222,
+          "raw": 0.2222,
+          "zeroed": false,
+          "cost_usd": 0.05033
+        },
+        "cmub-009": {
+          "score": 0,
+          "raw": 0,
+          "zeroed": true,
+          "cost_usd": 0.1291
+        },
+        "cmub-001": {
+          "score": 0.3636,
+          "raw": 0.3636,
+          "zeroed": false,
+          "cost_usd": 0.03832
+        },
+        "cmub-016": {
+          "score": 0.5556,
+          "raw": 0.5556,
+          "zeroed": false,
+          "cost_usd": 0.07126
+        }
+      }
+    },
+    "gpt56-luna-max": {
+      "slug": "gpt56-luna-max",
+      "label": "GPT-5.6 Luna (max, 45t, Pi 同款)",
+      "n": 14,
+      "prev_w7_score": 0.2768,
+      "prev_w7_raw": 0.284,
+      "mean_score": 0.305,
+      "raw_score": 0.3193,
+      "delta_pp": 2.8,
+      "raw_delta_pp": 3.5,
+      "zeroed_count": 1,
+      "empty_answers": 1,
+      "peak_task": "cmub-008",
+      "peak_score": 0.7,
+      "cost_usd": 2.1071,
+      "judge_cost_usd": 0.1937,
+      "per_task": {
+        "cmub-005": {
+          "score": 0,
+          "raw": 0.2,
+          "zeroed": true,
+          "cost_usd": 0.08211
+        },
+        "cmub-012": {
+          "score": 0.5,
+          "raw": 0.5,
+          "zeroed": false,
+          "cost_usd": 0.2603
+        },
+        "cmub-007": {
+          "score": 0,
+          "raw": 0,
+          "zeroed": false,
+          "cost_usd": 0.17237
+        },
+        "cmub-008": {
+          "score": 0.7,
+          "raw": 0.7,
+          "zeroed": false,
+          "cost_usd": 0.16687
+        },
+        "cmub-004": {
+          "score": 0.4,
+          "raw": 0.4,
+          "zeroed": false,
+          "cost_usd": 0.11266
+        },
+        "cmub-046": {
+          "score": 0.2,
+          "raw": 0.2,
+          "zeroed": false,
+          "cost_usd": 0.1467
+        },
+        "cmub-006": {
+          "score": 0.4,
+          "raw": 0.4,
+          "zeroed": false,
+          "cost_usd": 0.08355
+        },
+        "cmub-011": {
+          "score": 0.4444,
+          "raw": 0.4444,
+          "zeroed": false,
+          "cost_usd": 0.14853
+        },
+        "cmub-003": {
+          "score": 0,
+          "raw": 0,
+          "zeroed": false,
+          "cost_usd": 0.0799
+        },
+        "cmub-032": {
+          "score": 0.5556,
+          "raw": 0.5556,
+          "zeroed": false,
+          "cost_usd": 0.13128
+        },
+        "cmub-002": {
+          "score": 0.3333,
+          "raw": 0.3333,
+          "zeroed": false,
+          "cost_usd": 0.21164
+        },
+        "cmub-009": {
+          "score": 0,
+          "raw": 0,
+          "zeroed": false,
+          "cost_usd": 0.30087
+        },
+        "cmub-001": {
+          "score": 0.1818,
+          "raw": 0.1818,
+          "zeroed": false,
+          "cost_usd": 0.08942
+        },
+        "cmub-016": {
+          "score": 0.5556,
+          "raw": 0.5556,
+          "zeroed": false,
+          "cost_usd": 0.12087
+        }
+      }
+    },
+    "minimax-high": {
+      "slug": "minimax-high",
+      "label": "MiniMax M4 (high, 36t)",
+      "n": 14,
+      "prev_w7_score": 0.2919,
+      "prev_w7_raw": 0.2919,
+      "mean_score": 0.2686,
+      "raw_score": 0.3892,
+      "delta_pp": -2.3,
+      "raw_delta_pp": 9.7,
+      "zeroed_count": 4,
+      "empty_answers": 2,
+      "peak_task": "cmub-006",
+      "peak_score": 0.8,
+      "cost_usd": 2.9576,
+      "judge_cost_usd": 0.2624,
+      "per_task": {
+        "cmub-005": {
+          "score": 0.3,
+          "raw": 0.3,
+          "zeroed": false,
+          "cost_usd": 0.17734
+        },
+        "cmub-012": {
+          "score": 0.5,
+          "raw": 0.5,
+          "zeroed": false,
+          "cost_usd": 0.29443
+        },
+        "cmub-007": {
+          "score": 0.5556,
+          "raw": 0.5556,
+          "zeroed": false,
+          "cost_usd": 0.26938
+        },
+        "cmub-008": {
+          "score": 0,
+          "raw": 0,
+          "zeroed": false,
+          "cost_usd": 0.20573
+        },
+        "cmub-004": {
+          "score": 0,
+          "raw": 0.3,
+          "zeroed": true,
+          "cost_usd": 0.17774
+        },
+        "cmub-046": {
+          "score": 0,
+          "raw": 0.5,
+          "zeroed": true,
+          "cost_usd": 0.25437
+        },
+        "cmub-006": {
+          "score": 0.8,
+          "raw": 0.8,
+          "zeroed": false,
+          "cost_usd": 0.14567
+        },
+        "cmub-011": {
+          "score": 0,
+          "raw": 0.3333,
+          "zeroed": true,
+          "cost_usd": 0.21441
+        },
+        "cmub-003": {
+          "score": 0.2,
+          "raw": 0.2,
+          "zeroed": false,
+          "cost_usd": 0.14925
+        },
+        "cmub-032": {
+          "score": 0.5556,
+          "raw": 0.5556,
+          "zeroed": false,
+          "cost_usd": 0.21281
+        },
+        "cmub-002": {
+          "score": 0.6667,
+          "raw": 0.6667,
+          "zeroed": false,
+          "cost_usd": 0.17955
+        },
+        "cmub-009": {
+          "score": 0,
+          "raw": 0,
+          "zeroed": false,
+          "cost_usd": 0.28602
+        },
+        "cmub-001": {
+          "score": 0.1818,
+          "raw": 0.1818,
+          "zeroed": false,
+          "cost_usd": 0.18892
+        },
+        "cmub-016": {
+          "score": 0,
+          "raw": 0.5556,
+          "zeroed": true,
+          "cost_usd": 0.20202
+        }
+      }
+    },
+    "deepseek-high": {
+      "slug": "deepseek-high",
+      "label": "DeepSeek V4.1-F (high, 36t)",
+      "n": 14,
+      "prev_w7_score": 0.2246,
+      "prev_w7_raw": 0.2748,
+      "mean_score": 0.2495,
+      "raw_score": 0.2941,
+      "delta_pp": 2.5,
+      "raw_delta_pp": 1.9,
+      "zeroed_count": 3,
+      "empty_answers": 2,
+      "peak_task": "cmub-032",
+      "peak_score": 0.5556,
+      "cost_usd": 0.5617,
+      "judge_cost_usd": 0.2195,
+      "per_task": {
+        "cmub-005": {
+          "score": 0.2,
+          "raw": 0.2,
+          "zeroed": false,
+          "cost_usd": 0.04787
+        },
+        "cmub-012": {
+          "score": 0.3,
+          "raw": 0.3,
+          "zeroed": false,
+          "cost_usd": 0.03864
+        },
+        "cmub-007": {
+          "score": 0.4444,
+          "raw": 0.4444,
+          "zeroed": false,
+          "cost_usd": 0.0594
+        },
+        "cmub-008": {
+          "score": 0,
+          "raw": 0,
+          "zeroed": false,
+          "cost_usd": 0.03093
+        },
+        "cmub-004": {
+          "score": 0,
+          "raw": 0.1,
+          "zeroed": true,
+          "cost_usd": 0.03664
+        },
+        "cmub-046": {
+          "score": 0.2,
+          "raw": 0.2,
+          "zeroed": false,
+          "cost_usd": 0.05401
+        },
+        "cmub-006": {
+          "score": 0.5,
+          "raw": 0.5,
+          "zeroed": false,
+          "cost_usd": 0.03897
+        },
+        "cmub-011": {
+          "score": 0.4444,
+          "raw": 0.4444,
+          "zeroed": false,
+          "cost_usd": 0.01702
+        },
+        "cmub-003": {
+          "score": 0,
+          "raw": 0.4,
+          "zeroed": true,
+          "cost_usd": 0.0328
+        },
+        "cmub-032": {
+          "score": 0.5556,
+          "raw": 0.5556,
+          "zeroed": false,
+          "cost_usd": 0.06616
+        },
+        "cmub-002": {
+          "score": 0.1111,
+          "raw": 0.1111,
+          "zeroed": false,
+          "cost_usd": 0.04908
+        },
+        "cmub-009": {
+          "score": 0,
+          "raw": 0.125,
+          "zeroed": true,
+          "cost_usd": 0.03463
+        },
+        "cmub-001": {
+          "score": 0.1818,
+          "raw": 0.1818,
+          "zeroed": false,
+          "cost_usd": 0.02471
+        },
+        "cmub-016": {
+          "score": 0.5556,
+          "raw": 0.5556,
+          "zeroed": false,
+          "cost_usd": 0.0308
+        }
+      }
+    }
+  },
+  "pdf_visual_paired_w7_vs_w8": [
+    {
+      "label": "cmub-008 扫描PDF · GPT-5.6 Luna",
+      "w7": 0.2,
+      "w8": 0.7
+    },
+    {
+      "label": "cmub-011 乐高PDF · GPT-6 Luna",
+      "w7": 0.0,
+      "w8": 0.6667
+    },
+    {
+      "label": "cmub-011 乐高PDF · GPT-5.6 Luna",
+      "w7": 0.2222,
+      "w8": 0.4444
+    },
+    {
+      "label": "cmub-011 乐高PDF · DeepSeek V4.1",
+      "w7": 0.1111,
+      "w8": 0.4444
+    },
+    {
+      "label": "cmub-012 商品拼图 · GPT-6 Luna",
+      "w7": 0.3,
+      "w8": 0.5
+    },
+    {
+      "label": "cmub-012 商品拼图 · MiniMax M4",
+      "w7": 0.3,
+      "w8": 0.5
+    }
+  ],
+  "webvoyager_15_r15": [
+    {
+      "slug": "luna",
+      "label": "GPT-6 Luna",
+      "n": 15,
+      "passed": 13,
+      "w7_rate": 0.8,
+      "rate": 0.8667,
+      "delta_pp": 6.7,
+      "avg_turns": 10.6,
+      "schema_rejects": 0,
+      "cost_usd": 0.06,
+      "judge_cost_usd": 0.017
+    },
+    {
+      "slug": "sonnet",
+      "label": "Claude Sonnet 5.5",
+      "n": 15,
+      "passed": 11,
+      "w7_rate": 0.9333,
+      "rate": 0.7333,
+      "delta_pp": -20.0,
+      "avg_turns": 5.53,
+      "schema_rejects": 2,
+      "cost_usd": 3.0557,
+      "judge_cost_usd": 0.0112
+    },
+    {
+      "slug": "deepseek",
+      "label": "DeepSeek V4.1-F",
+      "n": 15,
+      "passed": 10,
+      "w7_rate": 0.8,
+      "rate": 0.6667,
+      "delta_pp": -13.3,
+      "avg_turns": 14.07,
+      "schema_rejects": 0,
+      "cost_usd": 0.1385,
+      "judge_cost_usd": 0.0221
+    }
+  ],
+  "archive": {
+    "file": "omne-r15-wave8-pi-parity-trajectories.tar.gz",
+    "sha256_prefix": "225d33bc011f00da",
+    "commit": "996c0ad",
+    "new_trajectories": 101
+  },
+  "total_archived_trajectories": 1735,
+  "budget_ledger_wave8": {
+    "wave8_usd": 11.58,
+    "odysseys2_agent_usd": 6.57,
+    "odysseys2_judge_usd": 0.85,
+    "webvoyager_usd": 3.3,
+    "early_diagnostic_usd": 0.85,
+    "prior_seven_waves_usd": 538.05,
+    "eight_wave_total_usd": 549.63
+  }
+}

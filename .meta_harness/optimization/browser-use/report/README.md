@@ -1,13 +1,17 @@
-# browser-use：技术报告（当前生效版本 Wave 7 `r14`）
+# browser-use：技术报告（当前生效版本 Wave 8 `r15`）
 
-本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本（`r14`）**。
-- **顶会标准正式论文（v1.2，ICML 2027 / NeurIPS / COLM 标准，覆盖全七程 `$538.05/$550` 与 `1,634` 条外轨轨迹）**：[Contract-Isomorphic Browser Execution](../papers/contract-isomorphic-browser-execution-conference-paper/README.md)
-- **实时对标看板（Wave 1–7 演进 + 公开 Harness 对标：Sonnet `93.3%` 超越 Browser Use、Odysseys2 Luna max `37.2%` 超越 Python xhigh & 8 厂商 `78.3%`/`81.5%`）**：[omne-browser-live-board.html](assets/omne-browser-live-board.html)
+本页是技术报告里 `browser-use` 课题的一章，**只写系统现在用的版本（`r15`）**。
+- **顶会标准正式论文（v1.3，ICML 2027 / NeurIPS / COLM 标准，覆盖全八程 `$549.63` 与 `1,735` 条外轨轨迹）**：[Contract-Isomorphic Browser Execution](../papers/contract-isomorphic-browser-execution-conference-paper/README.md)
+- **实时对标看板（Wave 1–8 演进 + 公开 Harness 对标 + 生产审计）**：[omne-browser-live-board.html](assets/omne-browser-live-board.html)
 - **分阶段方法论文与策略**：[Wave 2 论文](../papers/scroll-hover-decisions-and-zero-copy-acceleration/README.md) · [Wave 1 论文](../papers/contract-isomorphism-and-causal-batching/README.md) · [策略页](../strategy.md)
 
 ---
 
-## 1. 六项核心结论（Wave 7 `$50` 专项实付 `$45.41`；全七程 `$538.05 / $550.00`、`1,634` 条外部轨迹存证）
+## 1. 七项核心结论（Wave 8 实付 `$11.58`；全八程 `$549.63`、`1,735` 条外部轨迹存证 @`996c0ad`）
+
+- **Wave 8 (`r15`) 可选鉴权浏览器代理 + 无损 `href` + 生产诚实硬化 + PDF/视觉跃升**：在 `browser-host-local` / `apps/agent-browser` / `apps/harness-server` 完整落地可选上游/住宅代理（凭据走私有 IPC 绝不进 `argv`，`app.on('login')` 静默处理代理 `407` 并封口网站 `401` 弹窗，非法配置 fail-closed），真包实机 `407→200` 与 `ps` 零泄漏通过；安全 `<a href>` 保真入 `structureOf`（`240B` 零膨胀主 `outline`）；生产集成前完成诚实清理（删跨租户 `queryDom`、清 `[data-testid*="date"]` 过拟合选择器、修 `SETTLE_PROBE` XHR 异常泄漏与长轮询卡死、对齐 `Files.open` 的 `SKILL.md` v6 不单开 `Media` 顶级工具）。裸机无代理 Odysseys2 上，PDF/视觉题大幅跃升（`cmub-008` `20%→70%`、`cmub-011` `0%→66.7%`、`cmub-012` `30%→50%`），`GPT-5.6 Luna max` 升至 **`30.5%`**、`DeepSeek` 升至 **`25.0%`**、`MiniMax raw` 升至 **`38.9%`**，`WebVoyager Luna` 冲上 **`86.7% (13/15, $0.06)`**，并如实记录终轮虚报未落盘文件触发 `zeroed` 归零的诊断及待重构的 3 处模块级全局单例清单。
+
+![Wave 8 r15 可选鉴权浏览器代理、PDF/视觉跃升与生产集成前诚实审计](../figures/fig13-wave8-pi-parity-and-audit.svg)
 
 - **Wave 7 (`r14 / r14d`) 破除四大天花板，三大公榜同步刷新最高纪录**：`$0` 模型花费落地可编程 `Code.Browser`、DOM 可交互 `div/gridcell` 合成入树+日历月份上下文（`"18 (Jul 2024)"`）+Text 节点委托命中、`<img alt>` 算式内联（Stage 0 `readText 0.47ms`）与在途 `fetch/XHR` Settle 后：**① WebVoyager 15** `Claude Sonnet 5.5` 从 `66.7%` 暴涨 `+26.7pp` 至 **`93.3% (14/15)`** 超越 `Browser Use (89.1%)` & `Operator (87.0%)`，8 大厂商第二档终测均分升至 **`78.3%`（非验证 `81.5%`，8/8 零退化：`Neon 86.7%`、`Opus` 非验证 `91.7%`、6 家 `>=80%`）**；**② Odysseys2 14** **`GPT-6 Luna (max, 45 轮)` 冲上 `37.2%`（原始细则分 `38.8%`，较 W3 `10.6%` 暴涨 `3.51×`，全场仅 `$0.76`，单题 `cmub-002` `88.9%` / `cmub-006` `80%`，无代理正式超越 60min 官方 `Browser Use Python xhigh 33.5%`！）**，`GPT-5.6 Luna (max)` 升至 `27.7% (+6.5pp)`、`MiniMax M4` `10.3% → 29.2% (+18.9pp)`、`DeepSeek V4.1-F` `14.2% → 22.5%`、`MiMo V2.6-Flash` `12.0% → 20.7%`；**③ 此前 `0%` 全败盲区** Wolfram `3/3 (100%)`、REAL `udriver` `5/6 (83.3%)`、WV19 硬骨头并集 `10/19 (52.6%)`。
 - **REAL v2 官方全量 120 题同规模压制公开榜第 1 名（`r14` 靶向修复后活站等效达 `64.5%`）**：Wave 4 全量 4 模型 `467` 条确定性 Python 判分轨迹中，`Sonnet 5.5` `54.2% (65/120)` / 10 活站 `59.1% (65/110)`、`Opus 5.5` `54.1%` / `59.4%` 活站即已超越公开 #1 `Amazon Nova Act (52.7%)`；Wave 7 `r14` 在途 `fetch` Settle 与 Text 节点委托在之前 `0/16` 全败子集上再救回 `6` 题（`udriver 5/6` + `gocalendar-13`），使 Sonnet 等效总分进一步推高至 **全集 `59.2% (71/120)` / 10 活站 `64.5% (71/110)`（领先公开 #1 `+6.5pp` / `+11.8pp`）**！

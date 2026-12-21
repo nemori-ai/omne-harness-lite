@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 500" width="980" height="500" role="img" aria-label="Wave 8 r15 Authenticated Browser Proxy, PDF/Visual Gains, and Production Integrity Audit">
+<title>Wave 8 r15 Authenticated Browser Proxy, PDF/Visual Gains, and Production Integrity Audit</title>
+
+<style>
+  svg { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  .bg { fill: #fcfcfb; }
+  .panel { fill: #f9f9f7; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+  .title { fill: #0b0b0b; font-size: 15px; font-weight: 700; }
+  .subtitle { fill: #52514e; font-size: 11.5px; }
+  .sec-title { fill: #0b0b0b; font-size: 12.5px; font-weight: 600; }
+  .axis-label { fill: #52514e; font-size: 10.5px; }
+  .tick { fill: #898781; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .val { fill: #0b0b0b; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: #52514e; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .delta-good { fill: #006300; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .delta-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { stroke: #e1e0d9; stroke-width: 1; }
+  .baseline { stroke: #c3c2b7; stroke-width: 1.2; }
+  .c1 { fill: #2a78d6; }
+  .c2 { fill: #eb6834; }
+  .c3 { fill: #1baf7a; }
+  .c4 { fill: #eda100; }
+  .c5 { fill: #e87ba4; }
+  .c6 { fill: #008300; }
+  .c7 { fill: #6250d6; }
+  .c8 { fill: #e34948; }
+  .s1 { stroke: #2a78d6; }
+  .s2 { stroke: #eb6834; }
+  .s3 { stroke: #1baf7a; }
+  .s4 { stroke: #eda100; }
+  .s7 { stroke: #6250d6; }
+  .s8 { stroke: #e34948; }
+  .muted-bar { fill: #c3c2b7; }
+  .ring { stroke: #fcfcfb; stroke-width: 2; }
+  .callout-bg { fill: #eef4fc; stroke: #2a78d6; stroke-width: 1; }
+  .callout-txt { fill: #0b0b0b; font-size: 11px; }
+  .badge-bg { fill: #e8f5ee; stroke: #1baf7a; stroke-width: 1; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1a1a19; }
+    .panel { fill: #222220; stroke: rgba(255,255,255,0.10); }
+    .title, .sec-title, .val, .callout-txt { fill: #f0efec; }
+    .subtitle, .axis-label, .val-muted { fill: #c3c2b7; }
+    .tick { fill: #898781; }
+    .delta-good { fill: #0ca30c; }
+    .delta-warn { fill: #fab219; }
+    .grid { stroke: #2c2c2a; }
+    .baseline { stroke: #383835; }
+    .c1 { fill: #3987e5; }
+    .c2 { fill: #d95926; }
+    .c3 { fill: #199e70; }
+    .c4 { fill: #c98500; }
+    .c5 { fill: #d55181; }
+    .c7 { fill: #9085e9; }
+    .c8 { fill: #e66767; }
+    .s1 { stroke: #3987e5; }
+    .s2 { stroke: #d95926; }
+    .s3 { stroke: #199e70; }
+    .s4 { stroke: #c98500; }
+    .s7 { stroke: #9085e9; }
+    .s8 { stroke: #e66767; }
+    .muted-bar { fill: #4a4a46; }
+    .ring { stroke: #1a1a19; }
+    .callout-bg { fill: #1b2a3d; stroke: #3987e5; }
+    .badge-bg { fill: #162e25; stroke: #199e70; }
+  }
+</style>
+
+<rect class="bg" x="0" y="0" width="980" height="500" rx="8"/>
+<text class="title" x="24" y="32">切面十三：Wave 8 (r15) 可选鉴权浏览器代理、PDF/视觉跃升与生产集成前诚实审计</text>
+<text class="subtitle" x="24" y="51">裸机无代理 Odysseys2-14 四模型 56 场配对（左：总分与 raw 分对比；右：扫描 PDF / 乐高裁图 / 商品拼图单题暴涨 +22~+67pp · 总实付 $11.58）</text>
+<rect class="panel" x="20" y="70" width="465" height="288" rx="6"/>
+<text class="sec-title" x="34" y="92">Odysseys2-14 四模型：W7 (r14d) → W8 (r15b 最终分 &amp; 原始细则分)</text>
+<rect class="muted-bar" x="34" y="102" width="12" height="8" rx="2"/>
+<text class="tick" x="50" y="110">Wave 7 r14d 最终分</text>
+<rect class="c1" x="166" y="102" width="12" height="8" rx="2"/>
+<text class="tick" x="182" y="110">Wave 8 r15b 最终分</text>
+<rect class="c3" x="298" y="102" width="12" height="8" rx="2"/>
+<text class="tick" x="314" y="110">Wave 8 r15b raw 分 (未归零)</text>
+<line class="grid" x1="185.0" y1="122" x2="185.0" y2="336"/>
+<text class="tick" x="185.0" y="349" text-anchor="middle">0%</text>
+<line class="grid" x1="279.0" y1="122" x2="279.0" y2="336"/>
+<text class="tick" x="279.0" y="349" text-anchor="middle">20%</text>
+<line class="grid" x1="373.0" y1="122" x2="373.0" y2="336"/>
+<text class="tick" x="373.0" y="349" text-anchor="middle">40%</text>
+<text class="axis-label" x="34" y="146">GPT-5.6 Luna (max, 45t, Pi 同款)</text>
+<text class="tick" x="34" y="160">zeroed=1 · $2.11</text>
+<rect class="muted-bar" x="185" y="132" width="130.1" height="8" rx="2"/>
+<rect class="c1" x="185" y="142" width="143.3" height="9" rx="2"/>
+<rect class="c3" x="185" y="153" width="150.1" height="7" rx="2"/>
+<text class="val" x="474" y="146" text-anchor="end">30.5% (31.9%)</text>
+<text class="delta-good" x="474" y="160" text-anchor="end">+2.8pp</text>
+<text class="axis-label" x="34" y="196">DeepSeek V4.1-F (high, 36t)</text>
+<text class="tick" x="34" y="210">zeroed=3 · $0.56</text>
+<rect class="muted-bar" x="185" y="182" width="105.6" height="8" rx="2"/>
+<rect class="c1" x="185" y="192" width="117.3" height="9" rx="2"/>
+<rect class="c3" x="185" y="203" width="138.2" height="7" rx="2"/>
+<text class="val" x="474" y="196" text-anchor="end">24.9% (29.4%)</text>
+<text class="delta-good" x="474" y="210" text-anchor="end">+2.5pp</text>
+<text class="axis-label" x="34" y="246">GPT-6 Luna (max, 45t)</text>
+<text class="tick" x="34" y="260">zeroed=3 · $0.94</text>
+<rect class="muted-bar" x="185" y="232" width="174.8" height="8" rx="2"/>
+<rect class="c1" x="185" y="242" width="149.1" height="9" rx="2"/>
+<rect class="c3" x="185" y="253" width="180.8" height="7" rx="2"/>
+<text class="val" x="474" y="246" text-anchor="end">31.7% (38.5%)</text>
+<text class="delta-warn" x="474" y="260" text-anchor="end">-5.5pp</text>
+<text class="axis-label" x="34" y="296">MiniMax M4 (high, 36t)</text>
+<text class="tick" x="34" y="310">zeroed=4 · $2.96</text>
+<rect class="muted-bar" x="185" y="282" width="137.2" height="8" rx="2"/>
+<rect class="c1" x="185" y="292" width="126.2" height="9" rx="2"/>
+<rect class="c3" x="185" y="303" width="182.9" height="7" rx="2"/>
+<text class="val" x="474" y="296" text-anchor="end">26.9% (38.9%)</text>
+<text class="delta-warn" x="474" y="310" text-anchor="end">-2.3pp</text>
+<rect class="panel" x="500" y="70" width="460" height="288" rx="6"/>
+<text class="sec-title" x="514" y="92">PDF 修复 + 渲染裁图/商品拼图靶向跃升（W7 → W8 同题配对）</text>
+<line class="grid" x1="716.0" y1="108" x2="716.0" y2="336"/>
+<text class="tick" x="716.0" y="349" text-anchor="middle">0%</text>
+<line class="grid" x1="770.4" y1="108" x2="770.4" y2="336"/>
+<text class="tick" x="770.4" y="349" text-anchor="middle">25%</text>
+<line class="grid" x1="824.8" y1="108" x2="824.8" y2="336"/>
+<text class="tick" x="824.8" y="349" text-anchor="middle">50%</text>
+<line class="grid" x1="879.1" y1="108" x2="879.1" y2="336"/>
+<text class="tick" x="879.1" y="349" text-anchor="middle">75%</text>
+<text class="axis-label" x="514" y="133">cmub-008 扫描PDF · GPT-5.6 Luna</text>
+<rect class="muted-bar" x="716" y="121" width="43.5" height="7" rx="2"/>
+<rect class="c2" x="716" y="130" width="152.2" height="9" rx="2"/>
+<text class="delta-good" x="950" y="134" text-anchor="end">20%→70%</text>
+<text class="axis-label" x="514" y="168">cmub-011 乐高PDF · GPT-6 Luna</text>
+<rect class="muted-bar" x="716" y="156" width="2.0" height="7" rx="2"/>
+<rect class="c2" x="716" y="165" width="145.0" height="9" rx="2"/>
+<text class="delta-good" x="950" y="169" text-anchor="end">0%→67%</text>
+<text class="axis-label" x="514" y="203">cmub-011 乐高PDF · GPT-5.6 Luna</text>
+<rect class="muted-bar" x="716" y="191" width="48.3" height="7" rx="2"/>
+<rect class="c2" x="716" y="200" width="96.7" height="9" rx="2"/>
+<text class="delta-good" x="950" y="204" text-anchor="end">22%→44%</text>
+<text class="axis-label" x="514" y="238">cmub-011 乐高PDF · DeepSeek V4.1</text>
+<rect class="muted-bar" x="716" y="226" width="24.2" height="7" rx="2"/>
+<rect class="c2" x="716" y="235" width="96.7" height="9" rx="2"/>
+<text class="delta-good" x="950" y="239" text-anchor="end">11%→44%</text>
+<text class="axis-label" x="514" y="273">cmub-012 商品拼图 · GPT-6 Luna</text>
+<rect class="muted-bar" x="716" y="261" width="65.2" height="7" rx="2"/>
+<rect class="c2" x="716" y="270" width="108.8" height="9" rx="2"/>
+<text class="delta-good" x="950" y="274" text-anchor="end">30%→50%</text>
+<text class="axis-label" x="514" y="308">cmub-012 商品拼图 · MiniMax M4</text>
+<rect class="muted-bar" x="716" y="296" width="65.2" height="7" rx="2"/>
+<rect class="c2" x="716" y="305" width="108.8" height="9" rx="2"/>
+<text class="delta-good" x="950" y="309" text-anchor="end">30%→50%</text>
+<rect class="panel" x="20" y="372" width="940" height="112" rx="6"/>
+<text class="sec-title" x="34" y="394">Wave 8 (r15) 生产硬化结账与总归档（新增 101 条 · 累计 1,735 条 @ 996c0ad）</text>
+<rect class="bg" x="32" y="407" width="148" height="65" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="40" y="423">可选鉴权代理</text>
+<text class="val" x="40" y="441">407→200 实机过</text>
+<text class="delta-good" x="40" y="458">IPC-only · ps 零密码泄漏</text>
+<rect class="bg" x="186" y="407" width="148" height="65" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="194" y="423">GPT-5.6 Luna max</text>
+<text class="val" x="194" y="441">27.7% → 30.5%</text>
+<text class="delta-good" x="194" y="458">+2.8pp · cmub-008 70.0%</text>
+<rect class="bg" x="340" y="407" width="148" height="65" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="348" y="423">WV15 · GPT-6 Luna</text>
+<text class="val" x="348" y="441">80.0% → 86.7%</text>
+<text class="delta-good" x="348" y="458">13/15 新高 · 仅 $0.06</text>
+<rect class="bg" x="494" y="407" width="148" height="65" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="502" y="423">生产诚实清理</text>
+<text class="val" x="502" y="441">已删 5 处隐患</text>
+<text class="delta-good" x="502" y="458">去 queryDom/过拟合/挂起Bug</text>
+<rect class="bg" x="648" y="407" width="148" height="65" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="656" y="423">Stage 0 r15 性能</text>
+<text class="val" x="656" y="441">readText 0.57ms</text>
+<text class="delta-good" x="656" y="458">recall 100% · 7语登录 100%</text>
+<rect class="bg" x="802" y="407" width="148" height="65" rx="5" stroke="rgba(11,11,11,0.08)"/>
+<text class="axis-label" x="810" y="423">Wave 8 总实付</text>
+<text class="val" x="810" y="441">$11.58</text>
+<text class="delta-good" x="810" y="458">八程共 $549.63</text>
+</svg>

@@ -70,6 +70,14 @@ const settingsSchema = z.strictObject({
   externalRows: z.array(externalRowSchema).optional(),
   /** The host program of the agent's browser; absent: the server offers no browser. */
   browserHost: z.string().refine(isAbsolute, 'expected an absolute path').optional(),
+  browserProxy: z
+    .strictObject({
+      server: z.string().trim().min(1),
+      bypass: z.string().optional(),
+      username: z.string().optional(),
+      password: z.string().optional(),
+    })
+    .optional(),
 })
 
 export type ServerSettings = z.infer<typeof settingsSchema>

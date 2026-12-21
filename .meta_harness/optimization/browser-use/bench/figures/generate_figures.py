@@ -22,6 +22,7 @@ DATA_W4_PATH = ROOT / "rounds" / "r11-wave4-fullscale" / "summary-data-w4.json"
 DATA_W5_PATH = ROOT / "rounds" / "r12-wave5-pi-convergence" / "summary-data-w5.json"
 DATA_W6_PATH = ROOT / "rounds" / "r13-wave6-multiframe-longhorizon" / "summary-data-w6.json"
 DATA_W7_PATH = ROOT / "rounds" / "r14-wave7-ceiling-breakers" / "summary-data-w7.json"
+DATA_W8_PATH = ROOT / "rounds" / "r15-wave8-pi-parity" / "summary-data-w8.json"
 FIG_DIR = ROOT / "figures"
 
 CSS_COMMON = """
@@ -1127,6 +1128,96 @@ def build_fig12_wave7_ceiling_breakers(w7: dict) -> str:
     return svg_wrap(w, h, "Wave 7 r14 Breaking the Four Harness Ceilings within a $50 Budget", "\n".join(parts))
 
 
+def build_fig13_wave8_pi_parity(w8: dict) -> str:
+    """Fig 13: Wave 8 r15 — Odysseys2 4-Model Paired (Score & Raw), PDF/Visual Breakthroughs, and Production Audit Ledger."""
+    w, h = 980, 500
+    parts = []
+    parts.append('<text class="title" x="24" y="32">切面十三：Wave 8 (r15) 可选鉴权浏览器代理、PDF/视觉跃升与生产集成前诚实审计</text>')
+    parts.append('<text class="subtitle" x="24" y="51">裸机无代理 Odysseys2-14 四模型 56 场配对（左：总分与 raw 分对比；右：扫描 PDF / 乐高裁图 / 商品拼图单题暴涨 +22~+67pp · 总实付 $11.58）</text>')
+
+    # Left panel: Odysseys2 4-model paired comparison (W7 vs W8 final & W8 raw)
+    parts.append('<rect class="panel" x="20" y="70" width="465" height="288" rx="6"/>')
+    parts.append('<text class="sec-title" x="34" y="92">Odysseys2-14 四模型：W7 (r14d) → W8 (r15b 最终分 &amp; 原始细则分)</text>')
+    # Legend
+    parts.append('<rect class="muted-bar" x="34" y="102" width="12" height="8" rx="2"/>')
+    parts.append('<text class="tick" x="50" y="110">Wave 7 r14d 最终分</text>')
+    parts.append('<rect class="c1" x="166" y="102" width="12" height="8" rx="2"/>')
+    parts.append('<text class="tick" x="182" y="110">Wave 8 r15b 最终分</text>')
+    parts.append('<rect class="c3" x="298" y="102" width="12" height="8" rx="2"/>')
+    parts.append('<text class="tick" x="314" y="110">Wave 8 r15b raw 分 (未归零)</text>')
+
+    od = w8["odysseys2_14_r15"]
+    order = ["gpt56-luna-max", "deepseek-high", "gpt6-luna-max", "minimax-high"]
+    x0, x1 = 185, 420
+    scale_max = 50.0
+    for pct in (0, 20, 40):
+        gx = x0 + (pct / scale_max) * (x1 - x0)
+        parts.append(f'<line class="grid" x1="{gx:.1f}" y1="122" x2="{gx:.1f}" y2="336"/>')
+        parts.append(f'<text class="tick" x="{gx:.1f}" y="349" text-anchor="middle">{pct}%</text>')
+
+    for idx, slug in enumerate(order):
+        r = od[slug]
+        y = 140 + idx * 50
+        w7_v = r["prev_w7_score"] * 100.0
+        w8_v = r["mean_score"] * 100.0
+        raw_v = r["raw_score"] * 100.0
+        bw7 = max(2.0, (w7_v / scale_max) * (x1 - x0))
+        bw8 = max(2.0, (w8_v / scale_max) * (x1 - x0))
+        braw = max(2.0, (raw_v / scale_max) * (x1 - x0))
+        parts.append(f'<text class="axis-label" x="34" y="{y+6}">{esc(r["label"])}</text>')
+        parts.append(f'<text class="tick" x="34" y="{y+20}">zeroed={r["zeroed_count"]} · ${r["cost_usd"]:.2f}</text>')
+        parts.append(f'<rect class="muted-bar" x="{x0}" y="{y-8}" width="{bw7:.1f}" height="8" rx="2"/>')
+        parts.append(f'<rect class="c1" x="{x0}" y="{y+2}" width="{bw8:.1f}" height="9" rx="2"/>')
+        parts.append(f'<rect class="c3" x="{x0}" y="{y+13}" width="{braw:.1f}" height="7" rx="2"/>')
+        cls = "delta-good" if r["delta_pp"] >= 0 else "delta-warn"
+        sign = "+" if r["delta_pp"] >= 0 else ""
+        parts.append(f'<text class="val" x="474" y="{y+6}" text-anchor="end">{w8_v:.1f}% ({raw_v:.1f}%)</text>')
+        parts.append(f'<text class="{cls}" x="474" y="{y+20}" text-anchor="end">{sign}{r["delta_pp"]:.1f}pp</text>')
+
+    # Right panel: PDF & Visual tasks paired breakthroughs (W7 -> W8)
+    parts.append('<rect class="panel" x="500" y="70" width="460" height="288" rx="6"/>')
+    parts.append('<text class="sec-title" x="514" y="92">PDF 修复 + 渲染裁图/商品拼图靶向跃升（W7 → W8 同题配对）</text>')
+    rx0, rx1 = 716, 890
+    for pct in (0, 25, 50, 75):
+        gx = rx0 + (pct / 80.0) * (rx1 - rx0)
+        parts.append(f'<line class="grid" x1="{gx:.1f}" y1="108" x2="{gx:.1f}" y2="336"/>')
+        parts.append(f'<text class="tick" x="{gx:.1f}" y="349" text-anchor="middle">{pct}%</text>')
+
+    for idx, row in enumerate(w8["pdf_visual_paired_w7_vs_w8"]):
+        y = 128 + idx * 35
+        v7 = row["w7"] * 100.0
+        v8 = row["w8"] * 100.0
+        b7 = max(2.0, (v7 / 80.0) * (rx1 - rx0))
+        b8 = max(2.0, (v8 / 80.0) * (rx1 - rx0))
+        parts.append(f'<text class="axis-label" x="514" y="{y+5}">{esc(row["label"])}</text>')
+        parts.append(f'<rect class="muted-bar" x="{rx0}" y="{y-7}" width="{b7:.1f}" height="7" rx="2"/>')
+        parts.append(f'<rect class="c2" x="{rx0}" y="{y+2}" width="{b8:.1f}" height="9" rx="2"/>')
+        parts.append(f'<text class="delta-good" x="950" y="{y+6}" text-anchor="end">{v7:.0f}%→{v8:.0f}%</text>')
+
+    # Bottom KPI & Honest Production Audit strip
+    led = w8["budget_ledger_wave8"]
+    s0 = w8["stage0_r15"]
+    wv_luna = next(x for x in w8["webvoyager_15_r15"] if x["slug"] == "luna")
+    parts.append('<rect class="panel" x="20" y="372" width="940" height="112" rx="6"/>')
+    parts.append(f'<text class="sec-title" x="34" y="394">Wave 8 (r15) 生产硬化结账与总归档（新增 {w8["archive"]["new_trajectories"]} 条 · 累计 {w8["total_archived_trajectories"]:,} 条 @ {w8["archive"]["commit"]}）</text>')
+    tiles = [
+        ("可选鉴权代理", "407→200 实机过", "IPC-only · ps 零密码泄漏"),
+        ("GPT-5.6 Luna max", f"27.7% → {od['gpt56-luna-max']['mean_score']*100:.1f}%", f"+2.8pp · cmub-008 70.0%"),
+        ("WV15 · GPT-6 Luna", f"80.0% → {wv_luna['rate']*100:.1f}%", f"13/15 新高 · 仅 ${wv_luna['cost_usd']:.2f}"),
+        ("生产诚实清理", "已删 5 处隐患", "去 queryDom/过拟合/挂起Bug"),
+        ("Stage 0 r15 性能", f"readText {s0['read_text_p50_ms']:.2f}ms", f"recall 100% · 7语登录 100%"),
+        ("Wave 8 总实付", f"${led['wave8_usd']:.2f}", f"八程共 ${led['eight_wave_total_usd']:.2f}"),
+    ]
+    for i, (lab, val, sub) in enumerate(tiles):
+        tx = 32 + i * 154
+        parts.append(f'<rect class="bg" x="{tx}" y="407" width="148" height="65" rx="5" stroke="rgba(11,11,11,0.08)"/>')
+        parts.append(f'<text class="axis-label" x="{tx+8}" y="423">{esc(lab)}</text>')
+        parts.append(f'<text class="val" x="{tx+8}" y="441">{esc(val)}</text>')
+        parts.append(f'<text class="delta-good" x="{tx+8}" y="458">{esc(sub)}</text>')
+
+    return svg_wrap(w, h, "Wave 8 r15 Authenticated Browser Proxy, PDF/Visual Gains, and Production Integrity Audit", "\n".join(parts))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Verify generated figures match committed files")
@@ -1161,6 +1252,9 @@ def main() -> int:
     if DATA_W7_PATH.exists():
         w7 = json.loads(DATA_W7_PATH.read_text(encoding="utf-8"))
         outputs[FIG_DIR / "fig12-wave7-ceiling-breakers.svg"] = build_fig12_wave7_ceiling_breakers(w7)
+    if DATA_W8_PATH.exists():
+        w8 = json.loads(DATA_W8_PATH.read_text(encoding="utf-8"))
+        outputs[FIG_DIR / "fig13-wave8-pi-parity-and-audit.svg"] = build_fig13_wave8_pi_parity(w8)
 
     mismatches = []
     for path, content in outputs.items():

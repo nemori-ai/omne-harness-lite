@@ -746,6 +746,15 @@ describe('the browser host of the local settings', () => {
     expect(plain).toHaveProperty('stateDirectory')
     expect(plain).not.toHaveProperty('browser')
     expect(configOf(named, 'execution-host')).toEqual({ ...plain, browser: { executable } })
+    const proxy = { server: 'http://user:pass@gate.example:8080', bypass: 'localhost,127.0.0.1' }
+    const proxied = localOperatorLayer({
+      ...base,
+      settings: { ...base.settings, browserHost: executable, browserProxy: proxy },
+    })
+    expect(configOf(proxied, 'execution-host')).toEqual({
+      ...plain,
+      browser: { executable, proxy },
+    })
   })
 
   it('takes an absolute path only', () => {

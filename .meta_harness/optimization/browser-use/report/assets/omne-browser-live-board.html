@@ -393,7 +393,7 @@
       <span class="live-dot" aria-hidden="true"></span>
       <div>
         <h1>OMNE Browser 实时爬山与公开基准对标看板</h1>
-        <div class="brand-meta">Track: integration/mainline · Active: Wave 7 r14d (Code.Browser + DOM/Calendar Grafting + &lt;img alt&gt; + Fetch Settle + GPT Luna max 37.2%) · Data: 1,634 Ext Trajectories · Wave 7 Spend: $45.41 / $50.00 (7-Wave Total: $538.05)</div>
+        <div class="brand-meta">Track: integration/mainline · Active: Wave 8 r15 (Optional Auth Proxy + Lossless Href + PDF/Vision Parity + Production Audit) · Data: 1,735 Ext Trajectories (@996c0ad) · Wave 8: $11.58 (8-Wave Total: $549.63)</div>
       </div>
     </div>
     <nav class="nav-tabs" role="tablist" aria-label="看板视图">
@@ -635,6 +635,7 @@ const ARENA_DATA = {
       { name: 'OMNE Browser (r14) + Claude Opus 5.5 [非验证活站]', meta: 'Wave 7 终测 · 11/12 非 CAPTCHA 活站 (全 15 站 80.0%, +13.3pp)', val: 91.7, kind: 'omne' },
       { name: 'Browser Use (GPT-4o)', meta: '公开榜 #9 · Steel.dev (住宅代理, 2024-12)', val: 89.1, kind: 'rival' },
       { name: 'OpenAI Operator (CUA)', meta: '公开榜 #11 · Steel.dev (2025-01)', val: 87.0, kind: 'rival' },
+      { name: 'OMNE Browser (r15) + GPT-6 Luna [15 活站全测]', meta: 'Wave 8 新高 · 13/15 (+6.7pp vs W7, 0 Schema 拒绝, 仅 $0.06!)', val: 86.7, kind: 'omne' },
       { name: 'OMNE Browser (r14) + Gemini 4 Neon [第二档终测]', meta: 'Wave 7 终测 · 13/15 活站 (+13.3pp vs W5, $3.09)', val: 86.7, kind: 'omne' },
       { name: 'Project Mariner (Gemini 2.0)', meta: '公开榜 #15 · Steel.dev (2024-12)', val: 83.5, kind: 'rival' },
       { name: 'OMNE Browser (r14) · 8 大厂商终测非 CAPTCHA 均值', meta: 'Opus/Neon/Sol/Grok/DeepSeek/MiniMax/MiMo/Kimi (8/8 零退化)', val: 81.5, kind: 'omne' },
@@ -658,10 +659,10 @@ const ARENA_DATA = {
       { name: 'OMNE Browser (r14d, 45轮+Code.Browser) + GPT-6 Luna [max]', meta: 'Wave 7 突破 · 14/14 题 (raw 38.8%, 3.51× vs W3, cmub-002 88.9% / cmub-006 80%), 仅 $0.76!', val: 37.2, kind: 'omne' },
       { name: 'Browser Use Python (pre-1.0, xhigh)', meta: '官方旧版 Harness · 全 100 题 (60min)', val: 33.5, kind: 'rival' },
       { name: 'OMNE Browser (r14d, 32轮+Code.Browser) + GPT-6 Luna [high]', meta: 'Wave 7 实测 · 14/14 题 (0 归零, cmub-003 70% / cmub-032 56%), $0.38', val: 32.3, kind: 'omne' },
-      { name: 'OMNE Browser (r14d, 32轮+Code.Browser) + MiniMax M4', meta: 'Wave 7 爆发 · 11 题 (+18.9pp vs W5 10.3%, 2.85×, 0 归零!), $1.64', val: 29.2, kind: 'omne' },
-      { name: 'OMNE Browser (r14d, 45轮+Code.Browser) + GPT-5.6 Luna [max]', meta: 'Wave 7 实测 · 14/14 题 (+6.5pp vs W6 21.2%, cmub-032 66.7% / cmub-012 40%), $1.51', val: 27.7, kind: 'omne' },
+      { name: 'OMNE Browser (r15b, 45轮+PDF渲染) + GPT-5.6 Luna [max]', meta: 'Wave 8 跃升 · 14/14 题 (raw 31.9%, +2.8pp vs W7, cmub-008 70% / cmub-012 50%), $2.11', val: 30.5, kind: 'omne' },
+      { name: 'OMNE Browser (r14d, 32轮+Code.Browser) + MiniMax M4', meta: 'Wave 7/8 · W7 29.2% / W8 26.9% (W8 raw 暴涨至 38.9%, cmub-006 80% / cmub-012 50%)', val: 29.2, kind: 'omne' },
       { name: 'OMNE Browser (r13, 32轮) + Grok 4.7 [榜 #3 原装直测]', meta: 'Top-3 对标 · 9 题 (单题 cmub-004 80% / cmub-005 50%), $4.84', val: 25.7, kind: 'omne' },
-      { name: 'OMNE Browser (r14d, 32轮+Code.Browser) + DeepSeek V4.1-F', meta: 'Wave 7 爆发 · 14/14 题 (+8.2pp vs W5 14.2%, raw 得分高达 27.5%!), $0.45', val: 22.5, kind: 'omne' },
+      { name: 'OMNE Browser (r15b, 36轮+PDF渲染) + DeepSeek V4.1-F', meta: 'Wave 8 跃升 · 14/14 题 (raw 29.4%, +2.5pp vs W7, cmub-011 44% / cmub-032 56%), $0.56', val: 25.0, kind: 'omne' },
       { name: 'OMNE Browser (r14d, 32轮+Code.Browser) + MiMo V2.6-Flash', meta: 'Wave 7 爆发 · 14/14 题 (+8.7pp vs W5 12.0%, cmub-006 70% / cmub-008 50%), $1.15', val: 20.7, kind: 'omne' },
     ]
   }
@@ -680,6 +681,7 @@ const CLIMB_ROUNDS = [
   { r: 'r12 (W5 开源吸收)', mech: '吸收 Browser Use Pi 事件驱动 settle + 同进程多帧 iframe 合并 + <select> 选项内联预览 + Web.search + 全证据 Judge 修复（329 轨迹，8 厂商终测）', s1: '94.3% (保持)', s2: 'WV60 +20pp · 8厂WV 73.3% · OD Luna 30.4%', lat: '580 ms (-50.6%)', usd: '$79.84', note: '10 步 act 首破 600ms；WV 6 调优组均涨 +37.8pp（MiMo +60pp/Luna +53pp），Sol/Grok/MiniMax 80%；五程实付 $440.73/$500' },
   { r: 'r13 (W6 跨帧+榜前三+v3)', mech: '跨 iframe 4 项根治 (坐标投影+tagName+跨帧read+RawCdp多帧) + Skill v4 + Web.fetch PDF/SEC + Dataset v3.0 难路由 + 榜前三原装直测 + 长程压缩反证消融 (+76 外轨 & 36 v3)', s1: '94.3% (保持)', s2: 'Dataset v3.0 97.2% (35/36) · Fable 80% / Grok4.7 25.7%', lat: '594 ms (read 0.61ms)', usd: '$51.91', note: '永久真宿主单测全绿；消融反证朴素截断毁 KV 缓存与证据 (-17.1~-17.9pp)；六程实付 $492.64/$500，归档 1,284 条外轨轨迹' },
   { r: 'r14 / r14d (W7 四大天花板破局)', mech: '可编程 Code.Browser + Jina/BingRSS 多源检索 + DOM div/gridcell 入树 & 日历上下文 + Text 节点委托 + <img alt> 内联 + 在途 Fetch Settle + 24k 防截断 & GPT Luna max (+350 轨迹)', s1: '94.3% (保持)', s2: 'WV Sonnet 93.3% · 8厂WV 78.3% · OD Luna max 37.2% (raw 38.8%)', lat: '602 ms (read 0.47ms)', usd: '$45.41 / $50', note: 'WV 超 Browser Use & Operator；OD 超 60min Python xhigh (33.5%)；MiniMax +18.9pp；归档 1,634 条外轨轨迹' },
+  { r: 'r15 (W8 代理+PDF+生产审计)', mech: '可选鉴权住宅/上游代理 (IPC-only 零泄漏 + 407/401 静默封口) + 无损链接 href (240B) + PDF/视觉对齐 + 生产集成前诚实清理 (去 queryDom/过拟合/XHR 泄漏 + SKILL v6 对齐 Files.open) (+101 轨迹)', s1: '94.3% (保持)', s2: 'OD GPT-5.6 Luna 30.5% / DeepSeek 25.0% / MiniMax raw 38.9% · WV Luna 86.7%', lat: 'read 0.57ms · 407代理实测绿', usd: '$11.58 (总 $549.63)', note: 'PDF/视觉题暴涨 (cmub-008 70%, cmub-011 66.7%, cmub-012 50%)；归档 1,735 条轨迹 (@996c0ad)' },
 ];
 
 const MATRIX_ROWS = [

@@ -111,6 +111,32 @@ describe('the tree a page shows, as the instance reads it', () => {
     expect(pngSize(header)).toEqual({ width: 1280, height: 800 })
   })
 
+  it('extracts safe href URLs from link properties while ignoring javascript and data URLs', () => {
+    const [valid, jsLink, dataLink] = treeOf([
+      ax('1', {
+        role: 'link',
+        name: 'Item B09XYZ',
+        backend: 1,
+        states: { url: 'https://www.amazon.com/dp/B09XYZ1234' },
+      }),
+      ax('2', {
+        role: 'link',
+        name: 'Run',
+        backend: 2,
+        states: { url: 'javascript:void(0)' },
+      }),
+      ax('3', {
+        role: 'link',
+        name: 'Inline',
+        backend: 3,
+        states: { url: 'data:text/html,hi' },
+      }),
+    ])
+    expect(valid?.value).toBe('https://www.amazon.com/dp/B09XYZ1234')
+    expect(jsLink?.value).toBeNull()
+    expect(dataLink?.value).toBeNull()
+  })
+
   it('installs and restores a RawCdpAxTreeDecoder cleanly via its narrow port', () => {
     expect(currentRawCdpAxTreeDecoder()).toBeNull()
     const fake = { decodeTree: () => [] }

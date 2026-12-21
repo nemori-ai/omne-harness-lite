@@ -36,9 +36,19 @@ export const HOST_LIMITS = {
   cookies: 3300,
   cookieText: 4096,
   cookieAttribute: 1024,
+  proxyRules: 1024,
+  proxyBypass: 2048,
+  proxyCredential: 512,
 } as const
 
 export type HostTrip = Extract<SeatTrip, 'became-active' | 'window-shown'>
+
+export type HostProxy = {
+  readonly rules: string
+  readonly bypass: string | null
+  readonly username: string | null
+  readonly password: string | null
+}
 
 export type HostCommand =
   | { readonly do: 'open'; readonly identity: string }
@@ -48,6 +58,7 @@ export type HostCommand =
   | { readonly do: 'show' | 'hide'; readonly target: string }
   | { readonly do: 'export'; readonly identity: string }
   | { readonly do: 'import'; readonly identity: string; readonly cookies: readonly BrowserCookie[] }
+  | { readonly do: 'proxy'; readonly proxy: HostProxy | null }
 
 export type HostRequest = { readonly ask: number; readonly command: HostCommand }
 
@@ -60,6 +71,7 @@ export type HostReply =
   | { readonly to: 'hide' }
   | { readonly to: 'export'; readonly cookies: readonly BrowserCookie[] }
   | { readonly to: 'import' }
+  | { readonly to: 'proxy' }
 
 export type HostRefusal = 'not-ready' | 'exiting' | 'failed'
 
@@ -136,6 +148,28 @@ type Readers<K extends string, R> = Readonly<Record<K, (fields: Fields) => R | u
 const byKind = <K extends string, R>(readers: Readers<K, R>, kind: unknown, fields: Fields) =>
   typeof kind === 'string' && Object.hasOwn(readers, kind) ? readers[kind as K](fields) : undefined
 
+const nullableText = (value: unknown, limit: number): string | null | undefined =>
+  value === null ? null : text(value, limit)
+
+function readProxy(value: unknown): HostProxy | null | undefined {
+  if (value === null) return null
+  const fields = record(value)
+  if (fields === undefined) return undefined
+  const rules = text(fields.rules, HOST_LIMITS.proxyRules)
+  const bypass = nullableText(fields.bypass, HOST_LIMITS.proxyBypass)
+  const username = nullableText(fields.username, HOST_LIMITS.proxyCredential)
+  const password = nullableText(fields.password, HOST_LIMITS.proxyCredential)
+  if (
+    rules === undefined ||
+    rules.trim() === '' ||
+    bypass === undefined ||
+    username === undefined ||
+    password === undefined
+  )
+    return undefined
+  return { rules, bypass, username, password }
+}
+
 const COMMANDS: Readers<HostCommand['do'], HostCommand> = {
   open: fields => having(identityOf(fields), identity => ({ do: 'open', identity })),
   forget: fields => having(identityOf(fields), identity => ({ do: 'forget', identity })),
@@ -150,6 +184,10 @@ const COMMANDS: Readers<HostCommand['do'], HostCommand> = {
     return identity === undefined || cookies === undefined
       ? undefined
       : { do: 'import', identity, cookies }
+  },
+  proxy: fields => {
+    const proxy = readProxy(fields.proxy)
+    return proxy === undefined ? undefined : { do: 'proxy', proxy }
   },
 }
 
@@ -184,6 +222,7 @@ const REPLIES: Readers<HostReply['to'], HostReply> = {
     return cookies === undefined ? undefined : { to: 'export', cookies }
   },
   import: () => ({ to: 'import' }),
+  proxy: () => ({ to: 'proxy' }),
 }
 
 function readReply(value: unknown): HostReply | undefined {

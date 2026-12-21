@@ -268,4 +268,17 @@ describe('whether a page answered an act', () => {
     const foundAug = matchesFor(tree, '18 Aug 2024', 'button', ref, 3200).items
     expect(foundAug[0]?.name).toBe('18 (Aug 2024)')
   })
+
+  it('preserves full link URLs up to 240 chars in structureOf without bloating outlineOf', () => {
+    const longHref =
+      'https://shop.example.com/collections/handmade-jewelry/products/crystal-rose-sterling-silver-ring-2026?variant=9988776655'
+    const tree = [node('link', 'Crystal Rose Ring', { node: 9, value: longHref })]
+    const outlined = outlineOf(tree, ref, 3200).items
+    expect(outlined).toEqual([{ ref: ref(9), role: 'link', name: 'Crystal Rose Ring', states: [] }])
+    const structure = structureOf(tree, null, ref)
+    expect(structure).toContain(`value="${longHref}"`)
+    expect(
+      matchesFor(tree, 'crystal-rose-sterling-silver-ring', 'link', ref, 3200).items,
+    ).toHaveLength(1)
+  })
 })

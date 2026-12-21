@@ -1,7 +1,9 @@
 /** @module-tag slow */
 // Slow: every case starts the packaged host program on this machine and reads the person's seat around it.
-import { type ChildProcess, spawn } from 'node:child_process'
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -764,6 +766,81 @@ describe('the seat checks of the backend itself', () => {
       })
     } finally {
       await world.dispose()
+    }
+  })
+
+  it('routes traffic through an authenticated upstream proxy without leaking credentials on argv and preserves link hrefs', async () => {
+    const seenAuth: string[] = []
+    const expectedAuth = `Basic ${Buffer.from('res-user:s3cr3t-pass').toString('base64')}`
+    const proxyServer = createHttpServer((req, res) => {
+      const auth = req.headers['proxy-authorization'] ?? ''
+      seenAuth.push(String(auth))
+      if (auth !== expectedAuth) {
+        res.writeHead(407, {
+          'Proxy-Authenticate': 'Basic realm="ResidentialProxy"',
+          'Content-Type': 'text/plain',
+        })
+        res.end('proxy auth required')
+        return
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      res.end(
+        '<div data-asin="B09TEST777"><a href="http://residential-check.invalid/dp/B09TEST777/ref=sr_1_1">Proxied Item</a><input type="password" value="top-secret"></div><p>PROXIED-OK:US-RESIDENTIAL</p>',
+      )
+    })
+    await new Promise<void>(resolve => proxyServer.listen(0, '127.0.0.1', resolve))
+    const proxyPort = (proxyServer.address() as AddressInfo).port
+    const world = await realWorld('run-proxy', undefined, undefined, NO_SECRETS, undefined, {
+      server: `http://res-user:s3cr3t-pass@127.0.0.1:${String(proxyPort)}`,
+    })
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: 'http://residential-check.invalid/catalog' },
+      })
+      expect(opened.kind).toBe('done')
+      if (opened.kind !== 'done') return
+      const tab = opened.value.tab
+      const pids = hostProcesses()
+      expect(pids.length).toBeGreaterThan(0)
+      const argsOut = execFileSync('ps', ['-o', 'command=', '-p', pids.join(',')], {
+        encoding: 'utf8',
+      })
+      expect(argsOut).not.toContain('s3cr3t-pass')
+      expect(seenAuth).toContain(expectedAuth)
+      const textRead = await world.instance.read('a', {
+        tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+      expect(textRead).toMatchObject({
+        kind: 'done',
+        value: { content: expect.stringContaining('PROXIED-OK:US-RESIDENTIAL') },
+      })
+      const structRead = await world.instance.read('a', {
+        tab,
+        what: 'structure',
+        scope: null,
+        cursor: null,
+      })
+      expect(structRead).toMatchObject({
+        kind: 'done',
+        value: {
+          content: expect.stringContaining(
+            'link "Proxied Item" value="http://residential-check.invalid/dp/B09TEST777/ref=sr_1_1"',
+          ),
+        },
+      })
+      expect(structRead).toMatchObject({
+        kind: 'done',
+        value: {
+          content: expect.not.stringContaining('top-secret'),
+        },
+      })
+    } finally {
+      await world.dispose()
+      await new Promise<void>(resolve => proxyServer.close(() => resolve()))
     }
   })
 })

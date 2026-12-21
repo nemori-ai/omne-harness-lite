@@ -672,9 +672,19 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Code: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_PROGRAM_LIMITS },
 })
 
-const executionHost = (stateDirectory: string, browserHost: string | undefined) => ({
+const executionHost = (
+  stateDirectory: string,
+  { browserHost, browserProxy }: Pick<ServerSettings, 'browserHost' | 'browserProxy'>,
+) => ({
   stateDirectory,
-  ...(browserHost === undefined ? {} : { browser: { executable: browserHost } }),
+  ...(browserHost === undefined
+    ? {}
+    : {
+        browser: {
+          executable: browserHost,
+          ...(browserProxy === undefined ? {} : { proxy: browserProxy }),
+        },
+      }),
 })
 
 /** The largest file `Files` publishes, from the product limits of the media row of the distribution. */
@@ -793,7 +803,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
-    ['execution-host', executionHost(locations.hostFilesDir, settings.browserHost)],
+    ['execution-host', executionHost(locations.hostFilesDir, settings)],
     [
       'loop-extension',
       {

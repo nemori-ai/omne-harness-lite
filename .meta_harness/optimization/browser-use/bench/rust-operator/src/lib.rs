@@ -595,6 +595,20 @@ pub extern "C" fn op_tree_cdp_json(ptr: *const u8, len: usize) -> usize {
             }
             if props_start < slice.len() {
                 let pslice = &slice[props_start..];
+                if !has_value && role == "link" {
+                    if let Some(up) = find_bytes(pslice, 0, b"\"name\":\"url\"").or_else(|| find_bytes(pslice, 0, b"\"name\": \"url\"")) {
+                        if let Some(vp) = find_bytes(pslice, up + 10, b"\"value\":{") {
+                            if let Some(inner) = find_bytes(pslice, vp + 8, b"\"value\"") {
+                                let u = read_json_str(pslice, inner + 7).0;
+                                let lower = u.to_ascii_lowercase();
+                                if !u.is_empty() && !lower.starts_with("javascript:") && !lower.starts_with("data:") {
+                                    has_value = true;
+                                    value = u;
+                                }
+                            }
+                        }
+                    }
+                }
                 const STATE_KEYS: [(&[u8], &str); 7] = [
                     (b"\"disabled\"", "disabled"),
                     (b"\"checked\"", "checked"),
