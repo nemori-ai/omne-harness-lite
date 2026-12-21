@@ -409,6 +409,17 @@ function externalsOf(
   }
 }
 
+/**
+ * The swaps a slot that starts later takes before its first call: the last swap of each row, in the order
+ * they were done. A row swapped again needs only its latest version, so the list is bounded by the rows.
+ */
+export function swapsAfter(swaps: readonly unknown[], done: unknown): unknown[] {
+  const rowOf = (asking: unknown) =>
+    typeof asking === 'object' && asking !== null ? Reflect.get(asking, 'row') : undefined
+  const row = rowOf(done)
+  return [...swaps.filter(each => row === undefined || rowOf(each) !== row), done]
+}
+
 const isStatusRequest = (asking: unknown): boolean =>
   typeof asking === 'object' && asking !== null && Reflect.get(asking, 'op') === 'status'
 
@@ -489,7 +500,8 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
         const refused = lines.filter(
           line => line['kind'] === 'result' && line['outcome'] !== 'swapped',
         )
-        if (refused.length === 0) cast.swaps.push(asking)
+        if (refused.length === 0)
+          cast.swaps.splice(0, cast.swaps.length, ...swapsAfter(cast.swaps, asking))
         for (const line of lines) if (!refused.includes(line)) tell(line)
         for (const line of refused) tell(line)
       },

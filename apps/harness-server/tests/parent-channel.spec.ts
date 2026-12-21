@@ -1,7 +1,7 @@
 // What the daemon and a child say to each other over the channel between them, with no process started.
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it } from 'vitest'
-import { announceToParent, answerParent, askChild } from '../src/parent-channel.ts'
+import { announceToParent, answerParent, askChild, pendingOf } from '../src/parent-channel.ts'
 
 type Line = Readonly<Record<string, unknown>>
 
@@ -33,7 +33,7 @@ describe('the daemon asking a child', () => {
     await asking
     emitter.emit('message', { control, line: { kind: 'after the end' } })
     expect(lines).toEqual([{ kind: 'one' }, { kind: 'two' }])
-    expect(emitter.listenerCount('message')).toBe(0)
+    expect(pendingOf(child)).toBe(0)
   })
 
   it('asks under the control topic when none is named, and numbers each question apart', async () => {
@@ -57,6 +57,21 @@ describe('the daemon asking a child', () => {
     expect(lines).toEqual([
       { kind: 'result', outcome: 'failed', detail: 'the worker process ended' },
     ])
+  })
+
+  it('listens to a child once however many questions are in flight, and leaves nothing behind per question', async () => {
+    const { child, sent, emitter } = fakeChild()
+    const asked = Array.from({ length: 50 }, (_, at) => askChild(child)(at, () => undefined))
+    expect(emitter.listenerCount('message')).toBe(1)
+    for (const message of sent) emitter.emit('message', { control: message['control'], done: true })
+    await Promise.all(asked)
+    expect(emitter.listenerCount('message')).toBe(1)
+    const more = Array.from({ length: 50 }, (_, at) => askChild(child)(at, () => undefined))
+    for (const message of sent.slice(50))
+      emitter.emit('message', { control: message['control'], done: true })
+    await Promise.all(more)
+    expect(emitter.listenerCount('message')).toBe(1)
+    expect(pendingOf(child)).toBe(0)
   })
 
   it('sends nothing to a child it is no longer connected to', async () => {
