@@ -43,7 +43,7 @@ Use these rules when working with `Browser` alongside `Web`, `Code`, `Files`, `S
 - **What survives a browser restart**: with `sharedLogin` on, the tenant identity keeps cookies and a bounded per-origin `localStorage` snapshot in the server's secret custody; the browser itself writes no login state to disk. `sessionStorage` and `IndexedDB` are never kept. A site that stores its token only in `sessionStorage` or `IndexedDB` will be signed out after an idle restart even with `sharedLogin` on. When a person signs in through `handoff`, keep `sharedLogin` on if the next session must stay signed in.
 - **Person-held tabs stay theirs**: while a tab is held by the person (`with=person`), every agent operation on it is refused; wait for it to be returned before reading or closing it.
 
-## 5. Multi-Page Collection, Multimodal `Files.open` & Pre-Finish Tie-Out (v6)
+## 6. Multi-Page Collection, Multimodal `Files.open` & Pre-Finish Tie-Out (v6)
 - **Persist intermediate state to workspace files (`Code` + `Files`)**: `Code` (`command: "execute"`) starts clean on each run, so write collected rows and intermediate results to workspace files via `Files` (`command: "write"` / `"append"`, e.g. `.json`, `.csv`, `.md`) and reload them with `Files` (`command: "read"`) before final synthesis instead of retyping large tables from memory.
 - **Lossless link URLs (`Browser.read` `what: "structure"`)**: `Browser` `read` with `what: "structure"` preserves each link's safe `value="<href>"` (up to 240 chars) without bloating the main outline—use it when you need exact product handles, pagination URLs, or detail links.
 - **Native multimodal inspection via `Files.open` + `Shell` processing**:
