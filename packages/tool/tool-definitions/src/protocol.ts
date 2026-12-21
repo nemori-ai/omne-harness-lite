@@ -121,71 +121,66 @@ function validFrames(value: JsonValue): boolean {
 function validEnv(value: JsonValue): boolean {
   return value.kind === 'object' && value.entries.every(entry => entry.value.kind === 'string')
 }
-function validTerminal(value: JsonValue): boolean {
+/** Where an argument is wrong and how: a key it lacks, a key it should not have, or a wrong value. */
+type Problem = Readonly<{ kind: 'missing' | 'unknown' | 'invalid'; path: string }>
+type Check = (value: JsonValue, field: Field, at: string) => Problem | null
+const invalidAt = (path: string): Problem => ({ kind: 'invalid', path })
+const whole =
+  (valid: (value: JsonValue, field: Field) => boolean): Check =>
+  (value, field, at) =>
+    valid(value, field) ? null : invalidAt(at)
+/** An object with exactly these keys: its first unexpected key, first wrong value, or first missing key. */
+function objectProblem(
+  value: JsonValue,
+  at: string,
+  keys: readonly string[],
+  valid: (key: string, part: JsonValue) => boolean,
+): Problem | null {
   const fields = entries(value)
-  return (
-    fields !== null &&
-    fields.size === 2 &&
-    ['id', 'generation'].every(
-      key => fields.get(key)?.kind === 'string' && textValue(fields.get(key)).length > 0,
-    )
-  )
+  if (fields === null) return invalidAt(at)
+  for (const [key, part] of fields) {
+    if (!keys.includes(key)) return { kind: 'unknown', path: `${at}.${key}` }
+    if (!valid(key, part)) return invalidAt(`${at}.${key}`)
+  }
+  const missing = keys.find(key => !fields.has(key))
+  return missing === undefined ? null : { kind: 'missing', path: `${at}.${missing}` }
 }
+const nonEmptyText = (_key: string, part: JsonValue) =>
+  part.kind === 'string' && part.value.length > 0
+const TERMINAL_FIELDS = ['id', 'generation'] as const
 const REFERENCE_FIELDS = ['storage', 'key', 'mediaType', 'bytes', 'digest'] as const
-function validReference(value: JsonValue): boolean {
-  const fields = entries(value)
-  return (
-    fields !== null &&
-    fields.size === REFERENCE_FIELDS.length &&
-    REFERENCE_FIELDS.every(
-      key => fields.get(key)?.kind === 'string' && textValue(fields.get(key)).length > 0,
-    )
-  )
-}
 const REGION_SIDES = ['x', 'y', 'width', 'height'] as const
-function validRegion(value: JsonValue): boolean {
-  const fields = entries(value)
-  return (
-    fields !== null &&
-    fields.size === REGION_SIDES.length &&
-    REGION_SIDES.every(key => {
-      const side = fields.get(key)
-      if (side?.kind !== 'number' || !Number.isSafeInteger(Number(side.lexeme))) return false
-      return Number(side.lexeme) >= (key === 'width' || key === 'height' ? 1 : 0)
-    })
-  )
+function regionSide(key: string, side: JsonValue): boolean {
+  if (side.kind !== 'number' || !Number.isSafeInteger(Number(side.lexeme))) return false
+  return Number(side.lexeme) >= (key === 'width' || key === 'height' ? 1 : 0)
 }
-function validEdit(value: JsonValue): boolean {
-  const fields = entries(value)
-  return (
-    fields !== null &&
-    fields.size === 3 &&
-    ['path', 'old_text', 'new_text'].every(
-      key =>
-        fields.get(key)?.kind === 'string' &&
-        (key === 'new_text' || textValue(fields.get(key)).length > 0),
-    )
-  )
+const EDIT_FIELDS = ['path', 'old_text', 'new_text'] as const
+const editPart = (key: string, part: JsonValue) =>
+  part.kind === 'string' && (key === 'new_text' || part.value.length > 0)
+function editsProblem(value: JsonValue, _field: Field, at: string): Problem | null {
+  if (value.kind !== 'array' || value.items.length === 0) return invalidAt(at)
+  for (const [index, item] of value.items.entries()) {
+    const problem = objectProblem(item, `${at}[${index}]`, EDIT_FIELDS, editPart)
+    if (problem !== null) return problem
+  }
+  return null
 }
-function validEdits(value: JsonValue): boolean {
-  return value.kind === 'array' && value.items.length > 0 && value.items.every(validEdit)
-}
-const validators: Record<Field['kind'], (value: JsonValue, field: Field) => boolean> = {
-  string: validString,
-  text: validString,
-  positive: validNumber,
-  offset: validNumber,
-  boolean: validBoolean,
-  strings: validStrings,
-  env: validEnv,
-  terminal: validTerminal,
-  reference: validReference,
-  edits: validEdits,
-  json: () => true,
-  steps: () => true,
-  region: validRegion,
-  seconds: isNumber,
-  frames: validFrames,
+const checks: Record<Field['kind'], Check> = {
+  string: whole(validString),
+  text: whole(validString),
+  positive: whole(validNumber),
+  offset: whole(validNumber),
+  boolean: whole(validBoolean),
+  strings: whole(validStrings),
+  env: whole(validEnv),
+  terminal: (value, _field, at) => objectProblem(value, at, TERMINAL_FIELDS, nonEmptyText),
+  reference: (value, _field, at) => objectProblem(value, at, REFERENCE_FIELDS, nonEmptyText),
+  edits: editsProblem,
+  json: () => null,
+  steps: () => null,
+  region: (value, _field, at) => objectProblem(value, at, REGION_SIDES, regionSide),
+  seconds: whole(isNumber),
+  frames: whole(validFrames),
 }
 function textValue(value: JsonValue | undefined): string {
   return value?.kind === 'string' ? value.value : ''
@@ -320,8 +315,10 @@ export function parseFields(value: JsonValue, fields: readonly Field[]) {
   if (values === null) return fail({ kind: 'invalid', reason: 'object-required' } as const)
   for (const [name, item] of values) {
     const field = fields.find(candidate => candidate.name === name)
-    if (field === undefined || !validators[field.kind](item, field))
-      return fail({ kind: 'invalid', reason: `invalid-field:${name}` } as const)
+    const problem: Problem | null =
+      field === undefined ? { kind: 'unknown', path: name } : checks[field.kind](item, field, name)
+    if (problem !== null)
+      return fail({ kind: 'invalid', reason: `${problem.kind}-field:${problem.path}` } as const)
   }
   const missing = fields.find(field => field.required && !values.has(field.name))
   return missing === undefined
