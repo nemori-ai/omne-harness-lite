@@ -1,5 +1,6 @@
 import type { Plugin } from '@deepseek-ai/cordis'
 import type { DurableProbe } from '@omne-harness/sql-contract'
+import { probeDurableFiles } from '@omne-harness/sqlite-provider'
 import type { HostFilesRuntime } from './host-files.ts'
 import type { BrowserSource } from './rows/execution-host/browser.ts'
 import { parseExecutionHostRowConfig } from './rows/execution-host/config.ts'
@@ -120,4 +121,15 @@ export async function executionHostBindingOf(
     screen: options.hostScreen?.screen ?? system.screen,
     browser: options.hostBrowser ?? system.browser,
   })
+}
+
+export async function durabilityOf(
+  options: Readonly<{ durabilityProbe?: DurabilityProbe; stateRoot: string }>,
+) {
+  if (options.durabilityProbe !== undefined) return options.durabilityProbe
+  const fromEnv = durabilityFromEnv(process.env['OMNE_DURABILITY_PROBE'])
+  if (fromEnv !== undefined) return fromEnv
+  return probeDurableFiles(options.stateRoot).catch((error: unknown) => ({
+    unreadable: String((error as { code?: unknown }).code ?? error),
+  }))
 }
