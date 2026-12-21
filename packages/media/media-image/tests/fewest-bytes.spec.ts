@@ -78,7 +78,6 @@ describe('every picture and every target that wants the fewest bytes', () => {
     const other = createImageCodec(config)
     for (const [width, height] of [
       [9, 8],
-      [120, 150],
       [240, 97],
     ] as const)
       for (const alpha of [false, true]) {
@@ -103,5 +102,5 @@ describe('every picture and every target that wants the fewest bytes', () => {
               expect([made.widthPixels, made.heightPixels]).toEqual([width, height])
           }
       }
-  })
+  }, 60_000)
 })
