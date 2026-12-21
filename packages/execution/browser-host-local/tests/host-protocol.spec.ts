@@ -5,6 +5,7 @@ import {
   HOST_DATA_SWITCH,
   HOST_LIMITS,
   clip,
+  readHostAsk,
   readHostMessage,
   readHostRequest,
   readPageEvent,
@@ -197,6 +198,49 @@ describe('the messages between a backend and its host program', () => {
         },
       ),
     )
+  })
+
+  it('reads the ask of a request even when its command cannot be read, and nothing else', () => {
+    expect(readHostAsk({ ask: 5, command: { do: 'fly' } })).toBe(5)
+    expect(readHostAsk({ ask: 5 })).toBe(5)
+    expect(readHostAsk({ ask: -1, command: { do: 'seat' } })).toBeUndefined()
+    expect(readHostAsk({ command: { do: 'seat' } })).toBeUndefined()
+    expect(readHostAsk('seat')).toBeUndefined()
+  })
+
+  it('refuses a proxy whose rules are null or not text, and keeps one without bypass', () => {
+    for (const rules of [null, 7])
+      expect(
+        readHostRequest({
+          ask: 1,
+          command: { do: 'proxy', proxy: { rules, bypass: null, username: null, password: null } },
+        }),
+      ).toBeUndefined()
+    expect(
+      readHostRequest({
+        ask: 1,
+        command: {
+          do: 'proxy',
+          proxy: {
+            rules: 'http://gate.proxy.example:7777',
+            bypass: null,
+            username: null,
+            password: null,
+          },
+        },
+      }),
+    ).toEqual({
+      ask: 1,
+      command: {
+        do: 'proxy',
+        proxy: {
+          rules: 'http://gate.proxy.example:7777',
+          bypass: null,
+          username: null,
+          password: null,
+        },
+      },
+    })
   })
 
   it.each([

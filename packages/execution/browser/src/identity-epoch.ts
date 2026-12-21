@@ -64,7 +64,7 @@ export function stepIdentity<D>(state: IdentityState<D>, event: IdentityEvent<D>
         effect: { do: 'settle', answer: event.ok ? 'ready' : 'unavailable' },
       }
     case 'changed':
-      return state.driver === event.driver && state.driver !== null
+      return state.driver === event.driver
         ? { state: { ...state, dirty: true }, effect: { do: 'quiet' } }
         : { state, effect: NONE }
     case 'keep':
