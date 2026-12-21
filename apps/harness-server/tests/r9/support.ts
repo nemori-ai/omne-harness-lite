@@ -172,7 +172,7 @@ export function modelRowsOperatorConfig(options: {
       maxCleanupSteps: 8,
       delaysMs: [1000, 5000, 30000],
       maxPendingAccountsPerTenant: 4,
-      maxCostMisses: 5,
+      costLookupAfterMs: [0, 0, 0, 0, 0],
     },
     live: {
       capacity: 64,

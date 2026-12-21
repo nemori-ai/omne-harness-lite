@@ -218,7 +218,7 @@ const MODEL_HOST = {
     maxRedeliveries: 2,
     maxCleanupSteps: 8,
     maxPendingAccountsPerTenant: LOCAL_CONCURRENT_MODEL_CALLS,
-    maxCostMisses: 5,
+    costLookupAfterMs: [0, 30_000, 120_000, 600_000, 3_600_000, 21_600_000, 86_400_000],
     delaysMs: [1000, 5000, 30_000],
   },
   live: {
