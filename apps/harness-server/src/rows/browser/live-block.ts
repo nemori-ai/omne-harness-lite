@@ -41,7 +41,7 @@ type TabListAnswer =
   | Readonly<{ kind: 'rejected'; reason: string }>
   | Readonly<{ kind: 'unknown' }>
 
-/** The value of the block for a session now; null when this host offers no browser, undefined when it cannot be read. */
+/** The value of the block for a session now; null when no browser can be read now, undefined while the host row is not loaded. */
 export async function browserLiveValue(
   ctx: Context,
   access: SessionAccess<unknown>,
@@ -57,9 +57,9 @@ export async function browserLiveValue(
     scope: binding.scope,
     input: { close: null },
   })
-  if (asked.kind !== 'answered') return undefined
+  if (asked.kind !== 'answered') return null
   const answer = asked.answer as TabListAnswer
-  return answer.kind === 'done' ? browserBlockValueOf(answer.value, offer.limit) : undefined
+  return answer.kind === 'done' ? browserBlockValueOf(answer.value, offer.limit) : null
 }
 
 type Coordinator = SessionBlockPluginInput<

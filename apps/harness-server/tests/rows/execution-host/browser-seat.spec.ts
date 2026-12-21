@@ -388,6 +388,10 @@ describe('the execution.browser live block', () => {
     expect(await browserLiveValue(bare, access(A), work('scope-1'))).toBeUndefined()
     await bare.plugin({ name: 'browser', apply: child => offerNoBrowser(child) })
     expect(await browserLiveValue(bare, access(A), work('scope-1'))).toBeNull()
+    const gone = await cluster(['worker-1'])
+    await opened(gone.facility('worker-1', A, 'scope-1'))
+    gone.at('worker-1').disowned = true
+    expect(await valueOf(gone, A, 'scope-1')).toBeNull()
   })
 })
 
