@@ -21,7 +21,7 @@ import { lacksKey } from '../model/missing-key.ts'
 import type { AssetRef } from '../model/trail.ts'
 import { assetsCategory, assetsItem, assetsList } from '../parts.ts'
 import { AssetPage } from './asset-page.tsx'
-import { BroughtPage, bringerOf } from './brought-page.tsx'
+import { bringerOf } from './bringer.ts'
 import { CategoryHead, type CreateFormSlot } from './category-head.tsx'
 
 export type Extras = Readonly<{
@@ -136,8 +136,7 @@ function CategoryBody({
   }, [shown])
   const [absent, setAbsent] = useState<string | null>(null)
   const enter = (name: string): void => {
-    const brought = entries?.find(each => each.row.name === name)?.row.from !== undefined
-    if (!brought) view.openAsset(name)
+    view.openAsset(name)
     view.dismissCreate()
     setAbsent(null)
     setShown(name)
@@ -158,7 +157,7 @@ function CategoryBody({
     enter(point.name)
   })
   const close = (name: string): void => {
-    if (entries?.find(each => each.row.name === name)?.row.from === undefined) view.closeAsset(name)
+    view.closeAsset(name)
   }
   const leave = (): void => {
     if (shown === null) return
@@ -194,16 +193,7 @@ function CategoryBody({
           enter={enter}
         />
       </div>
-      {entry !== undefined && entry.row.from !== undefined && (
-        <BroughtPage
-          entry={entry}
-          from={bringerOf(entry.row.from, extras.label)}
-          label={extras.label(category)}
-          open={extras.open}
-          onBack={leave}
-        />
-      )}
-      {entry !== undefined && entry.row.from === undefined && (
+      {entry !== undefined && (
         <AssetPage
           entry={entry}
           view={view}
@@ -213,6 +203,9 @@ function CategoryBody({
           onBack={leave}
           onFollow={(to, name) => nav.follow(entry.row.name, { category: to, name })}
           {...(prev === undefined ? {} : { before: prev.name })}
+          {...(entry.row.from === undefined
+            ? {}
+            : { brought: { from: bringerOf(entry.row.from, extras.label), open: extras.open } })}
         />
       )}
     </div>

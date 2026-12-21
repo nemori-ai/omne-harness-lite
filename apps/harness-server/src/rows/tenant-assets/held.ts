@@ -11,7 +11,7 @@ import {
 } from '@omne-harness/assets'
 import { candidates, list, type Placed, type Registry } from '@omne-harness/dynamis'
 import type { AssetCategoriesService } from '@omne-harness/assets-cordis-contract/cordis'
-import { tenantListing, type AssetsLocal } from '@omne-harness/assets-local'
+import { tenantListing, type AssetsLocal, type PlacedItem } from '@omne-harness/assets-local'
 import { registrySources } from './registry-sources.ts'
 
 type Categories = Pick<AssetCategoriesService, 'held' | 'holdingsOf' | 'view' | 'official'>
@@ -33,6 +33,8 @@ export type HeldOnRegistry = Readonly<{
   registryChanged(): void
   namesOf(tenantRef: string, category: string): HeldNames | undefined
   placed(category: string, tenantRef: string): readonly AssetEntry[]
+  /** The one item a plugin placed for this tenant under this name of the category, with where in its package it lies. */
+  placedItem(capability: CapabilityId, tenantRef: string): PlacedItem | undefined
 }>
 
 type Kept = {
@@ -130,8 +132,30 @@ export function heldOnRegistry(
     if (read.kind !== 'read') return []
     return read.items.flatMap(({ entry }) => placedEntry(category, ref, entry))
   }
+  const placedItemOf = (capability: CapabilityId, ref: string): PlacedItem | undefined => {
+    const at = pointOf(capability.category, ref)
+    if (at === undefined) return undefined
+    const read = list<HeldItem>(at.registry, at.point, null, scopeOfLayer('tenant', ref))
+    if (read.kind !== 'read') return undefined
+    for (const { entry } of read.items) {
+      const { scope, item } = entry
+      if (entry.key !== capability.name || scope[0] !== 'tenant' || scope[1] !== ref) continue
+      if (item.from === undefined || (item.within === undefined && item.valueAt === undefined))
+        continue
+      return {
+        asset: item.asset,
+        version: item.version,
+        enabled: !item.disabled,
+        from: item.from,
+        ...(item.within === undefined ? {} : { within: item.within }),
+        ...(item.valueAt === undefined ? {} : { valueAt: item.valueAt }),
+      }
+    }
+    return undefined
+  }
   return {
     placed: placedOf,
+    placedItem: placedItemOf,
     heldOf(tenant) {
       const state: Kept = {
         place: categories().holdingsOf(tenant, ({ category, name }) => {
