@@ -58,34 +58,47 @@ function trip(which: HostTrip): void {
   send({ event: 'trip', which }, end)
 }
 
-process.on('disconnect', () => app.exit(HOST_EXIT.disconnected))
-process.on('message', async raw => {
+const triedProxyAuth = new Set<number>()
+
+function handleLogin(
+  event: Electron.Event,
+  details: { readonly id?: number },
+  authInfo: { readonly isProxy: boolean },
+  callback: (username?: string, password?: string) => void,
+): void {
+  event.preventDefault()
+  const auth = authInfo.isProxy ? tabs.proxyCredentials() : null
+  const reqId = details.id
+  if (auth === null || (reqId !== undefined && triedProxyAuth.has(reqId))) {
+    callback()
+    return
+  }
+  if (reqId !== undefined) {
+    if (triedProxyAuth.size > 4096) triedProxyAuth.clear()
+    triedProxyAuth.add(reqId)
+  }
+  callback(auth.username, auth.password)
+}
+
+async function handleMessage(raw: unknown): Promise<void> {
   const request = readHostRequest(raw)
   if (request === undefined) return
+  if (request.command.do === 'proxy') triedProxyAuth.clear()
   const result = await answer(phase, request.command, tabs)
   send(
     typeof result === 'string'
       ? { ask: request.ask, refused: result }
       : { ask: request.ask, reply: result },
   )
-})
+}
+
+process.on('disconnect', () => app.exit(HOST_EXIT.disconnected))
+process.on('message', raw => void handleMessage(raw))
 
 for (const seal of APP_SEAL) seal(app)
-const triedProxyAuth = new Set<number>()
-app.on('login', (event, _contents, details, authInfo, callback) => {
-  event.preventDefault()
-  const reqId = (details as { readonly id?: number }).id
-  const auth = authInfo.isProxy ? tabs.proxyCredentials() : null
-  if (auth !== null && (reqId === undefined || !triedProxyAuth.has(reqId))) {
-    if (reqId !== undefined) {
-      if (triedProxyAuth.size > 4096) triedProxyAuth.clear()
-      triedProxyAuth.add(reqId)
-    }
-    callback(auth.username, auth.password)
-  } else {
-    callback()
-  }
-})
+app.on('login', (event, _contents, details, authInfo, callback) =>
+  handleLogin(event, details as { readonly id?: number }, authInfo, callback),
+)
 // A window the person asked for touches no seat; any other window shown, or the host made active without one, does.
 app.on('did-become-active', () => {
   if (!tabs.anyShownOnCommand()) trip('became-active')

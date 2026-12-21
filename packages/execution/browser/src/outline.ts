@@ -157,38 +157,46 @@ function contextualizeCalendarDays(tree: readonly TreeNode[]): readonly TreeNode
   })
 }
 
+type OutlineBucket = 'forms' | 'primary' | 'links' | 'chrome' | 'unnamed'
+
+const ALLOW_UNNAMED_ROLES: ReadonlySet<string> = new Set(['textbox', 'searchbox', 'combobox'])
+
+function bucketOf(
+  node: TreeNode,
+  hoistForms: boolean,
+  byNode: ReadonlyMap<NodeId, TreeNode>,
+  chromeCache: Map<NodeId, boolean>,
+): OutlineBucket {
+  if (node.name.trim().length === 0 && !ALLOW_UNNAMED_ROLES.has(node.role)) return 'unnamed'
+  if (node.role === 'link' && isUnderChrome(node, byNode, chromeCache)) return 'chrome'
+  if (hoistForms && FORM_CONTROL_ROLES.has(node.role)) return 'forms'
+  if (hoistForms && node.role === 'link') return 'links'
+  return 'primary'
+}
+
 function prioritized(tree: readonly TreeNode[]): readonly TreeNode[] {
   const contextual = contextualizeCalendarDays(tree)
   const nodes = listed(contextual)
   const byNode = new Map(contextual.map(node => [node.node, node]))
   const chromeCache = new Map<NodeId, boolean>()
-  const linkCount = nodes.filter(node => node.role === 'link').length
-  const hoistForms = linkCount > 12
-  const forms: TreeNode[] = []
-  const primary: TreeNode[] = []
-  const links: TreeNode[] = []
-  const chrome: TreeNode[] = []
-  const unnamed: TreeNode[] = []
-  for (const node of nodes) {
-    const named = node.name.trim().length > 0
-    if (
-      !named &&
-      node.role !== 'textbox' &&
-      node.role !== 'searchbox' &&
-      node.role !== 'combobox'
-    ) {
-      unnamed.push(node)
-    } else if (isUnderChrome(node, byNode, chromeCache) && node.role === 'link') {
-      chrome.push(node)
-    } else if (hoistForms && FORM_CONTROL_ROLES.has(node.role)) {
-      forms.push(node)
-    } else if (hoistForms && node.role === 'link') {
-      links.push(node)
-    } else {
-      primary.push(node)
-    }
+  const hoistForms = nodes.filter(node => node.role === 'link').length > 12
+  const buckets: Record<OutlineBucket, TreeNode[]> = {
+    forms: [],
+    primary: [],
+    links: [],
+    chrome: [],
+    unnamed: [],
   }
-  return [...forms, ...primary, ...links, ...chrome, ...unnamed]
+  for (const node of nodes) {
+    buckets[bucketOf(node, hoistForms, byNode, chromeCache)].push(node)
+  }
+  return [
+    ...buckets.forms,
+    ...buckets.primary,
+    ...buckets.links,
+    ...buckets.chrome,
+    ...buckets.unnamed,
+  ]
 }
 
 export function outlineOf(tree: readonly TreeNode[], ref: RefFor, budget: number) {
@@ -232,6 +240,25 @@ export function outlineOf(tree: readonly TreeNode[], ref: RefFor, budget: number
   )
 }
 
+function haystackOf(node: TreeNode): string {
+  const val = node.secret || node.value === null ? '' : ` ${node.value}`
+  return `${node.name}${val}`.toLowerCase().replace(/\s+/g, ' ')
+}
+
+function matchTierOf(
+  node: TreeNode,
+  normalized: string,
+  tokens: readonly string[],
+): 'exact' | 'multi' | 'partial' | null {
+  const hay = haystackOf(node)
+  if (hay.includes(normalized)) return 'exact'
+  if (tokens.length <= 1) return null
+  if (tokens.every(token => hay.includes(token))) return 'multi'
+  if (!OUTLINE_ROLES.has(node.role)) return null
+  const hits = tokens.filter(token => token.length >= 2 && hay.includes(token)).length
+  return hits >= Math.ceil(tokens.length * 0.6) ? 'partial' : null
+}
+
 export function matchesFor(
   tree: readonly TreeNode[],
   query: string,
@@ -245,27 +272,18 @@ export function matchesFor(
     .split(/[\s\-_/]+/u)
     .map(token => token.trim())
     .filter(Boolean)
-  const haystackOf = (node: TreeNode) => {
-    const val = node.secret || node.value === null ? '' : ` ${node.value}`
-    return `${node.name}${val}`.toLowerCase().replace(/\s+/g, ' ')
+  const tiers: Record<'exact' | 'multi' | 'partial', TreeNode[]> = {
+    exact: [],
+    multi: [],
+    partial: [],
   }
-  const exact: TreeNode[] = []
-  const multiToken: TreeNode[] = []
-  const partial: TreeNode[] = []
   for (const node of contextual) {
     if ((role !== null && node.role !== role) || node.role === 'none') continue
-    const hay = haystackOf(node)
-    if (hay.includes(normalized)) exact.push(node)
-    else if (tokens.length > 1 && tokens.every(token => hay.includes(token))) multiToken.push(node)
-    else if (
-      tokens.length > 1 &&
-      OUTLINE_ROLES.has(node.role) &&
-      tokens.filter(token => token.length >= 2 && hay.includes(token)).length >=
-        Math.ceil(tokens.length * 0.6)
-    )
-      partial.push(node)
+    const tier = matchTierOf(node, normalized, tokens)
+    if (tier !== null) tiers[tier].push(node)
   }
-  const combined = exact.length + multiToken.length > 0 ? [...exact, ...multiToken] : partial
+  const combined =
+    tiers.exact.length + tiers.multi.length > 0 ? [...tiers.exact, ...tiers.multi] : tiers.partial
   return within(
     combined.map(node => itemOf(node, ref)),
     budget,
