@@ -116,6 +116,30 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
     )
   })
 
+  it('counts an estimate into the cost and says how much of it is estimated, apart from what is not known', async () => {
+    const base = measures(1)
+    const figures = await summaryOf({
+      ...base,
+      cost: {
+        sums: [
+          { unit: 'USD', known: '0.0123', estimated: '0.0746' },
+          { unit: 'usd', known: '0', estimated: '0.5' },
+        ],
+        unknown: 3,
+        estimated: 2,
+      },
+    })
+    expect(figures[0]).toBe(
+      '费用0.0869 USD + 0.5 usd其中估算 0.0746 USD + 0.5 usd（2 笔，按公布单价）；1 笔费用不知道',
+    )
+    cleanup()
+    const all = await summaryOf({
+      ...base,
+      cost: { sums: [{ unit: 'USD', known: '0', estimated: '0.25' }], unknown: 1, estimated: 1 },
+    })
+    expect(all[0]).toBe('费用0.25 USD其中估算 0.25 USD（1 笔，按公布单价）')
+  })
+
   it('writes unknown for a cost with no known sum, tokens all unknown, an unknown ratio and no latency', async () => {
     const base = measures(1)
     const figures = await summaryOf({

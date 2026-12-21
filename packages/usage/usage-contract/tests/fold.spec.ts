@@ -317,6 +317,47 @@ describe('folding, on cases written out', () => {
     ])
   })
 
+  it('keeps an estimate of an unknown cost apart from the known sum, by unit, and counts it among the unknown', () => {
+    const query = checked('UTC', 'none', [])
+    const known = fact({ at: at(1), cost: { unit: 'usd', state: 'known', lexeme: '0.01' } })
+    const guessed = fact({
+      at: at(2),
+      cost: { state: 'unknown' },
+      estimate: { lexeme: '0.25', unit: 'usd' },
+    })
+    const other = fact({
+      at: at(3),
+      cost: { state: 'unknown' },
+      estimate: { lexeme: '0.5', unit: 'openrouter-credit' },
+    })
+    const blind = fact({ at: at(4), cost: { state: 'unknown' } })
+    const result = fold([known, guessed, other, blind], query, { sources: [], undated: 0 })
+    expect(result.total.cost).toEqual({
+      sums: [
+        { unit: 'openrouter-credit', known: '0', estimated: '0.5' },
+        { unit: 'usd', known: '0.01', estimated: '0.25' },
+      ],
+      unknown: 3,
+      estimated: 2,
+    })
+    expect(result.coverage.costUnknown).toBe(3)
+    // Without an estimate the shape is what it was: no estimated count, no estimated sum.
+    expect(fold([known, blind], query, { sources: [], undated: 0 }).total.cost).toEqual({
+      sums: [{ unit: 'usd', known: '0.01' }],
+      unknown: 1,
+    })
+    // An estimate beside a known cost is not one: the known cost is what was paid.
+    const both = fact({
+      at: at(5),
+      cost: { unit: 'usd', state: 'known', lexeme: '0.02' },
+      estimate: { lexeme: '9', unit: 'usd' },
+    })
+    expect(fold([both], query, { sources: [], undated: 0 }).total.cost).toEqual({
+      sums: [{ unit: 'usd', known: '0.02' }],
+      unknown: 0,
+    })
+  })
+
   it('gives the hit rate of the total from the sums when the buckets weigh differently', () => {
     const query = checked('UTC', 'day', [])
     const tokens = (input: string, read: string) => [

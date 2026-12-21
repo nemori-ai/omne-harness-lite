@@ -26,6 +26,7 @@ export type UsageFact = Readonly<{
   cause: string | null
   usage: readonly UsageItem[]
   cost: UsageCost | null
+  estimate?: Readonly<{ lexeme: string; unit: string }>
   durations: Readonly<{
     toResponse: number | null
     toFirstContent: number | null
@@ -89,7 +90,11 @@ export type UsageMeasures = Readonly<{
   interrupted: number
   failed: readonly Readonly<{ cause: string | null; count: number }>[]
   tokens: Readonly<Record<TokenKind, UsageSum>>
-  cost: Readonly<{ sums: readonly Readonly<{ unit: string; known: string }>[]; unknown: number }>
+  cost: Readonly<{
+    sums: readonly Readonly<{ unit: string; known: string; estimated?: string }>[]
+    unknown: number
+    estimated?: number
+  }>
   duration: Readonly<{
     total: UsageSum
     toFirstContent: UsageDistribution

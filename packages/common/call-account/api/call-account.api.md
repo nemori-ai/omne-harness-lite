@@ -20,6 +20,7 @@
 - `UsageItem` · `index.d.ts`
 - `admitRevision` · `index.d.ts`
 - `canonicalAccount` · `index.d.ts`
+- `estimatedAmount` · `index.d.ts`
 - `judgeCallAccount` · `index.d.ts`
 - `payableAmount` · `index.d.ts`
 - `sourceSubtotal` · `index.d.ts`
@@ -117,5 +118,6 @@ export declare function judgeCallAccount(value: unknown): AccountResult;
 export declare function admitRevision(previous: unknown, next: unknown): AccountResult;
 export declare function sourceSubtotal(account: unknown, source: unknown): SubtotalResult;
 export declare function payableAmount(account: unknown): PayableResult;
+export declare function estimatedAmount(account: unknown): PayableResult;
 export declare function canonicalAccount(account: CallAccount): string;
 ```

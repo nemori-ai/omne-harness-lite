@@ -65,8 +65,17 @@ const measures = object({
   },
   cost: {
     rule: object({
-      sums: { rule: array(object({ unit: { rule: text }, known: { rule: decimal } })) },
+      sums: {
+        rule: array(
+          object({
+            unit: { rule: text },
+            known: { rule: decimal },
+            estimated: { rule: decimal, optional: true, since: 5 },
+          }),
+        ),
+      },
       unknown: { rule: count },
+      estimated: { rule: count, optional: true, since: 5 },
     }),
   },
   duration: {
@@ -175,6 +184,11 @@ const fact = object({
         object({ state: { rule: literal('unknown') } }),
       ),
     ),
+  },
+  estimate: {
+    rule: object({ lexeme: { rule: decimal }, unit: { rule: text } }),
+    optional: true,
+    since: 5,
   },
   durations: {
     rule: object({
