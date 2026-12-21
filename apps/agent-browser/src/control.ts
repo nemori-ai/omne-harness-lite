@@ -1,9 +1,12 @@
-import type {
-  BrowserCookie,
-  HostCommand,
-  HostProxy,
-  HostRefusal,
-  HostReply,
+import {
+  readHostAsk,
+  readHostRequest,
+  type BrowserCookie,
+  type HostAnswer,
+  type HostCommand,
+  type HostProxy,
+  type HostRefusal,
+  type HostReply,
 } from '@omne-harness/browser-host-local/host-protocol'
 
 export type HostPhase = 'starting' | 'ready' | 'exiting'
@@ -64,4 +67,24 @@ export async function answer(
   } catch {
     return 'failed'
   }
+}
+
+/** What the host sends back for one message from its parent: a request it cannot read but whose ask it can is
+ * refused at once, so its caller does not wait out its time; one without an ask gets nothing. */
+export async function respond(
+  phase: HostPhase,
+  raw: unknown,
+  tabs: HostTabs,
+  heard: (command: HostCommand) => void = () => {},
+): Promise<HostAnswer | undefined> {
+  const request = readHostRequest(raw)
+  if (request === undefined) {
+    const ask = readHostAsk(raw)
+    return ask === undefined ? undefined : { ask, refused: 'failed' }
+  }
+  heard(request.command)
+  const result = await answer(phase, request.command, tabs)
+  return typeof result === 'string'
+    ? { ask: request.ask, refused: result }
+    : { ask: request.ask, reply: result }
 }

@@ -1,6 +1,6 @@
 import type { BrowserCookie, HostCommand } from '@omne-harness/browser-host-local/host-protocol'
 import { describe, expect, it } from 'vitest'
-import { answer, type HostPhase, type HostTabs } from '../src/control.ts'
+import { answer, respond, type HostPhase, type HostTabs } from '../src/control.ts'
 import { readRendererReport } from '../src/page-report.ts'
 import { refusalAtStart } from '../src/start.ts'
 
@@ -106,6 +106,48 @@ describe('what the host answers, for each phase and command', () => {
       'import a sid',
       'proxy http://127.0.0.1:8888',
     ])
+  })
+
+  it.each([
+    ['a command it does not know', { ask: 7, command: { do: 'fly' } }],
+    ['an identity past its bound', { ask: 7, command: { do: 'open', identity: 'x'.repeat(4097) } }],
+    [
+      'a proxy with a line break',
+      {
+        ask: 7,
+        command: {
+          do: 'proxy',
+          proxy: { rules: 'a\r\nb', bypass: null, username: null, password: null },
+        },
+      },
+    ],
+  ])('refuses at once a request it cannot read but whose ask it can: %s', async (_, raw) => {
+    const tabs = new RecordedTabs()
+    expect(await respond('ready', raw, tabs)).toEqual({ ask: 7, refused: 'failed' })
+    expect(tabs.done).toEqual([])
+  })
+
+  it.each([
+    ['no ask', { command: { do: 'close', target: 't' } }],
+    ['an ask that is no count', { ask: -1, command: { do: 'close', target: 't' } }],
+    ['nothing at all', 'close'],
+  ])('answers nothing to a message with %s', async (_, raw) => {
+    expect(await respond('ready', raw, new RecordedTabs())).toBeUndefined()
+  })
+
+  it('answers a request it reads under its own ask, and tells who heard it first', async () => {
+    const heard: string[] = []
+    const tabs = new RecordedTabs()
+    expect(
+      await respond('ready', { ask: 3, command: COMMANDS[1] }, tabs, command =>
+        heard.push(command.do),
+      ),
+    ).toEqual({ ask: 3, reply: { to: 'close' } })
+    expect(await respond('starting', { ask: 4, command: COMMANDS[1] }, tabs)).toEqual({
+      ask: 4,
+      refused: 'not-ready',
+    })
+    expect(heard).toEqual(['close'])
   })
 
   it('answers failed when a window cannot be made', async () => {

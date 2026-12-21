@@ -148,9 +148,6 @@ type Readers<K extends string, R> = Readonly<Record<K, (fields: Fields) => R | u
 const byKind = <K extends string, R>(readers: Readers<K, R>, kind: unknown, fields: Fields) =>
   typeof kind === 'string' && Object.hasOwn(readers, kind) ? readers[kind as K](fields) : undefined
 
-const nullableText = (value: unknown, limit: number): string | null | undefined =>
-  value === null ? null : text(value, limit)
-
 const PROXY_CONTROL = /[\r\n\0]/u
 const proxyText = (value: unknown, limit: number): string | null | undefined => {
   if (value === null) return null
@@ -202,6 +199,10 @@ const COMMANDS: Readers<HostCommand['do'], HostCommand> = {
 function readCommand(value: unknown): HostCommand | undefined {
   const fields = record(value)
   return fields === undefined ? undefined : byKind(COMMANDS, fields.do, fields)
+}
+
+export function readHostAsk(value: unknown): number | undefined {
+  return count(record(value)?.ask)
 }
 
 export function readHostRequest(value: unknown): HostRequest | undefined {

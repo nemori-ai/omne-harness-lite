@@ -132,6 +132,25 @@ describe('the packaged host as released', () => {
     }
   })
 
+  it('refuses at once a command it cannot read when its ask can be read, and keeps running', async () => {
+    const host = launch(executable)
+    await host.ready
+    const answer = new Promise<unknown>(resolve => {
+      host.child.on('message', raw => {
+        if (typeof raw === 'object' && raw !== null && (raw as { ask?: unknown }).ask === 4242)
+          resolve(raw)
+      })
+    })
+    const at = Date.now()
+    host.child.send({ ask: 4242, command: { do: 'open', identity: 'x'.repeat(4096) } })
+    expect(await Promise.race([answer, sleep(2_000).then(() => 'no answer')])).toEqual({
+      ask: 4242,
+      refused: 'failed',
+    })
+    expect(Date.now() - at).toBeLessThan(1_000)
+    expect(await host.ask({ do: 'seat' })).toEqual({ to: 'seat', visible: 0, unmuted: 0 })
+  })
+
   it('is gone with all its helpers within two seconds of its channel closing', async () => {
     const host = launch(executable)
     await host.ready

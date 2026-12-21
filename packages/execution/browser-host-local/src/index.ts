@@ -5,6 +5,7 @@ export {
   HOST_PROTOCOL,
   HOST_PROTOCOL_KEY,
   clip,
+  readHostAsk,
   readHostMessage,
   readHostRequest,
   readPageEvent,
