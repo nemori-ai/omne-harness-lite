@@ -1,4 +1,5 @@
-import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
+import { readOwnJson } from '../own-json.ts'
+import { writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import {
   decisionAnswersBlock,
   type DecisionAsk,
@@ -135,7 +136,7 @@ export function decisionsCodec(
   return {
     encode() {
       if (fixed === null) return { failure: NOT_A_DECISION }
-      const body = readJsonText(fixed.body.toString('utf8'), limits.json)
+      const body = readOwnJson(fixed.body.toString('utf8'), limits.json)
       if (body.kind !== 'ok') return { failure: NOT_A_DECISION }
       return { ok: { body: body.value, diagnostics: [], replayPrefix: '', carried: [] } }
     },

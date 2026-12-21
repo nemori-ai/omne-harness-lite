@@ -1,6 +1,7 @@
+import { readOwnJson } from '../own-json.ts'
 import { createHash } from 'node:crypto'
 import type { ContentReference } from '@omne-harness/content-block'
-import { writeJsonText, readJsonText, type JsonLimits } from '@omne-harness/json-text'
+import { writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import type {
   GenerationParameter,
   ModelFault,
@@ -439,13 +440,7 @@ export function generationCodec(
         new Map(media.map(each => [referenceKey(each.reference), each])),
       )
       if (!('ok' in body)) return body
-      const text = JSON.stringify(body.ok)
-      const sized = {
-        ...limits.json,
-        maxBytes: Math.max(limits.json.maxBytes, Buffer.byteLength(text, 'utf8')),
-        maxStringLength: Math.max(limits.json.maxStringLength, text.length),
-      }
-      const read = readJsonText(text, sized)
+      const read = readOwnJson(JSON.stringify(body.ok), limits.json)
       if (read.kind !== 'ok')
         return {
           failure: { kind: 'invalid', field: 'request/body', reason: `read-back-${read.kind}` },
