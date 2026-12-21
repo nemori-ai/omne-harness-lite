@@ -575,11 +575,12 @@ function end(input: ResponsesDecoderInput, phase: Phase): StepResult {
     case 'draining':
       return end(input, { kind: 'finished', termination: BUFFER_TRUNCATION, usage: UNREPORTED })
     case 'finished': {
-      const uncached = uncachedInput(phase.usage)
+      const usage = writtenOf(input.record, phase.usage)
+      const uncached = uncachedInput(usage)
       return {
         phase: ENDED,
         facts: [
-          accountFact(input, phase, uncached === 'negative' ? null : uncached),
+          accountFact(input, { ...phase, usage }, uncached === 'negative' ? null : uncached),
           ...(uncached === 'negative'
             ? [diagnosticFact({ kind: 'usage-inconsistent', field: 'input' })]
             : []),
@@ -600,6 +601,13 @@ function counted(name: string, lexeme: string | null): CallAccountReport['usage'
   return lexeme === null
     ? { name, state: 'unknown', unit: 'token' }
     : { name, state: 'known', lexeme, unit: 'token' }
+}
+
+function writtenOf(record: ResponsesRecord, usage: Finished['usage']): Finished['usage'] {
+  const omitted = record.usage?.cacheWrite === 'omitted-at-zero'
+  return omitted && usage.input !== null && usage.cacheWrite === null
+    ? { ...usage, cacheWrite: '0' }
+    : usage
 }
 
 function uncachedInput({ input, cacheRead, cacheWrite }: Finished['usage']): string | null {

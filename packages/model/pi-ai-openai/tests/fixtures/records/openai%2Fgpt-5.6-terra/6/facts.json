@@ -676,7 +676,8 @@
       "usage": [
         {
           "name": "input",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "101",
           "unit": "token"
         },
         {
@@ -693,7 +694,8 @@
         },
         {
           "name": "cache-write",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "0",
           "unit": "token"
         },
         {

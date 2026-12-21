@@ -454,6 +454,56 @@ describe('decode: events written for the case', () => {
     ])
   })
 
+  // On OpenRouter the field is left out when nothing was written (four replies, 2026-12-21).
+  it.each([
+    ['nothing written, nothing read', { cached_tokens: 0 }, 639, '639', '0'],
+    ['nothing written, a cache hit', { cached_tokens: 463836 }, 464264, '428', '0'],
+    ['a write it names', { cached_tokens: 0, cache_write_tokens: 1042 }, 1052, '10', '1042'],
+    ['no read count', {}, 72, null, '0'],
+  ] as const)(
+    'reads an absent write as none on a record that says so: %s',
+    (_, details, total, uncached, written) => {
+      const { facts } = run(
+        [
+          stream.created,
+          ...messageItem(0, 'm1', 'ok'),
+          stream.completed({
+            input_tokens: total,
+            input_tokens_details: details,
+            output_tokens: 5,
+          }),
+        ],
+        decoderOf(responsesRecord({ usage: { cacheWrite: 'omitted-at-zero' } })),
+      )
+      const account = facts.find(fact => fact.kind === 'account')
+      const usage = account?.kind === 'account' ? account.value.usage : []
+      expect(usage.find(item => item.name === 'input')).toEqual(
+        uncached === null
+          ? { name: 'input', state: 'unknown', unit: 'token' }
+          : { name: 'input', state: 'known', lexeme: uncached, unit: 'token' },
+      )
+      expect(usage.find(item => item.name === 'cache-write')).toEqual({
+        name: 'cache-write',
+        state: 'known',
+        lexeme: written,
+        unit: 'token',
+      })
+    },
+  )
+
+  it('leaves the write unknown when the reply reports no usage, even on a record that says so', () => {
+    const { facts } = run(
+      [stream.created, ...messageItem(0, 'm1', 'ok'), stream.completed({ output_tokens: 5 })],
+      decoderOf(responsesRecord({ usage: { cacheWrite: 'omitted-at-zero' } })),
+    )
+    const account = facts.find(fact => fact.kind === 'account')
+    expect(account?.kind === 'account' && account.value.usage[3]).toEqual({
+      name: 'cache-write',
+      state: 'unknown',
+      unit: 'token',
+    })
+  })
+
   it('takes the end marker after the finish and refuses it before', () => {
     const marker = { kind: 'end-marker' } as const
     expect(

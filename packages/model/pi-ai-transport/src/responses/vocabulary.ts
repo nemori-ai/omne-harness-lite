@@ -38,6 +38,7 @@ export type ResponsesRecord = PiModelRecordHead &
     parameters: ParameterTable
     extensions: readonly ExtensionRule[]
     accepts: ResponsesAccepts
+    usage?: Readonly<{ cacheWrite: 'omitted-at-zero' }>
     replay: Readonly<{
       declaration: ProfileReplay
       formats: Readonly<{ produces: string; accepts: readonly string[] }>

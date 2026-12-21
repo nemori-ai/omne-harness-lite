@@ -12,8 +12,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.3-astra",
-          "revision": "1",
-          "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+          "revision": "2",
+          "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
         },
         "provider": "openrouter",
         "model": "openai/gpt-6.3-astra",
@@ -155,16 +155,16 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.3-astra#representation",
-      "revision": "1",
-      "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+      "revision": "2",
+      "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.3-astra",
-          "revision": "1",
-          "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+          "revision": "2",
+          "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -188,8 +188,8 @@
         "supplier": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.3-astra",
-          "revision": "1",
-          "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+          "revision": "2",
+          "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
         },
         "applied": {
           "kind": "reasoning-effort",

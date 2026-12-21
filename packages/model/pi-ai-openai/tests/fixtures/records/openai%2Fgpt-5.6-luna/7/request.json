@@ -12,8 +12,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-5.6-luna",
-          "revision": "6",
-          "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+          "revision": "7",
+          "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
         },
         "provider": "openrouter",
         "model": "openai/gpt-5.6-luna",
@@ -133,16 +133,16 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-luna#representation",
-      "revision": "6",
-      "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+      "revision": "7",
+      "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-5.6-luna",
-          "revision": "6",
-          "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+          "revision": "7",
+          "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -166,8 +166,8 @@
         "supplier": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-5.6-luna",
-          "revision": "6",
-          "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+          "revision": "7",
+          "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
         },
         "applied": {
           "kind": "reasoning-effort",

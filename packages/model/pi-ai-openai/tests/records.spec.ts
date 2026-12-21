@@ -50,14 +50,14 @@ const MODELS = { ...SEALED, ...ADDED }
 // Each model at the revision of its current record; a record changes its revision when its data
 // changes, so the adoption digest of an older revision never names new data.
 const REVISIONS = {
-  'openai/gpt-6.3-astra': '1',
-  'openai/gpt-6.2-astra': '4',
-  'openai/gpt-6.2-sol': '4',
-  'openai/gpt-6.1-sol': '5',
-  'openai/gpt-6.1-terra': '5',
-  'openai/gpt-5.6-terra': '5',
-  'openai/gpt-6-luna': '5',
-  'openai/gpt-5.6-luna': '6',
+  'openai/gpt-6.3-astra': '2',
+  'openai/gpt-6.2-astra': '5',
+  'openai/gpt-6.2-sol': '5',
+  'openai/gpt-6.1-sol': '6',
+  'openai/gpt-6.1-terra': '6',
+  'openai/gpt-5.6-terra': '6',
+  'openai/gpt-6-luna': '6',
+  'openai/gpt-5.6-luna': '7',
   'openai/gpt-6-astra-pro': '2',
   'openai/gpt-6-sol-pro': '2',
   'openai/gpt-6-luna-pro': '2',

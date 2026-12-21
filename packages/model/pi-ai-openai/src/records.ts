@@ -129,6 +129,11 @@ const RESPONSES = {
 
 const MEASURED = '2026-11-18'
 
+const GATEWAY_USAGE = { cacheWrite: 'omitted-at-zero' } as const
+
+const OMITTED_WRITES =
+  'cache_write_tokens is left out when nothing was written: of 2452 replies on the release service 2392 named it above 0, 60 left it out and none named 0; four of the 60 priced with no write give the cost to the last digit (tests/fixtures/observations/cache-write-omitted.json, seen on gpt-6.3-astra and gpt-6.2-sol; the same interface is taken to do so for the other models)'
+
 // Measured apart from the record streams, on the interface of each record: text.format on Responses, response_format on Chat Completions.
 const OUTPUT_SCHEMA_EVIDENCE =
   'packages/model/pi-ai-openai/tests/fixtures/observations/output-schema.json'
@@ -146,6 +151,7 @@ const MATRIX: Readonly<Partial<Record<RecordFact, string>>> = {
   cache:
     'a three-turn session on the release service (live model matrix): with automatic caching and a session key the later requests read 0.996 of their input from the cache on gpt-6.1-terra and gpt-6.2-sol; an explicit breakpoint moved to the newest message each turn read nothing on gpt-6.1-terra. Retention, measured 2026-12-10 on gpt-6-luna through openai (tests/fixtures/observations/cache-retention.json): a 4.8k-token prefix with a session key, last used 20 seconds after it was written, was read whole 1, 3, 5, 10 and 20 minutes later and not 40 or 75 minutes later',
   'system-placement': 'one developer message asking for capital letters: the reply was in capitals',
+  'usage-fields': `input_tokens counts the cache reads (input_tokens_details.cached_tokens) and writes; ${OMITTED_WRITES}`,
 }
 
 // Every fact cites the real stream of this record on the Responses interface; the facts that
@@ -213,6 +219,7 @@ function recordOf(item: Measured) {
     route: { provider: OPENROUTER, model: name },
     status: 'current',
     ...RESPONSES,
+    usage: GATEWAY_USAGE,
     ...(item.files === undefined ? {} : { wire: { ...RESPONSES.wire, file: PDF } }),
     replay: replayOf(item.binding),
     profile:
@@ -295,8 +302,7 @@ const GPT63_GATEWAY: Readonly<Partial<Record<RecordFact, string>>> = {
     'reasoning disabled, one request: refused with 400 "Reasoning is mandatory for this endpoint and cannot be disabled."; no record maps effort none, by the project convention',
   'replay-binding':
     'a reply at effort high with its reasoning item carried into the next request: 930 input tokens, against 919 without the item; carried after the first user message was edited by three tokens: 922, read as dropped, so bound to the prefix',
-  'usage-fields':
-    'input_tokens counts the cache reads (input_tokens_details.cached_tokens) and writes (input_tokens_details.cache_write_tokens); output_tokens_details.reasoning_tokens; usage.cost',
+  'usage-fields': `input_tokens counts the cache reads (input_tokens_details.cached_tokens) and writes (input_tokens_details.cache_write_tokens); output_tokens_details.reasoning_tokens; usage.cost; ${OMITTED_WRITES}`,
 }
 
 const GPT63_DIRECT: Readonly<Partial<Record<RecordFact, string>>> = {
@@ -316,17 +322,18 @@ const GPT63_DIRECT: Readonly<Partial<Record<RecordFact, string>>> = {
 export const OPENAI_RECORDS = [
   {
     name: 'openai/gpt-6.3-astra',
-    revision: '1',
+    revision: '2',
     route: { provider: OPENROUTER, model: 'openai/gpt-6.3-astra' },
     status: 'current',
     ...RESPONSES,
+    usage: GATEWAY_USAGE,
     wire: GPT63_WIRE,
     replay: replayOf('prefix'),
     profile: GPT63_PROFILE,
     meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
     provenance: provenanceOf(
       'openai/gpt-6.3-astra',
-      '1',
+      '2',
       GPT63_MEASURED,
       GPT63_GATEWAY,
       OUTPUT_SCHEMA_FITS,
@@ -375,7 +382,7 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-6-luna',
-    revision: '5',
+    revision: '6',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'sol-luna-auto-proxy/1',
@@ -392,14 +399,14 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-6.1-sol',
-    revision: '5',
+    revision: '6',
     binding: 'none',
     profile: GPT61_SOL_PROFILE,
     image: 'sol-luna-auto-proxy/1',
   }),
   recordOf({
     model: 'gpt-6.1-terra',
-    revision: '5',
+    revision: '6',
     binding: 'none',
     profile: GPT61_TERRA_PROFILE,
     image: 'sol-luna-auto-proxy/1',
@@ -416,7 +423,7 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-5.6-terra',
-    revision: '5',
+    revision: '6',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'gpt56-patch/1',
@@ -433,7 +440,7 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-5.6-luna',
-    revision: '6',
+    revision: '7',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'gpt56-patch/1',
@@ -454,14 +461,14 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-6.2-astra',
-    revision: '4',
+    revision: '5',
     binding: 'prefix',
     profile: gpt62Profile('gpt-6.2-astra'),
     image: 'sol-luna-auto-proxy/1',
   }),
   recordOf({
     model: 'gpt-6.2-sol',
-    revision: '4',
+    revision: '5',
     binding: 'prefix',
     profile: gpt62Profile('gpt-6.2-sol'),
     image: 'sol-luna-auto-proxy/1',
