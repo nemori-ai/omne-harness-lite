@@ -3123,6 +3123,7 @@ export type ModelProviderEndpoint = Readonly<{
     protocol: string;
     url: string;
     endMarker?: string;
+    requestEncoding?: 'gzip';
 }>;
 type CatalogCommon = Readonly<{
     model: string;

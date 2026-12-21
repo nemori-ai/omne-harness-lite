@@ -56,6 +56,7 @@ export function transportOver(
     limits?: PiTransportLimits
     onConnectRetry?: PiTransportConfig['onConnectRetry']
     onResponseBody?: PiTransportConfig['onResponseBody']
+    requestEncoding?: 'gzip'
   }>,
 ): TransportUnderTest {
   const family = createTestFamily()
@@ -66,7 +67,15 @@ export function transportOver(
     families: family.families,
     routes: {
       [SUPPLIER.provider]: {
-        endpoints: { 'chat-completions': { url: options.url, endMarker: END_MARKER } },
+        endpoints: {
+          'chat-completions': {
+            url: options.url,
+            endMarker: END_MARKER,
+            ...(options.requestEncoding === undefined
+              ? {}
+              : { requestEncoding: options.requestEncoding }),
+          },
+        },
         accounting: options.accounting ?? GATEWAY_ACCOUNTING,
         auth: options.auth === undefined ? { kind: 'bearer', item: 'apiKey' } : options.auth,
       },

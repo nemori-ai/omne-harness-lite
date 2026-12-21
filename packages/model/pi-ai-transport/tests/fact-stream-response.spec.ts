@@ -51,6 +51,7 @@ async function factsOf(
     route: {
       url: new URL('https://gateway.test/'),
       endMarker: null,
+      requestEncoding: null,
       framing: 'events',
       accounting: options.accounting ?? OPENROUTER_ACCOUNTING,
       auth: null,
