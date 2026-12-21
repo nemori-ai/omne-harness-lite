@@ -2,9 +2,11 @@ import type { AccessContribution, AnswerOf } from '@omne-harness/access-cordis-c
 import { pluginProtocol, wantedOf, type PluginProtocol } from '@omne-harness/plugin-protocol'
 import { actingFor, tenantText } from './acting.ts'
 import { createWantedObservation } from './observe-wanted.ts'
+import { operatorRowOperations } from './operator-row-operations.ts'
 import type {
   Asker,
   KeptData,
+  OperatorRows,
   PluginReports,
   PluginSource,
   SourcePlugin,
@@ -16,6 +18,8 @@ export type PluginContributionInput = Readonly<{
   source: PluginSource
   reports: PluginReports
   data: KeptData
+  /** Absent: this deployment takes no operator row from a plugin, and says so. */
+  operatorRows?: OperatorRows
 }>
 
 type Answer<K extends keyof PluginProtocol['operations']> = AnswerOf<
@@ -45,7 +49,7 @@ function loadable(offered: readonly SourcePlugin[]): readonly SourcePlugin[] {
 export function createPluginContribution(
   input: PluginContributionInput,
 ): AccessContribution<PluginProtocol> {
-  const { principals, source, reports, data } = input
+  const { principals, source, reports, data, operatorRows } = input
   const listed = (asker: Asker) =>
     source.list(asker).catch(() => ({ kind: 'unavailable' as const }))
 
@@ -140,6 +144,7 @@ export function createPluginContribution(
         if (done.kind === 'done') return { outcome: 'succeeded', body: done.value }
         return done.kind === 'unknown' ? UNKNOWN : UNAVAILABLE
       },
+      ...operatorRowOperations({ principals, source, operatorRows, listed }),
     },
     observations: { 'observe-wanted': createWantedObservation({ principals, source, reports }) },
   }

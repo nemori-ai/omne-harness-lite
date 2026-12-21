@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -17,6 +18,10 @@ import {
 import { SUPERVISE_USAGE, superviseCommand } from './local/supervise-command.ts'
 import { refusedByPointer } from './local/install-root.ts'
 import { SWAP_USAGE, swapCommand } from './local/swap-command.ts'
+import { EXTERNAL_USAGE, externalCommand } from './local/external-command.ts'
+import { stateDirOfLine, writeStartOutcome } from './local/start-outcome.ts'
+import { STATUS_USAGE, statusCommand } from './local/status-command.ts'
+import { SERVICE_USAGE, serviceCommand, serviceDeps } from './local/service-command.ts'
 import { VERSIONS_USAGE, versionsCommand } from './local/versions-command.ts'
 import { versionCommand } from './local/version-command.ts'
 import { endProcess } from './process-end.ts'
@@ -78,11 +83,22 @@ async function mainServe(argv: readonly string[]): Promise<number> {
     // The first step of coming up: a build the pointer does not name takes no lock and reads no state.
     const refused = refusedByPointer(root, process.argv[1] ?? '')
     if (refused !== null) {
+      // A build the pointer does not name leaves the state directory as it is, the record of starts too.
       process.stderr.write(`serve: ${refused}\n`)
       return 2
     }
   }
   return serveUntilStopped(await serveInputs(values), values['stop-on-stdin-close'] === true)
+}
+
+const isRefusal = (error: unknown): boolean => error instanceof NotSetUpError || isUsageError(error)
+
+/** A `serve` of the state directory that did not come up leaves why where the status reads it. */
+function refusedServe(argv: readonly string[], detail: string, exitCode: number): void {
+  if (argv.includes('--role') || argv.some(arg => arg.startsWith('--role='))) return
+  const stateDir = stateDirOfLine(argv, process.env)
+  if (stateDir === undefined) return
+  writeStartOutcome(stateDir, { outcome: exitCode === 2 ? 'refused' : 'failed', detail, exitCode })
 }
 
 function isUsageError(error: unknown): boolean {
@@ -132,6 +148,44 @@ async function mainSwap(argv: readonly string[]): Promise<number> {
   }
 }
 
+async function mainService(argv: readonly string[]): Promise<number> {
+  const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)
+  try {
+    return await serviceCommand(
+      argv,
+      line(process.stdout),
+      line(process.stderr),
+      serviceDeps(realpathSync(process.argv[1] ?? '')),
+    )
+  } catch (error) {
+    if (!isUsageError(error)) throw error
+    process.stderr.write(`service: ${(error as Error).message}\n${SERVICE_USAGE}\n`)
+    return 2
+  }
+}
+
+async function mainStatus(argv: readonly string[]): Promise<number> {
+  const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)
+  try {
+    return await statusCommand(argv, line(process.stdout), line(process.stderr))
+  } catch (error) {
+    if (!isUsageError(error)) throw error
+    process.stderr.write(`status: ${(error as Error).message}\n${STATUS_USAGE}\n`)
+    return 2
+  }
+}
+
+async function mainExternal(argv: readonly string[]): Promise<number> {
+  const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)
+  try {
+    return await externalCommand(argv, line(process.stdout), line(process.stderr))
+  } catch (error) {
+    if (!isUsageError(error)) throw error
+    process.stderr.write(`external: ${(error as Error).message}\n${EXTERNAL_USAGE}\n`)
+    return 2
+  }
+}
+
 function mainVersions(argv: readonly string[]): number {
   const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)
   try {
@@ -147,6 +201,9 @@ async function main(argv: readonly string[]): Promise<number> {
   // The supervisor is named first: the rest of the line belongs to the `serve` it starts.
   if (argv[0] === 'supervise') return mainSupervise(argv.slice(1))
   if (argv[0] === 'swap') return mainSwap(argv.slice(1))
+  if (argv[0] === 'external') return mainExternal(argv.slice(1))
+  if (argv[0] === 'status') return mainStatus(argv.slice(1))
+  if (argv[0] === 'service') return mainService(argv.slice(1))
   if (argv[0] === 'versions') return mainVersions(argv.slice(1))
   if (argv[0] === '--version') {
     const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)
@@ -168,6 +225,7 @@ async function main(argv: readonly string[]): Promise<number> {
   try {
     return serve ? await mainServe(argv) : await mainS0(argv)
   } catch (error) {
+    if (serve) refusedServe(argv, (error as Error).message, isRefusal(error) ? 2 : 1)
     if (error instanceof NotSetUpError) {
       process.stderr.write(`serve: not set up: ${error.message}
 Run \`harness-server setup\` first.

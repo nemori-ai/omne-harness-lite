@@ -52,40 +52,54 @@ export function answerParent(topic: string, handle: ChannelHandler): Channel {
 
 let asked = 0
 
+type Child = Readonly<{ process: ChildProcess; exited: Promise<void>; role: string }>
+type Pending = Readonly<{ tell: (line: Line) => void; settle: () => void }>
+
+const inFlight = new WeakMap<ChildProcess, Map<number, Pending>>()
+
+function pendingTo(child: Child): Map<number, Pending> {
+  const known = inFlight.get(child.process)
+  if (known !== undefined) return known
+  const pending = new Map<number, Pending>()
+  inFlight.set(child.process, pending)
+  child.process.on('message', (said: unknown) => {
+    if (typeof said !== 'object' || said === null) return
+    const reply = said as Said
+    const waiting = pending.get(reply.control)
+    if (waiting === undefined) return
+    if (reply.line !== undefined) waiting.tell(reply.line)
+    if (reply.done === true) waiting.settle()
+  })
+  void child.exited.then(() => {
+    for (const waiting of pending.values()) {
+      waiting.tell({ kind: 'result', outcome: 'failed', detail: `the ${child.role} process ended` })
+      waiting.settle()
+    }
+  })
+  return pending
+}
+
+export const pendingOf = (child: Child): number => inFlight.get(child.process)?.size ?? 0
+
 /** In the daemon: passes one request to a child under a topic and relays every line of its reply. */
-export function askChild(
-  child: Readonly<{ process: ChildProcess; exited: Promise<void>; role: string }>,
-  topic: string = CONTROL_TOPIC,
-): ChannelHandler {
+export function askChild(child: Child, topic: string = CONTROL_TOPIC): ChannelHandler {
   return (asking, tell) =>
     new Promise<void>(resolve => {
       asked += 1
       const control = asked
-      let settled = false
-      const settle = (): void => {
-        if (settled) return
-        settled = true
-        child.process.off('message', onMessage)
-        resolve()
-      }
-      const onMessage = (said: unknown): void => {
-        if (settled || typeof said !== 'object' || said === null) return
-        const reply = said as Said
-        if (reply.control !== control) return
-        if (reply.line !== undefined) tell(reply.line)
-        if (reply.done === true) settle()
-      }
-      child.process.on('message', onMessage)
-      void child.exited.then(() => {
-        if (settled) return
-        tell({ kind: 'result', outcome: 'failed', detail: `the ${child.role} process ended` })
-        settle()
-      })
       if (!child.process.connected) {
         tell({ kind: 'result', outcome: 'failed', detail: `the ${child.role} process ended` })
-        settle()
+        resolve()
         return
       }
+      const pending = pendingTo(child)
+      pending.set(control, {
+        tell,
+        settle: () => {
+          pending.delete(control)
+          resolve()
+        },
+      })
       child.process.send({ control, topic, request: asking })
     })
 }

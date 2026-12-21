@@ -4,6 +4,7 @@ import { openControl, withStop, type ControlPort } from './control-port.ts'
 import { answerParent, CONTROL_TOPIC } from './parent-channel.ts'
 import type { LoadedRow } from './readiness.ts'
 import type { RowSupervision } from './shutdown.ts'
+import { isExternalRequest, type createExternals } from './external-live.ts'
 import { createSwapper, type SwapInput } from './swap.ts'
 
 type Record = { readonly kind: string } & Readonly<{ [key: string]: unknown }>
@@ -26,6 +27,7 @@ export type ServeWatch = Readonly<{
     stop?: (reason: string) => void
     /** True in a child of the daemon: the daemon holds the port and passes requests on. */
     viaParent?: boolean
+    externals?: ReturnType<typeof createExternals>
   }> &
     Pick<SwapInput, 'rows' | 'external' | 'trust' | 'applied' | 'wrap' | 'stopWithin'>
 }>
@@ -53,7 +55,7 @@ async function controlOf(
 ): Promise<ControlPort | undefined> {
   const { control, write, stderr } = input
   if (control === undefined) return undefined
-  const { stateRoot, stop, viaParent, ...tree } = control
+  const { stateRoot, stop, viaParent, externals, ...tree } = control
   const handles = input.registry
   const swapper = createSwapper({
     ...tree,
@@ -63,11 +65,18 @@ async function controlOf(
     standWithinMs: input.startDeadlineMs,
     ...hooks,
   })
+  const answer: typeof swapper = async (asking, tell) => {
+    if (typeof asking === 'object' && asking !== null && Reflect.get(asking, 'op') === 'status')
+      return tell({ kind: 'status', external: externals?.status() ?? [] })
+    return externals !== undefined && isExternalRequest(asking)
+      ? externals(asking, tell)
+      : swapper(asking, tell)
+  }
   try {
-    const handler = stop === undefined ? swapper : withStop(swapper, stop)
+    const handler = stop === undefined ? answer : withStop(answer, stop)
     const port =
       viaParent === true
-        ? answerParent(CONTROL_TOPIC, swapper)
+        ? answerParent(CONTROL_TOPIC, answer)
         : await openControl(stateRoot, handler)
     // The record does not carry the path: it is the state directory, which stays off the output.
     write({ kind: 'control-port', open: true })

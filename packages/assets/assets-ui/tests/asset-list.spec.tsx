@@ -422,7 +422,7 @@ it('C14 递归：类别自己的页面经治理口拿到的列表与动作结果
   own.close()
 })
 
-it('L-from 一份 plugin 带来的一行写来自哪份 plugin；打开只能看，不去读它、没有启停与移除，钮回到那份 plugin', async () => {
+it('L-from 一份 plugin 带来的一行写来自哪份 plugin；打开与官方的一样看全它，只是没有启停、移除与设置，钮回到那份 plugin', async () => {
   const fake = createFakeClient()
   serveSettings(fake)
   const described: string[] = []
@@ -431,7 +431,13 @@ it('L-from 一份 plugin 带来的一行写来自哪份 plugin；打开只能看
     [skill('notes', { from: 'plugin:tidy', holding: 'brought:plugin:tidy/skill/notes' })],
     row => {
       described.push(row.name)
-      return undefined
+      return {
+        item: row,
+        revision: 0,
+        content: { kind: 'directory', entries: [{ path: 'SKILL.md', bytes: 60 }] },
+        standing: { kind: 'selected' },
+        settings: false,
+      }
     },
   )
   const opened: string[] = []
@@ -450,11 +456,16 @@ it('L-from 一份 plugin 带来的一行写来自哪份 plugin；打开只能看
   expect(row.getByRole('button').textContent).toContain('来自 Plugin「tidy」')
   fireEvent.click(row.getByRole('button'))
   await settle()
+  await settle()
   const page = screen.getByRole('region', { name: 'notes' })
-  expect(page.textContent).toContain('启用、禁用、移除与设置都在那一份里')
+  expect(described).toEqual(['notes'])
+  expect(page.textContent).toContain('来自 Plugin「tidy」')
+  expect(page.textContent).toContain('随 Plugin「tidy」一起启用、禁用与移除')
+  fireEvent.click(within(page).getByText('这一份的详情'))
+  await settle()
+  expect(page.textContent).toContain('SKILL.md')
   expect(within(page).queryByRole('switch')).toBeNull()
   expect(within(page).queryByRole('button', { name: /禁用|启用|移除|更多/u })).toBeNull()
-  expect(described).toEqual([])
   fireEvent.click(within(page).getByRole('button', { name: '去 Plugin「tidy」' }))
   expect(opened).toEqual(['plugin:tidy'])
 })

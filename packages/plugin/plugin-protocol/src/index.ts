@@ -15,6 +15,7 @@ export {
   type OAuthClientDeclaration,
   type OutboundCredential,
   type PluginKind,
+  type OperatorRow,
   type PluginManifest,
   type Side,
   type SideName,
@@ -44,6 +45,7 @@ export {
   type PluginFailureLine,
   type PluginRefusal,
   type PluginSpot,
+  type OperatorRowView,
   type ReportedPointContract,
 } from './plugin-protocol.ts'
 export {

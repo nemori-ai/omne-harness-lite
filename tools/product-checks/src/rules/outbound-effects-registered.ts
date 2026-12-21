@@ -26,6 +26,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'gated: the front door hands a request to the worker socket of this assembly, so no state leaves the assembly',
   'harness-server/src/local/supervise-command.ts':
     'not the server: the supervisor process that starts it',
+  'harness-server/src/local/service-command.ts':
+    'not the server: the operator command that asks launchctl of this machine to hold the supervisor',
   'model/pi-ai-transport/src/http.ts':
     'gated: a request starts after beforeStart of the send boundary (row model-records)',
   'model/pi-ai-transport/src/pool-agent.ts': 'no effect: the connection pool of the requests',

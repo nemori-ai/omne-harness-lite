@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { memberName } from '@omne-harness/plugin-protocol'
+import { memberName, type OperatorRowView } from '@omne-harness/plugin-protocol'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PluginPage } from '../src/view/plugin-page.tsx'
 import type { KeptAmount, KeptCleared, KeptDataFace } from '../src/view/kept-data.ts'
+import type { OperatorRowsFace, OperatorRowsRead, RowChanged } from '../src/view/operator-rows.ts'
 import type {
   DeclaredSettings,
   PluginDetail,
@@ -464,6 +465,105 @@ describe('what the plugin keeps', () => {
       fireEvent.click(within(panel).getByRole('button', { name: '删掉' }))
     })
     expect(screen.getByRole('dialog').textContent).toContain(said)
+  })
+})
+
+describe('the operator rows a plugin brings', () => {
+  const ROW: OperatorRowView = {
+    id: 'av-project-host',
+    title: '主创的工程宿主',
+    requires: ['protocolCalls'],
+    pin: 'sha256:0123456789abcdef',
+    files: 3,
+    bytes: 2048,
+    state: 'absent',
+    running: null,
+    detail: null,
+  }
+  function bringing(reads: OperatorRowsRead[], changed: RowChanged) {
+    const asked: string[] = []
+    const operator: OperatorRowsFace = {
+      describe: async name => {
+        asked.push(`describe ${name}`)
+        return reads.shift() ?? { kind: 'unavailable' }
+      },
+      add: async (name, row) => {
+        asked.push(`add ${name} ${row}`)
+        return changed
+      },
+      remove: async (name, row) => {
+        asked.push(`remove ${name} ${row}`)
+        return changed
+      },
+    }
+    const fake = viewOf({ kind: 'read', asset: { effect: EFFECT } }, true)
+    render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+        operator={operator}
+      />,
+    )
+    return asked
+  }
+
+  it('says what each one is, the services it needs and its pin, and adds it only once the person agrees', async () => {
+    const added = { ...ROW, state: 'added', running: 'yes' } as const
+    const asked = bringing(
+      [
+        { kind: 'read', here: 'consent', rows: [ROW] },
+        { kind: 'read', here: 'consent', rows: [added] },
+      ],
+      { kind: 'done', row: added },
+    )
+    const row = await screen.findByText(/要用宿主的服务：protocolCalls/u)
+    expect(row.textContent).toContain('0123456789ab')
+    expect(screen.getByText('没装。')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '同意并装上' }))
+    const panel = screen.getByRole('dialog')
+    expect(panel.textContent).toContain('它会在服务端里运行（av-project-host，指纹 0123456789ab）')
+    expect(asked).toEqual(['describe tool-kit'])
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole('button', { name: '同意并装上' }))
+    })
+    expect(asked).toEqual([
+      'describe tool-kit',
+      'add tool-kit av-project-host',
+      'describe tool-kit',
+    ])
+    expect(await screen.findByText('已装上，在运行。')).toBeTruthy()
+    // Taking it down is occasional: it sits behind the row's ⋯, not as a worded button.
+    expect(screen.queryByRole('button', { name: '撤下' })).toBeNull()
+    fireEvent.pointerDown(screen.getByRole('button', { name: '「主创的工程宿主」的更多' }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '撤下…' }))
+    expect(screen.getByRole('dialog').textContent).toContain('它马上停下')
+  })
+
+  it('keeps the panel open with what the server said when it is refused', async () => {
+    bringing([{ kind: 'read', here: 'consent', rows: [ROW] }], {
+      kind: 'refused',
+      detail: 'it needs storage, which it did not say it needs',
+    })
+    fireEvent.click(await screen.findByRole('button', { name: '同意并装上' }))
+    await act(async () => {
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: '同意并装上' }),
+      )
+    })
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'it needs storage, which it did not say it needs',
+    )
+  })
+
+  it('offers nothing to press where the operator adds them by hand, and says how', async () => {
+    bringing([{ kind: 'read', here: 'operator', rows: [ROW] }], { kind: 'unknown' })
+    expect(await screen.findByText(/harness-server external add/u)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '同意并装上' })).toBeNull()
   })
 })
 

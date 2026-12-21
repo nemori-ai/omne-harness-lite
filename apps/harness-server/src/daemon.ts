@@ -1,5 +1,5 @@
 import { pluginRows, type PluginRow } from './types.ts'
-import { rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
@@ -8,6 +8,8 @@ import { flushCompileCache } from './compile-cache.ts'
 import type { Child, ChildEnd, ChildFiles, ChildSetting } from './daemon-children.ts'
 import { Children, socketOf, stopAll, stopAsked, supervise } from './daemon-supervision.ts'
 import { Front } from './daemon-front.ts'
+import { layerWith, type Layer } from './daemon-external.ts'
+import { externalRequest, isExternalRequest } from './external-live.ts'
 import { Liveness } from './daemon-liveness.ts'
 import { askChild, UNIT_TOPIC } from './parent-channel.ts'
 import { loadTree } from './plugin-tree.ts'
@@ -381,6 +383,94 @@ export async function notUp(
   return 'up'
 }
 
+function externalsOf(
+  options: DaemonOptions,
+  cast: Cast,
+  ask: AskChild,
+): (asking: unknown, tell: (line: Line) => void) => Promise<void> {
+  let busy = false
+  return async (asking, tell) => {
+    const refuse = (reason: string, detail: string): void =>
+      tell({ kind: 'result', outcome: 'refused', reason, detail })
+    const parsed = externalRequest.safeParse(asking)
+    if (!parsed.success) return refuse('bad-request', parsed.error.issues[0]?.message ?? '')
+    const file = cast.files.operator
+    if (file === undefined || options.operator === undefined)
+      return refuse('no-operator-layer', 'this daemon started without an operator layer')
+    if (busy) return refuse('busy', 'another external request is in flight')
+    busy = true
+    try {
+      const before = readFileSync(file, 'utf8')
+      const layer = layerWith(
+        JSON.parse(before) as Layer,
+        options.distribution as Parameters<typeof layerWith>[1],
+        parsed.data,
+      )
+      writeFileSync(file, JSON.stringify(layer), { mode: 0o600 })
+      const running = cast.slots.filter(slot => cast.children.of(slot) !== undefined)
+      const answers = await Promise.all(
+        running.map(async slot => ({
+          slot: slot.slot as number,
+          lines: (await ask('worker', 'control', parsed.data, slot.slot as number)) ?? [],
+        })),
+      )
+      const result = (lines: readonly Line[]) => lines.find(line => line['kind'] === 'result')
+      const refused = answers.filter(
+        each => result(each.lines)?.['outcome'] === 'refused' && parsed.data.action === 'add',
+      )
+      if (refused.length > 0) {
+        writeFileSync(file, before, { mode: 0o600 })
+        const back = { op: 'external', action: 'remove', id: parsed.data.id }
+        await Promise.all(
+          answers
+            .filter(each => result(each.lines)?.['outcome'] === 'added')
+            .map(each => ask('worker', 'control', back, each.slot)),
+        )
+        tell(result(refused[0]?.lines ?? []) ?? { kind: 'result', outcome: 'refused' })
+        return
+      }
+      tell({
+        kind: 'result',
+        outcome: parsed.data.action === 'add' ? 'added' : 'removed',
+        id: parsed.data.id,
+        workers: answers.map(each => ({ slot: each.slot, ...result(each.lines) })),
+      })
+    } finally {
+      busy = false
+    }
+  }
+}
+
+export function swapsAfter(swaps: readonly unknown[], done: unknown): unknown[] {
+  const rowOf = (asking: unknown) =>
+    typeof asking === 'object' && asking !== null ? Reflect.get(asking, 'row') : undefined
+  const row = rowOf(done)
+  return [...swaps.filter(each => row === undefined || rowOf(each) !== row), done]
+}
+
+const isStatusRequest = (asking: unknown): boolean =>
+  typeof asking === 'object' && asking !== null && Reflect.get(asking, 'op') === 'status'
+
+async function statusOf(options: DaemonOptions, cast: Cast, ask: AskChild): Promise<Line> {
+  const running = cast.slots.filter(slot => cast.children.of(slot) !== undefined)
+  const first = running[0]
+  const told =
+    first === undefined ? null : await ask('worker', 'control', { op: 'status' }, first.slot)
+  const external = told?.find(line => line['kind'] === 'status')?.['external'] ?? null
+  return {
+    kind: 'status',
+    serving: true,
+    pid: process.pid,
+    port: options.port,
+    storage: { pid: cast.children.of(cast.storage)?.pid ?? null },
+    workers: cast.slots.map(slot => ({
+      slot: slot.slot,
+      pid: cast.children.of(slot)?.pid ?? null,
+    })),
+    external,
+  }
+}
+
 type Served = Readonly<{
   heartbeat: ReturnType<typeof setInterval>
   door: Server
@@ -410,10 +500,13 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
     await askChild(child, topic)(asking, line => lines.push(line))
     return lines
   }
+  const externals = externalsOf(options, cast, ask)
   const control = await openControl(
     stateRoot,
     withStop(
       async (asking, tell) => {
+        if (isExternalRequest(asking)) return externals(asking, tell)
+        if (isStatusRequest(asking)) return tell(await statusOf(options, cast, ask))
         const swap =
           typeof asking === 'object' &&
           asking !== null &&
@@ -431,7 +524,8 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
         const refused = lines.filter(
           line => line['kind'] === 'result' && line['outcome'] !== 'swapped',
         )
-        if (refused.length === 0) cast.swaps.push(asking)
+        if (refused.length === 0)
+          cast.swaps.splice(0, cast.swaps.length, ...swapsAfter(cast.swaps, asking))
         for (const line of lines) if (!refused.includes(line)) tell(line)
         for (const line of refused) tell(line)
       },
@@ -515,9 +609,10 @@ async function wound(
   starts.stop()
   clearInterval(served.heartbeat)
   await served.control?.close()
-  await new Promise<void>(resolve => {
+  const doorClosed = new Promise<void>(resolve => {
     served.door.close(() => resolve())
   })
+  served.door.closeIdleConnections()
   if (loop !== undefined) options.write(loop)
   const started = names.filter(name => children.of(name) !== undefined)
   const starting = new Set(
@@ -526,6 +621,8 @@ async function wound(
       .map(name => name.slot),
   )
   const stopped = await stopAll(children, started, options.shutdownDeadlineMs)
+  served.door.closeAllConnections()
+  await doorClosed
   const left = stopped.filter(
     each => each.overall === 'settled' || each.slot === undefined || !starting.has(each.slot),
   )

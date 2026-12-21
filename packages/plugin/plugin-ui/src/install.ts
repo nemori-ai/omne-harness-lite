@@ -17,8 +17,11 @@ import {
 import {
   LENT_ENTRIES,
   needProtocol,
+  needStanding,
   protocolClientOf,
   type Changes,
+  type NeedStanding,
+  type ProtocolNeed,
   type ClientGuestForm,
   type ClientHandedPiece,
   type ClientPort,
@@ -73,16 +76,30 @@ type Fault = Readonly<{ reason: string; absent?: Absent }>
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
+const protocolNeeds = (needs: readonly string[]): ReadonlyMap<string, ProtocolNeed> =>
+  new Map(
+    needs.flatMap(need => {
+      const key = PROTOCOL.exec(need)
+      return key === null ? [] : [[need, needProtocol({ name: key[1]!, major: Number(key[2]) })]]
+    }),
+  )
+
 /** What the code of a plugin may do with the shell: nothing that puts. Putting stays with the loader. */
-const guestOf = (shell: InstallShell): object =>
-  Object.freeze({
+const guestOf = (shell: InstallShell, needs: readonly string[] = []): object => {
+  const protocols = protocolNeeds(needs)
+  return Object.freeze({
     navigate: (page: string, subject?: string) => shell.navigate(page, subject),
     toast: (toast: Toast) => shell.toast(toast),
+    standing: (need: string): NeedStanding | undefined => {
+      const protocol = protocols.get(need)
+      return protocol === undefined ? undefined : needStanding(shell.registry(), protocol)
+    },
     scope: Object.freeze({
       get: () => shell.scope.get(),
       subscribe: (listener: (scope: string | undefined) => void) => shell.scope.subscribe(listener),
     }),
   })
+}
 
 type Pending = Readonly<{
   member: ModuleMember
@@ -260,7 +277,7 @@ function handedTo(
     ...code.given,
     ...topExtra,
     ...(mergedUi !== undefined && { ui: mergedUi }),
-    shell: guestOf(shell),
+    shell: guestOf(shell, Object.keys(ports)),
     ports,
     ...(files !== undefined && { files: filesAt(files) }),
   })

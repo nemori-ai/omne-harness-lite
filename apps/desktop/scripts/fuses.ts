@@ -9,6 +9,7 @@ import {
 } from '@electron/fuses'
 import type { AfterPackContext } from 'electron-builder'
 import { type PackagedProfile, bundleDir } from './build-profile.ts'
+import { signsLocally, signWithLocalIdentity } from './local-signing.ts'
 import { writeNsisFileList } from './nsis-files.ts'
 import { packagedBinary } from './packaged-path.ts'
 
@@ -121,6 +122,18 @@ export default async function afterPack(context: AfterPackContext): Promise<void
     ...Object.fromEntries(FUSE_NAMES.map(name => [FuseV1Options[name], fuses[name]])),
   } as Parameters<typeof flipFuses>[1])
   await checkPackagedFuses(binary, profile)
+  const local = {
+    platform: context.electronPlatformName,
+    temporarySlice,
+    configuredIdentity: context.packager.config.mac?.identity,
+  }
+  // A local build signs with this Mac's own identity when it has one, so the keychain asks only once.
+  if (signsLocally(local)) {
+    const app = join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`)
+    const identity = signWithLocalIdentity(app, process.env)
+    if (identity !== undefined)
+      process.stdout.write(`  • signed with the local identity ${identity}\n`)
+  }
   if (context.electronPlatformName === 'win32' && profile === 'release')
     writeNsisFileList(context.appOutDir, context.packager.projectDir, Arch[context.arch])
 }

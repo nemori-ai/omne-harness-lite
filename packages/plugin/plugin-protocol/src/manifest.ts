@@ -43,6 +43,13 @@ export type Side = Readonly<{
   oauth?: Readonly<{ clients: readonly OAuthClientDeclaration[] }>
 }>
 
+export type OperatorRow = Readonly<{
+  id: string
+  title: string
+  directory: string
+  requires: readonly string[]
+}>
+
 /** What a plugin puts where, as data: nothing of it has to run to know what it puts. */
 export type PluginManifest = Readonly<{
   schema: typeof MANIFEST_SCHEMA
@@ -51,6 +58,7 @@ export type PluginManifest = Readonly<{
   kind?: PluginKind
   client?: Side
   server?: Side
+  operator?: Readonly<{ rows: readonly OperatorRow[] }>
 }>
 
 export type ManifestRead =
@@ -67,7 +75,15 @@ const NAME = /^[a-z][a-z0-9-]{0,63}$/u
 const SEGMENT = /^[A-Za-z0-9._-]+$/u
 const WAYS = ['data', 'directory', 'module'] as const
 const KINDS: readonly PluginKind[] = ['skin']
-const READ: readonly string[] = ['schema', 'name', 'summary', 'kind', 'client', 'server']
+const READ: readonly string[] = [
+  'schema',
+  'name',
+  'summary',
+  'kind',
+  'client',
+  'server',
+  'operator',
+]
 
 /** A path that stays inside the package: its segments are plain names, none of them a step up or in place. */
 export function insidePackage(path: string): boolean {
@@ -219,6 +235,34 @@ function oauthOf(
   return { clients: read }
 }
 
+const MAX_OPERATOR_ROWS = 4
+const ROW_ID = /^[a-z][a-z0-9-]{0,63}$/u
+
+function operatorOf(value: unknown): Readonly<{ rows: readonly OperatorRow[] }> {
+  const rows = isFields(value) ? value['rows'] : undefined
+  if (!Array.isArray(rows) || rows.length === 0 || rows.length > MAX_OPERATOR_ROWS)
+    throw new Refused(`operator.rows is not a list of one to ${String(MAX_OPERATOR_ROWS)} rows`)
+  const read: OperatorRow[] = []
+  rows.forEach((each: unknown, index) => {
+    const at = `operator.rows[${index}]`
+    if (!isFields(each)) throw new Refused(`${at} is not an object`)
+    const { id, title, directory, requires } = each
+    if (typeof id !== 'string' || !ROW_ID.test(id))
+      throw new Refused(
+        `${at}.id ${JSON.stringify(id)} is not lower-case letters, digits and hyphens`,
+      )
+    if (read.some(one => one.id === id))
+      throw new Refused(`${at}.id ${id} is the id of another one`)
+    if (typeof directory !== 'string' || !insidePackage(directory))
+      throw new Refused(`${at}.directory is not a path inside the package`)
+    if (typeof title !== 'string' || title.trim() === '') throw new Refused(`${at}.title is empty`)
+    if (!Array.isArray(requires) || !requires.every(isName))
+      throw new Refused(`${at}.requires is not a list of service names`)
+    read.push({ id, title, directory, requires: requires as readonly string[] })
+  })
+  return { rows: read }
+}
+
 function sideOf(value: unknown, side: SideName): Side {
   if (!isFields(value)) throw new Refused(`${side} is not an object`)
   const { needs, members, outbound, oauth } = value
@@ -277,6 +321,7 @@ function manifestOf(value: unknown): PluginManifest {
     ...(kind !== undefined && { kind }),
     ...(client !== undefined && { client: sideOf(client, 'client') }),
     ...(server !== undefined && { server: sideOf(server, 'server') }),
+    ...(value['operator'] !== undefined && { operator: operatorOf(value['operator']) }),
   }
 }
 

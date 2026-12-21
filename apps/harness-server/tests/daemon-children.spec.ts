@@ -29,7 +29,7 @@ process.on('SIGTERM', () => {
   say({ kind: 'shutdown-result', overall: 'settled' })
   process.exit(0)
 })
-setTimeout(() => say({ kind: 'startup-result', accepting: act !== 'refuses' }), act.startsWith('late') ? 600 : 0)
+setTimeout(() => say({ kind: 'startup-result', accepting: act !== 'refuses' }), act.startsWith('late') ? 3000 : 0)
 setInterval(() => undefined, 1000)
 `
 const script = join(dir, 'stand-in.mjs')
@@ -257,9 +257,11 @@ describe('one child of the daemon', () => {
 })
 
 describe('a child started again that does not say it accepts in time (C22 of #2381)', () => {
+  // The deadline leaves a busy machine room to boot node and run the stand-in, whose SIGTERM handler is only there
+  // once it runs: a shorter one stops a child that cannot yet ignore the signal, and it falls to SIGTERM, not SIGKILL.
   const late = (stateRoot: string) => ({
     ...heard(stateRoot).setting,
-    readinessTimeoutMs: 150,
+    readinessTimeoutMs: 1500,
     shutdownDeadlineMs: 300,
   })
 

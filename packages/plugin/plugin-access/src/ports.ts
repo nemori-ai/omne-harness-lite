@@ -107,3 +107,28 @@ export interface KeptData {
   describe(asker: Asker, name: string): Promise<KeptAnswer<KeptAmount>>
   clear(asker: Asker, name: string): Promise<KeptAnswer<Readonly<{ deleted: number }>>>
 }
+
+export type OperatorRowStanding = Readonly<{
+  state: 'absent' | 'added' | 'other'
+  running: 'yes' | 'no' | null
+  detail: string | null
+}>
+
+export type AgreedRow = Readonly<{
+  id: string
+  pin: string
+  requires: readonly string[]
+  files: readonly Readonly<{ path: string; bytes: Uint8Array }>[]
+}>
+
+export type RowChange =
+  | Readonly<{ kind: 'done'; standing: OperatorRowStanding }>
+  | Readonly<{ kind: 'refused'; reason: string; detail: string }>
+  | Readonly<{ kind: 'unavailable' }>
+
+export interface OperatorRows {
+  here(): 'consent' | 'operator'
+  standing(id: string, pin: string): Promise<OperatorRowStanding>
+  add(row: AgreedRow): Promise<RowChange>
+  remove(id: string, pin: string): Promise<RowChange>
+}
