@@ -1,3 +1,4 @@
+import { BROWSER_BLOCK_URL_CHARS } from '@omne-harness/browser-contract'
 import type { BrowserCookie, SeatTrip } from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/browser-contract'
 
@@ -30,7 +31,7 @@ export type HostExit = keyof typeof HOST_EXIT
 export const HOST_LIMITS = {
   identity: 512,
   target: 128,
-  url: 2048,
+  url: BROWSER_BLOCK_URL_CHARS,
   message: 500,
   permission: 64,
   cookies: 3300,

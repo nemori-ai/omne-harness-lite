@@ -24,6 +24,7 @@ import {
   offerBrowser,
   offerNoBrowser,
 } from '../../../src/rows/browser/browser.ts'
+import { browserLiveValue } from '../../../src/rows/browser/live-block.ts'
 import { FORM_SECRET_KEEPER } from '../../../src/rows/tool-hitl/bridge.ts'
 import { toolHitlHolder } from '../../../src/rows/tool-hitl/holder.ts'
 
@@ -291,6 +292,101 @@ describe('the browser capacity policy', () => {
     })
     expect(read).toMatchObject({ kind: 'done', value: { cursor: '5' } })
     expect(read.kind === 'done' && read.value.content).toHaveLength(5)
+  })
+})
+
+describe('the execution.browser live block', () => {
+  const access = (tenant: TenantId) =>
+    ({ principal: 'someone', tenant, session: 'ses-1' }) as never
+  const work = (scope: string) =>
+    ({
+      contextScopes: [{ generation: '1', scope, operation: 'op-1', ended: null }],
+    }) as never
+  const valueOf = (world: Awaited<ReturnType<typeof cluster>>, tenant: TenantId, scope: string) =>
+    browserLiveValue(world.at('worker-1').root, access(tenant), work(scope))
+
+  it('changes on open, navigate, give, take back and close, and not on read, find, fill or shot', async () => {
+    const world = await cluster(['worker-1'], 2_000, backend => backend, 4, { tabsPerTenant: 3 })
+    const facility = world.facility('worker-1', A, 'scope-1')
+    expect(await valueOf(world, A, 'scope-1')).toEqual({ tabs: [], used: 0, limit: 3 })
+    const page = await opened(facility)
+    const openedValue = await valueOf(world, A, 'scope-1')
+    expect(openedValue).toEqual({
+      tabs: [
+        { tab: page.tab, url: `${FAKE_SITE_ORIGIN}/form`, title: 'Profile', holder: 'agent' },
+      ],
+      used: 1,
+      limit: 3,
+    })
+    expect(
+      await facility.read({
+        ...request(),
+        tab: page.tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      }),
+    ).toMatchObject({ kind: 'done' })
+    expect(await valueOf(world, A, 'scope-1')).toEqual(openedValue)
+    await facility.find({ ...request(), tab: page.tab, query: 'Save', role: null })
+    expect(await valueOf(world, A, 'scope-1')).toEqual(openedValue)
+    await facility.shot({ ...request(), tab: page.tab, scope: null, longSide: 200 })
+    expect(await valueOf(world, A, 'scope-1')).toEqual(openedValue)
+    await facility.act({
+      ...request(),
+      tab: page.tab,
+      steps: [
+        {
+          do: 'fill',
+          on: { by: 'name', role: 'textbox', name: 'Name' },
+          value: { kind: 'text', text: 'Ada' },
+        },
+      ],
+    })
+    expect(await valueOf(world, A, 'scope-1')).toEqual(openedValue)
+    await facility.act({
+      ...request(),
+      tab: page.tab,
+      steps: [{ do: 'click', on: { by: 'name', role: 'button', name: 'Save' } }],
+    })
+    expect(await valueOf(world, A, 'scope-1')).toEqual({
+      tabs: [
+        { tab: page.tab, url: `${FAKE_SITE_ORIGIN}/saved`, title: 'Saved', holder: 'agent' },
+      ],
+      used: 1,
+      limit: 3,
+    })
+    await facility.give({ ...request(), tab: page.tab, token: 'token-1' })
+    const held = await valueOf(world, A, 'scope-1')
+    expect(held).toMatchObject({
+      tabs: [{ tab: page.tab, holder: 'person', window: 'hidden' }],
+      used: 1,
+      limit: 3,
+    })
+    expect(Object.keys((held as { tabs: object[] }).tabs[0] ?? {}).sort()).toEqual([
+      'holder',
+      'tab',
+      'title',
+      'url',
+      'window',
+    ])
+    await facility.takeBack({ ...request(), tab: page.tab, token: 'token-1' })
+    expect(await valueOf(world, A, 'scope-1')).toMatchObject({
+      tabs: [{ tab: page.tab, holder: 'agent' }],
+    })
+    await facility.tabs({ ...request(), close: page.tab })
+    expect(await valueOf(world, A, 'scope-1')).toEqual({ tabs: [], used: 0, limit: 3 })
+  })
+
+  it('lists only the tabs of the session scope and is absent when no browser is offered', async () => {
+    const world = await cluster(['worker-1'])
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    expect(await valueOf(world, A, 'scope-2')).toEqual({ tabs: [], used: 0, limit: 20 })
+    const bare = new Context()
+    roots.push(bare)
+    expect(await browserLiveValue(bare, access(A), work('scope-1'))).toBeUndefined()
+    await bare.plugin({ name: 'browser', apply: child => offerNoBrowser(child) })
+    expect(await browserLiveValue(bare, access(A), work('scope-1'))).toBeNull()
   })
 })
 

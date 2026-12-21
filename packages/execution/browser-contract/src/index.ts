@@ -1,4 +1,16 @@
 export { browserFacility, isSignInSubmit, PASSWORD_MASK, signInFieldOf } from './facility.ts'
+export {
+  BROWSER_BLOCK_KEY,
+  BROWSER_BLOCK_SCHEMA_JSON,
+  BROWSER_BLOCK_TITLE_CHARS,
+  BROWSER_BLOCK_URL_CHARS,
+  browserBlockSchema,
+  browserBlockValueOf,
+  executionBrowserBindings,
+  executionBrowserBlock,
+  type BrowserBlockTab,
+  type BrowserBlockValue,
+} from './blocks.ts'
 export type {
   ActReport,
   BrowserDestination,

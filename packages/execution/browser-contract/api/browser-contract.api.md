@@ -7,6 +7,12 @@
 ## 入口 `.` · `index.d.ts`
 
 - `ActReport` · `facility.d.ts`
+- `BROWSER_BLOCK_KEY` · `blocks.d.ts`
+- `BROWSER_BLOCK_SCHEMA_JSON` · `blocks.d.ts`
+- `BROWSER_BLOCK_TITLE_CHARS` · `blocks.d.ts`
+- `BROWSER_BLOCK_URL_CHARS` · `blocks.d.ts`
+- `BrowserBlockTab` · `blocks.d.ts`
+- `BrowserBlockValue` · `blocks.d.ts`
 - `BrowserDestination` · `facility.d.ts`
 - `BrowserFacility` · `facility.d.ts`
 - `BrowserIdentity` · `facility.d.ts`
@@ -32,7 +38,11 @@
 - `StepRefusal` · `facility.d.ts`
 - `TabHold` · `facility.d.ts`
 - `TabInfo` · `facility.d.ts`
+- `browserBlockSchema` · `blocks.d.ts`
+- `browserBlockValueOf` · `blocks.d.ts`
 - `browserFacility` · `facility.d.ts`
+- `executionBrowserBindings` · `blocks.d.ts`
+- `executionBrowserBlock` · `blocks.d.ts`
 - `isSignInSubmit` · `facility.d.ts`
 - `signInFieldOf` · `facility.d.ts`
 
@@ -53,6 +63,117 @@
 - `browserTestPage` · `testing/browser-site.d.ts`
 - `createScriptedBrowserFacility` · `testing/scripted-browser.d.ts`
 - `runConformanceCase` · `testing/case.d.ts`
+
+## 声明文件 `blocks.d.ts`
+
+```ts
+import type { SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract';
+import type { BrowserTabId, TabHold } from './facility.ts';
+export declare const BROWSER_BLOCK_KEY = "execution.browser";
+export declare const BROWSER_BLOCK_TITLE_CHARS = 80;
+export declare const BROWSER_BLOCK_URL_CHARS = 2048;
+export type BrowserBlockTab = {
+    readonly tab: BrowserTabId;
+    readonly url: string;
+    readonly title: string;
+    readonly holder: 'agent' | 'person';
+    readonly window?: 'hidden' | 'shown';
+};
+export type BrowserBlockValue = {
+    readonly tabs: readonly BrowserBlockTab[];
+    readonly used: number;
+    readonly limit: number;
+};
+declare module '@omne-harness/runtime-context-contract' {
+    interface ContextBlocks {
+        'execution.browser': BrowserBlockValue;
+    }
+}
+export declare function browserBlockValueOf(tabs: readonly {
+    readonly tab: BrowserTabId;
+    readonly url: string;
+    readonly title: string;
+    readonly hold: TabHold;
+}[], limit: number): BrowserBlockValue;
+export declare const browserBlockSchema: Readonly<{
+    '~standard': {
+        version: 1;
+        vendor: string;
+        validate: (value: unknown) => {
+            issues: {
+                message: string;
+            }[];
+            value?: never;
+        } | {
+            issues?: never;
+            value: BrowserBlockValue;
+        };
+    };
+}>;
+export declare const executionBrowserBlock: SuppliedBlockDescriptor<'execution.browser', BrowserBlockValue>;
+export declare const executionBrowserBindings: readonly Readonly<{
+    key: "execution.browser";
+    need: Readonly<{
+        name: "execution.browser-for-model";
+        shape: Readonly<{
+            '~standard': {
+                version: 1;
+                vendor: string;
+                validate: (value: unknown) => {
+                    issues: {
+                        message: string;
+                    }[];
+                    value?: never;
+                } | {
+                    issues?: never;
+                    value: BrowserBlockValue;
+                };
+            };
+        }>;
+        consumer: "model";
+        purpose: "The model is told which pages this session has open in the browser, who holds each and how many more may open";
+        necessity: "optional";
+    }>;
+}>[];
+export declare const BROWSER_BLOCK_SCHEMA_JSON: Readonly<{
+    type: "object";
+    required: string[];
+    properties: {
+        tabs: {
+            type: string;
+            items: {
+                type: string;
+                required: string[];
+                properties: {
+                    tab: {
+                        type: string;
+                    };
+                    url: {
+                        type: string;
+                    };
+                    title: {
+                        type: string;
+                    };
+                    holder: {
+                        enum: string[];
+                    };
+                    window: {
+                        enum: string[];
+                    };
+                };
+            };
+        };
+        used: {
+            type: string;
+            minimum: number;
+        };
+        limit: {
+            type: string;
+            minimum: number;
+        };
+    };
+}>;
+```
 
 ## 声明文件 `facility.d.ts`
 
@@ -299,6 +420,7 @@ export declare const browserFacility: FacilityDescriptor<'browser'>;
 
 ```ts
 export { browserFacility, isSignInSubmit, PASSWORD_MASK, signInFieldOf } from './facility.ts';
+export { BROWSER_BLOCK_KEY, BROWSER_BLOCK_SCHEMA_JSON, BROWSER_BLOCK_TITLE_CHARS, BROWSER_BLOCK_URL_CHARS, browserBlockSchema, browserBlockValueOf, executionBrowserBindings, executionBrowserBlock, type BrowserBlockTab, type BrowserBlockValue, } from './blocks.ts';
 export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, PageViewport, ReadNode, ReadPage, ScrollDirection, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facility.ts';
 ```
 

@@ -219,7 +219,9 @@ export type BrowserChanges = Readonly<{
   subscribe(tenant: string, changed: () => void): () => void
 }>
 
-export type HostedBrowser = Readonly<{ seat: BrowserSeat; changes: BrowserChanges }> | 'none'
+export type HostedBrowser =
+  | Readonly<{ seat: BrowserSeat; changes: BrowserChanges; limit: number }>
+  | 'none'
 
 const seats = new WeakMap<Context, HostedBrowser>()
 
@@ -335,13 +337,14 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
   const feed = changeFeed()
   let body: BodyHandle<Asking, unknown> | undefined
   let processes: BodyHandle<Seating, Seated> | undefined
+  const policy = { ...DEFAULT_BROWSER_POLICY, ...offered.policy }
   const made = (tenant: string): BrowserInstance => {
     const incarnation = randomUUID().replaceAll('-', '').slice(0, 16)
     const decisions = offered.decisions?.(tenant)
     const instance = createBrowserInstance({
       backend: offered.parts.backend,
       lease: seatLease(() => processes, seated, tenant, incarnation),
-      policy: { ...DEFAULT_BROWSER_POLICY, ...offered.policy },
+      policy,
       clock: offered.clock,
       incarnation,
       secrets: secretsOf(ctx, tenant),
@@ -381,6 +384,6 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
     }, 'execution-host.browser-seat')
   })
   const seat = browserSeat(() => body, offered.deadlineMs)
-  record(ctx, { seat, changes: feed.changes })
+  record(ctx, { seat, changes: feed.changes, limit: policy.tabsPerTenant })
   return { seat, prerequisites: offered.parts.prerequisites }
 }
