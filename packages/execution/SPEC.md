@@ -14,7 +14,7 @@
 | `image`                                 | 一份图像字节在什么预算内可以打开、编码与关闭。与另外四个成员没有依赖                                                     |
 | `video`                                 | 一份视频在什么预算内能读出元数据、读出一段的帧与声音。与另外几个成员没有依赖                                               |
 | `screen`                                | 屏幕后端的契约与各操作系统的后端：这台机器有哪些屏幕，一块屏此刻的画面怎样取得，读取屏幕的系统许可给没给，macOS 上怎样请系统要一次许可；另有窗口后端的契约：屏上此刻有哪些窗口，一个窗口此刻的画面怎样取得。与另外的成员没有依赖；桌面应用的主进程也用它截人的屏幕与人指给形看的窗口 |
-| `browser-contract`                      | 浏览器设施契约：九个操作与它们的形状、登录表单的判据与口令掩码，以及脚本化替身与合规套件。经执行环境契约的设施增补点挂上 `browser`；只依赖 `execution-environment-contract` 与 `tool-contract` |
+| `browser-contract`                      | 浏览器设施契约：九个操作与它们的形状、登录表单的判据与口令掩码，以及脚本化替身与合规套件。经执行环境契约的设施增补点挂上 `browser`；只依赖 `execution-environment-contract`、`tool-contract` 与 `runtime-context-contract` |
 | `browser`                               | 一个租户的浏览器实例：浏览器进程怎样起停、占不占得到整机的名额，标签归哪个作用域，元素引用怎样判过期，提纲与变化怎样整形，座位被碰过之后怎样停。不认识操作系统，后端是端口。只依赖契约成员 |
 | `browser-host-local`                    | 浏览器的后端：各操作系统怎样起宿主程序并驱动它的页面，座位怎样自检、运行中怎样盯，碰到了怎样记成整机的标记；浏览器设施作为设备实现 `HostDevice` 端口，`./cordis` 提供浏览器设施声明插件。平台表只有 macOS 一行。依赖 `browser`、`browser-contract` 与执行环境宿主成员 |
 | `browser-tools`                         | Browser 工具的作者（open、find、read、act、shot、tabs、give、takeBack、signin）、登录、交接与站点记忆的执行器，以及官方 `browser-use` 技能。依赖 `browser-contract`、`tool-contract` 与 `tool-definitions/authoring`；宿主环境经 `device(descriptor)` 取浏览器设施 |

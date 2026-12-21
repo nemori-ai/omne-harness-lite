@@ -93,6 +93,10 @@ describe('the execution.browser block value', () => {
       { tabs: [], used: -1, limit: 8 },
       { tabs: [], used: 0, limit: 0 },
       { tabs: [], used: 0, limit: 1.5 },
+      { tabs: [], used: 1, limit: 8 },
+      { tabs: [], used: 9, limit: 8 },
+      { tabs: [{ tab: '1', url: 'u'.repeat(2049), title: 't', holder: 'agent' }], used: 1, limit: 8 },
+      { tabs: [{ tab: '1', url: 'u', title: 't'.repeat(81), holder: 'agent' }], used: 1, limit: 8 },
       { tabs: [{ tab: '1', url: 'u', title: 't', holder: 'nobody' }], used: 1, limit: 8 },
       { tabs: [{ tab: '1', url: 'u', title: 't', holder: 'person' }], used: 1, limit: 8 },
       {

@@ -723,12 +723,14 @@ describe('a page that could not be kept once it opened', () => {
   })
 })
 
-
 describe('reading with a limit and as nodes', () => {
   const pageText = (length: number) =>
     Array.from({ length: length }, (_, i) => String.fromCharCode(97 + (i % 26))).join('')
 
-  function wrapped(backend: BrowserBackend, overrides: { text?: string; tree?: readonly TreeNode[] }) {
+  function wrapped(
+    backend: BrowserBackend,
+    overrides: { text?: string; tree?: readonly TreeNode[] },
+  ) {
     const wrapPage = (page: DriverPage): DriverPage =>
       new Proxy(page, {
         get(target, prop) {
@@ -749,8 +751,7 @@ describe('reading with a limit and as nodes', () => {
             return new Proxy(driver, {
               get(driverTarget, driverProp) {
                 if (driverProp === 'open')
-                  return async (identity: ScopeKey) =>
-                    wrapPage(await driverTarget.open(identity))
+                  return async (identity: ScopeKey) => wrapPage(await driverTarget.open(identity))
                 const value = Reflect.get(driverTarget, driverProp, driverTarget)
                 return typeof value === 'function'
                   ? (value as (...args: unknown[]) => unknown).bind(driverTarget)
@@ -848,8 +849,9 @@ describe('reading with a limit and as nodes', () => {
     })
   })
 
-  it.each([0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])
-    ('refuses a limit that is not a positive safe integer: %s', async limit => {
+  it.each([0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+    'refuses a limit that is not a positive safe integer: %s',
+    async limit => {
       const { instance, open } = longWorld({}, { text: pageText(100) })
       const page = await open('a')
       expect(
@@ -861,7 +863,8 @@ describe('reading with a limit and as nodes', () => {
           limit,
         }),
       ).toMatchObject({ kind: 'rejected', reason: 'invalidInput' })
-    })
+    },
+  )
 
   it('clips to a policy maximum smaller than the default and larger than the requested limit', async () => {
     const text = pageText(5_000)
@@ -885,7 +888,10 @@ describe('reading with a limit and as nodes', () => {
       cursor: null,
       limit: 100,
     })
-    expect(small).toMatchObject({ kind: 'done', value: { content: text.slice(0, 100), cursor: '100' } })
+    expect(small).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(0, 100), cursor: '100' },
+    })
   })
 
   it('reads a long page in fewer calls when the limit is larger', async () => {
@@ -919,7 +925,13 @@ describe('reading with a limit and as nodes', () => {
     const secretRef = page.outline.find(item => item.name === 'Secret')?.ref ?? ''
     await instance.act('a', {
       tab: page.tab,
-      steps: [{ do: 'fill', on: { by: 'ref', ref: secretRef }, value: { kind: 'text', text: 'hunter2-node' } }],
+      steps: [
+        {
+          do: 'fill',
+          on: { by: 'ref', ref: secretRef },
+          value: { kind: 'text', text: 'hunter2-node' },
+        },
+      ],
     })
     const answer = await instance.read('a', {
       tab: page.tab,
@@ -1040,7 +1052,6 @@ describe('reading with a limit and as nodes', () => {
   })
 })
 
-
 describe('reclaiming idle tabs', () => {
   it('closes the least recently used idle tab before answering capacity, and keeps fresh and person-held tabs', async () => {
     let now = 1_000_000
@@ -1071,6 +1082,110 @@ describe('reclaiming idle tabs', () => {
       expect(await instance.tabs('b', { close: null })).toMatchObject({
         kind: 'done',
         value: [{ tab: second.tab, hold: { holder: 'person' } }],
+      })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('sweeps again for the next tab due after closing the first, at its own deadline', async () => {
+    let now = 3_000_000
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const scheduled: { ms: number; run: () => void; cancelled: boolean }[] = []
+    const timers: Timers = {
+      after(ms, run) {
+        const item = { ms, run, cancelled: false }
+        scheduled.push(item)
+        return () => {
+          item.cancelled = true
+        }
+      },
+    }
+    try {
+      const { instance, open } = world({ tabIdleMs: 1_000 }, 'first', { timers })
+      const first = await open('a')
+      now += 400
+      const second = await open('b')
+      now += 600
+      for (const item of scheduled.filter(each => !each.cancelled)) {
+        item.cancelled = true
+        item.run()
+      }
+      await settle()
+      expect(
+        await instance.read('a', { tab: first.tab, what: 'text', scope: null, cursor: null }),
+      ).toMatchObject({ kind: 'rejected', reason: 'notFound' })
+      const next = scheduled.filter(item => !item.cancelled)
+      expect(next).toHaveLength(1)
+      expect(next[0]?.ms).toBe(400)
+      now += 400
+      if (next[0] !== undefined) {
+        next[0].cancelled = true
+        next[0].run()
+      }
+      await settle()
+      expect(
+        await instance.read('b', { tab: second.tab, what: 'text', scope: null, cursor: null }),
+      ).toMatchObject({ kind: 'rejected', reason: 'notFound' })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('keeps a tab that still has an operation waiting when the sweep fires', async () => {
+    let now = 4_000_000
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const timers = fakeTimers()
+    let release: () => void = () => undefined
+    const gate = new Promise<void>(resolve => {
+      release = resolve
+    })
+    const inner = createFakeBrowserBackend()
+    const wrappedPage = (page: DriverPage): DriverPage =>
+      new Proxy(page, {
+        get(target, prop) {
+          if (prop === 'text')
+            return async (scope: Parameters<DriverPage['text']>[0]) => {
+              await gate
+              return target.text(scope)
+            }
+          const value = Reflect.get(target, prop, target)
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      })
+    const backend: BrowserBackend = {
+      start: async input => {
+        const driver = await inner.backend.start(input)
+        if ('unavailable' in driver) return driver
+        return new Proxy(driver, {
+          get(target, prop) {
+            if (prop === 'open')
+              return async (identity: Parameters<typeof driver.open>[0]) =>
+                wrappedPage(await target.open(identity))
+            const value = Reflect.get(target, prop, target)
+            return typeof value === 'function' ? value.bind(target) : value
+          },
+        })
+      },
+    }
+    try {
+      const { instance, open } = world({ tabIdleMs: 1_000 }, 'first', { timers, backend })
+      const page = await open('a')
+      const reading = instance.read('a', {
+        tab: page.tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+      await settle()
+      now += 2_000
+      timers.fire()
+      await settle()
+      release()
+      expect(await reading).toMatchObject({ kind: 'done' })
+      expect(await instance.tabs('a', { close: null })).toMatchObject({
+        kind: 'done',
+        value: [{ tab: page.tab }],
       })
     } finally {
       spy.mockRestore()

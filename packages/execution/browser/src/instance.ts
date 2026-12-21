@@ -1,10 +1,28 @@
-import type { ActReport, BrowserDestination, BrowserIdentity, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadPage, SignInFacts, StepOutcome, TabHold, TabInfo } from '@omne-harness/browser-contract'
+import type {
+  ActReport,
+  BrowserDestination,
+  BrowserIdentity,
+  BrowserStep,
+  BrowserTabId,
+  BrowserTarget,
+  ElementRef,
+  FillValue,
+  Matches,
+  OutlineItem,
+  PageBrief,
+  PageEvent,
+  PageFrame,
+  ReadPage,
+  SignInFacts,
+  StepOutcome,
+  TabHold,
+  TabInfo,
+} from '@omne-harness/browser-contract'
 import type {
   BrowserBackend,
   BrowserPolicy,
   DocumentId,
   DriverAction,
-  DriverOutcome,
   DriverPage,
   NodeId,
   Point,
@@ -39,6 +57,7 @@ import {
   type RefFor,
 } from './outline.ts'
 import { BrowserProcess, quietly } from './process.ts'
+import { cursorIndexOf, originOf, stepOutcomeOf, webAddress } from './outcomes.ts'
 import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
 import {
   sessionIdentity,
@@ -172,44 +191,6 @@ export type SecretResolver = (input: {
 }) => Promise<SecretAnswer>
 const NO_SECRET: SecretAnswer = { kind: 'refused', reason: 'no-secret' }
 
-function originOf(url: string): string | undefined {
-  try {
-    return new URL(url).origin
-  } catch {
-    return undefined
-  }
-}
-const CHARS = /^(0|[1-9]\d{0,9})$/
-
-
-function webAddress(url: string): boolean {
-  try {
-    const { protocol } = new URL(url)
-    return protocol === 'http:' || protocol === 'https:'
-  } catch {
-    return false
-  }
-}
-
-function stepOutcomeOf(outcome: DriverOutcome, ref: RefFor): StepOutcome {
-  switch (outcome.kind) {
-    case 'done':
-    case 'unknown':
-      return { kind: outcome.kind }
-    case 'obscured':
-      return {
-        kind: 'refused',
-        reason: 'obscured',
-        candidates: outcome.by === null ? [] : [itemOf(outcome.by, ref)],
-      }
-    case 'no-option':
-      return { kind: 'refused', reason: 'not-found', candidates: [] }
-    case 'disabled':
-    case 'unsuitable':
-      return { kind: 'refused', reason: outcome.kind, candidates: [] }
-  }
-}
-
 class TabbedInstance implements BrowserInstance {
   private readonly open_ = new Map<BrowserTabId, Tab>()
   private readonly pending = new Map<BrowserTabId, ScopeKey>()
@@ -224,6 +205,7 @@ class TabbedInstance implements BrowserInstance {
   private readonly listeners = new Set<() => void>()
   private readonly timers: Timers
   private idleSweep: (() => void) | undefined
+  private idleAt: number | undefined
   private opened = 0
 
   constructor(options: Parameters<typeof createBrowserInstance>[0]) {
@@ -548,7 +530,7 @@ class TabbedInstance implements BrowserInstance {
     if (refused !== undefined) return refused
     if (this.process.current() !== up)
       return rejected('closed', 'the browser process ended while starting')
-    if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant) this.reclaimIdle()
+    if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant) await this.reclaimIdle()
     if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)
       return rejected('capacity')
     this.opened += 1
@@ -641,7 +623,7 @@ class TabbedInstance implements BrowserInstance {
     scope: ScopeKey,
     { tab, what, scope: within, cursor, limit }: Parameters<BrowserInstance['read']>[1],
   ) {
-    const start = cursor === null ? 0 : CHARS.test(cursor) ? Number(cursor) : undefined
+    const start = cursor === null ? 0 : cursorIndexOf(cursor)
     if (start === undefined) return rejected('invalidInput')
     if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1))
       return rejected('invalidInput')
@@ -651,9 +633,7 @@ class TabbedInstance implements BrowserInstance {
       if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
       await this.refresh(each)
       const nodes =
-        what === 'text'
-          ? null
-          : structureNodesOf(await this.treeOf(each), node, this.refFor(each))
+        what === 'text' ? null : structureNodesOf(await this.treeOf(each), node, this.refFor(each))
       const whole = nodes === null ? await each.page.text(node) : renderStructure(nodes)
       const end = start + size
       const content = whole.slice(start, end)
@@ -909,35 +889,50 @@ class TabbedInstance implements BrowserInstance {
     this.process.considerIdle()
   }
 
-  /** Closes tabs left without any operation longer than tabIdleMs, except those a person holds. */
-  private reclaimIdle(): boolean {
+  /** Closes tabs left without any operation longer than tabIdleMs, except those a person holds or one with work waiting. */
+  private async reclaimIdle(): Promise<boolean> {
     const now = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
-    let closed = false
+    const closing: Tab[] = []
     for (const tab of this.open_.values()) {
-      if (tab.hold.holder === 'person' || now - tab.touched < this.policy.tabIdleMs) continue
+      if (tab.hold.holder === 'person' || tab.waiting > 0) continue
+      if (now - tab.touched < this.policy.tabIdleMs) continue
       this.open_.delete(tab.id)
-      void quietly(tab.page.close())
-      closed = true
+      closing.push(tab)
     }
-    if (closed) {
+    await Promise.all(closing.map(tab => quietly(tab.page.close())))
+    if (closing.length > 0) {
       this.changed()
       this.process.considerIdle()
     }
     this.scheduleSweep()
-    return closed
+    return closing.length > 0
   }
 
   private cancelSweep(): void {
     this.idleSweep?.()
     this.idleSweep = undefined
+    this.idleAt = undefined
   }
 
   private scheduleSweep(): void {
-    if (this.idleSweep !== undefined) return
-    if (![...this.open_.values()].some(tab => tab.hold.holder !== 'person')) return
-    this.idleSweep = this.timers.after(this.policy.tabIdleMs, () => {
+    const now = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
+    let earliest: number | undefined
+    for (const tab of this.open_.values()) {
+      if (tab.hold.holder === 'person' || tab.waiting > 0) continue
+      const due = tab.touched + this.policy.tabIdleMs
+      if (earliest === undefined || due < earliest) earliest = due
+    }
+    if (earliest === undefined) {
+      this.cancelSweep()
+      return
+    }
+    if (this.idleSweep !== undefined && this.idleAt !== undefined && this.idleAt <= earliest) return
+    this.cancelSweep()
+    this.idleAt = earliest
+    this.idleSweep = this.timers.after(Math.max(0, earliest - now), () => {
       this.idleSweep = undefined
-      this.reclaimIdle()
+      this.idleAt = undefined
+      void this.reclaimIdle()
     })
   }
 

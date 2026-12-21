@@ -59,6 +59,8 @@ function tabOf(value: unknown): BrowserBlockTab | undefined {
   const { tab, url, title, holder, window } = value
   if (typeof tab !== 'string' || typeof url !== 'string' || typeof title !== 'string')
     return undefined
+  if (Array.from(url).length > BROWSER_BLOCK_URL_CHARS) return undefined
+  if (Array.from(title).length > BROWSER_BLOCK_TITLE_CHARS) return undefined
   if (holder === 'agent') {
     if (!exact(value, ['tab', 'url', 'title', 'holder'])) return undefined
     return { tab, url, title, holder }
@@ -81,6 +83,7 @@ function valueOf(value: unknown): BrowserBlockValue | undefined {
     if (tab === undefined) return undefined
     read.push(tab)
   }
+  if (used !== read.length || used > limit) return undefined
   return { tabs: read, used, limit }
 }
 

@@ -561,99 +561,118 @@ const limitOf = (args: Arguments): number | undefined => {
   return raw?.kind === 'number' ? Number(raw.lexeme) : undefined
 }
 
+type Run = Readonly<{
+  args: Arguments
+  browser: Browser
+  execution: ToolExecutionContext
+}>
+
+async function runOpen({ args, browser, execution }: Run): Promise<Answer> {
+  const url = args.optionalText('url')
+  const go = args.optionalText('go')
+  const tab = args.optionalText('tab') ?? null
+  if ((url === undefined) === (go === undefined) || (go !== undefined && tab === null)) {
+    const text = 'rejected reason=invalidInput give url, or go with tab'
+    return { text, failure: { kind: 'invalid', effect: 'none', message: text } }
+  }
+  const destination = url !== undefined ? { url } : { go: go as 'back' | 'forward' | 'reload' }
+  return onTabAnswer(
+    browser,
+    execution,
+    tab,
+    tab === null ? `url=${url ?? ''}` : `tab=${tab}`,
+    async () =>
+      browser.open({
+        tab,
+        destination,
+        ...(tab === null ? { identity: await identityOf(execution) } : {}),
+      }),
+    page => pageText(page, `done Browser open tab=${page.tab}`),
+    openData,
+  )
+}
+
+async function runFind({ args, browser, execution }: Run): Promise<Answer> {
+  const query = args.text('query')
+  const tab = args.text('tab')
+  const role = args.optionalText('role') ?? null
+  return onTabAnswer(
+    browser,
+    execution,
+    tab,
+    `tab=${tab}`,
+    () => browser.find({ tab, query, role }),
+    found => matchesText(found, query),
+    found => ({ tab: found.tab, items: found.items, more: found.more }),
+  )
+}
+
+async function runRead({ args, browser, execution }: Run): Promise<Answer> {
+  const what = args.optionalText('what') === 'structure' ? 'structure' : 'text'
+  const tab = args.text('tab')
+  const scope = args.optionalText('scope') ?? null
+  const cursor = args.optionalText('cursor') ?? null
+  const limit = limitOf(args)
+  return onTabAnswer(
+    browser,
+    execution,
+    tab,
+    `tab=${tab}`,
+    () => browser.read({ tab, what, scope, cursor, ...(limit === undefined ? {} : { limit }) }),
+    readText,
+    readData,
+  )
+}
+
+async function runAct({ args, browser, execution }: Run): Promise<Answer> {
+  const steps = stepsOf(args.fields.get('steps'))
+  if (typeof steps === 'string') {
+    const text = `rejected reason=invalidInput ${steps}`
+    return { text, failure: { kind: 'invalid', effect: 'none', message: text } }
+  }
+  const expect = releaseTargetOf(execution)
+  const tab = args.text('tab')
+  return onTabAnswer(
+    browser,
+    execution,
+    tab,
+    `Browser act tab=${tab}`,
+    () => browser.act({ tab, steps, ...(expect === undefined ? {} : { expect }) }),
+    report => actText(report, steps.length),
+    report => actData(report, steps.length),
+  )
+}
+
+async function runTabs({ args, browser, execution }: Run): Promise<Answer> {
+  const close = args.optionalText('close') ?? null
+  return onTabAnswer(
+    browser,
+    execution,
+    close,
+    `tab=${close ?? ''}`,
+    () => browser.tabs({ close }),
+    tabsText,
+    tabsData,
+  )
+}
+
+const RUN: Readonly<Record<string, (run: Run) => Promise<Answer>>> = {
+  open: runOpen,
+  find: runFind,
+  read: runRead,
+  act: runAct,
+  tabs: runTabs,
+}
+
 async function run(
   command: string,
   args: Arguments,
   environment: BrowserAuthorEnvironment,
   execution: ToolExecutionContext,
 ): Promise<Answer> {
-  const browser = environment.device(browserFacility)
-  switch (command) {
-    case 'open': {
-      const url = args.optionalText('url')
-      const go = args.optionalText('go')
-      const tab = args.optionalText('tab') ?? null
-      if ((url === undefined) === (go === undefined) || (go !== undefined && tab === null)) {
-        const text = 'rejected reason=invalidInput give url, or go with tab'
-        return { text, failure: { kind: 'invalid', effect: 'none', message: text } }
-      }
-      const destination = url !== undefined ? { url } : { go: go as 'back' | 'forward' | 'reload' }
-      return onTabAnswer(
-        browser,
-        execution,
-        tab,
-        tab === null ? `url=${url ?? ''}` : `tab=${tab}`,
-        async () =>
-          browser.open({
-            tab,
-            destination,
-            ...(tab === null ? { identity: await identityOf(execution) } : {}),
-          }),
-        page => pageText(page, `done Browser open tab=${page.tab}`),
-        openData,
-      )
-    }
-    case 'find': {
-      const query = args.text('query')
-      const tab = args.text('tab')
-      const role = args.optionalText('role') ?? null
-      return onTabAnswer(
-        browser,
-        execution,
-        tab,
-        `tab=${tab}`,
-        () => browser.find({ tab, query, role }),
-        found => matchesText(found, query),
-        found => ({ tab: found.tab, items: found.items, more: found.more }),
-      )
-    }
-    case 'read': {
-      const what = args.optionalText('what') === 'structure' ? 'structure' : 'text'
-      const tab = args.text('tab')
-      const scope = args.optionalText('scope') ?? null
-      const cursor = args.optionalText('cursor') ?? null
-      const limit = limitOf(args)
-      return onTabAnswer(
-        browser,
-        execution,
-        tab,
-        `tab=${tab}`,
-        () => browser.read({ tab, what, scope, cursor, ...(limit === undefined ? {} : { limit }) }),
-        readText,
-        readData,
-      )
-    }
-    case 'act': {
-      const steps = stepsOf(args.fields.get('steps'))
-      if (typeof steps === 'string') {
-        const text = `rejected reason=invalidInput ${steps}`
-        return { text, failure: { kind: 'invalid', effect: 'none', message: text } }
-      }
-      const expect = releaseTargetOf(execution)
-      const tab = args.text('tab')
-      return onTabAnswer(
-        browser,
-        execution,
-        tab,
-        `Browser act tab=${tab}`,
-        () => browser.act({ tab, steps, ...(expect === undefined ? {} : { expect }) }),
-        report => actText(report, steps.length),
-        report => actData(report, steps.length),
-      )
-    }
-    default: {
-      const close = args.optionalText('close') ?? null
-      return onTabAnswer(
-        browser,
-        execution,
-        close,
-        `tab=${close ?? ''}`,
-        () => browser.tabs({ close }),
-        tabsText,
-        tabsData,
-      )
-    }
-  }
+  const handler = RUN[command]
+  if (handler === undefined) return runTabs({ args, browser: environment.device(browserFacility), execution })
+  return handler({ args, browser: environment.device(browserFacility), execution })
 }
 
 export function createBrowserAuthor(
