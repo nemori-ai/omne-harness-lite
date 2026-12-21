@@ -131,7 +131,7 @@ function s1(): Route {
         status: 303,
         headers: {
           location: '/?just=1',
-          'set-cookie': `sid=${sid}; HttpOnly; Secure; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
+          'set-cookie': `sid1=${sid}; HttpOnly; Secure; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
         },
         body: '',
       }
@@ -150,7 +150,7 @@ function s1(): Route {
       }
     }
     if (url.pathname === '/api/me') {
-      const sid = cookies(request).get('sid')
+      const sid = cookies(request).get('sid1')
       return json({ state: sid !== undefined && sessions.has(sid) ? 'signed-in' : 'signed-out' })
     }
     return page(
@@ -270,7 +270,7 @@ function s4(idpOrigin: string, shared: Shared): Route {
       const sid = token()
       sessions.add(sid)
       return json({ ok: true }, 200, {
-        'set-cookie': `sid=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
+        'set-cookie': `sid4=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
       })
     }
     if (url.pathname === '/callback') {
@@ -290,7 +290,7 @@ if (window.opener) {
     }
     if (url.pathname === '/api/me')
       return json({
-        state: sessions.has(cookies(request).get('sid') ?? '') ? 'signed-in' : 'signed-out',
+        state: sessions.has(cookies(request).get('sid4') ?? '') ? 'signed-in' : 'signed-out',
       })
     if (url.pathname === '/login') {
       const redirect = encodeURIComponent(`${siteOrigin}/callback`)
@@ -437,7 +437,9 @@ report()
 function s6(): Route {
   const codes = new Map<string, boolean>()
   const sessions = new Set<string>()
+  let latest = ''
   return (request, url, body) => {
+    if (url.pathname === '/api/qr/latest') return json({ code: latest })
     if (url.pathname === '/api/qr/status') {
       const code = url.searchParams.get('id') ?? ''
       if (codes.get(code) !== true) return json({ state: 'waiting' })
@@ -445,7 +447,7 @@ function s6(): Route {
       sessions.add(sid)
       codes.delete(code)
       return json({ state: 'signed-in' }, 200, {
-        'set-cookie': `sid=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
+        'set-cookie': `sid6=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
       })
     }
     if (url.pathname === '/api/qr/confirm' && request.method === 'POST') {
@@ -468,10 +470,11 @@ document.getElementById('confirm').onclick = async () => {
     }
     if (url.pathname === '/api/me')
       return json({
-        state: sessions.has(cookies(request).get('sid') ?? '') ? 'signed-in' : 'signed-out',
+        state: sessions.has(cookies(request).get('sid6') ?? '') ? 'signed-in' : 'signed-out',
       })
     if (url.pathname === '/login') {
       const code = token()
+      latest = code
       codes.set(code, false)
       return page(
         'Sign in',
@@ -509,13 +512,13 @@ function s7(): Route {
       const sid = token()
       sessions.add(sid)
       return json({ ok: true }, 200, {
-        'set-cookie': `sid=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
+        'set-cookie': `sid7=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
       })
     }
     if (url.pathname === '/debug/sms') return page('SMS', `<p id="code">SMS:${latest}</p>`)
     if (url.pathname === '/api/me')
       return json({
-        state: sessions.has(cookies(request).get('sid') ?? '') ? 'signed-in' : 'signed-out',
+        state: sessions.has(cookies(request).get('sid7') ?? '') ? 'signed-in' : 'signed-out',
       })
     if (url.pathname === '/login')
       return page(
