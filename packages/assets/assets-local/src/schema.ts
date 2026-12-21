@@ -168,11 +168,29 @@ export const changeHoldingSchema = z.strictObject({
     z.strictObject({ kind: z.literal('updateGrants'), grants: grantsSchema }),
   ]),
 })
+export const installReleaseItemSchema = z.strictObject({
+  assetRef: SettingsReferenceSchema,
+  category: SettingsIdSchema,
+  name: SettingsIdSchema,
+  version: SettingsIdSchema,
+  source: SettingsReferenceSchema,
+  body: bodySchema,
+  declaration: declarationSchema,
+  summary: summarySchema.nullable(),
+  publisher: publisherSchema.optional(),
+  holding: publishedHoldingSchema,
+})
+export const installReleaseSchema = z.strictObject({
+  kind: z.literal('installRelease'),
+  operationId: SettingsIdSchema,
+  items: z.array(installReleaseItemSchema).min(1).max(128),
+})
 export const mutationSchema = z.discriminatedUnion('kind', [
   publishSchema,
   publishAndHoldSchema,
   holdSchema.safeExtend({ kind: z.literal('hold') }),
   changeHoldingSchema.extend({ kind: z.literal('changeHolding') }),
+  installReleaseSchema,
 ])
 export const mutationBindingSchema = z.strictObject({
   domain: domainSchema,
@@ -219,9 +237,17 @@ export const committedSchema = z.strictObject({
   revision: revisionSchema,
   changed: z.boolean(),
 })
+export const releaseItemOutcomeSchema = z.strictObject({
+  assetRef: SettingsReferenceSchema,
+  holdingRef: SettingsReferenceSchema,
+  status: z.enum(['ready', 'inactive']),
+})
+export const installReleaseCommittedSchema = committedSchema.extend({
+  items: z.array(releaseItemOutcomeSchema),
+})
 export const receiptSchema = z.strictObject({
   binding: mutationBindingSchema,
-  result: z.union([committedSchema, failureSchema]),
+  result: z.union([committedSchema, installReleaseCommittedSchema, failureSchema]),
   domainRevision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
 })
 export const holdingLookupSchema = z.strictObject({
@@ -360,6 +386,8 @@ export const summaryResultSchema = z.union([
   failureSchema,
 ])
 export type Mutation = z.infer<typeof mutationSchema>
+export type InstallReleaseCommand = z.infer<typeof installReleaseSchema>
+export type ReleaseItemOutcome = z.infer<typeof releaseItemOutcomeSchema>
 export type MutationBinding = z.infer<typeof mutationBindingSchema>
 export type Holding = z.infer<typeof holdingSchema>
 export type Version = z.infer<typeof versionSchema>
