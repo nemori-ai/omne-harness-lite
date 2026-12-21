@@ -1031,6 +1031,7 @@ export type ToolAuthor<A, R, E, B extends ContentBlock> = Readonly<{
     codec: OutputCodec<R>;
     output: ToolReturnValidator<A, R>;
     renderer: TextRenderer<R>;
+    ephemeralGroup?: (value: R) => string | undefined;
     program: ToolProgramOutput<R>;
 }> | Readonly<{
     kind: 'structured';
@@ -4663,6 +4664,7 @@ export type ToolDirectoryVisit = Readonly<{
 export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     content: readonly B[];
     directoryVisit?: ToolDirectoryVisit;
+    ephemeralGroup?: string;
     data: ToolResultData;
     original: Readonly<{
         kind: 'none';

@@ -35,6 +35,7 @@ export type ToolDirectoryVisit = Readonly<{
 export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
   content: readonly B[]
   directoryVisit?: ToolDirectoryVisit
+  ephemeralGroup?: string
   data: ToolResultData
   original:
     | Readonly<{ kind: 'none' }>

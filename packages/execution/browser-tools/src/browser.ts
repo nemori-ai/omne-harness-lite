@@ -1,5 +1,22 @@
 import type { FacilityResult } from '@omne-harness/execution-environment-contract'
-import type { ActReport, BrowserIdentity, BrowserStep, BrowserTarget, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, ReadPage, ScrollDirection, StepOutcome, StepRefusal, TabInfo } from '@omne-harness/browser-contract'
+import type {
+  ActReport,
+  BrowserIdentity,
+  BrowserStep,
+  BrowserTarget,
+  FillValue,
+  Matches,
+  OutlineItem,
+  PageBrief,
+  PageChallenge,
+  PageEvent,
+  PageFrame,
+  ReadPage,
+  ScrollDirection,
+  StepOutcome,
+  StepRefusal,
+  TabInfo,
+} from '@omne-harness/browser-contract'
 import { open as openImage, type ImageBudget } from '@omne-harness/image'
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
@@ -29,7 +46,11 @@ import {
   unstored,
   type PictureAnswer,
 } from '@omne-harness/tool-definitions/authoring'
-import { MOST_STEPS, parseConstruction, type Arguments } from '@omne-harness/tool-definitions/authoring'
+import {
+  MOST_STEPS,
+  parseConstruction,
+  type Arguments,
+} from '@omne-harness/tool-definitions/authoring'
 import { EXTERNAL_DATA } from '@omne-harness/tool-definitions/authoring'
 import { everyStepDone } from './steps.ts'
 import { releaseTargetOf } from '@omne-harness/tool-definitions/authoring'
@@ -41,6 +62,7 @@ import {
   takenBackIfDead,
 } from './browser-handoff.ts'
 import { browserKeepingOf, browserSettings } from './browser-keeping.ts'
+import { browserEphemeralGroup } from './ephemeral-group.ts'
 import { signinExecutor, signinWaits } from './browser-signin.ts'
 
 const BROWSER_GATES: CommandGates = {
@@ -425,9 +447,11 @@ async function shoot(
   if (typeof image === 'string') return { text: `rejected reason=${image} ${subject}` }
   const stored = await environment.media.put({ mediaType: 'image/png', bytes: image.bytes })
   if ('failure' in stored) return { text: unstored(stored.failure, subject) }
+  const group = browserEphemeralGroup('shot', { tab })
   return {
     text: `done Browser shot ${subject} image_pixels=${String(image.width)}x${String(image.height)} taken_at=${answer.value.takenAt}${note}`,
     product: stored.ok,
+    ...(group === undefined ? {} : { ephemeralGroup: group }),
   }
 }
 
@@ -483,6 +507,7 @@ async function onTabAnswer<T>(
   attempt: () => Promise<FacilityResult<T>>,
   render: (value: T) => string,
   dataOf: (value: T) => unknown,
+  groupOf?: (value: T) => string | undefined,
 ): Promise<Answer> {
   const got = await onTab(browser, execution, tab, subject, attempt)
   if ('held' in got)
@@ -503,9 +528,11 @@ async function onTabAnswer<T>(
   }
   const raw = render(got.answer.value)
   const [head = '', ...rest] = raw.split('\n')
+  const group = groupOf?.(got.answer.value)
   return {
     text: [`${head}${got.note}`, ...rest].join('\n'),
     data: dataOf(got.answer.value),
+    ...(group === undefined ? {} : { ephemeralGroup: group }),
   }
 }
 
@@ -589,6 +616,7 @@ async function runOpen({ args, browser, execution }: Run): Promise<Answer> {
       }),
     page => pageText(page, `done Browser open tab=${page.tab}`),
     openData,
+    () => browserEphemeralGroup('open', { tab, go }),
   )
 }
 
@@ -604,6 +632,7 @@ async function runFind({ args, browser, execution }: Run): Promise<Answer> {
     () => browser.find({ tab, query, role }),
     found => matchesText(found, query),
     found => ({ tab: found.tab, items: found.items, more: found.more }),
+    () => browserEphemeralGroup('find', { tab }),
   )
 }
 
@@ -621,6 +650,7 @@ async function runRead({ args, browser, execution }: Run): Promise<Answer> {
     () => browser.read({ tab, what, scope, cursor, ...(limit === undefined ? {} : { limit }) }),
     readText,
     readData,
+    () => browserEphemeralGroup('read', { tab, what, scope, cursor }),
   )
 }
 
@@ -640,6 +670,7 @@ async function runAct({ args, browser, execution }: Run): Promise<Answer> {
     () => browser.act({ tab, steps, ...(expect === undefined ? {} : { expect }) }),
     report => actText(report, steps.length),
     report => actData(report, steps.length),
+    () => browserEphemeralGroup('act', { tab }),
   )
 }
 
@@ -653,6 +684,7 @@ async function runTabs({ args, browser, execution }: Run): Promise<Answer> {
     () => browser.tabs({ close }),
     tabsText,
     tabsData,
+    () => browserEphemeralGroup('tabs', { close }),
   )
 }
 
@@ -671,7 +703,8 @@ async function run(
   execution: ToolExecutionContext,
 ): Promise<Answer> {
   const handler = RUN[command]
-  if (handler === undefined) return runTabs({ args, browser: environment.device(browserFacility), execution })
+  if (handler === undefined)
+    return runTabs({ args, browser: environment.device(browserFacility), execution })
   return handler({ args, browser: environment.device(browserFacility), execution })
 }
 

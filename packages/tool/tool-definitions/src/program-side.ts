@@ -39,6 +39,7 @@ export type Answer = Readonly<{
   text: string
   data?: unknown
   failure?: import('@omne-harness/tool-contract').ProgramCallFailure
+  ephemeralGroup?: string
 }>
 
 /** The most one value handed to a program may take as JSON text. */
@@ -169,6 +170,7 @@ function answerParts(name: string, side: Data, maximum: number) {
           : fail({ reason: 'bounded-answer-required' }),
     },
     renderer: { render: (value: Answer) => succeed(value.text) },
+    ephemeralGroup: (value: Answer) => value.ephemeralGroup,
     program,
   }
 }
@@ -234,12 +236,17 @@ export function commandOperation<A, E>(
     ...(spec.releaseTarget === undefined ? {} : { releaseTarget: spec.releaseTarget }),
   }
   const bound = async (args: A, environment: E, execution: ToolExecutionContext) => {
-    const { text, data, failure } = await run(args, environment, execution)
+    const { text, data, failure, ephemeralGroup } = await run(args, environment, execution)
     const shown = bounded(text, maximum)
-    if (side?.kind !== 'value' && !isProgramCall(execution)) return { text: shown }
+    const group = ephemeralGroup === undefined ? {} : { ephemeralGroup }
+    if (side?.kind !== 'value' && !isProgramCall(execution)) return { text: shown, ...group }
     if (failure !== undefined)
-      return { text: shown, failure: { ...failure, message: bounded(failure.message, maximum) } }
-    return data === undefined ? { text: shown } : { text: shown, data }
+      return {
+        text: shown,
+        failure: { ...failure, message: bounded(failure.message, maximum) },
+        ...group,
+      }
+    return data === undefined ? { text: shown, ...group } : { text: shown, data, ...group }
   }
   if (valued(side))
     return defineToolOperation<A, Answer, E, ToolMessageContentBlock, Declared>({

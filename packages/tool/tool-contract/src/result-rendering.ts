@@ -130,7 +130,25 @@ function renderOrdinary<B extends ContentBlock>(
   if (extra !== undefined) return failed('text', `${extra} is only for a structured return`)
   const data = programData(value, author.program)
   if ('failure' in data) return data
-  return judged(policy, { ...produced.ok, data: data.ok } as ToolRenderedResult<ContentBlock>)
+  const group = ephemeralGroupOf(value, author)
+  if ('failure' in group) return group
+  const result = group.ok === undefined ? produced.ok : { ...produced.ok, ephemeralGroup: group.ok }
+  return judged(policy, { ...result, data: data.ok } as ToolRenderedResult<ContentBlock>)
+}
+
+function ephemeralGroupOf<B extends ContentBlock>(
+  value: unknown,
+  author: Ordinary<B>,
+): Step<string | undefined> {
+  if (author.ephemeralGroup === undefined) return succeed(undefined)
+  try {
+    const group = author.ephemeralGroup(value)
+    return group === undefined || typeof group === 'string'
+      ? succeed(group)
+      : failed('group', 'type')
+  } catch (error) {
+    return failed('group', error instanceof Error ? error.message : 'thrown')
+  }
 }
 
 function renderStructured<B extends ContentBlock>(

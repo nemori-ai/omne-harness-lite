@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { type ToolResult } from '@omne-harness/tool-contract'
-import { defaultResultPolicy, renderToolResult } from '@omne-harness/tool-contract/provider'
+import {
+  defaultResultPolicy,
+  judgeCommittedToolResult,
+  renderToolResult,
+} from '@omne-harness/tool-contract/provider'
 import {
   adoption,
   json,
@@ -304,5 +308,61 @@ describe('result rendering', () => {
     expect(renderToolResult(withData, author, textFactory, defaultResultPolicy)).toEqual({
       ok: withData,
     })
+  })
+})
+
+describe('ephemeralGroup', () => {
+  it('an ordinary author names the group of its rendered result; without one no key is present', () => {
+    const named = renderToolResult(
+      1,
+      { ...ordinaryAuthor(), ephemeralGroup: () => 'browser:read:1.1:text:page' },
+      textFactory,
+      defaultResultPolicy,
+    )
+    expect(named).toEqual({
+      ok: { ...result([text('rendered', '1')]), ephemeralGroup: 'browser:read:1.1:text:page' },
+    })
+    const plain = renderToolResult(1, ordinaryAuthor(), textFactory, defaultResultPolicy)
+    if (!('ok' in plain)) throw new Error('expected a result')
+    expect(Object.hasOwn(plain.ok, 'ephemeralGroup')).toBe(false)
+  })
+
+  it('a group the policy refuses is a result failure', () => {
+    const tooLong = renderToolResult(
+      1,
+      { ...ordinaryAuthor(), ephemeralGroup: () => 'a'.repeat(129) },
+      textFactory,
+      defaultResultPolicy,
+    )
+    expect(tooLong).toEqual({ failure: { reason: 'policy: ephemeralGroup: length' } })
+    const control = renderToolResult(
+      1,
+      { ...ordinaryAuthor(), ephemeralGroup: () => 'a\u0000b' },
+      textFactory,
+      defaultResultPolicy,
+    )
+    expect(control).toEqual({ failure: { reason: 'policy: ephemeralGroup: control' } })
+    const thrown = renderToolResult(
+      1,
+      {
+        ...ordinaryAuthor(),
+        ephemeralGroup: () => {
+          throw new Error('boom')
+        },
+      },
+      textFactory,
+      defaultResultPolicy,
+    )
+    expect(thrown).toEqual({ failure: { reason: 'group: boom' } })
+  })
+
+  it('committed results accept an optional valid group and refuse a bad one', () => {
+    const good = { ...result([text('t', 'x')]), ephemeralGroup: 'browser:act:1.1' }
+    expect(judgeCommittedToolResult(defaultResultPolicy, good)).toEqual({ ok: good })
+    const bad = judgeCommittedToolResult(defaultResultPolicy, {
+      ...result([text('t', 'x')]),
+      ephemeralGroup: '',
+    })
+    expect('failure' in bad).toBe(true)
   })
 })

@@ -91,16 +91,32 @@ function attachment(value: unknown): Outcome<Attachment, Readonly<{ reason: stri
     ? succeed(judged.ok.ref)
     : fail({ reason: 'invalid-attachment' })
 }
+const RESULT_KEYS: readonly string[] = ['content', 'data', 'original', 'attachments']
+function validGroup(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const points = Array.from(value)
+  if (points.length < 1 || points.length > 128) return false
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return false
+  }
+  return true
+}
+
 export function checkMessage(value: unknown): Outcome<MessageResult, Readonly<{ reason: string }>> {
+  const keys = record(value) ? Object.keys(value) : []
+  const group = record(value) ? value.ephemeralGroup : undefined
   if (
     !record(value) ||
-    Object.keys(value).length !== 4 ||
+    !RESULT_KEYS.every(key => keys.includes(key)) ||
+    keys.some(key => key !== 'ephemeralGroup' && !RESULT_KEYS.includes(key)) ||
     !Array.isArray(value.content) ||
     !Array.isArray(value.attachments) ||
     !none(value.data) ||
     !none(value.original)
   )
     return fail({ reason: 'invalid-tools-result' })
+  if (group !== undefined && !validGroup(group)) return fail({ reason: 'invalid-tools-group' })
   const content: ToolMessageContentBlock[] = [],
     attachments: Attachment[] = []
   for (const block of value.content) {
@@ -115,7 +131,13 @@ export function checkMessage(value: unknown): Outcome<MessageResult, Readonly<{ 
     if ('failure' in checked) return checked
     attachments.push(checked.ok)
   }
-  return succeed({ content, attachments, data: { kind: 'none' }, original: { kind: 'none' } })
+  return succeed({
+    content,
+    attachments,
+    data: { kind: 'none' },
+    original: { kind: 'none' },
+    ...(group === undefined ? {} : { ephemeralGroup: group }),
+  })
 }
 export function outputCodec(maxBytes: number): OutputCodec<MessageResult> {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
