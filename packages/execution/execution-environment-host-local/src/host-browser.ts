@@ -8,15 +8,8 @@ import {
   type TabPicture,
   type TabWhere,
 } from '@omne-harness/browser'
-import type {
-  AcquisitionSettlement,
-  BrowserFacility,
-  ElementRef,
-  FacilityRequest,
-  FacilityResult,
-  PageFrame,
-  TabInfo,
-} from '@omne-harness/execution-environment-contract'
+import type { AcquisitionSettlement, FacilityRequest, FacilityResult } from '@omne-harness/execution-environment-contract'
+import type { BrowserFacility, ElementRef, PageFrame, TabInfo } from '@omne-harness/browser-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 
 export type BrowserOperation =

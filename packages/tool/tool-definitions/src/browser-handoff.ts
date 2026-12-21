@@ -1,4 +1,4 @@
-import type { BrowserTabId, PageBrief, TabHold } from '@omne-harness/execution-environment-contract'
+import type { BrowserTabId, PageBrief, TabHold } from '@omne-harness/browser-contract'
 import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ToolDecision } from '@omne-harness/tool-contract'

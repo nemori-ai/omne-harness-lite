@@ -1,7 +1,8 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { BrowserBackend, BrowserDriver, DriverAction, DriverPage } from '@omne-harness/browser'
 import { createFakeBrowserBackend, FAKE_SITE_ORIGIN } from '@omne-harness/browser/testing'
-import { originRef, type BrowserFacility } from '@omne-harness/execution-environment-contract'
+import { originRef } from '@omne-harness/execution-environment-contract'
+import { type BrowserFacility } from '@omne-harness/browser-contract'
 import {
   browserTabWhere,
   createBrowserFacility,

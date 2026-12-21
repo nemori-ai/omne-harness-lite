@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { originRef, type BrowserFacility } from '@omne-harness/execution-environment-contract'
-import {
-  createScriptedBrowserFacility,
-  SCRIPTED_SITE_ORIGIN,
-} from '@omne-harness/execution-environment-contract/testing'
+import { originRef } from '@omne-harness/execution-environment-contract'
+import { type BrowserFacility } from '@omne-harness/browser-contract'
+import { createScriptedBrowserFacility, SCRIPTED_SITE_ORIGIN } from '@omne-harness/browser-contract/testing'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import type { ToolDecision } from '@omne-harness/tool-contract'

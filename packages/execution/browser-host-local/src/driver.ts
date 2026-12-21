@@ -1,5 +1,5 @@
 import type { BrowserCookie, BrowserDriver, DriverPage, ScopeKey } from '@omne-harness/browser'
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageEvent } from '@omne-harness/browser-contract'
 import puppeteer, { type Browser, type CDPSession, type Target } from 'puppeteer-core'
 import type { HostProcess } from './host-process.ts'
 import type { HostCommand, HostReply } from './host-protocol.ts'

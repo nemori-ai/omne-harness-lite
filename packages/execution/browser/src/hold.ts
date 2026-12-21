@@ -1,4 +1,4 @@
-import type { TabHold } from '@omne-harness/execution-environment-contract'
+import type { TabHold } from '@omne-harness/browser-contract'
 
 export const AGENT_HOLD: TabHold = Object.freeze({ holder: 'agent' })
 

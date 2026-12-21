@@ -8,21 +8,8 @@ import {
   type EnvironmentRegistry,
   type RegistrationHolding,
 } from '@omne-harness/execution-environment'
-import {
-  commandFacility,
-  filesFacility,
-  programFacility,
-  screenFacility,
-  browserFacility,
-  terminalFacility,
-  type EnvironmentAuthority,
-  type EnvironmentProvider,
-  type ExecutionEnvironment,
-  type FacilityDescriptor,
-  type FacilityKey,
-  type ProviderRegistrations,
-  type RecoveryAuthority,
-} from '@omne-harness/execution-environment-contract'
+import { commandFacility, filesFacility, programFacility, screenFacility, terminalFacility, type EnvironmentAuthority, type EnvironmentProvider, type ExecutionEnvironment, type FacilityDescriptor, type FacilityKey, type ProviderRegistrations, type RecoveryAuthority } from '@omne-harness/execution-environment-contract'
+import { browserFacility } from '@omne-harness/browser-contract'
 import type { ScopeBindingSource } from '@omne-harness/runtime-context-contract'
 import { screenBackendFor, type ScreenBackend } from '@omne-harness/screen'
 import {

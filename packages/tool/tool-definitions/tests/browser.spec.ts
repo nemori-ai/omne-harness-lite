@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  originRef,
-  type ActReport,
-  type BrowserFacility,
-  type FacilityReason,
-  type FacilityResult,
-  type OutlineItem,
-  type PageBrief,
-} from '@omne-harness/execution-environment-contract'
-import {
-  createScriptedBrowserFacility,
-  SCRIPTED_SITE_ORIGIN,
-} from '@omne-harness/execution-environment-contract/testing'
+import { originRef, type FacilityReason, type FacilityResult } from '@omne-harness/execution-environment-contract'
+import { type ActReport, type BrowserFacility, type OutlineItem, type PageBrief } from '@omne-harness/browser-contract'
+import { createScriptedBrowserFacility, SCRIPTED_SITE_ORIGIN } from '@omne-harness/browser-contract/testing'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { toolDeclarationOf, type ToolResult } from '@omne-harness/tool-contract'

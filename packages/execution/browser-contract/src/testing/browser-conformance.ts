@@ -1,15 +1,32 @@
 import assert from 'node:assert/strict'
+import type { FacilityRequest, FacilityResult } from '@omne-harness/execution-environment-contract'
+import { NotApplicable, type ConformanceCase } from './case.ts'
 import {
   PASSWORD_MASK,
   type BrowserFacility,
   type BrowserStep,
   type BrowserTabId,
-  type FacilityRequest,
-  type FacilityResult,
   type OutlineItem,
   type StepOutcome,
 } from '../index.ts'
-import { bounded, NotApplicable, type ConformanceCase } from './case.ts'
+
+async function bounded<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(new assert.AssertionError({ message: 'conformance operation did not settle' })),
+          ms,
+        )
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /** The longer side every shot of the suite asks for. */
 const SIDE = 800

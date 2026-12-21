@@ -1,9 +1,7 @@
 import { expect, it } from 'vitest'
 import { originRef } from '@omne-harness/execution-environment-contract'
-import {
-  browserFacilityConformance,
-  runConformanceCase,
-} from '@omne-harness/execution-environment-contract/testing'
+import { runConformanceCase } from '@omne-harness/execution-environment-contract/testing'
+import { browserFacilityConformance } from '@omne-harness/browser-contract/testing'
 import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,

@@ -1,4 +1,4 @@
-import type { ElementRef, OutlineItem } from '@omne-harness/execution-environment-contract'
+import type { ElementRef, OutlineItem } from '@omne-harness/browser-contract'
 import type { NodeId, TreeNode } from './backend.ts'
 
 /** The roles an outline lists: what an agent acts on, the headings that say where it is, and live status/alerts. */

@@ -1,17 +1,14 @@
 import { expect, it } from 'vitest'
-import {
-  originRef,
-  type BrowserFacility,
-  type FacilityResult,
-} from '@omne-harness/execution-environment-contract'
+import { originRef, type FacilityResult } from '@omne-harness/execution-environment-contract'
+import { type BrowserFacility } from '../src/index.ts'
 import {
   browserFacilityConformance,
   browserTestPage,
-  createScriptedBrowserFacility,
   runConformanceCase,
+  createScriptedBrowserFacility,
   SCRIPTED_SITE_ORIGIN,
   type BrowserConformanceSubject,
-} from '@omne-harness/execution-environment-contract/testing'
+} from '../src/testing/index.ts'
 
 const NAMES = [
   'browser.open-new-tab',

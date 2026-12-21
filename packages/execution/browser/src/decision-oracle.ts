@@ -1,4 +1,4 @@
-import type { OutlineItem } from '@omne-harness/execution-environment-contract'
+import type { OutlineItem } from '@omne-harness/browser-contract'
 
 /** Optional narrow port for semantic candidate reranking when lexical lookup is empty or ambiguous. */
 export type BrowserDecisionOracle = Readonly<{

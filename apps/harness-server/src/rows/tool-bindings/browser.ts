@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { BrowserIdentity } from '@omne-harness/execution-environment-contract'
+import type { BrowserIdentity } from '@omne-harness/browser-contract'
 import { browserTabWhere } from '@omne-harness/execution-environment-host-local'
 import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'

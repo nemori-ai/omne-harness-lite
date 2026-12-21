@@ -1,11 +1,7 @@
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
-import {
-  BROWSER_TEST_SITE,
-  scriptedScreenPng,
-  type ScriptedSecrets,
-  type SiteElement,
-  type SitePage,
-} from '@omne-harness/execution-environment-contract/testing'
+import type { PageEvent } from '@omne-harness/browser-contract'
+import type { ScriptedSecrets } from '@omne-harness/browser-contract/testing'
+import { scriptedScreenPng } from '@omne-harness/execution-environment-contract/testing'
+import { BROWSER_TEST_SITE, type SiteElement, type SitePage } from '@omne-harness/browser-contract/testing'
 import type { SecretResolver } from './instance.ts'
 import type { TenantIdentityKeep } from './tenant-identity.ts'
 import type {

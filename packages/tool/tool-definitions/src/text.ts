@@ -1,8 +1,5 @@
-import type {
-  ActReport,
-  FacilityResult,
-  FileIdentity,
-} from '@omne-harness/execution-environment-contract'
+import type { FacilityResult, FileIdentity } from '@omne-harness/execution-environment-contract'
+import type { ActReport } from '@omne-harness/browser-contract'
 
 /** Whether an act did every one of its steps: it stops at the first that does not happen. */
 export const everyStepDone = (report: ActReport, steps: number): boolean =>

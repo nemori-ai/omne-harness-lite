@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PASSWORD_MASK } from '@omne-harness/execution-environment-contract'
+import { PASSWORD_MASK } from '@omne-harness/browser-contract'
 import {
   changesBetween,
   DEFAULT_BROWSER_POLICY,

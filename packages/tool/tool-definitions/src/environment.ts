@@ -1,16 +1,5 @@
-import type {
-  BrowserFacility,
-  CommandFacility,
-  CommandRetention,
-  Containment,
-  FacilityRequest,
-  FilesScope,
-  FileSystemFacility,
-  ProgramFacility,
-  ScreenFacility,
-  TerminalFacility,
-  TerminalRetention,
-} from '@omne-harness/execution-environment-contract'
+import type { CommandFacility, CommandRetention, Containment, FacilityRequest, FilesScope, FileSystemFacility, ProgramFacility, ScreenFacility, TerminalFacility, TerminalRetention } from '@omne-harness/execution-environment-contract'
+import type { BrowserFacility } from '@omne-harness/browser-contract'
 import type { ToolMediaReader, ToolMediaSink } from '@omne-harness/tool-contract/provider'
 
 type BoundRequest<T> = Omit<T, keyof FacilityRequest<unknown> | 'named'>

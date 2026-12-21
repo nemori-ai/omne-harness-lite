@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageEvent } from '@omne-harness/browser-contract'
 import type { ConnectionTransport } from 'puppeteer-core'
 import {
   HOST_DATA_SWITCH,

@@ -156,18 +156,17 @@ export class BrowserProcess {
   private gone(): void {
     if (this.apply({ kind: 'gone' }).do !== 'end') return
     this.up = undefined
-    this.ended()
     const ending = quietly(this.lease.release()).then(() => {
       this.apply({ kind: 'released' })
       if (this.ending === ending) this.ending = undefined
     })
     this.ending = ending
+    this.ended()
     this.considerIdle()
   }
 
   trip(which: SeatTrip): void {
-    if (this.tripped !== undefined) return
-    this.tripped = which
+    this.tripped ??= which
     this.halt(this.apply({ kind: 'trip' }))
   }
 

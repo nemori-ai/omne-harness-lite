@@ -10,7 +10,7 @@ import {
   HOST_PROTOCOL_KEY,
   type HostEvent,
 } from '@omne-harness/browser-host-local/host-protocol'
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageEvent } from '@omne-harness/browser-contract'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fuseMismatches } from '../scripts/fuses.ts'
 import { LaunchedHost, packagedHost } from './support/host.ts'

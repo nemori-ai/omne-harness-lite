@@ -1,23 +1,4 @@
-import type {
-  ActReport,
-  BrowserDestination,
-  BrowserIdentity,
-  BrowserStep,
-  BrowserTabId,
-  BrowserTarget,
-  ElementRef,
-  FillValue,
-  Matches,
-  OutlineItem,
-  PageBrief,
-  PageEvent,
-  PageFrame,
-  ReadPage,
-  SignInFacts,
-  StepOutcome,
-  TabHold,
-  TabInfo,
-} from '@omne-harness/execution-environment-contract'
+import type { ActReport, BrowserDestination, BrowserIdentity, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadPage, SignInFacts, StepOutcome, TabHold, TabInfo } from '@omne-harness/browser-contract'
 import type {
   BrowserBackend,
   BrowserPolicy,

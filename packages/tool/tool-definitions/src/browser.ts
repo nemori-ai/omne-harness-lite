@@ -1,22 +1,5 @@
-import type {
-  ActReport,
-  BrowserIdentity,
-  BrowserStep,
-  BrowserTarget,
-  FacilityResult,
-  FillValue,
-  Matches,
-  OutlineItem,
-  PageBrief,
-  PageChallenge,
-  PageEvent,
-  PageFrame,
-  ReadPage,
-  ScrollDirection,
-  StepOutcome,
-  StepRefusal,
-  TabInfo,
-} from '@omne-harness/execution-environment-contract'
+import type { FacilityResult } from '@omne-harness/execution-environment-contract'
+import type { ActReport, BrowserIdentity, BrowserStep, BrowserTarget, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, ReadPage, ScrollDirection, StepOutcome, StepRefusal, TabInfo } from '@omne-harness/browser-contract'
 import { open as openImage, type ImageBudget } from '@omne-harness/image'
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'

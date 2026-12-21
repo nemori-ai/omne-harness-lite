@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { BrowserDecisionOracle } from '@omne-harness/browser'
-import type { OutlineItem } from '@omne-harness/execution-environment-contract'
+import type { OutlineItem } from '@omne-harness/browser-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { DecisionAnswer } from '@omne-harness/model-contract'
 import { createNetworkResources, type NetworkResources } from '@omne-harness/pi-ai-transport'

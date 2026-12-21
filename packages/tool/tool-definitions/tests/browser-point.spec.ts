@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type {
-  ActReport,
-  PageBrief,
-  StepRefusal,
-} from '@omne-harness/execution-environment-contract'
+import type { ActReport, PageBrief, StepRefusal } from '@omne-harness/browser-contract'
 import { readJsonText } from '@omne-harness/json-text'
 import { actText, pageText, stepsOf } from '../src/browser.ts'
 

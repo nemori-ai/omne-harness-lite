@@ -4,7 +4,7 @@ import { createSchemaProvider, validate } from '@omne-harness/schema-provider'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import type { ToolDecision } from '@omne-harness/tool-contract'
 import { segmentContextOf, type ToolExecutionScope } from '@omne-harness/tool-contract/provider'
-import type { FillValue } from '@omne-harness/execution-environment-contract'
+import type { FillValue } from '@omne-harness/browser-contract'
 import {
   askCommands,
   askExecutor,

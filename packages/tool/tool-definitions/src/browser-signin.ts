@@ -1,10 +1,5 @@
-import type {
-  ActReport,
-  BrowserStep,
-  FacilityResult,
-  FillValue,
-  SignInFacts,
-} from '@omne-harness/execution-environment-contract'
+import type { FacilityResult } from '@omne-harness/execution-environment-contract'
+import type { ActReport, BrowserStep, FillValue, SignInFacts } from '@omne-harness/browser-contract'
 import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {

@@ -1,10 +1,6 @@
 import { expectTypeOf, it } from 'vitest'
-import {
-  browserFacility,
-  describeFacility,
-  type FacilityKey,
-  type StepOutcome,
-} from '@omne-harness/execution-environment-contract'
+import { describeFacility, type FacilityKey } from '@omne-harness/execution-environment-contract'
+import { browserFacility, type StepOutcome } from '../src/index.ts'
 
 it('makes browser a facility key with six guarded operations', () => {
   expectTypeOf<'browser'>().toExtend<FacilityKey>()

@@ -3,7 +3,7 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { BrowserIdentity } from '@omne-harness/execution-environment-contract'
+import type { BrowserIdentity } from '@omne-harness/browser-contract'
 import { memoryTenantIdentity, NO_SECRETS } from '@omne-harness/browser/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { serveSim, SIM_CREDENTIALS, type Sim, type SimKind } from './support/sim/server.ts'

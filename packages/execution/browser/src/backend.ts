@@ -1,9 +1,4 @@
-import type {
-  PageChallenge,
-  PageEvent,
-  PageViewport,
-  ScrollDirection,
-} from '@omne-harness/execution-environment-contract'
+import type { PageChallenge, PageEvent, PageViewport, ScrollDirection } from '@omne-harness/browser-contract'
 
 export type ScopeKey = string
 export type DocumentId = string

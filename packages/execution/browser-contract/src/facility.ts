@@ -3,7 +3,7 @@ import {
   type FacilityDescriptor,
   type FacilityRequest,
   type FacilityResult,
-} from '../facility.ts'
+} from '@omne-harness/execution-environment-contract'
 
 /** Carries the generation of the browser process: a tab of a process that is gone answers `closed`. */
 export type BrowserTabId = string
@@ -230,7 +230,7 @@ export interface BrowserFacility<P> {
   ): Promise<FacilityResult<SignInFacts>>
 }
 
-declare module '../facility.ts' {
+declare module '@omne-harness/execution-environment-contract' {
   interface EnvironmentFacilities {
     browser: BrowserFacility<unknown>
   }

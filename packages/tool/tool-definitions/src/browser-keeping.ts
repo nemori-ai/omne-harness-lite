@@ -1,4 +1,4 @@
-import type { BrowserIdentity, FillValue } from '@omne-harness/execution-environment-contract'
+import type { BrowserIdentity, FillValue } from '@omne-harness/browser-contract'
 import type { ToolSettingsDeclaration } from '@omne-harness/tool-contract'
 import type {
   ToolExecutionContext,

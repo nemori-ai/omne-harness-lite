@@ -14,6 +14,30 @@ module.exports = {
         : rule,
     ),
     {
+      name: 'no-generic-to-browser',
+      comment:
+        'Generic members know no browser: only the browser members import a browser package; the rows of the browser tool and the tool-hitl row are generic too. docs/architecture/layers-and-dependencies.md「领域语义依赖与模型边界」',
+      severity: 'error',
+      from: {
+        path: '^packages/|^apps/harness-server/src/rows/tool-hitl/',
+        pathNot:
+          '^packages/execution/browser|^packages/execution/execution-environment-host-local/|^packages/tool/tool-definitions/|^packages/tool/tool-host-local/|^apps/harness-server/src/rows/tool-hitl/',
+      },
+      to: { path: '^packages/execution/browser' },
+    },
+    {
+      name: 'browser-core-stays-contract-only',
+      comment:
+        'The browser contract is pure data, pure functions and a scripted double: it depends only on the execution-environment contract and its own files. docs/architecture/layers-and-dependencies.md「领域语义依赖与模型边界」',
+      severity: 'error',
+      from: { path: '^packages/execution/browser-contract/src/' },
+      to: {
+        path: '^packages/|(^|/)node_modules/|^(node:)?(assert|buffer|child_process|constants|crypto|dgram|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)$',
+        pathNot:
+          '^packages/execution/browser-contract/|^packages/execution/execution-environment-contract/|^(node:)?assert$',
+      },
+    },
+    {
       name: 'only-the-control-port-swaps',
       comment:
         'The swap of an official row is reached through the local control port only: no row and no other part of the server imports it. packages/assembly/SPEC.md「两层与权限」; apps/harness-server/SPEC.md HS-58',

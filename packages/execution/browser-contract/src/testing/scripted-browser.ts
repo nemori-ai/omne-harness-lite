@@ -6,9 +6,7 @@ import {
   type BrowserFacility,
   type BrowserStep,
   type BrowserTarget,
-  type FacilityReason,
   type FillValue,
-  type FacilityResult,
   type OutlineItem,
   type PageChallenge,
   type PageEvent,
@@ -16,8 +14,9 @@ import {
   type StepOutcome,
   type TabHold,
 } from '../index.ts'
+import type { FacilityReason, FacilityResult } from '@omne-harness/execution-environment-contract'
+import { scriptedPng } from './png.ts'
 import { BROWSER_TEST_SITE, type SiteElement, type SitePage } from './browser-site.ts'
-import { scriptedScreenPng } from './scripted-screen.ts'
 
 export const SCRIPTED_SITE_ORIGIN = 'http://site.test'
 const NOT_FOUND_PAGE: SitePage = {
@@ -505,7 +504,7 @@ export function createScriptedBrowserFacility(
           width,
           height,
           mediaType: 'image/png' as const,
-          bytes: scriptedScreenPng(width, height),
+          bytes: scriptedPng(width, height),
         },
         takenAt: '2026-01-01T00:00:00.000Z',
       })

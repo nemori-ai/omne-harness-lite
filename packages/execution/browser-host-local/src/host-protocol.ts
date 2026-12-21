@@ -1,5 +1,5 @@
 import type { BrowserCookie, SeatTrip } from '@omne-harness/browser'
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageEvent } from '@omne-harness/browser-contract'
 
 export type { BrowserCookie }
 

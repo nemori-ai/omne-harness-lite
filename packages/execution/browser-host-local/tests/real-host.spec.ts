@@ -10,16 +10,10 @@ import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { instanceFacility } from '@omne-harness/browser'
 import { memoryTenantIdentity, NO_SECRETS, secretsFrom } from '@omne-harness/browser/testing'
-import {
-  originRef,
-  type BrowserIdentity,
-  type BrowserTarget,
-  type PageEvent,
-} from '@omne-harness/execution-environment-contract'
-import {
-  browserFacilityConformance,
-  runConformanceCase,
-} from '@omne-harness/execution-environment-contract/testing'
+import { originRef } from '@omne-harness/execution-environment-contract'
+import { type BrowserIdentity, type BrowserTarget, type PageEvent } from '@omne-harness/browser-contract'
+import { runConformanceCase } from '@omne-harness/execution-environment-contract/testing'
+import { browserFacilityConformance } from '@omne-harness/browser-contract/testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { macosSeatProbe } from '../src/macos-seat.ts'
 import { diagnoseBrowser } from '../src/platforms.ts'

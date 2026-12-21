@@ -1,26 +1,8 @@
 import { requestOf } from './author-requests.ts'
 import { boundFiles } from './author-files.ts'
 import { directoryObserver, rememberDirectoryObserver } from './directory-visits.ts'
-import type {
-  BrowserFacility,
-  CommandFacility,
-  CommandRetention,
-  Containment,
-  EnvironmentBinding,
-  EnvironmentLease,
-  FacilityKey,
-  FacilityRequest,
-  FacilityResult,
-  FileSystemFacility,
-  FilesScope,
-  ObjectToken,
-  OriginRef,
-  ProgramFacility,
-  ProgramRunRequest,
-  ScreenFacility,
-  TerminalFacility,
-  TerminalRetention,
-} from '@omne-harness/execution-environment-contract'
+import type { CommandFacility, CommandRetention, Containment, EnvironmentBinding, EnvironmentLease, FacilityKey, FacilityRequest, FacilityResult, FileSystemFacility, FilesScope, ObjectToken, OriginRef, ProgramFacility, ProgramRunRequest, ScreenFacility, TerminalFacility, TerminalRetention } from '@omne-harness/execution-environment-contract'
+import type { BrowserFacility } from '@omne-harness/browser-contract'
 import { fail, type Outcome } from '@omne-harness/operation-result'
 import type { ConsumerRef, ToolCallDirectory, ToolFailure } from '@omne-harness/tool-contract'
 import type {

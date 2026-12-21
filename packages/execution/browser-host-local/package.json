@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@omne-harness/browser": "workspace:*",
+    "@omne-harness/browser-contract": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",
     "puppeteer-core": "catalog:"
   },

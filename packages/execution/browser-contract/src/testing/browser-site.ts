@@ -1,4 +1,4 @@
-import type { PageChallenge } from '../facilities/browser.ts'
+import type { PageChallenge } from '../facility.ts'
 
 export type SiteElement =
   | { readonly kind: 'heading'; readonly text: string }

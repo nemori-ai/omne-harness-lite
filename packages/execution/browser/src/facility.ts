@@ -1,4 +1,5 @@
-import type { BrowserFacility, FacilityResult } from '@omne-harness/execution-environment-contract'
+import type { FacilityResult } from '@omne-harness/execution-environment-contract'
+import type { BrowserFacility } from '@omne-harness/browser-contract'
 import type { BrowserInstance, InstanceAnswer } from './instance.ts'
 
 export const facilityResultOf = <T>(
