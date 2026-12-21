@@ -172,6 +172,20 @@ const reported = {
 } as const
 const ofClient = { client: { rule: text } } as const
 
+const operatorRow = object({
+  id: { rule: text },
+  title: { rule: text },
+  requires: { rule: array(text) },
+  pin: { rule: text },
+  files: { rule: count },
+  bytes: { rule: count },
+  state: { rule: literal('absent', 'added', 'other') },
+  running: { rule: oneOf(literal('yes', 'no'), nothing) },
+  detail: { rule: oneOf(text, nothing) },
+})
+const ofRow = { ...ofTenant, name: { rule: text }, row: { rule: text } }
+const rowRefused = ruleCodec(object({ reason: { rule: text }, detail: { rule: text } }))
+
 const empty = ruleCodec(object({}))
 const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
 
@@ -247,6 +261,44 @@ export const pluginProtocol = defineProtocol({
       body: ruleCodec(object({ ...ofTenant, name: { rule: text } })),
       outcomes: { succeeded: ruleCodec(object({ deleted: { rule: count } })) },
     },
+    'describe-operator-rows': {
+      ...read,
+      since: 12,
+      body: ruleCodec(object({ ...ofTenant, name: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            here: { rule: literal('consent', 'operator') },
+            rows: { rule: array(operatorRow) },
+          }),
+        ),
+        'not-found': empty,
+      },
+    },
+    'add-operator-row': {
+      ...read,
+      effect: 'commit',
+      since: 12,
+      body: ruleCodec(object(ofRow)),
+      outcomes: {
+        succeeded: ruleCodec(object({ row: { rule: operatorRow } })),
+        'not-found': empty,
+        'not-committed': rowRefused,
+        unsupported: empty,
+      },
+    },
+    'remove-operator-row': {
+      ...read,
+      effect: 'commit',
+      since: 12,
+      body: ruleCodec(object(ofRow)),
+      outcomes: {
+        succeeded: ruleCodec(object({ row: { rule: operatorRow } })),
+        'not-found': empty,
+        'not-committed': rowRefused,
+        unsupported: empty,
+      },
+    },
   },
   observations: {
     'observe-wanted': {
@@ -266,3 +318,4 @@ export type PluginRefusal = RuleValue<typeof refusal>
 export type PluginFailureLine = RuleValue<typeof failure>
 export type HandedEntry = RuleValue<typeof handedEntry>
 export type PluginSpot = RuleValue<typeof spot>
+export type OperatorRowView = RuleValue<typeof operatorRow>

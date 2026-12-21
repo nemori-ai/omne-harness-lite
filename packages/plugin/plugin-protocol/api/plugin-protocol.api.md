@@ -42,6 +42,8 @@
 - `Named` · `member-name.d.ts`
 - `OAuthClientDeclaration` · `manifest.d.ts`
 - `Offered` · `wanted.d.ts`
+- `OperatorRow` · `manifest.d.ts`
+- `OperatorRowView` · `plugin-protocol.d.ts`
 - `Outbound` · `manifest.d.ts`
 - `OutboundCredential` · `manifest.d.ts`
 - `Outcome` · `loader.d.ts`
@@ -191,9 +193,9 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type OutboundCredential, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
+export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type OutboundCredential, type PluginKind, type OperatorRow, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, MODULE_HEAD_BYTES, MODULE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, moduleFault, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
-export { pluginProtocol, type PluginProtocol, type ReportedPoint, type ReportedPort, type HandedEntry, type PluginFailureLine, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
+export { pluginProtocol, type PluginProtocol, type ReportedPoint, type ReportedPort, type HandedEntry, type PluginFailureLine, type PluginRefusal, type PluginSpot, type OperatorRowView, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
@@ -403,6 +405,12 @@ export type Side = Readonly<{
         clients: readonly OAuthClientDeclaration[];
     }>;
 }>;
+export type OperatorRow = Readonly<{
+    id: string;
+    title: string;
+    directory: string;
+    requires: readonly string[];
+}>;
 export type PluginManifest = Readonly<{
     schema: typeof MANIFEST_SCHEMA;
     name: string;
@@ -410,6 +418,9 @@ export type PluginManifest = Readonly<{
     kind?: PluginKind;
     client?: Side;
     server?: Side;
+    operator?: Readonly<{
+        rows: readonly OperatorRow[];
+    }>;
 }>;
 export type ManifestRead = Readonly<{
     kind: 'read';
@@ -931,6 +942,84 @@ declare const reportedPort: {
         };
     };
 };
+declare const operatorRow: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly id: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly title: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly requires: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'text';
+                };
+            };
+        };
+        readonly pin: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly files: {
+            rule: {
+                readonly kind: 'count';
+            };
+        };
+        readonly bytes: {
+            rule: {
+                readonly kind: 'count';
+            };
+        };
+        readonly state: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "absent",
+                    "added",
+                    "other"
+                ];
+            };
+        };
+        readonly running: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "yes",
+                            "no"
+                        ];
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly detail: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+    };
+};
 export declare const pluginProtocol: {
     readonly operations: {
         readonly 'list-wanted': {
@@ -1271,6 +1360,111 @@ export declare const pluginProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'describe-operator-rows': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly here: "consent" | "operator";
+                    readonly rows: readonly {
+                        readonly bytes: number;
+                        readonly detail: string | null;
+                        readonly files: number;
+                        readonly id: string;
+                        readonly pin: string;
+                        readonly requires: readonly string[];
+                        readonly running: "no" | "yes" | null;
+                        readonly state: "absent" | "added" | "other";
+                        readonly title: string;
+                    }[];
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 12;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly name: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'add-operator-row': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly row: {
+                        readonly bytes: number;
+                        readonly detail: string | null;
+                        readonly files: number;
+                        readonly id: string;
+                        readonly pin: string;
+                        readonly requires: readonly string[];
+                        readonly running: "no" | "yes" | null;
+                        readonly state: "absent" | "added" | "other";
+                        readonly title: string;
+                    };
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-committed': import("@omne-harness/public-contract").Codec<{
+                    readonly detail: string;
+                    readonly reason: string;
+                }>;
+                readonly unsupported: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: "commit";
+            readonly since: 12;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly name: string;
+                readonly row: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'remove-operator-row': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly row: {
+                        readonly bytes: number;
+                        readonly detail: string | null;
+                        readonly files: number;
+                        readonly id: string;
+                        readonly pin: string;
+                        readonly requires: readonly string[];
+                        readonly running: "no" | "yes" | null;
+                        readonly state: "absent" | "added" | "other";
+                        readonly title: string;
+                    };
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-committed': import("@omne-harness/public-contract").Codec<{
+                    readonly detail: string;
+                    readonly reason: string;
+                }>;
+                readonly unsupported: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: "commit";
+            readonly since: 12;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly name: string;
+                readonly row: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
     };
     readonly name: "plugin";
     readonly major: 1;
@@ -1298,6 +1492,7 @@ export type PluginRefusal = RuleValue<typeof refusal>;
 export type PluginFailureLine = RuleValue<typeof failure>;
 export type HandedEntry = RuleValue<typeof handedEntry>;
 export type PluginSpot = RuleValue<typeof spot>;
+export type OperatorRowView = RuleValue<typeof operatorRow>;
 export {};
 ```
 

@@ -159,7 +159,14 @@ catalog:
 allowBuilds:
   node-pty@1.1.0: true
   # 视频成员测试用的两个可执行文件：安装脚本只做 chmod u+x（ffprobe 发布时没有执行位）。
+  # 每个有执行位问题的平台都放行，所以 macOS 与 arm Linux 上按锁文件也装得上。
+  '@ffmpeg-installer/darwin-arm64@4.1.5': true
+  '@ffmpeg-installer/darwin-x64@4.1.0': true
+  '@ffmpeg-installer/linux-arm64@4.1.4': true
   '@ffmpeg-installer/linux-x64@4.1.0': true
+  '@ffprobe-installer/darwin-arm64@5.0.1': true
+  '@ffprobe-installer/darwin-x64@5.1.0': true
+  '@ffprobe-installer/linux-arm64@5.2.0': true
   '@ffprobe-installer/linux-x64@5.2.0': true
   esbuild@0.28.2: false
   # electron-builder 带进来的 Squirrel 安装器；桌面应用的 Windows 安装包用 NSIS，不用它。

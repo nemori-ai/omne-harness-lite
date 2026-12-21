@@ -2,6 +2,7 @@ export { createPluginContribution, type PluginContributionInput } from './contri
 export { createPluginReports } from './reports.ts'
 export { combineSources } from './sources.ts'
 export type {
+  AgreedRow,
   Asker,
   ClientReport,
   FileAt,
@@ -9,10 +10,13 @@ export type {
   KeptAnswer,
   KeptData,
   LoadReport,
+  OperatorRowStanding,
+  OperatorRows,
   PluginFailure,
   PluginReports,
   PluginSource,
   ReportedClient,
+  RowChange,
   SourceFile,
   SourcePlugin,
   SourceRead,

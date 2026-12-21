@@ -10,11 +10,12 @@
     "8": "sha256:51670a1c2e078b920632140da93f53515c2133c3fe71067497306c112d2f818a",
     "9": "sha256:b6fd3542d82eec685e7d5b7fa7794e329f306537e15d3cfdfd01899eee1b5f49",
     "10": "sha256:ba0b996b0449d396684060033e802c0a5bd6b042c1f148570df7179f0ecd3a99",
-    "11": "sha256:a4cc9565274b2a64ed9c101b2e3a4d64b897df4fea2e4b2cbe81f9c479c8636c"
+    "11": "sha256:a4cc9565274b2a64ed9c101b2e3a4d64b897df4fea2e4b2cbe81f9c479c8636c",
+    "12": "sha256:be593fbf71967bfa72bdbddf4973a05d7af0239fe90e46a1fc3ad0bcc2cfa634"
   },
   "major": 1,
   "name": "plugin",
-  "revision": 11,
+  "revision": 12,
   "rules": {
     "observations": {
       "observe-wanted": {
@@ -60,6 +61,147 @@
       }
     },
     "operations": {
+      "add-operator-row": {
+        "body": {
+          "fields": {
+            "name": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "row": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-committed": {
+            "fields": {
+              "detail": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "reason": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "row": {
+                "rule": {
+                  "fields": {
+                    "bytes": {
+                      "rule": {
+                        "kind": "count"
+                      }
+                    },
+                    "detail": {
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "kind": "text"
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "files": {
+                      "rule": {
+                        "kind": "count"
+                      }
+                    },
+                    "id": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "pin": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "requires": {
+                      "rule": {
+                        "item": {
+                          "kind": "text"
+                        },
+                        "kind": "array"
+                      }
+                    },
+                    "running": {
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "kind": "literal",
+                            "values": [
+                              "yes",
+                              "no"
+                            ]
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "state": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "absent",
+                          "added",
+                          "other"
+                        ]
+                      }
+                    },
+                    "title": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true,
+          "unsupported": {
+            "fields": {},
+            "kind": "object"
+          }
+        },
+        "since": 12
+      },
       "clear-data": {
         "body": {
           "fields": {
@@ -152,6 +294,134 @@
           }
         },
         "since": 5
+      },
+      "describe-operator-rows": {
+        "body": {
+          "fields": {
+            "name": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "here": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "consent",
+                    "operator"
+                  ]
+                }
+              },
+              "rows": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "bytes": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      },
+                      "detail": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "files": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      },
+                      "id": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "pin": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "requires": {
+                        "rule": {
+                          "item": {
+                            "kind": "text"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "running": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "literal",
+                              "values": [
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "absent",
+                            "added",
+                            "other"
+                          ]
+                        }
+                      },
+                      "title": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 12
       },
       "list-reports": {
         "body": {
@@ -1029,6 +1299,147 @@
             "kind": "object"
           }
         }
+      },
+      "remove-operator-row": {
+        "body": {
+          "fields": {
+            "name": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "row": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-committed": {
+            "fields": {
+              "detail": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "reason": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "row": {
+                "rule": {
+                  "fields": {
+                    "bytes": {
+                      "rule": {
+                        "kind": "count"
+                      }
+                    },
+                    "detail": {
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "kind": "text"
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "files": {
+                      "rule": {
+                        "kind": "count"
+                      }
+                    },
+                    "id": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "pin": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "requires": {
+                      "rule": {
+                        "item": {
+                          "kind": "text"
+                        },
+                        "kind": "array"
+                      }
+                    },
+                    "running": {
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "kind": "literal",
+                            "values": [
+                              "yes",
+                              "no"
+                            ]
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "state": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "absent",
+                          "added",
+                          "other"
+                        ]
+                      }
+                    },
+                    "title": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true,
+          "unsupported": {
+            "fields": {},
+            "kind": "object"
+          }
+        },
+        "since": 12
       },
       "report-loaded": {
         "body": {

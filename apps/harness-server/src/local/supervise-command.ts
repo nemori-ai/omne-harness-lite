@@ -12,11 +12,12 @@ import { monotonicClock, type Timer } from '../shutdown.ts'
 import { DEFAULT_SHUTDOWN_DEADLINE_MS } from './operator-defaults.ts'
 import { entryOfVersion } from './install-root.ts'
 import { readVersions, tellVersions, type Told } from '@omne-harness/assembly-cordis'
+import { rotatingLog } from './rotating-log.ts'
 import { UsageError } from './serve-command.ts'
 import { childEnv } from '../compile-cache.ts'
 
 export const SUPERVISE_USAGE =
-  'usage: supervise [--install-root <abs dir>] [--fall-limit <n>] [--stable-ms <n>] [--backoff-base-ms <n>] [--backoff-max-ms <n>] [--stop-on-stdin-close] [serve options]'
+  'usage: supervise [--install-root <abs dir>] [--log-file <abs file>] [--fall-limit <n>] [--stable-ms <n>] [--backoff-base-ms <n>] [--backoff-max-ms <n>] [--stop-on-stdin-close] [serve options]'
 
 const OWN = {
   '--fall-limit': 3,
@@ -27,6 +28,7 @@ const OWN = {
 type Own = keyof typeof OWN
 const STDIN_FLAG = '--stop-on-stdin-close'
 const ROOT_FLAG = '--install-root'
+const LOG_FLAG = '--log-file'
 const ACCEPTING = /"kind":"startup-result"[^\n]*"accepting":true/
 
 type Plan = Readonly<{
@@ -34,6 +36,7 @@ type Plan = Readonly<{
   stopOnStdinClose: boolean
   serveArgs: readonly string[]
   installRoot?: string
+  logFile?: string
 }>
 
 export function supervisePlan(argv: readonly string[]): Plan {
@@ -41,6 +44,7 @@ export function supervisePlan(argv: readonly string[]): Plan {
   const serveArgs: string[] = []
   let stopOnStdinClose = false
   let installRoot: string | undefined
+  let logFile: string | undefined
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index] as string
     if (arg === STDIN_FLAG) stopOnStdinClose = true
@@ -48,6 +52,10 @@ export function supervisePlan(argv: readonly string[]): Plan {
       installRoot = argv[(index += 1)]
       if (installRoot === undefined || !isAbsolute(installRoot))
         throw new UsageError(`${ROOT_FLAG} must be an absolute path`)
+    } else if (arg === LOG_FLAG) {
+      logFile = argv[(index += 1)]
+      if (logFile === undefined || !isAbsolute(logFile))
+        throw new UsageError(`${LOG_FLAG} must be an absolute path`)
     } else if (arg in OWN) {
       const value = Number(argv[(index += 1)])
       if (!Number.isInteger(value) || value <= 0)
@@ -60,6 +68,7 @@ export function supervisePlan(argv: readonly string[]): Plan {
     stopOnStdinClose,
     serveArgs,
     ...(installRoot === undefined ? {} : { installRoot }),
+    ...(logFile === undefined ? {} : { logFile }),
   }
 }
 
@@ -282,6 +291,7 @@ export async function superviseCommand(argv: readonly string[], bin: string): Pr
     } catch (error) {
       throw new UsageError((error as Error).message)
     }
+  const log = plan.logFile === undefined ? undefined : rotatingLog(plan.logFile)
   const keepAlive = setInterval(() => {}, 1 << 30)
   try {
     return await runSupervisor(plan, {
@@ -289,16 +299,19 @@ export async function superviseCommand(argv: readonly string[], bin: string): Pr
         const versioned = root !== undefined && version !== undefined
         const entry = versioned ? entryOfVersion(root, version) : bin
         const own = versioned ? [ROOT_FLAG, root, STDIN_FLAG] : [STDIN_FLAG]
-        return spawn(process.execPath, [entry, 'serve', ...serveArgs, ...own], {
-          stdio: ['pipe', 'pipe', 'inherit'],
+        const child = spawn(process.execPath, [entry, 'serve', ...serveArgs, ...own], {
+          stdio: ['pipe', 'pipe', log === undefined ? 'inherit' : 'pipe'],
           env: childEnv(),
         })
+        child.stderr?.setEncoding('utf8').on('data', (chunk: string) => log?.write(chunk))
+        return child
       },
       ...(root === undefined
         ? {}
         : { versions: { current, tell: (started, kind) => tellVersions(root, started, kind) } }),
-      stdout: chunk => void process.stdout.write(chunk),
-      stderr: line => void process.stderr.write(`${line}\n`),
+      stdout: chunk => (log === undefined ? void process.stdout.write(chunk) : log.write(chunk)),
+      stderr: line =>
+        log === undefined ? void process.stderr.write(`${line}\n`) : log.write(`${line}\n`),
       onStop(stop) {
         const onSigint = () => stop('SIGINT')
         const onSigterm = () => stop('SIGTERM')

@@ -21,6 +21,7 @@
     "start:test": "node scripts/start-test.ts",
     "package": "electron-builder --dir --config electron-builder.release.mjs --publish never",
     "package:test": "electron-builder --dir --config electron-builder.test.mjs --publish never",
+    "local-signing": "node scripts/local-signing.ts",
     "dist": "electron-builder --config electron-builder.release.mjs --publish never",
     "verify:build": "node scripts/verify-build.ts",
     "verify:release": "node scripts/verify-release.ts",

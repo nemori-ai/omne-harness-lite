@@ -46,6 +46,7 @@ import {
 } from '../parts.ts'
 import { PortraitLead, PortraitSections, type PortraitLinks } from './portrait-view.tsx'
 import { RowView } from './setting-row.tsx'
+import { bringerName, type Bringer } from './bringer.ts'
 
 type AssetPageProps = Readonly<{
   entry: AssetEntry
@@ -58,6 +59,7 @@ type AssetPageProps = Readonly<{
   /** Goes to another asset a portrait names; without it the names are not links. */
   onFollow?: (category: string, name: string) => void
   before?: string
+  brought?: Readonly<{ from: Bringer; open: (category: string, name: string) => void }>
 }>
 
 const OFFICIAL_LINE = '官方：不能禁用或移除'
@@ -79,6 +81,7 @@ export function AssetPage({
   onBack,
   onFollow,
   before,
+  brought,
 }: AssetPageProps): JSX.Element {
   const { row } = entry
   const title = row.summary?.title ?? row.name
@@ -133,8 +136,11 @@ export function AssetPage({
             </IconButton>
           }
           {...(row.origin === 'official' && { origin: OFFICIAL_LINE })}
+          {...(brought !== undefined && { origin: `来自 ${bringerName(brought.from)}` })}
         >
-          {row.origin === 'official' ? undefined : <AssetActions entry={entry} view={view} />}
+          {row.origin === 'official' || brought !== undefined ? undefined : (
+            <AssetActions entry={entry} view={view} />
+          )}
         </ReadingToolbar>
       </div>
       <ReadingDocument>
@@ -148,6 +154,17 @@ export function AssetPage({
           row.summary.description !== '' && (
             <p className="assets-asset-description">{row.summary.description}</p>
           )
+        )}
+        {brought !== undefined && (
+          <InlineNotice
+            tone="info"
+            action={{
+              label: `去 ${bringerName(brought.from)}`,
+              onClick: () => brought.open(brought.from.category, brought.from.name),
+            }}
+          >
+            <p>{`这一份随 ${bringerName(brought.from)}一起启用、禁用与移除，它的设置也在那一份里。`}</p>
+          </InlineNotice>
         )}
         <ActionLine action={entry.action} confirm={() => view.confirmAsset(row.name)} />
         <SettingsSection rows={entry.settings} claimed={claimed} view={view} />
