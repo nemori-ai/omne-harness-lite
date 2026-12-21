@@ -307,6 +307,9 @@ const UNKEPT: TenantIdentityKeep = {
   load: async () => 'unavailable',
   put: () => Promise.reject(new Error('the tenant cannot be read')),
   remove: () => Promise.reject(new Error('the tenant cannot be read')),
+  loadStorage: async () => 'unavailable',
+  putStorage: () => Promise.reject(new Error('the tenant cannot be read')),
+  removeStorage: () => Promise.reject(new Error('the tenant cannot be read')),
   clear: async () => 'unavailable',
   lost: () => undefined,
 }

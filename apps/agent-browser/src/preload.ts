@@ -1,6 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { HOST_LIMITS, clip } from '@omne-harness/browser-host-local/host-protocol'
-import { PAGE_CHANNEL, SEAL_CHANNEL } from './page-report.ts'
+import {
+  PAGE_CHANNEL,
+  SEAL_CHANNEL,
+  STORAGE_SEED_CHANNEL,
+  STORAGE_SNAPSHOT_CHANNEL,
+  type StorageSnapshot,
+} from './page-report.ts'
 
 type Held = 'dialog-closed' | 'chooser-refused' | 'copy-refused'
 
@@ -17,6 +23,45 @@ function hold(kind: Held, message?: unknown): void {
 let sealed = ipcRenderer.sendSync(SEAL_CHANNEL) !== false
 ipcRenderer.on(SEAL_CHANNEL, (_event, value) => {
   sealed = value !== false
+})
+
+const web = /^https?:\/\//u.test(location.origin)
+
+function fillStorage(seed: Record<string, string>): void {
+  if (!web) return
+  try {
+    for (const [key, value] of Object.entries(seed))
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
+  } catch {}
+}
+
+function snapshot(): StorageSnapshot | undefined {
+  if (!web) return undefined
+  try {
+    const items: Record<string, string> = {}
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index)
+      if (key === null) continue
+      const value = localStorage.getItem(key)
+      if (value !== null) items[key] = value
+    }
+    return { origin: location.origin, items }
+  } catch {
+    return undefined
+  }
+}
+
+fillStorage(ipcRenderer.sendSync(STORAGE_SEED_CHANNEL, location.origin) as Record<string, string>)
+ipcRenderer.on(STORAGE_SEED_CHANNEL, (_event, seed: unknown) => {
+  if (typeof seed === 'object' && seed !== null) fillStorage(seed as Record<string, string>)
+})
+const reportStorage = () => {
+  const now = snapshot()
+  if (now !== undefined) ipcRenderer.send(STORAGE_SNAPSHOT_CHANNEL, now)
+}
+window.addEventListener('pagehide', reportStorage)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') reportStorage()
 })
 
 // While sealed, the person's pasteboard is neither written nor read: the page's own listeners never see these events.

@@ -8,7 +8,13 @@ import {
   type HostTrip,
 } from '@omne-harness/browser-host-local/host-protocol'
 import { respond, type HostPhase } from './control.ts'
-import { PAGE_CHANNEL, SEAL_CHANNEL, readRendererReport } from './page-report.ts'
+import {
+  PAGE_CHANNEL,
+  SEAL_CHANNEL,
+  STORAGE_SEED_CHANNEL,
+  STORAGE_SNAPSHOT_CHANNEL,
+  readRendererReport,
+} from './page-report.ts'
 import { APP_SEAL, HOST_SWITCHES, browserUserAgent, type Report } from './seal.ts'
 import { refusalAtStart } from './start.ts'
 import { WindowTabs } from './tabs.ts'
@@ -41,6 +47,7 @@ const tabs = new WindowTabs(join(import.meta.dirname, 'preload.cjs'), {
   report,
   hidden: target => send({ event: 'window', target }),
   cookies: identity => send({ event: 'cookies', identity }),
+  storage: identity => send({ event: 'storage', identity }),
 })
 function report(...[contents, happened]: Parameters<Report>): void {
   const target = tabs.targetOf(contents)
@@ -108,6 +115,12 @@ app.on('before-quit', () => {
 })
 ipcMain.on(SEAL_CHANNEL, event => {
   event.returnValue = tabs.pasteboardSealed(event.sender)
+})
+ipcMain.on(STORAGE_SEED_CHANNEL, (event, origin) => {
+  event.returnValue = tabs.storageSeed(event.sender, origin)
+})
+ipcMain.on(STORAGE_SNAPSHOT_CHANNEL, (event, value) => {
+  tabs.heardStorage(event.sender, value)
 })
 ipcMain.on(PAGE_CHANNEL, (event, value) => {
   const happened = readRendererReport(value)

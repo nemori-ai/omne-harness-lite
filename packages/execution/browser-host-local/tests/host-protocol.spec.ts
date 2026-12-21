@@ -42,6 +42,12 @@ const hostProxy: fc.Arbitrary<HostProxy> = fc.record({
   password: fc.option(within(HOST_LIMITS.proxyCredential), { nil: null }),
 })
 
+const storageOrigin = fc.record({
+  origin: within(HOST_LIMITS.url),
+  items: fc.dictionary(within(16), within(32), { maxKeys: 4 }),
+})
+const storageOrigins = fc.array(storageOrigin, { maxLength: 3 })
+
 const command: fc.Arbitrary<HostCommand> = fc.oneof(
   within(HOST_LIMITS.identity).map(identity => ({ do: 'open' as const, identity })),
   within(HOST_LIMITS.target).map(target => ({ do: 'close' as const, target })),
@@ -54,6 +60,12 @@ const command: fc.Arbitrary<HostCommand> = fc.oneof(
     do: fc.constant('import' as const),
     identity: within(HOST_LIMITS.identity),
     cookies,
+  }),
+  within(HOST_LIMITS.identity).map(identity => ({ do: 'export-storage' as const, identity })),
+  fc.record({
+    do: fc.constant('import-storage' as const),
+    identity: within(HOST_LIMITS.identity),
+    origins: storageOrigins,
   }),
   fc.option(hostProxy, { nil: null }).map(proxy => ({ do: 'proxy' as const, proxy })),
 )
@@ -91,6 +103,8 @@ const message: fc.Arbitrary<HostMessage> = fc.oneof(
       fc.constant({ to: 'hide' as const }),
       cookies.map(cookies => ({ to: 'export' as const, cookies })),
       fc.constant({ to: 'import' as const }),
+      storageOrigins.map(origins => ({ to: 'export-storage' as const, origins })),
+      fc.constant({ to: 'import-storage' as const }),
       fc.constant({ to: 'proxy' as const }),
     ),
   }),
@@ -106,6 +120,7 @@ const message: fc.Arbitrary<HostMessage> = fc.oneof(
   }),
   within(HOST_LIMITS.target).map(target => ({ event: 'window' as const, target })),
   within(HOST_LIMITS.identity).map(identity => ({ event: 'cookies' as const, identity })),
+  within(HOST_LIMITS.identity).map(identity => ({ event: 'storage' as const, identity })),
 )
 
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
@@ -322,6 +337,51 @@ describe('the messages between a backend and its host program', () => {
     ['a show without a target', { ask: 1, command: { do: 'show' } }],
     ['an export without an identity', { ask: 1, command: { do: 'export' } }],
     ['an import without cookies', { ask: 1, command: { do: 'import', identity: 'i' } }],
+    ['an export-storage without an identity', { ask: 1, command: { do: 'export-storage' } }],
+    [
+      'an import-storage without origins',
+      { ask: 1, command: { do: 'import-storage', identity: 'i' } },
+    ],
+    [
+      'an import-storage with items that are not a record',
+      {
+        ask: 1,
+        command: { do: 'import-storage', identity: 'i', origins: [{ origin: 'o', items: [] }] },
+      },
+    ],
+    [
+      'an import-storage with a value that is not text',
+      {
+        ask: 1,
+        command: {
+          do: 'import-storage',
+          identity: 'i',
+          origins: [{ origin: 'o', items: { k: 1 } }],
+        },
+      },
+    ],
+    [
+      'an import-storage with more origins than kept',
+      {
+        ask: 1,
+        command: {
+          do: 'import-storage',
+          identity: 'i',
+          origins: Array(HOST_LIMITS.storageOrigins + 1).fill({ origin: 'o', items: {} }),
+        },
+      },
+    ],
+    [
+      'an import-storage with storage past its byte limit',
+      {
+        ask: 1,
+        command: {
+          do: 'import-storage',
+          identity: 'i',
+          origins: [{ origin: 'o', items: { k: 'v'.repeat(HOST_LIMITS.storageText + 1) } }],
+        },
+      },
+    ],
     [
       'an import with a cookie missing a field',
       { ask: 1, command: { do: 'import', identity: 'i', cookies: [{ ...SID, path: undefined }] } },

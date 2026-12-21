@@ -121,6 +121,7 @@ export class MacosBrowserBackend implements BrowserBackend {
         page: (target, happened) => driver?.heard(target, happened),
         window: target => driver?.hidden(target),
         cookies: identity => driver?.cookiesChanged(identity),
+        storage: identity => driver?.storageChanged(identity),
         log: line => log(`browser host: ${line}`),
       },
       input.signal,

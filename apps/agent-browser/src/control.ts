@@ -2,6 +2,7 @@ import {
   readHostAsk,
   readHostRequest,
   type BrowserCookie,
+  type BrowserStorageOrigin,
   type HostAnswer,
   type HostCommand,
   type HostProxy,
@@ -24,6 +25,8 @@ export interface HostTabs {
   hide(target: string): void
   export(identity: string): Promise<readonly BrowserCookie[]>
   import(identity: string, cookies: readonly BrowserCookie[]): Promise<void>
+  exportStorage(identity: string): Promise<readonly BrowserStorageOrigin[]>
+  importStorage(identity: string, origins: readonly BrowserStorageOrigin[]): Promise<void>
   proxy(proxy: HostProxy | null): Promise<void>
 }
 
@@ -49,6 +52,11 @@ async function perform(command: HostCommand, tabs: HostTabs): Promise<HostReply>
     case 'import':
       await tabs.import(command.identity, command.cookies)
       return { to: 'import' }
+    case 'export-storage':
+      return { to: 'export-storage', origins: await tabs.exportStorage(command.identity) }
+    case 'import-storage':
+      await tabs.importStorage(command.identity, command.origins)
+      return { to: 'import-storage' }
     case 'proxy':
       await tabs.proxy(command.proxy)
       return { to: 'proxy' }

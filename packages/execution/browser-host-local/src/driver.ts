@@ -1,4 +1,10 @@
-import type { BrowserCookie, BrowserDriver, DriverPage, ScopeKey } from '@omne-harness/browser'
+import type {
+  BrowserCookie,
+  BrowserDriver,
+  BrowserStorageOrigin,
+  DriverPage,
+  ScopeKey,
+} from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/browser-contract'
 import puppeteer, { type Browser, type CDPSession, type Target } from 'puppeteer-core'
 import type { HostProcess } from './host-process.ts'
@@ -21,6 +27,7 @@ export class HostDriver implements BrowserDriver {
   readonly #known = new WeakSet<Target>()
   readonly #pages = new Map<string, PuppeteerPage>()
   readonly #cookies: ((identity: ScopeKey) => void)[] = []
+  readonly #storage: ((identity: ScopeKey) => void)[] = []
 
   private constructor(host: HostProcess, browser: Browser, around: AroundAction) {
     this.#host = host
@@ -50,6 +57,10 @@ export class HostDriver implements BrowserDriver {
 
   cookiesChanged(identity: ScopeKey): void {
     for (const listener of this.#cookies) listener(identity)
+  }
+
+  storageChanged(identity: ScopeKey): void {
+    for (const listener of this.#storage) listener(identity)
   }
 
   /** The host's reply to a command; anything else, the host gone included, rejects. */
@@ -118,6 +129,18 @@ export class HostDriver implements BrowserDriver {
 
   onCookies(listener: (identity: ScopeKey) => void): void {
     this.#cookies.push(listener)
+  }
+
+  async exportStorage(identity: ScopeKey): Promise<readonly BrowserStorageOrigin[]> {
+    return (await this.#reply({ do: 'export-storage', identity }, 'export-storage')).origins
+  }
+
+  async importStorage(identity: ScopeKey, origins: readonly BrowserStorageOrigin[]): Promise<void> {
+    await this.#reply({ do: 'import-storage', identity, origins }, 'import-storage')
+  }
+
+  onStorage(listener: (identity: ScopeKey) => void): void {
+    this.#storage.push(listener)
   }
 
   async stop(): Promise<void> {

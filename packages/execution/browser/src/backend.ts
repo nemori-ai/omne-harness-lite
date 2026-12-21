@@ -50,6 +50,10 @@ export type BrowserCookie = {
   readonly expires: EpochSeconds | null
 }
 
+export type BrowserStorage = Readonly<Record<string, string>>
+
+export type BrowserStorageOrigin = Readonly<{ origin: string; items: BrowserStorage }>
+
 export type Picture = {
   readonly width: number
   readonly height: number
@@ -90,6 +94,9 @@ export interface BrowserDriver {
   export(identity: ScopeKey): Promise<readonly BrowserCookie[]>
   import(identity: ScopeKey, cookies: readonly BrowserCookie[]): Promise<void>
   onCookies(listener: (identity: ScopeKey) => void): void
+  exportStorage(identity: ScopeKey): Promise<readonly BrowserStorageOrigin[]>
+  importStorage(identity: ScopeKey, origins: readonly BrowserStorageOrigin[]): Promise<void>
+  onStorage(listener: (identity: ScopeKey) => void): void
   stop(): Promise<void>
 }
 

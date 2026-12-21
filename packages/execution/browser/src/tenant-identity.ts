@@ -1,4 +1,11 @@
-import type { BrowserCookie, BrowserDriver, ScopeKey, Timers } from './backend.ts'
+import type {
+  BrowserCookie,
+  BrowserDriver,
+  BrowserStorage,
+  BrowserStorageOrigin,
+  ScopeKey,
+  Timers,
+} from './backend.ts'
 import {
   identityStart,
   isCurrent,
@@ -8,6 +15,7 @@ import {
   type IdentityState,
 } from './identity-epoch.ts'
 import { quietly } from './process.ts'
+import { storageKeyOf } from './storage.ts'
 
 /** The browser's name for the tenant's identity; a session's is `session:<scope>`, so the two never meet. */
 export const TENANT_IDENTITY = 'tenant'
@@ -20,6 +28,9 @@ export interface TenantIdentityKeep {
   load(): Promise<ReadonlyMap<string, readonly BrowserCookie[]> | 'unavailable'>
   put(domain: string, cookies: readonly BrowserCookie[]): Promise<void>
   remove(domain: string): Promise<void>
+  loadStorage(): Promise<ReadonlyMap<string, BrowserStorage> | 'unavailable'>
+  putStorage(origin: string, items: BrowserStorage): Promise<void>
+  removeStorage(origin: string): Promise<void>
   clear(): Promise<'cleared' | 'unavailable'>
   /** The changes since the last export were not kept. */
   lost(reason: string): void
@@ -42,6 +53,7 @@ export class TenantIdentity {
   #state: IdentityState<BrowserDriver> = identityStart()
   #loaded: Promise<'ready' | 'unavailable'> | undefined
   #kept = new Map<string, string>()
+  #keptStorage = new Map<string, string>()
   #quiet: (() => void) | undefined
   #order: Promise<unknown> = Promise.resolve()
   readonly #keep: TenantIdentityKeep
@@ -56,7 +68,10 @@ export class TenantIdentity {
     const { state, effect } = stepIdentity(this.#state, event)
     if (state.epoch !== this.#state.epoch) {
       this.#loaded = undefined
-      if (state.driver !== this.#state.driver || event.kind === 'ended') this.#kept = new Map()
+      if (state.driver !== this.#state.driver || event.kind === 'ended') {
+        this.#kept = new Map()
+        this.#keptStorage = new Map()
+      }
     }
     this.#state = state
     return effect
@@ -81,10 +96,14 @@ export class TenantIdentity {
     if (this.#state.driver !== driver) this.#hush()
     const effect = this.#apply({ kind: 'ready', driver })
     if (effect.do !== 'load') return this.#loaded ?? Promise.resolve('unavailable')
-    if (effect.watch)
+    if (effect.watch) {
       driver.onCookies(identity => {
         if (identity === TENANT_IDENTITY) this.#changed(driver)
       })
+      driver.onStorage(identity => {
+        if (identity === TENANT_IDENTITY) this.#changed(driver)
+      })
+    }
     const loaded = this.#next(() => this.#load(effect.epoch, driver)).then(ok => {
       const settled = this.#apply({ kind: 'loaded', epoch: effect.epoch, driver, ok })
       return settled.do === 'settle' ? settled.answer : ('unavailable' as const)
@@ -96,13 +115,25 @@ export class TenantIdentity {
   async #load(epoch: number, driver: BrowserDriver): Promise<boolean> {
     if (!this.#current(epoch, driver)) return false
     const kept = await this.#keep.load().catch(() => 'unavailable' as const)
-    if (kept === 'unavailable' || !this.#current(epoch, driver)) return false
+    const stored = await this.#keep.loadStorage().catch(() => 'unavailable' as const)
+    if (kept === 'unavailable' || stored === 'unavailable' || !this.#current(epoch, driver))
+      return false
     const brought = await driver.import(TENANT_IDENTITY, [...kept.values()].flat()).then(
       () => true,
       () => false,
     )
     if (!brought || !this.#current(epoch, driver)) return false
+    const origins: readonly BrowserStorageOrigin[] = [...stored].map(([origin, items]) => ({
+      origin,
+      items,
+    }))
+    const restored = await driver.importStorage(TENANT_IDENTITY, origins).then(
+      () => true,
+      () => false,
+    )
+    if (!restored || !this.#current(epoch, driver)) return false
     this.#kept = new Map([...kept].map(([domain, cookies]) => [domain, keyOf(cookies)]))
+    this.#keptStorage = new Map([...stored].map(([origin, items]) => [origin, storageKeyOf(items)]))
     return true
   }
 
@@ -136,6 +167,22 @@ export class TenantIdentity {
           if (!this.#current(epoch, driver)) return
           this.#kept.delete(domain)
         }
+        const origins = new Map(
+          (await driver.exportStorage(TENANT_IDENTITY)).map(each => [each.origin, each.items]),
+        )
+        if (!this.#current(epoch, driver)) return
+        for (const [origin, items] of origins) {
+          const key = storageKeyOf(items)
+          if (this.#keptStorage.get(origin) === key) continue
+          await this.#keep.putStorage(origin, items)
+          if (!this.#current(epoch, driver)) return
+          this.#keptStorage.set(origin, key)
+        }
+        for (const origin of [...this.#keptStorage.keys()].filter(each => !origins.has(each))) {
+          await this.#keep.removeStorage(origin)
+          if (!this.#current(epoch, driver)) return
+          this.#keptStorage.delete(origin)
+        }
       } catch (error) {
         this.#apply({ kind: 'keep-failed', epoch, driver })
         this.#keep.lost(error instanceof Error ? error.message : String(error))
@@ -158,7 +205,10 @@ export class TenantIdentity {
       if (cleared === 'unavailable') return cleared
       const driver = this.#state.driver
       if (driver !== null) await quietly(driver.forget(TENANT_IDENTITY))
-      if (this.#state.epoch === epoch) this.#kept = new Map()
+      if (this.#state.epoch === epoch) {
+        this.#kept = new Map()
+        this.#keptStorage = new Map()
+      }
       return cleared
     })
   }

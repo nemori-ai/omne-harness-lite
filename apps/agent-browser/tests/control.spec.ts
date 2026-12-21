@@ -1,4 +1,8 @@
-import type { BrowserCookie, HostCommand } from '@omne-harness/browser-host-local/host-protocol'
+import type {
+  BrowserCookie,
+  BrowserStorageOrigin,
+  HostCommand,
+} from '@omne-harness/browser-host-local/host-protocol'
 import { describe, expect, it } from 'vitest'
 import { answer, respond, type HostPhase, type HostTabs } from '../src/control.ts'
 import { readRendererReport } from '../src/page-report.ts'
@@ -35,6 +39,13 @@ class RecordedTabs implements HostTabs {
   async import(identity: string, cookies: readonly BrowserCookie[]): Promise<void> {
     this.done.push(`import ${identity} ${cookies.map(cookie => cookie.name).join(',')}`)
   }
+  async exportStorage(identity: string): Promise<readonly BrowserStorageOrigin[]> {
+    this.done.push(`export-storage ${identity}`)
+    return [{ origin: 'https://a.test', items: { jwt: 'v' } }]
+  }
+  async importStorage(identity: string, origins: readonly BrowserStorageOrigin[]): Promise<void> {
+    this.done.push(`import-storage ${identity} ${origins.map(each => each.origin).join(',')}`)
+  }
   async proxy(proxy: { readonly rules: string } | null): Promise<void> {
     this.done.push(`proxy ${proxy === null ? 'off' : proxy.rules}`)
   }
@@ -62,6 +73,8 @@ const COMMANDS: readonly HostCommand[] = [
   { do: 'hide', target: 't' },
   { do: 'export', identity: 'a' },
   { do: 'import', identity: 'a', cookies: [SID] },
+  { do: 'export-storage', identity: 'a' },
+  { do: 'import-storage', identity: 'a', origins: [{ origin: 'https://a.test', items: { jwt: 'v' } }] },
   {
     do: 'proxy',
     proxy: { rules: 'http://127.0.0.1:8888', bypass: null, username: 'u', password: 'p' },
@@ -94,7 +107,12 @@ describe('what the host answers, for each phase and command', () => {
     expect(await answer(ready, COMMANDS[6]!, tabs)).toEqual({ to: 'hide' })
     expect(await answer(ready, COMMANDS[7]!, tabs)).toEqual({ to: 'export', cookies: [SID] })
     expect(await answer(ready, COMMANDS[8]!, tabs)).toEqual({ to: 'import' })
-    expect(await answer(ready, COMMANDS[9]!, tabs)).toEqual({ to: 'proxy' })
+    expect(await answer(ready, COMMANDS[9]!, tabs)).toEqual({
+      to: 'export-storage',
+      origins: [{ origin: 'https://a.test', items: { jwt: 'v' } }],
+    })
+    expect(await answer(ready, COMMANDS[10]!, tabs)).toEqual({ to: 'import-storage' })
+    expect(await answer(ready, COMMANDS[11]!, tabs)).toEqual({ to: 'proxy' })
     expect(tabs.done).toEqual([
       'open a',
       'close t',
@@ -104,6 +122,8 @@ describe('what the host answers, for each phase and command', () => {
       'hide t',
       'export a',
       'import a sid',
+      'export-storage a',
+      'import-storage a https://a.test',
       'proxy http://127.0.0.1:8888',
     ])
   })

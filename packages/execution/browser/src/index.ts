@@ -4,6 +4,8 @@ export {
   type BrowserCookie,
   type BrowserDriver,
   type BrowserPolicy,
+  type BrowserStorage,
+  type BrowserStorageOrigin,
   type DocumentId,
   type DriverAction,
   type DriverOutcome,

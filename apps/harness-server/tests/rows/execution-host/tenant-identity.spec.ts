@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { BrowserCookie } from '@omne-harness/browser'
 import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
-import { keptTenantIdentity } from '../../../src/rows/browser/tenant-identity.ts'
+import { keptTenantIdentity, STORAGE_PURPOSE } from '../../../src/rows/browser/tenant-identity.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const alice = fixtureTenant('a')
@@ -80,5 +80,41 @@ describe('the login state a tenant’s sessions share, in the secret custody', (
     expect(await kept.clear()).toBe('unavailable')
     await expect(kept.put('a.test', [cookie('sid', 'a.test')])).rejects.toThrow()
     await expect(kept.remove('a.test')).rejects.toThrow()
+  })
+
+  it('keeps one bounded local-storage snapshot per origin under browser-tenant-storage', async () => {
+    const custody = vault()
+    const kept = keptTenantIdentity(
+      () => custody,
+      alice,
+      () => undefined,
+    )
+    await kept.putStorage('https://a.test', { jwt: 'token-a' })
+    await kept.putStorage('https://b.test', { deviceId: 'dev-b' })
+    expect(await kept.loadStorage()).toEqual(
+      new Map([
+        ['https://a.test', { jwt: 'token-a' }],
+        ['https://b.test', { deviceId: 'dev-b' }],
+      ]),
+    )
+    const listed = custody.list({ layer: 'tenant', tenant: alice }, null, 200)
+    if (typeof listed !== 'object' || !('entries' in listed))
+      throw new Error('the custody refused the listing')
+    expect(listed.entries.some(entry => entry.purpose === STORAGE_PURPOSE)).toBe(true)
+    expect(listed.entries.filter(entry => entry.purpose === STORAGE_PURPOSE)).toHaveLength(2)
+    expect(
+      await keptTenantIdentity(
+        () => custody,
+        bob,
+        () => undefined,
+      ).loadStorage(),
+    ).toEqual(new Map())
+    await kept.removeStorage('https://a.test')
+    expect([...((await kept.loadStorage()) as Map<string, unknown>).keys()]).toEqual([
+      'https://b.test',
+    ])
+    expect(await kept.clear()).toBe('cleared')
+    expect(await kept.loadStorage()).toEqual(new Map())
+    expect(await kept.load()).toEqual(new Map())
   })
 })
