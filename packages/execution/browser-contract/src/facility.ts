@@ -4,6 +4,7 @@ import {
   type FacilityRequest,
   type FacilityResult,
 } from '@omne-harness/execution-environment-contract'
+import type { FillValue } from '@omne-harness/tool-contract'
 
 /** Carries the generation of the browser process: a tab of a process that is gone answers `closed`. */
 export type BrowserTabId = string
@@ -15,9 +16,7 @@ export type BrowserTarget =
   | { readonly by: 'name'; readonly role: string; readonly name: string }
   | { readonly by: 'point'; readonly x: number; readonly y: number }
 
-export type FillValue =
-  | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'secret'; readonly reference: string }
+export type { FillValue }
 
 export type SignInFieldName = 'username' | 'password'
 export type SignInFacts =

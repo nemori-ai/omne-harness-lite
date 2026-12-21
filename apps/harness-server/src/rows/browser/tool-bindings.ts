@@ -21,7 +21,7 @@ import {
   BROWSER_SHARED_LOGIN,
   type BrowserKeepingPort,
   type CardWaits,
-} from '@omne-harness/tool-definitions'
+} from '@omne-harness/browser-tools'
 import { invocationSourceIdentities } from '@omne-harness/tool-host-local'
 import { heldConditions, type SessionInteractionRead } from '../../entry/meta-capabilities.ts'
 import { sessionInteractionOf } from '../../entry/session-interaction.ts'

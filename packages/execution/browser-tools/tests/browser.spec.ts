@@ -11,14 +11,15 @@ import {
   deriveDefinition,
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
+import { attachReleaseTarget } from '@omne-harness/tool-definitions'
 import {
   attachBrowserReleaseSource,
-  attachReleaseTarget,
   browserToolModule,
   createBrowserAuthor,
+  type Browser,
   type BrowserAuthorEnvironment,
   type BrowserWhere,
-} from '@omne-harness/tool-definitions'
+} from '../src/index.ts'
 import { run, runRaw, value } from './run-author.ts'
 
 /** This double is handed a product in one piece; pages are for publishing files. */
@@ -47,7 +48,7 @@ function construction(longSide = 2048): JsonValue {
 }
 
 let request = 0
-function bound(facility: BrowserFacility<unknown>): BrowserAuthorEnvironment['browser'] {
+function bound(facility: BrowserFacility<unknown>): Browser {
   const with_ = () => ({
     requestId: `r${String(++request)}`,
     access: { principal: 'p', tenant: 't' as never },
@@ -73,7 +74,7 @@ function world(
   const stored: number[] = []
   const mediaTypes: string[] = []
   const environment: BrowserAuthorEnvironment = {
-    browser: bound(facility),
+    device: (() => bound(facility)) as unknown as BrowserAuthorEnvironment['device'],
     media: {
       put: async put => {
         stored.push(piece(put.bytes).byteLength)

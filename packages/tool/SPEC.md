@@ -11,7 +11,7 @@ Tool 回答一件事：一次工具调用怎样被受理、执行、等待、控
 | `tool`                 | 一次调用怎样一步步推进：独立执行、账本、推进协程、正文管线与清扫。不依赖 Cordis，离开这套系统也能单独用、单独测    |
 | `tool-host-local`      | 在一台机器上把账本、启动排序域、时钟、绑定登记表、目录、作者装载与邻域端口接起来，并给出 Cordis 插件               |
 | `tool-storage-sql`     | 在 SQL 存储契约上兑现耐久的记录仓、正文存储与到期索引；另交一个只读的守卫 `tool.wait-open`：别的领域的一笔提交可以核对某次调用的某个等待还开着；再交一个读 `readToolCallGoing`：别的领域可以问某次调用还在不在，记录不在了算已结束 |
-| `tool-definitions`     | 发行自带的几个工具作者（Tools、Files、Shell、Screen、Browser、TodoItems、Ask、Web、Skills、BkgToolCalls、Code）：参数、操作映射与结果文本；工具一类的资产全貌 |
+| `tool-definitions`     | 发行自带的几个通用工具作者（Tools、Files、Shell、Screen、TodoItems、Ask、Web、Skills、BkgToolCalls、Code）：参数、操作映射与结果文本；工具一类的资产全貌。另出 `./authoring` 子路径给别的工具成员：`createAuthor`、协议与字段工具、图片结果、`contextPort`、`releaseTargetOf`、文本工具，以及站点记忆端口 `SiteKeepingPort`（Ask 用它记住站点表单的答复；浏览器工具在自己的成员里扩展它） |
 | `tool-protocol`        | 一个登录的人按调用引用读一次调用时，有哪些操作与观察：协议契约 `tool/v1`，纯数据                                   |
 | `tool-access`          | `tool/v1` 的接入插件：把三个读口接到 `ToolRuntime` 的查询、内容与观察上                                            |
 | `tool-ui`              | 界面模块：一次调用写到哪了，放在装配指定的位置上给人看 |
@@ -58,7 +58,7 @@ Tool 为别人实现的端口（它提供的）：
 | `toolBodyContract`、`toolAssetBody` 与显示声明 `toolCategoryDisplay` | `packages/assets`：官方持有的投影直接用；租户这一层的工具类别由应用贡献到类别的拓展点 | Tool 提供 `tool` 类别的正文判定、设置投影与这一类的名字 |
 | `encodeResidentKey`、`residentToolFacts`、`projectResidentReferences` | `packages/session` 与应用装配 | Tool 提供常驻登记键的唯一文本编码与持有者引用的投影 |
 | `planAdoption` 的冻结判定 | `packages/session`，经装配协调者 | Tool 给出常驻工具在采用点前进、保持、替换或冻结的判定，提交冻结归会话 |
-| 元工具作者与 `createWebAccess` | 应用装配 | Tool 提供 Tools、Files、Shell、Screen、Browser、TodoItems、Ask、Web、Skills、BkgToolCalls、Code 的作者与单机 Web 提供者 |
+| 元工具作者与 `createWebAccess` | 应用装配 | Tool 提供 Tools、Files、Shell、Screen、TodoItems、Ask、Web、Skills、BkgToolCalls、Code 的作者与单机 Web 提供者；Browser 的作者与 `browser-use` 技能由 `browser-tools` 提供 |
 | 程序调用能力 `ProgramTools`，与子调用的登记 `ToolChildren` | 程序执行方的作者（发行里是 Code） | Tool 提供在父调用之下按位置发起子调用、等它的原结果、读它的结果页与附件的能力，并在父调用域里保管位置表 |
 
 ## 心智模型

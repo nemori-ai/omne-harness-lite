@@ -14,7 +14,7 @@
 - `BrowserTabId` · `facility.d.ts`
 - `BrowserTarget` · `facility.d.ts`
 - `ElementRef` · `facility.d.ts`
-- `FillValue` · `facility.d.ts`
+- `FillValue` · 包 `@omne-harness/tool-contract`
 - `Matches` · `facility.d.ts`
 - `OutlineItem` · `facility.d.ts`
 - `PASSWORD_MASK` · `facility.d.ts`
@@ -57,6 +57,7 @@
 
 ```ts
 import { type FacilityDescriptor, type FacilityRequest, type FacilityResult } from '@omne-harness/execution-environment-contract';
+import type { FillValue } from '@omne-harness/tool-contract';
 export type BrowserTabId = string;
 export type ElementRef = string;
 export type BrowserTarget = {
@@ -71,13 +72,7 @@ export type BrowserTarget = {
     readonly x: number;
     readonly y: number;
 };
-export type FillValue = {
-    readonly kind: 'text';
-    readonly text: string;
-} | {
-    readonly kind: 'secret';
-    readonly reference: string;
-};
+export type { FillValue };
 export type SignInFieldName = 'username' | 'password';
 export type SignInFacts = {
     readonly kind: 'none';

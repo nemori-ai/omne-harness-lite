@@ -17,6 +17,11 @@
       "source": "./src/cordis.ts",
       "types": "./dist/cordis.d.ts",
       "import": "./dist/cordis.js"
+    },
+    "./authoring": {
+      "source": "./src/authoring.ts",
+      "types": "./dist/authoring.d.ts",
+      "import": "./dist/authoring.js"
     }
   },
   "files": [
@@ -32,7 +37,6 @@
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/assets": "workspace:*",
-    "@omne-harness/browser-contract": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",
     "@omne-harness/human-intervention-tool": "workspace:*",

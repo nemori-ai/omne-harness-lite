@@ -6,13 +6,14 @@ import {
   describedAdoption,
   type CheckpointedToolExecutor,
 } from '@omne-harness/tool-contract/provider'
-import { formCard, type FormCard, type FormFieldInput } from './ask-form.ts'
-import { answersOf } from './ask-result.ts'
+import { formCard, type FormCard, type FormFieldInput } from '@omne-harness/tool-definitions/authoring'
+import { answersOf } from '@omne-harness/tool-definitions/authoring'
 import { browserKeepingOf, type BrowserKeepingPort } from './browser-keeping.ts'
-import type { BrowserAuthorEnvironment } from './environment.ts'
-import { tree, type Arguments } from './protocol.ts'
-import { everyStepDone } from './text.ts'
-import { releaseTargetOf } from './release-target-port.ts'
+import { browserFacility } from '@omne-harness/browser-contract'
+import type { Browser, BrowserAuthorEnvironment } from './environment.ts'
+import { tree, type Arguments } from '@omne-harness/tool-definitions/authoring'
+import { everyStepDone } from './steps.ts'
+import { releaseTargetOf } from '@omne-harness/tool-definitions/authoring'
 
 type Form = Extract<SignInFacts, { kind: 'form' }>
 type SignInState = Readonly<Pick<Form, 'tab' | 'origin' | 'fields' | 'submit'> & { card: string }>
@@ -128,7 +129,6 @@ async function usableRemembered(
   return values
 }
 
-type Browser = BrowserAuthorEnvironment['browser']
 async function typed(
   browser: Browser,
   text: SignInText,
@@ -192,7 +192,8 @@ export function signinExecutor(
       codec,
       maxBytes: STATE_MAX_BYTES,
     },
-    async initial(args, { browser }, context) {
+    async initial(args, environment, context) {
+      const browser = environment.device(browserFacility)
       const tab = args.text('tab')
       const subject = `Browser signin tab=${tab}`
       const keeping = browserKeepingOf(context)
@@ -222,7 +223,8 @@ export function signinExecutor(
             ),
           )
     },
-    async resume({ checkpoint, response }, { browser }, context) {
+    async resume({ checkpoint, response }, environment, context) {
+      const browser = environment.device(browserFacility)
       const state = readState(checkpoint)
       if (state === undefined) return fail({ kind: 'invalid', reason: 'signin-state-unreadable' })
       const [answer] = answersOf(response, 1) ?? []

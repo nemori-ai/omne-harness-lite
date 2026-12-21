@@ -56,8 +56,14 @@ const facilityRequest = () => ({
 describe('the facility contract over the real backend', () => {
   const cases = browserFacilityConformance({
     async subject() {
-      const secret = { reference: 'secret-ref:test:cmVhbA', text: 'hunter2-real' }
-      const remembered = { reference: 'secret-ref:test:a2VwdA', text: 'kept-real' }
+      const secret = {
+        reference: 'secret-ref:test:cmVhbA',
+        text: 'hunter2-real',
+      }
+      const remembered = {
+        reference: 'secret-ref:test:a2VwdA',
+        text: 'kept-real',
+      }
       const world = await realWorld(
         undefined,
         undefined,

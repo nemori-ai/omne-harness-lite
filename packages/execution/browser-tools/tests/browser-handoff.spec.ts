@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { originRef } from '@omne-harness/execution-environment-contract'
-import { type BrowserFacility } from '@omne-harness/browser-contract'
+import { type BrowserFacility, browserFacility } from '@omne-harness/browser-contract'
 import { createScriptedBrowserFacility, SCRIPTED_SITE_ORIGIN } from '@omne-harness/browser-contract/testing'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
@@ -9,14 +9,18 @@ import { segmentContextOf, type ToolExecutionScope } from '@omne-harness/tool-co
 import {
   attachBrowserHandoff,
   createBrowserAuthor,
+  type Browser,
   type BrowserAuthorEnvironment,
   type CardWaits,
-} from '@omne-harness/tool-definitions'
+} from '../src/index.ts'
 import { writeJsonText } from '@omne-harness/json-text'
 import { runRaw, value } from './run-author.ts'
 
+const asDevice = (facility: Browser): BrowserAuthorEnvironment['device'] =>
+  (() => facility) as unknown as BrowserAuthorEnvironment['device']
+
 let request = 0
-function bound(facility: BrowserFacility<unknown>): BrowserAuthorEnvironment['browser'] {
+function bound(facility: BrowserFacility<unknown>): Browser {
   const common = () => ({
     requestId: `r${String(++request)}`,
     access: { principal: 'p', tenant: 't' as never },
@@ -67,7 +71,7 @@ function scope(): ToolExecutionScope {
 async function world(waits: CardWaits = 'yes') {
   const scripted = createScriptedBrowserFacility()
   const environment: BrowserAuthorEnvironment = {
-    browser: bound(scripted.facility),
+    device: asDevice(bound(scripted.facility)),
     media: {} as never,
   }
   const author = value(createBrowserAuthor(construction))
@@ -96,14 +100,14 @@ async function world(waits: CardWaits = 'yes') {
     },
   }
   const attached = () => attachBrowserHandoff(scope(), port)
-  const opened = await environment.browser.open({
+  const opened = await environment.device(browserFacility).open({
     tab: null,
     destination: { url: `${SCRIPTED_SITE_ORIGIN}/form` },
   })
   if (opened.kind !== 'done') throw new Error('open')
   const tab = opened.value.tab
   const holdOf = async () => {
-    const listed = await environment.browser.tabs({ close: null })
+    const listed = await environment.device(browserFacility).tabs({ close: null })
     return listed.kind === 'done' ? listed.value.find(each => each.tab === tab)?.hold : undefined
   }
   const call = (command: string, args: object) =>
@@ -142,7 +146,7 @@ describe('handoff gives a tab to the person and takes it back with their answer'
     })
     expect(first.ok.wait).toMatchObject({ kind: 'ask', key: 'handoff' })
     expect(first.ok.closedResult).toMatch(/^The hand-off was closed before the person answered\./)
-    const listed = await w.environment.browser.tabs({ close: null })
+    const listed = await w.environment.device(browserFacility).tabs({ close: null })
     const title = listed.kind === 'done' ? listed.value.find(each => each.tab === w.tab)?.title : ''
     expect(title).toMatch(/\S/)
     expect(JSON.parse(writeJsonText(first.ok.wait.request))).toEqual({
@@ -279,7 +283,7 @@ describe('handoff gives a tab to the person and takes it back with their answer'
     }
     const first = await w.executor.initial(
       w.parse({ tab: w.tab, reason: 'Sign in' }),
-      { browser: bound(took), media: {} as never },
+      { device: asDevice(bound(took)), media: {} as never },
       segmentContextOf(w.attached().context),
     )
     expect('ok' in first && first.ok.kind === 'completed' ? first.ok.value : '').toMatch(
@@ -304,7 +308,7 @@ describe('the handoff command', () => {
 describe('a command on a tab the person holds', () => {
   async function given(waits: CardWaits) {
     const w = await world(waits)
-    await w.environment.browser.give({ tab: w.tab, token: 'call-3' })
+    await w.environment.device(browserFacility).give({ tab: w.tab, token: 'call-3' })
     return w
   }
 
@@ -354,7 +358,7 @@ describe('a command on a tab the person holds', () => {
         author,
         'read',
         { tab: w.tab },
-        { browser: bound(took), media: {} as never },
+        { device: asDevice(bound(took)), media: {} as never },
         undefined,
         false,
         () => w.attached(),
@@ -371,10 +375,13 @@ type Case = readonly [
 ]
 
 describe('handoff and the take-back at their edges', () => {
-  const sign = (w: Awaited<ReturnType<typeof world>>, browser = w.environment.browser) =>
+  const sign = (w: Awaited<ReturnType<typeof world>>, browser = w.environment.device(browserFacility)) =>
     w.executor.initial(
       w.parse({ tab: w.tab, reason: 'Sign in' }),
-      { browser, media: {} as never },
+      {
+        device: (() => browser) as unknown as BrowserAuthorEnvironment['device'],
+        media: {} as never,
+      },
       segmentContextOf(w.attached().context),
     )
 
@@ -492,7 +499,7 @@ describe('handoff and the take-back at their edges', () => {
       const resumed = await w.executor.resume(
         { checkpoint: first.ok.state, response: answer('o1') },
         {
-          browser: bound({ ...w.scripted.facility, takeBack: async input => takeBack(input) }),
+          device: () => bound({ ...w.scripted.facility, takeBack: async input => takeBack(input) }),
           media: {} as never,
         },
         segmentContextOf(w.attached().context),
@@ -503,7 +510,7 @@ describe('handoff and the take-back at their edges', () => {
 
   it('leaves a tab with the person when it cannot read who has it, or cannot take it back', async () => {
     const w = await world('no')
-    await w.environment.browser.give({ tab: w.tab, token: 'call-3' })
+    await w.environment.device(browserFacility).give({ tab: w.tab, token: 'call-3' })
     const unread: BrowserFacility<unknown> = {
       ...w.scripted.facility,
       tabs: async ({ requestId }: { requestId: string }) => ({
@@ -534,7 +541,7 @@ describe('handoff and the take-back at their edges', () => {
           value(createBrowserAuthor(construction)),
           'read',
           { tab: w.tab },
-          { browser: bound(facility), media: {} as never },
+          { device: asDevice(bound(facility)), media: {} as never },
           undefined,
           false,
           () => w.attached(),
@@ -548,7 +555,7 @@ describe('handoff and the take-back at their edges', () => {
 
   it('leaves a tab held for a card with the person where nobody can be asked about the card', async () => {
     const w = await world('no')
-    await w.environment.browser.give({ tab: w.tab, token: 'call-3' })
+    await w.environment.device(browserFacility).give({ tab: w.tab, token: 'call-3' })
     const text = textOf(
       await runRaw(
         value(createBrowserAuthor(construction)),
@@ -566,19 +573,19 @@ describe('handoff and the take-back at their edges', () => {
 
   it('reads who has the tab it was asked about, not another tab of the session', async () => {
     const w = await world('no')
-    const other = await w.environment.browser.open({
+    const other = await w.environment.device(browserFacility).open({
       tab: null,
       destination: { url: `${SCRIPTED_SITE_ORIGIN}/form` },
     })
     if (other.kind !== 'done') throw new Error('open')
-    await w.environment.browser.give({ tab: other.value.tab, token: 'call-3' })
+    await w.environment.device(browserFacility).give({ tab: other.value.tab, token: 'call-3' })
     const text = textOf(await w.call('read', { tab: other.value.tab }))
     expect(text.split('\n')[0]).toMatch(/\(taken back from the person first/)
   })
 
   it('refuses a picture of a tab the person holds, and lists who holds each tab', async () => {
     const w = await world('yes')
-    await w.environment.browser.give({ tab: w.tab, token: 'call-3' })
+    await w.environment.device(browserFacility).give({ tab: w.tab, token: 'call-3' })
     expect(JSON.stringify(await w.call('shot', { tab: w.tab }))).toContain(
       'until they answer the hand-off card',
     )
@@ -590,7 +597,7 @@ describe('handoff and the take-back at their edges', () => {
         'tabs',
         {},
         {
-          browser: bound({
+          device: asDevice(bound({
             ...w.scripted.facility,
             tabs: async ({ requestId }: { requestId: string }) => ({
               kind: 'done',
@@ -604,7 +611,7 @@ describe('handoff and the take-back at their edges', () => {
                 },
               ],
             }),
-          }),
+          })),
           media: {} as never,
         },
         undefined,

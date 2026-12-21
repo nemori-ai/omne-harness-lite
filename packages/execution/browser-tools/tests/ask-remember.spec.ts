@@ -10,11 +10,10 @@ import {
   askExecutor,
   askToolModule,
   attachAskRemembering,
-  attachBrowserKeeping,
   type AskRememberingPort,
-  type BrowserKeepingPort,
 } from '@omne-harness/tool-definitions'
-import { askStateSchema } from '../src/ask-protocol.ts'
+import { askStateSchema } from '@omne-harness/tool-definitions/authoring'
+import { attachBrowserKeeping, type BrowserKeepingPort } from '../src/index.ts'
 
 const SITE = 'https://shop.example.com'
 const CARD_REF = 'secret-ref:browser:Y2FyZA'

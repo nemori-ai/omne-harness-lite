@@ -68,6 +68,7 @@
     "@omne-harness/browser-contract": "workspace:*",
     "@omne-harness/browser-host-local": "workspace:*",
     "@omne-harness/browser-protocol": "workspace:*",
+    "@omne-harness/browser-tools": "workspace:*",
     "@omne-harness/calendar": "workspace:*",
     "@omne-harness/calendar-access": "workspace:*",
     "@omne-harness/calendar-adapters": "workspace:*",

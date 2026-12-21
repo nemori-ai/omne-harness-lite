@@ -14,8 +14,14 @@ import {
   NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
 
-const SECRET = { reference: 'secret-ref:test:aW5zdGFuY2U', text: 'hunter2-instance' }
-const REMEMBERED = { reference: 'secret-ref:test:a2VwdA', text: 'kept-instance' }
+const SECRET = {
+  reference: 'secret-ref:test:aW5zdGFuY2U',
+  text: 'hunter2-instance',
+}
+const REMEMBERED = {
+  reference: 'secret-ref:test:a2VwdA',
+  text: 'kept-instance',
+}
 
 let request = 0
 const cases = browserFacilityConformance({

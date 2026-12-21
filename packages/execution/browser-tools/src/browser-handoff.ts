@@ -9,10 +9,11 @@ import {
   type ToolExecutionScope,
   type ToolSegmentContext,
 } from '@omne-harness/tool-contract/provider'
-import { answersOf } from './ask-result.ts'
-import { contextPort } from './context-port.ts'
-import type { BrowserAuthorEnvironment } from './environment.ts'
-import { tree, type Arguments } from './protocol.ts'
+import { answersOf } from '@omne-harness/tool-definitions/authoring'
+import { contextPort } from '@omne-harness/tool-definitions/authoring'
+import { browserFacility } from '@omne-harness/browser-contract'
+import type { Browser, BrowserAuthorEnvironment } from './environment.ts'
+import { tree, type Arguments } from '@omne-harness/tool-definitions/authoring'
 
 export type CardWaits = 'yes' | 'no' | 'unknown'
 /** Where a Browser call runs: its own token for a hand-off, and whether the card of a hand-off still waits. */
@@ -35,7 +36,6 @@ export function attachBrowserHandoff(
   return port.attach(scope, value)
 }
 
-type Browser = BrowserAuthorEnvironment['browser']
 type PersonHold = Extract<TabHold, { holder: 'person' }>
 
 /** Who has a tab now, as the list of the session's tabs says; undefined when the list cannot be read. */
@@ -153,7 +153,8 @@ export function handoffExecutor(
       codec,
       maxBytes: STATE_MAX_BYTES,
     },
-    async initial(args, { browser }, context) {
+    async initial(args, environment, context) {
+      const browser = environment.device(browserFacility)
       const tab = args.text('tab')
       const reason = args.text('reason')
       const handoff = port.of(context)
@@ -187,7 +188,8 @@ export function handoffExecutor(
         },
       })
     },
-    async resume({ checkpoint, response }, { browser }) {
+    async resume({ checkpoint, response }, environment) {
+      const browser = environment.device(browserFacility)
       const state = readState(checkpoint)
       if (state === undefined) return fail({ kind: 'invalid', reason: 'handoff-state-unreadable' })
       const answer = answerText(response)

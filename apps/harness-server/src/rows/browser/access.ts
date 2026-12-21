@@ -15,6 +15,8 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { defineRow } from '../../row.ts'
+import { OFFICIAL_SKILLS as BROWSER_SKILLS } from '@omne-harness/browser-tools'
+import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { hostBrowserOffer } from './browser.ts'
 import { rememberedAtOf, rememberedSecrets } from './remembered-secrets.ts'
 import { keptTenantIdentity } from './tenant-identity.ts'
@@ -126,5 +128,12 @@ export const browserAccessRow = defineRow({
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
-  plugin: { ...plugin, inject: [accessRegistryKey, principalIssuerKey] },
+  plugin: {
+    ...plugin,
+    inject: [accessRegistryKey, principalIssuerKey],
+    async apply(ctx: Context, config: unknown) {
+      await bringOfficialSkills(ctx, 'browser-official-skills', BROWSER_SKILLS)
+      return plugin.apply(ctx, config)
+    },
+  },
 })

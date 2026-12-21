@@ -15,10 +15,11 @@ import {
   type ToolImplementationModule,
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
-import { createAuthor, type CommandGates } from './author.ts'
-import type { Answer } from './program-side.ts'
+import { createAuthor, type CommandGates } from '@omne-harness/tool-definitions/authoring'
+import type { Answer } from '@omne-harness/tool-definitions/authoring'
 import { browserCommands } from './commands.ts'
-import type { BrowserAuthorEnvironment } from './environment.ts'
+import { browserFacility } from '@omne-harness/browser-contract'
+import type { Browser, BrowserAuthorEnvironment } from './environment.ts'
 import {
   imageBudgetFields,
   imageBudgetOf,
@@ -27,10 +28,11 @@ import {
   pictureResult,
   unstored,
   type PictureAnswer,
-} from './pictures.ts'
-import { MOST_STEPS, parseConstruction, type Arguments } from './protocol.ts'
-import { EXTERNAL_DATA, everyStepDone } from './text.ts'
-import { releaseTargetOf } from './release-target-port.ts'
+} from '@omne-harness/tool-definitions/authoring'
+import { MOST_STEPS, parseConstruction, type Arguments } from '@omne-harness/tool-definitions/authoring'
+import { EXTERNAL_DATA } from '@omne-harness/tool-definitions/authoring'
+import { everyStepDone } from './steps.ts'
+import { releaseTargetOf } from '@omne-harness/tool-definitions/authoring'
 import {
   handoffExecutor,
   handoffWaits,
@@ -409,8 +411,8 @@ async function shoot(
 ): Promise<PictureAnswer> {
   const tab = args.text('tab')
   const subject = `tab=${tab}`
-  const got = await onTab(environment.browser, execution, tab, subject, () =>
-    environment.browser.shot({
+  const got = await onTab(environment.device(browserFacility), execution, tab, subject, () =>
+    environment.device(browserFacility).shot({
       tab,
       scope: args.optionalText('scope') ?? null,
       longSide: limits.longSide,
@@ -442,7 +444,7 @@ type OnTab<T> = Readonly<{ held: string } | { answer: FacilityResult<T>; note: s
 
 /** A tab held for a card no longer waited on is taken back and tried once more; a tab the person still has is said to be theirs. */
 async function onTab<T>(
-  browser: BrowserAuthorEnvironment['browser'],
+  browser: Browser,
   execution: ToolExecutionContext,
   tab: string | null,
   subject: string,
@@ -474,7 +476,7 @@ function programFailureKindOf(
 }
 
 async function onTabAnswer<T>(
-  browser: BrowserAuthorEnvironment['browser'],
+  browser: Browser,
   execution: ToolExecutionContext,
   tab: string | null,
   subject: string,
@@ -520,7 +522,7 @@ async function run(
   environment: BrowserAuthorEnvironment,
   execution: ToolExecutionContext,
 ): Promise<Answer> {
-  const { browser } = environment
+  const browser = environment.device(browserFacility)
   switch (command) {
     case 'open': {
       const url = args.optionalText('url')

@@ -250,3 +250,4 @@ export {
   type SecretReference,
   type SecretReferenceParts,
 } from './secret-reference.ts'
+export type { FillValue } from './fill-value.ts'

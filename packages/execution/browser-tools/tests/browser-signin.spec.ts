@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { originRef } from '@omne-harness/execution-environment-contract'
-import { type BrowserFacility, type FillValue } from '@omne-harness/browser-contract'
+import { type BrowserFacility, type FillValue, browserFacility } from '@omne-harness/browser-contract'
 import { createScriptedBrowserFacility, SCRIPTED_SITE_ORIGIN } from '@omne-harness/browser-contract/testing'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import type { ToolDecision } from '@omne-harness/tool-contract'
 import { segmentContextOf, type ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import { attachReleaseTarget } from '@omne-harness/tool-definitions'
 import {
   attachBrowserKeeping,
-  attachReleaseTarget,
+  type Browser,
   createBrowserAuthor,
   type BrowserAuthorEnvironment,
   type BrowserKeepingPort,
   type PersonStanding,
-} from '@omne-harness/tool-definitions'
+} from '../src/index.ts'
 import { writeJsonText } from '@omne-harness/json-text'
 import { browserSettings } from '../src/browser-keeping.ts'
 import { value } from './run-author.ts'
@@ -28,7 +29,7 @@ const SECRETS = {
 } as const
 
 let request = 0
-function bound(facility: BrowserFacility<unknown>): BrowserAuthorEnvironment['browser'] {
+function bound(facility: BrowserFacility<unknown>): Browser {
   const common = () => ({
     requestId: `r${String(++request)}`,
     access: { principal: 'p', tenant: 't' as never },
@@ -81,7 +82,6 @@ type Keeping = Readonly<{
   person?: PersonStanding
   kept?: 'remembered' | 'not-remembered'
 }>
-type Browser = BrowserAuthorEnvironment['browser']
 
 async function world(
   path = '/login',
@@ -96,7 +96,7 @@ async function world(
     act: input => (acts.push(input.steps), base.act(input)),
   }
   const environment: BrowserAuthorEnvironment = {
-    browser: { ...browser, ...change(browser) },
+    device: (() => ({ ...browser, ...change(browser) })) as unknown as BrowserAuthorEnvironment['device'],
     media: {} as never,
   }
   const author = value(createBrowserAuthor(construction))
@@ -129,7 +129,7 @@ async function world(
       (target === undefined ? kept : attachReleaseTarget(kept, target)).context,
     )
   }
-  const opened = await environment.browser.open({
+  const opened = await environment.device(browserFacility).open({
     tab: null,
     destination: { url: `${SCRIPTED_SITE_ORIGIN}${path}` },
   })
@@ -147,7 +147,7 @@ async function world(
   }
   const first = (target?: string) => executor.initial(args(), environment, attached(target))
   const urlNow = async () => {
-    const listed = await environment.browser.tabs({ close: null })
+    const listed = await environment.device(browserFacility).tabs({ close: null })
     return listed.kind === 'done' ? listed.value.find(each => each.tab === tab)?.url : undefined
   }
   return { environment, executor, attached, tab, first, asked, remembered, urlNow, acts }
@@ -258,7 +258,7 @@ describe('signin with what the tenant remembered', () => {
 
   it('says what the browser answered when the facts or the typing do not come back done', async () => {
     const held = await world('/login', { names: ['username', 'password'] })
-    await held.environment.browser.give({ tab: held.tab, token: 'card-1' })
+    await held.environment.device(browserFacility).give({ tab: held.tab, token: 'card-1' })
     expect(completed(await held.first())).toMatch(/^rejected reason=conflict /)
     const unknown = await world('/login', { names: ['username', 'password'] }, () => ({
       act: async () => ({ kind: 'unknown', requestId: 'r' }),
@@ -334,10 +334,10 @@ describe('signin asks the person on a form card', () => {
 
   it('when what was remembered was typed and the page stayed a sign-in form, and says so', async () => {
     const w = await world('/login', { names: ['username', 'password'] })
-    const form = await w.environment.browser.signInFacts({ tab: w.tab })
+    const form = await w.environment.device(browserFacility).signInFacts({ tab: w.tab })
     const password =
       form.kind === 'done' && form.value.kind === 'form' ? form.value.fields[1]?.ref : ''
-    await w.environment.browser.act({
+    await w.environment.device(browserFacility).act({
       tab: w.tab,
       steps: [
         {

@@ -13,8 +13,8 @@ import {
   toolBindingsKey,
   toolCatalogKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
+import { browserToolModule } from '@omne-harness/browser-tools'
 import {
-  browserToolModule,
   filesToolModule,
   screenToolModule,
   shellToolModule,

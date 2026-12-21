@@ -20,8 +20,7 @@ module.exports = {
       severity: 'error',
       from: {
         path: '^packages/|^apps/harness-server/src/rows/tool-hitl/',
-        pathNot:
-          '^packages/execution/browser|^packages/tool/tool-definitions/|^packages/tool/tool-host-local/',
+        pathNot: '^packages/execution/browser',
       },
       to: { path: '^packages/execution/browser' },
     },
@@ -34,7 +33,7 @@ module.exports = {
       to: {
         path: '^packages/|(^|/)node_modules/|^(node:)?(assert|buffer|child_process|constants|crypto|dgram|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)$',
         pathNot:
-          '^packages/execution/browser-contract/|^packages/execution/execution-environment-contract/|^(node:)?(assert|zlib)$',
+          '^packages/execution/browser-contract/|^packages/execution/execution-environment-contract/|^packages/tool/tool-contract/|^(node:)?(assert|zlib)$',
       },
     },
     {
