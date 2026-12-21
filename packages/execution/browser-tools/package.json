@@ -39,6 +39,7 @@
     "@omne-harness/schema-provider": "workspace:*",
     "@omne-harness/tool": "workspace:*",
     "@types/node": "catalog:",
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

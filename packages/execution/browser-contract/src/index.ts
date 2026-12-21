@@ -16,6 +16,7 @@ export type {
   PageEvent,
   PageFrame,
   PageViewport,
+  ReadNode,
   ReadPage,
   ScrollDirection,
   SignInFacts,

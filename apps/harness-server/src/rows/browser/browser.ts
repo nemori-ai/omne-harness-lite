@@ -6,6 +6,7 @@ import {
   type BrowserBackend,
   type BrowserDecisionOracle,
   type BrowserInstance,
+  type BrowserPolicy,
   type SecretAnswer,
   type SecretResolver,
   type TenantIdentityKeep,
@@ -322,6 +323,7 @@ function identityOf(ctx: Context, tenant: string): TenantIdentityKeep {
 export type OfferedBrowser = Readonly<{
   parts: BrowserParts
   processes: number
+  policy?: Partial<BrowserPolicy>
   clock: () => string
   deadlineMs?: number
   decisions?: (tenant: string) => BrowserDecisionOracle | undefined
@@ -339,7 +341,7 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
     const instance = createBrowserInstance({
       backend: offered.parts.backend,
       lease: seatLease(() => processes, seated, tenant, incarnation),
-      policy: DEFAULT_BROWSER_POLICY,
+      policy: { ...DEFAULT_BROWSER_POLICY, ...offered.policy },
       clock: offered.clock,
       incarnation,
       secrets: secretsOf(ctx, tenant),

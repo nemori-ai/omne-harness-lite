@@ -552,6 +552,8 @@ async function run(
           outline: page.outline,
           more: page.more,
           challenge: page.challenge,
+          viewport: page.viewport ?? null,
+          events: page.events,
         }),
       )
     }
@@ -574,14 +576,22 @@ async function run(
       const tab = args.text('tab')
       const scope = args.optionalText('scope') ?? null
       const cursor = args.optionalText('cursor') ?? null
+      const rawLimit = args.fields.get('limit')
+      const limit = rawLimit?.kind === 'number' ? Number(rawLimit.lexeme) : undefined
       return onTabAnswer(
         browser,
         execution,
         tab,
         `tab=${tab}`,
-        () => browser.read({ tab, what, scope, cursor }),
+        () => browser.read({ tab, what, scope, cursor, ...(limit === undefined ? {} : { limit }) }),
         readText,
-        page => ({ tab: page.tab, what: page.what, content: page.content, cursor: page.cursor }),
+        page => ({
+          tab: page.tab,
+          what: page.what,
+          content: page.content,
+          cursor: page.cursor,
+          ...(page.nodes === undefined ? {} : { nodes: page.nodes }),
+        }),
       )
     }
     case 'act': {
@@ -609,6 +619,9 @@ async function run(
           unchanged: report.unchanged,
           canvas: report.canvas,
           challenge: report.challenge,
+          viewport: report.viewport ?? null,
+          textChanges: report.textChanges ?? [],
+          events: report.events,
         }),
       )
     }
@@ -622,7 +635,13 @@ async function run(
         () => browser.tabs({ close }),
         tabsText,
         tabs => ({
-          tabs: tabs.map(each => ({ tab: each.tab, url: each.url, title: each.title })),
+          tabs: tabs.map(each => ({
+            tab: each.tab,
+            url: each.url,
+            title: each.title,
+            holder: each.hold.holder,
+            window: each.hold.holder === 'person' ? each.hold.window : null,
+          })),
         }),
       )
     }
@@ -694,7 +713,7 @@ export const browserToolModule: ToolImplementationModule<
   ToolMessageContentBlock
 > = {
   executor: describedAdoption({
-    owner: '@omne-harness/tool-definitions',
+    owner: '@omne-harness/browser-tools',
     name: 'Browser',
     revision: '1',
     returns:

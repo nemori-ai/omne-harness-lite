@@ -84,7 +84,6 @@ export type StepOutcome =
     }
   | { readonly kind: 'unknown' }
 
-/** What the page tried to do by itself while an operation ran; none of it reached the person. */
 export type PageEvent =
   | { readonly kind: 'navigated'; readonly url: string }
   | { readonly kind: 'window-refused'; readonly url: string }
@@ -120,19 +119,29 @@ export type Matches = {
   readonly more: number
 }
 
+/** One line of a structure read: the fields its text line is rendered from. */
+export type ReadNode = {
+  readonly ref: ElementRef | null
+  readonly role: string
+  readonly name: string
+  readonly value: string | null
+  readonly states: readonly string[]
+  readonly depth: number
+}
+
 export type ReadPage = {
   readonly tab: BrowserTabId
   readonly what: 'text' | 'structure'
   readonly content: string
-  /** Null when this part is the last. */
   readonly cursor: string | null
+  /** The nodes whose lines this part holds; only for a structure read. */
+  readonly nodes?: readonly ReadNode[]
 }
 
 export type ActReport = {
   readonly tab: BrowserTabId
   readonly url: string
   readonly title: string
-  /** One per step tried, in order; every one but the last is done. */
   readonly outcomes: readonly StepOutcome[]
   readonly appeared: readonly OutlineItem[]
   readonly gone: number
@@ -199,6 +208,8 @@ export interface BrowserFacility<P> {
       readonly what: 'text' | 'structure'
       readonly scope: ElementRef | null
       readonly cursor: string | null
+      /** Characters to read at most; the default is the policy's readChars, larger values stop at readCharsMax. */
+      readonly limit?: number
     },
   ): Promise<FacilityResult<ReadPage>>
   act(

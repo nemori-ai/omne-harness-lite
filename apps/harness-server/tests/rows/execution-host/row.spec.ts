@@ -91,13 +91,23 @@ it('keeps the maintenance field outside member config and requires native absolu
     })
     const executable = `${root}/Host.app/Contents/MacOS/Host`
     expect(binding.parseConfig({ ...config, browser: { executable } })).toMatchObject({
-      browser: { executable, processes: 2 },
+      browser: { executable, processes: 2, tabsPerTenant: 8, readCharsMax: 64_000 },
       member: config,
     })
+    expect(
+      binding.parseConfig({
+        ...config,
+        browser: { executable, tabsPerTenant: 3, readCharsMax: 20_000 },
+      }),
+    ).toMatchObject({ browser: { tabsPerTenant: 3, readCharsMax: 20_000 } })
     for (const browser of [
       { executable: 'relative/Host' },
       { executable, processes: 0 },
       { executable, processes: 1.5 },
+      { executable, tabsPerTenant: 0 },
+      { executable, tabsPerTenant: 1.5 },
+      { executable, readCharsMax: 0 },
+      { executable, readCharsMax: -1 },
       { executable, profile: 'shared' },
     ])
       expect(() => binding.parseConfig({ ...config, browser })).toThrow(

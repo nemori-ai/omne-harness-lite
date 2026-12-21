@@ -23,6 +23,7 @@
 - `PageEvent` · `facility.d.ts`
 - `PageFrame` · `facility.d.ts`
 - `PageViewport` · `facility.d.ts`
+- `ReadNode` · `facility.d.ts`
 - `ReadPage` · `facility.d.ts`
 - `ScrollDirection` · `facility.d.ts`
 - `SignInFacts` · `facility.d.ts`
@@ -179,11 +180,20 @@ export type Matches = {
     readonly items: readonly OutlineItem[];
     readonly more: number;
 };
+export type ReadNode = {
+    readonly ref: ElementRef | null;
+    readonly role: string;
+    readonly name: string;
+    readonly value: string | null;
+    readonly states: readonly string[];
+    readonly depth: number;
+};
 export type ReadPage = {
     readonly tab: BrowserTabId;
     readonly what: 'text' | 'structure';
     readonly content: string;
     readonly cursor: string | null;
+    readonly nodes?: readonly ReadNode[];
 };
 export type ActReport = {
     readonly tab: BrowserTabId;
@@ -250,6 +260,7 @@ export interface BrowserFacility<P> {
         readonly what: 'text' | 'structure';
         readonly scope: ElementRef | null;
         readonly cursor: string | null;
+        readonly limit?: number;
     }): Promise<FacilityResult<ReadPage>>;
     act(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;
@@ -288,7 +299,7 @@ export declare const browserFacility: FacilityDescriptor<'browser'>;
 
 ```ts
 export { browserFacility, isSignInSubmit, PASSWORD_MASK, signInFieldOf } from './facility.ts';
-export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, PageViewport, ReadPage, ScrollDirection, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facility.ts';
+export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, PageViewport, ReadNode, ReadPage, ScrollDirection, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facility.ts';
 ```
 
 ## 声明文件 `testing/browser-conformance.d.ts`

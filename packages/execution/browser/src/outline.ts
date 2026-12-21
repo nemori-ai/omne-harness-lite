@@ -1,4 +1,4 @@
-import { isSignInSubmit, PASSWORD_MASK, signInFieldOf, type ElementRef, type OutlineItem, type SignInFieldName } from '@omne-harness/browser-contract'
+import { isSignInSubmit, PASSWORD_MASK, signInFieldOf, type ElementRef, type OutlineItem, type ReadNode, type SignInFieldName } from '@omne-harness/browser-contract'
 import type { NodeId, TreeNode } from './backend.ts'
 import { clipped, NAME_CHARS, OUTLINE_ROLES, type RefFor } from './observe.ts'
 
@@ -36,14 +36,12 @@ export const signInSubmitOf = (tree: readonly TreeNode[]): NodeId | undefined =>
 
 const URL_CHARS = 240
 
-function valueOf(node: TreeNode): string {
-  if (node.value === null || node.value === '') return ''
-  const limit = node.role === 'link' ? URL_CHARS : NAME_CHARS
-  return ` value="${node.secret ? PASSWORD_MASK : clipped(node.value, limit)}"`
-}
-
-/** Indented tree skipping empty wrappers; adds ref= on clickable controls when ref is given. */
-export function structureOf(tree: readonly TreeNode[], scope: NodeId | null, ref?: RefFor): string {
+/** The nodes of a structure read, in the order their lines are rendered; scope keeps it and what lies under it. */
+export function structureNodesOf(
+  tree: readonly TreeNode[],
+  scope: NodeId | null,
+  ref?: RefFor,
+): readonly ReadNode[] {
   const byNode = new Map(tree.map(node => [node.node, node]))
   const meaningful = (node: TreeNode) =>
     node.role !== 'InlineTextBox' &&
@@ -80,14 +78,40 @@ export function structureOf(tree: readonly TreeNode[], scope: NodeId | null, ref
       node.role !== 'banner' &&
       node.role !== 'contentinfo' &&
       node.name.trim().length > 0)
-  return tree
-    .filter(node => under(node) && meaningful(node))
-    .map(node => {
-      const states = node.states.length === 0 ? '' : ` [${node.states.join(', ')}]`
-      const tag = ref !== undefined && clickableInStructure(node) ? ` ref=${ref(node.node)}` : ''
-      return `${'  '.repeat(depthOf(node))}${node.role} "${clipped(node.name, NAME_CHARS)}"${valueOf(node)}${states}${tag}`
-    })
-    .join('\n')
+  return tree.filter(node => under(node) && meaningful(node)).map(node => ({
+    ref: ref !== undefined && clickableInStructure(node) ? ref(node.node) : null,
+    role: node.role,
+    name: node.name,
+    value:
+      node.value === null || node.value === ''
+        ? null
+        : node.secret
+          ? PASSWORD_MASK
+          : node.value,
+    states: node.states,
+    depth: depthOf(node),
+  }))
+}
+
+/** One line of a structure read, as its node renders it. */
+export function renderStructureLine(node: ReadNode): string {
+  const value =
+    node.value === null
+      ? ''
+      : ` value="${clipped(node.value, node.role === 'link' ? URL_CHARS : NAME_CHARS)}"`
+  const states = node.states.length === 0 ? '' : ` [${node.states.join(', ')}]`
+  const tag = node.ref === null ? '' : ` ref=${node.ref}`
+  return `${'  '.repeat(node.depth)}${node.role} "${clipped(node.name, NAME_CHARS)}"${value}${states}${tag}`
+}
+
+/** The text of a structure read, rendered from its nodes. */
+export function renderStructure(nodes: readonly ReadNode[]): string {
+  return nodes.map(renderStructureLine).join('\n')
+}
+
+/** Indented tree skipping empty wrappers; adds ref= on clickable controls when ref is given. */
+export function structureOf(tree: readonly TreeNode[], scope: NodeId | null, ref?: RefFor): string {
+  return renderStructure(structureNodesOf(tree, scope, ref))
 }
 
 export type { ElementRef, OutlineItem }

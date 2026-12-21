@@ -48,17 +48,49 @@ const BROWSER_ITEM_SCHEMA = {
     states: { type: 'array', items: text },
   },
 }
+const BROWSER_VIEWPORT_SCHEMA = {
+  anyOf: [
+    {
+      type: 'object',
+      required: ['y', 'height', 'totalHeight'],
+      properties: { y: integer, height: integer, totalHeight: integer },
+    },
+    { type: 'null' },
+  ],
+}
+const BROWSER_EVENTS_SCHEMA = {
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['kind'],
+    properties: { kind: text, url: text, message: text, permission: text },
+  },
+}
+const BROWSER_NODE_SCHEMA = {
+  type: 'object',
+  required: ['ref', 'role', 'name', 'value', 'states', 'depth'],
+  properties: {
+    ref: { type: ['string', 'null'] },
+    role: text,
+    name: text,
+    value: { type: ['string', 'null'] },
+    states: { type: 'array', items: text },
+    depth: integer,
+  },
+}
 export const browserCommands: readonly Command[] = withHelp([
   {
     name: 'open',
     summary: 'Open url or go back/forward/reload; returns page outline.',
-    program: browserData(['tab', 'url', 'title', 'outline', 'more'], {
+    program: browserData(['tab', 'url', 'title', 'outline', 'more', 'viewport', 'events'], {
       tab: text,
       url: text,
       title: text,
       outline: { type: 'array', items: BROWSER_ITEM_SCHEMA },
       more: integer,
       challenge: { type: ['string', 'null'] },
+      viewport: BROWSER_VIEWPORT_SCHEMA,
+      events: BROWSER_EVENTS_SCHEMA,
     }),
     fields: [
       { name: 'url', kind: 'string', description: 'An http or https address. Give url or go.' },
@@ -105,6 +137,7 @@ export const browserCommands: readonly Command[] = withHelp([
       what: text,
       content: text,
       cursor: { type: ['string', 'null'] },
+      nodes: { type: 'array', items: BROWSER_NODE_SCHEMA },
     }),
     fields: [
       TAB_FIELD,
@@ -124,23 +157,35 @@ export const browserCommands: readonly Command[] = withHelp([
         kind: 'string',
         description: 'Where the next part starts, as the previous part gave it.',
       },
+      {
+        name: 'limit',
+        kind: 'positive',
+        description:
+          'Characters to read at most. The default is 12000; a larger value stops at the server maximum.',
+      },
     ],
   },
   {
     name: 'act',
     summary:
       'Run 1-20 steps: {do:"click"|"hover",on}, {do:"fill",on,text:"str"}, {do:"select",on,option:"str"}, {do:"press",key}, {do:"wait",text}, {do:"scroll",direction:"down"|"up"|"top"|"bottom",on?}; on:{ref}|{role,name}|{x,y}. Batch to nav/irreversible.',
-    program: browserData(['tab', 'url', 'title', 'done', 'appeared', 'gone', 'unchanged'], {
-      tab: text,
-      url: text,
-      title: text,
-      done: flag,
-      appeared: { type: 'array', items: BROWSER_ITEM_SCHEMA },
-      gone: integer,
-      unchanged: flag,
-      canvas: flag,
-      challenge: { type: ['string', 'null'] },
-    }),
+    program: browserData(
+      ['tab', 'url', 'title', 'done', 'appeared', 'gone', 'unchanged', 'viewport', 'textChanges', 'events'],
+      {
+        tab: text,
+        url: text,
+        title: text,
+        done: flag,
+        appeared: { type: 'array', items: BROWSER_ITEM_SCHEMA },
+        gone: integer,
+        unchanged: flag,
+        canvas: flag,
+        challenge: { type: ['string', 'null'] },
+        viewport: BROWSER_VIEWPORT_SCHEMA,
+        textChanges: { type: 'array', items: text },
+        events: BROWSER_EVENTS_SCHEMA,
+      },
+    ),
     fields: [
       TAB_FIELD,
       {
@@ -170,8 +215,14 @@ export const browserCommands: readonly Command[] = withHelp([
         type: 'array',
         items: {
           type: 'object',
-          required: ['tab', 'url', 'title'],
-          properties: { tab: text, url: text, title: text },
+          required: ['tab', 'url', 'title', 'holder', 'window'],
+          properties: {
+            tab: text,
+            url: text,
+            title: text,
+            holder: { enum: ['agent', 'person'] },
+            window: { type: ['string', 'null'] },
+          },
         },
       },
     }),

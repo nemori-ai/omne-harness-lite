@@ -116,6 +116,7 @@ export type BrowserPolicy = {
   readonly outlineBytes: number
   readonly changeBytes: number
   readonly readChars: number
+  readonly readCharsMax: number
 }
 
 export const DEFAULT_BROWSER_POLICY: BrowserPolicy = {
@@ -126,6 +127,7 @@ export const DEFAULT_BROWSER_POLICY: BrowserPolicy = {
   outlineBytes: 3_200,
   changeBytes: 1_200,
   readChars: 12_000,
+  readCharsMax: 64_000,
 }
 
 export type Timers = { after(ms: number, run: () => void): () => void }

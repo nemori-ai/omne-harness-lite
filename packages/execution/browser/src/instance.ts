@@ -1,4 +1,4 @@
-import type { ActReport, BrowserDestination, BrowserIdentity, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadPage, SignInFacts, StepOutcome, TabHold, TabInfo } from '@omne-harness/browser-contract'
+import type { ActReport, BrowserDestination, BrowserIdentity, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadNode, ReadPage, SignInFacts, StepOutcome, TabHold, TabInfo } from '@omne-harness/browser-contract'
 import type {
   BrowserBackend,
   BrowserPolicy,
@@ -29,10 +29,12 @@ import {
   itemOf,
   matchesFor,
   outlineOf,
+  renderStructure,
+  renderStructureLine,
   sameTree,
   signInFieldsOf,
   signInSubmitOf,
-  structureOf,
+  structureNodesOf,
   textChangesBetween,
   type RefFor,
 } from './outline.ts'
@@ -85,6 +87,7 @@ export interface BrowserInstance {
       readonly what: 'text' | 'structure'
       readonly scope: ElementRef | null
       readonly cursor: string | null
+      readonly limit?: number
     },
   ): Promise<InstanceAnswer<ReadPage>>
   act(
@@ -176,6 +179,18 @@ function originOf(url: string): string | undefined {
   }
 }
 const CHARS = /^(0|[1-9]\d{0,9})$/
+
+/** The nodes whose rendered lines intersect the characters [start, end) of the whole structure. */
+function nodesIn(nodes: readonly ReadNode[], start: number, end: number): readonly ReadNode[] {
+  const picked: ReadNode[] = []
+  let offset = 0
+  for (const node of nodes) {
+    const length = renderStructureLine(node).length
+    if (offset < end && offset + length >= start) picked.push(node)
+    offset += length + 1
+  }
+  return picked
+}
 
 function webAddress(url: string): boolean {
   try {
@@ -625,24 +640,30 @@ class TabbedInstance implements BrowserInstance {
 
   async read(
     scope: ScopeKey,
-    { tab, what, scope: within, cursor }: Parameters<BrowserInstance['read']>[1],
+    { tab, what, scope: within, cursor, limit }: Parameters<BrowserInstance['read']>[1],
   ) {
     const start = cursor === null ? 0 : CHARS.test(cursor) ? Number(cursor) : undefined
     if (start === undefined) return rejected('invalidInput')
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1))
+      return rejected('invalidInput')
+    const size = Math.min(limit ?? this.policy.readChars, this.policy.readCharsMax)
     return this.onTab(scope, tab, 'closed', 'reads', async each => {
       const node = within === null ? null : await this.resolve(each, within)
       if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
       await this.refresh(each)
-      const whole =
+      const nodes =
         what === 'text'
-          ? await each.page.text(node)
-          : structureOf(await this.treeOf(each), node, this.refFor(each))
-      const end = start + this.policy.readChars
+          ? null
+          : structureNodesOf(await this.treeOf(each), node, this.refFor(each))
+      const whole = nodes === null ? await each.page.text(node) : renderStructure(nodes)
+      const end = start + size
+      const content = whole.slice(start, end)
       return done({
         tab: each.id,
         what,
-        content: whole.slice(start, end),
+        content,
         cursor: end < whole.length ? String(end) : null,
+        ...(nodes === null ? {} : { nodes: nodesIn(nodes, start, end) }),
       })
     })
   }

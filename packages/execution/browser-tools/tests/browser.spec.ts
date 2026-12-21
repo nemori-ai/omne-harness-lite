@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { originRef, type FacilityReason, type FacilityResult } from '@omne-harness/execution-environment-contract'
 import { type ActReport, type BrowserFacility, type OutlineItem, type PageBrief } from '@omne-harness/browser-contract'
@@ -20,7 +21,7 @@ import {
   type BrowserAuthorEnvironment,
   type BrowserWhere,
 } from '../src/index.ts'
-import { run, runRaw, value } from './run-author.ts'
+import { run, runForProgram, runRaw, value } from './run-author.ts'
 
 /** This double is handed a product in one piece; pages are for publishing files. */
 const piece = (bytes: Uint8Array | AsyncIterable<Uint8Array>): Uint8Array => {
@@ -1102,4 +1103,256 @@ it('refuses a construction without its limits, and says which', () => {
   const made = createBrowserAuthor({ kind: 'object', entries: [] } as JsonValue)
   expect('failure' in made && made.failure.field).toBe('construction')
   expect('failure' in made && made.failure.reason).toMatch(/resultMaxBytes|captureMaxLongSide/u)
+})
+
+
+describe('the program side of a browser call', () => {
+  const EVENTS = fc.oneof(
+    fc.record({ kind: fc.constant('navigated' as const), url: fc.constantFrom('https://shop.test/a', 'https://shop.test/b') }),
+    fc.record({ kind: fc.constant('window-refused' as const), url: fc.constantFrom('https://ads.test/', 'https://shop.test/help') }),
+    fc.record({ kind: fc.constant('download-refused' as const), url: fc.constantFrom('https://shop.test/a.zip') }),
+    fc.record({ kind: fc.constant('dialog-closed' as const), message: fc.constantFrom('Leave?', 'Saved') }),
+    fc.record({ kind: fc.constant('permission-refused' as const), permission: fc.constantFrom('geolocation', 'camera') }),
+    fc.constant({ kind: 'copy-refused' as const }),
+    fc.constant({ kind: 'chooser-refused' as const }),
+    fc.constant({ kind: 'person-used' as const }),
+  )
+  const VIEWPORT = fc.option(
+    fc.record({
+      y: fc.constantFrom(0, 100, 800),
+      height: fc.constantFrom(400, 800),
+      totalHeight: fc.constantFrom(400, 800, 2000, 4000),
+    }),
+    { nil: null },
+  )
+  const optional = <K extends string, V extends object>(
+    key: K,
+    base: fc.Arbitrary<object>,
+    extra: fc.Arbitrary<V | null>,
+  ) =>
+    fc.tuple(base, extra).map(([each, value]) =>
+      value === null ? each : { ...each, [key]: value },
+    )
+  const OUTLINE = fc.array(
+    fc.record({
+      ref: fc.constantFrom('1.1~1~1', '1.1~1~2', '1.1~1~3'),
+      role: fc.constantFrom('button', 'link', 'textbox', 'heading'),
+      name: fc.constantFrom('Save', 'Help', 'Name', 'Profile'),
+      states: fc.constantFrom([], ['disabled'], ['checked', 'disabled']),
+    }),
+    { maxLength: 3 },
+  )
+  const BRIEF = optional(
+    'viewport',
+    fc.record({
+      tab: fc.constant('1.1'),
+      url: fc.constantFrom('https://shop.test/', 'https://shop.test/form'),
+      title: fc.constantFrom('Shop', 'Profile', ''),
+      outline: OUTLINE,
+      more: fc.constantFrom(0, 3),
+      events: fc.array(EVENTS, { maxLength: 3 }),
+      challenge: fc.constantFrom(null, 'turnstile', 'recaptcha'),
+    }),
+    VIEWPORT,
+  ) as fc.Arbitrary<PageBrief>
+  const REPORT_BASE = fc.record({
+    tab: fc.constant('1.1'),
+    url: fc.constantFrom('https://shop.test/cart', 'https://shop.test/saved'),
+    title: fc.constantFrom('Cart', 'Saved'),
+    outcomes: fc.array(
+      fc.oneof(
+        fc.constant({ kind: 'done' as const }),
+        fc.record({ kind: fc.constant('refused' as const), reason: fc.constantFrom('not-found' as const, 'stale' as const), candidates: fc.constant([]) }),
+      ),
+      { minLength: 1, maxLength: 3 },
+    ),
+    appeared: OUTLINE,
+    gone: fc.constantFrom(0, 1, 2),
+    events: fc.array(EVENTS, { maxLength: 3 }),
+    challenge: fc.constantFrom(null, 'hcaptcha'),
+    canvas: fc.boolean(),
+    unchanged: fc.boolean(),
+  })
+  const REPORT = fc
+    .tuple(
+      REPORT_BASE,
+      VIEWPORT,
+      fc.option(fc.array(fc.constantFrom('Saved', 'Profile'), { maxLength: 2 }), { nil: null }),
+    )
+    .map(([base, viewport, textChanges]) => ({
+      ...base,
+      ...(viewport === null ? {} : { viewport }),
+      ...(textChanges === null ? {} : { textChanges }),
+    })) as fc.Arbitrary<ActReport>
+  const TABS = fc.array(
+    fc.record({
+      tab: fc.constantFrom('1.1', '1.2'),
+      url: fc.constantFrom('https://shop.test/', 'https://shop.test/help'),
+      title: fc.constantFrom('Shop', 'Help'),
+      hold: fc.oneof(
+        fc.constant({ holder: 'agent' as const }),
+        fc.constant({ holder: 'person' as const, window: 'hidden' as const, why: 'card' as const, token: 't1' }),
+        fc.constant({ holder: 'person' as const, window: 'shown' as const, why: 'person' as const, token: null }),
+      ),
+    }),
+    { maxLength: 3 },
+  )
+  const NODE = fc.record({
+    ref: fc.option(fc.constantFrom('1.1~1~1', '1.1~1~2'), { nil: null }),
+    role: fc.constantFrom('textbox', 'button', 'paragraph'),
+    name: fc.constantFrom('Name', 'Save', 'Secret', 'Text'),
+    value: fc.option(fc.constantFrom('[password]', 'Ada', 'value'), { nil: null }),
+    states: fc.constantFrom([], ['disabled']),
+    depth: fc.constantFrom(0, 1, 2),
+  })
+  const READ = fc.record({
+    tab: fc.constant('1.1'),
+    what: fc.constantFrom('text' as const, 'structure' as const),
+    content: fc.constantFrom('Hello', 'textbox "Name" value="[password]"', 'button "Save" ref=1.1~1~1'),
+    cursor: fc.constantFrom(null, '12000'),
+    nodes: fc.option(fc.array(NODE, { maxLength: 3 }), { nil: null }),
+  })
+
+  it('returns the same facts as the text, as data a program reads (property)', async () => {
+    const distinct = new Set<string>()
+    const generated = { open: 0, act: 0, tabs: 0, read: 0 }
+    await fc.assert(
+      fc.asyncProperty(
+        BRIEF,
+        REPORT,
+        TABS,
+        READ,
+        fc.constantFrom('open', 'act', 'tabs', 'read'),
+        async (brief, report, tabs, page, command) => {
+          const { author, environment } = world(
+            answering({
+              open: async ({ requestId }) => ({ kind: 'done', requestId, value: brief }),
+              act: async ({ requestId }) => ({ kind: 'done', requestId, value: report }),
+              tabs: async ({ requestId }) => ({ kind: 'done', requestId, value: tabs }),
+              read: async ({ requestId }) => ({
+                kind: 'done',
+                requestId,
+                value: {
+                  tab: page.tab,
+                  what: page.what,
+                  content: page.content,
+                  cursor: page.cursor,
+                  ...(page.what === 'structure' && page.nodes !== null ? { nodes: page.nodes } : {}),
+                },
+              }),
+            }),
+          )
+          generated[command] += 1
+          if (command === 'open') {
+            const answer = await runForProgram(author, 'open', { url: brief.url }, environment)
+            expect(answer.data).toEqual({
+              tab: brief.tab,
+              url: brief.url,
+              title: brief.title,
+              outline: brief.outline,
+              more: brief.more,
+              challenge: brief.challenge,
+              viewport: brief.viewport ?? null,
+              events: brief.events,
+            })
+            if (brief.viewport !== undefined && brief.viewport.totalHeight > brief.viewport.height + 100)
+              expect(answer.text).toContain(
+                `viewport=${String(brief.viewport.y)}-${String(brief.viewport.y + brief.viewport.height)}/${String(brief.viewport.totalHeight)}px`,
+              )
+            if (brief.events.some(event => event.kind === 'navigated'))
+              expect(answer.text).toContain('the page went to')
+            distinct.add(JSON.stringify({ command, brief, data: answer.data }))
+          } else if (command === 'act') {
+            const steps = [{ do: 'press', key: 'Enter' }]
+            const answer = await runForProgram(author, 'act', { tab: '1.1', steps }, environment)
+            expect(answer.data).toEqual({
+              tab: report.tab,
+              url: report.url,
+              title: report.title,
+              done: report.outcomes.length === steps.length && report.outcomes.every(o => o.kind === 'done'),
+              appeared: report.appeared,
+              gone: report.gone,
+              unchanged: report.unchanged,
+              canvas: report.canvas,
+              challenge: report.challenge,
+              viewport: report.viewport ?? null,
+              textChanges: report.textChanges ?? [],
+              events: report.events,
+            })
+            if (report.events.some(event => event.kind === 'window-refused'))
+              expect(answer.text).toContain('the page tried to open a window')
+            if ((report.textChanges ?? []).length > 0) expect(answer.text).toContain('text changed:')
+            distinct.add(JSON.stringify({ command, report, data: answer.data }))
+          } else if (command === 'tabs') {
+            const answer = await runForProgram(author, 'tabs', {}, environment)
+            expect(answer.data).toEqual({
+              tabs: tabs.map(each => ({
+                tab: each.tab,
+                url: each.url,
+                title: each.title,
+                holder: each.hold.holder,
+                window: each.hold.holder === 'person' ? each.hold.window : null,
+              })),
+            })
+            for (const each of tabs)
+              if (each.hold.holder === 'person' && each.hold.window === 'shown')
+                expect(answer.text).toContain('with=person shown')
+            distinct.add(JSON.stringify({ command, tabs, data: answer.data }))
+          } else {
+            const answer = await runForProgram(author, 'read', { tab: '1.1', what: page.what }, environment)
+            expect(answer.data).toEqual({
+              tab: page.tab,
+              what: page.what,
+              content: page.content,
+              cursor: page.cursor,
+              ...(page.what === 'structure' && page.nodes !== null ? { nodes: page.nodes } : {}),
+            })
+            distinct.add(JSON.stringify({ command, page, data: answer.data }))
+          }
+        },
+      ),
+      { numRuns: 400 },
+    )
+    expect(generated.open).toBeGreaterThan(50)
+    expect(generated.act).toBeGreaterThan(50)
+    expect(generated.tabs).toBeGreaterThan(50)
+    expect(generated.read).toBeGreaterThan(50)
+    console.log(`[browser.program-data property] distinct=${distinct.size}`)
+    expect(distinct.size).toBeGreaterThanOrEqual(200)
+  })
+
+  it('hands the read limit to the facility and refuses one that is not a positive integer', async () => {
+    const { facility, asked } = (() => {
+      const base = createScriptedBrowserFacility().facility
+      const asked: unknown[] = []
+      const hidden = new Set(['requestId', 'access', 'origin', 'binding'])
+      const facility: BrowserFacility<unknown> = {
+        ...base,
+        read: request => {
+          asked.push(
+            Object.fromEntries(Object.entries(request).filter(([key]) => !hidden.has(key))),
+          )
+          return base.read(request)
+        },
+      }
+      return { facility, asked }
+    })()
+    const { call } = world(facility)
+    await call('read', { tab: '1.1', limit: 20_000 })
+    expect(asked).toEqual([
+      { tab: '1.1', what: 'text', scope: null, cursor: null, limit: 20_000 },
+    ])
+    const registration = readToolRegistration(world().author)
+    if (registration?.kind !== 'commands') throw new Error('commands')
+    const operation = registration.operations.find(([name]) => name === 'read')?.[1]
+    for (const limit of [0, -5, 1.5, '100']) {
+      const text = JSON.stringify({ tab: '1.1', limit })
+      const parsed = operation?.author.parameters.parse({
+        original: text,
+        effective: text,
+        complete: true,
+      })
+      expect(parsed !== undefined && 'failure' in parsed).toBe(true)
+    }
+  })
 })

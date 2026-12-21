@@ -1,5 +1,5 @@
 import { Context } from '@deepseek-ai/cordis'
-import type { BrowserBackend, BrowserDriver, DriverAction, DriverPage } from '@omne-harness/browser'
+import type { BrowserBackend, BrowserDriver, BrowserPolicy, DriverAction, DriverPage } from '@omne-harness/browser'
 import { createFakeBrowserBackend, FAKE_SITE_ORIGIN } from '@omne-harness/browser/testing'
 import { originRef } from '@omne-harness/execution-environment-contract'
 import { type BrowserFacility } from '@omne-harness/browser-contract'
@@ -72,6 +72,7 @@ async function cluster(
   deadlineMs = 2_000,
   wrap: (backend: BrowserBackend) => BrowserBackend = backend => backend,
   processes = 4,
+  policy?: Partial<BrowserPolicy>,
 ) {
   const holders = new Map<string, string>()
   const ledger = { down: false }
@@ -153,6 +154,7 @@ async function cluster(
         worker.host = offerBrowser(child, {
           parts: { backend: wrap(worker.fake.backend), prerequisites: async () => 'satisfied' },
           processes,
+          ...(policy === undefined ? {} : { policy }),
           clock: () => '2026-12-15T00:00:00.000Z',
           deadlineMs,
         })
@@ -262,6 +264,33 @@ describe('a tenant has one browser, at the worker that holds the tenant unit', (
     expect(await readTab(world.facility('worker-1', A, 'scope-1'), page.tab)).toMatchObject({
       kind: 'done',
     })
+  })
+})
+
+describe('the browser capacity policy', () => {
+  it('applies the configured tab limit and read maximum to every tenant browser', async () => {
+    const world = await cluster(['worker-1'], 2_000, backend => backend, 4, {
+      tabsPerTenant: 1,
+      readCharsMax: 5,
+    })
+    const facility = world.facility('worker-1', A, 'scope-1')
+    const page = await opened(facility)
+    expect(
+      await facility.open({
+        ...request(),
+        tab: null,
+        destination: { url: `${FAKE_SITE_ORIGIN}/help` },
+      }),
+    ).toMatchObject({ kind: 'rejected', reason: 'capacity' })
+    const read = await facility.read({
+      ...request(),
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+    })
+    expect(read).toMatchObject({ kind: 'done', value: { cursor: '5' } })
+    expect(read.kind === 'done' && read.value.content).toHaveLength(5)
   })
 })
 

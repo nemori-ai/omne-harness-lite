@@ -1,10 +1,14 @@
+import { PASSWORD_MASK } from '@omne-harness/browser-contract'
 import { describe, expect, it } from 'vitest'
 import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,
   type BrowserBackend,
   type BrowserPolicy,
+  type DriverPage,
   type ProcessLease,
+  type ScopeKey,
+  type TreeNode,
   type Timers,
 } from '@omne-harness/browser'
 import {
@@ -716,5 +720,281 @@ describe('a page that could not be kept once it opened', () => {
     opens.resume()
     expect(await pending).toMatchObject({ kind: 'rejected', reason: 'closed' })
     expect(fake.observe().openPages).toEqual([])
+  })
+})
+
+
+describe('reading with a limit and as nodes', () => {
+  const pageText = (length: number) =>
+    Array.from({ length: length }, (_, i) => String.fromCharCode(97 + (i % 26))).join('')
+
+  function wrapped(backend: BrowserBackend, overrides: { text?: string; tree?: readonly TreeNode[] }) {
+    const wrapPage = (page: DriverPage): DriverPage =>
+      new Proxy(page, {
+        get(target, prop) {
+          if (prop === 'text' && overrides.text !== undefined) return async () => overrides.text
+          if (prop === 'tree' && overrides.tree !== undefined) return async () => overrides.tree
+          const value = Reflect.get(target, prop, target)
+          return typeof value === 'function'
+            ? (value as (...args: unknown[]) => unknown).bind(target)
+            : value
+        },
+      })
+    return new Proxy(backend, {
+      get(target, prop) {
+        if (prop === 'start') {
+          return async (input: Parameters<BrowserBackend['start']>[0]) => {
+            const driver = await target.start(input)
+            if (!('open' in driver)) return driver
+            return new Proxy(driver, {
+              get(driverTarget, driverProp) {
+                if (driverProp === 'open')
+                  return async (identity: ScopeKey) =>
+                    wrapPage(await driverTarget.open(identity))
+                const value = Reflect.get(driverTarget, driverProp, driverTarget)
+                return typeof value === 'function'
+                  ? (value as (...args: unknown[]) => unknown).bind(driverTarget)
+                  : value
+              },
+            })
+          }
+        }
+        const value = Reflect.get(target, prop, target)
+        return typeof value === 'function'
+          ? (value as (...args: unknown[]) => unknown).bind(target)
+          : value
+      },
+    })
+  }
+
+  function longWorld(
+    policy: Partial<BrowserPolicy>,
+    overrides: { text?: string; tree?: readonly TreeNode[] },
+  ) {
+    const fake = createFakeBrowserBackend()
+    return world(policy, 'first', {
+      backend: wrapped(fake.backend, overrides),
+      lease: fake.lease,
+    })
+  }
+
+  it('keeps the default read at readChars, byte for byte, and gives no nodes for text', async () => {
+    const text = pageText(30_000)
+    const { instance, open } = longWorld({}, { text })
+    const page = await open('a')
+    const answer = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+    })
+    expect(answer).toMatchObject({
+      kind: 'done',
+      value: { tab: page.tab, what: 'text', content: text.slice(0, 12_000), cursor: '12000' },
+    })
+    expect(answer.kind === 'done' && 'nodes' in answer.value).toBe(false)
+    expect(DEFAULT_BROWSER_POLICY.readChars).toBe(12_000)
+    expect(DEFAULT_BROWSER_POLICY.readCharsMax).toBe(64_000)
+  })
+
+  it.each([
+    ['the default', undefined, 12_000, '12000'],
+    ['below the default', 100, 100, '100'],
+    ['between the default and the maximum', 20_000, 20_000, '20000'],
+    ['above the maximum', 100_000, 64_000, '64000'],
+  ])('reads %s: limit %s gives %i characters', async (_name, limit, size, cursor) => {
+    const text = pageText(100_000)
+    const { instance, open } = longWorld({}, { text })
+    const page = await open('a')
+    const answer = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+      ...(limit === undefined ? {} : { limit }),
+    })
+    expect(answer).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(0, size), cursor },
+    })
+    expect(answer.kind === 'done' && answer.value.content.length).toBe(size)
+  })
+
+  it('starts a limited read at its cursor and continues from where the limit ended', async () => {
+    const text = pageText(1_000)
+    const { instance, open } = longWorld({}, { text })
+    const page = await open('a')
+    const second = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: '100',
+      limit: 150,
+    })
+    expect(second).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(100, 250), cursor: '250' },
+    })
+    const last = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: '900',
+      limit: 150,
+    })
+    expect(last).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(900), cursor: null },
+    })
+  })
+
+  it.each([0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])
+    ('refuses a limit that is not a positive safe integer: %s', async limit => {
+      const { instance, open } = longWorld({}, { text: pageText(100) })
+      const page = await open('a')
+      expect(
+        await instance.read('a', {
+          tab: page.tab,
+          what: 'text',
+          scope: null,
+          cursor: null,
+          limit,
+        }),
+      ).toMatchObject({ kind: 'rejected', reason: 'invalidInput' })
+    })
+
+  it('clips to a policy maximum smaller than the default and larger than the requested limit', async () => {
+    const text = pageText(5_000)
+    const { instance, open } = longWorld({ readCharsMax: 500 }, { text })
+    const page = await open('a')
+    const capped = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+      limit: 2_000,
+    })
+    expect(capped).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(0, 500), cursor: '500' },
+    })
+    const small = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+      limit: 100,
+    })
+    expect(small).toMatchObject({ kind: 'done', value: { content: text.slice(0, 100), cursor: '100' } })
+  })
+
+  it('reads a long page in fewer calls when the limit is larger', async () => {
+    const text = pageText(30_000)
+    const { instance, open } = longWorld({}, { text })
+    const page = await open('a')
+    const count = async (limit: number | undefined) => {
+      let cursor: string | null = null
+      let calls = 0
+      for (;;) {
+        const answer = await instance.read('a', {
+          tab: page.tab,
+          what: 'text',
+          scope: null,
+          cursor,
+          ...(limit === undefined ? {} : { limit }),
+        })
+        if (answer.kind !== 'done') throw new Error('read failed')
+        calls += 1
+        cursor = answer.value.cursor
+        if (cursor === null) return calls
+      }
+    }
+    expect(await count(undefined)).toBe(3)
+    expect(await count(20_000)).toBe(2)
+  })
+
+  it('gives nodes for a structure read that match its text lines and mask passwords', async () => {
+    const { instance, open } = world()
+    const page = await open('a')
+    const secretRef = page.outline.find(item => item.name === 'Secret')?.ref ?? ''
+    await instance.act('a', {
+      tab: page.tab,
+      steps: [{ do: 'fill', on: { by: 'ref', ref: secretRef }, value: { kind: 'text', text: 'hunter2-node' } }],
+    })
+    const answer = await instance.read('a', {
+      tab: page.tab,
+      what: 'structure',
+      scope: null,
+      cursor: null,
+    })
+    if (answer.kind !== 'done') throw new Error('read failed')
+    const lines = answer.value.content.split('\n')
+    const nodes = answer.value.nodes ?? []
+    expect(nodes).toHaveLength(lines.length)
+    expect(answer.value.content).not.toContain('hunter2-node')
+    const secret = nodes.find(each => each.name === 'Secret')
+    expect(secret).toMatchObject({ role: 'textbox', value: PASSWORD_MASK })
+    expect(secret?.ref).not.toBeNull()
+    nodes.forEach((each, index) => {
+      const line = lines[index] ?? ''
+      expect(line.startsWith(`${'  '.repeat(each.depth)}${each.role} `)).toBe(true)
+      expect(line.includes(' ref=')).toBe(each.ref !== null)
+      expect(line.includes(' value="')).toBe(each.value !== null)
+    })
+  })
+
+  it('gives the nodes of the lines each structure page returns, with no node lost or repeated', async () => {
+    const tree: TreeNode[] = Array.from({ length: 400 }, (_, i) => ({
+      node: i + 1,
+      role: 'textbox',
+      name: `Field ${String(i)} with a long enough label to pass the limit`,
+      states: [],
+      value: `value-${String(i)}`,
+      secret: false,
+      parent: null,
+    }))
+    const { instance, open } = longWorld({}, { tree })
+    const page = await open('a')
+    const seen: string[] = []
+    const refs: string[] = []
+    const ordered: string[] = []
+    let cursor: string | null = null
+    let calls = 0
+    let whole = ''
+    for (;;) {
+      const answer = await instance.read('a', {
+        tab: page.tab,
+        what: 'structure',
+        scope: null,
+        cursor,
+        limit: 500,
+      })
+      if (answer.kind !== 'done') throw new Error('read failed')
+      calls += 1
+      const { content, nodes = [] } = answer.value
+      const lines = content.split('\n')
+      whole += content
+      expect(lines).toHaveLength(nodes.length)
+      lines.forEach((line, index) => {
+        const node = nodes[index]
+        expect(node).toBeDefined()
+        if (node === undefined) return
+        const full = `${'  '.repeat(node.depth)}${node.role} "${node.name}" value="${node.value}" ref=${node.ref}`
+        expect(full.includes(line)).toBe(true)
+      })
+      seen.push(...nodes.map(each => `${each.role}:${each.name}`))
+      refs.push(...nodes.flatMap(each => (each.ref === null ? [] : [each.ref])))
+      for (const each of nodes) if (ordered.at(-1) !== each.name) ordered.push(each.name)
+      cursor = answer.value.cursor
+      if (cursor === null) break
+    }
+    expect(calls).toBeGreaterThan(1)
+    expect(ordered).toHaveLength(400)
+    expect(new Set(seen).size).toBe(400)
+    expect(new Set(refs).size).toBe(400)
+    expect(ordered[0]).toBe('Field 0 with a long enough label to pass the limit')
+    expect(ordered[399]).toBe('Field 399 with a long enough label to pass the limit')
+    expect(whole).toContain('Field 0 with a long enough label')
+    expect(whole).toContain('Field 399 with a long enough label')
   })
 })

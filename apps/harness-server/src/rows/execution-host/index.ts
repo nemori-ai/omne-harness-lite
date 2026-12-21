@@ -37,6 +37,8 @@ const rowConfig = z
         executable: absolutePath,
         /** How many browser processes this machine runs at once, across every worker. */
         processes: z.number().int().positive().max(32).default(2),
+        tabsPerTenant: z.number().int().positive().safe().default(8),
+        readCharsMax: z.number().int().positive().safe().default(64_000),
         proxy: z
           .object({
             server: z.string().trim().min(1),
@@ -121,6 +123,10 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
       browser: offerBrowser(ctx, {
         parts,
         processes: config.browser.processes,
+        policy: {
+          tabsPerTenant: config.browser.tabsPerTenant,
+          readCharsMax: config.browser.readCharsMax,
+        },
         clock,
         decisions: browserDecisionsFor(ctx),
       }),
