@@ -191,11 +191,17 @@ describe('the Agents tool on the release tree', () => {
           return [spawn('c_spawn', 'Tell me the code word.')]
         return []
       })
-      // More than the two hundred thousand bytes a copied conversation was once held to.
-      const long = `Remember: the code word is HERON. ${'filler words. '.repeat(20_000)}`
+      // More than the two hundred thousand bytes a copied conversation was once held to, in three inputs:
+      // Linux holds one argument of a command to 128 KiB.
+      const filler = 'filler words. '.repeat(7_000)
       const exitCode = await onReleaseTree({ ...OPTIONS, script }, async tree => {
-        const parent = await tree.startSession(long)
+        const parent = await tree.startSession(`Remember: the code word is HERON. ${filler}`)
         await settled(tree, parent)
+        for (const part of [filler, filler]) {
+          const more = await tree.cli(['send-input', '--session', parent, '--text', part])
+          expect(more.status, more.stderr).toBe(0)
+          await settled(tree, parent)
+        }
         const sent = await tree.cli([
           'send-input',
           '--session',
