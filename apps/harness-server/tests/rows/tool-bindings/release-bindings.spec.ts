@@ -14,11 +14,7 @@ import {
   toolCatalogKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { browserToolModule } from '@omne-harness/browser-tools'
-import {
-  filesToolModule,
-  screenToolModule,
-  shellToolModule,
-} from '@omne-harness/tool-definitions'
+import { filesToolModule, screenToolModule, shellToolModule } from '@omne-harness/tool-definitions'
 import { notificationsToolModule } from '@omne-harness/notification-tools'
 import { canvasToolModule } from '@omne-harness/canvas-tools'
 import {

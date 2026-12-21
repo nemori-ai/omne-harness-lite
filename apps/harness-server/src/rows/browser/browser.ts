@@ -292,7 +292,10 @@ function secretsOf(ctx: Context, tenant: string): SecretResolver {
       [
         FORM_SECRET_KEEPER,
         async input => {
-          const answer: FormSecretAnswer = await formSecretOf(toolHitlHolder(ctx), decoded.value)(input)
+          const answer: FormSecretAnswer = await formSecretOf(
+            toolHitlHolder(ctx),
+            decoded.value,
+          )(input)
           return answer.kind === 'secret'
             ? { kind: 'secret', text: answer.text, remembered: false }
             : answer

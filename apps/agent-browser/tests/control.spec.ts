@@ -74,7 +74,11 @@ const COMMANDS: readonly HostCommand[] = [
   { do: 'export', identity: 'a' },
   { do: 'import', identity: 'a', cookies: [SID] },
   { do: 'export-storage', identity: 'a' },
-  { do: 'import-storage', identity: 'a', origins: [{ origin: 'https://a.test', items: { jwt: 'v' } }] },
+  {
+    do: 'import-storage',
+    identity: 'a',
+    origins: [{ origin: 'https://a.test', items: { jwt: 'v' } }],
+  },
   {
     do: 'proxy',
     proxy: { rules: 'http://127.0.0.1:8888', bypass: null, username: 'u', password: 'p' },

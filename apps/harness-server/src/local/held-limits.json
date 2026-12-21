@@ -602,8 +602,8 @@
       "guard": "`packages/interface/interface-access/tests/ledger.spec.ts#a tenant has at most so many requests on their way; the next is answered unavailable`"
     },
     {
-      "file": "apps/harness-server/src/rows/execution-host/index.ts",
-      "field": "rowConfig.browser.tabsPerTenant",
+      "file": "apps/harness-server/src/rows/execution-host/config.ts",
+      "field": "executionHostRowConfig.browser.tabsPerTenant",
       "holds": "一个租户浏览器同时开着的标签：从新标签被受理到标签关闭或浏览器进程结束占一个",
       "taken": "开新标签前 `packages/execution/browser/src/instance.ts#if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)`",
       "returned": "关闭标签 `packages/execution/browser/src/instance.ts#this.open_.delete(tab.id)`；闲置超过 `tabIdleMs` 的 agent 标签由 `reclaimIdle` 关闭并归还；作用域释放时 `release` 关闭本作用域的标签；浏览器进程结束或实例停止时 `packages/execution/browser/src/instance.ts#this.open_.clear()`；进程退出时随进程清空",

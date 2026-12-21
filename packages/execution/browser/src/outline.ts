@@ -1,4 +1,12 @@
-import { isSignInSubmit, PASSWORD_MASK, signInFieldOf, type ElementRef, type OutlineItem, type ReadNode, type SignInFieldName } from '@omne-harness/browser-contract'
+import {
+  isSignInSubmit,
+  PASSWORD_MASK,
+  signInFieldOf,
+  type ElementRef,
+  type OutlineItem,
+  type ReadNode,
+  type SignInFieldName,
+} from '@omne-harness/browser-contract'
 import type { NodeId, TreeNode } from './backend.ts'
 import { clipped, NAME_CHARS, OUTLINE_ROLES, type RefFor } from './observe.ts'
 
@@ -78,19 +86,21 @@ export function structureNodesOf(
       node.role !== 'banner' &&
       node.role !== 'contentinfo' &&
       node.name.trim().length > 0)
-  return tree.filter(node => under(node) && meaningful(node)).map(node => ({
-    ref: ref !== undefined && clickableInStructure(node) ? ref(node.node) : null,
-    role: node.role,
-    name: clipped(node.name, NAME_CHARS),
-    value:
-      node.value === null || node.value === ''
-        ? null
-        : node.secret
-          ? PASSWORD_MASK
-          : clipped(node.value, node.role === 'link' ? URL_CHARS : NAME_CHARS),
-    states: node.states,
-    depth: depthOf(node),
-  }))
+  return tree
+    .filter(node => under(node) && meaningful(node))
+    .map(node => ({
+      ref: ref !== undefined && clickableInStructure(node) ? ref(node.node) : null,
+      role: node.role,
+      name: clipped(node.name, NAME_CHARS),
+      value:
+        node.value === null || node.value === ''
+          ? null
+          : node.secret
+            ? PASSWORD_MASK
+            : clipped(node.value, node.role === 'link' ? URL_CHARS : NAME_CHARS),
+      states: node.states,
+      depth: depthOf(node),
+    }))
 }
 
 /** One line of a structure read, as its node renders it. */

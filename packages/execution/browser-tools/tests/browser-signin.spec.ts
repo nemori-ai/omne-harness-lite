@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { originRef } from '@omne-harness/execution-environment-contract'
-import { type BrowserFacility, type FillValue, browserFacility } from '@omne-harness/browser-contract'
-import { createScriptedBrowserFacility, SCRIPTED_SITE_ORIGIN } from '@omne-harness/browser-contract/testing'
+import {
+  type BrowserFacility,
+  type FillValue,
+  browserFacility,
+} from '@omne-harness/browser-contract'
+import {
+  createScriptedBrowserFacility,
+  SCRIPTED_SITE_ORIGIN,
+} from '@omne-harness/browser-contract/testing'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import type { ToolDecision } from '@omne-harness/tool-contract'
@@ -96,7 +103,10 @@ async function world(
     act: input => (acts.push(input.steps), base.act(input)),
   }
   const environment: BrowserAuthorEnvironment = {
-    device: (() => ({ ...browser, ...change(browser) })) as unknown as BrowserAuthorEnvironment['device'],
+    device: (() => ({
+      ...browser,
+      ...change(browser),
+    })) as unknown as BrowserAuthorEnvironment['device'],
     media: {} as never,
   }
   const author = value(createBrowserAuthor(construction))

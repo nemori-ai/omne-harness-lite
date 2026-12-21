@@ -1,7 +1,26 @@
 import { requestOf } from './author-requests.ts'
 import { boundFiles } from './author-files.ts'
 import { directoryObserver, rememberDirectoryObserver } from './directory-visits.ts'
-import type { CommandFacility, CommandRetention, Containment, EnvironmentBinding, EnvironmentFacilities, EnvironmentLease, FacilityDescriptor, FacilityKey, FacilityRequest, FacilityResult, FileSystemFacility, FilesScope, ObjectToken, OriginRef, ProgramFacility, ProgramRunRequest, TerminalFacility, TerminalRetention } from '@omne-harness/execution-environment-contract'
+import type {
+  CommandFacility,
+  CommandRetention,
+  Containment,
+  EnvironmentBinding,
+  EnvironmentFacilities,
+  EnvironmentLease,
+  FacilityDescriptor,
+  FacilityKey,
+  FacilityRequest,
+  FacilityResult,
+  FileSystemFacility,
+  FilesScope,
+  ObjectToken,
+  OriginRef,
+  ProgramFacility,
+  ProgramRunRequest,
+  TerminalFacility,
+  TerminalRetention,
+} from '@omne-harness/execution-environment-contract'
 import { fail, type Outcome } from '@omne-harness/operation-result'
 import type { ConsumerRef, ToolCallDirectory, ToolFailure } from '@omne-harness/tool-contract'
 import type {
@@ -45,7 +64,9 @@ export type ToolEnvironmentValue = Readonly<{
   media: ToolMediaSink
   reader?: ToolMediaReader
   /** A facility of the placement bound by its descriptor; an operation of one the placement lacks answers `unavailable`. */
-  device<K extends FacilityKey>(descriptor: FacilityDescriptor<K>): AuthorFacility<EnvironmentFacilities[K]>
+  device<K extends FacilityKey>(
+    descriptor: FacilityDescriptor<K>,
+  ): AuthorFacility<EnvironmentFacilities[K]>
   program: Readonly<{
     run(
       request: Omit<ProgramRunRequest<unknown>, keyof FacilityRequest<unknown>>,

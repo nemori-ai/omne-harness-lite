@@ -6,7 +6,11 @@ import {
   describedAdoption,
   type CheckpointedToolExecutor,
 } from '@omne-harness/tool-contract/provider'
-import { formCard, type FormCard, type FormFieldInput } from '@omne-harness/tool-definitions/authoring'
+import {
+  formCard,
+  type FormCard,
+  type FormFieldInput,
+} from '@omne-harness/tool-definitions/authoring'
 import { answersOf } from '@omne-harness/tool-definitions/authoring'
 import { browserKeepingOf, type BrowserKeepingPort } from './browser-keeping.ts'
 import { browserFacility } from '@omne-harness/browser-contract'

@@ -27,11 +27,7 @@ import { heldConditions, type SessionInteractionRead } from '../../entry/meta-ca
 import { sessionInteractionOf } from '../../entry/session-interaction.ts'
 import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
 import { hostBrowserSeat } from './browser.ts'
-import {
-  rememberedAtOf,
-  rememberedSecrets,
-  type RememberedSecrets,
-} from './remembered-secrets.ts'
+import { rememberedAtOf, rememberedSecrets, type RememberedSecrets } from './remembered-secrets.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { publishedViewReadsOf } from '../session-ad03/published-view.ts'
 import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'

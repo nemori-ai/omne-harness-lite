@@ -68,12 +68,7 @@ it('guards every operation of the three core facilities', () => {
   expect(commandFacility.operations).toEqual(['start'])
   expect([...terminalFacility.operations].sort()).toEqual(['close', 'create', 'execute', 'list'])
   expect([...screenFacility.operations].sort()).toEqual(['capture', 'list'])
-  for (const descriptor of [
-    filesFacility,
-    commandFacility,
-    terminalFacility,
-    screenFacility,
-  ])
+  for (const descriptor of [filesFacility, commandFacility, terminalFacility, screenFacility])
     expect([...descriptor.guarded].sort()).toEqual([...descriptor.operations].sort())
 })
 
@@ -95,5 +90,3 @@ it('does not import Cordis from any module of the package', async () => {
     expect(source.includes('@deepseek-ai/cordis'), file).toBe(false)
   }
 })
-
-

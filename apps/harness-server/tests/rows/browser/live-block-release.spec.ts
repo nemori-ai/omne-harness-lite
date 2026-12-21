@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest'
 import { BROWSER_HOST, browsable, serveTestSite } from '../../support/lab-browser.ts'
 import { blockIn } from '../../support/reminder-blocks.ts'
-import { historyOf, onReleaseTree, pollUntil, toolCallsByRequest } from '../../support/release-tree.ts'
+import {
+  historyOf,
+  onReleaseTree,
+  pollUntil,
+  toolCallsByRequest,
+} from '../../support/release-tree.ts'
 
 const KEY = 'execution.browser'
 

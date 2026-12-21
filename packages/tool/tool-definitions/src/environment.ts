@@ -76,7 +76,9 @@ export type CodeAuthorEnvironment = Readonly<{
 }>
 
 export type DeviceAuthorEnvironment = Readonly<{
-  device<K extends FacilityKey>(descriptor: FacilityDescriptor<K>): BoundFacility<EnvironmentFacilities[K]>
+  device<K extends FacilityKey>(
+    descriptor: FacilityDescriptor<K>,
+  ): BoundFacility<EnvironmentFacilities[K]>
   media: ToolMediaSink
 }>
 

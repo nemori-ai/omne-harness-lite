@@ -286,7 +286,6 @@ describe('whether a page answered an act', () => {
   })
 })
 
-
 describe('structure nodes and their text', () => {
   it('renders the text of a structure from the same nodes, with the same refs and masked passwords', () => {
     const tree = PAGES['form'] ?? []
@@ -375,7 +374,12 @@ describe('structure nodes and their text', () => {
           const lines = nodes.length === 0 ? [] : text.split('\n')
           expect(lines).toHaveLength(nodes.length)
           for (const node of tree)
-            if (node.secret && node.value !== null && node.value !== '' && node.value !== PASSWORD_MASK)
+            if (
+              node.secret &&
+              node.value !== null &&
+              node.value !== '' &&
+              node.value !== PASSWORD_MASK
+            )
               expect(text).not.toContain(`value="${node.value}"`)
           nodes.forEach((each, index) => {
             const line = lines[index] ?? ''

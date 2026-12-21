@@ -170,7 +170,18 @@ export const browserCommands: readonly Command[] = withHelp([
     summary:
       'Run 1-20 steps: {do:"click"|"hover",on}, {do:"fill",on,text:"str"}, {do:"select",on,option:"str"}, {do:"press",key}, {do:"wait",text}, {do:"scroll",direction:"down"|"up"|"top"|"bottom",on?}; on:{ref}|{role,name}|{x,y}. Batch to nav/irreversible.',
     program: browserData(
-      ['tab', 'url', 'title', 'done', 'appeared', 'gone', 'unchanged', 'viewport', 'textChanges', 'events'],
+      [
+        'tab',
+        'url',
+        'title',
+        'done',
+        'appeared',
+        'gone',
+        'unchanged',
+        'viewport',
+        'textChanges',
+        'events',
+      ],
       {
         tab: text,
         url: text,

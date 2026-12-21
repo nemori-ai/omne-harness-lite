@@ -1,4 +1,9 @@
-import type { BrowserCookie, BrowserStorage, BrowserStorageOrigin, SeatTrip } from '@omne-harness/browser'
+import type {
+  BrowserCookie,
+  BrowserStorage,
+  BrowserStorageOrigin,
+  SeatTrip,
+} from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/browser-contract'
 
 export type { BrowserCookie, BrowserStorage, BrowserStorageOrigin }

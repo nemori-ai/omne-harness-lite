@@ -1,6 +1,5 @@
 import type { FacilityResult, FileIdentity } from '@omne-harness/execution-environment-contract'
 
-
 export function writeEffectOf(value: object): string {
   if (!('writeEffect' in value)) return 'unreported'
   const effect = value.writeEffect

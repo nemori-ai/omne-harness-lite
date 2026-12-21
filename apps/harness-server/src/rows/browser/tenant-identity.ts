@@ -1,8 +1,4 @@
-import type {
-  BrowserCookie,
-  BrowserStorage,
-  TenantIdentityKeep,
-} from '@omne-harness/browser'
+import type { BrowserCookie, BrowserStorage, TenantIdentityKeep } from '@omne-harness/browser'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { SecretBindingKey, SecretListCursor } from '@omne-harness/settings'
 import {

@@ -54,7 +54,9 @@ describe('the author reads the screen through the environment of its call', () =
     }))
     const value = environment({ list, capture })
     expect(await value.device(screenFacility).list({})).toMatchObject({ kind: 'done', value: [] })
-    expect(await value.device(screenFacility).capture({ screen: 'left', region: null })).toMatchObject({
+    expect(
+      await value.device(screenFacility).capture({ screen: 'left', region: null }),
+    ).toMatchObject({
       kind: 'rejected',
       reason: 'notFound',
     })
@@ -71,8 +73,13 @@ describe('the author reads the screen through the environment of its call', () =
 
   it('answers unavailable when the placement has no screen, and does not take one from elsewhere', async () => {
     const value = environment()
-    expect(await value.device(screenFacility).list({})).toMatchObject({ kind: 'rejected', reason: 'unavailable' })
-    expect(await value.device(screenFacility).capture({ screen: null, region: null })).toMatchObject({
+    expect(await value.device(screenFacility).list({})).toMatchObject({
+      kind: 'rejected',
+      reason: 'unavailable',
+    })
+    expect(
+      await value.device(screenFacility).capture({ screen: null, region: null }),
+    ).toMatchObject({
       kind: 'rejected',
       reason: 'unavailable',
     })

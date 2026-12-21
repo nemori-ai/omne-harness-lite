@@ -16,11 +16,7 @@ import type {
   HostProxy,
 } from '@omne-harness/browser-host-local/host-protocol'
 import type { HostTabs, SeatReading } from './control.ts'
-import {
-  SEAL_CHANNEL,
-  STORAGE_SEED_CHANNEL,
-  readStorageSnapshot,
-} from './page-report.ts'
+import { SEAL_CHANNEL, STORAGE_SEED_CHANNEL, readStorageSnapshot } from './page-report.ts'
 import { SESSION_SEAL, TAB_SEAL, tabWindow, type Report, type SessionSealContext } from './seal.ts'
 
 export const partitionOf = (identity: string): string => `omne:${identity}`
@@ -208,7 +204,8 @@ export class WindowTabs implements HostTabs {
 
   async #captureContents(identity: string, contents: WebContents): Promise<void> {
     if (contents.isDestroyed()) return
-    for (const frame of contents.mainFrame.framesInSubtree) await this.#captureFrame(identity, frame)
+    for (const frame of contents.mainFrame.framesInSubtree)
+      await this.#captureFrame(identity, frame)
   }
 
   async #captureIdentity(identity: string): Promise<void> {
@@ -220,9 +217,9 @@ export class WindowTabs implements HostTabs {
 
   async exportStorage(identity: string): Promise<readonly BrowserStorageOrigin[]> {
     await this.#captureIdentity(identity)
-    return [...(this.#storage.get(identity) ?? new Map<string, Record<string, string>>()).entries()].map(
-      ([origin, items]) => ({ origin, items: { ...items } }),
-    )
+    return [
+      ...(this.#storage.get(identity) ?? new Map<string, Record<string, string>>()).entries(),
+    ].map(([origin, items]) => ({ origin, items: { ...items } }))
   }
 
   async importStorage(identity: string, origins: readonly BrowserStorageOrigin[]): Promise<void> {

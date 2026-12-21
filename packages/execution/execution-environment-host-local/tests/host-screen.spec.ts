@@ -270,7 +270,10 @@ describe('whether this host offers the screen facility', () => {
 
   it('a provider given a backend lists screen among its facilities and leases it; one given none does not', async () => {
     const { backend, state } = backendOf()
-    const withScreen = createHostFilesProvider({ domain: createHostFilesDomain(), devices: [screenDevice(backend)] })
+    const withScreen = createHostFilesProvider({
+      domain: createHostFilesDomain(),
+      devices: [screenDevice(backend)],
+    })
     expect(withScreen.facilities).toEqual(['files', 'command', 'terminal', 'screen'])
     expect((await withScreen.describe()).facilities).toEqual(withScreen.facilities)
     const bare = createHostFilesProvider({ domain: createHostFilesDomain() })

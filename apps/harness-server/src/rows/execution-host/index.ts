@@ -11,7 +11,12 @@ import { instantTextOf } from '../../entry/time.ts'
 import type { HostFilesRuntime } from '../../host-files.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
-import { offerBrowser, offerNoBrowser, systemBrowser, type BrowserSource } from '../browser/browser.ts'
+import {
+  offerBrowser,
+  offerNoBrowser,
+  systemBrowser,
+  type BrowserSource,
+} from '../browser/browser.ts'
 import { browserDecisionsFor } from '../browser/browser-decisions.ts'
 import { parseExecutionHostRowConfig } from './config.ts'
 import { recordHostOffers } from './offers.ts'

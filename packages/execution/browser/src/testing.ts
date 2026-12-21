@@ -1,7 +1,11 @@
 import type { PageEvent } from '@omne-harness/browser-contract'
 import type { ScriptedSecrets } from '@omne-harness/browser-contract/testing'
 import { scriptedScreenPng } from '@omne-harness/execution-environment-contract/testing'
-import { BROWSER_TEST_SITE, type SiteElement, type SitePage } from '@omne-harness/browser-contract/testing'
+import {
+  BROWSER_TEST_SITE,
+  type SiteElement,
+  type SitePage,
+} from '@omne-harness/browser-contract/testing'
 import type { SecretResolver } from './instance.ts'
 import type { TenantIdentityKeep } from './tenant-identity.ts'
 import type { BrowserStorage, BrowserStorageOrigin } from './backend.ts'
@@ -492,7 +496,10 @@ class FakeDriver implements BrowserDriver {
     return this.storage.get(identity) ?? []
   }
   async importStorage(identity: ScopeKey, origins: readonly BrowserStorageOrigin[]) {
-    this.storage.set(identity, origins.map(each => ({ origin: each.origin, items: { ...each.items } })))
+    this.storage.set(
+      identity,
+      origins.map(each => ({ origin: each.origin, items: { ...each.items } })),
+    )
   }
   onStorage(listener: (identity: ScopeKey) => void) {
     this.storageHeard.push(listener)

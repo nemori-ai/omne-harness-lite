@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { originRef } from '@omne-harness/execution-environment-contract'
 import { type BrowserFacility, browserFacility } from '@omne-harness/browser-contract'
-import { createScriptedBrowserFacility, SCRIPTED_SITE_ORIGIN } from '@omne-harness/browser-contract/testing'
+import {
+  createScriptedBrowserFacility,
+  SCRIPTED_SITE_ORIGIN,
+} from '@omne-harness/browser-contract/testing'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import type { ToolDecision } from '@omne-harness/tool-contract'
@@ -375,7 +378,10 @@ type Case = readonly [
 ]
 
 describe('handoff and the take-back at their edges', () => {
-  const sign = (w: Awaited<ReturnType<typeof world>>, browser = w.environment.device(browserFacility)) =>
+  const sign = (
+    w: Awaited<ReturnType<typeof world>>,
+    browser = w.environment.device(browserFacility),
+  ) =>
     w.executor.initial(
       w.parse({ tab: w.tab, reason: 'Sign in' }),
       {
@@ -597,21 +603,23 @@ describe('handoff and the take-back at their edges', () => {
         'tabs',
         {},
         {
-          device: asDevice(bound({
-            ...w.scripted.facility,
-            tabs: async ({ requestId }: { requestId: string }) => ({
-              kind: 'done',
-              requestId,
-              value: [
-                {
-                  tab: w.tab,
-                  url: `${SCRIPTED_SITE_ORIGIN}/form`,
-                  title: 'Profile',
-                  hold: { holder: 'person', window: 'shown', why: 'person', token: null },
-                },
-              ],
+          device: asDevice(
+            bound({
+              ...w.scripted.facility,
+              tabs: async ({ requestId }: { requestId: string }) => ({
+                kind: 'done',
+                requestId,
+                value: [
+                  {
+                    tab: w.tab,
+                    url: `${SCRIPTED_SITE_ORIGIN}/form`,
+                    title: 'Profile',
+                    hold: { holder: 'person', window: 'shown', why: 'person', token: null },
+                  },
+                ],
+              }),
             }),
-          })),
+          ),
           media: {} as never,
         },
         undefined,

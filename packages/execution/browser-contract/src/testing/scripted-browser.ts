@@ -429,7 +429,8 @@ function readOf(
   start: number,
   limit: number | undefined,
 ): { content: string; cursor: string | null; nodes?: readonly ReadNode[] } {
-  const nodes = what === 'structure' ? structureNodesOf(tab, scoped === null ? null : scoped.index) : null
+  const nodes =
+    what === 'structure' ? structureNodesOf(tab, scoped === null ? null : scoped.index) : null
   const whole = nodes === null ? contentOf(tab, what, scoped) : nodes.map(renderNode).join('\n')
   const end = start + Math.min(limit ?? CHUNK, CHUNK * 2)
   const content = whole.slice(start, end)

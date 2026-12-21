@@ -32,7 +32,12 @@ const clip = (text: string, max: number): string => {
 
 /** The block value of a session's tabs and the tenant's tab limit: no page content, form values or cookies. */
 export function browserBlockValueOf(
-  tabs: readonly { readonly tab: BrowserTabId; readonly url: string; readonly title: string; readonly hold: TabHold }[],
+  tabs: readonly {
+    readonly tab: BrowserTabId
+    readonly url: string
+    readonly title: string
+    readonly hold: TabHold
+  }[],
   limit: number,
 ): BrowserBlockValue {
   return {
@@ -94,7 +99,11 @@ export const browserBlockSchema = Object.freeze({
     validate: (value: unknown) => {
       const read = valueOf(value)
       return read === undefined
-        ? { issues: [{ message: 'Expected the open tabs of a session, how many there are and the limit' }] }
+        ? {
+            issues: [
+              { message: 'Expected the open tabs of a session, how many there are and the limit' },
+            ],
+          }
         : { value: read }
     },
   },

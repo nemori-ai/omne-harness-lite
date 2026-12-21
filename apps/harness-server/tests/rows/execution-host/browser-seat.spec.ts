@@ -1,5 +1,11 @@
 import { Context } from '@deepseek-ai/cordis'
-import type { BrowserBackend, BrowserDriver, BrowserPolicy, DriverAction, DriverPage } from '@omne-harness/browser'
+import type {
+  BrowserBackend,
+  BrowserDriver,
+  BrowserPolicy,
+  DriverAction,
+  DriverPage,
+} from '@omne-harness/browser'
 import { createFakeBrowserBackend, FAKE_SITE_ORIGIN } from '@omne-harness/browser/testing'
 import { originRef } from '@omne-harness/execution-environment-contract'
 import { type BrowserFacility } from '@omne-harness/browser-contract'
@@ -296,8 +302,7 @@ describe('the browser capacity policy', () => {
 })
 
 describe('the execution.browser live block', () => {
-  const access = (tenant: TenantId) =>
-    ({ principal: 'someone', tenant, session: 'ses-1' }) as never
+  const access = (tenant: TenantId) => ({ principal: 'someone', tenant, session: 'ses-1' }) as never
   const work = (scope: string) =>
     ({
       contextScopes: [{ generation: '1', scope, operation: 'op-1', ended: null }],
@@ -312,9 +317,7 @@ describe('the execution.browser live block', () => {
     const page = await opened(facility)
     const openedValue = await valueOf(world, A, 'scope-1')
     expect(openedValue).toEqual({
-      tabs: [
-        { tab: page.tab, url: `${FAKE_SITE_ORIGIN}/form`, title: 'Profile', holder: 'agent' },
-      ],
+      tabs: [{ tab: page.tab, url: `${FAKE_SITE_ORIGIN}/form`, title: 'Profile', holder: 'agent' }],
       used: 1,
       limit: 3,
     })
@@ -350,9 +353,7 @@ describe('the execution.browser live block', () => {
       steps: [{ do: 'click', on: { by: 'name', role: 'button', name: 'Save' } }],
     })
     expect(await valueOf(world, A, 'scope-1')).toEqual({
-      tabs: [
-        { tab: page.tab, url: `${FAKE_SITE_ORIGIN}/saved`, title: 'Saved', holder: 'agent' },
-      ],
+      tabs: [{ tab: page.tab, url: `${FAKE_SITE_ORIGIN}/saved`, title: 'Saved', holder: 'agent' }],
       used: 1,
       limit: 3,
     })
