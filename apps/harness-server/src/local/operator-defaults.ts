@@ -18,7 +18,6 @@ export const DEFAULT_DRAIN_DEADLINE_MS = 120_000
 export const DEFAULT_ROOT_DISPOSAL_DEADLINE_MS = 10_000
 export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
 
-/** The limits model transport reads requests and answers under on a local deployment. */
 export const MODEL_TRANSPORT_LIMITS = {
   connectTimeoutMs: 10_000,
   connectRetry: { backoffMs: [500, 1000] },

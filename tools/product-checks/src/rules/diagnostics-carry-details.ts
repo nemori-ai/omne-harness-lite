@@ -1,7 +1,7 @@
 import { isTestPath, type Rule, type Violation } from '@omne-harness/repo-toolchain/core/rule'
 import { DIAGNOSTICS_KIND_ONLY } from './diagnostics-carry-details.baseline.ts'
 
-// A diagnostic built from a failure's kind alone: the field, reason or dependency it carried is gone (#2511, #5b).
+// A diagnostic built from a failure's kind alone: the field, reason or dependency it carried is gone.
 const KIND_ONLY =
   /(?:diagnostic\s*:\s*|unavailable\(\s*)`[^`]*\$\{\s*[\w$.?]*[Ff]ailure\??\.kind\s*\}/g
 
