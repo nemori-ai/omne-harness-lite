@@ -1,10 +1,11 @@
+import type { MediaReaderBinding } from '@omne-harness/model-contract'
 import { TEST_DECODER_LIMITS, TEST_EXECUTOR_LIMITS } from '@omne-harness/pi-ai-transport/testing'
 import { createTiktokenExecutor } from '@omne-harness/tokenizer-tiktoken'
 
 import { createGlmFamily } from '../../src/index.ts'
 import { openAiTokenizerResources } from '@omne-harness/pi-ai-openai'
 
-export async function openTestFamily() {
+export async function openTestFamily(reader?: MediaReaderBinding) {
   const tokenizer = openAiTokenizerResources()
   const created = await createTiktokenExecutor({
     resources: [tokenizer],
@@ -15,6 +16,7 @@ export async function openTestFamily() {
     tokenizer,
     executor: created.ok,
     limits: TEST_DECODER_LIMITS,
+    ...(reader === undefined ? {} : { reader }),
     margin: {
       percent: '10',
       source: {
