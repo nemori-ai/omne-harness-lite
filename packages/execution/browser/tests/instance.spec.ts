@@ -1052,6 +1052,24 @@ describe('reading with a limit and as nodes', () => {
   })
 })
 
+describe('capacity across sessions', () => {
+  it('frees a released session’s tabs for another session and refuses a foreign close', async () => {
+    const { instance, open } = world({ tabsPerTenant: 1 })
+    const first = await open('a')
+    expect(await instance.tabs('b', { close: first.tab })).toMatchObject({
+      kind: 'rejected',
+      reason: 'notFound',
+    })
+    expect(
+      await instance.open('b', { tab: null, destination: { url: `${FAKE_SITE_ORIGIN}/help` } }),
+    ).toMatchObject({ kind: 'rejected', reason: 'capacity' })
+    await instance.release('a')
+    expect(
+      await instance.open('b', { tab: null, destination: { url: `${FAKE_SITE_ORIGIN}/help` } }),
+    ).toMatchObject({ kind: 'done' })
+  })
+})
+
 describe('reclaiming idle tabs', () => {
   it('closes the least recently used idle tab before answering capacity, and keeps fresh and person-held tabs', async () => {
     let now = 1_000_000

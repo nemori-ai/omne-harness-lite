@@ -56,6 +56,7 @@ import {
   textChangesBetween,
   type RefFor,
 } from './outline.ts'
+import { idleReclaimable, nextIdleAt, type CapacityTab } from './capacity.ts'
 import { BrowserProcess, quietly } from './process.ts'
 import { cursorIndexOf, originOf, stepOutcomeOf, webAddress } from './outcomes.ts'
 import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
@@ -161,6 +162,13 @@ type Tab = {
   chain: Promise<unknown>
 }
 
+const capacityOf = (tab: Tab): CapacityTab => ({
+  id: tab.id,
+  scope: tab.scope,
+  holder: tab.hold.holder,
+  touched: tab.touched,
+  waiting: tab.waiting,
+})
 type Shot = Readonly<{ width: number; height: number }>
 type TabUse = 'changes' | 'reads'
 const CANVAS_SHARE = 0.35
@@ -894,8 +902,7 @@ class TabbedInstance implements BrowserInstance {
     const now = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
     const closing: Tab[] = []
     for (const tab of this.open_.values()) {
-      if (tab.hold.holder === 'person' || tab.waiting > 0) continue
-      if (now - tab.touched < this.policy.tabIdleMs) continue
+      if (!idleReclaimable(capacityOf(tab), now, this.policy.tabIdleMs)) continue
       this.open_.delete(tab.id)
       closing.push(tab)
     }
@@ -916,12 +923,7 @@ class TabbedInstance implements BrowserInstance {
 
   private scheduleSweep(): void {
     const now = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
-    let earliest: number | undefined
-    for (const tab of this.open_.values()) {
-      if (tab.hold.holder === 'person' || tab.waiting > 0) continue
-      const due = tab.touched + this.policy.tabIdleMs
-      if (earliest === undefined || due < earliest) earliest = due
-    }
+    const earliest = nextIdleAt([...this.open_.values()].map(capacityOf), this.policy.tabIdleMs)
     if (earliest === undefined) {
       this.cancelSweep()
       return
