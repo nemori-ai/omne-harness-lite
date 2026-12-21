@@ -21,9 +21,21 @@ module.exports = {
       from: {
         path: '^apps/harness-server/src/',
         pathNot:
-          '^apps/harness-server/src/(serve-watch|daemon|swap|control-port|bin)\\.ts$|^apps/harness-server/src/local/swap-command\\.ts$',
+          '^apps/harness-server/src/(serve-watch|daemon|swap|control-port|bin)\\.ts$|^apps/harness-server/src/local/(swap|external)-command\\.ts$',
       },
       to: { path: '^apps/harness-server/src/(swap|control-port)\\.ts$' },
+    },
+    {
+      name: 'only-the-control-port-adds-external-rows',
+      comment:
+        'An external row is added to or removed from a running process through the local control port only: the process builds the handler, the control port and the daemon reach it. packages/assembly/SPEC.md「外部行」; apps/harness-server/SPEC.md HS-58',
+      severity: 'error',
+      from: {
+        path: '^apps/harness-server/src/',
+        pathNot:
+          '^apps/harness-server/src/(run|serve-watch|daemon|daemon-external|external-live)\\.ts$',
+      },
+      to: { path: '^apps/harness-server/src/external-live\\.ts$' },
     },
     {
       name: 'release-server-not-simulated-time',

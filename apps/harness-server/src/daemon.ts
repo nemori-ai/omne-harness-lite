@@ -1,5 +1,5 @@
 import { pluginRows, type PluginRow } from './types.ts'
-import { rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
@@ -8,6 +8,8 @@ import { flushCompileCache } from './compile-cache.ts'
 import type { ChildFiles, ChildSetting } from './daemon-children.ts'
 import { Children, socketOf, stopAll, stopAsked, supervise } from './daemon-supervision.ts'
 import { Front } from './daemon-front.ts'
+import { layerWith, type Layer } from './daemon-external.ts'
+import { externalRequest, isExternalRequest } from './external-live.ts'
 import { Liveness } from './daemon-liveness.ts'
 import { askChild, UNIT_TOPIC } from './parent-channel.ts'
 import { loadTree } from './plugin-tree.ts'
@@ -344,6 +346,69 @@ async function notUp(
   return 'up'
 }
 
+/**
+ * The external requests of the control port, for every running worker: the operator layer the children
+ * start from takes the change first, so a worker that starts later mounts the same rows. An add any worker
+ * refuses puts the layer back and takes the row away from the workers that added it.
+ */
+function externalsOf(
+  options: DaemonOptions,
+  cast: Cast,
+  ask: AskChild,
+): (asking: unknown, tell: (line: Line) => void) => Promise<void> {
+  let busy = false
+  return async (asking, tell) => {
+    const refuse = (reason: string, detail: string): void =>
+      tell({ kind: 'result', outcome: 'refused', reason, detail })
+    const parsed = externalRequest.safeParse(asking)
+    if (!parsed.success) return refuse('bad-request', parsed.error.issues[0]?.message ?? '')
+    const file = cast.files.operator
+    if (file === undefined || options.operator === undefined)
+      return refuse('no-operator-layer', 'this daemon started without an operator layer')
+    if (busy) return refuse('busy', 'another external request is in flight')
+    busy = true
+    try {
+      const before = readFileSync(file, 'utf8')
+      const layer = layerWith(
+        JSON.parse(before) as Layer,
+        options.distribution as Parameters<typeof layerWith>[1],
+        parsed.data,
+      )
+      writeFileSync(file, JSON.stringify(layer), { mode: 0o600 })
+      const running = cast.slots.filter(slot => cast.children.of(slot) !== undefined)
+      const answers = await Promise.all(
+        running.map(async slot => ({
+          slot: slot.slot as number,
+          lines: (await ask('worker', 'control', parsed.data, slot.slot as number)) ?? [],
+        })),
+      )
+      const result = (lines: readonly Line[]) => lines.find(line => line['kind'] === 'result')
+      const refused = answers.filter(
+        each => result(each.lines)?.['outcome'] === 'refused' && parsed.data.action === 'add',
+      )
+      if (refused.length > 0) {
+        writeFileSync(file, before, { mode: 0o600 })
+        const back = { op: 'external', action: 'remove', id: parsed.data.id }
+        await Promise.all(
+          answers
+            .filter(each => result(each.lines)?.['outcome'] === 'added')
+            .map(each => ask('worker', 'control', back, each.slot)),
+        )
+        tell(result(refused[0]?.lines ?? []) ?? { kind: 'result', outcome: 'refused' })
+        return
+      }
+      tell({
+        kind: 'result',
+        outcome: parsed.data.action === 'add' ? 'added' : 'removed',
+        id: parsed.data.id,
+        workers: answers.map(each => ({ slot: each.slot, ...result(each.lines) })),
+      })
+    } finally {
+      busy = false
+    }
+  }
+}
+
 type Served = Readonly<{
   heartbeat: ReturnType<typeof setInterval>
   door: Server
@@ -373,10 +438,12 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
     await askChild(child, topic)(asking, line => lines.push(line))
     return lines
   }
+  const externals = externalsOf(options, cast, ask)
   const control = await openControl(
     stateRoot,
     withStop(
       async (asking, tell) => {
+        if (isExternalRequest(asking)) return externals(asking, tell)
         const swap =
           typeof asking === 'object' &&
           asking !== null &&

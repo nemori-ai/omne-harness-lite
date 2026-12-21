@@ -17,6 +17,7 @@ import {
 import { SUPERVISE_USAGE, superviseCommand } from './local/supervise-command.ts'
 import { refusedByPointer } from './local/install-root.ts'
 import { SWAP_USAGE, swapCommand } from './local/swap-command.ts'
+import { EXTERNAL_USAGE, externalCommand } from './local/external-command.ts'
 import { VERSIONS_USAGE, versionsCommand } from './local/versions-command.ts'
 import { versionCommand } from './local/version-command.ts'
 import { endProcess } from './process-end.ts'
@@ -132,6 +133,17 @@ async function mainSwap(argv: readonly string[]): Promise<number> {
   }
 }
 
+async function mainExternal(argv: readonly string[]): Promise<number> {
+  const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)
+  try {
+    return await externalCommand(argv, line(process.stdout), line(process.stderr))
+  } catch (error) {
+    if (!isUsageError(error)) throw error
+    process.stderr.write(`external: ${(error as Error).message}\n${EXTERNAL_USAGE}\n`)
+    return 2
+  }
+}
+
 function mainVersions(argv: readonly string[]): number {
   const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)
   try {
@@ -147,6 +159,7 @@ async function main(argv: readonly string[]): Promise<number> {
   // The supervisor is named first: the rest of the line belongs to the `serve` it starts.
   if (argv[0] === 'supervise') return mainSupervise(argv.slice(1))
   if (argv[0] === 'swap') return mainSwap(argv.slice(1))
+  if (argv[0] === 'external') return mainExternal(argv.slice(1))
   if (argv[0] === 'versions') return mainVersions(argv.slice(1))
   if (argv[0] === '--version') {
     const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)

@@ -52,6 +52,7 @@ import {
 } from './loader.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { externalSection, externalStart, offeredBy, type ExternalStart } from './external-rows.ts'
+import { createExternals } from './external-live.ts'
 import { s0Profile, serveProfile } from './profile.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
 import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
@@ -745,7 +746,15 @@ async function runServeWithHostFiles(
   announceTree(tree, trust, kinds, telemetry, write)
   const offered = offeredBy([...profile.declarations.values()].map(each => each.declaration))
   const refusedRow = (line: string) => stderr(`${SERVE_PREFIX}: ${line}`)
-  const external = await externalStart(tree.rows, rows, offered, { write, refused: refusedRow })
+  // An external row runs in the roles it names, the worker when it names none; a single process runs them all.
+  const runsHere = (row: TreeRow) =>
+    !isDirectoryRow(row) ||
+    options.role === undefined ||
+    (row.roles ?? ['worker']).includes(options.role)
+  const external = await externalStart(tree.rows.filter(runsHere), rows, offered, {
+    write,
+    refused: refusedRow,
+  })
 
   const entries = announceEntries(options, profile, manifests, rows, trust, write)
 
@@ -814,6 +823,24 @@ async function runServeWithHostFiles(
 
   loaded = started.rows
   mounted = started.external
+  const externals =
+    options.role === 'storage'
+      ? undefined
+      : createExternals({
+          root,
+          rows,
+          offered,
+          loaded: () => [...loaded, ...mounted],
+          mounted: () => mounted,
+          keep: row => {
+            mounted = [...mounted, row]
+          },
+          drop: id => {
+            mounted = mounted.filter(row => row.id !== id)
+          },
+          standWithinMs: options.readinessTimeoutMs,
+          write,
+        })
   const serving = servingOf({
     registry,
     root,
@@ -822,6 +849,7 @@ async function runServeWithHostFiles(
     order: orderNow(),
     tree,
     external,
+    externals,
     options,
   })
   const served = await serveAndClose(
@@ -886,10 +914,12 @@ function servingOf(
     order: ReturnType<typeof rowOrder>
     tree: ResolvedTree
     external: ExternalStart
+    externals: ReturnType<typeof createExternals> | undefined
     options: RunServeOptions
   }>,
 ) {
   return {
+    externals: given.externals,
     registry: given.registry,
     root: given.root,
     rows: given.rows,
@@ -917,6 +947,7 @@ async function serveAndClose(
     order: ReturnType<typeof rowOrder>
     named: readonly string[]
     external: ExternalStart
+    externals: ReturnType<typeof createExternals> | undefined
     directoryFile: string | undefined
   }>,
   io: Readonly<{
@@ -979,6 +1010,7 @@ async function serveAndClose(
     applied: probes.applied,
     stopWithin: { ms: options.shutdownDeadlineMs, now: monotonicClock.now },
     wrap: (id: RowId, plugin: Plugin.Object) => declaredRowPlugin(id, plugin, probes),
+    ...(tree.externals === undefined ? {} : { externals: tree.externals }),
   }
   const swaps = new Map(rows.map(spec => [spec.row.id as string, spec.swap]))
   const swapOf = (row: string): SwapWay => {
