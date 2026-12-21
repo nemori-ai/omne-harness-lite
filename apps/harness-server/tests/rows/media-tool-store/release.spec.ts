@@ -53,6 +53,20 @@ function calling() {
   return { received, script }
 }
 
+const probing = createImageCodec({
+  maxWidth: 64,
+  maxHeight: 64,
+  maxDecodedBytes: 64 * 64 * 4,
+  concurrency: 1,
+})
+
+/** The pictures a request body carries inline, as their bytes. */
+function inlinePictures(body: string): Uint8Array[] {
+  return [...body.matchAll(/data:image\/[a-z]+;base64,([A-Za-z0-9+/=]+)/gu)].map(
+    ([, data]) => new Uint8Array(Buffer.from(data ?? '', 'base64')),
+  )
+}
+
 /** The same picture in another format: what the image codec of media makes of the PNG. */
 async function reencoded(mediaType: 'image/jpeg' | 'image/webp'): Promise<Uint8Array> {
   const codec = createImageCodec({
@@ -142,7 +156,7 @@ describe('the row media-tool-store', () => {
 
 describe('Files open on the release tree (C19)', () => {
   it(
-    'a static PNG, JPEG and WebP each reach the model as their own bytes in its next request; the result holds a reference, the storage no bytes',
+    'a static PNG, JPEG and WebP each reach the model in its next request, at their pixels and in no more bytes; the result holds a reference, the storage no bytes',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const { received, script } = calling()
@@ -176,9 +190,16 @@ describe('Files open on the release tree (C19)', () => {
           ).toMatchObject({
             body: { state: 'held', facts: { kind: 'image', widthPixels: 64, heightPixels: 48 } },
           })
+          // A conversation sends its pictures again with every request: in the fewest bytes, at the
+          // same pixels.
           const sent = base64Of(bytes)
-          const after = received.slice(before)
-          expect(after.map(request => request.rawBody.includes(sent))).toEqual([false, true])
+          const after = received.slice(before).map(request => inlinePictures(request.rawBody))
+          expect(after.map(pictures => pictures.length)).toEqual([0, 1])
+          const [picture] = after[1] ?? []
+          expect(picture!.byteLength).toBeLessThanOrEqual(bytes.byteLength)
+          expect(await probing.probe(picture!)).toMatchObject({
+            ok: { widthPixels: 64, heightPixels: 48 },
+          })
           expect(JSON.stringify(entries)).not.toContain(sent.slice(40, 120))
         }
         const inside = base64Of(PNG).slice(40, 120)
