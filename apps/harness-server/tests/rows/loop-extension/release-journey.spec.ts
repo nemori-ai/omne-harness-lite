@@ -5,6 +5,7 @@ import type {
   BuiltinExtensions,
   EnabledExtensionsViews,
 } from '@omne-harness/loop-extension-contract'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import {
   historyOf,
@@ -13,6 +14,7 @@ import {
   type Entry,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { prefixOf } from '../../support/tools-flow.ts'
 import {
   SHELL,
   faceOf,
@@ -29,15 +31,6 @@ const DECLARATION: LoopExtensionDeclaration = {
   implementation: { kind: 'builtin', builtinName: NAME },
 }
 
-/** What the model was given, without the conversation: the system prompt and the tool declarations. */
-function prefixOf(body: string): string {
-  const request = JSON.parse(body) as { messages?: { role: string }[]; tools?: unknown }
-  return JSON.stringify([
-    (request.messages ?? []).filter(message => message.role === 'system'),
-    request.tools,
-  ])
-}
-
 const service = <T>(tree: ReleaseTree, key: string): T => {
   const found = tree.scope.get(key) as T | undefined
   if (found === undefined) throw new Error(`${key} is not provided`)
@@ -45,11 +38,11 @@ const service = <T>(tree: ReleaseTree, key: string): T => {
 }
 
 it('a tenant extension runs from the next pass after it is enabled and not after it is disabled, a Run waits while the view cannot be read, and the model sees the same system prompt and tools throughout', async () => {
-  const requests: string[] = []
+  const requests: Asked[] = []
   let onRequest: (() => Promise<void>) | undefined
   const script: GatewayScript = async input => {
-    requests.push(input.body)
-    if (!input.body.includes('"role":"tool"')) await onRequest?.()
+    requests.push(input.asked)
+    if (!input.asked.answered) await onRequest?.()
     return shellScript(input)
   }
   const exit = await onReleaseTree({ script }, async tree => {

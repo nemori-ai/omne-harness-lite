@@ -1,8 +1,10 @@
 // @module-tag slow
 // What a person authorizes or changes never enters the model's context: the prefix of every request stays the same.
 import { expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { onReleaseTree, toolResults } from '../../support/release-tree.ts'
+import { prefixOf } from '../../support/tools-flow.ts'
 import {
   ONCE,
   answerCard,
@@ -13,29 +15,20 @@ import {
   setShell,
 } from './release-flow-support.ts'
 
-type Sent = { messages?: { role: string; content: unknown }[]; tools?: unknown }
-
-// The system messages and the tool declarations of one model request, as the bytes sent.
-function prefixOf(body: string): string {
-  const sent = JSON.parse(body) as Sent
-  const system = (sent.messages ?? []).filter(message => message.role === 'system')
-  return JSON.stringify({ system, tools: sent.tools })
-}
-
 function recording(script: GatewayScript) {
-  const bodies: string[] = []
+  const requests: Asked[] = []
   const recorded: GatewayScript = request => {
-    bodies.push(request.body)
+    requests.push(request.asked)
     return script(request)
   }
-  return { bodies, recorded }
+  return { requests, recorded }
 }
 
 it(
   'the system prompt and the tool declarations stay byte-identical across a release, a release for the session and a prohibition',
   { timeout: 300_000 },
   async () => {
-    const { bodies, recorded } = recording(perMessageShell)
+    const { requests, recorded } = recording(perMessageShell)
     const exit = await onReleaseTree(
       { script: recorded, permission: 'auto_permission', extraHistoryKinds: [ONCE] },
       async tree => {
@@ -60,8 +53,8 @@ it(
       },
     )
     expect(exit).toBe(0)
-    expect(bodies.length).toBeGreaterThanOrEqual(8)
-    const prefixes = new Set(bodies.map(prefixOf))
+    expect(requests.length).toBeGreaterThanOrEqual(8)
+    const prefixes = new Set(requests.map(prefixOf))
     expect(prefixes.size).toBe(1)
     const [prefix] = prefixes
     expect(prefix).toContain('"Shell"')

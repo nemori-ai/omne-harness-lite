@@ -23,11 +23,11 @@ export function heldToolTurn(): Readonly<{
   release(): void
 }> {
   const waiting: (() => void)[] = []
-  const script: GatewayScript = ({ body }) => {
+  const script: GatewayScript = ({ asked }) => {
     const serving = {
-      model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+      model: asked.model,
     }
-    const afterTool = body.includes('"role":"tool"')
+    const afterTool = asked.answered
     const head = sse([
       { ...serving, choices: [{ delta: { content: afterTool ? 'All' : 'Checking.' } }] },
     ]).replace('data: [DONE]\n\n', '')
@@ -73,9 +73,9 @@ export function heldToolTurn(): Readonly<{
 
 /** A reply the gateway streams on its own clock: the head at once, the rest after `milliseconds`, whoever watches. */
 export function timedReply(milliseconds: number, head: string, rest: string): GatewayScript {
-  return ({ body }) => {
+  return ({ asked }) => {
     const serving = {
-      model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+      model: asked.model,
     }
     return {
       status: 200,

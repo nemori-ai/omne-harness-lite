@@ -3,9 +3,10 @@
 // questions to a decision model with Models decide; each call waits for its Model call and gives
 // what that call gave, and nothing of it comes back later as a reminder.
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { answeringDecisions, type AskedDecision } from '../../support/decisions-script.ts'
-import { askerIn, plannedFollowing } from '../../support/planned-calls.ts'
+import { planner, plannedFollowing } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { historyOf, onReleaseTree, pollUntil } from '../../support/release-tree.ts'
 import { answersOf, callsByCommand, modelCallOf, models, usable } from './support.ts'
@@ -28,16 +29,15 @@ describe('the Models calls on the release tree (C3, C4)', () => {
     'chat gives the reply of the model asked, decide gives the answers of the decision model, and neither comes back late',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
-      const asked: AskedDecision[] = []
-      const prompts: string[] = []
+      const decided: AskedDecision[] = []
+      const prompts: Asked[] = []
       // The request a Models chat makes carries the prompt and offers no tool; the agent's own requests offer tools.
       const chat: typeof plannedFollowing = request => {
-        const body = JSON.parse(request.body) as { tools?: unknown[] }
-        if (request.body.includes(PROMPT) && (body.tools ?? []).length === 0)
-          prompts.push(request.body)
+        const { asked } = request
+        if (asked.mentions(PROMPT) && asked.tools.length === 0) prompts.push(asked)
         return plannedFollowing(request)
       }
-      const script = answeringDecisions(chat, () => ({ criterion: 'holds' }), asked)
+      const script = answeringDecisions(chat, () => ({ criterion: 'holds' }), decided)
       const options = {
         script,
         permission: 'bypass-permissions',
@@ -49,7 +49,7 @@ describe('the Models calls on the release tree (C3, C4)', () => {
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const ask = askerIn(tree)
+        const ask = planner(tree)
         const llm = usable(await ask(session, [models('search', { kind: 'llm' })]))
         const decisions = usable(await ask(session, [models('search', { kind: 'decisions' })]))
 
@@ -60,9 +60,8 @@ describe('the Models calls on the release tree (C3, C4)', () => {
         )
         expect(answersOf(said, 'chat'), said).toEqual([{ model: llm, reply: 'done' }])
         expect(prompts).toHaveLength(1)
-        const request = JSON.parse(prompts[0] ?? '{}') as { model: string; messages: unknown[] }
-        expect(request.model).toBe(llm)
-        expect(JSON.stringify(request.messages)).toContain('Answer in one word.')
+        expect(prompts[0]?.model).toBe(llm)
+        expect(prompts[0]?.transcript).toContain('Answer in one word.')
 
         expect(answersOf(said, 'decide')).toEqual([
           {
@@ -73,7 +72,7 @@ describe('the Models calls on the release tree (C3, C4)', () => {
             },
           },
         ])
-        expect(asked.map(item => item.questions)).toEqual([ASK.questions])
+        expect(decided.map(item => item.questions)).toEqual([ASK.questions])
 
         // The call took each result before Model pushed it again: the push is saved, Model acknowledges
         // and cleans up, and nothing reaches the session as a late reminder.

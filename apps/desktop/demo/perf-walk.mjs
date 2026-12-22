@@ -55,16 +55,14 @@ const STREAMED = Array.from(
   (_, i) => `第 ${i + 1} 段：先读出旧文件里的每一项，再按新的名字写进新文件，最后核对一遍。\n\n`,
 )
 
-const piece = (body, content) =>
-  `data: ${JSON.stringify({ model: JSON.parse(body).model ?? 'm', provider: 'OpenAI', choices: [{ delta: { content } }] })}\n\n`
+const piece = (asked, content) =>
+  `data: ${JSON.stringify({ model: asked.model, provider: 'OpenAI', choices: [{ delta: { content } }] })}\n\n`
 const END = `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`
-function answer({ body }) {
-  const said = JSON.stringify(
-    (JSON.parse(body).messages ?? []).filter(message => message.role === 'user').at(-1) ?? {},
-  )
+function answer({ asked }) {
+  const said = asked.by('person').at(-1)?.text ?? ''
   const text = said.includes(STREAM_ASK)
-    ? STREAMED.map(content => piece(body, content)).join('')
-    : piece(body, LONG_ANSWER)
+    ? STREAMED.map(content => piece(asked, content)).join('')
+    : piece(asked, LONG_ANSWER)
   return { status: 200, contentType: 'text/event-stream', body: text + END }
 }
 

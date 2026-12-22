@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -40,12 +41,12 @@ const NOT_TURNING = '按右键蛇不转向'
 
 type Reading = Readonly<{ value: 'holds' | 'fails' | 'cannot-tell'; refs?: string[]; note: string }>
 /** What a scripted examiner does with one batch: run the play command, then hand in this reading citing that run; `refs` cites something else instead. */
-function examinerCalls(body: string, batch: string, reading: Reading): ScriptedToolCall[] {
+function examinerCalls(asked: Asked, batch: string, reading: Reading): ScriptedToolCall[] {
   const mark = batch.replace(/[^A-Za-z0-9]/gu, '-')
   const play = `x-play-${mark}`
   const handIn = `x-submit-${mark}`
-  if (body.includes(handIn)) return []
-  if (reading.refs === undefined && !body.includes(play))
+  if (asked.mentions(handIn)) return []
+  if (reading.refs === undefined && !asked.mentions(play))
     return [
       {
         id: play,
@@ -64,10 +65,9 @@ function examinerCalls(body: string, batch: string, reading: Reading): ScriptedT
 
 const WAITS = 12
 /** After it handed in, the examiner waits half a second at a time until it is told that it examines no longer, a few times at most. */
-function lingering(body: string, calls: readonly ScriptedToolCall[]): readonly ScriptedToolCall[] {
-  const waited = body.match(/x-wait-\d+/gu)?.length ?? 0
-  if (calls.length > 0 || body.includes('\\"examining\\":false') || waited >= WAITS * 2)
-    return calls
+function lingering(asked: Asked, calls: readonly ScriptedToolCall[]): readonly ScriptedToolCall[] {
+  const waited = asked.transcript.match(/x-wait-\d+/gu)?.length ?? 0
+  if (calls.length > 0 || asked.mentions('"examining":false') || waited >= WAITS * 2) return calls
   return [
     {
       id: `x-wait-${waited / 2}`,
@@ -82,16 +82,16 @@ function lingering(body: string, calls: readonly ScriptedToolCall[]): readonly S
 }
 
 type Parts = Readonly<{
-  worker(body: string): readonly ScriptedToolCall[]
-  examiner(body: string, batch: string): readonly ScriptedToolCall[]
+  worker(asked: Asked): readonly ScriptedToolCall[]
+  examiner(asked: Asked, batch: string): readonly ScriptedToolCall[]
 }>
 /** One scripted gateway for both sessions: a request that carries a brief is the examining session's. */
 function scripted(parts: Parts) {
-  const seen = { worker: [] as string[], examiner: [] as string[] }
-  const script = toolCallsByRequest(body => {
-    const batch = [...body.matchAll(BATCH)].at(-1)?.[1]
-    ;(batch === undefined ? seen.worker : seen.examiner).push(body)
-    return batch === undefined ? parts.worker(body) : parts.examiner(body, batch)
+  const seen = { worker: [] as Asked[], examiner: [] as Asked[] }
+  const script = toolCallsByRequest(asked => {
+    const batch = [...asked.transcript.matchAll(BATCH)].at(-1)?.[1]
+    ;(batch === undefined ? seen.worker : seen.examiner).push(asked)
+    return batch === undefined ? parts.worker(asked) : parts.examiner(asked, batch)
   })
   return { script, seen }
 }
@@ -119,14 +119,11 @@ const OPTIONS = {
   permission: 'bypass-permissions',
   extraHistoryKinds: ['message.system_reminder', 'run.terminal'],
 }
-const commandsOfGoal = (body: string): string[] => {
-  const { tools } = JSON.parse(body) as {
-    tools: {
-      function: { name: string; parameters: { properties: { command: { enum: string[] } } } }
-    }[]
+const commandsOfGoal = (asked: Asked): string[] => {
+  const { properties } = asked.tool('Goal')!.parameters as {
+    properties: { command: { enum: readonly string[] } }
   }
-  return tools.find(tool => tool.function.name === 'Goal')!.function.parameters.properties.command
-    .enum
+  return properties.command.enum.toSorted()
 }
 const briefsIn = async (tree: ReleaseTree, examiner: string) =>
   reminders(await historyOf(tree, examiner)).filter(text => text.startsWith('Batch: examine/'))
@@ -137,10 +134,10 @@ describe('a criterion examined by a session of its own, on the release tree', ()
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const { script, seen } = scripted({
-        worker: body =>
-          body.includes(FIRST_RIGHT.id) || !body.includes('A goal was set') ? [] : [FIRST_RIGHT],
-        examiner: (body, batch) =>
-          lingering(body, examinerCalls(body, batch, { value: 'holds', note: '蛇头转向了' })),
+        worker: asked =>
+          asked.mentions(FIRST_RIGHT.id) || !asked.mentions('A goal was set') ? [] : [FIRST_RIGHT],
+        examiner: (asked, batch) =>
+          lingering(asked, examinerCalls(asked, batch, { value: 'holds', note: '蛇头转向了' })),
       })
       await onReleaseTree({ ...OPTIONS, script }, async tree => {
         const session = await settledSession(tree, 'hello')
@@ -166,7 +163,7 @@ describe('a criterion examined by a session of its own, on the release tree', ()
           ].join('\n\n'),
         ])
         const every = ['brief', 'help', 'propose', 'show', 'submit', 'track']
-        expect(commandsOfGoal(seen.examiner[0]!).sort()).toEqual(every)
+        expect(commandsOfGoal(seen.examiner[0]!)).toEqual(every)
         // Its first step may fall before the goal names it; from its second request on it is told.
         expect(blockIn(seen.examiner[1], 'goal.examining')).toEqual({
           examining: true,
@@ -177,13 +174,10 @@ describe('a criterion examined by a session of its own, on the release tree', ()
               'this session examines for a goal: it reads the brief and hands in its readings',
           })),
         })
-        const toolsOf = (body: string) =>
-          (JSON.parse(body) as { tools: { function: { name: string } }[] }).tools
-            .map(tool => tool.function.name)
-            .sort()
-        expect(toolsOf(seen.examiner[0]!)).toEqual(['Files', 'Goal', 'Shell'])
-        expect(seen.examiner[0]).toContain('You examine work that another agent did')
-        expect(seen.examiner[0]).not.toContain('You are the coding agent')
+        const first = seen.examiner[0]!
+        expect(first.tools.map(tool => tool.name).toSorted()).toEqual(['Files', 'Goal', 'Shell'])
+        expect(first.transcript).toContain('You examine work that another agent did')
+        expect(first.carries('You are the coding agent')).toBe(false)
         // The goal settled on what it handed in: a request of the examiner after that is told so, and its declarations stand as they were.
         await pollUntil(
           'the examiner to end its round',
@@ -198,10 +192,8 @@ describe('a criterion examined by a session of its own, on the release tree', ()
             reason: 'this session does not examine for a goal',
           })),
         })
-        const declared = (body: string | undefined) =>
-          JSON.stringify(JSON.parse(body ?? '{}').tools)
-        expect(declared(seen.examiner.at(-1))).toBe(declared(seen.examiner[0]))
-        expect(commandsOfGoal(seen.worker.at(-1)!).sort()).toEqual(every)
+        expect(seen.examiner.at(-1)?.tools).toEqual(first.tools)
+        expect(commandsOfGoal(seen.worker.at(-1)!)).toEqual(every)
         const driven = 'an active goal drives without asking the person'
         expect(blockIn(seen.worker.at(-1), 'goal.examining')).toEqual({
           examining: false,
@@ -228,15 +220,15 @@ describe('a criterion examined by a session of its own, on the release tree', ()
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const { script } = scripted({
-        worker: body => {
-          if (body.includes(RIGHT.id)) return []
-          if (body.includes(NOT_TURNING)) return [RIGHT]
-          if (body.includes(HOLLOW.id)) return []
-          return body.includes('A goal was set') ? [HOLLOW] : []
+        worker: asked => {
+          if (asked.mentions(RIGHT.id)) return []
+          if (asked.mentions(NOT_TURNING)) return [RIGHT]
+          if (asked.mentions(HOLLOW.id)) return []
+          return asked.mentions('A goal was set') ? [HOLLOW] : []
         },
-        examiner: (body, batch) =>
+        examiner: (asked, batch) =>
           examinerCalls(
-            body,
+            asked,
             batch,
             batch.endsWith(RIGHT.id)
               ? { value: 'holds', note: '蛇头转向了' }
@@ -278,13 +270,13 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         }),
       })
       const { script, seen } = scripted({
-        worker: body =>
-          body.includes(FIRST_RIGHT.id) || !body.includes('A goal was set') ? [] : [FIRST_RIGHT],
-        examiner: (body, batch) => {
-          const [play] = examinerCalls(body, batch, { value: 'holds', note: '' })
+        worker: asked =>
+          asked.mentions(FIRST_RIGHT.id) || !asked.mentions('A goal was set') ? [] : [FIRST_RIGHT],
+        examiner: (asked, batch) => {
+          const [play] = examinerCalls(asked, batch, { value: 'holds', note: '' })
           if (play?.tool === 'Shell') return [play]
-          if (!body.includes('x-loose')) return [submit('x-loose', batch, [FIRST_RIGHT.id])]
-          return body.includes('x-again')
+          if (!asked.mentions('x-loose')) return [submit('x-loose', batch, [FIRST_RIGHT.id])]
+          return asked.mentions('x-again')
             ? []
             : [submit('x-again', batch, [`x-play-${batch.replace(/[^A-Za-z0-9]/gu, '-')}`])]
         },
@@ -298,7 +290,9 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         const play = `x-play-examine-1-1-${FIRST_RIGHT.id}`
         expect(done.readings.criteria.A1).toMatchObject({ value: 'holds', source: 'examiner' })
         expect(done.examination.read.A1?.refs).toEqual([play])
-        const told = seen.examiner.find(body => body.includes('x-loose') && body.includes('refs'))
+        const told = seen.examiner.find(
+          asked => asked.mentions('x-loose') && asked.mentions('refs'),
+        )?.transcript
         expect(told).toContain(`no tool call of this examination: ${FIRST_RIGHT.id}`)
         expect(told).toContain(`Those you can cite: ${play} Shell`)
       })
@@ -310,16 +304,16 @@ describe('a criterion examined by a session of its own, on the release tree', ()
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const { script } = scripted({
-        worker: body => {
-          if (body.includes(README.id)) return []
-          if (body.includes('ended without handing in its readings')) return [README]
-          return body.includes(FIRST_RIGHT.id) || !body.includes('A goal was set')
+        worker: asked => {
+          if (asked.mentions(README.id)) return []
+          if (asked.mentions('ended without handing in its readings')) return [README]
+          return asked.mentions(FIRST_RIGHT.id) || !asked.mentions('A goal was set')
             ? []
             : [FIRST_RIGHT]
         },
-        examiner: (body, batch) =>
+        examiner: (asked, batch) =>
           batch.endsWith(README.id)
-            ? examinerCalls(body, batch, { value: 'holds', note: '蛇头转向了' })
+            ? examinerCalls(asked, batch, { value: 'holds', note: '蛇头转向了' })
             : [],
       })
       await onReleaseTree({ ...OPTIONS, script }, async tree => {
@@ -359,18 +353,18 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         }),
       }
       const { script } = scripted({
-        worker: body => {
-          if (body.includes(README.id)) return []
-          if (body.includes('再加一份说明')) return [README]
-          return body.includes(FIRST_RIGHT.id) || !body.includes('A goal was set')
+        worker: asked => {
+          if (asked.mentions(README.id)) return []
+          if (asked.mentions('再加一份说明')) return [README]
+          return asked.mentions(FIRST_RIGHT.id) || !asked.mentions('A goal was set')
             ? []
             : [FIRST_RIGHT]
         },
-        examiner: (body, batch) => {
+        examiner: (asked, batch) => {
           if (batch.endsWith(README.id))
-            return examinerCalls(body, batch, { value: 'holds', note: '带着说明再走了一局' })
-          return body.includes(WAIT)
-            ? examinerCalls(body, batch, { value: 'holds', note: '第一局' })
+            return examinerCalls(asked, batch, { value: 'holds', note: '带着说明再走了一局' })
+          return asked.mentions(WAIT)
+            ? examinerCalls(asked, batch, { value: 'holds', note: '第一局' })
             : [waiting]
         },
       })
@@ -433,12 +427,12 @@ describe('a criterion examined by a session of its own, on the release tree', ()
       const params = { command: 'execute', intent: 'play a long game', params: { script } }
       const waiting = { id: WAIT, tool: 'Shell', arguments: JSON.stringify(params) }
       const { script: model, seen } = scripted({
-        worker: body =>
-          body.includes(FIRST_RIGHT.id) || !body.includes('A goal was set') ? [] : [FIRST_RIGHT],
-        examiner: (body, batch) => {
+        worker: asked =>
+          asked.mentions(FIRST_RIGHT.id) || !asked.mentions('A goal was set') ? [] : [FIRST_RIGHT],
+        examiner: (asked, batch) => {
           if (batch.startsWith('examine/1/2/'))
-            return examinerCalls(body, batch, { value: 'holds', note: '照新的正文走了一局' })
-          return body.includes(WAIT) ? [] : [waiting]
+            return examinerCalls(asked, batch, { value: 'holds', note: '照新的正文走了一局' })
+          return asked.mentions(WAIT) ? [] : [waiting]
         },
       })
       await onReleaseTree({ ...OPTIONS, script: model }, async tree => {
@@ -499,13 +493,13 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         counts: 'failure',
       }
       const { script, seen } = scripted({
-        worker: body => {
-          if (body.includes(README.id)) return []
-          if (body.includes(NOT_TURNING)) return [README]
-          return body.includes(HOLLOW.id) || !body.includes('A goal was set') ? [] : [HOLLOW]
+        worker: asked => {
+          if (asked.mentions(README.id)) return []
+          if (asked.mentions(NOT_TURNING)) return [README]
+          return asked.mentions(HOLLOW.id) || !asked.mentions('A goal was set') ? [] : [HOLLOW]
         },
-        examiner: (body, batch) =>
-          examinerCalls(body, batch, { value: 'fails', note: NOT_TURNING }),
+        examiner: (asked, batch) =>
+          examinerCalls(asked, batch, { value: 'fails', note: NOT_TURNING }),
       })
       await onReleaseTree({ ...OPTIONS, script }, async tree => {
         const session = await settledSession(tree, 'hello')
@@ -514,9 +508,10 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         expect(done.state).toMatchObject({ outcome: { kind: 'exit', exit: 'X1' } })
         expect(done.examination).toMatchObject({ batch: null, used: 1 })
         expect(await briefsIn(tree, done.examination.examiner!)).toHaveLength(1)
-        expect(new Set(seen.examiner.map(body => [...body.matchAll(BATCH)].at(-1)?.[1]))).toEqual(
-          new Set([`examine/1/1/${HOLLOW.id}`]),
+        const batches = seen.examiner.map(
+          asked => [...asked.transcript.matchAll(BATCH)].at(-1)?.[1],
         )
+        expect(new Set(batches)).toEqual(new Set([`examine/1/1/${HOLLOW.id}`]))
       })
     },
   )

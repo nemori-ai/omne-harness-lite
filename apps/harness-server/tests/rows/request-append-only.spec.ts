@@ -1,5 +1,6 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { onReleaseTree, pollUntil, historyOf } from '../support/release-tree.ts'
 
 const sse = (events: readonly unknown[]) =>
@@ -7,26 +8,19 @@ const sse = (events: readonly unknown[]) =>
 
 const STEPS = 3
 
-type Body = Readonly<{ messages: readonly unknown[] } & Record<string, unknown>>
-
-// Every member but the message list must stay the same: the system prompt is the first message,
-// the tool declarations are `tools`.
-function rest(body: Body): string {
-  const { messages: _messages, ...others } = body
-  return JSON.stringify(others)
-}
+// Everything beside what was said must stay the same; the system prompt is the first thing said.
+const rest = ({ model, tools, effort }: Asked) => ({ model, tools, effort })
 
 it('a later request of a tool loop starts with the whole earlier request', async () => {
-  const bodies: Body[] = []
+  const requests: Asked[] = []
   await onReleaseTree(
     {
       permission: 'bypass-permissions',
       collaboration: 'co-work',
-      script: ({ body }) => {
-        const request = JSON.parse(body) as Body & { model: string }
-        bodies.push(request)
-        const serving = { model: request.model }
-        const step = bodies.length
+      script: ({ asked }) => {
+        requests.push(asked)
+        const serving = { model: asked.model }
+        const step = requests.length
         const events: unknown[] =
           step <= STEPS
             ? [
@@ -69,15 +63,15 @@ it('a later request of a tool loop starts with the whole earlier request', async
       )
     },
   )
-  expect(bodies).toHaveLength(STEPS + 1)
-  for (let at = 1; at < bodies.length; at++) {
-    const earlier = bodies[at - 1] as Body
-    const later = bodies[at] as Body
-    expect(rest(later), `request ${at + 1}: members besides messages`).toBe(rest(earlier))
-    expect(later.messages.length).toBeGreaterThan(earlier.messages.length)
+  expect(requests).toHaveLength(STEPS + 1)
+  for (let at = 1; at < requests.length; at++) {
+    const earlier = requests[at - 1]!
+    const later = requests[at]!
+    expect(rest(later), `request ${at + 1}: all beside what was said`).toEqual(rest(earlier))
+    expect(later.said.length).toBeGreaterThan(earlier.said.length)
     expect(
-      JSON.stringify(later.messages.slice(0, earlier.messages.length)),
+      later.said.slice(0, earlier.said.length),
       `request ${at + 1} starts with request ${at}`,
-    ).toBe(JSON.stringify(earlier.messages))
+    ).toEqual(earlier.said)
   }
 })

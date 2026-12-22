@@ -261,15 +261,15 @@ const releaseHeld = () => {
 }
 
 const sse = events => events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
-const piece = (body, content) => ({
-  model: JSON.parse(body).model ?? 'm',
+const piece = (asked, content) => ({
+  model: asked.model,
   choices: [{ delta: { content } }],
 })
 const STOP = { choices: [{ delta: {}, finish_reason: 'stop' }] }
-const final = (body, content) => `${sse([piece(body, content), STOP])}data: [DONE]\n\n`
-const calls = (body, list) =>
+const final = (asked, content) => `${sse([piece(asked, content), STOP])}data: [DONE]\n\n`
+const calls = (asked, list) =>
   `${sse([
-    { ...piece(body, undefined), choices: [{ delta: { tool_calls: list } }] },
+    { ...piece(asked, undefined), choices: [{ delta: { tool_calls: list } }] },
     { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
   ])}data: [DONE]\n\n`
 const call = (index, id, name, argumentsText) => ({
@@ -280,14 +280,14 @@ const call = (index, id, name, argumentsText) => ({
 })
 
 /** Streams the head of a reply and holds the rest until `releaseHeld`: the gateway writes `rest` after `after`. */
-function halfway(body) {
+function halfway(asked) {
   const { promise, resolve } = Promise.withResolvers()
   held.push(resolve)
   return {
-    body: sse(SLOW_HEAD.map(text => piece(body, text))),
+    body: sse(SLOW_HEAD.map(text => piece(asked, text))),
     rest: {
       after: promise,
-      body: `${sse([...SLOW_TAIL.map(text => piece(body, text)), STOP])}data: [DONE]\n\n`,
+      body: `${sse([...SLOW_TAIL.map(text => piece(asked, text)), STOP])}data: [DONE]\n\n`,
     },
   }
 }
@@ -302,17 +302,8 @@ function afterTool(said) {
   return '命令跑完了，输出是 visual-walk。'
 }
 
-function answer({ body }) {
-  const request = JSON.parse(body)
-  const messages = request.messages ?? []
-  // The session may put a reminder of changed runtime context after a tool result: it is passed over.
-  const last = messages.findLast(
-    message =>
-      !(
-        message.role === 'developer' && JSON.stringify(message.content).includes('Runtime context:')
-      ),
-  )
-  const said = JSON.stringify(messages.filter(message => message.role === 'user').at(-1) ?? {})
+function answer({ asked }) {
+  const said = asked.by('person').at(-1)?.text ?? ''
   const reply = { status: 200, contentType: 'text/event-stream' }
   if (said.includes('失败'))
     return {
@@ -320,14 +311,13 @@ function answer({ body }) {
       contentType: 'application/json',
       body: JSON.stringify({ error: { message: 'the input is rejected', code: 400 } }),
     }
-  if (said.includes(SLOW_ASK)) return { ...reply, ...halfway(body) }
-  const whole = JSON.stringify(messages)
-  if (whole.includes(DISPATCHED) && whole.includes(SLOWLY)) return { ...reply, ...halfway(body) }
+  if (said.includes(SLOW_ASK)) return { ...reply, ...halfway(asked) }
+  if (asked.mentions(DISPATCHED) && asked.mentions(SLOWLY)) return { ...reply, ...halfway(asked) }
   const asking = [WORKFLOW_ASK, WORKFLOW_QUICK_ASK].find(ask => said.includes(ask))
-  if (asking !== undefined && !messages.some(message => message.role === 'tool'))
+  if (asking !== undefined && !asked.answered)
     return {
       ...reply,
-      body: calls(body, [
+      body: calls(asked, [
         call(
           0,
           'call_workflow_visual',
@@ -336,38 +326,37 @@ function answer({ body }) {
         ),
       ]),
     }
-  if (
-    whole.includes(DISPATCHED) &&
-    whole.includes(SAYS) &&
-    !messages.some(message => message.role === 'tool')
-  ) {
-    const to = /Dispatching session: ([^\s\\"]+)/.exec(whole)?.[1]
+  if (asked.mentions(DISPATCHED) && asked.mentions(SAYS) && !asked.answered) {
+    const to = /Dispatching session: (\S+)/.exec(asked.transcript)?.[1]
     const hello = JSON.stringify({ command: 'message', params: { to, text: HELLO } })
-    return { ...reply, body: calls(body, [call(0, 'call_hello_visual', 'Agents', hello)]) }
+    return { ...reply, body: calls(asked, [call(0, 'call_hello_visual', 'Agents', hello)]) }
   }
-  if (said.includes(SAY_ASK) && !messages.some(message => message.role === 'tool'))
-    return { ...reply, body: calls(body, [call(0, 'call_dispatch_hello', 'Agents', DISPATCH_SAY)]) }
-  if (said.includes(DISPATCH_ASK) && !messages.some(message => message.role === 'tool'))
-    return { ...reply, body: calls(body, [call(0, 'call_dispatch_visual', 'Agents', DISPATCH)]) }
-  if (last?.role === 'tool') return { ...reply, body: final(body, afterTool(said)) }
+  if (said.includes(SAY_ASK) && !asked.answered)
+    return {
+      ...reply,
+      body: calls(asked, [call(0, 'call_dispatch_hello', 'Agents', DISPATCH_SAY)]),
+    }
+  if (said.includes(DISPATCH_ASK) && !asked.answered)
+    return { ...reply, body: calls(asked, [call(0, 'call_dispatch_visual', 'Agents', DISPATCH)]) }
+  if (asked.last?.from === 'tool') return { ...reply, body: final(asked, afterTool(said)) }
   if (said.includes(LONG_ASK))
-    return { ...reply, body: calls(body, [call(0, 'call_shell_long', 'Shell', LONG_SHELL)]) }
+    return { ...reply, body: calls(asked, [call(0, 'call_shell_long', 'Shell', LONG_SHELL)]) }
   if (said.includes(BACKGROUND_ASK))
     return {
       ...reply,
-      body: calls(body, [call(0, 'call_shell_background', 'Shell', BACKGROUND_SHELL)]),
+      body: calls(asked, [call(0, 'call_shell_background', 'Shell', BACKGROUND_SHELL)]),
     }
   if (said.includes('工具'))
-    return { ...reply, body: calls(body, [call(0, 'call_shell_visual', 'Shell', SHELL)]) }
+    return { ...reply, body: calls(asked, [call(0, 'call_shell_visual', 'Shell', SHELL)]) }
   if (said.includes('问我'))
     return {
       ...reply,
-      body: calls(body, [
+      body: calls(asked, [
         call(0, 'call_ask_visual', 'Ask', ASK),
         call(1, 'call_ask_third', 'Ask', ASK_THIRD),
       ]),
     }
-  return { ...reply, body: final(body, REPLY_MARKDOWN) }
+  return { ...reply, body: final(asked, REPLY_MARKDOWN) }
 }
 
 const HELPERS = `

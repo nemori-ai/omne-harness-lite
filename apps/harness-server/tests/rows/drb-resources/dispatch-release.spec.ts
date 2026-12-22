@@ -17,54 +17,37 @@ import {
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { DISPATCHED, answered, call, registryAs } from '../dispatch/release-support.ts'
+import type { GatewayScript } from '../../fixtures/model-gateway.ts'
+import { DISPATCHED, call, registryAs } from '../dispatch/release-support.ts'
+import { drbCall, plan, plannedModel } from '../../support/planned-model.ts'
 
-type Message = Readonly<{ role: string; content: unknown }>
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
-/** A session does the DRB calls its last input plans; a dispatched agent waits for the test, then reports. */
-const script = toolCallsByRequest(body => {
-  if (body.includes(DISPATCHED)) {
-    const stopped = body.includes('Say the stopped word.')
-    const [at, go] = stopped ? ['running-2', 'go-2'] : ['running', 'go']
-    if (!answered(body))
-      return [
-        {
-          id: 'c_wait',
-          tool: 'Shell',
-          arguments: JSON.stringify({
-            command: 'execute',
-            intent: 'wait for the test',
-            params: {
-              script: `: > ${at}; while [ ! -f ${go} ]; do sleep 0.1; done; echo released`,
-            },
-          }),
-        },
-      ]
-    const word = stopped ? 'the stopped word is IBIS' : 'the word is EGRET'
-    return body.includes('done Agents report') ? [] : [call('c_report', 'report', { text: word })]
-  }
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  if (messages.slice(at + 1).some(message => message.role === 'assistant')) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  return [
-    {
-      id: `call_${String(at)}`,
-      tool: 'DRB',
-      arguments: JSON.stringify({ command: 'do', params: JSON.parse(text) as unknown }),
-    },
-  ]
+/** A dispatched agent waits for the test, then reports. */
+const dispatched = toolCallsByRequest(asked => {
+  const stopped = asked.mentions('Say the stopped word.')
+  const [at, go] = stopped ? ['running-2', 'go-2'] : ['running', 'go']
+  if (!asked.answered)
+    return [
+      {
+        id: 'c_wait',
+        tool: 'Shell',
+        arguments: JSON.stringify({
+          command: 'execute',
+          intent: 'wait for the test',
+          params: {
+            script: `: > ${at}; while [ ! -f ${go} ]; do sleep 0.1; done; echo released`,
+          },
+        }),
+      },
+    ]
+  const word = stopped ? 'the stopped word is IBIS' : 'the word is EGRET'
+  return asked.mentions('done Agents report') ? [] : [call('c_report', 'report', { text: word })]
 })
+/** A session does the DRB calls its last input plans. */
+const script: GatewayScript = request =>
+  request.asked.mentions(DISPATCHED) ? dispatched(request) : plannedModel(request)
 const NOT_KNOWN =
   'it is not known whether the call was made or how it ended. Do not do it under a new request: the same operation with the same request recalls that call and never sends it twice; history shows the call it led to'
-const plan = (params: Record<string, unknown>) => `PLAN ${JSON.stringify(params)} END`
+const doing = (params: Record<string, unknown>) => plan([drbCall('do', params)])
 const inWorkspace = (tree: ReleaseTree, file: string) =>
   join(dirname(tree.storageRoot), 'workspace', file)
 
@@ -210,7 +193,7 @@ describe('an agent definition as a member of a DRB, on the release tree', () => 
           '--session',
           a,
           '--text',
-          plan({ drb, operation: 'coder.dispatch', input: task, request: 'task-1' }),
+          doing({ drb, operation: 'coder.dispatch', input: task, request: 'task-1' }),
         ])
         const registry = await registryAs(tree, a)
         const [dispatch] = await pollUntil(
@@ -234,7 +217,7 @@ describe('an agent definition as a member of a DRB, on the release tree', () => 
           '--session',
           b,
           '--text',
-          plan({ drb, operation: 'coder.show', input: { dispatch: dispatch.id } }),
+          doing({ drb, operation: 'coder.show', input: { dispatch: dispatch.id } }),
         ])
         const seen = await lastResultOf(tree, b, 1)
         const view = {
@@ -278,7 +261,7 @@ describe('an agent definition as a member of a DRB, on the release tree', () => 
           '--session',
           a,
           '--text',
-          plan({ drb, operation: 'coder.dispatch', input: stopped, request: 'task-2' }),
+          doing({ drb, operation: 'coder.dispatch', input: stopped, request: 'task-2' }),
         ])
         const second = await pollUntil(
           'the second dispatch of a',

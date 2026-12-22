@@ -15,14 +15,6 @@ import {
 } from '../../support/release-tree.ts'
 import { lastSpelledAt } from '../../support/tools-flow.ts'
 
-const stringsOf = (value: unknown): string[] =>
-  typeof value === 'string'
-    ? [value]
-    : Array.isArray(value)
-      ? value.flatMap(stringsOf)
-      : typeof value === 'object' && value !== null
-        ? Object.values(value).flatMap(stringsOf)
-        : []
 function publishedBlocks(value: unknown): ReferenceContentBlock[] {
   if (Array.isArray(value)) return value.flatMap(publishedBlocks)
   if (typeof value !== 'object' || value === null) return []
@@ -41,28 +33,23 @@ function callOf(said: string, turn: number) {
   return { command: 'save', intent: `Save the reference, turn ${turn}`, params }
 }
 function model(): GatewayScript {
-  const tools = toolCallsByRequest(body => {
-    const request = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
-    const lastUser = lastSpelledAt(request.messages, /PUBLISH |SAVE /u)
-    if (request.messages.slice(lastUser + 1).some(message => message.role === 'tool')) return []
-    const call = callOf(stringsOf(request.messages[lastUser]?.content).join(' '), lastUser)
+  const tools = toolCallsByRequest(({ said }) => {
+    const lastUser = lastSpelledAt(said, /PUBLISH |SAVE /u)
+    if (said.slice(lastUser + 1).some(each => each.from === 'tool')) return []
+    const call = callOf(said[lastUser]?.text ?? '', lastUser)
     return call === null
       ? []
       : [{ id: `files_${lastUser}`, tool: 'Files', arguments: JSON.stringify(call) }]
   })
   return request => {
-    const body = JSON.parse(request.body) as {
-      model: string
-      messages: { role: string; content: unknown }[]
-    }
-    const lastUser = lastSpelledAt(body.messages, /PUBLISH |SAVE /u)
-    if (!body.messages.slice(lastUser + 1).some(message => message.role === 'tool'))
-      return tools(request)
+    const { model, said } = request.asked
+    const lastUser = lastSpelledAt(said, /PUBLISH |SAVE /u)
+    if (!said.slice(lastUser + 1).some(each => each.from === 'tool')) return tools(request)
     return {
       status: 200,
       contentType: 'text/event-stream',
       body: sse([
-        { model: body.model, choices: [{ delta: { content: 'done' } }] },
+        { model, choices: [{ delta: { content: 'done' } }] },
         { choices: [{ delta: {}, finish_reason: 'stop' }] },
       ]),
     }

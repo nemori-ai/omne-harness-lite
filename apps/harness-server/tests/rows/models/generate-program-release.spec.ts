@@ -60,19 +60,14 @@ describe('Models.generate from a Code program, on the release tree (C4, C7)', ()
     'a program makes three images at once and keeps their references; each call under it holds its image for the person',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
-      const agent = toolCallsByRequest(body => {
-        const last = (
-          JSON.parse(body) as { messages?: { role: string; content: unknown }[] }
-        ).messages?.at(-1)
-        if (last?.role !== 'user' || !JSON.stringify(last.content).includes('start: draw'))
-          return []
+      const agent = toolCallsByRequest(({ last }) => {
+        if (last?.from !== 'person' || !last.text.includes('start: draw')) return []
         const call = { command: 'execute', code: PROGRAM }
         return [{ id: 'call_draw', tool: 'Code', arguments: JSON.stringify(call) }]
       })
       const script: GatewayScript = request => {
-        const body = JSON.parse(request.rawBody) as Record<string, unknown>
-        const picture = PICTURES.get(String(body['prompt']))
-        if (picture === undefined || 'messages' in body) return agent(request)
+        const picture = PICTURES.get(String(request.posted?.['prompt']))
+        if (picture === undefined) return agent(request)
         return { status: 200, contentType: 'text/event-stream', body: streamOf(picture) }
       }
       const exitCode = await onReleaseTree(

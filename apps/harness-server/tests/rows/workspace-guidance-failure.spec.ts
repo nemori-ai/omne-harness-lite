@@ -7,6 +7,7 @@ import { expect, it, onTestFailed, onTestFinished } from 'vitest'
 import { agentCompactionKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { CompactionOutcome, CompactionTaskState } from '@omne-harness/agent-contract'
 import { sessionModelHistoryReadinessKey } from '@omne-harness/session-adapters/cordis'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -43,9 +44,9 @@ it(
     // measures each space-separated hieroglyph as five tokens: the body exceeds the window while
     // it stays below the release fixture storage response limit, twice over in one history read.
     const body = 'BUDGET_REQUIRED_802\n' + '𓀀 '.repeat(64_000)
-    const requests: string[] = []
-    const answers = toolCallsByRequest(body => {
-      requests.push(body)
+    const requests: Asked[] = []
+    const answers = toolCallsByRequest(asked => {
+      requests.push(asked)
       return []
     })
     const exit = await onReleaseTree(
@@ -107,8 +108,8 @@ it(
           terminal: { outcome: 'completed' },
         })
         expect(requests).toHaveLength(1)
-        expect(requests[0]).toContain('moonshotai/kimi-k2.7-code')
-        expect(requests[0]).not.toContain('BUDGET_REQUIRED_802')
+        expect(requests[0]?.model).toBe('moonshotai/kimi-k2.7-code')
+        expect(requests[0]?.transcript).not.toContain('BUDGET_REQUIRED_802')
         writeFileSync(join(root, 'AGENTS.md'), body)
         const session = await sessionIn(tree, selected)
         await command(tree, ['send-input', '--session', session, '--text', 'Begin.'])
@@ -163,13 +164,13 @@ it(
     const child = join(root, 'child')
     mkdirSync(child)
     writeFileSync(join(child, 'AGENTS.md'), Buffer.from([0xff]))
-    const requests: string[] = []
+    const requests: Asked[] = []
     const exit = await onReleaseTree(
       {
         permission: 'bypass-permissions',
         extraHistoryKinds: ['message.system_reminder'],
-        script: toolCallsByRequest(body => {
-          requests.push(body)
+        script: toolCallsByRequest(asked => {
+          requests.push(asked)
           return requests.length === 1
             ? [
                 {
@@ -266,11 +267,11 @@ it(
   async () => {
     const root = workspace()
     writeFileSync(join(root, 'AGENTS.md'), 'READ_CANCEL_ROOT_934')
-    const requests: string[] = []
+    const requests: Asked[] = []
     const exit = await onReleaseTree(
       {
-        script: toolCallsByRequest(body => {
-          requests.push(body)
+        script: toolCallsByRequest(asked => {
+          requests.push(asked)
           return []
         }),
         extraHistoryKinds: ['message.system_reminder'],

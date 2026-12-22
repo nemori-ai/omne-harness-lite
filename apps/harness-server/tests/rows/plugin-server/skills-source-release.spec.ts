@@ -16,7 +16,7 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { lastMessageOf, lastResult } from '../../support/tools-flow.ts'
+import { lastResult } from '../../support/tools-flow.ts'
 import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 
 const manifest = JSON.stringify({
@@ -58,11 +58,9 @@ const ASKS: Readonly<Record<string, readonly [string, unknown]>> = {
   'list notes': ['list', { skill: 'desk-notes__weekly' }],
 }
 
-const script = toolCallsByRequest(body => {
-  const last = lastMessageOf(body)
-  if (last?.role !== 'user') return []
-  const text = JSON.stringify(last.content)
-  const asked = Object.entries(ASKS).find(([words]) => text.includes(words))
+const script = toolCallsByRequest(({ last }) => {
+  if (last?.from !== 'person') return []
+  const asked = Object.entries(ASKS).find(([words]) => last.text.includes(words))
   if (asked === undefined) return []
   const [command, params] = asked[1]
   return [skillsCall(`${command}_${String(Date.now())}`, command, params)]

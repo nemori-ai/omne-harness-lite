@@ -70,8 +70,8 @@ const WORKFLOW = JSON.stringify({
 })
 
 const sse = events => events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
-const piece = (body, content) => ({
-  model: JSON.parse(body).model ?? 'm',
+const piece = (asked, content) => ({
+  model: asked.model,
   choices: [{ delta: { content } }],
 })
 const STOP = { choices: [{ delta: {}, finish_reason: 'stop' }] }
@@ -158,9 +158,9 @@ const askCall = (index, id, args) => ({
   function: { name: 'Ask', arguments: args },
 })
 
-const final = (body, content) => `${sse([piece(body, content), STOP])}data: [DONE]\n\n`
+const final = (asked, content) => `${sse([piece(asked, content), STOP])}data: [DONE]\n\n`
 
-function answer({ index, body }) {
+function answer({ index, asked }) {
   hostLog.push(`${new Date().toISOString()} model request ${index} (phase ${phase})`)
   const reply = { status: 200, contentType: 'text/event-stream' }
   if (phase === 'fail')
@@ -169,9 +169,9 @@ function answer({ index, body }) {
       contentType: 'application/json',
       body: JSON.stringify({ error: { message: 'the input is rejected', code: 400 } }),
     }
-  if (phase === 'recovered') return { ...reply, body: final(body, AFTER_RETRY) }
-  if (phase === 'asked') return { ...reply, body: final(body, AFTER_ASK) }
-  if (phase === 'pooled') return { ...reply, body: final(body, AFTER_POOL) }
+  if (phase === 'recovered') return { ...reply, body: final(asked, AFTER_RETRY) }
+  if (phase === 'asked') return { ...reply, body: final(asked, AFTER_ASK) }
+  if (phase === 'pooled') return { ...reply, body: final(asked, AFTER_POOL) }
   const calls =
     phase === 'ask'
       ? [askCall(0, 'call_ask_walk', ASK_ARGUMENTS), askCall(1, 'call_third_walk', THIRD_ARGUMENTS)]
@@ -180,15 +180,15 @@ function answer({ index, body }) {
         : []
   if (calls.length > 0) {
     const events = [
-      { ...piece(body, undefined), choices: [{ delta: { tool_calls: calls } }] },
+      { ...piece(asked, undefined), choices: [{ delta: { tool_calls: calls } }] },
       { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
     ]
     return { ...reply, body: `${sse(events)}data: [DONE]\n\n` }
   }
   if (phase === 'workflow') {
-    if (body.includes('Dispatching session: '))
-      return { ...reply, body: final(body, 'README 读完了。') }
-    if (body.includes('"role":"tool"')) return { ...reply, body: final(body, 'workflow started') }
+    if (asked.mentions('Dispatching session: '))
+      return { ...reply, body: final(asked, 'README 读完了。') }
+    if (asked.answered) return { ...reply, body: final(asked, 'workflow started') }
     const call = {
       index: 0,
       id: 'call_workflow_walk',
@@ -196,13 +196,13 @@ function answer({ index, body }) {
       function: { name: 'DynamicWorkflow', arguments: WORKFLOW },
     }
     const events = [
-      { ...piece(body, undefined), choices: [{ delta: { tool_calls: [call] } }] },
+      { ...piece(asked, undefined), choices: [{ delta: { tool_calls: [call] } }] },
       { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
     ]
     return { ...reply, body: `${sse(events)}data: [DONE]\n\n` }
   }
   if (phase === 'tool') {
-    if (body.includes('"role":"tool"')) return { ...reply, body: final(body, 'done') }
+    if (asked.answered) return { ...reply, body: final(asked, 'done') }
     const call = {
       index: 0,
       id: 'call_walk',
@@ -210,17 +210,17 @@ function answer({ index, body }) {
       function: { name: 'Shell', arguments: TOOL_ARGUMENTS },
     }
     const events = [
-      { ...piece(body, undefined), choices: [{ delta: { tool_calls: [call] } }] },
+      { ...piece(asked, undefined), choices: [{ delta: { tool_calls: [call] } }] },
       { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
     ]
     return { ...reply, body: `${sse(events)}data: [DONE]\n\n` }
   }
   const text = REPLY[Math.min(index, REPLY.length - 1)]
-  if (index !== 1) return { ...reply, body: final(body, text) }
+  if (index !== 1) return { ...reply, body: final(asked, text) }
   return {
     ...reply,
-    body: sse([piece(body, text.slice(0, 8))]),
-    rest: { after: held, body: `${sse([piece(body, text.slice(8)), STOP])}data: [DONE]\n\n` },
+    body: sse([piece(asked, text.slice(0, 8))]),
+    rest: { after: held, body: `${sse([piece(asked, text.slice(8)), STOP])}data: [DONE]\n\n` },
   }
 }
 

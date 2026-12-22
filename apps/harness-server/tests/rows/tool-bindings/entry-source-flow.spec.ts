@@ -1,5 +1,6 @@
 // @module-tag slow
 // A tool entry source on the release tree: its entries are found, described and called through Tools.
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { expect, it } from 'vitest'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { savedTenant } from '../../r9/support.ts'
@@ -12,7 +13,6 @@ import {
 } from '../../support/release-tree.ts'
 import {
   foundIn,
-  lastMessageOf,
   lastResult,
   prefixOf,
   recoveryOf,
@@ -35,15 +35,15 @@ const ownerOf = (name: string) => ({ kind: 'asset', category: PROBE, name }) as 
 
 // Each new user message asks for one call of Tools; a pending answer is followed by its recovery call.
 function scripted() {
-  const bodies: string[] = []
-  const script = toolCallsByRequest(body => {
-    bodies.push(body)
-    const last = lastMessageOf(body)
+  const requests: Asked[] = []
+  const script = toolCallsByRequest(asked => {
+    requests.push(asked)
+    const last = asked.last
     const recovery = recoveryOf(last)
     if (recovery !== undefined)
-      return [tools(`read_${String(bodies.length)}`, recovery.command, recovery.params)]
-    if (last?.role !== 'user') return []
-    const text = JSON.stringify(last.content)
+      return [tools(`read_${String(requests.length)}`, recovery.command, recovery.params)]
+    if (last?.from !== 'person') return []
+    const { text } = last
     const call = /start: call ([a-z]+) ([a-z0-9-]+)/.exec(text)
     const inspect = /start: inspect ([a-z]+)/.exec(text)?.[1]
     if (call !== null)
@@ -60,7 +60,7 @@ function scripted() {
       return [tools('search', 'search', { query: 'probe', after: null, limit: 10 })]
     return []
   })
-  return { bodies, script }
+  return { requests, script }
 }
 
 // The action rules of the release, plus one that lets the deployment use the entries of the probe source.
@@ -132,7 +132,7 @@ it(
   'a source put on the running tree is found by a session that was already open, described and called through Tools, asked by its own capability, with the prompt and the tool declarations unchanged',
   { timeout: 300_000 },
   async () => {
-    const { bodies, script } = scripted()
+    const { requests, script } = scripted()
     const source = probeSource({
       entries: [probeEntry('alpha'), probeEntry('beta')],
       withheld: [{ name: 'probe__gamma', reason: 'its actions were never listed' }],
@@ -144,7 +144,7 @@ it(
       expect(
         before.tools.map(entry => entry.name).filter(name => name.startsWith('probe__')),
       ).toEqual([])
-      const prefix = prefixOf(bodies[0] ?? '')
+      const prefix = prefixOf(requests[0]!)
       await held(w, 'alpha')
       await held(w, 'beta')
 
@@ -192,7 +192,7 @@ it(
       expect(await lastResult(tree, session, 6)).toContain(NOT_RELEASED)
       expect(source.calls).toHaveLength(2)
 
-      expect(bodies.map(prefixOf).filter(text => text !== prefix)).toEqual([])
+      expect(requests.map(prefixOf).filter(text => text !== prefix)).toEqual([])
       await fiber.dispose()
     })
     expect(exit).toBe(0)

@@ -6,6 +6,7 @@ import type { AddressInfo, Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect } from 'vitest'
+import { askedIn, type Asked } from '../../../src/lab/model-gateway/asked.ts'
 import {
   interfacePath,
   pinnedUpstream,
@@ -48,7 +49,7 @@ export const answer504: GatewayReply = Object.freeze({
 })
 
 export type ScenarioScript = (
-  request: Readonly<{ index: number; body: string; method: string; path: string }>,
+  request: Readonly<{ index: number; asked: Asked; method: string; path: string }>,
 ) => ScenarioAnswer
 
 export type ScenarioGateway = Readonly<{
@@ -122,13 +123,16 @@ export async function startScenarioGateway(script: ScenarioScript): Promise<Scen
       request.on('data', (chunk: Buffer) => chunks.push(chunk))
       request.on('end', () => {
         const body = Buffer.concat(chunks).toString('utf8')
-        const spoken = interfacePath(
-          new URL(request.url ?? '/', 'https://127.0.0.1').pathname,
-          body,
-        )
+        const { pathname } = new URL(request.url ?? '/', 'https://127.0.0.1')
+        const spoken = interfacePath(pathname, body)
         const upstream = pinnedUpstream(body)
         const path = request.url ?? '/'
-        const reply = script({ index, body, method: request.method ?? 'GET', path })
+        const reply = script({
+          index,
+          asked: askedIn(pathname, body).asked,
+          method: request.method ?? 'GET',
+          path,
+        })
         if (reply.kind === 'partial') {
           const translate = streamTranslator(spoken, upstream) ?? ((part: string) => part)
           response.writeHead(200, { 'content-type': 'text/event-stream' })

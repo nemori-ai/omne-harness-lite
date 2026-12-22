@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
-import { askerIn, extensions, files, plannedModel } from '../../support/planned-calls.ts'
+import { planner, extensions, files, plannedModel } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -17,7 +17,7 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
-import { DISPATCHED, answered, call, registryAs, settled } from '../dispatch/release-support.ts'
+import { DISPATCHED, call, registryAs, settled } from '../dispatch/release-support.ts'
 
 const TALK = `---
 name: talk
@@ -41,14 +41,14 @@ const waitFor = (id: string, file: string) => ({
 
 // The dispatched agent waits in a Shell call for a file the test writes, then reports; the parent dispatches
 // and holds its run in a Shell call of its own. A plan publishes the loop first.
-const picked = toolCallsByRequest(body => {
-  if (body.includes(DISPATCHED)) {
-    if (!answered(body)) return [waitFor('c_wait', 'go')]
-    if (!body.includes('c_report'))
+const picked = toolCallsByRequest(asked => {
+  if (asked.mentions(DISPATCHED)) {
+    if (!asked.answered) return [waitFor('c_wait', 'go')]
+    if (!asked.mentions('c_report'))
       return [call('c_report', 'report', { text: 'the word is HERON' })]
     return []
   }
-  if (body.includes('loops: delegate') && !answered(body))
+  if (asked.mentions('loops: delegate') && !asked.answered)
     return [
       call('c_dispatch', 'dispatch', {
         mode: 'delegate',
@@ -60,7 +60,7 @@ const picked = toolCallsByRequest(body => {
   return []
 })
 const script: GatewayScript = request =>
-  request.body.includes('PLAN ') ? plannedModel(request) : picked(request)
+  request.asked.mentions('PLAN ') ? plannedModel(request) : picked(request)
 
 async function cancelFirstRun(tree: ReleaseTree, session: string): Promise<void> {
   const started = (await historyOf(tree, session)).find(entry => entry.kind === 'run.started')
@@ -90,7 +90,7 @@ describe('a loop whose run is cancelled after it dispatched', () => {
         )
         const write = (path: string, text: string) =>
           files('write', { path, text, mode: 'create', parents: true })
-        const published = await askerIn(tree)(
+        const published = await planner(tree)(
           publisher,
           [write('loops/talk/LOOP.md', TALK)],
           [write('loops/talk/loop.json', TALK_GRAPH)],

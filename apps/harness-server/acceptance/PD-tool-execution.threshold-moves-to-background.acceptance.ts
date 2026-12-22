@@ -26,8 +26,8 @@ it(
   'S7 a long one-shot command moves to the background at the threshold, starts once, and its outcome comes back',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const script = toolCallsThenText(body =>
-      body.includes(OPENING)
+    const script = toolCallsThenText(asked =>
+      asked.mentions(OPENING)
         ? [{ id: 'call_s7', tool: 'Shell', arguments: foregroundCommand('go-s7') }]
         : [],
     )

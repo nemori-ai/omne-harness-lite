@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { askerIn, plannedFollowing } from '../../support/planned-calls.ts'
+import { planner, plannedFollowing } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -21,15 +21,14 @@ const BACKGROUND_OUTCOME = 'background-tool-execution'
 
 /** The gateway holds every image request until the test lets it go, then refuses it. */
 function holding() {
-  const images: string[] = []
+  const images: unknown[] = []
   let release: () => void = () => {}
   const gate = new Promise<void>(resolve => {
     release = resolve
   })
   const script: GatewayScript = async request => {
-    const body = JSON.parse(request.rawBody) as Record<string, unknown>
-    if (typeof body['prompt'] !== 'string' || 'messages' in body) return plannedFollowing(request)
-    images.push(request.rawBody)
+    if (typeof request.posted?.['prompt'] !== 'string') return plannedFollowing(request)
+    images.push(request.posted)
     await gate
     return { status: 503, contentType: 'application/json', body: '{"error":{"code":503}}' }
   }
@@ -60,7 +59,7 @@ describe('Models generate stopped in the background on the release tree (C4, C8)
         await turnOn(tree, tenant)
         const parameters = { prompt: 'a held lighthouse', quality: 'low' }
         // C4: the asker waits for the turn to end, which it does while the image request is held.
-        await askerIn(tree)(session, [
+        await planner(tree)(session, [
           models('generate', { model: IMAGE_MODEL, parameters }, 'draw a held lighthouse'),
         ])
         expect(images).toHaveLength(1)
