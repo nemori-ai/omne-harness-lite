@@ -84,12 +84,12 @@ function Left({
 }) {
   return (
     <>
+      <p className="omne-waiting-body">
+        还没处理的话都没有丢。按「重试」让它带着接着做，也可以发一条新消息。
+      </p>
       <Disclosure label={`还有 ${pending} 条消息没有处理`} className="omne-waiting-body">
         {queue}
       </Disclosure>
-      <p className="omne-waiting-body">
-        它们没有丢。按「重试」让它带着这些消息接着做，也可以发一条新消息。
-      </p>
       {retry.kind === 'unknown' ? (
         <p className="omne-waiting-note">不知道重试成没成，可以再问一次。</p>
       ) : null}

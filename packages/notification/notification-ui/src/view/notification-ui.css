@@ -22,11 +22,13 @@
   font-size: var(--omne-text-ui);
 }
 
-.notification-topline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--omne-space-inline);
+.notification-others:empty {
+  display: none;
+}
+
+/* Nothing here is said only when nothing waits above either (SPEC 界面模块). */
+.notification-column:has(> .notification-others > *, > .notification-section) > .notification-none {
+  display: none;
 }
 
 .notification-scope {
@@ -45,9 +47,16 @@
 
 .notification-section-title {
   margin: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
+  color: var(--omne-ink-primary);
+  font-size: var(--omne-text-ui);
   font-weight: var(--omne-weight-strong);
+}
+
+.notification-section-count {
+  margin-inline-start: var(--omne-space-inline);
+  color: var(--omne-ink-faint);
+  font-size: var(--omne-text-caption);
+  font-weight: normal;
 }
 
 .notification-list {
@@ -60,6 +69,13 @@
 
 .notification-row {
   min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--omne-radius-control);
+}
+
+.notification-row[data-open] {
+  border-color: var(--omne-line-subtle);
+  background: var(--omne-surface-field);
 }
 
 /* A row of the source's list (list-reading.css `.list-reading-row`): the mark, the copy and the actions in three
@@ -76,6 +92,8 @@
 
 /* The mark cell and the actions are as tall as the title's first line, so the dot and the buttons sit on its middle. */
 .notification-mark,
+.notification-state,
+.notification-place,
 .notification-actions {
   display: flex;
   align-items: center;
@@ -84,6 +102,17 @@
 
 .notification-mark {
   justify-content: center;
+}
+
+/* A strong thing still open asks for care, in the one tone for a fact to mind. */
+.notification-care {
+  width: var(--omne-icon-label);
+  height: var(--omne-icon-label);
+  color: var(--omne-caution-ink);
+}
+
+.notification-place {
+  color: var(--omne-ink-muted);
 }
 
 /* A strong notification not yet seen and still open: the source's quiet dot for something not yet seen
@@ -158,10 +187,51 @@
   font-variant-numeric: tabular-nums;
 }
 
-.notification-actions {
+/* The end of a row says where it stands; the pointer, the focus or an open row put the actions in the same place. */
+.notification-tail {
   position: relative;
   z-index: 1;
+  display: grid;
+  justify-items: end;
+}
+
+.notification-tail > * {
+  grid-area: 1 / 1;
+  transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
+}
+
+.notification-state {
+  color: var(--omne-ink-faint);
+  font-size: var(--omne-text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.notification-actions {
   gap: var(--omne-space-inline);
+}
+
+@media (hover: hover) {
+  .notification-row:not(:hover, :focus-within, [data-open], :has([aria-busy], [aria-expanded='true']))
+    .notification-actions {
+    opacity: 0;
+  }
+
+  .notification-row:is(:hover, :focus-within, [data-open], :has([aria-busy], [aria-expanded='true']))
+    .notification-tail:has(button)
+    > .notification-state {
+    opacity: 0;
+  }
+}
+
+@media (hover: none) {
+  .notification-tail {
+    grid-auto-flow: column;
+    column-gap: var(--omne-space-inline);
+  }
+
+  .notification-tail > * {
+    grid-area: auto;
+  }
 }
 
 /* What opens under a row starts where its copy does: the row's inline padding, the mark and the gap.
@@ -192,6 +262,10 @@
   min-width: 0;
 }
 
+
+.notification-go {
+  justify-self: start;
+}
 
 .notification-body {
   min-width: 0;

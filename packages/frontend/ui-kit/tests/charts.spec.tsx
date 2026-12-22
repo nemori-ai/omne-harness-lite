@@ -65,9 +65,16 @@ describe('the number formats', () => {
     expect(UNKNOWN_TEXT).toBe('—')
     expect(formatNumber(0)).toBe('0')
     expect(formatPercent(0.4567)).toBe('45.7%')
-    expect(formatAmount('12345.0123', 'USD')).toBe('12,345.0123 USD')
-    expect(formatAmount('-0.5', 'USD')).toBe('-0.5 USD')
-    expect(formatAmount('7', 'CNY')).toBe('7 CNY')
+    expect(formatAmount('12345.0163', 'USD')).toBe('12,345.02 USD')
+    expect(formatAmount('90071992547409931234.565', 'USD')).toBe(
+      '90,071,992,547,409,931,234.57 USD',
+    )
+    expect(formatAmount('-0.5', 'USD')).toBe('-0.50 USD')
+    expect(formatAmount('7', 'CNY')).toBe('7.00 CNY')
+    expect(formatAmount('0.0123', 'USD')).toBe('0.012 USD')
+    expect(formatAmount('0.0000049', 'USD')).toBe('0.0000049 USD')
+    expect(formatAmount('0', 'USD')).toBe('0 USD')
+    expect(formatAmount('1.5')).toBe('1.50')
     expect(formatBytes(14)).toBe('14 字节')
     expect(formatBytes(2048)).toBe('2 KB')
     expect(formatBytes(1536)).toBe('1.5 KB')
@@ -121,7 +128,7 @@ describe.each([
         Number(bar.getAttribute('width')),
       )
       expect(widths.length).toBeGreaterThan(0)
-      expect(widths.every(width => width > 50)).toBe(true)
+      expect(new Set(widths)).toEqual(new Set([32]))
       const lefts = [...container.querySelectorAll('.recharts-rectangle')].map(bar =>
         Number(bar.getAttribute('x')),
       )
@@ -403,7 +410,7 @@ describe('the sparkline and the stat block', () => {
     const { container } = render(
       <StatBlock label="费用" value={formatAmount('0.0123', 'USD')} detail="2 笔未知" />,
     )
-    expect(container.textContent).toBe('费用0.0123 USD2 笔未知')
+    expect(container.textContent).toBe('费用0.012 USD2 笔未知')
     cleanup()
     const bare = render(<StatBlock label="费用" value={null} />).container
     expect(bare.textContent).toBe(`费用${UNKNOWN_TEXT}`)

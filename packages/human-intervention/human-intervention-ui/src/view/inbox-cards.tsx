@@ -1,8 +1,8 @@
 import type { TenantId } from '@omne-harness/public-contract'
 import type { Reader } from '@omne-harness/shell-contract'
-import { NoticeLine, RetryIcon } from '@omne-harness/ui-kit'
-import { useId, type JSX } from 'react'
-import { groupOf, type State } from '../model/cards-machine.ts'
+import { AwaitingIcon, Button, NoticeLine, RetryIcon } from '@omne-harness/ui-kit'
+import { useId, useState, type JSX } from 'react'
+import { awaitingCount, groupOf, type State } from '../model/cards-machine.ts'
 import type { CardsHub } from '../model/cards-hub.ts'
 import type { SessionTitles } from '../model/session-titles.ts'
 import { CardArea } from './card-area.tsx'
@@ -34,6 +34,30 @@ function groupsOf(state: State): string[] {
   return [...new Set(items.map(groupOf))]
 }
 
+/** A session's paper folded to one line: what its first card asks, and the way to answer it here. */
+function Folded(props: {
+  readonly from: string
+  readonly asks: State['entries']
+  readonly onOpen: () => void
+}): JSX.Element {
+  const more = props.asks.length - 1
+  return (
+    <div className="hitl-folded">
+      <AwaitingIcon aria-hidden="true" />
+      <p>
+        {props.asks[0]?.item.card.question.title ?? props.from}
+        <span>
+          {props.from}
+          {more > 0 ? ` · 另有 ${more} 张` : null}
+        </span>
+      </p>
+      <Button variant="link" size="compact" onClick={props.onOpen}>
+        去回答
+      </Button>
+    </div>
+  )
+}
+
 function Inbox({
   hub,
   tenant,
@@ -46,6 +70,8 @@ function Inbox({
   const { driver, state } = useCards(hub, tenant)
   const heading = useId()
   const groups = groupsOf(state)
+  const [asked, setAsked] = useState<string | null>(null)
+  const shown = asked !== null && groups.includes(asked) ? asked : groups[0]
   const named = useSessionTitles(titles, tenant, groups)
   const failed = state.read.kind === 'failed' ? state.read.notice : null
   if (groups.length === 0 && failed === null) return null
@@ -56,8 +82,14 @@ function Inbox({
       aria-labelledby={heading}
       {...humanInterventionInbox.props}
     >
-      <h3 id={heading} className="hitl-inbox-title">
-        {INBOX_CARDS_TITLE}
+      <h3 className="hitl-inbox-title">
+        <span id={heading}>{INBOX_CARDS_TITLE}</span>
+        {failed === null ? (
+          <>
+            {' '}
+            <span className="hitl-inbox-count">{awaitingCount(state)}</span>
+          </>
+        ) : null}
       </h3>
       {failed === null ? null : (
         <NoticeLine
@@ -65,17 +97,26 @@ function Inbox({
           action={{ label: '重试', icon: RetryIcon, onClick: () => driver.readList() }}
         />
       )}
-      {groups.map(group => (
-        <section
-          key={group}
-          className="hitl-group"
-          role="region"
-          aria-label={groupTitle(group, named)}
-        >
-          <h4 className="hitl-group-title">{groupTitle(group, named)}</h4>
-          <CardArea driver={driver} state={state} group={group} />
-        </section>
-      ))}
+      {groups.map(group =>
+        group === shown ? (
+          <section
+            key={group}
+            className="hitl-group"
+            role="region"
+            aria-label={groupTitle(group, named)}
+          >
+            <h4 className="hitl-group-title">{groupTitle(group, named)}</h4>
+            <CardArea driver={driver} state={state} group={group} />
+          </section>
+        ) : (
+          <Folded
+            key={group}
+            from={groupTitle(group, named)}
+            asks={state.entries.filter(entry => groupOf(entry.item) === group)}
+            onOpen={() => setAsked(group)}
+          />
+        ),
+      )}
     </section>
   )
 }

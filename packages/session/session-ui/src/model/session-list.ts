@@ -1,4 +1,3 @@
-import { encodeInstant } from '@omne-harness/utc-instant'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import type { Notice } from './session-machine.ts'
@@ -44,37 +43,6 @@ export function sessionName(item: ListedSession): string {
  * this keeps the rule with a server that does not narrow yet. */
 export function conversationsOf(sessions: readonly ListedSession[]): readonly ListedSession[] {
   return sessions.filter(item => item.relation !== 'child')
-}
-
-export type ListSection = Readonly<{ label: string; rows: readonly ListedSession[] }>
-
-const SECTIONS = ['今天', '昨天', '过去 7 天', '更早'] as const
-
-/** The rows in the order given, under when each was last active by the days of this device; no time is 更早. */
-export function sectionsOf(
-  sessions: readonly ListedSession[],
-  now: number,
-): readonly ListSection[] {
-  const day = new Date(now)
-  day.setHours(0, 0, 0, 0)
-  const startOf = (back: number) => new Date(day).setDate(day.getDate() - back)
-  const bounds = [startOf(0), startOf(1), startOf(6)]
-  const sections: ListSection[] = []
-  let label: string | null = null
-  let rows: ListedSession[] = []
-  for (const item of sessions) {
-    const at =
-      item.lastActivityAt === null ? Number.NaN : Date.parse(encodeInstant(item.lastActivityAt))
-    const index = bounds.findIndex(bound => at >= bound)
-    const next = SECTIONS[index === -1 ? 3 : index] ?? '更早'
-    if (next !== label) {
-      rows = []
-      sections.push({ label: next, rows })
-      label = next
-    }
-    rows.push(item)
-  }
-  return sections
 }
 
 export const UNREAD: SessionList = { kind: 'unread', issued: 0 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EntryId } from '@omne-harness/session-contract'
 import { app, TENANT_A, TENANT_B, type App } from './fixtures/app.ts'
+import { clockOf, T } from './fixtures/clock.ts'
 import { kindOf } from './fixtures/entries.ts'
 
 type Page = {
@@ -61,6 +62,21 @@ describe('history paging', () => {
     expect(page.entries.length).toBeGreaterThanOrEqual(4)
     expect(page.exhausted).toBe(true)
     expect(page.next).toBeNull()
+  })
+
+  it('an entry comes with when its commit was made; without, where no time was noted', async () => {
+    const a = await app({ clock: clockOf([T(1), null, T(3)]) })
+    ok(await a.create(TENANT_A))
+    for (const name of ['one', 'two']) ok(await a.accept(TENANT_A, 'session-1', name))
+    type Timed = { entries: { revision: string; at?: string }[] }
+    const { entries } = ok<Timed>(await begin(a, 1_000_000))
+    const seen = new Map(entries.map(({ revision, at }) => [revision, at]))
+    expect([...seen]).toEqual([
+      ['1', T(1)],
+      ['2', undefined],
+      ['3', T(3)],
+    ])
+    expect(entries.every(({ revision, at }) => seen.get(revision) === at)).toBe(true)
   })
 
   it('a byte limit of one entry pages forward through every entry exactly once', async () => {

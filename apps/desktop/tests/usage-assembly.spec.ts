@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { expect, it, vi } from 'vitest'
+import { beforeAll, expect, it, vi } from 'vitest'
 import type { Layouts } from '@omne-harness/usage-ui'
 import type { createUsageUiModule as Create } from '@omne-harness/usage-ui/cordis'
 
@@ -12,6 +12,9 @@ vi.mock('@omne-harness/usage-ui/cordis', async original => {
   }
   return { ...real, createUsageUiModule }
 })
+
+// The whole client is read from cold here; on a busy machine that alone outlasts a case.
+beforeAll(() => import('../src/page/assembly.tsx'), 120_000)
 
 it('reads usage again every 60 seconds and keeps the layouts in the local storage of the page', async () => {
   const { USAGE_LAYOUTS_KEY } = await import('@omne-harness/usage-ui')

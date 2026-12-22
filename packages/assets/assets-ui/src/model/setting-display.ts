@@ -182,3 +182,11 @@ export function effectiveText(view: SettingView): string | null {
   const value = view.effective.value.value
   return value.kind === 'string' ? value.value : null
 }
+
+const LEAD_MOST = 60
+
+export function leadOf(purpose: string): Readonly<{ lead: string; rest: string }> {
+  const end = purpose.indexOf('。') + 1
+  if (purpose.length <= LEAD_MOST || end === 0) return { lead: purpose, rest: '' }
+  return { lead: purpose.slice(0, end), rest: purpose.slice(end).trim() }
+}

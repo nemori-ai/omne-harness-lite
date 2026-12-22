@@ -8,7 +8,7 @@ import {
 } from '@omne-harness/session-contract'
 import { operationId, sessionId } from '@omne-harness/session-contract/testing'
 import { app, TENANT_A, type App } from './fixtures/app.ts'
-import { SCHEMA_STATEMENTS } from '../src/worker/schema.ts'
+import { SCHEMA_STATEMENTS, SESSION_LIST_STATEMENTS } from '../src/worker/schema.ts'
 import { kindOf } from './fixtures/entries.ts'
 
 const base = { tenant: TENANT_A, session: sessionId('session-1') }
@@ -50,7 +50,7 @@ function pagePlan(a: App, from: number): string {
   if (statement === undefined) throw new Error('no page statement')
   const params = Array.from(statement.matchAll(/\?/g), () => 'x')
   const db = new DatabaseSync(':memory:')
-  for (const text of SCHEMA_STATEMENTS) db.exec(text)
+  for (const text of [...SCHEMA_STATEMENTS, ...SESSION_LIST_STATEMENTS]) db.exec(text)
   const rows = db.prepare(`EXPLAIN QUERY PLAN ${statement}`).all(...params) as { detail: string }[]
   db.close()
   return rows.map(row => row.detail).join('\n')

@@ -7,6 +7,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   needPoint,
   needProtocol,
+  serviceKey,
   type PointSink,
   type Reader,
   type ServiceKey,
@@ -16,6 +17,7 @@ import { CardsHub } from './model/cards-hub.ts'
 import { awaitingCount } from './model/cards-machine.ts'
 import type { RunsEnded } from './model/runs-ended.ts'
 import type { SessionTitles } from './model/session-titles.ts'
+import { sessionsWaitingOf, type SessionsWaiting } from './model/sessions-waiting.ts'
 import { DecisionsPage } from './view/decisions-page.tsx'
 import { InboxCards } from './view/inbox-cards.tsx'
 import { PendingBadge } from './view/pending-badge.tsx'
@@ -27,6 +29,8 @@ export const PAGE_ID = 'decisions'
 export const PAGE_ORDER = 10
 const IN_SESSION_ID = 'decisions-in-session'
 const IN_INBOX_ID = 'decisions-in-inbox'
+
+export const sessionsWaitingKey = serviceKey<SessionsWaiting>('human-intervention.sessions-waiting')
 
 export type HumanInterventionUiOptions = Readonly<{
   sessionDock?: PointSink<{ readonly session: string }>
@@ -137,9 +141,10 @@ export function createHumanInterventionUiModule(
       sessionTitles: needPoint(options.sessionTitles, { optional: true }),
       runsEnded: needPoint(options.runsEnded, { optional: true }),
     },
-    apply(shell, { humanIntervention: client, sessionTitles, runsEnded }) {
+    apply(shell, { humanIntervention: client, sessionTitles, runsEnded }, provide) {
       for (const part of humanInterventionParts) part.declare(shell)
       const hub = new CardsHub({ client })
+      provide(sessionsWaitingKey, sessionsWaitingOf(hub))
       const stopFigure = reportAwaiting(shell, hub)
       declareReleaseDetail(shell)
       contribute(shell, hub, options, sessionTitles, runsEnded)

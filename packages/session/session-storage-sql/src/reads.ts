@@ -6,6 +6,7 @@ import {
   type CompactionContextRead,
   type ContextScopeBinding,
   type ForkPoint,
+  type HistoryEntry,
   type HistoryPage,
   type InputId,
   type ModelViewBasis,
@@ -162,6 +163,15 @@ export async function readModelSelection<P>(
   })
 }
 
+/** Each entry with when its commit was made, where that was noted. */
+function timedEntries(out: HandlerOutput): readonly HistoryEntry[] {
+  const times = (out['times'] ?? []) as readonly (string | null)[]
+  return readEntryTexts(out['entries']).map((entry, index) => {
+    const at = times[index] ?? null
+    return at === null ? entry : { ...entry, at }
+  })
+}
+
 function page(out: HandlerOutput, next: string | null): Outcome<HistoryPage, SessionFailure> {
   try {
     const from = out['from']
@@ -170,7 +180,7 @@ function page(out: HandlerOutput, next: string | null): Outcome<HistoryPage, Ses
       source: OWNER,
       interpreter: out['interpreter'] as never,
       upper: out['upper'] as never,
-      entries: readEntryTexts(out['entries']),
+      entries: timedEntries(out),
       scannedThrough: out['scannedThrough'] as string,
       next,
       exhausted: out['exhausted'] as boolean,

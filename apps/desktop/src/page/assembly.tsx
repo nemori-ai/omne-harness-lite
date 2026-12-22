@@ -41,6 +41,7 @@ import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
 import {
   createHumanInterventionUiModule,
   releaseDetail,
+  sessionsWaitingKey,
   type SessionTitles,
 } from '@omne-harness/human-intervention-ui/cordis'
 import { accountPreferencesKey, identityUiModule } from '@omne-harness/identity-ui/cordis'
@@ -212,12 +213,12 @@ export type PageOptions = Readonly<{
 
 /** Whether the page has put its own interface where the line it boots with stood. */
 export const STANDING_TARGETS = {
-  calendar: () => ({ page: CALENDAR_PAGE_ID }),
-  drb: drbTarget,
-  extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
-  job: scheduleJobTarget,
-  schedule: scheduleTarget,
-  session: (ref: string) => conversationTarget(ref),
+  calendar: () => ({ page: CALENDAR_PAGE_ID, name: '去日历' }),
+  drb: (ref: string) => ({ ...drbTarget(ref), name: '去那份 DRB' }),
+  extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref, name: '去资产' }),
+  job: (ref: string) => ({ ...scheduleJobTarget(ref), name: '去那次执行' }),
+  schedule: (ref: string) => ({ ...scheduleTarget(ref), name: '去那份日程' }),
+  session: (ref: string) => ({ ...conversationTarget(ref), name: '去那个会话' }),
 } as const
 
 const DRB_PLACES = {
@@ -292,6 +293,7 @@ function pageModules(
       pictureIntake: mediaPictureIntakeKey,
       sessionLoop: sessionLoopViewKey,
       callFace: liveCallFaceKey,
+      sessionsWaiting: sessionsWaitingKey,
     }),
     createAgentUiModule(),
     createSlashCommandUiModule({
