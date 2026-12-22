@@ -287,6 +287,7 @@ describe('the readings of the host', () => {
     expect(host.readings().reads).toEqual([{ ...one, read: 7 }, other])
     expect(host.readings()).not.toHaveProperty('statements')
     expect(host.readings()).not.toHaveProperty('writers')
+    expect(host.readings()).not.toHaveProperty('readers')
   })
 
   test('adds up how often each write Worker was started and let go, where a provider counts it', async () => {
@@ -294,6 +295,13 @@ describe('the readings of the host', () => {
     const writer = { domain: 'session/t/s', opened: 2, yielded: 1, idled: 0, marked: 0 }
     host.attachControl(fakeControl(closed, { ...NOTHING, writers: [writer] }))
     expect(host.readings().writers).toEqual([writer])
+  })
+
+  test('passes on how often the read Workers of each domain started and stayed, where a provider counts it', async () => {
+    const { host } = await hostOn(expectedStorage)
+    const reader = { domain: 'tenant/t', opened: 2, stayed: 1 }
+    host.attachControl(fakeControl(closed, { ...NOTHING, readers: [reader] }))
+    expect(host.readings().readers).toEqual([reader])
   })
 
   test('add up the statements of each domain, owner and text, keeping the plan seen first', async () => {

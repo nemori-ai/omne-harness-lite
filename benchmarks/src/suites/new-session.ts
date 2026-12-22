@@ -14,7 +14,34 @@ const TIERS: Readonly<Record<string, Readonly<{ sessions: number }>>> = {
   full: { sessions: 5 },
 }
 
-type Sample = Readonly<{ wallMs: number; reads: number; commits: number; commitBytes: number }>
+type Sample = Readonly<{
+  wallMs: number
+  reads: number
+  commits: number
+  commitBytes: number
+  readerStarts: ReaderStarts
+}>
+
+export type ReaderStarts = Readonly<{
+  tenantOpened: number
+  tenantStayed: number
+  otherOpened: number
+}>
+
+/** The read Workers started, and kept across a migration, between two readings: on tenant domains and on the rest. */
+export function readerStartsBetween(before: Readings, after: Readings): ReaderStarts {
+  const total = (readings: Readings, tenant: boolean, pick: 'opened' | 'stayed'): number =>
+    (readings.readers ?? [])
+      .filter(row => row.domain.startsWith('tenant/') === tenant)
+      .reduce((sum, row) => sum + row[pick], 0)
+  const delta = (tenant: boolean, pick: 'opened' | 'stayed'): number =>
+    total(after, tenant, pick) - total(before, tenant, pick)
+  return {
+    tenantOpened: delta(true, 'opened'),
+    tenantStayed: delta(true, 'stayed'),
+    otherOpened: delta(false, 'opened'),
+  }
+}
 type Run = Readonly<{
   samples: readonly Sample[]
   startupMs: readonly number[]
@@ -70,6 +97,7 @@ async function runNewSession(
         reads: readsIn(after) - readsIn(before),
         commits: commitsIn(after) - commitsIn(before),
         commitBytes: bytesIn(after) - bytesIn(before),
+        readerStarts: readerStartsBetween(before, after),
       })
       await client.answered(session, inputId, 60_000)
     }
@@ -82,6 +110,44 @@ async function runNewSession(
   } finally {
     await lab.stop()
   }
+}
+
+/** The first session is the one its tenant is set up for; the later ones find the tenant ready. */
+const firstSessionOf = (run: Run): Reading[] => {
+  const first = run.samples[0]
+  if (first === undefined) return []
+  const reading = (name: string, value: number, kind: Reading['kind'], unit: string): Reading => ({
+    name,
+    kind,
+    unit,
+    value,
+  })
+  return [
+    reading(
+      'wall ms of the first new session to its first model request',
+      first.wallMs,
+      'time',
+      'ms',
+    ),
+    reading(
+      'read Workers started on tenant domains by the first new session',
+      first.readerStarts.tenantOpened,
+      'clocked',
+      'Workers',
+    ),
+    reading(
+      'read Workers kept across a migration on tenant domains by the first new session',
+      first.readerStarts.tenantStayed,
+      'clocked',
+      'Workers',
+    ),
+    reading(
+      'read Workers started on other domains by the first new session',
+      first.readerStarts.otherOpened,
+      'clocked',
+      'Workers',
+    ),
+  ]
 }
 
 const measuredOf = (run: Run): Measured => {
@@ -118,6 +184,7 @@ const measuredOf = (run: Run): Measured => {
         'clocked',
         'bytes',
       ),
+      ...firstSessionOf(run),
       ...timesOf(run),
     ],
     gates: [],
@@ -167,11 +234,14 @@ export const NEW_SESSION: Suite = {
   measure: async (name, place) => measuredOf(await runNewSession(place, tierOf(name))),
   sample: async (name, place) => {
     const run = await runNewSession(place, tierOf(name))
+    const first = run.samples[0]
+    if (first === undefined) throw new Error('new-session created no session')
     return {
       digests: [],
       measures: {
         'wall ms': run.wallMs,
         'wall ms of a new session': median(run.samples.map(sample => sample.wallMs)),
+        'wall ms of the first new session': first.wallMs,
         'wall ms of starting the server': median(run.startupMs),
       },
     }
