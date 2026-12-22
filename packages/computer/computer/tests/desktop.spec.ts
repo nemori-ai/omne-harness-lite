@@ -370,6 +370,57 @@ describe('why nobody can look now', () => {
   })
 })
 
+describe('letting go', () => {
+  it('of a scope takes all its windows from it and leaves the other scopes theirs', async () => {
+    const { desktop, open } = world()
+    const mine = valueOf(await open()).window.window
+    const theirs = valueOf(await open(NOTES, null, 'other')).window.window
+    desktop.release('s')
+    desktop.release('nobody')
+    const find = async (scope: string, window: string) =>
+      whyOf(
+        await desktop.find(TENANT, scope, { allowed: NOTES, window, query: 'city', role: null }),
+      )
+    expect([await find('s', mine), await find('other', theirs)]).toEqual(['closed', 'given'])
+    expect(valueOf(await desktop.done(TENANT, 's', null))).toEqual({ released: 0 })
+  })
+})
+
+describe('a picture that cannot be given', () => {
+  it.each([
+    ['is of a window that went', 'closed'],
+    ['is of an element that went', 'stale'],
+    ['is kept back by the system', 'app-withheld'],
+    ['is of a window nobody sees', 'not-on-screen'],
+  ])('%s: %s', async (_, why) => {
+    const { paper, desktop, open } = world()
+    const { window } = valueOf(await open()).window
+    const [shown] = paper.apps[0]!.windows
+    const scope = why === 'stale' ? `${window}:a` : null
+    if (why === 'closed') paper.apps[0]!.windows = []
+    if (why === 'stale') Object.assign(shown!, { elements: [] })
+    if (why === 'app-withheld') paper.apps[0]!.withheld = true
+    if (why === 'not-on-screen') Object.assign(shown!, { onScreen: false })
+    const input = { allowed: NOTES, window, scope, longSide: 100 }
+    expect(whyOf(await desktop.shot(TENANT, 's', input))).toBe(why)
+  })
+})
+
+describe('asking for the permissions of the system', () => {
+  it('goes to the person once, and says what is still missing', async () => {
+    const { paper, desktop } = world()
+    paper.readiness = { kind: 'ready', missing: ['accessibility'] }
+    paper.personGives = false
+    expect(valueOf(await desktop.guide(TENANT, ['accessibility'])).missing).toEqual([
+      'accessibility',
+    ])
+    paper.personGives = true
+    expect(valueOf(await desktop.guide(TENANT, ['accessibility'])).missing).toEqual([])
+    expect(paper.asked).toEqual(['guide accessibility', 'guide accessibility'])
+    expect(whyOf(await desktop.guide('other', ['accessibility']))).toBe('away')
+  })
+})
+
 describe('the words of a window', () => {
   it('are found as a person types them, whatever signs the application writes them with', async () => {
     const elements = [
@@ -420,5 +471,194 @@ describe('whose desktop it is', () => {
     const eyes = scriptedEyes(scriptedDesktop([notes()]))
     const desktop = new Desktop({ eyes, owner, listed: () => [], now: () => '' })
     expect(whyOf(await desktop.apps('a'))).toBe('away')
+  })
+})
+
+describe('the applications', () => {
+  it('are listed with whether they run, without this product itself and the frames of the system that ask for a password', async () => {
+    const apps = [
+      notes(),
+      { ...notes(), facts: appFacts('Idle'), run: null },
+      { ...notes(), facts: appFacts('Omne', { ours: true }) },
+      { ...notes(), facts: appFacts('Agent', { part: 'authorization' }) },
+    ]
+    const { paper, desktop } = world(apps)
+    expect(valueOf(await desktop.apps(TENANT)).map(({ name, running }) => [name, running])).toEqual(
+      [
+        ['Notes', true],
+        ['Idle', false],
+      ],
+    )
+    expect(valueOf(await desktop.identify(TENANT, 'Notes')).running).toBe(true)
+    expect(valueOf(await desktop.identify(TENANT, 'Idle')).running).toBe(false)
+    expect(paper.asked).toEqual([])
+    expect(whyOf(await desktop.identify(TENANT, 'Nobody'))).toBe('no-such-app')
+  })
+
+  it('go by their key when two have one name, and at most five near names are told', async () => {
+    const twins = ['a', 'b'].map(key => ({ ...notes(), facts: appFacts('Notes', { key }) }))
+    const many = [1, 2, 3, 4, 5, 6].map(at => ({ ...notes(), facts: appFacts(`Paint ${at}`) }))
+    const { desktop } = world([...twins, ...many])
+    expect(valueOf(await desktop.identify(TENANT, 'b')).key).toBe('b')
+    expect(await desktop.identify(TENANT, 'paint')).toMatchObject({
+      refusal: { why: 'no-such-app', near: { length: 5 } },
+    })
+  })
+
+  it('are off limits one by one when they are listed one by one', async () => {
+    const { desktop, listed } = world([notes(), { ...notes(), facts: appFacts('Idle') }])
+    listed.push({ what: { app: 'key.idle' }, by: 'assembly', words: 'no' })
+    expect(whyOf(await desktop.identify(TENANT, 'Idle'))).toBe('off-limits')
+    expect(whyOf(await desktop.identify(TENANT, 'Notes'))).toBe('given')
+  })
+
+  it('that open web addresses have no site while they do not run or show no window', async () => {
+    const facts = appFacts('Surf', { opensWebAddresses: true })
+    for (const run of [null, 'surf#1']) {
+      const { paper, desktop } = world([{ facts, run, windows: [] }])
+      expect(valueOf(await desktop.identify(TENANT, 'Surf')).site).toBeNull()
+      expect(paper.asked).toEqual([])
+    }
+  })
+
+  it('that do not start, or went while they were asked, show no window', async () => {
+    const { paper, desktop } = world([{ ...notes(), run: null }])
+    const eyes = { ...scriptedEyes(paper), start: async () => 'failed' as const }
+    const owner = async () => TENANT
+    const failing = new Desktop({ eyes, owner, listed: () => [], now: () => '' })
+    const input = { allowed: NOTES, window: null }
+    expect(whyOf(await failing.open(TENANT, 's', input))).toBe('no-window')
+    const going = { ...scriptedEyes(paper), windows: async () => 'gone' as const }
+    const gone = new Desktop({ eyes: going, owner, listed: () => [], now: () => '' })
+    expect(whyOf(await gone.open(TENANT, 's', input))).toBe('no-window')
+    expect(whyOf(await desktop.open(TENANT, 's', { ...input, window: 'w9' }))).toBe('closed')
+  })
+})
+
+describe('the windows a scope holds', () => {
+  const several = (count: number) => {
+    const [window] = notes().windows
+    const windows = Array.from({ length: count }, (_, at) => ({ ...window!, id: `${at}` }))
+    return { ...notes(), windows }
+  }
+  const refs = async (open: ReturnType<typeof world>['open']) => {
+    const answer = await open()
+    if (answer.kind !== 'refused' || answer.refusal.why !== 'many-windows') throw new Error()
+    return answer.refusal.windows.map(({ window }) => window)
+  }
+  const held = async (desktop: Desktop, window: string) => {
+    const input = { allowed: NOTES, window, query: '', role: null }
+    return whyOf(await desktop.find(TENANT, 's', input)) === 'given'
+  }
+
+  it('keep their names however often they are asked for, and are let go one by one', async () => {
+    const { desktop, open } = world([several(2)])
+    const [first, second] = await refs(open)
+    expect(await refs(open)).toEqual([first, second])
+    expect(valueOf(await open(NOTES, second!)).window.window).toBe(second)
+    expect(valueOf(await desktop.done(TENANT, 's', first!))).toEqual({ released: 1 })
+    expect([await held(desktop, first!), await held(desktop, second!)]).toEqual([false, true])
+  })
+
+  it('are as many as the policy says: the one held longest goes for a new one', async () => {
+    const { desktop, open } = world([several(3)], { windows: 2 })
+    const all = await refs(open)
+    expect(new Set(all).size).toBe(3)
+    const still = []
+    for (const window of all) still.push(await held(desktop, window))
+    expect(still).toEqual([false, true, true])
+  })
+
+  it('answer only for their own elements', async () => {
+    const { desktop, open } = world([several(2)])
+    const [first, second] = await refs(open)
+    const input = { allowed: NOTES, window: first!, scope: `${second}:a` }
+    const read = await desktop.read(TENANT, 's', { ...input, what: 'text', cursor: null })
+    const shot = await desktop.shot(TENANT, 's', { ...input, longSide: 100 })
+    expect([whyOf(read), whyOf(shot)]).toEqual(['stale', 'stale'])
+  })
+
+  it('cannot be looked at in any way without the permission that shows their structure', async () => {
+    const { paper, desktop, open } = world([notes()], { readChars: 4 })
+    const { window } = valueOf(await open()).window
+    const input = { allowed: NOTES, window }
+    const reading = { ...input, what: 'text', scope: null } as const
+    const { cursor } = valueOf(await desktop.read(TENANT, 's', { ...reading, cursor: null }))
+    paper.readiness = { kind: 'ready', missing: ['accessibility'] }
+    const answers = [
+      await open(),
+      await desktop.find(TENANT, 's', { ...input, query: '', role: null }),
+      await desktop.read(TENANT, 's', { ...reading, cursor: null }),
+      await desktop.read(TENANT, 's', { ...reading, cursor }),
+      await desktop.shot(TENANT, 's', { ...input, scope: null, longSide: 100 }),
+    ]
+    expect(answers.map(whyOf)).toEqual(answers.map(() => 'needs-permission'))
+  })
+})
+
+describe('what is told of a window', () => {
+  const [sheet] = [
+    {
+      ...notes(),
+      windows: [
+        {
+          id: '7',
+          title: 'Plan',
+          elements: [
+            seen('a', 'heading', 'Plan'),
+            { ...seen('b', 'field', 'City', 'Lisbon'), depth: 1, states: ['focused', 'disabled'] },
+            seen('c', 'group', ''),
+            seen('d', 'field', '', 'Porto'),
+            seen('e', 'field', 'Same', 'Same'),
+            seen('f', 'field', 'Empty', ''),
+          ],
+        },
+      ],
+    },
+  ]
+  const readAs = async (what: 'text' | 'structure') => {
+    const { desktop, open } = world([sheet])
+    const { window } = valueOf(await open()).window
+    const input = { allowed: NOTES, window, what, scope: null, cursor: null }
+    return valueOf(await desktop.read(TENANT, 's', input)).content.split('\n')
+  }
+
+  it('as text is each name with its value, once where they are the same', async () => {
+    expect(await readAs('text')).toEqual(['Plan', 'City: Lisbon', 'Porto', 'Same', 'Empty'])
+  })
+
+  it('as structure is one element a line, set in by its depth', async () => {
+    expect(await readAs('structure')).toEqual([
+      'heading "Plan" ref=w1:a',
+      '  field "City" ref=w1:b value="Lisbon" focused disabled',
+      'group "" ref=w1:c',
+      'field "" ref=w1:d value="Porto"',
+      'field "Same" ref=w1:e value="Same"',
+      'field "Empty" ref=w1:f value=""',
+    ])
+  })
+
+  it('part by part says of every part whether the look saw all, and goes on only with what it began', async () => {
+    const [window] = notes().windows
+    const cut = { ...notes(), windows: [{ ...window!, complete: false }] }
+    const { desktop, open } = world([cut], { readChars: 6 })
+    const input = { allowed: NOTES, window: valueOf(await open()).window.window, scope: null }
+    const read = (what: 'text' | 'structure', cursor: string | null) =>
+      desktop.read(TENANT, 's', { ...input, what, cursor })
+    const first = valueOf(await read('text', null))
+    const second = valueOf(await read('text', first.cursor))
+    expect([first.reading, second.reading]).toEqual(['partial', 'partial'])
+    expect(whyOf(await read('structure', first.cursor))).toBe('stale')
+  })
+
+  it('at first is no more than the policy says, with how many more there are, and a picture no larger', async () => {
+    const { paper, desktop, open } = world([sheet], { outline: 2, frameLongSide: 300 })
+    const { outline, more, window } = valueOf(await open())
+    expect([outline.map(({ name }) => name), more]).toEqual([['Plan', 'City'], 4])
+    const input = { allowed: NOTES, window: window.window, scope: null }
+    const wide = async (longSide: number) =>
+      valueOf(await desktop.shot(TENANT, 's', { ...input, longSide })).image.width
+    expect([await wide(200), await wide(5000)]).toEqual([200, 300])
+    expect(paper.asked).toContain('picture 7')
   })
 })

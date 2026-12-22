@@ -47,6 +47,19 @@ case "look":
     }
     finish()
   }
+case "try":
+  let what = argument("what") ?? ""
+  let target = pid_t(number("target", 0))
+  guard let window = windows().first(where: { $0.id == UInt32(number("window", 0)) }) else {
+    log.write("stopped", ["why": "no such window"])
+    exit(2)
+  }
+  let (from, to) = (CGPoint(x: number("x", 0), y: number("y", 0)), CGPoint(x: number("x2", 0), y: number("y2", 0)))
+  Thread.detachNewThread {
+    if argument("key") == "yes" { Target(pid: target, window: window).becomesKey() }
+    tryOut(what, on: Target(pid: target, window: window), from: from, to: to, times: Int(number("times", 20)))
+    finish()
+  }
 default: exit(64)
 }
 app.run()

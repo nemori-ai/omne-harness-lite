@@ -74,3 +74,10 @@ export async function round(
   }
   return { session, card, results: toolResults(await endedRuns(tree, session, 1)) }
 }
+
+/** Another round in the same session, where its windows are still held; every result of the session so far. */
+export async function again(tree: ReleaseTree, session: string, calls: readonly object[]) {
+  const sent = await tree.cli(['send-input', '--session', session, '--text', say(...calls)])
+  if (sent.status !== 0) throw new Error(sent.stderr)
+  return toolResults(await endedRuns(tree, session, 2))
+}

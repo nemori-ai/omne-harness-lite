@@ -84,9 +84,15 @@ function orderJudge(person: number): Judge {
     before = now
     if (was === undefined) return undefined
     const risen = overtaker(was, now) ?? intruder(was, now, person)
-    return (
-      risen && { part: 'order', what: `window ${String(risen.id)} came forward`, by: risen.pid }
-    )
+    if (risen === undefined) return undefined
+    const over =
+      now.findIndex(each => each.id === risen.id) < now.findIndex(each => each.pid === person)
+    const where = over ? 'over that of the person' : 'over others behind that of the person'
+    return {
+      part: 'order',
+      what: `window ${String(risen.id)} came forward ${where}`,
+      by: risen.pid,
+    }
   }
 }
 

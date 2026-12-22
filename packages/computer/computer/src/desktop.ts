@@ -71,7 +71,7 @@ export class Desktop {
   private readonly scopes = new Map<string, Map<WindowRef, Held>>()
   private readonly looks = new Map<
     WindowRef,
-    Readonly<{ text: string; what: string; look: number }>
+    Readonly<{ text: string; what: string; look: number; reading: Reading }>
   >()
   private minted = 0
 
@@ -169,10 +169,10 @@ export class Desktop {
       .map(input.what === 'text' ? wordsOf : structureLine)
       .filter(line => line !== '')
     const whole = text.join('\n')
-    this.looks.set(input.window, { text: whole, what: input.what, look: looked.held.look })
-    return given(
-      this.part(input.window, input.what, whole, 0, looked.held.look, readingOf(looked.seen)),
-    )
+    const { look } = looked.held
+    const reading = readingOf(looked.seen)
+    this.looks.set(input.window, { text: whole, what: input.what, look, reading })
+    return given(this.part(input.window, input.what, whole, 0, look, reading))
   }
 
   async shot(
@@ -185,7 +185,8 @@ export class Desktop {
       longSide: number
     }>,
   ): Promise<Answer<WindowFrame>> {
-    const place = await this.place(tenant, scope, input, ['screen-recording'])
+    // Without the first nobody can tell where the passwords are that have to be painted over.
+    const place = await this.place(tenant, scope, input, ['accessibility', 'screen-recording'])
     if ('kind' in place) return place
     const under = this.elementOf(place.held, input.scope)
     if (under === undefined) return refused({ why: 'stale' })
@@ -300,11 +301,10 @@ export class Desktop {
 
   private hold(scope: string, run: string, id: string): Held {
     const mine = this.scopes.get(scope) ?? new Map<WindowRef, Held>()
-    this.scopes.set(scope, mine)
     const known = [...mine.values()].find(held => held.run === run && held.id === id)
     if (known !== undefined) return known
-    const oldest = mine.keys().next()
-    if (mine.size >= this.policy.windows && oldest.done === false) this.drop(scope, oldest.value)
+    const [oldest] = mine.keys()
+    if (oldest !== undefined && mine.size >= this.policy.windows) this.drop(scope, oldest)
     this.scopes.set(scope, mine)
     const held: Held = { ref: `w${(this.minted += 1)}`, run, id, look: 0 }
     mine.set(held.ref, held)
@@ -428,7 +428,7 @@ export class Desktop {
       !Number.isSafeInteger(from)
     )
       return refused({ why: 'stale' })
-    return given(this.part(input.window, input.what, kept.text, from!, look, 'whole'))
+    return given(this.part(input.window, input.what, kept.text, from!, look, kept.reading))
   }
 
   private part(

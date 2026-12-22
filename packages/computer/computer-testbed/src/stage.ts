@@ -17,12 +17,17 @@ export class Running {
   private readonly opened: ChildProcess
   private readonly over: Promise<unknown>
 
-  constructor(app: string, log: string, options: Options, front: boolean) {
+  constructor(app: string, log: string, options: Options, front: boolean, shell?: string) {
     this.log = log
     const args = Object.entries({ log, ...options }).flatMap(([name, value]) => [
       `--${name}`,
       String(value),
     ])
+    if (shell !== undefined) {
+      this.opened = spawn(shell, [app, ...args], { stdio: 'ignore' })
+      this.over = new Promise(done => this.opened.once('exit', done))
+      return
+    }
     const how = front ? ['-W', '-n'] : ['-g', '-W', '-n']
     this.opened = spawn('open', [...how, app, '--args', ...args], { stdio: 'ignore' })
     this.over = new Promise(done => this.opened.once('exit', done))
@@ -68,8 +73,14 @@ export class Stage {
   private readonly directory = realpathSync(mkdtempSync(join(tmpdir(), 'omne-testbed-')))
   private readonly running: Running[] = []
 
-  private start(app: string, name: string, options: Options, front = false): Running {
-    const one = new Running(app, join(this.directory, `${name}.jsonl`), options, front)
+  private start(
+    app: string,
+    name: string,
+    options: Options,
+    front = false,
+    shell?: string,
+  ): Running {
+    const one = new Running(app, join(this.directory, `${name}.jsonl`), options, front, shell)
     this.running.push(one)
     return one
   }
@@ -86,6 +97,16 @@ export class Stage {
   async subject(options: Options = {}): Promise<Readonly<{ window: Running; pid: number }>> {
     const window = this.start(appPath(SUBJECT), 'subject', { x: 700, ...options })
     return { window, pid: Number((await window.first('ready'))['pid']) }
+  }
+
+  /** A window of a web engine; `electron` is its program. */
+  async web(
+    electron: string,
+    options: Options = {},
+  ): Promise<Readonly<{ window: Running; pid: number }>> {
+    const page = join(import.meta.dirname, '..', 'native', 'shell')
+    const window = this.start(page, 'web', options, false, electron)
+    return { window, pid: Number((await window.first('ready', 30_000))['pid']) }
   }
 
   hand(mode: string, options: Options = {}): Running {

@@ -1693,6 +1693,9 @@ importers:
       '@omne-harness/cli':
         specifier: workspace:*
         version: link:../cli
+      '@omne-harness/computer-testbed':
+        specifier: workspace:*
+        version: link:../../packages/computer/computer-testbed
       '@omne-harness/drb':
         specifier: workspace:*
         version: link:../../packages/drb/drb
@@ -3669,6 +3672,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
+      electron:
+        specifier: 'catalog:'
+        version: 45.3.2(supports-color@7.2.0)
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2

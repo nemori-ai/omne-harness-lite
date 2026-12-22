@@ -183,7 +183,8 @@ private struct NameBook {
 }
 
 /// Where in a window its password fields are: a picture of it is given with these painted over.
-func secretPlaces(in window: Window) -> [CGRect] {
+func secretPlaces(in window: Window) throws -> [CGRect] {
+  guard attribute(window.element, kAXRoleAttribute) != nil else { throw Refused.withheld }
   var waiting = [window.element]
   var places: [CGRect] = []
   var left = 6000

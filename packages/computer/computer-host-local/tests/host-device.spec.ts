@@ -7,11 +7,12 @@ import {
   answerDesktop,
   appDirectoryAt,
   desktopDevice,
+  HelperFailed,
   helperEyes,
   type DesktopHolder,
   type DesktopReply,
 } from '../src/index.ts'
-import { played, type Play } from './support.ts'
+import { played, type Play, type Played } from './support.ts'
 
 const TENANT = 'mine' as unknown as TenantId
 const NOTES = {
@@ -92,6 +93,67 @@ describe('when the helper goes while it is asked', () => {
       })
       await helper.close()
     }
+  })
+})
+
+describe('every operation of the facility', () => {
+  it('goes the whole way to the window and back', async () => {
+    const window = { id: '7', title: 'Plan', width: 800, height: 600, onScreen: true }
+    const element = { id: 'a', role: 'field', name: 'City', value: 'Lisbon', states: [], depth: 0 }
+    const answers: Readonly<Record<string, Played>> = {
+      readiness: { answer: { kind: 'ready', missing: [] } },
+      apps: { answer: [{ app: NOTES, run: 'r#1' }] },
+      windows: { answer: [window] },
+      look: { answer: { kind: 'seen', elements: [element], complete: true, building: false } },
+      picture: { answer: { width: 2, height: 1 }, bytes: new Uint8Array([7]) },
+      guide: { answer: [] },
+    }
+    const { helper } = played(ask => answers[ask.do]!)
+    const desktop = new Desktop({
+      eyes: helperEyes(helper),
+      owner: async () => 'mine',
+      listed: () => [],
+      now: () => 'now',
+    })
+    const { device, facility, request, directory } = over({
+      ask: (_tenant, call) => answerDesktop(desktop, 'mine', call),
+    })
+    const valueOf = async (result: Promise<unknown>) =>
+      Reflect.get(Object(Reflect.get(Object(await result), 'value')), 'value') as unknown
+    const input = { ...request, allowed }
+    const at = { ...input, window: 'w1' }
+    expect(await valueOf(facility.apps(request))).toMatchObject([{ name: 'Notes', running: true }])
+    expect(await valueOf(facility.open({ ...input, window: null }))).toMatchObject({ app: 'Notes' })
+    expect(await valueOf(facility.find({ ...at, query: 'city', role: null }))).toMatchObject({
+      items: [{ value: 'Lisbon' }],
+    })
+    const reading = { ...at, what: 'text', scope: null, cursor: null } as const
+    expect(await valueOf(facility.read(reading))).toMatchObject({ content: 'City: Lisbon' })
+    expect(await valueOf(facility.shot({ ...at, scope: null, longSide: 10 }))).toMatchObject({
+      image: { width: 2, bytes: new Uint8Array([7]) },
+    })
+    expect(await valueOf(facility.guide({ ...request, permissions: ['accessibility'] }))).toEqual({
+      missing: [],
+    })
+    expect(await directory.identify(TENANT, 'Notes', null)).toMatchObject({
+      value: { key: 'notes' },
+    })
+    expect(await device.release(TENANT, 's')).toBeUndefined()
+    expect(await valueOf(facility.done({ ...request, window: null }))).toEqual({ released: 0 })
+    await helper.close()
+  })
+
+  it('throws what is neither a helper gone nor a start in doubt: that is a fault and no answer', async () => {
+    const { helper } = played(() => ({ failed: 'failed' }))
+    const desktop = new Desktop({
+      eyes: helperEyes(helper),
+      owner: async () => 'mine',
+      listed: () => [],
+      now: () => '',
+    })
+    const asking = answerDesktop(desktop, 'mine', { op: 'apps', scope: 's', input: {} })
+    await expect(asking).rejects.toThrow(HelperFailed)
+    await helper.close()
   })
 })
 

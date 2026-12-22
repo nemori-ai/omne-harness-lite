@@ -118,6 +118,7 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       note(`picture ${id}`)
       const found = holding(id)
       if (found === undefined || under(found.window, element) === undefined) return 'gone'
+      if (found.app.withheld === true) return 'withheld'
       if (found.window.onScreen === false) return 'not-on-screen'
       return {
         width: longSide,

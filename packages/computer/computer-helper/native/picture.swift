@@ -16,7 +16,7 @@ func picture(of window: Window, under id: String?, longSide: Double) async throw
   settings.showsCursor = false
   settings.ignoreShadowsSingleWindow = true
   let whole = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: settings)
-  let hidden = secretPlaces(in: window)
+  let hidden = try secretPlaces(in: window)
   var part = CGRect(origin: .zero, size: frame.size)
   if let id {
     guard let element = window.elements[id], let box = Box(element) else { throw Refused.gone }

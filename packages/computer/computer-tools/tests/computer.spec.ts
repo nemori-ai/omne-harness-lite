@@ -152,10 +152,15 @@ describe('what the person is asked', () => {
     expect(await appTarget(input(of, 'Notes'))).toMatchObject({
       kind: 'target',
       key: '{"app":"key.notes","site":null}',
+      rows: [{ label: '应用', value: 'Notes' }],
     })
     expect(await appTarget(input(of, 'Surf'))).toMatchObject({
       kind: 'target',
       key: '{"app":"key.surf","site":"https://a.example"}',
+      rows: [
+        { label: '应用', value: 'Surf' },
+        { label: '网站', value: 'https://a.example' },
+      ],
     })
     delete surf.windows[0]!.site
     expect(await appTarget(input(of, 'Surf'))).toEqual({ kind: 'none' })
@@ -177,10 +182,56 @@ describe('what the person is asked', () => {
     expect((await of.call('open', { ...call, window: second })).text).toContain('Lisbon')
   })
 
+  const DOING = {
+    open: '取它的一个窗口，读里面的内容',
+    find: '在窗口里找控件',
+    read: '读窗口里的内容',
+    shot: '给窗口截一张图',
+  }
+  const cardOf = async (app: Partial<ReturnType<typeof notes>>, command = 'open') => {
+    const of = world([{ ...notes(), ...app }])
+    return (await describeUse(command)(input(of, 'Notes'))).rows.map(row => [row.label, row.value])
+  }
+
+  it.each(Object.entries(DOING))('reads on its card what %s would do', async (command, words) => {
+    expect(await cardOf({}, command)).toEqual([
+      ['应用', 'Notes'],
+      ['要做的', words],
+    ])
+  })
+
+  it('is told of the site, or that it cannot be read, and that open pages are seen too', async () => {
+    const facts = appFacts('Notes', { opensWebAddresses: true })
+    const [window] = notes().windows
+    for (const [site, shown] of [
+      ['https://a.example', 'https://a.example'],
+      [undefined, '读不出'],
+    ]) {
+      const windows = [{ ...window!, ...(site === undefined ? {} : { site }) }]
+      expect(await cardOf({ facts, windows })).toEqual([
+        ['应用', 'Notes'],
+        ['网站', shown],
+        ['要做的', DOING.open],
+        ['留意', '它打开着的网页也看得到'],
+      ])
+    }
+  })
+
   it('is warned of a sensitive application, and that one not running would be started and may come forward', async () => {
-    const of = world([{ ...notes(), facts: appFacts('Notes', { part: 'settings' }), run: null }])
-    const { rows } = await describeUse('open')(input(of, 'Notes'))
-    expect(rows.map(row => row.label)).toEqual(['应用', '要做的', '留意', '会起动它'])
+    expect(await cardOf({ facts: appFacts('Notes', { part: 'settings' }), run: null })).toEqual([
+      ['应用', 'Notes'],
+      ['要做的', DOING.open],
+      ['留意', '它能改这台机器的设置，或能执行命令'],
+      ['会起动它', expect.stringMatching(/没开着.*等你停手.*跳到前面.*丢一两个键/u)],
+    ])
+  })
+
+  it('sees the name the call gave where nobody can tell which application it is', async () => {
+    const of = world([])
+    expect(await describeUse('open')(input(of, 'Nobody'))).toEqual({
+      rows: [{ label: '应用', value: 'Nobody' }],
+    })
+    expect(await appTarget(input(of, 'Nobody'))).toMatchObject({ kind: 'unavailable' })
   })
 })
 

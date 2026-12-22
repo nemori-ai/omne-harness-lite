@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { signApp, TRIAL } from '@omne-harness/computer-helper/signing'
-import { appPath, HAND, PERSON, SUBJECT, type App } from '../src/apps.ts'
+import { appPath, FORWARD, HAND, PERSON, SUBJECT, type App } from '../src/apps.ts'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -38,6 +38,7 @@ function buildApp(app: App): void {
 }
 
 if (import.meta.main) {
-  if (process.platform === 'darwin') for (const app of [HAND, PERSON, SUBJECT]) buildApp(app)
+  if (process.platform === 'darwin')
+    for (const app of [HAND, PERSON, SUBJECT, FORWARD]) buildApp(app)
   else process.stdout.write('the testbed is built on macOS only: skipped\n')
 }

@@ -18,6 +18,8 @@ const windowed = (name: string): App => ({
 })
 export const PERSON = windowed('Person')
 export const SUBJECT = windowed('Subject')
+/** Comes to the front by itself when it starts, as many applications do. */
+export const FORWARD = windowed('Forward')
 
 /** Where `scripts/build.ts` puts it. */
 export const appPath = (app: App): string =>

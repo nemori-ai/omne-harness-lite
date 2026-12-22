@@ -5,6 +5,10 @@ final class TellingApplication: NSApplication {
   override func sendEvent(_ event: NSEvent) {
     if event.type == .keyDown {
       log.write("key", ["chars": event.characters ?? "", "window": event.windowNumber])
+    } else if [.scrollWheel, .mouseMoved, .leftMouseDragged, .leftMouseDown, .leftMouseUp].contains(event.type) {
+      log.write(
+        "came",
+        ["type": Int(event.type.rawValue), "x": event.locationInWindow.x, "y": event.locationInWindow.y, "window": event.window?.windowNumber ?? 0])
     }
     super.sendEvent(event)
   }
@@ -14,6 +18,8 @@ final class TellingApplication: NSApplication {
   private var window: NSWindow!
   private var twin: NSWindow?
   private var controls: Controls?
+  private let trial = Trial()
+  private var second: NSWindow?
 
   func applicationDidFinishLaunching(_: Notification) {
     let frame = NSRect(x: number("x", 200), y: number("y", 300), width: 460, height: 320)
@@ -31,6 +37,8 @@ final class TellingApplication: NSApplication {
       window.setContentSize(made.view.frame.size)
       window.contentView = made.view
       controls = made
+    } else if argument("show") == "trial" {
+      window.contentView = trial.view
     } else if argument("show") == "canvas" {
       window.contentView = Canvas(frame: NSRect(x: 0, y: 0, width: 460, height: 320))
     } else {
@@ -39,16 +47,23 @@ final class TellingApplication: NSApplication {
     }
     if argument("show") == "twin" {
       openTwin()
+    } else if Bundle.main.bundleIdentifier?.hasSuffix(".forward") == true {
+      // The system refuses an application that was started quietly the front, but not one that is asked to be opened.
+      window.makeKeyAndOrderFront(nil)
+      NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
     } else if argument("front") == "yes" {
       window.makeKeyAndOrderFront(nil)
       NSApp.activate(ignoringOtherApps: true)
     } else {
       window.orderFrontRegardless()
     }
+    if argument("second") == "trial" { openSecond() }
     tell(NSWindow.didResignKeyNotification, "keyboard")
     tell(NSApplication.didResignActiveNotification, "front")
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
       self.controls?.tell(lie: argument("lie"))
+      if argument("show") == "trial" { self.trial.tell(self.window) }
+      if let second = self.second { self.trial.tell(second) }
       log.write("ready", ["pid": Int(getpid()), "window": self.window.windowNumber, "key": self.window.isKeyWindow])
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + number("seconds", 60)) {
@@ -78,6 +93,18 @@ final class TellingApplication: NSApplication {
     again = asked
   }
   private var again: DispatchSourceSignal?
+
+  /// Another window of the same application, for the agent to act in while the person works in the first.
+  private func openSecond() {
+    let made = NSWindow(
+      contentRect: NSRect(x: 760, y: 300, width: 460, height: 320), styleMask: [.titled], backing: .buffered, defer: false)
+    made.isReleasedWhenClosed = false
+    made.title = "Testbed second"
+    made.contentView = trial.view
+    made.orderFront(nil)
+    window.makeKeyAndOrderFront(nil)
+    second = made
+  }
 
   private func tell(_ name: Notification.Name, _ part: String) {
     NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in

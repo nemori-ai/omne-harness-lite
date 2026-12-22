@@ -38,6 +38,7 @@
   "devDependencies": {
     "@omne-harness/computer-helper": "workspace:*",
     "@types/node": "catalog:",
+    "electron": "catalog:",
     "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

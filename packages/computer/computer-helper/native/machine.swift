@@ -69,9 +69,9 @@ enum StartRefused: String, Error { case personHere = "person-here", failed }
 
 /// Starts an application behind what the person has, once their hands rest, and sends it back if it comes forward.
 @MainActor func start(_ app: AppFacts, waitMs: Double, restSeconds: Double = 2) async throws -> Started {
-  let until = ProcessInfo.processInfo.systemUptime + waitMs / 1000
+  let patience = ProcessInfo.processInfo.systemUptime + waitMs / 1000
   while handsRestedFor() < restSeconds {
-    guard ProcessInfo.processInfo.systemUptime < until else { throw StartRefused.personHere }
+    guard ProcessInfo.processInfo.systemUptime < patience else { throw StartRefused.personHere }
     try? await Task.sleep(for: .milliseconds(100))
   }
   let before = NSWorkspace.shared.frontmostApplication
@@ -82,16 +82,18 @@ enum StartRefused: String, Error { case personHere = "person-here", failed }
     let run = Run(opened)
   else { throw StartRefused.failed }
   var came = false
-  // An application that comes forward by itself does so while it starts; most have shown a window by then.
-  for _ in 0..<400 {
-    if NSWorkspace.shared.frontmostApplication?.processIdentifier == run.pid, let before {
+  // An application that comes forward by itself does so just after it shows a window, some of them more than once.
+  let now = { ProcessInfo.processInfo.systemUptime }
+  let until = now() + 8
+  var settled: Double?
+  while now() < min(settled ?? until, until) {
+    if NSWorkspace.shared.frontmostApplication?.processIdentifier == run.pid, let back = before?.bundleURL {
       came = true
-      if let back = before.bundleURL {
-        _ = try? await NSWorkspace.shared.openApplication(at: back, configuration: NSWorkspace.OpenConfiguration())
-      }
+      _ = try? await NSWorkspace.shared.openApplication(at: back, configuration: NSWorkspace.OpenConfiguration())
+      settled = now() + 1.5
     }
     let shown = attribute(AXUIElementCreateApplication(run.pid), kAXWindowsAttribute) as? [AXUIElement] ?? []
-    if opened.isFinishedLaunching && !shown.isEmpty && !came { break }
+    if settled == nil, opened.isFinishedLaunching, !shown.isEmpty { settled = now() + 1.5 }
     try? await Task.sleep(for: .milliseconds(10))
   }
   return Started(run: run, cameForward: came)
