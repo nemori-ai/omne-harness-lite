@@ -88,6 +88,20 @@ const sameBoxes = (was: readonly Box[], now: readonly Box[]): boolean =>
       box.height === now[at]?.height,
   )
 
+function fixedControls(layer: Element, left: number, width: number): Map<Element, Box> {
+  const within = layer.getBoundingClientRect()
+  const found = new Map<Element, Box>()
+  for (const element of document.querySelectorAll<HTMLElement>(CONTROL)) {
+    if (layer.contains(element) || element.closest('[inert]') !== null) continue
+    const { left: x, top, width: w, height } = element.getBoundingClientRect()
+    if (w === 0 || height === 0) continue
+    const at = x - within.left
+    if (at >= left + width || at + w <= left || scrollsAway(element)) continue
+    found.set(element, { left: at, top: top - within.top, width: w, height })
+  }
+  return found
+}
+
 function useFixedControls(
   frame: React.RefObject<HTMLDivElement | null>,
   column: Readonly<{ left: number; width: number }> | null,
@@ -117,18 +131,8 @@ function useFixedControls(
     let asked = 0
     const measure = (): void => {
       asked = 0
-      const within = layer.getBoundingClientRect()
-      const found = new Map<Element, Extent>()
-      const boxes: Box[] = []
-      for (const element of document.querySelectorAll<HTMLElement>(CONTROL)) {
-        if (layer.contains(element) || element.closest('[inert]') !== null) continue
-        const { left: x, top, width: w, height } = element.getBoundingClientRect()
-        if (w === 0 || height === 0) continue
-        const at = x - within.left
-        if (at >= left + width || at + w <= left || scrollsAway(element)) continue
-        found.set(element, { width: w, height })
-        boxes.push({ left: at, top: top - within.top, width: w, height })
-      }
+      const found = fixedControls(layer, left, width)
+      const boxes = [...found.values()]
       watch(found)
       setControls(was => (sameBoxes(was, boxes) ? was : boxes))
     }

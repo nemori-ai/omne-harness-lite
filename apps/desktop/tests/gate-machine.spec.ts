@@ -10,6 +10,7 @@ function rig() {
   let asked: ((at: number) => void) | undefined
   let fills = 0
   let ink = 0
+  let paints = 0
   const surface = {
     beginPath: () => undefined,
     moveTo: () => undefined,
@@ -19,6 +20,7 @@ function rig() {
       ink += surface.globalAlpha
     },
     clearRect: () => {
+      paints += 1
       fills = 0
       ink = 0
     },
@@ -54,6 +56,7 @@ function rig() {
     run,
     fills: () => fills,
     ink: () => ink,
+    paints: () => paints,
     asks: () => asked !== undefined,
   }
 }
@@ -149,6 +152,22 @@ describe('机关的钟（timing.md 第 7 节）', () => {
     t.machine.tooth()
     t.machine.wait(true)
     expect(t.asks()).toBe(false)
+  })
+
+  it('换了明暗或窗口大小：静着就当场补画一次，动着等下一帧，撤下之后不画', () => {
+    const t = rig()
+    const painted = (act: () => void): number => {
+      const before = t.paints()
+      act()
+      return t.paints() - before
+    }
+    t.machine.open([0, 0], 0, true)
+    expect(painted(() => t.machine.redraw())).toBe(1)
+    expect(t.asks()).toBe(false)
+    t.machine.tooth()
+    expect(painted(() => t.machine.redraw())).toBe(0)
+    t.machine.stop()
+    expect(painted(() => t.machine.redraw())).toBe(0)
   })
 
   it('减弱动效：开场与换一样都直接站好，不要一帧', () => {
