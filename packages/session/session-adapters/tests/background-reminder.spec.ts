@@ -73,7 +73,7 @@ describe('the reminder a backgrounded outcome becomes', () => {
     for (const [effect, text] of effects) expect(head(delivery({ effect }))).toContain(text)
   })
 
-  it('carries the content the person sees as well as what the model sees, then the summary of an offloaded output', () => {
+  it('carries the content the person sees as well as what the model sees, and drops the thinking', () => {
     const message = backgroundReminder(
       CALL,
       delivery({
@@ -82,7 +82,6 @@ describe('the reminder a backgrounded outcome becomes', () => {
           block('blk_t', 'hidden thought', 'thinking'),
           block('blk_h', 'for humans', 'text', false),
         ],
-        original: { kind: 'offloaded', summary: [block('blk_s', 'summary')] } as never,
         attachments: [{} as never, {} as never],
       }),
     )
@@ -90,13 +89,27 @@ describe('the reminder a backgrounded outcome becomes', () => {
     expect(message.blocks.slice(1)).toEqual([
       block('blk_a', 'shown'),
       block('blk_h', 'for humans', 'text', false),
-      block('blk_s', 'summary'),
     ])
     const text = (message.blocks[0] as { text: string }).text
-    expect(text).toContain(`The full output of call ${CALL} is kept with its result`)
     expect(text).toContain(`2 attachment(s) of call ${CALL} are kept with its result`)
-    expect(head(delivery())).not.toContain('kept with its result')
     expect(message.blocks[0]).toMatchObject({ visibility: VISIBLE })
+  })
+
+  it('names an offloaded output and carries its summary once: the summary is already in the content', () => {
+    const summary = block('logical', 'the first and last lines')
+    const message = backgroundReminder(
+      CALL,
+      delivery({
+        content: [summary, block('blk_h', 'for humans', 'text', false)],
+        original: { kind: 'offloaded', summary: [summary] } as never,
+      }),
+    )
+    expect(message.blocks.slice(1)).toEqual([summary, block('blk_h', 'for humans', 'text', false)])
+    const ids = message.blocks.map(each => each.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    const text = (message.blocks[0] as { text: string }).text
+    expect(text).toContain(`The full output of call ${CALL} is kept with its result`)
+    expect(head(delivery())).not.toContain('kept with its result')
   })
 
   it('derives its identities from the call and the result version', () => {
