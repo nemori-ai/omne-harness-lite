@@ -19,8 +19,6 @@ export const socketOf = (stateRoot: string, name: ChildName): string =>
 
 const QUIET_TICKS = 10
 
-/** Waits for what a starting child says of itself, and gives it up once it stayed silent for the limit: how long
- *  its rows may take is the child's own deadline, which it reports before it leaves. */
 function unlessSilent(limitMs: number) {
   const everyMs = limitMs / QUIET_TICKS
   const silence = new Liveness({ everyMs, unanswered: QUIET_TICKS }, () =>
