@@ -184,26 +184,25 @@ export function appType(pid: number): string | undefined {
   return new RegExp(`pid = ${String(pid)} [^\\n]*type="(\\w+)"`, 'u').exec(list)?.[1]
 }
 
-/** The processes of the host program this process started, by name under this process. */
-export function hostProcesses(): number[] {
-  const rows = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8' })
+const processes = (): { pid: number; ppid: number; comm: string }[] =>
+  execFileSync('ps', ['-A', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8' })
     .split('\n')
     .map(line => /^\s*(\d+)\s+(\d+)\s+(.*)$/u.exec(line))
     .filter(row => row !== null)
     .map(row => ({ pid: Number(row[1]), ppid: Number(row[2]), comm: row[3] ?? '' }))
-  const found = new Set(
-    rows.filter(row => row.ppid === process.pid && row.comm.includes(PRODUCT)).map(row => row.pid),
-  )
-  for (let grew = true; grew;) {
-    grew = false
-    for (const row of rows)
-      if (found.has(row.ppid) && !found.has(row.pid)) {
-        found.add(row.pid)
-        grew = true
-      }
-  }
-  return [...found]
-}
+
+/** The processes of the host program this process started. */
+export const hostProcesses = (): number[] =>
+  processes()
+    .filter(row => row.ppid === process.pid && row.comm.includes(PRODUCT))
+    .map(row => row.pid)
+
+/** Every helper of the system's web engine, whoever it works for: the system starts them, so none is a child of
+ * its host. Those of one host are the ones that appeared since before it started. */
+export const engineHelpers = (): number[] =>
+  processes()
+    .filter(row => row.comm.includes('com.apple.WebKit.'))
+    .map(row => row.pid)
 
 /** The TCP ports these processes listen on, as the system lists them. */
 export function listeningPorts(pids: readonly number[]): string[] {
