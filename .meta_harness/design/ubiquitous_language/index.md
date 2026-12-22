@@ -316,7 +316,7 @@
 | [UL-sandbox-data](terms/grounding-and-isolation.md#ul-sandbox-data--沙箱数据--sandbox-data) | 沙箱数据 | Sandbox Data | 与沙箱本体分开的那个东西 |
 | [UL-environment-facility](terms/grounding-and-isolation.md#ul-environment-facility--环境设施--environment-facility) | 环境设施 | Environment Facility | 这个环境提供哪几种做事的手段 |
 | [UL-terminal-session](terms/grounding-and-isolation.md#ul-terminal-session--终端会话--terminal-session) | 终端会话 | Terminal Session | `Shell()` 开的那条命令行，**与[会话](terms/agent-runtime-loop.md#ul-session--会话--session)毫无关系** |
-| [UL-screen](terms/grounding-and-isolation.md#ul-screen--屏幕--screen) | 屏幕 | Screen | 图形环境里一块可截图、可操作的显示区域；有稳定标识，恰一块主屏；指明的不存在就拒绝 |
+| [UL-screen](terms/grounding-and-isolation.md#ul-screen--屏幕--screen) | 屏幕 | Screen | 图形环境里一块可截图的显示区域；有稳定标识，恰一块主屏；指明的不存在就拒绝 |
 | [UL-execution-environment-permission](terms/grounding-and-isolation.md#ul-execution-environment-permission--执行环境权限--execution-environment-permission) | 执行环境权限 | Execution Environment Permission | per-tool 三态，管**作用落在哪**不管**动作准不准**；`auto_place` 别混 `auto_permission` |
 | [UL-target-environment](terms/grounding-and-isolation.md#ul-target-environment--目标环境--target-environment) | 目标环境 | Target Environment | 工具要什么样的执行环境（哪一层 × 哪几种设施），**落点与身份类**；满足不了就不可用，不降级 |
 | [UL-environment-binding](terms/grounding-and-isolation.md#ul-environment-binding--绑定层--environment-binding) | 绑定层 | Environment Binding | 环境效用跟着谁活，**四种**：宿主机 · 无状态沙箱 · 会话级沙箱 · 租户级沙箱；归属是不透明作用域引用 |
@@ -346,7 +346,7 @@
 | [UL-credential-custodian](terms/grounding-and-isolation.md#ul-credential-custodian--凭据保管方--credential-custodian) | 凭据保管方 | Credential Custodian | 拿着凭据本体的那一方，**只按条件交出、不拿别的顶上**，落地只以密文；**只保管，不决定配哪一把**；本版只在据点 |
 | [UL-package-source](terms/grounding-and-isolation.md#ul-package-source--skill-包来源--skill-package-source) | Skill 包来源 | Skill Package Source | 按内容摘要交出 Skill 包字节的那一方；**不是资产来源，也不是来源层**，不判定用哪一份、谁能读；已发布版本由包的读口经适配担任 |
 | [UL-human-seat](terms/grounding-and-isolation.md#ul-human-seat--人的座位--human-seat) | 人的座位 | Human Seat | 一台机器上只有一份、归坐在它前面的人用的东西的**总称**：指针、焦点、剪贴板、前台与看得见的窗口、人正在用的窗口；动了任何一样就叫占座，**立刻复原也算** |
-| [UL-seat-loan](terms/grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan) | 座位借用 | Seat Loan | 人把座位借给一轮运行的一次许可：哪一轮、哪个应用、到几时；一台机器至多一份；**放回核对过才算归还** |
+| [UL-seat-loan](terms/grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan) | 座位借用 | Seat Loan | 人把座位借给一轮运行的一次许可：哪一轮、到几时，只在已获准的应用里用；一台机器至多一份；**放回核对过才算归还** |
 | [UL-window-holder](terms/grounding-and-isolation.md#ul-window-holder--窗口归属--window-holder) | 窗口归属 | Window Holder | 一个应用窗口此刻归哪个会话还是归人，**至多归一方**；归人只指接手或交接，那时 agent 不能看也不能动 |
 | [UL-graphical-interface-facility](terms/grounding-and-isolation.md#ul-graphical-interface-facility--图形界面设施--graphical-interface-facility) | 图形界面设施 | Graphical-Interface Facility | 读取和操作这台机器上真实应用的窗口的那种环境设施，键是 `desktop`；**不是工具 `Computer`，也不是桌面客户端** |
 | [UL-guarded-first-use](terms/grounding-and-isolation.md#ul-guarded-first-use--首试--guarded-first-use) | 首试 | Guarded First Use | 还不知道会不会占座的做法，等人停手、一次一步、盯着座位地用；**碰到一次就停用** |

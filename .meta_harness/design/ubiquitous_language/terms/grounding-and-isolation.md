@@ -210,13 +210,12 @@
 
 ### UL-screen · 屏幕 · Screen
 
-> **中**：**一个图形环境里的一块显示区域，可以被截图，可以被按像素操作。**一个图形环境可以有多块屏幕，其中恰有一块是主屏。
+> **中**：**一个图形环境里的一块显示区域，可以被截图。**一个图形环境可以有多块屏幕，其中恰有一块是主屏。
 > 每块屏幕有在这个环境里稳定的标识，以及名字、像素尺寸、缩放与它在桌面里的位置。
 > 截图指明截哪块屏幕，不指明时取主屏；**指明的屏幕不存在时明确拒绝，不退到主屏**。
 > 每张截图带着它所属屏幕的几何与截取的时刻，图上的一点可以换算成屏幕坐标。
 >
-> **EN**: **One display area in a graphical environment that can be captured in a screenshot and
-> operated by pixels.** A graphical environment can have several screens, and exactly one of them
+> **EN**: **One display area in a graphical environment that can be captured in a screenshot.** A graphical environment can have several screens, and exactly one of them
 > is the primary screen. Each screen has an identifier that is stable within the environment, plus
 > a name, a pixel size, a scale and its position on the desktop. A screenshot names the screen to
 > capture. Without a name it captures the primary screen. **When the named screen does not exist,
@@ -225,8 +224,9 @@
 > coordinates.
 
 - **形态**：对象
-- **出处**：[元能力：Computer() 图形界面操作](../../product/meta-capabilities/design.md#meta-computer)（rev 33）
-- **别混**：**不是交付面上的一个页面**——屏幕在执行环境里，是 agent 观察与操作的对象，不是人看会话的那一面
+- **出处**：[执行环境：屏幕设施](../../product/execution-environments/design.md#屏幕设施)（rev 8）
+- **注意**：列出屏幕与截屏由一个独立的只读工具提供；那是一个工具，不另立词条
+- **别混**：**不是交付面上的一个页面**——屏幕在执行环境里，是 agent 观察的对象，操作的对象是应用窗口；它不是人看会话的那一面
 
 ### UL-execution-environment-permission · 执行环境权限 · Execution Environment Permission
 
@@ -685,13 +685,13 @@
 
 ### UL-seat-loan · 座位借用 · Seat Loan
 
-> **中**：人把[座位](#ul-human-seat--人的座位--human-seat)借给一个会话的一轮[运行](agent-runtime-loop.md#ul-run--运行--run)的那一次许可。它写明借给哪一轮运行、可以用哪个应用、到什么时候为止。一台机器上同一时刻至多有一份。人动键鼠时借用方让开；人收回、到期、这一轮运行收场，或[别的终止原因](../../product/execution-environments/design.md#人的座位与借用)出现时，它进入归还，按着的键都松开、剪贴板与前台都放回之后才算归还。核对不了有没有放回的，不算归还。它由这台机器与借出的那一刻确定。
+> **中**：人把[座位](#ul-human-seat--人的座位--human-seat)借给一个会话的一轮[运行](agent-runtime-loop.md#ul-run--运行--run)的那一次许可。它写明借给哪一轮运行、到什么时候为止；借用期里能操作的是那个会话已经获准的应用。一台机器上同一时刻至多有一份。人动键鼠时借用方让开；人收回、到期、这一轮运行收场，或[别的终止原因](../../product/execution-environments/design.md#人的座位与借用)出现时，它进入归还，按着的键都松开、剪贴板与前台都放回之后才算归还。核对不了有没有放回的，不算归还。它由这台机器与借出的那一刻确定。
 >
-> **EN**: One permission by which the person lends the seat to one run of one session. It names the run, the one application it may use and the time it ends. A machine has at most one at a time. The borrower gives way whenever the person moves the mouse or types. When the person takes it back, when it expires, when the run ends, or when another listed cause ends it, it is being returned. It counts as returned only after every pressed key is released and the clipboard and the frontmost application are put back. What cannot be confirmed is not counted as returned. It is identified by the machine and the moment it was lent.
+> **EN**: One permission by which the person lends the seat to one run of one session. It names the run and the time it ends. While it lasts, the run may act on the applications already allowed to that session. A machine has at most one at a time. The borrower gives way whenever the person moves the mouse or types. When the person takes it back, when it expires, when the run ends, or when another listed cause ends it, it is being returned. It counts as returned only after every pressed key is released and the clipboard and the frontmost application are put back. What cannot be confirmed is not counted as returned. It is identified by the machine and the moment it was lent.
 
 - **形态**：对象
 - **出处**：[执行环境：人的座位与借用](../../product/execution-environments/design.md#人的座位与借用)（rev 8）
-- **别混**：不是[租约](#ul-environment-lease--租约--environment-lease)，那是一次调用用一个执行环境的凭据；也不是放行一个应用，应用许不许用另判；也不是[观测出借](reach-and-availability.md#ul-observation-lend--观测出借--observation-lend)，那只许看
+- **别混**：不是[租约](#ul-environment-lease--租约--environment-lease)，那是一次调用用一个执行环境的凭据；也不是放行一个应用，应用许不许用另判；也不是人答应「这个会话需要时都能借」，那是一笔授权，凭它每次仍各有一份借用；也不是[观测出借](reach-and-availability.md#ul-observation-lend--观测出借--observation-lend)，那只许看
 
 ### UL-window-holder · 窗口归属 · Window Holder
 
