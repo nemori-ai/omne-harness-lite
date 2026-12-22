@@ -866,14 +866,12 @@ function Conversation({
       </TranscriptRow>,
     )
   }
-  for (const item of live) {
-    const key = rowKey(item)
+  for (const item of live)
     rows.push(
-      <TranscriptRow key={key} arriving={arriving(key)} speaker={speakerOf(item)}>
+      <TranscriptRow key={rowKey(item)} arriving={arriving(rowKey(item))} speaker={speakerOf(item)}>
         <ItemView item={item} />
       </TranscriptRow>,
     )
-  }
   const transcript = (
     <div
       className="omne-conversation"
@@ -911,12 +909,11 @@ const waitsInLine = (input: PendingInput): boolean => SENT_NOT_TAKEN.has(input.s
 
 const sentLast = (inputs: readonly PendingInput[]): string | null => inputs.at(-1)?.acceptId ?? null
 
-const rowKey = (item: Item): string =>
-  item.kind === 'message' && item.role === 'user' && item.message !== undefined
-    ? sentKey(item.message)
-    : item.kind === 'message'
-      ? (item.row ?? item.key)
-      : item.key
+function rowKey(item: Item): string {
+  if (item.kind !== 'message') return item.key
+  const sent = item.role === 'user' ? item.message : undefined
+  return sent === undefined ? (item.row ?? item.key) : sentKey(sent)
+}
 
 const useDayStarts = (items: readonly Item[], entries: Open['content']['entries']) =>
   useMemo(() => dayStarts(items, entries, new Date()), [items, entries])
