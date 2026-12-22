@@ -165,6 +165,13 @@ describe('watching a leg', () => {
       { kind: 'changed', view: { leg: number, state: 'ended', reason: ended } },
       { end: 'ended' },
     ])
+    const rests = mine.opened.outcome === 'succeeded' ? mine.opened.restsOnNothing : undefined
+    const answer = { kind: 'answer', answer: 'v=0 answer' } as const
+    const change = {
+      kind: 'changed',
+      view: { leg: number, state: 'ended', reason: ended },
+    } as const
+    expect([rests?.(answer as never), rests?.(change as never)]).toEqual([true, false])
     expect(await frames(theirs, 5)).toEqual([
       { kind: 'changed', view: { leg: number, state: 'ready' } },
       { kind: 'changed', view: { leg: number, state: 'taken' } },
