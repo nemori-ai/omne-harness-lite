@@ -64,7 +64,8 @@ describe('the job handle of a dispatch', () => {
       },
     } as const
     expect(costLookupOf(settled)).toBe('pending')
-    expect(costLookupOf({ ...settled, request: undefined })).toBe('no-request-id')
+    const { request: _named, ...unnamed } = settled
+    expect(costLookupOf(unnamed)).toBe('no-request-id')
   })
 
   it('keeps the request the response named over the job id', () => {
