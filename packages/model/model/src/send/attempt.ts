@@ -24,7 +24,7 @@ import {
   type SendDemand,
   type SendResult,
 } from '@omne-harness/model-contract/provider'
-import type { Outcome } from '@omne-harness/operation-result'
+import { failureWords, type Outcome } from '@omne-harness/operation-result'
 import { continuedField, ownPrefixOf, prepareContinuing } from '../cache/continued.ts'
 import { verdictOf } from '../commands/execution-write.ts'
 import { readInstant } from '../commands/instants.ts'
@@ -178,7 +178,7 @@ function transportRefusal(failure: MaterializeFailure): RefusalReason {
     failure,
     fault: {
       cause: causes[failure.kind],
-      diagnostic: `transport-${failure.kind}`,
+      diagnostic: `transport-${failureWords(failure)}`,
       upstreamStatus: null,
     },
   }

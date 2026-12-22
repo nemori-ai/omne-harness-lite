@@ -93,6 +93,8 @@ function generationProblems(definition: ModelProfileDefinition<'generation'>): r
   if (output.length !== 1 || !GENERATION_OUTPUTS.some(each => each === output[0]))
     problems.push('output')
   if (!POSITIVE.test(definition.maxProducts)) problems.push('maxProducts')
+  if (definition.deadlineMs !== undefined && !POSITIVE.test(definition.deadlineMs))
+    problems.push('deadlineMs')
   const seen = new Set<string>()
   for (const [index, declared] of definition.parameters.entries()) {
     if (seen.has(declared.name) || ruleProblem(declared.value) || declarationProblem(declared))

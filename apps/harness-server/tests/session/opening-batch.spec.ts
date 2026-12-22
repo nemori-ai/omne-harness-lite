@@ -25,7 +25,6 @@ function failingOnce(): Readonly<{ script: GatewayScript; seen: Seen[] }> {
       }
     const serving = {
       model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-      provider: 'OpenAI',
     }
     return {
       status: 200,

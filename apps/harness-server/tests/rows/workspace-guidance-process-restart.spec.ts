@@ -40,23 +40,24 @@ function messagesOf(body: string): readonly WireMessage[] {
   return (JSON.parse(body) as { messages?: readonly WireMessage[] }).messages ?? []
 }
 
-function contentText(content: unknown): string {
-  if (typeof content === 'string') return content
-  if (!Array.isArray(content)) return ''
-  return content
-    .map(part =>
-      typeof part === 'object' && part !== null && 'text' in part && typeof part.text === 'string'
-        ? part.text
-        : '',
-    )
-    .join('\n')
+function textsOf(content: unknown): readonly string[] {
+  if (typeof content === 'string') return [content]
+  if (!Array.isArray(content)) return []
+  return content.map(part =>
+    typeof part === 'object' && part !== null && 'text' in part && typeof part.text === 'string'
+      ? part.text
+      : '',
+  )
 }
 
-/** The workspace guidance a request carries, apart from the terms a folded map indexes with coordinates. */
+const contentText = (content: unknown): string => textsOf(content).join('\n')
+
+/** The workspace guidance a request carries in its reminders, which the Messages interface writes as user messages, apart from the terms a folded map indexes with coordinates. */
 function guidanceOf(body: string): string {
   return messagesOf(body)
-    .filter(message => message.role === 'developer')
-    .map(message => contentText(message.content))
+    .filter(message => message.role === 'developer' || message.role === 'user')
+    .flatMap(message => textsOf(message.content))
+    .filter(text => !text.includes('[OMNE_WZ_SPINE_V3]'))
     .join('\n')
 }
 

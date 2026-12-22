@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
-it('exports exactly the four operation-result functions from the root', async () => {
+it('exports exactly the five operation-result functions from the root', async () => {
   const root = await import('@omne-harness/operation-result')
-  expect(Object.keys(root).sort()).toEqual(['ack', 'fail', 'isSuccess', 'succeed'])
+  expect(Object.keys(root).sort()).toEqual(['ack', 'fail', 'failureWords', 'isSuccess', 'succeed'])
 })
 
 it('declares no dependencies and generates root files that do not mention cordis', () => {
