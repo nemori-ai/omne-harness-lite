@@ -118,6 +118,7 @@ it('a route names its endpoints by interface, its accounting, auth, product host
         place: string
         costUnit: string
         generation?: Readonly<{ requestHeader: string; path: string }>
+        prices?: Readonly<{ url: string; query: string }>
       }>
       auth: Readonly<{ kind: 'bearer' | 'key'; item: string }> | null
       productHosts?: readonly string[]

@@ -40,6 +40,14 @@ describe('the usage entry for Cordis', () => {
 
   it('queries the sources registered in the tree, and takes the session scope at each query', async () => {
     const ctx = new Context()
+    const warnings: string[] = []
+    ctx.logger.exporter({
+      colors: 0,
+      levels: { default: 3 },
+      export: message => {
+        if (message.type === 'warn') warnings.push(message.args.map(String).join(' '))
+      },
+    })
     await ctx.plugin(DynamisService)
     await ctx.plugin(UsageSourcesService)
     await ctx.plugin(createUsagePlugin({ limits: LIMITS }))
@@ -56,6 +64,9 @@ describe('the usage entry for Cordis', () => {
     expect(await usage.query(query({ kind: 'session', session: 's-1' }))).toMatchObject({
       failure: { kind: 'unavailable', dependency: { kind: 'session-scope' } },
     })
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain('usage query unavailable from {"kind":"session-scope"')
+    expect(warnings[0]).toContain('no session scope is registered')
     await ctx.plugin(FixedScope)
     expect(await usage.query(query({ kind: 'session', session: 's-1' }))).toMatchObject({
       ok: { coverage: { sources: ['model'] } },

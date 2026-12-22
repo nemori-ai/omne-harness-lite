@@ -181,7 +181,6 @@ describe('the Usage declaration', () => {
     ['query', { from: 'yesterday' }],
     ['query', { bucket: 'minute', from: '2026-12-18T00:00:00Z' }],
     ['query', { bucket: 'day' }],
-    ['query', { group_by: ['session'] }],
     ['query', { group_by: ['source', 'model', 'tool'] }],
     ['records', { limit: 0 }],
     ['records', { limit: 101 }],

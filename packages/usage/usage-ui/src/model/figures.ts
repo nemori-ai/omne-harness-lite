@@ -19,16 +19,25 @@ export const ofSource = (
 ): QueryResult['groups'][number]['measures'][] =>
   groups.filter(cell => cell.key[0] === source).map(cell => cell.measures)
 
+/** What was spent, unit by unit: what is known and what was reckoned from the published prices, together. */
+export const spentOf = ({
+  cost,
+}: Measures): readonly Readonly<{ unit: string; amount: string }>[] =>
+  cost.sums.flatMap(({ unit, known, estimated }) => {
+    const amount = minus(known, `-${estimated ?? '0'}`) ?? known
+    return amount === '0' ? [] : [{ unit, amount }]
+  })
+
 /** The unit the costs of a period are compared in: the only one there is, or none when there are several. */
 export function unitOf(measures: Measures): string | null {
-  const spent = measures.cost.sums.filter(sum => sum.known !== '0')
+  const spent = spentOf(measures)
   return spent.length === 1 ? spent[0]!.unit : null
 }
 
 const costIn = (measures: Measures, unit: string | null): number | null => {
-  const sum = measures.cost.sums.find(item => item.unit === unit)
-  if (sum !== undefined) return Number(sum.known)
-  return measures.cost.unknown > 0 ? null : 0
+  const sum = spentOf(measures).find(item => item.unit === unit)
+  if (sum !== undefined) return Number(sum.amount)
+  return measures.cost.unknown > (measures.cost.estimated ?? 0) ? null : 0
 }
 
 const added = (values: readonly (number | null)[]): number | null =>
@@ -128,7 +137,6 @@ export function trendOf(
   }
 }
 
-/** The share of one line, of the cost where it is all in one unit, else of the tokens; unknown where nothing is. */
 export function shareOf(line: Line, result: QueryResult): number | null {
   const unit = unitOf(result.total)
   const [part, whole] =
@@ -171,9 +179,8 @@ export function costAgainst(now: Measures, before: Measures): Against | null {
   const unit = unitOf(now) ?? unitOf(before)
   if (unit === null) return null
   const known = (measures: Measures): string | null => {
-    const others = measures.cost.sums.some(sum => sum.unit !== unit && sum.known !== '0')
-    if (others) return null
-    return measures.cost.sums.find(sum => sum.unit === unit)?.known ?? '0'
+    const spent = spentOf(measures)
+    return spent.some(sum => sum.unit !== unit) ? null : (spent[0]?.amount ?? '0')
   }
   const [left, right] = [known(now), known(before)]
   const by = left === null || right === null ? null : minus(left, right)

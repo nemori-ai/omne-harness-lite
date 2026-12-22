@@ -3167,6 +3167,10 @@ export type ProviderAccounting = Readonly<{
         requestHeader: string;
         path: string;
     }>;
+    prices?: Readonly<{
+        url: string;
+        query: string;
+    }>;
 }>;
 export type ProviderAuth = 'bearer' | 'key';
 export type ProviderUploads = Readonly<{

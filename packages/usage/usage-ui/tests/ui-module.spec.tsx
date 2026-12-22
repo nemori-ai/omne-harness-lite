@@ -190,8 +190,9 @@ describe('the usage interface module in its three places (C27)', () => {
       '缓存命中率',
       '首字延迟（中位）',
     ])
+    // A session's usage covers the sessions it dispatched; its side says so beside the cost.
     expect([...(facts?.querySelectorAll('dd') ?? [])].map(value => value.textContent)).toEqual([
-      '0.012 USD1 笔费用不知道',
+      '0.012 USD含它派出的子代理；1 笔费用不知道',
       '3,600',
       '3',
       '25%',

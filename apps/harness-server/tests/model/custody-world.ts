@@ -118,7 +118,7 @@ const LIMITS = {
   maxCleanupSteps: 8,
   delaysMs: [50, 100, 200],
   maxPendingAccountsPerTenant: 4,
-  maxCostMisses: 3,
+  costLookupAfterMs: [0, 0, 0],
 }
 const CONFIGURATION: ModelConfiguration = {
   outputBatchBytes: 1,

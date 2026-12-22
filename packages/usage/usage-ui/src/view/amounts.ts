@@ -1,13 +1,27 @@
 import { formatAmount, formatNumber, formatPercent, UNKNOWN_TEXT } from '@omne-harness/ui-kit'
+import { spentOf } from '../model/figures.ts'
 import { tokensOf, type Measures } from '../model/shapes.ts'
 
 /** Nothing was spent only where the usage it is reckoned on is known: with the tokens unknown, so is the cost. */
 export function costText(measures: Measures, headed: string | null = null): string | null {
-  const sums = measures.cost.sums.filter(sum => sum.known !== '0')
+  const sums = spentOf(measures)
   const said = (known: string, unit: string) => formatAmount(known, unit === headed ? '' : unit)
-  if (sums.length > 0) return sums.map(sum => said(sum.known, sum.unit)).join(' + ')
+  if (sums.length > 0) return sums.map(sum => said(sum.amount, sum.unit)).join(' + ')
   const known = tokensOf(measures) !== null && measures.cost.unknown === 0
   return known ? said('0', headed ?? 'USD') : null
+}
+
+/** What the cost has in it that is not a bill: how much was reckoned, and how many are not known at all. */
+export function costNotes({ cost }: Measures): readonly string[] {
+  const estimated = cost.estimated ?? 0
+  const guessed = cost.sums.flatMap(sum =>
+    sum.estimated === undefined ? [] : [formatAmount(sum.estimated, sum.unit)],
+  )
+  const blind = cost.unknown - estimated
+  return [
+    ...(estimated > 0 ? [`其中估算 ${guessed.join(' + ')}（${estimated} 笔，按公布单价）`] : []),
+    ...(blind > 0 ? [`${blind} 笔费用不知道`] : []),
+  ]
 }
 
 const LOST: readonly (readonly [keyof NonNullable<Measures['cacheLost']>, string])[] = [

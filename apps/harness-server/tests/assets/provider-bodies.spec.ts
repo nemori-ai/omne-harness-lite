@@ -91,7 +91,11 @@ describe('the provider bodies of the release', () => {
     expect(bodyOf('fal')).toEqual({
       name: 'fal',
       endpoints: [{ protocol: 'queue', url: 'https://queue.fal.run' }],
-      accounting: { place: 'fal', costUnit: 'usd' },
+      accounting: {
+        place: 'fal',
+        costUnit: 'usd',
+        prices: { url: 'https://api.fal.ai/v1/models/pricing', query: 'endpoint_id' },
+      },
       auth: 'key',
       productHosts: ['fal.media'],
       uploads: {

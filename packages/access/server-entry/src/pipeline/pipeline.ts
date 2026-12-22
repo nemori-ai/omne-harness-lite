@@ -728,7 +728,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     const release = settings.slots.take(res)
     if (release === undefined) {
       diagnose(eventOf('access.busy', admission.address.path, admission.address))
-      writeBare(res, 429, { 'x-omne-limit': 'in-flight-requests' })
+      writeBare(res, 429, { 'x-omne-limit': 'in-flight-requests', 'retry-after': '1' })
       admission.entered.leave()
       return
     }

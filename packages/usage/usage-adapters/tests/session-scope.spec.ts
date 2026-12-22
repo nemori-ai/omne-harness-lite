@@ -15,9 +15,13 @@ const tenant = composeTenant(org.value, acc.value)
 const owners = {
   agent: '@omne-harness/agent',
   compaction: '@omne-harness/context-compaction',
-  sessionWork: ['@omne-harness/model-tools', '@omne-harness/browser-decisions'],
+  sessionWork: [
+    '@omne-harness/model-tools',
+    '@omne-harness/goal-decisions',
+    '@omne-harness/browser-decisions',
+  ],
 }
-const SESSION_WORK = owners.sessionWork.map(owner => ({ owner, works: ['s-1'] }))
+const SESSION_WORK = owners.sessionWork.map(owner => ({ owner, works: ['s-1'], session: 's-1' }))
 
 /** A payload as the session history hands it out: the typed JSON tree, not plain JSON. */
 const tree = (value: unknown): unknown => {
@@ -67,8 +71,8 @@ function history(pages: readonly unknown[]) {
 const page = (entries: readonly HistoryEntry[], next: string | null) => ({
   ok: { entries, next, exhausted: next === null },
 })
-const resolve = (face: unknown) =>
-  sessionUsageScope(() => face as never, { owners, pageBytes: 4096 }).resolve({
+const resolve = (face: unknown, maxSessions = 64) =>
+  sessionUsageScope(() => face as never, { owners, pageBytes: 4096, maxSessions }).resolve({
     principal: 'reader',
     tenant,
     session: 's-1',
@@ -84,8 +88,8 @@ describe('a session as usage consumer scopes (C20)', () => {
       ok: {
         kind: 'found',
         consumers: [
-          { owner: owners.agent, works: ['exec-1', 'exec-2'] },
-          { owner: owners.compaction, works: [taskWork('compaction/k1')] },
+          { owner: owners.agent, works: ['exec-1', 'exec-2'], session: 's-1' },
+          { owner: owners.compaction, works: [taskWork('compaction/k1')], session: 's-1' },
           ...SESSION_WORK,
         ],
       },
@@ -95,7 +99,7 @@ describe('a session as usage consumer scopes (C20)', () => {
         principal: 'reader',
         tenant,
         session: 's-1',
-        kinds: ['run.started', 'message.compaction'],
+        kinds: ['run.started', 'message.compaction', 'session.child-recorded'],
         from: null,
         direction: 'forward',
         pageBytes: 4096,
@@ -132,7 +136,7 @@ describe('a session as usage consumer scopes (C20)', () => {
     expect(await resolve(h.face)).toEqual({
       ok: {
         kind: 'found',
-        consumers: [{ owner: owners.agent, works: ['exec-1'] }, ...SESSION_WORK],
+        consumers: [{ owner: owners.agent, works: ['exec-1'], session: 's-1' }, ...SESSION_WORK],
       },
     })
     expect(await resolve(history([page([], null)]).face)).toEqual({
@@ -170,6 +174,84 @@ describe('a session as usage consumer scopes (C20)', () => {
     })
     expect(await resolve(undefined)).toEqual({
       failure: { kind: 'unavailable', diagnostic: 'the session history is not here' },
+    })
+  })
+})
+
+/** A history face that answers each session its own pages; a failure in place of pages answers that. */
+function histories(of: Readonly<Record<string, readonly HistoryEntry[] | { failure: unknown }>>) {
+  const read: string[] = []
+  const answer = (input: { session: string }) => {
+    read.push(input.session)
+    const given = of[input.session]
+    if (given === undefined) return Promise.resolve({ failure: { kind: 'invalid' } })
+    if (!Array.isArray(given)) return Promise.resolve(given)
+    return Promise.resolve(page(given, null))
+  }
+  return { face: { begin: answer, next: answer } as never, read }
+}
+const child = (id: string) => entry('session.child-recorded', { child: id })
+const own = (session: string, execution: string) => [
+  { owner: owners.agent, works: [execution], session },
+  ...owners.sessionWork.map(owner => ({ owner, works: [session], session })),
+]
+
+// A session spends through the sessions it dispatched too (Agents, DynamicWorkflow): their work is
+// its work, so its usage covers them, each consumer named by the session it belongs to.
+describe('a session with the sessions it dispatched', () => {
+  it('covers every session below it, breadth first, each under its own name', async () => {
+    const h = histories({
+      's-1': [started('e-1'), child('s-2'), child('s-3')],
+      's-2': [started('e-2'), child('s-4')],
+      's-3': [started('e-3')],
+      's-4': [started('e-4')],
+    })
+    expect(await resolve(h.face)).toEqual({
+      ok: {
+        kind: 'found',
+        consumers: [
+          ...own('s-1', 'e-1'),
+          ...own('s-2', 'e-2'),
+          ...own('s-3', 'e-3'),
+          ...own('s-4', 'e-4'),
+        ],
+      },
+    })
+  })
+
+  it('reads each session once, whatever the records say of who dispatched whom', async () => {
+    const h = histories({
+      's-1': [started('e-1'), child('s-2'), child('s-2')],
+      's-2': [started('e-2'), child('s-1')],
+    })
+    expect(await resolve(h.face)).toEqual({
+      ok: { kind: 'found', consumers: [...own('s-1', 'e-1'), ...own('s-2', 'e-2')] },
+    })
+    expect(h.read).toEqual(['s-1', 's-2'])
+  })
+
+  it('passes over a dispatched session that is gone, and answers unavailable for one it cannot read now', async () => {
+    const gone = histories({ 's-1': [started('e-1'), child('s-2')] })
+    expect(await resolve(gone.face)).toEqual({
+      ok: { kind: 'found', consumers: own('s-1', 'e-1') },
+    })
+    const away = histories({
+      's-1': [started('e-1'), child('s-2')],
+      's-2': { failure: { kind: 'unavailable' } },
+    })
+    expect(await resolve(away.face)).toEqual({
+      failure: { kind: 'unavailable', diagnostic: 'the session history answered unavailable' },
+    })
+  })
+
+  it('answers unavailable for a tree of more sessions than it reads', async () => {
+    const h = histories({
+      's-1': [child('s-2'), child('s-3')],
+      's-2': [],
+      's-3': [],
+    })
+    expect(await resolve(h.face, 2)).toEqual({
+      failure: { kind: 'unavailable', diagnostic: 'the session dispatched more than 2 sessions' },
     })
   })
 })

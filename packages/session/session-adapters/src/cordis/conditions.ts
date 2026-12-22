@@ -84,9 +84,10 @@ function sha256(text: string): string {
 }
 
 function fromSession(failure: SessionFailure, what: string): Failure {
-  return failure.kind === 'denied'
-    ? denied
-    : unavailable(`${what} is not readable (${failure.kind})`)
+  if (failure.kind === 'denied') return denied
+  // The reason travels with the kind: a read that timed out and one that found nothing read alike otherwise.
+  const why = 'diagnostic' in failure ? `: ${failure.diagnostic}` : ''
+  return unavailable(`${what} is not readable (${failure.kind}${why})`)
 }
 
 // Either collaboration mode evaluates the completion: whether a round that drives itself goes on is checked where it would end.

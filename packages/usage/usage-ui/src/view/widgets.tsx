@@ -23,7 +23,7 @@ import {
   type SeriesData,
 } from '../model/shapes.ts'
 import { usageWidget, type WidgetSubject } from '../points.ts'
-import { costText, efficiencyText, secondsText, warmthText } from './amounts.ts'
+import { costNotes, costText, efficiencyText, secondsText, warmthText } from './amounts.ts'
 import { bucketLabel, momentOf, useQuery, Waiting } from './asking.tsx'
 import { Present, usePanel } from './present.tsx'
 import { Signs, Spent, Where } from './questions.tsx'
@@ -47,14 +47,18 @@ function warmthFigures(total: QueryResult['total']): readonly Figure[] {
       ]
 }
 
-function figuresOf(result: QueryResult): readonly Figure[] {
+function figuresOf(result: QueryResult, session: string | null): readonly Figure[] {
   const model = result.groups.find(cell => cell.key[0] === 'model')?.measures
-  const { rates, duration, cost } = result.total
+  const { rates, duration } = result.total
   return [
     {
       label: '费用',
       value: costText(result.total),
-      ...(cost.unknown > 0 ? { detail: `${cost.unknown} 笔费用不知道` } : {}),
+      ...withDetail(
+        [...(session === null ? [] : ['含它派出的子代理']), ...costNotes(result.total)].join(
+          '；',
+        ) || null,
+      ),
     },
     {
       label: 'Token（输入与输出）',
@@ -113,7 +117,7 @@ function Summary({
   const loaded = useQuery(subject, windowOf(subject.range, new Date()), ['source'])
   return (
     <Waiting loaded={loaded} label="概览">
-      {result => draw(figuresOf(result))}
+      {result => draw(figuresOf(result, subject.session))}
     </Waiting>
   )
 }

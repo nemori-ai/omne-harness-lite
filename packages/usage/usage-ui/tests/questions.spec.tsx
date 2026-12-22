@@ -78,7 +78,7 @@ describe('账号页：用了多少，花在哪，有没有不对劲', () => {
     await t.draw('page')
     const said = card('usage.spent').textContent ?? ''
     expect(said).toContain('近 7 天的费用0.012 USD')
-    expect(said).toContain('比再往前 7 天多 0.01 USD。另有 1 笔费用不知道。')
+    expect(said).toContain('比再往前 7 天多 0.01 USD。1 笔费用不知道。')
   })
 
   it('没有请求时只说一句，不画坐标，不排一串零', async () => {
@@ -167,6 +167,25 @@ it.each(['page', 'side'] as const)('%s 挂上了却没人看见时一次都不�
   await t.draw(where, node => <div hidden>{node}</div>)
   await act(() => new Promise(done => setTimeout(done, 120)))
   expect(t.fake.calls).toEqual([])
+})
+
+it('估出来的钱算进费用，占比与走势也算上，写明其中多少是估的；完全不知道的另说', async () => {
+  const cost = { sums: [{ unit: 'USD', known: '1', estimated: '0.5' }], unknown: 3, estimated: 2 }
+  const t = await mounted(call => {
+    const body = result(call.body['groupBy'] as string[])
+    const groups = body.groups.map(group => ({ ...group, measures: { ...group.measures, cost } }))
+    const [first] = body.buckets
+    const buckets = first === undefined ? [] : [{ ...first, groups }]
+    return {
+      outcome: 'succeeded',
+      body: { ...body, total: { ...body.total, cost }, groups, buckets },
+    }
+  })
+  await t.draw('page')
+  const said = card('usage.spent').textContent
+  expect(said).toContain('1.50 USD')
+  expect(said).toContain('其中估算 0.50 USD（2 笔，按公布单价）。1 笔费用不知道。')
+  expect(card('usage.where').textContent).toContain('1.50100%')
 })
 
 it('到点重读只读还在走的，不重读已经过完的一段；人按刷新时都重读', async () => {

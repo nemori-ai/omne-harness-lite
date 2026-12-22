@@ -54,7 +54,7 @@ const CONFIG = {
     maxRedeliveries: 2,
     maxCleanupSteps: 8,
     maxPendingAccountsPerTenant: 4,
-    maxCostMisses: 3,
+    costLookupAfterMs: [0, 0, 0],
     delaysMs: [1000, 5000, 30000],
   },
   live: {
@@ -441,4 +441,21 @@ it('drives with the injected authority principal and delegates the complete send
   } finally {
     await f.ctx.fiber.dispose()
   }
+})
+
+it('the schema takes the cost lookup schedule as given, and refuses one that is empty or goes back', () => {
+  const f = fixture()
+  const validate = (config: unknown) => f.Plugin.Config['~standard'].validate(config)
+  const scheduled = (costLookupAfterMs: unknown) =>
+    validate({ ...CONFIG, results: { ...CONFIG.results, costLookupAfterMs } })
+  expect(scheduled([0, 30_000, 86_400_000])).toMatchObject({
+    value: { results: { costLookupAfterMs: [0, 30_000, 86_400_000] } },
+  })
+  for (const schedule of [[], [60_000, 0], [-1], [0.5], '0', undefined])
+    expect(scheduled(schedule), JSON.stringify(schedule)).toEqual({
+      issues: [
+        { message: 'results.costLookupAfterMs must list integers of at least 0, never decreasing' },
+      ],
+    })
+  void f.ctx.fiber.dispose()
 })

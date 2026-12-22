@@ -129,7 +129,7 @@ function account(record: string, counts: Counts, cost: string | null = null): ob
       ],
       cost:
         cost === null
-          ? []
+          ? [{ state: 'unknown', unit: 'openrouter-credit', source: 'billable' }]
           : [{ state: 'known', lexeme: cost, unit: 'openrouter-credit', source: 'billable' }],
       trimmed: { state: 'unknown', unit: 'token' },
       place: 'openrouter/OpenAI',

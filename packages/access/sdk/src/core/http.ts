@@ -22,6 +22,7 @@ export type HttpProtocolTransportOptions = {
   readonly origin: string
   readonly credentials?: () => Credentials | Promise<Credentials>
   readonly limits?: JsonLimits
+  readonly now?: () => number
 }
 
 const UNCERTAIN: CallReport = Object.freeze({ kind: 'uncertain' })
@@ -92,6 +93,16 @@ function notOffered(response: Response, source: string, limits: JsonLimits): boo
 const refusedUnread = (response: Response): boolean =>
   response.status === 429 && response.headers.has('x-omne-limit')
 
+const MAX_PAUSE_MS = 30_000
+const pauses = new Map<string, { until: number; streak: number }>()
+
+function pauseAfter(origin: string, response: Response, now: number): void {
+  const asked = Number(response.headers.get('retry-after'))
+  const base = Number.isFinite(asked) && asked > 0 ? asked * 1000 : 1000
+  const streak = (pauses.get(origin)?.streak ?? 0) + 1
+  pauses.set(origin, { until: now + Math.min(MAX_PAUSE_MS, base * 2 ** (streak - 1)), streak })
+}
+
 function eventOf(
   data: string,
   limits: JsonLimits,
@@ -112,6 +123,7 @@ type Sent = Readonly<{ messageId: string; revision?: number }>
 export function createHttpProtocolTransport(options: HttpProtocolTransportOptions): Transport {
   const origin = originOf(options.origin)
   const limits = options.limits ?? defaultLimits
+  const now = options.now ?? Date.now
   const urlOf = (protocol: ProtocolKey, name: string): URL =>
     new URL(`/api/${protocol.name}/v${protocol.major}/${name}`, origin)
 
@@ -134,6 +146,7 @@ export function createHttpProtocolTransport(options: HttpProtocolTransportOption
     signal: AbortSignal | undefined,
   ): Promise<Response | 'not-sent' | 'uncertain'> {
     if (signal?.aborted === true) return 'not-sent'
+    if (now() < (pauses.get(origin.href)?.until ?? 0)) return 'not-sent'
     const headers = await headersOf(sent)
     try {
       const response = await fetch(url, {
@@ -144,7 +157,11 @@ export function createHttpProtocolTransport(options: HttpProtocolTransportOption
         cache: 'no-store',
         ...(signal === undefined ? {} : { signal }),
       })
-      if (!refusedUnread(response)) return response
+      if (!refusedUnread(response)) {
+        pauses.delete(origin.href)
+        return response
+      }
+      pauseAfter(origin.href, response, now())
       await response.body?.cancel()
       return 'not-sent'
     } catch (error) {

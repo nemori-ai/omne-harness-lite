@@ -14,7 +14,7 @@ import { linesOf, ofSource, trendOf, unitOf, type Split } from '../model/figures
 import { sinceFirst, wholeOf } from '../model/range.ts'
 import { tokensOf, type QueryResult } from '../model/shapes.ts'
 import type { WidgetSubject } from '../points.ts'
-import { costText, secondsText } from './amounts.ts'
+import { costNotes, costText, secondsText } from './amounts.ts'
 import { bucketLabel, dateOf, useQuery, Waiting } from './asking.tsx'
 import { causeName, splitName } from './names.ts'
 import { usePanel } from './present.tsx'
@@ -130,11 +130,8 @@ export function SessionSpent({ subject }: { readonly subject: WidgetSubject }): 
             <strong className="usage-total">{costText(result.total) ?? UNKNOWN_TEXT}</strong>
             <p className="usage-note">
               {formatNumber(requests.calls)} 次请求。输入 {part('input')}，输出 {part('output')}
-              ，缓存读 {part('cache-read')}，缓存写 {part('cache-write')}。
-              {result.total.cost.unknown > 0
-                ? `另有 ${formatNumber(result.total.cost.unknown)} 笔费用不知道。`
-                : null}
-              派出去的子会话各算各的。
+              ，缓存读 {part('cache-read')}，缓存写 {part('cache-write')}。 含它派出的子代理。
+              {costNotes(result.total).map(note => `${note}。`)}
             </p>
             <Trend subject={subject} first={dateOf(earliest)} />
           </section>

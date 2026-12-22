@@ -141,7 +141,7 @@ export const usageCommands: readonly Command[] = [
       to: TO,
       zone: 'The IANA time zone the buckets are cut in, as Asia/Shanghai; UTC when omitted.',
       bucket: 'Also give the sums per hour, day, week or month; none when omitted. Needs from.',
-      group_by: 'Up to two of source, model, provider, purpose, tool; model when omitted.',
+      group_by: 'Up to two of source, model, provider, purpose, tool, session; model when omitted.',
     },
   },
   {

@@ -139,7 +139,7 @@ describe('the facts of a stream, in order', () => {
           { name: 'cache-write', lexeme: '2' },
           { name: 'reasoning', state: 'unknown' },
         ],
-        cost: [],
+        cost: [{ state: 'unknown', unit: 'credit', source: 'billable' }],
         place: 'gateway/Lab',
         trimmed: { state: 'unknown', unit: 'token' },
         duration: { state: 'unknown' },
@@ -187,7 +187,9 @@ describe('the facts of a stream, in order', () => {
       stop(0),
       finish('end_turn', { output_tokens: 1, cost: -1 }),
     ])
-    expect(facts.find(fact => fact.kind === 'account')).toMatchObject({ value: { cost: [] } })
+    expect(facts.find(fact => fact.kind === 'account')).toMatchObject({
+      value: { cost: [{ state: 'unknown', unit: 'credit', source: 'billable' }] },
+    })
     const { facts: priced } = run([
       START,
       block(0, { type: 'text', text: 'a' }),

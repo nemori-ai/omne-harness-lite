@@ -144,6 +144,32 @@ describe('a model dispatch as a usage fact', () => {
     expect(modelUsageFact(dispatch({ account: unjudged })).cost).toEqual({ state: 'unknown' })
   })
 
+  it('carries the estimate of a cost it does not know, and no estimate beside a known one', () => {
+    const estimated = account({
+      cost: [
+        { source: 'billable', state: 'unknown', unit: 'usd' },
+        { source: 'billable', state: 'provisional', lexeme: '0.0746', unit: 'usd' },
+      ],
+    })
+    const guessed = modelUsageFact(dispatch({ account: estimated }))
+    expect([guessed.cost, guessed.estimate]).toEqual([
+      { state: 'unknown' },
+      { lexeme: '0.0746', unit: 'usd' },
+    ])
+    const paid = account({
+      cost: [
+        { source: 'billable', state: 'known', lexeme: '0.07', unit: 'usd' },
+        { source: 'billable', state: 'provisional', lexeme: '0.0746', unit: 'usd' },
+      ],
+    })
+    expect(modelUsageFact(dispatch({ account: paid }))).not.toHaveProperty('estimate')
+    expect(modelUsageFact(dispatch({ account: null }))).not.toHaveProperty('estimate')
+    expect(toolUsageFact(execution({ account: estimated as never })).estimate).toEqual({
+      lexeme: '0.0746',
+      unit: 'usd',
+    })
+  })
+
   it('leaves a duration unknown when one instant is missing or they are out of order', () => {
     const instants = {
       ...dispatch().instants,

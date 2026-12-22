@@ -42,7 +42,7 @@ import {
 import { beforeOf, RANGE_LABELS, windowOf, type RangeChoice } from '../model/range.ts'
 import { tokensOf, type Measures, type QueryResult } from '../model/shapes.ts'
 import type { WidgetSubject } from '../points.ts'
-import { costText, lostParts, secondsText, warmthText } from './amounts.ts'
+import { costNotes, costText, lostParts, secondsText, warmthText } from './amounts.ts'
 import { bucketLabel, useQuery, Waiting } from './asking.tsx'
 import { causeName, SPLIT_LABELS, splitName } from './names.ts'
 
@@ -118,9 +118,7 @@ export function Spent({ subject }: { readonly subject: WidgetSubject }): React.J
                 {before.kind === 'ready'
                   ? againstText(costAgainst(result.total, before.value.total), range)
                   : null}
-                {result.total.cost.unknown > 0
-                  ? `另有 ${formatNumber(result.total.cost.unknown)} 笔费用不知道。`
-                  : null}
+                {costNotes(result.total).map(note => `${note}。`)}
               </p>
               <ChoiceList
                 label="看哪个数"

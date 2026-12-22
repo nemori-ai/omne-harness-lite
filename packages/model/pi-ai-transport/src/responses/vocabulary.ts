@@ -1,4 +1,5 @@
 import type { CacheMode } from '../cache-mode.ts'
+import type { TokenPrice } from '../token-price.ts'
 import type { FileWire } from '../media.ts'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ProfileReplay } from '@omne-harness/model-contract'
@@ -38,6 +39,8 @@ export type ResponsesRecord = PiModelRecordHead &
     parameters: ParameterTable
     extensions: readonly ExtensionRule[]
     accepts: ResponsesAccepts
+    usage?: Readonly<{ cacheWrite: 'omitted-at-zero' }>
+    price?: TokenPrice
     replay: Readonly<{
       declaration: ProfileReplay
       formats: Readonly<{ produces: string; accepts: readonly string[] }>
