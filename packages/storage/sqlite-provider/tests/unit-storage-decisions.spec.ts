@@ -427,6 +427,35 @@ describe('a session unit whose writer idled out', () => {
     ])
   })
 
+  it('asks once while it is being let go, makes a claim wait until it went, and asks nobody who left', async () => {
+    const w = idling()
+    const leave = w.goer(true)
+    w.fire(UNIT)
+    w.fire(UNIT)
+    const claimed = w.storage.holdDomain(UNIT)
+    await settle()
+    expect(await claimed).toEqual(OPENED)
+    expect(w.told).toEqual([`may ${UNIT.transactionDomain}`, `gone ${UNIT.transactionDomain}`])
+    expect(w.calls).toEqual([`release:${KEY}`, `hold:${KEY}`, `open:${UNIT.transactionDomain}`])
+    leave()
+    w.fire(UNIT)
+    await settle()
+    expect(w.told).toHaveLength(2)
+  })
+
+  it('claims nothing again for a read of a unit it let go', async () => {
+    const w = idling()
+    await w.storage.holdDomain(UNIT)
+    w.goer(true)
+    w.fire(UNIT)
+    await settle()
+    w.calls.length = 0
+    expect(await w.storage.read({ domain: UNIT, requestKey: 'r' } as never)).toMatchObject({
+      diagnostic: 'unit_not_held',
+    })
+    expect(w.calls).toEqual(['ownerOf'])
+  })
+
   it('only rests the writer of a domain that is no session, or when nobody registered to let units go', async () => {
     const slot: DomainRef = { scope: TENANT, transactionDomain: 'slot/tenant-a/local' }
     const w = idling()

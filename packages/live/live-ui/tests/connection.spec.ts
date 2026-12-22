@@ -141,10 +141,20 @@ describe('the answer and the end', () => {
     expect(call.liveTracks()).toEqual([])
   })
 
+  it('a call that ended muted leaves nothing muted', async () => {
+    const call = await inCall()
+    call.device.mute(true)
+    call.device.hangUp()
+    expect(call.device.read().muted).toBe(false)
+  })
+
   it('muting silences the track on this device only', async () => {
     const call = await inCall()
     call.device.mute(true)
     expect([call.tracks[0]!.enabled, call.device.read().muted]).toEqual([false, true])
+    call.watches[0]!.frame(TAKEN)
+    await flush()
+    expect(call.device.read().muted).toBe(true)
     expect(call.calls.map(each => each.operation)).toEqual(['offer'])
   })
 })
@@ -205,6 +215,41 @@ describe('what the person says before the line is up', () => {
     left.device.hangUp()
     expect(left.device.read()).toMatchObject({ notice: null, unsent: false })
     expect(left.log).toContain('close-line')
+  })
+
+  it('is not heard for a call that is only ready: the turn comes when the session takes it', async () => {
+    const call = await awaitingCall(fakeCall({ busy: true }))
+    call.watches[0]!.frame({ kind: 'changed', view: { leg: 'L1', state: 'ready' } })
+    await flush()
+    expect(call.log).not.toContain('keep-voice')
+    expect(call.device.read().state).toMatchObject({ taken: false, voice: 'closed' })
+  })
+
+  it('stays kept in the next call when the sound or the end of the last one comes late', async () => {
+    const call = await inCall()
+    call.peers[0]!.fire('track', { track: {}, streams: [] })
+    call.device.hangUp()
+    call.device.press()
+    await flush()
+    call.last('offer')!.answer(READY('L2'))
+    await flush()
+    call.watches[1]!.frame({ kind: 'answer', answer: 'v=0 answer' })
+    await flush()
+    call.sounds[0]!()
+    call.breaks[0]!()
+    expect(call.device.read().state).toMatchObject({ phase: 'in-call', leg: 'L2', voice: 'kept' })
+    expect(call.log).not.toContain('release-voice')
+  })
+
+  it('ends the call as broken when the connection fails', async () => {
+    const call = await inCall()
+    call.peers[0]!.fail()
+    expect(call.device.read()).toMatchObject({
+      state: { phase: 'idle' },
+      notice: { kind: 'media-lost' },
+      unsent: true,
+    })
+    expect(call.liveTracks()).toEqual([])
   })
 
   it('ends the call as broken when the sound of the other end breaks', async () => {

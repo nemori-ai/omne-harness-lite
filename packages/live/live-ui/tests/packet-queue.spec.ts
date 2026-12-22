@@ -53,6 +53,15 @@ describe('the packets of a voice on their way out', () => {
     expect([out[0]!.length, queue.through()]).toEqual([PACKETS_AT_ONCE, false])
   })
 
+  it('keeps a pause of the connection a pause once it is through, released again or not', () => {
+    const { queue, out } = speak(30, 4, 0)
+    expect(queue.through()).toBe(true)
+    const last = out.flat().at(-1)!.at
+    queue.release()
+    const [later] = queue.next({ data: packet(99), at: (33 + 5) * PACKET_SAMPLES })
+    expect(later!.at - last).toBe(5 * PACKET_SAMPLES)
+  })
+
   it('holds the last half minute and no more', () => {
     const queue = new PacketQueue()
     for (let id = 0; id < KEPT_PACKETS + 3; id += 1) queue.keep(packet(id))
