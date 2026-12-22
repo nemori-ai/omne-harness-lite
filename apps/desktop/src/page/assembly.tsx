@@ -6,6 +6,7 @@ import { DesktopWebPreview } from './web-preview.tsx'
 import { bridgeSaveFile } from './save-file.ts'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
+import { watchInkLook } from '@omne-harness/ui-kit'
 import { GIVEN_ENTRIES } from './handed.ts'
 import '@omne-harness/agent-ui/agent-ui.css'
 import {
@@ -195,7 +196,7 @@ const isolatedPageModule = defineUiModule({
     return shell.putItem(
       { point: HANDED_POINT, key: 'ui.IsolatedPage' },
       {
-        value: isolatedPage(appLook(document, ui.watchInkLook)),
+        value: isolatedPage(appLook(document, watchInkLook)),
         kind: 'part',
         says: SAYS_ISOLATED_PAGE,
       },
