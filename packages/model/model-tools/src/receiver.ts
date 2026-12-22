@@ -14,7 +14,7 @@ import type { WaitRecord } from '@omne-harness/tool-contract'
 import { isCallWait } from './bridge.ts'
 import { digestOf } from './contract.ts'
 import { callCompletion } from './identities.ts'
-import { contentOf, lateText, shownProducts } from './outcome.ts'
+import { contentOf, lateProductsText, lateText, shownProducts } from './outcome.ts'
 import { OWNER } from './protocol.ts'
 
 /** What Tool keeps of the call that made a Model call: whether it ended, and its waits. Null: no such call. */
@@ -51,8 +51,19 @@ export type ModelsReceiverInput = Readonly<{
 
 type Answer = Outcome<ModelSavedReceipt, ModelDeliveryFailure>
 type Result = Extract<ModelDelivery, { kind: 'result' }>
+type Products = Extract<ModelDelivery, { kind: 'products' }>
 
 const UNAVAILABLE: Answer = fail({ kind: 'unavailable', dependency: OWNER })
+const NO_CALL: Answer = fail({
+  kind: 'invalid',
+  field: 'key',
+  reason: 'the reference names no Model call',
+})
+function sentAnswer(sent: SendAnswer, saved: () => Answer): Answer {
+  if (sent === 'sent') return saved()
+  if (sent === 'unknown') return fail({ kind: 'outcome-unknown' })
+  return sent.refused === 'archived' ? fail({ kind: 'denied' }) : UNAVAILABLE
+}
 const took = (wait: WaitRecord) => wait.phase === 'closed' && wait.cause === 'continued'
 const stopped = (waits: readonly WaitRecord[]) =>
   waits.some(wait => wait.phase === 'closed' && wait.cause === 'cancelled')
@@ -87,15 +98,30 @@ export function createModelsReceiver(input: ModelsReceiverInput): ModelResultRec
     const sent = await sessions
       .send(tenant, { session: consumer.work, request, text, shown, wake })
       .catch(() => 'unknown' as const)
-    if (sent === 'sent') return saved(call, delivery)
-    if (sent === 'unknown') return fail({ kind: 'outcome-unknown' })
-    return sent.refused === 'archived' ? fail({ kind: 'denied' }) : UNAVAILABLE
+    return sentAnswer(sent, () => saved(call, delivery))
+  }
+
+  async function products(tenant: TenantId, delivery: Products): Promise<Answer> {
+    const { key, consumer } = delivery
+    const call = callOf(key.reference, tenant)
+    if (call === null) return NO_CALL
+    const sessions = input.sessions()
+    if (sessions === undefined) return UNAVAILABLE
+    const parts = delivery.products.map(block => ({ kind: 'sealed', trims: [], block }) as const)
+    const digest = digestOf([call, key.dispatch, 'products'])
+    const record = `model-products/${digest}`
+    const text = lateProductsText(consumer.position, parts)
+    const shown = shownProducts(parts)
+    const sent = await sessions
+      .send(tenant, { session: consumer.work, request: record, text, shown, wake: true })
+      .catch(() => 'unknown' as const)
+    const evidence = { owner: OWNER, record, revision: '1', digest }
+    return sentAnswer(sent, () => succeed({ key, evidence }))
   }
 
   async function result(tenant: TenantId, delivery: Result): Promise<Answer> {
     const call = callOf(delivery.key.reference, tenant)
-    if (call === null)
-      return fail({ kind: 'invalid', field: 'key', reason: 'the reference names no Model call' })
+    if (call === null) return NO_CALL
     const read = await input
       .callOf(tenant, delivery.consumer)
       .catch(() => ({ kind: 'unavailable' }) as const)
@@ -124,6 +150,8 @@ export function createModelsReceiver(input: ModelsReceiverInput): ModelResultRec
               digest: digestOf([delivery.key.dispatch, delivery.key.revision]),
             },
           })
+        case 'products':
+          return products(access.tenant, delivery)
         case 'live':
           return fail({
             kind: 'invalid',

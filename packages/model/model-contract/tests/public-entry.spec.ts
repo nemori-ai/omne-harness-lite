@@ -62,6 +62,8 @@ it('the root entry exports exactly the runtime values of the consumer face', asy
       'applyModelStreamDelta',
       'compareOutputCursors',
       'costLookupOf',
+      'JOB_DEADLINE_DIAGNOSTIC',
+      'lateProductsOf',
       'decodeDispatchId',
       'decodeModelCallId',
       'decodeModelDiagnosticCursor',
