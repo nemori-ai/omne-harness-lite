@@ -30,6 +30,9 @@ export {
   standaloneSettingsProjectionCommand,
   standaloneSettingsPublicationCommand,
   type StandaloneMutation,
+  type StandaloneProvisionItem,
+  type StandaloneProvisionItemOutcome,
+  type StandaloneProvisionManyResult,
 } from './standalone.ts'
 export { settingsCatalogMaterials } from './catalog-materials.ts'
 export {

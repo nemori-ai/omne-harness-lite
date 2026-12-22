@@ -1,12 +1,12 @@
-import { settingsSourceIdentities, type SettingDefinitions } from '@omne-harness/settings'
+import type { SettingDefinitions } from '@omne-harness/settings'
 import type {
   createStandaloneSettingsOwner,
-  SettingsTargetProjection,
-  StandaloneTargetReadResult,
+  StandaloneProvisionItem,
 } from '@omne-harness/settings-local'
 import { canonicalDigest } from '@omne-harness/tool'
 import { TOOL_GOVERNANCE_OWNER } from '../../entry/tool-permission-release.ts'
 import { organizationSettingsSource } from './organization-settings.ts'
+import { recognised } from './release-asset-installation.ts'
 
 export type ToolSourceInstallation =
   | Readonly<{ kind: 'ready' | 'inactive'; source: ReturnType<typeof organizationSettingsSource> }>
@@ -19,13 +19,17 @@ type Installation = Readonly<{
   ownerRef: string
 }>
 
-type Observed =
-  | ToolSourceInstallation
-  | Readonly<{ kind: 'absent' }>
-  | Readonly<{ kind: 'outdated'; projection: SettingsTargetProjection }>
-  | Readonly<{ kind: 'withdrawn'; revision: number }>
+const GRANTS = [
+  {
+    sourceId: 'organization',
+    actions: ['set' as const, 'clear' as const, 'lock' as const, 'unlock' as const],
+  },
+]
 
-function sourceLayout({ organizationId, ownerRef }: Installation) {
+function sourceLayout({
+  organizationId,
+  ownerRef,
+}: Pick<Installation, 'organizationId' | 'ownerRef'>) {
   return [
     {
       sourceId: 'organization',
@@ -35,87 +39,49 @@ function sourceLayout({ organizationId, ownerRef }: Installation) {
   ]
 }
 
-function observe(
-  current: StandaloneTargetReadResult,
-  input: Installation,
-  source: ReturnType<typeof organizationSettingsSource>,
-): Observed {
-  if (current.kind === 'rejected') return { kind: 'unavailable' }
-  if (current.kind === 'not_found') return { kind: 'absent' }
-  if (current.withdrawn) return { kind: 'withdrawn', revision: current.projection.ownerRevision }
-  if (current.retired || !current.projection.enabled) return { kind: 'inactive', source }
-  const { projection } = current
-  if (
-    canonicalDigest(settingsSourceIdentities(projection.sources)) !==
-      canonicalDigest(sourceLayout(input)) ||
-    projection.definition.providerId !== input.definition.providerId ||
-    projection.definition.definitionId !== input.definition.definitionId
-  )
-    return { kind: 'unavailable' }
-  return canonicalDigest(projection.definition) === canonicalDigest(input.definition)
-    ? { kind: 'ready', source }
-    : { kind: 'outdated', projection }
-}
-
-export function installToolOrganizationSource(
-  input: Omit<Installation, 'ownerRef'>,
-): Promise<ToolSourceInstallation> {
-  return installOrganizationSource({ ...input, ownerRef: TOOL_GOVERNANCE_OWNER })
-}
-
-type Source = ReturnType<typeof organizationSettingsSource>
-
-/** The release brings back what an earlier one took away: the same target, with what it kept. */
-async function restored(input: Installation, source: Source, revision: number): Promise<Observed> {
-  const command = { kind: 'restore' as const, target: source.target, expectedRevision: revision }
-  const answer = await input.owner.mutate({
-    ...command,
-    operationId: canonicalDigest({ owner: input.ownerRef, command }),
-  })
-  if (answer.kind === 'rejected' && answer.reason !== 'revision_conflict')
-    return { kind: 'unavailable' }
-  return observe(await input.owner.readTarget(source.target), input, source)
-}
-
-function provision(
-  input: Installation,
-  source: Source,
-  observed: Extract<Observed, Readonly<{ kind: 'absent' | 'outdated' }>>,
-) {
-  const outdated = observed.kind === 'outdated' ? observed.projection : undefined
-  const record = {
-    publicationRef: null,
-    target: source.target,
-    definition: input.definition,
-    sources: sourceLayout(input),
-    grants: outdated?.grants ?? [
-      {
-        sourceId: 'organization',
-        actions: ['set' as const, 'clear' as const, 'lock' as const, 'unlock' as const],
-      },
-    ],
+export function toolOrganizationSourceItem(
+  input: Pick<Installation, 'organizationId' | 'definition'> & { ownerRef?: string },
+): StandaloneProvisionItem {
+  const ownerRef = input.ownerRef ?? TOOL_GOVERNANCE_OWNER
+  const source = organizationSettingsSource(input)
+  return {
+    record: {
+      publicationRef: null,
+      target: source.target,
+      definition: input.definition,
+      sources: sourceLayout({ organizationId: input.organizationId, ownerRef }),
+      grants: GRANTS,
+    },
   }
-  return { kind: 'provision' as const, record, expectedRevision: outdated?.ownerRevision ?? null }
 }
 
 export async function installOrganizationSource(
   input: Installation,
 ): Promise<ToolSourceInstallation> {
   const source = organizationSettingsSource(input)
-  const first = observe(await input.owner.readTarget(source.target), input, source)
-  const observed =
-    first.kind === 'withdrawn' ? await restored(input, source, first.revision) : first
-  if (observed.kind === 'withdrawn') return { kind: 'unavailable' }
-  if (observed.kind !== 'absent' && observed.kind !== 'outdated') return observed
-  const command = provision(input, source, observed)
-  const result = await input.owner.mutate({
-    ...command,
-    operationId: canonicalDigest({ owner: input.ownerRef, command }),
-  })
-  if (result.kind === 'rejected' && result.reason !== 'revision_conflict')
-    return { kind: 'unavailable' }
-  const settled = observe(await input.owner.readTarget(source.target), input, source)
-  return settled.kind === 'absent' || settled.kind === 'outdated' || settled.kind === 'withdrawn'
-    ? { kind: 'unavailable' }
-    : settled
+  const item = toolOrganizationSourceItem(input)
+  const current = await input.owner.readTarget(source.target)
+  if (current.kind === 'rejected') return { kind: 'unavailable' }
+  const state =
+    current.kind === 'found'
+      ? {
+          kind: 'found',
+          revision: current.projection.ownerRevision,
+          withdrawn: current.withdrawn === true,
+        }
+      : { kind: current.kind }
+  const command = {
+    operationId: canonicalDigest({ owner: input.ownerRef, item, state }),
+    items: [item],
+  }
+  const result = await recognised(() => input.owner.provisionMany(command))
+  if (result.kind !== 'committed') return { kind: 'unavailable' }
+  const outcome = result.items[0]
+  return outcome === undefined ? { kind: 'unavailable' } : { kind: outcome.status, source }
+}
+
+export function installToolOrganizationSource(
+  input: Omit<Installation, 'ownerRef'>,
+): Promise<ToolSourceInstallation> {
+  return installOrganizationSource({ ...input, ownerRef: TOOL_GOVERNANCE_OWNER })
 }

@@ -94,13 +94,20 @@ async function registrationFault(
   options: TenantGovernanceOptions,
   combinations: Combinations,
 ): Promise<string | undefined> {
-  for (const [name, combination] of Object.entries(combinations)) {
-    const result = await options.storage.registerCombination({ ...options.domain, ...combination })
-    if (result.kind === 'rejected_before_accept')
-      return `combination ${name} rejected: ${result.reason}`
-    if (result.kind !== 'registered') return `combination ${name} registration ${result.kind}`
-  }
-  return undefined
+  const entries = Object.entries(combinations).sort(([left], [right]) => left.localeCompare(right))
+  const faults = await Promise.all(
+    entries.map(async ([name, combination]) => {
+      const result = await options.storage.registerCombination({
+        ...options.domain,
+        ...combination,
+      })
+      if (result.kind === 'rejected_before_accept')
+        return `combination ${name} rejected: ${result.reason}`
+      if (result.kind !== 'registered') return `combination ${name} registration ${result.kind}`
+      return undefined
+    }),
+  )
+  return faults.find(fault => fault !== undefined)
 }
 
 export type TenantGovernanceMode = 'provider' | 'reader'

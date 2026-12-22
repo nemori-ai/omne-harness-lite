@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
-import { openDomain, registerInDomain, type WorkerState } from '../src/worker/domain.ts'
+import { openDomain, registerBatchInDomain, type WorkerState } from '../src/worker/domain.ts'
 import { ModuleCache } from '../src/worker/modules.ts'
 import type { RegistrationSpec, WorkerEnv } from '../src/worker/protocol.ts'
 import { domainFile } from './group-support.ts'
@@ -24,10 +24,10 @@ let built: Built
 let env: WorkerEnv
 let state: WorkerState
 
-function envOf(catalog: SqlMaterialCatalog): WorkerEnv {
-  const config = defaultConfig(workspace.storageRoot)
+function envOf(catalog: SqlMaterialCatalog, target: Workspace = workspace): WorkerEnv {
+  const config = defaultConfig(target.storageRoot)
   return {
-    file: domainFile(workspace),
+    file: domainFile(target),
     domain: DOMAIN,
     catalog,
     lockWaitMs: config.lockWaitMs,
@@ -53,12 +53,19 @@ function envOf(catalog: SqlMaterialCatalog): WorkerEnv {
   }
 }
 
-const spec = (version: string, participants: readonly string[]): RegistrationSpec => ({
+const specFor = (
+  source: Built,
+  version: string,
+  participants: readonly string[],
+): RegistrationSpec => ({
   scope: TENANT_A,
   combinationVersion: version,
-  manifestDigest: built.digest(participants),
+  manifestDigest: source.digest(participants),
   participants: [...participants].sort(),
 })
+
+const spec = (version: string, participants: readonly string[]): RegistrationSpec =>
+  specFor(built, version, participants)
 
 function stored(): Readonly<{ migrations: unknown[]; registrations: unknown[] }> {
   const db = state.db
@@ -86,16 +93,16 @@ afterEach(async () => {
 describe('a registration decides its migration in the Worker step that handles it (SPEC 登记)', () => {
   it('answers migration_pending and writes nothing while the readers are not paused', async () => {
     const before = stored()
-    expect(await registerInDomain(env, state, spec('v2', WITH_JOURNAL), false)).toEqual({
-      reply: { kind: 'migration_pending' },
+    expect(await registerBatchInDomain(env, state, [spec('v2', WITH_JOURNAL)], false)).toEqual({
+      reply: { kind: 'batch', replies: [{ kind: 'migration_pending' }] },
       migrated: false,
     })
     expect(stored()).toEqual(before)
   })
 
   it('runs the migration and saves the registration only when the readers are paused', async () => {
-    expect(await registerInDomain(env, state, spec('v2', WITH_JOURNAL), true)).toEqual({
-      reply: { kind: 'registered' },
+    expect(await registerBatchInDomain(env, state, [spec('v2', WITH_JOURNAL)], true)).toEqual({
+      reply: { kind: 'batch', replies: [{ kind: 'registered' }] },
       migrated: true,
     })
     expect(stored()).toEqual({
@@ -109,13 +116,50 @@ describe('a registration decides its migration in the Worker step that handles i
   })
 
   it('saves a new version whose migrations are all applied without paused readers', async () => {
-    expect(await registerInDomain(env, state, spec('v2', ['ledger']), false)).toEqual({
-      reply: { kind: 'registered' },
+    expect(await registerBatchInDomain(env, state, [spec('v2', ['ledger'])], false)).toEqual({
+      reply: { kind: 'batch', replies: [{ kind: 'registered' }] },
       migrated: false,
     })
     expect(stored().registrations).toEqual([
       { combination_version: 'v1' },
       { combination_version: 'v2' },
     ])
+  })
+})
+
+describe('a batch that fails keeps stored answers and reports the rest unavailable', () => {
+  it('rolls back the whole migration and answers unavailable for fresh items', async () => {
+    const badWorkspace = await makeWorkspace()
+    try {
+      const badBuilt = await buildMaterials(badWorkspace, { journal: 'throw' })
+      const badEnv = envOf(badBuilt.catalog, badWorkspace)
+      await mkdir(dirname(domainFile(badWorkspace)), { recursive: true })
+      const badState: WorkerState = {
+        db: null,
+        modules: new ModuleCache(),
+        writeGeneration: null,
+        scope: null,
+      }
+      const base = specFor(badBuilt, 'v1', BOTH)
+      expect((await openDomain(badEnv, badState, base)).kind).toBe('ready')
+      const outcome = await registerBatchInDomain(
+        badEnv,
+        badState,
+        [base, specFor(badBuilt, 'v2', WITH_JOURNAL), specFor(badBuilt, 'v3', WITH_JOURNAL)],
+        true,
+      )
+      expect(outcome.migrated).toBe(true)
+      expect(outcome.reply).toEqual({
+        kind: 'batch',
+        replies: [
+          { kind: 'registered' },
+          { kind: 'unavailable', diagnostic: expect.stringContaining('migration_up_failed') },
+          { kind: 'unavailable', diagnostic: expect.stringContaining('migration_up_failed') },
+        ],
+      })
+      badState.db?.close()
+    } finally {
+      await badWorkspace.remove()
+    }
   })
 })
