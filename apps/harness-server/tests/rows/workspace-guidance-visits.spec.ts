@@ -76,7 +76,9 @@ it.each(['read', 'write'] as const)(
         JSON.stringify(message.content).includes('REACH_INSIDE_723'),
       )
       for (const reply of replies) {
-        expect(reply.content).toMatch(/^done /u)
+        const { content } = reply
+        const words = Array.isArray(content) ? (content[0] as { text?: unknown }).text : content
+        expect(words).toMatch(/^done /u)
         expect(messages.indexOf(reply)).toBeLessThan(reminder)
       }
       expect(after).not.toContain('REACH_OUTSIDE_723')

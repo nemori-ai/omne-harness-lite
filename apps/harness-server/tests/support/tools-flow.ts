@@ -14,8 +14,14 @@ type Message = Readonly<{ role: string; content: unknown }>
 const textOf = (content: unknown): string =>
   typeof content === 'string' ? content : JSON.stringify(content)
 
-/** A reminder is a developer message, or a user message on the Messages interface. */
-const REMINDER_ROLES = ['developer', 'user']
+/** A reminder is a developer message, or on the Messages interface a user message, of one text or several. */
+const isReminder = ({ role, content }: Message): boolean => {
+  const parts: readonly unknown[] = Array.isArray(content) ? content : [{ text: content }]
+  return (
+    (role === 'developer' || role === 'user') &&
+    parts.every(part => String((part as { text?: unknown }).text).startsWith('Runtime context:'))
+  )
+}
 
 /**
  * The last message of a model request that a model answers: a tool result or a person's words. The
@@ -23,13 +29,7 @@ const REMINDER_ROLES = ['developer', 'user']
  */
 export function lastMessageOf(body: string): Message | undefined {
   const messages = (JSON.parse(body) as { messages?: Message[] }).messages ?? []
-  return messages.findLast(
-    message =>
-      !(
-        REMINDER_ROLES.includes(message.role) &&
-        textOf(message.content).startsWith('Runtime context:')
-      ),
-  )
+  return messages.findLast(message => !isReminder(message))
 }
 
 /** Where the person last spelled a command: on the Messages interface a reminder after it is a user message too. */

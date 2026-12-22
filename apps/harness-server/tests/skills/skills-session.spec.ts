@@ -12,6 +12,7 @@ import {
   type ReleaseTree,
   type ScriptedToolCall,
 } from '../support/release-tree.ts'
+import { lastSpelledAt } from '../support/tools-flow.ts'
 import { publishOffline } from './publish-offline.ts'
 import { SAMPLE_LINE } from './support.ts'
 
@@ -32,7 +33,7 @@ function contentText(content: unknown): string {
 
 function turnOf(body: string): Turn {
   const { messages } = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
-  const last = messages.findLastIndex(message => message.role === 'user')
+  const last = lastSpelledAt(messages, /write the weekly report|search again/u)
   return {
     user: contentText(messages[last]?.content),
     results: messages
