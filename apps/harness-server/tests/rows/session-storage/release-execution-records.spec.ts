@@ -48,6 +48,7 @@ const cellBytes = (cell: unknown): number =>
         : 8
 
 function records(tree: ReleaseTree): Reading {
+  const unsettled = unsettledExecutions(tree.storageRoot)
   const totals = Object.fromEntries(TABLES.map(table => [table, { rows: 0, bytes: 0 }])) as Record<
     Table,
     { rows: number; bytes: number }
@@ -71,7 +72,7 @@ function records(tree: ReleaseTree): Reading {
       db.close()
     }
   }
-  return { ...totals, unsettled: unsettledExecutions(tree.storageRoot) }
+  return { ...totals, unsettled }
 }
 
 const total = (reading: Reading): number =>
@@ -197,7 +198,7 @@ it(
             found.some(
               entry =>
                 entry.kind === 'message.system_reminder' &&
-                JSON.stringify(entry.payload).includes('late-done'),
+                /This is its outcome[\s\S]*late-done/.test(JSON.stringify(entry.payload)),
             ),
         )
         expect(sessionEntries(tree, 'call.background-settled')).toBe(1)

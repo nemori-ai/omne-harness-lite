@@ -13,7 +13,7 @@ export function CopyButton({
   size,
   className,
 }: {
-  readonly value: string
+  readonly value: string | (() => string)
 
   readonly label: string
 
@@ -34,7 +34,7 @@ export function CopyButton({
   const copy = async (): Promise<void> => {
     let copied = false
     try {
-      await navigator.clipboard.writeText(value)
+      await navigator.clipboard.writeText(typeof value === 'string' ? value : value())
       copied = true
     } catch {
       copied = false

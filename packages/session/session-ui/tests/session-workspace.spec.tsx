@@ -262,7 +262,7 @@ it('回复增长时，已提交的那几条在 DOM 里一点不变', async () =>
   expect(mutations).toEqual([])
 })
 
-it('列表项有最近活动时刻时归在它那一段的段名下，行上不写时间，精确的时刻在这一行的提示里', async () => {
+it('列表项有最近活动时刻时在标题下写离现在多久，精确的时刻在这一行的提示里', async () => {
   const fake = createFakeClient()
   await mountModule(fake.client, TENANT)
   const at = parseInstant('2026-11-13T07:00:00Z')
@@ -273,8 +273,8 @@ it('列表项有最近活动时刻时归在它那一段的段名下，行上不�
   await settle()
   const nav = screen.getByRole('navigation', { name: '会话列表' })
   expect(nav.querySelector('time')).toBeNull()
-  expect(nav.querySelector('.omne-sessions-when')?.textContent).toBe('更早')
-  expect(screen.getByRole('button', { name: '有时刻的' }).getAttribute('title')).toBe(
+  expect(nav.querySelector('.omne-session-item-age')?.textContent).not.toBe('')
+  expect(screen.getByRole('button', { name: /^有时刻的/u }).getAttribute('title')).toBe(
     formatInstant('2026-11-13T07:00:00Z'),
   )
 })

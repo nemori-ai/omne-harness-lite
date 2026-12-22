@@ -75,14 +75,14 @@
   --kami-bubble-assistant: light-dark(#faf9f5, #252521);
   --kami-bubble-ink: light-dark(#1b365d, #d1dfed);
   --kami-sidebar-selected: light-dark(#dedcd0, #33332c);
-  --kami-chart-1: light-dark(#1b365d, #9bb8d8);
-  --kami-chart-2: light-dark(#3e6149, #a4c39f);
-  --kami-chart-3: light-dark(#79562a, #dfbf87);
-  --kami-chart-4: light-dark(#963f36, #e1a094);
-  --kami-chart-5: light-dark(#2f6f73, #8fc7c4);
-  --kami-chart-6: light-dark(#6b4a7a, #c4a6d4);
-  --kami-chart-7: light-dark(#7a6d22, #d6c97c);
-  --kami-chart-8: light-dark(#5b6470, #b3bcc8);
+  --kami-chart-1: light-dark(#275294, #3675ac);
+  --kami-chart-2: light-dark(#767613, #8e9b48);
+  --kami-chart-3: light-dark(#643c7d, #8065ae);
+  --kami-chart-4: light-dark(#00988e, #19b39d);
+  --kami-chart-5: light-dark(#7b3259, #9b5076);
+  --kami-chart-6: light-dark(#4a84c4, #5a94d6);
+  --kami-chart-7: light-dark(#53701a, #74932e);
+  --kami-chart-8: light-dark(#a35fb0, #ad78c4);
 }
 
 :root,

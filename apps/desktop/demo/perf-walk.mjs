@@ -127,6 +127,16 @@ const HELPERS = `
   })).click()
   const composer = () => wait('the composer', () => document.querySelector('textarea[aria-label="输入消息"]'))
   const page = () => document.querySelector('section[data-page=conversation]:not([hidden])')
+  const newSession = async () => {
+    for (let tries = 0; tries < 8; tries += 1) {
+      await press('button', '新建会话')
+      await sleep(100)
+      await wait('the new session settled', () => byText('button', '新建会话')?.disabled === false)
+      if (document.querySelector('textarea[aria-label="输入消息"]')) return
+      await sleep(3000)
+    }
+    throw new Error('no session could be made')
+  }
   const say = async text => {
     fill(await composer(), text)
     await press('button[type=submit]', '发送')
@@ -193,8 +203,7 @@ async function seed(browser, origin) {
      fill(document.querySelector('input[name=credential]'), ${JSON.stringify(ACCOUNT.credential)})
      await press('button[type=submit]', '注册并登录')
      await wait('the sidebar', () => document.querySelector('.shell-sidebar'))
-     await press('button', '新建会话')
-     await composer()`,
+     await newSession()`,
   )
   for (let turn = 1; turn <= turns; turn += 1)
     await run(
@@ -205,7 +214,7 @@ async function seed(browser, origin) {
          document.querySelector('button[aria-label^="停止"]') === null &&
          page().innerText.lastIndexOf('删掉旧文件') > page().innerText.lastIndexOf('第 ${turn} 句'))`,
     )
-  await run(browser, `await press('button', '新建会话'); await composer(); await sleep(300)`)
+  await run(browser, `await newSession(); await sleep(300)`)
 }
 
 const SCENES = {
@@ -283,7 +292,7 @@ const SCENES = {
     }
   },
   async streaming({ browser }) {
-    await run(browser, `await press('button', '新建会话'); await composer(); await sleep(1500)`)
+    await run(browser, `await newSession(); await sleep(1500)`)
     return {
       'reply streaming': await measure(browser, async () => {
         const writtenMs = await run(

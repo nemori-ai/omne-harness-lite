@@ -207,6 +207,30 @@ it('InlineNotice draws a result not known in the neutral tone, as a status', () 
   const [unknown, neutral] = screen.getAllByRole('status')
   expect(unknown?.getAttribute('data-tone')).toBe('neutral')
   expect(unknown?.className).toBe(neutral?.className)
+  expect(unknown?.querySelector('svg')?.outerHTML).not.toBe(
+    neutral?.querySelector('svg')?.outerHTML,
+  )
+})
+
+it('InlineNotice puts what can be done beside the words, before nothing but the way to close it', () => {
+  render(
+    <InlineNotice
+      title="没接通"
+      detail="ECONNRESET"
+      action={{ label: '重试', onClick: () => undefined }}
+      onDismiss={() => undefined}
+    >
+      说明
+    </InlineNotice>,
+  )
+  const parts = [...screen.getByRole('alert').children]
+  expect(parts.map(part => part.getAttribute('aria-label') ?? part.textContent)).toEqual([
+    '',
+    expect.stringMatching(/^没接通.*说明/u),
+    '重试',
+    '关闭',
+  ])
+  expect(parts[1]?.textContent).toContain('详情')
 })
 
 it('NoticeLine tells a refusal in red and an unavailable read in caution as alerts, and an unknown result neutral as a status', () => {

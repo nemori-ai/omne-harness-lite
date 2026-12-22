@@ -132,7 +132,7 @@ it('P1 draws the effective calendar as facts, and every shipped calendar as one 
   const effective = rowOf('中国法定节假日')
   expect(effective.querySelector('.setting-row-label')?.textContent).toBe('中国法定节假日生效')
   expect(effective.querySelector('.setting-row-hint')?.textContent).toBe(
-    'Asia/Shanghai · 覆盖到 2026-12-31',
+    'Asia/Shanghai · 覆盖到 2026 年 12 月 31 日',
   )
   const other = rowOf('日本法定节假日')
   expect(other.querySelector('.setting-row-label')?.textContent).toBe('日本法定节假日')
@@ -334,7 +334,7 @@ it('H1 the health joins the rows: one state word at the row end from the table, 
   const late = rowOf('美国联邦假日')
   expect(wordOf(late)).toBe('待处理')
   expect(late.querySelector('.setting-row-hint')?.textContent).toBe(
-    'America/New_York · 覆盖到 2026-12-31，还剩 29 天',
+    'America/New_York · 覆盖到 2026 年 12 月 31 日，还剩 29 天',
   )
   expect(wordOf(rowOf('Asia/Seoul 的一份日历'))).toBe('排队中')
   expect(document.querySelector('#calendar-shipped')?.textContent).not.toContain('kr-holidays')
