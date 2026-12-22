@@ -189,6 +189,38 @@ describe('the direct way in', () => {
     })
   })
 
+  it('the agent of a session nobody attends sets its goal on its own standing: drafted and confirmed by it, nobody woken, set once and never revised', async () => {
+    const { goals, direct, sessions, store } = world()
+    const agent = { session: JOB, words: null, draftedBy: 'agent', by: 'call-1' } as const
+    const set = value(await goals.write(OWNER, direct(agent)))
+    expect(set.state).toMatchObject({ status: 'active', attendance: 'unattended', revision: 1 })
+    expect(set.history).toEqual([
+      {
+        revision: 1,
+        via: 'direct',
+        words: null,
+        draftedBy: 'agent',
+        confirmedBy: 'call-1',
+        operation: 'op-1',
+        at: '2026-11-25T00:00:01.000Z',
+      },
+    ])
+    expect(set.wake).toBeNull()
+    expect(store.rows(TENANT).at(-1)?.wake).toBeNull()
+    await goals.reconcile(TENANT)
+    expect(sessions.woken).toEqual([])
+    const again = direct({ ...agent, operation: 'op-2' })
+    expect(refusal(await goals.write(OWNER, again))).toEqual({
+      kind: 'state',
+      reason: 'goal-in-progress',
+    })
+    const revise = direct({ ...agent, operation: 'op-3', proposal: ADD_RULE })
+    expect(refusal(await goals.write(OWNER, revise))).toEqual({
+      kind: 'state',
+      reason: 'nobody-attends',
+    })
+  })
+
   it('after the goal of a creator ended, the person of the session sets their own goal, which stands for them', async () => {
     const { goals, direct } = world()
     const job = { session: SESSION, draftedBy: 'creator', by: 'schedule-job:1' } as const

@@ -16,7 +16,9 @@
       "config": {
         "maxJsonDepth": 128
       },
-      "roles": ["storage"]
+      "roles": [
+        "storage"
+      ]
     },
     {
       "id": "identity",
@@ -1046,7 +1048,12 @@
       "id": "agent-host",
       "plugin": "agentHostRow",
       "config": {
-        "jointCommits": ["message", "context-transition", "custody", "processed"],
+        "jointCommits": [
+          "message",
+          "context-transition",
+          "custody",
+          "processed"
+        ],
         "coordination": "coordinated"
       }
     },
@@ -1119,7 +1126,12 @@
       "id": "slash-command",
       "plugin": "slashCommandRow",
       "config": {
-        "declaredSources": ["session-commands", "skill", "prompt", "goal-command"],
+        "declaredSources": [
+          "session-commands",
+          "skill",
+          "prompt",
+          "goal-command"
+        ],
         "timeoutMs": 5000
       }
     },
@@ -1348,7 +1360,9 @@
       "id": "system-extensions",
       "plugin": "systemExtensionsRow",
       "config": {
-        "declared": ["goal-check"]
+        "declared": [
+          "goal-check"
+        ]
       }
     },
     {

@@ -118,7 +118,13 @@ async function standingOf(
   return who?.column === 'login' && tenantEquals(who.principal.tenant, tenant) ? 'person' : 'none'
 }
 
-export function createGoalAuthority(ports: AuthorityPorts): GoalAuthority {
+export type AuthorityOptions = Readonly<{ agentSets: boolean }>
+
+export function createGoalAuthority(
+  ports: AuthorityPorts,
+  options: AuthorityOptions,
+): GoalAuthority {
+  const ofTheAgent = options.agentSets ? new Set([...OF_THE_AGENT, 'set' as const]) : OF_THE_AGENT
   return {
     async decide(caller, session, action) {
       const tenant = tenantCodec.parse(caller.tenant)
@@ -126,22 +132,24 @@ export function createGoalAuthority(ports: AuthorityPorts): GoalAuthority {
       const checked = checkedPrincipal(caller.subject)
       const standing = await standingOf(ports.verifier(), checked ?? caller.subject, tenant.value)
       if (standing === 'unavailable') return 'unavailable'
-      return allowed(standing, checked !== undefined, session, action) ? 'permitted' : 'denied'
+      const permitted = allowed(standing, checked !== undefined, session, action, ofTheAgent)
+      return permitted ? 'permitted' : 'denied'
     },
   }
 }
 
-/** What each standing may ask: a person what only a person does; the creator of a session nobody attends to set, read, cancel and abort; the work of a session what its agent does through its tool; the check of that work only to observe. */
+/** What each standing may ask: a person what only a person does; the creator of a session nobody attends to set, read, cancel and abort; the work of a session what its agent does through its tool, and to set its own goal where the assembly lets it; the check of that work only to observe. */
 function allowed(
   standing: Exclude<Standing, 'unavailable'>,
   checking: boolean,
   session: string,
   action: GoalAction,
+  ofTheAgent: ReadonlySet<GoalAction>,
 ): boolean {
   if (standing === 'none') return false
   if (standing === 'person') return !checking && OF_THE_PERSON.has(action)
   if (standing === 'creator') return !checking && OF_THE_CREATOR.has(action)
   if (standing === 'examining') return !checking && action === 'rerun'
   if (standing.session !== session) return false
-  return checking ? action === 'observe' : OF_THE_AGENT.has(action)
+  return checking ? action === 'observe' : ofTheAgent.has(action)
 }

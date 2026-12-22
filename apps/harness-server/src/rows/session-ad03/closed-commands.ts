@@ -5,6 +5,7 @@ import type { ResidentTool } from '@omne-harness/session-contract'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import { closedCommands } from '../../entry/meta-capabilities.ts'
 import { releaseDefinitionOf, releaseOf } from '../../entry/tool-release.ts'
+import { agentSetsGoalOf } from '../goal/examines.ts'
 import { recordedHeldTool } from '../tool-host/held-recorded.ts'
 
 /** The definitions of the tools a session keeps: of the release, carried by the resident, or the version of a tenant's tool it took. Undefined while it keeps a tool and the release cannot be trusted; a tool whose definition cannot be read now is left out. */
@@ -34,8 +35,7 @@ export function sessionClosedCommands(
 ): NonNullable<SessionModesPluginInput['closed']> {
   return async ({ access, residents, interaction }) => {
     const definitions = await residentDefinitions(ctx, access, residents)
-    return definitions === undefined
-      ? undefined
-      : closedCommands(definitions, interaction, 'session')
+    const facts = { ...interaction, agentSetsGoal: agentSetsGoalOf(ctx) }
+    return definitions === undefined ? undefined : closedCommands(definitions, facts, 'session')
   }
 }

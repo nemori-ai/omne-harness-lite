@@ -11,7 +11,6 @@ export const MAY_USE_THE_SCREEN = process.env['OMNE_TESTBED_SCREEN'] === '1'
 
 type Options = Readonly<Record<string, string | number>>
 
-/** One program of the testbed while it runs, and what it wrote. */
 export class Running {
   readonly log: string
   private readonly opened: ChildProcess

@@ -21,7 +21,6 @@ import type { AppRun, DesktopEyes, Look, SeenElement, SeenWindow } from './eyes.
 import { judgeApp, type Exclusion, type Judged } from './rules.ts'
 
 export type DesktopPolicy = Readonly<{
-  /** How long a start waits for the person's hands to rest. */
   startWaitMs: number
   outline: number
   matches: number
@@ -311,7 +310,6 @@ export class Desktop {
     return held
   }
 
-  /** The window a reference means, if it is still that window of that run, of an application this call was allowed. */
   private async place(
     tenant: string,
     scope: string,

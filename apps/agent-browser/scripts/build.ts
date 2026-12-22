@@ -14,6 +14,8 @@ const ARCH = { arm64: 'arm64', x64: 'x86_64' }[process.arch as 'arm64' | 'x64']
 export const outDir = join(appDir, 'out', process.arch === 'arm64' ? 'mac-arm64' : 'mac')
 export const appPath = join(outDir, `${PRODUCT_NAME}.app`)
 
+const scriptsDir = join(appDir, 'dist')
+
 const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -29,14 +31,15 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
 </dict></plist>
 `
 
-async function pageScripts(into: string): Promise<void> {
+async function buildPageScripts(): Promise<void> {
+  rmSync(scriptsDir, { recursive: true, force: true })
   for (const name of ['isolated', 'page'])
     await build({
       root: appDir,
       configFile: false,
       logLevel: 'warn',
       build: {
-        outDir: into,
+        outDir: scriptsDir,
         emptyOutDir: false,
         minify: true,
         target: 'safari17',
@@ -52,12 +55,11 @@ async function pageScripts(into: string): Promise<void> {
 
 export async function buildHost(): Promise<void> {
   const contents = join(appPath, 'Contents')
-  const made = join(appDir, 'dist')
-  for (const path of [appPath, made]) rmSync(path, { recursive: true, force: true })
+  rmSync(appPath, { recursive: true, force: true })
   for (const name of ['MacOS', 'Resources']) mkdirSync(join(contents, name), { recursive: true })
-  await pageScripts(made)
+  await buildPageScripts()
   for (const name of ['isolated.js', 'page.js'])
-    copyFileSync(join(made, name), join(contents, 'Resources', name))
+    copyFileSync(join(scriptsDir, name), join(contents, 'Resources', name))
   writeFileSync(join(contents, 'Info.plist'), plist)
   const native = join(appDir, 'native')
   const sources = readdirSync(native)
@@ -71,4 +73,10 @@ export async function buildHost(): Promise<void> {
   run('codesign', ['--force', '--options', 'runtime', '--sign', '-', appPath])
 }
 
-if (import.meta.main) await buildHost()
+if (import.meta.main) {
+  if (process.platform === 'darwin') await buildHost()
+  else {
+    await buildPageScripts()
+    process.stdout.write('agent-browser: the host builds on macOS only; built the page scripts\n')
+  }
+}

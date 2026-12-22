@@ -3,7 +3,6 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { ToolCallId, FixedToolRequest } from '@omne-harness/tool-contract'
 import type { ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 
-/** One call of a release tool as its row sees it. */
 export type ReleaseCall = Readonly<{
   principal: unknown
   tenant: TenantId
@@ -14,10 +13,7 @@ export type ReleaseCall = Readonly<{
 /** What the domain of one release tool does beside its calls. The tool rows ask by the name of the tool and know no domain. */
 export type ToolCompanion = Readonly<{
   tool: string
-  /**
-   * What a call is told before anybody is asked to allow it; null when there is something to ask. It answers for that
-   * call alone, and the others of its batch go on.
-   */
+  /** What this call alone is told before anybody is asked to allow it; null when there is something to ask. */
   answerBefore?(
     ctx: Context,
     input: Readonly<{
