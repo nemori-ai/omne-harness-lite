@@ -364,14 +364,17 @@ describe('the gates of one plugin allowed together', () => {
     expect(allowGates).not.toHaveBeenCalled()
   })
 
-  it('enabled with more than one gate that asks, one button sets them all; one gate is set in its own row', () => {
+  it('enabled with more than one gate that asks, one item of the menu sets them all; one gate is set in its own row', () => {
     const { allowGates } = opened(true, GATES)
     expect(screen.getByText(/有 3 项每次先问你。/u)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '都改成自动' }))
+    fireEvent.keyDown(screen.getByRole('button', { name: '更多' }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitem', { name: '都改成自动' }))
     expect(allowGates.mock.calls).toEqual([['tool-kit', GATES]])
     cleanup()
     opened(true, ['invoke'])
-    expect(screen.queryByRole('button', { name: '都改成自动' })).toBeNull()
+    expect(screen.queryByText(/每次先问你/u)).toBeNull()
+    fireEvent.keyDown(screen.getByRole('button', { name: '更多' }), { key: 'Enter' })
+    expect(screen.queryByRole('menuitem', { name: '都改成自动' })).toBeNull()
   })
 })
 

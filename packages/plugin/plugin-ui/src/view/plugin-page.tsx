@@ -37,6 +37,7 @@ import {
   type JSX,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import type {
   DeclaredSettings,
@@ -448,17 +449,14 @@ export function PluginReading({
             else view.setEnabled(row.name, true)
           }}
         />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton ref={more} label="更多" aria-busy={pressed?.request.kind === 'remove'}>
-              <MoreIcon aria-hidden="true" />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setClearing(true)}>删掉它存的东西…</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => ask('remove')}>移除整份…</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <MoreMenu
+          trigger={more}
+          busy={pressed?.request.kind === 'remove'}
+          asking={row.enabled ? gates : []}
+          allow={keys => view.allowGates(row.name, keys)}
+          clear={() => setClearing(true)}
+          remove={() => ask('remove')}
+        />
       </ReadingToolbar>
       <ReadingDocument>
         <h2 ref={heading} className="plugin-view-title" tabIndex={-1} data-initial-focus="">
@@ -493,8 +491,7 @@ export function PluginReading({
             permissions={settings.filter(setting => setting.view.kind !== 'ordinary')}
             Row={view.Row}
             own={own}
-            asking={gates}
-            allow={keys => view.allowGates(row.name, keys)}
+            asking={gates.length}
           />
         )}
         {kind === PLUGIN_KIND && <OperatorSection face={operator} name={row.name} />}
@@ -521,6 +518,41 @@ export function PluginReading({
   )
 }
 
+function MoreMenu({
+  trigger,
+  busy,
+  asking,
+  allow,
+  clear,
+  remove,
+}: Readonly<{
+  trigger: RefObject<HTMLButtonElement | null>
+  busy: boolean
+  asking: PluginEntry['asking']
+  allow: (keys: readonly string[]) => void
+  clear: () => void
+  remove: () => void
+}>): JSX.Element {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton ref={trigger} label="更多" aria-busy={busy}>
+          <MoreIcon aria-hidden="true" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {asking.length > 1 && (
+          <DropdownMenuItem onSelect={() => allow(asking.map(gate => gate.key))}>
+            都改成自动
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={clear}>删掉它存的东西…</DropdownMenuItem>
+        <DropdownMenuItem onSelect={remove}>移除整份…</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 function ActionLine({
   action,
   confirm,
@@ -538,15 +570,13 @@ function SettingsSection({
   Row,
   own,
   asking,
-  allow,
 }: Readonly<{
   enabled: boolean
   nothingToSet: boolean
   permissions: PluginEntry['settings']
   Row: PluginView['Row']
   own: ReturnType<typeof useDeclared>
-  asking: PluginEntry['asking']
-  allow: (keys: readonly string[]) => void
+  asking: number
 }>): JSX.Element {
   const OwnRow = own.Row
   return (
@@ -558,12 +588,9 @@ function SettingsSection({
         <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
       ) : (
         <>
-          {asking.length > 1 && (
+          {asking > 1 && (
             <p className="plugin-view-hint">
-              有 {asking.length} 项每次先问你。
-              <Button variant="link" onClick={() => allow(asking.map(gate => gate.key))}>
-                都改成自动
-              </Button>
+              有 {asking} 项每次先问你。要一次放行，在「更多」里选「都改成自动」。
             </p>
           )}
           <ul className="plugin-view-settings">

@@ -34,7 +34,7 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
   await test.step('its permission is set here', async () => {
     await expect(view.getByRole('heading', { name: '设置与权限' })).toBeVisible()
     await expect(view.getByText('调用这份插件的工具').first()).toBeVisible({ timeout: 30_000 })
-    await expect(view.getByText('有 2 项每次先问你。')).toBeVisible({ timeout: 30_000 })
+    await expect(view.getByText(/有 2 项每次先问你。/u)).toBeVisible({ timeout: 30_000 })
   })
 
   await test.step('the tool it brought is in the tools only to see, and the way back opens this page', async () => {
