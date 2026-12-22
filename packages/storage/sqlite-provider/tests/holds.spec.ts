@@ -105,16 +105,70 @@ describe('the holds of one connection', () => {
     expect(holds.epochOf(KEY)).toBeUndefined()
   })
 
+  it.each([
+    ['released', (holds: Holds) => holds.released('tenant-a/domain-b')],
+    [
+      'stood',
+      (holds: Holds) =>
+        holds.stand('tenant-a/domain-b', async () => ({
+          kind: 'unavailable',
+          diagnostic: 'not now',
+        })),
+    ],
+  ] as const)(
+    'keeps an opened epoch when another domain is %s while the open is in flight',
+    async (_what, other) => {
+      let resolve!: (answer: OpenAnswer) => void
+      const holds = new Holds(
+        { owner: 'worker-2', claims: () => true },
+        () => new Promise(r => void (resolve = r)),
+      )
+      const opening = holds.hold(KEY)
+      await other(holds)
+      resolve({ kind: 'opened', epoch: 9 })
+      await opening
+      expect(holds.epochOf(KEY)).toBe(9)
+    },
+  )
+
+  it('keeps the newer of what an open and a stand of the same domain said, whichever answer comes first', async () => {
+    const AT = { committed: { generation: 1, seq: 0 }, lastByOthers: 0 }
+    const before = { kind: 'held', owner: 'worker-1', ...AT, epoch: 8 } as const
+    let resolve!: (answer: OpenAnswer) => void
+    const made = () =>
+      new Holds(
+        { owner: 'worker-2', claims: () => true },
+        () => new Promise(r => void (resolve = r)),
+      )
+    for (const said of [before, { kind: 'unavailable', diagnostic: 'not now' } as const]) {
+      const standFirst = made()
+      const opening = standFirst.hold(KEY)
+      await standFirst.stand(KEY, async () => said)
+      resolve({ kind: 'opened', epoch: 9 })
+      await opening
+      expect(standFirst.epochOf(KEY)).toBe(9)
+    }
+    const openFirst = made()
+    const opening = openFirst.hold(KEY)
+    resolve({ kind: 'opened', epoch: 9 })
+    await opening
+    await openFirst.stand(KEY, async () => before)
+    expect(openFirst.epochOf(KEY)).toBe(9)
+  })
+
   it('takes what the ledger just said over what it remembered: held forgets the epoch, opened keeps the new one', async () => {
     const { calls, ask } = asked([{ kind: 'opened', epoch: 4 }])
     const holds = new Holds({ owner: 'worker-2', claims: () => true }, ask)
     const AT = { committed: { generation: 1, seq: 0 }, lastByOthers: 0 }
     await holds.hold(KEY)
-    holds.stood(KEY, { kind: 'held', owner: 'worker-1', ...AT, epoch: 5 })
+    await holds.stand(KEY, async () => ({ kind: 'held', owner: 'worker-1', ...AT, epoch: 5 }))
     expect(holds.epochOf(KEY)).toBeUndefined()
-    holds.stood(KEY, { kind: 'opened', ...AT, epoch: 6 })
+    await holds.stand(KEY, async () => ({ kind: 'opened', ...AT, epoch: 6 }))
     expect(holds.epochOf(KEY)).toBe(6)
-    holds.stood(KEY, { kind: 'unavailable', diagnostic: 'storage_service_gone' })
+    await holds.stand(KEY, async () => ({
+      kind: 'unavailable',
+      diagnostic: 'storage_service_gone',
+    }))
     expect(holds.epochOf(KEY)).toBe(6)
     expect(await holds.hold(KEY)).toEqual({ kind: 'opened', epoch: 6 })
     expect(calls).toHaveLength(1)
