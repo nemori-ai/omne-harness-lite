@@ -44,7 +44,7 @@ module.exports = {
       from: {
         path: '^(packages|apps|tools|benchmarks)/',
         pathNot:
-          '^packages/computer/|^apps/harness-server/(src/rows/computer/|src/entry/tool-release-manifest\\.ts$|tests/)',
+          '^packages/computer/|^apps/harness-server/(src/rows/(computer/|host-facilities\\.ts$)|src/entry/tool-release-manifest\\.ts$|tests/)',
       },
       to: { path: '^packages/computer/' },
     },
@@ -55,7 +55,7 @@ module.exports = {
       severity: 'error',
       from: {
         path: '^apps/harness-server/src/',
-        pathNot: '^apps/harness-server/src/(rows/computer/|release-plugins\\.ts$|cordis\\.ts$)',
+        pathNot: '^apps/harness-server/src/rows/(computer/|(host-devices|tool-companions)\\.ts$)',
       },
       to: { path: '^apps/harness-server/src/rows/computer/' },
     },

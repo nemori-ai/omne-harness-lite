@@ -3,7 +3,6 @@ import type { Absence, AppKey, Permission, WindowFrame } from '@omne-harness/com
 /** Parts of the system itself that are treated by what they are, whatever they declare. */
 export type SystemPart = 'settings' | 'automation' | 'secrets' | 'authorization'
 
-/** What an application tells the system about itself, and what the system knows of it. */
 export type AppFacts = Readonly<{
   key: AppKey
   name: string
@@ -12,7 +11,6 @@ export type AppFacts = Readonly<{
   runsScripts: boolean
   givesPasswords: boolean
   part: SystemPart | null
-  /** One of this product's own programs. */
   ours: boolean
 }>
 
@@ -53,7 +51,6 @@ export type Readiness =
 /** The one program that touches the system. Every question may be asked again: none but `start` and `guide` does anything. */
 export interface DesktopEyes {
   readiness(): Promise<Readiness>
-  /** Shows what the system asks before it gives these, waits a while for the person, and says what is still missing. */
   guide(permissions: readonly Permission[]): Promise<readonly Permission[]>
   apps(): Promise<readonly AppRun[]>
   windows(run: string): Promise<readonly SeenWindow[] | 'gone' | 'withheld'>

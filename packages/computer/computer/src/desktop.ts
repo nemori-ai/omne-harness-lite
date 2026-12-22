@@ -27,7 +27,6 @@ export type DesktopPolicy = Readonly<{
   matches: number
   readChars: number
   frameLongSide: number
-  /** Windows one scope may have at once. */
   windows: number
 }>
 
@@ -42,8 +41,8 @@ export const DEFAULT_DESKTOP_POLICY: DesktopPolicy = {
 
 export type DesktopOptions = Readonly<{
   eyes: DesktopEyes
-  /** The one tenant this desktop belongs to. */
-  tenant: string
+  /** The one tenant this desktop belongs to; undefined while there is none. */
+  owner: () => Promise<string | undefined>
   listed: () => readonly Exclusion[]
   now: () => string
   policy?: Partial<DesktopPolicy>
@@ -65,7 +64,6 @@ const refused = (refusal: Refusal): Extract<Answer<never>, { kind: 'refused' }> 
   refusal,
 })
 
-/** The desktop of this machine: who may look at what, which window a reference means, and what the last look found. */
 export class Desktop {
   private readonly eyes: DesktopEyes
   private readonly options: DesktopOptions
@@ -132,7 +130,7 @@ export class Desktop {
     const lost = lookLost(seen) ?? (await this.elsewhere(allowed, window.id, input.allowed))
     if (lost !== undefined) return lost
     const held = this.hold(scope, started.run, window.id)
-    return this.brief(allowed, held, window, seen as Seen, started.launch)
+    return this.brief(allowed, held, window, seen as Seen, started.launch, tenant)
   }
 
   async find(
@@ -205,12 +203,13 @@ export class Desktop {
   }
 
   /** Lets go of one window, or of all this scope has. The windows themselves stay as they are. */
-  done(
+  async done(
     tenant: string,
     scope: string,
     window: WindowRef | null,
-  ): Answer<Readonly<{ released: number }>> {
-    if (tenant !== this.options.tenant) return refused({ why: 'away', because: 'another-tenant' })
+  ): Promise<Answer<Readonly<{ released: number }>>> {
+    const foreign = await this.foreign(tenant)
+    if (foreign !== undefined) return foreign
     const mine = this.scopes.get(scope)
     const going = [...(mine?.keys() ?? [])].filter(ref => window === null || ref === window)
     for (const ref of going) this.drop(scope, ref)
@@ -228,8 +227,15 @@ export class Desktop {
     if (mine?.size === 0) this.scopes.delete(scope)
   }
 
+  private async foreign(tenant: string) {
+    return tenant === (await this.options.owner())
+      ? undefined
+      : refused({ why: 'away', because: 'another-tenant' })
+  }
+
   private async away(tenant: string, needs: readonly Permission[]) {
-    if (tenant !== this.options.tenant) return refused({ why: 'away', because: 'another-tenant' })
+    const foreign = await this.foreign(tenant)
+    if (foreign !== undefined) return foreign
     const ready = await this.eyes.readiness()
     if (ready.kind === 'away') return refused({ why: 'away', because: ready.because })
     const [first, ...rest] = ready.missing.filter(permission => needs.includes(permission))
@@ -341,7 +347,6 @@ export class Desktop {
     return { held: place.held, seen: seen as Seen, items: this.items(place.held, seen as Seen) }
   }
 
-  /** The site a call would land on: of the window it names, else of the one it would find first. */
   private async siteAhead({ run, judged }: Known, wanted: WindowRef | null) {
     if (judged.class !== 'web' || run.run === null) return null
     if (wanted !== null) {
@@ -376,13 +381,13 @@ export class Desktop {
     window: SeenWindow,
     seen: Seen,
     launch: Launch | null,
+    tenant: string,
   ): Promise<Answer<WindowBrief>> {
     const items = this.items(held, seen)
     const outline = items.filter(worthTelling).slice(0, this.policy.outline)
     const reading = readingOf(seen)
     const frame =
-      reading === 'none' &&
-      (await this.away(this.options.tenant, ['screen-recording'])) === undefined
+      reading === 'none' && (await this.away(tenant, ['screen-recording'])) === undefined
         ? await this.frame(held, null, this.policy.frameLongSide)
         : null
     return given({

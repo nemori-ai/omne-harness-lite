@@ -35,7 +35,7 @@ export class Running {
   }
 
   async first(kind: string, withinMs = 15_000): Promise<Line> {
-    for (const until = Date.now() + withinMs; Date.now() < until; await sleep(50)) {
+    for (let left = withinMs / 50; left > 0; left -= 1, await sleep(50)) {
       const found = this.lines().find(line => line.kind === kind)
       if (found !== undefined) return found
       const stopped = this.lines().find(line => line.kind === 'stopped')

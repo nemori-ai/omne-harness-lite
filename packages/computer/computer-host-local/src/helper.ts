@@ -9,16 +9,12 @@ import { HelperReader, PROTOCOL, type HelperMessage } from './wire.ts'
 
 /** The helper went, or never came, or did not answer in time. What it was asked last may have been done or not. */
 export class HelperLost extends Error {}
-/** It answered that it could not do this. */
 export class HelperFailed extends Error {}
 
 export type Heard = Readonly<{ answer: unknown; bytes?: Uint8Array }>
 export type HelperLaunch = (socket: string, token: string) => Promise<void>
 
-/**
- * The service of the system that opens applications starts it, not this process: the system gives a permission to whatever
- * a program was started by, and that must be the helper alone and not everything this server runs.
- */
+/** Not started by this process: the system gives a permission to whatever started a program, and so to all this server runs. */
 export const launchBySystem =
   (app: string): HelperLaunch =>
   async (socket, token) => {
@@ -68,7 +64,6 @@ class Line {
     })
   }
 
-  /** The helper goes with its line. */
   end(because: string): void {
     this.gone = true
     this.socket.destroy()
@@ -77,7 +72,6 @@ class Line {
   }
 }
 
-/** The helper of this machine: started when it is first asked, and again when it is asked after it went. */
 export class Helper {
   private readonly options: HelperOptions
   private line: Line | undefined
@@ -97,7 +91,6 @@ export class Helper {
     this.line?.end('closed')
   }
 
-  /** Everybody who finds it gone waits for one start. */
   private started(): Promise<Line> {
     this.starting ??= this.start()
       .then(line => (this.line = line))

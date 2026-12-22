@@ -1,7 +1,7 @@
 import type { Allowed, Answer, Refusal } from '@omne-harness/computer-contract'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { Desktop, type DesktopPolicy, type Exclusion } from '../src/index.ts'
+import { Desktop, desktopOwner, type DesktopPolicy, type Exclusion } from '../src/index.ts'
 import { appFacts, scriptedDesktop, scriptedEyes, seen, type ScriptedApp } from '../src/testing.ts'
 
 const TENANT = 'mine'
@@ -27,7 +27,7 @@ function world(apps: ScriptedApp[] = [notes()], policy: Partial<DesktopPolicy> =
   const listed: Exclusion[] = []
   const desktop = new Desktop({
     eyes: scriptedEyes(paper),
-    tenant: TENANT,
+    owner: async () => TENANT,
     listed: () => listed,
     now: () => '2026-01-01T00:00:00Z',
     policy,
@@ -133,7 +133,7 @@ describe('what a reference means', () => {
     expect(whyOf(await shot('s'))).toBe('given')
     expect(whyOf(await shot('t'))).toBe('closed')
     expect(whyOf(await shot('s', { ...NOTES, app: 'Mail' }))).toBe('closed')
-    expect(desktop.done(TENANT, 's', null)).toEqual({ kind: 'given', value: { released: 1 } })
+    expect(await desktop.done(TENANT, 's', null)).toEqual({ kind: 'given', value: { released: 1 } })
     expect(whyOf(await shot('s'))).toBe('closed')
   })
 
@@ -206,7 +206,7 @@ describe('who may look', () => {
       await desktop.find('other', 's', { ...input, query: '', role: null }),
       await desktop.read('other', 's', { ...input, what: 'text', scope: null, cursor: null }),
       await desktop.shot('other', 's', { ...input, scope: null, longSide: 1 }),
-      desktop.done('other', 's', null),
+      await desktop.done('other', 's', null),
     ]
     const fixed = { kind: 'refused', refusal: { why: 'away', because: 'another-tenant' } }
     expect(answers).toEqual(answers.map(() => fixed))
@@ -367,5 +367,29 @@ describe('why nobody can look now', () => {
     expect(await world([notes(), twin]).open()).toMatchObject({
       refusal: { why: 'many-apps', apps: [{ key: 'key.notes' }, { key: 'key.twin' }] },
     })
+  })
+})
+
+describe('whose desktop it is', () => {
+  const askedOf = (...lists: readonly (readonly string[])[]) => {
+    let at = 0
+    return async () => lists[Math.min(at++, lists.length - 1)]!
+  }
+
+  it('is the tenant the deployment names, whoever else there is', async () => {
+    expect(await desktopOwner('b', askedOf(['a', 'b']))()).toBe('b')
+  })
+
+  it('is the only one there is, and stays that one when others come', async () => {
+    const owner = desktopOwner(undefined, askedOf([], ['a'], ['a', 'b']))
+    expect([await owner(), await owner(), await owner()]).toEqual([undefined, 'a', 'a'])
+  })
+
+  it('is nobody among several', async () => {
+    const owner = desktopOwner(undefined, askedOf(['a', 'b']))
+    expect(await owner()).toBeUndefined()
+    const eyes = scriptedEyes(scriptedDesktop([notes()]))
+    const desktop = new Desktop({ eyes, owner, listed: () => [], now: () => '' })
+    expect(whyOf(await desktop.apps('a'))).toBe('away')
   })
 })

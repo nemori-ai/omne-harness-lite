@@ -7,14 +7,12 @@ export class StartUnknown extends Error {}
 
 /** How long each question may take. An answer that comes later is no answer, and the helper is let go. */
 export type HelperWaits = Readonly<{
-  /** What only asks the system or an application a little. */
   briefMs: number
   /** The first list of applications waits for the disk. */
   appsMs: number
   /** Over the helper's own limit for reading a window, and for an application that is slow to tell of itself. */
   lookMs: number
   guideMs: number
-  /** After the wait for the person's hands. */
   startMs: number
 }>
 export const DEFAULT_HELPER_WAITS: HelperWaits = {

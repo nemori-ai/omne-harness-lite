@@ -1029,6 +1029,18 @@ importers:
       '@omne-harness/canvas-tools':
         specifier: workspace:*
         version: link:../../packages/canvas/canvas-tools
+      '@omne-harness/computer':
+        specifier: workspace:*
+        version: link:../../packages/computer/computer
+      '@omne-harness/computer-contract':
+        specifier: workspace:*
+        version: link:../../packages/computer/computer-contract
+      '@omne-harness/computer-host-local':
+        specifier: workspace:*
+        version: link:../../packages/computer/computer-host-local
+      '@omne-harness/computer-tools':
+        specifier: workspace:*
+        version: link:../../packages/computer/computer-tools
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../packages/common/content-block
@@ -3611,6 +3623,9 @@ importers:
 
   packages/computer/computer-host-local:
     dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
       '@omne-harness/computer':
         specifier: workspace:*
         version: link:../computer
@@ -3620,6 +3635,9 @@ importers:
       '@omne-harness/execution-environment-contract':
         specifier: workspace:*
         version: link:../../execution/execution-environment-contract
+      '@omne-harness/execution-environment-cordis-contract':
+        specifier: workspace:*
+        version: link:../../execution/execution-environment-cordis-contract
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity

@@ -61,7 +61,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
   const listed: Exclusion[] = []
   const desktop = new Desktop({
     eyes: scriptedEyes(paper),
-    tenant: 'mine',
+    owner: async () => 'mine',
     listed: () => listed,
     now: () => '2026-01-01T00:00:00Z',
   })

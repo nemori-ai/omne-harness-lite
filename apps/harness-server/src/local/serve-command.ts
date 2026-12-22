@@ -16,7 +16,7 @@ import { PathRefused, rolePaths } from './platform-paths.ts'
 import { prepareSocketDirectory, releaseSocketDirectory } from '../control-path.ts'
 import { writeStartOutcome, type OutcomeOf } from './start-outcome.ts'
 import { localServeInputs } from './serve-local.ts'
-import { shippedBrowserHost } from './shipped.ts'
+import { shippedPrograms } from './shipped.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
 import { ownSlots } from '../slot-budget.ts'
@@ -35,11 +35,6 @@ export const BUNDLED_DISTRIBUTION = fileURLToPath(
 )
 
 const PUBLISHER_KEYS = fileURLToPath(new URL('../../config/publisher-keys.json', import.meta.url))
-
-function shippedHost(): { shippedBrowserHost?: string } {
-  const found = shippedBrowserHost(fileURLToPath(new URL('../../', import.meta.url)))
-  return found === undefined ? {} : { shippedBrowserHost: found }
-}
 
 /** The public keys the release ships: a version directory signed with one of them is taken as the publisher's. */
 async function publisherKeys(): Promise<string[]> {
@@ -204,7 +199,7 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
     needStateRoot: root === undefined,
     distribution,
     shutdownDeadlineMs,
-    ...shippedHost(),
+    shipped: shippedPrograms(fileURLToPath(new URL('../../', import.meta.url))),
   })
   if (local.kind === 'not-set-up') throw new NotSetUpError(local.detail)
   if (local.kind === 'refused') throw new UsageError(local.message)

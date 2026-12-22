@@ -62,8 +62,11 @@ function makeCertificate(as: Signing): void {
       env: environmentOf(as),
       stdio: ['ignore', 'ignore', 'inherit'],
     })
-  const openssl = (...args: readonly string[]) =>
-    execFileSync('/usr/bin/openssl', [...args], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const openssl = (line: string) =>
+    execFileSync('/usr/bin/openssl', line.split(' '), {
+      cwd: as.keys,
+      stdio: ['ignore', 'ignore', 'pipe'],
+    })
   // Without its password, what an attempt cut short left here opens nothing.
   rmSync(as.keys, { recursive: true, force: true })
   mkdirSync(at('home/Library/Preferences'), { recursive: true, mode: 0o700 })
@@ -72,22 +75,10 @@ function makeCertificate(as: Signing): void {
     writeFileSync(at('key.pem'), '', { mode: 0o600 })
     writeFileSync(at('identity.p12'), '', { mode: 0o600 })
     openssl(
-      ...[
-        'req',
-        '-x509',
-        '-newkey',
-        'rsa:2048',
-        '-nodes',
-        '-days',
-        '3650',
-        '-config',
-        at('request'),
-      ],
-      ...['-keyout', at('key.pem'), '-out', at('cert.pem')],
+      'req -x509 -newkey rsa:2048 -nodes -days 3650 -config request -keyout key.pem -out cert.pem',
     )
     openssl(
-      ...['pkcs12', '-export', '-inkey', at('key.pem'), '-in', at('cert.pem')],
-      ...['-out', at('identity.p12'), '-passout', `pass:${password}`],
+      `pkcs12 -export -inkey key.pem -in cert.pem -out identity.p12 -passout pass:${password}`,
     )
     security('create-keychain', '-p', password, keychain)
     security('set-keychain-settings', keychain)

@@ -14,10 +14,7 @@ import { refusalText } from './refusals.ts'
 type Identified = AppIdentity & AppPlace
 const USING: ReadonlySet<string> = new Set(['open', 'find', 'read', 'shot'])
 
-/**
- * What a call is told before anybody is asked to allow it; null when there is something to ask. A question about an
- * application nobody can name, or that no answer would open, is never put to a person.
- */
+/** A question about an application nobody can name, or that no answer would open, is never put to a person: null means ask. */
 export async function answerBefore(
   directory: AppDirectory,
   tenant: TenantId,

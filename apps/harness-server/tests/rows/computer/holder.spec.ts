@@ -1,0 +1,233 @@
+import { Context } from '@deepseek-ai/cordis'
+import {
+  appFacts,
+  scriptedDesktop,
+  scriptedEyes,
+  seen,
+  type ScriptedApp,
+} from '@omne-harness/computer/testing'
+import type { Answer, DesktopFacility } from '@omne-harness/computer-contract'
+import {
+  appDirectoryAt,
+  desktopDevice,
+  type DesktopHolder,
+} from '@omne-harness/computer-host-local'
+import type { FacilityRequest } from '@omne-harness/execution-environment-contract'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { AskAnswer } from '@omne-harness/sqlite-provider'
+import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createLocality, LocalityService, type BodyPeers } from '../../../src/locality/index.ts'
+import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../../src/entry/tenant-domain-scanner.ts'
+import { desktopHolderOf, offerDesktop } from '../../../src/rows/computer/holder.ts'
+import { fixtureTenant } from '../../entry/support.ts'
+
+const MINE = fixtureTenant('a')
+const OTHERS = fixtureTenant('b')
+const textOf = (tenant: TenantId) => {
+  const text = tenantCodec.encode(tenant)
+  if (!text.ok) throw new Error('fixture tenant')
+  return text.value
+}
+const ALLOWED = { app: 'Notes', class: 'ordinary', site: null } as const
+const notes = (): ScriptedApp => ({
+  facts: appFacts('Notes'),
+  run: 'notes#1',
+  windows: [{ id: '7', title: 'Plan', elements: [seen('a', 'field', 'City', 'Lisbon')] }],
+})
+
+const SCANNER = { kind: 'system', component: 'scanner' }
+
+const roots: Context[] = []
+afterEach(async () => {
+  for (const root of roots.splice(0)) await root.fiber.dispose()
+})
+
+type Named = Readonly<{ tenant?: string; registered?: readonly string[]; deadlineMs?: number }>
+
+/** Workers over one ledger of who holds the system unit; each would open eyes of its own on the same desktop. */
+async function workers(count: number, { tenant, registered = [], deadlineMs = 500 }: Named) {
+  const paper = scriptedDesktop([notes()])
+  let system: number | undefined
+  const all = Array.from({ length: count }, () => ({
+    up: true,
+    silent: false,
+    eyes: 0,
+    root: new Context(),
+    holder: undefined as unknown as DesktopHolder,
+    handlers: new Map<string, (asking: unknown) => Promise<unknown>>(),
+  }))
+  for (const [at, worker] of all.entries()) {
+    const peers: BodyPeers = {
+      self: String(at),
+      answer(topic, by) {
+        worker.handlers.set(topic, by)
+        return () => void worker.handlers.delete(topic)
+      },
+      async ask(owner, topic, asking): Promise<AskAnswer> {
+        const target = all[Number(owner)]!
+        if (target.silent) return new Promise(() => undefined)
+        const answer = await target.handlers.get(topic)!(structuredClone(asking))
+        // What crosses between processes is JSON.
+        return { kind: 'answered', answer: JSON.parse(JSON.stringify(answer)) as unknown }
+      },
+      holderOf: async () =>
+        system === undefined ? null : { owner: String(system), live: all[system]!.up },
+    }
+    const runtime = createLocality({
+      jobs: { contribute: () => () => undefined },
+      unit: async () => false,
+      system: async () => worker.up && (system ??= at) === at,
+      tenants: async () => [],
+      stand: () => Promise.reject(new Error('unused')),
+      notices: { subscribe: () => () => undefined },
+      peers: () => peers,
+      after: () => () => undefined,
+    })
+    roots.push(worker.root)
+    worker.root.provide(tenantDomainsKey, {
+      enumerate: async ({ principal }: { principal: unknown }) => ({
+        kind: principal === SCANNER ? 'ready' : 'denied',
+        entries: registered.map(one => ({
+          tenant: one,
+          domain: { scope: { kind: 'tenant', tenant: one } },
+        })),
+      }),
+    } as never)
+    worker.root.provide(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY, SCANNER as never)
+    await worker.root.plugin({
+      name: 'units',
+      apply: child => void new LocalityService(child, runtime),
+    })
+    await worker.root.plugin({
+      name: 'computer',
+      apply: child => {
+        worker.holder = offerDesktop(child, {
+          open: () => {
+            worker.eyes += 1
+            return {
+              eyes: scriptedEyes(paper),
+              async close() {
+                worker.eyes -= 1
+              },
+            }
+          },
+          tenant,
+          listed: [],
+          clock: () => '2026-01-01T00:00:00Z',
+          deadlineMs,
+        })
+      },
+    })
+  }
+  const facility = (at: number, as: TenantId = MINE, scope = 's') =>
+    desktopDevice(all[at]!.holder, async () => 'satisfied').facility(
+      as,
+      scope,
+    ) as DesktopFacility<unknown>
+  return {
+    all,
+    paper,
+    facility,
+    async kill(at: number) {
+      all[at]!.up = false
+      system = undefined
+      await all[at]!.root.fiber.dispose()
+    },
+  }
+}
+const request = { requestId: 'r', access: null, origin: null } as object as FacilityRequest<unknown>
+const valueOf = <T>(result: unknown): T => {
+  const answer = Reflect.get(Object(result), 'value') as Answer<T> | undefined
+  if (answer?.kind !== 'given') throw new Error(JSON.stringify(result))
+  return answer.value
+}
+
+describe('the desktop of a machine', () => {
+  it('is one for all workers: what one opened another reads on, and only the holder opens eyes', async () => {
+    const { all, facility } = await workers(3, { tenant: textOf(MINE) })
+    const { window } = valueOf<{ window: { window: string } }>(
+      await facility(0).open({ ...request, allowed: ALLOWED, window: null }),
+    )
+    for (const at of [0, 1, 2]) {
+      const input = { ...request, allowed: ALLOWED, window: window.window }
+      const found = await facility(at).find({ ...input, query: 'city', role: null })
+      expect(valueOf(found)).toMatchObject({ items: [{ value: 'Lisbon' }] })
+      const { image } = valueOf<{ image: { bytes: unknown } }>(
+        await facility(at).shot({ ...input, scope: null, longSide: 100 }),
+      )
+      expect(image.bytes).toBeInstanceOf(Uint8Array)
+    }
+    expect(all.map(({ eyes }) => eyes)).toEqual([1, 0, 0])
+  })
+
+  it('goes on at another worker when its holder falls; the old references are closed', async () => {
+    const { all, facility, kill } = await workers(2, { tenant: textOf(MINE) })
+    const opened = await facility(1).open({ ...request, allowed: ALLOWED, window: null })
+    const { window } = valueOf<{ window: { window: string } }>(opened).window
+    const holding = all.findIndex(({ eyes }) => eyes === 1)
+    const other = 1 - holding
+    await kill(holding)
+    expect(all[holding]!.eyes).toBe(0)
+    const input = { ...request, allowed: ALLOWED }
+    expect(await facility(other).find({ ...input, window, query: '', role: null })).toMatchObject({
+      value: { refusal: { why: 'closed' } },
+    })
+    expect(valueOf(await facility(other).open({ ...input, window: null }))).toMatchObject({
+      app: 'Notes',
+    })
+  })
+
+  it('does not say an application was not started when the holder never answered', async () => {
+    const { all, facility } = await workers(2, { tenant: textOf(MINE), deadlineMs: 50 })
+    await facility(0).apps(request)
+    all[0]!.silent = true
+    expect(await facility(1).open({ ...request, allowed: ALLOWED, window: null })).toEqual({
+      kind: 'unknown',
+      requestId: 'r',
+    })
+  })
+
+  it('tells another tenant nothing of it, whichever command they give at whichever worker', async () => {
+    const { paper, facility, all } = await workers(2, { tenant: textOf(MINE) })
+    await facility(0).open({ ...request, allowed: ALLOWED, window: null })
+    const before = paper.asked.length
+    const input = { ...request, allowed: ALLOWED, window: 'w1' }
+    for (const at of [0, 1]) {
+      const theirs = facility(at, OTHERS)
+      const answers = [
+        await theirs.apps(request),
+        await theirs.open({ ...input, window: null }),
+        await theirs.find({ ...input, query: '', role: null }),
+        await theirs.read({ ...input, what: 'text', scope: null, cursor: null }),
+        await theirs.shot({ ...input, scope: null, longSide: 100 }),
+        await theirs.guide({ ...request, permissions: ['accessibility'] }),
+        await theirs.done({ ...request, window: null }),
+      ]
+      const fixed = { kind: 'refused', refusal: { why: 'away', because: 'another-tenant' } }
+      expect(answers).toEqual(answers.map(() => ({ kind: 'done', requestId: 'r', value: fixed })))
+      expect(await appDirectoryAt(all[at]!.holder).identify(OTHERS, 'Notes', null)).toEqual(fixed)
+    }
+    expect(paper.asked).toHaveLength(before)
+  })
+
+  it.each([
+    [[textOf(MINE)], 'done'],
+    [[textOf(MINE), textOf(OTHERS)], 'away'],
+  ] as const)('is for the only tenant there is when none is named: %#', async (registered, as) => {
+    const { facility } = await workers(1, { registered })
+    const answer = await facility(0).apps(request)
+    if (as === 'done') expect(valueOf(answer)).toHaveLength(1)
+    else expect(answer).toMatchObject({ value: { refusal: { why: 'away' } } })
+  })
+
+  it('is gone with its row, and its eyes are shut', async () => {
+    const { all, facility } = await workers(1, { tenant: textOf(MINE) })
+    await facility(0).apps(request)
+    const [{ root }] = all as [(typeof all)[number]]
+    expect(desktopHolderOf(root)).toBe(all[0]!.holder)
+    await root.fiber.dispose()
+    expect([desktopHolderOf(root), all[0]!.eyes]).toEqual([undefined, 0])
+    expect(await facility(0).apps(request)).toMatchObject({ reason: 'unavailable' })
+  })
+})

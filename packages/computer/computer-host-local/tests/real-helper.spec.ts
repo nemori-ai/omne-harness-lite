@@ -2,7 +2,7 @@
 // Slow: starts the native helper and windows of the testbed on the screen, and reads them. Build both first:
 // `node scripts/build.ts` in computer-testbed, `node scripts/build.ts --trial` in computer-helper.
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -65,7 +65,7 @@ function shadesIn(
   png: Uint8Array,
   part: Readonly<{ x: number; y: number; width: number; height: number }>,
 ): readonly number[] {
-  const place = mkdtempSync(join(tmpdir(), 'omne-picture-'))
+  const place = realpathSync(mkdtempSync(join(tmpdir(), 'omne-picture-')))
   try {
     writeFileSync(join(place, 'a.png'), png)
     const [from, to] = [join(place, 'a.png'), join(place, 'a.bmp')]

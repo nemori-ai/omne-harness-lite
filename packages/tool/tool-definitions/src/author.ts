@@ -47,7 +47,6 @@ import {
 
 export const ENCODING: CommandCallEncoding = 'wrapped'
 
-/** The gates a command may be called under, and the argument that chooses among them; the first is asked when the argument is not there. */
 export type GateChoice = Pick<
   Extract<ToolCommandRelease, { gates: readonly string[] }>,
   'gates' | 'select'

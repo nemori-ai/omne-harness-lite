@@ -42,7 +42,7 @@ function world(play: Play) {
   })
   const desktop = new Desktop({
     eyes,
-    tenant: 'mine',
+    owner: async () => 'mine',
     listed: () => [],
     now: () => '2026-01-01T00:00:00Z',
     policy: { startWaitMs: 50 },
@@ -69,7 +69,7 @@ describe('when the helper goes while it is asked', () => {
       )
       const desktop = new Desktop({
         eyes: helperEyes(helper),
-        tenant: 'mine',
+        owner: async () => 'mine',
         listed: () => [],
         now: () => '',
       })

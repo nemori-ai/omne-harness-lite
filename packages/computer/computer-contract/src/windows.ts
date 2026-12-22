@@ -40,7 +40,6 @@ export type WindowBrief = Readonly<{
   reading: Reading
   outline: readonly ElementInfo[]
   more: number
-  /** Given without asking when the structure tells nothing. */
   frame: WindowFrame | null
   launch: Launch | null
 }>
