@@ -51,6 +51,11 @@ describe('what a finished question says of the way it went', () => {
       'http-400: no batch variant. It was not accepted, so nothing is charged for it.',
     ],
     [
+      'it was taken and refused only when it ran',
+      { terminal: failed('input-rejected', 'not in a batch'), account: null },
+      'not in a batch. It may still be charged; what it costs is not known yet.',
+    ],
+    [
       'its submission had no answer',
       { terminal: failed('runtime-lost', 'sending-unknown'), job: undefined, account: null },
       'whether it arrived is not known. It may still be charged; what it costs is not known yet.',
@@ -77,9 +82,8 @@ describe('what a finished question says of the way it went', () => {
     expect(wentOf([dispatch(0, 5, { account: unknown })])).toContain('cost: not known yet.')
     const listed = { cost: [{ state: 'provisional', lexeme: '0.01', unit: 'usd' }] }
     expect(wentOf([dispatch(0, 5, { account: listed })])).toContain('cost: 0.01 usd by list price.')
-    expect(wentOf([dispatch(0, 5, { instants: undefined })])).toBe(
-      'It went as a normal request; cost: 0.0012 openrouter-credit.',
-    )
+    for (const untimed of [dispatch(0, 5, { instants: undefined }), dispatch(5, 0)])
+      expect(wentOf([untimed])).toBe('It went as a normal request; cost: 0.0012 openrouter-credit.')
   })
 
   it('leaves out what Model sent to keep a cache warm, and says nothing of a call never sent', () => {
