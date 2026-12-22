@@ -1,6 +1,6 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail } from '@omne-harness/operation-result'
-import { canonicalDigest } from '@omne-harness/tool'
+import { acceptedRelation, canonicalDigest } from '@omne-harness/tool'
 import type {
   Access,
   FixedToolRequest,
@@ -147,9 +147,11 @@ const targetOf = (entry: string): Pick<ToolForwardIntent, 'name' | 'command'> =>
     : { name: entry.slice(0, dot), command: entry.slice(dot + 1) }
 }
 
+type Relation = 'foreground' | 'background'
 type Running<P> = Readonly<{
   input: LocalProgramCallsInput<P>
   parent: ProgramParent<P>
+  relation: Readonly<{ now(): Relation; moved(): void }>
   signal: AbortSignal
   pause(): Promise<void>
 }>
@@ -166,8 +168,13 @@ async function admitted<P>(
   const target = { definition: adoption, name, command, arguments: request.arguments.effective }
   while (!run.signal.aborted) {
     const verdict = await admission
-      .admit({ ...run.parent, ordinal, target }, run.signal)
+      .admit({ ...run.parent, ordinal, target, relation: run.relation.now() }, run.signal)
       .catch(() => ({ kind: 'unanswerable' as const, diagnostic: 'threw' }))
+    if (verdict.kind === 'moved') {
+      if (run.relation.now() === 'background') await run.pause()
+      run.relation.moved()
+      continue
+    }
     if (verdict.kind !== 'unanswerable') return verdict
     await run.pause()
   }
@@ -371,7 +378,19 @@ export function createLocalProgramCalls<P>(input: LocalProgramCallsInput<P>): Lo
       const stop = () => lifetime.abort()
       scope.context.signal.addEventListener('abort', stop, { once: true })
       if (scope.context.signal.aborted) stop()
-      const run: Running<P> = { input, parent, signal, pause: pauseOf(signal, input.retryMs) }
+      let relation = acceptedRelation(parent.request)
+      const run: Running<P> = {
+        input,
+        parent,
+        relation: {
+          now: () => relation,
+          moved() {
+            relation = 'background'
+          },
+        },
+        signal,
+        pause: pauseOf(signal, input.retryMs),
+      }
       const calls: Calls = new Map()
       const value: ProgramTools = {
         functions: names =>

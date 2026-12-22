@@ -70,5 +70,7 @@ export {
 } from './tool-receiving-material.ts'
 
 export { createAgentActionQualification } from './action-qualification.ts'
+export { createDetachedNestedAdmission } from './detached-nested.ts'
+export type { DetachedNestedSources } from './detached-nested.ts'
 export { LIVE_LOOP, OFFICIAL_LOOP, OFFICIAL_LOOPS, officialLoop } from './official-loop/index.ts'
-export type { AgentActionQualificationSources } from './action-qualification.ts'
+export type { AgentActionQualificationSources, NestedPositions } from './action-qualification.ts'

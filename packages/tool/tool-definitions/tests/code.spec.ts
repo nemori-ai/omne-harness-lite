@@ -942,7 +942,7 @@ describe('the tools a program names, when they cannot be read', () => {
 })
 
 describe('the definition of Code', () => {
-  it('is one flat command tool behind one automatic gate, closed to programs and to the background, and needs a restricted place with the program facility', () => {
+  it('is one flat command tool behind one automatic gate, closed to programs, may go to the background, and needs a restricted place with the program facility', () => {
     const author = authorOf()
     const definition = deriveDefinition(
       {
@@ -977,8 +977,12 @@ describe('the definition of Code', () => {
     expect(commandMenu(definition)).toContain('help {} - ')
     const bytes = (text: string) => new TextEncoder().encode(text).length
     expect(bytes(definition.description) + bytes(commandMenu(definition))).toBeLessThanOrEqual(1536)
-    expect(definition.backgroundAllowed).toBe(false)
+    expect(definition.backgroundAllowed).toBe(true)
     expect(definition.programmable).not.toBe(true)
+    expect(definition.commands.map(command => [command.name, command.background])).toEqual([
+      ['execute', { unless: [] }],
+      ['help', undefined],
+    ])
     expect(
       definition.commands.map(command => [command.name, command.release, command.program]),
     ).toEqual([

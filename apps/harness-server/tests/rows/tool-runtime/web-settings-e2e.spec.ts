@@ -858,6 +858,7 @@ it(
               name: 'Code',
               arguments: JSON.stringify({
                 command: 'execute',
+                intent: 'test call',
                 code: 'const result = await Web.search({query:"via-code",limit:1}); return result',
               }),
             },

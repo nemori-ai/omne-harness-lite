@@ -24,13 +24,14 @@ import { loopConsumer } from './requests.ts'
 // A program's action under a waiting action of a batch: its request is kept first, then judged by the parent batch's
 // chain and the official admission on its own, never behind the barrier. The program hears the one conclusion.
 
-const GONE = 'the tool call that made this action is no longer waiting'
-const REWRITTEN = 'an extension rewrote an action the program fixed'
+export const GONE = 'the tool call that made this action is no longer waiting'
+export const REWRITTEN = 'an extension rewrote an action the program fixed'
 const NOT_NAMED: NestedActionVerdict = { kind: 'denied', reason: 'the position cannot be named' }
 const CLOSED: Readonly<Record<Exclude<Closing, null>, NestedActionVerdict>> = {
   cancel: { kind: 'denied', reason: 'the run was cancelled' },
   fault: { kind: 'denied', reason: 'the execution is ending after a fault' },
 }
+const MOVED: NestedActionVerdict = { kind: 'moved' }
 const WITHDRAWN: NestedActionVerdict = {
   kind: 'unanswerable',
   diagnostic: 'the position was withdrawn',
@@ -70,6 +71,10 @@ export class NestedSteps<P, B extends ContentBlock> {
         continue
       }
       const parent = view.acts.find(act => act.action === request.parent)
+      if (parent?.sent === true && parent.slot?.kind === 'background') {
+        request.answer(MOVED)
+        continue
+      }
       if (closing !== null || parent === undefined || !waits(view, request.parent)) {
         request.answer(closing === null ? { kind: 'denied', reason: GONE } : CLOSED[closing])
         continue
@@ -133,11 +138,7 @@ export class NestedSteps<P, B extends ContentBlock> {
     const { definition } = described.ok
     if (JSON.stringify(definition.adoption) !== JSON.stringify(target.definition))
       return this.conclude(read, position, denial('tool-requests', 'the tool is not the one named'))
-    const chain = view.passes.find(
-      pass =>
-        pass.call === call && pass.point === 'before_action' && pass.action === request.parent,
-    )?.chain
-    const batch = view.acts.filter(act => act.call === call).map(act => act.action)
+    const { pass, batch } = parentBatchOf(view, call, request.parent)
     const place = { id: `${action}/before_action`, action, position: 'before_action' as const }
     const subject = { action, original, effectiveArguments, definition, batch }
     const before = await host.pass(
@@ -146,7 +147,7 @@ export class NestedSteps<P, B extends ContentBlock> {
       action,
       { ...place, dimension: null, purpose: null },
       subject,
-      chain,
+      pass?.chain,
     )
     if (typeof before !== 'object' || !('effect' in before)) return before
     if (before.effect.route === 'vetoed')
@@ -213,6 +214,18 @@ const cardsOf = (view: LoopRecordView, { call, action }: LoopNested) =>
 
 const waits = (view: LoopRecordView, parent: LoopNested['parent']): boolean =>
   view.acts.some(act => act.action === parent && act.sent && act.slot === null && !act.held)
+
+/** What the batch of the parent action fixed when it was judged: the pass of its chain and the actions beside it. */
+export const parentBatchOf = (
+  view: LoopRecordView,
+  call: LoopNested['call'],
+  parent: LoopNested['parent'],
+) => ({
+  pass: view.passes.find(
+    pass => pass.call === call && pass.point === 'before_action' && pass.action === parent,
+  ),
+  batch: view.acts.filter(act => act.call === call).map(act => act.action),
+})
 
 const answerOf = (verdict: LoopVerdict): NestedActionVerdict =>
   verdict.kind === 'allowed'

@@ -9,6 +9,7 @@ import {
 import {
   decodeToolCallId,
   type Access,
+  type Adoption,
   type ConsumerRef,
   type FixedToolRequest,
   type Reply,
@@ -91,10 +92,20 @@ const refused = (failure: ToolFailure): Exclude<PreparedPosition, { kind: 'prepa
     ? { kind: 'association-unknown' }
     : { kind: 'rejected', failure: failure as ToolDefiniteFailure }
 
+/** What names the call of a position: the definition, the command and the arguments it is made with. */
+export const positionDigestOf = (
+  called: Readonly<{ definition: Adoption; command: string | null; arguments: string }>,
+): string =>
+  canonicalDigest({
+    definition: called.definition,
+    command: called.command,
+    arguments: called.arguments,
+  })
+
 export const positionTargetOf = (request: FixedToolRequest): PositionTarget => ({
   name: request.availability.definition.name,
   command: request.command,
-  digest: canonicalDigest({
+  digest: positionDigestOf({
     definition: request.availability.definition.adoption,
     command: request.command,
     arguments: request.arguments.effective,

@@ -63,7 +63,7 @@ describe('Models from a program, on the release tree (C8)', () => {
           JSON.parse(body) as { messages?: { role: string; content: unknown }[] }
         ).messages?.at(-1)
         if (last?.role !== 'user' || !JSON.stringify(last.content).includes('start: c8')) return []
-        const call = { command: 'execute', code: program.code }
+        const call = { command: 'execute', intent: 'test call', code: program.code }
         return [{ id: 'call_c8', tool: 'Code', arguments: JSON.stringify(call) }]
       })
       const models: GatewayScript = request => {

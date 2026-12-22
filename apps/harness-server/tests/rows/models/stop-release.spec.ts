@@ -36,7 +36,7 @@ const programs = toolCallsByRequest(body => {
     {
       id: `call_${String(mark)}`,
       tool: 'Code',
-      arguments: JSON.stringify({ command: 'execute', code }),
+      arguments: JSON.stringify({ command: 'execute', intent: 'test call', code }),
     },
   ]
 })

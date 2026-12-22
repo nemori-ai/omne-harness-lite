@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Context, Fiber } from '@deepseek-ai/cordis'
 import {
+  createDetachedNestedAdmission,
   type AgentConfiguration,
   type AgentDependencies,
   type AgentRuntimeOptions,
@@ -56,7 +57,7 @@ import type { ToolRuntime } from '@omne-harness/tool-contract'
 import { toolRuntimeKey } from '@omne-harness/tool-cordis-contract/cordis'
 import type { AgentHostConfig } from './host-config.ts'
 import { recoveryEntry } from './recovery-entry.ts'
-import { deadlineOf, nestedEntry } from './nested-entry.ts'
+import { deadlineOf, nestedEntry, type NestedEntryInput } from './nested-entry.ts'
 import { stagePort } from './stage-ports.ts'
 import { routingHold, withEngineControls, withLoops } from './loop-routing.ts'
 import type { EngineHost, RoutedRuntime } from './loop-routing.ts'
@@ -233,6 +234,17 @@ function factoryConfiguration(config: AgentHostConfig): AgentConfiguration {
   } = config
   return configuration
 }
+
+const nestedEntryOf = ({ ctx, statics }: HostInput, entry: Omit<NestedEntryInput, 'detached'>) =>
+  nestedEntry({
+    ...entry,
+    detached: createDetachedNestedAdmission({
+      ...statics,
+      extensions: stagePort(ctx, agentExtensionsKey),
+      admission: stagePort(ctx, agentActionAdmissionKey),
+      loops: statics.loops.journal,
+    }),
+  })
 
 export function createHost(input: HostInput): Host {
   const { ctx, config, factory, statics, principal, engine } = input
@@ -836,7 +848,7 @@ export function createHost(input: HostInput): Host {
       ),
   })
 
-  const nested = nestedEntry({
+  const nested = nestedEntryOf(input, {
     load: asked => recovery.status(asked),
     runtimeOf: (tenant, instance) => liveRuntimeOf(tenant, instance)?.provider?.nested,
     record,

@@ -18,7 +18,11 @@ function searchCall(tool: 'Web' | 'Tools' | 'Code', query: string) {
   if (tool === 'Tools')
     return { command: 'execute', params: { name: 'Web', command: 'search', arguments: params } }
   if (tool === 'Code')
-    return { command: 'execute', code: 'return await Web.search(' + JSON.stringify(params) + ')' }
+    return {
+      command: 'execute',
+      intent: 'test call',
+      code: 'return await Web.search(' + JSON.stringify(params) + ')',
+    }
   return { command: 'search', params }
 }
 

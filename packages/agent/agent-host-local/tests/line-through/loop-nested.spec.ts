@@ -108,6 +108,7 @@ function asker(w: W2World, execution: AgentExecutionId, parent: ActionId) {
         command: null,
         arguments: JSON.stringify({ path: 'README.md' }),
       },
+      relation: 'foreground',
       signal,
     })
 }

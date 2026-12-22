@@ -382,6 +382,7 @@ const nestedAsk = (tenant: 'a' | 'b') => ({
     command: 'read',
     arguments: '{}',
   },
+  relation: 'foreground' as const,
   signal: new AbortController().signal,
 })
 

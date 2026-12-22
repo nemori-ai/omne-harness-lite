@@ -57,7 +57,7 @@ Not available
 const PURPOSE = `Run a TypeScript program that calls tools as functions. Only what it returns enters the conversation.
 Use it for exact computation or for many calls whose intermediate results you need not read: the same step on many items or pages, calls that feed each other, a large result you need a small part of, or branches and retries. Save a program you will run again to a file and run it by path.
 Call tools directly (or via Tools execute) when one or two small calls answer or a single batch action suffices, when you must read a result to decide the next step, or when you need the full text in the conversation.
-- Flat call (no params wrapper): {"command":"execute","code":"..."}. Each programmable tool is a global called by its exact name, e.g. await Web.fetch({ url }). Tools is not callable in Code.
+- Flat call (no params wrapper): {"command":"execute","intent":"<why>","code":"..."}. Each programmable tool is a global called by its exact name, e.g. await Web.fetch({ url }). Tools is not callable in Code.
 - Functions and result fields are told only by Tools. Read them first: Tools {"command":"inspect","params":{"name":"Web"}} (unless already known or given). Tools search with programmable set to true lists the callable tools.
 - Await every call; use Promise.all for independent calls. No fs, network, timer or import; nothing persists.`
 

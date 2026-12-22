@@ -72,7 +72,7 @@ const codeScript = toolCallsByRequest(body => {
       {
         id: `call_${label}`,
         tool: 'Code',
-        arguments: JSON.stringify({ command: 'execute', code }),
+        arguments: JSON.stringify({ command: 'execute', intent: 'test call', code }),
       },
     ]
   // One message with two calls: a program whose command asks a person, beside a direct read.
@@ -81,7 +81,11 @@ const codeScript = toolCallsByRequest(body => {
       {
         id: 'call_beside_code',
         tool: 'Code',
-        arguments: JSON.stringify({ command: 'execute', code: PROGRAMS['refused'] }),
+        arguments: JSON.stringify({
+          command: 'execute',
+          intent: 'test call',
+          code: PROGRAMS['refused'],
+        }),
       },
       {
         id: 'call_beside_read',
@@ -96,7 +100,11 @@ const codeScript = toolCallsByRequest(body => {
   const path = /start: path ([a-z0-9.-]+)/.exec(text)?.[1]
   if (path !== undefined)
     return [
-      { id: 'call_path', tool: 'Code', arguments: JSON.stringify({ command: 'execute', path }) },
+      {
+        id: 'call_path',
+        tool: 'Code',
+        arguments: JSON.stringify({ command: 'execute', intent: 'test call', path }),
+      },
     ]
   return /start: direct/.test(text)
     ? [
