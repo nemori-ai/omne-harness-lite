@@ -184,6 +184,8 @@ function withAppInbox(layer) {
 
 // The server writes megabytes of telemetry per scene; the walk keeps the newest part, enough to read a failure.
 const LOG_TAIL = 4_000_000
+// A busy machine starts the server slowly; the walks measure the page, not the start.
+const READY_WITHIN_MS = 60_000
 
 export async function startStack({ answer, pageRoot, specimenRoot }) {
   const scratch = newScratch('visual-walk-')
@@ -204,6 +206,7 @@ export async function startStack({ answer, pageRoot, specimenRoot }) {
     port,
     extraCaPath: gateway.certPath,
     logTail: LOG_TAIL,
+    readinessTimeoutMs: READY_WITHIN_MS,
   })
   let lastLogin
   const inner = createForwardingRules({

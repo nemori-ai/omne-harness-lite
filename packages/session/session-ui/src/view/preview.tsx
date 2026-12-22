@@ -3,6 +3,7 @@ import type { AttachedEntry } from '@omne-harness/shell-contract'
 import {
   createContext,
   useContext,
+  useLayoutEffect,
   useMemo,
   useState,
   useEffect,
@@ -202,23 +203,37 @@ export function PreviewBoundary({
       show()
     }
   }, [entries, openedThrough, readThrough, frame])
-  const actions: PreviewActions = {
-    files,
-    listing,
-    openWeb: url => {
+  const acts = {
+    openWeb: (url: string): boolean => {
       const target = previewLink(url, [])
       if (target?.kind !== 'web' || scope === undefined || session === null) return false
       select(target)
       return true
     },
-    openFile: source => {
+    openFile: (source: BlockSource): void => {
       const file = files.find(has(source)) ?? visibleFile(entries, source)
       if (file !== undefined) select({ kind: 'file', file })
     },
-    openLink: href => follow(href, null),
-    refresh: () => void read(),
-    opener,
+    openLink: (href: string): boolean => follow(href, null),
+    refresh: (): void => void read(),
   }
+  // Every text of the transcript reads these: a new object each render would draw all of it again on each frame.
+  const latest = useRef(acts)
+  useLayoutEffect(() => {
+    latest.current = acts
+  })
+  const actions = useMemo<PreviewActions>(
+    () => ({
+      files,
+      listing,
+      openWeb: url => latest.current.openWeb(url),
+      openFile: source => latest.current.openFile(source),
+      openLink: href => latest.current.openLink(href),
+      refresh: () => latest.current.refresh(),
+      opener,
+    }),
+    [files, listing],
+  )
   const follow = (href: string, from: string | null): boolean => {
     const plan = scope === undefined || session === null ? null : linkPlan(href, files, asks)
     if (plan === null) return false

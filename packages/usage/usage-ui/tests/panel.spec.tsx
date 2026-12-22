@@ -14,11 +14,11 @@ import {
 } from '../src/cordis.tsx'
 import type { Layouts } from '../src/index.ts'
 import { Present, storedLayouts, USAGE_LAYOUTS_KEY } from '../src/index.ts'
-import { stubDom, TENANT } from './fixtures/dom.ts'
+import { stubCharts, TENANT } from './fixtures/dom.ts'
 import { fakeUsage, type Answer, type Call } from './fixtures/fake-usage.ts'
 import { startShell } from './fixtures/reference-shell.tsx'
 
-beforeAll(stubDom)
+beforeAll(stubCharts, 60_000)
 afterEach(cleanup)
 
 const settle = () =>

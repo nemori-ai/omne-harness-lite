@@ -22,6 +22,7 @@ export type ChartCopy = Readonly<{
   empty: string
   unknown: string
   unknownValue: string
+  unread: string
   table: string
   unknownCount: (count: number) => string
 }>
@@ -30,6 +31,7 @@ export const CHART_COPY: ChartCopy = {
   empty: '这段时间没有数据',
   unknown: '没有可用的数',
   unknownValue: '未知',
+  unread: '图没有取到，数在下面的表格里',
   table: '表格',
   unknownCount: count => `未知 ${count} 项`,
 }
@@ -61,6 +63,14 @@ export function ChartLegend({
   )
 }
 
+export function ChartWords({ children }: { readonly children: string }): React.JSX.Element {
+  return (
+    <p className="omne-chart-empty" role="status">
+      {children}
+    </p>
+  )
+}
+
 export function ChartFrame({
   label,
   state,
@@ -79,13 +89,7 @@ export function ChartFrame({
   return (
     <figure className={cn('omne-chart', className)} aria-label={label} data-state={state}>
       <figcaption className="omne-chart-label">{label}</figcaption>
-      {state === 'drawn' ? (
-        children
-      ) : (
-        <p className="omne-chart-empty" role="status">
-          {copy[state]}
-        </p>
-      )}
+      {state === 'drawn' ? children : <ChartWords>{copy[state]}</ChartWords>}
       {state !== 'empty' && (
         <Disclosure className="omne-chart-table" label={copy.table}>
           {table}

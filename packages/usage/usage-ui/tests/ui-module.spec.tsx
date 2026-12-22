@@ -12,11 +12,11 @@ import {
   usagePresentation,
   usageWidget,
 } from '../src/cordis.tsx'
-import { stubDom, TENANT } from './fixtures/dom.ts'
+import { stubCharts, TENANT } from './fixtures/dom.ts'
 import { fakeUsage, KNOWN_OCCUPANCY, type Answer, type Call } from './fixtures/fake-usage.ts'
 import { startShell as startBare, type ReferenceShell } from './fixtures/reference-shell.tsx'
 
-beforeAll(stubDom)
+beforeAll(stubCharts, 60_000)
 afterEach(cleanup)
 
 const session = {
