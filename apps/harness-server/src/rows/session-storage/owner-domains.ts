@@ -1,4 +1,6 @@
 import {
+  registerKnown,
+  registrationText,
   sessionDomainOf,
   slotDomainOf,
   type CombinationRegistrationV2,
@@ -58,25 +60,16 @@ export function createOwnerDomains(options: OwnerDomainOptions): OwnerDomains {
       manifestDigest: digest,
       participants: [...participants],
     }
-    let result = await options.storage.registerCombination(input)
-    const ready = {
-      kind: 'ready',
-      domain: { scope: input.scope, transactionDomain: text },
-    } as const
-    if (result.kind === 'unknown' && result.diagnostic === UNIT_HELD_ELSEWHERE) {
-      elsewhere.add(text)
-      return ready
-    }
-    if (result.kind === 'unknown' && options.isOpen())
-      result = await options.storage.registerCombination(input)
-    switch (result.kind) {
-      case 'registered':
-        return ready
-      case 'rejected_before_accept':
-        return { kind: 'unavailable', diagnostic: `registration rejected: ${result.reason}` }
-      case 'unknown':
-        return { kind: 'unavailable', diagnostic: 'registration outcome unknown after one retry' }
-    }
+    const result = await registerKnown(
+      options.storage,
+      input,
+      diagnostic => diagnostic !== UNIT_HELD_ELSEWHERE && options.isOpen(),
+    )
+    const held = result.kind === 'unknown' && result.diagnostic === UNIT_HELD_ELSEWHERE
+    if (held) elsewhere.add(text)
+    return held || result.kind === 'registered'
+      ? { kind: 'ready', domain: { scope: input.scope, transactionDomain: text } }
+      : { kind: 'unavailable', diagnostic: `registration ${registrationText(result)}` }
   }
 
   const ensure = (

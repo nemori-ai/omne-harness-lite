@@ -51,14 +51,16 @@ import {
   registerSessionProjector,
   type SessionStorageOptions,
 } from '@omne-harness/session-storage-sql'
-import type {
-  CombinationRegistrationV2,
-  OwnerDomainAccess,
-  SessionDomainLookup,
-  SqlStorage,
-  TenantDomainAccess,
-  TenantDomainLookup,
-  TenantDomains,
+import {
+  registerKnown,
+  registrationText,
+  type CombinationRegistrationV2,
+  type OwnerDomainAccess,
+  type SessionDomainLookup,
+  type SqlStorage,
+  type TenantDomainAccess,
+  type TenantDomainLookup,
+  type TenantDomains,
 } from '@omne-harness/sql-contract'
 import {
   SlotDomainLookupService,
@@ -159,20 +161,11 @@ function registerWith(
       manifestDigest: combination.manifestDigest,
       participants: [...TENANT_DOMAIN_PARTICIPANTS],
     }
-    let result = await storage.registerCombination(input)
-    if (result.kind === 'unknown' && isOpen()) result = await storage.registerCombination(input)
+    const result = await registerKnown(storage, input, isOpen)
     if (!isOpen()) return { kind: 'unavailable', diagnostic: 'session storage is stopping' }
-    switch (result.kind) {
-      case 'registered':
-        return { kind: 'registered' }
-      case 'rejected_before_accept':
-        return {
-          kind: 'unavailable',
-          diagnostic: `registration rejected: ${result.reason}${result.diagnostic === null || result.diagnostic === result.reason ? '' : ` (${result.diagnostic})`}`,
-        }
-      case 'unknown':
-        return { kind: 'unavailable', diagnostic: 'registration outcome unknown after one retry' }
-    }
+    return result.kind === 'registered'
+      ? { kind: 'registered' }
+      : { kind: 'unavailable', diagnostic: `registration ${registrationText(result)}` }
   }
 }
 

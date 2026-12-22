@@ -12,7 +12,12 @@ import type { SessionPermissionLogin } from '../authorization/session-permission
 import type { ActingForTenantPrincipal, StandingDestinationResolver } from '@omne-harness/identity'
 import { access, tenantCodec } from '@omne-harness/legal-identity'
 import { GovernanceScopeSchema } from '@omne-harness/governance-contract'
-import type { ReadUnavailableReason, SqlMaterialCatalog } from '@omne-harness/sql-contract'
+import {
+  registerKnown,
+  registrationText,
+  type ReadUnavailableReason,
+  type SqlMaterialCatalog,
+} from '@omne-harness/sql-contract'
 import type {
   ChangeSignal,
   SettingsBasis,
@@ -97,14 +102,13 @@ async function registrationFault(
   const entries = Object.entries(combinations).sort(([left], [right]) => left.localeCompare(right))
   const faults = await Promise.all(
     entries.map(async ([name, combination]) => {
-      const result = await options.storage.registerCombination({
+      const result = await registerKnown(options.storage, {
         ...options.domain,
         ...combination,
       })
-      if (result.kind === 'rejected_before_accept')
-        return `combination ${name} rejected: ${result.reason}`
-      if (result.kind !== 'registered') return `combination ${name} registration ${result.kind}`
-      return undefined
+      return result.kind === 'registered'
+        ? undefined
+        : `combination ${name} registration ${registrationText(result)}`
     }),
   )
   return faults.find(fault => fault !== undefined)

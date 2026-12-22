@@ -6,7 +6,13 @@ import {
   type RecoveryScope,
   type UploadPolicy,
 } from '@omne-harness/assets-local'
-import type { DomainRef, SqlMaterialCatalog, TenantDomainLookup } from '@omne-harness/sql-contract'
+import {
+  registerKnown,
+  registrationText,
+  type DomainRef,
+  type SqlMaterialCatalog,
+  type TenantDomainLookup,
+} from '@omne-harness/sql-contract'
 import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { governanceStorageCombinations } from '../governance/storage-combinations.ts'
 
@@ -42,8 +48,9 @@ export async function openTenantAssets(
   domain: DomainRef,
 ): Promise<AssetsLocal> {
   const combination = governanceStorageCombinations(store.materials).assets
-  const registered = await store.storage.registerCombination({ ...domain, ...combination })
-  if (registered.kind !== 'registered') throw new Error(`assets combination ${registered.kind}`)
+  const registered = await registerKnown(store.storage, { ...domain, ...combination })
+  if (registered.kind !== 'registered')
+    throw new Error(`assets combination ${registrationText(registered)}`)
   const { changed, heldOf } = store
   const tenant = domain.scope.kind === 'tenant' ? domain.scope.tenant : undefined
   const assets = createAssetsLocal({

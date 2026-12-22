@@ -1,7 +1,7 @@
 import { createStandaloneSettingsOwner } from '@omne-harness/settings-local'
 import { SettingsSourceReferenceSchema } from '@omne-harness/settings-local/preparation'
 import type { SettingDefinitions } from '@omne-harness/settings'
-import type { SqlMaterialCatalog, SqlStorage } from '@omne-harness/sql-contract'
+import { registerKnown, type SqlMaterialCatalog, type SqlStorage } from '@omne-harness/sql-contract'
 import { organizationSettingsCombination } from './organization-settings-combination.ts'
 
 const domain = { scope: { kind: 'system' as const }, transactionDomain: 'system.settings' }
@@ -26,7 +26,7 @@ export async function openOrganizationSettingsSources(options: {
   materials: SqlMaterialCatalog
 }) {
   const { participants, ...registration } = organizationSettingsCombination(options.materials)
-  const registered = await options.storage.registerCombination({
+  const registered = await registerKnown(options.storage, {
     ...domain,
     ...registration,
     participants,

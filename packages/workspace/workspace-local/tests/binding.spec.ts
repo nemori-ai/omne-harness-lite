@@ -17,7 +17,11 @@ function ports(answers: (string | Error)[]) {
           asked.push(input)
           const answer = answers.shift() ?? 'registered'
           if (answer instanceof Error) throw answer
-          return { kind: answer } as never
+          return (
+            answer === 'registered'
+              ? { kind: answer }
+              : { kind: 'rejected_before_accept', reason: answer, diagnostic: null }
+          ) as never
         },
       },
       async combination() {
@@ -51,11 +55,11 @@ describe('the workspace domain is registered once', () => {
   })
 
   it('a refusal or a failure is no binding, is reported, and is asked again next time', async () => {
-    const p = ports(['combination_mismatch', new Error('storage is down')])
+    const p = ports(['registration_conflict', new Error('storage is down')])
     expect(await p.bind()).toBeNull()
     expect(await p.bind()).toBeNull()
     expect(p.reports).toEqual([
-      'the storage answered combination_mismatch',
+      'the storage answered rejected: registration_conflict',
       'Error: storage is down',
     ])
     expect(await p.bind()).toEqual(COMBINATION)

@@ -39,6 +39,7 @@ import {
   type ScheduleLocalApplication,
 } from '@omne-harness/schedule-local'
 import {
+  registerKnown,
   combinationManifest,
   manifestDigest,
   type DomainRef,
@@ -220,7 +221,7 @@ async function openApplication(
     ctx.get(tenantIndependentSettingsKey) as TenantIndependentSettingsService
   const { domain, owner } = place
   const fixed = await combination()
-  const registered = await storage.registerCombination({
+  const registered = await registerKnown(storage, {
     scope: domain.scope,
     transactionDomain: domain.transactionDomain,
     ...fixed,

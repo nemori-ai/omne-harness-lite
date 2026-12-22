@@ -1,5 +1,7 @@
 import { mediaIndexParticipant, type TenantBinding } from '@omne-harness/media-storage-sql'
 import {
+  registerKnown,
+  registrationText,
   combinationManifest,
   manifestDigest,
   type SqlStorage,
@@ -47,14 +49,14 @@ export function createTenantBindings(ports: TenantBindingPorts) {
       throw error
     })
     const { scope, transactionDomain } = domain
-    const registered = await ports.storage.registerCombination({
+    const registered = await registerKnown(ports.storage, {
       scope,
       transactionDomain,
       ...fixed,
       participants: ports.participants ?? MEDIA_PARTICIPANTS,
     })
     if (registered.kind === 'registered') return { transactionDomain, ...fixed }
-    ports.report(tenant, `the storage answered ${registered.kind}`)
+    ports.report(tenant, `the storage answered ${registrationText(registered)}`)
     return null
   }
 

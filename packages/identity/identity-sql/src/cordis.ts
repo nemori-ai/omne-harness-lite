@@ -20,6 +20,7 @@ import {
 import { definePlugin, type StandardSchema } from '@omne-harness/kernel-basis/cordis'
 import { openScrypt, SCRYPT_PROFILE } from '@omne-harness/scrypt'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract'
 import {
   constantInvitationTerms,
   constantLoginTerms,
@@ -160,13 +161,9 @@ export const IdentitySqlPlugin = definePlugin({
     if (!('done' in decoy)) return fail(`decoy-derive-failed:${decoy.code}`)
     const derived = await decoy.done
     if (derived.code !== 'material') return fail(`decoy-derive-failed:${derived.code}`)
-    const registered = await storage.registerCombination(identitySqlRegistration())
+    const registered = await registerKnown(storage, identitySqlRegistration())
     if (registered.kind !== 'registered')
-      return fail(
-        `identity combination not registered: ${registered.kind}${
-          registered.kind === 'rejected_before_accept' ? `/${registered.reason}` : ''
-        }`,
-      )
+      return fail(`identity combination not registered: ${registrationText(registered)}`)
     const provider = createIdentitySql({
       storage,
       ...(storage.position === undefined ? {} : { position: storage.position }),
