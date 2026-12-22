@@ -2932,7 +2932,7 @@ export declare function judgeHandoff(value: unknown): Outcome<Handoff, Readonly<
 ## 声明文件 `judge-request.d.ts`
 
 ```ts
-import { type Outcome } from '@omne-harness/operation-result';
+import type { Outcome } from '@omne-harness/operation-result';
 import type { FixedToolRequest, ToolInvokeRequest } from './definitions.ts';
 export declare function judgeFixedToolRequest(value: unknown): Outcome<FixedToolRequest, Readonly<{
     field: string;
