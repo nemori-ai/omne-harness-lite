@@ -177,6 +177,8 @@ export class Front {
       this.#orphans.add(unit)
       return this.reassign()
     }
+    // The worker asked names itself: it has the unit, and asking it again would get the same answer.
+    if (this.#table.of(unit)?.slot === slot) return
     const moved = this.#table.redirect(unit, slot)
     if (moved === undefined) return
     this.#options.write({ kind: 'route', unit, ...moved })
