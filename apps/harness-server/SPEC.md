@@ -473,6 +473,10 @@
 
 规则在[实验装配](docs/specs/lab.md)：另一个启动入口、模拟时间与它的控制命令、脚本化的模型网关与它的缓存模拟、给评测的读数，以及它的 daemon 与子进程怎样起。
 
+### 评测装配
+
+规则在[评测装配](docs/specs/eval.md)：另一个启动入口、它比发行少装的行与运维者层里随之去掉的条目、它建的会话无人值守，以及它的 daemon 与子进程怎样起。
+
 ### 其他各行
 
 - 常驻引用桥接行以原入口主体、系统作用域读会话的引用页，投影整页。任何失败答不可用，不返回空页或部分页，不回退缓存。行撤除时把全部未决的读取结算为不可用，不等下游，迟到的结果不改变结算。
@@ -596,3 +600,6 @@
 | HS-78 | 服务端在不在、跑的是哪一版、外部行装没装上，由服务端自己答；状态目录的 `serve` 每次开始、接请求、收场、被拒都留下记录与原因 | 只看托管程序的 running 就报重启成功；设置读不懂时被反复拉起，没人知道为什么 | `tests/local/status.spec.ts`（没装过、设置有不认识的键被拒、服务中含外部行的接纳结局、停下之后） |
 | HS-79 | 本机单用户档的系统托管只有一份，托管的是监督者：配置错（退出 2）不被再拉，日志有界并由服务端自己轮转 | 托管直接跑 `serve` 并在每次非零退出后拉起，设置读不懂时每 10 秒崩一次；日志无界增长 | `tests/local/service.spec.ts`（没 setup 不装；装的单元跑 `supervise --log-file`，`KeepAlive` 只有 `Crashed`，过 `plutil -lint`；再装不变；换装备份旧文件并等 launchd 放手；卸下）；`tests/supervise-process.spec.ts`「writes serve’s output and its own lines to the log file」；`tests/local/rotating-log.spec.ts` |
 | HS-80 | 一份 plugin 带的受信部分只在本机单用户档经人同意加上：照外部行的接纳判，清单写的 `requires` 之外的服务一律拒绝，加上了才进设置；别的档只给看 | 插件包自己带进能拿宿主内部服务的代码；或人同意的不是它实际拿到的 | `tests/rows/plugin-access/operator-rows-release.spec.ts`（看、同意、当场在跑、再加不重复、声明之外被拒、撤下；不收同意的部署答 `unsupported`）；去掉名单的核对，用例在声明之外那一步红 |
+| HS-81 | 发行的装配不导入评测装配；评测装配不导入实验装配 | 发行的服务能被开成少装行、建会话不等人 | 依赖规则 `release-server-not-eval` 与 `release-server-not-lab`（`.dependency-cruiser.cjs`） |
+| HS-82 | 评测入口经 `session/v1` 建的会话无人值守；发行入口在同一个场景里建的会话有人值守 | 评测的会话停在等人；或发行的会话不经人就推进 | `tests/eval/eval-process.spec.ts`（两个入口同一个场景，读 `list-sessions` 的值守） |
+| HS-83 | 评测入口不装[评测装配](docs/specs/eval.md)清单里的行，运维者层里点到这些行的条目一并去掉，别的行与条目原样；这样起来的服务接请求，带一次工具调用的一轮走得完 | 评测装配起不来，或悄悄少了评测要的行 | `tests/eval/rows.spec.ts`（清单只点发行有的行；行表与运维者层的变换；变换后装得成树）、`tests/eval/eval-process.spec.ts`（启动记录里没有清单里的行；一轮带一次 `Files` 调用走完） |

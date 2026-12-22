@@ -1,0 +1,11 @@
+# 评测装配
+
+本页是[发行应用规格](../../SPEC.md#评测装配)的一节，规格超过行数上限后按范畴拆出。不变式仍在规格的不变式表里（HS-81、HS-82、HS-83）。
+
+- 评测装配是另一个启动入口，不在发行的装配里。发行的入口不导入它，它也不导入实验装配。它用真实时间，调与发行相同的启动函数；它的状态目录与发行的一样，不带标记。
+- 入口是 `harness-server-eval`，两个子命令：`setup` 与发行的相同；`serve` 收发行 `serve` 的全部选项，不另加选项。
+- 它与发行只有两处不同：行表更短，建的会话无人值守。别的都与发行相同。
+- 行表。发行配置里 id 在下面这张清单里的行，它不装：`calendar`、`schedule`、`notification`、`calendar-notification`、`schedule-notification`、`goal-notification`、`dispatch-notification`、`canvas-notification`、`mcp-notification`、`mcp-storage-sql`、`mcp`、`schedule-session`、`notification-session`、`canvas`、`session-canvas`、`media-canvas`、`drb`、`drb-session`、`drb-resources`、`drb-notification`、`live`、`mcp-access`、`calendar-access`、`schedule-access`、`notification-access`、`drb-access`、`live-access`、`canvas-access`、`browser-access`、`plugin-access`、`plugin-host`、`plugin-notification`、`plugin-outbound`、`plugin-server`、`plugin-storage`、`page-bundle-access`。清单只点发行有的行。
+- 运维者层里点到清单里的行的条目一并去掉：换配置与停用这一行的条目，插在这一行之后的条目，以及插入的行 id 在清单里的条目。去掉一条插入，插在它那一行之后的条目也去掉。别的行与条目原样，次序不变。
+- 值守。经 `session/v1` 建的会话，值守是 `unattended`。它装的 `session-access` 行先照发行准备这次建会话，再写下值守；别的与发行的这一行相同。
+- 它与发行一样起 daemon 与子进程。子进程进同一个入口，各自得到同样短的行表；工作进程装上面那样的 `session-access` 行，存储服务进程不装这一行。
