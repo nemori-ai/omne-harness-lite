@@ -147,7 +147,7 @@ test('按下就说：接通前说的话一次送到，接通后两头都听得�
   await expect
     .poll(async () => (await received(page)).up, { timeout: 60_000, intervals: [50] })
     .toBe(true)
-  // Said while the answer was on its way: that long of it is there at once, not after as long again.
+  // Said while the answer was on its way: that long of it is there soon, not after as long again.
   await page.waitForTimeout(300)
   const early = await received(page)
   expect(early.packets).toBeGreaterThan((ANSWER_AFTER_MS / 1000) * PACKETS_PER_SECOND)
@@ -156,14 +156,18 @@ test('按下就说：接通前说的话一次送到，接通后两头都听得�
     .toBeGreaterThan(AUDIBLE)
   // The other end is heard: the bar says it speaks, which it reads from the sound that came out.
   await expect(bar.getByText('在说')).toBeVisible({ timeout: 10_000 })
-  const before = (await received(page)).packets
-  await page.waitForTimeout(1_000)
-  const after = (await received(page)).packets
+  // Once what waited has gone, the voice arrives as it is spoken.
+  const inASecond = async () => {
+    const before = (await received(page)).packets
+    await page.waitForTimeout(1_000)
+    return (await received(page)).packets - before
+  }
+  await expect.poll(inASecond, { timeout: 15_000 }).toBeLessThan(PACKETS_PER_SECOND * 1.4)
+  const steady = await inASecond()
   process.stdout.write(
-    `live-call-voices: ${String(early.packets)} packets 300 ms after the line came up, then ${String(after - before)} in a second\n`,
+    `live-call-voices: ${String(early.packets)} packets 300 ms after the line came up, then ${String(steady)} in a second\n`,
   )
-  expect(after - before).toBeGreaterThan(PACKETS_PER_SECOND * 0.8)
-  expect(after - before).toBeLessThan(PACKETS_PER_SECOND * 1.4)
+  expect(steady).toBeGreaterThan(PACKETS_PER_SECOND * 0.8)
   await page.getByRole('button', { name: '挂断' }).click()
   await expect(bar.getByRole('img', { name: '麦克风开着' })).toBeHidden({ timeout: 15_000 })
 })

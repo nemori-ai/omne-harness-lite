@@ -251,9 +251,10 @@ test('通话：按下接通，通话中显示麦克风、时长、静音与挂�
   await snap('busy')
   await bar.getByRole('button', { name: '停下这一轮并通话' }).click()
 
+  // The microphone is open from this call's turn on; the call is on once its answer came.
   await expect(mic).toBeVisible({ timeout: 60_000 })
   const time = page.getByRole('timer', { name: '通话时长' })
-  await expect(bar.getByRole('button', { name: '静音' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: '静音' })).toBeVisible({ timeout: 60_000 })
   await expect(bar.getByRole('button', { name: '挂断' })).toBeVisible()
   await expect(focusButton).toBeVisible()
   await expect(bar.getByText('这一轮结束后接通')).toHaveCount(0)
