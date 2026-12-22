@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   decodeDispatchId,
   decodeOutputCursor,
+  JOB_DEADLINE_DIAGNOSTIC,
   type DispatchRecord,
   type ModelFailure,
   type Termination,
@@ -109,7 +110,7 @@ const JOB_DEADLINE: Ending = Object.freeze({
   fault: Object.freeze({
     cause: 'upstream-unavailable',
     upstreamStatus: null,
-    diagnostic: 'job-deadline',
+    diagnostic: JOB_DEADLINE_DIAGNOSTIC,
   }),
 })
 async function* endedAt(termination: Ending): AsyncGenerator<TransportFact, void, undefined> {

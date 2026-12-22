@@ -341,6 +341,8 @@ export function createAgentModelReceiver<P>(
     maintenance = false,
   ): ReturnType<ModelResultReceiver<P>['push']> {
     const input = { ...original, access: { ...original.access } }
+    if (input.delivery.kind === 'products')
+      return invalid('kind', 'an Agent call makes no generation')
     const delivery = freeze(structuredClone(input.delivery))
     const ref = resolveModelInvocationRef(delivery.key.reference, input.access.tenant)
     if ('failure' in ref)

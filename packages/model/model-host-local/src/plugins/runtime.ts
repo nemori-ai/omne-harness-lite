@@ -40,6 +40,7 @@ import { checkedLimits, type ResultPushLimits } from './push-limits.ts'
 import { closureOf, createCustodyEnd, savedResultOf } from './push-custody.ts'
 import { createCostLookups } from './cost-lookups.ts'
 import { createLateAccounts, pendingOf } from './late-accounts.ts'
+import { createLateProducts, type ProductsDelivery } from './late-products.ts'
 import {
   answerOf,
   askedOf,
@@ -152,6 +153,8 @@ export type ResultPushOptions = Readonly<{
   limits: ResultPushLimits
   recovery?: ResultPushRecovery
   lookup?: NonNullable<ModelSendBoundary<unknown>['lookupCost']>
+  /** Asks after a job that outlived its call. */
+  follow?: NonNullable<ModelSendBoundary<unknown>['follow']>
   crossing?(local: ModelCrossingLocal): ModelCrossingBetween
 }>
 
@@ -164,6 +167,7 @@ export type RuntimeEvent =
   | Readonly<{ kind: 'ack-failed'; failure: ModelFailure['kind'] }>
   | Readonly<{ kind: 'abandon-failed'; failure: ModelFailure['kind'] }>
   | Readonly<{ kind: 'cost-lookup-pending'; reason: string }>
+  | Readonly<{ kind: 'late-products-pending'; reason: string }>
   | Readonly<{ kind: 'late-account-unconfirmed'; failure: ModelFailure['kind'] }>
   | Readonly<{ kind: 'cleanup-pending'; reason: string }>
   | Readonly<{ kind: 'late-account-refused'; pending: number }>
@@ -430,6 +434,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     mark: owing.mark,
   })
   const costs = createCostLookups({ ...input, ...options, operation: newOperation })
+  const jobs = createLateProducts({ ...input, ...options, operation: newOperation })
   const late = createLateAccounts({
     ...input,
     operation: newOperation,
@@ -483,6 +488,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       record = await pushResult(record, access)
       record = await clean(save(await custody.end(record, access)), resolved.ok)
       await pushAccounts(record, access)
+      owing.owe(target, await lateJobs(record, access))
       owing.owe(target, await costs.step(target.call, access, recordLateFact, stopping.signal))
     } catch {
       report({ kind: 'work-threw' })
@@ -721,6 +727,19 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     }
   }
 
+  /** What a job gives after its call goes to the consumer only once the result that ended the call has. */
+  async function lateJobs(record: ResultPushRecord, access: Access): Promise<number | null> {
+    const { origin, acknowledgement } = record
+    if (origin === null || acknowledgement === 'abandoned') return null
+    if (acknowledgement !== 'acknowledged' && savedResultOf(record) === null) return null
+    const deliver = async (delivery: ProductsDelivery) => {
+      const pushed = await push({ delivery, standing: { status: 'pending' }, attempts: 0 }, access)
+      return closureOf(pushed.standing)
+    }
+    const stop = stopping.signal
+    return jobs.step({ call: record.call, access, origin, recordLateFact, deliver, stopping: stop })
+  }
+
   async function recordLateFact(
     late: Parameters<ModelCommands<unknown>['recordLateFact']>[0],
   ): ReturnType<ModelCommands<unknown>['recordLateFact']> {
@@ -929,6 +948,9 @@ export function reportRuntimeEvent(ctx: Context, event: RuntimeEvent): void {
       return
     case 'cost-lookup-pending':
       ctx.logger.warn(`model result push: a cost lookup stays pending (${event.reason})`)
+      return
+    case 'late-products-pending':
+      ctx.logger.warn(`model result push: late products stay pending (${event.reason})`)
       return
     case 'late-account-unconfirmed':
       ctx.logger.warn(

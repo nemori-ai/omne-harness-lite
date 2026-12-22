@@ -63,8 +63,7 @@ import {
   completesNotSentWindow,
   bump,
   recordSendState,
-  lateTerminal,
-  costMiss,
+  lateFactOf,
   closeForSettlement,
   takeOver,
   mergeReceiveWindow,
@@ -751,10 +750,7 @@ export function dispatchCommands<P>(
               if (failure) return { failure }
             } else {
               const fact = input.fact
-              const failure =
-                fact.kind === 'terminal'
-                  ? lateTerminal(call, dispatch, fact.actual)
-                  : costMiss(dispatch, fact)
+              const failure = lateFactOf(call, dispatch, fact)
               if (failure) return { failure }
             }
             dispatch.events.set(event, fingerprint)
