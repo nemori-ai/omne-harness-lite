@@ -1,13 +1,14 @@
 import { parentPort } from 'node:worker_threads'
 import { fail } from '@omne-harness/operation-result'
-import { PieceCache } from './piece-cache.ts'
+import { createWorkerCacheContext } from './native-piece-cache.ts'
+import type { PieceCachePort } from './piece-cache.ts'
 import { createWorkerTokenizer, type WorkerTokenizer } from './tokenizer.ts'
 import { parseCommand, type WorkerCommand, type WorkerReply } from './worker-protocol.ts'
 
 type WorkerState = Readonly<{
   generation: number
   tokenizers: readonly WorkerTokenizer[]
-  cache: PieceCache
+  cache: PieceCachePort
 }>
 const port = parentPort
 if (port === null) throw new Error('tokenizer worker requires a parent port')
@@ -19,9 +20,10 @@ function reply(value: WorkerReply): void {
 function initialize(command: Extract<WorkerCommand, { kind: 'initialize' }>): void {
   if (state !== undefined) throw new Error('tokenizer worker is already initialized')
   try {
+    const context = createWorkerCacheContext(command.input.limits)
     const tokenizers: WorkerTokenizer[] = []
     for (const resources of command.input.resources) {
-      const created = createWorkerTokenizer(resources)
+      const created = createWorkerTokenizer(resources, context.options)
       if ('failure' in created) {
         reply({
           kind: 'initialization-failed',
@@ -38,7 +40,7 @@ function initialize(command: Extract<WorkerCommand, { kind: 'initialize' }>): vo
     state = {
       generation: command.generation,
       tokenizers,
-      cache: new PieceCache(command.input.limits),
+      cache: context.cache,
     }
     reply({ kind: 'ready', generation: command.generation })
   } catch (error) {

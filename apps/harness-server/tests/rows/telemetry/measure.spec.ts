@@ -603,7 +603,6 @@ const textAnswer: GatewayScript = ({ body }) => ({
   body: sse([
     {
       model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
-      provider: 'OpenAI',
       choices: [{ delta: { content: 'done' } }],
     },
     { choices: [{ delta: {}, finish_reason: 'stop' }] },

@@ -23,7 +23,7 @@ import {
 } from '../support/release-tree.ts'
 
 const BEFORE = 'anthropic/claude-haiku-5.5'
-const AFTER = 'anthropic/claude-sonnet-5.5'
+const AFTER = 'anthropic/claude-sonnet-5.6'
 const SUMMARY = 'switch-summary-marker: what was said before is summed up here.'
 const FIRST = 'first-words-marker'
 

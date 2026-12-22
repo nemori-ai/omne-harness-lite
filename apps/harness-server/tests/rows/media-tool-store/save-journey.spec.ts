@@ -13,6 +13,7 @@ import {
   textsOf,
   toolCallsByRequest,
 } from '../../support/release-tree.ts'
+import { lastSpelledAt } from '../../support/tools-flow.ts'
 
 const stringsOf = (value: unknown): string[] =>
   typeof value === 'string'
@@ -42,7 +43,7 @@ function callOf(said: string, turn: number) {
 function model(): GatewayScript {
   const tools = toolCallsByRequest(body => {
     const request = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
-    const lastUser = request.messages.findLastIndex(message => message.role === 'user')
+    const lastUser = lastSpelledAt(request.messages, /PUBLISH |SAVE /u)
     if (request.messages.slice(lastUser + 1).some(message => message.role === 'tool')) return []
     const call = callOf(stringsOf(request.messages[lastUser]?.content).join(' '), lastUser)
     return call === null
@@ -54,14 +55,14 @@ function model(): GatewayScript {
       model: string
       messages: { role: string; content: unknown }[]
     }
-    const lastUser = body.messages.findLastIndex(message => message.role === 'user')
+    const lastUser = lastSpelledAt(body.messages, /PUBLISH |SAVE /u)
     if (!body.messages.slice(lastUser + 1).some(message => message.role === 'tool'))
       return tools(request)
     return {
       status: 200,
       contentType: 'text/event-stream',
       body: sse([
-        { model: body.model, provider: 'OpenAI', choices: [{ delta: { content: 'done' } }] },
+        { model: body.model, choices: [{ delta: { content: 'done' } }] },
         { choices: [{ delta: {}, finish_reason: 'stop' }] },
       ]),
     }

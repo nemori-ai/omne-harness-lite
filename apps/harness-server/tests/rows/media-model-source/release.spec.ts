@@ -89,7 +89,7 @@ describe('a picture an input refers to, when its request is sent (C15)', () => {
   it.each([
     ['chat-completions', 'moonshotai/kimi-k3', '/chat/completions'],
     ['Responses', 'openai/gpt-6.2-sol', '/responses'],
-    ['Messages', 'anthropic/claude-sonnet-5.5', '/messages'],
+    ['Messages', 'anthropic/claude-sonnet-5.6', '/messages'],
   ] as const)(
     'on %s the gateway receives the picture at its pixels in no more bytes, and the storage holds none of them',
     { tags: ['slow'], timeout: 360_000 },

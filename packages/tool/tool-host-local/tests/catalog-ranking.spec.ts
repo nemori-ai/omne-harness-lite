@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildCorpus } from '@omne-harness/text-search'
-import { createCatalogRanking } from '../src/catalog-ranking.ts'
+import { catalogDigest, createCatalogRanking } from '../src/catalog-ranking.ts'
 
 const config = { k1: 1.2, b: 0.75, maxCachedCorpora: 2 }
 const docs = [
@@ -58,5 +58,26 @@ describe('catalog index', () => {
       'alpha',
       'charlie',
     ])
+  })
+})
+
+describe('catalog digest', () => {
+  it('is canonical across key order and types', () => {
+    expect(catalogDigest({ b: 1, a: [{ d: 2, c: 3 }] })).toBe(
+      catalogDigest({ a: [{ c: 3, d: 2 }], b: 1 }),
+    )
+    expect(catalogDigest({ b: 1, a: 2 })).toMatch(/^[0-9a-f]{64}$/u)
+    for (const value of [null, 'text', 7, true, ['a', 1], { '2': 'b', '10': 'a' }])
+      expect(catalogDigest(value)).toHaveLength(64)
+  })
+
+  it('does not cache a mutable object and keeps the digest of a frozen one', () => {
+    const mutable = { b: 1, a: 2 }
+    const before = catalogDigest(mutable)
+    mutable.a = 3
+    expect(catalogDigest(mutable)).not.toBe(before)
+    const frozen = Object.freeze({ b: 1, a: 2 })
+    expect(catalogDigest(frozen)).toBe(catalogDigest({ a: 2, b: 1 }))
+    expect(catalogDigest(frozen)).toBe(catalogDigest(Object.freeze({ b: 1, a: 2 })))
   })
 })

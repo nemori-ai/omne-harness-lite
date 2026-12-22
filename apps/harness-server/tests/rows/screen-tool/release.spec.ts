@@ -13,6 +13,7 @@ import {
   type ReleaseTreeOptions,
 } from '../../support/release-tree.ts'
 import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
+import { lastSpelledAt } from '../../support/tools-flow.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
 
 type Offered = Awaited<ReturnType<NonNullable<ReleaseTreeOptions['hostScreen']>['screen']>>
@@ -83,7 +84,7 @@ function calling() {
   const received: Received[] = []
   const pick = toolCallsByRequest(body => {
     const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-    const at = messages.findLastIndex(message => message.role === 'user')
+    const at = lastSpelledAt(messages, /CALL /u)
     const asked = /CALL (\w+) (\w+)(?: ([\w.:]+))?/u.exec(
       JSON.stringify(messages[at]?.content ?? ''),
     )
@@ -244,7 +245,7 @@ describe('where Screen cannot work it says why, and what can work goes on (C20, 
           'Screen is not available now (dependency-unavailable:screen.read). Continue without it.',
         ])
         expect(picturesOf(entries)).toEqual([])
-        expect(received.filter(request => request.rawBody.includes('image_url'))).toEqual([])
+        expect(received.filter(request => request.body.includes('image_url'))).toEqual([])
         const read = await called(tree, session, 'Files list .', 2)
         expect(read.results.at(-1)).toMatch(/^done /u)
       })
@@ -268,7 +269,7 @@ describe('where Screen cannot work it says why, and what can work goes on (C20, 
         expect(picturesOf(entries)).toEqual([])
         const listed = await called(tree, session, 'Screen screens', 2)
         expect(listed.results.at(-1)).toContain('screen="left" name="Built-in" primary=true')
-        expect(received.filter(request => request.rawBody.includes('image_url'))).toEqual([])
+        expect(received.filter(request => request.body.includes('image_url'))).toEqual([])
       })
       expect(exitCode).toBe(0)
     },

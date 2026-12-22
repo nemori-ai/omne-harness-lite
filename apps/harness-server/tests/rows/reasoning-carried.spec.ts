@@ -18,7 +18,7 @@ it('C11: the reasoning state of a reply comes back in the next request of the re
       script: ({ body }) => {
         const request = JSON.parse(body) as Body & { model: string }
         bodies.push(request)
-        const serving = { model: request.model, provider: 'OpenAI' }
+        const serving = { model: request.model }
         const events: unknown[] =
           bodies.length === 1
             ? [

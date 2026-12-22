@@ -15,14 +15,15 @@ const png = {
   digest: 'picture',
 }
 const expectedImages = [
+  'deepseek/deepseek-v4.1-flash-1214',
   'deepseek/deepseek-v4.1-flash-1017',
   'deepseek/deepseek-v4.1-flash',
   'deepseek/deepseek-v4-flash-vision-exp',
 ]
 it('exposes every current route through the release profile and binds its exact adoption without a credential', async () => {
   const profiles = officialDeepSeekProfiles(options)
-  expect(profiles).toHaveLength(7)
-  expect(new Set(profiles.map(p => p.suppliers[0].model)).size).toBe(7)
+  expect(profiles).toHaveLength(8)
+  expect(new Set(profiles.map(p => p.suppliers[0].model)).size).toBe(8)
   const family = composeFamilies([FAMILY])
   for (const record of DEEPSEEK_RECORDS.filter(r => r.status === 'current')) {
     const adoption = recordAdoption(DEEPSEEK_OWNER, record)
@@ -86,5 +87,6 @@ it('maps the selectable levels to the native modes of each release', () => {
     'deepseek/deepseek-v4-flash-vision-exp': threeLevels,
     'deepseek/deepseek-v4.1-flash': threeLevels,
     'deepseek/deepseek-v4.1-flash-1017': threeLevels,
+    'deepseek/deepseek-v4.1-flash-1214': threeLevels,
   })
 })

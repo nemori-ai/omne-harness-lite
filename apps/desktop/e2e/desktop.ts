@@ -368,7 +368,7 @@ async function startStack(
           status: 200,
           contentType: 'text/event-stream',
           body: [
-            { model, provider: 'OpenAI', choices: [{ delta: { tool_calls: [call] } }] },
+            { model, choices: [{ delta: { tool_calls: [call] } }] },
             { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
           ]
             .map(event => `data: ${JSON.stringify(event)}\n\n`)
@@ -387,7 +387,7 @@ async function startStack(
           status: 200,
           contentType: 'text/event-stream',
           body: [
-            { model, provider: 'OpenAI', choices: [{ delta: { tool_calls: [call] } }] },
+            { model, choices: [{ delta: { tool_calls: [call] } }] },
             { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
           ]
             .map(event => `data: ${JSON.stringify(event)}\n\n`)
@@ -406,7 +406,7 @@ async function startStack(
           status: 200,
           contentType: 'text/event-stream',
           body: [
-            { model, provider: 'OpenAI', choices: [{ delta: { tool_calls: [call] } }] },
+            { model, choices: [{ delta: { tool_calls: [call] } }] },
             { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
           ]
             .map(event => `data: ${JSON.stringify(event)}\n\n`)
@@ -429,7 +429,6 @@ async function startStack(
             ? [
                 {
                   model,
-                  provider: 'OpenAI',
                   choices: [
                     {
                       delta: {
@@ -456,7 +455,6 @@ async function startStack(
             : [
                 {
                   model,
-                  provider: 'OpenAI',
                   choices: [
                     {
                       delta: {
@@ -483,7 +481,7 @@ async function startStack(
         return {
           status: 200,
           contentType: 'text/event-stream',
-          body: `data: ${JSON.stringify({ model, provider: 'OpenAI', choices: [{ delta: { content: '' } }] })}\n\n`,
+          body: `data: ${JSON.stringify({ model, choices: [{ delta: { content: '' } }] })}\n\n`,
           rest: { after: new Promise<void>(() => undefined), body: '' },
         }
       const asks = body.includes(ASK_MARKER) && body.includes('"Ask"')
@@ -496,13 +494,12 @@ async function startStack(
       }
       const events = asks
         ? [
-            { model, provider: 'OpenAI', choices: [{ delta: { tool_calls: [call] } }] },
+            { model, choices: [{ delta: { tool_calls: [call] } }] },
             { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
           ]
         : [
             {
               model,
-              provider: 'OpenAI',
               choices: [
                 {
                   delta: {

@@ -459,6 +459,10 @@ export function sentFile(
   }
 }
 
+export function wordsBlock(block: ContentBlock, words: string): ContentBlock {
+  return { kind: 'text', id: block.id, visibility: block.visibility, text: words }
+}
+
 /** Words a medium was made into and kept apart, read back as words; null for anything else. */
 export function sentWords(block: ContentBlock, view: MediaView): string | null {
   if (!('ref' in block) || block.ref.mediaType !== WORDS.prefix) return null

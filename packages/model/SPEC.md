@@ -308,12 +308,12 @@ Model 声明、由别人实现的端口：
 - 回复含推理续接状态部件而物化回执没有回放格式时，保存这次收场的写入整批拒绝，不丢弃部件，也不按没有回放收场。
 - 推理续接状态的载荷计进这次回复的回复缓冲预算，没有单独的上限。载荷放不进时这个部件不封口，照[截断](#首内容接收窗口与流)收场，不静默丢弃。
 - 截断的回复只在推理部分全部封口时带回放范围；有一块思考或推理续接状态没封口，就不带。
-- 计量器与编码器对同一供应商使用同一投影。推理状态不按密文长度分词，也不为满足上限而去掉。
+- 计量器与编码器对同一供应商使用同一投影。一个块写成文字发出时，计量数的就是写出的这段文字：略去的媒体的占位文字、视频的读取说明、存成文字的媒体都是这样。推理状态不按密文长度分词，也不为满足上限而去掉。
 - 推理状态载荷是租户数据，不进入错误、诊断、遥测或普通展示。
 
 ### 计量
 
-- 整请求输入 token 的预算检查使用 `metric: input-tokens`、`subject: request`，包含系统提示、工具、全部消息及供应商投影开销；媒体等局部检查的 subject 指向对应材料，不能冒充整请求计量。引用的字节还没读取时，估算按引用块上的媒体事实数图片，宽高取发出时的宽高，并答媒体待加载；单图字节与整请求字节这两项这时不查：发出的那一份在物化时按限额读取；整请求放不下全部可略去的媒体时按[模态一节](#模态转换与工具声明)略去最旧的，其余内容自己就超限才如实失败。
+- 整请求输入 token 的预算检查使用 `metric: input-tokens`、`subject: request`，包含系统提示、工具、全部消息及供应商投影开销；媒体等局部检查的 subject 指向对应材料，不能冒充整请求计量。引用的字节还没读取时，估算按引用块上的媒体事实数图片，宽高取发出时的宽高，并答媒体待加载；存成文字的媒体这时还数不到它的字，同样答媒体待加载，带上它的引用；单图字节与整请求字节这两项这时不查：发出的那一份在物化时按限额读取；整请求放不下全部可略去的媒体时按[模态一节](#模态转换与工具声明)略去最旧的，其余内容自己就超限才如实失败。
 - 计量能力由请求组装方在请求前调用。Model 的准备与发送路径不调用它，也不以它的结论作为发出条件。计量不按字节数拒绝输入。
 - 计量之前，请求规划照发出时的规则把输入投影一遍，判不过的输入不计量，答具名的拒绝。其中一条规则只对要发出的请求成立：有的型号不接受以助手消息结尾的请求。请求组装方声明这份输入还没写完时（规划入参的 `unfinished`：只为计量，后面还有内容才成为一条请求），规划不判结尾，别的规则照判。发出时这条规则照旧判。
 - 整请求输入 token 的硬上限是档案单独声明的输入上限。档案没有单独声明时，硬上限是窗口，不减去输出上限。
@@ -445,10 +445,10 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 | --- | --- | --- | --- | --- | --- |
 | OpenAI 的 Responses 路由，GPT-5.6 Terra、Luna；GPT-6 Sol、Luna；GPT-6.1 Sol、Terra；GPT-6.2 Astra、Sol；GPT-6.3 Astra（OpenRouter 与直连） | low | medium | high | xhigh | [型号与原生档位](https://developers.openai.com/api/docs/models)、家族记录的 Responses 参数探针 |
 | 早期 OpenAI Chat 路由，GPT-5.6 Sol 及其 Pro、5.6 Terra Pro、5.6 Luna Pro、6 Astra Pro、6 Sol Pro、6 Luna Pro | low | medium | high | 禁用 | 沿用这些网关记录已有的三档，缺少该 Chat 路由独立的 xhigh 探针 |
-| Claude Fable 5.1、5.2，Opus 5、5.5，Sonnet 5、5.5，Haiku 5.5 | low | medium | high | xhigh | [Messages 的分型号档位](https://platform.claude.com/docs/en/build-with-claude/effort)、家族记录的 Messages 参数探针 |
+| Claude Fable 5.1、5.2，Opus 5.5、5.6，Sonnet 5.5、5.6，Haiku 5.5 | low | medium | high | xhigh | [Messages 的分型号档位](https://platform.claude.com/docs/en/build-with-claude/effort)、家族记录的 Messages 参数探针 |
 | Kimi K3、K3.1 Pro | low | medium | high | xhigh | 家族记录的固定上游参数探针（`effort-low` 至 `effort-xhigh`）与思考长度阶梯实测 |
 | DeepSeek V4 Pro、V4 Flash | 禁用 | high | max | 禁用 | [初版 V4 的两个开启思考模式](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro#instruct-model) |
-| DeepSeek V4 Pro 0813、V4 Flash 0731、V4 Flash Vision Exp、V4.1 Flash 及 1017 | low | high | max | 禁用 | [0813 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813#chat-template)、[0731 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731#chat-template)、[Vision 编码](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Vision-Exp/blob/main/encoding/encoding_dsv4.py)、[V4.1 的字符串到数值映射](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/encoding/README.md) |
+| DeepSeek V4 Pro 0813、V4 Flash 0731、V4 Flash Vision Exp、V4.1 Flash 及 1017、1214 | low | high | max | 禁用 | [0813 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813#chat-template)、[0731 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731#chat-template)、[Vision 编码](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Vision-Exp/blob/main/encoding/encoding_dsv4.py)、[V4.1 的字符串到数值映射](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/encoding/README.md) |
 | GLM 5.2 | 禁用 | 禁用 | high | xhigh | [OpenRouter 将 xhigh 对应到原生最高档](https://openrouter.ai/z-ai/glm-5.2) |
 | GLM 5.3、5.3 Prime、5.3 Flash、5.3 FlashX | low | high | max | 禁用 | [5.3 的三档](https://openrouter.ai/z-ai/glm-5.3)、[Prime](https://openrouter.ai/z-ai/glm-5.3-prime)、[Flash 家族](https://huggingface.co/zai-org/GLM-5.3-Flash) |
 | Qwen3.8 Omni Flash | low | medium | 禁用 | xhigh | [Alibaba 对此型号列出的三档](https://www.alibabacloud.com/blog/603580) |

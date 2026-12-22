@@ -3,10 +3,42 @@ import { fileURLToPath } from 'node:url'
 
 const EXPECTED_VERSION = 'omne-native-operators/1'
 
+export interface NativeCacheStats {
+  cacheBytes: number
+  cacheEntries: number
+  pieceHits: number
+  pieceMisses: number
+}
+
+export interface NativePieceCacheInstance {
+  peek(lease: number, piece: string): number | null | undefined
+  recordMiss(lease: number, piece: string, tokens: number): void
+  clearLease(lease: number): void
+  resetCache(): void
+  cacheStats(): NativeCacheStats
+}
+
+export interface NativePieceCacheConstructor {
+  new (
+    maxCacheBytes: number,
+    maxCacheEntries: number,
+    maxLeaseCacheBytes: number,
+    maxLeaseCacheEntries: number,
+    maxPieceBytes: number,
+  ): NativePieceCacheInstance
+}
+
 export interface NativeTokenizerOperatorInstance {
   countPiece(piece: string, cancellation?: Uint8Array): number
   countPieces(pieces: string[], cancellation?: Uint8Array): number[]
   countOrdinaryText(text: string, cancellation?: Uint8Array): string
+  countOffsetsCached?(
+    cache: NativePieceCacheInstance,
+    lease: number,
+    text: string,
+    boundaries: number[],
+    cancellation?: Uint8Array,
+  ): string
 }
 
 export interface NativeTokenizerOperatorConstructor {
@@ -22,6 +54,7 @@ export interface NativeTokenizerOperatorConstructor {
 export type NativeTokenizerBinding = Readonly<{
   operatorsVersion(): string
   NativeTokenizerOperator: NativeTokenizerOperatorConstructor
+  NativePieceCache?: NativePieceCacheConstructor
 }>
 
 const TARGET_FILES: Readonly<Partial<Record<string, string>>> = {

@@ -66,6 +66,7 @@ export abstract class ModelCredentialService<P = unknown>
   }
 
   abstract readonly layerOf: CredentialPort<P>['layerOf']
+  declare readonly layersOf?: NonNullable<CredentialPort<P>['layersOf']>
   abstract readonly resolve: CredentialPort<P>['resolve']
 }
 export const modelCredentialKey = ModelCredentialService.provide

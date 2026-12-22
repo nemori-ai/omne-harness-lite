@@ -20,6 +20,7 @@ import {
 } from '../../support/release-tree.ts'
 import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { storedTexts } from '../../support/stored-texts.ts'
+import { lastSpelledAt } from '../../support/tools-flow.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
 import { WITH_PROFILES_THAT_TAKE_WORDS_ONLY } from '../session-access/words-only-route.ts'
 
@@ -34,7 +35,7 @@ function calling() {
   const received: Received[] = []
   const pick = toolCallsByRequest(body => {
     const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-    const at = messages.findLastIndex(message => message.role === 'user')
+    const at = lastSpelledAt(messages, /CALL /u)
     const asked = /CALL (\w+) ([\w.]+)/u.exec(JSON.stringify(messages[at]?.content ?? ''))
     const called = messages.slice(at + 1).some(message => (message.tool_calls?.length ?? 0) > 0)
     if (asked === null || called) return []
@@ -216,7 +217,7 @@ describe('Files open on the release tree (C19)', () => {
           )
           expect(picturesOf(entries)).toEqual([])
         }
-        expect(received.filter(request => request.rawBody.includes('image_url'))).toEqual([])
+        expect(received.filter(request => request.body.includes('image_url'))).toEqual([])
         expect(executionFailures(tree.storageRoot)).toEqual([])
       })
       expect(exitCode).toBe(0)

@@ -10,7 +10,6 @@ export function processModelReply(
 ): GatewayAnswer {
   const serving = {
     model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-    provider: 'OpenAI',
   }
   const events =
     calls.length === 0
@@ -43,6 +42,7 @@ export function processModelReply(
   }
 }
 
+/** One token a word: six of them stay under the compaction trigger of the default model, the seventh passes it. */
 export function processFillerText(ordinal: number): string {
-  return `FILLER_OS_${ordinal}_START` + ' z'.repeat(120000) + ` FILLER_OS_${ordinal}_END`
+  return `FILLER_OS_${ordinal}_START` + ' z'.repeat(105_000) + ` FILLER_OS_${ordinal}_END`
 }

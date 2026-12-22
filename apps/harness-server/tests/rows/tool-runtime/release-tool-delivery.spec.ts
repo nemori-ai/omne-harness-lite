@@ -36,7 +36,6 @@ const sse = (events: readonly unknown[]): string =>
 
 const serving = (body: string) => ({
   model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
-  provider: 'OpenAI',
 })
 
 type Call = Readonly<{ id: string; arguments: string; name?: string }>
@@ -359,12 +358,17 @@ describe('a Tool result on the release tree reaches the Agent', () => {
       for (const tool of first.tools)
         expect(tool.function.description).not.toContain('Program data')
       expect(definition?.function.description).not.toContain('Return value schema')
-      const second = JSON.parse(seen[1] ?? '') as { messages: { role: string; content: string }[] }
+      const second = JSON.parse(seen[1] ?? '') as {
+        messages: { role: string; content: string | { text: string }[] }[]
+      }
       const replies = second.messages.filter(message => message.role === 'tool')
       expect(replies).toHaveLength(2)
       for (const reply of replies) {
-        expect(reply.content).toContain('Return value schema string-output@1')
-        expect(reply.content).toContain('{"type":"string"}')
+        const { content } = reply
+        const words =
+          typeof content === 'string' ? content : content.map(part => part.text).join('')
+        expect(words).toContain('Return value schema string-output@1')
+        expect(words).toContain('{"type":"string"}')
       }
       expect(entries.at(-1)?.payload['terminal']).toMatchObject({ outcome: 'completed' })
     },

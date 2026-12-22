@@ -205,7 +205,7 @@ function reasoned(answer: Awaited<ReturnType<GatewayScript>>, model: string, id:
   if (answer.body.includes('tool_calls')) return answer
   const item = { type: 'reasoning.encrypted', id: `rs_${String(id)}`, index: 0, data: 'S' }
   const details = [{ ...item, format: 'openai-responses-v1' }]
-  const from = { model, provider: 'OpenAI' }
+  const from = { model }
   const state = { ...from, choices: [{ delta: { reasoning_details: details } }] }
   const usage = { prompt_tokens: 100, completion_tokens: 5, total_tokens: 105 }
   const counted = `data: ${JSON.stringify({ ...from, choices: [], usage })}\n\ndata: [DONE]`

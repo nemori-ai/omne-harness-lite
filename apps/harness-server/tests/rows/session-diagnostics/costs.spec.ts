@@ -39,7 +39,7 @@ const sse = (events: readonly unknown[]): string =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 const modelOf = (body: string) => (JSON.parse(body) as { model?: string }).model ?? 'unknown'
 const firstFrame = (body: string, text: string) =>
-  `data: ${JSON.stringify({ model: modelOf(body), provider: 'OpenAI', choices: [{ delta: { content: text } }] })}\n\n`
+  `data: ${JSON.stringify({ model: modelOf(body), choices: [{ delta: { content: text } }] })}\n\n`
 
 const retried = new Set<string>()
 
@@ -120,7 +120,6 @@ function answerOf(
     body: sse([
       {
         model: modelOf(request.body),
-        provider: 'OpenAI',
         choices: [{ delta: { content: 'done' } }],
       },
       {

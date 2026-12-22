@@ -111,6 +111,7 @@ export declare abstract class ModelCredentialService<P = unknown> extends Servic
     static readonly provide = "modelCredential";
     constructor(ctx: CordisContext);
     abstract readonly layerOf: CredentialPort<P>['layerOf'];
+    readonly layersOf?: NonNullable<CredentialPort<P>['layersOf']>;
     abstract readonly resolve: CredentialPort<P>['resolve'];
 }
 export declare const modelCredentialKey = "modelCredential";
