@@ -451,7 +451,7 @@ describe('the workspace selection: a sixth-family WorkspaceId with its attachmen
   })
 
   it('rejects a non-uniform effort before it can enter the session journal', () => {
-    const selection = { name: 'route', basis: evidence('model'), reasoningEffort: 'max' as never }
+    const selection = { name: 'route', basis: evidence('model'), reasoningEffort: 'ultra' as never }
     expect(decisionOf(createCommand({ initialModelSelection: selection }), null, [])).toMatchObject(
       {
         kind: 'rejected',

@@ -362,6 +362,22 @@ it('choosing a default effort writes it, and going back to the provider default 
   ])
 })
 
+it('lists every effort there is: those the model does not offer cannot be picked, and say so', async () => {
+  await shown(BODY, { switches: UNSET, efforts: UNSET })
+  fireEvent.keyDown(rowOf('GLM 5.2').getByRole('combobox', { name: 'GLM 5.2 的缺省推理强度' }), {
+    key: 'Enter',
+  })
+  const options = await screen.findAllByRole('option')
+  expect(options.map(option => [option.textContent, option.ariaDisabled === 'true'])).toEqual([
+    ['供应商默认', false],
+    ['low（此型号未提供）', true],
+    ['medium（此型号未提供）', true],
+    ['high', false],
+    ['xhigh', false],
+    ['max（此型号未提供）', true],
+  ])
+})
+
 it('a stored effort the model no longer takes is named, and the provider default is used', async () => {
   await shown(BODY, { switches: UNSET, efforts: setTo({ 'z-ai/glm-5.3': 'xhigh' }) })
   expect(rowOf('GLM 5.3').getByText('选过的 xhigh 这个模型现在不支持，按供应商默认')).toBeTruthy()

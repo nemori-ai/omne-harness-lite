@@ -9,7 +9,7 @@ import {
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createGoogleMeter } from './meter.ts'
 import { GOOGLE_OWNER } from './owner.ts'
-import { effortMapping } from './profiles.ts'
+import { effortsOf } from './profiles.ts'
 import { GOOGLE_RECORDS } from './records.ts'
 import { googleHooks } from './rules.ts'
 
@@ -28,7 +28,7 @@ export function createGoogleFamily(config: GoogleFamilyConfig): PiFamily<PiChatB
         throw new RangeError(`record ${record.name} has no image-bytes limit`)
       return bindChatCompletions({
         record,
-        bindingEfforts: effortMapping(record),
+        bindingEfforts: effortsOf(record),
         supplier,
         hooks: googleHooks(record),
         meter: createGoogleMeter(record, tokenizer, config.margin),

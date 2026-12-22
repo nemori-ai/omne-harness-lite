@@ -12,6 +12,10 @@ const literal = <const V extends readonly string[]>(...values: V) =>
   ({ kind: 'literal', values }) as const
 const array = <const R extends Rule>(item: R) => ({ kind: 'array', item }) as const
 
+/** The efforts Model names, in its order. A later one is added with the revision it came at. */
+export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+const effort = { kind: 'literal', values: REASONING_EFFORTS, later: { max: 7 } } as const
+
 const modalities = { rule: array(literal('text', 'image', 'voice')) } as const
 const kind = literal('llm', 'decisions', 'live')
 const blockPosition = object({ message: { rule: text }, block: { rule: text } })
@@ -25,7 +29,7 @@ const model = object({
   reasons: { rule: array(literal('modality', 'locked', 'scope')) },
   credential: { rule: literal('available', 'missing', 'unknown') },
   reasoningEfforts: {
-    rule: array(literal('low', 'medium', 'high', 'xhigh')),
+    rule: array(effort),
     optional: true,
     since: 2,
   },
@@ -33,7 +37,7 @@ const model = object({
   enabled: { rule: boolean, optional: true, since: 3 },
   // The effort the tenant set for this model; a session that chose none uses it.
   defaultReasoningEffort: {
-    rule: literal('low', 'medium', 'high', 'xhigh'),
+    rule: effort,
     optional: true,
     since: 3,
   },

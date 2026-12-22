@@ -302,7 +302,7 @@ describe('the commands the session brings', () => {
       })
       const none = '这个型号不能调推理档位'
       expect(await offered('effort', 0, { models, selectedModel: selectedAt('b/plain') })).toEqual({
-        ok: ['low', 'medium', 'high', 'xhigh'].map(value => ({ value, unavailable: none })),
+        ok: ['low', 'medium', 'high', 'xhigh', 'max'].map(value => ({ value, unavailable: none })),
       })
       expect(await offered('effort', 0, { models })).toEqual({ failure: 'unavailable' })
     })

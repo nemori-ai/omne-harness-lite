@@ -1,0 +1,283 @@
+{
+  "source": "https://openrouter.ai/api/v1/models, reasoning.supported_efforts, without none and minimal; null: none listed",
+  "readOn": "2026-12-22",
+  "models": {
+    "anthropic/claude-fable-5.1": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "anthropic/claude-fable-5.2": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "anthropic/claude-haiku-5.5": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "anthropic/claude-opus-5.5": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "anthropic/claude-opus-5.6": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "anthropic/claude-sonnet-5.5": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "anthropic/claude-sonnet-5.6": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "deepseek/deepseek-v4-flash": [
+      "high",
+      "xhigh"
+    ],
+    "deepseek/deepseek-v4-flash-0731": [
+      "low",
+      "high",
+      "max"
+    ],
+    "deepseek/deepseek-v4-flash-vision-exp": [
+      "low",
+      "high",
+      "max"
+    ],
+    "deepseek/deepseek-v4-pro": [
+      "high",
+      "xhigh"
+    ],
+    "deepseek/deepseek-v4-pro-0813": [
+      "low",
+      "high",
+      "max"
+    ],
+    "deepseek/deepseek-v4.1-flash": [
+      "low",
+      "high",
+      "max"
+    ],
+    "deepseek/deepseek-v4.1-flash-1017": [
+      "low",
+      "high",
+      "max"
+    ],
+    "deepseek/deepseek-v4.1-flash-1214": [
+      "low",
+      "high",
+      "max"
+    ],
+    "google/gemini-4-argon": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "google/gemini-4-carbon": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "google/gemini-4-hydrogen": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "google/gemini-4-neon": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "google/gemini-helium": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "minimax/minimax-m4": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "moonshotai/kimi-k2.7-code": null,
+    "moonshotai/kimi-k3": [
+      "low",
+      "high",
+      "max"
+    ],
+    "moonshotai/kimi-k3.1-pro": [
+      "low",
+      "high",
+      "max"
+    ],
+    "openai/gpt-5.6-luna": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-5.6-luna-pro": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-5.6-sol-pro": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-5.6-terra": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-5.6-terra-pro": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-6-astra-pro": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-6-luna": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-6-luna-pro": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-6-sol-pro": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-6.1-sol": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-6.1-terra": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-6.2-astra": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-6.2-sol": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "openai/gpt-6.3-astra": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "qwen/qwen3.8-omni-flash": null,
+    "x-ai/grok-4.6": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "x-ai/grok-4.7": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "xiaomi/mimo-v2.6-flash": null,
+    "xiaomi/mimo-v2.6-flash-mopd": null,
+    "xiaomi/mimo-v2.6-pro": null,
+    "xiaomi/mimo-v2.6-pro-ultraspeed": null,
+    "z-ai/glm-5.2": [
+      "high",
+      "xhigh"
+    ],
+    "z-ai/glm-5.3": [
+      "low",
+      "high",
+      "max"
+    ],
+    "z-ai/glm-5.3-flash": [
+      "low",
+      "high",
+      "max"
+    ],
+    "z-ai/glm-5.3-flashx": [
+      "low",
+      "high",
+      "max"
+    ],
+    "z-ai/glm-5.3-flashx-legal": [
+      "low",
+      "high",
+      "max"
+    ],
+    "z-ai/glm-5.3-prime": [
+      "low",
+      "high",
+      "max"
+    ]
+  }
+}

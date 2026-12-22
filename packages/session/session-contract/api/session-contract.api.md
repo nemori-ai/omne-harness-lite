@@ -1395,7 +1395,8 @@ declare const EFFORTS: readonly [
     'low',
     'medium',
     'high',
-    'xhigh'
+    'xhigh',
+    'max'
 ];
 export declare function validSelectionEffort(effort: unknown): boolean;
 export type SavedModelSelection = Readonly<{

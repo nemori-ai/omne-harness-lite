@@ -68,13 +68,10 @@ export type ReplayDeclaration = Readonly<{
   foreignThinking: ForeignThinking
 }>
 export type ProfileSupplier = Omit<Supplier, 'credential'> & Readonly<{ replay?: ProfileReplay }>
-export type ReasoningEffortMapping = Readonly<
-  Partial<Record<ReasoningEffort, ReasoningEffort | 'max'>>
->
 export function supportedReasoningEfforts(
   definition: Pick<LlmProfile, 'reasoningEfforts'>,
 ): readonly ReasoningEffort[] {
-  return REASONING_EFFORTS.filter(level => definition.reasoningEfforts?.[level] !== undefined)
+  return REASONING_EFFORTS.filter(level => definition.reasoningEfforts?.includes(level) === true)
 }
 export type ProfileCommon = Readonly<{
   suppliers: readonly [ProfileSupplier, ...ProfileSupplier[]]
@@ -89,7 +86,7 @@ export type LlmProfile = Readonly<{
   context: ContextLimits
   limits: readonly ModelLimit[]
   parameters: readonly Parameter[]
-  reasoningEfforts?: ReasoningEffortMapping
+  reasoningEfforts?: readonly ReasoningEffort[]
   representation: Adoption
   meter: Adoption
 }>

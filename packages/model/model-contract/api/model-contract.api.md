@@ -221,7 +221,6 @@
 - `ReadStart` · `call-surface.d.ts`
 - `ReadState` · `call-surface.d.ts`
 - `ReasoningEffort` · `root.d.ts`
-- `ReasoningEffortMapping` · `profile.d.ts`
 - `ReplayDeclaration` · `profile.d.ts`
 - `Reply` · `result.d.ts`
 - `RequestBudget` · `profile.d.ts`
@@ -1903,7 +1902,7 @@ export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
 export { OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetBindings, outputTokenBudgetDescriptor, BYTES_PER_OUTPUT_TOKEN, outputCapOf, outputTokenBudgetOf, outputTokenBudgetSchema, type OutputTokenBudget, } from './output-token-budget.ts';
 declare module '@omne-harness/runtime-context-contract' {
@@ -2705,7 +2704,6 @@ export type ReplayDeclaration = Readonly<{
 export type ProfileSupplier = Omit<Supplier, 'credential'> & Readonly<{
     replay?: ProfileReplay;
 }>;
-export type ReasoningEffortMapping = Readonly<Partial<Record<ReasoningEffort, ReasoningEffort | 'max'>>>;
 export declare function supportedReasoningEfforts(definition: Pick<LlmProfile, 'reasoningEfforts'>): readonly ReasoningEffort[];
 export type ProfileCommon = Readonly<{
     suppliers: readonly [
@@ -2729,7 +2727,7 @@ export type LlmProfile = Readonly<{
     context: ContextLimits;
     limits: readonly ModelLimit[];
     parameters: readonly Parameter[];
-    reasoningEfforts?: ReasoningEffortMapping;
+    reasoningEfforts?: readonly ReasoningEffort[];
     representation: Adoption;
     meter: Adoption;
 }>;
@@ -4315,7 +4313,8 @@ export declare const REASONING_EFFORTS: readonly [
     'low',
     'medium',
     'high',
-    'xhigh'
+    'xhigh',
+    'max'
 ];
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 export declare function isReasoningEffort(value: unknown): value is ReasoningEffort;
@@ -4333,7 +4332,7 @@ export type Parameter = Readonly<{
     value: readonly string[];
 }> | Readonly<{
     kind: 'reasoning-effort';
-    value: ReasoningEffort | 'none' | 'max';
+    value: ReasoningEffort | 'none';
     scale?: never;
     basis?: never;
 }> | Readonly<{
