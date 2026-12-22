@@ -17,17 +17,11 @@ export type Judged =
   | Readonly<{ criterion: string; rule?: string; exit?: number }>
   | Readonly<{ refused: number }>
 
-/** The decision a request asks for; null when the request is a chat request. */
-export function decisionOf(rawBody: string): AskedDecision | null {
-  let body: unknown
-  try {
-    body = JSON.parse(rawBody)
-  } catch {
-    return null
-  }
-  if (typeof body !== 'object' || body === null || !('questions' in body)) return null
-  return body as AskedDecision
-}
+/** The decision a request asks for; null when it asks for something else. */
+export const decisionOf = ({
+  posted,
+}: Pick<Parameters<GatewayScript>[0], 'posted'>): AskedDecision | null =>
+  posted !== null && 'questions' in posted ? (posted as AskedDecision) : null
 
 function answerOf(
   name: string,
@@ -64,7 +58,7 @@ export function answeringDecisions(
   asked: AskedDecision[] = [],
 ): GatewayScript {
   return async request => {
-    const ask = decisionOf(request.rawBody)
+    const ask = decisionOf(request)
     if (ask === null) return script(request)
     asked.push(ask)
     const bare = Object.entries(ask.questions).find(([, asking]) => asking.instructions == null)

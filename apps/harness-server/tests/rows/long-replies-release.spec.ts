@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import {
   executionFailures,
   historyOf,
@@ -44,22 +45,22 @@ describe('eleven real long replies of minimax-m4, replayed on the release tree',
     'ends no round for its length: a whole call is run, a reply cut at the output limit is told to the model and the round goes on',
     { tags: ['slow'], timeout: 600_000 },
     async () => {
-      const sent = new Map<string, string[]>()
+      const sent = new Map<string, Asked[]>()
       await onReleaseTree(
         {
           permission: 'bypass-permissions',
           model: MODEL,
           unacknowledgedResults: 4,
-          script: ({ body }) => {
-            const name = NAMES.find(item => body.includes(`replay ${item} now`))
+          script: ({ asked }) => {
+            const name = NAMES.find(item => asked.mentions(`replay ${item} now`))
             if (name === undefined) throw new Error('a request for no replayed session')
-            const bodies = sent.get(name) ?? []
-            sent.set(name, [...bodies, body])
+            const requests = sent.get(name) ?? []
+            sent.set(name, [...requests, asked])
             return {
               status: 200,
               contentType: 'text/event-stream',
               body:
-                bodies.length === 0
+                requests.length === 0
                   ? streamOf(name)
                   : sse([
                       {
@@ -89,12 +90,12 @@ describe('eleven real long replies of minimax-m4, replayed on the release tree',
               name,
               tools: whole === undefined ? 0 : 1,
             })
-            expect({ name, told: second?.includes(CUT) }).toEqual({
+            expect({ name, told: second?.mentions(CUT) }).toEqual({
               name,
               told: whole === undefined,
             })
             if (half !== undefined)
-              expect(second).toContain(
+              expect(second?.transcript).toContain(
                 `These tool calls arrived only in part and were not run: ${half}.`,
               )
           }

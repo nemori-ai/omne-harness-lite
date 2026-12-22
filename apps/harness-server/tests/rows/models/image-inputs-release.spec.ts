@@ -3,8 +3,9 @@
 // hands that reference to Seedream to edit and to Seedance as the first frame. Each upstream request
 // carries the photo's own bytes as a data address, in the field and shape the record writes.
 import { describe, expect, it } from 'vitest'
+import { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayAnswer, GatewayScript } from '../../fixtures/model-gateway.ts'
-import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { command, plan, plannedFollowing } from '../../support/planned-model.ts'
 import { historyOf, onReleaseTree, pollUntil, textsOf } from '../../support/release-tree.ts'
 import { digestOf, mediaClientOf, noisePng } from '../media-access/support.ts'
 import { picture, send, uploaded, words } from '../media-intake/support.ts'
@@ -31,38 +32,23 @@ const json = (body: unknown, status = 200): GatewayAnswer => ({
 })
 
 const generate = (model: string, parameters: Record<string, unknown>, intent: string) =>
-  ({
-    tool: 'Models',
-    command: 'generate',
-    params: { model, parameters },
-    intent,
-  }) satisfies PlannedCall
-
-/** The JSON object a request carries; a follow of a job is a GET with no body. */
-function bodyOf(raw: string): Record<string, unknown> {
-  try {
-    const value: unknown = JSON.parse(raw)
-    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
-}
+  command('Models', 'generate', { model, parameters }, intent)
 
 /** The upstream of both models and the planned chat model, keeping what each was sent. */
 function upstream() {
-  const edits: string[] = []
-  const videos: string[] = []
-  const chats: string[] = []
+  const edits: Readonly<Record<string, unknown>>[] = []
+  const videos: Readonly<Record<string, unknown>>[] = []
+  const chats: Asked[] = []
   const script: GatewayScript = request => {
-    const body = bodyOf(request.rawBody)
-    if (body['model'] === SEEDREAM && !('messages' in body)) {
-      edits.push(request.rawBody)
+    const { asked, posted } = request
+    if (posted?.['model'] === SEEDREAM) {
+      edits.push(posted)
       const usage = { prompt_tokens: 16, completion_tokens: 4096, total_tokens: 4112, cost: 0.028 }
       const image = { b64_json: Buffer.from(EDITED).toString('base64'), media_type: 'image/png' }
       return json({ data: [image], usage })
     }
-    if (body['model'] === SEEDANCE && !('messages' in body)) {
-      videos.push(request.rawBody)
+    if (posted?.['model'] === SEEDANCE) {
+      videos.push(posted)
       return json({ id: JOB, polling_url: `${request.origin}${POLL}`, status: 'pending' }, 202)
     }
     if (request.path === POLL)
@@ -77,11 +63,14 @@ function upstream() {
         contentType: 'video/mp4',
         body: Buffer.from(VIDEO) as unknown as string,
       }
-    chats.push(request.body)
-    const named = LINE.exec(request.body)?.[1]
-    const read =
-      named === undefined ? request.body : request.body.replaceAll(`\\"${FROM_THE_LINE}\\"`, named)
-    return plannedFollowing({ ...request, body: read })
+    chats.push(asked)
+    const named = LINE.exec(asked.transcript)?.[1]
+    if (named === undefined) return plannedFollowing(request)
+    const said = asked.said.map(each => ({
+      ...each,
+      text: each.text.replaceAll(`"${FROM_THE_LINE}"`, named),
+    }))
+    return plannedFollowing({ ...request, asked: new Asked({ ...asked, said }) })
   }
   return { script, edits, videos, chats }
 }
@@ -106,7 +95,7 @@ describe('generation from a photo of the conversation on the release tree (C6, C
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const asked = plan(
+        const steps = plan(
           [generate(SEEDREAM, { prompt: 'make the sea bluer', images: [FROM_THE_LINE] }, 'edit')],
           [
             generate(
@@ -117,7 +106,7 @@ describe('generation from a photo of the conversation on the release tree (C6, C
           ],
         )
         const sent = await send(tree, session, 'image-inputs-1', [
-          words('blk_asked', asked),
+          words('blk_asked', steps),
           picture('blk_photo', ref),
         ])
         expect(sent.outcome, JSON.stringify(sent)).toBe('succeeded')
@@ -135,17 +124,17 @@ describe('generation from a photo of the conversation on the release tree (C6, C
         // C8: the model read the photo's reference beside it, its five fields in their order.
         const { storage, key, mediaType, bytes, digest } = ref
         const line = `Content reference of the image above: ${JSON.stringify({ storage, key, mediaType, bytes, digest })}`
-        expect(up.chats[0]).toContain(JSON.stringify(line).slice(1, -1))
+        expect(up.chats[0]?.transcript).toContain(line)
 
         // C6: each upstream got the photo's own bytes in the field its record writes, the edit read whole.
-        expect(up.edits.map(raw => JSON.parse(raw) as unknown)).toEqual([
+        expect(up.edits).toEqual([
           {
             model: SEEDREAM,
             prompt: 'make the sea bluer',
             input_references: [{ type: 'image_url', image_url: { url: DATA } }],
           },
         ])
-        expect(up.videos.map(raw => JSON.parse(raw) as unknown)).toEqual([
+        expect(up.videos).toEqual([
           {
             model: SEEDANCE,
             prompt: 'waves roll in',

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { Dispatch } from '@omne-harness/dispatch-contract'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
-import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-model.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -34,9 +34,9 @@ const childHold = {
 }
 /** The session that plans follows its plan; the agent a node hands the work to holds in one Shell call. */
 const script: GatewayScript = request => {
-  const { body } = request
-  if (!body.includes(CHILD_WORK) || body.includes('PLAN ')) return plannedFollowing(request)
-  return toolCallsByRequest(() => (body.includes(childHold.id) ? [] : [childHold]))(request)
+  const { asked } = request
+  if (!asked.mentions(CHILD_WORK) || asked.mentions('PLAN ')) return plannedFollowing(request)
+  return toolCallsByRequest(() => (asked.mentions(childHold.id) ? [] : [childHold]))(request)
 }
 
 const OPTIONS = {
@@ -89,9 +89,11 @@ const delegating = {
 
 const run = (graph: object): PlannedCall => ({
   tool: 'DynamicWorkflow',
-  command: 'run',
-  intent: 'run the workflow',
-  params: { graph, input: 'the eight items' },
+  arguments: {
+    command: 'run',
+    intent: 'run the workflow',
+    params: { graph, input: 'the eight items' },
+  },
 })
 const STOPPED = { done: ['take'], stopped: ['hold'] }
 
@@ -129,9 +131,7 @@ describe('a workflow stopped on the release tree (C307, C308, C306)', () => {
         const a = await started('a', holding('a'))
         await send({
           tool: 'DynamicWorkflow',
-          command: 'stop',
-          intent: 'stop it',
-          params: { dispatch: a.id },
+          arguments: { command: 'stop', intent: 'stop it', params: { dispatch: a.id } },
         })
         const byStop = await confirmed(a)
 
@@ -185,9 +185,7 @@ describe('a workflow stopped on the release tree (C307, C308, C306)', () => {
         const d = await started('d', delegating)
         await send({
           tool: 'DynamicWorkflow',
-          command: 'stop',
-          intent: 'stop it',
-          params: { dispatch: d.id },
+          arguments: { command: 'stop', intent: 'stop it', params: { dispatch: d.id } },
         })
         expect(await confirmed(d)).toMatchObject({
           interrupted: { by: 'dispatcher', nodes: { done: ['take'], stopped: ['ask'] } },

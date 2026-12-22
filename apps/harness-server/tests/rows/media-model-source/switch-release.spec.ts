@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { createScriptedEngine } from '@omne-harness/media-contract/testing'
 import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
-import { interfacePath } from '../../fixtures/gateway-wire.ts'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { bodyOf, savedTenant } from '../../r9/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
@@ -47,12 +47,12 @@ function wav(): Uint8Array {
   return bytes
 }
 
-type Received = Parameters<GatewayScript>[0] & Readonly<{ spoken: string; model: string }>
+type Received = Parameters<GatewayScript>[0]
 function recording() {
   const received: Received[] = []
   const script: GatewayScript = request => {
-    const { model } = JSON.parse(request.body) as { model: string }
-    received.push({ ...request, spoken: interfacePath(request.path, request.rawBody), model })
+    const { model } = request.asked
+    received.push(request)
     return {
       status: 200,
       contentType: 'text/event-stream',
@@ -146,16 +146,20 @@ describe('switching the model of a history with a voice in it (C35)', () => {
         }
         // Each request carries the history before it, so a turn's own request is the first with its words.
         expect(received).toHaveLength(3)
-        const [first, second, third] = received as [Received, Received, Received]
-        expect(second.rawBody).toContain('(second)')
-        expect(third.rawBody).toContain('(third)')
+        const [first, second, third] = received.map(request => request.asked) as [
+          Asked,
+          Asked,
+          Asked,
+        ]
+        expect(second.transcript).toContain('(second)')
+        expect(third.transcript).toContain('(third)')
         expect([first.model, second.model, third.model]).toEqual([READS_WORDS, HEARS, READS_WORDS])
-        expect(first.rawBody).toContain(HEARD)
-        expect(first.rawBody).not.toContain(original)
-        expect(second.rawBody).toContain(original)
-        expect(second.rawBody).not.toContain(HEARD)
-        expect(third.rawBody).toContain(HEARD)
-        expect(third.rawBody).not.toContain(original)
+        expect(first.transcript).toContain(HEARD)
+        expect(first.carries(original)).toBe(false)
+        expect(second.carries(original)).toBe(true)
+        expect(second.carries(HEARD)).toBe(false)
+        expect(third.transcript).toContain(HEARD)
+        expect(third.carries(original)).toBe(false)
         expect(calls).toHaveLength(1)
         expect(executionFailures(tree.storageRoot)).toEqual([])
       })

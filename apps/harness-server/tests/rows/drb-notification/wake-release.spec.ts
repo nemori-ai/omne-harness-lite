@@ -10,7 +10,8 @@ import {
 import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
 import { onReleaseTree, pollUntil } from '../../support/release-tree.ts'
 import { drbsAs } from '../drb-resources/person.ts'
-import { askerOf, drbCall, heard, planned, sessionOf } from './tree.ts'
+import { askerOf, heard, sessionOf } from './tree.ts'
+import { drbCall, plannedModel } from '../../support/planned-model.ts'
 
 const base = {
   reference: 'a thing by its name',
@@ -47,7 +48,7 @@ describe('waking a DRB, on the release tree', () => {
     'tells nothing while it sleeps; the agent that names it wakes it, the record says what each member answered, and the session that follows it holds one «醒了»',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
-      const options = { script: planned, permission: 'bypass-permissions' }
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
         putResourceKind(tree.scope, 'test.checked', checkedKind)
         putResourceKind(tree.scope, 'test.plain', plainKind)

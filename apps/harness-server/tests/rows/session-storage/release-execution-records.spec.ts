@@ -166,8 +166,8 @@ it(
     })
     const asked = { ownReply: 0 }
     const script = likeARealModel(
-      toolCallsByRequest(body =>
-        body.includes(OPENING) && !body.includes('"role":"tool"')
+      toolCallsByRequest(asked =>
+        asked.mentions(OPENING) && !asked.answered
           ? [{ id: 'call_late', tool: 'Shell', arguments: command }]
           : [],
       ),

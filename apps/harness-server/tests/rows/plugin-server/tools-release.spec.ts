@@ -20,7 +20,7 @@ import {
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { lastMessageOf, lastResult, recoveryOf, toolsCall } from '../../support/tools-flow.ts'
+import { lastResult, recoveryOf, toolsCall } from '../../support/tools-flow.ts'
 import {
   answerCard,
   endedRuns,
@@ -53,13 +53,12 @@ const TOOLS = `export function tools() {
 `
 
 // Each user message asks for one call of Tools; a pending answer is followed by its recovery call.
-const script = toolCallsByRequest(body => {
-  const last = lastMessageOf(body)
+const script = toolCallsByRequest(({ last }) => {
   const recovery = recoveryOf(last)
   if (recovery !== undefined)
     return [toolsCall(`read_${String(Date.now())}`, recovery.command, recovery.params)]
-  if (last?.role !== 'user') return []
-  const text = JSON.stringify(last.content)
+  if (last?.from !== 'person') return []
+  const { text } = last
   const city = /call ([a-z]+)/u.exec(text)?.[1]
   if (city !== undefined)
     return [

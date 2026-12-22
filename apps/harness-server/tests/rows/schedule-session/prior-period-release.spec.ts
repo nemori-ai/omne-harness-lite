@@ -10,6 +10,7 @@ import {
 } from '@omne-harness/schedule-cordis-contract/cordis'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { defineRow } from '../../../src/row.ts'
 import { bodyOf, type CliRun } from '../../r9/support.ts'
 import { answeringDecisions } from '../../support/decisions-script.ts'
@@ -132,9 +133,9 @@ describe('schedule preflight validation and cross-period unclosed continuity on 
     'refuses bad Agent definitions and absent existing sessions at creation time, and carries unclosed gaps from Period 1 into Period 2 without mutating the frozen goal body',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const seenBodies: string[] = []
-      const chat = toolCallsByRequest(body => {
-        seenBodies.push(body)
+      const requests: Asked[] = []
+      const chat = toolCallsByRequest(asked => {
+        requests.push(asked)
         return []
       })
       await onReleaseTreeRuns(
@@ -202,8 +203,8 @@ describe('schedule preflight validation and cross-period unclosed continuity on 
               list => list.filter(r => r.job?.['state'] === 'concluded').length >= 2,
             )
             expect(rows.length).toBeGreaterThanOrEqual(2)
-            expect(seenBodies.some(body => body.includes('Prior period handover:'))).toBe(true)
-            expect(seenBodies.some(body => body.includes('Outcome of prior period: exit X1'))).toBe(
+            expect(requests.some(asked => asked.mentions('Prior period handover:'))).toBe(true)
+            expect(requests.some(asked => asked.mentions('Outcome of prior period: exit X1'))).toBe(
               true,
             )
 

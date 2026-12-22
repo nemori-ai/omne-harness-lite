@@ -13,35 +13,32 @@ import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
 import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
 import { nextCallOf, settled } from '../../support/tools-flow.ts'
-import {
-  planned,
-  plannedSession,
-  ran,
-  setEndpointGate,
-  type Call,
-} from '../drb-resources/mail-tree.ts'
+import { plannedSession, ran, setEndpointGate } from '../drb-resources/mail-tree.ts'
 import { drbsAs } from '../drb-resources/person.ts'
 import { testPeer, type TestPeer } from '../mcp/peer.ts'
+import { command, type PlannedCall, plannedModel } from '../../support/planned-model.ts'
 
 const peers: TestPeer[] = []
 afterEach(async () => {
   await Promise.all(peers.splice(0).map(peer => peer.close()))
 })
 
-const calling = (name: string, text: string): Call => ({
-  tool: 'Tools',
-  command: 'execute',
-  params: { name: `mcp__${name}`, command: 'echo', arguments: { text } },
-})
+const calling = (name: string, text: string): PlannedCall =>
+  command(
+    'Tools',
+    'execute',
+    { name: `mcp__${name}`, command: 'echo', arguments: { text } },
+    'test call',
+  )
 const texts = (peer: TestPeer) => peer.calls.map(call => call.text)
 
 /** A call that outlasts the wait of Tools ends its round as pending, or with its slot not yet confirmed; the agent then reads it again, and so does this. */
-function through(step: (call: Call) => Promise<string>) {
-  const pending = (answer: string): Call | undefined => {
+function through(step: (call: PlannedCall) => Promise<string>) {
+  const pending = (answer: string): PlannedCall | undefined => {
     const next = nextCallOf(answer)
-    return next === undefined ? undefined : { tool: 'Tools', ...next }
+    return next === undefined ? undefined : command('Tools', next.command, next.params, 'test call')
   }
-  return async (call: Call) => {
+  return async (call: PlannedCall) => {
     let answer = await step(call)
     for (let turn = 0; turn < 8; turn += 1) {
       const again = pending(answer)
@@ -133,7 +130,7 @@ describe('a platform with several products, each an MCP endpoint, on the release
         await product('docs', 'docs-key'),
         await product('sheets', 'sheets-key'),
       ]
-      const options = { script: planned, permission: 'bypass-permissions' }
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
         const s = settingsOf(tree)
         const owner = (name: string) => ({ kind: 'asset', category: 'mcp', name }) as const
@@ -201,7 +198,7 @@ describe('a platform with several products, each an MCP endpoint, on the release
         await product('docs'),
         await product('sheets'),
       ]
-      const options = { script: planned, permission: 'bypass-permissions' }
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
         const s = settingsOf(tree)
         const manifest = (products: readonly string[]) =>
@@ -365,7 +362,7 @@ describe('a platform with several products, each an MCP endpoint, on the release
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const docs = await product('docs')
-      const options = { script: planned, permission: 'auto_permission' }
+      const options = { script: plannedModel, permission: 'auto_permission' }
       const exitCode = await onReleaseTree(options, async tree => {
         const s = settingsOf(tree)
         const files = {

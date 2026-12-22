@@ -105,11 +105,8 @@ async function ranOnce(tree: ReleaseTree, session: string, label: string) {
 // The working directory of a session is recovered from its log: a card answered after a restart
 // releases its call, which runs in the directory of the step that made it.
 const NO_DIRECTORY = 'no working directory'
-const echoOnce = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as {
-    messages: readonly Readonly<{ tool_calls?: unknown[] }>[]
-  }
-  if (messages.some(turn => (turn.tool_calls?.length ?? 0) > 0)) return []
+const echoOnce = toolCallsByRequest(asked => {
+  if (asked.said.some(each => each.calls.length > 0)) return []
   const call = JSON.stringify({
     command: 'execute',
     intent: 'test call',

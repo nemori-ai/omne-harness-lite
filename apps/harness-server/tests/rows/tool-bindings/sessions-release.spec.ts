@@ -65,10 +65,10 @@ describe('the Sessions tool on the release tree', () => {
     async () => {
       const target = { id: '' }
       let declared = false
-      const script = toolCallsByRequest(body => {
-        declared ||= body.includes('"name":"Sessions"')
-        if (body.includes('"role":"tool"')) return []
-        if (body.includes('sessions: find')) {
+      const script = toolCallsByRequest(asked => {
+        declared ||= asked.tool('Sessions') !== undefined
+        if (asked.answered) return []
+        if (asked.mentions('sessions: find')) {
           const missing = `${target.id.slice(0, -1)}${target.id.endsWith('a') ? 'b' : 'a'}`
           return [
             { id: 'c_list', tool: 'Sessions', arguments: call('list', {}) },

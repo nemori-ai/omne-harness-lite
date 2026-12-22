@@ -26,8 +26,8 @@ it(
   'S12 a person cancels the turn while a foreground command runs: the turn ends at once, the command is stopped, nothing revives',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const script = toolCallsThenText(body =>
-      body.includes(OPENING)
+    const script = toolCallsThenText(asked =>
+      asked.mentions(OPENING)
         ? [{ id: 'call_s12', tool: 'Shell', arguments: foregroundCommand('never-s12') }]
         : [],
     )

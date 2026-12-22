@@ -29,7 +29,7 @@ describe('a person reloads an idle session, on the release tree', () => {
           const child = await noterSession(ask, tree)
           const first = of(await history(tree.port, tree.home, child), 'run.started')
           await ask([replace('work/noter/AGENT.md', definition('MARK-TWO'))], [publish('op-2')])
-          await published(model.bodies, 'op-2')
+          await published(model.requests, 'op-2')
           const reloaded = await reload(tree, child, 'reload-1')
           expect(JSON.parse(reloaded.stdout)).toMatchObject({
             outcome: 'succeeded',
@@ -77,7 +77,7 @@ describe('a person reloads an idle session, on the release tree', () => {
           )
           const started = of(after, 'run.started')
           expect(adoptionOf(started[1])).not.toBe(adoptionOf(first[0]))
-          const last = model.systems.at(-1) ?? ''
+          const last = model.requests.at(-1)?.system ?? ''
           expect(last).toContain('MARK-TWO')
         },
         { script: model.script },
@@ -94,8 +94,8 @@ describe('a person reloads an idle session, on the release tree', () => {
         async (ask, tree) => {
           const child = await noterSession(ask, tree)
           await ask([replace('work/noter/AGENT.md', definition('MARK-TWO'))], [publish('op-2')])
-          await published(model.bodies, 'op-2')
-          const requests = model.bodies.length
+          await published(model.requests, 'op-2')
+          const requests = model.requests.length
           await say(tree, child, '/reload')
           const recorded = await pollUntil(
             'the reload command to be recorded',
@@ -106,14 +106,14 @@ describe('a person reloads an idle session, on the release tree', () => {
             name: 'omne-official:reload',
           })
           expect(of(recorded, 'run.started')).toHaveLength(1)
-          expect(model.bodies.length).toBe(requests)
+          expect(model.requests.length).toBe(requests)
           await say(tree, child, plan())
           await pollUntil(
             'the second run of the noter to end',
             () => history(tree.port, tree.home, child),
             seen => of(seen, 'run.terminal').length >= 2,
           )
-          expect(model.systems.at(-1) ?? '').toContain('MARK-TWO')
+          expect(model.requests.at(-1)?.system ?? '').toContain('MARK-TWO')
         },
         { script: model.script, extraHistoryKinds: ['session.command-recorded'] },
       )

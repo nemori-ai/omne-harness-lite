@@ -108,11 +108,6 @@ async function endpoint(tree: ReleaseTree, name: string, target: string) {
 const docs = (command: string, params: Record<string, unknown>) =>
   direct('mcp__docs', { command, params })
 
-const toolNamesOf = (body: string): string[] =>
-  ((JSON.parse(body) as { tools?: { function?: { name?: string } }[] }).tools ?? []).map(
-    tool => tool.function?.name ?? '',
-  )
-
 describe('a definition that keeps an MCP endpoint resident, on the release tree', () => {
   it(
     'declares the endpoint as one tool from the first request and keeps the same bytes while the peer changes; each command is checked against the peer at the call; the endpoint is not reached through Tools',
@@ -140,7 +135,7 @@ describe('a definition that keeps an MCP endpoint resident, on the release tree'
           const created = await cliOk(tree, ['create-session', '--definition', 'librarian'])
           expect(created.outcome).toBe('succeeded')
           const session = String(created.body['session'])
-          const before = model.bodies.length
+          const before = model.requests.length
           let seen = 0
           const turn = async (text: string) => {
             await cliOk(tree, ['send-input', '--session', session, '--text', text])
@@ -214,16 +209,14 @@ describe('a definition that keeps an MCP endpoint resident, on the release tree'
           expect(peer.calls.map(call => call.action)).toEqual(['echo', 'words', 'echo'])
 
           // Every request of the session declares the endpoint, and its prompt and tools are the same bytes.
-          const own = model.bodies
+          const own = model.requests
             .slice(before)
-            .filter((_, at) =>
-              model.systems[before + at]?.includes('You look things up. MARK-LIBRARIAN'),
-            )
+            .filter(asked => asked.system.includes('You look things up. MARK-LIBRARIAN'))
           expect(own.length).toBeGreaterThanOrEqual(3)
-          for (const body of own) {
-            expect(toolNamesOf(body).sort()).toEqual(['Tools', 'mcp__docs'].sort())
-            expect(body).not.toContain('mcp__nowhere')
-            expect(body).not.toContain('Was not there before')
+          for (const asked of own) {
+            expect(asked.tools.map(tool => tool.name).sort()).toEqual(['Tools', 'mcp__docs'].sort())
+            expect(asked.carries('mcp__nowhere')).toBe(false)
+            expect(asked.carries('Was not there before')).toBe(false)
           }
           expect(new Set(own.map(prefixOf)).size).toBe(1)
         },

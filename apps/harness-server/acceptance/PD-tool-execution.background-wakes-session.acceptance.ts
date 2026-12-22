@@ -24,8 +24,8 @@ it(
   'S4 a long command launched in the background ends the turn, then its outcome wakes the session once',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const script = toolCallsThenText(body =>
-      body.includes(OPENING)
+    const script = toolCallsThenText(asked =>
+      asked.mentions(OPENING)
         ? [{ id: 'call_s4', tool: 'Shell', arguments: waitingCommand('go-s4') }]
         : [],
     )

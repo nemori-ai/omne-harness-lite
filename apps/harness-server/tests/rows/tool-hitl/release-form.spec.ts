@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { decodeFormSecretRef, type PoolItem } from '@omne-harness/human-intervention'
@@ -52,12 +53,12 @@ describe('a form card on the release tree', () => {
     'takes a secret value into the custody and nowhere else, gives it by its reference while the Run goes on, and drops it when the Run ends',
     { timeout: 480_000 },
     async () => {
-      const requests: string[] = []
-      const script = toolCallsByRequest(body => {
-        requests.push(body)
-        const last = (JSON.parse(body) as { messages?: { role: string }[] }).messages?.at(-1)
-        if (last?.role === 'tool') return [{ id: 'call_hold', tool: 'Ask', arguments: HOLD }]
-        return last?.role === 'user' && body.includes(INPUT)
+      const requests: Asked[] = []
+      const script = toolCallsByRequest(asked => {
+        requests.push(asked)
+        const { last } = asked
+        if (last?.from === 'tool') return [{ id: 'call_hold', tool: 'Ask', arguments: HOLD }]
+        return last?.from === 'person' && asked.mentions(INPUT)
           ? [{ id: 'call_form', tool: 'Ask', arguments: FORM }]
           : []
       })
@@ -196,8 +197,8 @@ describe('a form card on the release tree', () => {
         },
       ])
       expect(exits).toEqual([0, 0])
-      expect(requests.some(body => body.includes(INPUT))).toBe(true)
-      expect(requests.filter(body => body.includes(SECRET))).toEqual([])
+      expect(requests.some(asked => asked.mentions(INPUT))).toBe(true)
+      expect(requests.filter(asked => asked.carries(SECRET))).toEqual([])
       expect(output.filter(line => line.includes(SECRET))).toEqual([])
     },
   )
@@ -220,12 +221,11 @@ describe('a form card on the release tree', () => {
     'remembers what the person ticks, fills it in the next form without a card, and asks again once the tenant clears it',
     { timeout: 480_000 },
     async () => {
-      const script = toolCallsByRequest(body => {
-        const messages = (JSON.parse(body) as { messages?: { role: string }[] }).messages ?? []
-        const results = messages.filter(message => message.role === 'tool').length
+      const script = toolCallsByRequest(asked => {
+        const results = asked.by('tool').length
         const form = (id: string) => [{ id, tool: 'Ask', arguments: ADDRESS }]
-        if (body.includes(AGAIN)) return results === 0 ? form('call_again') : []
-        if (!body.includes(SHIP)) return []
+        if (asked.mentions(AGAIN)) return results === 0 ? form('call_again') : []
+        if (!asked.mentions(SHIP)) return []
         return results === 0 ? form('call_first') : results === 1 ? form('call_second') : []
       })
       const exits = await onReleaseTreeRuns({ script, permission: 'auto_permission' }, [

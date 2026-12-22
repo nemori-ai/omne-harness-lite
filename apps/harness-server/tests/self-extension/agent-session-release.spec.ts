@@ -39,10 +39,10 @@ describe('a session made with a definition the tenant published, on the release 
               () => historyOf(tree, session),
               seen => seen.filter(entry => entry.kind === 'run.terminal').length >= wanted,
             )
-          const before = model.systems.length
+          const before = model.requests.length
           await cliOk(tree, ['send-input', '--session', session, '--text', 'look at this'])
           const first = await runs(1)
-          const own = model.systems.slice(before)
+          const own = model.requests.slice(before).map(asked => asked.system)
           expect(own.length).toBeGreaterThan(0)
           expect(own.every(system => system.includes('MARK-ONE'))).toBe(true)
           expect(own.some(system => system.includes('OmneExtensions'))).toBe(false)
@@ -68,10 +68,10 @@ describe('a session made with a definition the tenant published, on the release 
             [publish('op-2')],
           )
           expect(again).toContain('done OmneExtensions publish')
-          const mid = model.systems.length
+          const mid = model.requests.length
           await cliOk(tree, ['send-input', '--session', session, '--text', 'and now'])
           const third = await runs(3)
-          const later = model.systems.slice(mid)
+          const later = model.requests.slice(mid).map(asked => asked.system)
           expect(later.every(system => system.includes('MARK-TWO'))).toBe(true)
           expect(adoptions(third)).toBe(initial + 1)
           await cliOk(tree, ['send-input', '--session', session, '--text', 'again'])
@@ -95,13 +95,15 @@ describe('a session made with a definition the tenant published, on the release 
           expect(removed).toContain('done OmneExtensions remove')
           const gone = await tree.cli(['create-session', '--definition', 'reviewer'])
           expect(JSON.parse(gone.stdout), 'after the removal').toMatchObject({ outcome: 'invalid' })
-          const sent = model.systems.length
+          const sent = model.requests.length
           await cliOk(tree, ['send-input', '--session', session, '--text', 'still there?'])
           // The run cannot start: the input stays accepted and not taken, and no request is made.
           await new Promise(resolve => setTimeout(resolve, 3000))
           const pending = await cliOk(tree, ['read-pending', '--session', session])
           expect(JSON.stringify(pending.body)).toContain('still there?')
-          expect(model.systems.slice(sent).some(system => system.includes('MARK-'))).toBe(false)
+          expect(model.requests.slice(sent).some(asked => asked.system.includes('MARK-'))).toBe(
+            false,
+          )
           expect(
             (await historyOf(tree, session)).filter(entry => entry.kind === 'run.terminal'),
           ).toHaveLength(4)
