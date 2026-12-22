@@ -43,6 +43,18 @@ describe('a graph read again', () => {
     expect(() => (wrong.failure as unknown[]).push(1)).toThrow(TypeError)
   })
 
+  it('keeps the last 32 read, the one read again among the latest', () => {
+    const { catalog } = counting()
+    const numbered = (n: number) =>
+      parseLoopGraph({ ...conversing(), start: `n${String(n)}` }, catalog)
+    const [first, second] = [numbered(0), numbered(1)]
+    for (let n = 2; n < 32; n += 1) numbered(n)
+    expect(numbered(0)).toBe(first)
+    numbered(32)
+    expect(numbered(0)).toBe(first)
+    expect(numbered(1)).not.toBe(second)
+  })
+
   it('leaves what it was given as it was', () => {
     const given = conversing()
     parseLoopGraph(given, counting().catalog)
