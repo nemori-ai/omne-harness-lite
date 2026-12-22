@@ -47,14 +47,15 @@ export function responseFact(
   return null
 }
 
-/** A job handle is written once, with the save that received it; a later submission is not this dispatch's. */
+/** A job handle is written once, with the save that received it. Its id names the request when none was,
+ * so the cost of a job settled before it finished is still looked up. */
 export function submittedFact(
   dispatch: DispatchDocument,
   job: Extract<TransportFact, { kind: 'submitted' }>['job'],
 ): ModelFailure | null {
   if (dispatch.record.job !== undefined) return invalid('job', 'duplicate')
   dispatch.record = { ...dispatch.record, job: structuredClone(job) }
-  return null
+  return responseFact(dispatch, job.id)
 }
 
 export function connectRetryFact(dispatch: DispatchDocument, reason: string): ModelFailure | null {

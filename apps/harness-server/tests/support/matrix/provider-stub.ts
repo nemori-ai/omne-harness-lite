@@ -5,7 +5,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chatRequestOf, interfacePath, streamTranslator } from '../../fixtures/gateway-wire.ts'
+import {
+  chatRequestOf,
+  interfacePath,
+  pinnedUpstream,
+  streamTranslator,
+} from '../../fixtures/gateway-wire.ts'
 
 export type ReplyStep = Readonly<{
   kind: 'reply'
@@ -86,8 +91,8 @@ type Out = Readonly<{
   end(frame?: string): void
 }>
 
-function outOf(response: ServerResponse, path: string): Out {
-  const translate = streamTranslator(path)
+function outOf(response: ServerResponse, path: string, upstream: string | undefined): Out {
+  const translate = streamTranslator(path, upstream)
   let streaming = false
   const wire = (frame: string) => (streaming && translate !== null ? translate(frame) : frame)
   return {
@@ -203,7 +208,7 @@ async function writeText(
   let first = true
   for (const part of chunksOf(text, size)) {
     if (!live()) return
-    const head = first ? { model: facts.model, provider: 'OpenAI' } : {}
+    const head = first ? { model: facts.model } : {}
     response.write(sse({ ...head, choices: [{ delta: { content: part } }] }))
     first = false
     if (gapMs > 0) await sleep(gapMs)
@@ -232,7 +237,7 @@ async function serveReply(
   if (!live()) return
   response.write(
     sse({
-      ...(step.text === undefined ? { model: facts.model, provider: 'OpenAI' } : {}),
+      ...(step.text === undefined ? { model: facts.model } : {}),
       choices: [
         {
           delta: {
@@ -288,7 +293,7 @@ export async function startProviderStub(): Promise<ProviderStub> {
         alive = false
       })
       const live = () => alive && !response.destroyed
-      void run(step, request, outOf(response, path), facts, live)
+      void run(step, request, outOf(response, path, pinnedUpstream(raw)), facts, live)
     })
   }
 

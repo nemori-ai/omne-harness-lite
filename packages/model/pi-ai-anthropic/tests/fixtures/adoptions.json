@@ -2,8 +2,8 @@
   {"name":"anthropic/claude-fable-5.2","revision":"4","digest":"9bbeb212add4882879f7a1f545c3d6ffa41e2da81742a74063c8ae48c2c6cd5c"},
   {"name":"anthropic/claude-fable-5.1","revision":"6","digest":"8c29994457194f4e1837cd32b03cfebc81c1a61e7d7a348d1915ff3b7da0e124"},
   {"name":"anthropic/claude-opus-5.5","revision":"6","digest":"9a683c336bb89ebf2230d753b041269710365a1f9d94ce3674e46596b534e988"},
-  {"name":"anthropic/claude-opus-5","revision":"6","digest":"67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"},
   {"name":"anthropic/claude-sonnet-5.5","revision":"5","digest":"306a28af5b36c1c777c882723db797de333727c142c1b07f6483c8333d95087c"},
-  {"name":"anthropic/claude-sonnet-5","revision":"6","digest":"b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"},
-  {"name":"anthropic/claude-haiku-5.5","revision":"6","digest":"94b1a3fa8628dcf4138e88cbae1270cbb0f2e82a0676cc97ef4d6dd004890268"}
+  {"name":"anthropic/claude-haiku-5.5","revision":"6","digest":"94b1a3fa8628dcf4138e88cbae1270cbb0f2e82a0676cc97ef4d6dd004890268"},
+  {"name":"anthropic/claude-opus-5.6","revision":"1","digest":"6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"},
+  {"name":"anthropic/claude-sonnet-5.6","revision":"1","digest":"1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"}
 ]

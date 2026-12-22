@@ -8,7 +8,7 @@ import {
   type AgentDefinition,
 } from '@omne-harness/agent-contract'
 import { definitionContributions, definitionSourceOf } from '@omne-harness/agent-context'
-import { officialOpenAiProfiles } from '@omne-harness/pi-ai-openai'
+import { officialAnthropicProfiles } from '@omne-harness/pi-ai-anthropic'
 import { assembleSystemPrompt } from '@omne-harness/request-context-contract'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { contentDigest } from '../../src/rows/agent-adoptions/definition-mappings.ts'
@@ -118,9 +118,9 @@ describe('the coding entry of the release mapping', () => {
     expect(contentDigest(JSON.parse(JSON.stringify(entry.definition)))).toBe(entry.candidate.digest)
   })
 
-  it('the initial model route names an official OpenAI profile (openai/gpt-6.2-sol)', () => {
-    expect(entry.initialModelSelection?.name).toBe('openai/gpt-6.2-sol')
-    const routes = officialOpenAiProfiles({
+  it('the initial model route names an official Anthropic profile (anthropic/claude-sonnet-5.6)', () => {
+    expect(entry.initialModelSelection?.name).toBe('anthropic/claude-sonnet-5.6')
+    const routes = officialAnthropicProfiles({
       retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: '0'.repeat(64) },
       compactionTriggerPercent: '80',
     }).flatMap(definition => definition.suppliers.map(supplier => supplier.model))

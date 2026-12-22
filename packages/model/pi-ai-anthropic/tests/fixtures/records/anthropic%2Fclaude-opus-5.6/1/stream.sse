@@ -1,0 +1,54 @@
+event: message_start
+data: {"type":"message_start","message":{"id":"msg_011CiG3tmequS3i99mxPXrRh","type":"message","role":"assistant","container":null,"content":[],"model":"anthropic/claude-opus-5.6","stop_reason":null,"stop_details":null,"stop_sequence":null,"usage":{"input_tokens":444,"output_tokens":10,"output_tokens_details":null,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"inference_geo":"global","server_tool_use":null,"service_tier":"standard","speed":"standard"},"provider":"Anthropic"}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"I'm counting multiples below 100: 33 divisible by 3, 14 by 7, and 4 by 21. Subtracting the overlaps, 33 + 14 − 8 gives 39 numbers divisible by exactly one of them, which is odd, so I land on Lima.\n\n"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQSrAYKEAgkGAI4AUIIdGhpbmtpbmcSDBWu8vPwJAE3VbvOVRoM8MoXNohB/QJE6X9IIjDs59CTGO5UglCGsd6cdpS0uFHM5WcjZRckIjEFZnGw9dA9sn6GscrAL+OQLahtsJoqyQWVSqWTlrs2NfKn8NuOV35OD8xoazblnbNS9/m1cwI9spLfiCcJjJ4mSsOzInCWj7mPUgG16DexdYkQOOISYcADXSL/dcA3Oifhe1VCJOkT1lR8R9AJHUCHeJHni+D4LcY9tJte7mkE1YhPPDjskR6AsiO26e2m+4JirTMoG0mnuWJn2CJeohcIQq3PrLEZbBzoODZJ61t0OwFBUzpLDJUmyodLQeZVRUTz7PhE6pFXmDh7zubDm8jeBl8EiOtzdxNfz1nPhem86CaZHNLFg0GR9V7UUVoJ9iNrecDj6jIB9xnt5SLxqvH7fpL52TbIZIQA8M/Rya5b0pYXtIdylbkki+fTKvUbYxAKomj44+SaVDXwskYXNLM/6ZZMa0vxEwcfyUDTQ9z70maW/NyWGqTpiW0DxltY9T5w5RWV78RO85h+LY+MXCVxRHR//I0wJIum0iNixBOGMqWevoUuNSsconK4FaP3iT0ekzcE//QGbAe2vQpuJbHaNpZS4I9X3GzLSpj0n+UFtHBLgQb1Hl+MLHYL1CRPcdHhL3jnbwccS4xJySRR4XWuVWQMXaq92gkxxxLSkB4HOfBs7+M/V9Dxf88LwUbGM8/5J3kQMvfVry/tYfPXLDw0IngC5s0xeHUFmCCC4nGfYiwXWmQSglpbjzlnJJlP8F9ymTto02QifqJdPJE+6aOtZywlRY55CK37M5dFXuqv2YB3vIDZYpQPidbxBM4gyASdX0vOJcHRcHEVgt8iZAwra8kXoBp2aLNKPbbwhbCHFR3UeRwZfLUlPrJ4VAaHsK2hHfYRQqhE6QKuxdjO1VgP4DXerPPqVjfHZCJSpQqOswr2dIR029zsfcs1+6MENt45GifI86ieti0DVdyYvjxN44QlWm3PC4x3MKrs4izAb81eextcmZzWyWnIKiCBmLrc1pyksY4TLgFlJiU045+3vBgB.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1vcHVzLTUuNi0yMDI2MTIyMXxhbnRocm9waWMifQ"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":"","citations":[]}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"The count is "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"33 + 14 − "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"2·4 = 39,"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" which is odd, so I'"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ll check Lima."}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":1}
+
+event: content_block_start
+data: {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_01AGPhtQFfm9JPRw5p7iUyNX","caller":{"type":"direct"},"name":"get_weather","input":{}}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"city\": \"Lima"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"\"}"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":2}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"container":null,"stop_details":null,"stop_reason":"tool_use","stop_sequence":null},"usage":{"input_tokens":444,"output_tokens":139,"output_tokens_details":{"thinking_tokens":54},"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"server_tool_use":null,"service_tier":"standard","speed":"standard","cost":0.004556,"is_byok":false,"cost_details":{"upstream_inference_cost":0.004556,"upstream_inference_prompt_cost":0.001776,"upstream_inference_completions_cost":0.00278}},"context_management":null}
+
+event: message_stop
+data: {"type":"message_stop"}
+

@@ -8,108 +8,84 @@
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": "I'm coun"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "ting the mult"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "iples of 3,"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": " 7, and 21 up"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": " to 99 "
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "and"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": " get"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "ting 33, 14, and"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": " 4. Applying incl"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "usion-exclusion for"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": " \"divisible by 3 "
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "or 7 but not both\""
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": " gives 33 + 14"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": " - 2×"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "4 = 39, which"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": " is odd, so the answ"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "er is Lima."
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "\n\n"
+    "delta": "I'm counting the numbers from 1 to 99, then working out how many are divisible by 3, by 7, and by 21. Using inclusion-exclusion, the count of numbers divisible by exactly one of 3 or 7 comes to 39, and since that's odd, the answer is Lima.\n\n"
   },
   {
     "kind": "block-open",
     "index": "1",
+    "mode": "append",
+    "content": "text"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "The"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " count is 39:"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " there are 33 multiples"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " of 3, 14 mult"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "iples of 7 and "
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "4 multiples of "
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "21, so 33 + "
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "14 − 2×"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "4 = 39. That is"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " odd, so I'll check"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " Lima."
+  },
+  {
+    "kind": "block-open",
+    "index": "2",
     "mode": "append",
     "content": "tool-arguments",
     "tool": "get_weather"
   },
   {
     "kind": "block-delta",
-    "index": "1",
+    "index": "2",
     "delta": "{\"city\": \"Lima"
   },
   {
     "kind": "block-delta",
-    "index": "1",
+    "index": "2",
     "delta": "\"}"
   },
   {
@@ -122,20 +98,33 @@
         "toHuman": true,
         "toModel": true
       },
-      "text": "I'm counting the multiples of 3, 7, and 21 up to 99 and getting 33, 14, and 4. Applying inclusion-exclusion for \"divisible by 3 or 7 but not both\" gives 33 + 14 - 2×4 = 39, which is odd, so the answer is Lima.\n\n"
+      "text": "I'm counting the numbers from 1 to 99, then working out how many are divisible by 3, by 7, and by 21. Using inclusion-exclusion, the count of numbers divisible by exactly one of 3 or 7 comes to 39, and since that's odd, the answer is Lima.\n\n"
     }
   },
   {
     "kind": "block-seal",
     "index": "1",
     "block": {
-      "kind": "tool_call",
+      "kind": "text",
       "id": "b1",
       "visibility": {
         "toHuman": true,
         "toModel": true
       },
-      "callId": "toolu_01LKJCNtTQSMRvADu6Fehh7y",
+      "text": "The count is 39: there are 33 multiples of 3, 14 multiples of 7 and 4 multiples of 21, so 33 + 14 − 2×4 = 39. That is odd, so I'll check Lima."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "tool_call",
+      "id": "b2",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_013jeJSSmrisFBVBveUV4qGH",
       "name": "get_weather",
       "arguments": {
         "kind": "object",
@@ -153,10 +142,10 @@
   },
   {
     "kind": "block-seal",
-    "index": "2",
+    "index": "3",
     "block": {
       "kind": "reasoning_state",
-      "id": "b2",
+      "id": "b3",
       "visibility": {
         "toHuman": false,
         "toModel": true
@@ -171,7 +160,7 @@
                 "key": "signature",
                 "value": {
                   "kind": "string",
-                  "value": "Ev8ECucCCBQYAipAZDJNF1uNiIPdznr9NSVTnojNhWgcqAKolFzRUpzL7ZqJQfqSJmNSrRcNovrugo7lr+xK22kER7bDdd9UNXJxdzIPY2xhdWRlLXNvbm5ldC01OABCCHRoaW5raW5nWiQwZDk4M2YzZi00OWZhLTRhNDYtODI1NC1iMWJiMjQ5MWEyYTl6HnVwcm9mXzAxMUNlU1dQR2FOOUQ2V1dIeTdvbkpOZ5oBEQoPY2xhdWRlLXNvbm5ldC01qAH8yN3YBsIBPQgFEAAaDwGDcAIQlwNPNwXWdAQmrSACMgQScc8lOgQSkTOhQgTxkkZ2SgSXpKaKUAFaBNkF4VZgAmgBcAHaAWAKFnByZWZpeF9iZWZvcmVfYmxvY2tfdjESIJVtgjhUEL2QgiN8wcUdoVIRZYIG059CIPpgPgWN75m9IgAyIMLAE8hqnJLiL5ZvPYYXdo+LekTJAq3MCXv6HgmK+04fSAkSDL2EhKF/frZ9oUJR/RoMPgJo9oYw7NZ8vKnQIjD0ONvtBhOJp+yqQAmRTNzlrQ9F3KSwlaWnucpO26BCCw+B4wN4svxyLqRb8yEJeP4qxAHoefDakbm3frMvjNf8Za8vKKdS6ASZCnf/UndupIMRR9MiHP3Qm6/rciAbOOjzsQszSDUxzWj69eAHt1LJwri0qxSg5zC9dvQsuGpMUEY+/ELWKRsZjSqUrpocvuiAIPtfyPZc8VhTT6WfogR2XF7UcdcSIgrzwGjyWMP32RE7KdUAGA8ACDUJiIFvqXyA7kkZzx5gMr63PRsUV43Z+sY9en2YoI8nBrTSdT0OiclaAj09R3ebqaPRbeuh6W96zj4Fk4G4GAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS0yMDI2MDYzMHxhbnRocm9waWMifQ"
+                  "value": "CAQSrwYKEAgkGAI4AUIIdGhpbmtpbmcSDFnyoZawIF6r0xEh0hoMTInWgAZziLz2q9NDIjAH+63sCHFMK2xNo15SOgrBQxswsVs3J4jtZCsiPsUc/dq/l2U9fqrJPumKDzgp+8oqzAWi9X6W9D+QdNcwODk19Mj7ZQG4cGrj4Qf6h/KJ/AQbsACfJTTkltzKFSXA8j0tCNvgpWP0CFWBSHqnmSb6AFR0nVbpVeBruR3ZRYATCTbWdOb9pVpOX+F5DVlan0C4TXx9rjzLaqpv5bN32N6+MScXjB85iL5Y0fauRxEM9iVIL44tvwZdSNfn5YeLficdDduwA9o9HbS8OMBsfktVBN7U5SbmowduoP0xR9YIPeJyoo7J4OhgprPtKYPnr8blhXEebfAXHyFFFxzL6ZhLIc4LhbkgTuNfqtyfvgL9P+qhN7XiRjPfgfRxsKF/wUEgYx31OREKb+oJUZrbYK0FSxP8VD6nSJLZs+1hD9F7Tjd+t1Jjg5u+RO7fSFsmCFcuT0ojGCK1Rmxp6soY8atAFcmuf7/zSdfe9qJgBloUUvNgS1BqvVu2Y/P2vGqmAs2YJ75ed26KwxJmXav2WcLU+Y4fdcE6r9u7JUFzMId+PphnlQHFnAP3vQIPSuvpJexYJ5vrYNcOVYi5bmaCNr2+MWYU5YmmKjFS/SaAsiOTuuOEtzAscv9IYEXU4fMso00unMxMl6l3xmBRnNGDDssxjBIC545DI/02196FWDjhE5zYOMTRXPV4P1MKfen4cbDgFQgk1v65dtI+Irl8oO6lhHksYiqXd6K/eQxtoQg6vjDodeNUDRcPLUkTazIrTYZ/avJ6QiBx2WGJG4+xo7kSCADFUw7vc7l4olVjWvpi0tY8yHv+YjMuMnxkKGm44BSwGQCO9FIbWSdtw7sPNfR568upf7e/WsKvi0LwLUAneYpmZEZ0zBwV3flHX/wZ9L7LuWDQIP//7spEkmMzfu+WxOZOV5D1Mw5Mc/3Taud5yXQOeF1ZrV/VYB+OeQS6CO4mU4QURA/DI3p3BJ82LeGFJplzviMhHqiByQ+NwGOKBkwy0m6gpTTp2UgIpbH4rRgB.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS42LTIwMjYxMjIxfGFudGhyb3BpYyJ9"
                 }
               },
               {
@@ -197,7 +186,7 @@
                       "key": "end",
                       "value": {
                         "kind": "number",
-                        "lexeme": "211"
+                        "lexeme": "241"
                       }
                     }
                   ]
@@ -227,13 +216,13 @@
         {
           "name": "input",
           "state": "known",
-          "lexeme": "511",
+          "lexeme": "444",
           "unit": "token"
         },
         {
           "name": "output",
           "state": "known",
-          "lexeme": "154",
+          "lexeme": "182",
           "unit": "token"
         },
         {
@@ -251,14 +240,14 @@
         {
           "name": "reasoning",
           "state": "known",
-          "lexeme": "103",
+          "lexeme": "60",
           "unit": "token"
         }
       ],
       "cost": [
         {
           "state": "known",
-          "lexeme": "0.002562",
+          "lexeme": "0.002708",
           "unit": "openrouter-credit",
           "source": "billable"
         }

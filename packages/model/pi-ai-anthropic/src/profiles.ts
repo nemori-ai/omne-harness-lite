@@ -12,9 +12,9 @@ export function effortMapping(record: AnthropicRecord): ReasoningEffortMapping {
     case 'anthropic/claude-fable-5.2':
     case 'anthropic/claude-fable-5.1':
     case 'anthropic/claude-opus-5.5':
-    case 'anthropic/claude-opus-5':
+    case 'anthropic/claude-opus-5.6':
     case 'anthropic/claude-sonnet-5.5':
-    case 'anthropic/claude-sonnet-5':
+    case 'anthropic/claude-sonnet-5.6':
     case 'anthropic/claude-haiku-5.5':
       return { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' }
     default:

@@ -26,7 +26,6 @@ const answer = ({ body }) => ({
   body: sse([
     {
       model: JSON.parse(body).model ?? 'm',
-      provider: 'OpenAI',
       choices: [{ delta: { content: REPLY } }],
     },
     { choices: [{ delta: {}, finish_reason: 'stop' }] },

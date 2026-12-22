@@ -31,7 +31,7 @@ function replying(bodies: Body[]) {
   return ({ body }: { body: string }) => {
     const request = JSON.parse(body) as Body & { model: string }
     bodies.push(request)
-    const serving = { model: request.model, provider: 'OpenAI' }
+    const serving = { model: request.model }
     return {
       status: 200,
       contentType: 'text/event-stream',

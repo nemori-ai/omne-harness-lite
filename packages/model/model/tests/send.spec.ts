@@ -170,6 +170,46 @@ for (const [stage, acquired, released] of [
     expect(f.events).toEqual(released)
   })
 
+it('a request the transport refuses says which field and why, not only that it was invalid (#5b)', async () => {
+  const f = await sendFixture()
+  const refused = {
+    kind: 'invalid',
+    field: 'request/parameters',
+    reason: 'media-not-read',
+  } as const
+  const sender = f.makeSender({
+    resources: {
+      async acquire(input) {
+        const resource = unbox(await f.resources.acquire(input))
+        return {
+          ok: {
+            ...resource,
+            transport: {
+              async prepare(request, supplier, dispatch) {
+                const prepared = unbox(
+                  await resource.transport.prepare(request, supplier, dispatch),
+                )
+                return { ok: { ...prepared, materialize: async () => ({ failure: refused }) } }
+              },
+            },
+          },
+        }
+      },
+    },
+  })
+  await sender.send(f.demand, signal())
+  expect(unbox(await f.dependencies.commands.dispatches(f.admit))[0]).toMatchObject({
+    send: 'not-sent',
+    terminal: {
+      kind: 'failed',
+      fault: {
+        cause: 'input-rejected',
+        diagnostic: 'transport-invalid: field=request/parameters reason=media-not-read',
+      },
+    },
+  })
+})
+
 it('preserves two original receive windows using only public send results and rejects crossed bindings', async () => {
   const judged = judgeContentBlock({
     kind: 'text',

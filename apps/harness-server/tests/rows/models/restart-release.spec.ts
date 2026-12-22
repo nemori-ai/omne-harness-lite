@@ -19,6 +19,7 @@ import { chatRequestOf } from '../../../src/lab/model-gateway/wire-request.ts'
 import { interfacePath } from '../../fixtures/gateway-wire.ts'
 import { plan } from '../../support/planned-calls.ts'
 import { toolLedger } from '../../support/release-tree.ts'
+import { lastSpelledAt } from '../../support/tools-flow.ts'
 import {
   diagnosticsBodyOf,
   registerAndLogin,
@@ -42,10 +43,10 @@ function agentAnswer(body: string): ScenarioAnswer {
     model?: string
     messages?: Message[]
   }
-  const at = messages.findLastIndex(message => message.role === 'user')
+  const at = lastSpelledAt(messages, /PLAN /u)
   const found = /PLAN (.*) END/su.exec(JSON.stringify(messages[at]?.content ?? ''))?.[1]
   const answered = messages.slice(at + 1).some(message => message.role === 'assistant')
-  const serving = { model, provider: 'OpenAI' }
+  const serving = { model }
   if (found === undefined || answered)
     return {
       kind: 'answer',

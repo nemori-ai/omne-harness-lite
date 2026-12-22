@@ -81,7 +81,10 @@ describe('AppView on the release tree (C18, IV-2)', () => {
           /^done AppView look page="notes" theme=dark size=medium viewport=1280x800 image_pixels=1x1$/u,
         )
         expect(asked).toEqual(['notes dark'])
-        expect(lastMessageOf(bodies.at(-1) ?? '{"messages":[]}')?.content).toEqual([
+        // The Messages interface puts the picture in the tool result, beside the words of it.
+        const shown = lastMessageOf(bodies.at(-1) ?? '{"messages":[]}')?.content
+        const parts = (Array.isArray(shown) ? shown : []) as readonly { type?: string }[]
+        expect(parts.filter(part => part.type === 'image_url')).toEqual([
           { type: 'image_url', image_url: { url: `data:image/png;base64,${PNG_BASE64}` } },
         ])
         stop.abort()

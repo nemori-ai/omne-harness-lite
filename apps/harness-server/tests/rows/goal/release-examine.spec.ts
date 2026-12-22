@@ -202,19 +202,17 @@ describe('a criterion examined by a session of its own, on the release tree', ()
           JSON.stringify(JSON.parse(body ?? '{}').tools)
         expect(declared(seen.examiner.at(-1))).toBe(declared(seen.examiner[0]))
         expect(commandsOfGoal(seen.worker.at(-1)!).sort()).toEqual(every)
+        const driven = 'an active goal drives without asking the person'
         expect(blockIn(seen.worker.at(-1), 'goal.examining')).toEqual({
           examining: false,
           closed: [
-            {
-              tool: 'Ask',
-              command: 'ask',
-              reason: 'an active goal drives without asking the person',
-            },
+            ...['ask', 'form'].map(command => ({ tool: 'Ask', command, reason: driven })),
             ...['brief', 'submit'].map(command => ({
               tool: 'Goal',
               command,
               reason: 'this session does not examine for a goal',
             })),
+            { tool: 'Browser', command: 'handoff', reason: driven },
           ],
         })
         const told = reminders(await historyOf(tree, session))

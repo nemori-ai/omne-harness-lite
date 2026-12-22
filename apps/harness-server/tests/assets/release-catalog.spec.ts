@@ -11,8 +11,8 @@ import {
 // generation of its chat models, except the pro and prime tiers.
 const ENABLED = [
   'anthropic/claude-fable-5.2',
-  'anthropic/claude-opus-5.5',
-  'anthropic/claude-sonnet-5.5',
+  'anthropic/claude-opus-5.6',
+  'anthropic/claude-sonnet-5.6',
   'anthropic/claude-haiku-5.5',
   'openai/gpt-6.3-astra',
   'openai/gpt-6.2-sol',
@@ -23,6 +23,7 @@ const ENABLED = [
   'moonshotai/kimi-k2.7-code',
   'deepseek/deepseek-v4.1-flash',
   'deepseek/deepseek-v4.1-flash-1017',
+  'deepseek/deepseek-v4.1-flash-1214',
   'z-ai/glm-5.3',
   'z-ai/glm-5.3-flash',
   'z-ai/glm-5.3-flashx',
