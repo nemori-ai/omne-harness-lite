@@ -82,6 +82,17 @@ function targetQuery<P>(access: Access<P>, delivery: ModelDelivery) {
     ...(route === null ? {} : { execution: route }),
   }
 }
+const NO_GENERATION = invalid('kind', 'an Agent call makes no generation')
+function misaddressedTo(
+  tenant: Access<unknown>['tenant'],
+  delivery: ModelDelivery,
+): Outcome<never, ModelDeliveryFailure> | null {
+  const ref = resolveModelInvocationRef(delivery.key.reference, tenant)
+  if (!('failure' in ref)) return null
+  return ref.failure.kind === 'malformed'
+    ? invalid('key.reference', 'reference-malformed')
+    : fail({ kind: 'denied' })
+}
 const receptionKey = <P>(access: Access<P>, delivery: ModelDelivery) =>
   canonical([tenantKey(access), delivery.key])
 
@@ -341,14 +352,10 @@ export function createAgentModelReceiver<P>(
     maintenance = false,
   ): ReturnType<ModelResultReceiver<P>['push']> {
     const input = { ...original, access: { ...original.access } }
-    if (input.delivery.kind === 'products')
-      return invalid('kind', 'an Agent call makes no generation')
+    if (input.delivery.kind === 'products') return NO_GENERATION
     const delivery = freeze(structuredClone(input.delivery))
-    const ref = resolveModelInvocationRef(delivery.key.reference, input.access.tenant)
-    if ('failure' in ref)
-      return ref.failure.kind === 'malformed'
-        ? invalid('key.reference', 'reference-malformed')
-        : fail({ kind: 'denied' })
+    const misaddressed = misaddressedTo(input.access.tenant, delivery)
+    if (misaddressed !== null) return misaddressed
     const before = await admit(input.access, delivery, maintenance ? input.signal : undefined)
     if ('failure' in before) return before
     if ('kind' in before.ok) return settledSaved(delivery, before.ok.evidence)

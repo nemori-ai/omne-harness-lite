@@ -63,7 +63,6 @@ import {
   completesNotSentWindow,
   bump,
   recordSendState,
-  lateFactOf,
   closeForSettlement,
   takeOver,
   mergeReceiveWindow,
@@ -79,6 +78,7 @@ import { handoffQuestion, provenHandoff, readHandoffProof } from './handoff-evid
 import { controlCommands, settledState } from './control.ts'
 import { custodyCommands } from './custody.ts'
 import { lateFactProof } from './late-evidence.ts'
+import { lateFactOf } from './late-facts.ts'
 
 function atExpected<T>(
   draft: Draft,

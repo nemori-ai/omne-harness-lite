@@ -433,7 +433,6 @@ export type SendDemand<P> = CallAccess<P> &
     initiator: ActorRef
     keepAlive?: true
   }>
-/** What a job is asked with: its call, the dispatch that keeps its handle, and who holds what it gives. */
 export type JobFollow<P> = Pick<
   SendDemand<P>,
   'principal' | 'tenant' | 'call' | 'dispatch' | 'consumer'

@@ -38,9 +38,8 @@ import { wakingCommands } from './delegated-commands.ts'
 import { createPushAgain } from './push-again.ts'
 import { checkedLimits, type ResultPushLimits } from './push-limits.ts'
 import { closureOf, createCustodyEnd, savedResultOf } from './push-custody.ts'
-import { createCostLookups } from './cost-lookups.ts'
 import { createLateAccounts, pendingOf } from './late-accounts.ts'
-import { createLateProducts, type ProductsDelivery } from './late-products.ts'
+import { createFollowUps } from './follow-ups.ts'
 import {
   answerOf,
   askedOf,
@@ -153,7 +152,6 @@ export type ResultPushOptions = Readonly<{
   limits: ResultPushLimits
   recovery?: ResultPushRecovery
   lookup?: NonNullable<ModelSendBoundary<unknown>['lookupCost']>
-  /** Asks after a job that outlived its call. */
   follow?: NonNullable<ModelSendBoundary<unknown>['follow']>
   crossing?(local: ModelCrossingLocal): ModelCrossingBetween
 }>
@@ -433,11 +431,10 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     stopping: stopping.signal,
     mark: owing.mark,
   })
-  const costs = createCostLookups({ ...input, ...options, operation: newOperation })
-  const jobs = createLateProducts({ ...input, ...options, operation: newOperation })
+  const given = { ...input, ...options, operation: newOperation }
+  const owed = createFollowUps(given, { push, recordLateFact, stopping: stopping.signal })
   const late = createLateAccounts({
-    ...input,
-    operation: newOperation,
+    ...given,
     reservations,
     maxPendingPerTenant: limits.maxPendingAccountsPerTenant,
     hold,
@@ -488,8 +485,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       record = await pushResult(record, access)
       record = await clean(save(await custody.end(record, access)), resolved.ok)
       await pushAccounts(record, access)
-      owing.owe(target, await lateJobs(record, access))
-      owing.owe(target, await costs.step(target.call, access, recordLateFact, stopping.signal))
+      owing.owe(target, await owed.step(record, access))
     } catch {
       report({ kind: 'work-threw' })
       owing.mark(target)
@@ -725,19 +721,6 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       const { dispatch, revision } = held.delivery.key
       await late.confirm(access, current.call, { dispatch, revision }, closure)
     }
-  }
-
-  /** What a job gives after its call goes to the consumer only once the result that ended the call has. */
-  async function lateJobs(record: ResultPushRecord, access: Access): Promise<number | null> {
-    const { origin, acknowledgement } = record
-    if (origin === null || acknowledgement === 'abandoned') return null
-    if (acknowledgement !== 'acknowledged' && savedResultOf(record) === null) return null
-    const deliver = async (delivery: ProductsDelivery) => {
-      const pushed = await push({ delivery, standing: { status: 'pending' }, attempts: 0 }, access)
-      return closureOf(pushed.standing)
-    }
-    const stop = stopping.signal
-    return jobs.step({ call: record.call, access, origin, recordLateFact, deliver, stopping: stop })
   }
 
   async function recordLateFact(

@@ -35,17 +35,14 @@ export function contentOf(purpose: string, parts: readonly ResultPart[]): string
   return answers === null ? undefined : JSON.stringify(answers)
 }
 
-/** Said beside a deadline: the job was not given up, so asking for the same again may pay twice. */
 const STILL_FOLLOWED =
   ' The upstream may still finish it: what it gives then comes into this session by itself. Asking for the same again is a second, separately billed job.'
 
-/** Why a call failed, as a session and a waiting call read it. */
 export function failureText(fault: Readonly<{ cause: string; diagnostic: string }>): string {
   const followed = fault.diagnostic === JOB_DEADLINE_DIAGNOSTIC ? STILL_FOLLOWED : ''
   return `${fault.cause}: ${fault.diagnostic}.${followed}`
 }
 
-/** The text a session reads when the job of a call that had ended at its deadline finished after it. */
 export function lateProductsText(toolCall: string, parts: readonly ResultPart[]): string {
   return `The Models generate of call ${toolCall} had failed at its deadline, but the upstream finished it afterwards. What it gave:\n${generationContent(parts, null)}`
 }

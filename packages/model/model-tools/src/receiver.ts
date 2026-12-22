@@ -101,7 +101,6 @@ export function createModelsReceiver(input: ModelsReceiverInput): ModelResultRec
     return sentAnswer(sent, () => saved(call, delivery))
   }
 
-  /** Products come after the result that ended the call, so no wait is left to take them. */
   async function products(tenant: TenantId, delivery: Products): Promise<Answer> {
     const { key, consumer } = delivery
     const call = callOf(key.reference, tenant)

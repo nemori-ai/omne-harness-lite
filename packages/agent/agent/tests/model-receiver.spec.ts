@@ -754,6 +754,23 @@ describe('receiver failure boundaries', () => {
     expect(touched).toEqual(['targets.resolve', 'received.commit'])
     expect(state.receptions.size).toBe(0)
   })
+  it('refuses the late products of a generation, which an Agent call never makes, and keeps nothing of them', async () => {
+    const s = await setup()
+    const { key, consumer } = s.delivery
+    if (key.kind !== 'result') throw new Error('a result expected')
+    const dispatch = ok(decodeDispatchId('mdisp_late'))
+    const delivery: ModelDelivery = {
+      kind: 'products',
+      key: { kind: 'products', reference: key.reference, dispatch },
+      consumer,
+      products: [],
+    }
+    expect(
+      await s.receiver.push({ access: alice, delivery, signal: new AbortController().signal }),
+    ).toMatchObject({ failure: { kind: 'invalid', field: 'kind' } })
+    expect(s.state.receptions.size).toBe(0)
+  })
+
   it('recognizes saved under an already cancelled signal and verifies the original readable material', async () => {
     const s = await setup(),
       saved = ok(await s.push()),

@@ -27,14 +27,13 @@ type Origin = NonNullable<ResultPushRecord['origin']>
 
 export type ProductsDelivery = Extract<ModelDelivery, { kind: 'products' }>
 
-/** A running job is asked again after a tenth of the time since its call ended, so what it gives is at most
- *  that much late, and the number of questions grows with the logarithm of the wait. */
+/** A running job is asked again after this share of the time since its call ended. */
 const WAIT_SHARE = 10
 
 export type LateProductsInput = Readonly<{
   commands: Pick<ModelCommands<unknown>, 'dispatches'>
   follow?: Follow | undefined
-  /** The last time of the cost schedule is also how long an unfinished job is followed. */
+  /** An unfinished job is followed until the last time of the cost schedule. */
   limits: Readonly<{ costLookupAfterMs: readonly number[] }>
   clock: Readonly<{ now(): string }>
   report(event: RuntimeEvent): void
@@ -133,7 +132,6 @@ export function createLateProducts(input: LateProductsInput) {
     return closed ? null : pending('unconfirmed')
   }
 
-  /** One step for each dispatch whose job outlived its call; the wait until the next, or null when none is owed. */
   async function step(round: Round): Promise<number | null> {
     const records = await input.commands.dispatches({ ...round.access, call: round.call })
     if ('failure' in records) return 0
