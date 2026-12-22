@@ -9,7 +9,8 @@
   },
   "bin": {
     "harness-server": "./dist/bin.js",
-    "harness-server-lab": "./dist/lab/bin.js"
+    "harness-server-lab": "./dist/lab/bin.js",
+    "harness-server-eval": "./dist/eval/bin.js"
   },
   "exports": {
     ".": {
