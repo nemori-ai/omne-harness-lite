@@ -1,4 +1,4 @@
-import type { GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
+import { VIDEO_DEADLINE_MS, type GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
 
 export const GOOGLE_VIDEO_OWNER = '@omne-harness/pi-ai-google-video'
 
@@ -6,12 +6,13 @@ export const GOOGLE_VIDEO_OWNER = '@omne-harness/pi-ai-google-video'
 export const GOOGLE_VIDEO_RECORDS: readonly GenerationRecord[] = [
   {
     name: 'google/veo-3.1-lite',
-    revision: '1',
+    revision: '2',
     route: { provider: 'openrouter', model: 'google/veo-3.1-lite' },
     status: 'current',
     generation: {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         { name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } },
         {

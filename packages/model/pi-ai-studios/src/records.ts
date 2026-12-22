@@ -1,16 +1,17 @@
-import type { GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
+import { VIDEO_DEADLINE_MS, type GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
 
 export const STUDIOS_VIDEOS_OWNER = '@omne-harness/pi-ai-studios/videos'
 export const STUDIOS_SPEECH_OWNER = '@omne-harness/pi-ai-studios/speech'
 
 const avatar = (model: string, evidence: string): GenerationRecord => ({
   name: model,
-  revision: '1',
+  revision: '2',
   route: { provider: 'openrouter', model },
   status: 'current',
   generation: {
     output: 'video',
     maxProducts: '1',
+    deadlineMs: VIDEO_DEADLINE_MS,
     parameters: [
       {
         name: 'images',
@@ -39,12 +40,13 @@ const avatar = (model: string, evidence: string): GenerationRecord => ({
 export const STUDIOS_VIDEOS_RECORDS: readonly GenerationRecord[] = [
   {
     name: 'black-forest-labs/flux-3-1-video',
-    revision: '1',
+    revision: '2',
     route: { provider: 'openrouter', model: 'black-forest-labs/flux-3-1-video' },
     status: 'current',
     generation: {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         { name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } },
         {

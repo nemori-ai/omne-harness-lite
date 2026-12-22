@@ -20,6 +20,9 @@ export type GenerationRecord = PiModelRecordHead &
   GenerationRecordData &
   Readonly<{ profile: Readonly<{ evidence: string }> }>
 
+/** Twice the longest video measured locally (Seedance 2.5, 27 minutes), rounded up to an hour. */
+export const VIDEO_DEADLINE_MS = '3600000'
+
 /** A family of generation records on one interface. A record is data: binding one holds no resource. */
 export function defineGenerationFamily(
   spec: Readonly<{
@@ -62,5 +65,8 @@ export function officialGenerationProfilesOf(
       maxProducts: record.generation.maxProducts,
       parameters: record.generation.parameters,
       ...(record.generation.usage === undefined ? {} : { usageUnit: record.generation.usage.unit }),
+      ...(record.generation.deadlineMs === undefined
+        ? {}
+        : { deadlineMs: record.generation.deadlineMs }),
     }))
 }

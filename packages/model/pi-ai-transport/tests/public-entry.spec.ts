@@ -70,6 +70,7 @@ it('the subpath entry family-kit exports what every gateway family declares with
   const kit: object = await import('@omne-harness/pi-ai-transport/family-kit')
   expect(Object.keys(kit).toSorted()).toEqual([
     'O200K_PROXY_TOKENIZER',
+    'VIDEO_DEADLINE_MS',
     'arr',
     'byteLimitOf',
     'chatRepresentation',
