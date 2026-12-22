@@ -65,6 +65,7 @@ const withoutEpoch = (options: CommitOptions | undefined): CommitOptions | undef
 function lettingGo(
   local: LocalUnits,
   service: ServiceStorage,
+  mine: Set<string>,
 ): Readonly<{
   going(key: string): Promise<void> | undefined
   /** The part of going in which the unit leaves: before it, while its holders are asked, it is held as it was. */
@@ -80,9 +81,9 @@ function lettingGo(
     leaving.add(key)
     if (!(await local.rest?.(domain.transactionDomain))) return
     if (local.locked(domain.transactionDomain) || service.holding(key) === undefined) return
-    if (await service.release(key)) for (const goer of goers) goer.gone(domain)
-    // The ledger did not take it back: the unit is still this process's, and is remembered as that.
-    else await service.hold(key)
+    if (!(await service.release(key))) return
+    mine.delete(key)
+    for (const goer of goers) goer.gone(domain)
   }
   local.idle?.((transactionDomain, scope) => {
     const domain = { scope, transactionDomain }
@@ -110,17 +111,22 @@ function lettingGo(
 export function unitStorage(input: UnitStorageInput): UnitStorage {
   const { local, service } = input
   const claiming = new Map<string, Promise<HoldAnswer>>()
-  const letting = lettingGo(local, service)
+  /** The units this process took and never let go, whatever became of its connection to the service since. */
+  const mine = new Set<string>()
+  const letting = lettingGo(local, service, mine)
 
   const claim = async (domain: DomainRef): Promise<HoldAnswer> => {
     const key = keyOf(domain)
-    const before = service.holding(key)
     const lease = await service.hold(key)
+    if (lease.kind === 'held') mine.delete(key)
     if (lease.kind !== 'opened') return lease
     const opened = await local.open(domain.transactionDomain)
-    if (opened.kind === 'ready' || opened.kind === 'absent') return lease
-    // Only the lease this claim took goes back: the unit was already held before it, and stays held.
-    if (before === undefined) await service.release(key).catch(() => false)
+    if (opened.kind === 'ready' || opened.kind === 'absent') {
+      mine.add(key)
+      return lease
+    }
+    // Only a unit this claim took goes back; one this process already had stays its own.
+    if (!mine.has(key)) await service.release(key).catch(() => false)
     return { kind: 'unavailable', diagnostic: opened.diagnostic ?? `unit_${opened.kind}` }
   }
 
@@ -200,9 +206,10 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
       const key = keyOf(request.domain)
       // A read claims nothing: the unit this process holds is read here, another's through its holder.
       await letting.leaving(key)
+      await claiming.get(key)
       if (local.locked(request.domain.transactionDomain))
         return local.storage.read(request, options)
-      if (service.holding(key) !== undefined) {
+      if (mine.has(key)) {
         const held = await holdDomain(request.domain)
         if (held.kind === 'opened') return local.storage.read(request, options)
       }

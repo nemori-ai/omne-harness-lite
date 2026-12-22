@@ -346,6 +346,38 @@ describe('the storage of a worker that holds units', () => {
     expect((await a.storage.commit(note('second', UNIT))).kind).toBe('committed')
   })
 
+  it('reads a unit it never let go after its writer idled out and the service started over', async () => {
+    const a = await holding('worker-1')
+    await a.storage.commit(note('first', UNIT))
+    await a.local.control.sync()
+    expect(await a.local.owned.rest(UNIT)).toBe(true)
+    await server?.close()
+    for (let tries = 0; tries < 2000 && a.service.holding(KEY) !== undefined; tries += 1)
+      await new Promise(resolve => setImmediate(resolve))
+    expect(a.service.holding(KEY)).toBeUndefined()
+    server = await serveStorage({
+      socket,
+      storage: shared.storage,
+      sync: scope => shared.control.sync(scope),
+      unlink: path => rmSync(path, { force: true }),
+    })
+    expect((await a.storage.read(readRequest('rows', { limit: 5 }, UNIT))).kind).toBe('read')
+    expect((await a.storage.commit(note('second', UNIT))).kind).toBe('committed')
+  })
+
+  it('reads a unit whose claim is on its way once the claim is settled', async () => {
+    const a = await worker('worker-1', false)
+    await a.storage.registerCombination(registration(built, { transactionDomain: UNIT }))
+    await a.storage.commit(note('first', UNIT))
+    await a.local.control.sync()
+    await a.local.owned.rest(UNIT)
+    await a.service.release(KEY)
+    const claiming = a.storage.commit(note('second', UNIT))
+    const read = await a.storage.read(readRequest('rows', { limit: 5 }, UNIT))
+    expect(read.kind).toBe('read')
+    expect((await claiming).kind).toBe('committed')
+  })
+
   it('says the service is gone for a unit it holds no longer and cannot ask about', async () => {
     await holding('worker-1')
     const b = await worker('worker-2')

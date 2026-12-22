@@ -123,7 +123,9 @@ describe('claiming a unit', () => {
     const taken = world({ opened: refused })
     await taken.storage.holdDomain(UNIT)
     expect(taken.calls).toContain(`release:${KEY}`)
-    const kept = world({ holding: 4, opened: refused })
+    const kept = world()
+    await kept.storage.holdDomain(UNIT)
+    kept.now.opened = refused
     await kept.storage.holdDomain(UNIT)
     expect(kept.calls).not.toContain(`release:${KEY}`)
   })
@@ -186,22 +188,25 @@ describe('claiming a unit', () => {
   })
 
   it('still holds a unit it meant to let go when the ledger could not take it back', async () => {
-    const { service, local, calls } = world({ holding: 4 })
+    const { now, service, local, calls } = world()
     let idled: (domain: string, scope: DomainRef['scope']) => void = () => undefined
     const storage = unitStorage({
       local: { ...local, idle: listener => void (idled = listener), rest: async () => true },
       service: {
         ...service,
-        release: async key => (calls.push(`release:${key}`), false),
+        release: async () => ((now.holding = undefined), false),
       } as ServiceStorage,
       peer: () => undefined,
     })
     const gone: DomainRef[] = []
     storage.letGo({ may: async () => true, gone: domain => void gone.push(domain) })
+    await storage.holdDomain(UNIT)
+    now.holding = 4
     idled(UNIT.transactionDomain, UNIT.scope)
     await tick()
-    expect(calls).toEqual([`release:${KEY}`, `hold:${KEY}`])
-    expect(gone).toEqual([])
+    expect([gone, now.holding]).toEqual([[], undefined])
+    expect(await storage.read({ domain: UNIT, requestKey: 'r' } as never)).toBe('local.read')
+    expect(calls).not.toContain('ownerOf')
   })
 
   it('answers at once, asking nobody, only while it has both the lock and the lease', async () => {
@@ -291,9 +296,17 @@ describe('where each operation of a worker goes', () => {
     expect(w.calls).toEqual(['service.register', 'service.commit', 'service.query', 'service.read'])
   })
 
-  it('reads a unit here when it has its lease or its lock, claiming it, and asks who holds it otherwise', async () => {
-    const leased = world({ holding: 7 })
-    expect(await leased.storage.read({ domain: UNIT, requestKey: 'r' } as never)).toBe('local.read')
+  it('reads a unit here while this process has it or its lock, not one another took since, and asks who holds it otherwise', async () => {
+    const taken = world()
+    await taken.storage.holdDomain(UNIT)
+    const read = () => taken.storage.read({ domain: UNIT, requestKey: 'r' } as never)
+    expect(await read()).toBe('local.read')
+    taken.now.hold = ELSEWHERE
+    expect([await read(), await read()]).toMatchObject([
+      { diagnostic: 'unit_not_held' },
+      { diagnostic: 'unit_not_held' },
+    ])
+    expect(taken.calls.filter(call => call.startsWith('hold:'))).toHaveLength(3)
     const locked = world({ locked: true })
     expect(await locked.storage.read({ domain: UNIT, requestKey: 'r' } as never)).toBe('local.read')
     const neither = world()
