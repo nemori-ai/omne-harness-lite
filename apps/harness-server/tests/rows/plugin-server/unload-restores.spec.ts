@@ -13,19 +13,13 @@ import {
   tenantOf,
 } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest, toolResults } from '../../support/release-tree.ts'
-import { lastMessageOf } from '../../support/tools-flow.ts'
 import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 
 const directory = OFFICIAL_SKILLS.find(skill => skill.name === 'extending-the-app')?.directory ?? ''
 const NOTES_PAGE = join(directory, 'examples', 'notes-page')
 
-const asked = (body: string): boolean => {
-  const last = lastMessageOf(body)
-  return last?.role === 'user' && JSON.stringify(last.content).includes('tree')
-}
-
-const script = toolCallsByRequest(body =>
-  asked(body)
+const script = toolCallsByRequest(({ last }) =>
+  last?.from === 'person' && last.text.includes('tree')
     ? [
         {
           id: `c_tree_${String(Date.now())}`,

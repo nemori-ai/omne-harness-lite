@@ -5,12 +5,12 @@ import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import {
-  askerIn,
+  planner,
   extensions,
   files,
   plannedFollowing,
   type PlannedCall,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, textsOf } from '../../support/release-tree.ts'
 import { settled } from '../dispatch/release-support.ts'
@@ -25,8 +25,7 @@ const GRAPH = JSON.stringify(straightLoop(['take'], { finish: 'the terse loop to
 // Loops is not resident in the coding definition: the agent reaches it through Tools.
 const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
   tool: 'Tools',
-  command: 'execute',
-  params: { name: 'Loops', command, arguments: params },
+  arguments: { command: 'execute', params: { name: 'Loops', command, arguments: params } },
 })
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
@@ -43,7 +42,7 @@ describe('the Loops tool on the release tree', () => {
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const said = await askerIn(tree)(
+        const said = await planner(tree)(
           session,
           [write('loops/terse/LOOP.md', LOOP)],
           [write('loops/terse/loop.json', GRAPH)],

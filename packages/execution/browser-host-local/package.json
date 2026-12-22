@@ -41,8 +41,7 @@
     "@omne-harness/execution-environment-contract": "workspace:*",
     "@omne-harness/execution-environment-cordis-contract": "workspace:*",
     "@omne-harness/execution-environment-host-local": "workspace:*",
-    "@omne-harness/legal-identity": "workspace:*",
-    "puppeteer-core": "catalog:"
+    "@omne-harness/legal-identity": "workspace:*"
   },
   "devDependencies": {
     "@omne-harness/dynamis-cordis": "workspace:*",

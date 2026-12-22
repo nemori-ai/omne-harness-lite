@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { describe, expect, it } from 'vitest'
 import { partInput, sessionNamed, systemPart } from '../../support/system-part.ts'
 import { blockIn } from '../../support/reminder-blocks.ts'
@@ -36,21 +37,7 @@ const SUBSCRIBE = JSON.stringify({
   },
 })
 
-type Declared = Readonly<{ name: string; description: string }>
-
-/** The tools one model request declares, from the body the gateway received. */
-function declared(body: string): readonly Declared[] {
-  const tools = (JSON.parse(body) as { tools?: readonly Record<string, unknown>[] }).tools ?? []
-  return tools.map(tool => {
-    const fn = (tool['function'] ?? tool) as { name?: unknown; description?: unknown }
-    return { name: String(fn.name), description: String(fn.description) }
-  })
-}
-
-const closedIn = (body: string | undefined): unknown => blockIn(body, 'session.modes')['closed']
-
-const menuOf = (tools: readonly Declared[], name: string) =>
-  tools.find(tool => tool.name === name)?.description
+const closedIn = (asked: Asked | undefined): unknown => blockIn(asked, 'session.modes')['closed']
 
 /** A session with nobody at its other end, created and started as a part of another domain does it. */
 async function startUnattended(tree: ReleaseTree, name: string): Promise<string> {
@@ -75,21 +62,20 @@ describe('the commands a session is given do not follow the conditions they decl
     'an attended auto-drive session is given Ask though nobody answers there, and the send of Notifications',
     { timeout: 240_000 },
     async () => {
-      const bodies: string[] = []
-      const script = toolCallsThenText(body => (bodies.push(body), []))
+      const requests: Asked[] = []
+      const script = toolCallsThenText(asked => (requests.push(asked), []))
       await onReleaseTree(
         { script, permission: 'bypass-permissions', collaboration: 'auto-drive' },
         async tree => {
           await tree.startSession('start')
           const [first] = await pollUntil(
             'the first model request',
-            async () => bodies,
+            async () => requests,
             seen => seen.length > 0,
           )
-          const tools = declared(first ?? '{}')
-          expect(tools.map(tool => tool.name)).toContain('Ask')
-          expect(menuOf(tools, 'Notifications')).toMatch(/^send \{/mu)
-          expect(tools.map(tool => tool.name)).toContain('Shell')
+          expect(first?.tool('Ask')).toBeDefined()
+          expect(first?.tool('Notifications')?.description).toMatch(/^send \{/mu)
+          expect(first?.tool('Shell')).toBeDefined()
         },
       )
     },
@@ -99,9 +85,9 @@ describe('the commands a session is given do not follow the conditions they decl
     'an unattended session is given Ask and the send of Notifications too, and reads why not when it calls them',
     { timeout: 240_000 },
     async () => {
-      const bodies: string[] = []
-      const script = toolCallsThenText(body => {
-        bodies.push(body)
+      const requests: Asked[] = []
+      const script = toolCallsThenText(asked => {
+        requests.push(asked)
         return [
           { id: 'call_ask', tool: 'Ask', arguments: ASK },
           { id: 'call_send', tool: 'Notifications', arguments: SEND },
@@ -110,9 +96,8 @@ describe('the commands a session is given do not follow the conditions they decl
       await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
         const session = await startUnattended(tree, 'unattended')
         const history = await ended(tree, session)
-        const tools = declared(bodies[0] ?? '{}')
-        expect(tools.map(tool => tool.name)).toContain('Ask')
-        const menu = menuOf(tools, 'Notifications')
+        expect(requests[0]?.tool('Ask')).toBeDefined()
+        const menu = requests[0]?.tool('Notifications')?.description
         expect(menu).toMatch(/^inbox \{/mu)
         expect(menu).toMatch(/^send \{/mu)
         expect(toolResults(history)).toEqual([
@@ -128,22 +113,20 @@ describe('the commands a session is given do not follow the conditions they decl
     'an attended session and an unattended one are given the same tools, byte for byte',
     { timeout: 240_000 },
     async () => {
-      const bodies: string[] = []
-      const script = toolCallsThenText(body => (bodies.push(body), []))
-      const toolsOf = (body: string | undefined): string =>
-        JSON.stringify((JSON.parse(body ?? '{}') as { tools?: unknown }).tools)
+      const requests: Asked[] = []
+      const script = toolCallsThenText(asked => (requests.push(asked), []))
       await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
         await tree.startSession('start')
         const [attended] = await pollUntil(
           'the first model request',
-          async () => bodies,
+          async () => requests,
           seen => seen.length > 0,
         )
-        const before = bodies.length
+        const before = requests.length
         await ended(tree, await startUnattended(tree, 'alike'))
-        const unattended = bodies[before]
-        expect(declared(unattended ?? '{}').length).toBeGreaterThan(5)
-        expect(toolsOf(unattended)).toBe(toolsOf(attended))
+        const unattended = requests[before]
+        expect(unattended?.tools.length).toBeGreaterThan(5)
+        expect(JSON.stringify(unattended?.tools)).toBe(JSON.stringify(attended?.tools))
       })
     },
   )
@@ -152,16 +135,16 @@ describe('the commands a session is given do not follow the conditions they decl
     'the first reminder of a session tells the model the commands it cannot use there, and why: each session its own',
     { timeout: 240_000 },
     async () => {
-      const bodies: string[] = []
-      const script = toolCallsThenText(body => (bodies.push(body), []))
+      const requests: Asked[] = []
+      const script = toolCallsThenText(asked => (requests.push(asked), []))
       await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
         await tree.startSession('start')
         const [attended] = await pollUntil(
           'the first model request',
-          async () => bodies,
+          async () => requests,
           seen => seen.length > 0,
         )
-        const before = bodies.length
+        const before = requests.length
         await ended(tree, await startUnattended(tree, 'told'))
         expect(closedIn(attended)).toEqual([
           {
@@ -170,7 +153,7 @@ describe('the commands a session is given do not follow the conditions they decl
             reason: 'this session was not dispatched by another agent',
           },
         ])
-        expect(closedIn(bodies[before])).toEqual([
+        expect(closedIn(requests[before])).toEqual([
           {
             tool: 'Ask',
             command: 'ask',
@@ -196,8 +179,8 @@ describe('the commands a session is given do not follow the conditions they decl
         ])
         // What the goal domain answers comes in the block of its own: neither session examines for a goal.
         const notExamining = 'this session does not examine for a goal'
-        for (const body of [attended, bodies[before]])
-          expect(blockIn(body, 'goal.examining')).toEqual({
+        for (const asked of [attended, requests[before]])
+          expect(blockIn(asked, 'goal.examining')).toEqual({
             examining: false,
             closed: [
               { tool: 'Goal', command: 'brief', reason: notExamining },

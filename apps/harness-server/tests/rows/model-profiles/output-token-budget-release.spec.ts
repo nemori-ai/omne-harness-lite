@@ -1,5 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { setModelSwitches } from '../../support/model-switches.ts'
 import { blockIn } from '../../support/reminder-blocks.ts'
 import {
@@ -18,9 +19,9 @@ describe('model.output-token-budget on the release tree', () => {
     'tells the model the output token budget of the selected model, and the new one once the session selects another model',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
-      const bodies: string[] = []
-      const script = toolCallsByRequest(body => {
-        bodies.push(body)
+      const requests: Asked[] = []
+      const script = toolCallsByRequest(asked => {
+        requests.push(asked)
         return []
       })
       await onReleaseTree(
@@ -39,21 +40,21 @@ describe('model.output-token-budget on the release tree', () => {
           }
           const session = await tree.startSession('first words')
           await ends(1)
-          expect(bodies).toHaveLength(1)
-          expect(blockIn(bodies[0], KEY)).toEqual({ tokens: 128_000 })
+          expect(requests).toHaveLength(1)
+          expect(blockIn(requests[0], KEY)).toEqual({ tokens: 128_000 })
 
           await cli(['send-input', '--session', session, '--text', 'second words'])
           await ends(2)
-          const told = (body: string | undefined) =>
-            [...(body ?? '').matchAll(/<block key=\\"model\.output-token-budget\\"/gu)].length
-          expect(told(bodies[1])).toBe(1)
+          const told = (asked: Asked | undefined) =>
+            (asked?.transcript ?? '').split(`<block key="${KEY}"`).length - 1
+          expect(told(requests[1])).toBe(1)
 
           await cli(['select-model', '--session', session, '--model', AFTER])
           await cli(['send-input', '--session', session, '--text', 'third words'])
           await ends(3)
-          expect(bodies).toHaveLength(3)
-          expect(blockIn(bodies[2], KEY)).toEqual({ tokens: 524_288 })
-          expect(told(bodies[2])).toBe(2)
+          expect(requests).toHaveLength(3)
+          expect(blockIn(requests[2], KEY)).toEqual({ tokens: 524_288 })
+          expect(told(requests[2])).toBe(2)
         },
       )
     },

@@ -13,8 +13,6 @@ import {
 import type { GatewayAnswer } from './gateway.ts'
 import { messagesWriter, responsesWriter } from './wire-writers.ts'
 
-export { chatRequestOf } from './wire-request.ts'
-
 // An operator address replaces every endpoint of the release, so any request can arrive on the chat path: the body tells.
 // A Responses body has `input` and no `messages`; a Messages body has `messages` and the `thinking` member its engine always writes.
 export function interfacePath(path: string, raw: string): string {

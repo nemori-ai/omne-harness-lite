@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GatewayAnswer, GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { historyOf, onReleaseTree, pollUntil, textsOf } from '../../support/release-tree.ts'
 import { digestOf } from '../media-access/support.ts'
@@ -63,24 +63,17 @@ const json = (body: unknown, status = 200, headers?: Record<string, string>): Ga
 const direct = (command: string, params: Record<string, unknown>, intent?: string) =>
   ({
     tool: 'Models',
-    command,
-    params,
-    ...(intent === undefined ? {} : { intent }),
+    arguments: { command, params, ...(intent === undefined ? {} : { intent }) },
   }) satisfies PlannedCall
 
 /** The speech interface: the answer itself is the wav, with the identity its cost is asked back by. */
 function speaking() {
-  const submissions: string[] = []
+  const submissions: unknown[] = []
   const lookups: string[] = []
   const script: GatewayScript = request => {
     // The speech interface is addressed as routed: the body tells the call from the model's turns.
-    let sent: Record<string, unknown> | null = null
-    try {
-      const parsed: unknown = JSON.parse(request.rawBody)
-      if (typeof parsed === 'object' && parsed !== null) sent = parsed as Record<string, unknown>
-    } catch {}
-    if (request.path === SPEECH && sent !== null && typeof sent['input'] === 'string') {
-      submissions.push(request.rawBody)
+    if (request.path === SPEECH && typeof request.posted?.['input'] === 'string') {
+      submissions.push(request.posted)
       return {
         status: 200,
         contentType: 'audio/wav',
@@ -99,10 +92,10 @@ function speaking() {
 
 /** The fal queue of a music request: a submission, a completed job, and the mp3 it names with its units. */
 function composing() {
-  const submissions: string[] = []
+  const submissions: unknown[] = []
   const script: GatewayScript = request => {
     if (request.path === MUSIC) {
-      submissions.push(request.rawBody)
+      submissions.push(request.posted)
       return json({
         status: 'IN_QUEUE',
         request_id: MUSIC_JOB,
@@ -198,7 +191,7 @@ describe('audio generations on the release tree (C2, C3, C5)', () => {
             found => found.length > 0,
           )
           expect(speech.submissions).toHaveLength(1)
-          expect(JSON.parse(speech.submissions[0] ?? '{}')).toEqual({
+          expect(speech.submissions[0]).toEqual({
             model: SPEECH_MODEL,
             input: SPEECH_TEXT,
             voice: 'Kore',
@@ -296,7 +289,7 @@ describe('audio generations on the release tree (C2, C3, C5)', () => {
             found => found.length > 0,
           )
           expect(music.submissions).toHaveLength(1)
-          expect(JSON.parse(music.submissions[0] ?? '{}')).toEqual({
+          expect(music.submissions[0]).toEqual({
             is_instrumental: true,
             prompt: MUSIC_PROMPT,
           })

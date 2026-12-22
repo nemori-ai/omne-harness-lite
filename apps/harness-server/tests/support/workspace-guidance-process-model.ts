@@ -1,15 +1,16 @@
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import type { GatewayAnswer } from '../fixtures/model-gateway.ts'
 
 type Call = Readonly<{ id: string; tool: string; arguments: string }>
 
 /** The external scripted endpoint answers in chat terms; model-gateway renders the requested wire API. */
 export function processModelReply(
-  body: string,
+  asked: Asked,
   calls: readonly Call[],
   text = 'done',
 ): GatewayAnswer {
   const serving = {
-    model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+    model: asked.model,
   }
   const events =
     calls.length === 0

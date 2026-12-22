@@ -1,38 +1,10 @@
 // What the release-tree tests of a mail endpoint in a DRB share: a scripted model that makes the calls a person's words plan, the endpoint at a test peer with a DRB of its thread, the gate of the endpoint, and the calls themselves.
 import { expect } from 'vitest'
-import {
-  historyOf,
-  pollUntil,
-  toolCallsByRequest,
-  toolResults,
-  type ReleaseTree,
-} from '../../support/release-tree.ts'
+import { historyOf, pollUntil, toolResults, type ReleaseTree } from '../../support/release-tree.ts'
 import { faceOf } from '../../governance/tenant-settings-support.ts'
 import { loginAccess } from '../../model/public-stream-support.ts'
 import type { ModernPeer } from '../mcp/peer.ts'
-
-export type Call = Readonly<{ tool: string; command: string; params: Record<string, unknown> }>
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
-
-const plan = (calls: readonly Call[]) => `PLAN ${JSON.stringify(calls)} END`
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-export const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  if (messages.slice(at + 1).some(message => message.role === 'assistant')) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  return (JSON.parse(text) as readonly Call[]).map((call, index) => ({
-    id: `call_${String(at)}_${String(index)}`,
-    tool: call.tool,
-    arguments: JSON.stringify({ command: call.command, intent: 'test call', params: call.params }),
-  }))
-})
+import { drbCall, plan, type PlannedCall } from '../../support/planned-model.ts'
 
 export async function ran(tree: ReleaseTree, args: readonly string[]): Promise<string> {
   const done = await tree.cli(args)
@@ -47,7 +19,7 @@ export async function plannedSession(tree: ReleaseTree) {
   }
   const session = created.body.session
   let runs = 0
-  const send = (calls: readonly Call[]) =>
+  const send = (calls: readonly PlannedCall[]) =>
     ran(tree, ['send-input', '--session', session, '--text', plan(calls)])
   const ended = async () => {
     runs += 1
@@ -58,7 +30,7 @@ export async function plannedSession(tree: ReleaseTree) {
     )
     return toolResults(entries).at(-1) ?? ''
   }
-  const step = async (...calls: readonly Call[]) => {
+  const step = async (...calls: readonly PlannedCall[]) => {
     await send(calls)
     return ended()
   }
@@ -115,11 +87,6 @@ export async function setEndpointGate(
 export const setMailGate = (tree: ReleaseTree, pick: 'deny' | 'ask' | 'auto') =>
   setEndpointGate(tree, 'mail', pick)
 
-export const drbCall = (command: string, params: Record<string, unknown>): Call => ({
-  tool: 'DRB',
-  command,
-  params,
-})
 export const sending = (request: string, thread?: string) =>
   drbCall('do', {
     operation: 'thread.send_reply',

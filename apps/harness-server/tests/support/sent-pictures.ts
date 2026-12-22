@@ -1,5 +1,6 @@
 import { createImageCodec } from '@omne-harness/media-image'
 import { expect } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 
 const probing = createImageCodec({
   maxWidth: 64,
@@ -8,14 +9,12 @@ const probing = createImageCodec({
   concurrency: 1,
 })
 
-/** The pictures a request body carries inline, as data addresses or as Messages sources. */
-export function sentPictures(body: string): Uint8Array[] {
-  const addressed = body.matchAll(/data:image\/[a-z]+;base64,([A-Za-z0-9+/=]+)/gu)
-  const sourced = body.matchAll(/"data":"([A-Za-z0-9+/=]+)","media_type":"image\/[a-z]+"/gu)
-  return [...addressed, ...sourced].map(
-    ([, data]) => new Uint8Array(Buffer.from(data ?? '', 'base64')),
-  )
-}
+/** The pictures a request carries inline. */
+export const sentPictures = (asked: Asked): Uint8Array[] =>
+  asked.media.flatMap(({ kind, url }) => {
+    const data = kind === 'image' ? /^data:[^,]*;base64,(.*)$/su.exec(url)?.[1] : undefined
+    return data === undefined ? [] : [new Uint8Array(Buffer.from(data, 'base64'))]
+  })
 
 /** A conversation sends its pictures with every request: at the pixels of the original, in no more bytes. */
 export async function expectSameSize(

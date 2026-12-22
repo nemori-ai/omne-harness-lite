@@ -54,7 +54,7 @@ function recording() {
   const received: Received[] = []
   const script: GatewayScript = request => {
     received.push(request)
-    const { model } = JSON.parse(request.body) as { model: string }
+    const { model } = request.asked
     return {
       status: 200,
       contentType: 'text/event-stream',
@@ -118,7 +118,7 @@ async function asked(
   )
   const mine = received.slice(before)
   expect(mine).toHaveLength(1)
-  return mine[0]!.rawBody
+  return mine[0]!
 }
 
 /** What the session diagnostics say the model read of each block. */
@@ -172,7 +172,7 @@ describe('which representation the model read, as the diagnostics say and as the
           picture('blk_small', await upload('reads-small', small, 'image/png')),
           'small',
         )
-        const [sent, ...others] = sentPictures(fewest)
+        const [sent, ...others] = sentPictures(fewest.asked)
         expect(others).toEqual([])
         await expectSameSize(sent!, small, [64, 48])
         expect(await readsOf(tree, first)).toContainEqual(
@@ -180,15 +180,17 @@ describe('which representation the model read, as the diagnostics say and as the
         )
 
         const second = await created(tree)
-        const fitted = await asked(
+        const { asked: fitted } = await asked(
           tree,
           received,
           second,
           picture('blk_large', await upload('reads-large', large, 'image/png')),
           'large',
         )
-        expect(fitted).toMatch(/data:image\/[a-z]+;base64,/u)
-        expect(fitted).not.toContain(base64(large).slice(0, 4000))
+        expect(fitted.media.map(each => each.url)).toContainEqual(
+          expect.stringMatching(/^data:image\/[a-z]+;base64,/u),
+        )
+        expect(fitted.carries(base64(large).slice(0, 4000))).toBe(false)
         expect(await readsOf(tree, second)).toContainEqual(
           expect.objectContaining({ block: 'blk_large', read: 'fitted' }),
         )
@@ -201,9 +203,9 @@ describe('which representation the model read, as the diagnostics say and as the
           ref: await upload('reads-voice', speech, 'audio/wav'),
           transcript: null,
         }
-        const heard = await asked(tree, received, third, voice, 'voice')
-        expect(heard).toContain(HEARD)
-        expect(heard).not.toContain(base64(speech))
+        const { asked: heard } = await asked(tree, received, third, voice, 'voice')
+        expect(heard.transcript).toContain(HEARD)
+        expect(heard.carries(base64(speech))).toBe(false)
         expect(await readsOf(tree, third)).toContainEqual(
           expect.objectContaining({ block: 'blk_voice', read: 'transcript' }),
         )
@@ -219,9 +221,9 @@ describe('which representation the model read, as the diagnostics say and as the
           ref: await upload('reads-pdf', PDF, 'application/pdf'),
           transcript: null,
         }
-        const extracted = await asked(tree, received, fourth, file, 'pdf')
-        expect(extracted).toContain(EXTRACTED.slice(0, 200))
-        expect(extracted).not.toContain(base64(PDF))
+        const { asked: extracted } = await asked(tree, received, fourth, file, 'pdf')
+        expect(extracted.transcript).toContain(EXTRACTED.slice(0, 200))
+        expect(extracted.carries(base64(PDF))).toBe(false)
         expect(await readsOf(tree, fourth)).toContainEqual(
           expect.objectContaining({ block: 'blk_pdf', read: 'transcript' }),
         )

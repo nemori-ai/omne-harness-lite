@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -30,16 +31,12 @@ const HIT_URL = 'https://results.example.test/MARKER-web-delivery-hit'
 const sse = (events: readonly unknown[]): string =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 
-const serving = (body: string) => ({
-  model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
-})
-
 type Call = Readonly<{ id: string; arguments: string }>
 
 const webCallsThenText =
-  (calls: readonly Call[], seen: string[]): GatewayScript =>
-  ({ index, body }) => {
-    seen.push(body)
+  (calls: readonly Call[], requests: Asked[]): GatewayScript =>
+  ({ index, asked }) => {
+    requests.push(asked)
     const call = calls[index]
     return {
       status: 200,
@@ -48,7 +45,7 @@ const webCallsThenText =
         call !== undefined
           ? [
               {
-                ...serving(body),
+                model: asked.model,
                 choices: [
                   {
                     delta: {
@@ -67,7 +64,7 @@ const webCallsThenText =
               { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
             ]
           : [
-              { ...serving(body), choices: [{ delta: { content: FINAL } }] },
+              { model: asked.model, choices: [{ delta: { content: FINAL } }] },
               { choices: [{ delta: {}, finish_reason: 'stop' }] },
             ],
       ),
@@ -108,14 +105,14 @@ const resultText = (entry: Entry | undefined): string =>
     .join('')
 
 async function turnOnRelease(calls: readonly Call[], exaKey: string) {
-  const seen: string[] = []
+  const requests: Asked[] = []
   const dir = newScratch('web-delivery-')
   const port = await freePort()
   const home = join(dir.base, 'home')
   const controller = new AbortController()
   const records: S0Record[] = []
   const stderr: string[] = []
-  const gateway = await startModelGateway(webCallsThenText(calls, seen))
+  const gateway = await startModelGateway(webCallsThenText(calls, requests))
   gateway.trustInProcess()
   const exa = await startExaStub(() => exaResults([exaResult('Hit', HIT_URL, 'Hit excerpt')]))
   exa.trustInProcess()
@@ -190,7 +187,7 @@ async function turnOnRelease(calls: readonly Call[], exaKey: string) {
     const result = await finished
     const unsettled = records.filter(record => record.kind === 'shutdown-result')
     expect(result.exitCode, JSON.stringify(unsettled)).toBe(0)
-    return { entries: entriesOf(history), seen, exaRequests: exa.requests() }
+    return { entries: entriesOf(history), requests, exaRequests: exa.requests() }
   } finally {
     if (!stopped) controller.abort('test: stop')
     await finished.catch(() => undefined)
@@ -213,7 +210,7 @@ describe('the Web meta tool on the release tree (web-meta-tool slice 02)', () =>
       const pages = await startWebPages()
       const exaKey = `exa-delivery-${randomBytes(12).toString('hex')}`
       try {
-        const { entries, seen, exaRequests } = await turnOnRelease(
+        const { entries, requests, exaRequests } = await turnOnRelease(
           [
             {
               id: 'call_web_fetch',
@@ -226,8 +223,8 @@ describe('the Web meta tool on the release tree (web-meta-tool slice 02)', () =>
           ],
           exaKey,
         )
-        expect(seen.length).toBe(3)
-        expect(seen[0]).toContain('"name":"Web"')
+        expect(requests.length).toBe(3)
+        expect(requests[0]!.tool('Web')).toBeDefined()
         expect(entries.map(entry => entry.kind)).toEqual([
           'message.user',
           'run.started',
@@ -254,7 +251,7 @@ describe('the Web meta tool on the release tree (web-meta-tool slice 02)', () =>
         expect(fetched).toContain('[external data begins')
         expect(fetched).not.toContain('alert(')
         expect(pages.requests()).toEqual(['GET'])
-        expect(seen[1]).toContain(PAGE_BODY_MARKER)
+        expect(requests[1]!.transcript).toContain(PAGE_BODY_MARKER)
         expect(blocksOf(entries[5])[0]).toMatchObject({
           kind: 'tool_result',
           callId: 'call_web_search',
@@ -267,7 +264,7 @@ describe('the Web meta tool on the release tree (web-meta-tool slice 02)', () =>
         expect(searched).toContain(`url=${HIT_URL}`)
         expect(searched).toContain('Hit excerpt')
         expect(exaRequests.map(request => request.apiKey)).toEqual([exaKey])
-        expect(seen.join('\n')).not.toContain(exaKey)
+        expect(requests.some(asked => asked.carries(exaKey))).toBe(false)
         expect(JSON.stringify(entries)).not.toContain(exaKey)
         // What the person sees is the final text; a reply on Responses also keeps a hidden reasoning state.
         expect(shown(blocksOf(entries[6]))).toMatchObject([{ kind: 'text', text: FINAL }])

@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication } from '@playwright/test'
 import { startModelGateway } from '../../harness-server/tests/fixtures/model-gateway.ts'
+import type { Asked } from '../../harness-server/src/lab/model-gateway/asked.ts'
 import {
   freePort,
   newScratch,
@@ -59,11 +60,10 @@ const calling = (model: string, id: string, name: string, args: unknown) =>
 let held = 0
 
 /** What the model does for the last message: hold the turn open, ask, or reply. */
-function scripted(body: string) {
-  const request = JSON.parse(body) as { model?: string; messages?: readonly { role?: string }[] }
-  const model = request.model ?? 'm'
-  const last = request.messages?.at(-1)
-  const said = last?.role === 'user' ? JSON.stringify(last) : ''
+function scripted(asked: Asked) {
+  const { model } = asked
+  const last = asked.said.at(-1)
+  const said = last?.from === 'person' ? last.text : ''
   if (said.includes(HOLD_MARKER)) {
     held += 1
     return {
@@ -72,7 +72,7 @@ function scripted(body: string) {
       rest: { after: new Promise<void>(() => undefined), body: '' },
     }
   }
-  if (said.includes(ASK_MARKER) && !body.includes('call_ask_e2e'))
+  if (said.includes(ASK_MARKER) && !asked.mentions('call_ask_e2e'))
     return calling(model, 'call_ask_e2e', 'Ask', {
       command: 'ask',
       params: {
@@ -141,7 +141,7 @@ export function answerFor(offer: string): string {
 /** A real server whose openai live calls go to the upstream double, the gateway for everything else. */
 async function startLiveStack(): Promise<Stack> {
   const scratch = newScratch('desktop-live-')
-  const gateway = await startModelGateway(async request => scripted(request.body))
+  const gateway = await startModelGateway(async request => scripted(request.asked))
   const upstream = await startLiveUpstream(answerFor)
   const bundle = join(scratch.base, 'trusted.pem')
   writeFileSync(

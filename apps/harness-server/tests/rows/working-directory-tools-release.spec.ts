@@ -13,62 +13,23 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runOmne, savedTenant } from '../r9/support.ts'
+import { command, files, plan, plannedModel, type PlannedCall } from '../support/planned-model.ts'
 import { answerCard, pendingCard } from './authorization/release-flow-support.ts'
 import {
   historyOf,
   onReleaseTree,
   onReleaseTreeRuns,
   pollUntil,
-  toolCallsByRequest,
   toolResults,
   type ReleaseTree,
 } from '../support/release-tree.ts'
 
-type Call = Readonly<{
-  tool: 'Files' | 'Shell' | 'Tools'
-  command: string
-  params: Record<string, unknown>
-}>
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
 type Reply = { outcome: string; body: Record<string, unknown> }
 
-const write = (path: string, text: string): Call => ({
-  tool: 'Files',
-  command: 'write',
-  params: { path, text, mode: 'create' },
-})
-const shell = (script: string, cwd?: string): Call => ({
-  tool: 'Shell',
-  command: 'execute',
-  params: { script, ...(cwd === undefined ? {} : { cwd }) },
-})
-
-/** A user message that tells the scripted model which calls to make in each of its next steps. */
-const plan = (...steps: readonly (readonly Call[])[]) => `PLAN ${JSON.stringify(steps)} END`
-
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
-// The model makes the calls of the step it is at: one step for each of its earlier turns with calls.
-const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  const steps = JSON.parse(text) as readonly (readonly Call[])[]
-  const done = messages
-    .slice(at + 1)
-    .filter(message => message.role === 'assistant' && (message.tool_calls?.length ?? 0) > 0).length
-  return (steps[done] ?? []).map((call, index) => ({
-    id: `call_${String(at)}_${String(done)}_${String(index)}`,
-    tool: call.tool,
-    arguments: JSON.stringify({ command: call.command, intent: 'test call', params: call.params }),
-  }))
-})
+const write = (path: string, text: string): PlannedCall =>
+  files('write', { path, text, mode: 'create' })
+const shell = (script: string, cwd?: string): PlannedCall =>
+  command('Shell', 'execute', { script, ...(cwd === undefined ? {} : { cwd }) }, 'test call')
 
 function project(base: string, name: string): string {
   const root = join(base, name)
@@ -125,7 +86,7 @@ async function another(tree: ReleaseTree, name: string) {
 const read = (path: string) => readFileSync(path, 'utf8').trim()
 /** The server's default directory: where a session with no workspace works. */
 const defaultOf = (tree: ReleaseTree) => join(dirname(tree.storageRoot), 'workspace')
-const bypass = { script: planned, permission: 'bypass-permissions' }
+const bypass = { script: plannedModel, permission: 'bypass-permissions' }
 
 describe('where the file and command tools of a session work', () => {
   it(
@@ -199,7 +160,7 @@ describe('where the file and command tools of a session work', () => {
     async () => {
       const base = realpathSync(mkdtempSync(join(tmpdir(), 'directory-step-')))
       const [blog, shop] = [project(base, 'blog'), project(base, 'shop')]
-      const asking = { script: planned, permission: 'auto_permission' }
+      const asking = { script: plannedModel, permission: 'auto_permission' }
       await onReleaseTree(asking, async tree => {
         const session = await sessionIn(tree, await registered(tree, blog))
         const toShop = await registered(tree, shop)
@@ -250,15 +211,16 @@ describe('a tool that is not resident, called through Tools', () => {
       const blog = project(base, 'blog')
       await onReleaseTree({ ...bypass, nonresident: ['Files'] }, async tree => {
         const session = await sessionIn(tree, await registered(tree, blog))
-        const forwarded: Call = {
-          tool: 'Tools',
-          command: 'execute',
-          params: {
+        const forwarded = command(
+          'Tools',
+          'execute',
+          {
             name: 'Files',
             command: 'write',
             arguments: { path: 'through-tools.txt', text: 'forwarded', mode: 'create' },
           },
-        }
+          'test call',
+        )
         await ran(tree, session, 1, plan([forwarded]))
         expect(read(join(blog, 'through-tools.txt'))).toBe('forwarded')
         expect(existsSync(join(defaultOf(tree), 'through-tools.txt'))).toBe(false)
@@ -319,7 +281,7 @@ describe('the working directory of a call over a restart of the server', () => {
     async () => {
       const base = realpathSync(mkdtempSync(join(tmpdir(), 'directory-rebuilt-')))
       const blog = project(base, 'blog')
-      const asking = { script: planned, permission: 'auto_permission' }
+      const asking = { script: plannedModel, permission: 'auto_permission' }
       let session = ''
       await onReleaseTreeRuns(asking, [
         async tree => {
@@ -347,7 +309,7 @@ describe('the working directory of a call over a restart of the server', () => {
     async () => {
       const base = realpathSync(mkdtempSync(join(tmpdir(), 'directory-recovered-')))
       const [blog, shop] = [project(base, 'blog'), project(base, 'shop')]
-      const asking = { script: planned, permission: 'auto_permission' }
+      const asking = { script: plannedModel, permission: 'auto_permission' }
       let session = ''
       let inShop: readonly string[] = []
       await onReleaseTreeRuns(asking, [
@@ -510,11 +472,7 @@ describe('files outside the workspace of a session', () => {
       mkdirSync(outside)
       const secret = join(outside, 'secret.txt')
       writeFileSync(secret, 'outside-bytes\n')
-      const readFile = (path: string): Call => ({
-        tool: 'Files',
-        command: 'read',
-        params: { path },
-      })
+      const readFile = (path: string) => files('read', { path })
       await onReleaseTree(told, async tree => {
         const inBlog = await sessionIn(tree, await registered(tree, blog))
         const none = await ran(tree, inBlog, 1, plan([shell(`cat ${secret}`), readFile(secret)]))

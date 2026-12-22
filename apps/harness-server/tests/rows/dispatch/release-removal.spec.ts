@@ -25,10 +25,10 @@ describe('the release tree without dispatch rows', () => {
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const seen = { agents: false, requests: 0 }
-      const script = toolCallsThenText(body => {
+      const script = toolCallsThenText(asked => {
         seen.requests += 1
-        seen.agents ||= body.includes('"name":"Agents"')
-        return body.includes('note it') ? [todo, call('c_targets', 'targets')] : []
+        seen.agents ||= asked.tool('Agents') !== undefined
+        return asked.mentions('note it') ? [todo, call('c_targets', 'targets')] : []
       })
       const exitCode = await onReleaseTree({ script, withoutRows: DISPATCH_ROWS }, async tree => {
         expect(rowsOf(tree.records).filter(id => DISPATCH_ROWS.includes(id))).toEqual([])
@@ -67,8 +67,8 @@ describe('the release tree without dispatch rows', () => {
     'starts without %s alone: the other dispatch rows run, and a dispatch is refused or waits instead of being lost',
     { tags: ['slow'], timeout: 300_000 },
     async row => {
-      const script = toolCallsThenText(body =>
-        body.includes('agents: delegate')
+      const script = toolCallsThenText(asked =>
+        asked.mentions('agents: delegate')
           ? [
               call('c_dispatch', 'dispatch', {
                 mode: 'delegate',

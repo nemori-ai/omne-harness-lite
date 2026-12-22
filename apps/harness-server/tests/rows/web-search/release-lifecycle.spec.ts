@@ -21,8 +21,10 @@ it(
     first.trustInProcess()
     other.trustInProcess()
     try {
-      const script = toolCallsThenText(body => {
-        const query = /lifecycle-(disabled|conflict|removed|replaced|fresh)/.exec(body)?.[0]
+      const script = toolCallsThenText(asked => {
+        const query = /lifecycle-(disabled|conflict|removed|replaced|fresh)/.exec(
+          asked.transcript,
+        )?.[0]
         return query
           ? [
               {

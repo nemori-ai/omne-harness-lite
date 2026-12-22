@@ -12,8 +12,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { onReleaseTree } from '../../support/release-tree.ts'
-import { drbCall, ok, planned, sessionOf } from '../drb-notification/tree.ts'
+import { ok, sessionOf } from '../drb-notification/tree.ts'
 import { drbsAs } from './person.ts'
+import { drbCall, plannedModel } from '../../support/planned-model.ts'
 
 const DRAFT = '# 春季活动海报\n\n活动日期：5 月 12 日。\n'
 const AT = '2027-01-02T08:00:00.000Z'
@@ -32,7 +33,7 @@ describe('S-DRB22: keeping a version in a member that only keeps', () => {
       const options = {
         permission: 'bypass-permissions',
         collaboration: 'auto-drive' as const,
-        script: planned,
+        script: plannedModel,
       }
       const exitCode = await onReleaseTree(options, async tree => {
         const registered = (await ok(tree, ['workspace', 'register', root])).body

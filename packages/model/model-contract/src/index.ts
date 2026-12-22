@@ -66,6 +66,7 @@ export {
   costLookupOf,
   type CostLookupState,
 } from './cost-lookup.ts'
+export { JOB_DEADLINE_DIAGNOSTIC, lateProductsOf, type LateProductsState } from './late-products.ts'
 export { dispatchSend } from './dispatch-facts.ts'
 export type * from './result-delivery-values.ts'
 export type * from './result-delivery.ts'

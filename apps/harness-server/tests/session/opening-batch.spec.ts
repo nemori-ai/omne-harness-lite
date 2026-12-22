@@ -12,8 +12,8 @@ const MARKS = ['MARK_A', 'MARK_B', 'MARK_C'] as const
 function failingOnce(): Readonly<{ script: GatewayScript; seen: Seen[] }> {
   const seen: Seen[] = []
   let failed = false
-  const script: GatewayScript = ({ body }) => {
-    const marks = MARKS.filter(mark => body.includes(mark))
+  const script: GatewayScript = ({ asked }) => {
+    const marks = MARKS.filter(mark => asked.mentions(mark))
     const failing = !failed && marks.includes('MARK_B') && !marks.includes('MARK_C')
     if (failing) failed = true
     seen.push({ marks, answered: failing ? '401' : 'ok' })
@@ -24,7 +24,7 @@ function failingOnce(): Readonly<{ script: GatewayScript; seen: Seen[] }> {
         body: JSON.stringify({ error: { message: 'invalid key', code: 401 } }),
       }
     const serving = {
-      model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+      model: asked.model,
     }
     return {
       status: 200,

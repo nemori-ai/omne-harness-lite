@@ -10,6 +10,7 @@ import { modelProfilesKey } from '@omne-harness/model-cordis-contract/cordis'
 import { ModelProfilesLocalPlugin } from '@omne-harness/model-host-local/cordis'
 import { succeed } from '@omne-harness/operation-result'
 import { expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { defineRow } from '../../src/row.ts'
 import { modelRowsOperatorConfig } from '../r9/support.ts'
 import { setModelSwitches } from '../support/model-switches.ts'
@@ -109,7 +110,6 @@ const provider = (compactions: CompactionRequest[]) => ({
   executor: rulesExecutor(compactions),
 })
 
-type Sent = Readonly<{ model: string; raw: string }>
 const outcomes = (entries: readonly Entry[]) =>
   entries
     .filter(entry => entry.kind === 'run.terminal')
@@ -117,7 +117,7 @@ const outcomes = (entries: readonly Entry[]) =>
 
 /** A session of two rounds on one model, the model changed, and one round more; any share of the window calls for a compaction first. */
 async function switched(gone: boolean) {
-  const sent: Sent[] = []
+  const requests: Asked[] = []
   const compactions: CompactionRequest[] = []
   now.gone = false
   let history: readonly Entry[] = []
@@ -129,15 +129,14 @@ async function switched(gone: boolean) {
       compactionProvider: provider(compactions),
       compactionReloadPercent: '0',
       ...TAKING_AWAY,
-      script: ({ body, rawBody }) => {
-        const { model } = JSON.parse(body) as { model: string }
-        sent.push({ model, raw: rawBody })
-        const serving = { model, provider: 'Anthropic' }
+      script: ({ asked }) => {
+        requests.push(asked)
+        const serving = { model: asked.model, provider: 'Anthropic' }
         return {
           status: 200,
           contentType: 'text/event-stream',
           body: sse([
-            { ...serving, choices: [{ delta: { content: `answer ${String(sent.length)}` } }] },
+            { ...serving, choices: [{ delta: { content: `answer ${String(requests.length)}` } }] },
             {
               choices: [{ delta: {}, finish_reason: 'stop' }],
               usage: { prompt_tokens: 400, completion_tokens: 30, total_tokens: 430 },
@@ -170,13 +169,13 @@ async function switched(gone: boolean) {
     },
   )
   now.gone = false
-  return { sent, compactions, history }
+  return { requests, compactions, history }
 }
 
 it('C19: a change of the model compacts first for the model before, and the model after is sent what the compaction left', async () => {
-  const { sent, compactions, history } = await switched(false)
+  const { requests, compactions, history } = await switched(false)
   expect(outcomes(history)).toEqual(['completed', 'completed', 'completed'])
-  expect(sent.map(each => each.model)).toEqual([BEFORE, BEFORE, AFTER])
+  expect(requests.map(asked => asked.model)).toEqual([BEFORE, BEFORE, AFTER])
   expect(compactions).toHaveLength(1)
   const [{ input }] = compactions as [CompactionRequest]
   expect(JSON.stringify(input.target.profile.profile.definition.suppliers)).toContain(
@@ -184,15 +183,15 @@ it('C19: a change of the model compacts first for the model before, and the mode
   )
   expect(input.continues).toMatchObject({ change: 'none' })
   expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
-  expect(sent[2]?.raw).toContain(SUMMARY)
+  expect(requests[2]?.transcript).toContain(SUMMARY)
 }, 240_000)
 
 it('C19: where the model before is not to be had, nothing is compacted and the model changes as it always did', async () => {
-  const { sent, compactions, history } = await switched(true)
+  const { requests, compactions, history } = await switched(true)
   expect(outcomes(history)).toEqual(['completed', 'completed', 'completed'])
-  expect(sent.map(each => each.model)).toEqual([BEFORE, BEFORE, AFTER])
+  expect(requests.map(asked => asked.model)).toEqual([BEFORE, BEFORE, AFTER])
   expect(compactions).toEqual([])
   expect(history.filter(entry => entry.kind === 'message.compaction')).toEqual([])
-  expect(sent[2]?.raw).not.toContain(SUMMARY)
-  expect(sent[2]?.raw).toContain(FIRST)
+  expect(requests[2]?.transcript).not.toContain(SUMMARY)
+  expect(requests[2]?.transcript).toContain(FIRST)
 }, 240_000)

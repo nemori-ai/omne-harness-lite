@@ -1,5 +1,6 @@
 // @module-tag slow
 // An MCP endpoint on the release tree: registered, configured, found, asked for, called and withdrawn.
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { afterEach, expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -26,7 +27,6 @@ import {
 import {
   journey,
   foundIn,
-  lastMessageOf,
   lastResult,
   prefixOf,
   recoveryOf,
@@ -115,34 +115,22 @@ afterEach(async () => {
 })
 
 // Each new user message asks for one call of Tools; a pending answer is followed by its recovery call.
-type Message = NonNullable<Parameters<typeof recoveryOf>[0]>
-
-/** The last recovery call any pending answer of Tools named in the conversation. */
-function pendingIn(body: string) {
-  const messages = (JSON.parse(body) as { messages?: Message[] }).messages ?? []
-  for (const message of messages.toReversed()) {
-    const next = recoveryOf(message)
-    if (next !== undefined) return next
-  }
-  return undefined
-}
-
 function scripted() {
-  const bodies: string[] = []
-  const script = toolCallsByRequest(body => {
-    bodies.push(body)
-    const last = lastMessageOf(body)
+  const requests: Asked[] = []
+  const script = toolCallsByRequest(asked => {
+    requests.push(asked)
+    const last = asked.last
     const recovery = recoveryOf(last)
     if (recovery !== undefined)
-      return [toolsCall(`read_${String(bodies.length)}`, recovery.command, recovery.params)]
-    if (last?.role !== 'user') return []
-    const said = JSON.stringify(last.content)
+      return [toolsCall(`read_${String(requests.length)}`, recovery.command, recovery.params)]
+    if (last?.from !== 'person') return []
+    const said = last.text
     // A person who answered a card asks the agent to read the call it left pending.
     if (said.includes('start: read again')) {
-      const next = pendingIn(body)
+      const next = asked.said.map(recoveryOf).findLast(named => named !== undefined)
       return next === undefined
         ? []
-        : [toolsCall(`again_${String(bodies.length)}`, next.command, next.params)]
+        : [toolsCall(`again_${String(requests.length)}`, next.command, next.params)]
     }
     const call = /start: call ([a-z]+) ([a-z]+) ([a-z0-9-]+)/.exec(said)
     const inspect = /start: inspect ([a-z]+) ([a-z]+)/.exec(said)
@@ -150,11 +138,11 @@ function scripted() {
     const extension = EXTENSION_CALLS[/start: extensions ([a-z-]+)/.exec(said)?.[1] ?? '']
     if (extension !== undefined) {
       const [command, params] = extension
-      const id = `extensions_${String(bodies.length)}`
+      const id = `extensions_${String(requests.length)}`
       return [{ id, tool: 'OmneExtensions', arguments: JSON.stringify({ command, params }) }]
     }
     if (code !== undefined) {
-      const id = `code_${String(bodies.length)}`
+      const id = `code_${String(requests.length)}`
       return [{ id, tool: 'Code', arguments: JSON.stringify({ command: 'execute', code }) }]
     }
     if (call !== null)
@@ -192,19 +180,19 @@ function scripted() {
       ]
     if (said.includes('start: search'))
       return [toolsCall('search', 'search', { query: 'mcp', after: null, limit: 10 })]
-    const skill = /start: skills ([a-z_]+) ([^ "\\]+)(?: ([^ "\\]+))?/.exec(said)
+    const skill = /start: skills ([a-z_]+) (\S+)(?: (\S+))?/.exec(said)
     if (skill !== null) {
       const [, command = '', first = '', second] = skill
       const params =
         command === 'search'
           ? { query: first.replaceAll('+', ' ') }
           : { skill: first, ...(second === undefined ? {} : { path: second }) }
-      const id = `skills_${String(bodies.length)}`
+      const id = `skills_${String(requests.length)}`
       return [{ id, tool: 'Skills', arguments: JSON.stringify({ command, params }) }]
     }
     return []
   })
-  return { bodies, script }
+  return { requests, script }
 }
 
 const options = (script: ReturnType<typeof scripted>['script']) => ({
@@ -294,7 +282,7 @@ it(
   'an endpoint registered while a session is open is found without reopening it, says why it cannot be used until it has an address, asks on a card for each endpoint, and keeps the prompt and the tool declarations as they were',
   { tags: ['slow'], timeout: 600_000 },
   async () => {
-    const { bodies, script } = scripted()
+    const { requests, script } = scripted()
     const peer = await peerWith(ECHO, FAIL)
     const exit = await onReleaseTree(options(script), tree =>
       journey(tree, LIMIT_MS, async at => {
@@ -304,7 +292,7 @@ it(
         const before = await searched(tree, session, 1)
         expect(mcpOf(before)).toEqual([])
         expect(before.withheld).toEqual([])
-        const prefix = prefixOf(bodies[0] ?? '')
+        const prefix = prefixOf(requests[0]!)
 
         at('register docs')
         await registered(w, 'docs')
@@ -401,7 +389,7 @@ it(
         expect(await tree.cards({ sessionRef: later, states: ['pending'] })).toEqual([])
         expect(peer.calls).toHaveLength(5)
 
-        expect(bodies.map(prefixOf).filter(body => body !== prefix)).toEqual([])
+        expect(requests.map(prefixOf).filter(each => each !== prefix)).toEqual([])
       }),
     )
     expect(exit).toBe(0)
@@ -588,7 +576,7 @@ it(
   'a secured endpoint is named with its reason until its credential is set; a wrong one is rejected and says so; the right one is then called with, and the value shows in no answer and no model request',
   { tags: ['slow'], timeout: 600_000 },
   async () => {
-    const { bodies, script } = scripted()
+    const { requests, script } = scripted()
     const peer = await peerOf([ECHO], { bearer: CREDENTIAL })
     const exit = await onReleaseTree(options(script), tree =>
       journey(tree, LIMIT_MS, async at => {
@@ -665,7 +653,7 @@ it(
         })
         expect(shown).toMatchObject({ outcome: 'succeeded', body: { item: { own: 'available' } } })
         expect(JSON.stringify(shown)).not.toContain(CREDENTIAL)
-        expect(bodies.filter(body => body.includes(CREDENTIAL))).toEqual([])
+        expect(requests.filter(asked => asked.carries(CREDENTIAL))).toEqual([])
 
         at('a secret of the release is written where it was')
         const web = { kind: 'asset', category: 'web-search', name: 'Exa' } as const
@@ -685,7 +673,7 @@ it(
   'MC-26 AS-28 a program calls the actions of an endpoint only once program calls are on; the agent turns them on through OmneExtensions after a person allows it, and cannot write a gate or a credential that way',
   { tags: ['slow'], timeout: 600_000 },
   async () => {
-    const { bodies, script } = scripted()
+    const { requests, script } = scripted()
     const peer = await peerWith(COUNT, ECHO)
     const exit = await onReleaseTree(options(script), tree =>
       journey(tree, LIMIT_MS, async at => {
@@ -805,15 +793,11 @@ it(
         )
         expect(files).toMatchObject({ resident: true })
         expect(files?.text).toContain('declare const Files')
-        const declared = (
-          JSON.parse(bodies.at(-1) ?? '{}') as {
-            tools?: { function: { name: string; description: string } }[]
-          }
-        ).tools
-        expect(declared?.map(tool => tool.function.name)).toContain('Code')
-        for (const tool of declared ?? []) {
-          expect(tool.function.description, tool.function.name).not.toContain('declare const')
-          expect(tool.function.description, tool.function.name).not.toContain('Program data')
+        const declared = requests.at(-1)!.tools
+        expect(declared.map(tool => tool.name)).toContain('Code')
+        for (const tool of declared) {
+          expect(tool.description, tool.name).not.toContain('declare const')
+          expect(tool.description, tool.name).not.toContain('Program data')
         }
       }),
     )

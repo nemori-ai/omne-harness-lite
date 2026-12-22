@@ -22,8 +22,8 @@ it(
   'S14 a person archives a session with a command in the background: it is withdrawn, its outcome stays out of the session',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const script = toolCallsByRequest(body =>
-      body.includes(OPENING) && !body.includes('"role":"tool"')
+    const script = toolCallsByRequest(asked =>
+      asked.mentions(OPENING) && !asked.answered
         ? [{ id: 'call_s14', tool: 'Shell', arguments: waitingCommand('never-s14') }]
         : [],
     )

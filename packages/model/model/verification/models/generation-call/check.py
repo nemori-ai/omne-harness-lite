@@ -32,7 +32,9 @@ CASES = [('positive', None), ('positive-inputs', None),
          ('completed-after-upload-crash-reachable', 'safety:NeverCompletedAfterUploadCrash'),
          ('deadline-from-prepare', 'safety:DeadlineFromSend'), ('send-stale', 'safety:SentFresh'),
          ('unsent-after-send', 'safety:UnsentHonest'),
-         ('failed-unsent-reachable', 'safety:NeverFailedUnsent')]
+         ('failed-unsent-reachable', 'safety:NeverFailedUnsent'),
+         ('late-drops-handle', 'liveness'), ('gives-up-unasked', 'liveness'),
+         ('held-after-deadline-reachable', 'safety:NeverHeldAfterDeadline')]
 parser = argparse.ArgumentParser()
 parser.add_argument('--case')
 parser.add_argument('--jar', default=os.environ.get('TLA2TOOLS_JAR'))

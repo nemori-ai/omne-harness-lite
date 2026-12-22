@@ -3,13 +3,15 @@
 // a PDF its input brings and reads the text of it.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import {
-  askerIn,
+  planner,
   extensions,
   files,
   plannedFollowing,
+  tools,
   type PlannedCall,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import { onReleaseTree, sse, textsOf } from '../../support/release-tree.ts'
 import { reminders, settled } from '../dispatch/release-support.ts'
 import { mediaClientOf } from '../media-access/support.ts'
@@ -97,11 +99,8 @@ const READING = JSON.stringify({
   },
 })
 
-const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
-  tool: 'Tools',
-  command: 'execute',
-  params: { name: 'Loops', command, arguments: params },
-})
+const loops = (command: string, params: Record<string, unknown> = {}) =>
+  tools('execute', { name: 'Loops', command, arguments: params })
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 const publish = (name: string) =>
@@ -125,13 +124,12 @@ describe('the nodes that read, on the release tree (C215)', () => {
     'reads a block of the runtime context as the model of the session would, and a chat node is told of it',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
-      const sent: string[] = []
+      const sent: Asked[] = []
       const script: typeof plannedFollowing = request => {
-        const asked = JSON.parse(request.body) as { model?: string; tools?: unknown[] }
-        if (!request.body.includes(PROMPT) || (asked.tools ?? []).length > 0)
-          return plannedFollowing(request)
-        sent.push(request.rawBody)
-        const model = asked.model ?? 'm'
+        const { asked } = request
+        if (!asked.mentions(PROMPT) || asked.tools.length > 0) return plannedFollowing(request)
+        sent.push(asked)
+        const { model } = asked
         const provider = model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI'
         return {
           status: 200,
@@ -148,7 +146,7 @@ describe('the nodes that read, on the release tree (C215)', () => {
           const created = await tree.cli(['create-session', '--definition', 'coding'])
           expect(created.status, created.stderr).toBe(0)
           const session = sessionOf(created.stdout)
-          const ask = askerIn(tree)
+          const ask = planner(tree)
           const llm = usable(await ask(session, [models('search', { kind: 'llm' })]))
           const said = await ask(
             session,
@@ -162,7 +160,7 @@ describe('the nodes that read, on the release tree (C215)', () => {
           const reply = runs.filter(entry => entry.kind === 'message.assistant').at(-1)
           expect(textsOf(reply?.payload)).toEqual(['told'])
           expect(sent).toHaveLength(1)
-          expect(sent[0]).toContain(`${PROMPT} bypass-permissions`)
+          expect(sent[0]?.transcript).toContain(`${PROMPT} bypass-permissions`)
         },
       )
       expect(exitCode).toBe(0)
@@ -173,9 +171,9 @@ describe('the nodes that read, on the release tree (C215)', () => {
     'reads the loop the session runs and the one before its last reselection, with no reminder of the block (C103)',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
-      const asked: string[] = []
+      const requests: Asked[] = []
       const script: typeof plannedFollowing = request => {
-        asked.push(request.rawBody)
+        requests.push(request.asked)
         return plannedFollowing(request)
       }
       const exitCode = await onReleaseTree(
@@ -187,7 +185,7 @@ describe('the nodes that read, on the release tree (C215)', () => {
           const [first, second] = ['picking', 'picked'].map(name =>
             using(name, 'Says which loops the session selected.', SELECTING),
           ) as [PlannedCall[][], PlannedCall[][]]
-          const said = await askerIn(tree)(
+          const said = await planner(tree)(
             session,
             ...first.slice(0, 3),
             ...second.slice(0, 3),
@@ -203,8 +201,8 @@ describe('the nodes that read, on the release tree (C215)', () => {
           const reply = runs.filter(entry => entry.kind === 'message.assistant').at(-1)
           expect(textsOf(reply?.payload)).toEqual(['now picked, before picking'])
           expect(reminders(runs).filter(text => text.includes('loop-selection'))).toEqual([])
-          expect(asked.length).toBeGreaterThan(0)
-          expect(asked.filter(body => body.includes('session.loop-selection'))).toEqual([])
+          expect(requests.length).toBeGreaterThan(0)
+          expect(requests.some(asked => asked.carries('session.loop-selection'))).toBe(false)
         },
       )
       expect(exitCode).toBe(0)
@@ -221,7 +219,7 @@ describe('the nodes that read, on the release tree (C215)', () => {
           const created = await tree.cli(['create-session', '--definition', 'coding'])
           expect(created.status, created.stderr).toBe(0)
           const session = sessionOf(created.stdout)
-          const said = await askerIn(tree)(
+          const said = await planner(tree)(
             session,
             ...using('reading', 'Reads the text of the document it is given.', READING),
           )

@@ -19,6 +19,7 @@ import {
   untilQuiet,
   waitingCommand,
 } from './fixtures/release.ts'
+import type { Asked } from '../src/lab/model-gateway/asked.ts'
 
 const OPENING = 'start: S5 two long commands'
 const REASON = 'S5 no longer needed'
@@ -31,12 +32,12 @@ it(
   'S5 a person stops one of two background commands: both sides know, and only the other wakes the agent',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const bodies: string[] = []
+    const requests: Asked[] = []
     const asked = { ownReply: 0 }
     const script = likeARealModel(
-      toolCallsByRequest(body => {
-        bodies.push(body)
-        return body.includes(OPENING) && !body.includes('"role":"tool"')
+      toolCallsByRequest(asked => {
+        requests.push(asked)
+        return asked.mentions(OPENING) && !asked.answered
           ? [
               { id: 'call_s5_stop', tool: 'Shell', arguments: waitingCommand('never-s5') },
               { id: 'call_s5_keep', tool: 'Shell', arguments: waitingCommand('go-s5') },
@@ -127,9 +128,9 @@ it(
           assert.ok(reminders.some(entry => outcomeOf(entry, kept)))
           assert.ok(reminders.some(entry => /go-s5-done/u.test(textOf(entry))))
           assert.equal(count(entries, 'run.started'), 2, 'only the other outcome woke the agent')
-          const woken = bodies.at(-1) ?? ''
+          const woken = requests.at(-1)
           assert.ok(
-            woken.includes('The user stopped background call') && woken.includes(REASON),
+            woken?.mentions('The user stopped background call') === true && woken.mentions(REASON),
             'the turn the other outcome opened carries the stop reminder to the model',
           )
           assert.equal(factsOf(tree, target).starts, 1)

@@ -1,18 +1,20 @@
 // @module-tag slow
 // Starts the release tree: a session takes a loop whose agent node spawns another agent without a definition. The
 // child forks the conversation as it is now, and starts on the model and the effort the node names or the parent's.
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { inflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import {
-  askerIn,
+  planner,
   extensions,
   files,
   plan,
   plannedFollowing,
+  tools,
   type PlannedCall,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -26,11 +28,6 @@ import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { DISPATCHED, call, registryAs, settled } from '../dispatch/release-support.ts'
 
 const GLM53 = 'z-ai/glm-5.3'
-type Outbound = Readonly<{
-  model: string
-  reasoning?: { effort?: string }
-  messages: readonly Readonly<{ role: string; content: unknown }>[]
-}>
 
 const front = (name: string, summary: string) => `---\nname: ${name}\nsummary: ${summary}\n---\n`
 const leave = (out: string) => ({ to: 'end', set: { out } })
@@ -61,28 +58,27 @@ const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 
 /** The child's own part of a request: what follows the message that handed it the work. */
-const childAnswered = (body: string) =>
-  body.slice(body.lastIndexOf(DISPATCHED)).includes('"role":"tool"')
+const childAnswered = (asked: Asked) =>
+  asked.said
+    .slice(asked.said.findLastIndex(each => each.text.includes(DISPATCHED)))
+    .some(each => each.from === 'tool')
 
 /** The spawned agent reports; every other request is the planned model's. GLM is served by Z.AI: its record pins that provider. */
 function scripted() {
-  const children: Outbound[] = []
-  const reporting = toolCallsByRequest(body =>
-    childAnswered(body) ? [] : [call('c_report', 'report', { text: 'spawned' })],
+  const children: Asked[] = []
+  const reporting = toolCallsByRequest(asked =>
+    childAnswered(asked) ? [] : [call('c_report', 'report', { text: 'spawned' })],
   )
   const script: GatewayScript = async request => {
-    const child = request.body.includes(DISPATCHED)
-    if (child) children.push(JSON.parse(request.body) as Outbound)
+    const child = request.asked.mentions(DISPATCHED)
+    if (child) children.push(request.asked)
     const answer = await (child ? reporting : plannedFollowing)(request)
-    return request.body.includes(`"model":"${GLM53}"`)
+    return request.asked.model === GLM53
       ? { ...answer, body: answer.body.replaceAll('"OpenAI"', '"Z.AI"') }
       : answer
   }
   return { script, children }
 }
-
-const textOf = (content: unknown) =>
-  typeof content === 'string' ? content : JSON.stringify(content)
 
 /** Publishes a loop that spawns as the node names, and makes the session use it: one run of planned calls. */
 function loopSteps(named: Readonly<Record<string, string>>): PlannedCall[][] {
@@ -97,13 +93,7 @@ function loopSteps(named: Readonly<Record<string, string>>): PlannedCall[][] {
         dir: 'loops/spawning',
       }),
     ],
-    [
-      {
-        tool: 'Tools',
-        command: 'execute',
-        params: { name: 'Loops', command: 'use', arguments: { name: 'spawning' } },
-      },
-    ],
+    [tools('execute', { name: 'Loops', command: 'use', arguments: { name: 'spawning' } })],
   ]
 }
 
@@ -118,7 +108,7 @@ async function spawnedIn(
   const parent = String((JSON.parse(created.stdout) as { body: { session: string } }).body.session)
   await before(parent)
   const steps = loopSteps(named)
-  expect(await askerIn(tree)(parent, ...steps)).toContain(
+  expect(await planner(tree)(parent, ...steps)).toContain(
     'done Loops use loop=spawning changed=true',
   )
 
@@ -219,13 +209,13 @@ describe('an agent node that spawns, on the release tree', () => {
     'gives the first request of the child the call its fork took over as the one it continues',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
-      const reporting = toolCallsByRequest(body =>
-        childAnswered(body) ? [] : [call('c_report', 'report', { text: 'spawned' })],
+      const reporting = toolCallsByRequest(asked =>
+        childAnswered(asked) ? [] : [call('c_report', 'report', { text: 'spawned' })],
       )
       let replies = 0
       const script: GatewayScript = async request => {
-        if (request.body.includes(DISPATCHED)) return reporting(request)
-        const { model } = JSON.parse(request.body) as { model: string }
+        if (request.asked.mentions(DISPATCHED)) return reporting(request)
+        const { model } = request.asked
         return reasoned(await plannedFollowing(request), model, (replies += 1))
       }
       const options = { script, permission: 'bypass-permissions' }
@@ -258,11 +248,9 @@ describe('an agent node that spawns, on the release tree', () => {
         // GLM 5.3 takes the unified medium as high on the wire.
         const [first] = children
         if (first === undefined) throw new Error('the child sent no request')
-        expect([first.model, first.reasoning?.effort]).toEqual([GLM53, 'high'])
-        const human = first.messages.filter(message => message.role === 'user')
-        expect(human.map(message => textOf(message.content)).filter(text => text === said)).toEqual(
-          [said],
-        )
+        expect([first.model, first.effort]).toEqual([GLM53, 'high'])
+        const human = first.by('person').map(each => each.text)
+        expect(human.filter(text => text === said)).toEqual([said])
       })
       expect(exitCode).toBe(0)
     },
@@ -289,7 +277,7 @@ describe('an agent node that spawns, on the release tree', () => {
         expect([selection.model, selection.reasoningEffort]).toEqual([GLM53, 'medium'])
         const [first] = children
         if (first === undefined) throw new Error('the child sent no request')
-        expect([first.model, first.reasoning?.effort]).toEqual([GLM53, 'high'])
+        expect([first.model, first.effort]).toEqual([GLM53, 'high'])
       })
       expect(exitCode).toBe(0)
     },

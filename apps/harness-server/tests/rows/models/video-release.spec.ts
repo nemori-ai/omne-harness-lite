@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GatewayAnswer, GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { historyOf, onReleaseTreeRuns, pollUntil, textsOf } from '../../support/release-tree.ts'
 import { digestOf } from '../media-access/support.ts'
@@ -36,15 +36,8 @@ const FAL_RESULT = '/fal-video/result'
 const FAL_CONTENT = '/fal-video/product.mp4'
 
 /** Whether a request is the video submission: the videos interface is addressed as routed, the body names the model. */
-const submitsVideo = (request: { path: string; rawBody: string }): boolean => {
-  if (request.path !== SUBMISSION) return false
-  try {
-    const sent: unknown = JSON.parse(request.rawBody)
-    return typeof sent === 'object' && sent !== null && Reflect.get(sent, 'model') === MODEL
-  } catch {
-    return false
-  }
-}
+const submitsVideo = (request: Parameters<GatewayScript>[0]): boolean =>
+  request.path === SUBMISSION && request.posted?.['model'] === MODEL
 
 const json = (body: unknown, status = 200): GatewayAnswer => ({
   status,
@@ -55,17 +48,15 @@ const json = (body: unknown, status = 200): GatewayAnswer => ({
 const direct = (command: string, params: Record<string, unknown>, intent?: string) =>
   ({
     tool: 'Models',
-    command,
-    params,
-    ...(intent === undefined ? {} : { intent }),
+    arguments: { command, params, ...(intent === undefined ? {} : { intent }) },
   }) satisfies PlannedCall
 
 /** The videos interface of a scripted gateway: one submission, then an answer that names the video. */
 function videos() {
-  const submissions: string[] = []
+  const submissions: unknown[] = []
   const script: GatewayScript = request => {
     if (submitsVideo(request)) {
-      submissions.push(request.rawBody)
+      submissions.push(request.posted)
       return json({ id: JOB, polling_url: `${request.origin}${POLL}`, status: 'pending' }, 202)
     }
     if (request.path === POLL)
@@ -88,10 +79,10 @@ function videos() {
 
 /** The fal queue of a scripted gateway: one submission, then a job completed with no units header. */
 function falVideo() {
-  const submissions: string[] = []
+  const submissions: unknown[] = []
   const script: GatewayScript = request => {
     if (request.path === FAL_SUBMISSION) {
-      submissions.push(request.rawBody)
+      submissions.push(request.posted)
       return json({
         status: 'IN_QUEUE',
         request_id: FAL_JOB,
@@ -125,10 +116,10 @@ function falVideo() {
 
 /** The videos interface for any number of submissions: each is its own job, done at its first look. */
 function videosEach() {
-  const submissions: string[] = []
+  const submissions: unknown[] = []
   const script: GatewayScript = request => {
     if (submitsVideo(request)) {
-      submissions.push(request.rawBody)
+      submissions.push(request.posted)
       const job = `gen-vid-each-${String(submissions.length)}`
       const polling = `${request.origin}/api/v1/videos/${job}`
       return json({ id: job, polling_url: polling, status: 'pending' }, 202)
@@ -213,7 +204,7 @@ describe('a video generation on the release tree (C3, C4, C5)', () => {
               found => found.length > 0,
             )
             expect(video.submissions).toHaveLength(1)
-            expect(JSON.parse(video.submissions[0] ?? '{}')).toEqual({
+            expect(video.submissions[0]).toEqual({
               model: MODEL,
               prompt: PROMPT,
               duration: 4,
@@ -315,7 +306,7 @@ describe('a video generation on the release tree (C3, C4, C5)', () => {
               found => found.length > 0,
             )
             expect(fal.submissions).toHaveLength(1)
-            expect(JSON.parse(fal.submissions[0] ?? '{}')).toEqual({ prompt: PROMPT })
+            expect(fal.submissions[0]).toEqual({ prompt: PROMPT })
             const [receipt] = answersOf(textsOf(reminders).join('\n'), 'generate')
             expect(receipt).toEqual({
               model: FAL_MODEL,

@@ -597,12 +597,12 @@ describe('a record with an error object or a secret-like text, through the real 
 const sse = (events: readonly unknown[]): string =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 
-const textAnswer: GatewayScript = ({ body }) => ({
+const textAnswer: GatewayScript = ({ asked }) => ({
   status: 200,
   contentType: 'text/event-stream',
   body: sse([
     {
-      model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
+      model: asked.model,
       choices: [{ delta: { content: 'done' } }],
     },
     { choices: [{ delta: {}, finish_reason: 'stop' }] },

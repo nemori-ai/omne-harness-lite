@@ -3,14 +3,9 @@
 // selects it; the next run asks a chat model one question, puts what it said to a decision model, and
 // replies by the option that model chose. Neither call goes through a tool; neither is in the history.
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { answeringDecisions, type AskedDecision } from '../../support/decisions-script.ts'
-import {
-  askerIn,
-  extensions,
-  files,
-  plannedFollowing,
-  type PlannedCall,
-} from '../../support/planned-calls.ts'
+import { planner, extensions, files, plannedFollowing, tools } from '../../support/planned-model.ts'
 import { onReleaseTree, textsOf } from '../../support/release-tree.ts'
 import { settled } from '../dispatch/release-support.ts'
 import { models, usable } from '../models/support.ts'
@@ -57,11 +52,8 @@ const graphOf = (llm: string, decisions: string) =>
     },
   })
 
-const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
-  tool: 'Tools',
-  command: 'execute',
-  params: { name: 'Loops', command, arguments: params },
-})
+const loops = (command: string, params: Record<string, unknown> = {}) =>
+  tools('execute', { name: 'Loops', command, arguments: params })
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 
@@ -70,13 +62,13 @@ describe('a loop whose nodes call models by their names, on the release tree (C2
     'asks the named chat model the prompt alone and leaves by the option the named decision model chose',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
-      const asked: AskedDecision[] = []
-      const prompts: string[] = []
+      const judged: AskedDecision[] = []
+      const prompts: Asked[] = []
       const chat: typeof plannedFollowing = request => {
-        if (request.body.includes(PROMPT)) prompts.push(request.body)
+        if (request.asked.mentions(PROMPT)) prompts.push(request.asked)
         return plannedFollowing(request)
       }
-      const script = answeringDecisions(chat, () => ({ criterion: 'holds' }), asked)
+      const script = answeringDecisions(chat, () => ({ criterion: 'holds' }), judged)
       const options = { script, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
         const created = await tree.cli(['create-session', '--definition', 'coding'])
@@ -84,7 +76,7 @@ describe('a loop whose nodes call models by their names, on the release tree (C2
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const ask = askerIn(tree)
+        const ask = planner(tree)
         const llm = usable(await ask(session, [models('search', { kind: 'llm' })]))
         const decisions = usable(await ask(session, [models('search', { kind: 'decisions' })]))
         const said = await ask(
@@ -117,16 +109,12 @@ describe('a loop whose nodes call models by their names, on the release tree (C2
         // The chat request is the node's alone: the named model, the system text and the prompt, no tool, no history.
         const mine = prompts.slice(before)
         expect(mine).toHaveLength(1)
-        const request = JSON.parse(mine[0] ?? '{}') as {
-          model: string
-          tools?: unknown[]
-          messages: { role: string }[]
-        }
-        expect(request.model).toBe(llm)
-        expect(request.tools ?? []).toEqual([])
-        expect(request.messages.filter(message => message.role === 'user')).toHaveLength(1)
-        expect(JSON.stringify(request.messages)).not.toContain('is it green')
-        expect(asked.at(-1)?.questions).toEqual({
+        const [asked] = mine
+        expect(asked?.model).toBe(llm)
+        expect(asked?.tools).toEqual([])
+        expect(asked?.said.map(each => each.from)).toEqual(['system', 'person'])
+        expect(asked?.mentions('is it green')).toBe(false)
+        expect(judged.at(-1)?.questions).toEqual({
           choice: {
             type: 'choice',
             instructions: 'Is the build green, going by what was said?',

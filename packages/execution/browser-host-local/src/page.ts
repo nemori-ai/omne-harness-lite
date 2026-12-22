@@ -9,479 +9,53 @@ import type {
   TreeNode,
 } from '@omne-harness/browser'
 import type { PageChallenge, PageEvent } from '@omne-harness/browser-contract'
-import type { CDPSession, KeyInput, Page } from 'puppeteer-core'
-
-export const NAVIGATION_MS = 30_000
+import type { HostAsk } from './driver.ts'
+import type { HostDestination, HostInput, PageProbe, PageScript } from './host-protocol.ts'
+import { FrameBook, type InFrame } from './frame-book.ts'
 
 /** Wraps every action of a page: the backend checks the seat around it. */
 export type AroundAction = <T>(work: () => Promise<T>) => Promise<T>
-const STEADY_TRIES = 3
-const STEADY_GAP_MS = 50
+
 const APPEARS_POLL_MS = 100
+const REACH_TRIES = 3
+const REACH_GAP_MS = 50
+const HOVER_MS = 60
+const LIST_OPENS_MS = 120
+const FRAME_DEPTH = 3
+const MAX_FRAMES = 12
+const DONE: DriverOutcome = { kind: 'done' }
 
-type AxValue = { readonly value?: unknown }
-type AxNode = {
-  readonly nodeId: string
-  readonly ignored?: boolean
-  readonly role?: AxValue
-  readonly name?: AxValue
-  readonly value?: AxValue
-  readonly properties?: readonly { readonly name: string; readonly value: AxValue }[]
-  readonly parentId?: string
-  readonly backendDOMNodeId?: number
-}
-
-const STATES = ['disabled', 'checked', 'expanded', 'selected', 'required', 'readonly', 'focused']
-const MASKED = /^•+$/u
-
-const text = (value: AxValue | undefined): string =>
-  typeof value?.value === 'string'
-    ? value.value
-    : value?.value === undefined
-      ? ''
-      : String(value.value)
-
-const UNSAFE_URL_SCHEME = /^(?:javascript|data):/iu
-
-function nodeValueOf(node: AxNode, role: string): string | null {
-  if (node.value !== undefined) return text(node.value)
-  if (role !== 'link') return null
-  const url = text(node.properties?.find(each => each.name === 'url')?.value)
-  return url !== '' && !UNSAFE_URL_SCHEME.test(url) ? url : null
-}
-
-const isActiveState = (value: unknown): boolean =>
-  value === true || value === 'true' || value === 'mixed'
-
-function nodeStatesOf(node: AxNode): string[] {
-  return STATES.filter(name =>
-    node.properties?.some(each => each.name === name && isActiveState(each.value.value)),
-  )
-}
-
-/** The tree of the main frame, one node per element the browser exposes, parents by element. */
-export function treeOf(
-  nodes: readonly AxNode[],
-  passwords: ReadonlySet<NodeId> = new Set(),
-): TreeNode[] {
-  const byId = new Map(nodes.map(node => [node.nodeId, node]))
-  const element = (id: string | undefined): NodeId | null => {
-    for (
-      let at = id === undefined ? undefined : byId.get(id);
-      at !== undefined;
-      at = at.parentId === undefined ? undefined : byId.get(at.parentId)
-    )
-      if (!at.ignored && at.backendDOMNodeId !== undefined) return at.backendDOMNodeId
-    return null
-  }
-  return nodes.flatMap(node => {
-    if (node.ignored || node.backendDOMNodeId === undefined) return []
-    const role = text(node.role)
-    const value = nodeValueOf(node, role)
-    return [
-      {
-        node: node.backendDOMNodeId,
-        role,
-        name: text(node.name),
-        states: nodeStatesOf(node),
-        value,
-        secret: passwords.has(node.backendDOMNodeId) || (value !== null && MASKED.test(value)),
-        parent: element(node.parentId),
-      },
-    ]
-  })
-}
-
-async function evaluateBackendNodes(
-  raw: CDPSession,
-  expression: string,
-): Promise<ReadonlySet<NodeId>> {
-  try {
-    const { result } = await raw.send('Runtime.evaluate', { expression })
-    if (result.objectId === undefined) return new Set()
-    const { result: items } = await raw.send('Runtime.getProperties', {
-      objectId: result.objectId,
-      ownProperties: true,
-    })
-    const ids = await Promise.all(
-      items.flatMap(item =>
-        /^\d+$/u.test(item.name) && item.value?.objectId !== undefined
-          ? [raw.send('DOM.describeNode', { objectId: item.value.objectId })]
-          : [],
-      ),
-    )
-    await raw.send('Runtime.releaseObject', { objectId: result.objectId }).catch(() => undefined)
-    return new Set(ids.map(({ node }) => node.backendNodeId))
-  } catch {
-    return new Set()
-  }
-}
-
-const INTERACTIVE_QUERY = `(() => {
-  const out = []
-  const seen = new Set()
-  const push = el => { if (el && !seen.has(el) && out.length < 48) { seen.add(el); out.push(el) } }
-  for (const el of document.querySelectorAll('[role="gridcell"],[onclick],[tabindex="0"],[aria-haspopup]')) {
-    if (out.length >= 48) break
-    const r = el.getBoundingClientRect()
-    if (r.width > 0 && r.height > 0 && (el.innerText || el.getAttribute('aria-label') || '').trim().length <= 80) push(el)
-  }
-  let scanned = 0
-  for (const el of document.querySelectorAll('div,span,td,li')) {
-    if (out.length >= 48 || scanned >= 400) break
-    if (el.children.length > 4) continue
-    const txt = (el.innerText || el.getAttribute('aria-label') || '').trim()
-    if (!txt || txt.length > 60) continue
-    scanned += 1
-    const r = el.getBoundingClientRect()
-    if (r.width <= 0 || r.height <= 0) continue
-    if (getComputedStyle(el).cursor === 'pointer') push(el)
-  }
-  return out
-})()`
-
-// An empty password input shows no dots in the tree, so the inputs are found by their type.
-const passwordInputs = (raw: CDPSession): Promise<ReadonlySet<NodeId>> =>
-  evaluateBackendNodes(raw, "[...document.querySelectorAll('input[type=password]')]")
-
-const interactiveElements = (raw: CDPSession): Promise<ReadonlySet<NodeId>> =>
-  evaluateBackendNodes(raw, INTERACTIVE_QUERY)
-
-const NON_SEMANTIC_ROLE = /^(?:generic|gridcell|cell|StaticText|group)$/u
-
-function childTextsByParent(tree: readonly TreeNode[]): Map<NodeId, string[]> {
-  const labels = new Map<NodeId, string[]>()
-  for (const node of tree) {
-    const trimmed = node.name.trim()
-    if (node.parent === null || trimmed.length === 0) continue
-    const list = labels.get(node.parent) ?? []
-    if (list.length < 3) list.push(trimmed)
-    labels.set(node.parent, list)
-  }
-  return labels
-}
-
-function promoteInteractiveNodes(
-  tree: readonly TreeNode[],
-  interactive: ReadonlySet<NodeId>,
-): TreeNode[] {
-  if (interactive.size === 0) return [...tree]
-  const textByParent = childTextsByParent(tree)
-  return tree.map(node => {
-    if (!interactive.has(node.node) || !NON_SEMANTIC_ROLE.test(node.role)) return node
-    const label = node.name.trim() || (textByParent.get(node.node) ?? []).join(' ').trim()
-    return label.length > 0 ? { ...node, role: 'button', name: label } : node
-  })
-}
-
-async function onElement<T>(raw: CDPSession, node: NodeId, body: string): Promise<T | undefined> {
-  try {
-    const { object } = await raw.send('DOM.resolveNode', { backendNodeId: node })
-    if (object.objectId === undefined) return undefined
-    const { result } = await raw.send('Runtime.callFunctionOn', {
-      objectId: object.objectId,
-      functionDeclaration: body,
-      returnByValue: true,
-    })
-    await raw.send('Runtime.releaseObject', { objectId: object.objectId })
-    return result.value as T
-  } catch {
-    return undefined
-  }
-}
+const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 export function pngSize(bytes: Uint8Array): { readonly width: number; readonly height: number } {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   return { width: view.getUint32(16), height: view.getUint32(20) }
 }
 
-type Reach = { readonly x: number; readonly y: number } | { readonly obscured: NodeId | null }
+type OnNode = Extract<DriverAction, { do: 'click' | 'hover' | 'fill' | 'select' }>
 
-/** Which kinds of element each pointer action can be done on. */
-const SUITS: Readonly<Record<'click' | 'hover' | 'fill' | 'select', (kind: string) => boolean>> = {
+const SUITS: Readonly<Record<OnNode['do'], (kind: PageProbe['kind']) => boolean>> = {
   click: () => true,
   hover: () => true,
   fill: kind => kind === 'editable',
   select: kind => kind === 'select' || kind === 'combobox',
 }
 
-type ProbeResult = {
-  readonly kind: string
-  readonly x: number
-  readonly y: number
-  readonly width: number
-  readonly height: number
-  readonly clear: boolean
-  readonly pageX: number
-  readonly pageY: number
-}
-
-const PROBE_AND_REACH = `function probe() {
-  if (this.nodeType === 3 && this.parentElement) return probe.call(this.parentElement)
-  let kind = 'other'
-  const tag = (this.tagName || '').toUpperCase()
-  const role = (this.getAttribute && (this.getAttribute('role') || '')).toLowerCase()
-  const hasPopup = this.getAttribute && this.getAttribute('aria-haspopup')
-  if (this.disabled === true || this.getAttribute('aria-disabled') === 'true') kind = 'disabled'
-  else if (tag === 'SELECT') kind = 'select'
-  else if (tag === 'TEXTAREA' || this.isContentEditable) kind = 'editable'
-  else if (tag === 'INPUT') {
-    kind = ['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color', 'hidden'].includes(this.type)
-      ? 'other'
-      : this.readOnly ? 'other' : 'editable'
-  } else if (role === 'combobox' || role === 'listbox' || hasPopup === 'listbox' || hasPopup === 'menu') {
-    kind = 'combobox'
-  }
-  const measure = () => {
-    const r = this.getBoundingClientRect()
-    const doc = this.ownerDocument || document
-    const win = doc.defaultView || window
-    const localX = r.left + r.width / 2
-    const localY = r.top + r.height / 2
-    const effW = r.width
-    const effH = r.height
-    const anchor = this
-    const top = doc.elementFromPoint(localX, localY)
-    let clear = top !== null && (top === anchor || anchor.contains(top) || (top.contains(anchor) && (() => { const tr = top.getBoundingClientRect(); return tr.width <= Math.max(effW * 8, 360) && tr.height <= Math.max(effH * 4, 120) })()))
-    let fx = localX
-    let fy = localY
-    let cur = win
-    while (cur && cur.frameElement) {
-      const fr = cur.frameElement.getBoundingClientRect()
-      fx += fr.left
-      fy += fr.top
-      const parentDoc = cur.frameElement.ownerDocument
-      if (clear && parentDoc) {
-        const pt = parentDoc.elementFromPoint(fx, fy)
-        clear = pt !== null && (pt === cur.frameElement || cur.frameElement.contains(pt))
-      }
-      cur = cur.parent
-    }
-    const topWin = cur || window
-    return { kind, x: fx, y: fy, width: effW, height: effH, clear, pageX: Math.round(fx + topWin.scrollX), pageY: Math.round(fy + topWin.scrollY), topHeight: topWin.innerHeight }
-  }
-  let m = measure()
-  const win = (this.ownerDocument && this.ownerDocument.defaultView) || window
-  const scrollEl = this.scrollIntoView ? this : this.parentElement
-  if (m.width <= 0 || m.height <= 0 || !m.clear || m.y < 0 || m.y > m.topHeight) {
-    let cur = win
-    while (cur && cur.frameElement) {
-      cur.frameElement.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
-      cur = cur.parent
-    }
-    if (scrollEl && scrollEl.scrollIntoView) scrollEl.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
-    m = measure()
-  }
-  return m
-}`
-
-/** Single-IPC kind check, scroll-into-view and hit-test; only waits when layout is still moving or occluded. */
-async function probeElement(
-  raw: CDPSession,
-  node: NodeId,
-): Promise<{ readonly kind: string; readonly reach: Reach } | undefined> {
-  let last: string | undefined
-  for (let attempt = 0; attempt < STEADY_TRIES; attempt += 1) {
-    try {
-      const m = await onElement<ProbeResult>(raw, node, PROBE_AND_REACH)
-      if (m === undefined) return undefined
-      if (m.width <= 0 || m.height <= 0) return { kind: m.kind, reach: { obscured: null } }
-      if (m.clear) return { kind: m.kind, reach: { x: m.x, y: m.y } }
-      const now = `${Math.round(m.x)},${Math.round(m.y)}`
-      if (now !== last && attempt + 1 < STEADY_TRIES) {
-        last = now
-        await new Promise(resolve => setTimeout(resolve, STEADY_GAP_MS))
-        continue
-      }
-      const hit = await raw
-        .send('DOM.getNodeForLocation', {
-          x: m.pageX,
-          y: m.pageY,
-          includeUserAgentShadowDOM: false,
-        })
-        .catch(() => ({ backendNodeId: null }))
-      return { kind: m.kind, reach: { obscured: hit.backendNodeId } }
-    } catch {
-      return undefined
-    }
-  }
-  return undefined
-}
-
-async function obscuredBy(raw: CDPSession, by: NodeId | null): Promise<DriverOutcome> {
-  if (by === null) return { kind: 'obscured', by: null }
-  try {
-    const { nodes } = await raw.send('Accessibility.getPartialAXTree', {
-      backendNodeId: by,
-      fetchRelatives: false,
-    })
-    return { kind: 'obscured', by: treeOf(nodes as unknown as AxNode[])[0] ?? null }
-  } catch {
-    return { kind: 'obscured', by: null }
-  }
-}
-
-const ACTIONABLE =
-  'a[href],button,input,select,textarea,[contenteditable],[role=button],[role=link],[role=checkbox],[role=tab],[role=menuitem]'
-const CANVAS_SHARE = `(() => {
-  const view = innerWidth * innerHeight
-  if (view === 0) return 0
-  let covered = 0
-  for (const canvas of document.querySelectorAll('canvas')) {
-    const box = canvas.getBoundingClientRect()
-    const wide = Math.max(0, Math.min(box.right, innerWidth) - Math.max(box.left, 0))
-    const high = Math.max(0, Math.min(box.bottom, innerHeight) - Math.max(box.top, 0))
-    covered += wide * high
-  }
-  return Math.min(1, covered / view)
-})()`
-const CHALLENGE = `(() => {
-  if (document.querySelector('.cf-turnstile,[name="cf-turnstile-response"],script[src*="challenges.cloudflare.com"]')) return 'turnstile'
-  if (document.querySelector('.g-recaptcha,[name="g-recaptcha-response"]')) return 'recaptcha'
-  if (document.querySelector('.h-captcha,[name="h-captcha-response"]')) return 'hcaptcha'
-  return null
-})()`
-
-const HIDE_TYPED = `function () { this.style.setProperty('-webkit-text-security', 'disc') }`
-const SELECT_ALL = `function () {
-  if (typeof this.select === 'function') this.select()
-  else { const range = document.createRange(); range.selectNodeContents(this); const chosen = getSelection(); chosen.removeAllRanges(); chosen.addRange(range) }
-}`
-
-const REACT_SYNC_FILL = `function () {
-  this.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true, inputType: 'insertText' }))
-  this.dispatchEvent(new Event('change', { bubbles: true }))
-  this.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Unidentified' }))
-}`
-
-const CHOOSE = `function (option) {
-  const norm = s => String(s || '').trim().toLowerCase()
-  const want = norm(option)
-  const opts = Array.from(this.options)
-  const found =
-    opts.find(each => each.label === option || each.text === option || each.value === option) ||
-    opts.find(each => norm(each.label) === want || norm(each.text) === want || norm(each.value) === want) ||
-    opts.find(each => norm(each.text).includes(want) || norm(each.label).includes(want))
-  if (found === undefined) return false
-  this.value = found.value
-  this.dispatchEvent(new Event('input', { bubbles: true }))
-  this.dispatchEvent(new Event('change', { bubbles: true }))
-  return true
-}`
-
-const CHOOSE_POPUP_OPTION = `function (option) {
-  const norm = s => String(s || '').trim().toLowerCase()
-  const want = norm(option)
-  const doc = (this && this.ownerDocument) || document
-  const items = Array.from(doc.querySelectorAll('[role="option"],[role="menuitem"],[role="menuitemradio"],li[data-value],button[role="option"]'))
-    .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
-  const hit =
-    items.find(el => norm(el.innerText || el.textContent) === want || norm(el.getAttribute('aria-label')) === want) ||
-    items.find(el => norm(el.innerText || el.textContent).includes(want))
-  if (!hit) return false
-  hit.click()
-  return true
-}`
-
-const SETTLE_PROBE = `(() => {
-  if (!window.__omneSettle) {
-    const state = { lastMut: performance.now(), nextId: 1, inflight: new Map() }
-    const track = () => {
-      const id = state.nextId++
-      const now = performance.now()
-      state.inflight.set(id, now)
-      state.lastMut = now
-      let finished = false
-      return () => {
-        if (finished) return
-        finished = true
-        state.inflight.delete(id)
-        state.lastMut = performance.now()
-      }
-    }
-    new MutationObserver(() => { state.lastMut = performance.now() })
-      .observe(document.documentElement || document, { subtree: true, childList: true, attributes: true, characterData: true })
-    try {
-      if (typeof window.fetch === 'function') {
-        const origFetch = window.fetch
-        window.fetch = function (...args) {
-          const done = track()
-          try {
-            return Promise.resolve(origFetch.apply(this, args)).finally(done)
-          } catch (err) {
-            done()
-            throw err
-          }
-        }
-      }
-    } catch {}
-    try {
-      if (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype) {
-        const origSend = XMLHttpRequest.prototype.send
-        XMLHttpRequest.prototype.send = function (...args) {
-          const done = track()
-          this.addEventListener('loadend', done, { once: true })
-          try {
-            return origSend.apply(this, args)
-          } catch (err) {
-            done()
-            throw err
-          }
-        }
-      }
-    } catch {}
-    window.__omneSettle = state
-  }
-  const now = performance.now()
-  let active = 0
-  for (const [id, started] of window.__omneSettle.inflight) {
-    if (now - started > 1500) window.__omneSettle.inflight.delete(id)
-    else active += 1
-  }
-  return { ready: document.readyState, idle: now - window.__omneSettle.lastMut, active }
-})()`
-
-function collectChildFrameIds(tree: {
-  readonly frame?: { readonly id?: string }
-  readonly childFrames?: readonly unknown[]
-}): string[] {
-  const ids: string[] = []
-  const visit = (node: {
-    readonly frame?: { readonly id?: string }
-    readonly childFrames?: readonly unknown[]
-  }) => {
-    for (const child of node.childFrames ?? []) {
-      const c = child as {
-        readonly frame?: { readonly id?: string }
-        readonly childFrames?: readonly unknown[]
-      }
-      if (typeof c.frame?.id === 'string') ids.push(c.frame.id)
-      visit(c)
-    }
-  }
-  visit(tree)
-  return ids
-}
-
-export type PageWindow = {
-  readonly show: () => Promise<boolean>
-  readonly hide: () => Promise<void>
-  readonly close: () => Promise<void>
-}
-
-export class PuppeteerPage implements DriverPage {
-  readonly #page: Page
-  readonly #raw: CDPSession
+/** One page of a host, driven through the script beside it and the input the host gives its view. */
+export class HostPage implements DriverPage {
+  readonly #target: string
+  readonly #ask: HostAsk
   readonly #around: AroundAction
-  readonly #window: PageWindow
+  readonly #gone: () => void
   readonly #hidden: (() => void)[] = []
+  readonly #frames = new FrameBook()
   #events: PageEvent[] = []
 
-  constructor(page: Page, raw: CDPSession, around: AroundAction, window: PageWindow) {
-    this.#page = page
-    this.#raw = raw
+  constructor(target: string, ask: HostAsk, around: AroundAction, gone: () => void) {
+    this.#target = target
+    this.#ask = ask
     this.#around = around
-    this.#window = window
+    this.#gone = gone
   }
 
   heard(happened: PageEvent): void {
@@ -492,391 +66,324 @@ export class PuppeteerPage implements DriverPage {
     for (const listener of this.#hidden) listener()
   }
 
-  async document(): Promise<DocumentId> {
-    const { frameTree } = await this.#raw.send('Page.getFrameTree')
-    return frameTree.frame.loaderId
+  async #in<M extends keyof PageScript>(
+    frame: string | null,
+    method: M,
+    ...args: Parameters<PageScript[M]>
+  ): Promise<Awaited<ReturnType<PageScript[M]>>> {
+    const { value } = await this.#ask({ do: 'ask', target: this.#target, frame, method, args })
+    return value as Awaited<ReturnType<PageScript[M]>>
   }
 
+  #page<M extends keyof PageScript>(method: M, ...args: Parameters<PageScript[M]>) {
+    return this.#in(null, method, ...args)
+  }
+
+  async #input(input: HostInput): Promise<boolean> {
+    return (await this.#ask({ do: 'input', target: this.#target, ...input })).known
+  }
+
+  /** A page that left while it was settling has nothing more to settle. */
   async #settle(capMs: number, quietMs: number): Promise<void> {
-    const start =
-      /* wall-clock: operation-timing -- Bound adaptive DOM quiet settle wait. */ Date.now()
-    let limit = capMs
-    while (
-      /* wall-clock: operation-timing -- Bound adaptive DOM quiet settle wait. */ Date.now() -
-        start <
-      limit
-    ) {
-      const probe = await this.#evaluate<{
-        readonly ready: string
-        readonly idle: number
-        readonly active?: number
-      }>(SETTLE_PROBE).catch(() => undefined)
-      if (probe === undefined) {
-        await new Promise(resolve => setTimeout(resolve, 40))
-        continue
-      }
-      if (probe.ready === 'loading') limit = Math.max(capMs, 1500)
-      else if ((probe.active ?? 0) === 0 && probe.idle >= quietMs) return
-      const wait = Math.min(80, Math.max(20, quietMs - Math.floor(probe.idle)))
-      await new Promise(resolve => setTimeout(resolve, wait))
-    }
+    await this.#page('settle', capMs, quietMs).catch(() => undefined)
   }
 
-  async go(
-    destination: { readonly url: string } | { readonly go: 'back' | 'forward' | 'reload' },
-  ): Promise<'arrived' | 'failed' | 'unknown'> {
-    const options = { waitUntil: 'domcontentloaded' as const, timeout: NAVIGATION_MS }
-    try {
-      if ('url' in destination) await this.#page.goto(destination.url, options)
-      else if (destination.go === 'reload') await this.#page.reload(options)
-      else {
-        const moved =
-          destination.go === 'back'
-            ? await this.#page.goBack(options)
-            : await this.#page.goForward(options)
-        if (moved === null) return 'failed'
-      }
-      await this.#settle(650, 70)
-      return 'arrived'
-    } catch (failure) {
-      return failure instanceof Error && failure.name === 'TimeoutError' ? 'unknown' : 'failed'
-    }
+  document(): Promise<DocumentId> {
+    return this.#page('document')
   }
 
-  async facts(): Promise<{ readonly url: string; readonly title: string }> {
-    return { url: this.#page.url(), title: await this.#page.title() }
+  async go(destination: HostDestination): Promise<'arrived' | 'failed' | 'unknown'> {
+    const { outcome } = await this.#ask({ do: 'load', target: this.#target, ...destination })
+    if (outcome === 'arrived') await this.#settle(650, 70)
+    return outcome
+  }
+
+  facts(): Promise<{ readonly url: string; readonly title: string }> {
+    return this.#page('facts')
+  }
+
+  async #documents<T>(
+    read: (frame: string | null) => Promise<T>,
+    inside: (found: T, frame: string | null) => readonly string[],
+  ): Promise<T[]> {
+    const found = [await read(null)]
+    let level = inside(found[0] as T, null)
+    for (let depth = 0; depth < FRAME_DEPTH && level.length > 0; depth += 1) {
+      const names = level.slice(0, MAX_FRAMES - found.length + 1)
+      const parts = await Promise.all(names.map(name => read(name).catch(() => undefined)))
+      level = parts.flatMap((part, at) => {
+        if (part === undefined) return []
+        found.push(part)
+        return inside(part, names[at] as string)
+      })
+    }
+    return found
   }
 
   async tree(): Promise<readonly TreeNode[]> {
-    const [{ nodes }, passwords, frameTreeRes, interactive] = await Promise.all([
-      this.#raw.send('Accessibility.getFullAXTree'),
-      passwordInputs(this.#raw),
-      this.#raw.send('Page.getFrameTree').catch(() => null),
-      interactiveElements(this.#raw),
-    ])
-    const mainTree = promoteInteractiveNodes(
-      treeOf(nodes as unknown as AxNode[], passwords),
-      interactive,
+    const shown = new Map<string, NodeId>()
+    const trees = await this.#documents(
+      async frame => {
+        const nodes = await this.#in(frame, 'tree')
+        const around = frame === null ? null : (shown.get(frame) ?? null)
+        return nodes.map(({ frame: inside, ...node }) => {
+          const id = this.#frames.idOf(frame, node.node)
+          if (inside !== undefined) shown.set(inside, id)
+          const parent = node.parent === null ? around : this.#frames.idOf(frame, node.parent)
+          return { inside, node: { ...node, node: id, parent } }
+        })
+      },
+      (nodes, frame) =>
+        nodes.flatMap(({ inside }) => {
+          if (inside === undefined) return []
+          this.#frames.put(inside, frame)
+          return [inside]
+        }),
     )
-    const childIds = frameTreeRes === null ? [] : collectChildFrameIds(frameTreeRes.frameTree)
-    if (childIds.length === 0) return mainTree
-    const childTrees = await Promise.all(
-      childIds.slice(0, 6).map(frameId =>
-        this.#raw
-          .send('Accessibility.getFullAXTree', { frameId })
-          .then(res => treeOf(res.nodes as unknown as AxNode[], passwords))
-          .catch(() => [] as TreeNode[]),
-      ),
-    )
-    const seen = new Set(mainTree.map(n => n.node))
-    const merged: TreeNode[] = [...mainTree]
-    for (const sub of childTrees) {
-      for (const n of sub) {
-        if (!seen.has(n.node)) {
-          seen.add(n.node)
-          merged.push(n)
-        }
-      }
-    }
-    return merged
+    return trees.flat().map(({ node }) => node)
   }
 
-  async alive(node: NodeId): Promise<boolean> {
-    return (
-      (await onElement<boolean>(
-        this.#raw,
-        node,
-        'function () { return this.isConnected || Boolean(this.parentElement && this.parentElement.isConnected) }',
-      )) === true
-    )
+  alive(node: NodeId): Promise<boolean> {
+    const at = this.#frames.placeOf(node)
+    return this.#in(at.frame, 'alive', at.node).catch(() => {
+      if (at.frame === null) throw new Error('the page cannot be asked')
+      return false
+    })
   }
 
   async frameOriginOf(node: NodeId): Promise<string | undefined> {
-    return onElement<string>(
-      this.#raw,
-      node,
-      'function () { const d = this.ownerDocument || (this.parentElement && this.parentElement.ownerDocument); return d && d.location ? d.location.origin : undefined }',
-    )
+    const at = this.#frames.placeOf(node)
+    return (await this.#in(at.frame, 'origin', at.node)) ?? undefined
   }
 
   perform(action: DriverAction): Promise<DriverOutcome> {
-    return this.#around(() => this.#perform(action))
-  }
-
-  async #performPoint(
-    action: Extract<DriverAction, { do: 'point' | 'hover-point' }>,
-  ): Promise<DriverOutcome> {
-    const { clientWidth, clientHeight } = await this.#viewport()
-    try {
-      if (action.do === 'hover-point') {
-        await this.#page.mouse.move(action.fx * clientWidth, action.fy * clientHeight)
-        await new Promise(resolve => setTimeout(resolve, 60))
-      } else {
-        await this.#page.mouse.click(action.fx * clientWidth, action.fy * clientHeight)
-      }
-      return { kind: 'done' }
-    } catch {
-      return { kind: 'unknown' }
-    }
-  }
-
-  async #performOnNode(
-    action: Exclude<DriverAction, { do: 'press' | 'point' | 'hover-point' | 'scroll' }>,
-  ): Promise<DriverOutcome> {
-    const probed = await probeElement(this.#raw, action.node)
-    if (probed === undefined) return { kind: 'obscured', by: null }
-    if (probed.kind === 'disabled' && action.do !== 'hover') return { kind: 'disabled' }
-    if (!SUITS[action.do](probed.kind)) return { kind: 'unsuitable' }
-    if ('obscured' in probed.reach) return obscuredBy(this.#raw, probed.reach.obscured)
-    try {
-      return await this.#dispatch(action, probed.reach)
-    } catch {
-      return { kind: 'unknown' }
-    }
+    return this.#around(() => this.#perform(action).catch(() => ({ kind: 'unknown' })))
   }
 
   async #perform(action: DriverAction): Promise<DriverOutcome> {
-    if (action.do === 'press') return this.#press(action.key)
-    if (action.do === 'scroll') return this.#scroll(action.direction, action.node)
-    if (action.do === 'point' || action.do === 'hover-point') return this.#performPoint(action)
-    return this.#performOnNode(action)
+    switch (action.do) {
+      case 'press':
+        return (await this.#input({ act: 'key', key: action.key })) ? DONE : { kind: 'unsuitable' }
+      case 'scroll':
+        return this.#scroll(action)
+      case 'point':
+      case 'hover-point':
+        return this.#point(action)
+      default:
+        return this.#onNode(action)
+    }
   }
 
-  async #dispatch(
-    action: Exclude<DriverAction, { do: 'press' | 'point' | 'hover-point' | 'scroll' }>,
-    point: { readonly x: number; readonly y: number },
-  ): Promise<DriverOutcome> {
+  async #scroll({ direction, node }: Extract<DriverAction, { do: 'scroll' }>) {
+    const at = node === undefined ? undefined : this.#frames.placeOf(node)
+    const moved =
+      at !== undefined && direction === undefined
+        ? await this.#in(at.frame, 'reveal', at.node)
+        : await this.#in(at?.frame ?? null, 'scroll', direction ?? 'down', at?.node ?? null)
+    await pause(APPEARS_POLL_MS)
+    return moved ? DONE : ({ kind: 'unknown' } as const)
+  }
+
+  async #point(action: Extract<DriverAction, { do: 'point' | 'hover-point' }>) {
+    const { width, clientHeight } = await this.#page('viewport')
+    const at = { x: action.fx * width, y: action.fy * clientHeight }
+    await this.#input({ act: action.do === 'point' ? 'click' : 'move', ...at })
+    if (action.do === 'hover-point') await pause(HOVER_MS)
+    return DONE
+  }
+
+  /** Where an element can be reached; layout still moving is given a moment before it counts as covered. */
+  async #reach(at: InFrame): Promise<PageProbe | null> {
+    let found = await this.#probe(at)
+    for (let tried = 1; tried < REACH_TRIES && found?.obscuredBy !== undefined; tried += 1) {
+      const before = found
+      await pause(REACH_GAP_MS)
+      found = await this.#probe(at)
+      if (found?.x === before.x && found.y === before.y) break
+    }
+    return found
+  }
+
+  /** An element's point as the page sees it: from its own document up through each frame around it. */
+  async #probe({ frame, node }: InFrame): Promise<PageProbe | null> {
+    const own = await this.#in(frame, 'probe', node)
+    if (own === null) return null
+    let at = this.#seen(frame, own)
+    for (let inside = frame; inside !== null;) {
+      const around = this.#frames.around(inside)
+      const up = await this.#in(around, 'through', inside, at.x, at.y)
+      if (up === null) return null
+      at = {
+        ...this.#seen(around, up),
+        ...(at.obscuredBy === undefined ? {} : at),
+        x: up.x,
+        y: up.y,
+      }
+      inside = around
+    }
+    return { ...at, kind: own.kind }
+  }
+
+  #seen(frame: string | null, at: Omit<PageProbe, 'kind'>): Omit<PageProbe, 'kind'> {
+    return typeof at.obscuredBy === 'number'
+      ? { ...at, obscuredBy: this.#frames.idOf(frame, at.obscuredBy) }
+      : at
+  }
+
+  async #settleBoth(frame: string | null): Promise<void> {
+    const inFrame = frame === null ? undefined : this.#in(frame, 'settle', 260, 45)
+    await Promise.all([this.#settle(260, 45), inFrame?.catch(() => undefined)])
+  }
+
+  async #onNode(action: OnNode): Promise<DriverOutcome> {
+    const place = this.#frames.placeOf(action.node)
+    const at = await this.#reach(place).catch(() => null)
+    if (at === null) return { kind: 'obscured', by: null }
+    if (at.kind === 'disabled' && action.do !== 'hover') return { kind: 'disabled' }
+    if (!SUITS[action.do](at.kind)) return { kind: 'unsuitable' }
+    if (at.obscuredBy !== undefined) return this.#obscured(at.obscuredBy)
     switch (action.do) {
       case 'click':
-        await this.#page.mouse.click(point.x, point.y)
-        await this.#settle(260, 45)
-        return { kind: 'done' }
+        await this.#input({ act: 'click', x: at.x, y: at.y })
+        await this.#settleBoth(place.frame)
+        return DONE
       case 'hover':
-        await this.#page.mouse.move(point.x, point.y)
-        await onElement(
-          this.#raw,
-          action.node,
-          `function () {
-            this.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true }))
-            this.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))
-          }`,
-        )
-        await new Promise(resolve => setTimeout(resolve, 60))
-        return { kind: 'done' }
+        await this.#input({ act: 'move', x: at.x, y: at.y })
+        await pause(HOVER_MS)
+        return DONE
       case 'fill':
-        await this.#raw.send('DOM.focus', { backendNodeId: action.node })
-        await onElement(this.#raw, action.node, SELECT_ALL)
-        await this.#raw.send('Input.insertText', { text: action.text })
-        await onElement(this.#raw, action.node, REACT_SYNC_FILL)
-        if (action.secret) await onElement(this.#raw, action.node, HIDE_TYPED)
-        return { kind: 'done' }
-      case 'select': {
-        const isNative = await onElement<boolean>(
-          this.#raw,
-          action.node,
-          'function () { return (this.tagName || "").toUpperCase() === "SELECT" }',
-        )
-        if (isNative === true) {
-          const chosen = await onElement<boolean>(
-            this.#raw,
-            action.node,
-            `function () { return (${CHOOSE}).call(this, ${JSON.stringify(action.option)}) }`,
-          )
-          return chosen === undefined
-            ? { kind: 'unknown' }
-            : { kind: chosen ? 'done' : 'no-option' }
-        }
-        await this.#page.mouse.click(point.x, point.y)
-        await new Promise(resolve => setTimeout(resolve, 120))
-        const picked = await onElement<boolean>(
-          this.#raw,
-          action.node,
-          `function () { return (${CHOOSE_POPUP_OPTION}).call(this, ${JSON.stringify(action.option)}) }`,
-        )
-        return picked === true ? { kind: 'done' } : { kind: 'no-option' }
-      }
+        return this.#fill(place, action)
+      case 'select':
+        return this.#select(place, action, at)
     }
   }
 
-  async #scroll(
-    direction?: 'up' | 'down' | 'top' | 'bottom',
-    node?: NodeId,
+  async #obscured(by: NodeId | null): Promise<DriverOutcome> {
+    if (by === null) return { kind: 'obscured', by }
+    const tree = await this.tree().catch(() => [])
+    return { kind: 'obscured', by: tree.find(node => node.node === by) ?? null }
+  }
+
+  async #fill(
+    { frame, node }: InFrame,
+    action: Extract<DriverAction, { do: 'fill' }>,
   ): Promise<DriverOutcome> {
-    try {
-      if (node !== undefined && direction === undefined) {
-        await this.#raw.send('DOM.scrollIntoViewIfNeeded', { backendNodeId: node })
-        await new Promise(resolve => setTimeout(resolve, 80))
-        return { kind: 'done' }
-      }
-      const dir = direction ?? 'down'
-      const expr =
-        dir === 'top'
-          ? 'window.scrollTo({ top: 0, behavior: "instant" })'
-          : dir === 'bottom'
-            ? 'window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" })'
-            : dir === 'up'
-              ? 'window.scrollBy({ top: -Math.round(window.innerHeight * 0.85), behavior: "instant" })'
-              : 'window.scrollBy({ top: Math.round(window.innerHeight * 0.85), behavior: "instant" })'
-      if (node !== undefined) {
-        await onElement(
-          this.#raw,
-          node,
-          `function () {
-            const h = Math.max(240, Math.round((this.clientHeight || window.innerHeight) * 0.85))
-            if (${JSON.stringify(dir)} === 'top') this.scrollTop = 0
-            else if (${JSON.stringify(dir)} === 'bottom') this.scrollTop = this.scrollHeight
-            else if (${JSON.stringify(dir)} === 'up') this.scrollTop -= h
-            else this.scrollTop += h
-          }`,
-        )
-      } else {
-        await this.#raw.send('Runtime.evaluate', { expression: expr })
-      }
-      await new Promise(resolve => setTimeout(resolve, 100))
-      return { kind: 'done' }
-    } catch {
-      return { kind: 'unknown' }
-    }
+    if (!(await this.#in(frame, 'take', node))) return { kind: 'obscured', by: null }
+    if (action.text === '') await this.#in(frame, 'empty')
+    else await this.#input({ act: 'text', text: action.text })
+    await this.#in(frame, 'typed', node, action.secret)
+    return DONE
   }
 
-  async #press(key: string): Promise<DriverOutcome> {
-    const parts = key.split('+')
-    const main = parts.pop() as KeyInput
-    const held = parts as KeyInput[]
-    try {
-      for (const each of held) await this.#page.keyboard.down(each)
-      await this.#page.keyboard.press(main)
-      for (const each of held.toReversed()) await this.#page.keyboard.up(each)
-      return { kind: 'done' }
-    } catch (failure) {
-      return failure instanceof Error && /Unknown key/u.test(failure.message)
-        ? { kind: 'unsuitable' }
-        : { kind: 'unknown' }
-    }
+  async #select(
+    { frame, node }: InFrame,
+    action: Extract<DriverAction, { do: 'select' }>,
+    at: PageProbe,
+  ): Promise<DriverOutcome> {
+    if (at.kind === 'select')
+      return (await this.#in(frame, 'choose', node, action.option)) ? DONE : { kind: 'no-option' }
+    await this.#input({ act: 'click', x: at.x, y: at.y })
+    await pause(LIST_OPENS_MS)
+    const choice = await this.#in(frame, 'choiceOf', node, action.option)
+    if (choice === null) return { kind: 'no-option' }
+    return this.#onNode({ do: 'click', node: this.#frames.idOf(frame, choice) })
   }
 
   async appears(wanted: string, withinMs: number): Promise<boolean> {
-    try {
-      const check = `(() => { const w = ${JSON.stringify(wanted)}; const walk = (d, n) => { if (!d || !d.body || n > 3) return false; if ((d.body.innerText || '').includes(w)) return true; for (const f of d.querySelectorAll('iframe')) { try { if (f.contentDocument && walk(f.contentDocument, n + 1)) return true } catch {} } return false }; return walk(document, 0) })()`
-      await this.#page.waitForFunction(check, { timeout: withinMs, polling: APPEARS_POLL_MS })
-      return true
-    } catch (failure) {
-      if (failure instanceof Error && failure.name === 'TimeoutError') return false
-      throw failure
+    const now = () =>
+      /* wall-clock: operation-timing -- How long to look for a text. */ performance.now()
+    const until = now() + withinMs
+    for (;;) {
+      // A page on its way to another cannot be asked just now; the next look asks the one that came.
+      if (await this.#says(wanted).catch(() => false)) return true
+      if (now() >= until) return false
+      await pause(APPEARS_POLL_MS)
     }
+  }
+
+  async #everywhere<T>(ask: (frame: string | null) => Promise<T>): Promise<T[]> {
+    const parts = await this.#documents(
+      async frame => ({ said: await ask(frame), frames: await this.#in(frame, 'frames') }),
+      ({ frames }) => frames,
+    )
+    return parts.map(({ said }) => said)
+  }
+
+  async #says(wanted: string): Promise<boolean> {
+    return (await this.#everywhere(frame => this.#in(frame, 'says', wanted))).includes(true)
   }
 
   async text(scope: NodeId | null): Promise<string> {
     if (scope === null) {
-      const { result } = await this.#raw.send('Runtime.evaluate', {
-        expression: `(() => {
-          const out = []
-          const walk = (d, n) => {
-            if (!d || !d.body || n > 3) return
-            const t = d.body.innerText || ''
-            const alts = []
-            for (const img of d.querySelectorAll('img[alt]')) {
-              const a = (img.getAttribute('alt') || '').trim()
-              if (a && a.length <= 160 && !/^(logo|icon|avatar|image|photo|banner|decorative)$/i.test(a) && !t.includes(a)) {
-                const r = img.getBoundingClientRect()
-                if (r.width > 0 && r.height > 0 && alts.length < 24) alts.push('[img: ' + a + ']')
-              }
-            }
-            const chunk = alts.length > 0 ? (t + '\\n' + alts.join('\\n')).trim() : t
-            if (chunk.length > 0) out.push(chunk)
-            for (const f of d.querySelectorAll('iframe')) {
-              try { if (f.contentDocument) walk(f.contentDocument, n + 1) } catch {}
-            }
-          }
-          walk(document, 0)
-          return out.join('\\n\\n')
-        })()`,
-        returnByValue: true,
-      })
-      return typeof result.value === 'string' ? result.value : ''
+      const parts = await this.#everywhere(frame => this.#in(frame, 'text', null))
+      return parts.filter(part => part !== '').join('\n\n')
     }
-    return (
-      (await onElement<string>(
-        this.#raw,
-        scope,
-        `function () {
-          const t = this.innerText ?? this.textContent ?? ""
-          const alts = []
-          if (typeof this.querySelectorAll === "function") {
-            for (const img of this.querySelectorAll("img[alt]")) {
-              const a = (img.getAttribute("alt") || "").trim()
-              if (a && a.length <= 160 && !t.includes(a)) alts.push("[img: " + a + "]")
-            }
-          }
-          return alts.length > 0 ? (t + "\\n" + alts.join("\\n")).trim() : t
-        }`,
-      )) ?? ''
-    )
+    const at = this.#frames.placeOf(scope)
+    return this.#in(at.frame, 'text', at.node)
   }
 
   async picture(scope: NodeId | null, longSide: number): Promise<Picture> {
-    const clip = scope === null ? await this.#visible() : await this.#box(scope)
-    const ratio = await this.#evaluate<number>('window.devicePixelRatio')
-    const scale = Math.min(1, longSide / (Math.max(clip.width, clip.height) * (ratio ?? 1)))
-    const shot = await this.#raw.send('Page.captureScreenshot', {
-      format: 'png',
-      clip: { ...clip, scale },
-    })
-    const bytes = new Uint8Array(Buffer.from(shot.data, 'base64'))
+    const box =
+      scope === null ? await this.#visible() : await this.#box(this.#frames.placeOf(scope))
+    if (box === null) throw new Error('the element has nothing to picture')
+    const scale = Math.min(1, longSide / Math.max(box.width, box.height))
+    const { png } = await this.#ask({ do: 'picture', target: this.#target, scale, ...box })
+    const bytes = new Uint8Array(Buffer.from(png, 'base64'))
     return { ...pngSize(bytes), bytes }
   }
 
+  async #visible() {
+    const { width, clientHeight } = await this.#page('viewport')
+    return { x: 0, y: 0, width, height: clientHeight }
+  }
+
+  async #box({ frame, node }: InFrame) {
+    const own = await this.#in(frame, 'box', node)
+    if (own === null || frame === null) return own
+    let middle = { x: own.x + own.width / 2, y: own.y + own.height / 2 }
+    for (let inside: string | null = frame; inside !== null; inside = this.#frames.around(inside)) {
+      const around = this.#frames.around(inside)
+      const up = await this.#in(around, 'through', inside, middle.x, middle.y)
+      if (up === null) return null
+      middle = up
+    }
+    const view = await this.#visible()
+    const x = Math.max(0, middle.x - own.width / 2)
+    const y = Math.max(0, middle.y - own.height / 2)
+    return {
+      x,
+      y,
+      width: Math.max(1, Math.min(own.width, view.width - x)),
+      height: Math.max(1, Math.min(own.height, view.height - y)),
+    }
+  }
+
   async hit({ fx, fy }: Point): Promise<NodeId | null> {
-    const { clientWidth, clientHeight } = await this.#viewport()
-    const { result } = await this.#raw.send('Runtime.evaluate', {
-      expression: `document.elementFromPoint(${fx * clientWidth}, ${fy * clientHeight})?.closest(${JSON.stringify(ACTIONABLE)}) ?? null`,
-    })
-    if (result.objectId === undefined) return null
-    const { node } = await this.#raw.send('DOM.describeNode', { objectId: result.objectId })
-    return node.backendNodeId
+    const view = await this.#visible()
+    let at = { x: fx * view.width, y: fy * view.height }
+    let frame: string | null = null
+    for (let depth = 0; depth <= FRAME_DEPTH; depth += 1) {
+      const found: ReturnType<PageScript['hit']> = await this.#in(frame, 'hit', at.x, at.y)
+      if (found === null || typeof found === 'number')
+        return found === null ? null : this.#frames.idOf(frame, found)
+      this.#frames.put(found.frame, frame)
+      at = found
+      frame = found.frame
+    }
+    return null
   }
 
-  async canvasShare(): Promise<number> {
-    return (await this.#evaluate<number>(CANVAS_SHARE)) ?? 0
+  canvasShare(): Promise<number> {
+    return this.#page('canvasShare')
   }
 
-  async challenge(): Promise<PageChallenge | null> {
-    return (await this.#evaluate<PageChallenge | null>(CHALLENGE)) ?? null
+  challenge(): Promise<PageChallenge | null> {
+    return this.#page('challenge')
   }
 
   async viewport() {
-    const metrics = await this.#evaluate<{ y: number; height: number; totalHeight: number }>(
-      '({ y: Math.round(window.scrollY || 0), height: Math.round(window.innerHeight || 0), totalHeight: Math.round(Math.max(document.documentElement?.scrollHeight || 0, document.body?.scrollHeight || 0)) })',
-    )
-    return metrics ?? null
-  }
-
-  async #evaluate<T>(expression: string): Promise<T | undefined> {
-    const { result } = await this.#raw.send('Runtime.evaluate', { expression, returnByValue: true })
-    return result.value as T | undefined
-  }
-
-  async #viewport() {
-    const { cssLayoutViewport } = await this.#raw.send('Page.getLayoutMetrics')
-    return cssLayoutViewport
-  }
-
-  async #visible() {
-    const { pageX, pageY, clientWidth, clientHeight } = await this.#viewport()
-    return { x: pageX, y: pageY, width: clientWidth, height: clientHeight }
-  }
-
-  async #box(node: NodeId) {
-    await this.#raw.send('DOM.scrollIntoViewIfNeeded', { backendNodeId: node })
-    const { model } = await this.#raw.send('DOM.getBoxModel', { backendNodeId: node })
-    const [x1 = 0, y1 = 0, x2 = 0, , , y3 = 0] = model.border
-    const { cssLayoutViewport } = await this.#raw.send('Page.getLayoutMetrics')
-    return {
-      x: x1 + cssLayoutViewport.pageX,
-      y: y1 + cssLayoutViewport.pageY,
-      width: Math.max(1, Math.round(x2 - x1)),
-      height: Math.max(1, Math.round(y3 - y1)),
-    }
+    const { y, height, totalHeight } = await this.#page('viewport')
+    return { y, height, totalHeight }
   }
 
   drain(): readonly PageEvent[] {
@@ -885,19 +392,20 @@ export class PuppeteerPage implements DriverPage {
     return events
   }
 
-  show(): Promise<boolean> {
-    return this.#window.show()
+  async show(): Promise<boolean> {
+    return (await this.#ask({ do: 'show', target: this.#target })).shown
   }
 
-  hide(): Promise<void> {
-    return this.#window.hide()
+  async hide(): Promise<void> {
+    await this.#ask({ do: 'hide', target: this.#target })
   }
 
   onHidden(listener: () => void): void {
     this.#hidden.push(listener)
   }
 
-  close(): Promise<void> {
-    return this.#window.close()
+  async close(): Promise<void> {
+    this.#gone()
+    await this.#ask({ do: 'close', target: this.#target })
   }
 }

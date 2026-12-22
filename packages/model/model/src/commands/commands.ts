@@ -63,8 +63,6 @@ import {
   completesNotSentWindow,
   bump,
   recordSendState,
-  lateTerminal,
-  costMiss,
   closeForSettlement,
   takeOver,
   mergeReceiveWindow,
@@ -80,6 +78,7 @@ import { handoffQuestion, provenHandoff, readHandoffProof } from './handoff-evid
 import { controlCommands, settledState } from './control.ts'
 import { custodyCommands } from './custody.ts'
 import { lateFactProof } from './late-evidence.ts'
+import { lateFactOf } from './late-facts.ts'
 
 function atExpected<T>(
   draft: Draft,
@@ -751,10 +750,7 @@ export function dispatchCommands<P>(
               if (failure) return { failure }
             } else {
               const fact = input.fact
-              const failure =
-                fact.kind === 'terminal'
-                  ? lateTerminal(call, dispatch, fact.actual)
-                  : costMiss(dispatch, fact)
+              const failure = lateFactOf(call, dispatch, fact)
               if (failure) return { failure }
             }
             dispatch.events.set(event, fingerprint)

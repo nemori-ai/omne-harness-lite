@@ -1,6 +1,7 @@
 // @module-tag slow
 // Starts the release tree: a resident MCP endpoint the definition names is registered after the session began; the next run
 // adopts it, tells the model of it, and leaves the tool declarations of the epoch as they were.
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import { savedTenant } from '../r9/support.ts'
@@ -73,15 +74,10 @@ async function endpoint(tree: ReleaseTree, name: string, target: string): Promis
   }
 }
 
-const toolNamesOf = (body: string): string[] =>
-  ((JSON.parse(body) as { tools?: { function?: { name?: string } }[] }).tools ?? []).map(
-    tool => tool.function?.name ?? '',
-  )
-
 const NOTICE =
   /Tools this session adopted after its tool declarations were fixed: [^"\\]*?runs one\./gu
 /** What a request tells the model of tools adopted after its declarations were fixed: each such notice, whole. */
-const toldOf = (body: string): string[] => body.match(NOTICE) ?? []
+const toldOf = (asked: Asked | undefined): string[] => asked?.transcript.match(NOTICE) ?? []
 
 describe('a resident MCP endpoint registered after the session began, on the release tree', () => {
   it(
@@ -116,20 +112,24 @@ describe('a resident MCP endpoint registered after the session began, on the rel
               () => historyOf(tree, session),
               all => all.filter(entry => entry.kind === 'run.terminal').length >= wanted,
             )
-          const own = () =>
-            model.bodies.filter((_, at) => model.systems[at]?.includes('MARK-LIBRARIAN'))
+          const own = () => model.requests.filter(asked => asked.system.includes('MARK-LIBRARIAN'))
           await cliOk(tree, ['send-input', '--session', session, '--text', plan()])
           await runs(1)
-          const first = own().at(-1) ?? '{}'
-          expect(toolNamesOf(first).sort()).toEqual(['Tools', 'mcp__docs'])
+          const first = own().at(-1)
+          expect(first?.tools.map(tool => tool.name).sort()).toEqual(['Tools', 'mcp__docs'])
 
           await endpoint(tree, 'later', later.target)
           await cliOk(tree, ['send-input', '--session', session, '--text', 'and now'])
           await runs(2)
-          expect(toolNamesOf(own().at(-1) ?? '{}').sort()).toEqual(['Tools', 'mcp__docs'])
+          expect(
+            own()
+              .at(-1)
+              ?.tools.map(tool => tool.name)
+              .sort(),
+          ).toEqual(['Tools', 'mcp__docs'])
           // The model is told in the request of the run that adopts the endpoint, and not before.
           expect(toldOf(first)).toEqual([])
-          expect(toldOf(own().at(-1) ?? '{}')).toEqual([
+          expect(toldOf(own().at(-1))).toEqual([
             'Tools this session adopted after its tool declarations were fixed: mcp__later. They are not among your tool declarations until the history is next compacted. Until then call each through Tools: `inspect` shows a tool and its commands, `execute` runs one.',
           ])
         },

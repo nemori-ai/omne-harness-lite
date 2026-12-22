@@ -1,5 +1,6 @@
 // @module-tag slow
 // Slow: runs the release tree in process with a local model gateway and waits for a Run to end.
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { describe, expect, it } from 'vitest'
 import type { GatewayAnswer } from '../../fixtures/model-gateway.ts'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
@@ -19,13 +20,13 @@ const unavailable503: GatewayAnswer = {
   body: JSON.stringify({ error: { message: 'local test gateway: try again', code: 503 } }),
 }
 
-function answered(body: string): GatewayAnswer {
+function answered(asked: Asked): GatewayAnswer {
   return {
     status: 200,
     contentType: 'text/event-stream',
     body: sse([
       {
-        model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+        model: asked.model,
         choices: [{ delta: { content: 'answered on the second dispatch' } }],
       },
       { choices: [{ delta: {}, finish_reason: 'stop' }] },
@@ -65,7 +66,7 @@ describe('the in-call retry on the release tree', () => {
     { timeout: 180_000 },
     async () => {
       const exitCode = await onReleaseTree(
-        { script: ({ index, body }) => (index === 0 ? unavailable503 : answered(body)) },
+        { script: ({ index, asked }) => (index === 0 ? unavailable503 : answered(asked)) },
         async tree => {
           const session = await tree.startSession('please answer')
           const { run } = await untilRunEnded(tree.cli, session, RUN_END_TIMEOUT_MS)
@@ -93,9 +94,9 @@ describe('the in-call retry on the release tree', () => {
       let requests = 0
       const exitCode = await onReleaseTree(
         {
-          script: ({ body }) => {
+          script: ({ asked }) => {
             requests += 1
-            return open ? answered(body) : unavailable503
+            return open ? answered(asked) : unavailable503
           },
         },
         async tree => {

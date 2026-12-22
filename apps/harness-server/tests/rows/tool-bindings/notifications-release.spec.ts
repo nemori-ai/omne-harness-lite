@@ -81,10 +81,10 @@ describe('the Notifications tool on the release tree', () => {
       ] as const
       /** Each input asks for one call; a call the conversation already holds is not made again. */
       let declared = false
-      const script = toolCallsByRequest(body => {
-        declared ||= body.includes('"name":"Notifications"')
+      const script = toolCallsByRequest(heard => {
+        declared ||= heard.tool('Notifications') !== undefined
         return scripted
-          .filter(([asked, id]) => body.includes(asked) && !body.includes(id))
+          .filter(([asked, id]) => heard.mentions(asked) && !heard.mentions(id))
           .map(([, id, args]) => ({ id, tool: 'Notifications', arguments: args }))
       })
       const exitCode = await onReleaseTree({ script }, async tree => {

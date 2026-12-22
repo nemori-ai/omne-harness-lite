@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto'
 import type { BlockId, ContentBlock, MediaFacts } from '@omne-harness/content-block'
 import { mediaLimitMetric, type ModelFault } from '@omne-harness/model-contract'
 import type {
+  JobFollow,
   ModelProductStore,
   ProductFact,
-  SendDemand,
   SentFact,
   TransportFact,
 } from '@omne-harness/model-contract/provider'
@@ -20,7 +20,7 @@ const ended = (diagnostic: string): Ended => {
 const BLOCK_KIND = { image: 'image', voice: 'voice', video: 'file' } as const
 
 function blockOf(
-  demand: SendDemand<unknown>,
+  demand: JobFollow<unknown>,
   fact: ProductFact,
   stored: Readonly<{ ref: Extract<ContentBlock, { ref: unknown }>['ref']; facts: MediaFacts }>,
 ): Extract<ContentBlock, { ref: unknown }> {
@@ -60,7 +60,7 @@ export async function* withoutProducts(
 /** Each product is kept in media for the call's consumer first, and goes on as a block that names it. */
 export async function* storingProducts<P>(
   source: AsyncIterable<SentFact>,
-  demand: SendDemand<P>,
+  demand: JobFollow<P>,
   current: CurrentProductStore<P> | undefined,
   signal: AbortSignal,
 ): AsyncGenerator<TransportFact, void, undefined> {

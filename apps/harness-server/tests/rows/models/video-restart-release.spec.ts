@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GatewayAnswer, GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { historyOf, onReleaseTreeRuns, pollUntil, textsOf } from '../../support/release-tree.ts'
 import { digestOf } from '../media-access/support.ts'
@@ -31,15 +31,8 @@ const SUBMISSION = '/api/v1/chat/completions'
 const COST = 0.12
 
 /** Whether a request is the video submission: the videos interface is addressed as routed, the body names the model. */
-const submitsVideo = (request: { path: string; rawBody: string }): boolean => {
-  if (request.path !== SUBMISSION) return false
-  try {
-    const sent: unknown = JSON.parse(request.rawBody)
-    return typeof sent === 'object' && sent !== null && Reflect.get(sent, 'model') === MODEL
-  } catch {
-    return false
-  }
-}
+const submitsVideo = (request: Parameters<GatewayScript>[0]): boolean =>
+  request.path === SUBMISSION && request.posted?.['model'] === MODEL
 
 const json = (body: unknown, status = 200): GatewayAnswer => ({
   status,
@@ -50,9 +43,7 @@ const json = (body: unknown, status = 200): GatewayAnswer => ({
 const direct = (command: string, params: Record<string, unknown>, intent?: string) =>
   ({
     tool: 'Models',
-    command,
-    params,
-    ...(intent === undefined ? {} : { intent }),
+    arguments: { command, params, ...(intent === undefined ? {} : { intent }) },
   }) satisfies PlannedCall
 
 /** Waits at most `ms` for a condition that a broken path would never reach, and says what it saw. */
@@ -73,12 +64,12 @@ async function until<T>(
 
 /** The videos interface of a scripted gateway: one submission, pending until the test says completed. */
 function videos() {
-  const submissions: string[] = []
+  const submissions: unknown[] = []
   const answers: string[] = []
   let status: 'pending' | 'completed' = 'pending'
   const script: GatewayScript = request => {
     if (submitsVideo(request)) {
-      submissions.push(request.rawBody)
+      submissions.push(request.posted)
       return json({ id: JOB, polling_url: `${request.origin}${POLL}`, status: 'pending' }, 202)
     }
     if (request.path === POLL) {
@@ -173,7 +164,7 @@ describe('a video generation across a restart of the release tree (C3, C5, C6)',
             found => found.length > 0,
           )
           expect(video.submissions).toHaveLength(1)
-          expect(JSON.parse(video.submissions[0] ?? '{}')).toEqual({
+          expect(video.submissions[0]).toEqual({
             model: MODEL,
             prompt: PROMPT,
             duration: 4,

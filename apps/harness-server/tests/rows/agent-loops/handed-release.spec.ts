@@ -9,7 +9,7 @@ import { sessionKey, type SessionService } from '@omne-harness/session-cordis-co
 import { contextInitialization } from '../../../src/assembly/session-context-initialization.ts'
 import { sessionWorkReaderOf } from '../../../src/entry/tool-requests.ts'
 import { loginAccess } from '../../model/public-stream-support.ts'
-import { plannedModel } from '../../support/planned-calls.ts'
+import { plannedModel } from '../../support/planned-model.ts'
 import { historyOf, onReleaseTree, pollUntil, textsOf } from '../../support/release-tree.ts'
 
 type Graph = Parameters<typeof loopGraphDigest>[0]

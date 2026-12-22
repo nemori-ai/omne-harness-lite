@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -42,10 +43,10 @@ it.each(['A', 'B'] as const)(
     writeFileSync(join(a, 'AGENTS.md'), 'BACKGROUND_A_ROOT_926')
     writeFileSync(join(b, 'AGENTS.md'), 'BACKGROUND_B_ROOT_926')
     writeFileSync(join(b, 'leaf', 'AGENTS.md'), 'UNVISITED_B_LEAF_926')
-    const requests: string[] = []
+    const requests: Asked[] = []
     let entries: readonly Entry[] = []
-    const script = toolCallsByRequest(body => {
-      requests.push(body)
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
       return requests.length === 1
         ? [
             {
@@ -88,7 +89,7 @@ it.each(['A', 'B'] as const)(
             await command(tree, ['select-resource', '--session', session, ...second])
             await run(tree, session, 2)
             expect(requests).toHaveLength(3)
-            expect(requests[2]).toContain('BACKGROUND_B_ROOT_926')
+            expect(requests[2]?.transcript).toContain('BACKGROUND_B_ROOT_926')
           }
           // The source first exists after the call detached, so no earlier legal prefix can contain it.
           writeFileSync(join(leaf, 'AGENTS.md'), 'LATE_BACKGROUND_A_LEAF_926')
@@ -104,7 +105,7 @@ it.each(['A', 'B'] as const)(
           expect(requests).toHaveLength(before + 1)
           expect(readFileSync(join(leaf, 'effect.txt'), 'utf8')).toBe('x')
           expect(existsSync(join(b, 'leaf', 'effect.txt'))).toBe(false)
-          const last = requests.at(-1)
+          const last = requests.at(-1)?.transcript
           expect(last).toContain('BACKGROUND_DONE_926')
           expect(last).not.toContain('UNVISITED_B_LEAF_926')
           if (target === 'A') expect(last).toContain('LATE_BACKGROUND_A_LEAF_926')
@@ -117,8 +118,8 @@ it.each(['A', 'B'] as const)(
             writeFileSync(join(leaf, 'AGENTS.md'), 'HANDLED_BACKGROUND_NEW_VERSION_926')
             entries = await run(tree, session, 3)
             expect(requests).toHaveLength(before + 2)
-            expect(requests.at(-1)).toContain('LATE_BACKGROUND_A_LEAF_926')
-            expect(requests.at(-1)).not.toContain('HANDLED_BACKGROUND_NEW_VERSION_926')
+            expect(requests.at(-1)?.transcript).toContain('LATE_BACKGROUND_A_LEAF_926')
+            expect(requests.at(-1)?.transcript).not.toContain('HANDLED_BACKGROUND_NEW_VERSION_926')
             expect(readFileSync(join(leaf, 'effect.txt'), 'utf8')).toBe('x')
           }
           const calls = toolLedger(tree.storageRoot)

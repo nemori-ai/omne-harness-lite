@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { userMessageId } from '@omne-harness/session-protocol'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
-import { askerIn, extensions, files, plannedModel } from '../../support/planned-calls.ts'
+import { planner, extensions, files, plannedModel } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
 import { treeOf } from '../media-intake/support.ts'
@@ -42,7 +42,7 @@ describe('selecting a loop on the release tree', () => {
         const session = String(created.body['session'])
         const write = (path: string, text: string) =>
           files('write', { path, text, mode: 'create', parents: true })
-        const published = await askerIn(tree)(
+        const published = await planner(tree)(
           session,
           [write('loops/careful/LOOP.md', LOOP)],
           [write('loops/careful/loop.json', GRAPH)],

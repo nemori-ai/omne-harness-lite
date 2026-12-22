@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { describe, expect, it } from 'vitest'
 import { BROWSER_HOST, browsable, serveTestSite } from '../../support/lab-browser.ts'
 import { blockIn } from '../../support/reminder-blocks.ts'
@@ -19,10 +20,10 @@ describe('execution.browser on the release tree', () => {
       skip(!browsable, 'the browser host is packaged on macOS only')
       const site = await serveTestSite()
       try {
-        const bodies: string[] = []
-        const script = toolCallsByRequest(body => {
-          bodies.push(body)
-          return bodies.length === 1
+        const requests: Asked[] = []
+        const script = toolCallsByRequest(asked => {
+          requests.push(asked)
+          return requests.length === 1
             ? [
                 {
                   id: 'call-open',
@@ -44,9 +45,9 @@ describe('execution.browser on the release tree', () => {
               () => historyOf(tree, session),
               entries => entries.filter(entry => entry.kind === 'run.terminal').length >= 1,
             )
-            expect(bodies).toHaveLength(2)
-            expect(blockIn(bodies[0], KEY)).toEqual({ tabs: [], used: 0, limit: 20 })
-            const opened = blockIn(bodies[1], KEY) as {
+            expect(requests).toHaveLength(2)
+            expect(blockIn(requests[0], KEY)).toEqual({ tabs: [], used: 0, limit: 20 })
+            const opened = blockIn(requests[1], KEY) as {
               tabs: readonly { tab: string; url: string; title: string; holder: string }[]
               used: number
               limit: number
@@ -59,7 +60,7 @@ describe('execution.browser on the release tree', () => {
             })
             expect(opened.used).toBe(1)
             expect(opened.limit).toBe(20)
-            expect(bodies[1]).toContain('Runtime context: these values changed')
+            expect(requests[1]!.transcript).toContain('Runtime context: these values changed')
 
             const sent = await tree.cli([
               'send-input',
@@ -74,11 +75,11 @@ describe('execution.browser on the release tree', () => {
               () => historyOf(tree, session),
               entries => entries.filter(entry => entry.kind === 'run.terminal').length >= 2,
             )
-            expect(bodies).toHaveLength(3)
-            expect(blockIn(bodies[2], KEY)).toEqual(opened)
-            const changes = (body: string | undefined) =>
-              [...(body ?? '').matchAll(/Runtime context: these values changed/gu)].length
-            expect(changes(bodies[2])).toBe(changes(bodies[1]))
+            expect(requests).toHaveLength(3)
+            expect(blockIn(requests[2], KEY)).toEqual(opened)
+            const changes = (asked: Asked) =>
+              [...asked.transcript.matchAll(/Runtime context: these values changed/gu)].length
+            expect(changes(requests[2]!)).toBe(changes(requests[1]!))
           },
         )
       } finally {
