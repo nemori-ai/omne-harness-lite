@@ -2,6 +2,7 @@ import type {
   JsonValue,
   ReadHandlerDescriptor,
   ReadUnavailableReason,
+  StorageReaderCount,
   StorageScope,
 } from '@omne-harness/sql-contract'
 import type { SqliteStorageConfig } from './config.ts'
@@ -155,6 +156,7 @@ export class ReaderPool {
   private reservedBytes = 0
   private readerCount = 0
   private readerGeneration = 0
+  private readonly started = new Map<string, { opened: number; stayed: number }>()
   private tokenCounter = 0
   private closing = false
 
@@ -484,7 +486,24 @@ export class ReaderPool {
     }
     d.readers.push(reader)
     this.readerCount += 1
+    this.startsOf(entry.domain).opened += 1
     return reader
+  }
+
+  private startsOf(domain: string): { opened: number; stayed: number } {
+    let starts = this.started.get(domain)
+    if (starts === undefined) {
+      starts = { opened: 0, stayed: 0 }
+      this.started.set(domain, starts)
+    }
+    return starts
+  }
+
+  /** How often a read Worker of each domain started, and how often one stayed across a migration. */
+  readerCounts(): StorageReaderCount[] {
+    return [...this.started]
+      .sort(([left], [right]) => (left < right ? -1 : 1))
+      .map(([domain, { opened, stayed }]) => ({ domain, opened, stayed }))
   }
 
   private exited(d: DomainReaders, reader: PoolReader): void {

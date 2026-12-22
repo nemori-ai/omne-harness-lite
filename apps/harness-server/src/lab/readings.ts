@@ -181,6 +181,9 @@ export function everyStorage(told: readonly unknown[]): StorageLine {
       ...(parts.some(part => part.writers !== undefined)
         ? { writers: parts.flatMap(part => part.writers ?? []) }
         : {}),
+      ...(parts.some(part => part.readers !== undefined)
+        ? { readers: parts.flatMap(part => part.readers ?? []) }
+        : {}),
     },
   }
 }
