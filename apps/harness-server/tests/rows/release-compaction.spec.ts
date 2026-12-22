@@ -166,7 +166,7 @@ async function compactionRun(
       permission: 'bypass-permissions',
       collaboration: 'co-work',
       // The budget holds the fixed part (system prompt, twelve resident tools) and the protected tail.
-      compactionTriggerPercent: '2',
+      compactionTriggerPercent: '3',
       compactionProvider: {
         binding: {
           authority: 'release/rules',

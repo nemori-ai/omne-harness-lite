@@ -196,6 +196,45 @@ export async function journey(
 export const lastResult = async (tree: ReleaseTree, session: string, runs: number) =>
   toolResults(await endedRuns(tree, session, runs)).at(-1) ?? ''
 
+type FoundTool = Readonly<{
+  name: string
+  availability: string
+  resident: boolean
+  commands: readonly Readonly<{ name: string; summary: string }>[]
+  /** The whole entry as written: with a search for what a program can call, its declaration too. */
+  text: string
+}>
+export type Found = Readonly<{
+  tools: readonly FoundTool[]
+  withheld: readonly Readonly<{ name: string; reason: string }>[]
+}>
+
+/** The answer of Tools search as the model reads it: a heading for each tool, its lines indented under it. */
+export function foundIn(text: string): Found {
+  if (!/^\d+ (programmable )?tools?\b/u.test(text)) throw new Error(`not a search answer: ${text}`)
+  const tools = [...text.matchAll(/^(\S+) \(([^\n]*)\)$((?:\n {2}.*)*)/gmu)].map(
+    ([entry, name = '', notes = '', body = '']): FoundTool => {
+      const count = Number(/^(\d+) commands?\b/u.exec(notes)?.[1] ?? 0)
+      const rest = notes.split('; ').slice(1)
+      const lines = count === 0 ? [] : body.split('\n').slice(-count)
+      return {
+        name,
+        availability: rest.find(note => !/^(programmable|resident:)/u.test(note)) ?? 'available',
+        resident: rest.some(note => note.startsWith('resident:')),
+        commands: lines.map(line => ({
+          name: line.trim().split(' ')[0] ?? '',
+          summary: line.slice(line.lastIndexOf(' - ') + 3),
+        })),
+        text: entry,
+      }
+    },
+  )
+  const withheld = [...text.matchAll(/^(\S+): not callable now, (.+)$/gmu)].map(
+    ([, name = '', reason = '']) => ({ name, reason }),
+  )
+  return { tools, withheld }
+}
+
 /** What a request gives the model before the conversation: the system part and the tool declarations. */
 export function prefixOf(body: string): string {
   const request = JSON.parse(body) as { messages?: { role: string }[]; tools?: unknown }

@@ -150,6 +150,7 @@ describe('Skills in a real coding session', () => {
         'AppView',
         'Ask',
         'BkgToolCalls',
+        'Browser',
         'Calendar',
         'Canvas',
         'Code',

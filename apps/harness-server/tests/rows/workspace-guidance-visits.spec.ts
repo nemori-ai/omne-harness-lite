@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
 import { onReleaseTree, toolCallsByRequest } from '../support/release-tree.ts'
 import { command, run, saveGuidanceEvidence, sessionIn } from '../support/workspace-guidance.ts'
+import { noisePng } from './media-access/support.ts'
 
 it.each(['read', 'write'] as const)(
   'C2/C4 granted outside %s operations preserve both tool answers and only add guidance for the visited workspace child',
@@ -99,11 +100,11 @@ it(
       mkdirSync(join(root, name), { recursive: true })
       writeFileSync(join(root, name, 'AGENTS.md'), markers[index]!)
     }
-    writeFileSync(join(root, 'opened', 'note'), 'actual opened data')
+    writeFileSync(join(root, 'opened', 'note.png'), noisePng(8, 8))
     writeFileSync(join(root, 'source', 'note'), 'actual copied data')
     const calls = [
       { command: 'list', params: { path: 'listing' } },
-      { command: 'open', params: { path: 'opened/note' } },
+      { command: 'open', params: { path: 'opened/note.png' } },
       { command: 'copy', params: { path: 'source/note', target: 'target/note' } },
       { command: 'open', params: { path: 'failed/missing' } },
     ]

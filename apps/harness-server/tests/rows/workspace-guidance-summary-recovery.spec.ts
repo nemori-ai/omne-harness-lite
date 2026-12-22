@@ -75,7 +75,7 @@ it(
       {
         permission: 'bypass-permissions',
         collaboration: 'co-work',
-        compactionTriggerPercent: '2',
+        compactionTriggerPercent: '3',
         extraHistoryKinds: [
           'message.system_reminder',
           'session.model-projected',
