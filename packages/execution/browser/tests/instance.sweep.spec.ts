@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,
@@ -15,6 +15,14 @@ import {
   NO_SECRETS,
   NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
+
+// The sweep delay is read off the clock: a frozen clock makes it exactly the idle limit.
+beforeEach(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 type TimerItem = { ms: number; run: () => void; cancelled: boolean; due: number }
 

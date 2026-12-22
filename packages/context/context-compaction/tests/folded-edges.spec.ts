@@ -36,8 +36,8 @@ describe('supersededOf', () => {
     const prior = fe('ref_s_01', 0, { role: 'compaction', group: 'g', text: 'prior' })
     const later = fe('ref_s_02', 1, { group: 'g', text: 'later' })
     const ordinals = new Map([
-      [prior.ref, 5],
-      [later.ref, 9],
+      [prior.ref, 9],
+      [later.ref, 5],
     ])
     expect(supersededOf([prior, later], ordinals)).toEqual(new Map())
   })

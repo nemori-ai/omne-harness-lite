@@ -154,6 +154,12 @@ describe('the messages between a backend and its host program', () => {
     )
   })
 
+  it('reads back each answer that carries nothing but its kind', () => {
+    const kinds = ['close', 'forget', 'hide', 'import', 'import-storage', 'proxy'] as const
+    for (const to of kinds)
+      expect(readHostMessage({ ask: 7, reply: { to } })).toEqual({ ask: 7, reply: { to } })
+  })
+
   it('normalizes proxy URLs by separating embedded credentials from proxy rules', () => {
     expect(
       normalizeBrowserProxy({
